@@ -36,6 +36,10 @@ for Magnus to overrule.
 - **Step 4 is built:** each tessage marked failed is published again after each start.
 - **Step 5 is done, and with it increment 1:** the public page `_docs/administration.md`, Compze.Tessaging's changelog,
   pointers from the current-state documents, and the failed-tessage todo marked as superseded by this design.
+- **Magnus kept the four places where the build departed from this design** (on topic 7 of this helper, 2026-11-28): a
+  retry takes turns with marking failed instead of being refused; bounded queues under a lock of their own instead of the
+  BCL's channels; the storage takes the mark's time; and a drop is told to every observer of
+  `IAdministrationTeventsMayHaveBeenMissed`. Each is written into the sections above.
 
 Magnus, on topic 7, 2026-11-27:
 
