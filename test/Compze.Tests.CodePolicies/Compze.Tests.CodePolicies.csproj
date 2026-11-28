@@ -2,6 +2,9 @@
   <PropertyGroup>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
+    <!-- Its tests read the repository's solution, project and source files: C-Test, which skips a test assembly when its
+         inputs are unchanged since it passed, always runs it. -->
+    <CompzeTestsReadOutsideTheOutputFolder>true</CompzeTestsReadOutsideTheOutputFolder>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Compze.Abstractions.Specifications\Compze.Abstractions.Specifications.csproj" />

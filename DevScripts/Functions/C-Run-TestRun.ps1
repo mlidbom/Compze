@@ -29,6 +29,11 @@ function C-Run-TestRun {
     .PARAMETER Filter
     Runs only the tests that match this filter, passed to dotnet test --filter, such as "FullyQualifiedName~CQRS.TaggregateStores"
 
+    .PARAMETER TestAssembliesToSkip
+    The names of the test assemblies whose tests not to run, without their extension: put on dotnet test's command line as
+    the MSBuild property CompzeTestAssembliesToSkip, which the target CompzeSkipTestAssemblyUnchangedSinceItPassed in
+    Directory.Build.targets reads. Joined with +, as ChosenCombinations is.
+
     .PARAMETER ChosenCombinations
     The combinations of pluggable components that C-Test -Combinations wrote into the test projects' copies of
     TestUsingPluggableComponentCombinations. They don't choose anything here: they are put on dotnet test's command line, as
@@ -50,7 +55,9 @@ function C-Run-TestRun {
     - FailedTests: Array of failed test objects with FullName and DisplayName properties
     - AbortedRuns: Number of test assembly runs that aborted, which report no failed test
     - AssembliesWithNoTestHost: File names of the test assemblies that aborted because no test host could be found for them
-    
+    - TestAssemblyRuns: For each test assembly that ran a test, its DLL's path, in lower case as the results give it, and
+      whether it Passed: its test run completed, with no test failing and its test process alive to the end
+
     .EXAMPLE
     $result = C-Run-TestRun -SolutionPath "C:\Dev\Compze\Compze.AllProjects.slnx"
     if ($result.Failed -gt 0) { Write-Host "Tests failed!" }
@@ -74,6 +81,8 @@ function C-Run-TestRun {
 
         [string]$Filter,
 
+        [string[]]$TestAssembliesToSkip,
+
         [string[]]$ChosenCombinations,
 
         [bool]$DisplayOutput = $true
@@ -85,6 +94,9 @@ function C-Run-TestRun {
     $testArguments = @('test', $SolutionPath, '--no-build', '--logger', 'trx', '--results-directory', $resultsDirectory)
     if ($Filter) {
         $testArguments += @('--filter', $Filter)
+    }
+    if ($TestAssembliesToSkip) {
+        $testArguments += "-p:CompzeTestAssembliesToSkip=$($TestAssembliesToSkip -join '+')"
     }
     if ($ChosenCombinations) {
         $testArguments += "-p:CompzeCombinations=$($ChosenCombinations -join '+')"
@@ -118,6 +130,7 @@ function C-Run-TestRun {
     #   the failure too (Magnus, 2026-11-16).
     # A TRX file's path is read literally: VSTest names a file whose name is taken with a suffix such as "[1]", which a wildcard
     # path would read as a character class.
+    $testAssemblyRuns = @()
     if (Test-Path -LiteralPath $resultsDirectory) {
         foreach ($resultsFile in Get-ChildItem -LiteralPath $resultsDirectory -Filter *.trx) {
             [xml]$results = Get-Content -LiteralPath $resultsFile.FullName -Raw
@@ -127,6 +140,15 @@ function C-Run-TestRun {
                     'Passed' { $succeeded++ }
                     'NotExecuted' { $skipped++ }
                     default { $failed++ }
+                }
+            }
+            # Each TRX file holds one test assembly's run. Its outcome is Completed only when no test failed and the test process
+            # lived to the end: a test process that dies makes it Failed, though the console's summary for it may read Passed!
+            $testDefinition = @($results.TestRun.TestDefinitions.UnitTest)[0]
+            if ($testDefinition) {
+                $testAssemblyRuns += [PSCustomObject]@{
+                    Path   = $testDefinition.storage
+                    Passed = $results.TestRun.ResultSummary.outcome -eq 'Completed'
                 }
             }
         }
@@ -159,5 +181,6 @@ function C-Run-TestRun {
         FailedTests = $failedTests
         AbortedRuns = $abortedRuns
         AssembliesWithNoTestHost = $assembliesWithNoTestHost
+        TestAssemblyRuns = $testAssemblyRuns
     }
 }
