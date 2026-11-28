@@ -669,14 +669,21 @@ alone. Specified through the public API only.
 
 1. **This endpoint's failed tessages, in its own process:** `ITessagingAdministration.ThisEndpoint`, navigating
    `EndpointAdministration.FailedTessages`, `FailedTessagesPage` and `FailedTessage` with its `Retry` tommand, navigated with
-   `IAdministrationNavigator`; `ITessageTryFailed` and
-   `ITessageMarkedFailed`, typed and untyped, published through the channel and the administration dispatcher, and observed
-   in the endpoint's own process through `ObserveAdministrationTevents`, with the retelling at each start; the mark's time
-   on the inbox row. No transport. For the hub.
+   `IAdministrationNavigator`; `ITessageTryFailed` and `ITessageMarkedFailed`, typed and untyped, published through a
+   bounded queue and the administration dispatcher, and observed in the endpoint's own process through
+   `ObserveAdministrationTevents`, with the retelling at each start; the mark's time on the inbox row. No transport. For
+   the hub. Built.
 2. **Addressing one endpoint, on both buses:** `IRemoteTypermediaNavigator.At(EndpointId)`, which the administration bus
    needs for every navigation, and the application's bus for several endpoints serving one role.
 3. **The administration bus:** the administration transport, its registry and advertisement, the administration API on
    it, `DiscoveredEndpoints`, and authorization's default. For a UI or a tool, such as the hub's.
+   - **Required: pin the administration API's wire contract** (Magnus, on topic 5 of this helper, 2026-11-28: "Please
+     ensure somehow that we do not forget this."). Once a tuery or tommand travels the bus, a tommand taken from one
+     version of an endpoint, such as a resource's `Retry`, must deserialize in the version it is posted to, as during a
+     rolling restart. The classes behind `IAdministrationTuery` and `IAdministrationTommand` are internal, so how they
+     serialize is a contract no public type shows. A specification round-trips each of them through the administration
+     bus's serializer, and fails when one's serialized form changes, so that a change to it is made on purpose, compatibly.
+     A `todo:` in `Administration/_private/_AdministrationTessages..Interfaces.cs` says the same at the code.
 4. **Administration tevents across the bus,** delivered to the observers connected now, with
    `IAdministrationTeventsMayHaveBeenMissed`.
 5. **Work counts and the suite's quiescence,** each count tagged durable or volatile, as the evaluation sketched.
