@@ -2,6 +2,10 @@
   <PropertyGroup>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
+    <!-- It holds API drafts and no tests, so dotnet test passes over it. Otherwise every test run starts it only for it to
+         report that no test is available, and C-Test, which never sees it pass, runs it again at every run. Remove this
+         line when a test is added here. -->
+    <IsTestProject>false</IsTestProject>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.0" />
