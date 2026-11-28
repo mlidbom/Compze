@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Compze.SystemCE;
 
 namespace Compze.Internals.SystemCE.ThreadingCE.TasksCE;
@@ -58,6 +59,21 @@ public static partial class TaskCE
                             CancellationToken.None,
                             TaskCreationOptions.LongRunning | TaskCreationOptions.DenyChildAttach | TaskCreationOptions.RunContinuationsAsynchronously,
                             TaskScheduler.Default);
+
+   ///<summary>Refuses async work at compile time: only the part of an async lambda before its first await would run on the<br/>
+   /// dedicated thread, the rest on the thread pool, and the task returned would complete when that first part did.</summary>
+   ///<remarks>Without it, an async lambda binds to <see cref="RunOnDedicatedThreadAsync{T}(Func{T})"/> as a function returning a<br/>
+   /// <see cref="Task"/>, and compiles without complaint.</remarks>
+   [Obsolete(AsyncWorkNeedsNoDedicatedThread, error: true)]
+   [EditorBrowsable(EditorBrowsableState.Never)]
+   public static Task RunOnDedicatedThreadAsync(Func<Task> asyncWork) => throw new NotSupportedException(AsyncWorkNeedsNoDedicatedThread);
+
+   ///<summary>Refuses async work with a result at compile time: see <see cref="RunOnDedicatedThreadAsync(Func{Task})"/>.</summary>
+   [Obsolete(AsyncWorkNeedsNoDedicatedThread, error: true)]
+   [EditorBrowsable(EditorBrowsableState.Never)]
+   public static Task<T> RunOnDedicatedThreadAsync<T>(Func<Task<T>> asyncWork) => throw new NotSupportedException(AsyncWorkNeedsNoDedicatedThread);
+
+   const string AsyncWorkNeedsNoDedicatedThread = "pass the blocking, synchronous part; async work needs no dedicated thread";
 
    ///<summary>Task.ContinueWith may run the continuation synchronously on the calling thread, causing all kinds of subtle and hard to debug problems. This simply guarantees that that does not happen.</summary>
    public static Task ContinueWithAsync(this Task @this, Action<Task> continuation)
