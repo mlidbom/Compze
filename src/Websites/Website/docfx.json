@@ -11,6 +11,7 @@
           "node_modules/**",
           "Compze/**",
           "index/**",
+          "about/**",
           "README.md"
         ]
       },

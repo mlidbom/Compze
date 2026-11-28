@@ -1,6 +1,10 @@
 ---
 title: Core beliefs
 ---
+<!-- todo: (Magnus, 2026-11-28) compze.net stopped publishing the about/ pages on 2026-11-28: nothing linked to
+     them, and several said what is no longer true. Look at whether this page should be brought up to date with what
+     Compze is now, and published again, linked from the site's navigation: then remove about/** from the content
+     excludes in docfx.json. -->
 ## Core beliefs
 
 We believe that if you are considering using our tools you really should read all of this page to determine if it is likely to be a good fit for you and your organization. You may have trouble seeing the relevance at first, but it should all fit together as a whole in the end.
