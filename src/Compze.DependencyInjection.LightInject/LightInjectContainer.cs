@@ -1,5 +1,6 @@
 using Compze.Contracts;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using LightInject;
 using IScope = Compze.DependencyInjection.Abstractions.IScope;
 using LightInjectScope = global::LightInject.Scope;
@@ -83,7 +84,7 @@ public sealed class LightInjectContainer : DependencyInjectionContainer, IRootRe
       if(!_isDisposed)
       {
          _isDisposed = true;
-         await _rootTransientTracker.DisposeAllAsync().ConfigureAwait(false);
+         await _rootTransientTracker.DisposeAllAsync().caf();
          _container.Dispose();
       }
    }
