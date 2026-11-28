@@ -9,7 +9,10 @@ function C-Get-CompzeUpgradeReport {
     each project's restore graph (Read-SolutionRestoreGraphs). Then it reports:
     - Each Compze package the solution uses, at the versions it references directly (or, for a package it gets only
       through other packages, the versions it resolves), and the newest version: nuget.org's, or a newer one in this
-      machine's pending-release feed (see C-Publish-ToPendingReleaseFeed).
+      machine's pending-release feed (see C-Publish-ToPendingReleaseFeed). A version only that feed has is marked
+      (pending).
+    - Whether nuget.org has every version of a Compze package that the solution names or resolves, naming each it lacks:
+      CI restores from nuget.org, so a commit that references one fails there.
     - How the solution sets its versions: with central package management, and with transitive pinning or without it.
       Without pinning, a project that gets a package only through other packages gets the lowest version they allow, not
       the one Directory.Packages.props names, so the report recommends turning it on, and names the Compze packages no
@@ -148,6 +151,18 @@ function C-Get-CompzeUpgradeReport {
         return (@($Versions | ForEach-Object { if (TestIsOnlyInThePendingReleaseFeed $PackageId $_) { "$_ (pending)" } else { $_ } })) -join ', '
     }
 
+    function GetVersionsNotOnNuGetOrg {
+        # Each version of a Compze package that the solution names or resolves and nuget.org doesn't have, as an object
+        # with PackageId and Version. CI and every other machine restore from nuget.org, so a restore there fails on it.
+        foreach ($usedPackage in $usedPackages) {
+            foreach ($version in @(SortVersions @(@($usedPackage.NamedVersions) + @($usedPackage.ResolvedVersions)))) {
+                if (@($versionsOnNuGetOrg[$usedPackage.PackageId]) -notcontains $version.ToLowerInvariant()) {
+                    [PSCustomObject]@{ PackageId = $usedPackage.PackageId; Version = $version }
+                }
+            }
+        }
+    }
+
     function GetCentralVersion([string]$PackageId) {
         # The version a Directory.Packages.props names for the package; $null when none does.
         return @($graphs | Where-Object { $_.CentralPackageVersions.ContainsKey($PackageId) } | ForEach-Object { $_.CentralPackageVersions[$PackageId] }) | Select-Object -First 1
@@ -192,10 +207,18 @@ function C-Get-CompzeUpgradeReport {
             ""
             "These projects of the solution have no restore output in obj/, so the report leaves them out: $($restore.ProjectsWithoutRestoreOutput -join ', ')."
         }
-        $usesOrCanUpgradeToAPendingVersion = ($versionTexts.Values -join ' ') -like '*(pending)*' -or @($newestReleases.Values | Where-Object IsPending).Count -gt 0
+        $versionsNotOnNuGetOrg = @(GetVersionsNotOnNuGetOrg)
+        $usesOrCanUpgradeToAPendingVersion = @($versionsNotOnNuGetOrg | Where-Object { TestIsOnlyInThePendingReleaseFeed $_.PackageId $_.Version }).Count -gt 0 -or
+                                             @($newestReleases.Values | Where-Object IsPending).Count -gt 0
         if ($usesOrCanUpgradeToAPendingVersion) {
             ""
             "(pending) marks a version only this machine's pending-release feed has: a commit that references it fails CI everywhere else until nuget.org has it, so push none before."
+        }
+        ""
+        if ($versionsNotOnNuGetOrg.Count -eq 0) {
+            "nuget.org has every Compze version the solution names or resolves, so CI can restore them."
+        } else {
+            "NOT ON NUGET.ORG YET: $(JoinWithAnd @($versionsNotOnNuGetOrg | ForEach-Object { "$($_.PackageId) $(FormatVersions $_.PackageId @($_.Version))" })), which the solution names or resolves. CI restores from nuget.org, so push no commit that references a version nuget.org lacks."
         }
         if ($upgrades.Count -eq 0) {
             ""
