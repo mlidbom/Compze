@@ -109,7 +109,7 @@ partial class Inbox
          internal void EnqueueTessageTask(TransportTessage.InComing tessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar) => _implementation.Update(implementation =>
          {
             this.Log().Debug($"Enqueueing {tessage.TessageTypeEnum} tessage {tessage.TessageId}");
-            implementation.EnqueueTessageTask(NewHandlerExecutionTask(tessage, sender, failuresSoFar, sentByTheEndpointToItself: false));
+            implementation.EnqueueForHandling(NewHandlerExecutionTask(tessage, sender, failuresSoFar, sentByTheEndpointToItself: false));
          });
 
          ///<summary>Opens the admission of the tessages the endpoint sends itself: once the recovery scan has enqueued what the<br/>
@@ -179,7 +179,7 @@ partial class Inbox
          {
             this.Log().Debug($"Enqueueing retried {tessage.TessageTypeEnum} tessage {tessage.TessageId}");
             State.Assert(failuresSoFar.FailingTime == TimeSpan.Zero, () => $"Retried tessage {tessage.TessageId} was enqueued with the failing time {failuresSoFar.FailingTime}: a retry starts its retry policy over.");
-            implementation.EnqueueRetriedTessageTask(NewHandlerExecutionTask(tessage, sender, failuresSoFar, sentByTheEndpointToItself: false));
+            implementation.EnqueueForHandling(NewHandlerExecutionTask(tessage, sender, failuresSoFar, sentByTheEndpointToItself: false));
          });
 
          HandlerExecutionTask NewHandlerExecutionTask(TransportTessage.InComing tessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar, bool sentByTheEndpointToItself) =>
@@ -289,7 +289,18 @@ partial class Inbox
 
             bool IsHeldUpByTheExecutingTessageKeepingItsPlace(HandlerExecutionTask waiting) => waiting.KeepsItsPlaceInTheOrder && _aTessageKeepingItsPlaceExecutes;
 
-            internal void EnqueueTessageTask(HandlerExecutionTask tessage) => _tessagesWaitingToExecute.Add(tessage);
+            ///<summary>Takes <paramref name="tessage"/> into the line, to be handled: in flight, for the tessages-in-flight tracker,<br/>
+            /// until the endpoint is done with it.</summary>
+            internal void EnqueueForHandling(HandlerExecutionTask tessage)
+            {
+               _globalStateTracker.EnqueuedForHandling(tessage.TransportTessage, _endpointId);
+               _tessagesWaitingToExecute.Add(tessage);
+            }
+
+            ///<summary>Takes a tessage the endpoint sent itself into the line, where it may not be dispatched before its sender<br/>
+            /// commits (<see cref="AdmissionOfATessageSentToItselfCommitted"/>), and is withdrawn if its sender doesn't<br/>
+            /// (<see cref="AdmissionOfATessageSentToItselfWithdrawn"/>).</summary>
+            internal void EnqueueAwaitingItsSendersCommit(HandlerExecutionTask placeInTheLine) => _tessagesWaitingToExecute.Add(placeInTheLine);
 
             internal void StopDispatching() => _dispatchingStopped = true;
 
@@ -340,19 +351,13 @@ partial class Inbox
 
             internal void EndChangingAFailedMark() => AFailedMarkIsChanging = false;
 
-            internal void EnqueueRetriedTessageTask(HandlerExecutionTask retried)
-            {
-               _globalStateTracker.Retried(retried.TransportTessage, _endpointId);
-               EnqueueTessageTask(retried);
-            }
-
             ///<summary>The sender of a tessage the endpoint sent itself committed: the tessage, if it took a place in the line, may<br/>
             /// be handled, and is in flight until it is.</summary>
             internal void AdmissionOfATessageSentToItselfCommitted(HandlerExecutionTask? placeInTheLine)
             {
                AdmissionsOfTessagesSentToItselfInProgress--;
                if(placeInTheLine == null) return;
-               _globalStateTracker.AdmittedTessageSentToItself(placeInTheLine.TransportTessage, _endpointId);
+               _globalStateTracker.EnqueuedForHandling(placeInTheLine.TransportTessage, _endpointId);
                placeInTheLine.ItsSenderCommitted();
             }
 
