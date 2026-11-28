@@ -103,6 +103,8 @@ public class EndpointHost : IEndpointHost
          stillRunning.Remove(stopped);
          if(!stopped.IsFaulted) continue;
 
+         //todo:review: whether a host should stop its other endpoints when one stops on a failure is to be considered. They may
+         //   well go on alone, as endpoints in processes of their own would. Accepted for now (Magnus, 2026-11-29).
          this.Log().Critical("An endpoint stopped on a failure: stopping the host's other endpoints.");
          //What a stop throws is what the endpoint's Stopped faults with, which Stopped below surfaces.
          await Task.WhenAll(endpoints.Select(endpoint => endpoint.Stopped.IsCompleted ? Task.CompletedTask : endpoint.StopAsync()))
