@@ -32,6 +32,7 @@ public class Given_a_domain_database_remembering_an_inbox_tessage_retried_until_
    readonly TestingEndpointHost _host;
    readonly ExactlyOnceEndpoint _restartedEndpoint;
    readonly IThreadGate _tommandHandlerThreadGate = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "TommandHandlerThreadGate");
+   AggregateException? _hostDisposalException;
 
    public Given_a_domain_database_remembering_an_inbox_tessage_retried_until_its_retry_policy_gave_up()
    {
@@ -75,38 +76,30 @@ public class Given_a_domain_database_remembering_an_inbox_tessage_retried_until_
         .Must().Be(1);
 
       await _host.StartAsync();
-      await AwaitTheInboxHoldingNoUnhandledTessageAsync(inbox);
-      await DisposeTheHostAsync();
+      _hostDisposalException = await WhatDisposingTheHostThrewAsync();
    }
 
-   ///<summary>Marking the tessage failed is what takes it out of the inbox's unhandled tessages, since its handler never<br/>
-   /// succeeds. The testing host can't be awaited for it: it awaits only the tessages it saw sent, and this one was recovered.</summary>
-   static async Task AwaitTheInboxHoldingNoUnhandledTessageAsync(ITessagingSqlLayer.IInboxSqlLayer inbox)
+   ///<summary>Disposes the host once its endpoint is at rest, which is once the endpoint has marked the tessage its recovery<br/>
+   /// scan took up failed, and answers what its disposal threw.</summary>
+   async Task<AggregateException?> WhatDisposingTheHostThrewAsync()
    {
-      var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(15);
-      while((await inbox.GetUnHandledTessagesAsync()).Count > 0)
-      {
-         if(DateTime.UtcNow > deadline) throw new TimeoutException("The inbox still holds the tessage as unhandled 15 seconds after the endpoint started.");
-         await Task.Delay(TimeSpan.FromMilliseconds(20));
-      }
-   }
-
-   ///<summary>Disposing the host may report the handler's failure or not: the endpoint reports it just after marking the<br/>
-   /// tessage failed, and the host keeps only what was reported before its endpoints stop. Whatever else it reports still fails<br/>
-   /// the specification.</summary>
-   async Task DisposeTheHostAsync()
-   {
-      //Once TestingEndpointHost collects what is reported while its endpoints stop (see the bug: comment in its DisposeAsync),
-      //this can assert that the failure is reported instead of tolerating it.
       try
       {
          await _host.DisposeAsync();
+         return null;
       }
-      catch(AggregateException exception) when(exception.Flatten().InnerExceptions.All(it => it is IntentionalHandlerFailureException)) {}
+      catch(AggregateException exception)
+      {
+         return exception;
+      }
    }
+
+   IReadOnlyList<string> TypesOfTheExceptionsDisposingTheHostReported =>
+      _hostDisposalException is null ? [] : [.. _hostDisposalException.Flatten().InnerExceptions.Select(it => it.GetType().Name)];
 
    //Were the failing time not carried across the restart, the endpoint would make three tries at once, and then wait to try again.
    [PCT] public void the_endpoint_marks_the_tessage_failed_at_its_first_failed_try() => _tommandHandlerThreadGate.Passed.Must().Be(1);
+   [PCT] public void disposing_the_host_reports_the_handlers_failure() => TypesOfTheExceptionsDisposingTheHostReported.Must().SequenceEqual([nameof(IntentionalHandlerFailureException)]);
 
    class IntentionalHandlerFailureException() : Exception("Intentional failure of the tommand's handler");
 }
