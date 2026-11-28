@@ -3,6 +3,7 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Engine.HandlerRegistration._private;
 using Compze.Tessaging.Engine._private;
@@ -46,12 +47,13 @@ partial class Inbox
             readonly HandlingRetrySchedule _handlerFailures = new();
             readonly HandlingRetrySchedule _endpointFailures = new();
 
-            ///<summary>How long the tessage's handling has been failing, up to its last recorded failed try, this endpoint's<br/>
-            /// earlier processes included.</summary>
-            TimeSpan _failingTime;
+            ///<summary>How the tessage's handling has failed, up to its last recorded failed try, this endpoint's earlier<br/>
+            /// processes included.</summary>
+            HandlingFailuresSoFar _failuresSoFar;
 
-            ///<summary>When the time that counts toward <see cref="_failingTime"/> began: when this execution began, when its<br/>
-            /// last failed try was recorded, or when a wait for the endpoint ended. A <see cref="Stopwatch"/> timestamp.</summary>
+            ///<summary>When the time that counts toward the failing time of <see cref="_failuresSoFar"/> began: when this<br/>
+            /// execution began, when its last failed try was recorded, or when a wait for the endpoint ended. A<br/>
+            /// <see cref="Stopwatch"/> timestamp.</summary>
             long _failingClockStartedAt;
 
             ///<summary>True once the next try is the one made as the tessage's retries run out: after it fails, the tessage is<br/>
@@ -60,6 +62,9 @@ partial class Inbox
             bool _theNextTryIsTheLast;
 
             internal TessageId TessageId { get; }
+
+            ///<summary>The endpoint that sent the tessage: the endpoint itself, for a tessage it sent itself.</summary>
+            internal EndpointId Sender { get; }
 
             ///<summary>Whether the tessage keeps its place in the order the inbox handles tessages in, as its handlers' registrations<br/>
             /// chose (<see cref="HandlingOrder"/>).</summary>
@@ -118,7 +123,7 @@ partial class Inbox
                      continue;
                   }
 
-                  if(_theNextTryIsTheLast || _retryPolicy.GivesUpAfterFailingFor(_failingTime))
+                  if(_theNextTryIsTheLast || _retryPolicy.GivesUpAfterFailingFor(_failuresSoFar.FailingTime))
                   {
                      await MarkFailedAsync(failure).caf();
                      return;
@@ -167,10 +172,10 @@ partial class Inbox
             /// failing time. False when the endpoint couldn't record it: then the try doesn't count.</summary>
             async Task<bool> TryRecordFailedTryAsync(Exception failure)
             {
-               var failingTime = _failingTime + Stopwatch.GetElapsedTime(_failingClockStartedAt);
+               var failuresSoFar = _failuresSoFar.AndAFailedTryAfterFailingFor(_failuresSoFar.FailingTime + Stopwatch.GetElapsedTime(_failingClockStartedAt));
                try
                {
-                  await _tessageStorage.RecordFailedTryAsync(TransportTessage, failure, failingTime).caf();
+                  await _tessageStorage.RecordFailedTryAsync(TransportTessage, failure, failuresSoFar.FailingTime).caf();
                }
 #pragma warning disable CA1031 //Whatever recording fails with, it is the endpoint that is failing: logged, and the tessage is tried again once the endpoint has waited.
                catch(Exception recordingFailure)
@@ -180,7 +185,7 @@ partial class Inbox
                   return false;
                }
 
-               _failingTime = failingTime;
+               _failuresSoFar = failuresSoFar;
                _failingClockStartedAt = Stopwatch.GetTimestamp();
                _endpointFailures.Succeeded();
                _coordinator.RecordedFailedTry(this, failure);
@@ -197,13 +202,13 @@ partial class Inbox
             async Task WaitBeforeTryingAgainAsync(Exception failure)
             {
                var delay = _handlerFailures.DelayAfterAnotherFailure();
-               if(_retryPolicy.TimeLeftAfterFailingFor(_failingTime) is {} timeLeft && timeLeft <= delay)
+               if(_retryPolicy.TimeLeftAfterFailingFor(_failuresSoFar.FailingTime) is {} timeLeft && timeLeft <= delay)
                {
                   delay = timeLeft;
                   _theNextTryIsTheLast = true;
                }
 
-               this.Log().Warning(failure, $"Handling tessage {TessageId} failed. It is tried again in {delay}: its handling has failed for {_failingTime}, and the endpoint's retry policy is {_retryPolicy}.");
+               this.Log().Warning(failure, $"Handling tessage {TessageId}, sent by endpoint {Sender}, failed. It is tried again in {delay}: {_failuresSoFar.FailedTries} tries of it have failed, for {_failuresSoFar.FailingTime}, and the endpoint's retry policy is {_retryPolicy}.");
                _coordinator.StartedWaitingToBeTriedAgain();
                try
                {
@@ -233,7 +238,7 @@ partial class Inbox
                {
                   if(!await TryMarkFailedAsync().caf()) return false;
 
-                  this.Log().Error(lastFailure, $"Marked tessage {TessageId} failed: its handling failed for {_failingTime}, and the endpoint's retry policy is {_retryPolicy}. It isn't handled again until it is retried, and the endpoint goes on with the tessages behind it.");
+                  this.Log().Error(lastFailure, $"Marked tessage {TessageId}, sent by endpoint {Sender}, failed: {_failuresSoFar.FailedTries} tries of it failed, for {_failuresSoFar.FailingTime}, and the endpoint's retry policy is {_retryPolicy}. It isn't handled again until it is retried, and the endpoint goes on with the tessages behind it.");
                   _coordinator.Failed(this, lastFailure);
                   return true;
                }).caf();
@@ -254,15 +259,16 @@ partial class Inbox
                }
             }
 
-            internal HandlerExecutionTask(TransportTessage.InComing transportTessage, InboxHandlingChoices inboxHandling, TimeSpan failingTime, bool sentByTheEndpointToItself, Coordinator coordinator, ITaskRunner taskRunner, ITessageStorage tessageStorage, IScopeFactory scopeFactory, TessageHandlerExecutor executor, RetryPolicy retryPolicy, CancellationToken stopping)
+            internal HandlerExecutionTask(TransportTessage.InComing transportTessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar, InboxHandlingChoices inboxHandling, bool sentByTheEndpointToItself, Coordinator coordinator, ITaskRunner taskRunner, ITessageStorage tessageStorage, IScopeFactory scopeFactory, TessageHandlerExecutor executor, RetryPolicy retryPolicy, CancellationToken stopping)
             {
                TessageId = transportTessage.TessageId;
                TransportTessage = transportTessage;
+               Sender = sender;
                KeepsItsPlaceInTheOrder = inboxHandling.Order == HandlingOrder.AsAdmitted;
                _transactionTimeout = inboxHandling.TransactionTimeout;
                IsSentByTheEndpointToItself = sentByTheEndpointToItself;
                AwaitsItsSendersCommit = sentByTheEndpointToItself;
-               _failingTime = failingTime;
+               _failuresSoFar = failuresSoFar;
                _coordinator = coordinator;
                _taskRunner = taskRunner;
                _tessageStorage = tessageStorage;

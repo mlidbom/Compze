@@ -30,6 +30,7 @@ partial class Inbox
          readonly IScopeFactory _scopeFactory = scopeFactory;
          readonly TessageHandlerExecutor _executor = executor;
          readonly RetryPolicy _retryPolicy = retryPolicy;
+         readonly EndpointId _endpointId = endpointId;
          readonly IAwaitableThreadShared<NonThreadsafeImplementation> _implementation = IAwaitableThreadShared.New(new NonThreadsafeImplementation(globalStateTracker, endpointId));
 
          ///<summary>Cancelled when handling stops: it ends the wait for the next dispatchable tessage, and every wait of a<br/>
@@ -103,10 +104,10 @@ partial class Inbox
                _stopping.Cancel();
             });
 
-         internal void EnqueueTessageTask(TransportTessage.InComing tessage, TimeSpan failingTime) => _implementation.Update(implementation =>
+         internal void EnqueueTessageTask(TransportTessage.InComing tessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar) => _implementation.Update(implementation =>
          {
             this.Log().Debug($"Enqueueing {tessage.TessageTypeEnum} tessage {tessage.TessageId}");
-            implementation.EnqueueTessageTask(NewHandlerExecutionTask(tessage, failingTime, sentByTheEndpointToItself: false));
+            implementation.EnqueueTessageTask(NewHandlerExecutionTask(tessage, sender, failuresSoFar, sentByTheEndpointToItself: false));
          });
 
          ///<summary>Opens the admission of the tessages the endpoint sends itself: once the recovery scan has enqueued what the<br/>
@@ -170,16 +171,17 @@ partial class Inbox
             }
          }
 
-         ///<summary>Enqueues a retried tessage behind every tessage enqueued before it, as at its arrival: its failing time zero,<br/>
-         /// so that its retry policy starts over.</summary>
-         internal void EnqueueRetriedTessageTask(TransportTessage.InComing tessage) => _implementation.Update(implementation =>
+         ///<summary>Enqueues a retried tessage behind every tessage enqueued before it, as at its arrival. Its failing time is<br/>
+         /// zero, as the retry recorded it, so that its retry policy starts over.</summary>
+         internal void EnqueueRetriedTessageTask(TransportTessage.InComing tessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar) => _implementation.Update(implementation =>
          {
             this.Log().Debug($"Enqueueing retried {tessage.TessageTypeEnum} tessage {tessage.TessageId}");
-            implementation.EnqueueRetriedTessageTask(NewHandlerExecutionTask(tessage, failingTime: TimeSpan.Zero, sentByTheEndpointToItself: false));
+            State.Assert(failuresSoFar.FailingTime == TimeSpan.Zero, () => $"Retried tessage {tessage.TessageId} was enqueued with the failing time {failuresSoFar.FailingTime}: a retry starts its retry policy over.");
+            implementation.EnqueueRetriedTessageTask(NewHandlerExecutionTask(tessage, sender, failuresSoFar, sentByTheEndpointToItself: false));
          });
 
-         HandlerExecutionTask NewHandlerExecutionTask(TransportTessage.InComing tessage, TimeSpan failingTime, bool sentByTheEndpointToItself) =>
-            new(tessage, InboxHandlingOf(tessage), failingTime, sentByTheEndpointToItself, this, _taskRunner, _tessageStorage, _scopeFactory, _executor, _retryPolicy, _stopping.Token);
+         HandlerExecutionTask NewHandlerExecutionTask(TransportTessage.InComing tessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar, bool sentByTheEndpointToItself) =>
+            new(tessage, sender, failuresSoFar, InboxHandlingOf(tessage), sentByTheEndpointToItself, this, _taskRunner, _tessageStorage, _scopeFactory, _executor, _retryPolicy, _stopping.Token);
 
          //Refactor: Switching should not be necessary. See also inbox.
          InboxHandlingChoices InboxHandlingOf(TransportTessage.InComing tessage) =>

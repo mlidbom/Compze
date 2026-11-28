@@ -79,7 +79,7 @@ static class InboxRegistrar
    //order survives the crash; the handling claim makes any double-enqueue this could ever race into a clean skip.
    //Observation is deliberately not re-dispatched: a recovered tessage was already registered once, and the dedup that
    //shields observers from redeliveries shields them from its re-registration too. A recovered tessage's retries go on from the
-   //failing time its row recorded, so a restart neither resets them nor counts the time the endpoint was down.
+   //failed tries and the failing time its row recorded, so a restart neither resets them nor counts the time the endpoint was down.
    async Task ReEnqueueUnHandledTessagesAsync()
    {
       var unHandled = await _storage.GetUnHandledTessagesAsync().caf();
@@ -87,7 +87,7 @@ static class InboxRegistrar
 
       this.Log().Info($"Recovery scan: re-enqueueing {unHandled.Count} admitted but unhandled tessage(s) for handling.");
       foreach(var tessage in unHandled)
-         _handlerExecutionEngine.Enqueue(AsTransportTessage(tessage), tessage.FailingTime);
+         _handlerExecutionEngine.Enqueue(AsTransportTessage(tessage), tessage.SenderEndpointId, HandlingFailuresSoFar.RecordedFor(tessage));
    }
 
    public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> FailedTessagesAfterAsync(long afterGeneratedId, int pageSize) =>
@@ -102,7 +102,7 @@ static class InboxRegistrar
          if(await _storage.TryMarkForRetryAsync(tessageId).caf() is not {} retried) return;
 
          this.Log().Info($"Retrying tessage {tessageId}, which was marked failed.");
-         _handlerExecutionEngine.EnqueueRetried(AsTransportTessage(retried));
+         _handlerExecutionEngine.EnqueueRetried(AsTransportTessage(retried), retried.SenderEndpointId, HandlingFailuresSoFar.RecordedFor(retried));
       }).caf();
 
    TransportTessage.InComing AsTransportTessage(ITessagingSqlLayer.UnHandledTessage tessage) =>
@@ -132,7 +132,7 @@ static class InboxRegistrar
       if(tessage.TessageTypeEnum == TransportTessageType.ExactlyOnceTevent && _observationDispatcher.AnyTeventObserversFor(tessage.TessageTypeId.Type))
          _observationDispatcher.QueueForObservers(PublisherTevent.Wrapped((ITevent)tessage.DeserializeTessageAndCacheForNextCall()));
 
-      _handlerExecutionEngine.Enqueue(tessage, failingTime: TimeSpan.Zero);
+      _handlerExecutionEngine.Enqueue(tessage, tessage.DeliveryStreamPosition._assert().NotNull().SenderEndpointId, HandlingFailuresSoFar.None);
    }
 
    public async Task AdmitTommandSentToItselfAsync(IExactlyOnceTommand tommand)

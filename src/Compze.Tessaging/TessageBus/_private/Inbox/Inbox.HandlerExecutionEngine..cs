@@ -37,13 +37,13 @@ partial class Inbox
       readonly Coordinator _coordinator = new(globalStateTracker, taskRunner, storage, scopeFactory, executor, roster, retryPolicy, endpointId);
       readonly ITaskRunner _taskRunner = taskRunner;
 
-      ///<summary>Enqueues a tessage for handling, behind every tessage enqueued before it. <paramref name="failingTime"/> is how<br/>
-      /// long its handling has already been failing: zero for a tessage just received, what the endpoint's previous process<br/>
-      /// recorded for one the recovery scan enqueues again.</summary>
-      internal void Enqueue(TransportTessage.InComing transportTessage, TimeSpan failingTime)
+      ///<summary>Enqueues a tessage <paramref name="sender"/> sent, for handling, behind every tessage enqueued before it.<br/>
+      /// <paramref name="failuresSoFar"/> is how its handling has already failed: <see cref="HandlingFailuresSoFar.None"/> for a<br/>
+      /// tessage just received, what the endpoint's previous process recorded for one the recovery scan enqueues again.</summary>
+      internal void Enqueue(TransportTessage.InComing transportTessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar)
       {
          this.Log().Debug($"Enqueueing {transportTessage.TessageTypeEnum} tessage {transportTessage.TessageId}");
-         _coordinator.EnqueueTessageTask(transportTessage, failingTime);
+         _coordinator.EnqueueTessageTask(transportTessage, sender, failuresSoFar);
       }
 
       ///<summary>Runs <paramref name="retry"/> in its turn among the changes of failed marks, unless the line holds the tessage<br/>
@@ -51,7 +51,7 @@ partial class Inbox
       internal Task RetryInTurnAsync(TessageId tessageId, Func<Task> retry) => _coordinator.RetryInTurnAsync(tessageId, retry);
 
       ///<summary>Enqueues a retried tessage, its failing time zero — see <see cref="Coordinator.EnqueueRetriedTessageTask"/>.</summary>
-      internal void EnqueueRetried(TransportTessage.InComing transportTessage) => _coordinator.EnqueueRetriedTessageTask(transportTessage);
+      internal void EnqueueRetried(TransportTessage.InComing transportTessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar) => _coordinator.EnqueueRetriedTessageTask(transportTessage, sender, failuresSoFar);
 
       ///<summary>Opens the admission of the tessages the endpoint sends itself — see<br/>
       /// <see cref="Coordinator.StartAdmittingTessagesSentToItself"/>.</summary>

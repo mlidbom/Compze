@@ -187,12 +187,12 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
       var raw = await _connectionFactory.UseCommandAsync(
          async command =>
          {
-            var rows = new List<(TessageId TessageId, int TypeId, string Body, long FailingTimeMilliseconds)>();
+            var rows = new List<(TessageId TessageId, EndpointId SenderEndpointId, int TypeId, string Body, int ExceptionCount, long FailingTimeMilliseconds)>();
 
             command.SetCommandText(
                $"""
 
-                SELECT {TessageTable.TessageId}, {TessageTable.TypeId}, {TessageTable.Body}, {TessageTable.FailingTimeMilliseconds}
+                SELECT {TessageTable.TessageId}, {TessageTable.SenderEndpointId}, {TessageTable.TypeId}, {TessageTable.Body}, {TessageTable.ExceptionCount}, {TessageTable.FailingTimeMilliseconds}
                 FROM {_tables.InboxTessages}
                 WHERE {TessageTable.Status} = {(int)InboxTessageStatus.UnHandled}
                 ORDER BY {TessageTable.GeneratedId} -- Admission order: per pair this is stream order, so recovery re-establishes in-order handling.
@@ -204,9 +204,11 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
             while(await reader.ReadAsync().caf())
             {
                rows.Add((new TessageId(reader.GetGuid(0)),
-                         reader.GetInt32(1),
-                         reader.GetString(2),
-                         reader.GetInt64(3)));
+                         new EndpointId(reader.GetGuid(1)),
+                         reader.GetInt32(2),
+                         reader.GetString(3),
+                         reader.GetInt32(4),
+                         reader.GetInt64(5)));
             }
 
             return rows;
@@ -214,8 +216,10 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
 
       return [..raw.Select(row => new ITessagingSqlLayer.UnHandledTessage(
                               tessageId: row.TessageId,
+                              senderEndpointId: row.SenderEndpointId,
                               typeId: _typeIdInterner.GetTypeId(row.TypeId),
                               serializedTessage: row.Body,
+                              failedTries: row.ExceptionCount,
                               failingTime: TimeSpan.FromMilliseconds(row.FailingTimeMilliseconds)))];
    }
 
@@ -343,14 +347,15 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
    {
       if(!await TryMarkTheRowForRetryAsync(tessageId).caf()) return null;
 
-      //Read after the update, outside it: a row's type and body never change.
-      var (typeId, body) = await _connectionFactory.UseCommandAsync(
+      //Read after the update, outside it: the row's sender, type and body never change, and its count of failed tries changes
+      //only with a try, which waits for this retry to enqueue the tessage.
+      var (senderEndpointId, typeId, body, exceptionCount) = await _connectionFactory.UseCommandAsync(
          async command =>
          {
             command.SetCommandText(
                       $"""
 
-                       SELECT {TessageTable.TypeId}, {TessageTable.Body}
+                       SELECT {TessageTable.SenderEndpointId}, {TessageTable.TypeId}, {TessageTable.Body}, {TessageTable.ExceptionCount}
                        FROM {_tables.InboxTessages}
                        WHERE {TessageTable.TessageId} = @{TessageTable.TessageId}
 
@@ -360,12 +365,12 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
             var reader = await command.ExecuteReaderAsync().caf();
             await using var _ = reader.caf();
             Contract.State.Assert(await reader.ReadAsync().caf(), () => $"The inbox has no row for tessage {tessageId}, which it has just marked for retry.");
-            return (reader.GetInt32(0), reader.GetString(1));
+            return (new EndpointId(reader.GetGuid(0)), reader.GetInt32(1), reader.GetString(2), reader.GetInt32(3));
          }).caf();
 
       // The TypeId column holds an interned int, resolved once the reader has closed: resolving could open a second
       // connection on a cache miss.
-      return new ITessagingSqlLayer.UnHandledTessage(tessageId, _typeIdInterner.GetTypeId(typeId), body, failingTime: TimeSpan.Zero);
+      return new ITessagingSqlLayer.UnHandledTessage(tessageId, senderEndpointId, _typeIdInterner.GetTypeId(typeId), body, failedTries: exceptionCount, failingTime: TimeSpan.Zero);
    }
 
    async Task<bool> TryMarkTheRowForRetryAsync(TessageId tessageId) =>

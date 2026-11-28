@@ -194,13 +194,21 @@ interface ITessagingSqlLayer
 
    ///<summary>One tessage the inbox admitted but whose handling has not finished, as loaded by the recovery scan at endpoint<br/>
    /// start (see <see cref="IInboxSqlLayer.GetUnHandledTessagesAsync"/>), or made unhandled again by a retry (see<br/>
-   /// <see cref="IInboxSqlLayer.TryMarkForRetryAsync"/>): exactly what enqueueing for handling needs — identity, type for<br/>
-   /// deserialization, the serialized body, and how long its handling had been failing.</summary>
-   public class UnHandledTessage(TessageId tessageId, TypeId typeId, string serializedTessage, TimeSpan failingTime)
+   /// <see cref="IInboxSqlLayer.TryMarkForRetryAsync"/>): exactly what enqueueing for handling needs — identity, sender, type<br/>
+   /// for deserialization, the serialized body, and how its handling has failed so far.</summary>
+   public class UnHandledTessage(TessageId tessageId, EndpointId senderEndpointId, TypeId typeId, string serializedTessage, int failedTries, TimeSpan failingTime)
    {
       internal TessageId TessageId { get; } = tessageId;
+
+      ///<summary>The endpoint that sent the tessage: the endpoint itself, for a tessage it sent itself.</summary>
+      internal EndpointId SenderEndpointId { get; } = senderEndpointId;
+
       internal TypeId TypeId { get; } = typeId;
       internal string SerializedTessage { get; } = serializedTessage;
+
+      ///<summary>How many tries of the tessage's handling the endpoint's earlier processes recorded as failed, those before a<br/>
+      /// retry included (<see cref="InboxTessageDatabaseSchemaStrings.ExceptionCount"/>).</summary>
+      internal int FailedTries { get; } = failedTries;
 
       ///<summary>How long the tessage's handling had been failing when the endpoint's previous process last recorded a failed<br/>
       /// try: zero for a tessage no try of which has failed, and for a retried one. Its retries go on from there.</summary>
