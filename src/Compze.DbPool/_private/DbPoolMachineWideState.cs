@@ -57,31 +57,32 @@ class DbPoolMachineWideState : IDisposable
          directory);
    }
 
+   ///<summary>Reserves a free database for <paramref name="reservationName"/>, waiting for one to be released, or for a reservation to end, for<br/>
+   /// as long as <see cref="PatienceWithNoFreeDatabase"/>.</summary>
+   ///<remarks>It tries before it checks the deadline, so a reservation that finds a database free never gives up, however long its thread was<br/>
+   /// held up before it tried.</remarks>
    internal DbPoolDatabase ReserveDatabase(string reservationName, Guid poolId, TimeSpan reservationLength)
    {
       DbPoolDatabase? reserved = null;
+      var deadline = DateTime.UtcNow + PatienceWithNoFreeDatabase;
 
-      var overallDeadline = DateTime.UtcNow + PatienceWithNoFreeDatabase;
-      while(true)
+      while(!_shared.TryUpdateWhen(state => state.TryReserve(reservationName, poolId, reservationLength, _maximumNumberOfDatabases, out reserved), _ => {}, timeout: TimeToWaitForAFreeDatabase(deadline)))
       {
-         var timeUntilNextLeaseExpiration = _shared.Read(state =>
-         {
-            var expiration = state.EarliestReservationExpiration;
-            return expiration > DateTime.UtcNow ? expiration - DateTime.UtcNow : TimeSpan.Zero;
-         });
-
-         var remainingTime = overallDeadline - DateTime.UtcNow;
-         if(remainingTime <= TimeSpan.Zero)
+         if(DateTime.UtcNow >= deadline)
             throw _shared.Read(state => new TimedOutWaitingForAFreeDatabaseException(state, _maximumNumberOfDatabases, PatienceWithNoFreeDatabase));
-
-         var waitTimeout = new WaitTimeout(remainingTime < timeUntilNextLeaseExpiration ? remainingTime : timeUntilNextLeaseExpiration);
-
-         if(_shared.TryUpdateWhen(state => state.TryReserve(reservationName, poolId, reservationLength, _maximumNumberOfDatabases, out reserved),_ => {}, timeout: waitTimeout))
-         {
-            return reserved!;
-         }
       }
+
+      return reserved!;
    }
+
+   ///<summary>How long to wait for a database to be released before trying to reserve one again: until the earliest reservation ends, when its<br/>
+   /// database may be reserved again, or until <paramref name="deadline"/>, whichever comes first.</summary>
+   WaitTimeout TimeToWaitForAFreeDatabase(DateTime deadline) => _shared.Read(state =>
+   {
+      var waitUntil = state.EarliestReservationExpiration < deadline ? state.EarliestReservationExpiration : deadline;
+      var timeLeft = waitUntil - DateTime.UtcNow;
+      return new WaitTimeout(timeLeft > TimeSpan.Zero ? timeLeft : TimeSpan.Zero);
+   });
 
    internal void ReleaseReservationsFor(Guid poolId) => _shared.Update(state => state.ReleaseReservationsFor(poolId));
 
