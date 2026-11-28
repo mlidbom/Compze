@@ -2,7 +2,6 @@ using Compze.Internals.SystemCE.ThreadingCE.Async._private;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.SystemCE;
 using Compze.Threading;
-using Compze.Internals.SystemCE._private;
 
 namespace Compze.Internals.SystemCE.ThreadingCE.Async;
 
@@ -56,8 +55,14 @@ public interface IAsyncLockCE
             _holdOfThisFlow.Value = hold; //An async method's changes to its flow don't reach its caller's.
          }
 
-         await using var exit = new AsyncDisposable(() => Exit(hold)).ConfigureAwait(false);//Analyzer does not understand caf() here for some reason and emits a warning.
-         return await lockedAction().caf();
+         try
+         {
+            return await lockedAction().caf();
+         }
+         finally
+         {
+            Exit(hold);
+         }
       }
 
       public Unit Locked(Action lockedAction) => Locked(lockedAction.ToFunc());

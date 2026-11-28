@@ -65,7 +65,7 @@ sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
       //suppressed: the interval passing is the normal case, which the loop answers with a ping.
       async Task<bool> IsReleasedWithinTheKeepaliveIntervalAsync()
       {
-         await _released.Task.WaitAsync(KeepaliveInterval).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+         await _released.Task.WaitAsync(KeepaliveInterval).caf(ConfigureAwaitOptions.SuppressThrowing);
          return _released.Task.IsCompleted;
       }
    }

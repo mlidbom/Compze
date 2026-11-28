@@ -1,8 +1,10 @@
-namespace Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using System.Runtime.CompilerServices;
 
-///<summary>What <c>await using(disposable.caf())</c> disposes: the await of the disposal resumes on the thread pool, as<br/>
-/// <see cref="ConfigureAwaitCE"/> describes. The code the compiler generates for <c>await using</c> calls <see cref="DisposeAsync"/>,<br/>
-/// and no other code needs to.</summary>
+namespace Compze.Threading.Tasks;
+
+///<summary>What <c>await using(disposable.caf())</c> disposes, in place of the BCL's <see cref="ConfiguredAsyncDisposable"/>: the await<br/>
+/// of the disposal resumes on the thread pool, as <see cref="TaskAwaitableResumingOnTheThreadPool"/> describes. The code the compiler<br/>
+/// generates for <c>await using</c> calls <see cref="DisposeAsync"/>, and no other code needs to.</summary>
 #pragma warning disable CA1815 // Used only by the code the compiler generates for await using, it is never compared: the BCL's ConfiguredAsyncDisposable has no equality either.
 public readonly struct AsyncDisposableResumingOnTheThreadPool
 #pragma warning restore CA1815

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 
 namespace Compze.DependencyInjection.DryIoc._private;
 
@@ -32,7 +33,7 @@ sealed class DisposableTracker
       foreach(var item in _trackedInstances)
       {
          if(item is IAsyncDisposable asyncDisposable)
-            await asyncDisposable.DisposeAsync().ConfigureAwait(false);
+            await asyncDisposable.DisposeAsync().caf();
          else
             (item as IDisposable)?.Dispose();
       }
