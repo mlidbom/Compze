@@ -174,9 +174,12 @@ Compze's warnings into the hub's log, but an application should hear of a failed
 
 ## 2. The administration API: a typermedia API on the administration bus
 
-Seeing and acting are a typermedia API like any other: resources whose links are tueries and whose forms are tommands,
-navigated one step at a time or with a `NavigationSpecification` (Magnus, on topic 3, 2026-11-28: "Surely we can decide
-which of the types we make public and must version control as public, and keep the great majority internal?").
+Seeing and acting are a typermedia API: resources holding the tueries that reach other resources and the tommands that act
+on the endpoint (Magnus, on topic 3, 2026-11-28: "Surely we can decide which of the types we make public and must version
+control as public, and keep the great majority internal?"). It is navigated with a navigator of its own,
+`IAdministrationNavigator`, which takes only the administration API's tueries and tommands, so that the compiler keeps the
+two buses apart (Magnus, on topic 6 of this helper, 2026-11-28, which reshaped the first version: that one was navigated with
+the application's `IRemoteTypermediaNavigator`, and refused the other bus's tessages at run time).
 
 ### Public API (sketch)
 
@@ -188,7 +191,7 @@ namespace Compze.Tessaging.Administration;
 public interface ITessagingAdministration
 {
    ///Navigates this endpoint's own administration API, in its own process: no transport, no authorization.
-   IRemoteTypermediaNavigator ThisEndpoint { get; }
+   IAdministrationNavigator ThisEndpoint { get; }
 
    ///The endpoints this endpoint finds on the administration bus, besides itself.
    IReadOnlyCollection<IAdministeredEndpoint> DiscoveredEndpoints { get; }
@@ -203,20 +206,28 @@ public interface IAdministeredEndpoint
 
    ///Navigates this endpoint's administration API on the administration bus. Every tuery and tommand goes to this
    ///endpoint, since every endpoint serves the same ones.
-   IRemoteTypermediaNavigator Navigator { get; }
+   IAdministrationNavigator Navigator { get; }
 }
 
-//review-naming:administration:
-///Where an endpoint's administration API starts, with a link to each part of it the endpoint's tier serves.
-public sealed class EndpointAdministration
+///Takes only the administration API's tueries and tommands; async only.
+public interface IAdministrationNavigator
 {
-   ///Creates its own result where it is navigated: no round trip, since the API's structure holds nothing of the running
-   ///endpoint's state.
-   public static IRemotableTuery<EndpointAdministration> Start { get; }
+   Task<TResult> GetAsync<TResult>(IAdministrationTuery<TResult> tuery);
+   Task PostAsync(IAdministrationTommand tommand);
+}
 
+///Only Compze implements them: each has an internal member, which runs it against the endpoint in its own process.
+public interface IAdministrationTuery<TResult>;
+public interface IAdministrationTommand;
+
+//review-naming:administration:
+///Where an endpoint's administration API starts: a tuery of each part of it. Made in the caller's process; they hold
+///nothing of any endpoint's state.
+public static class EndpointAdministration
+{
    ///The first page of the tessages the endpoint's inbox has marked failed. Empty on a best-effort endpoint, which has no
    ///inbox.
-   public IRemotableTuery<FailedTessagesPage> FailedTessages { get; }
+   public static IAdministrationTuery<FailedTessagesPage> FailedTessages { get; }
 }
 
 ///A page of the tessages an endpoint's inbox has marked failed. No order is promised.
@@ -225,7 +236,7 @@ public sealed class FailedTessagesPage
    public IReadOnlyCollection<FailedTessage> FailedTessages { get; }
 
    ///The next page, or null on the last.
-   public IRemotableTuery<FailedTessagesPage>? Next { get; }
+   public IAdministrationTuery<FailedTessagesPage>? Next { get; }
 }
 
 ///A tessage the endpoint's inbox marked failed: its retry policy gave up on it, and it waits for an administrator.
@@ -245,32 +256,32 @@ public sealed class FailedTessage
    ///The last try's exception: its type, message and stack trace, as text.
    public HandlingFailure LastFailure { get; }
 
-   ///The form that retries the tessage: it is handled again, out of its pair's order. Posting it again, or after another
+   ///The tommand that retries the tessage: it is handled again, out of its pair's order. Posting it again, or after another
    ///retry, does nothing more.
-   public IAtMostOnceTypermediaTommand Retry { get; }
+   public IAdministrationTommand Retry { get; }
 }
 ```
 
 Retrying from the hub's own tooling, say:
 
 ```csharp
-var failed = await NavigationSpecification.Get(EndpointAdministration.Start)
-                                          .Get(start => start.FailedTessages)
-                                          .NavigateOn(administration.ThisEndpoint);
+var failed = await administration.ThisEndpoint.GetAsync(EndpointAdministration.FailedTessages);
 foreach(var tessage in failed.FailedTessages.Where(it => it.TessageTypeName.Contains("WorktreeRemovalStep")))
    await administration.ThisEndpoint.PostAsync(tessage.Retry);
 ```
 
-- **What is public, and versioned as public:** the entry interfaces, the start, and the resources, the types a consumer
-  holds. **What stays internal:** the tuery and tommand classes behind every link and form, which a consumer only ever gets
-  from a resource, typed as `IRemotableTuery<TResult>` or `IAtMostOnceTypermediaTommand`; their handlers; the wire format;
-  the transport, the registry and the dispatcher. So a link's shape can change between releases while the resources stay.
-- **The tessages are typermedia's own kinds,** remotable tueries and at-most-once typermedia tommands, so everything
-  typermedia has works on them unchanged: resources, links, forms, `NavigationSpecification`. An internal marker,
-  `IAdministrationTessage`, which the internal classes implement, keeps them on the administration bus: the application's
-  navigator refuses one at once, and no application advertisement ever lists one.
-- **Each navigator is addressed to one endpoint,** with `IRemoteTypermediaNavigator.At(EndpointId)` (below), and is still an
-  `IRemoteTypermediaNavigator`, so a specification navigates on it as on any other.
+- **What is public, and versioned as public:** the entry interfaces, the navigator, the entry tueries and the resources,
+  the types a consumer holds. **What stays internal:** the tuery and tommand classes behind every `IAdministrationTuery`
+  and `IAdministrationTommand`; the wire format; the transport, the registry and the dispatcher. So a tuery's shape can
+  change between releases while the resources stay.
+- **Underneath, the tessages are typermedia's own kinds,** remotable tueries and at-most-once typermedia tommands, so that
+  the administration bus carries them as typermedia carries any. An internal marker, `IAdministrationTessage`, keeps
+  them off the application's bus: its navigator refuses one, should a cast get one to it, and no application
+  advertisement ever lists one.
+- **Each navigator is addressed to one endpoint:** `ThisEndpoint`, or an `IAdministeredEndpoint`'s `Navigator`. The
+  application's bus needs addressing one endpoint too, with `IRemoteTypermediaNavigator.At(EndpointId)` (below).
+- **Parameterized entry tueries,** such as the failed tessages marked failed since a time, come when a consumer needs one:
+  a filter on `MarkedFailedUtc` wants the index the inbox table lacks (the `todo:urgent:` in `IInboxSqlLayer`).
 
 The names marked `review-naming:` are chosen, not decisions. `TessageTypeName` is text on purpose, and meets the existing
 todo on `PersistedPeer.HandledTessageTypes` that type ids travel as plain strings.
@@ -651,7 +662,8 @@ Each builds with no warnings, passes the full suite on MsSql, PgSql, MySql, Sqli
 alone. Specified through the public API only.
 
 1. **This endpoint's failed tessages, in its own process:** `ITessagingAdministration.ThisEndpoint`, navigating
-   `EndpointAdministration.Start`, `FailedTessagesPage` and `FailedTessage` with its `Retry` form; `ITessageTryFailed` and
+   `EndpointAdministration.FailedTessages`, `FailedTessagesPage` and `FailedTessage` with its `Retry` tommand, navigated with
+   `IAdministrationNavigator`; `ITessageTryFailed` and
    `ITessageMarkedFailed`, typed and untyped, published through the channel and the administration dispatcher, and observed
    in the endpoint's own process through `ObserveAdministrationTevents`, with the retelling at each start; the mark's time
    on the inbox row. No transport. For the hub.
@@ -682,20 +694,21 @@ suites on MsSql, PgSql and MySql run against threadripper's servers, which compz
    update from `Failed` to `UnHandled` with the failing time back to zero, true only for the update that changed the row.
    Through `Inbox.ITessageStorage` and `InboxTessageStorage`. A changelog line in each SQL layer package, as for
    `FailingTimeMilliseconds`.
-2. **The administration API on `ThisEndpoint`.** Built, as follows. Public, in `Compze.Tessaging.Administration`:
-   `ITessagingAdministration`, `EndpointAdministration`, `FailedTessagesPage`, `FailedTessage`, `HandlingFailure`.
-   Internal, in `Compze.Tessaging.Administration._private`:
-   - **The tessages carry what they ask of the endpoint:** an `IAdministrationTuery<TResult>` answers itself, and an
-     `IAdministrationTommand` executes itself, against `EndpointUnderAdministration`, the endpoint as the administration
-     API sees it in its own process. No handler registry: increment 3's administration endpoint calls the same methods on
-     the tessages it receives.
-   - **The start,** `EndpointAdministrationStart`, creates its own result, as a `NewableResultLink` does, without needing a
-     public parameterless constructor on `EndpointAdministration`, and is marked as an administration tessage.
-   - **The link to a page,** `FailedTessagesPageLink`, carries the cursor; a page holds at most 100.
-   - **The retry form,** `RetryFailedTessage`, carries the administered endpoint's id beside the tessage's, and is refused
+2. **The administration API on `ThisEndpoint`.** Built, as follows, and reshaped on topic 6 to a navigator of its own.
+   Public, in `Compze.Tessaging.Administration`: `ITessagingAdministration`, `IAdministrationNavigator`,
+   `IAdministrationTuery<TResult>`, `IAdministrationTommand`, `EndpointAdministration` (a static class of entry tueries),
+   `FailedTessagesPage`, `FailedTessage`, `HandlingFailure`. Internal, in `Compze.Tessaging.Administration._private`:
+   - **The tessages carry what they ask of the endpoint:** the public `IAdministrationTuery<TResult>` and
+     `IAdministrationTommand` each have an internal member, `AnswerAsync` and `ExecuteAsync`, which runs them against
+     `EndpointUnderAdministration`, the endpoint as the administration API sees it in its own process. Only Compze can
+     implement them. No handler registry: increment 3's administration endpoint calls the same members on the tessages it
+     receives.
+   - **The tuery of a page,** `FailedTessagesPageLink`, carries the cursor; a page holds at most 100.
+   - **The retry tommand,** `RetryFailedTessage`, carries the administered endpoint's id beside the tessage's, and is refused
      by any other endpoint: endpoints that receive one tevent hold it under one tessage id.
-   - **`ThisEndpointAdministrationNavigator`** answers the administration tessages in process, refuses any other and
-     navigating within a transaction; the application's `RemoteTypermediaNavigator` refuses an administration tessage.
+   - **`ThisEndpointAdministrationNavigator`** answers the administration tessages in process, and refuses navigating within
+     a transaction; the application's `RemoteTypermediaNavigator` refuses an administration tessage, should a cast get one
+     to it.
    - **The inbox's acts,** `IInboxAdministration`, which `IInbox` extends; a best-effort endpoint registers
      `NoInboxAdministration`, which lists nothing. A retry takes its turn among the changes of failed marks, as the walk
      through a retry below says, and tells the tessages-in-flight tracker that the tessage is in flight again.

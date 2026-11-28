@@ -6,9 +6,7 @@ using Compze.Tessaging.Administration;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Hosting.Testing;
-using Compze.Tessaging.Specifications.Typermedia;
 using Compze.Tessaging.Validation.Exceptions;
-using Compze.Tessaging.Typermedia;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
@@ -32,7 +30,7 @@ public class Given_a_best_effort_endpoint : UniversalTestBase
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync();
-      _failedTessages = await Administration.ThisEndpoint.NavigateAsync(NavigationSpecification.Get(EndpointAdministration.Start).Get(start => start.FailedTessages));
+      _failedTessages = await Administration.ThisEndpoint.GetAsync(EndpointAdministration.FailedTessages);
    }
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
@@ -46,17 +44,8 @@ public class Given_a_best_effort_endpoint : UniversalTestBase
       await InvokingAsync(async () =>
       {
          using var transaction = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled);
-         await Administration.ThisEndpoint.GetAsync(EndpointAdministration.Start);
+         await Administration.ThisEndpoint.GetAsync(EndpointAdministration.FailedTessages);
       }).Must().ThrowAsync<TransactionPolicyViolationException>();
-
-   [PCT] public async Task its_administration_refuses_a_tuery_of_the_application() =>
-      await InvokingAsync(async () => await Administration.ThisEndpoint.GetAsync(new GreetingTuery { Name = "World" }))
-           .Must().ThrowAsync<ArgumentException>();
-
-   [PCT] public async Task the_application_navigator_in_its_container_refuses_the_link_to_its_failed_tessages() =>
-      await InvokingAsync(async () => await _endpoint.ServiceLocator.Resolve<IRemoteTypermediaNavigator>()
-                                                     .GetAsync((await Administration.ThisEndpoint.GetAsync(EndpointAdministration.Start)).FailedTessages))
-           .Must().ThrowAsync<ArgumentException>();
 
    class Declaration : BestEffortEndpointDeclaration<Declaration>, IEndpointIdentity
    {

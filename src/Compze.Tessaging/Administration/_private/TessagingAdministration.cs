@@ -1,7 +1,6 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Administration._private.Tevents;
-using Compze.Tessaging.Typermedia;
 
 namespace Compze.Tessaging.Administration._private;
 
@@ -22,5 +21,5 @@ static class TessagingAdministrationRegistrar
 
 class TessagingAdministration(ThisEndpointAdministrationNavigator thisEndpoint) : ITessagingAdministration
 {
-   public IRemoteTypermediaNavigator ThisEndpoint { get; } = thisEndpoint;
+   public IAdministrationNavigator ThisEndpoint { get; } = thisEndpoint;
 }

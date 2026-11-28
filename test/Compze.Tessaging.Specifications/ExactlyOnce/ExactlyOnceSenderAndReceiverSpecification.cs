@@ -11,7 +11,6 @@ using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
-using Compze.Tessaging.Typermedia;
 using Compze.Tests.Infrastructure;
 using Compze.Threading;
 using Compze.Threading.Testing;
@@ -104,10 +103,8 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
 
    ///<summary>The first page of the tessages the endpoint <paramref name="administration"/> administers marked failed.</summary>
    protected static async Task<FailedTessagesPage> FailedTessagesOfAsync(ITessagingAdministration administration) =>
-      await administration.ThisEndpoint.NavigateAsync(NavigationSpecification.Get(EndpointAdministration.Start).Get(start => start.FailedTessages));
+      await administration.ThisEndpoint.GetAsync(EndpointAdministration.FailedTessages);
 
-   ///<summary>The navigator of the remote typermedia APIs of the application, which the Receiver's container has.</summary>
-   protected IRemoteTypermediaNavigator ReceiversApplicationNavigator => Receiver.ServiceLocator.Resolve<IRemoteTypermediaNavigator>();
 
    ///<summary>Builds a host of the Sender and the Receiver over the endpoints' databases, starts it, and awaits the endpoints<br/>
    /// meeting, so that a tommand the Sender sends binds to the Receiver at once.</summary>

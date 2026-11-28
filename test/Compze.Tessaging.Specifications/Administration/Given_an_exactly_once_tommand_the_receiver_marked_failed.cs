@@ -3,7 +3,6 @@ using Compze.Must;
 using Compze.Tessaging.Administration;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Specifications.ExactlyOnce;
-using Compze.Tessaging.Typermedia;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 

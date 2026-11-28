@@ -1,11 +1,9 @@
-using Compze.Tessaging.TessageTypes;
-
 namespace Compze.Tessaging.Administration;
 
 ///<summary>A page of the tessages an endpoint's inbox marked failed. No order is promised.</summary>
 public sealed class FailedTessagesPage
 {
-   internal FailedTessagesPage(IReadOnlyCollection<FailedTessage> failedTessages, IRemotableTuery<FailedTessagesPage>? next)
+   internal FailedTessagesPage(IReadOnlyCollection<FailedTessage> failedTessages, IAdministrationTuery<FailedTessagesPage>? next)
    {
       FailedTessages = failedTessages;
       Next = next;
@@ -13,6 +11,6 @@ public sealed class FailedTessagesPage
 
    public IReadOnlyCollection<FailedTessage> FailedTessages { get; }
 
-   ///<summary>The link to the next page: null on the last.</summary>
-   public IRemotableTuery<FailedTessagesPage>? Next { get; }
+   ///<summary>The tuery of the next page: null on the last.</summary>
+   public IAdministrationTuery<FailedTessagesPage>? Next { get; }
 }

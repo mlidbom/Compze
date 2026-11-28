@@ -1,20 +1,14 @@
 using Compze.Tessaging.Administration._private;
-using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Administration;
 
-///<summary>Where an endpoint's administration API starts: a link to each part of it.</summary>
-public sealed class EndpointAdministration
+///<summary>Where an endpoint's administration API starts: a tuery of each part of it, for an <see cref="IAdministrationNavigator"/>.<br/>
+/// They hold nothing of any endpoint's state, so the same ones navigate every endpoint's administration.</summary>
+public static class EndpointAdministration
 {
-   //review-naming:administration: EndpointAdministration, Start and FailedTessages are names chosen, not decided.
-
-   internal EndpointAdministration() {}
-
-   ///<summary>The link to an endpoint's <see cref="EndpointAdministration"/>. It creates its result where it is navigated, with<br/>
-   /// no round trip: the structure of the administration API holds nothing of the endpoint's state.</summary>
-   public static IRemotableTuery<EndpointAdministration> Start { get; } = new EndpointAdministrationStart();
+   //review-naming:administration: EndpointAdministration and FailedTessages are names chosen, not decided.
 
    ///<summary>The first page of the tessages the endpoint's inbox marked failed. Empty on a best-effort endpoint, which has no<br/>
    /// inbox.</summary>
-   public IRemotableTuery<FailedTessagesPage> FailedTessages { get; } = FailedTessagesPageLink.First;
+   public static IAdministrationTuery<FailedTessagesPage> FailedTessages { get; } = FailedTessagesPageLink.First;
 }

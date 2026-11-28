@@ -7,7 +7,7 @@ namespace Compze.Tessaging.Administration._private;
 
 ///<summary>The link to a page of the tessages an endpoint's inbox marked failed: those after a place in the inbox's table, as<br/>
 /// keyset paging asks for them (see <see cref="ITessagingSqlLayer.IInboxSqlLayer.GetFailedTessagesAsync"/>).</summary>
-class FailedTessagesPageLink : Remotable.NonTransactional.Tueries.Tuery<FailedTessagesPage>, IAdministrationTuery<FailedTessagesPage>
+class FailedTessagesPageLink : Remotable.NonTransactional.Tueries.Tuery<FailedTessagesPage>, IAdministrationTuery<FailedTessagesPage>, IAdministrationTessage
 {
    const int PageSize = 100;
 
@@ -18,7 +18,7 @@ class FailedTessagesPageLink : Remotable.NonTransactional.Tueries.Tuery<FailedTe
 
    FailedTessagesPageLink(long afterGeneratedId) => _afterGeneratedId = afterGeneratedId;
 
-   public async Task<FailedTessagesPage> AnswerAsync(EndpointUnderAdministration endpoint)
+   async Task<FailedTessagesPage> IAdministrationTuery<FailedTessagesPage>.AnswerAsync(EndpointUnderAdministration endpoint)
    {
       //One more than a page, to tell whether there is a next one.
       var failed = await endpoint.Inbox.FailedTessagesAfterAsync(_afterGeneratedId, PageSize + 1).caf();

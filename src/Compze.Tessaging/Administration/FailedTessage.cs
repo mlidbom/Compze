@@ -7,7 +7,7 @@ namespace Compze.Tessaging.Administration;
 /// it, and the inbox doesn't handle it again until it is retried.</summary>
 public sealed class FailedTessage
 {
-   internal FailedTessage(TessageId id, EndpointId sender, string tessageTypeName, string body, int failedTries, TimeSpan failingTime, DateTime markedFailedUtc, HandlingFailure lastFailure, IAtMostOnceTypermediaTommand retry)
+   internal FailedTessage(TessageId id, EndpointId sender, string tessageTypeName, string body, int failedTries, TimeSpan failingTime, DateTime markedFailedUtc, HandlingFailure lastFailure, IAdministrationTommand retry)
    {
       Id = id;
       Sender = sender;
@@ -43,8 +43,8 @@ public sealed class FailedTessage
    ///<summary>What the last failed try of the tessage's handling failed with.</summary>
    public HandlingFailure LastFailure { get; }
 
-   ///<summary>The form that retries the tessage, if it is still marked failed: the inbox makes it unhandled again, and handles<br/>
+   ///<summary>The tommand that retries the tessage, if it is still marked failed: the inbox makes it unhandled again, and handles<br/>
    /// it as it does a tessage just received, its retry policy starting over, out of the order its sender sent it in. Posting<br/>
    /// it while the tessage isn't marked failed, as once it has been retried, does nothing.</summary>
-   public IAtMostOnceTypermediaTommand Retry { get; }
+   public IAdministrationTommand Retry { get; }
 }
