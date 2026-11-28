@@ -39,11 +39,11 @@ static class InboxRegistrar
          Singleton.For<HandlerExecutionEngine>()
                   .CreatedBy((ITessagesInFlightTracker globalStateTracker, TessageHandlerExecutor executor, TessageHandlerRoster roster, IScopeFactory scopeFactory, ITessageStorage storage, ITaskRunner taskRunner, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, EndpointConfiguration configuration)
                                 => new HandlerExecutionEngine(globalStateTracker, executor, roster, scopeFactory, storage, taskRunner, retryPolicy, administrationTevents, configuration.Id)),
-         Singleton.For<IInbox>()
+         //One registration for both services: a second registration handing out the same instance has the container
+         //dispose it a second time, out of the order the components were created in.
+         Singleton.For<IInbox, IInboxAdministration>()
                   .CreatedBy((HandlerExecutionEngine handlerExecutionEngine, ITessageStorage tessageStorage, TeventObservationDispatcher observationDispatcher, ITypeMap typeMap, ITessagingSerializer serializer)
-                                => new Inbox(handlerExecutionEngine, tessageStorage, observationDispatcher, typeMap, serializer)),
-         Singleton.For<IInboxAdministration>()
-                  .CreatedBy((IInbox inbox) => inbox)
+                                => new Inbox(handlerExecutionEngine, tessageStorage, observationDispatcher, typeMap, serializer))
       );
 
    readonly HandlerExecutionEngine _handlerExecutionEngine;
