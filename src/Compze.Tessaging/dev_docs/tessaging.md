@@ -366,6 +366,12 @@ Administration surfaces:
   deliberately unimplemented: [the peer-administration roadmap](WIP/peer-administration.md).
 - **Readiness** (`IEndpoint.AwaitReadinessAsync`): awaitable "handlers for these types are available" —
   safe to start taking traffic.
+- **The administration bus** (`ITessagingAdministration`): every endpoint's own administration. Today, in the
+  endpoint's own process: its tessages marked failed, listed and retried through a typermedia API of its own
+  (`IAdministrationNavigator`), and administration tevents (`ITessageTryFailed`, `ITessageMarkedFailed`) told to the
+  observers it declares with `ObserveAdministrationTevents`. Increment 1 of
+  [the administration bus's design](WIP/tessaging-administration-bus.md), which grows it into a bus of its own, beside
+  the application's, sharing nothing with it.
 
 Readiness's sibling on the way down — quiescence, an awaitable "no volatile work is in flight across the
 suite" — is sketched in

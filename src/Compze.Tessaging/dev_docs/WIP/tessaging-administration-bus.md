@@ -34,6 +34,8 @@ for Magnus to overrule.
 - **The administration API got a navigator of its own,** `IAdministrationNavigator`, on Magnus's go on topic 6: the compiler
   keeps the two buses apart.
 - **Step 4 is built:** each tessage marked failed is published again after each start.
+- **Step 5 is done, and with it increment 1:** the public page `_docs/administration.md`, Compze.Tessaging's changelog,
+  pointers from the current-state documents, and the failed-tessage todo marked as superseded by this design.
 
 Magnus, on topic 7, 2026-11-27:
 
@@ -657,7 +659,8 @@ class HubOperations : ExactlyOnceEndpointDeclaration<HubOperations>, IEndpointId
 - **[Peers](../peers.md), "Removing peers from memory":** increment 6's.
 - **The failed-tessage todo and peer administration** are absorbed into this design once it is agreed, at the merge of the
   tessaging-deferred-handling branch, whose helper still works on the first.
-- **The public `_docs`:** a page on administration, with increment 1.
+- **The public `_docs`:** a page on administration, with increment 1. Done: `_docs/administration.md`. The pointers from
+  Tessaging and the tevent delivery model, and the failed-tessage todo's, are in place; the rest come with their increments.
 
 ## Increments
 
