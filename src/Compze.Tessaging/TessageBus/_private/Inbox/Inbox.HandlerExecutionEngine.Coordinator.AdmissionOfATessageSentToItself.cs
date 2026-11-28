@@ -32,7 +32,7 @@ partial class Inbox
                //Its sender's transaction ended without committing, as when it timed out, and its row rolled back with it.
                if(_hasEnded) return;
                if(!implementation.TakesTessagesSentToItselfIntoTheLine) return;
-               _placeInTheLine = _coordinator.NewHandlerExecutionTask(tessage, failingTime: TimeSpan.Zero, sentByTheEndpointToItself: true);
+               _placeInTheLine = _coordinator.NewHandlerExecutionTask(tessage, sender: _coordinator._endpointId, HandlingFailuresSoFar.None, sentByTheEndpointToItself: true);
                implementation.EnqueueTessageTask(_placeInTheLine);
             });
 

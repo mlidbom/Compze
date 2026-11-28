@@ -1,4 +1,5 @@
 using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tessaging.Administration._private.Tevents;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -219,6 +220,8 @@ public abstract class Endpoint : IEndpoint
       {
          await stopHandlingInTheInboxWhenCancelled.DisposeAsync().caf();
       }
+      //The administration tevents first: an observer of them may publish application tevents, which the drain below then covers.
+      await ServiceLocator.Resolve<AdministrationTeventDispatcher>().StopAsync().caf();
       //Drain the observation queues while the container still serves the observers their scopes: once container disposal
       //begins, scope creation is refused, so a drain left to the container's own singleton teardown could no longer run the
       //observers. Nothing enqueues new observation work after listening stopped - except observers themselves, which the
