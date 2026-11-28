@@ -31,7 +31,7 @@ class HttpEndpointTransportClient : IEndpointTransportClient
          content.Headers.Add(HttpConstants.Headers.DeliveryStreamPredecessorSequenceNumber, position.PredecessorSequenceNumber.ToString(System.Globalization.CultureInfo.InvariantCulture));
       }
 
-      var response = await httpClient.PostAsync(requestUri, content, cancellationToken).caf();
+      var response = await PostAsync(httpClient, requestUri, content, address, cancellationToken).caf();
       if(response.IsSuccessStatusCode) return await response.Content.ReadAsStringAsync(cancellationToken).caf();
 
       var problemDetails = await ProblemDetails.FromResponseAsync(response).caf();
@@ -47,6 +47,25 @@ class HttpEndpointTransportClient : IEndpointTransportClient
                                                    Exception Type: {problemDetails.Type}
                                                    Exception: {problemDetails.Detail}
                                                    """);
+   }
+
+   ///<summary>Posts the request. HttpClient throws <see cref="HttpRequestException"/> only when the exchange fails on the wire,<br/>
+   /// such as a refused connection or one closed before the response, and <see cref="TaskCanceledException"/> when no answer<br/>
+   /// came within its timeout: a status code that isn't success comes back as a response.</summary>
+   static async Task<HttpResponseMessage> PostAsync(HttpClient httpClient, Uri requestUri, HttpContent content, EndpointAddress address, CancellationToken cancellationToken)
+   {
+      try
+      {
+         return await httpClient.PostAsync(requestUri, content, cancellationToken).caf();
+      }
+      catch(HttpRequestException wireFailure)
+      {
+         throw new PeerUnreachableException(address, wireFailure);
+      }
+      catch(TaskCanceledException timeout) when(!cancellationToken.IsCancellationRequested)
+      {
+         throw new PeerUnreachableException(address, timeout);
+      }
    }
 
    static string RouteFor(TransportRequestKind kind) =>

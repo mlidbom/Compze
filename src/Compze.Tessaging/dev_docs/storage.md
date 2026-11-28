@@ -108,8 +108,9 @@ live holder's lease went stale and a claimant legitimately split the endpoint ac
   itself proof of a live holder, so there is nothing to wait out.
 - **The held session is kept alive by a periodic ping** (`DatabaseProcessLockSession`), defeating infrastructure
   that reaps idle database sessions. The ping failing means the domain database is unreachable from the
-  holding process — the one way a live holder can lose the lock — and is reported loud through the
-  background-exception machinery (`EndpointProcessLockSessionLostException`).
+  holding process — the one way a live holder can lose the lock — and is a fatal failure
+  (`EndpointProcessLockSessionLostException`), which stops the endpoint at once: see
+  [fatal failures stop the endpoint](WIP/fatal-failures-stop-the-endpoint.md).
 - **Taking the lock records its holder** in the database's `DatabaseProcessLockHolder` table: what it holds the lock
   for, which process, on which machine, and since when. Advisory bookkeeping for the refusal message and
   administration; the lock itself is the enforcement, so a crashed process's lingering record blocks

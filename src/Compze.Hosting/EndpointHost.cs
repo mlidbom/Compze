@@ -69,6 +69,17 @@ public class EndpointHost : IEndpointHost
       RegisterEndpoint(containerBuilder => declaration.Build(containerBuilder, environment));
 
    bool _isStarted;
+   readonly TaskCompletionSource _stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   Task? _stoppingTheOtherEndpointsOnAFatalFailure;
+
+   public Task Stopped
+   {
+      get
+      {
+         //review-naming: IEndpointHost.Stopped, named as IEndpoint.Stopped is. (unmappable-advertised-types, 2026-11-28)
+         return _stopped.Task;
+      }
+   }
 
    public async Task StartAsync()
    {
@@ -77,6 +88,34 @@ public class EndpointHost : IEndpointHost
 
       await Task.WhenAll(Endpoints.Select(endpointToStart => endpointToStart.StartAsync())).WithAggregateExceptionsAsync().caf();
       _isStarted = true;
+      _stoppingTheOtherEndpointsOnAFatalFailure = StopTheOtherEndpointsWhenOneFailsAsync([..Endpoints]);
+   }
+
+   ///<summary>When one of <paramref name="endpoints"/> stops on a failure, its <see cref="IEndpoint.Stopped"/> faulting, stops<br/>
+   /// the others; once all have stopped, completes <see cref="Stopped"/>, faulted with what each endpoint that failed failed<br/>
+   /// with.</summary>
+   async Task StopTheOtherEndpointsWhenOneFailsAsync(IReadOnlyList<IEndpoint> endpoints)
+   {
+      var stillRunning = endpoints.Select(endpoint => endpoint.Stopped).ToList();
+      while(stillRunning.Count > 0)
+      {
+         var stopped = await Task.WhenAny(stillRunning).caf();
+         stillRunning.Remove(stopped);
+         if(!stopped.IsFaulted) continue;
+
+         //todo:review: whether a host should stop its other endpoints when one stops on a failure is to be considered. They may
+         //   well go on alone, as endpoints in processes of their own would. Accepted for now (Magnus, 2026-11-29).
+         this.Log().Critical("An endpoint stopped on a failure: stopping the host's other endpoints.");
+         //What a stop throws is what the endpoint's Stopped faults with, which Stopped below surfaces.
+         await Task.WhenAll(endpoints.Select(endpoint => endpoint.Stopped.IsCompleted ? Task.CompletedTask : endpoint.StopAsync()))
+                   .ContinueWith(static _ => {}, TaskScheduler.Default).caf();
+         break;
+      }
+
+      var allStopped = Task.WhenAll(endpoints.Select(endpoint => endpoint.Stopped));
+      await allStopped.ContinueWith(static _ => {}, TaskScheduler.Default).caf();
+      if(allStopped.Exception is { } failures) _stopped.SetException(failures.InnerExceptions);
+      else _stopped.SetResult();
    }
 
    public void Start()
@@ -96,8 +135,17 @@ public class EndpointHost : IEndpointHost
          _disposed = true;
          this.Log().Info("Disposing");
          _isStarted = false;
-         //Each endpoint's disposal stops it - retract, stop sending, stop listening, drain - before tearing down its container.
-         await Task.WhenAll(Endpoints.Select(endpoint => endpoint.DisposeAsync().AsTask())).WithAggregateExceptionsAsync().caf();
+         try
+         {
+            //Each endpoint's disposal stops it - retract, stop sending, stop listening, drain - before tearing down its container.
+            await Task.WhenAll(Endpoints.Select(endpoint => endpoint.DisposeAsync().AsTask())).WithAggregateExceptionsAsync().caf();
+         }
+         finally
+         {
+            //Every endpoint has stopped, so the watch ends at once, completing Stopped. A host never started never watched.
+            if(_stoppingTheOtherEndpointsOnAFatalFailure is null) _stopped.TrySetResult();
+            else await _stoppingTheOtherEndpointsOnAFatalFailure.caf();
+         }
       }
    }
 

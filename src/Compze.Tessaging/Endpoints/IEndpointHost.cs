@@ -44,4 +44,10 @@ public interface IEndpointHost : IAsyncDisposable
 
     ///<summary>Synchronous wrapper for <see cref="StartAsync"/>.</summary>
     void Start();
+
+    ///<summary>Completes when every endpoint the host started has stopped. When one of them stops on a failure, such as a fatal<br/>
+    /// failure (see <see cref="IEndpoint.Stopped"/>), the host stops the others, and this faults with what each endpoint that<br/>
+    /// failed failed with. Await it to learn when the host's endpoints stop on their own. A host never started completes it<br/>
+    /// when it is disposed.</summary>
+    Task Stopped { get; }
 }
