@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging.MicrosoftSql will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.6.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.9.2-alpha (was 0.9.1-alpha), Compze.Sql.MicrosoftSql 0.8.2-alpha (was 0.8.1-alpha), Compze.Tessaging 0.15.1-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.6.0-alpha
 
 - **The inbox admits a tommand an endpoint sends a deferred handler of its own (Compze.Tessaging 0.14.0-alpha), within the sender's transaction:** the inbox's admissions table, `<endpoint name>_InboxDeliveryStreamAdmissions`, gets a row whose sender is the endpoint itself, created when the endpoint starts, whose lock makes the sends to the endpoint itself commit one after another.
