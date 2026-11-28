@@ -259,7 +259,7 @@ As of 2026-07-15, everything this document describes is built and verified:
 - Typermedia over the same dynamic topology (2026-07-15): an endpoint that declares the registry it
   discovers through (`DiscoverEndpointsThrough`/`ParticipateIn`) routes typermedia tessages through its one
   reconciling router, and navigates other endpoints'
-  typermedia through its own `IRemoteTypermediaNavigator` — proven across real OS processes with no database
+  typermedia through its own `IRemotableTypermediaNavigator` — proven across real OS processes with no database
   in either process: the specification's endpoint discovers the endpoint host process through the shared
   registry and its tuery is answered there. An endpoint that declares no registry only serves; navigating
   from it fails loud naming the missing declaration (an external client — the pure client — connects to an

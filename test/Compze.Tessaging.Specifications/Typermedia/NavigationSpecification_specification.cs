@@ -22,7 +22,7 @@ public class NavigationSpecification_specification : UniversalTestBase
    readonly TestingEndpointHost _host;
    readonly BestEffortEndpoint _navigatingEndpoint;
    readonly ConcurrentQueue<int> _numbersRemembered = new();
-   IRemoteTypermediaNavigator _navigator = null!;
+   IRemotableTypermediaNavigator _navigator = null!;
 
    public NavigationSpecification_specification()
    {
@@ -69,7 +69,7 @@ public class NavigationSpecification_specification : UniversalTestBase
    {
       await _host.StartAsync().caf();
       await _host.AwaitEndpointsHaveMetEachOtherAsync().caf();
-      _navigator = _navigatingEndpoint.ServiceLocator.Resolve<IRemoteTypermediaNavigator>();
+      _navigator = _navigatingEndpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
    }
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync().caf();

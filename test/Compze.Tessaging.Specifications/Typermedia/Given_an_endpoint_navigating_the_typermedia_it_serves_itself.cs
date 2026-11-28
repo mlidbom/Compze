@@ -14,7 +14,7 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.Typermedia;
 
-///<summary>An endpoint's remote navigator finds the typermedia the endpoint serves itself, and executes it there as another<br/>
+///<summary>An endpoint's remotable navigator finds the typermedia the endpoint serves itself, and executes it there as another<br/>
 /// endpoint would execute it, only without the wire: so a remotable API behaves the same wherever it is served.</summary>
 public class Given_an_endpoint_navigating_the_typermedia_it_serves_itself : UniversalTestBase
 {
@@ -23,7 +23,7 @@ public class Given_an_endpoint_navigating_the_typermedia_it_serves_itself : Univ
    readonly TestingEndpointHost _host;
    readonly BestEffortEndpoint _navigatingEndpoint;
    readonly TueryAnswer _theAnswerItsTueryHandlerKeeps = new() { Message = "from the navigating endpoint" };
-   IRemoteTypermediaNavigator _navigator = null!;
+   IRemotableTypermediaNavigator _navigator = null!;
 
    public Given_an_endpoint_navigating_the_typermedia_it_serves_itself()
    {
@@ -69,7 +69,7 @@ public class Given_an_endpoint_navigating_the_typermedia_it_serves_itself : Univ
       //The specification of a type both endpoints serve needs the other endpoint's advertisement seen by the navigating one:
       //otherwise it would pass however the navigator chose.
       await _host.AwaitEndpointsHaveMetEachOtherAsync().caf();
-      _navigator = _navigatingEndpoint.ServiceLocator.Resolve<IRemoteTypermediaNavigator>();
+      _navigator = _navigatingEndpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
    }
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync().caf();

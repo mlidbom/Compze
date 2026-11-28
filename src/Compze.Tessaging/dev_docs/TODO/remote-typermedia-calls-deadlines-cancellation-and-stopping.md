@@ -7,7 +7,7 @@ decided. Magnus: no significant work on Tessaging for Cloyd begins now; this rec
 
 ## The gaps
 
-- **No deadline per call.** `IRemoteTypermediaNavigator`'s `PostAsync`, `Post`, `GetAsync` and `Get` take no
+- **No deadline per call.** `IRemotableTypermediaNavigator`'s `PostAsync`, `Post`, `GetAsync` and `Get` take no
   `CancellationToken` and no timeout. `HandlerAvailabilityPatience` is one value per endpoint and bounds only the wait
   for a route. The named-pipe client has fixed timeouts (`NamedPipeClientConnectionPool`: 10 seconds to get a free
   connection, 10 seconds to connect) and none for the response.

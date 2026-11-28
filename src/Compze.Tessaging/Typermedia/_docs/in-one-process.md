@@ -11,7 +11,7 @@ An application's account settings, as a resource with two forms:
 [!code-csharp[](in-one-process.cs#strictly_local_tessages)]
 
 A strictly-local tuery names its own type as its first type argument. Strictly-local tueries and tommands never leave
-their process: the remote navigator doesn't take them. So they need no type identities, and their resources need not be
+their process: the remotable navigator doesn't take them. So they need no type identities, and their resources need not be
 serializable.
 
 ## Declaring the handlers
@@ -65,11 +65,11 @@ through either.
 ## Local or remote is the type's
 
 A tuery or tommand is either strictly local or remotable, and each navigator takes only its own kind: the compiler
-refuses a remotable tuery on a local navigator, and a strictly-local one on the remote navigator. The difference is one of
+refuses a remotable tuery on a local navigator, and a strictly-local one on the remotable navigator. The difference is one of
 consistency: a strictly-local tommand commits with its caller's transaction, and a remotable one, which can't, commits in
 a unit of work of its own.
 
-A remotable API serves its own endpoint as well: the remote navigator executes the types its own endpoint serves there,
+A remotable API serves its own endpoint as well: the remotable navigator executes the types its own endpoint serves there,
 without the wire, as another endpoint would execute them. So an API that may move to another endpoint is declared
 remotable from the start, and moving it changes nothing for the code that navigates it, navigation specifications
 included. Moving a strictly-local API out of its process changes its types, and the compiler then shows every call that

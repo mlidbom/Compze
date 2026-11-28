@@ -16,33 +16,33 @@ public abstract class NavigationSpecification
    public static NavigationSpecification<TResult> Get<TResult>(IRemotableTuery<TResult> tuery) => NavigationSpecification<TResult>.Get(tuery);
    internal static NavigationSpecification<TResult> Post<TResult>(IAtMostOnceTypermediaTommand<TResult> typermediaTommand) => NavigationSpecification<TResult>.Post(typermediaTommand);
 
-   public void NavigateOn(IRemoteTypermediaNavigator busSession)
+   public void NavigateOn(IRemotableTypermediaNavigator busSession)
    {
       //todo:urgent: a synchronous wait on asynchronous work, through WaitUnwrappingException, which VSTHRD002 can't see: it
       //   holds this thread, and stalls while the thread pool is busy. See
       //   dev_docs/TODO/synchronous-paths-that-need-a-free-thread-pool-thread.md (Magnus, 2026-11-24).
       NavigateOnAsync(busSession).WaitUnwrappingException();
    }
-   protected abstract Task NavigateOnAsync(IRemoteTypermediaNavigator busSession);
+   protected abstract Task NavigateOnAsync(IRemotableTypermediaNavigator busSession);
 
    class VoidTommand(IAtMostOnceTypermediaTommand tommand) : NavigationSpecification
    {
       readonly IAtMostOnceTypermediaTommand _tommand = tommand;
 
-      protected override async Task NavigateOnAsync(IRemoteTypermediaNavigator busSession) => await busSession.PostAsync(_tommand).caf();
+      protected override async Task NavigateOnAsync(IRemotableTypermediaNavigator busSession) => await busSession.PostAsync(_tommand).caf();
    }
 }
 
 public abstract class NavigationSpecification<TResult>
 {
-   public TResult NavigateOn(IRemoteTypermediaNavigator busSession)
+   public TResult NavigateOn(IRemotableTypermediaNavigator busSession)
    {
       //todo:urgent: a synchronous wait on asynchronous work, through ResultUnwrappingException, which VSTHRD002 can't see: it
       //   holds this thread, and stalls while the thread pool is busy. See
       //   dev_docs/TODO/synchronous-paths-that-need-a-free-thread-pool-thread.md (Magnus, 2026-11-24).
       return NavigateOnAsync(busSession).ResultUnwrappingException();
    }
-   internal abstract Task<TResult> NavigateOnAsync(IRemoteTypermediaNavigator busSession);
+   internal abstract Task<TResult> NavigateOnAsync(IRemotableTypermediaNavigator busSession);
 
    public NavigationSpecification<TNext> Select<TNext>(Func<TResult, TNext> select) => new NavigationSpecification<TNext>.SelectTuery<TResult>(this, select);
 
@@ -64,7 +64,7 @@ public abstract class NavigationSpecification<TResult>
          _select = select;
       }
 
-      internal override async Task<TResult> NavigateOnAsync(IRemoteTypermediaNavigator busSession)
+      internal override async Task<TResult> NavigateOnAsync(IRemotableTypermediaNavigator busSession)
       {
          var previousResult = await _previous.NavigateOnAsync(busSession).caf();
          return _select(previousResult);
@@ -77,7 +77,7 @@ public abstract class NavigationSpecification<TResult>
 
       internal StartTuery(IRemotableTuery<TResult> start) => _start = start;
 
-      internal override async Task<TResult> NavigateOnAsync(IRemoteTypermediaNavigator busSession) => await busSession.GetAsync(_start).caf();
+      internal override async Task<TResult> NavigateOnAsync(IRemotableTypermediaNavigator busSession) => await busSession.GetAsync(_start).caf();
    }
 
    class StartTommand : NavigationSpecification<TResult>
@@ -86,7 +86,7 @@ public abstract class NavigationSpecification<TResult>
 
       internal StartTommand(IAtMostOnceTypermediaTommand<TResult> start) => _start = start;
 
-      internal override async Task<TResult> NavigateOnAsync(IRemoteTypermediaNavigator busSession) => await busSession.PostAsync(_start).caf();
+      internal override async Task<TResult> NavigateOnAsync(IRemotableTypermediaNavigator busSession) => await busSession.PostAsync(_start).caf();
    }
 
    class ContinuationTuery<TPrevious> : NavigationSpecification<TResult>
@@ -100,7 +100,7 @@ public abstract class NavigationSpecification<TResult>
          _nextTuery = nextTuery;
       }
 
-      internal override async Task<TResult> NavigateOnAsync(IRemoteTypermediaNavigator busSession)
+      internal override async Task<TResult> NavigateOnAsync(IRemotableTypermediaNavigator busSession)
       {
          var previousResult = await _previous.NavigateOnAsync(busSession).caf();
          var currentTuery = _nextTuery(previousResult);
@@ -118,7 +118,7 @@ public abstract class NavigationSpecification<TResult>
          _next = next;
       }
 
-      internal override async Task<TResult> NavigateOnAsync(IRemoteTypermediaNavigator busSession)
+      internal override async Task<TResult> NavigateOnAsync(IRemotableTypermediaNavigator busSession)
       {
          var previousResult = await _previous.NavigateOnAsync(busSession).caf();
          var currentTommand = _next(previousResult);
@@ -136,7 +136,7 @@ public abstract class NavigationSpecification<TResult>
          _next = next;
       }
 
-      protected override async Task NavigateOnAsync(IRemoteTypermediaNavigator busSession)
+      protected override async Task NavigateOnAsync(IRemotableTypermediaNavigator busSession)
       {
          var previousResult = await _previous.NavigateOnAsync(busSession).caf();
          var currentTommand = _next(previousResult);

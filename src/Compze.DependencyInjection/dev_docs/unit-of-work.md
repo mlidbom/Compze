@@ -98,7 +98,7 @@ context — the same duality `IRootResolver`/`IScopeResolver` expresses at the c
 | `IUnitOfWorkTeventPublisher` | `IIndependentTeventPublisher` |
 | `IUnitOfWorkTommandSender` (formerly `IServiceBusSession` — a misnomer twice over: no conversational state, and its requirement is the unit of work, not merely the session) | `IIndependentTommandSender` |
 | `ILocalTypermediaNavigatorSession` (formerly `IInProcessTypermediaNavigator`) | `IIndependentLocalTypermediaNavigator` (tommands = own unit of work; tueries = own isolated scope) |
-| — | `IRemoteTypermediaNavigator`: independent by *nature* — remote typermedia sends are forbidden inside a transaction, so there is no within-the-caller's-context flavor to pair with, and no qualifier |
+| — | `IRemotableTypermediaNavigator`: independent by *nature* — remote typermedia sends are forbidden inside a transaction, so there is no within-the-caller's-context flavor to pair with, and no qualifier |
 
 The left column's prefix is the weakest context the component's whole surface requires. The publisher and
 the sender require the caller's **unit of work** — every use demands the ambient transaction. The navigator

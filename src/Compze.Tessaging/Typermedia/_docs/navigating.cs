@@ -40,7 +40,7 @@ static class NavigatingExample
       var admin = host.RegisterEndpoint(new AccountsAdminEndpoint());
       await host.StartAsync();
 
-      var navigator = admin.ServiceLocator.Resolve<IRemoteTypermediaNavigator>();
+      var navigator = admin.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
       #endregion
 
       #region one_step_at_a_time

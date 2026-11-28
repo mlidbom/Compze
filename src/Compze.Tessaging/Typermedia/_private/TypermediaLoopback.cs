@@ -10,7 +10,7 @@ using Compze.Tessaging.Typermedia._internal;
 namespace Compze.Tessaging.Typermedia._private;
 
 ///<summary>Executes the remotable tueries and at-most-once typermedia tommands that an endpoint serves itself, for its own<br/>
-/// remote navigator, exactly as another endpoint would execute them, only without the wire: the tessage is serialized into a<br/>
+/// remotable navigator, exactly as another endpoint would execute them, only without the wire: the tessage is serialized into a<br/>
 /// <see cref="TransportRequest"/>, dispatched through the endpoint's own <see cref="TransportRequestHandlerMap"/>, as its<br/>
 /// transport server dispatches a request that arrived over the wire, and the result is deserialized from the response.</summary>
 ///<remarks>So a remotable API behaves the same wherever it is served: its caller gets copies of what the handler returned,<br/>

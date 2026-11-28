@@ -53,7 +53,7 @@ pages build on Tessaging's: tueries and tommands are tessages, and remote APIs a
 
 1. [Declaring a typermedia API](declaring-an-api.md): resources, their links and forms, the start, and the endpoint
    that serves them.
-2. [Navigating a typermedia API](navigating.md): the remote navigator, navigation specifications, and what a navigation
+2. [Navigating a typermedia API](navigating.md): the remotable navigator, navigation specifications, and what a navigation
    guarantees.
 3. [Typermedia in one process](in-one-process.md): strictly-local tueries and tommands, and the navigators that execute
    them.

@@ -1,6 +1,6 @@
 # Navigating a typermedia API
 
-Code navigates remotable typermedia APIs through `IRemoteTypermediaNavigator`, other endpoints' and its own endpoint's
+Code navigates remotable typermedia APIs through `IRemotableTypermediaNavigator`, other endpoints' and its own endpoint's
 alike. It gets remotable tueries' results and posts at-most-once typermedia tommands, each to the one endpoint that serves
 its type, found the way endpoints find each other: no addresses, no routes, nothing to configure.
 
@@ -41,7 +41,7 @@ navigated:
 
 [!code-csharp[](navigating.cs#get_and_select)]
 
-A specification navigates on any remote navigator, with `navigator.NavigateAsync(specification)`,
+A specification navigates on any remotable navigator, with `navigator.NavigateAsync(specification)`,
 `navigator.Navigate(specification)` or `specification.NavigateOn(navigator)`, and can be navigated as often as needed. So
 an API can publish its common navigations as specifications, for its clients to navigate as they are or to extend with
 more steps. A specification whose last step posts a tommand that returns nothing navigates only synchronously, with

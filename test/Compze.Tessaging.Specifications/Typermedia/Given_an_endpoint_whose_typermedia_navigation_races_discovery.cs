@@ -54,7 +54,7 @@ public class Given_an_endpoint_whose_typermedia_navigation_races_discovery : Uni
    [PCT] public async Task a_tuery_sent_before_the_serving_endpoint_exists_waits_and_succeeds_on_its_first_contact()
    {
       //The navigation begins now, with no live route anywhere: the serving endpoint is not merely down, it has never existed.
-      var tueryTask = _navigatorEndpoint.ServiceLocator.Resolve<IRemoteTypermediaNavigator>().GetAsync(new TueryServedByTheLateEndpoint());
+      var tueryTask = _navigatorEndpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new TueryServedByTheLateEndpoint());
 
       var lateEndpoint = _host.RegisterEndpoint(new LateHandlerEndpointDeclaration());
       //The late endpoint starts now, driving its own phase ordering. Its announcement is what the waiting send's patience is

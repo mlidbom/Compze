@@ -12,11 +12,11 @@ public static class NavigationSpecificationTessageExtensions
    public static NavigationSpecification<TResult> Get<TResult>(this IRemotableTuery<TResult> tuery) => NavigationSpecification.Get(tuery);
 
 
-   public static TResult PostOn<TResult>(this IAtMostOnceTypermediaTommand<TResult> typermediaTommand, IRemoteTypermediaNavigator bus) => NavigationSpecification.Post(typermediaTommand).NavigateOn(bus);
+   public static TResult PostOn<TResult>(this IAtMostOnceTypermediaTommand<TResult> typermediaTommand, IRemotableTypermediaNavigator bus) => NavigationSpecification.Post(typermediaTommand).NavigateOn(bus);
 
-   public static TResult GetOn<TResult>(this IRemotableTuery<TResult> tuery, IRemoteTypermediaNavigator bus) => NavigationSpecification.Get(tuery).NavigateOn(bus);
+   public static TResult GetOn<TResult>(this IRemotableTuery<TResult> tuery, IRemotableTypermediaNavigator bus) => NavigationSpecification.Get(tuery).NavigateOn(bus);
 
-   extension(IRemoteTypermediaNavigator navigator)
+   extension(IRemotableTypermediaNavigator navigator)
    {
       public TResult Navigate<TResult>(NavigationSpecification<TResult> navigationSpecification) => navigationSpecification.NavigateOn(navigator);
       public async Task<TResult> NavigateAsync<TResult>(NavigationSpecification<TResult> navigationSpecification) => await navigationSpecification.NavigateOnAsync(navigator).caf();

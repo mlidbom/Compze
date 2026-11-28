@@ -311,7 +311,7 @@ public abstract class EndpointBuilder
       Registrar.TypermediaTransportServer()
                .TypermediaTransport()
                .TypermediaRouting()
-               .RemoteTypermediaNavigator();
+               .RemotableTypermediaNavigator();
    }
 
    private protected TBuiltEndpoint BuildEndpoint<TBuiltEndpoint>(Func<IDependencyInjectionContainer, TBuiltEndpoint> createEndpoint) where TBuiltEndpoint : Endpoint
