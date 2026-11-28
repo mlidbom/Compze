@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Reflection;
 using Compze.Contracts;
 
 namespace Compze.Internals.SystemCE.ReflectionCE;
@@ -37,8 +36,6 @@ public static partial class Constructor
                         _ => Compile.ForGenericType(_genericType).WithArgument(argumentType)
          );
    }
-
-   public static bool HasDefaultConstructor(Type type) => type.GetConstructor(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null) != null;
 
    public static object CreateInstance(Type type) => Activator.CreateInstance(type, nonPublic: true)._assert().NotNull(); //Activator.CreateInstance is highly optimized nowadays. Compiling a constructor wins only when we don't need to do even a lookup by type.
 }
