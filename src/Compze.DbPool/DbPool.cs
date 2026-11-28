@@ -14,12 +14,6 @@ using Compze.DbPool._private;
 
 namespace Compze.DbPool;
 
-public static class DbPoolRegistrar
-{
-   public static IComponentRegistrar DbPool(this IComponentRegistrar registrar) =>
-      Compze.DbPool.DbPool.RegisterWith(registrar, System.Diagnostics.Debugger.IsAttached ? 10.Minutes() : 65.Seconds());
-}
-
 public partial class DbPool : StrictlyManagedResourceBase<DbPool>
 {
    internal static IComponentRegistrar RegisterWith(IComponentRegistrar registrar, TimeSpan reservationLength) =>
@@ -29,19 +23,24 @@ public partial class DbPool : StrictlyManagedResourceBase<DbPool>
 
    readonly IDbPoolSqlLayer _sqlLayer;
    readonly DbPoolMachineWideState _machineWideState;
-   static TimeSpan _reservationLength;
+
+   ///<summary>How long each of this pool's reservations lasts: see <see cref="DbPoolRegistrar.DbPool(IComponentRegistrar, TimeSpan)"/>.</summary>
+   readonly TimeSpan _reservationLength;
 
    DbPool(IDbPoolSqlLayer sqlLayer, TimeSpan reservationLength) : base(forceStackTraceAllocation: false)
    {
       _sqlLayer = sqlLayer;
       _reservationLength = reservationLength;
 
-      _machineWideState = new DbPoolMachineWideState(sqlLayer.GetType().GetFullNameCompilable(), sqlLayer.MaximumNumberOfDatabases);
+      _machineWideState = new DbPoolMachineWideState(sqlLayer.GetType().GetFullNameCompilable(), sqlLayer.MaximumNumberOfDatabases, PatienceWithNoFreeDatabase);
    }
+
+   ///<summary>How long a reservation waits for a free database, when every database the SQL layer allows is reserved, before it gives up.</summary>
+   static readonly TimeSpan PatienceWithNoFreeDatabase = 45.Seconds();
 
    ///<summary>How long a call waits for another call that is reserving and resetting the database for the same reservation name, and<br/>
    /// <see cref="Dispose"/> for the calls still doing so: longer than a reservation waits for a free database,<br/>
-   /// <see cref="DbPoolMachineWideState.PatienceWithNoFreeDatabase"/>, and<br/>
+   /// <see cref="PatienceWithNoFreeDatabase"/>, and<br/>
    /// than a reset takes on a server that a test suite keeps busy.</summary>
    static readonly WaitTimeout WaitForAnotherCallsPreparation = new(2.Minutes());
 
@@ -51,7 +50,12 @@ public partial class DbPool : StrictlyManagedResourceBase<DbPool>
 
    static ILogger _log = CompzeLogger.For<DbPool>();
 
-   public void SetLogLevel(LogLevel logLevel) => _reservations.Update(_ => _log = _log.WithLogLevel(logLevel));
+   public void SetLogLevel(LogLevel logLevel)
+   {
+      //bug: sets the log level of every pool in the process, not only this one's, since _log is static. And it changes the static under
+      //   this pool's lock, which doesn't keep out another pool setting it at the same time.
+      _reservations.Update(_ => _log = _log.WithLogLevel(logLevel));
+   }
 
    ///<summary>The connection string of the database this pool holds for <paramref name="reservationName"/>: reserved and emptied<br/>
    /// by the first call for the name, the same database on every later call.</summary>
