@@ -35,7 +35,7 @@ using(mutex.TakeUpdateLockWhen(() => ResourceIsReady()))
 ```
 
 The async condition waits — `TryAwaitAsync`, `ReadWhenAsync`, `UpdateWhenAsync`, `TryUpdateWhenAsync` — work across processes
-too, and hold no thread while they wait: between polls of the signal (see `ISignalPollingPolicy` below) nothing waits but a timer.
+too, and hold no thread while they wait: between polls of the signal (see how a wait polls, below) nothing waits but a timer.
 
 ### `IProcessLock` — a lock between processes that any thread can release
 
@@ -73,9 +73,8 @@ process makes is visible to all the others at once, and the object survives the 
   of the condition and saved after an update.
 - **Recovery from corruption:** `CorruptionAction` says whether an object that can't be read is replaced with its
   default or left as it is for you to look at. Either way the access that found it throws, saying what happened.
-- **Pluggable serialization:** JSON with `IInterprocessObjectSerializer.Json<T>()`, MemoryPack with the
-  [Compze.Threading.Interprocess.MemoryPack](https://www.nuget.org/packages/Compze.Threading.Interprocess.MemoryPack) plugin,
-  or a serializer of your own.
+- **Pluggable serialization:** JSON with `IInterprocessObjectSerializer.Json<T>()`, or a serializer of your own, such as
+  one in MemoryPack's binary form.
 
 ```csharp
 using var visits = IInterprocessObject.NewGlobal("visits", IInterprocessObjectSerializer.Json<Visits>(), () => new Visits(),
@@ -86,9 +85,9 @@ visits.Update(it => it.Count++);
 It came here from Compze.InterprocessObject, which is retired: its types are in the namespace
 `Compze.Threading.Interprocess.ResourceAccess` now.
 
-### `ISignalPollingPolicy` — the latency-versus-power knob
+### How a wait polls: signal latency against power
 
 Awaiting a cross-process condition polls a memory-mapped change counter, because .NET has no portable
 cross-process kernel signal. Each poll wakes the CPU, and frequent wakeups keep it out of its deep low-power
-idle states — a real battery cost on laptops. `ISignalPollingPolicy` decides the poll cadence; the default
-backs off adaptively (eager at first, then stretching toward a 50 ms cap), and you can supply your own.
+idle states — a real battery cost on laptops. So a wait backs off: it polls eagerly at first, when a signal is
+most likely to come soon, then ever less often, until its polls are 50 ms apart.

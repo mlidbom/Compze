@@ -13,7 +13,7 @@ public partial interface IInterprocessObject
       readonly Func<TObject> _createDefault;
       readonly CorruptionAction _corruptionAction;
 
-      public Implementation(string name, bool isGlobal, DirectoryInfo directory, int maxBytes, IInterprocessObjectSerializer<TObject> serializer, Func<TObject> createDefault, CorruptionAction corruptionAction, LockTimeout? lockTimeout = null, WaitTimeout? waitTimeout = null, ISignalPollingPolicy? signalPollingPolicy = null)
+      public Implementation(string name, bool isGlobal, DirectoryInfo directory, int maxBytes, IInterprocessObjectSerializer<TObject> serializer, Func<TObject> createDefault, CorruptionAction corruptionAction, LockTimeout? lockTimeout = null, WaitTimeout? waitTimeout = null)
       {
          _serializer = serializer;
          _createDefault = createDefault;
@@ -24,8 +24,8 @@ public partial interface IInterprocessObject
          //   so each waits on the other's updates. Name the mutex by the directory too? Found by reading, for the Claude tooling's Cloyd
          //   (Claude, 2026-11-20).
          Mutex = isGlobal
-            ? IAwaitableMutex.Global(fileName, directory, lockTimeout, waitTimeout, signalPollingPolicy)
-            : IAwaitableMutex.Local(fileName, directory, lockTimeout, waitTimeout, signalPollingPolicy);
+            ? IAwaitableMutex.Global(fileName, directory, lockTimeout, waitTimeout)
+            : IAwaitableMutex.Local(fileName, directory, lockTimeout, waitTimeout);
 
          _file = Mutex.Update(() =>
          {

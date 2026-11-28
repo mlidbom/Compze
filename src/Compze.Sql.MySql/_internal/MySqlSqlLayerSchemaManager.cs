@@ -41,8 +41,8 @@ class MySqlSqlLayerSchemaManager
       //todo: (Magnus, 2026-11-24) Restore asynchronous creation for the asynchronous callers, the Tessaging SQL layers, whose
       //   InitAsync now blocks its thread on this once. A synchronous caller must still never block on a creation that runs
       //   asynchronously: it would need a free thread-pool thread for each of the creation's continuations, the starvation described
-      //   above. That needs a run-once in Compze.Threading that serves both kinds of caller, which neither RunOnce nor
-      //   RunOnceAsync does.
+      //   above. That needs a run-once in Compze.Threading that serves both kinds of caller, which RunOnce,
+      //   whose action is synchronous, does not.
       _runOnce.RunIfFirstCall(() => TransactionScopeCe.SuppressAmbient(() =>
          _connectionPool.UseConnection(connection =>
          {

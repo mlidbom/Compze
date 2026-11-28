@@ -94,7 +94,6 @@
     <Project Path="src/Compze.Threading.Testing/Compze.Threading.Testing.csproj" />
     <Project Path="src/Compze.Threading/Compze.Threading.csproj" />
     <Project Path="src/Compze.Threading.Interprocess/Compze.Threading.Interprocess.csproj" />
-    <Project Path="src/Compze.Threading.Interprocess.MemoryPack/Compze.Threading.Interprocess.MemoryPack.csproj" />
   </Folder>
   <Folder Name="/Utilities/Compze.Threading/Specifications/">
     <Project Path="test/Compze.Threading.InternalSpecifications/Compze.Threading.InternalSpecifications.csproj" />
