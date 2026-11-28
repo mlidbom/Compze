@@ -1,3 +1,4 @@
+using Compze.Abstractions.Time;
 using Compze.Contracts;
 using Compze.Internals.SystemCE.ReflectionCE;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
@@ -39,8 +40,14 @@ class InboxTessageStorage(ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointId
    }
 
    public async Task MarkAsFailedAsync(TransportTessage.InComing tessage) =>
-      (await _sqlLayer.MarkAsFailedAsync(tessage.TessageId).caf())
+      (await _sqlLayer.MarkAsFailedAsync(tessage.TessageId, UtcTimeSource.UtcNow).caf())
                ._assert(affectedRows => affectedRows == 1);
+
+   public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(long afterGeneratedId, int pageSize)
+      => await _sqlLayer.GetFailedTessagesAsync(afterGeneratedId, pageSize).caf();
+
+   public async Task<bool> TryMarkForRetryAsync(TessageId tessageId)
+      => await _sqlLayer.TryMarkForRetryAsync(tessageId).caf();
 
    public async Task StartAsync()
    {

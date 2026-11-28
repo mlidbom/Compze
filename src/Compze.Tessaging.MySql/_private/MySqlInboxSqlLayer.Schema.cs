@@ -25,6 +25,7 @@ partial class MySqlInboxSqlLayer
                {T.ExceptionStackTrace}          mediumtext      NULL,
                {T.ExceptionMessage}             mediumtext      NULL,
                {T.FailingTimeMilliseconds}      bigint          NOT NULL  DEFAULT 0,
+               {T.MarkedFailedUtc}              datetime(6)     NULL,
 
 
                PRIMARY KEY ( {T.GeneratedId} ),

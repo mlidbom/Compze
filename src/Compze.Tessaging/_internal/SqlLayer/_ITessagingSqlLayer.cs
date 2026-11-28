@@ -112,7 +112,24 @@ interface ITessagingSqlLayer
       /// the failure of has rolled back.</summary>
       Task<int> RecordFailedTryAsync(TessageId tessageId, string exceptionStackTrace, string exceptionMessage, string exceptionType, TimeSpan failingTime);
 
-      Task<int> MarkAsFailedAsync(TessageId tessageId);
+      ///<summary>Marks the tessage failed: its retry policy gave up on it, and it isn't handled again until it is retried<br/>
+      /// (<see cref="TryMarkForRetryAsync"/>). Records <paramref name="markedFailedUtc"/>, when it was marked, for administration<br/>
+      /// to show.</summary>
+      Task<int> MarkAsFailedAsync(TessageId tessageId, DateTime markedFailedUtc);
+
+      ///<summary>A page of the tessages marked failed (<see cref="MarkAsFailedAsync"/>): at most <paramref name="pageSize"/> of<br/>
+      /// them, those whose <see cref="InboxTessageDatabaseSchemaStrings.GeneratedId"/> is greater than<br/>
+      /// <paramref name="afterGeneratedId"/>, in that order. Administration asks for the next page with the last<br/>
+      /// <see cref="FailedTessage.GeneratedId"/> of the page before: keyset paging, which lists a tessage marked failed all the<br/>
+      /// while exactly once, however many others are marked failed or retried meanwhile.</summary>
+      Task<IReadOnlyList<FailedTessage>> GetFailedTessagesAsync(long afterGeneratedId, int pageSize);
+
+      ///<summary>Makes a tessage marked failed unhandled again, for a retry: its status UnHandled, its mark time cleared, and its<br/>
+      /// failing time back to zero, so that its retry policy starts over. Its count of failed tries and its last exception<br/>
+      /// stay, for administration to show, until its next failed try replaces them. True only for the update that changed the<br/>
+      /// row: false for a tessage that isn't marked failed, such as one retried already.</summary>
+      Task<bool> TryMarkForRetryAsync(TessageId tessageId);
+
       Task InitAsync();
    }
 
@@ -176,6 +193,38 @@ interface ITessagingSqlLayer
       ///<summary>How long the tessage's handling had been failing when the endpoint's previous process last recorded a failed<br/>
       /// try: zero for a tessage no try of which has failed. Its retries go on from there.</summary>
       internal TimeSpan FailingTime { get; } = failingTime;
+   }
+
+   ///<summary>One tessage the inbox marked failed, as administration lists it (see<br/>
+   /// <see cref="IInboxSqlLayer.GetFailedTessagesAsync"/>): what it is, who sent it, how its handling failed, and when it was<br/>
+   /// marked.</summary>
+   public class FailedTessage(long generatedId, TessageId tessageId, EndpointId senderEndpointId, TypeId typeId, string serializedTessage, int failedTries, TimeSpan failingTime, DateTime markedFailedUtc, string exceptionType, string exceptionMessage, string exceptionStackTrace)
+   {
+      ///<summary>The tessage's place in the inbox table (<see cref="InboxTessageDatabaseSchemaStrings.GeneratedId"/>): where the<br/>
+      /// next page of tessages marked failed starts after.</summary>
+      internal long GeneratedId { get; } = generatedId;
+
+      internal TessageId TessageId { get; } = tessageId;
+
+      ///<summary>The endpoint that sent the tessage: the endpoint itself, for a tessage it sent itself.</summary>
+      internal EndpointId SenderEndpointId { get; } = senderEndpointId;
+
+      internal TypeId TypeId { get; } = typeId;
+      internal string SerializedTessage { get; } = serializedTessage;
+
+      ///<summary>How many tries of the tessage's handling failed, those of the endpoint's earlier processes included.</summary>
+      internal int FailedTries { get; } = failedTries;
+
+      ///<summary>How long the tessage's handling had been failing when its retry policy gave up on it.</summary>
+      internal TimeSpan FailingTime { get; } = failingTime;
+
+      internal DateTime MarkedFailedUtc { get; } = markedFailedUtc;
+
+      ///<summary>The full name of the type of the exception the last failed try failed with.</summary>
+      internal string ExceptionType { get; } = exceptionType;
+
+      internal string ExceptionMessage { get; } = exceptionMessage;
+      internal string ExceptionStackTrace { get; } = exceptionStackTrace;
    }
 
    ///<summary>The endpoint catalog's persistence: the one shared, unprefixed table every domain database carries — each<br/>
@@ -248,6 +297,7 @@ interface ITessagingSqlLayer
       public const string ExceptionType = nameof(ExceptionType);
       public const string ExceptionStackTrace = nameof(ExceptionStackTrace);
       public const string FailingTimeMilliseconds = nameof(FailingTimeMilliseconds);
+      public const string MarkedFailedUtc = nameof(MarkedFailedUtc);
    }
 
    ///<summary>The inbox's per-sender admission high-water marks: one row per sender peer, holding the sequence number of the<br/>

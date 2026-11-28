@@ -25,6 +25,7 @@ partial class MsSqlInboxSqlLayer
                {Tessage.ExceptionStackTrace}          nvarchar(MAX)        NULL,
                {Tessage.ExceptionMessage}             nvarchar(MAX)        NULL,
                {Tessage.FailingTimeMilliseconds}      bigint               NOT NULL  DEFAULT 0,
+               {Tessage.MarkedFailedUtc}              datetime2            NULL,
 
 
                CONSTRAINT PK_{tables.InboxTessages} PRIMARY KEY CLUSTERED ( [{Tessage.GeneratedId}] ASC ),
