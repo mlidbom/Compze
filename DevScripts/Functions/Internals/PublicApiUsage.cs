@@ -453,6 +453,8 @@ sealed class Usage
    public required List<string> CompzeTestProjects { get; init; }
    ///<summary>The rest of the checkout that names it: "docs", the samples, by folder, and "DevScripts".</summary>
    public required List<string> ElsewhereInCompze { get; init; }
+   ///<summary>Whether a file that declares it holds a rationale:violation-approved: comment, such as one saying why it stays without users.</summary>
+   public required bool ApprovedExceptionInItsFile { get; init; }
    public required List<string> RepositoriesByCompiledReference { get; init; }
    public required List<string> RepositoriesBySourceOnly { get; init; }
 
@@ -535,9 +537,22 @@ sealed class UsageReport
                                   .Where(it => it.area is "docs" or "samples" or "devscripts")
                                   .Select(it => it.area switch { "docs" => "docs", "samples" => "samples/" + it.project, _ => "DevScripts" })
                                   .Distinct().Order().ToList(),
+         ApprovedExceptionInItsFile = ownFiles.Any(HoldsAnApprovedException),
          RepositoriesByCompiledReference = byCompiledReference,
          RepositoriesBySourceOnly = _consumers.Where(it => !byCompiledReference.Contains(it.Name) && it.MentionsInSource(item)).Select(it => it.Name).ToList()
       };
+   }
+
+   readonly Dictionary<string, bool> _filesHoldingAnApprovedException = new(StringComparer.OrdinalIgnoreCase);
+
+   bool HoldsAnApprovedException(string relativePath)
+   {
+      if(!_filesHoldingAnApprovedException.TryGetValue(relativePath, out var holds))
+      {
+         var path = Path.Combine(_compze.Root, relativePath);
+         _filesHoldingAnApprovedException[relativePath] = holds = File.Exists(path) && File.ReadAllText(path).Contains("rationale:violation-approved:", StringComparison.Ordinal);
+      }
+      return holds;
    }
 
    ///<summary>A type's declaring files are what its PDB names, which an interface without method bodies, or an enum, leaves empty: then its declaration says.</summary>
@@ -600,6 +615,8 @@ sealed class UsageReport
       text.AppendLine("- **Constants** are inlined by the compiler, so no build references one: their users show only as `~`.");
       text.AppendLine("- **Overloads** that differ in how many parameters or generic parameters they take are listed one by one, by the line");
       text.AppendLine("  its body starts at. Only the builds tell them apart: every other column counts the name, which all of them share.");
+      text.AppendLine("- **Approved exception in its file:** a file that declares it holds a `rationale:violation-approved:` comment. Read it");
+      text.AppendLine("  before proposing a change: Magnus may have approved keeping it without users, as he did Compze.Contracts' overloads.");
       foreach(var library in Listed().GroupBy(it => it.Item.Library).OrderBy(it => it.Key))
       {
          text.AppendLine();
@@ -609,7 +626,7 @@ sealed class UsageReport
          text.AppendLine("|---|---|---|---|---|---|");
          foreach(var usage in library.OrderBy(it => it.RepositoryCount).ThenBy(it => it.Item.TypeName + "." + it.Item.MemberName, StringComparer.Ordinal).ThenBy(it => it.Item.Line))
          {
-            var kind = usage.Item.IsType ? usage.Item.TypeKind : usage.Item.MemberKind;
+            var kind = (usage.Item.IsType ? usage.Item.TypeKind : usage.Item.MemberKind) + (usage.ApprovedExceptionInItsFile ? ", approved exception in its file" : "");
             text.AppendLine($"| `{usage.Item.DisplayName}` | {kind} | {usage.FilesInItsOwnLibrary} | {usage.CompzeTests} | {string.Join(", ", usage.ElsewhereInCompze)} | {usage.Users} |");
          }
       }
@@ -619,11 +636,11 @@ sealed class UsageReport
    public string Tsv()
    {
       var text = new StringBuilder();
-      text.AppendLine(string.Join('\t', "library", "type", "typeKind", "memberKind", "member", "compzeLibraries", "filesInItsOwnLibrary", "compzeTestProjects", "elsewhereInCompze", "repositoriesByCompiledReference", "repositoriesBySourceOnly", "listed"));
+      text.AppendLine(string.Join('\t', "library", "type", "typeKind", "memberKind", "member", "compzeLibraries", "filesInItsOwnLibrary", "compzeTestProjects", "elsewhereInCompze", "approvedExceptionInItsFile", "repositoriesByCompiledReference", "repositoriesBySourceOnly", "listed"));
       var listed = Listed().ToHashSet();
       foreach(var usage in _usages)
          text.AppendLine(string.Join('\t', usage.Item.Library, usage.Item.FullTypeName, usage.Item.TypeKind, usage.Item.MemberKind, usage.Item.MemberName, string.Join(' ', usage.CompzeLibraries),
-                                     usage.FilesInItsOwnLibrary, string.Join(' ', usage.CompzeTestProjects), string.Join(' ', usage.ElsewhereInCompze),
+                                     usage.FilesInItsOwnLibrary, string.Join(' ', usage.CompzeTestProjects), string.Join(' ', usage.ElsewhereInCompze), usage.ApprovedExceptionInItsFile,
                                      string.Join(' ', usage.RepositoriesByCompiledReference), string.Join(' ', usage.RepositoriesBySourceOnly), listed.Contains(usage)));
       return text.ToString();
    }
