@@ -235,7 +235,7 @@ partial class SqliteInboxSqlLayer(ISqliteConnectionPool connectionFactory, Sqlit
               .ExecuteNonQueryAsync().caf()).caf();
    }
 
-   public async Task<int> RecordFailedTryAsync(TessageId tessageId, string exceptionStackTrace, string exceptionTessage, string exceptionType, TimeSpan failingTime)
+   public async Task<int> RecordFailedTryAsync(TessageId tessageId, string exceptionStackTrace, string exceptionMessage, string exceptionType, TimeSpan failingTime)
    {
       return await _connectionFactory.UseCommandAsync(
          async command => await command
@@ -246,7 +246,7 @@ partial class SqliteInboxSqlLayer(ISqliteConnectionPool connectionFactory, Sqlit
                             SET {TessageTable.ExceptionCount} = {TessageTable.ExceptionCount} + 1,
                                 {TessageTable.ExceptionType} = @{TessageTable.ExceptionType},
                                 {TessageTable.ExceptionStackTrace} = @{TessageTable.ExceptionStackTrace},
-                                {TessageTable.ExceptionTessage} = @{TessageTable.ExceptionTessage},
+                                {TessageTable.ExceptionMessage} = @{TessageTable.ExceptionMessage},
                                 {TessageTable.FailingTimeMilliseconds} = @{TessageTable.FailingTimeMilliseconds}
 
                         WHERE {TessageTable.TessageId} = @{TessageTable.TessageId}
@@ -254,7 +254,7 @@ partial class SqliteInboxSqlLayer(ISqliteConnectionPool connectionFactory, Sqlit
                         """)
                    .AddMediumTextParameter(TessageTable.TessageId, tessageId.ToString())
                    .AddMediumTextParameter(TessageTable.ExceptionStackTrace, exceptionStackTrace)
-                   .AddMediumTextParameter(TessageTable.ExceptionTessage, exceptionTessage)
+                   .AddMediumTextParameter(TessageTable.ExceptionMessage, exceptionMessage)
                    .AddMediumTextParameter(TessageTable.ExceptionType, exceptionType)
                    .AddParameter(TessageTable.FailingTimeMilliseconds, (long)failingTime.TotalMilliseconds)
                    .ExecuteNonQueryAsync().caf()).caf();

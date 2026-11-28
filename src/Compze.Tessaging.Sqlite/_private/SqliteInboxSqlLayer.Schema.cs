@@ -21,7 +21,7 @@ partial class SqliteInboxSqlLayer
            {Tessage.ExceptionCount}               INTEGER                           NOT NULL DEFAULT 0,
            {Tessage.ExceptionType}                TEXT                              NULL,
            {Tessage.ExceptionStackTrace}          TEXT                              NULL,
-           {Tessage.ExceptionTessage}             TEXT                              NULL,
+           {Tessage.ExceptionMessage}             TEXT                              NULL,
            {Tessage.FailingTimeMilliseconds}      INTEGER                           NOT NULL DEFAULT 0,
 
            --One position in a pair's delivery stream is one admitted tessage: the loud backstop for the admission gate.

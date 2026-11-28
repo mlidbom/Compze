@@ -110,7 +110,7 @@ interface ITessagingSqlLayer
       /// <paramref name="failingTime"/>, how long its handling has now been failing, which the recovery scan hands back after a<br/>
       /// restart (<see cref="UnHandledTessage.FailingTime"/>). Runs in no transaction: the handling transaction it records<br/>
       /// the failure of has rolled back.</summary>
-      Task<int> RecordFailedTryAsync(TessageId tessageId, string exceptionStackTrace, string exceptionTessage, string exceptionType, TimeSpan failingTime);
+      Task<int> RecordFailedTryAsync(TessageId tessageId, string exceptionStackTrace, string exceptionMessage, string exceptionType, TimeSpan failingTime);
 
       Task<int> MarkAsFailedAsync(TessageId tessageId);
       Task InitAsync();
@@ -244,7 +244,7 @@ interface ITessagingSqlLayer
       public const string Body = nameof(Body);
       public const string Status = nameof(Status);
       public const string ExceptionCount = nameof(ExceptionCount);
-      public const string ExceptionTessage = nameof(ExceptionTessage);
+      public const string ExceptionMessage = nameof(ExceptionMessage);
       public const string ExceptionType = nameof(ExceptionType);
       public const string ExceptionStackTrace = nameof(ExceptionStackTrace);
       public const string FailingTimeMilliseconds = nameof(FailingTimeMilliseconds);

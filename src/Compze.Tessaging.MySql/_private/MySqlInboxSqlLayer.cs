@@ -237,7 +237,7 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
               .ExecuteNonQueryAsync().caf()).caf();
    }
 
-   public async Task<int> RecordFailedTryAsync(TessageId tessageId, string exceptionStackTrace, string exceptionTessage, string exceptionType, TimeSpan failingTime)
+   public async Task<int> RecordFailedTryAsync(TessageId tessageId, string exceptionStackTrace, string exceptionMessage, string exceptionType, TimeSpan failingTime)
    {
       return await _connectionFactory.UseCommandAsync(
          async command => await command
@@ -248,7 +248,7 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
                             SET {TessageTable.ExceptionCount} = {TessageTable.ExceptionCount} + 1,
                                 {TessageTable.ExceptionType} = @{TessageTable.ExceptionType},
                                 {TessageTable.ExceptionStackTrace} = @{TessageTable.ExceptionStackTrace},
-                                {TessageTable.ExceptionTessage} = @{TessageTable.ExceptionTessage},
+                                {TessageTable.ExceptionMessage} = @{TessageTable.ExceptionMessage},
                                 {TessageTable.FailingTimeMilliseconds} = @{TessageTable.FailingTimeMilliseconds}
                                 
                         WHERE {TessageTable.TessageId} = @{TessageTable.TessageId}
@@ -256,7 +256,7 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
                         """)
                    .AddParameter(TessageTable.TessageId, tessageId.Value)
                    .AddMediumTextParameter(TessageTable.ExceptionStackTrace, exceptionStackTrace)
-                   .AddMediumTextParameter(TessageTable.ExceptionTessage, exceptionTessage)
+                   .AddMediumTextParameter(TessageTable.ExceptionMessage, exceptionMessage)
                    .AddVarcharParameter(TessageTable.ExceptionType, 500, exceptionType)
                    .AddParameter(TessageTable.FailingTimeMilliseconds, (long)failingTime.TotalMilliseconds)
                    .ExecuteNonQueryAsync().caf()).caf();
