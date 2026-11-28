@@ -249,6 +249,11 @@ The observation contract — the fine print a subscriber accepts by dropping to 
   with observation work in flight — and an endpoint's disposal drains them (after listening stops, while the
   container still serves the observers their scopes).
 
+Administration tevents (`IAdministrationTevent`) are outside this ladder: Compze publishes them about an endpoint
+itself, they may tell of a unit of work that rolled back, a full queue drops them and says so, and they are observed
+only through `ObserveAdministrationTevents`, never through `ObserveTevents`. See
+[the administration bus's design](WIP/tessaging-administration-bus.md), section 3.
+
 ### Wiring rules — loud failure, one direction
 
 - A subscription demanding *more* than the endpoint can deliver fails at setup: a subscription to an

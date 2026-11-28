@@ -28,7 +28,17 @@ partial class Inbox
       /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.RecordFailedTryAsync"/>.</summary>
       Task RecordFailedTryAsync(TransportTessage.InComing tessage, Exception exception, TimeSpan failingTime);
 
-      Task MarkAsFailedAsync(TransportTessage.InComing tessage);
+      ///<summary>Marks the tessage failed, recording when, and answers that time as recorded — see<br/>
+      /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.MarkAsFailedAsync"/>.</summary>
+      Task<DateTime> MarkAsFailedAsync(TransportTessage.InComing tessage);
+
+      ///<summary>A page of the tessages marked failed, those after <paramref name="afterGeneratedId"/> — see<br/>
+      /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.GetFailedTessagesAsync"/>.</summary>
+      Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(long afterGeneratedId, int pageSize);
+
+      ///<summary>Makes a tessage marked failed unhandled again, for a retry, answering it only to the call that changed it — see<br/>
+      /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.TryMarkForRetryAsync"/>.</summary>
+      Task<ITessagingSqlLayer.UnHandledTessage?> TryMarkForRetryAsync(TessageId tessageId);
 
       ///<summary>Creates the inbox's tables if they don't exist yet, and opens the endpoint's stream to itself — see<br/>
       /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.OpenTheStreamToItselfAsync"/>.</summary>
