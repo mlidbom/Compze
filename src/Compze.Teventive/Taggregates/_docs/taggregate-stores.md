@@ -7,15 +7,15 @@ completed together, so that everything it changes commits, or rolls back, as one
 
 Compze has two taggregate stores:
 
-- **The tevent store** keeps every tevent a taggregate has published, the taggregate's *history*, in a SQL database. It
+- **[The tevent store](the-tevent-store.md)** keeps every tevent a taggregate has published, the taggregate's *history*, in a SQL database. It
   builds the taggregate by applying its history again.
-- **The memory image state store** holds every taggregate in memory for the life of the container: a *memory image*. It
+- **[The memory image state store](the-memory-image-state-store.md)** holds every taggregate in memory for the life of the container: a *memory image*. It
   keeps a *snapshot* of each taggregate's state in its *storage*, JSON files or a database's tables, or in no storage at
   all, and restores every taggregate from its snapshot when it loads.
 
 Code reads and changes taggregates the same way whichever store keeps them: through `ITaggregateStoreReader` and
 `ITaggregateStoreUpdater`, of Compze.Teventive. This page makes the `User` of [Taggregates](taggregates.md) a taggregate
-that either store can keep, composes each store, and then uses them.
+that either store can keep, and uses it; each store's own page composes it.
 
 ## Choosing a store
 
@@ -32,7 +32,7 @@ that either store can keep, composes each store, and then uses them.
   its snapshot.
 - **A database's tables** suit a unit of work that also writes other data to the database, such as an exactly-once
   [endpoint](~/Compze/Tessaging/_docs/endpoints.md)'s inbox and outbox: the rows commit in the same database transaction. A unit of work that writes the JSON
-  files can't also hold a database connection, as [below](#composing-the-memory-image-state-store) says.
+  files can't also hold a database connection, as [its page](the-memory-image-state-store.md#its-limits) says.
 - **A container can hold both stores,** each keeping taggregate classes of its own.
 
 ## A taggregate both stores can keep
@@ -49,106 +49,10 @@ The user itself adds a factory of empty users, and its snapshot:
 
 [!code-csharp[](taggregate-stores.cs#user)]
 
-What the tevent store asks:
+What each store asks of a taggregate's class is on its own page: [the tevent store](the-tevent-store.md) and [the memory image state store](the-memory-image-state-store.md).
 
-- **Tevents with an identity of their own.** It keeps each tevent by its `Id`, which `ITaggregateTeventWithIdentity`
-  declares, and which `TaggregateTeventWithIdentity` gives each tevent as it is created. A class whose tevents don't have
-  one can't be declared for the tevent store: it doesn't compile.
-- **A parameterless constructor, public or not.** It builds each instance through it, and then applies the history.
-- **Mapped types,** as the next section shows.
-
-What the memory image state store asks:
-
-- **`ISnapshotable<User, UserSnapshot>`.** `TakeSnapshot` gives the user's whole state, as a `UserSnapshot`, a type of the
-  user's own choosing. `RestoreFrom` gives that state to a new, empty instance, its id first, through the protected
-  `RestoreIdentity`. Restoring applies no tevents.
-- **The whole state in the snapshot.** The store copies a taggregate through its snapshot each time a unit of work gets
-  it for update, so what the snapshot misses is lost at the next change.
-- **A function that builds an empty instance,** declared where the store is composed: `User.Empty`.
-- **A snapshot that JSON can hold,** when the store keeps it in files or tables. It is serialized with
-  `System.Text.Json`, with options of the consumer's own.
-
-## Composing the tevent store
-
-[!code-csharp[](taggregate-stores.cs#composing-the-tevent-store)]
-
-- **The domain database** holds the histories: here a SQLite database named `Users`, beside the tevent store's SQL layer
-  for SQLite, `SqliteTeventStoreSqlLayer()`. Compze.Teventive.TeventStore.MicrosoftSql, .PostgreSql and .MySql have the
-  layers for the other databases. [Endpoints](~/Compze/Tessaging/_docs/endpoints.md#the-environment) says more of the
-  domain database.
-- **The type-id interner** stores each type identity once, and the rows refer to it by a number. On SQLite it has a
-  database of its own: `SqliteTypeIdInterner(new SqliteDomainDatabase("Users"))` names it `Users.TypeIdInterner`.
-- **Databases are reached by name,** through the connection strings that the container's
-  `IConfigurationParameterProvider` gives. `SqliteFilesIn` gives each name a file of its own in a data directory:
-
-[!code-csharp[](taggregate-stores.cs#sqlite-files)]
-
-- **`NewtonsoftTeventStoreSerializer()`** serializes the tevents the store writes.
-- **Its types are mapped.** The store keeps each tevent's type by an identity that survives renaming and moving the type,
-  as [Endpoints](~/Compze/Tessaging/_docs/endpoints.md#type-identities) explains for tessages.
-  `RequireMappedTypesFromAssemblyContaining<User>()` declares that the types of the user's assembly are mapped, and the
-  assembly maps them, in the class it declares with `[assembly: AssemblyTypeMapper(typeof(UserTypeMappings))]`:
-
-[!code-csharp[](taggregate-stores.cs#type-mappings)]
-
-  The mapped types are the taggregate's class, every interface and class of its tevent hierarchy, and the class of its
-  wrapper tevent, as an open generic type. A store that keeps a class with a type unmapped fails at its first use,
-  naming the type.
-- **`TeventStore` declares the classes the store keeps:** `store => store.Taggregate<User>()`.
-- **The LocalTessagingEngine** delivers the users' tevents to the handlers `UserHandlers.Declare` declares: see
-  [Where the tevents go](#where-the-tevents-go).
-
-A user's `Version`, in the tevent store, counts the tevents of its history.
-
-## Composing the memory image state store
-
-Kept in JSON files:
-
-[!code-csharp[](taggregate-stores.cs#composing-the-memory-image-state-store)]
-
-- **`Taggregate(User.Empty)`** declares a class the store keeps, by the function that builds empty instances of it.
-- **`StoredInJsonFiles`** keeps a file for each taggregate, in a folder of its class's own, which
-  `files => files.FolderOf<User>("users")` declares: a user's file is
-  `users/<the first two hex digits of its id>/<its id>.json`. It holds the snapshot as the options write it:
-
-  ```json
-  {
-    "Id": "153b0d41-7581-467f-9914-4f502bc6acee",
-    "Email": "ada@example.com"
-  }
-  ```
-
-  A unit of work's files are written all or none. The store keeps its own files, its lock and its journals, in
-  `.state-store` under the folder. Where version control keeps the store's files, it ignores `.state-store`.
-- **`LoadFromStorage()`** loads every taggregate. Called at the application's start, it chooses when the store loads,
-  and on which thread: otherwise the store loads at its first use, on that use's thread.
-
-Kept in the domain database's tables instead, a row for each taggregate holds its class, by the name declared for it,
-and its snapshot:
-
-[!code-csharp[](taggregate-stores.cs#stored-in-tables)]
-
-`SqliteMemoryImageStateStoreSqlLayer()` is the store's SQL for SQLite. Compze.Teventive.MemoryImageStateStore.MicrosoftSql,
-.PostgreSql and .MySql have the others. The rows are written in the unit of work's database transaction, so they commit
-with whatever else the unit of work writes to the database. Declared with no storage, with only `Taggregate(...)`, the
-store keeps its taggregates in memory only.
-
-The limits it has:
-
-- **One memory image at a time.** Its first load takes the storage's lock, and holds it until the container is disposed.
-  A second memory image's first load throws a `TimeoutException` that names the holder.
-  `WaitingForAnotherMemoryImageToReleaseTheStorage(...)` has it wait for the holder instead, for a hand-over between
-  processes.
-- **Files and a database don't commit as one.** A unit of work that writes the store's files and holds a database
-  connection, such as the tevent store's, is refused, and rolls back: a crash between the two commits would lose the
-  files' change. Where that loss is acceptable, `files.AcceptingNonAtomicCommitsWithADatabase()` declares it.
-- **A commit that fails after its journal is written stops the process,** with `Environment.FailFast`, and the next start
-  finishes the commit from the journal. The files are written, not flushed to the disk: a commit outlives the process,
-  not the machine losing its power.
-- **A user's `Version` counts its changes since the store loaded it.** Each load restores it at version 1.
-
-Compze.Teventive.MemoryImageStateStore.MemoryPack adds a cache that a store kept in files starts from, so that a start
-reads only the files changed since: `files => files.StartingFromAMemoryPackCache().FolderOf<User>("users")`.
+## Composing a store
+Each store's page composes it into a container: [the tevent store](the-tevent-store.md) and [the memory image state store](the-memory-image-state-store.md). The rest of this page works the same with either.
 
 ## Units of work
 
