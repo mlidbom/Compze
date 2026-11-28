@@ -650,6 +650,51 @@ alone. Specified through the public API only.
 
 Increment 1 is being built, on Magnus's word on topic 3, 2026-11-28. The others are built when a consumer needs them.
 
+### Building increment 1, step by step
+
+Each step is a commit of its own that builds with no warnings and passes the suite on Sqlite and SqliteMemory; the
+suites on MsSql, PgSql and MySql run against threadripper's servers, which compze-agent-rep is asked about first.
+`IAdministeredEndpoint` and `DiscoveredEndpoints` wait for increment 3: nothing in increment 1 would use them.
+
+1. **The inbox's administration storage, internal.** On `ITessagingSqlLayer.IInboxSqlLayer` (`_internal/SqlLayer/_ITessagingSqlLayer.cs`)
+   and its four implementations (`Compze.Tessaging.{Sqlite,MicrosoftSql,PostgreSql,MySql}/_private/*InboxSqlLayer.cs`,
+   schemas in `*InboxSqlLayer.Schema.cs`, column names in `InboxTessageDatabaseSchemaStrings`): a `MarkedFailedUtc`
+   column that `MarkAsFailedAsync` sets; a page of the rows marked failed after a `GeneratedId`, in `GeneratedId` order
+   for keyset paging, with their sender, type, body, count, failing time, mark time and last exception; a conditional
+   update from `Failed` to `UnHandled` with the failing time back to zero, true only for the update that changed the row.
+   Through `Inbox.ITessageStorage` and `InboxTessageStorage`. A changelog line in each SQL layer package, as for
+   `FailingTimeMilliseconds`.
+2. **The administration API on `ThisEndpoint`.** Public, in `Compze.Tessaging.Administration`: `ITessagingAdministration`,
+   `EndpointAdministration` (its start a `NewableResultLink`, as `AccountsApi.Start` in the typermedia docs),
+   `FailedTessagesPage`, `FailedTessage`, `HandlingFailure`. Internal, under `_private`: the link to a page (a
+   `Remotable.NonTransactional.Tueries.Tuery<FailedTessagesPage>` carrying the cursor), the retry form (an
+   `AtMostOnceTypermediaTommand`), the marker `IAdministrationTessage`, the navigator of `ThisEndpoint` (an
+   `IRemoteTypermediaNavigator` that answers each administration tessage in process and refuses any other, and refuses
+   inside a transaction), and the inbox's administration acts. The inbox's line (`Inbox.HandlerExecutionEngine.Coordinator`'s
+   `NonThreadsafeImplementation`) keeps the ids of the tessages it holds, waiting or executing, so a retry is refused while
+   it holds the tessage; a retry that changed the row enqueues it (`HandlerExecutionEngine.Enqueue`) with a failing time
+   of zero. Acts on the inbox are refused before its recovery scan and after its stop. A best-effort endpoint answers an
+   empty page. Registered in every endpoint's container.
+3. **Administration tevents, in the endpoint's own process.** Public: `IAdministrationTevent`, `ITessageTryFailed` and
+   `ITessageMarkedFailed`, each with its typed form, `IAdministrationTeventsMayHaveBeenMissed`,
+   `IAdministrationTeventObservationRegistrar`, and `ObserveAdministrationTevents` on `EndpointDeclaration` (beside
+   `ObserveTevents`, wired the same way) and on `EndpointBuilder`. Internal: the dispatcher, a bounded channel written with
+   `TryWrite`, each observer behind a bounded channel of its own, each call in a fresh scope, failures to
+   `IBackgroundExceptionReporter`; the typed form built with the failed tessage's runtime type. Published from
+   `HandlerExecutionTask` (`Inbox.HandlerExecutionEngine.Coordinator.QueuedTessage.cs`): `ITessageTryFailed` once
+   `TryRecordFailedTryAsync` has recorded the try, `ITessageMarkedFailed` after `_coordinator.Failed`.
+4. **Telling again at each start.** After the inbox's recovery scan (`Inbox.StartAsync`), on a task of its own, the
+   rows marked failed are paged through and `ITessageMarkedFailed` published for each with `WriteAsync`.
+5. **The documents.** A public page on administration in `src/Compze.Tessaging/_docs`, with its table of contents entry;
+   Compze.Tessaging's changelog; the current-state documents listed above; the failed-tessage todo pointed here.
+
+Specifications, through the public API only, on the pattern of
+`test/Compze.Tessaging.Specifications/ExactlyOnce/ExactlyOnceSenderAndReceiverSpecification.cs`: a tommand marked
+failed is listed with what it failed with; retried, it is handled once, however often the retry is posted; a tessage
+still being tried is not listed and can't be retried; a best-effort endpoint lists none; navigating inside a
+transaction fails; an observer hears each failed try and the mark, typed and untyped; the mark is told again after a
+restart; an observer that throws is reported and goes on hearing.
+
 ## Decisions for Magnus
 
 1. **Where an endpoint's administration is served.** Settled: by every endpoint itself (Magnus, 2026-11-28), on an
