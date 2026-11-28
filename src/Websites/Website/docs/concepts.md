@@ -89,6 +89,7 @@ See [Shared tentities](~/Compze/Teventive/Taggregates/_docs/shared-tentities.md)
 ### Taggregate store
 Where taggregates are kept. A *tevent store* keeps every tevent a taggregate has published, and rebuilds the taggregate
 by applying them again. A *memory image state store* keeps the taggregates' state.
+See [Taggregate stores](~/Compze/Teventive/Taggregates/_docs/taggregate-stores.md).
 
 ## Compze's libraries
 
