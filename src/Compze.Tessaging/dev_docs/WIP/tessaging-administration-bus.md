@@ -19,6 +19,9 @@ them, for him to overrule.
   - **The administration transport starts as the named pipes,** since no bus has security yet, and must work across the
     network in real applications.
   - **First up, last down:** agreed.
+- **Decision 2 is settled the same day, on his comments on topic 3:** the administration API is a typermedia API on the
+  administration bus, with the types a consumer holds public and the great majority internal, addressed with
+  `navigator.At(endpointId)`, which the application's bus needs anyway.
 
 Magnus, on topic 7, 2026-11-27:
 
@@ -81,13 +84,13 @@ own process.
 
 | Need | Record | Served by |
 |---|---|---|
-| See failed tessages, retry them once the problem is fixed | [failed-tessage administration](../TODO/failed-tessage-administration.md) | Increments 1, 2 |
-| Hear that a tessage was marked failed: alerting, and a flow that must end | the same; topic 7 | Increments 1, 3 |
-| Hear of each failed try, not only from a console warning | Magnus, on tooling-with-magnus's topic 325, forwarded 2026-11-28; recommended by tessaging-and-taggregates and tooling-owner | Increments 1, 3 |
-| Resolve orphaned tessages per kind; an archive; decommission that refuses while anything is owed | [peer administration](peer-administration.md) | Increment 5 |
-| Drop a retired endpoint's storage, refused while its process lock is held | `ITessagingSqlLayer.IEndpointCatalogSqlLayer`; [storage](../storage.md) | Increment 6 |
-| Distributed quiescence, readiness's sibling | [the style-substrate evaluation, question 6](../DONE/style-substrate-and-hosting-evaluation.md) | Increment 4 |
-| Authorization by tessage type, above the transport seam | [TCP transport and discovery](../TODO/tcp-transport-and-discovery-across-machines.md), "A pipeline belongs above the seam" | Increments 2, 7 |
+| See failed tessages, retry them once the problem is fixed | [failed-tessage administration](../TODO/failed-tessage-administration.md) | Increments 1, 3 |
+| Hear that a tessage was marked failed: alerting, and a flow that must end | the same; topic 7 | Increments 1, 4 |
+| Hear of each failed try, not only from a console warning | Magnus, on tooling-with-magnus's topic 325, forwarded 2026-11-28; recommended by tessaging-and-taggregates and tooling-owner | Increments 1, 4 |
+| Resolve orphaned tessages per kind; an archive; decommission that refuses while anything is owed | [peer administration](peer-administration.md) | Increment 6 |
+| Drop a retired endpoint's storage, refused while its process lock is held | `ITessagingSqlLayer.IEndpointCatalogSqlLayer`; [storage](../storage.md) | Increment 7 |
+| Distributed quiescence, readiness's sibling | [the style-substrate evaluation, question 6](../DONE/style-substrate-and-hosting-evaluation.md) | Increment 5 |
+| Authorization by tessage type, above the transport seam | [TCP transport and discovery](../TODO/tcp-transport-and-discovery-across-machines.md), "A pipeline belongs above the seam" | Increments 3, 8 |
 
 ### The big picture: what running Tessaging in production asks of it
 
@@ -141,7 +144,7 @@ Compze's warnings into the hub's log, but an application should hear of a failed
 ## 1. Every endpoint on the administration bus
 
 - **The administration transport:** a transport server of the endpoint's own for the administration bus, on a port or pipe
-  of its own, and the connections its administration router makes. Increment 2 builds it.
+  of its own, and the connections its administration router makes. Increment 3 builds it.
 - **The same endpoint:** the administration transport answers for the endpoint's `EndpointId` and name. Nothing is
   declared twice, and the administration side has no identity, container or lifecycle of its own beyond the endpoint's.
 - **Its own registry,** derived from the application's: the endpoints that find each other through a registry find each
@@ -160,7 +163,11 @@ Compze's warnings into the hub's log, but an application should hear of a failed
   the inbox before its recovery scan, or after its stop, are refused, as the deferred-handling design refuses a send to the
   endpoint itself.
 
-## 2. The administration API: seeing and acting
+## 2. The administration API: a typermedia API on the administration bus
+
+Seeing and acting are a typermedia API like any other: resources whose links are tueries and whose forms are tommands,
+navigated one step at a time or with a `NavigationSpecification` (Magnus, on topic 3, 2026-11-28: "Surely we can decide
+which of the types we make public and must version control as public, and keep the great majority internal?").
 
 ### Public API (sketch)
 
@@ -168,49 +175,94 @@ Compze's warnings into the hub's log, but an application should hear of a failed
 namespace Compze.Tessaging.Administration;
 
 //review-naming:administration:
-///The administration of this endpoint and of the endpoints it finds on the administration bus. In every endpoint's
-///container, as a singleton.
+///The administration bus as this endpoint sees it. In every endpoint's container, as a singleton.
 public interface ITessagingAdministration
 {
-   ///This endpoint's own administration, in its own process: no transport, no authorization.
-   IEndpointAdministration ThisEndpoint { get; }
+   ///Navigates this endpoint's own administration API, in its own process: no transport, no authorization.
+   IRemoteTypermediaNavigator ThisEndpoint { get; }
 
-   ///Every endpoint this endpoint finds on the administration bus, besides itself.
-   IReadOnlyCollection<IEndpointAdministration> DiscoveredEndpoints { get; }
+   ///The endpoints this endpoint finds on the administration bus, besides itself.
+   IReadOnlyCollection<IAdministeredEndpoint> DiscoveredEndpoints { get; }
 }
 
-///One endpoint's administration, the same interface whether it is this endpoint or another.
-public interface IEndpointAdministration
+//review-naming:administration:
+///An endpoint on the administration bus.
+public interface IAdministeredEndpoint
 {
    EndpointId Id { get; }
    string Name { get; }
 
-   ///The tessages the endpoint's inbox has marked failed, in pages. No order is promised. A best-effort endpoint has none.
-   IAsyncEnumerable<IFailedTessage> FailedTessagesAsync(CancellationToken cancellationToken = default);
+   ///Navigates this endpoint's administration API on the administration bus. Every tuery and tommand goes to this
+   ///endpoint, since every endpoint serves the same ones.
+   IRemoteTypermediaNavigator Navigator { get; }
+}
+
+//review-naming:administration:
+///Where an endpoint's administration API starts, with a link to each part of it the endpoint's tier serves.
+public sealed class EndpointAdministration
+{
+   public static IRemotableTuery<EndpointAdministration> Start { get; }
+
+   public EndpointId Id { get; }
+   public string Name { get; }
+
+   ///The first page of the tessages the endpoint's inbox has marked failed. Null on a best-effort endpoint, which has no
+   ///inbox.
+   public IRemotableTuery<FailedTessagesPage>? FailedTessages { get; }
+}
+
+///A page of the tessages an endpoint's inbox has marked failed. No order is promised.
+public sealed class FailedTessagesPage
+{
+   public IReadOnlyCollection<FailedTessage> FailedTessages { get; }
+
+   ///The next page, or null on the last.
+   public IRemotableTuery<FailedTessagesPage>? Next { get; }
 }
 
 ///A tessage the endpoint's inbox marked failed: its retry policy gave up on it, and it waits for an administrator.
-public interface IFailedTessage
+public sealed class FailedTessage
 {
-   TessageId Id { get; }
+   public TessageId Id { get; }
    ///The endpoint itself, for what it sent itself.
-   EndpointId Sender { get; }
+   public EndpointId Sender { get; }
    ///Text: the administering side need not map the application's types.
-   string TessageTypeName { get; }
+   public string TessageTypeName { get; }
    ///As the endpoint's serializer wrote it.
-   string Body { get; }
-   int FailedTries { get; }
-   TimeSpan FailingTime { get; }
+   public string Body { get; }
+   public int FailedTries { get; }
+   public TimeSpan FailingTime { get; }
    ///New: recorded by the mark, for display only.
-   DateTime MarkedFailedUtc { get; }
+   public DateTime MarkedFailedUtc { get; }
    ///The last try's exception: its type, message and stack trace, as text.
-   HandlingFailure LastFailure { get; }
+   public HandlingFailure LastFailure { get; }
 
-   ///Retries the tessage: it is handled again, out of its pair's order. Succeeds when the tessage is no longer marked
-   ///failed, by this retry or an earlier one.
-   Task RetryAsync(CancellationToken cancellationToken = default);
+   ///The form that retries the tessage: it is handled again, out of its pair's order. Posting it again, or after another
+   ///retry, does nothing more.
+   public IAtMostOnceTypermediaTommand Retry { get; }
 }
 ```
+
+Retrying from the hub's own tooling, say:
+
+```csharp
+var failed = await NavigationSpecification.Get(EndpointAdministration.Start)
+                                          .Get(start => start.FailedTessages!)
+                                          .NavigateOn(administration.ThisEndpoint);
+foreach(var tessage in failed.FailedTessages.Where(it => it.TessageTypeName.Contains("WorktreeRemovalStep")))
+   await administration.ThisEndpoint.PostAsync(tessage.Retry);
+```
+
+- **What is public, and versioned as public:** the entry interfaces, the start, and the resources, the types a consumer
+  holds. **What stays internal:** the tuery and tommand classes behind every link and form, which a consumer only ever gets
+  from a resource, typed as `IRemotableTuery<TResult>` or `IAtMostOnceTypermediaTommand`; their handlers; the wire format;
+  the transport, the registry and the dispatcher. So a link's shape can change between releases while the resources stay.
+- **The tessages are typermedia's own kinds,** remotable tueries and at-most-once typermedia tommands, so everything
+  typermedia has works on them unchanged: resources, links, forms, `NavigationSpecification`. An internal marker,
+  `IAdministrationTessage`, which the internal classes implement, keeps them on the administration bus: the application's
+  navigator refuses one at once, and no application advertisement ever lists one.
+- **Each navigator is addressed to one endpoint,** with `IRemoteTypermediaNavigator.At(EndpointId)` (below), and is still an
+  `IRemoteTypermediaNavigator`, so a specification navigates on it as on any other.
 
 The names marked `review-naming:` are chosen, not decisions. `TessageTypeName` is text on purpose, and meets the existing
 todo on `PersistedPeer.HandledTessageTypes` that type ids travel as plain strings.
@@ -219,29 +271,32 @@ todo on `PersistedPeer.HandledTessageTypes` that type ids travel as plain string
 
 ### Mechanism: this endpoint, in its own process
 
-`ThisEndpoint` calls the inbox directly: no tessage, no transport. Its reads are queries on the inbox's table, outside any
-transaction. `RetryAsync` asserts that there is no ambient transaction, as `IRemoteTypermediaNavigator` does, since the
-same call on another endpoint can't take part in the caller's transaction.
+`ThisEndpoint` runs the administration handlers in the endpoint's own process: no transport, no serialization, as the
+roster serves what an endpoint sends itself. The handlers read the inbox's table outside any transaction, and the retry
+runs in a transaction of its own. Navigating within a transaction fails at once, as for any navigator, since the same
+navigation on another endpoint can't take part in the caller's transaction.
 
 ### Mechanism: another endpoint, on the administration bus
 
-- **Compze's own administration tueries and tommands,** internal types under an `_private` namespace, handled by the
-  endpoint's administration side, in the fixed wire format discovery already uses (`EndpointInformationQuerySerializer`),
-  renamed for what it then is: the administration bus's format. So an administration UI administers endpoints whatever
-  serializer each declares.
-- **Addressed by `EndpointId`.** Every endpoint serves the same administration tueries and tommands, so routing by type
-  can't pick one. The administration router sends each call to the endpoint it is addressed to, at the address it has for
-  that id now, so a handle such as an `IFailedTessage` keeps working across the endpoint's restart, which moves its
-  generated address. An endpoint not reachable now fails the call at once, without the handler-availability patience: an
-  administrator wants to see that it is down. This is the first use of [addressing one endpoint among
-  several](../TODO/addressing-one-endpoint-among-several.md), in its simplest form, on a bus where it is the only form.
+- **The administration bus's own format:** the wire format discovery already uses (`EndpointInformationQuerySerializer`),
+  renamed for what it then is. So an administration UI administers endpoints whatever serializer each declares.
+- **Addressed by `EndpointId`, a capability both buses need.** Every endpoint serves the same administration tueries and
+  tommands, so routing by type can't pick one. The application's bus has met the same need, several endpoints serving one
+  role such as one per running IDE for the Claude tooling's Cloyd, and Magnus expects it to be necessary anyway (topic 3,
+  2026-11-28). So it is built once, as the first option of [addressing one endpoint among
+  several](../TODO/addressing-one-endpoint-among-several.md) has it: `navigator.At(endpointId)`, a navigator whose every
+  navigation goes to that endpoint. On the application's bus, a navigation that names no endpoint keeps the
+  exactly-one-route rule; on the administration bus, every navigation names one.
+- **To the address the router has for that id now,** so a link or form taken from a resource keeps working across the
+  endpoint's restart, which moves its generated address. On the administration bus, an endpoint not reachable now fails the
+  navigation at once, without the handler-availability patience: an administrator wants to see that it is down.
 - **Run once.** The administration executor is its own, so the retries of `TypermediaHandlerExecutor`, which runs a handler
   that threw up to five times, don't apply.
 
 ### What each tier serves
 
-The administration API follows the tier ladder: a best-effort endpoint serves its identity, its process-lifetime peers and
-its best-effort queues; an exactly-once endpoint adds its inbox, its outbox and its durable peer memory. Increment 1 serves
+The start's links follow the tier ladder: a best-effort endpoint links its identity, its process-lifetime peers and its
+best-effort queues; an exactly-once endpoint adds its inbox, its outbox and its durable peer memory. Increment 1 serves
 only the failed tessages.
 
 ## 3. Administration tevents: hearing
@@ -401,7 +456,7 @@ counterpart.
 - **Today no transport authenticates its callers.** The named pipes admit only the current user
   (`PipeOptions.CurrentUserOnly`); the ASP.NET Core transport listens on `127.0.0.1`, open to every user of the machine.
 - **What the administration bus adds to the exposure:** bodies of failed tessages, which may hold personal data, and acts.
-- **Increment 2's default, a start:** the administration transport is the named pipes, whatever transport the
+- **Increment 3's default, a start:** the administration transport is the named pipes, whatever transport the
   application's bus uses, since they vouch for their caller (Magnus, 2026-11-28: "We can start there since we have no
   security in the other buses yet, but this will absolutely need to work across the network in real life applications"). They are in Compze.Tessaging itself, so the default needs no package. An
   endpoint declares another, in a lab on an isolated network say, the way it declares its application transport with
@@ -418,7 +473,7 @@ public EndpointBuilder AdministrationTransportProtocol(Action<IComponentRegistra
   authenticates its callers across machines as the application's bus, from [TCP transport and discovery across
   machines](../TODO/tcp-transport-and-discovery-across-machines.md). With addresses of its own, it can then listen on
   another network interface than the application's, as Akka Management does "in most cases".
-- **Later, increment 7,** when a transport authenticates its callers: authorization by act, such as reading bodies apart
+- **Later, increment 8,** when a transport authenticates its callers: authorization by act, such as reading bodies apart
   from retrying, on the general pipeline above the seam.
 
 ## 6. Administration at rest
@@ -439,15 +494,15 @@ its peers. The endpoint's process lock already makes "one process per endpoint" 
 
 | Act | Tier | Who performs it | Increment |
 |---|---|---|---|
-| Read failed tessages | Exactly-once | The running endpoint | 1 (in-process), 2 (bus) |
-| Retry a failed tessage | Exactly-once | The running endpoint | 1, 2 |
-| Observe failed tries and tessages marked failed | Exactly-once | The endpoint's own process; observers on the bus | 1, 3 |
-| Read work counts; await the suite's quiescence | Both | Each running endpoint; the administering endpoint aggregates | 4 |
-| Archive a failed tessage | Exactly-once | The running endpoint | 5 |
-| Resolve a stranded or undelivered tessage: archive it, or send it again | Exactly-once | The sending endpoint | 5 |
-| Forget a peer, refused while anything is owed to it | Both | The remembering endpoint | 5 |
-| Retry or archive a stopped endpoint's failed tessages | Exactly-once | A process holding its process lock | 6 |
-| Drop a retired endpoint's storage | Exactly-once | A process holding its process lock | 6 |
+| Read failed tessages | Exactly-once | The running endpoint | 1 (in-process), 3 (bus) |
+| Retry a failed tessage | Exactly-once | The running endpoint | 1, 3 |
+| Observe failed tries and tessages marked failed | Exactly-once | The endpoint's own process; observers on the bus | 1, 4 |
+| Read work counts; await the suite's quiescence | Both | Each running endpoint; the administering endpoint aggregates | 5 |
+| Archive a failed tessage | Exactly-once | The running endpoint | 6 |
+| Resolve a stranded or undelivered tessage: archive it, or send it again | Exactly-once | The sending endpoint | 6 |
+| Forget a peer, refused while anything is owed to it | Both | The remembering endpoint | 6 |
+| Retry or archive a stopped endpoint's failed tessages | Exactly-once | A process holding its process lock | 7 |
+| Drop a retired endpoint's storage | Exactly-once | A process holding its process lock | 7 |
 
 ## Exactly-once in order, walked through
 
@@ -474,7 +529,8 @@ its peers. The endpoint's process lock already makes "one process per endpoint" 
   which the next start's recovery scan enqueues, in admission order among the unhandled ones: out of order either way.
 - **Restarts:** the failed rows wait in the table-set and are listed again.
 - **Replacement topologies:**
-  - **The endpoint's next process,** same `EndpointId`: the handle addresses the id, so a retry reaches the new process.
+  - **The endpoint's next process,** same `EndpointId`: the navigator addresses the id, so a `Retry` form taken before the
+    restart reaches the new process.
   - **A successor endpoint,** another `EndpointId`: a failed tessage is bound to the endpoint whose inbox admitted it, as an
     outbox row is bound to its receiver, and never moves. The retired endpoint's are for administration at rest.
   - **A handler removed or changed across a restart:** the retried tessage is handled by what the roster has now. With no
@@ -525,8 +581,7 @@ class HubOperations : ExactlyOnceEndpointDeclaration<HubOperations>, IEndpointId
 - **`EndTheRemovalAsFailed` does nothing for a removal that has ended,** since it is told again at each start while the step
   stays failed.
 - **Every failed try reaches the hub's log** through Tessaging, not through Compze's global logger.
-- **Retrying a step from the hub's own tooling** is `ThisEndpoint`'s `FailedTessagesAsync` and `RetryAsync`, until a UI
-  exists.
+- **Retrying a step from the hub's own tooling** is a navigation on `ThisEndpoint`, as in section 2, until a UI exists.
 
 ## Beside the administration bus, not in it
 
@@ -560,8 +615,8 @@ class HubOperations : ExactlyOnceEndpointDeclaration<HubOperations>, IEndpointId
   bus, pointing here. "Lifecycle and topology" gains the administration transport, first up and last down.
 - **[The tevent delivery model](../tevent-delivery-model.md):** a pointer to administration tevents, which are outside its
   ladder: observed through the administration bus's own API, delivered to observers connected now.
-- **[Storage](../storage.md)** and the todo at `IEndpointCatalogSqlLayer`: the storage drop is increment 6's.
-- **[Peers](../peers.md), "Removing peers from memory":** increment 5's.
+- **[Storage](../storage.md)** and the todo at `IEndpointCatalogSqlLayer`: the storage drop is increment 7's.
+- **[Peers](../peers.md), "Removing peers from memory":** increment 6's.
 - **The failed-tessage todo and peer administration** are absorbed into this design once it is agreed, at the merge of the
   tessaging-deferred-handling branch, whose helper still works on the first.
 - **The public `_docs`:** a page on administration, with increment 1.
@@ -571,18 +626,21 @@ class HubOperations : ExactlyOnceEndpointDeclaration<HubOperations>, IEndpointId
 Each builds with no warnings, passes the full suite on MsSql, PgSql, MySql, Sqlite and SqliteMemory, and is releasable
 alone. Specified through the public API only.
 
-1. **This endpoint's failed tessages, in its own process:** `ITessagingAdministration.ThisEndpoint`, `FailedTessagesAsync`,
-   `RetryAsync`; `ITessageTryFailed` and `ITessageMarkedFailed`, typed and untyped, published through the channel and the
-   administration dispatcher, and observed in the endpoint's own process through `ObserveAdministrationTevents`, with the
-   retelling at each start; the mark's time on the inbox row. No transport. For the hub.
-2. **The administration bus:** the administration transport, its registry and advertisement, the administration API on
-   it, addressed by `EndpointId`, `DiscoveredEndpoints`, and authorization's default. For a UI or a tool, such as the hub's.
-3. **Administration tevents across the bus,** delivered to the observers connected now, with
+1. **This endpoint's failed tessages, in its own process:** `ITessagingAdministration.ThisEndpoint`, navigating
+   `EndpointAdministration.Start`, `FailedTessagesPage` and `FailedTessage` with its `Retry` form; `ITessageTryFailed` and
+   `ITessageMarkedFailed`, typed and untyped, published through the channel and the administration dispatcher, and observed
+   in the endpoint's own process through `ObserveAdministrationTevents`, with the retelling at each start; the mark's time
+   on the inbox row. No transport. For the hub.
+2. **Addressing one endpoint, on both buses:** `IRemoteTypermediaNavigator.At(EndpointId)`, which the administration bus
+   needs for every navigation, and the application's bus for several endpoints serving one role.
+3. **The administration bus:** the administration transport, its registry and advertisement, the administration API on
+   it, `DiscoveredEndpoints`, and authorization's default. For a UI or a tool, such as the hub's.
+4. **Administration tevents across the bus,** delivered to the observers connected now, with
    `IAdministrationTeventsMayHaveBeenMissed`.
-4. **Work counts and the suite's quiescence,** each count tagged durable or volatile, as the evaluation sketched.
-5. **The archive table-set, resolving per kind, and forgetting a peer.**
-6. **Administration at rest,** and the storage drop.
-7. **Authorization by act,** when a transport authenticates its callers.
+5. **Work counts and the suite's quiescence,** each count tagged durable or volatile, as the evaluation sketched.
+6. **The archive table-set, resolving per kind, and forgetting a peer.**
+7. **Administration at rest,** and the storage drop.
+8. **Authorization by act,** when a transport authenticates its callers.
 
 Increment 1 waits for Magnus's agreement to the design. The others are built when a consumer needs them.
 
@@ -591,13 +649,9 @@ Increment 1 waits for Magnus's agreement to the design. The others are built whe
 1. **Where an endpoint's administration is served.** Settled: by every endpoint itself (Magnus, 2026-11-28), on an
    administration bus that shares no resources, transports or ports with the application's (his comments on the same
    topic, the same day).
-2. **The public contract:**
-   - **(a) Interfaces,** `ITessagingAdministration`, `IEndpointAdministration`, `IFailedTessage`, over administration
-     tueries and tommands that stay internal; administration tevents are public tevent interfaces either way, since they
-     are observed by type. Recommended: the wire stays Compze's to change, and in-process and remote administration are one
-     interface.
-   - **(b) Public administration tueries and tommands,** sent through a navigator addressed to an endpoint, in the
-     typermedia style. Every wire shape is then public API, and a navigator addressed by `EndpointId` becomes public.
+2. **The public contract.** Settled: a typermedia API on the administration bus, with the types a consumer holds public
+   and the great majority internal, navigated through `navigator.At(endpointId)`, which both buses need (Magnus, on topic
+   3, 2026-11-28). The interface facade first recommended here would have rebuilt by hand what typermedia exists to give.
 3. **Authorization's default.** Settled as a start: the named pipes, unless the endpoint declares another; across the
    network, authenticated, for real applications (Magnus, on topic 1, 2026-11-28).
 
