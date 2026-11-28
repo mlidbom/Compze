@@ -115,6 +115,34 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
       }
    }
 
+   public class when_the_host_is_started_again : Given_an_exactly_once_tommand_the_receiver_marked_failed
+   {
+      AggregateException? _restartedHostDisposalException;
+
+      protected override async Task InitializeAsyncInternal()
+      {
+         await base.InitializeAsyncInternal();
+         await StartHostAsync();
+         //The mark, republished after the Receiver's start.
+         await AdministrationTeventsGate.AwaitPassedThroughCountEqualToAsync(3, HandlingTimeout);
+         _restartedHostDisposalException = await DisposeHostAsync();
+      }
+
+      ITessageMarkedFailed TheRepublishedMark => AdministrationTeventsTheReceiverObserved.OfType<ITessageMarkedFailed>().Last();
+
+      [PCT] public void the_receivers_observer_of_every_administration_tevent_observes_the_mark_again() =>
+         KindsOfTheAdministrationTeventsTheReceiverObserved.Must().SequenceEqual([nameof(ITessageTryFailed), nameof(ITessageMarkedFailed), nameof(ITessageMarkedFailed)]);
+      [PCT] public void the_republished_mark_is_told_by_the_receiver() => TheRepublishedMark.Endpoint.Must().Be(ReceiversId);
+      [PCT] public void the_republished_mark_is_of_the_first_tommand() => TheRepublishedMark.TessageId.Must().Be(IdOfTheTommand(1));
+      [PCT] public void the_republished_mark_tells_that_the_sender_sent_the_tommand() => TheRepublishedMark.Sender.Must().Be(SendersId);
+      [PCT] public void the_republished_mark_tells_the_time_the_receiver_listed_the_tommand_marked_failed_at() => TheRepublishedMark.MarkedFailedUtc.Must().Be(TheFailedTommand.MarkedFailedUtc);
+      [PCT] public void the_republished_mark_tells_the_failed_tries_the_receiver_listed() => TheRepublishedMark.FailedTries.Must().Be(TheFailedTommand.FailedTries);
+      [PCT] public void the_republished_mark_tells_the_last_failure_the_receiver_listed() => TheRepublishedMark.LastFailure.ToString().Must().Be(TheFailedTommand.LastFailure.ToString());
+      [PCT] public void the_receivers_observer_of_marks_of_exactly_once_tommands_observes_the_republished_mark_with_the_first_tommand() =>
+         MarksOfExactlyOnceTommandsTheReceiverObserved.Select(it => it.Tessage.Id).Must().SequenceEqual([IdOfTheTommand(1), IdOfTheTommand(1)]);
+      [PCT] public void disposing_the_restarted_host_reports_no_failure() => _restartedHostDisposalException.Must().BeNull();
+   }
+
    public class when_the_receivers_observer_of_every_administration_tevent_throws_at_the_first : Given_an_exactly_once_tommand_the_receiver_marked_failed
    {
       public when_the_receivers_observer_of_every_administration_tevent_throws_at_the_first() => TheReceiversObserverOfAdministrationTeventsThrowsAtItsFirst = true;

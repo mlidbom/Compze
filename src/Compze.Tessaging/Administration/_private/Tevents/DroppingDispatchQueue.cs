@@ -42,6 +42,14 @@ sealed class DroppingDispatchQueue<TItem>
       return outcome != EnqueueOutcome.Dropped;
    }
 
+   ///<summary>Queues <paramref name="item"/> once the queue has room for it, dropping nothing: for a caller that may wait, off<br/>
+   /// every path that must not.</summary>
+   internal async Task EnqueueWhenThereIsRoomAsync(TItem item, CancellationToken cancellationToken)
+   {
+      var outcome = await _state.UpdateWhenAsync(it => it.HasRoom(_capacity), it => it.Enqueue(item), cancellationToken).caf();
+      if(outcome == EnqueueOutcome.QueuedAndThePumpMustStart) StartThePumpWithNoFlowingExecutionContext();
+   }
+
    ///<summary>Waits until the queue is empty, every drop told, and the pump stopped; throws if that takes longer than<br/>
    /// <paramref name="timeout"/>, as when a call the pump made hangs.</summary>
    internal async Task AwaitDrainedAsync(WaitTimeout timeout) => await _state.AwaitAsync(it => !it.Pumping, timeout: timeout).caf();
@@ -91,15 +99,19 @@ sealed class DroppingDispatchQueue<TItem>
       ///<summary>True while the queue holds an item or an untold drop, or the pump's last call hasn't returned.</summary>
       internal bool Pumping { get; private set; }
 
+      internal bool HasRoom(int capacity) => _pending.Count < capacity;
+
       internal EnqueueOutcome TryEnqueue(TItem item, int capacity)
       {
-         if(_pending.Count >= capacity)
-         {
-            //A full queue has its pump running, which tells of the drop before it takes the next item.
-            _droppedSinceLastTold = true;
-            return EnqueueOutcome.Dropped;
-         }
+         if(HasRoom(capacity)) return Enqueue(item);
 
+         //A full queue has its pump running, which tells of the drop before it takes the next item.
+         _droppedSinceLastTold = true;
+         return EnqueueOutcome.Dropped;
+      }
+
+      internal EnqueueOutcome Enqueue(TItem item)
+      {
          _pending.Enqueue(item);
          if(Pumping) return EnqueueOutcome.Queued;
          Pumping = true;

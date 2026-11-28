@@ -57,7 +57,9 @@ public interface ITessageTryFailed<out TTessage> : ITessageTryFailed where TTess
 ///<summary>The endpoint's inbox marked a tessage failed: its handling kept failing until the endpoint's<br/>
 /// <see cref="Endpoints.ExactlyOnce.RetryPolicy"/> gave up on it. The inbox doesn't handle it again until it is retried<br/>
 /// (<see cref="FailedTessage.Retry"/>).</summary>
-///<remarks>Told once the mark has committed and the inbox has let go of the tessage, so that a retry it prompts is taken.</remarks>
+///<remarks>Told once the mark has committed and the inbox has let go of the tessage, so that a retry it prompts is taken. Told<br/>
+/// again after each start of the endpoint, for each tessage still marked failed, so that a mark whose telling the end of the<br/>
+/// endpoint's process cut short is heard after all: an observer must be safe to hear of a mark more than once.</remarks>
 public interface ITessageMarkedFailed : IAdministrationTevent
 {
    TessageId TessageId { get; }

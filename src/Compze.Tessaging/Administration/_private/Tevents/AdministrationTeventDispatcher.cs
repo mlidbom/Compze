@@ -53,9 +53,22 @@ sealed partial class AdministrationTeventDispatcher
    internal void PublishTessageMarkedFailed(FailingTessage tessage, DateTime markedFailedUtc, Exception lastFailure) =>
       Publish(() => TessageMarkedFailed.Of(_endpointId, tessage, markedFailedUtc, lastFailure));
 
+   ///<summary>Whether anything observes the endpoint's administration tevents: when nothing does, nothing is worth reading to<br/>
+   /// publish one.</summary>
+   internal bool HasObservers => _observerQueues.Count > 0;
+
+   ///<summary>Publishes again that <paramref name="tessage"/> was marked failed at <paramref name="markedFailedUtc"/>, its last try<br/>
+   /// having failed with <paramref name="lastFailure"/>, as the record holds them: <see cref="ITessageMarkedFailed"/>. Waits for room<br/>
+   /// in the publishing queue rather than drop it, so call it off every path that must not wait.</summary>
+   internal async Task RepublishTessageMarkedFailedAsync(FailingTessage tessage, DateTime markedFailedUtc, HandlingFailure lastFailure, CancellationToken cancellationToken)
+   {
+      if(!HasObservers || _hasStopped) return;
+      await _published.EnqueueWhenThereIsRoomAsync(() => TessageMarkedFailed.Of(_endpointId, tessage, markedFailedUtc, lastFailure), cancellationToken).caf();
+   }
+
    void Publish(Func<IAdministrationTevent> makeTheTevent)
    {
-      if(_observerQueues.Count == 0 || _hasStopped) return;
+      if(!HasObservers || _hasStopped) return;
       _published.TryEnqueue(makeTheTevent);
    }
 
@@ -80,7 +93,8 @@ sealed partial class AdministrationTeventDispatcher
 
    ///<summary>Stops the dispatch and drains its queues: no tevent published from now on is dispatched, and every one published<br/>
    /// before has reached its observers once this returns. Throws if an observer's call hangs past the drain's timeout. Called by<br/>
-   /// the endpoint's stop, once its inbox has drained, while its container still serves the observers their scopes.</summary>
+   /// the endpoint's stop, once its inbox has drained and stopped republishing, while its container still serves the observers<br/>
+   /// their scopes.</summary>
    internal async Task StopAsync()
    {
       _hasStopped = true;

@@ -31,6 +31,9 @@ for Magnus to overrule.
 - **Step 3 is built:** administration tevents, in the endpoint's own process. As built, its queues are bounded queues
   under a lock of their own rather than the BCL's channels, so that a drop is told without a race: see "Publishing never
   slows what raises it".
+- **The administration API got a navigator of its own,** `IAdministrationNavigator`, on Magnus's go on topic 6: the compiler
+  keeps the two buses apart.
+- **Step 4 is built:** each tessage marked failed is published again after each start.
 
 Magnus, on topic 7, 2026-11-27:
 
@@ -745,8 +748,14 @@ suites on MsSql, PgSql and MySql run against threadripper's servers, which compz
      so a specification waits for its observer itself.
    - **Not specified: a drop.** Filling a queue of 1000 through the public API takes over 500 failing tessages, too slow
      for the suite. `DroppingDispatchQueue` keeps its rule in one place, under one lock.
-4. **Telling again at each start.** After the inbox's recovery scan (`Inbox.StartAsync`), on a task of its own, the
-   rows marked failed are paged through and `ITessageMarkedFailed` published for each with `WriteAsync`.
+4. **Telling again at each start.** Built, as `Inbox.RepublishingOfTheTessagesMarkedFailed`: after the inbox's recovery
+   scan (`Inbox.StartAsync`), on a task of its own, the rows marked failed are paged through, 100 at a time, and
+   `ITessageMarkedFailed` published again for each, as the record holds it, with
+   `AdministrationTeventDispatcher.RepublishTessageMarkedFailedAsync`, which waits for room in the publishing queue
+   (`DroppingDispatchQueue.EnqueueWhenThereIsRoomAsync`) rather than drop. An observer's own queue still drops when full, and
+   tells. The typed form needs the tessage deserialized from its row; a body that can't be deserialized, often why its tries
+   failed, is republished untyped, logged, and the walk goes on. Nothing is read when nothing observes. The endpoint's stop
+   ends the republishing and waits for its end (`Inbox.DrainAndStopHandlingAsync`) before the dispatch drains.
 5. **The documents.** A public page on administration in `src/Compze.Tessaging/_docs`, with its table of contents entry;
    Compze.Tessaging's changelog; the current-state documents listed above; the failed-tessage todo pointed here.
 

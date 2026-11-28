@@ -42,8 +42,8 @@ static class InboxRegistrar
          //One registration for both services: a second registration handing out the same instance has the container
          //dispose it a second time, out of the order the components were created in.
          Singleton.For<IInbox, IInboxAdministration>()
-                  .CreatedBy((HandlerExecutionEngine handlerExecutionEngine, ITessageStorage tessageStorage, TeventObservationDispatcher observationDispatcher, ITypeMap typeMap, ITessagingSerializer serializer)
-                                => new Inbox(handlerExecutionEngine, tessageStorage, observationDispatcher, typeMap, serializer))
+                  .CreatedBy((HandlerExecutionEngine handlerExecutionEngine, ITessageStorage tessageStorage, TeventObservationDispatcher observationDispatcher, AdministrationTeventDispatcher administrationTevents, ITaskRunner taskRunner, ITypeMap typeMap, ITessagingSerializer serializer)
+                                => new Inbox(handlerExecutionEngine, tessageStorage, observationDispatcher, administrationTevents, taskRunner, typeMap, serializer))
       );
 
    readonly HandlerExecutionEngine _handlerExecutionEngine;
@@ -53,14 +53,16 @@ static class InboxRegistrar
    readonly TeventObservationDispatcher _observationDispatcher;
    readonly ITypeMap _typeMap;
    readonly ITessagingSerializer _serializer;
+   readonly RepublishingOfTheTessagesMarkedFailed _republishingOfTheTessagesMarkedFailed;
 
-   internal Inbox(HandlerExecutionEngine handlerExecutionEngine, ITessageStorage tessageStorage, TeventObservationDispatcher observationDispatcher, ITypeMap typeMap, ITessagingSerializer serializer)
+   internal Inbox(HandlerExecutionEngine handlerExecutionEngine, ITessageStorage tessageStorage, TeventObservationDispatcher observationDispatcher, AdministrationTeventDispatcher administrationTevents, ITaskRunner taskRunner, ITypeMap typeMap, ITessagingSerializer serializer)
    {
       _handlerExecutionEngine = handlerExecutionEngine;
       _storage = tessageStorage;
       _observationDispatcher = observationDispatcher;
       _typeMap = typeMap;
       _serializer = serializer;
+      _republishingOfTheTessagesMarkedFailed = new RepublishingOfTheTessagesMarkedFailed(tessageStorage, typeMap, serializer, administrationTevents, taskRunner);
    }
 
    public async Task StartAsync()
@@ -70,6 +72,7 @@ static class InboxRegistrar
       await _storage.StartAsync().caf();
       await ReEnqueueUnHandledTessagesAsync().caf();
       _handlerExecutionEngine.StartAdmittingTessagesSentToItself();
+      _republishingOfTheTessagesMarkedFailed.Start();
       this.Log().Info("Started");
    }
 
@@ -156,13 +159,19 @@ static class InboxRegistrar
 
    public Task StopAdmittingTessagesSentToItselfAsync() => _handlerExecutionEngine.StopAdmittingTessagesSentToItselfAsync();
 
-   public Task DrainAndStopHandlingAsync(CancellationToken cancellationToken) => _handlerExecutionEngine.DrainAndStopHandlingAsync(cancellationToken);
+   public async Task DrainAndStopHandlingAsync(CancellationToken cancellationToken)
+   {
+      await _republishingOfTheTessagesMarkedFailed.StopAsync().caf();
+      await _handlerExecutionEngine.DrainAndStopHandlingAsync(cancellationToken).caf();
+   }
 
    public CancellationTokenRegistration StopHandlingWhenCancelled(CancellationToken cancellationToken) => _handlerExecutionEngine.StopHandlingWhenCancelled(cancellationToken);
 
    public async ValueTask DisposeAsync()
    {
       this.Log().Debug("Disposing");
+      await _republishingOfTheTessagesMarkedFailed.StopAsync().caf();
+      _republishingOfTheTessagesMarkedFailed.Dispose();
       await _handlerExecutionEngine.DisposeAsync().caf();
    }
 }

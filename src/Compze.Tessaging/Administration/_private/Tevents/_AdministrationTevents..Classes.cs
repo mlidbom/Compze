@@ -57,9 +57,13 @@ class TessageMarkedFailed : ITessageMarkedFailed
 {
    ///<summary>The tevent that <paramref name="tessage"/> was marked failed at <paramref name="markedFailedUtc"/>, its last try having<br/>
    /// failed with <paramref name="lastFailure"/>: typed by the tessage when a try deserialized it (see <see cref="FailingTessage.Tessage"/>).</summary>
-   internal static ITessageMarkedFailed Of(EndpointId endpoint, FailingTessage tessage, DateTime markedFailedUtc, Exception lastFailure)
+   internal static ITessageMarkedFailed Of(EndpointId endpoint, FailingTessage tessage, DateTime markedFailedUtc, Exception lastFailure) =>
+      Of(endpoint, tessage, markedFailedUtc, HandlingFailure.Of(lastFailure));
+
+   ///<summary>The same, with the last failure as the record holds it.</summary>
+   internal static ITessageMarkedFailed Of(EndpointId endpoint, FailingTessage tessage, DateTime markedFailedUtc, HandlingFailure lastFailure)
    {
-      var untyped = new TessageMarkedFailed(endpoint, tessage, markedFailedUtc, HandlingFailure.Of(lastFailure));
+      var untyped = new TessageMarkedFailed(endpoint, tessage, markedFailedUtc, lastFailure);
       return tessage.Tessage is {} deserialized ? TypedByTheTessage.Create<ITessageMarkedFailed>(typeof(TessageMarkedFailed<>), untyped, deserialized) : untyped;
    }
 
