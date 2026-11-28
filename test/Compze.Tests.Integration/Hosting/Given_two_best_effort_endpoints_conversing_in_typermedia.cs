@@ -28,7 +28,8 @@ namespace Compze.Tests.Integration.Hosting;
 /// endpoint navigates the answering endpoint's tueries and tommands through its own
 /// <see cref="IRemoteTypermediaNavigator"/>, routed by its router's live reconciliation against the registry its
 /// environment declared it discovers through — never by a configured address. The answering endpoint's environment declares
-/// no registry: it only serves, and navigating from it fails loud naming the missing declaration. The host is the
+/// no registry: it only serves, and navigating from it to a type another endpoint would serve fails loud naming the missing
+/// declaration. The host is the
 /// production host and the environment is the specification's own — nothing is pre-registered: everything each endpoint is
 /// comes from its declaration and its environment.
 ///</summary>
@@ -97,15 +98,17 @@ public class Given_two_best_effort_endpoints_conversing_in_typermedia : Universa
       NavigateFromTheAskingEndpoint(navigator => navigator.Post(RegisterGreetingThroughTheCoreAsyncVerbTommand.Create("hello asynchronously")))
         .Greeting.Must().Be("hello asynchronously");
 
-   [PCT] public void navigating_from_the_endpoint_that_declared_no_discovery_registry_fails_loud_naming_the_missing_declaration() =>
+   [PCT] public void navigating_from_the_endpoint_that_declared_no_discovery_registry_to_a_type_it_does_not_serve_fails_loud_naming_the_missing_declaration() =>
       Invoking(() => _answeringEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(
-                  scope => scope.Resolve<IRemoteTypermediaNavigator>().Get(new GetTheAnswerTuery())))
+                  scope => scope.Resolve<IRemoteTypermediaNavigator>().Get(new TueryNoEndpointServes())))
         .Must().Throw<Exception>().Which.Message.Must().Contain("DiscoverEndpointsThrough/ParticipateIn");
 
    TResult NavigateFromTheAskingEndpoint<TResult>(Func<IRemoteTypermediaNavigator, TResult> navigate) =>
       _askingEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(scope => navigate(scope.Resolve<IRemoteTypermediaNavigator>()));
 
    protected internal class GetTheAnswerTuery : Remotable.NonTransactional.Tueries.Tuery<AnswerResource>;
+
+   protected internal class TueryNoEndpointServes : Remotable.NonTransactional.Tueries.Tuery<AnswerResource>;
 
    protected internal class AnswerResource(string answeredBy)
    {

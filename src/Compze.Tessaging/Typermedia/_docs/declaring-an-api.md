@@ -27,8 +27,8 @@ inheriting a base class, from `Compze.Tessaging.TessageTypes`:
 
 | Kind | Declared by inheriting | Executed |
 |---|---|---|
-| Remotable tuery | `Remotable.NonTransactional.Tueries.Tuery<TResult>` | By the endpoint that serves it, for code in other endpoints. |
-| At-most-once typermedia tommand | `Remotable.AtMostOnce.AtMostOnceTypermediaTommand`, or `...AtMostOnceTypermediaTommand<TResult>` | By the endpoint that serves it, for code in other endpoints. |
+| Remotable tuery | `Remotable.NonTransactional.Tueries.Tuery<TResult>` | By the endpoint that serves it, for code in that endpoint and in others. |
+| At-most-once typermedia tommand | `Remotable.AtMostOnce.AtMostOnceTypermediaTommand`, or `...AtMostOnceTypermediaTommand<TResult>` | By the endpoint that serves it, for code in that endpoint and in others. |
 | Strictly-local tuery | `StrictlyLocal.Tueries.StrictlyLocalTuery<TTuery, TResult>` | In its own process: see [Typermedia in one process](in-one-process.md). |
 | Strictly-local tommand | `StrictlyLocal.Tommands.StrictlyLocalTommand`, or `...StrictlyLocalTommand<TResult>` | In its own process. |
 
@@ -66,4 +66,4 @@ tessage, so the API's tueries and tommands are mapped to type identities, and bo
 that navigate it require those mappings: see [type identities](~/Compze/Tessaging/_docs/endpoints.md#type-identities).
 The resources need no mapping.
 
-[Navigating a typermedia API](navigating.md) shows how other endpoints use it.
+[Navigating a typermedia API](navigating.md) shows how code navigates it.

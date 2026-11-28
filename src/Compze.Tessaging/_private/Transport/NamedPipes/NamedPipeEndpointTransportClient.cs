@@ -35,7 +35,7 @@ class NamedPipeEndpointTransportClient : IEndpointTransportClient, IDisposable
                                                       {request.Body}
 
                                                       Exception Type: {response.ExceptionType}
-                                                      Exception Tessage: {response.ExceptionDetail}
+                                                      Exception: {response.ExceptionDetail}
                                                       """);
       }
 

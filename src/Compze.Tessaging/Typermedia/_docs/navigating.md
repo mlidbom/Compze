@@ -1,8 +1,8 @@
 # Navigating a typermedia API
 
-Code navigates the APIs that other endpoints serve through `IRemoteTypermediaNavigator`. It gets remotable tueries'
-results and posts at-most-once typermedia tommands, each to the one endpoint that serves its type, found the way
-endpoints find each other: no addresses, no routes, nothing to configure.
+Code navigates remotable typermedia APIs through `IRemoteTypermediaNavigator`, other endpoints' and its own endpoint's
+alike. It gets remotable tueries' results and posts at-most-once typermedia tommands, each to the one endpoint that serves
+its type, found the way endpoints find each other: no addresses, no routes, nothing to configure.
 
 ## The navigating endpoint
 
@@ -54,8 +54,10 @@ more steps. A specification whose last step posts a tommand that returns nothing
   waits for that to resolve: see [Readiness and waiting sends](~/Compze/Tessaging/_docs/readiness-and-waiting-sends.md).
 - **Never within a transaction.** Navigating from code within a transaction fails at once: a remote tuery or tommand
   can't take part in the caller's transaction, so it never seems to.
-- **Only other endpoints.** An endpoint's navigator reaches the APIs that other endpoints serve. A type that only the
-  navigating endpoint serves is never found: navigating to it waits, then fails as if nothing served it.
+- **Its own endpoint's API too.** A type the navigating endpoint serves itself is executed there, at once, even when
+  another endpoint serves the type too. It is executed as another endpoint would execute it: serialized, in a scope or
+  unit of work of its own, with the same guarantees, and the caller gets copies of what the handler returned. Only the
+  wire is skipped. So an API that moves to another endpoint changes nothing for the code that navigates it.
 - **A handler's failure reaches the caller.** When a handler throws, the navigation fails with
   `TessageDispatchingFailedException`, whose message holds the handler's exception, as text: its type doesn't cross.
 - **A tommand's transactional effects commit at most once for each post.** A tommand handler that throws is run again at

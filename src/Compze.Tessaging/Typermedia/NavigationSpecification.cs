@@ -10,9 +10,6 @@ public abstract class NavigationSpecification
    //refactor: This non-generic specification, which ends in a post that returns nothing, can be navigated only
    //   synchronously: NavigateOnAsync is protected, and the navigator's NavigateAsync extension takes
    //   only NavigationSpecification. (website-and-docs, 2026-11-24)
-   //review: Specifications navigate only IRemoteTypermediaNavigator: there is no in-process way to compose
-   //   navigations, and each tuery or tommand type is either strictly local or remotable, so moving an API out of its process
-   //   changes its types. Is one API meant to be servable both in-process and remotely? (website-and-docs, 2026-11-24)
 
    internal static NavigationSpecification Post(IAtMostOnceTypermediaTommand tommand) => new VoidTommand(tommand);
 

@@ -65,6 +65,12 @@ through either.
 ## Local or remote is the type's
 
 A tuery or tommand is either strictly local or remotable, and each navigator takes only its own kind: the compiler
-refuses a remotable tuery on a local navigator, and a strictly-local one on the remote navigator. So moving an API out of
-its process changes its types, not only where it is deployed, and navigation specifications, which navigate remote
-navigators only, have no in-process counterpart.
+refuses a remotable tuery on a local navigator, and a strictly-local one on the remote navigator. The difference is one of
+consistency: a strictly-local tommand commits with its caller's transaction, and a remotable one, which can't, commits in
+a unit of work of its own.
+
+A remotable API serves its own endpoint as well: the remote navigator executes the types its own endpoint serves there,
+without the wire, as another endpoint would execute them. So an API that may move to another endpoint is declared
+remotable from the start, and moving it changes nothing for the code that navigates it, navigation specifications
+included. Moving a strictly-local API out of its process changes its types, and the compiler then shows every call that
+relied on joining its caller's transaction.

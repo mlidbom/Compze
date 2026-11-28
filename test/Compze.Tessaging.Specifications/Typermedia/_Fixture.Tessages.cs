@@ -45,6 +45,18 @@ public class TueryServedByTheLateEndpoint : Remotable.NonTransactional.Tueries.T
 
 public class TueryNothingServes : Remotable.NonTransactional.Tueries.Tuery<TueryAnswer>;
 
+public class TueryTheNavigatingEndpointServes : Remotable.NonTransactional.Tueries.Tuery<TueryAnswer>;
+
+public class TommandTheNavigatingEndpointServes : Remotable.AtMostOnce.AtMostOnceTypermediaTommand<NumberResource>
+{
+   TommandTheNavigatingEndpointServes() {}
+   public static TommandTheNavigatingEndpointServes Create(int number) => new() { Id = TessageId.New(), Number = number };
+
+   public int Number { get; set; }
+}
+
+public class ThrowingTommandTheNavigatingEndpointServes : Remotable.AtMostOnce.AtMostOnceTypermediaTommand;
+
 ///<summary>A number carried back from a navigation step, so that a chain composing steps has something to pass along.</summary>
 public class NumberResource
 {
