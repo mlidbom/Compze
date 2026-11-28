@@ -21,7 +21,9 @@ namespace Compze.Tessaging.Specifications.TessageBus;
 /// the next handler and the commit of the handling's unit of work, runs on the thread pool, not on the thread the handler<br/>
 /// completed on: such a thread may end meanwhile, and Windows cancels the I/O a thread began when it ends.</summary>
 ///<remarks>The blocking work takes a tenth of a second, so that the handler's await has registered its continuation before the<br/>
-/// work's task completes, and the handler resumes on the work's thread.</remarks>
+/// work's task completes, and the handler resumes on the work's thread. The work's thread is started as code outside Compze may start<br/>
+/// one, through the BCL, whose task runs its continuations on that thread: <see cref="TaskCE.RunOnDedicatedThreadAsync(Action)"/>'s<br/>
+/// task runs them on the thread pool, and the handler would complete its task there.</remarks>
 public abstract class Given_an_exactly_once_endpoint_whose_handlers_complete_their_tasks_on_threads_of_their_own : UniversalTestBase
 {
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
@@ -67,7 +69,7 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_complete_the
          TheHandlingCommittedOnAThreadPoolThread = Thread.CurrentThread.IsThreadPoolThread;
          HandledGate.AwaitPassThrough();
       });
-      await TaskCE.RunOnDedicatedThreadAsync(() => Thread.Sleep(HowLongTheBlockingWorkTakes));
+      await Task.Factory.StartNew(() => Thread.Sleep(HowLongTheBlockingWorkTakes), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
    }
 
    Task RecordTheThreadOfTheSecondHandler()
