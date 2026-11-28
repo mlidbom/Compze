@@ -47,11 +47,12 @@ there rather than a throwaway project. A size that must not grow is specified as
 
 ## Test configuration
 
-- Config file: `src/TestUsingPluggableComponentCombinations` (auto-created from `.defaults` on first build). The build
+- Config file: `src/TestUsingPluggableComponentCombinations` (auto-created from `.example` on first build). The build
   copies it into each test project's output, which is what the tests read: after editing it, build again. A run with
   `-NoBuild` or `--no-build` silently uses the combinations of the last build.
 - Format: `PersistenceLayer:DIContainer:Serializer:Transport` (one combination per line, `#` to comment out)
-- Default active combination: `SqliteMemory:Microsoft:Newtonsoft:AspNetCore`
+- Default active combinations: `SqliteMemory:Microsoft:Newtonsoft:AspNetCore` and
+  `SqliteMemory:Microsoft:Newtonsoft:NamedPipes`. CI runs every combination.
 
 ## Testing policy
 
