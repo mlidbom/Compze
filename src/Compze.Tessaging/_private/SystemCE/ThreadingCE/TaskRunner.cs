@@ -15,9 +15,9 @@ interface ITaskRunner
    /// exception that escapes it is a fatal failure (<see cref="FatalFailures"/>).</summary>
    void Run(string taskName, Func<Task> asyncAction);
    ///<summary>Runs <paramref name="threadLoop"/> on a thread of its own, named <paramref name="threadName"/>, and returns a task that<br/>
-   /// completes when the thread ends, so the end can be awaited without holding a thread. A loop ends on cancellation or<br/>
-   /// interruption; any other exception that ends it is a fatal failure (<see cref="FatalFailures"/>), so the task always<br/>
-   /// completes successfully.</summary>
+   /// completes when the thread ends, so the end can be awaited without holding a thread. The loop catches its own stop's<br/>
+   /// cancellation; any exception that ends it, other than the interruption the task runner's disposal causes, is a fatal<br/>
+   /// failure (<see cref="FatalFailures"/>), so the task always completes successfully.</summary>
    Task RunOnNamedThreadAsync(string threadName, ThreadStart threadLoop, ThreadPriority priority = ThreadPriority.Normal);
 }
 
@@ -73,9 +73,11 @@ static class TaskRunnerRegistrar
                          {
                             threadLoop.Invoke();
                          }
-                         catch(Exception exception) when(exception is OperationCanceledException or ThreadInterruptedException or ThreadAbortException)
+                         //The task runner's own disposal interrupts a thread still running. A loop ends on its own stop's cancellation
+                         //itself, as only it knows its stop's token: a cancellation that escapes it is not its stop's, and fatal.
+                         catch(ThreadInterruptedException)
                          {
-                            this.Log().Info($"Thread: {threadName} is terminating because it received a: {exception.GetType().Name}.");
+                            this.Log().Info($"Thread: {threadName} is terminating because the task runner's disposal interrupted it.");
                          }
 #pragma warning disable CA1031 //The boundary where a background loop's failure is surfaced: as a fatal failure, which stops the endpoint.
                          catch(Exception exception)

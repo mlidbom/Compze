@@ -13,6 +13,7 @@ using Compze.Tessaging.Peers._internal;
 using Compze.Tessaging._private.SystemCE.ThreadingCE;
 using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging.TessageTypes;
+using Compze.Tessaging.Typermedia;
 using Compze.Threading;
 using Compze.TypeIdentifiers;
 using Compze.Tessaging._private.Transport;
@@ -30,8 +31,8 @@ class TessagingRouter : ITessagingRouter, IDisposable
 {
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(Singleton.For<ITessagingRouter>().CreatedBy(
-            (ITessagesInFlightTracker tessagesInFlightTracker, ITypeMap typeMap, ITessagingSerializer serializer, ITransportMessagePoster transportMessagePoster, IEndpointInformationQueryTransport endpointDiscoveryQueryTransport, TessagingConnection.BestEffortDeliveryStream.Factory bestEffortStreamFactory, IComponentSet<TessagingConnection.ExactlyOnceDeliveryStream.Factory> exactlyOnceStreamFactory, IPeerRegistry peerRegistry, EndpointConfiguration configuration, ITaskRunner taskRunner, IBackgroundExceptionReporter exceptionReporter, FatalFailures fatalFailures)
-               => new TessagingRouter(tessagesInFlightTracker, typeMap, serializer, transportMessagePoster, endpointDiscoveryQueryTransport, bestEffortStreamFactory, exactlyOnceStreamFactory, peerRegistry, configuration, taskRunner, exceptionReporter, fatalFailures)));
+            (ITessagesInFlightTracker tessagesInFlightTracker, ITypeMap typeMap, ITessagingSerializer serializer, ITransportMessagePoster transportMessagePoster, IEndpointInformationQueryTransport endpointDiscoveryQueryTransport, TessagingConnection.BestEffortDeliveryStream.Factory bestEffortStreamFactory, IComponentSet<TessagingConnection.ExactlyOnceDeliveryStream.Factory> exactlyOnceStreamFactory, IPeerRegistry peerRegistry, EndpointConfiguration configuration, ITaskRunner taskRunner, FatalFailures fatalFailures)
+               => new TessagingRouter(tessagesInFlightTracker, typeMap, serializer, transportMessagePoster, endpointDiscoveryQueryTransport, bestEffortStreamFactory, exactlyOnceStreamFactory, peerRegistry, configuration, taskRunner, fatalFailures)));
 
    ///<summary>How long a reconciliation pass waits for a registry change signal before running anyway. The signal makes announced<br/>
    /// and retracted endpoints propagate at signal latency; this periodic pass exists for what no signal can carry — a crashed<br/>
@@ -52,7 +53,6 @@ class TessagingRouter : ITessagingRouter, IDisposable
    readonly IPeerRegistry _peerRegistry;
    readonly EndpointConfiguration _configuration;
    readonly ITaskRunner _taskRunner;
-   readonly IBackgroundExceptionReporter _exceptionReporter;
    readonly FatalFailures _fatalFailures;
 
    readonly CancellationTokenSource _reconcileLoopCancellation = new();
@@ -72,7 +72,7 @@ class TessagingRouter : ITessagingRouter, IDisposable
    readonly List<(Type TeventType, TessagingConnection Connection)> _teventSubscriberRoutes = [];
    readonly Dictionary<Type, IReadOnlyList<TessagingConnection>> _teventSubscriberRouteCache = new();
 
-   TessagingRouter(ITessagesInFlightTracker tessagesInFlightTracker, ITypeMap typeMap, ITessagingSerializer serializer, ITransportMessagePoster transportMessagePoster, IEndpointInformationQueryTransport endpointDiscoveryQueryTransport, TessagingConnection.BestEffortDeliveryStream.Factory bestEffortStreamFactory, IEnumerable<TessagingConnection.ExactlyOnceDeliveryStream.Factory> exactlyOnceStreamFactory, IPeerRegistry peerRegistry, EndpointConfiguration configuration, ITaskRunner taskRunner, IBackgroundExceptionReporter exceptionReporter, FatalFailures fatalFailures)
+   TessagingRouter(ITessagesInFlightTracker tessagesInFlightTracker, ITypeMap typeMap, ITessagingSerializer serializer, ITransportMessagePoster transportMessagePoster, IEndpointInformationQueryTransport endpointDiscoveryQueryTransport, TessagingConnection.BestEffortDeliveryStream.Factory bestEffortStreamFactory, IEnumerable<TessagingConnection.ExactlyOnceDeliveryStream.Factory> exactlyOnceStreamFactory, IPeerRegistry peerRegistry, EndpointConfiguration configuration, ITaskRunner taskRunner, FatalFailures fatalFailures)
    {
       _tessagesInFlightTracker = tessagesInFlightTracker;
       _typeMap = typeMap;
@@ -84,7 +84,6 @@ class TessagingRouter : ITessagingRouter, IDisposable
       _peerRegistry = peerRegistry;
       _configuration = configuration;
       _taskRunner = taskRunner;
-      _exceptionReporter = exceptionReporter;
       _fatalFailures = fatalFailures;
    }
 
@@ -112,14 +111,17 @@ class TessagingRouter : ITessagingRouter, IDisposable
    {
       while(!_reconcileLoopCancellation.IsCancellationRequested)
       {
-         await TaskCE.RunOnDedicatedThreadAsync(() => _endpointRegistry!.AwaitPossibleMembershipChange(ReconcileLivenessInterval, _reconcileLoopCancellation.Token)).caf();
-         if(_reconcileLoopCancellation.IsCancellationRequested) return;
-
          try
          {
+            await TaskCE.RunOnDedicatedThreadAsync(() => _endpointRegistry!.AwaitPossibleMembershipChange(ReconcileLivenessInterval, _reconcileLoopCancellation.Token)).caf();
+            if(_reconcileLoopCancellation.IsCancellationRequested) return;
             await ReconcileConnectionsAsync().caf();
          }
-#pragma warning disable CA1031 //The boundary where a reconciliation pass's failure is surfaced: as a fatal failure, which stops the endpoint, and with it this loop.
+         catch(OperationCanceledException) when(_reconcileLoopCancellation.IsCancellationRequested)
+         {
+            return;
+         }
+#pragma warning disable CA1031 //The boundary where the loop's failure is surfaced: as a fatal failure, which stops the endpoint, and with it this loop.
          catch(Exception exception)
 #pragma warning restore CA1031
          {
@@ -159,9 +161,10 @@ class TessagingRouter : ITessagingRouter, IDisposable
          {
             await ConnectAsync(address).caf();
          }
-#pragma warning disable CA1031 //A listed address may have just crashed (the liveness filter has not pruned it yet) or not be reachable yet - topology churn, not a bug. The next pass retries; a persistent failure keeps being logged.
-         catch(Exception exception)
-#pragma warning restore CA1031
+         //Topology churn, not a bug: a listed address may have just crashed (the liveness filter has not pruned it yet) or not
+         //be listening yet, or the endpoint there failed answering, which is that endpoint's to handle. The next pass retries;
+         //a persistent failure keeps being logged. Any other failure is this endpoint's own, and fatal.
+         catch(Exception exception) when(exception is PeerUnreachableException or TessageDispatchingFailedException)
          {
             this.Log().Warning(exception, $"Connecting to registered endpoint address {address.Uri} failed; will retry on the next reconciliation pass.");
          }
@@ -185,7 +188,7 @@ class TessagingRouter : ITessagingRouter, IDisposable
    async Task ConnectAsync(EndpointAddress remoteEndpointAddress)
    {
 #pragma warning disable CA2000//We are passing this disposable into a collection that we track disposal for
-      var connection = new TessagingConnection(_tessagesInFlightTracker, remoteEndpointAddress, _typeMap, _serializer, _transportMessagePoster, _endpointDiscoveryQueryTransport, _bestEffortStreamFactory, _exactlyOnceStreamFactory, _taskRunner, _exceptionReporter);
+      var connection = new TessagingConnection(_tessagesInFlightTracker, remoteEndpointAddress, _typeMap, _serializer, _transportMessagePoster, _endpointDiscoveryQueryTransport, _bestEffortStreamFactory, _exactlyOnceStreamFactory, _taskRunner);
 #pragma warning restore CA2000
 
       await connection.InitAsync().caf();
