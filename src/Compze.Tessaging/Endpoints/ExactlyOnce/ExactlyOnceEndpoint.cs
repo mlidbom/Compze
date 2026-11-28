@@ -56,4 +56,7 @@ public class ExactlyOnceEndpoint : Endpoint
    ///<summary>Waits for the inbox to finish handling every received tessage before the container is torn down —<br/>
    /// see <see cref="IInbox.AwaitAllReceivedTessagesProcessedAsync"/>.</summary>
    private protected override async Task DrainTheInboxAsync() => await _inbox.AwaitAllReceivedTessagesProcessedAsync().caf();
+
+   ///<summary>Stops the inbox's handling without draining — see <see cref="IInbox.StopHandlingAsync"/>.</summary>
+   private protected override async Task StopHandlingAsync() => await _inbox.StopHandlingAsync().caf();
 }

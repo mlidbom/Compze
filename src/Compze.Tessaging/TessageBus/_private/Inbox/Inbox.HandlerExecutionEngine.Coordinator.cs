@@ -45,6 +45,16 @@ partial class Inbox
                $"Shutdown drain: the inbox did not finish processing every received tessage within {patience} (waiting to execute: {implementation.WaitingCount}, executing: {implementation.ExecutingCount}). Proceeding with teardown - a handler is likely hung."));
          }
 
+         ///<summary>Waits until no handler is executing, for an endpoint stopping on a fatal failure once its dispatch loop has<br/>
+         /// stopped, so nothing new starts executing. Best-effort, as <see cref="AwaitAllReceivedTessagesProcessedAsync"/> is:<br/>
+         /// past <paramref name="patience"/> it logs loudly and returns.</summary>
+         internal async Task AwaitNoHandlerExecutingAsync(WaitTimeout patience)
+         {
+            if(await _implementation.TryAwaitAsync(implementation => implementation.ExecutingCount == 0, timeout: patience).caf()) return;
+            this.Log().Warning(_implementation.Read(implementation =>
+               $"Stopping on a fatal failure: {implementation.ExecutingCount} handler execution(s) did not end within {patience}. Proceeding - a handler is likely hung."));
+         }
+
          internal void EnqueueTessageTask(TransportTessage.InComing tessage) => _implementation.Update(implementation =>
          {
             this.Log().Debug($"Enqueueing {tessage.TessageTypeEnum} tessage {tessage.TessageId}");

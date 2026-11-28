@@ -109,6 +109,8 @@ static class InboxRegistrar
 
    public Task AwaitAllReceivedTessagesProcessedAsync() => _handlerExecutionEngine.AwaitAllReceivedTessagesProcessedAsync();
 
+   public Task StopHandlingAsync() => _handlerExecutionEngine.StopHandlingAsync();
+
    public async ValueTask DisposeAsync()
    {
       this.Log().Debug("Disposing");

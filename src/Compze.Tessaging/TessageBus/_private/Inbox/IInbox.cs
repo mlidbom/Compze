@@ -14,4 +14,9 @@ interface IInbox
    /// queues, holding no thread while it waits. Called during shutdown after the transport has stopped, so nothing new arrives<br/>
    /// and the inbox drains to idle.</summary>
    Task AwaitAllReceivedTessagesProcessedAsync();
+
+   ///<summary>Stops handling without draining, for an endpoint stopping on a fatal failure: no new handler execution starts,<br/>
+   /// and those executing are waited for. What has been received and not handled stays in the inbox's storage, for the<br/>
+   /// endpoint's next start.</summary>
+   Task StopHandlingAsync();
 }

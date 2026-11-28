@@ -11,11 +11,13 @@ interface ITaskRunner
 {
    void Run(string taskName, Action action);
    ///<summary>Runs <paramref name="asyncAction"/> as a tracked background task: started on a thread-pool thread, tracked until<br/>
-   /// the whole async work completes, its failure reported through the background-exception reporter.</summary>
+   /// the whole async work completes. What the task does is Compze's own machinery, which catches what it expects, so an<br/>
+   /// exception that escapes it is a fatal failure (<see cref="FatalFailures"/>).</summary>
    void Run(string taskName, Func<Task> asyncAction);
    ///<summary>Runs <paramref name="threadLoop"/> on a thread of its own, named <paramref name="threadName"/>, and returns a task that<br/>
-   /// completes when the thread ends, so the end can be awaited without holding a thread. A failure is reported through the<br/>
-   /// background-exception reporter, so the task always completes successfully.</summary>
+   /// completes when the thread ends, so the end can be awaited without holding a thread. A loop ends on cancellation or<br/>
+   /// interruption; any other exception that ends it is a fatal failure (<see cref="FatalFailures"/>), so the task always<br/>
+   /// completes successfully.</summary>
    Task RunOnNamedThreadAsync(string threadName, ThreadStart threadLoop, ThreadPriority priority = ThreadPriority.Normal);
 }
 
@@ -27,13 +29,13 @@ static class TaskRunnerRegistrar
    class TaskRunnerCore : ITaskRunner, IDisposable
    {
       public static void RegisterWith(IComponentRegistrar registrar)
-         => registrar.Register(Singleton.For<ITaskRunner>().CreatedBy((IBackgroundExceptionReporter exceptionReporter) => new TaskRunnerCore(exceptionReporter)));
+         => registrar.Register(Singleton.For<ITaskRunner>().CreatedBy((FatalFailures fatalFailures) => new TaskRunnerCore(fatalFailures)));
 
-      readonly IBackgroundExceptionReporter _exceptionReporter;
+      readonly FatalFailures _fatalFailures;
       readonly IThreadShared<List<Thread>> _threads = IThreadShared.New(new List<Thread>());
       readonly IAwaitableThreadShared<HashSet<Task>> _inProgressTasks = IAwaitableThreadShared.New(new HashSet<Task>());
 
-      TaskRunnerCore(IBackgroundExceptionReporter exceptionReporter) => _exceptionReporter = exceptionReporter;
+      TaskRunnerCore(FatalFailures fatalFailures) => _fatalFailures = fatalFailures;
 
       public void Run(string taskName, Action action) => Run(taskName, () =>
       {
@@ -49,20 +51,12 @@ static class TaskRunnerRegistrar
             {
                await asyncAction().caf();
             }
-#pragma warning disable CA1031 //This is specifically designed for making sure that exceptions thrown in places where they cannot be surfaced directly, are not just ignored
+#pragma warning disable CA1031 //The boundary where a background task's failure is surfaced: as a fatal failure, which stops the endpoint.
             catch(Exception exception)
             {
-               try
-               {
-                  this.Log().Error(exception, $"TaskRunner caught an exception while running task: {taskName}");
-                  throw new TaskRunnerException(exception, $"Running task {taskName} threw exception");
-               }
-               catch(TaskRunnerException taskRunnerException)
-               {
-                  _exceptionReporter.ReportException(taskRunnerException);
-               }
-            }
 #pragma warning restore CA1031
+               _fatalFailures.Report(new TaskRunnerException(exception, $"Running task {taskName} threw exception"));
+            }
          });
 
          _inProgressTasks.Update(it => it.Add(task));
@@ -83,11 +77,11 @@ static class TaskRunnerRegistrar
                          {
                             this.Log().Info($"Thread: {threadName} is terminating because it received a: {exception.GetType().Name}.");
                          }
-#pragma warning disable CA1031 //This is specifically designed for making sure that exceptions thrown in places where they cannot be surfaced directly, are not just ignored
+#pragma warning disable CA1031 //The boundary where a background loop's failure is surfaced: as a fatal failure, which stops the endpoint.
                          catch(Exception exception)
                          {
 #pragma warning restore CA1031
-                            _exceptionReporter.ReportException(exception);
+                            _fatalFailures.Report(exception);
                          }
                          finally
                          {

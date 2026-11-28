@@ -29,11 +29,22 @@ public interface IEndpoint : IAsyncDisposable
    /// before opening traffic.</summary>
    Task StartAsync();
 
+   ///<summary>Completes when the endpoint has stopped: through <see cref="StopAsync"/>, through disposal, or on its own, on a<br/>
+   /// fatal failure. Faults when a fatal failure stopped it, or stopping it failed, with what <see cref="StopAsync"/> and<br/>
+   /// disposal throw. Await it to learn when the endpoint stops on its own.</summary>
+   ///<remarks>A fatal failure is a failure in the endpoint's own machinery that it can't go on from, such as its process lock<br/>
+   /// lost under it, or a peer answering discovery with this endpoint's own identity. On one, the endpoint stops at once,<br/>
+   /// without draining: it retracts its address, stops sending, listening and handling, and an exactly-once endpoint releases<br/>
+   /// its process lock. What it has received and not handled waits in its storage for its next start. What happens to the<br/>
+   /// process is the application's to decide.</remarks>
+   Task Stopped { get; }
+
    ///<summary>Stops the endpoint for good, driving its lifecycle phases in the reverse order of <see cref="StartAsync"/>: retract<br/>
    /// (the address is withdrawn from every declared announcer), stop sending, stop listening — then drains: every tessage<br/>
    /// already received finishes handling and every queued tevent observation runs, and an exactly-once endpoint releases its<br/>
    /// process lock, so the endpoint's next process can claim it. The container keeps serving until the endpoint is disposed.<br/>
-   /// A stopped endpoint never starts again; stopping it again does nothing.</summary>
+   /// A stopped endpoint never starts again. Stopping it again does nothing more, and throws again what stopping threw, such<br/>
+   /// as the fatal failure that stopped it (see <see cref="Stopped"/>).</summary>
    ///<remarks>Disposal stops an endpoint that has not stopped yet, so most callers never call this.<br/>
    /// It exists for a caller whose components are bound to one thread — a UI thread owning windows, say. Stopping awaits work<br/>
    /// that resumes on thread-pool threads, so a disposal that has to stop first disposes the container on whichever thread<br/>

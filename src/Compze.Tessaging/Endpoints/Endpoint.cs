@@ -25,7 +25,9 @@ namespace Compze.Tessaging.Endpoints;
 /// The endpoint is first-class: a plain composition root that owns its container and drives its own lifecycle —
 /// <see cref="StartAsync"/> runs the up-phases in order (listen → announce → send), <see cref="StopAsync"/> runs the mirror
 /// (retract → stop sending → stop listening → drain), so an announced address is always one that is actually listening,
-/// and disposal stops the endpoint unless it already stopped, then disposes its container. <see cref="StopListeningAsync"/>
+/// and disposal stops the endpoint unless it already stopped, then disposes its container. A fatal failure in the endpoint's
+/// own machinery (<see cref="FatalFailures"/>) stops it at once, without draining, and faults <see cref="Stopped"/>.
+/// <see cref="StopListeningAsync"/>
 /// stays public for a caller scripting that one phase deliberately — a specification stopping the listening to observe
 /// delivery waiting out downtime. An <see cref="IEndpointHost"/> is an optional convenience starting and disposing several
 /// endpoints together; it adds nothing an endpoint cannot do alone.
@@ -42,6 +44,17 @@ public abstract class Endpoint : IEndpoint
    readonly IPeerRegistry _peerRegistry;
    readonly IHandlerAvailability _handlerAvailability;
    readonly IBackgroundExceptionReporter _backgroundExceptionReporter;
+   readonly FatalFailures _fatalFailures;
+
+   //One gate for starting, stopping and stopping on a fatal failure, so that a fatal failure reported while the endpoint starts
+   //or stops waits for that to finish rather than racing it. Held across awaits, which is the job SemaphoreSlim does fully.
+   readonly SemaphoreSlim _lifecycleGate = new(1, 1);
+   readonly TaskCompletionSource _stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly TaskCompletionSource _disposed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly Task _stoppingOnTheFirstFatalFailure;
+   int _disposalStarted;
+   //How many of the fatal failures Stopped faulted with: those reported later, during disposal, disposal throws.
+   int _fatalFailuresSurfacedByStopping;
 
    bool _isListening;
    bool _hasAnnounced;
@@ -63,6 +76,8 @@ public abstract class Endpoint : IEndpoint
       _peerRegistry = ServiceLocator.Resolve<IPeerRegistry>();
       _handlerAvailability = ServiceLocator.Resolve<IHandlerAvailability>();
       _backgroundExceptionReporter = ServiceLocator.Resolve<IBackgroundExceptionReporter>();
+      _fatalFailures = ServiceLocator.Resolve<FatalFailures>();
+      _stoppingOnTheFirstFatalFailure = StopOnTheFirstFatalFailureAsync();
    }
 
    ///<summary>The endpoint's stable identity: addresses are per-instance and change across restarts; the <see cref="EndpointId"/> never does.</summary>
@@ -77,12 +92,32 @@ public abstract class Endpoint : IEndpoint
 
    public bool IsRunning => _isListening && _isSending;
 
+   public Task Stopped
+   {
+      get
+      {
+         //review-naming: IEndpoint.Stopped, for the task that completes when the endpoint stops and faults on a fatal failure.
+         //   Completion, as in TPL Dataflow and channels, is the other candidate. (unmappable-advertised-types, 2026-11-28)
+         return _stopped.Task;
+      }
+   }
+
    public async Task StartAsync()
    {
-      State.Assert(!_hasStopped, () => $"Endpoint '{_configuration.Name}' ({Id}) has stopped, and a stopped endpoint never starts again: build a new endpoint from its declaration instead.");
-      await StartListeningAsync().caf();
-      await AnnounceAddressAsync().caf();
-      await StartSendingAsync().caf();
+      await _lifecycleGate.WaitAsync().caf();
+      try
+      {
+         //An endpoint a fatal failure stopped throws that failure: why it stopped is what its caller needs to know.
+         if(_hasStopped) await Stopped.caf();
+         State.Assert(!_hasStopped, () => $"Endpoint '{_configuration.Name}' ({Id}) has stopped, and a stopped endpoint never starts again: build a new endpoint from its declaration instead.");
+         await StartListeningAsync().caf();
+         await AnnounceAddressAsync().caf();
+         await StartSendingAsync().caf();
+      }
+      finally
+      {
+         _lifecycleGate.Release();
+      }
    }
 
    async Task StartListeningAsync()
@@ -187,17 +222,79 @@ public abstract class Endpoint : IEndpoint
    /// endpoint tears down with empty queues. The best-effort endpoint has no inbox, so the base does nothing.</summary>
    private protected virtual Task DrainTheInboxAsync() => Task.CompletedTask;
 
+   ///<summary>Stops the exactly-once inbox's handling without draining, for a stop on a fatal failure: no new handler execution<br/>
+   /// starts, and those executing are waited for. The best-effort endpoint has no inbox, so the base does nothing.</summary>
+   private protected virtual Task StopHandlingAsync() => Task.CompletedTask;
+
    public async Task StopAsync()
+   {
+      await _lifecycleGate.WaitAsync().caf();
+      try
+      {
+         if(!_hasStopped) await RunTheStoppingPhasesAsync(drain: true).caf();
+      }
+      finally
+      {
+         _lifecycleGate.Release();
+      }
+
+      await Stopped.caf();
+   }
+
+   ///<summary>Stops the endpoint at once on the first fatal failure reported (<see cref="FatalFailures"/>): the stopping phases<br/>
+   /// without the drain, after which <see cref="Stopped"/> faults with the failure. Ends without stopping anything when the<br/>
+   /// endpoint is disposed with no fatal failure reported.</summary>
+   async Task StopOnTheFirstFatalFailureAsync()
+   {
+      if(await Task.WhenAny(_fatalFailures.FirstReported, _disposed.Task).caf() == _disposed.Task) return;
+      await _lifecycleGate.WaitAsync().caf();
+      try
+      {
+         //A stop that already ran surfaced the failure in Stopped, or disposal throws it, if it was reported after.
+         if(_hasStopped) return;
+         this.Log().Critical($"Endpoint '{_configuration.Name}' ({Id}) stopping on a fatal failure");
+         await RunTheStoppingPhasesAsync(drain: false).caf();
+      }
+      finally
+      {
+         _lifecycleGate.Release();
+      }
+   }
+
+   ///<summary>Runs the stopping phases in the reverse order of <see cref="StartAsync"/>, then completes <see cref="Stopped"/>.<br/>
+   /// A graceful stop drains what has been received; a stop on a fatal failure only stops handling, and leaves what was not<br/>
+   /// handled in the inbox's storage for the endpoint's next start. Called holding the lifecycle gate.</summary>
+   async Task RunTheStoppingPhasesAsync(bool drain)
    {
       //Set before the first phase, so a stop that throws part-way is never re-run - not by a second call, and not by disposal,
       //which goes straight on to releasing resources.
-      if(_hasStopped) return;
       _hasStopped = true;
       this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) stopping");
 
-      await RetractAddressAsync().caf();
-      await StopSendingAsync().caf();
-      await StopListeningAsync().caf();
+      Exception? stoppingFailure = null;
+      try
+      {
+         await RetractAddressAsync().caf();
+         await StopSendingAsync().caf();
+         await StopListeningAsync().caf();
+         if(drain) await DrainAsync().caf();
+         else await StopHandlingAsync().caf();
+         //Nothing in this process writes to the domain database anymore, so the process lock can be freed for the endpoint's
+         //next process.
+         await ReleaseTheProcessLockAsync().caf();
+      }
+#pragma warning disable CA1031 //Surfaced, not swallowed: Stopped faults with it, and stopping and disposing the endpoint throw it.
+      catch(Exception exception)
+#pragma warning restore CA1031
+      {
+         stoppingFailure = exception;
+      }
+
+      CompleteStopped(stoppingFailure);
+   }
+
+   async Task DrainAsync()
+   {
       //After listening stops nothing new arrives, so the inbox drains to empty here - while the container still serves its
       //handlers their scopes - before teardown. Empty queues before teardown is the graceful-shutdown property (nothing
       //half-processed) that a rolling restart or a serialization-format change wants.
@@ -207,18 +304,28 @@ public abstract class Endpoint : IEndpoint
       //observers. Nothing enqueues new observation work after listening stopped - except observers themselves, which the
       //drain's passes cover.
       await ServiceLocator.Resolve<TeventObservationDispatcher>().DrainAsync().caf();
-      //After the drain: nothing in this process writes to the domain database anymore, so the process lock can be freed for
-      //the endpoint's next process.
-      await ReleaseTheProcessLockAsync().caf();
+   }
+
+   void CompleteStopped(Exception? stoppingFailure)
+   {
+      var fatalFailures = _fatalFailures.Reported;
+      _fatalFailuresSurfacedByStopping = fatalFailures.Count;
+      if(fatalFailures.Count > 0)
+         _stopped.SetException(new EndpointStoppedOnFatalFailureException(_configuration, stoppingFailure is null ? fatalFailures : [..fatalFailures, stoppingFailure]));
+      else if(stoppingFailure is not null)
+         _stopped.SetException(stoppingFailure);
+      else
+         _stopped.SetResult();
    }
 
    public async ValueTask DisposeAsync()
    {
+      if(Interlocked.Exchange(ref _disposalStarted, 1) == 1) return;
       this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) disposing");
       try
       {
-         //A no-op that completes synchronously when the caller stopped the endpoint first, so the container's disposal below
-         //begins on the calling thread - what a caller whose components are bound to one thread stops first for (see IEndpoint.StopAsync).
+         //Completes synchronously when the caller stopped the endpoint first, so the container's disposal below begins on the
+         //calling thread - what a caller whose components are bound to one thread stops first for (see IEndpoint.StopAsync).
          await StopAsync().caf();
       }
       finally
@@ -232,7 +339,23 @@ public abstract class Endpoint : IEndpoint
          await _container.DisposeAsync().caf();
          //The container also disposes the server it holds; server disposal is idempotent, and disposing what we hold keeps ownership legible.
          await _transportServer.DisposeAsync().caf();
+         //The fatal-stop watcher ends here at the latest: it either stops nothing, or finds the endpoint stopped already.
+         _disposed.SetResult();
+         await _stoppingOnTheFirstFatalFailure.caf();
+         _lifecycleGate.Dispose();
       }
-      _backgroundExceptionReporter.ThrowIfAnyExceptions();
+
+      ThrowWhatOnlyDisposalSurfaces();
+   }
+
+   ///<summary>Throws the failures that <see cref="Stopped"/> doesn't carry: the background failures of the application's own<br/>
+   /// code (<see cref="IBackgroundExceptionReporter"/>), and the fatal failures reported after the endpoint stopped.</summary>
+   void ThrowWhatOnlyDisposalSurfaces()
+   {
+      var failures = _fatalFailures.Reported.Skip(_fatalFailuresSurfacedByStopping)
+                                   .Concat(_backgroundExceptionReporter.ReportedExceptions)
+                                   .ToList();
+      if(failures.Count > 0)
+         throw new AggregateException("Exceptions were thrown on background threads during endpoint execution.", failures);
    }
 }

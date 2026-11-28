@@ -48,6 +48,15 @@ partial class Inbox
       /// tessage to finish processing, so the endpoint tears down with empty queues.</summary>
       internal Task AwaitAllReceivedTessagesProcessedAsync() => _coordinator.AwaitAllReceivedTessagesProcessedAsync(ShutdownDrainPatience);
 
+      ///<summary>Stops handling without draining, for an endpoint stopping on a fatal failure: starts no new handler execution,<br/>
+      /// and waits (best-effort, up to <see cref="ShutdownDrainPatience"/>) for those executing to end. What is waiting to execute<br/>
+      /// stays in the inbox's storage, for the endpoint's next start.</summary>
+      internal async Task StopHandlingAsync()
+      {
+         await StopTheDispatchLoopAsync().caf();
+         await _coordinator.AwaitNoHandlerExecutingAsync(ShutdownDrainPatience).caf();
+      }
+
       void AwaitDispatchableTessageThreadLoop()
       {
          try
@@ -74,15 +83,18 @@ partial class Inbox
       /// <see cref="TimeoutException"/> if the thread takes longer than 5 seconds to end.</summary>
       public async ValueTask DisposeAsync()
       {
-         if(_awaitDispatchableTessageLoop != null)
-         {
-            this.Log().Info("Stopping");
-            await _stopping.CancelAsync().caf();
-            await _awaitDispatchableTessageLoop.WaitAsync(5.Seconds()).caf();
-            _awaitDispatchableTessageLoop = null;
-            this.Log().Info("Stopped");
-         }
+         await StopTheDispatchLoopAsync().caf();
          _stopping.Dispose();
+      }
+
+      async Task StopTheDispatchLoopAsync()
+      {
+         if(_awaitDispatchableTessageLoop == null) return;
+         this.Log().Info("Stopping");
+         await _stopping.CancelAsync().caf();
+         await _awaitDispatchableTessageLoop.WaitAsync(5.Seconds()).caf();
+         _awaitDispatchableTessageLoop = null;
+         this.Log().Info("Stopped");
       }
 
       ///<summary>The backstop for a container disposed synchronously: the inbox's own disposal has stopped the loop already, so<br/>

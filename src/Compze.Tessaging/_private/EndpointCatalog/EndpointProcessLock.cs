@@ -18,8 +18,8 @@ static class EndpointProcessLockRegistrar
       @this.Register(Singleton.For<EndpointProcessLock>()
                               .CreatedBy((ITessagingSqlLayer.IEndpointCatalogSqlLayer catalog,
                                           EndpointConfiguration endpoint,
-                                          IBackgroundExceptionReporter backgroundExceptionReporter)
-                                            => new EndpointProcessLock(catalog, endpoint, backgroundExceptionReporter)));
+                                          FatalFailures fatalFailures)
+                                            => new EndpointProcessLock(catalog, endpoint, fatalFailures)));
 }
 
 ///<summary>The endpoint's process lock: the enforcement of "an endpoint runs in exactly one process at a time", held in the<br/>
@@ -37,17 +37,17 @@ class EndpointProcessLock
 {
    readonly ITessagingSqlLayer.IEndpointCatalogSqlLayer _catalog;
    readonly EndpointConfiguration _endpoint;
-   readonly IBackgroundExceptionReporter _backgroundExceptionReporter;
+   readonly FatalFailures _fatalFailures;
 
    ITessagingSqlLayer.IEndpointProcessLockHold? _hold;
 
    internal EndpointProcessLock(ITessagingSqlLayer.IEndpointCatalogSqlLayer catalog,
                                 EndpointConfiguration endpoint,
-                                IBackgroundExceptionReporter backgroundExceptionReporter)
+                                FatalFailures fatalFailures)
    {
       _catalog = catalog;
       _endpoint = endpoint;
-      _backgroundExceptionReporter = backgroundExceptionReporter;
+      _fatalFailures = fatalFailures;
    }
 
    static string LockHolderDescription => $"process {Environment.ProcessId} on {Environment.MachineName}";
@@ -109,5 +109,5 @@ class EndpointProcessLock
    }
 
    void ReportTheLockLostWhileHeld(Exception sessionDeath) =>
-      _backgroundExceptionReporter.ReportException(new EndpointProcessLockSessionLostException(_endpoint, sessionDeath));
+      _fatalFailures.Report(new EndpointProcessLockSessionLostException(_endpoint, sessionDeath));
 }
