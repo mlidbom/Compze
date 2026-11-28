@@ -42,7 +42,7 @@ These are the lowest-level building blocks. Each is a promotable concept in its 
 - `src/Compze.Threading` — core threading primitives (MutexCE, IMonitor, ResourceAccess, etc.)
 - `src/Compze.Threading.Interprocess` — the cross-process implementations (IAwaitableMutex, InterprocessSignal, InterprocessChangeCounter, IProcessLock, IInterprocessObject)
 - `src/Compze.Threading.Testing` — testing utilities for threading code
-- **Done since**: the interprocess-object candidate shipped as its own sub-product, `src/Compze.InterprocessObject` (+ `Compze.InterprocessObject.MemoryPack`), and on 2026-11-26 moved into `src/Compze.Threading.Interprocess`, beside the `IAwaitableProcessShared<T>` it extends (+ `Compze.Threading.Interprocess.MemoryPack`).
+- **Done since**: the interprocess-object candidate shipped as its own sub-product, `src/Compze.InterprocessObject` (+ `Compze.InterprocessObject.MemoryPack`), and on 2026-11-26 moved into `src/Compze.Threading.Interprocess`, beside the `IAwaitableProcessShared<T>` it extends (+ `Compze.Threading.Interprocess.MemoryPack`, retired on 2026-11-28 as unused: the built-in JSON serializer covers it).
 - **Dependencies**: Contracts, Functional, SystemCE
 - **Test projects**: dedicated projects exist — `test/Compze.Threading.Specifications`, `test/Compze.Threading.Tests`, `test/Compze.Threading.InternalSpecifications`, `test/Compze.Threading.Testing.Specifications`.
 

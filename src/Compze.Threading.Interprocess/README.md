@@ -73,9 +73,8 @@ process makes is visible to all the others at once, and the object survives the 
   of the condition and saved after an update.
 - **Recovery from corruption:** `CorruptionAction` says whether an object that can't be read is replaced with its
   default or left as it is for you to look at. Either way the access that found it throws, saying what happened.
-- **Pluggable serialization:** JSON with `IInterprocessObjectSerializer.Json<T>()`, MemoryPack with the
-  [Compze.Threading.Interprocess.MemoryPack](https://www.nuget.org/packages/Compze.Threading.Interprocess.MemoryPack) plugin,
-  or a serializer of your own.
+- **Pluggable serialization:** JSON with `IInterprocessObjectSerializer.Json<T>()`, or a serializer of your own, such as
+  one in MemoryPack's binary form.
 
 ```csharp
 using var visits = IInterprocessObject.NewGlobal("visits", IInterprocessObjectSerializer.Json<Visits>(), () => new Visits(),
