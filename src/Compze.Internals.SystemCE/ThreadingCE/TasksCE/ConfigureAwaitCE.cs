@@ -1,46 +1,80 @@
-using System.Runtime.CompilerServices;
-
 namespace Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 
+///<summary>
+/// <c>caf()</c>, which Compze's library code applies to every await: the await doesn't capture the <see cref="SynchronizationContext"/>,<br/>
+/// as with <c>ConfigureAwait(false)</c>, and the code after it resumes on the thread pool, unless the awaited task was completed on a<br/>
+/// thread-pool thread, where it goes on as with <c>ConfigureAwait(false)</c>.
+///</summary>
+///<remarks>
+/// <para>
+/// Why: an await resumes on the thread that completed the task it awaits. <c>ConfigureAwait(false)</c> only declines to post to a<br/>
+/// captured <see cref="SynchronizationContext"/>. A task completed on a thread outside the pool, such as the thread that<br/>
+/// <see cref="TaskCE.RunOnDedicatedThreadAsync(Action)"/> starts, or one that a handler runs blocking work on, would have the code after<br/>
+/// the await run on that thread. Such a thread may end meanwhile, and Windows cancels the I/O a thread began when it ends: a database<br/>
+/// read fails with a <c>SocketException</c> 995. And the thread's owner never expected to run that code at all.
+/// <c>ConfigureAwaitOptions.ForceYielding</c> doesn't help: it acts only on a task already completed when it is awaited.
+/// </para>
+/// <para>
+/// How: a task already completed goes on synchronously, on the thread the await is on. Otherwise the continuation is registered<br/>
+/// through <c>ConfigureAwait(false)</c>, wrapped: when the task completes, the continuation runs inline if the completing thread is a<br/>
+/// thread-pool thread, and is queued to the thread pool if it isn't. Under runtime async the runtime awaits caf's awaitable as any<br/>
+/// custom awaiter, through <c>AsyncHelpers.UnsafeAwaitAwaiter</c>.
+/// </para>
+/// <para>
+/// What it costs an await, compared with caf as it was until 2026-11-28, the BCL's <c>ConfigureAwait(false)</c> through an extension<br/>
+/// method. Measured that day with BenchmarkDotNet, under runtime async on .NET 11.0.0, on an AMD Ryzen 9 9950X3D: <c>CafBenchmarks</c> in<br/>
+/// test/Compze.Tests.Benchmarks measures again. Where the task completes after the await suspended, the times include creating a<br/>
+/// <see cref="TaskCompletionSource"/>, calling the async method that awaits its task, and completing it: what differs is caf's cost.<br/>
+/// - A task already completed: 0.38 ns instead of 0.21 ns. Nothing allocated, either way.<br/>
+/// - A task that a thread-pool thread completes: 103 to 110 ns instead of 92 ns, and 368 bytes allocated instead of 264: the wrapped<br/>
+///   continuation, and caf's awaiter, which the runtime boxes.<br/>
+/// - An async method that suspends: 158 ns instead of 154 ns, and 544 bytes instead of 512.<br/>
+/// - A task that a thread outside the pool completes: 494 ns instead of 78 ns until the code after the await has run, and 400 bytes<br/>
+///   instead of 264: the hop to a thread-pool thread, which is what caf is for.<br/>
+/// Either caf costs an await of an async method that suspends about 50 ns and 200 bytes more than <c>ConfigureAwait(false)</c> written<br/>
+/// at the await, which measured 102 ns and 312 bytes: under runtime async, an await of a call through <c>ConfigureAwait(false)</c> calls<br/>
+/// the async method directly, with no task between them, and a method between the call and the await prevents that.
+/// </para>
+/// <para>
+/// Named caf, for ConfigureAwait(false), to signal that it patches a missing language feature rather than extends a type, and because<br/>
+/// code reads easier and faster with it.
+/// </para>
+///</remarks>
 public static class ConfigureAwaitCE
 {
-    ///<summary>
-    /// Abbreviated version of <see cref="Task.ConfigureAwait(bool)"/> with <c>continueOnCapturedContext: false</c>.
-    /// Ensures that awaits do not capture the synchronization context, thus avoiding deadlocks and improving performance in environments with a synchronization context (e.g., UI threads).
-    /// Must be applied to all awaits in library code to ensure that no deadlocks occur due to a synchronization context.
-    /// named as caf to signal that this is more of a patch for a missing language feature than a traditional extension method and because we just found code with caf plain easier and faster to read.
-    ///</summary>
-    public static ConfiguredTaskAwaitable caf(this Task @this) => @this.ConfigureAwait(continueOnCapturedContext: false);
+   extension(Task @this)
+   {
+      ///<summary>Awaited, resumes on the thread pool without capturing the <see cref="SynchronizationContext"/>: see <see cref="ConfigureAwaitCE"/>.</summary>
+      public TaskAwaitableResumingOnTheThreadPool caf() => new(@this);
+   }
 
-    ///<summary>
-    /// Abbreviated version of <see cref="Task{TResult}.ConfigureAwait(bool)"/> with <c>continueOnCapturedContext: false</c>.
-    /// Ensures that awaits do not capture the synchronization context, avoiding deadlocks and improving performance in environments with a synchronization context (e.g., UI threads).
-    /// Must be applied to all awaits in library code to ensure that no deadlocks occur due to a synchronization context.
-    /// named as caf to signal that this is more of a patch for a missing language feature than a traditional extension method and because we just found code with caf plain easier and faster to read.
-    ///</summary>
-    public static ConfiguredTaskAwaitable<TResult> caf<TResult>(this Task<TResult> @this) => @this.ConfigureAwait(continueOnCapturedContext: false);
+   extension<TResult>(Task<TResult> @this)
+   {
+      ///<summary>Awaited, resumes on the thread pool without capturing the <see cref="SynchronizationContext"/>: see <see cref="ConfigureAwaitCE"/>.</summary>
+      public TaskAwaitableResumingOnTheThreadPool<TResult> caf() => new(@this);
+   }
 
-    ///<summary>
-    /// Abbreviated version of <see cref="TaskAsyncEnumerableExtensions.ConfigureAwait(IAsyncDisposable,bool)"/> with <c>continueOnCapturedContext: false</c>.
-    /// Ensures that awaits do not capture the synchronization context, avoiding deadlocks and improving performance in environments with a synchronization context (e.g., UI threads).
-    /// Must be applied to all awaits in library code to ensure that no deadlocks occur due to a synchronization context.
-    /// named as caf to signal that this is more of a patch for a missing language feature than a traditional extension method and because we just found code with caf plain easier and faster to read.
-    ///</summary>
-    public static ConfiguredAsyncDisposable caf(this IAsyncDisposable @this) => @this.ConfigureAwait(continueOnCapturedContext: false);
+   ///<summary>Awaited, resumes on the thread pool without capturing the <see cref="SynchronizationContext"/>: see <see cref="ConfigureAwaitCE"/>.</summary>
+   public static ValueTaskAwaitableResumingOnTheThreadPool caf(this ValueTask @this)
+   {
+      //review: the old extension method syntax, not an extension block as Compze's C# conventions ask: CA2012, which checks that a
+      //   ValueTask is consumed, doesn't count a ValueTask as passed on when it is the receiver of an extension block's method. As an
+      //   extension block, this and the overload below drew 136 CA2012 warnings, one for each await such as
+      //   await connection.DisposeAsync().caf() (.NET SDK 11.0.100, 2026-11-28).
+      return new ValueTaskAwaitableResumingOnTheThreadPool(@this);
+   }
 
-    ///<summary>
-    /// Abbreviated version of <see cref="ValueTask.ConfigureAwait(bool)"/> with <c>continueOnCapturedContext: false</c>.
-    /// Ensures that awaits do not capture the synchronization context, avoiding deadlocks and improving performance in environments with a synchronization context (e.g., UI threads).
-    /// Must be applied to all awaits in library code to ensure that no deadlocks occur due to a synchronization context.
-    /// named as caf to signal that this is more of a patch for a missing language feature than a traditional extension method and because we just found code with caf plain easier and faster to read.
-    ///</summary>
-    public static ConfiguredValueTaskAwaitable caf(this ValueTask @this) => @this.ConfigureAwait(continueOnCapturedContext: false);
+   ///<summary>Awaited, resumes on the thread pool without capturing the <see cref="SynchronizationContext"/>: see <see cref="ConfigureAwaitCE"/>.</summary>
+   public static ValueTaskAwaitableResumingOnTheThreadPool<TResult> caf<TResult>(this ValueTask<TResult> @this)
+   {
+      //review: the old extension method syntax: see the overload for ValueTask above.
+      return new ValueTaskAwaitableResumingOnTheThreadPool<TResult>(@this);
+   }
 
-    ///<summary>
-    /// Abbreviated version of <see cref="ValueTask.ConfigureAwait(bool)"/> with <c>continueOnCapturedContext: false</c>.
-    /// Ensures that awaits do not capture the synchronization context, avoiding deadlocks and improving performance in environments with a synchronization context (e.g., UI threads).
-    /// Must be applied to all awaits in library code to ensure that no deadlocks occur due to a synchronization context.
-    /// named as caf to signal that this is more of a patch for a missing language feature than a traditional extension method and because we just found code with caf plain easier and faster to read.
-    ///</summary>
-    public static ConfiguredValueTaskAwaitable<TResult> caf<TResult>(this ValueTask<TResult> @this) => @this.ConfigureAwait(continueOnCapturedContext: false);
+   extension(IAsyncDisposable @this)
+   {
+      ///<summary>For <c>await using</c>: the await of the disposal resumes on the thread pool without capturing the<br/>
+      /// <see cref="SynchronizationContext"/>: see <see cref="ConfigureAwaitCE"/>.</summary>
+      public AsyncDisposableResumingOnTheThreadPool caf() => new(@this);
+   }
 }
