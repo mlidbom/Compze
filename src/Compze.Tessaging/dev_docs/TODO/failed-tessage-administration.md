@@ -39,7 +39,7 @@ endpoint: the inbox's recovery scan at start re-enqueues it.
 ## A consumer waiting: the Claude tooling's hub
 
 The hub drives its long operations, such as removing a worktree, as deferred tommands its exactly-once endpoint sends
-itself ([durable multi-step work on one endpoint](../WIP/durable-multi-step-work-on-one-endpoint.md)). A step that fails
+itself ([durable multi-step work on one endpoint](../DONE/durable-multi-step-work-on-one-endpoint.md)). A step that fails
 until its retry policy gives up is marked failed, and the operation's request then waits for ever: the hub needs to hear
 of it, to end the operation's taggregate. Until it can, its handler catches such a failure and records the operation's
 end, giving up the retries. An expected failure, such as git refusing to remove a worktree with changes in it, is the

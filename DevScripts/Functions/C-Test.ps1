@@ -26,7 +26,25 @@ function C-Test {
     
     .PARAMETER SingleThreadedTesting
     Run tests single-threaded (forces sequential test execution, useful for debugging)
-    
+
+    .PARAMETER MaxParallelAssemblies
+    Runs at most this many test assemblies at once (MSBuild's -m), where by default it runs one for each logical processor.
+
+    .PARAMETER MaxParallelThreads
+    Runs at most this many test collections at once within each test assembly (xUnit's MaxParallelThreads), where by
+    default xUnit runs one for each logical processor. 0 leaves it to xUnit.
+
+    By default 8 when the run includes a MySql combination, and xUnit's otherwise. MySQL's DDL is bound by its syncs to
+    disk, and its throughput stops rising at about 8 statements at once: with a test class per logical processor, the
+    DbPool's resets of its databases take seconds, tests run past their reservations, and two runs at once exhaust the
+    server's connections. At 8, the MySql suite runs fastest and passes on threadripper's server. The limit is per
+    assembly, so it holds for every combination in such a run. Measured in
+    src/Compze.DbPool.MySql/dev_docs/why-resets-take-seconds-on-mysql.md (Magnus, 2026-11-27).
+
+    .PARAMETER KeepResultsIn
+    Keeps each test run's TRX files, the test results with each failure's message and stack trace, in a folder of its own
+    under this folder, where by default they are deleted once counted.
+
     .PARAMETER Iterations
     Run the test suite multiple times and display a summary of results across all iterations
 
@@ -39,6 +57,9 @@ function C-Test {
     writes the combinations into every copy, and once the run is over restores each copy to exactly what it was, also when
     the run fails or is interrupted. The file itself is never changed, and it works with -NoBuild too. A run killed before
     it restores the copies leaves a record of them, and the next C-Test or C-Build restores them from it.
+
+    They are also put on the command line of the dotnet test it starts, as the MSBuild property CompzeCombinations, which
+    nothing reads: a list of the machine's processes then shows which combinations a run uses, whatever shell started it.
 
     .PARAMETER Filter
     Runs only the tests that match this filter, passed to dotnet test --filter, such as "FullyQualifiedName~CQRS.TaggregateStores".
@@ -95,6 +116,9 @@ function C-Test {
         [switch]$Clean,
         [switch]$FullGitReset,
         [switch]$SingleThreadedTesting,
+        [int]$MaxParallelAssemblies,
+        [int]$MaxParallelThreads,
+        [string]$KeepResultsIn,
         [int]$Iterations = 1,
         [string[]]$Combinations,
         [string]$Filter
@@ -125,6 +149,11 @@ function C-Test {
             Set-CombinationsFileCopies -Combinations $Combinations
         }
 
+        $runsMySql = @(if ($Combinations) { $Combinations } else { Get-ActiveCombinations }) | Where-Object { $_ -match '^\s*(MySql|\*):' }
+        if (-not $PSBoundParameters.ContainsKey('MaxParallelThreads') -and $runsMySql) {
+            $MaxParallelThreads = 8
+        }
+
         # Run tests for each iteration
         for ($i = 1; $i -le $Iterations; $i++) {
             if ($Iterations -gt 1) {
@@ -132,7 +161,7 @@ function C-Test {
             }
             
             # Run tests
-            $testRunResult = C-Run-TestRun -SolutionPath $script:CompzeSolutionPath -SingleThreaded:$SingleThreadedTesting -Filter $Filter
+            $testRunResult = C-Run-TestRun -SolutionPath $script:CompzeSolutionPath -SingleThreaded:$SingleThreadedTesting -MaxParallelAssemblies $MaxParallelAssemblies -MaxParallelThreads $MaxParallelThreads -KeepResultsIn $KeepResultsIn -Filter $Filter -ChosenCombinations $Combinations
             
             # Collect failed tests from this iteration
             if ($testRunResult.FailedTests -and $testRunResult.FailedTests.Count -gt 0) {

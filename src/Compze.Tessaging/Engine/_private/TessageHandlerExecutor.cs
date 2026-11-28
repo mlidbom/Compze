@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
@@ -40,7 +41,7 @@ class TessageHandlerExecutor
    public async Task ExecuteTeventHandlersAsync(IPublisherTevent<ITevent> wrappedTevent, IUnitOfWorkResolver unitOfWork, CancellationToken cancellationToken)
    {
       foreach(var handler in _roster.GetTeventHandlers(wrappedTevent.GetType()))
-         await handler(wrappedTevent, unitOfWork, cancellationToken).caf();
+         await ResumingOnTheThreadPoolAsync(handler(wrappedTevent, unitOfWork, cancellationToken)).caf();
    }
 
    ///<summary>Executes the roster's full tevent response — see <see cref="ExecuteTeventHandlersAsync"/> — as its own unit of work:<br/>
@@ -56,11 +57,11 @@ class TessageHandlerExecutor
    ///<param name="cancellationToken">The token of the execution the handler serves, handed to it: the sender's for an inline<br/>
    /// send, the endpoint's stopping token for an arrival the inbox handles.</param>
    public Task ExecuteTommandHandlerAsync(ITommand tommand, IUnitOfWorkResolver unitOfWork, CancellationToken cancellationToken) =>
-      _roster.GetVoidTommandHandler(tommand.GetType())(tommand, unitOfWork, cancellationToken);
+      ResumingOnTheThreadPoolAsync(_roster.GetVoidTommandHandler(tommand.GetType())(tommand, unitOfWork, cancellationToken));
 
    ///<summary>Executes the single handler for <paramref name="tommand"/>, whose result answers the caller, within <paramref name="unitOfWork"/>.</summary>
    public async Task<TResult> ExecuteTommandHandlerAsync<TResult>(ITommand<TResult> tommand, IUnitOfWorkResolver unitOfWork) =>
-      (TResult)await _roster.GetTommandHandlerWithResult(tommand.GetType())(tommand, unitOfWork).caf();
+      (TResult)await ResumingOnTheThreadPoolAsync(_roster.GetTommandHandlerWithResult(tommand.GetType())(tommand, unitOfWork)).caf();
 
    ///<summary>Executes the single handler for <paramref name="tommand"/> — a tommand whose type declares no result — as its own<br/>
    /// unit of work: the remote-arrival form. The handler is resolved before the unit of work opens: a missing handler is a<br/>
@@ -68,7 +69,7 @@ class TessageHandlerExecutor
    public async Task ExecuteVoidTommandHandlerInOwnUnitOfWorkAsync(ITommand tommand, CancellationToken cancellationToken)
    {
       var handler = _roster.GetVoidTommandHandler(tommand.GetType());
-      await _scopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork => await handler(tommand, unitOfWork, cancellationToken).caf()).caf();
+      await _scopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork => await ResumingOnTheThreadPoolAsync(handler(tommand, unitOfWork, cancellationToken)).caf()).caf();
    }
 
    ///<summary>Executes the single handler for <paramref name="tommand"/>, whose result answers the caller, as its own unit of<br/>
@@ -77,20 +78,49 @@ class TessageHandlerExecutor
    public async Task<object> ExecuteTommandHandlerWithResultInOwnUnitOfWorkAsync(ITommand tommand)
    {
       var handler = _roster.GetTommandHandlerWithResult(tommand.GetType());
-      return await _scopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork => await handler(tommand, unitOfWork).caf()).caf();
+      return await _scopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork => await ResumingOnTheThreadPoolAsync(handler(tommand, unitOfWork)).caf()).caf();
    }
 
    ///<summary>Executes the single handler for <paramref name="tuery"/> within <paramref name="scope"/> — the caller's session:<br/>
    /// a tuery changes nothing, so its execution needs a scope, not a unit of work, and reads join whatever consistency the<br/>
    /// caller's context has.</summary>
    public async Task<TResult> ExecuteTueryHandlerAsync<TResult>(ITuery<TResult> tuery, IScopeResolver scope) =>
-      (TResult)await _roster.GetTueryHandler(tuery.GetType())(tuery, scope).caf();
+      (TResult)await ResumingOnTheThreadPoolAsync(_roster.GetTueryHandler(tuery.GetType())(tuery, scope)).caf();
 
    ///<summary>Executes the single handler for <paramref name="tuery"/> in a fresh transactionless scope of its own: the<br/>
    /// remote-arrival form. Untyped because it serves the wire — see <see cref="ExecuteTommandHandlerWithResultInOwnUnitOfWorkAsync"/>.</summary>
    public async Task<object> ExecuteTueryHandlerInIsolatedScopeAsync(ITuery tuery)
    {
       var handler = _roster.GetTueryHandler(tuery.GetType());
-      return await _scopeFactory.ExecuteInIsolatedScopeAsync(async scope => await handler(tuery, scope).caf()).caf();
+      return await _scopeFactory.ExecuteInIsolatedScopeAsync(async scope => await ResumingOnTheThreadPoolAsync(handler(tuery, scope)).caf()).caf();
    }
+
+   ///<summary>Awaits <paramref name="handling"/>, the task a handler returned, and resumes on the thread pool, whichever thread<br/>
+   /// completed the task.</summary>
+   ///<remarks>An await resumes on the thread that completed the task it awaits, and a handler may complete its task on a thread of<br/>
+   /// its own, such as one it ran blocking work on. What follows the handler would then run on that thread: the next handler, the<br/>
+   /// commit of its unit of work, the inbox's marking the tessage handled. Such a thread may end meanwhile, and Windows cancels the<br/>
+   /// I/O a thread began when it ends: a database read fails with a <see cref="System.Net.Sockets.SocketException"/> 995, and the<br/>
+   /// handling rolls back and is tried again.</remarks>
+   static async Task ResumingOnTheThreadPoolAsync(Task handling)
+   {
+      await handling.caf();
+      await ResumeOnTheThreadPool();
+   }
+
+   ///<summary>As <see cref="ResumingOnTheThreadPoolAsync(Task)"/>, for a handler that returns a result.</summary>
+   static async Task<TResult> ResumingOnTheThreadPoolAsync<TResult>(Task<TResult> handling)
+   {
+      var result = await handling.caf();
+      await ResumeOnTheThreadPool();
+      return result;
+   }
+
+   ///<summary>Awaited, goes on on a thread-pool thread, unless on one already: <see cref="ConfigureAwaitOptions.ForceYielding"/><br/>
+   /// queues the rest of the awaiting method to the thread pool, whatever <see cref="SynchronizationContext"/> the thread has.</summary>
+   ///<remarks>It moves only the method that awaits it. An async method of its own that awaited it would return its task to its<br/>
+   /// caller still on this thread, and its caller would go on there whenever the thread pool had completed that task before the<br/>
+   /// caller looked, as some of the specification's cases did in CI.</remarks>
+   static ConfiguredTaskAwaitable ResumeOnTheThreadPool() =>
+      Task.CompletedTask.ConfigureAwait(Thread.CurrentThread.IsThreadPoolThread ? ConfigureAwaitOptions.None : ConfigureAwaitOptions.ForceYielding);
 }

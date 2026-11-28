@@ -3,10 +3,10 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
+using Compze.Tessaging.Engine.HandlerRegistration;
 using Compze.Tessaging.Engine._private;
 using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging._private.SystemCE.ThreadingCE;
-using Compze.Tessaging.TessageBus._private.TessageHandling.Dispatching;
 using Compze.Threading;
 using Compze.Tessaging._private.Transport;
 
@@ -18,6 +18,7 @@ partial class Inbox
    internal partial class HandlerExecutionEngine(
       ITessagesInFlightTracker globalStateTracker,
       TessageHandlerExecutor executor,
+      TessageHandlerRoster roster,
       IScopeFactory scopeFactory,
       ITessageStorage storage,
       ITaskRunner taskRunner,
@@ -33,12 +34,7 @@ partial class Inbox
       /// this means a handler is likely hung</summary>
       static readonly WaitTimeout ShutdownDrainPatience = WaitTimeout.Seconds(30);
 
-      readonly IReadOnlyList<ITessageDispatchingRule> _dispatchingRules =
-      [
-         new TommandsAndTeventHandlersDoNotRunInParallelWithEachOtherInTheSameEndpoint()
-      ];
-
-      readonly Coordinator _coordinator = new(globalStateTracker, taskRunner, storage, scopeFactory, executor, retryPolicy, endpointId);
+      readonly Coordinator _coordinator = new(globalStateTracker, taskRunner, storage, scopeFactory, executor, roster, retryPolicy, endpointId);
       readonly ITaskRunner _taskRunner = taskRunner;
 
       ///<summary>Enqueues a tessage for handling, behind every tessage enqueued before it. <paramref name="failingTime"/> is how<br/>
@@ -49,6 +45,17 @@ partial class Inbox
          this.Log().Debug($"Enqueueing {transportTessage.TessageTypeEnum} tessage {transportTessage.TessageId}");
          _coordinator.EnqueueTessageTask(transportTessage, failingTime);
       }
+
+      ///<summary>Opens the admission of the tessages the endpoint sends itself — see<br/>
+      /// <see cref="Coordinator.StartAdmittingTessagesSentToItself"/>.</summary>
+      internal void StartAdmittingTessagesSentToItself() => _coordinator.StartAdmittingTessagesSentToItself();
+
+      ///<summary>Begins admitting a tessage the endpoint sends itself — see <see cref="Coordinator.BeginAdmittingATessageSentToItself"/>.</summary>
+      internal Coordinator.AdmissionOfATessageSentToItself BeginAdmittingATessageSentToItself() => _coordinator.BeginAdmittingATessageSentToItself();
+
+      ///<summary>Refuses the tessages the endpoint sends itself from now on, and waits for those being admitted — see<br/>
+      /// <see cref="Coordinator.StopAdmittingTessagesSentToItselfAsync"/>.</summary>
+      internal Task StopAdmittingTessagesSentToItselfAsync() => _coordinator.StopAdmittingTessagesSentToItselfAsync(ShutdownDrainPatience);
 
       ///<summary>Drains the inbox for shutdown and stops handling — see <see cref="Coordinator.DrainAndStopAsync"/>.</summary>
       internal Task DrainAndStopHandlingAsync(CancellationToken cancellationToken) => _coordinator.DrainAndStopAsync(ShutdownDrainPatience, cancellationToken);
@@ -63,7 +70,7 @@ partial class Inbox
          {
             while(true)
             {
-               var task = _coordinator.AwaitExecutableHandlerExecutionTask(_dispatchingRules);
+               var task = _coordinator.AwaitExecutableHandlerExecutionTask();
                task.Execute();
             }
          }
@@ -88,6 +95,8 @@ partial class Inbox
          _disposed = true;
 
          await _coordinator.StopAsync().caf();
+         //The endpoint's stop refused them already, unless it failed before it could.
+         await _coordinator.StopAdmittingTessagesSentToItselfAsync(ShutdownDrainPatience).caf();
          if(_awaitDispatchableTessageLoop != null)
          {
             this.Log().Info("Stopping");

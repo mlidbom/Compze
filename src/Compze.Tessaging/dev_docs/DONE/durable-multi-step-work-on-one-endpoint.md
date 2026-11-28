@@ -2,15 +2,17 @@
 
 ## Status
 
-A design, 2026-11-27, with Magnus's decisions at its end being put to him one at a time.
+Done: designed 2026-11-27, built in four increments, and released in Compze.Tessaging 0.15.0-alpha on 2026-11-28. The
+Claude tooling's hub runs its long operations on it. Magnus's decisions are at its end, and what each increment's build
+chose is below.
 
-- **Decision 1** is settled by Magnus's words on topic 27: at the registration. Increment 2 waits for him to see the
-  design.
+- **Decision 1** is settled by Magnus's words on topic 27: at the registration.
 - **Decision 2** is settled by Magnus on topic 1: a handler's registration sets its transaction timeout, after his
   objection that a handler outside any transaction isn't exactly-once handling. Decision 4 falls away with it.
-- **Change 5 and decision 6 are on hold:** Magnus asked on topic 2 whether an endpoint that converses with no other
-  differs enough from one that simply has no peers to be worth building, then came to doubt his own conclusion, and
-  holds the decision (2026-11-27).
+- **An endpoint that converses with no other, change 5 with its decision 6, is dropped** by Magnus on topics 2 and 4
+  (2026-11-28). The hub's endpoint runs without it: it declares a named-pipe transport that nothing connects to, with no
+  discovery and an empty peer registry. By tessaging-and-taggregates' measurement, the whole endpoint adds 0.18 s to the
+  hub's start, which a hook waits for only at a publish's hand-over; a wire-less endpoint would save part of that.
 - **Decision 3** is settled by Magnus on topic 3: per handler registration, "the feature that does everything"; for the
   endpoint as a whole can come later, as a convenience.
 - **Decision 5** is settled by compze-agent-rep's judgment, which Magnus can overrule on his topic 73:
@@ -21,6 +23,32 @@ A design, 2026-11-27, with Magnus's decisions at its end being put to him one at
   on SQLite, its transaction holds the one write lock that an arriving tessage's admission waits for, and the ASP.NET
   Core transport then waits out its 30-second shutdown timeout. A best-effort arrival's handlers get a token that is
   never cancelled, for now.
+- **Increment 2 is built** (deferred tommand handlers), on Magnus's go on topic 5, in four steps, as change 1 below
+  designs it, with three choices of the build's own:
+  - **A tessage sent once the stop has begun waits for the next start,** with no place in the line, so a chain of steps
+    can't keep the drain going.
+  - **Admission closes before the process lock is released,** waiting up to 30 seconds for the senders' transactions in
+    progress, so none commits once the next process may own the inbox.
+  - **The endpoint's stream to itself is opened at the inbox's start,** under the process lock, so no two first sends race
+    to create its row.
+- **Increment 3 is built** (the handling order), on Magnus's go on topic 8, in two steps, as change 3 below designs it,
+  with four choices of the build's own:
+  - **The verbs that take an order:** both forms, with and without the token, of every handler verb the inbox serves,
+    on `TessageBusHandlerRegistrar` and the three minimal registrars; not the convenience forms that resolve a handler's
+    dependencies, nor the best-effort registrar, whose handlers keep the default when an exactly-once tevent runs them.
+  - **A tevent that runs no participation handler keeps its place,** since what its observers see follows the order
+    its handlings commit in. **A tommand with no handler keeps its place** too, and fails each try as before.
+  - **The dispatch decision moved into the inbox's line:** its list of dispatching rules, one rule long, is gone.
+  - **On SQLite, handlings take turns whatever their order,** contrary to change 3's walk-through below as first
+    written: the handling transaction holds the one writer from its claim of the tessage on, before the handler runs.
+- **Increment 4 is built** (a registration's transaction timeout), on Magnus's go on topic 8, in two steps, as change 2
+  below designs it, with three choices of the build's own:
+  - **A unit of work with a timeout of its own is internal** to Compze.DependencyInjection, visible to Compze.Tessaging
+    alone: no consumer has asked for a public one. `TransactionScopeCe.DefaultTimeout` is the backstop made public.
+  - **A tevent's handling gets the longest timeout of its handlers', the default counting for a handler that chose
+    none,** so that no handler gets less than it would have had.
+  - **The registration's choices are one value,** `InboxHandlingChoices`, the order and the timeout, which the roster
+    holds for each handler and combines for a tevent. A timeout not longer than zero explodes at registration too.
 - **Decision 7** is settled by Magnus on topic 7: hearing that a tessage was marked failed leaves this design for
   Tessaging's administration plane, designed by a helper of its own (2026-11-27).
 
@@ -31,7 +59,7 @@ need. Where this design departs from them, it says why.
 
 ## The headline
 
-An exactly-once endpoint can orchestrate durable multi-step work by sending each step to itself once it has five things.
+An exactly-once endpoint can orchestrate durable multi-step work by sending each step to itself once it has four things.
 Each is a choice made where a handler is registered, or where an endpoint is declared or stopped; the defaults stay as
 they are today:
 
@@ -43,8 +71,6 @@ they are today:
    capacity, at the same time as anything else.
 4. **Handlers receive a cancellation token, and an endpoint's stop can let go at once:** it cancels what its inbox is
    running, and leaves it for the endpoint's next start.
-5. **An exactly-once endpoint may converse with no other endpoint:** no transport, no discovery, no peer registry and no
-   database for one.
 
 The mechanism behind 1 and 2: **a tessage an endpoint sends itself needs no delivery.** It is admitted to the endpoint's
 own inbox inside the sender's transaction: no outbox row, no delivery stream, no transport.
@@ -189,9 +215,11 @@ Any unit of work in the endpoint's container can send one: a TessageBus or Typer
 typermedia tommand's executed through `IIndependentLocalTypermediaNavigator`, or the one `IIndependentTommandSender` begins.
 What the deferred handler publishes is observed at its unit of work's commit, as any unit of work's tevents are.
 
-The inbox refuses such a send before it has run its recovery scan at start, and after the endpoint has stopped. Before the
-scan, the recovered tessages must enter the line first, being older. After the stop, the endpoint's next process may
-already own its inbox.
+The inbox refuses such a send before it has run its recovery scan at start, and once the endpoint's stop has ended. Before
+the scan, the recovered tessages must enter the line first, being older. After the stop, the endpoint's next process may
+already own its inbox: the stop closes the admission, and waits for the admissions in progress, before it releases the
+process lock. A send once the stop has begun is admitted and takes no place in the line: it waits for the next start,
+behind everything in the line, so the drain ends.
 
 ### Exactly-once in order, walked through
 
@@ -257,7 +285,7 @@ sender's timeout.
 
 ### Mechanism
 
-- **Today's timeout is one constant,** 45 seconds for every unit of work (`TransactionScopeCE.TransactionTimeout`): a
+- **Today's timeout is one constant,** 45 seconds for every unit of work (`TransactionScopeCe.DefaultTimeout`): a
   backstop, so that a unit of work whose thread wedged rolls back in bounded time.
 - **The inbox's unit of work for a handling takes its timeout from the registration** of the tessage's handler. For a
   tevent whose handlers declare several, the longest.
@@ -317,8 +345,9 @@ looked up in the roster as it is enqueued.
   only for it: its other tessages keep their order among themselves. The tessage's type doesn't say so; the receiving
   handler's registration does, as for the choices of changes 1 and 2.
 - **At the same time as other handlers.** A handler that gives up its place runs at the same time as any handler of the
-  endpoint, so what it shares with them in memory needs locking; the database's isolation covers the rest. On SQLite the
-  transactional ones still take turns at the one writer; the outside effects of change 2 run in parallel.
+  endpoint, so what it shares with them in memory needs locking; the database's isolation covers the rest. On SQLite
+  handlings take turns at the one writer, outside effects included: the claim takes the writer before the handler runs.
+  There, giving up the place still means a tessage is handled while another waits to be tried again.
 - **Marking failed.** A tessage that gives up its place and keeps failing holds up nothing, and is marked failed when the
   `RetryPolicy` gives up.
 - **Restarts.** The recovery scan enqueues in admission order, and those whose handlers gave up their place are
@@ -389,37 +418,6 @@ its questions to settle first: whose token handlers receive, and what cancelling
    a successor that tries one again waits at the row's claim until the predecessor's transaction ends.
 4. Release the process lock: as today.
 
-## 5. An endpoint that converses with no other
-
-### Public API (sketch)
-
-```csharp
-public sealed class ExactlyOnceEndpointBuilder
-{
-   //review-naming:
-   ///Declares that the endpoint converses with no other endpoint: it has no transport, discovers and announces nothing, and
-   ///remembers no peers. Every tessage it handles is one it sends itself.
-   public ExactlyOnceEndpointBuilder ConverseWithNoOtherEndpoint();
-}
-```
-
-Declared in the endpoint's declaration, through its `Declare` override: conversing with nobody is what the endpoint is,
-not a choice of its deployment. The environment's transport and discovery declarations are then left unused, so one
-environment serves it and its process's other endpoints alike.
-
-### What it leaves out, and what it keeps
-
-- **Left out:** the transport server and client, the router's connections, discovery and announcing, the durable peer
-  registry and its database (an empty process-lifetime registry instead), and the outbox with its tevent delivery legs:
-  nothing crosses the boundary, so publishing is participation alone, the deliberately in-process composition.
-- **Kept:** the engine, the inbox, the serializer and the type map, since the inbox stores serialized tessages, and the
-  type-id interner, with its database on SQLite.
-- **A tommand whose handler isn't in the roster fails at once,** saying that the endpoint converses with no other: no
-  30-second wait for a handler that can't appear.
-- **Guarantees: unchanged.** Nothing crosses the boundary.
-- **The start's cost:** measured in its increment, the hub's composition today (named pipes, the registry, three SQLite
-  databases) against one that converses with no other endpoint.
-
 ## The tevent counterparts
 
 `ForTevent` on the deferred registrar, with a declaration override `RegisterDeferredTeventHandlers`, would follow
@@ -440,8 +438,7 @@ Designed so that they fit, and built when a consumer needs them. The hub doesn't
   "It is not a mode, not an endpoint type, and has no opt-out" goes.
 - **[The tevent delivery model](../tevent-delivery-model.md), "Tommands are different":** the handler's registration now
   has a say. "Ordering" gains the handling order.
-- **The public `_docs`:** the new verbs, the handling order, the tokens, the stop and the endpoint that converses with no
-  other.
+- **The public `_docs`:** the new verbs, the handling order, the tokens and the stop.
 
 ## Increments
 
@@ -453,7 +450,6 @@ alone:
 2. **Tommand handlers in a transaction of their own:** change 1.
 3. **The handling order:** change 3.
 4. **A handler's registration sets its transaction timeout:** change 2.
-5. **The endpoint that converses with no other:** change 5, with the start's cost measured before and after.
 
 Later, when a consumer needs them: the tevent counterparts, the order by a key, and a successor's claim that waits for its
 predecessor's release (below).
@@ -479,28 +475,21 @@ predecessor's release (below).
    - **(a) `StopAsync(CancellationToken)`:** the drain as today, ended at once by the token. Recommended: the .NET
      convention, and each caller chooses.
    - **(b) The stop always cancels running handlers,** without a drain.
-6. **How an endpoint that converses with no other is declared** (on hold with change 5; Magnus leans to (b), topic 4):
-   - **(a) By the endpoint,** `ConverseWithNoOtherEndpoint()` in its declaration, the environment's transport and
-     discovery left unused.
-   - **(b) By the environment leaving out the transport:** absent means no wire, as an absent discovery registry means no
-     discovery today. Today an endpoint without a transport fails at its build, and its listening, announcing and sending
-     phases assume a transport server: all three would take the absence. An endpoint wanting no wire in a process whose
-     other endpoints have one gets an environment of its own, through `IEndpointHost.RegisterEndpoint(declaration,
-     environment)`. Recommended: it is only an absence, and needs no new abstraction.
+6. **How an endpoint that converses with no other is declared:** dropped by Magnus on topic 4, with the endpoint itself
+   (topic 2).
 7. **How a flow hears that its deferred tessage was marked failed:** settled by Magnus on topic 7, out of this design
    and into Tessaging's administration plane (below, under "Not in this design").
 
 The names marked `review-naming:` above are chosen, not decisions: `RegisterDeferredTessageBusHandlers` and the
-deferred registrars,
-`transactionTimeout`, `HandlingOrder` with `AsAdmitted` and `None`, and `ConverseWithNoOtherEndpoint`.
+deferred registrars, `transactionTimeout`, and `HandlingOrder` with `AsAdmitted` and `None`.
 
 ## Not in this design
 
 - **A successor's claim that waits for its predecessor's release.** Today a claim finding the process lock held is refused
   at once. The hub starts the new endpoint once the old one's stop has returned, so it needs no wait; a claim that waits
   would let the two processes overlap.
-- **The type-id interner's database.** An endpoint that converses with no other still has it on SQLite, since the inbox
-  interns type ids. Interning every mapped type at start, before any transaction, could let it live in the domain
+- **The type-id interner's database.** An exactly-once endpoint on SQLite keeps it in a database of its own, since the
+  inbox interns type ids. Interning every mapped type at start, before any transaction, could let it live in the domain
   database.
 - **Declaring how many tessages the inbox handles at once.** 20, fixed, suits the hub.
 - **"A disposed store that refuses writes,"** on topic 27's list of what the hub needs from Compze: not in this brief.
