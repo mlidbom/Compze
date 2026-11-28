@@ -21,9 +21,9 @@ public partial interface IAwaitableMutex
       readonly IMutex _mutex;
       readonly InterprocessSignal _signal;
 
-      internal AwaitableMutex(string name, bool global, DirectoryInfo directory, LockTimeout? lockTimeout, WaitTimeout? waitTimeout, ISignalPollingPolicy? signalPollingPolicy, Action? onAbandonedMutex)
+      internal AwaitableMutex(string name, bool global, DirectoryInfo directory, LockTimeout? lockTimeout, WaitTimeout? waitTimeout, Action? onAbandonedMutex)
       {
-         _signal = new InterprocessSignal(name, directory, signalPollingPolicy);
+         _signal = new InterprocessSignal(name, directory);
 
          // Wrap the user's callback so abandoned-mutex detection also raises the signal,
          // waking any thread stuck waiting for a signal.

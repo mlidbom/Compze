@@ -7,6 +7,10 @@ namespace Compze.Contracts;
 // ReSharper disable once InconsistentNaming
 public static class TNotNull
 {
+   //rationale:violation-approved:Magnus-2026-11-28: the overloads that check several values at once stay, even while
+   //   nothing calls them. Null checks are about the most common assertions in contract checking, and keeping several
+   //   of them one short, readable line is very valuable. A usage analysis that lists them as unused, such as
+   //   C-Get-PublicApiUsage, is no reason to remove them.
    extension(ContractAsserter @this)
    {
       ///<summary>Throws if the value is null.</summary>

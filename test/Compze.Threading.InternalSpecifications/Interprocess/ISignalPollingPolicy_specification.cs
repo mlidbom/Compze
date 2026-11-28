@@ -2,11 +2,11 @@ using Compze.Contracts.Exceptions;
 using Compze.Must;
 
 using Compze.Tests.Infrastructure;
-using Compze.Threading.Interprocess;
+using Compze.Threading.Interprocess._private;
 using Compze.xUnitBDD;
 using static Compze.Must.MustActions;
 
-namespace Compze.Threading.Specifications;
+namespace Compze.Threading.InternalSpecifications.Interprocess;
 
 public class ISignalPollingPolicy_specification : UniversalTestBase
 {

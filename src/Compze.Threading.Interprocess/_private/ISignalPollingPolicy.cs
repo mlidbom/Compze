@@ -1,8 +1,6 @@
 using Compze.Contracts;
 
-using Compze.Threading.Interprocess._private;
-
-namespace Compze.Threading.Interprocess;
+namespace Compze.Threading.Interprocess._private;
 
 /// <summary>
 /// Decides how long a thread awaiting an <see cref="InterprocessSignal"/> sleeps between polls of the signal's counter.<br/>
@@ -13,10 +11,9 @@ namespace Compze.Threading.Interprocess;
 /// <remarks>
 /// <see cref="Default"/> resolves the trade-off with a backoff curve: it polls eagerly at the start of a wait, when the signal
 /// is most likely to arrive quickly, and backs off as the wait grows, capping the interval — and thereby the worst-case added
-/// signal-detection latency — at 50 milliseconds. Use <see cref="WithMaxSignalLatency"/> to choose a different cap,
-/// or implement the interface to plug in any schedule you can imagine.
+/// signal-detection latency — at 50 milliseconds. <see cref="WithMaxSignalLatency"/> chooses a different cap.
 /// </remarks>
-public interface ISignalPollingPolicy
+interface ISignalPollingPolicy
 {
    ///<summary>Given how long the caller has been awaiting the signal so far, returns how long to sleep before polling again.<br/>
    /// Called concurrently by every awaiting thread, so implementations must be thread-safe; a pure function of <paramref name="elapsedWaitTime"/> is the natural shape.</summary>

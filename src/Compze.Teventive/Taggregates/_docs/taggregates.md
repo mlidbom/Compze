@@ -56,7 +56,7 @@ Publishing a tevent applies it at once. The user's `Version` counts its changes:
 each tevent it publishes.
 
 ## Where its tevents go
-Taggregates are kept by a [taggregate store](~/docs/concepts.md#taggregate-store). A taggregate that a store keeps
+Taggregates are kept by a [taggregate store](taggregate-stores.md). A taggregate that a store keeps
 publishes its tevents to the handlers of [Tessaging](~/Compze/Tessaging/_docs/in-one-process.md) right after each
 publish, inside the unit of work that changes it, as the user tevents on the [introduction](introduction.md) page are
 handled.
