@@ -76,14 +76,30 @@ A fatal stop is never worse than a crash of the process, which exactly-once in-o
 
 ## Increments
 
-1. The fatal path: `FatalFailures`, the endpoint's fatal stop and `IEndpoint.Stopped`. The task runner's loops and tasks,
-   the reconcile loop and the lost process lock report to it.
-2. `PeerUnreachableException` in both transport clients, and the narrowed catches: connecting in the reconcile pass, and
-   both delivery streams.
-3. `EndpointHost` stops its other endpoints, and `IEndpointHost.Stopped`.
+1. **Done:** the fatal path: `FatalFailures`, the endpoint's fatal stop and `IEndpoint.Stopped`. The task runner's loops
+   and tasks, the reconcile loop and the lost process lock report to it. So an exception escaping a handling execution
+   or the inbox's dispatch loop is fatal too, which stalled the inbox's in-order line before.
+2. **Done:** `PeerUnreachableException` in both transport clients, and the narrowed catches: connecting in the reconcile
+   pass, both delivery streams and the best-effort probe. A failure to record a delivery, or its failure, is fatal. The
+   named-thread loops end quietly only on their own stop.
+3. **Done:** `EndpointHost` stops its other endpoints, and `IEndpointHost.Stopped`.
+
+## Why a failure the peer answers with is retried, not fatal
+
+The swallowed-exceptions review (`dev_docs/swallowed-exceptions-review.md` on its branch) would retry, of what a peer
+answers, only the designed refusal `TessageRefusedAwaitingItsPredecessorException`. The sender here retries every
+failure the peer answers with (`TessageDispatchingFailedException`): it is the peer's failure, not the sender's, and a
+sender that stopped on it would let one receiver's bug stop every endpoint that sends to it. What the receiver can't
+receive is the receiver's to handle, and fatal there: see Open.
 
 ## Open
 
+- **The receiving side:** a receiver that can't register an exactly-once tessage, such as one whose type it can't
+  resolve, answers its sender with a failure and runs on, while the sender's in-order stream to it waits forever. The
+  delivery model says failing to receive is fatal. How it should be depends on Magnus's answer about peers running
+  different versions of a contract assembly (topic 1 of the unmappable-advertised-types helper).
+- **From the review, still to do:** T7 (a best-effort tevent whose body can't be deserialized is reported and lost), T10
+  (the inbox retries a failing record or mark forever), T11 (the named-pipe server loses a failed conversation's
+  exception and catches every `IOException`), T12 (typermedia handlers rerun five times at once), and logging failed
+  best-effort probes above Debug (T6).
 - A container with the LocalTessagingEngine alone has no lifecycle to stop: a fatal failure there is logged and collected.
-- The review of all of Compze for swallowed exceptions (the helper swallowed-exceptions-review, started 2026-11-28 by
-  compze-agent-rep at Magnus's request) will find more places that should report to the fatal path.
