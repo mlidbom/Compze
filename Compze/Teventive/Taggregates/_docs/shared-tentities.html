@@ -207,7 +207,7 @@ class Bundle : Taggregate&lt;Bundle, IBundleTevent, BundleTevent, IBundleTevent&
    public static Bundle Create(string name)
    {
       var bundle = new Bundle();
-      bundle.Publish(new BundleTevent.Created(new TaggregateId(), name));
+      bundle.Publish(new BundleTevent.Created(TaggregateId.New(), name));
       return bundle;
    }
 

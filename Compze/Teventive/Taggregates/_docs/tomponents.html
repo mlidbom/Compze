@@ -185,7 +185,7 @@ the user's id, counts as one of the user's changes, and is wrapped in the user's
    public static User Register(string email)
    {
       var user = new User();
-      user.Publish(new UserTevent.Registered(new TaggregateId(), email));
+      user.Publish(new UserTevent.Registered(TaggregateId.New(), email));
       return user;
    }
 }

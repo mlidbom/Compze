@@ -153,7 +153,7 @@ public interface IAccountRegistered : IExactlyOnceTevent
 
 public class AccountRegistered(Guid accountId, string email) : IAccountRegistered
 {
-   public TessageId Id { get; private set; } = new();
+   public TessageId Id { get; private set; } = TessageId.New();
    public Guid AccountId { get; private set; } = accountId;
    public string Email { get; private set; } = email;
 }
@@ -225,6 +225,11 @@ that can register only that kind, so a handler of the wrong kind can't be regist
 <td>exactly-once</td>
 </tr>
 <tr>
+<td><code>RegisterDeferredTommandHandlers</code></td>
+<td>handlers of exactly-once tommands that never run in their sender's unit of work: see <a href="delivery-guarantees.html">Delivery guarantees</a></td>
+<td>exactly-once</td>
+</tr>
+<tr>
 <td><code>RegisterExactlyOnceTeventHandlers</code></td>
 <td>handlers of exactly-once tevents</td>
 <td>exactly-once</td>
@@ -274,6 +279,7 @@ such as the email above, happens again if the handler fails after it and is retr
 moving the type. So every type that crosses is mapped to a <code>Guid</code>, in a class its assembly declares:</p>
 <pre><code class="lang-csharp">using Compze.TypeIdentifiers;
 using Compze.Tessaging.Documentation.DeclaringEndpoints;
+using Compze.Tessaging.Documentation.DeliveryGuarantees;
 using Compze.Tessaging.Documentation.OnOneMachine;
 using Compze.Tessaging.Typermedia.Documentation.DeclaringAnApi;
 
@@ -288,6 +294,7 @@ class TessageTypeMappings : IAssemblyTypeMapper
       .Map&lt;IAccountRegistered&gt;(&quot;cb849aa3-e951-4334-9118-9dd55003378c&quot;)
       .Map&lt;AccountRegistered&gt;(&quot;eefb3f2d-256f-4a00-a280-07a62239959d&quot;)
       .Map&lt;RecordWelcomeEmailSent&gt;(&quot;d95c7d8d-bc07-41f1-91cd-bccb24704497&quot;)
+      .Map&lt;SendWelcomeEmail&gt;(&quot;4f0c8e27-3b91-4d6a-a5e8-92d17c6b03fa&quot;)
       .Map&lt;IIndexingProgressed&gt;(&quot;599d64e1-18e7-4384-90be-d70609045d4d&quot;)
       .Map&lt;IndexingProgressed&gt;(&quot;1579d6ff-cc6d-4112-891f-51240ea20bba&quot;)
       .Map&lt;AccountLink&gt;(&quot;bd50a225-57bf-47bc-9908-62a28e270103&quot;)
@@ -384,7 +391,12 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
 has started; finding the other endpoints goes on from there, and
 <a href="readiness-and-waiting-sends.html">readiness</a> awaits it.</li>
 <li><strong>Stopping</strong> runs the phases in reverse: it retracts the address, stops sending and stops listening, then lets what
-was already received finish. Disposing an endpoint stops it first. A stopped endpoint never starts again.</li>
+was already received finish, for up to 30 seconds. Disposing an endpoint stops it first. A stopped endpoint never
+starts again.</li>
+<li><strong>Letting go at once.</strong> Cancelling the token given to <code>StopAsync</code> ends that wait, as for a process handing the
+endpoint over to its next one: the inbox handles nothing more, and the handlers still running are cancelled through
+the token they were handed, and roll back. What wasn't handled is neither lost nor marked failed: the endpoint's next
+start handles it, in its order.</li>
 <li><strong>One process at a time.</strong> An exactly-once endpoint runs in one process at a time: starting it in a second process
 fails with <code>EndpointAlreadyRunningInAnotherProcessException</code>. The lock that ensures it dies with its process, so after
 a crash the endpoint can start again at once.</li>

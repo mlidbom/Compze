@@ -88,8 +88,8 @@
 <h1 id="typermedia-in-one-process">Typermedia in one process</h1>
 
 <p>An API needn't cross processes. Strictly-local tueries and tommands are executed in the process that declares their
-handlers, synchronously, on the caller's thread: nothing is serialized and no endpoint is needed. The LocalTessagingEngine
-of <a href="../../_docs/in-one-process.html">Tessaging in one process</a> executes them.</p>
+handlers, starting on the caller's thread: nothing is serialized and no endpoint is needed. The LocalTessagingEngine of
+<a href="../../_docs/in-one-process.html">Tessaging in one process</a> executes them.</p>
 <h2 id="strictly-local-tueries-and-tommands">Strictly-local tueries and tommands</h2>
 <p>An application's account settings, as a resource with two forms:</p>
 <pre><code class="lang-csharp">public class AccountSettingsLink : StrictlyLocal.Tueries.StrictlyLocalTuery&lt;AccountSettingsLink, AccountSettings&gt;;
@@ -159,6 +159,24 @@ written:</p>
 });
 </code></pre>
 <p>A handler's exception reaches the caller as it was thrown, and the handler isn't run again.</p>
+<h2 id="executing-asynchronously">Executing asynchronously</h2>
+<p>Each navigator has <code>ExecuteAsync</code> beside each <code>Execute</code>, with the same semantics, for callers that are asynchronous
+themselves, such as an ASP.NET Core route or an asynchronous handler. A tommand's unit of work commits before the task
+completes, and the caller's transaction flows across the handler's awaits:</p>
+<pre><code class="lang-csharp">settings = await navigator.ExecuteAsync(new AccountSettingsLink());
+await navigator.ExecuteAsync(settings.ChangeDisplayName(&quot;Ada&quot;));
+
+await container.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =&gt;
+{
+   var session = unitOfWork.Resolve&lt;ILocalTypermediaNavigatorSession&gt;();
+   var current = await session.ExecuteAsync(new AccountSettingsLink());
+   await session.ExecuteAsync(current.ChangeDisplayName(&quot;Ada Lovelace&quot;));
+});
+</code></pre>
+<p>While a handler awaits, <code>ExecuteAsync</code> holds no thread, where <code>Execute</code> holds the caller's thread until the handler has
+finished. What the handler does synchronously runs on the thread it is on either way, and so does a tommand's commit:
+System.Transactions commits synchronously. A handler that completes without awaiting holds its thread for its whole run
+through either.</p>
 <h2 id="local-or-remote-is-the-types">Local or remote is the type's</h2>
 <p>A tuery or tommand is either strictly local or remotable, and each navigator takes only its own kind: the compiler
 refuses a remotable tuery on a local navigator, and a strictly-local one on the remote navigator. So moving an API out of
