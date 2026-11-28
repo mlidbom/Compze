@@ -68,6 +68,16 @@ interface ITessagingSqlLayer
 
    public interface IInboxSqlLayer
    {
+      //todo:urgent: The inbox table has no index on Status, so every query that picks its rows by status reads the whole table:
+      //   the recovery scan at each start (GetUnHandledTessagesAsync), each page of the tessages marked failed
+      //   (GetFailedTessagesAsync), and the telling again of the tessages marked failed at each start, which the
+      //   administration bus's increment 1 adds. An index on Status and GeneratedId, in each of the four SQL layers' schemas,
+      //   would serve them all (Magnus, 2026-11-28).
+      //todo:urgent: Nothing ever deletes a row from the inbox table: a succeeded tessage's row stays for ever, so the table grows
+      //   with every tessage the endpoint handles. Prune the succeeded rows. Admission tells a redelivery by its pair's
+      //   high-water mark, not by the row, so they look safe to delete; check what else still reads them first
+      //   (Magnus, 2026-11-28).
+
       ///<summary>Inbox admission: atomically admits the tessage iff it is the next in its pair's delivery stream — the pair's<br/>
       /// admission high-water mark (<see cref="InboxDeliveryStreamAdmissionsSchemaStrings"/>) must equal<br/>
       /// <paramref name="deliveryStreamPosition"/>'s declared predecessor — registering it durably in the same act.<br/>
