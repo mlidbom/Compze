@@ -37,7 +37,7 @@ public class When_a_thread_outside_the_thread_pool_cancels_a_wait : AsyncConditi
    }
 
    [IAwaitableCriticalSectionMatrix] public void the_condition_is_never_evaluated_on_the_cancelling_thread() =>
-      _idsOfTheThreadsTheConditionWasEvaluatedOn.Where(it => it == _idOfTheCancellingThread).Must().BeEmpty();
+      _idsOfTheThreadsTheConditionWasEvaluatedOn.Must().Satisfy(it => !it.Contains(_idOfTheCancellingThread));
 
    [IAwaitableCriticalSectionMatrix] public async Task the_code_after_awaiting_the_wait_through_ConfigureAwait_false_runs_on_a_thread_pool_thread() =>
       (await _awaitingTheWait).Must().BeTrue();
