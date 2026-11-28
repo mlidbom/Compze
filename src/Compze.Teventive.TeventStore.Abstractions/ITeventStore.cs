@@ -12,7 +12,6 @@ public interface ITeventStore : IDisposable
    void SaveSingleTaggregateTevents(IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> wrappedTevents);
    //todo: Utilize C# 8 asynchronous streams.
    void StreamTevents(int batchSize, Action<IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>>> handleTevents);
-   void DeleteTaggregate(TaggregateId taggregateId);
    void PersistMigrations();
 
    ///<summary>The passed <paramref name="teventType"/> filters the taggregate Ids so that only ids of taggregates that are created by a tevent compatible with <paramref name="teventType"/> are returned.<br/>

@@ -17,7 +17,6 @@ interface ITeventStoreSqlLayer
    ///<summary>The type of each taggregate's last effective tevent, one row a taggregate, in no particular order.</summary>
    IReadOnlyList<TaggregateTeventTypeRow> ListTheLastTeventOfEachTaggregate();
    void InsertSingleTaggregateTevents(IReadOnlyList<TeventDataRow> tevents);
-   void DeleteTaggregate(TaggregateId taggregateId);
    void UpdateEffectiveVersions(IReadOnlyList<VersionSpecification> versions);
 
    TeventNeighborhood LoadTeventNeighborHood(TessageId teventId);
