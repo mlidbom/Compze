@@ -11,6 +11,14 @@ them, for him to overrule.
   tevent routing, and shares no resources, transports or ports with the application's bus. The first version served
   administration on the endpoint's application transport server, beside discovery, and had endpoints pull notices from a
   journal; both are gone.
+- **Magnus kept the rework, 2026-11-28, with these corrections on topic 1:**
+  - **Not an endpoint of its own:** agreed.
+  - **Administration tevents are observed through an API of the administration bus's own,** not `ObserveTevents`, whose
+    promises they don't keep: they may come from a unit of work that rolled back, or while one runs.
+  - **Publishing one never blocks or noticeably slows the handling that raised it.**
+  - **The administration transport starts as the named pipes,** since no bus has security yet, and must work across the
+    network in real applications.
+  - **First up, last down:** agreed.
 
 Magnus, on topic 7, 2026-11-27:
 
@@ -51,15 +59,17 @@ transports, ports, connections or queues, and never using guaranteed delivery:**
 2. **Every endpoint serves an administration API about itself on it:** tueries to see and tommands to act, at most once,
    handled outside the inbox, addressed to the endpoint by `EndpointId`.
 3. **What an endpoint says about itself is an administration tevent,** routed by Tessaging's tevent routing, by type
-   compatibility. It reaches only the observers connected right now; otherwise it is dropped, and it never fails, blocks or
-   slows its publisher. A dropped one is said, so an observer knows to read the record again.
+   compatibility, and observed through the administration bus's own API. It reaches only the observers connected right
+   now; otherwise it is dropped. Publishing one is a hand-off into memory that never fails, blocks or noticeably slows the
+   handling that raised it. A dropped one is said, so an observer knows to read the record again.
 4. **The endpoint's own tables are the durable record.** An administration tevent only says when to look again.
 5. **Only the endpoint that owns state changes it:** a running endpoint through its administration API; a stopped or
    retired endpoint through its storage, by a process that holds its process lock for the act.
 6. **Administration keeps working while the application's handling is stuck,** and is up before the application's bus at
    a start and after it at a stop.
-7. **Authorization sits above the transport seam.** Until a transport authenticates its callers, the administration
-   transport is the named pipes, which admit only the current user, unless the endpoint declares another.
+7. **Authorization sits above the transport seam.** The administration transport starts as the named pipes, which admit
+   only the current user, unless the endpoint declares another. Real applications need it across the network, with a
+   transport that authenticates its callers.
 
 **The first increment serves the Claude tooling's hub, with no transport at all:** this endpoint's failed tessages, read in
 its own process, their retry, and the administration tevents for a failed try and a tessage marked failed, observed in its
@@ -119,6 +129,8 @@ Compze's warnings into the hub's log, but an application should hear of a failed
   with `HandlingOrder.None` doesn't queue behind it. Magnus's two reasons stand on their own.
 - **The durable record is the endpoint's own tables,** read through the endpoint, never by the administering side from the
   tables (agreed in the failed-tessage todo): the endpoint owns its inbox, its handling claim and its handlers.
+- **Never slows what raises it.** A handler, a try or the inbox that causes an administration tevent never waits for it to
+  be observed or sent: publishing is a hand-off into memory, and everything after it happens elsewhere (section 3).
 - **Nothing waits for the administering side, and nothing is kept for it while it is away.** An administration tevent goes
   only to the observers connected at that moment, within a small fixed bound, so an administration UI that comes and goes
   costs the suite nothing durable, and nothing at all while it is away.
@@ -235,7 +247,8 @@ only the failed tessages.
 ## 3. Administration tevents: hearing
 
 An **administration tevent** is a tevent an endpoint publishes about itself on the administration bus, as it happens. Only
-Compze publishes them: the application's publishers refuse one.
+Compze publishes them. Its root type derives from no tevent type of the application's bus, so the compiler keeps it off
+every application API: the application's publishers and `ObserveTevents` can't take one.
 
 ### Public types (sketch)
 
@@ -244,8 +257,9 @@ namespace Compze.Tessaging.Administration;
 
 //review-naming:administration:
 ///A tevent an endpoint publishes about itself on the administration bus. Observed, never handled; delivered only to
-///observers connected when it is published.
-public interface IAdministrationTevent : ITevent
+///observers connected when it is published. Unlike the application's tevents, it may tell of a unit of work that rolled
+///back, or of one still running.
+public interface IAdministrationTevent
 {
    ///The endpoint the tevent is about, which published it.
    EndpointId Endpoint { get; }
@@ -292,21 +306,53 @@ public interface ITessageMarkedFailed<out TTessage> : ITessageMarkedFailed where
 public interface IAdministrationTeventsMayHaveBeenMissed : IAdministrationTevent;
 ```
 
-### Observed, never handled
+### Observed through the administration bus's own API, never handled
 
-- **Through the existing surface:** an endpoint declaration's `ObserveTevents` override, `ForTevent<TTevent>`. Observation
-  already has the semantics an administration tevent needs: committed facts only, off-thread, a queue for each observer,
-  no transaction, never retried, and an observer's failure reported to the background-exception reporter
-  (`IBackgroundExceptionReporter`). Nothing waits for an observer, so there is no catch-22.
-- **A handler registration for an administration tevent is refused at composition.** Handled in a transaction or by the
-  inbox, it would bring the catch-22 back.
-- **The observed type decides the bus,** as a tevent's type decides its delivery tier today: an observer of an
-  administration tevent type subscribes on the administration bus; any other observer, such as one of `ITevent`, on the
-  application's. So an application's catch-all observer never sees administration tevents.
+```csharp
+public abstract class EndpointDeclaration
+{
+   //review-naming:administration:
+   ///Declares this endpoint's observers of administration tevents: its own, in its process, and other endpoints', on the
+   ///administration bus.
+   protected virtual void ObserveAdministrationTevents(IAdministrationTeventObservationRegistrar observe) {}
+}
+
+//review-naming:administration:
+public interface IAdministrationTeventObservationRegistrar
+{
+   ///Observes the administration tevents compatible with TAdministrationTevent.
+   IAdministrationTeventObservationRegistrar ForTevent<TAdministrationTevent>(
+      Func<TAdministrationTevent, IScopeResolver, Task> observer) where TAdministrationTevent : IAdministrationTevent;
+}
+```
+
+- **Not `ObserveTevents`,** whose promise is committed facts only (Magnus, 2026-11-28). An administration tevent may tell of
+  a unit of work that rolled back, as `ITessageTryFailed` does, or of one still running, as a later "handling is slow"
+  tevent would. The surface says so where it is declared.
+- **What it keeps of observation:** off-thread, a queue for each observer, no transaction, never retried, and an
+  observer's failure reported to the background-exception reporter (`IBackgroundExceptionReporter`). Nothing waits for an
+  observer, so there is no catch-22.
+- **Never handled:** there is no handler verb for an administration tevent. Handled in a transaction or by the inbox, it
+  would bring the catch-22 back.
 - **Typed by the tessage that failed,** in the endpoint's own process, where it can deserialize what it stored: an observer
   of `ITessageMarkedFailed<IWorktreeRemovalStep>` gets exactly those, through type compatibility and covariance, as
   Compze's wrapped tevents are routed. On the wire the failed tessage travels as text with its type name, in the
   administration bus's format; the observing side gives the typed form when it maps that type, and the untyped one always.
+
+### Publishing never slows what raises it
+
+- **Publishing is a hand-off into memory, in constant time:** the endpoint writes the tevent into a bounded channel of its
+  own (the BCL's `System.Threading.Channels`) with `TryWrite`, which returns at once, and false when the channel is full.
+  No I/O, no serialization, no await, no lock held across anything. The tevent holds what the inbox already has: ids,
+  counts, the tessage it already deserialized, and the exception itself; turning the exception into text happens later.
+- **A full channel drops the tevent** and counts the drop, which is then said as below. The handling goes on as if nothing
+  happened.
+- **Everything else happens on the administration dispatcher,** a task of the endpoint's own, which takes from the channel
+  and hands each tevent to its own process's observers, each through a bounded queue of its own, and to each connected
+  subscriber on the bus, serialized into that connection's bounded send buffer. A slow observer or subscriber fills only
+  its own queue or buffer, and drops only its own tevents.
+- **The retelling at a start waits for room** with `WriteAsync` instead of dropping, since it runs on a task of its own,
+  off the start's path and off every handling's.
 
 ### Delivered only to observers connected now
 
@@ -318,12 +364,13 @@ public interface IAdministrationTeventsMayHaveBeenMissed : IAdministrationTevent
   subscriber, and the publisher's process instance. When the observing endpoint sees a jump, or a new process instance of
   an endpoint it knew, it tells its own observers `IAdministrationTeventsMayHaveBeenMissed` for that endpoint, and they read
   the record again. A UI reads the record when it first meets an endpoint, too.
-- **No order is promised between administration tevents** of different tessages; a tessage's own are ordered by its
-  failed-try count.
+- **The same, in the endpoint's own process:** a full observer queue drops the tevent for that observer, and the observer
+  is told `IAdministrationTeventsMayHaveBeenMissed` for its own endpoint.
+- **Order:** each observer gets an endpoint's administration tevents in the order they entered its channel.
 
 ### In the endpoint's own process: told at least once
 
-- **Its own observers are told in its own process,** through no transport, as observers of a locally published tevent are.
+- **Its own observers are told in its own process,** by the administration dispatcher, through no transport.
 - **A tessage marked failed is told again at each start.** A crash between the mark's commit and the observer's end would
   lose it, and a flow such as the hub's would wait for ever. So, after each start, off the start's path, the endpoint pages
   through its tessages marked failed and publishes `ITessageMarkedFailed` again for each. No row, column or outbox is
@@ -354,8 +401,9 @@ counterpart.
 - **Today no transport authenticates its callers.** The named pipes admit only the current user
   (`PipeOptions.CurrentUserOnly`); the ASP.NET Core transport listens on `127.0.0.1`, open to every user of the machine.
 - **What the administration bus adds to the exposure:** bodies of failed tessages, which may hold personal data, and acts.
-- **Increment 2's default:** the administration transport is the named pipes, whatever transport the application's bus
-  uses, since they vouch for their caller. They are in Compze.Tessaging itself, so the default needs no package. An
+- **Increment 2's default, a start:** the administration transport is the named pipes, whatever transport the
+  application's bus uses, since they vouch for their caller (Magnus, 2026-11-28: "We can start there since we have no
+  security in the other buses yet, but this will absolutely need to work across the network in real life applications"). They are in Compze.Tessaging itself, so the default needs no package. An
   endpoint declares another, in a lab on an isolated network say, the way it declares its application transport with
   `TransportProtocol`:
 
@@ -366,8 +414,10 @@ public EndpointBuilder AdministrationTransportProtocol(Action<IComponentRegistra
 
 - **Where it is checked:** on the administration transport's request handling, above the seam, before dispatch, so it
   serves every transport. The transport hands it what it knows of the caller: today "this machine's user" or nothing.
-- **A network of its own:** with addresses of its own, the administration bus can listen on another network interface
-  than the application's once a transport crosses machines, as Akka Management does "in most cases".
+- **Across the network, required for real applications:** the administration bus waits for the same transport that
+  authenticates its callers across machines as the application's bus, from [TCP transport and discovery across
+  machines](../TODO/tcp-transport-and-discovery-across-machines.md). With addresses of its own, it can then listen on
+  another network interface than the application's, as Akka Management does "in most cases".
 - **Later, increment 7,** when a transport authenticates its callers: authorization by act, such as reading bodies apart
   from retrying, on the general pipeline above the seam.
 
@@ -462,7 +512,7 @@ its peers. The endpoint's process lock already makes "one process per endpoint" 
 ```csharp
 class HubOperations : ExactlyOnceEndpointDeclaration<HubOperations>, IEndpointIdentity
 {
-   protected override void ObserveTevents(ITeventObservationRegistrar observe) => observe
+   protected override void ObserveAdministrationTevents(IAdministrationTeventObservationRegistrar observe) => observe
       //Told when the step is marked failed, and again at each later start while it stays failed: safe to repeat.
       .ForTevent(async (ITessageMarkedFailed<IWorktreeRemovalStep> failed, IScopeResolver scope) =>
           await scope.Resolve<IIndependentTommandSender>().SendAsync(new EndTheRemovalAsFailed(failed.Tessage.RemovalId, failed.LastFailure)))
@@ -508,8 +558,8 @@ class HubOperations : ExactlyOnceEndpointDeclaration<HubOperations>, IEndpointId
 
 - **[Tessaging](../tessaging.md), "Peer memory and administration":** the administration surfaces become the administration
   bus, pointing here. "Lifecycle and topology" gains the administration transport, first up and last down.
-- **[The tevent delivery model](../tevent-delivery-model.md):** administration tevents, observed only, delivered to
-  observers connected now.
+- **[The tevent delivery model](../tevent-delivery-model.md):** a pointer to administration tevents, which are outside its
+  ladder: observed through the administration bus's own API, delivered to observers connected now.
 - **[Storage](../storage.md)** and the todo at `IEndpointCatalogSqlLayer`: the storage drop is increment 6's.
 - **[Peers](../peers.md), "Removing peers from memory":** increment 5's.
 - **The failed-tessage todo and peer administration** are absorbed into this design once it is agreed, at the merge of the
@@ -522,8 +572,9 @@ Each builds with no warnings, passes the full suite on MsSql, PgSql, MySql, Sqli
 alone. Specified through the public API only.
 
 1. **This endpoint's failed tessages, in its own process:** `ITessagingAdministration.ThisEndpoint`, `FailedTessagesAsync`,
-   `RetryAsync`; `ITessageTryFailed` and `ITessageMarkedFailed`, typed and untyped, observed in the endpoint's own process,
-   with the retelling at each start; the mark's time on the inbox row. No transport. For the hub.
+   `RetryAsync`; `ITessageTryFailed` and `ITessageMarkedFailed`, typed and untyped, published through the channel and the
+   administration dispatcher, and observed in the endpoint's own process through `ObserveAdministrationTevents`, with the
+   retelling at each start; the mark's time on the inbox row. No transport. For the hub.
 2. **The administration bus:** the administration transport, its registry and advertisement, the administration API on
    it, addressed by `EndpointId`, `DiscoveredEndpoints`, and authorization's default. For a UI or a tool, such as the hub's.
 3. **Administration tevents across the bus,** delivered to the observers connected now, with
@@ -547,19 +598,15 @@ Increment 1 waits for Magnus's agreement to the design. The others are built whe
      interface.
    - **(b) Public administration tueries and tommands,** sent through a navigator addressed to an endpoint, in the
      typermedia style. Every wire shape is then public API, and a navigator addressed by `EndpointId` becomes public.
-3. **Authorization's default, until a transport authenticates its callers:**
-   - **(a) The administration transport is the named pipes,** whatever the application's bus uses, unless the endpoint
-     declares another. Recommended.
-   - **(b) The same kind of transport as the application's bus,** on an address of its own.
-   - **(c) No administration transport unless the endpoint declares one.**
+3. **Authorization's default.** Settled as a start: the named pipes, unless the endpoint declares another; across the
+   network, authenticated, for real applications (Magnus, on topic 1, 2026-11-28).
 
 ## Calls made on judgment, for Magnus to overrule
 
-- **Not an endpoint of its own:** the endpoint joins the administration bus with its own `EndpointId`, through a transport
-  of its own, which is how this design reads Magnus's "It's own ports etc at least... maybe calling it its own endpoint is
-  off the mark".
-- **Observed, never handled,** and the observed type decides the bus: an application's catch-all observer never sees
-  administration tevents.
+- **The administration tevents' root derives from no application tevent type,** so the compiler, not a check at
+  composition, keeps them off the application's publishers and `ObserveTevents`.
+- **Publishing through a bounded channel with `TryWrite`,** dropping when full; an observer's or a subscriber's own bounded
+  queue behind the dispatcher.
 - **A drop is said,** by sequence numbers, beyond "dropped on the ground": it costs a counter for each subscriber, and lets
   an observer know when to read the record again.
 - **Typed by the tessage that failed,** through covariant generic tevents, as Compze's wrapped tevents are.
