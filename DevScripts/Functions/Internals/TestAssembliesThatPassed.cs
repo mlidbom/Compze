@@ -1,6 +1,7 @@
 #:property Nullable=enable
 #:property NuGetAuditMode=direct
 #:property PublishAot=false
+#:package Compze.Threading.Interprocess@0.11.3-alpha
 
 // Keeps, for C-Test, the record of the test assemblies that passed: for each, the hashes of its inputs, what it loaded,
 // when it passed. C-Test skips a test assembly whose inputs hash the same now: a run of it would run the same code on the
@@ -20,9 +21,10 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Xml.Linq;
+using Compze.Threading.Interprocess.ResourceAccess;
 
 var command = args[0];
-var record = new TestAssembliesThatPassedRecord(args[1]);
+using var record = new TestAssembliesThatPassedRecord(args[1]);
 switch(command)
 {
    case "unchanged":
@@ -44,36 +46,36 @@ IReadOnlyList<TestAssembly> TestAssembliesAfter(string option) =>
        .ToList();
 
 /// <summary>The record of the test assemblies that passed: for each, by its path, the hashes of its inputs when it passed.</summary>
-class TestAssembliesThatPassedRecord
+/// <remarks>The C-Test runs of one checkout may run at the same time, and so may their reads and writes of its record: a write
+/// that replaced the file while another process read it failed with access denied, and of two updates at once, the second
+/// would undo the first. So the file is read and written only under a mutex for its path.</remarks>
+class TestAssembliesThatPassedRecord : IDisposable
 {
-   readonly string _path;
-   readonly Dictionary<string, SortedDictionary<string, string>> _inputsByTestAssembly;
+   readonly IProcessShared<TestAssembliesThatPassedRecordFile> _file;
 
    public TestAssembliesThatPassedRecord(string path)
    {
-      _path = path;
-      var recorded = File.Exists(path)
-                        ? JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(File.ReadAllText(path))!
-                        : [];
-      _inputsByTestAssembly = recorded.ToDictionary(entry => entry.Key,
-                                                    entry => new SortedDictionary<string, string>(entry.Value, StringComparer.Ordinal),
-                                                    StringComparer.OrdinalIgnoreCase);
+      var fullPath = Path.GetFullPath(path);
+      var mutexName = $"Compze.TestAssembliesThatPassed.{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(fullPath.ToUpperInvariant())))}";
+      _file = IProcessShared.Local(mutexName, new TestAssembliesThatPassedRecordFile(fullPath));
    }
+
+   public void Dispose() => _file.Dispose();
 
    /// <summary>Compares each test assembly in the record, that is still built, with what it was when it passed.</summary>
    public IReadOnlyList<TestAssemblyComparison> Comparisons()
    {
-      var recorded = _inputsByTestAssembly.Keys.Select(path => new TestAssembly(path)).Where(testAssembly => testAssembly.IsBuilt).ToList();
+      var inputsWhenTheyPassed = _file.Locked(file => file.Read());
+      var recorded = inputsWhenTheyPassed.Keys.Select(path => new TestAssembly(path)).Where(testAssembly => testAssembly.IsBuilt).ToList();
       var currentInputs = TestAssemblyInputs.Of(recorded.Where(testAssembly => !testAssembly.TestsReadOutsideTheOutputFolder()).ToList());
       return recorded.Select(testAssembly => currentInputs.TryGetValue(testAssembly, out var inputs)
-                                                ? Comparison(testAssembly, inputs)
+                                                ? Comparison(testAssembly, inputsWhenTheyPassed[testAssembly.Path], inputs)
                                                 : new TestAssemblyComparison(testAssembly, "its project file says that its tests read outside its output folder"))
                      .ToList();
    }
 
-   TestAssemblyComparison Comparison(TestAssembly testAssembly, SortedDictionary<string, string> currentInputs)
+   static TestAssemblyComparison Comparison(TestAssembly testAssembly, SortedDictionary<string, string> whenItPassed, SortedDictionary<string, string> currentInputs)
    {
-      var whenItPassed = _inputsByTestAssembly[testAssembly.Path];
       var changed = whenItPassed.Keys.Union(currentInputs.Keys)
                                 .Where(input => whenItPassed.GetValueOrDefault(input) != currentInputs.GetValueOrDefault(input))
                                 .Order(StringComparer.Ordinal)
@@ -88,21 +90,41 @@ class TestAssembliesThatPassedRecord
    /// read outside their output folders, since their inputs aren't all there, and those no longer built.</summary>
    public void Update(IReadOnlyList<TestAssembly> passed, IReadOnlyList<TestAssembly> failed)
    {
-      foreach(var testAssembly in failed) _inputsByTestAssembly.Remove(testAssembly.Path);
-
       var recordable = passed.Where(testAssembly => testAssembly.IsBuilt && !testAssembly.TestsReadOutsideTheOutputFolder()).ToList();
-      foreach(var (testAssembly, inputs) in TestAssemblyInputs.Of(recordable)) _inputsByTestAssembly[testAssembly.Path] = inputs;
+      var inputsOfThoseThatPassed = TestAssemblyInputs.Of(recordable);
 
-      foreach(var path in _inputsByTestAssembly.Keys.Where(path => !new TestAssembly(path).IsBuilt).ToList()) _inputsByTestAssembly.Remove(path);
-      Save();
+      _file.Locked(file =>
+      {
+         var inputsByTestAssembly = file.Read();
+         foreach(var testAssembly in failed) inputsByTestAssembly.Remove(testAssembly.Path);
+         foreach(var (testAssembly, inputs) in inputsOfThoseThatPassed) inputsByTestAssembly[testAssembly.Path] = inputs;
+         foreach(var path in inputsByTestAssembly.Keys.Where(path => !new TestAssembly(path).IsBuilt).ToList()) inputsByTestAssembly.Remove(path);
+         file.Write(inputsByTestAssembly);
+      });
+   }
+}
+
+/// <summary>The JSON file the record is kept in: for each test assembly, by its path, the hashes of its inputs when it passed.</summary>
+class TestAssembliesThatPassedRecordFile(string path)
+{
+   public Dictionary<string, SortedDictionary<string, string>> Read()
+   {
+      var recorded = File.Exists(path)
+                        ? JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(File.ReadAllText(path))!
+                        : [];
+      return recorded.ToDictionary(entry => entry.Key,
+                                   entry => new SortedDictionary<string, string>(entry.Value, StringComparer.Ordinal),
+                                   StringComparer.OrdinalIgnoreCase);
    }
 
-   void Save()
+   /// <summary>Writes the whole record to a file of its own, then moves that over the record: a process killed while it
+   /// writes leaves the record as it was.</summary>
+   public void Write(Dictionary<string, SortedDictionary<string, string>> inputsByTestAssembly)
    {
-      Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-      var temporaryPath = $"{_path}.{Environment.ProcessId}.tmp";
-      File.WriteAllText(temporaryPath, JsonSerializer.Serialize(_inputsByTestAssembly));
-      File.Move(temporaryPath, _path, overwrite: true);
+      Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+      var temporaryPath = $"{path}.{Environment.ProcessId}.tmp";
+      File.WriteAllText(temporaryPath, JsonSerializer.Serialize(inputsByTestAssembly));
+      File.Move(temporaryPath, path, overwrite: true);
    }
 }
 
