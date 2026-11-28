@@ -2,10 +2,11 @@
 
 ## Status
 
-A design, 2026-11-27, with Magnus's decisions at its end being put to him one at a time.
+Done: designed 2026-11-27, built in four increments, and released in Compze.Tessaging 0.15.0-alpha on 2026-11-28. The
+Claude tooling's hub runs its long operations on it. Magnus's decisions are at its end, and what each increment's build
+chose is below.
 
-- **Decision 1** is settled by Magnus's words on topic 27: at the registration. Increment 2 waits for him to see the
-  design.
+- **Decision 1** is settled by Magnus's words on topic 27: at the registration.
 - **Decision 2** is settled by Magnus on topic 1: a handler's registration sets its transaction timeout, after his
   objection that a handler outside any transaction isn't exactly-once handling. Decision 4 falls away with it.
 - **An endpoint that converses with no other, change 5 with its decision 6, is dropped** by Magnus on topics 2 and 4
