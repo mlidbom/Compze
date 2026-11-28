@@ -48,7 +48,7 @@ namespace Compze.Teventive._internal.Implementation;
 
          teventTypesToInspect = teventTypesToInspect.Distinct().ToList();
 
-         typeMap.AssertMappingsExistFor(teventTypesToInspect.Append(typeof(TTaggregate)));
+         typeMap.AssertMappingsExistFor(teventTypesToInspect);
 
          foreach(var teventType in teventTypesToInspect) TessageTypeInspector.AssertValid(teventType);
       }
