@@ -1,13 +1,11 @@
 using System.Diagnostics.CodeAnalysis;
 using Compze.Abstractions;
 using Compze.Contracts;
-using Compze.Internals.SystemCE.LinqCE;
 using Compze.Internals.SystemCE.ReactiveCE;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Teventive._internal;
 using Compze.Teventive.TaggregateStores._internal;
 using Compze.Teventive.Taggregates.Tevents;
-using Compze.Teventive.TeventStore.Abstractions._internal.Exceptions;
 using static Compze.Contracts.Contract;
 
 namespace Compze.Teventive.TeventStore._private;
@@ -74,22 +72,20 @@ sealed class TeventStoreSession : ITaggregateStoreSession
 
    public void Add(ITaggregate taggregate)
    {
+      State.Assert(taggregate.Version > 0, () => $"{taggregate.GetType().Name} has published no tevent, so it has no id: there is nothing to add.");
+      State.Assert(!_heldTaggregates.ContainsKey(taggregate.Id), () => $"Taggregate {taggregate.Id} is already in this unit of work.");
       var tevents = TakeTheUncommittedTeventsOf(taggregate);
-      if(taggregate.Version > 0 && tevents.None() || tevents.Any() && tevents.Min(it => it.Tevent.TaggregateVersion) > 1)
-      {
-         throw new AttemptToAddAlreadyPersistedTaggregateException(taggregate);
-      }
-
-      if(taggregate.Version == 0 && tevents.None())
-      {
-         throw new AttemptToAddEmptyTaggregateException(taggregate);
-      }
+      State.Assert(IsFromItsCreationOn(tevents),
+                   () => $"{taggregate.GetType().Name} {taggregate.Id} doesn't have the tevents it published from its creation on, so the tevent store can't add it: an earlier add took them, or it was got from a store. "
+                       + "A taggregate is added once, as it is created. To change one a store holds, get it for update.");
 
       //Held before its tevents are written and dispatched, so that a handler that gets it meanwhile gets this instance. A tevent a
       //handler publishes on it meanwhile stays uncommitted, and is written and dispatched after those, in the order published.
       _heldTaggregates.Add(taggregate.Id, taggregate);
       for(; tevents.Any(); tevents = TakeTheUncommittedTeventsOf(taggregate)) WriteAndDispatch(tevents);
       FollowTheTeventStreamOf(taggregate);
+
+      static bool IsFromItsCreationOn(IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> tevents) => tevents.Count > 0 && tevents[0].Tevent.TaggregateVersion == 1;
    }
 
    ///<summary>Writes and dispatches each tevent <paramref name="taggregate"/> publishes from now on, as it hands it out.</summary>

@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.9.2-alpha
 
+- **Breaking: `TeventStore.DeleteTaggregate` is gone,** with `ITeventStore.DeleteTaggregate`: see Compze.Teventive.TeventStore.Abstractions' changelog. To delete a taggregate, have it publish an `ITaggregateDeletedTevent`.
+- **Adding a taggregate the tevent store can't add says why, in the taggregate stores' words:** a taggregate whose tevents an earlier add took, or that was got from a store, throws an `InvalidOperationException` saying so, where it said to "load it from a session". One that has published no tevent, or that the unit of work holds already, throws an `InvalidOperationException` too, as in the memory image state store, where the first threw an `Exception` and the second a dictionary's `ArgumentException`.
 - **Internal: built against Compze.Internals.SystemCE 0.16.0-internal, whose `caf()` resumes on the thread pool,** which this version requires. The version before fails at runtime against that SystemCE, whose `caf()` returns an awaitable of Compze's own.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.Logging 0.8.1-alpha (was 0.7.0-alpha), Compze.Internals.SystemCE 0.16.0-internal (was 0.14.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.9.2-alpha (was 0.9.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

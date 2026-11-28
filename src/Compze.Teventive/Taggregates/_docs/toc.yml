@@ -18,4 +18,10 @@
   href: shared-tomponents.md
 - name: Shared tentities
   href: shared-tentities.md
+- name: Taggregate stores
+  href: taggregate-stores.md
+- name: The tevent store
+  href: the-tevent-store.md
+- name: The memory image state store
+  href: the-memory-image-state-store.md
   

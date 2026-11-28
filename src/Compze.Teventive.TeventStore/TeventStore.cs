@@ -202,13 +202,6 @@ namespace Compze.Teventive.TeventStore;
                                         maxSeenInsertedVersion: specifications.Max(specification => specification.InsertedVersion)));
    }
 
-   public void DeleteTaggregate(TaggregateId taggregateId)
-   {
-      _sqlLayer.SetupSchemaIfDatabaseUnInitialized();
-      _cache.Remove(taggregateId);
-      _sqlLayer.DeleteTaggregate(taggregateId);
-   }
-
    public IEnumerable<TaggregateId> StreamTaggregateIdsInCreationOrder(Type? teventType = null)
    {
       Argument.Assert(teventType == null || teventType.IsInterface && (typeof(ITaggregateTeventWithIdentity).IsAssignableFrom(teventType) || typeof(IPublisherTevent<ITaggregateTeventWithIdentity>).IsAssignableFrom(teventType)));

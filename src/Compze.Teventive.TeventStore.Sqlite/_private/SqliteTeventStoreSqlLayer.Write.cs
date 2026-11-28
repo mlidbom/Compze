@@ -114,15 +114,4 @@ partial class SqliteTeventStoreSqlLayer
                                                  nextTeventReadOrder: nextTeventReadOrder);
          });
    }
-
-   public void DeleteTaggregate(TaggregateId taggregateId)
-   {
-      _connectionManager.UseCommand(
-         command =>
-         {
-            command.SetCommandText($"DELETE FROM {Tevent.TableName} WHERE {Tevent.TaggregateId} = @{Tevent.TaggregateId};")
-                   .AddMediumTextParameter(Tevent.TaggregateId, taggregateId.ToString())
-                   .ExecuteNonQuery()._assert(rowsAffected => rowsAffected > 0);
-         });
-   }
 }

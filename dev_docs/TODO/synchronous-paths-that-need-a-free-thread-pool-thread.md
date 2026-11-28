@@ -44,8 +44,6 @@ Synchronous waits on a task in library code, outside tests, that remain:
 - **`LocalTypermediaNavigatorSession`:** three, synchronous tommands and tueries over asynchronous handlers.
 - **The tessaging delivery streams,** `TessagingConnection.BestEffortDeliveryStream` and `.ExactlyOnceDeliveryStream`:
   seven. Not yet checked whether they run on threads of their own, where blocking costs no pool thread.
-- **`IAsyncShared.Locked`:** blocks on the shared object's task, which the synchronous path creates already completed.
-  It waits only when the asynchronous path opened the transaction's connection and it is still opening.
 - **The DI containers' synchronous disposals:** covered by `container-disposal-of-async-only-components.md`.
 
 And a synchronous wait for a taggregate (found 2026-11-26 by the helper async-local-navigators, measured on SQLite in

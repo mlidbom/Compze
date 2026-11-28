@@ -8,6 +8,10 @@ namespace Compze.Contracts;
 /// <summary>String null-or-empty assertion extensions for <see cref="ContractAsserter"/>.</summary>
 public static class StringNotNullOrEmpty
 {
+   //rationale:violation-approved:Magnus-2026-11-28: the overloads that check several values at once stay, even while
+   //   nothing calls them. Checks that a string is neither null nor empty are about the most common assertions in
+   //   contract checking, and keeping several of them one short, readable line is very valuable. A usage analysis
+   //   that lists them as unused, such as C-Get-PublicApiUsage, is no reason to remove them.
    extension(ContractAsserter @this)
    {
       ///<summary>Throws if the string is null or empty.</summary>

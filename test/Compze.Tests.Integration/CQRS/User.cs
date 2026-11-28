@@ -10,7 +10,7 @@ namespace Compze.Tests.Integration.CQRS;
 
 class User : Taggregate<User, IUserTevent, UserTevent, IUserTevent<IUserTevent>, UserTevent<UserTevent>>
 {
-   static readonly TeventRouting<User, IUserTevent> Appliers = DeclareAppliers(it => it
+   protected static readonly TeventRouting<User, IUserTevent> Appliers = DeclareAppliers(it => it
      .For<IUserRegistered>(static (user, tevent) =>
       {
          user.Email = tevent.Email;

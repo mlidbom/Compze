@@ -1,4 +1,5 @@
 using System.Transactions;
+using Compze.Contracts;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Internals.SystemCE.TransactionsCE._private;
 using Compze.SystemCE;
@@ -32,9 +33,9 @@ public static class TransactionScopeCe
 
    public static TResult Execute<TResult>([InstantHandle] Func<TResult> action, TransactionScopeOption option = TransactionScopeOption.Required)
    {
-      using var transactionScope = new TransactionScope(option, UnitOfWorkTransactionOptions, TransactionScopeAsyncFlowOption.Enabled);
+      using var transactionScope = NewTransactionScope(option, UnitOfWorkTransactionOptions);
       var result = action();
-      transactionScope.Complete();
+      CompleteAndDispose(transactionScope);
       return result;
    }
 
@@ -43,9 +44,9 @@ public static class TransactionScopeCe
 
    public static async Task ExecuteAsync([InstantHandle] Func<Task> action, TransactionScopeOption option = TransactionScopeOption.Required)
    {
-      using var transactionScope = new TransactionScope(option, UnitOfWorkTransactionOptions, TransactionScopeAsyncFlowOption.Enabled);
+      using var transactionScope = NewTransactionScope(option, UnitOfWorkTransactionOptions);
       await action().caf();
-      transactionScope.Complete();
+      CompleteAndDispose(transactionScope);
    }
 
    ///<summary>The form of <see cref="ExecuteAsync(Func{Task},TransactionScopeOption)"/> whose transaction times out after<br/>
@@ -55,19 +56,53 @@ public static class TransactionScopeCe
    /// same moment: a timer of its own rolls the transaction back at its timeout, as .NET's would.</remarks>
    public static async Task ExecuteAsync([InstantHandle] Func<Task> action, TimeSpan timeout, TransactionScopeOption option = TransactionScopeOption.Required)
    {
-      using var transactionScope = new TransactionScope(option, UnitOfWorkTransactionOptionsTimingOutAfter(timeout), TransactionScopeAsyncFlowOption.Enabled);
-      using var timeoutTimer = TransactionTimeoutTimer.For(Transaction.Current, timeout);
-      await action().caf();
-      transactionScope.Complete();
+      using var transactionScope = NewTransactionScope(option, UnitOfWorkTransactionOptionsTimingOutAfter(timeout));
+      using(TransactionTimeoutTimer.For(Transaction.Current, timeout)) //Disposed before the transaction completes, as its remarks require.
+      {
+         await action().caf();
+      }
+      CompleteAndDispose(transactionScope);
    }
 
    public static async Task<TResult> SuppressAmbientAsync<TResult>([InstantHandle] Func<Task<TResult>> action) => await ExecuteAsync(action, TransactionScopeOption.Suppress).caf();
    public static async Task<TResult> ExecuteAsync<TResult>([InstantHandle] Func<Task<TResult>> action, TransactionScopeOption option = TransactionScopeOption.Required)
    {
-      using var transactionScope = new TransactionScope(option, UnitOfWorkTransactionOptions, TransactionScopeAsyncFlowOption.Enabled);
+      using var transactionScope = NewTransactionScope(option, UnitOfWorkTransactionOptions);
       var result = await action().caf();
-      transactionScope.Complete();
+      CompleteAndDispose(transactionScope);
       return result;
+   }
+
+   ///<summary>A scope of <paramref name="option"/>, flowing across awaits, which begins a transaction of <paramref name="options"/> or<br/>
+   /// joins the ambient one.</summary>
+   ///<remarks>.NET joins an ambient transaction only at the isolation level it has, and refuses another with an<br/>
+   /// <see cref="ArgumentException"/> that names neither level. A <see cref="TransactionScope"/> of the caller's own begins a<br/>
+   /// <see cref="IsolationLevel.Serializable"/> transaction by default, and a unit of work's is <see cref="IsolationLevel.ReadCommitted"/>,<br/>
+   /// so this says which levels differ, and what to do.</remarks>
+   static TransactionScope NewTransactionScope(TransactionScopeOption option, TransactionOptions options)
+   {
+      State.Assert(option != TransactionScopeOption.Required || Transaction.Current is not {} ambient || ambient.IsolationLevel == options.IsolationLevel,
+                   () => $"A unit of work's transaction is at {options.IsolationLevel}, and there is an ambient transaction, at {Transaction.Current!.IsolationLevel}, which it would join. "
+                       + $".NET joins a transaction only at its own isolation level, and a {nameof(TransactionScope)} begins one at {IsolationLevel.Serializable} unless its {nameof(TransactionOptions)} say otherwise. "
+                       + $"Begin the unit of work outside that {nameof(TransactionScope)}, or begin the {nameof(TransactionScope)} at {options.IsolationLevel}.");
+      return new TransactionScope(option, options, TransactionScopeAsyncFlowOption.Enabled);
+   }
+
+   ///<summary>Completes <paramref name="transactionScope"/> and disposes it, which commits the transaction when the scope began it.</summary>
+   ///<remarks>A participant that refuses the commit, as a taggregate store refuses a unit of work in which a publish failed, gives .NET its<br/>
+   /// reason, and .NET throws a <see cref="TransactionAbortedException"/> that says only "The transaction has aborted.", with the reason as<br/>
+   /// its inner exception. The one this throws in its place says the reason too, and keeps it as its inner exception.</remarks>
+   static void CompleteAndDispose(TransactionScope transactionScope)
+   {
+      transactionScope.Complete();
+      try
+      {
+         transactionScope.Dispose();
+      }
+      catch(TransactionAbortedException aborted) when(aborted.InnerException is {} reason)
+      {
+         throw new TransactionAbortedException($"The transaction has aborted: {reason.Message}", reason);
+      }
    }
 
    static TransactionOptions UnitOfWorkTransactionOptionsTimingOutAfter(TimeSpan timeout) => new()

@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using System.Linq.Expressions;
 using Newtonsoft.Json;
 
 namespace AccountManagement.Domain.Passwords;
@@ -37,5 +36,5 @@ public partial class Password
       }
    }
 
-   internal static IEnumerable<ValidationResult> Validate(string password, IValidatableObject owner, Expression<Func<object>> passwordMember) => Policy.Validate(password, owner, passwordMember);
+   internal static IEnumerable<ValidationResult> Validate(string password, string passwordMemberName) => Policy.Validate(password, passwordMemberName);
 }

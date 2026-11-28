@@ -108,16 +108,4 @@ partial class MsSqlTeventStoreSqlLayer
 
       return neighborhood._assert().NotNull();
    }
-
-   public void DeleteTaggregate(TaggregateId taggregateId)
-   {
-      _connectionManager.UseCommand(
-         command =>
-         {
-            command.CommandText +=
-               $"DELETE {Tevent.TableName} With(ROWLOCK) WHERE {Tevent.TaggregateId} = @{Tevent.TaggregateId}";
-            command.Parameters.Add(new SqlParameter(Tevent.TaggregateId, SqlDbType.UniqueIdentifier) {Value = taggregateId.Value});
-            command.ExecuteNonQuery()._assert(rowsAffected => rowsAffected > 0);
-         });
-   }
 }

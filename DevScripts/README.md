@@ -107,7 +107,7 @@ Then reload: `. $PROFILE`
 
 - **C-Validate-SolutionStructure** - Validates the Compze solution structure
 
-- **C-Get-PublicApiUsage** - Lists who uses each public type and member of Compze's libraries, and what few or none use: for each library, what no other Compze library references and at most `-MaxUsers` (1 by default) of the repositories that use Compze's packages use, with its uses in its own library, Compze's tests and the published docs. For the question whether a type or member belongs in Compze, such as before a library goes stable. Builds first
+- **C-Get-PublicApiUsage** - Lists who uses each public type and member of Compze's libraries, and what few or none use: for each library, what no other Compze library references and at most `-MaxUsers` (1 by default) of the repositories that use Compze's packages use, with its uses in its own library, in Compze's tests (its own specifications told apart from the other test projects) and in the published docs, the samples and DevScripts. For the question whether a type or member belongs in Compze, such as before a library goes stable. Builds first
   - Uses by other Compze libraries and by the repositories' builds come from the compiled assemblies, exactly; uses in the repositories' tracked source are marked `~`, as another type's member of the same name counts too. The report says how old each repository's builds are
   - `-Repositories` - Defaults to the git repositories beside Compze's main checkout, worktrees left out, and `~/.claude`; those that reference no Compze package are named and skipped
   - `-Projects` (names, wildcards allowed), `-NoBuild`, `-OutFile` (markdown), `-TsvFile` (every public type and member with its users)

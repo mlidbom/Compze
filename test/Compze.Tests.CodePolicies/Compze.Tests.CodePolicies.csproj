@@ -216,13 +216,6 @@
   <ItemGroup Condition="'$(UsePackageReference_Compze_Threading)' != 'true'">
     <ProjectReference Include="..\..\src\Compze.Threading\Compze.Threading.csproj" />
   </ItemGroup>
-  <!-- Compze.Threading.Interprocess.MemoryPack — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Threading_Interprocess_MemoryPack)' == 'true'">
-    <PackageReference Include="Compze.Threading.Interprocess.MemoryPack" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Threading_Interprocess_MemoryPack)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Threading.Interprocess.MemoryPack\Compze.Threading.Interprocess.MemoryPack.csproj" />
-  </ItemGroup>
   <!-- Compze.Underscore — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Underscore)' == 'true'">
     <PackageReference Include="Compze.Underscore" Version="*-*" />
