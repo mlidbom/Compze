@@ -3,8 +3,8 @@
 ## Status
 
 A design, begun 2026-11-27 by a helper of its own, as Magnus chose on topic 7 of the tessaging-deferred-handling helper.
-Nothing is built. The decisions at its end are put to Magnus one at a time; the calls made on judgment are listed beside
-them, for him to overrule.
+Its decisions are settled, and increment 1 is being built. The calls made on judgment are listed beside the decisions,
+for Magnus to overrule.
 
 - **Decision 1 is settled:** every endpoint serves its own administration (Magnus, on this helper's topic 1, 2026-11-28).
 - **Reworked the same day on his comments on that topic:** the administration bus routes its tevents with Tessaging's
@@ -24,7 +24,10 @@ them, for him to overrule.
   `navigator.At(endpointId)`, which the application's bus needs anyway.
 - **Magnus kept those calls the same day, as a start:** "That sounds like a good starting point. Let's try it and see what
   happens." Pages that only structure the API create their own results, with no round trip. Increment 1 is being built
-  on that word.
+  on that word, as the build plan below says; he kept the plan's calls, closing topic 3.
+- **Steps 1 and 2 of increment 1 are built:** the inbox's administration storage, and the administration API on
+  `ThisEndpoint`. As built, the mark-failure window is closed by construction rather than by refusing the retry: see the
+  walk through a retry.
 
 Magnus, on topic 7, 2026-11-27:
 
@@ -514,20 +517,24 @@ its peers. The endpoint's process lock already makes "one process per endpoint" 
 
 ### A retry
 
-- **The act, in a transaction of its own:** a conditional update from `Failed` to `UnHandled`, the failing time back to
-  zero. The earlier failures' count and last exception stay, for display, until the next failed try replaces them. After
-  the commit, the inbox enqueues the tessage in its handling line, which looks up its handling order in the roster as for
-  any enqueue: at the end of the line for `HandlingOrder.AsAdmitted`, dispatched as soon as it is ready for
-  `HandlingOrder.None`.
+- **The act:** one conditional update from `Failed` to `UnHandled`, the failing time back to zero, atomic in itself. The
+  earlier failures' count and last exception stay, for display, until the next failed try replaces them. The update that
+  changed the row then reads the row's type and body, which never change, and the inbox enqueues the tessage in its
+  handling line, which looks up its handling order in the roster as for any enqueue: at the end of the line for
+  `HandlingOrder.AsAdmitted`, dispatched as soon as it is ready for `HandlingOrder.None`.
 - **Exactly once, by construction.** A row marked failed was never handled successfully: every try's unit of work rolled
   back. The claim still requires `UnHandled`, and the claim, the handler's work and the success mark still commit together.
   So the retry starts its first and only successful handling, whatever happens around it.
 - **Two retries at once,** or one delivered twice: only the update that changes the row enqueues the tessage. The other
   finds nothing marked failed and succeeds, doing nothing.
-- **The mark-failure window.** The inbox marks a tessage failed in the database, then releases it from its handling line. A
-  retry between the two would enqueue the tessage while the line still holds it. So the retry is refused while the line
-  holds the tessage, before it touches the row, and the caller tries again. Before the mark, the row is `UnHandled` and the
-  retry finds nothing to do.
+- **The mark-failure window, closed by construction.** The inbox marks a tessage failed in the database, then releases it
+  from its handling line. A retry between the two would enqueue the tessage while the line still holds it. So the changes
+  of a failed mark take turns, each with the change of the line that goes with it: marking a tessage failed and releasing
+  it, or making a retried one unhandled again and enqueueing it (`Coordinator.MarkFailedInTurnAsync` and
+  `RetryInTurnAsync`). Within its turn, a retry finds the line holding the tessage only when it isn't marked failed, as
+  while a try of it runs, and then does nothing, without touching the row: so it never waits on the row lock of a running
+  try. As built, this replaces the design's first answer, refusing the retry while the line holds the tessage and having
+  the caller try again: posting a retry twice now does nothing more, whenever the second arrives.
 - **Out of order, as agreed.** Marking failed gave up the tessage's place in its pair's order. A retry handles it after
   whatever its pair's later tessages have reached. The pair's admission is untouched: the high-water mark never moves back,
   so the sender's stream goes on. A tessage whose handlers gave up their place with `HandlingOrder.None` had none to lose.
@@ -664,17 +671,23 @@ suites on MsSql, PgSql and MySql run against threadripper's servers, which compz
    update from `Failed` to `UnHandled` with the failing time back to zero, true only for the update that changed the row.
    Through `Inbox.ITessageStorage` and `InboxTessageStorage`. A changelog line in each SQL layer package, as for
    `FailingTimeMilliseconds`.
-2. **The administration API on `ThisEndpoint`.** Public, in `Compze.Tessaging.Administration`: `ITessagingAdministration`,
-   `EndpointAdministration` (its start a `NewableResultLink`, as `AccountsApi.Start` in the typermedia docs),
-   `FailedTessagesPage`, `FailedTessage`, `HandlingFailure`. Internal, under `_private`: the link to a page (a
-   `Remotable.NonTransactional.Tueries.Tuery<FailedTessagesPage>` carrying the cursor), the retry form (an
-   `AtMostOnceTypermediaTommand`), the marker `IAdministrationTessage`, the navigator of `ThisEndpoint` (an
-   `IRemoteTypermediaNavigator` that answers each administration tessage in process and refuses any other, and refuses
-   inside a transaction), and the inbox's administration acts. The inbox's line (`Inbox.HandlerExecutionEngine.Coordinator`'s
-   `NonThreadsafeImplementation`) keeps the ids of the tessages it holds, waiting or executing, so a retry is refused while
-   it holds the tessage; a retry that changed the row enqueues it (`HandlerExecutionEngine.Enqueue`) with a failing time
-   of zero. Acts on the inbox are refused before its recovery scan and after its stop. A best-effort endpoint answers an
-   empty page. Registered in every endpoint's container.
+2. **The administration API on `ThisEndpoint`.** Built, as follows. Public, in `Compze.Tessaging.Administration`:
+   `ITessagingAdministration`, `EndpointAdministration`, `FailedTessagesPage`, `FailedTessage`, `HandlingFailure`.
+   Internal, in `Compze.Tessaging.Administration._private`:
+   - **The tessages carry what they ask of the endpoint:** an `IAdministrationTuery<TResult>` answers itself, and an
+     `IAdministrationTommand` executes itself, against `EndpointUnderAdministration`, the endpoint as the administration
+     API sees it in its own process. No handler registry: increment 3's administration endpoint calls the same methods on
+     the tessages it receives.
+   - **The start,** `EndpointAdministrationStart`, creates its own result, as a `NewableResultLink` does, without needing a
+     public parameterless constructor on `EndpointAdministration`, and is marked as an administration tessage.
+   - **The link to a page,** `FailedTessagesPageLink`, carries the cursor; a page holds at most 100.
+   - **The retry form,** `RetryFailedTessage`, carries the administered endpoint's id beside the tessage's, and is refused
+     by any other endpoint: endpoints that receive one tevent hold it under one tessage id.
+   - **`ThisEndpointAdministrationNavigator`** answers the administration tessages in process, refuses any other and
+     navigating within a transaction; the application's `RemoteTypermediaNavigator` refuses an administration tessage.
+   - **The inbox's acts,** `IInboxAdministration`, which `IInbox` extends; a best-effort endpoint registers
+     `NoInboxAdministration`, which lists nothing. A retry takes its turn among the changes of failed marks, as the walk
+     through a retry below says, and tells the tessages-in-flight tracker that the tessage is in flight again.
 3. **Administration tevents, in the endpoint's own process.** Public: `IAdministrationTevent`, `ITessageTryFailed` and
    `ITessageMarkedFailed`, each with its typed form, `IAdministrationTeventsMayHaveBeenMissed`,
    `IAdministrationTeventObservationRegistrar`, and `ObserveAdministrationTevents` on `EndpointDeclaration` (beside
@@ -690,9 +703,8 @@ suites on MsSql, PgSql and MySql run against threadripper's servers, which compz
 
 Specifications, through the public API only, on the pattern of
 `test/Compze.Tessaging.Specifications/ExactlyOnce/ExactlyOnceSenderAndReceiverSpecification.cs`: a tommand marked
-failed is listed with what it failed with; retried, it is handled once, however often the retry is posted; a tessage
-still being tried is not listed and can't be retried; a best-effort endpoint lists none; navigating inside a
-transaction fails; an observer hears each failed try and the mark, typed and untyped; the mark is told again after a
+failed is listed with what it failed with; retried, it is handled once, however often the retry is posted, also while
+the retry's try runs; a best-effort endpoint lists none; navigating inside a transaction fails; an observer hears each failed try and the mark, typed and untyped; the mark is told again after a
 restart; an observer that throws is reported and goes on hearing.
 
 ## Decisions for Magnus
@@ -718,8 +730,8 @@ restart; an observer that throws is reported and goes on hearing.
 - **A tessage marked failed is told again at each start;** a failed try is told at most once.
 - **The administration bus's peer memory lives for the process only,** and its registry is derived from the application's.
 - **The administration transport is first up and last down.**
-- **A retry is idempotent,** handled as its handling order says, its failing time from zero, and refused while the line
-  still holds the tessage, before the recovery scan and after the stop.
+- **A retry is idempotent,** handled as its handling order says, its failing time from zero; it does nothing while the
+  line holds the tessage, which is then not marked failed, and is refused before the recovery scan and after the stop.
 - **Failed tessages come in pages, with no order promised,** since an inbox may hold any number.
 - **Metrics and traces are left to the BCL.**
 - **"Administration bus"** for the concept, Magnus's "admin bus" in the word Tessaging's documents use.

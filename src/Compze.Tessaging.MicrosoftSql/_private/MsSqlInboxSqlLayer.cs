@@ -336,7 +336,36 @@ partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSq
                               exceptionStackTrace: row.ExceptionStackTrace))];
    }
 
-   public async Task<bool> TryMarkForRetryAsync(TessageId tessageId) =>
+   public async Task<ITessagingSqlLayer.UnHandledTessage?> TryMarkForRetryAsync(TessageId tessageId)
+   {
+      if(!await TryMarkTheRowForRetryAsync(tessageId).caf()) return null;
+
+      //Read after the update, outside it: a row's type and body never change.
+      var (typeId, body) = await _connectionFactory.UseCommandAsync(
+         async command =>
+         {
+            command.SetCommandText(
+                      $"""
+
+                       SELECT {TessageTable.TypeId}, {TessageTable.Body}
+                       FROM {_tables.InboxTessages}
+                       WHERE {TessageTable.TessageId} = @{TessageTable.TessageId}
+
+                       """)
+                   .AddParameter(TessageTable.TessageId, tessageId.Value);
+
+            var reader = await command.ExecuteReaderAsync().caf();
+            await using var _ = reader.caf();
+            Contract.State.Assert(await reader.ReadAsync().caf(), () => $"The inbox has no row for tessage {tessageId}, which it has just marked for retry.");
+            return (reader.GetInt32(0), reader.GetString(1));
+         }).caf();
+
+      // The TypeId column holds an interned int, resolved once the reader has closed: resolving could open a second
+      // connection on a cache miss.
+      return new ITessagingSqlLayer.UnHandledTessage(tessageId, _typeIdInterner.GetTypeId(typeId), body, failingTime: TimeSpan.Zero);
+   }
+
+   async Task<bool> TryMarkTheRowForRetryAsync(TessageId tessageId) =>
       1 == await _connectionFactory.UseCommandAsync(
          async command => await command
                    .SetCommandText(

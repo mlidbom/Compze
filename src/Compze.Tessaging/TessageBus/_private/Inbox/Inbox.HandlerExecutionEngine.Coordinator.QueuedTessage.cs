@@ -219,14 +219,24 @@ partial class Inbox
             /// on with the tessages behind it.</summary>
             async Task MarkFailedAsync(Exception lastFailure)
             {
-               while(!await TryMarkFailedAsync().caf())
+               while(!await TryMarkFailedAndLeaveTheLineAsync(lastFailure).caf())
                {
                   await Task.Delay(_endpointFailures.DelayAfterAnotherFailure(), _stopping).caf();
                }
-
-               this.Log().Error(lastFailure, $"Marked tessage {TessageId} failed: its handling failed for {_failingTime}, and the endpoint's retry policy is {_retryPolicy}. It isn't handled again until it is retried, and the endpoint goes on with the tessages behind it.");
-               _coordinator.Failed(this, lastFailure);
             }
+
+            ///<summary>Marks the tessage failed and releases it from the line in one turn among the changes of failed marks (see<br/>
+            /// <see cref="Coordinator.MarkFailedInTurnAsync{TResult}"/>), so that no retry finds it marked failed while the line<br/>
+            /// still holds it. False when the endpoint couldn't mark it.</summary>
+            async Task<bool> TryMarkFailedAndLeaveTheLineAsync(Exception lastFailure) =>
+               await _coordinator.MarkFailedInTurnAsync(async () =>
+               {
+                  if(!await TryMarkFailedAsync().caf()) return false;
+
+                  this.Log().Error(lastFailure, $"Marked tessage {TessageId} failed: its handling failed for {_failingTime}, and the endpoint's retry policy is {_retryPolicy}. It isn't handled again until it is retried, and the endpoint goes on with the tessages behind it.");
+                  _coordinator.Failed(this, lastFailure);
+                  return true;
+               }).caf();
 
             async Task<bool> TryMarkFailedAsync()
             {

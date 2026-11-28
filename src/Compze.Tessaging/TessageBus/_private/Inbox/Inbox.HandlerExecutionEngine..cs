@@ -46,6 +46,13 @@ partial class Inbox
          _coordinator.EnqueueTessageTask(transportTessage, failingTime);
       }
 
+      ///<summary>Runs <paramref name="retry"/> in its turn among the changes of failed marks, unless the line holds the tessage<br/>
+      /// <paramref name="tessageId"/> — see <see cref="Coordinator.RetryInTurnAsync"/>.</summary>
+      internal Task RetryInTurnAsync(TessageId tessageId, Func<Task> retry) => _coordinator.RetryInTurnAsync(tessageId, retry);
+
+      ///<summary>Enqueues a retried tessage, its failing time zero — see <see cref="Coordinator.EnqueueRetriedTessageTask"/>.</summary>
+      internal void EnqueueRetried(TransportTessage.InComing transportTessage) => _coordinator.EnqueueRetriedTessageTask(transportTessage);
+
       ///<summary>Opens the admission of the tessages the endpoint sends itself — see<br/>
       /// <see cref="Coordinator.StartAdmittingTessagesSentToItself"/>.</summary>
       internal void StartAdmittingTessagesSentToItself() => _coordinator.StartAdmittingTessagesSentToItself();

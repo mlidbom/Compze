@@ -46,7 +46,7 @@ class InboxTessageStorage(ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointId
    public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(long afterGeneratedId, int pageSize)
       => await _sqlLayer.GetFailedTessagesAsync(afterGeneratedId, pageSize).caf();
 
-   public async Task<bool> TryMarkForRetryAsync(TessageId tessageId)
+   public async Task<ITessagingSqlLayer.UnHandledTessage?> TryMarkForRetryAsync(TessageId tessageId)
       => await _sqlLayer.TryMarkForRetryAsync(tessageId).caf();
 
    public async Task StartAsync()

@@ -17,6 +17,7 @@ using Compze.Tessaging.TessageTypes;
 using Compze.TypeIdentifiers;
 using JetBrains.Annotations;
 using Compze.Tessaging._private.Transport;
+using Compze.Tessaging.Administration._private;
 
 namespace Compze.Tessaging.TessageBus._private.Inbox;
 
@@ -39,7 +40,9 @@ static class InboxRegistrar
                                 => new HandlerExecutionEngine(globalStateTracker, executor, roster, scopeFactory, storage, taskRunner, retryPolicy, configuration.Id)),
          Singleton.For<IInbox>()
                   .CreatedBy((HandlerExecutionEngine handlerExecutionEngine, ITessageStorage tessageStorage, TeventObservationDispatcher observationDispatcher, ITypeMap typeMap, ITessagingSerializer serializer)
-                                => new Inbox(handlerExecutionEngine, tessageStorage, observationDispatcher, typeMap, serializer))
+                                => new Inbox(handlerExecutionEngine, tessageStorage, observationDispatcher, typeMap, serializer)),
+         Singleton.For<IInboxAdministration>()
+                  .CreatedBy((IInbox inbox) => inbox)
       );
 
    readonly HandlerExecutionEngine _handlerExecutionEngine;
@@ -84,8 +87,26 @@ static class InboxRegistrar
 
       this.Log().Info($"Recovery scan: re-enqueueing {unHandled.Count} admitted but unhandled tessage(s) for handling.");
       foreach(var tessage in unHandled)
-         _handlerExecutionEngine.Enqueue(new TransportTessage.InComing(tessage.SerializedTessage, tessage.TypeId.CanonicalString, tessage.TessageId, _typeMap, _serializer), tessage.FailingTime);
+         _handlerExecutionEngine.Enqueue(AsTransportTessage(tessage), tessage.FailingTime);
    }
+
+   public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> FailedTessagesAfterAsync(long afterGeneratedId, int pageSize) =>
+      await _storage.GetFailedTessagesAsync(afterGeneratedId, pageSize).caf();
+
+   //The row and the line change in one turn, so that the tessage is never marked failed while the line holds it. Only the
+   //retry that made the row unhandled again enqueues it: a second one finds the line holding it, or the row not marked failed,
+   //and does nothing.
+   public async Task RetryAsync(TessageId tessageId) =>
+      await _handlerExecutionEngine.RetryInTurnAsync(tessageId, async () =>
+      {
+         if(await _storage.TryMarkForRetryAsync(tessageId).caf() is not {} retried) return;
+
+         this.Log().Info($"Retrying tessage {tessageId}, which was marked failed.");
+         _handlerExecutionEngine.EnqueueRetried(AsTransportTessage(retried));
+      }).caf();
+
+   TransportTessage.InComing AsTransportTessage(ITessagingSqlLayer.UnHandledTessage tessage) =>
+      new(tessage.SerializedTessage, tessage.TypeId.CanonicalString, tessage.TessageId, _typeMap, _serializer);
 
    public async Task ReceiveAsync(TransportTessage.InComing tessage)
    {

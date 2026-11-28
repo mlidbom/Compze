@@ -126,9 +126,10 @@ interface ITessagingSqlLayer
 
       ///<summary>Makes a tessage marked failed unhandled again, for a retry: its status UnHandled, its mark time cleared, and its<br/>
       /// failing time back to zero, so that its retry policy starts over. Its count of failed tries and its last exception<br/>
-      /// stay, for administration to show, until its next failed try replaces them. True only for the update that changed the<br/>
-      /// row: false for a tessage that isn't marked failed, such as one retried already.</summary>
-      Task<bool> TryMarkForRetryAsync(TessageId tessageId);
+      /// stay, for administration to show, until its next failed try replaces them. Answers the tessage, for the inbox to<br/>
+      /// enqueue, only to the call that changed the row: null for a tessage that isn't marked failed, such as one retried<br/>
+      /// already.</summary>
+      Task<UnHandledTessage?> TryMarkForRetryAsync(TessageId tessageId);
 
       Task InitAsync();
    }
@@ -182,8 +183,9 @@ interface ITessagingSqlLayer
    }
 
    ///<summary>One tessage the inbox admitted but whose handling has not finished, as loaded by the recovery scan at endpoint<br/>
-   /// start (see <see cref="IInboxSqlLayer.GetUnHandledTessagesAsync"/>): exactly what re-enqueueing for handling needs —<br/>
-   /// identity, type for deserialization, the serialized body, and how long its handling had been failing.</summary>
+   /// start (see <see cref="IInboxSqlLayer.GetUnHandledTessagesAsync"/>), or made unhandled again by a retry (see<br/>
+   /// <see cref="IInboxSqlLayer.TryMarkForRetryAsync"/>): exactly what enqueueing for handling needs — identity, type for<br/>
+   /// deserialization, the serialized body, and how long its handling had been failing.</summary>
    public class UnHandledTessage(TessageId tessageId, TypeId typeId, string serializedTessage, TimeSpan failingTime)
    {
       internal TessageId TessageId { get; } = tessageId;
@@ -191,7 +193,7 @@ interface ITessagingSqlLayer
       internal string SerializedTessage { get; } = serializedTessage;
 
       ///<summary>How long the tessage's handling had been failing when the endpoint's previous process last recorded a failed<br/>
-      /// try: zero for a tessage no try of which has failed. Its retries go on from there.</summary>
+      /// try: zero for a tessage no try of which has failed, and for a retried one. Its retries go on from there.</summary>
       internal TimeSpan FailingTime { get; } = failingTime;
    }
 

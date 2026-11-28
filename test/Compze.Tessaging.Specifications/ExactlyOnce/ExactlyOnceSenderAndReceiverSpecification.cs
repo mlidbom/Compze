@@ -5,10 +5,12 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting.Testing;
 using Compze.Hosting.Testing.Wiring;
 using Compze.Internals.Testing;
+using Compze.Tessaging.Administration;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.TessageBus;
+using Compze.Tessaging.Typermedia;
 using Compze.Tests.Infrastructure;
 using Compze.Threading;
 using Compze.Threading.Testing;
@@ -29,6 +31,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
    readonly ConcurrentQueue<HandlerTry> _tries = new();
    readonly ConcurrentQueue<HandledTommand> _handled = new();
    readonly ConcurrentQueue<HandlerTry> _cancelledTries = new();
+   readonly ConcurrentDictionary<int, TessageId> _sentTommandIds = new();
    TestingEndpointHost? _host;
 
    ///<summary>Passed through once by each try of a tommand's handling, failed or not.</summary>
@@ -64,6 +67,14 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
    ExactlyOnceEndpoint Sender { get; set; } = null!;
    ExactlyOnceEndpoint Receiver { get; set; } = null!;
 
+   protected static EndpointId SendersId => SenderDeclaration.Id;
+
+   protected ITessagingAdministration SendersAdministration => Sender.ServiceLocator.Resolve<ITessagingAdministration>();
+   protected ITessagingAdministration ReceiversAdministration => Receiver.ServiceLocator.Resolve<ITessagingAdministration>();
+
+   ///<summary>The navigator of the remote typermedia APIs of the application, which the Receiver's container has.</summary>
+   protected IRemoteTypermediaNavigator ReceiversApplicationNavigator => Receiver.ServiceLocator.Resolve<IRemoteTypermediaNavigator>();
+
    ///<summary>Builds a host of the Sender and the Receiver over the endpoints' databases, starts it, and awaits the endpoints<br/>
    /// meeting, so that a tommand the Sender sends binds to the Receiver at once.</summary>
    protected async Task StartHostAsync()
@@ -91,8 +102,14 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
    ///<summary>Stops the Receiver, its stop's drain ended by <paramref name="cancellationToken"/>: see <see cref="IEndpoint.StopAsync"/>.</summary>
    protected async Task StopTheReceiverAsync(CancellationToken cancellationToken) => await Receiver.StopAsync(cancellationToken);
 
-   protected async Task SendAsync(int tommandNumber) =>
-      await Sender.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new NumberedExactlyOnceTommand(tommandNumber));
+   protected async Task SendAsync(int tommandNumber)
+   {
+      var tommand = new NumberedExactlyOnceTommand(tommandNumber);
+      _sentTommandIds[tommandNumber] = tommand.Id;
+      await Sender.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(tommand);
+   }
+
+   protected TessageId IdOfTheTommand(int tommandNumber) => _sentTommandIds[tommandNumber];
 
    ///<summary>Disposes the host once its endpoints are at rest, as the testing host does, and answers what its disposal threw.</summary>
    protected async Task<AggregateException?> DisposeHostAsync() => await WhatDisposingTheHostThrewAsync(host => host.DisposeAsync().AsTask());

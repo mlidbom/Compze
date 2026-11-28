@@ -1,4 +1,5 @@
 using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tessaging.Administration._private;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -274,7 +275,8 @@ public abstract class EndpointBuilder
 
    ///<summary>The registrations both endpoint tiers share: the engine and its application-facing interfaces, identity, discovery serving, the<br/>
    /// transport-speaking substrate (router, peer memory and administration, the best-effort delivery leg, request handling),<br/>
-   /// and Typermedia's serving and navigating sides — both tiers serve all four tessage kinds, unconditionally.</summary>
+   /// Typermedia's serving and navigating sides — both tiers serve all four tessage kinds, unconditionally — and the endpoint's<br/>
+   /// administration.</summary>
    void RegisterTheSharedEndpointCore()
    {
       Registrar.Register(Singleton.For<EndpointId>().Instance(Configuration.Id),
@@ -312,6 +314,9 @@ public abstract class EndpointBuilder
                .TypermediaTransport()
                .TypermediaRouting()
                .RemoteTypermediaNavigator();
+
+      //The endpoint's administration, over the inbox administration the tier registered.
+      Registrar.TessagingAdministration();
    }
 
    private protected TBuiltEndpoint BuildEndpoint<TBuiltEndpoint>(Func<IDependencyInjectionContainer, TBuiltEndpoint> createEndpoint) where TBuiltEndpoint : Endpoint
@@ -337,7 +342,8 @@ public abstract class EndpointBuilder
       return createEndpoint(container);
    }
 
-   ///<summary>The tier's own registrations — the exactly-once endpoint's durable vertical; the best-effort endpoint adds nothing.</summary>
+   ///<summary>The tier's own registrations — the exactly-once endpoint's durable vertical; the best-effort endpoint's administration<br/>
+   /// of the inbox it doesn't have.</summary>
    private protected virtual void RegisterTheTierMachinery() {}
 
    ///<summary>Roster soundness fails at build, not when the first peer queries: computing the advertisement asserts that<br/>
