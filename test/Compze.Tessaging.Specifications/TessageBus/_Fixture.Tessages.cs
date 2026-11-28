@@ -162,3 +162,15 @@ public class TeventOneOfWhoseHandlersHasATransactionTimeoutOfASecond : ITeventOn
    public string Name { get; set; } = "";
    // ReSharper restore PropertyCanBeMadeInitOnly.Global
 }
+
+///<summary>A step whose deferred handler completes its task on a thread of its own.</summary>
+public class StepWhoseHandlerCompletesOnAThreadOfItsOwn : Remotable.ExactlyOnce.Tommand;
+
+///<summary>An exactly-once tevent whose first handler completes its task on a thread of its own.</summary>
+public interface ITeventWhoseFirstHandlerCompletesOnAThreadOfItsOwn : IExactlyOnceTevent;
+
+public class TeventWhoseFirstHandlerCompletesOnAThreadOfItsOwn : ITeventWhoseFirstHandlerCompletesOnAThreadOfItsOwn
+{
+   // ReSharper disable once PropertyCanBeMadeInitOnly.Global serialization...
+   public TessageId Id { get; set; } = TessageId.New();
+}
