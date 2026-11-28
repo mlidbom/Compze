@@ -14,12 +14,6 @@ using Compze.DbPool._private;
 
 namespace Compze.DbPool;
 
-public static class DbPoolRegistrar
-{
-   public static IComponentRegistrar DbPool(this IComponentRegistrar registrar) =>
-      Compze.DbPool.DbPool.RegisterWith(registrar, System.Diagnostics.Debugger.IsAttached ? 10.Minutes() : 65.Seconds());
-}
-
 public partial class DbPool : StrictlyManagedResourceBase<DbPool>
 {
    internal static IComponentRegistrar RegisterWith(IComponentRegistrar registrar, TimeSpan reservationLength) =>
