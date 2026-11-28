@@ -21,9 +21,11 @@ function Compare-TestAssembliesWithTheirLastPass {
     [CmdletBinding()]
     param()
 
-    $comparisons = dotnet run --file (Join-Path $PSScriptRoot 'TestAssembliesThatPassed.cs') -- unchanged $script:TestAssembliesThatPassedRecordPath
+    # Standard error is captured too, for the reason a failure gives; standard output alone is the JSON.
+    $output = dotnet run --file (Join-Path $PSScriptRoot 'TestAssembliesThatPassed.cs') -- unchanged $script:TestAssembliesThatPassedRecordPath 2>&1
     if ($LASTEXITCODE -ne 0) {
-        throw "Comparing the test assemblies with their last pass failed:`n$($comparisons -join "`n")"
+        throw "Comparing the test assemblies with their last pass failed:`n$(($output | ForEach-Object { "$_" }) -join "`n")"
     }
+    $comparisons = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) -join "`n"
     return @($comparisons | ConvertFrom-Json)
 }

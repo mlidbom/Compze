@@ -21,8 +21,9 @@ function Update-TestAssembliesThatPassedRecord {
         [string[]]$Failed = @()
     )
 
-    $output = dotnet run --file (Join-Path $PSScriptRoot 'TestAssembliesThatPassed.cs') -- update $script:TestAssembliesThatPassedRecordPath --passed @Passed --failed @Failed
+    # Standard error is captured too: it holds the reason a failure gives.
+    $output = dotnet run --file (Join-Path $PSScriptRoot 'TestAssembliesThatPassed.cs') -- update $script:TestAssembliesThatPassedRecordPath --passed @Passed --failed @Failed 2>&1
     if ($LASTEXITCODE -ne 0) {
-        throw "Recording the test assemblies that passed failed:`n$($output -join "`n")"
+        throw "Recording the test assemblies that passed failed:`n$(($output | ForEach-Object { "$_" }) -join "`n")"
     }
 }
