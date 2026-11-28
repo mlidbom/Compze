@@ -49,6 +49,9 @@ partial class TessagingConnection
          _tessageStorage = tessageStorage;
       }
 
+      ///<summary>Takes <paramref name="transportTessage"/> into the queue, unless the queue holds it already. The<br/>
+      /// tessages-in-flight tracker is told under the queue's lock, both here and as a delivered tessage leaves the queue, so<br/>
+      /// that it counts the tessage in flight to the receiver exactly while the queue holds it.</summary>
       internal void Enqueue(TransportTessage.OutGoing transportTessage)
       {
          var sequenceNumber = transportTessage.DeliveryStreamSequenceNumber._assert().NotNull().Value;
@@ -62,6 +65,7 @@ partial class TessagingConnection
                return;
             }
             queue.Add(sequenceNumber, transportTessage);
+            _connection._tessagesInFlightTracker.QueuedForExactlyOnceDelivery(transportTessage, _connection.EndpointInformation.Id);
          });
          _signal.Set();
       }
@@ -117,7 +121,11 @@ partial class TessagingConnection
 
                if(TrySend(pending))
                {
-                  _queue.Locked(queue => queue.Remove(pending.DeliveryStreamSequenceNumber._assert().NotNull().Value));
+                  _queue.Locked(queue =>
+                  {
+                     queue.Remove(pending.DeliveryStreamSequenceNumber._assert().NotNull().Value);
+                     _connection._tessagesInFlightTracker.ExactlyOnceDeliveryCompleted(pending, _connection.EndpointInformation.Id);
+                  });
 
                   _consecutiveFailures = 0;
                } else
