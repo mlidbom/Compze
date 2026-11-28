@@ -6,6 +6,9 @@ A design, 2026-11-27, by a helper of its own, as Magnus chose on topic 7 of the 
 is built. The decisions at its end are put to Magnus one at a time; the calls made on judgment are listed beside them, for
 him to overrule.
 
+- **Decision 1 is settled:** every endpoint serves its own administration, as recommended (Magnus, on this helper's topic
+  1, 2026-11-28).
+
 Magnus, on that topic, 2026-11-27:
 
 > Tessaging at current completely lacks a "management bus" (not sure about that name) ... It is not a tevent that any
@@ -461,7 +464,7 @@ Increment 1 waits for Magnus's agreement to the design. The others are built whe
 
 ## Decisions for Magnus
 
-1. **Where an endpoint's administration is served:**
+1. **Where an endpoint's administration is served.** Settled: (a), Magnus, 2026-11-28.
    - **(a) By every endpoint itself,** on its one transport server, beside discovery, addressed by `EndpointId`.
      Recommended: the endpoint owns what is administered, no endpoint is added, and endpoints of the suite connect to
      nothing new. The administering side is itself a best-effort endpoint.
