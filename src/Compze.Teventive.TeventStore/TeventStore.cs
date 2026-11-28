@@ -204,6 +204,12 @@ namespace Compze.Teventive.TeventStore;
 
    public void DeleteTaggregate(TaggregateId taggregateId)
    {
+      //bug: this removes the history from this container's cache of histories alone. Another container's tevent store on the same
+      //   database, in another process or in this one, keeps the history cached for 20 minutes after its last read of it: a read asks the
+      //   database only for the tevents newer than the cache holds, finds none, and builds the deleted taggregate from the cache. A unit
+      //   of work there that gets it for update then writes its tevents after a history that is gone, and every read of the taggregate
+      //   from then on throws an InvalidHistoryException. A read that also asks for the newest tevent the cache holds, and drops the
+      //   cached history when that is gone, would fix it, provided no migration can leave a history's newest tevent replaced by none.
       _sqlLayer.SetupSchemaIfDatabaseUnInitialized();
       _cache.Remove(taggregateId);
       _sqlLayer.DeleteTaggregate(taggregateId);

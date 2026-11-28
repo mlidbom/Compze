@@ -13,7 +13,7 @@ static class RenamingAndNonPublicMembersSupportingJsonSettings
       {
          TypeNameHandling = TypeNameHandling.Auto,
          ConstructorHandling = ConstructorHandling.AllowNonPublicDefaultConstructor,
-         ContractResolver = new CompositeContractResolver(new IncludeMembersWithPrivateSetters())
+         ContractResolver = new CompositeContractResolver(new IncludeMembersWithPrivateSetters(), new IncludeGetOnlyAutoProperties())
       };
 
    public static readonly JsonSerializerSettings DocumentDb = Default;
@@ -26,6 +26,7 @@ static class RenamingAndNonPublicMembersSupportingJsonSettings
       new(Default)
       {
          ContractResolver = new CompositeContractResolver(new IncludeMembersWithPrivateSetters(),
+                                                          new IncludeGetOnlyAutoProperties(),
                                                           new IgnoreTaggregateTeventDeclaredPropertiesBecauseTheyAreAlreadyStoredInSql())
       };
 }

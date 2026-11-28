@@ -114,7 +114,6 @@ class UserSnapshot(TaggregateId id, string email)
 class UserTypeMappings : IAssemblyTypeMapper
 {
    public void Map(IAssemblyTypeMappingRegistrar map) => map
-      .Map<User>("d99df6e2-4926-4a3f-9e47-a7e88bae2f88")
       .Map<IUserTevent>("ef02a7c7-939b-446d-8815-53ce207ef1a4")
       .Map<IUserTevent.IPropertyUpdated>("afe08b01-7cb9-4bf0-98bf-741b0bc538ad")
       .Map<IUserTevent.IPropertyUpdated.IEmail>("e7715993-23e8-4b28-95df-45e13732eb52")

@@ -11,7 +11,25 @@ version. This page composes it for the `User` of [Taggregate stores](taggregate-
   declares, and which `TaggregateTeventWithIdentity` gives each tevent as it is created. A class whose tevents don't have
   one can't be declared for the tevent store: it doesn't compile.
 - **A parameterless constructor, public or not.** It builds each instance through it, and then applies the history.
-- **Mapped types,** as the next section shows.
+- **Mapped types,** as [Composing it](#composing-it) shows.
+
+## What it asks of tevent classes
+
+The store writes each tevent as JSON, and reads it back when it applies a history whose tevents its cache doesn't hold,
+as after a restart.
+
+- **Each public property with a getter is written,** and restored as it was: through its setter, of any accessibility,
+  or, for a get-only auto-property such as `public string Email { get; } = email`, through the field that holds its
+  value. Properties that aren't public aren't written. The ids, the version and the time that `TaggregateTevent` and
+  `TaggregateTeventWithIdentity` declare have columns of their own.
+- **A constructor the store can call:** a parameterless one, of any accessibility, or else the class's one public
+  constructor. That constructor's parameters are given the values of the properties of the same names, ignoring case,
+  so name each after the property it sets. A parameter that matches no property is given null: one that the
+  constructor only passes on to its base class, such as `userId` in the user's
+  [`Registered`](taggregate-stores.md#a-taggregate-both-stores-can-keep) tevent, does no harm, since the store
+  restores the ids itself.
+- **A property whose type is an interface or a base class** keeps the type of the value it holds, by its type identity,
+  so that type is mapped too.
 
 ## Composing it
 
@@ -36,8 +54,8 @@ version. This page composes it for the `User` of [Taggregate stores](taggregate-
 
 [!code-csharp[](taggregate-stores.cs#type-mappings)]
 
-  The mapped types are the taggregate's class, every interface and class of its tevent hierarchy, and the class of its
-  wrapper tevent, as an open generic type. A store that keeps a class with a type unmapped fails at its first use,
+  The mapped types are every interface and class of the taggregate's tevent hierarchy, and the class of its wrapper
+  tevent, as an open generic type. A store that keeps a class with a type unmapped fails at its first use,
   naming the type.
 - **`TeventStore` declares the classes the store keeps:** `store => store.Taggregate<User>()`.
 - **The LocalTessagingEngine** delivers the users' tevents to the handlers `UserHandlers.Declare` declares: see

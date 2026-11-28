@@ -271,6 +271,29 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store : Unive
       [PCT] public void the_bulk_reader_gives_the_three_users() => BulkReader.ReferencesToAll<User>().Select(it => it.Id).ToList().Must().Satisfy(it => it.Count == 3 && _userIds.All(it.Contains));
    }
 
+   public class after_one_unit_of_work_adds_a_user_and_a_vocab_whose_instances_are_kept : Given_a_tevent_store_and_a_memory_image_state_store
+   {
+      readonly User _user = new();
+      readonly StoredVocab _vocab;
+
+      public after_one_unit_of_work_adds_a_user_and_a_vocab_whose_instances_are_kept()
+      {
+         _user.Register("registered@example.com", "password", _userId);
+         _vocab = StoredVocab.Create(_vocabId, "taberu");
+         InUnitOfWork(taggregates =>
+         {
+            taggregates.Add(_user);
+            taggregates.Add(_vocab);
+         });
+      }
+
+      [PCT] public void adding_the_users_instance_again_throws_naming_the_user() =>
+         MessageOfTheInvalidOperationExceptionThrownBy(() => InUnitOfWork(taggregates => taggregates.Add(_user))).Must().Contain(_userId.ToString());
+
+      [PCT] public void adding_the_vocabs_instance_again_throws_naming_the_vocab() =>
+         MessageOfTheInvalidOperationExceptionThrownBy(() => InUnitOfWork(taggregates => taggregates.Add(_vocab))).Must().Contain(_vocabId.ToString());
+   }
+
    public class after_a_unit_of_work_that_adds_a_user_and_a_vocab_fails : Given_a_tevent_store_and_a_memory_image_state_store
    {
       public after_a_unit_of_work_that_adds_a_user_and_a_vocab_fails() =>
