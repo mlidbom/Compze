@@ -5,6 +5,7 @@ using Compze.Tessaging._private.EndpointCatalog;
 using Compze.Tessaging.TessageBus._private.Inbox;
 using Compze.Tessaging.TessageBus._private.Outbox;
 using Compze.Tessaging._internal.SqlLayer;
+using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageBus._private;
 
 namespace Compze.Tessaging.Endpoints.ExactlyOnce;
@@ -18,8 +19,34 @@ namespace Compze.Tessaging.Endpoints.ExactlyOnce;
 public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
 {
    Action<IComponentRegistrar>? _registerDomainDatabase;
+   ExactlyOnce.RetryPolicy? _retryPolicy;
 
    internal ExactlyOnceEndpointBuilder(IContainerBuilder containerBuilder, EndpointConfiguration configuration) : base(containerBuilder, configuration) {}
+
+   ///<summary>Declares how the endpoint retries a tessage whose handling fails, and when it gives up, marks the tessage failed<br/>
+   /// and goes on with the tessages behind it: see <see cref="ExactlyOnce.RetryPolicy"/>. Declared at most once; an endpoint<br/>
+   /// that declares nothing gives up after 5 minutes of retrying.</summary>
+   public ExactlyOnceEndpointBuilder RetryPolicy(RetryPolicy policy)
+   {
+      AssertStillComposing();
+      State.Assert(_retryPolicy is null, () => "The endpoint already declared its retry policy — an endpoint has exactly one.");
+      _retryPolicy = policy;
+      return this;
+   }
+
+   ///<summary>Declares deferred tommand handlers through the <see cref="DeferredTessageBusHandlerRegistrar"/>: handlers that never<br/>
+   /// run in their sender's unit of work. The endpoint's inbox handles each tommand sent to one in a unit of work of its own,<br/>
+   /// once the sender has committed, whether this endpoint sent it or another did. Only an exactly-once endpoint has them,<br/>
+   /// since only it has an inbox.</summary>
+   public ExactlyOnceEndpointBuilder RegisterDeferredTessageBusHandlers(Action<DeferredTessageBusHandlerRegistrar> register)
+   {
+      //review-naming: RegisterDeferredTessageBusHandlers, after Magnus's choice of Deferred (2026-11-27).
+      AssertStillComposing();
+      var registrar = new DeferredTessageBusHandlerRegistrar(HandlerRegistrations);
+      register(registrar);
+      registrar.EndCallback();
+      return this;
+   }
 
    //todo:review: This just dealing in an IComponentRegistrar feels questionable
    ///<summary>Declares the domain database this endpoint joins — where the domain data its executions touch lives, and where<br/>
@@ -41,13 +68,14 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    }
 
    ///<summary>The durable vertical: the declared domain database, the endpoint's place in it (the table-set and the endpoint<br/>
-   /// catalog's process lock), the inbox (receiver dedup, transactional retry), the outbox (durable rows, recovery backlog,<br/>
+   /// catalog's process lock), the inbox (receiver dedup, transactional handling and its retries), the outbox (durable rows, recovery backlog,<br/>
    /// per-peer exactly-once in-order delivery streams), the tommand senders, and the exactly-once request handling that<br/>
    /// receives arriving tessages into the inbox.</summary>
    private protected override void RegisterTheTierMachinery()
    {
       //Computed eagerly, so an endpoint name that cannot key storage fails loud at build, not at first resolution.
-      Registrar.Register(Singleton.For<EndpointTableSet>().Instance(EndpointTableSet.For(Configuration)));
+      Registrar.Register(Singleton.For<EndpointTableSet>().Instance(EndpointTableSet.For(Configuration)),
+                         Singleton.For<RetryPolicy>().Instance(_retryPolicy ?? ExactlyOnce.RetryPolicy.Default));
       _registerDomainDatabase!(Registrar);
       Registrar.EndpointProcessLock()
                .Outbox()

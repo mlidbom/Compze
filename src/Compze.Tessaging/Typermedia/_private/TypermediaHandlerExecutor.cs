@@ -40,7 +40,7 @@ class TypermediaHandlerExecutor
       this.Log().Debug($"Executing void tommand {tommand.GetType().Name}");
       await ExecuteInOwnUnitOfWorkRetryingTheHandlerAsync<object?>(async unitOfWork =>
       {
-         await _executor.ExecuteTommandHandlerAsync(tommand, unitOfWork).caf();
+         await _executor.ExecuteTommandHandlerAsync(tommand, unitOfWork, CancellationToken.None).caf();
          return null;
       }).caf();
    }
@@ -53,7 +53,7 @@ class TypermediaHandlerExecutor
    /// and a commit that the database made can still fail at the caller, such as when the connection drops before the<br/>
    /// acknowledgment arrives. Running the handler again then would commit its effects a second time, and a tommand's<br/>
    /// transactional effects commit at most once for each post.</remarks>
-#pragma warning disable CA1031 // Catch-all is intentional — retry any exception the handler throws, matching DefaultRetryPolicy behavior
+#pragma warning disable CA1031 // Catch-all is intentional: any exception the handler throws is retried, up to MaxAttempts.
    async Task<TResult> ExecuteInOwnUnitOfWorkRetryingTheHandlerAsync<TResult>(Func<IUnitOfWorkResolver, Task<TResult>> handler)
    {
       var remainingAttempts = MaxAttempts;

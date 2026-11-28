@@ -4,6 +4,11 @@ All notable changes to Compze.Threading.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.8.1-alpha
+
+- **Internal: built against Compze.Internals.SystemCE 0.16.0-internal, whose `caf()` resumes on the thread pool,** which this version requires. The version before fails at runtime against that SystemCE, whose `caf()` returns an awaitable of Compze's own.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.Logging 0.8.1-alpha (was 0.7.0-alpha), Compze.Internals.SystemCE 0.16.0-internal (was 0.10.0-internal), Compze.Threading 0.14.1-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.8.0-alpha
 
 - **Breaking: `TestingTaskRunner.Run` is now `Start`, and returns nothing,** since the runner observes each actor's task itself, and throws its failure on dispose. A test that awaits one actor itself runs it with the new `RunAsync`, which returns its task, and which the runner observes too. Microsoft.VisualStudio.Threading.Analyzers warned of each call to `Run` that discarded its task (VSTHRD110), and beside `RunAsync`, a `Run` would read as its blocking twin, to readers and the analyzers alike.

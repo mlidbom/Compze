@@ -16,8 +16,24 @@ function C-Run-TestRun {
     parallel (xUnit's ParallelizeTestCollections=false, as a RunSettings argument, which the VSTest runner honours). Slower
     to start too: MSBuild then goes through the solution's projects one at a time.
     
+    .PARAMETER MaxParallelAssemblies
+    Runs at most this many test assemblies at once (MSBuild's -m). Ignored with SingleThreaded.
+
+    .PARAMETER MaxParallelThreads
+    Runs at most this many test collections at once within each test assembly (xUnit's MaxParallelThreads, as a RunSettings
+    argument). Ignored with SingleThreaded.
+
+    .PARAMETER KeepResultsIn
+    Moves the run's TRX files into a folder of their own under this folder once counted, where by default they are deleted.
+
     .PARAMETER Filter
     Runs only the tests that match this filter, passed to dotnet test --filter, such as "FullyQualifiedName~CQRS.TaggregateStores"
+
+    .PARAMETER ChosenCombinations
+    The combinations of pluggable components that C-Test -Combinations wrote into the test projects' copies of
+    TestUsingPluggableComponentCombinations. They don't choose anything here: they are put on dotnet test's command line, as
+    the MSBuild property CompzeCombinations, which nothing reads, so that a list of the machine's processes shows them.
+    Joined with +, since MSBuild takes a comma or a semicolon in -p as the start of another property.
 
     .PARAMETER DisplayOutput
     Whether to display the test output to the console (default: $true)
@@ -50,7 +66,15 @@ function C-Run-TestRun {
         
         [switch]$SingleThreaded,
 
+        [int]$MaxParallelAssemblies,
+
+        [int]$MaxParallelThreads,
+
+        [string]$KeepResultsIn,
+
         [string]$Filter,
+
+        [string[]]$ChosenCombinations,
 
         [bool]$DisplayOutput = $true
     )
@@ -62,9 +86,15 @@ function C-Run-TestRun {
     if ($Filter) {
         $testArguments += @('--filter', $Filter)
     }
+    if ($ChosenCombinations) {
+        $testArguments += "-p:CompzeCombinations=$($ChosenCombinations -join '+')"
+    }
     # RunSettings arguments go last, after --.
     if ($SingleThreaded) {
         $testArguments += @('-m:1', '--', 'xUnit.ParallelizeTestCollections=false')
+    } else {
+        if ($MaxParallelAssemblies -gt 0) { $testArguments += "-m:$MaxParallelAssemblies" }
+        if ($MaxParallelThreads -gt 0) { $testArguments += @('--', "xUnit.MaxParallelThreads=$MaxParallelThreads") }
     }
     $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
     $testOutput = dotnet @testArguments 2>&1
@@ -99,6 +129,10 @@ function C-Run-TestRun {
                     default { $failed++ }
                 }
             }
+        }
+        if ($KeepResultsIn) {
+            New-Item -ItemType Directory -Force -Path $KeepResultsIn | Out-Null
+            Copy-Item -LiteralPath $resultsDirectory -Destination $KeepResultsIn -Recurse
         }
         Remove-Item -LiteralPath $resultsDirectory -Recurse -Force
     }

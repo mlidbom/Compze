@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Nullable>enable</Nullable>
-    <Version>0.4.2-alpha</Version>
+    <Version>0.6.2-alpha</Version>
     <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
     <NoWarn>CS1591</NoWarn>
     <Description>For Compze internal use only. Do not take a direct dependency on this package. MySQL inbox/outbox backend for Compze messaging.</Description>
@@ -13,6 +13,13 @@
   <!-- Compze.Internals.Sql.MySql — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Sql_MySql)' == 'true'">
     <PackageReference Include="Compze.Internals.Sql.MySql" Version="*-*" />
+  </ItemGroup>
+  <!-- Compze.Sql.Common — flex reference -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' == 'true'">
+    <PackageReference Include="Compze.Sql.Common" Version="*-*" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' != 'true'">
+    <ProjectReference Include="..\Compze.Sql.Common\Compze.Sql.Common.csproj" />
   </ItemGroup>
   <!-- Compze.Sql.MySql — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_MySql)' == 'true'">

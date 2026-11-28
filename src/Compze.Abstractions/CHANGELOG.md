@@ -4,6 +4,11 @@ All notable changes to Compze.Abstractions will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.5.1-alpha
+
+- **Internal: built against Compze.Internals.SystemCE 0.16.0-internal, whose `caf()` resumes on the thread pool,** which this version requires. The version before fails at runtime against that SystemCE, whose `caf()` returns an awaitable of Compze's own.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.11.1-alpha (was 0.10.0-alpha), Compze.Internals.SystemCE 0.16.0-internal (was 0.12.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.5.0-alpha
 
 - **`EntityId`, `TentityId` and `TaggregateId` lose their parameterless constructors, which made a new random id: `EntityId.New()`, `TentityId.New()` and `TaggregateId.New()` make one now.** A serializer that found such a constructor built the id with it, and one that couldn't set `Value` afterwards, as System.Text.Json can't, read every id back as a new random one, with nothing failing. Replace `new TaggregateId()` with `TaggregateId.New()`. A `New()` that an id type of your own derived from them declares now hides theirs: declare it `new`.

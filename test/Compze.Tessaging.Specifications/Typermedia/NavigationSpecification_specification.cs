@@ -11,7 +11,6 @@ using Compze.Tessaging.Typermedia;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 
-// ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 namespace Compze.Tessaging.Specifications.Typermedia;
@@ -39,7 +38,7 @@ public class NavigationSpecification_specification : UniversalTestBase
       public static string Name => "NavigationSpecificationNavigating";
       public static EndpointId Id => new(Guid.Parse("5D2A9F63-84C1-4E70-B3A8-16F027C4E9B5"));
 
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTypermediaHostingSpecificationTypeMappings();
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
    }
 
    ///<summary>Answers the tueries the chains navigate and remembers the tommands posted to it — the far side of every
@@ -52,7 +51,7 @@ public class NavigationSpecification_specification : UniversalTestBase
       readonly NavigationSpecification_specification _specification;
       internal AnsweringEndpointDeclaration(NavigationSpecification_specification specification) => _specification = specification;
 
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTypermediaHostingSpecificationTypeMappings();
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
          .ForTuery((TheAnswerTuery _) => new NumberResource { Value = 42 })

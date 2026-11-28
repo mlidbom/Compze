@@ -70,7 +70,9 @@ public interface ITessageWithIdentity : ITessage
    TessageId Id { get; }
 }
 
-///<summary>A tessage that is handled at least once. Guaranteed by infrastructure through retries.</summary>
+///<summary>A tessage that is delivered until it arrives, and whose handling is retried while it fails: for as long as the<br/>
+/// receiving endpoint's retry policy allows, giving up after 5 minutes unless it declares otherwise. Then the tessage is<br/>
+/// marked failed and not handled again until an administrator retries it.</summary>
 public interface IAtLeastOnceTessage : ITessageWithIdentity, IRemotableTessage;
 
 ///<summary>A tessage whose handler's transactional effects commit no more than once each time it is sent.<br/>
@@ -84,9 +86,10 @@ public interface IAtMostOnceTessage : ITessageWithIdentity, IRemotableTessage, I
 public interface IAtMostOnceTypermediaTommand : IAtMostOnceTessage, IRemotableTommand, ITypermediaTessage;
 public interface IAtMostOnceTypermediaTommand<out TResult> : IAtMostOnceTypermediaTommand, IRemotableTommand<TResult>;
 
-///<summary>A tessage whose handler's transactional effects commit exactly once. Guaranteed by infrastructure through deduplication,<br/>
-/// retries, and transactions. A handler that throws is run again, in a new transaction, so what it does outside its transaction<br/>
-/// can happen more than once.</summary>
+///<summary>A tessage whose handler's transactional effects commit exactly once, in the order it was sent in: guaranteed by<br/>
+/// infrastructure through deduplication, retries and transactions, for as long as the receiving endpoint's retry policy allows.<br/>
+/// A tessage it marks failed gives up its place in the order. A handler that throws is run again, in a new transaction, so what<br/>
+/// it does outside its transaction can happen more than once.</summary>
 public interface IExactlyOnceTessage : IMustBeSentAndHandledTransactionally, IAtMostOnceTessage, IAtLeastOnceTessage;
 
 public interface IExactlyOnceTevent : IRemotableTevent, IExactlyOnceTessage;

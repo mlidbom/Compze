@@ -1,7 +1,10 @@
+using System.Diagnostics;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Tessaging.Endpoints.ExactlyOnce;
+using Compze.Tessaging.Engine.HandlerRegistration._private;
 using Compze.Tessaging.Engine._private;
 using Compze.Tessaging._private.SystemCE.ThreadingCE;
 using Compze.Tessaging.TessageBus._private.TessageHandling;
@@ -16,18 +19,63 @@ partial class Inbox
    {
       partial class Coordinator
       {
+         ///<summary>The handling of one received tessage: tried, and tried again while it fails, for as long as the endpoint's<br/>
+         /// <see cref="RetryPolicy"/> allow, and then marked failed. Until it is handled or marked failed, a tessage that keeps its<br/>
+         /// place in the order (<see cref="HandlingOrder.AsAdmitted"/>) holds up every other tessage that keeps its place.</summary>
+         ///<remarks>A try counts only when the endpoint could record it. When it couldn't, such as when the endpoint's database<br/>
+         /// is unreachable, it is the endpoint that is failing, not the tessage: the tessage is tried again once the endpoint<br/>
+         /// has waited, and neither the try nor the wait counts toward its failing time. Stopping the endpoint's handling ends a wait to<br/>
+         /// be tried again, and cancels the token a running try's handlers were handed; a try that fails once handling has<br/>
+         /// stopped doesn't count either. The tessage is then left unhandled for the recovery scan at the endpoint's next start.</remarks>
          // ReSharper disable once MemberCanBePrivate.Local Resharper is just confused....
          internal class HandlerExecutionTask
          {
             internal readonly TransportTessage.InComing TransportTessage;
             readonly Coordinator _coordinator;
-            readonly Func<object, IUnitOfWorkResolver, Task> _tessageTask;
+            readonly Func<object, IUnitOfWorkResolver, CancellationToken, Task> _tessageTask;
             readonly ITaskRunner _taskRunner;
             readonly ITessageStorage _tessageStorage;
             readonly IScopeFactory _scopeFactory;
             readonly TessageHandlerExecutor _executor;
+            readonly RetryPolicy _retryPolicy;
+            readonly CancellationToken _stopping;
+
+            ///<summary>How long the transaction of a try of the tessage's handling may run before it times out, as its handlers'<br/>
+            /// registrations chose.</summary>
+            readonly TimeSpan _transactionTimeout;
+            readonly HandlingRetrySchedule _handlerFailures = new();
+            readonly HandlingRetrySchedule _endpointFailures = new();
+
+            ///<summary>How long the tessage's handling has been failing, up to its last recorded failed try, this endpoint's<br/>
+            /// earlier processes included.</summary>
+            TimeSpan _failingTime;
+
+            ///<summary>When the time that counts toward <see cref="_failingTime"/> began: when this execution began, when its<br/>
+            /// last failed try was recorded, or when a wait for the endpoint ended. A <see cref="Stopwatch"/> timestamp.</summary>
+            long _failingClockStartedAt;
+
+            ///<summary>True once the next try is the one made as the tessage's retries run out: after it fails, the tessage is<br/>
+            /// marked failed, however close to the limit the clock then reads. A wait ends a little early or late by the<br/>
+            /// stopwatch, and the last try is decided, not measured.</summary>
+            bool _theNextTryIsTheLast;
 
             internal TessageId TessageId { get; }
+
+            ///<summary>Whether the tessage keeps its place in the order the inbox handles tessages in, as its handlers' registrations<br/>
+            /// chose (<see cref="HandlingOrder"/>).</summary>
+            internal bool KeepsItsPlaceInTheOrder { get; }
+
+            ///<summary>True for a tessage the endpoint sent itself, which took its place in the line as it was admitted, in its<br/>
+            /// sender's transaction. False for one the recovery scan enqueued, whatever sent it: such tessages are in the line<br/>
+            /// before any the endpoint sends itself in this process.</summary>
+            internal bool IsSentByTheEndpointToItself { get; }
+
+            ///<summary>True while the transaction of the sender of a tessage the endpoint sent itself hasn't committed: the tessage<br/>
+            /// has its place in the line, and neither it nor any tessage the endpoint sent itself behind it may be handled yet.</summary>
+            internal bool AwaitsItsSendersCommit { get; private set; }
+
+            ///<summary>The sender of this tessage, which the endpoint sent itself, committed: the tessage may be handled.</summary>
+            internal void ItsSenderCommitted() => AwaitsItsSendersCommit = false;
 
             const string ExecuteTaskName = $"{nameof(HandlerExecutionTask)}_{nameof(Execute)}";
 
@@ -35,107 +83,193 @@ partial class Inbox
 
             async Task ExecuteCoreAsync()
             {
+               _failingClockStartedAt = Stopwatch.GetTimestamp();
                try
                {
-                  this.Log().Debug($"Handler executing {TransportTessage.TessageTypeEnum} tessage {TessageId}");
-                  var tessage = TransportTessage.DeserializeTessageAndCacheForNextCall();
-                  await ExecuteTransactionalTessageAsync(tessage).caf();
+                  await HandleTryingAgainWhileItFailsAsync().caf();
                }
-#pragma warning disable CA1031 // Catch all exception types to ensure the coordinator always learns how the execution ended
-               catch(Exception exception)
-#pragma warning restore CA1031
+               catch(OperationCanceledException) when(_stopping.IsCancellationRequested)
                {
-                  _coordinator.Failed(this, exception);
+                  this.Log().Info($"Leaving tessage {TessageId} unhandled: the endpoint stopped handling while the tessage was being tried, or waited to be tried again. The recovery scan at the endpoint's next start enqueues it again, ahead of the tessages behind it.");
+                  _coordinator.LeftUnhandledAtStop(this);
                }
             }
 
-            async Task ExecuteTransactionalTessageAsync(ITessage tessage)
+            async Task HandleTryingAgainWhileItFailsAsync()
             {
-               var retryPolicy = new DefaultRetryPolicy(tessage);
-
                while(true)
                {
-                  var tessageHandlerSucceeded = false;
-                  var claimed = true;
-                  try
+                  _stopping.ThrowIfCancellationRequested();
+
+                  if(await TryHandleAsync().caf() is not {} failure)
                   {
-                     //A unit of work, so that what the handler's work finds from the transaction alone, such as the taggregate
-                     //stores' unit of work, finds this one.
-                     await _scopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
-                     {
-                        //The claim rides this handling transaction, so it and the handler's work commit or roll back as one:
-                        //a second execution of the same tessage - whatever produced it - skips before running any handler.
-                        if(!await _tessageStorage.TryClaimForHandlingAsync(TransportTessage).caf())
-                        {
-                           claimed = false;
-                           return;
-                        }
-                        await _tessageTask(tessage, unitOfWork).caf();
-                        await _tessageStorage.MarkAsSucceededAsync(TransportTessage).caf();
-                     }).caf();
-
-                     if(!claimed)
-                     {
-                        this.Log().Info($"Skipping tessage {TessageId}: it is not this execution's to handle - its handling already finished, or another live handling execution holds its claim.");
-                        _coordinator.Succeeded(this);
-                        return;
-                     }
-
-                     tessageHandlerSucceeded = true;
-
-                     this.Log().Debug($"Transactional tessage {TessageId} completed successfully");
                      _coordinator.Succeeded(this);
                      return;
                   }
-#pragma warning disable CA1031 //A failed execution is retried, or recorded as failed, below: whatever the handler threw.
-                  catch(Exception exception)
+
+                  //A try that fails once handling has stopped is the endpoint stopping, not the tessage failing: its handlers were
+                  //handed the stopping token, cancelled, and gave up. So the try doesn't count, and the tessage is left unhandled
+                  //for the next start.
+                  _stopping.ThrowIfCancellationRequested();
+
+                  if(!await TryRecordFailedTryAsync(failure).caf())
                   {
-#pragma warning restore CA1031
-                     if(tessageHandlerSucceeded) //The handler succeeded but something about cleaning up the scope failed.
-                     {
-                        this.Log().Error(exception, "Tessage handler succeeded but an exception was thrown while cleaning up the scope.");
-                        _coordinator.Succeeded(this);
-                        return;
-                     }
-
-                     await _tessageStorage.RecordExceptionAsync(TransportTessage, exception).caf();
-
-                     //bug: An exactly-once tessage whose handler throws five times in a row is given up on for good. DefaultRetryPolicy allows
-                     //   five tries, run at once with no delay between them, so any failure that outlasts them exhausts them all. MarkAsFailedAsync
-                     //   then records the tessage as failed: nothing handles it again, not even after a restart, and nothing shows it or retries it.
-                     //   The intended behavior, which IAtLeastOnceTessage's documentation and the dev_docs state, is retrying until handled. (website-and-docs, 2026-11-24)
-                     if(!retryPolicy.TryAwaitNextRetryTimeForException(exception))
-                     {
-                        this.Log().Warning(exception, $"Transactional tessage {TessageId} failed after exhausting retries.");
-                        await _tessageStorage.MarkAsFailedAsync(TransportTessage).caf();
-                        _coordinator.Failed(this, exception);
-                        return;
-                     }
-
-                     this.Log().Warning(exception, $"Transactional tessage {TessageId} failed, will retry.");
+                     await WaitForTheEndpointAsync().caf();
+                     continue;
                   }
+
+                  if(_theNextTryIsTheLast || _retryPolicy.GivesUpAfterFailingFor(_failingTime))
+                  {
+                     await MarkFailedAsync(failure).caf();
+                     return;
+                  }
+
+                  await WaitBeforeTryingAgainAsync(failure).caf();
                }
             }
 
-            internal HandlerExecutionTask(TransportTessage.InComing transportTessage, Coordinator coordinator, ITaskRunner taskRunner, ITessageStorage tessageStorage, IScopeFactory scopeFactory, TessageHandlerExecutor executor)
+            ///<summary>One try: a unit of work that claims the tessage, runs its handlers and marks it succeeded, all of which<br/>
+            /// commit or roll back as one.</summary>
+            ///<returns>Null when the tessage was handled, or was not this execution's to handle; otherwise what the try failed with.</returns>
+            async Task<Exception?> TryHandleAsync()
+            {
+               var claimed = true;
+               try
+               {
+                  //A unit of work, so that what the handler's work finds from the transaction alone, such as the taggregate
+                  //stores' unit of work, finds this one.
+                  await _scopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
+                  {
+                     //The claim rides this handling transaction, so it and the handler's work commit or roll back as one:
+                     //a second execution of the same tessage - whatever produced it - skips before running any handler.
+                     if(!await _tessageStorage.TryClaimForHandlingAsync(TransportTessage).caf())
+                     {
+                        claimed = false;
+                        return;
+                     }
+                     await _tessageTask(TransportTessage.DeserializeTessageAndCacheForNextCall(), unitOfWork, _stopping).caf();
+                     await _tessageStorage.MarkAsSucceededAsync(TransportTessage).caf();
+                  }, _transactionTimeout).caf();
+               }
+#pragma warning disable CA1031 //Whatever a try fails with, the tessage is tried again or marked failed: see HandleTryingAgainWhileItFailsAsync.
+               catch(Exception exception)
+#pragma warning restore CA1031
+               {
+                  return exception;
+               }
+
+               if(claimed) this.Log().Debug($"Transactional tessage {TessageId} completed successfully");
+               else this.Log().Info($"Skipping tessage {TessageId}: it is not this execution's to handle - its handling already finished, or another live handling execution holds its claim.");
+               return null;
+            }
+
+            ///<summary>Records the failed try, adding the time since <see cref="_failingClockStartedAt"/> to the tessage's<br/>
+            /// failing time. False when the endpoint couldn't record it: then the try doesn't count.</summary>
+            async Task<bool> TryRecordFailedTryAsync(Exception failure)
+            {
+               var failingTime = _failingTime + Stopwatch.GetElapsedTime(_failingClockStartedAt);
+               try
+               {
+                  await _tessageStorage.RecordFailedTryAsync(TransportTessage, failure, failingTime).caf();
+               }
+#pragma warning disable CA1031 //Whatever recording fails with, it is the endpoint that is failing: logged, and the tessage is tried again once the endpoint has waited.
+               catch(Exception recordingFailure)
+#pragma warning restore CA1031
+               {
+                  this.Log().Error(recordingFailure, $"The endpoint could not record a failed try of tessage {TessageId}, which failed with: {failure.Message} It is the endpoint that is failing, not the tessage, so the try doesn't count: the tessage is tried again once the endpoint has waited.");
+                  return false;
+               }
+
+               _failingTime = failingTime;
+               _failingClockStartedAt = Stopwatch.GetTimestamp();
+               _endpointFailures.Succeeded();
+               _coordinator.RecordedFailedTry(this, failure);
+               return true;
+            }
+
+            ///<summary>Waits while the endpoint itself is failing. The wait doesn't count toward the tessage's failing time.</summary>
+            async Task WaitForTheEndpointAsync()
+            {
+               await Task.Delay(_endpointFailures.DelayAfterAnotherFailure(), _stopping).caf();
+               _failingClockStartedAt = Stopwatch.GetTimestamp();
+            }
+
+            async Task WaitBeforeTryingAgainAsync(Exception failure)
+            {
+               var delay = _handlerFailures.DelayAfterAnotherFailure();
+               if(_retryPolicy.TimeLeftAfterFailingFor(_failingTime) is {} timeLeft && timeLeft <= delay)
+               {
+                  delay = timeLeft;
+                  _theNextTryIsTheLast = true;
+               }
+
+               this.Log().Warning(failure, $"Handling tessage {TessageId} failed. It is tried again in {delay}: its handling has failed for {_failingTime}, and the endpoint's retry policy is {_retryPolicy}.");
+               _coordinator.StartedWaitingToBeTriedAgain();
+               try
+               {
+                  await Task.Delay(delay, _stopping).caf();
+               }
+               finally
+               {
+                  _coordinator.StoppedWaitingToBeTriedAgain();
+               }
+            }
+
+            ///<summary>Marks the tessage failed, trying again for as long as the endpoint can't record it, and lets the endpoint go<br/>
+            /// on with the tessages behind it.</summary>
+            async Task MarkFailedAsync(Exception lastFailure)
+            {
+               while(!await TryMarkFailedAsync().caf())
+               {
+                  await Task.Delay(_endpointFailures.DelayAfterAnotherFailure(), _stopping).caf();
+               }
+
+               this.Log().Error(lastFailure, $"Marked tessage {TessageId} failed: its handling failed for {_failingTime}, and the endpoint's retry policy is {_retryPolicy}. It isn't handled again until it is retried, and the endpoint goes on with the tessages behind it.");
+               _coordinator.Failed(this, lastFailure);
+            }
+
+            async Task<bool> TryMarkFailedAsync()
+            {
+               try
+               {
+                  await _tessageStorage.MarkAsFailedAsync(TransportTessage).caf();
+                  return true;
+               }
+#pragma warning disable CA1031 //Whatever marking fails with, it is the endpoint that is failing: logged, and marking is tried again once the endpoint has waited.
+               catch(Exception markingFailure)
+#pragma warning restore CA1031
+               {
+                  this.Log().Error(markingFailure, $"The endpoint could not mark tessage {TessageId} failed. It tries again once it has waited.");
+                  return false;
+               }
+            }
+
+            internal HandlerExecutionTask(TransportTessage.InComing transportTessage, InboxHandlingChoices inboxHandling, TimeSpan failingTime, bool sentByTheEndpointToItself, Coordinator coordinator, ITaskRunner taskRunner, ITessageStorage tessageStorage, IScopeFactory scopeFactory, TessageHandlerExecutor executor, RetryPolicy retryPolicy, CancellationToken stopping)
             {
                TessageId = transportTessage.TessageId;
                TransportTessage = transportTessage;
+               KeepsItsPlaceInTheOrder = inboxHandling.Order == HandlingOrder.AsAdmitted;
+               _transactionTimeout = inboxHandling.TransactionTimeout;
+               IsSentByTheEndpointToItself = sentByTheEndpointToItself;
+               AwaitsItsSendersCommit = sentByTheEndpointToItself;
+               _failingTime = failingTime;
                _coordinator = coordinator;
                _taskRunner = taskRunner;
                _tessageStorage = tessageStorage;
                _scopeFactory = scopeFactory;
                _executor = executor;
+               _retryPolicy = retryPolicy;
+               _stopping = stopping;
                _tessageTask = CreateTessageTask();
             }
 
             //Refactor: Switching should not be necessary. See also inbox.
-            Func<object, IUnitOfWorkResolver, Task> CreateTessageTask() =>
+            Func<object, IUnitOfWorkResolver, CancellationToken, Task> CreateTessageTask() =>
                TransportTessage.TessageTypeEnum switch
                {
                   //The whole wrapped tevent travels the wire, so a received tevent arrives already wrapped; Wrapped normalizes and passes it through unchanged.
-                  TransportTessageType.ExactlyOnceTevent  => (tessage, unitOfWork) => _executor.ExecuteTeventHandlersAsync(PublisherTevent.Wrapped((ITevent)tessage), unitOfWork),
-                  TransportTessageType.ExactlyOnceTommand => (tessage, unitOfWork) => _executor.ExecuteTommandHandlerAsync((IExactlyOnceTommand)tessage, unitOfWork),
+                  TransportTessageType.ExactlyOnceTevent  => (tessage, unitOfWork, cancellationToken) => _executor.ExecuteTeventHandlersAsync(PublisherTevent.Wrapped((ITevent)tessage), unitOfWork, cancellationToken),
+                  TransportTessageType.ExactlyOnceTommand => (tessage, unitOfWork, cancellationToken) => _executor.ExecuteTommandHandlerAsync((IExactlyOnceTommand)tessage, unitOfWork, cancellationToken),
                   TransportTessageType.BestEffortTevent => throw new ArgumentOutOfRangeException(),
                   _                                     => throw new ArgumentOutOfRangeException()
                };

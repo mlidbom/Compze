@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Threading.Interprocess._private.ProcessLocks;
 
 namespace Compze.Threading.Interprocess;
@@ -38,7 +39,7 @@ public partial interface IProcessLock
          {
             var hold = _lockFile.TryHold(HoldersDescription.OfThisProcessHoldingItFor(purpose));
             if(hold != null) return hold;
-         } while(await wait.PausedUntilTheNextTryAsync().ConfigureAwait(false));
+         } while(await wait.PausedUntilTheNextTryAsync().caf());
 
          return null;
       }
@@ -47,7 +48,7 @@ public partial interface IProcessLock
          TryTake(purpose, waitTimeout, cancellationToken) ?? throw GaveUpWaiting(purpose, waitTimeout);
 
       public async Task<IProcessLockHold> TakeAsync(string purpose, WaitTimeout waitTimeout, CancellationToken cancellationToken = default) =>
-         await TryTakeAsync(purpose, waitTimeout, cancellationToken).ConfigureAwait(false) ?? throw GaveUpWaiting(purpose, waitTimeout);
+         await TryTakeAsync(purpose, waitTimeout, cancellationToken).caf() ?? throw GaveUpWaiting(purpose, waitTimeout);
 
       public string? LastHoldersDescription() => _lockFile.LastHoldersDescription();
 

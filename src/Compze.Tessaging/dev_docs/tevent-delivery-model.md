@@ -60,7 +60,7 @@ property:
 | Rung | What it is | Loses vs. the rung above |
 |---|---|---|
 | **Participation** | In-process, synchronous, in the *publisher's* transaction. A handler failure aborts the publish itself. | — (the strongest thing there is) |
-| **Exactly-once** | Durable (outbox → inbox), handler in its *own* transaction, deduped, retried until handled. | Participation in the publisher's transaction |
+| **Exactly-once** | Durable (outbox → inbox), handler in its *own* transaction, deduped, retried while it fails for as long as the endpoint's `RetryPolicy` allows. | Participation in the publisher's transaction |
 | **Best-effort** | Across the wire, handler in its *own* transaction. No store, no dedup, no retry. | Guaranteed arrival |
 | **Observation** | Committed facts only, off-thread, per-observer FIFO, no transaction. | Transactional handling |
 
@@ -94,7 +94,8 @@ Defined in `Compze.Tessaging.Abstractions` (`_TessageTypes..Interfaces.cs`):
   keeps apart. A plain `IRemotableTevent` and "delivered best-effort" are the same statement made once.
 - **`IExactlyOnceTevent : IRemotableTevent, IExactlyOnceTessage`** — guaranteed arrival: sent
   transactionally through the outbox, handled transactionally through the inbox, deduped by its
-  `IAtMostOnceTessage` `Id`, retried until handled.
+  `IAtMostOnceTessage` `Id`, retried while its handling fails, for as long as the receiving endpoint's
+  `RetryPolicy` allows (see "Failing to *handle*" under [Ordering](#ordering)).
 - The markers underneath: `IMustBeSentTransactionally` (the send joins a transaction — requires the outbox),
   `IMustBeHandledTransactionally` (dedup/handling is atomic with the handler's effects — requires the
   inbox), and `IAtMostOnceTessage` (carries the `TessageId` infrastructure dedups on). At-most-once
@@ -208,7 +209,7 @@ delivery guarantee comes from each arriving tevent's type — the subscriber nev
 
 - a local publish → participation (synchronous, publisher's transaction);
 - an arriving `IExactlyOnceTevent` → through the inbox: admitted in stream order on arrival, registered
-  durably, handled in its own transaction under a row-level handling claim, retried until handled. The
+  durably, handled in its own transaction under a row-level handling claim, retried while it fails. The
   sender is acknowledged at admission, so a hard crash between admission and handler-commit gets no
   redelivery — the inbox's recovery scan at endpoint start re-enqueues every admitted but unhandled tessage,
   which is what makes acknowledged mean will-be-handled across crashes;
@@ -315,6 +316,43 @@ Per rung:
 - **Receive side: failing to *receive* is fatal.** An endpoint that cannot register an arriving guaranteed
   tevent in its inbox has a fatal bug — the system goes down rather than lose the tevent. Failing to
   *handle* (handler exceptions, retries exhausted) is a separate concern with its own policy.
+- **Failing to *handle*: the order is held, then given up visibly, at one point.** The inbox handles its
+  exactly-once tessages one at a time, in admission order, so a tessage whose handling fails holds the line:
+  it is tried again — a few tries at once, then a delay growing from a second to a minute — and nothing
+  behind it is handled meanwhile. When its *failing time* — how long its handling has been failing while the
+  endpoint runs and can reach its database, recorded with each failed try, so it carries across restarts —
+  reaches the endpoint's declared `RetryPolicy` (giving up after 5 minutes by default), it is marked failed and the
+  endpoint goes on with the tessages behind it. Marking failed is the only point where the order is given
+  up, and it is recorded on the tessage's inbox row; `RetryPolicy.RetryForever` never gives it up.
+  Retrying a failed tessage later, by an administrator, handles it out of order (see
+  `TODO/failed-tessage-administration.md`). A try counts only when the endpoint could record it: when the
+  endpoint's own database is unreachable, it is the endpoint failing, not the tessage, so the tessage keeps
+  its place, waits, and the time doesn't count. Stopping the endpoint ends a wait to be tried again and
+  stops handling before the process lock is released: the waiting tessage and those behind it are left
+  UnHandled, and the recovery scan at the next start re-enqueues them in admission order. A stop whose token
+  is cancelled (`IEndpoint.StopAsync(CancellationToken)`) stops handling at once, in whichever phase it is,
+  and cancels the token the running tries' handlers were handed: a try that fails once handling has stopped
+  doesn't count, and its tessage is left UnHandled the same way.
+- **The handling order: a handler's registration may give up the tessage's place in it.** Every handler verb
+  the inbox serves takes a `HandlingOrder`: `AsAdmitted`, the default, is the one-at-a-time line above;
+  `None` lets the inbox dispatch the tessage as soon as it is ready, up to 20 executing at once, beside
+  anything else. The order is looked up in the roster as the tessage is enqueued, the recovery scan's
+  included, and a tevent gives up its place only when every participation handler it runs does; one that
+  runs none keeps it, since what observers see follows the order the handlings commit in. Admission is
+  unchanged: still once, in stream order per pair. A tessage that gave up its place and keeps failing holds
+  up nothing, and is marked failed when the `RetryPolicy` gives up. The line dispatches a tessage that keeps
+  its place only while no other such tessage executes, and passes over the endpoint's own tessages that keep
+  their place behind one whose sender hasn't committed; the drain waits for what gave up its place too, also
+  while a tessage that keeps its place waits to be tried again. On SQLite the handling transaction holds the
+  one writer from its claim of the tessage on, so handlings take turns there whatever their order.
+- **The handling transaction's timeout: a handler's registration may choose it.** Every unit of work's
+  transaction times out after `TransactionScopeCe.DefaultTimeout`, 45 seconds, a backstop for a wedged thread.
+  Every handler verb the inbox serves takes a `transactionTimeout`, which the inbox's unit of work for the
+  handling gets instead: the longest of a tevent's handlers', the default counting for one that chose none. A
+  timeout above `TransactionManager.MaximumTimeout`, which .NET would silently shorten, explodes at
+  registration. The timed-out transaction rolls back the claim with the handler's work, so the try fails and
+  counts, as any failing try does. A handler running in its sender's or publisher's unit of work runs within
+  that one's timeout.
 
 ## Tommands are different
 
@@ -323,7 +361,11 @@ subscription-side election at all: an `IExactlyOnceTommand`'s type is its delive
 transactional, asynchronous), sent through `IUnitOfWorkTommandSender.SendAsync`. A tommand whose handler is
 in the sender's own roster never touches delivery machinery at all: it executes inline, in the sender's
 execution — exactly-once by construction, per the consistency law (see
-[Tessaging](tessaging.md)). A tommand whose handler lives elsewhere binds to its one
+[Tessaging](tessaging.md)). Unless its handler is deferred: then the endpoint admits it to its own inbox in
+the sender's transaction, advancing the endpoint's stream to itself, a row of the inbox's admissions table
+whose lock makes the sends to the endpoint itself commit one after another, and handles it in an execution
+of its own once the sender has committed, in the order the senders committed unless the handler gives up its
+place in the handling order (see [Ordering](#ordering)). A tommand whose handler lives elsewhere binds to its one
 specific receiver at send time — the live handler when one is connected, otherwise the sole remembered peer
 whose advertisement handles the type (see [peers](peers.md)) — so a
 known-but-down handler receives the tommand on its return without the send exploding, while every tessage
