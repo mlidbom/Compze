@@ -28,6 +28,9 @@ for Magnus to overrule.
 - **Steps 1 and 2 of increment 1 are built:** the inbox's administration storage, and the administration API on
   `ThisEndpoint`. As built, the mark-failure window is closed by construction rather than by refusing the retry: see the
   walk through a retry.
+- **Step 3 is built:** administration tevents, in the endpoint's own process. As built, its queues are bounded queues
+  under a lock of their own rather than the BCL's channels, so that a drop is told without a race: see "Publishing never
+  slows what raises it".
 
 Magnus, on topic 7, 2026-11-27:
 
@@ -405,18 +408,23 @@ public interface IAdministrationTeventObservationRegistrar
 
 ### Publishing never slows what raises it
 
-- **Publishing is a hand-off into memory, in constant time:** the endpoint writes the tevent into a bounded channel of its
-  own (the BCL's `System.Threading.Channels`) with `TryWrite`, which returns at once, and false when the channel is full.
-  No I/O, no serialization, no await, no lock held across anything. The tevent holds what the inbox already has: ids,
-  counts, the tessage it already deserialized, and the exception itself; turning the exception into text happens later.
-- **A full channel drops the tevent** and counts the drop, which is then said as below. The handling goes on as if nothing
-  happened.
-- **Everything else happens on the administration dispatcher,** a task of the endpoint's own, which takes from the channel
-  and hands each tevent to its own process's observers, each through a bounded queue of its own, and to each connected
+- **Publishing is a hand-off into memory, in constant time:** the endpoint puts what the tevent is made from into a
+  bounded queue of its own, which returns at once, and drops it when the queue is full. No I/O, no serialization, no
+  await; the queue's lock is held only to enqueue. What is handed over is what the inbox already has: ids, counts, the
+  tessage it already deserialized, and the exception itself; turning the exception into text, and making the form typed
+  by the tessage, happen later.
+- **A full queue drops the tevent,** which is then said as below. The handling goes on as if nothing happened.
+- **Everything else happens on the administration dispatcher's pumps.** The publishing queue's pump makes each tevent and
+  hands it to its own process's observers, each through a bounded queue of its own, and, in increment 3, to each connected
   subscriber on the bus, serialized into that connection's bounded send buffer. A slow observer or subscriber fills only
   its own queue or buffer, and drops only its own tevents.
-- **The retelling at a start waits for room** with `WriteAsync` instead of dropping, since it runs on a task of its own,
-  off the start's path and off every handling's.
+- **Why not the BCL's channels,** as first planned: a drop must be told even when nothing is published after it, and a
+  channel's `TryWrite` failing tells of the drop outside the channel's lock, so its reader may drain the channel and park
+  before the drop is counted, and never tell it. A queue that keeps "something was dropped" under its own lock, beside
+  its items, stops its pump only once both are done. Compze.Threading's `IAwaitableThreadShared` holds it
+  (`Administration/_private/Tevents/DroppingDispatchQueue.cs`), as the application's tevent observation queues are held.
+- **The retelling at a start waits for room** instead of dropping, since it runs on a task of its own, off the start's
+  path and off every handling's.
 
 ### Delivered only to observers connected now
 
@@ -428,8 +436,11 @@ public interface IAdministrationTeventObservationRegistrar
   subscriber, and the publisher's process instance. When the observing endpoint sees a jump, or a new process instance of
   an endpoint it knew, it tells its own observers `IAdministrationTeventsMayHaveBeenMissed` for that endpoint, and they read
   the record again. A UI reads the record when it first meets an endpoint, too.
-- **The same, in the endpoint's own process:** a full observer queue drops the tevent for that observer, and the observer
-  is told `IAdministrationTeventsMayHaveBeenMissed` for its own endpoint.
+- **The same, in the endpoint's own process:** a full queue drops the tevent, and every observer of
+  `IAdministrationTeventsMayHaveBeenMissed` is told, through its own queue, for its own endpoint. Every one, not only the
+  observer that missed it: each `ForTevent` is an observer with a queue of its own, so an observer of `ITessageMarkedFailed`
+  that misses a mark hears of it only through its declaration's observer of `IAdministrationTeventsMayHaveBeenMissed`.
+  An observer queue too full to take the telling tells its observer before its next tevent.
 - **Order:** each observer gets an endpoint's administration tevents in the order they entered its channel.
 
 ### In the endpoint's own process: told at least once
@@ -688,27 +699,39 @@ suites on MsSql, PgSql and MySql run against threadripper's servers, which compz
    - **The inbox's acts,** `IInboxAdministration`, which `IInbox` extends; a best-effort endpoint registers
      `NoInboxAdministration`, which lists nothing. A retry takes its turn among the changes of failed marks, as the walk
      through a retry below says, and tells the tessages-in-flight tracker that the tessage is in flight again.
-3. **Administration tevents, in the endpoint's own process.** Public: `IAdministrationTevent`, `ITessageTryFailed` and
-   `ITessageMarkedFailed`, each with its typed form, `IAdministrationTeventsMayHaveBeenMissed`,
-   `IAdministrationTeventObservationRegistrar`, and `ObserveAdministrationTevents` on `EndpointDeclaration` (beside
-   `ObserveTevents`, wired the same way) and on `EndpointBuilder`. Internal: the dispatcher, a bounded channel written with
-   `TryWrite`, each observer behind a bounded channel of its own, each call in a fresh scope, failures to
-   `IBackgroundExceptionReporter`; the typed form built with the failed tessage's runtime type. Published from
-   `HandlerExecutionTask` (`Inbox.HandlerExecutionEngine.Coordinator.QueuedTessage.cs`): `ITessageTryFailed` once
-   `TryRecordFailedTryAsync` has recorded the try, `ITessageMarkedFailed` after `_coordinator.Failed`.
-   Worked out before building it:
-   - **The count of failed tries crosses processes,** as `FailedTessage.FailedTries` does: `UnHandledTessage` gains the
-     sender and the count of failed tries (`SenderEndpointId` and `ExceptionCount`, read by the recovery scan and by
-     `TryMarkForRetryAsync`), and `HandlerExecutionTask` keeps the count beside its failing time, from a value object of
-     the two that replaces the failing time it is handed now, and its sender: the sender of a received tessage is in its
-     `DeliveryStreamPosition`, and the endpoint itself sends what it sends itself.
-   - **The mark's time is taken by `HandlerExecutionTask`** and handed to `ITessageStorage.MarkAsFailedAsync`, so that
-     `ITessageMarkedFailed` tells the time the row holds.
-   - **What is published is how to make the tevent:** a `Func<IAdministrationTevent>`, written with `TryWrite`; the
-     dispatcher makes it, turning the exception into a `HandlingFailure` and building the typed form for the tessage's
-     runtime type, the tevent a received exactly-once tevent's `IPublisherTevent` wraps for a tevent.
+3. **Administration tevents, in the endpoint's own process.** Built, as follows. Public, in
+   `Compze.Tessaging.Administration`: `IAdministrationTevent`, `ITessageTryFailed` and `ITessageMarkedFailed`, each with
+   its typed form, and `IAdministrationTeventsMayHaveBeenMissed`, in one file (`_AdministrationTevents..Interfaces.cs`);
+   `IAdministrationTeventObservationRegistrar`; and `ObserveAdministrationTevents` on `EndpointDeclaration`, wired in
+   `ConfigureSharedAspects` beside `ObserveTevents`, and on `EndpointBuilder`. Internal, in
+   `Compze.Tessaging.Administration._private.Tevents`:
+   - **`AdministrationTeventDispatcher`,** one for each endpoint, both tiers: a `DroppingDispatchQueue` of what tevents are
+     made from, whose pump makes each and hands it to an `ObserverQueue` for each observer of it, each another
+     `DroppingDispatchQueue`, of capacity 1000 as well. Each call in a fresh isolated scope; what an observer throws goes to
+     `IBackgroundExceptionReporter`. The endpoint's stop drains it after the inbox, before the application's tevent
+     observation, since an observer of administration tevents may publish application tevents; what is published after,
+     by a try that outlived the inbox's drain, is dropped.
+   - **What is published is what the tevent is made from:** a `FailingTessage`, a snapshot of the tessage's id, sender,
+     type, deserialized instance and failures so far, and the exception. The pump makes the tevent: the exception into a
+     `HandlingFailure` (`HandlingFailure.Of`, which the inbox's storage records a failed try with too), and the typed form
+     closed over the runtime type of the tessage, or, for a tevent, of the tevent its `IPublisherTevent` wraps. Typed
+     only when a try deserialized the tessage (`TransportTessage.InComing.DeserializedTessage`); untyped otherwise.
+   - **Published from `HandlerExecutionTask`** (`Inbox.HandlerExecutionEngine.Coordinator.QueuedTessage.cs`):
+     `ITessageTryFailed` once `TryRecordFailedTryAsync` has recorded the try, `ITessageMarkedFailed` after
+     `_coordinator.Failed`, inside the mark's turn.
+   - **The count of failed tries crosses processes and retries,** as `FailedTessage.FailedTries` does: `UnHandledTessage`
+     gained `SenderEndpointId` and `FailedTries`, read by the recovery scan and by `TryMarkForRetryAsync`, and
+     `Inbox.HandlingFailuresSoFar`, a value object of the count and the failing time, replaced the failing time
+     `HandlerExecutionTask` was handed. Its sender comes from the delivery stream position for a tessage received, from the
+     row for one recovered or retried, and is the endpoint itself for what it sends itself.
+   - **The mark's time is taken by the storage, which answers it:** `ITessageStorage.MarkAsFailedAsync` truncates it to
+     whole microseconds, the finest time every SQL layer holds, records it and returns it, so `ITessageMarkedFailed` tells
+     the time the row holds. First planned as taken by `HandlerExecutionTask` and handed to the storage; the storage owns
+     the record, and with it the precision.
    - **The tessages-in-flight tracker doesn't count administration tevents:** nothing waits for the administering side,
      so a specification waits for its observer itself.
+   - **Not specified: a drop.** Filling a queue of 1000 through the public API takes over 500 failing tessages, too slow
+     for the suite. `DroppingDispatchQueue` keeps its rule in one place, under one lock.
 4. **Telling again at each start.** After the inbox's recovery scan (`Inbox.StartAsync`), on a task of its own, the
    rows marked failed are paged through and `ITessageMarkedFailed` published for each with `WriteAsync`.
 5. **The documents.** A public page on administration in `src/Compze.Tessaging/_docs`, with its table of contents entry;
@@ -735,8 +758,9 @@ restart; an observer that throws is reported and goes on hearing.
 
 - **The administration tevents' root derives from no application tevent type,** so the compiler, not a check at
   composition, keeps them off the application's publishers and `ObserveTevents`.
-- **Publishing through a bounded channel with `TryWrite`,** dropping when full; an observer's or a subscriber's own bounded
+- **Publishing through a bounded queue that never waits,** dropping when full; an observer's or a subscriber's own bounded
   queue behind the dispatcher.
+- **A drop is told to every observer of `IAdministrationTeventsMayHaveBeenMissed`,** not only to the one that missed it.
 - **A drop is said,** by sequence numbers, beyond "dropped on the ground": it costs a counter for each subscriber, and lets
   an observer know when to read the record again.
 - **Typed by the tessage that failed,** through covariant generic tevents, as Compze's wrapped tevents are.

@@ -1,6 +1,7 @@
 using Compze.Abstractions.Time;
 using Compze.Contracts;
-using Compze.Internals.SystemCE.ReflectionCE;
+using Compze.Internals.SystemCE;
+using Compze.Tessaging.Administration;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging._internal.SqlLayer;
@@ -31,17 +32,19 @@ class InboxTessageStorage(ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointId
 
    public async Task RecordFailedTryAsync(TransportTessage.InComing tessage, Exception exception, TimeSpan failingTime)
    {
-      (await _sqlLayer.RecordFailedTryAsync(tessage.TessageId,
-                                            exception.StackTrace ?? string.Empty,
-                                            exception.Message,
-                                            exception.GetType().GetFullNameCompilable(),
-                                            failingTime).caf())
+      var failure = HandlingFailure.Of(exception);
+      (await _sqlLayer.RecordFailedTryAsync(tessage.TessageId, failure.StackTrace, failure.Message, failure.ExceptionType, failingTime).caf())
                ._assert(affectedRows => affectedRows == 1);
    }
 
-   public async Task MarkAsFailedAsync(TransportTessage.InComing tessage) =>
-      (await _sqlLayer.MarkAsFailedAsync(tessage.TessageId, UtcTimeSource.UtcNow).caf())
+   public async Task<DateTime> MarkAsFailedAsync(TransportTessage.InComing tessage)
+   {
+      //Whole microseconds, the finest time every SQL layer holds, so that the time answered is the time recorded.
+      var markedFailedUtc = UtcTimeSource.UtcNow.TruncateToMicroseconds();
+      (await _sqlLayer.MarkAsFailedAsync(tessage.TessageId, markedFailedUtc).caf())
                ._assert(affectedRows => affectedRows == 1);
+      return markedFailedUtc;
+   }
 
    public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(long afterGeneratedId, int pageSize)
       => await _sqlLayer.GetFailedTessagesAsync(afterGeneratedId, pageSize).caf();

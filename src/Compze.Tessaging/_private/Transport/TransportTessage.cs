@@ -24,6 +24,10 @@ static class TransportTessage
 
       ITessage? _tessage;
 
+      ///<summary>The tessage, if it has been deserialized (<see cref="DeserializeTessageAndCacheForNextCall"/>): null until then,<br/>
+      /// and for good when its body can't be deserialized.</summary>
+      internal ITessage? DeserializedTessage => _tessage;
+
       internal ITessage DeserializeTessageAndCacheForNextCall()
       {
          if(_tessage == null)

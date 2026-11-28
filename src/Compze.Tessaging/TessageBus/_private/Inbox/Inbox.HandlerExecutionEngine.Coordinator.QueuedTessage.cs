@@ -3,6 +3,7 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Tessaging.Administration._private.Tevents;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Engine.HandlerRegistration._private;
@@ -39,6 +40,7 @@ partial class Inbox
             readonly IScopeFactory _scopeFactory;
             readonly TessageHandlerExecutor _executor;
             readonly RetryPolicy _retryPolicy;
+            readonly AdministrationTeventDispatcher _administrationTevents;
             readonly CancellationToken _stopping;
 
             ///<summary>How long the transaction of a try of the tessage's handling may run before it times out, as its handlers'<br/>
@@ -189,6 +191,7 @@ partial class Inbox
                _failingClockStartedAt = Stopwatch.GetTimestamp();
                _endpointFailures.Succeeded();
                _coordinator.RecordedFailedTry(this, failure);
+               _administrationTevents.PublishTessageTryFailed(AsFailingTessage(), failure);
                return true;
             }
 
@@ -232,34 +235,41 @@ partial class Inbox
 
             ///<summary>Marks the tessage failed and releases it from the line in one turn among the changes of failed marks (see<br/>
             /// <see cref="Coordinator.MarkFailedInTurnAsync{TResult}"/>), so that no retry finds it marked failed while the line<br/>
-            /// still holds it. False when the endpoint couldn't mark it.</summary>
+            /// still holds it, and then publishes that it was marked failed, so that a retry it prompts is taken. False when the<br/>
+            /// endpoint couldn't mark it.</summary>
             async Task<bool> TryMarkFailedAndLeaveTheLineAsync(Exception lastFailure) =>
                await _coordinator.MarkFailedInTurnAsync(async () =>
                {
-                  if(!await TryMarkFailedAsync().caf()) return false;
+                  if(await TryMarkFailedAsync().caf() is not {} markedFailedUtc) return false;
 
                   this.Log().Error(lastFailure, $"Marked tessage {TessageId}, sent by endpoint {Sender}, failed: {_failuresSoFar.FailedTries} tries of it failed, for {_failuresSoFar.FailingTime}, and the endpoint's retry policy is {_retryPolicy}. It isn't handled again until it is retried, and the endpoint goes on with the tessages behind it.");
                   _coordinator.Failed(this, lastFailure);
+                  _administrationTevents.PublishTessageMarkedFailed(AsFailingTessage(), markedFailedUtc, lastFailure);
                   return true;
                }).caf();
 
-            async Task<bool> TryMarkFailedAsync()
+            ///<summary>Marks the tessage failed, answering when, as recorded. Null when the endpoint couldn't mark it.</summary>
+            async Task<DateTime?> TryMarkFailedAsync()
             {
                try
                {
-                  await _tessageStorage.MarkAsFailedAsync(TransportTessage).caf();
-                  return true;
+                  return await _tessageStorage.MarkAsFailedAsync(TransportTessage).caf();
                }
 #pragma warning disable CA1031 //Whatever marking fails with, it is the endpoint that is failing: logged, and marking is tried again once the endpoint has waited.
                catch(Exception markingFailure)
 #pragma warning restore CA1031
                {
                   this.Log().Error(markingFailure, $"The endpoint could not mark tessage {TessageId} failed. It tries again once it has waited.");
-                  return false;
+                  return null;
                }
             }
 
-            internal HandlerExecutionTask(TransportTessage.InComing transportTessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar, InboxHandlingChoices inboxHandling, bool sentByTheEndpointToItself, Coordinator coordinator, ITaskRunner taskRunner, ITessageStorage tessageStorage, IScopeFactory scopeFactory, TessageHandlerExecutor executor, RetryPolicy retryPolicy, CancellationToken stopping)
+            ///<summary>The tessage as an administration tevent tells of it now: a snapshot, which the tevent is made from later, off<br/>
+            /// the handling's path.</summary>
+            FailingTessage AsFailingTessage() =>
+               new(TessageId, Sender, TransportTessage.TessageTypeId.Type, TransportTessage.DeserializedTessage, _failuresSoFar.FailedTries, _failuresSoFar.FailingTime);
+
+            internal HandlerExecutionTask(TransportTessage.InComing transportTessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar, InboxHandlingChoices inboxHandling, bool sentByTheEndpointToItself, Coordinator coordinator, ITaskRunner taskRunner, ITessageStorage tessageStorage, IScopeFactory scopeFactory, TessageHandlerExecutor executor, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, CancellationToken stopping)
             {
                TessageId = transportTessage.TessageId;
                TransportTessage = transportTessage;
@@ -275,6 +285,7 @@ partial class Inbox
                _scopeFactory = scopeFactory;
                _executor = executor;
                _retryPolicy = retryPolicy;
+               _administrationTevents = administrationTevents;
                _stopping = stopping;
                _tessageTask = CreateTessageTask();
             }

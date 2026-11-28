@@ -47,8 +47,10 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
 
    protected FailedTessage TheFailedTommand => _receiversFailedTessages.FailedTessages.Single();
 
-   protected static async Task<FailedTessagesPage> FailedTessagesOfAsync(ITessagingAdministration administration) =>
-      await administration.ThisEndpoint.NavigateAsync(NavigationSpecification.Get(EndpointAdministration.Start).Get(start => start.FailedTessages));
+   protected AggregateException? HostDisposalException => _hostDisposalException;
+
+   ITessageTryFailed TheFailedTryTheReceiverObserved => AdministrationTeventsTheReceiverObserved.OfType<ITessageTryFailed>().Single();
+   ITessageMarkedFailed TheMarkTheReceiverObserved => AdministrationTeventsTheReceiverObserved.OfType<ITessageMarkedFailed>().Single();
 
    protected async Task RetryTheFailedTommandAsync() => await ReceiversAdministration.ThisEndpoint.PostAsync(TheFailedTommand.Retry);
 
@@ -65,6 +67,25 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
    [PCT] public void the_sender_lists_no_failed_tessage() => _sendersFailedTessages.FailedTessages.Must().BeEmpty();
    [PCT] public void disposing_the_host_reports_the_failure_that_marked_the_tommand_failed() => NumbersOfTheTommandsWhoseFailuresAreReportedIn(_hostDisposalException).Must().SequenceEqual([1]);
 
+   [PCT] public void the_receivers_observer_of_every_administration_tevent_observes_a_failed_try_and_then_a_mark() =>
+      KindsOfTheAdministrationTeventsTheReceiverObserved.Must().SequenceEqual([nameof(ITessageTryFailed), nameof(ITessageMarkedFailed)]);
+   [PCT] public void the_failed_try_is_told_by_the_receiver() => TheFailedTryTheReceiverObserved.Endpoint.Must().Be(ReceiversId);
+   [PCT] public void the_failed_try_is_of_the_first_tommand() => TheFailedTryTheReceiverObserved.TessageId.Must().Be(IdOfTheTommand(1));
+   [PCT] public void the_failed_try_tells_that_the_sender_sent_the_tommand() => TheFailedTryTheReceiverObserved.Sender.Must().Be(SendersId);
+   [PCT] public void the_failed_try_tells_the_tommands_type() => TheFailedTryTheReceiverObserved.TessageTypeName.Must().Be(typeof(NumberedExactlyOnceTommand).GetFullNameCompilable());
+   [PCT] public void the_failed_try_is_the_first_failed_try_of_the_tommand() => TheFailedTryTheReceiverObserved.FailedTries.Must().Be(1);
+   [PCT] public void the_failed_try_tells_the_type_of_the_exception_its_handler_threw() => TheFailedTryTheReceiverObserved.Failure.ExceptionType.Must().Be(typeof(IntentionalHandlerFailureException).GetFullNameCompilable());
+   [PCT] public void the_failed_try_tells_the_message_of_the_exception_its_handler_threw() => TheFailedTryTheReceiverObserved.Failure.Message.Must().Be("Intentional failure of try 1 of tommand 1");
+   [PCT] public void the_mark_is_told_by_the_receiver() => TheMarkTheReceiverObserved.Endpoint.Must().Be(ReceiversId);
+   [PCT] public void the_mark_is_of_the_first_tommand() => TheMarkTheReceiverObserved.TessageId.Must().Be(IdOfTheTommand(1));
+   [PCT] public void the_mark_tells_the_time_the_receiver_lists_the_tommand_marked_failed_at() => TheMarkTheReceiverObserved.MarkedFailedUtc.Must().Be(TheFailedTommand.MarkedFailedUtc);
+   [PCT] public void the_mark_tells_the_failed_tries_the_receiver_lists() => TheMarkTheReceiverObserved.FailedTries.Must().Be(TheFailedTommand.FailedTries);
+   [PCT] public void the_mark_tells_the_last_failure_the_receiver_lists() => TheMarkTheReceiverObserved.LastFailure.ToString().Must().Be(TheFailedTommand.LastFailure.ToString());
+   [PCT] public void the_receivers_observer_of_failed_tries_of_numbered_tommands_observes_one_with_the_first_tommand() =>
+      FailedTriesOfNumberedTommandsTheReceiverObserved.Single().Tessage.Number.Must().Be(1);
+   [PCT] public void the_receivers_observer_of_marks_of_exactly_once_tommands_observes_one_with_the_first_tommand() =>
+      MarksOfExactlyOnceTommandsTheReceiverObserved.Single().Tessage.Id.Must().Be(IdOfTheTommand(1));
+
    public class when_it_is_retried : Given_an_exactly_once_tommand_the_receiver_marked_failed
    {
       FailedTessagesPage _receiversFailedTessagesAfterTheRetry = null!;
@@ -80,6 +101,7 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
       [PCT] public void the_receiver_handles_it_after_the_second_tommand() => HandledTommandNumbers.Must().SequenceEqual([2, 1]);
       [PCT] public void on_its_second_try() => TriesOf(1).Count.Must().Be(2);
       [PCT] public void the_receiver_lists_no_failed_tessage() => _receiversFailedTessagesAfterTheRetry.FailedTessages.Must().BeEmpty();
+      [PCT] public void the_receivers_observer_of_every_administration_tevent_observes_no_more() => AdministrationTeventsTheReceiverObserved.Count.Must().Be(2);
 
       public class and_retried_again_once_it_is_handled : when_it_is_retried
       {
@@ -92,6 +114,15 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
          [PCT] public void the_receiver_handles_it_once() => HandledTommandNumbers.Must().SequenceEqual([2, 1]);
          [PCT] public void the_receiver_tries_it_no_more() => TriesOf(1).Count.Must().Be(2);
       }
+   }
+
+   public class when_the_receivers_observer_of_every_administration_tevent_throws_at_the_first : Given_an_exactly_once_tommand_the_receiver_marked_failed
+   {
+      public when_the_receivers_observer_of_every_administration_tevent_throws_at_the_first() => TheReceiversObserverOfAdministrationTeventsThrowsAtItsFirst = true;
+
+      [PCT] public void disposing_the_host_reports_the_observers_failure() =>
+         (HostDisposalException?.Flatten().InnerExceptions.OfType<IntentionalAdministrationObserverFailureException>().Count() ?? 0).Must().Be(1);
+      [PCT] public void the_observer_goes_on_to_observe_the_mark() => AdministrationTeventsTheReceiverObserved[^1].Must().BeAssignableTo<ITessageMarkedFailed>();
    }
 
    public class when_it_is_retried_and_retried_again_while_its_retry_is_being_tried : Given_an_exactly_once_tommand_the_receiver_marked_failed

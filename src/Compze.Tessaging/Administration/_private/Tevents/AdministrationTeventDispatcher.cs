@@ -1,0 +1,92 @@
+using Compze.DependencyInjection;
+using Compze.DependencyInjection.Abstractions;
+using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Tessaging.Endpoints;
+using Compze.Tessaging._private.SystemCE.ThreadingCE;
+using Compze.Threading;
+
+namespace Compze.Tessaging.Administration._private.Tevents;
+
+///<summary>Hands the administration tevents an endpoint publishes about itself to its observers in its own process (see<br/>
+/// <see cref="IAdministrationTeventObservationRegistrar"/>), without ever slowing what publishes them.</summary>
+///<remarks>Publishing hands over what the tevent is made from into a bounded queue (<see cref="DroppingDispatchQueue{TItem}"/>), in<br/>
+/// constant time, with no I/O and no await. That queue's pump makes the tevent, turning the exception into text and making the form<br/>
+/// typed by the tessage, and hands it to the queue of each observer of it: a bounded queue of its own, so that a slow observer<br/>
+/// fills only its own. A tevent dropped by either queue is told to the observers of<br/>
+/// <see cref="IAdministrationTeventsMayHaveBeenMissed"/>.</remarks>
+///<remarks>The endpoint's stop drains the queues while its container still serves the observers their scopes (<see cref="StopAsync"/>).<br/>
+/// A tevent published after that, by a try that outlived the inbox's drain, is dropped: no observer is called any more.</remarks>
+sealed partial class AdministrationTeventDispatcher
+{
+   const int QueueCapacity = 1000;
+   static readonly WaitTimeout DrainTimeout = WaitTimeout.Seconds(30);
+
+   readonly EndpointId _endpointId;
+   readonly IReadOnlyList<ObserverQueue> _observerQueues;
+   readonly DroppingDispatchQueue<Func<IAdministrationTevent>> _published;
+   volatile bool _hasStopped;
+
+   internal static void RegisterWith(IComponentRegistrar registrar, IReadOnlyList<AdministrationTeventObserver> observers) =>
+      registrar.Register(Singleton.For<AdministrationTeventDispatcher>()
+                                  .CreatedBy((EndpointId endpointId, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITaskRunner taskRunner)
+                                                => new AdministrationTeventDispatcher(endpointId, observers, scopeFactory, backgroundExceptionReporter, taskRunner)));
+
+   AdministrationTeventDispatcher(EndpointId endpointId, IReadOnlyList<AdministrationTeventObserver> observers, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITaskRunner taskRunner)
+   {
+      _endpointId = endpointId;
+      _observerQueues = [..observers.Select(observer => new ObserverQueue(observer, endpointId, scopeFactory, backgroundExceptionReporter, taskRunner))];
+      _published = new DroppingDispatchQueue<Func<IAdministrationTevent>>("Administration tevent publishing", QueueCapacity, HandToItsObserversAsync,
+                                                                          tellOfWhatWasDropped: () =>
+                                                                          {
+                                                                             TellThatTeventsMayHaveBeenMissed();
+                                                                             return Task.CompletedTask;
+                                                                          },
+                                                                          backgroundExceptionReporter, taskRunner);
+   }
+
+   ///<summary>Publishes that a try of <paramref name="tessage"/> failed with <paramref name="failure"/>: <see cref="ITessageTryFailed"/>.</summary>
+   internal void PublishTessageTryFailed(FailingTessage tessage, Exception failure) =>
+      Publish(() => TessageTryFailed.Of(_endpointId, tessage, failure));
+
+   ///<summary>Publishes that <paramref name="tessage"/> was marked failed at <paramref name="markedFailedUtc"/>, its last try having<br/>
+   /// failed with <paramref name="lastFailure"/>: <see cref="ITessageMarkedFailed"/>.</summary>
+   internal void PublishTessageMarkedFailed(FailingTessage tessage, DateTime markedFailedUtc, Exception lastFailure) =>
+      Publish(() => TessageMarkedFailed.Of(_endpointId, tessage, markedFailedUtc, lastFailure));
+
+   void Publish(Func<IAdministrationTevent> makeTheTevent)
+   {
+      if(_observerQueues.Count == 0 || _hasStopped) return;
+      _published.TryEnqueue(makeTheTevent);
+   }
+
+   Task HandToItsObserversAsync(Func<IAdministrationTevent> makeTheTevent)
+   {
+      var tevent = makeTheTevent();
+      var droppedForAnObserver = false;
+      foreach(var observerQueue in _observerQueues.Where(it => it.Observes(tevent)))
+         droppedForAnObserver |= !observerQueue.TryEnqueue(tevent);
+
+      if(droppedForAnObserver) TellThatTeventsMayHaveBeenMissed();
+      return Task.CompletedTask;
+   }
+
+   //An observer queue too full to take this either tells its own observer once it has room: see ObserverQueue.
+   void TellThatTeventsMayHaveBeenMissed()
+   {
+      var mayHaveBeenMissed = new AdministrationTeventsMayHaveBeenMissed(_endpointId);
+      foreach(var observerQueue in _observerQueues.Where(it => it.Observes(mayHaveBeenMissed)))
+         observerQueue.TryEnqueue(mayHaveBeenMissed);
+   }
+
+   ///<summary>Stops the dispatch and drains its queues: no tevent published from now on is dispatched, and every one published<br/>
+   /// before has reached its observers once this returns. Throws if an observer's call hangs past the drain's timeout. Called by<br/>
+   /// the endpoint's stop, once its inbox has drained, while its container still serves the observers their scopes.</summary>
+   internal async Task StopAsync()
+   {
+      _hasStopped = true;
+      //Observers publish no administration tevents, so once the published tevents have reached the observers' queues, nothing
+      //more enters those queues.
+      await _published.AwaitDrainedAsync(DrainTimeout).caf();
+      foreach(var observerQueue in _observerQueues) await observerQueue.AwaitDrainedAsync(DrainTimeout).caf();
+   }
+}

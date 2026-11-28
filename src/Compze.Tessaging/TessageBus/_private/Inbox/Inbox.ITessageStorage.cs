@@ -28,8 +28,9 @@ partial class Inbox
       /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.RecordFailedTryAsync"/>.</summary>
       Task RecordFailedTryAsync(TransportTessage.InComing tessage, Exception exception, TimeSpan failingTime);
 
-      ///<summary>Marks the tessage failed, recording when — see <see cref="ITessagingSqlLayer.IInboxSqlLayer.MarkAsFailedAsync"/>.</summary>
-      Task MarkAsFailedAsync(TransportTessage.InComing tessage);
+      ///<summary>Marks the tessage failed, recording when, and answers that time as recorded — see<br/>
+      /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.MarkAsFailedAsync"/>.</summary>
+      Task<DateTime> MarkAsFailedAsync(TransportTessage.InComing tessage);
 
       ///<summary>A page of the tessages marked failed, those after <paramref name="afterGeneratedId"/> — see<br/>
       /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.GetFailedTessagesAsync"/>.</summary>

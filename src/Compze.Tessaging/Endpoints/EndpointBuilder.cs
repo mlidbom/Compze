@@ -1,5 +1,7 @@
 using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tessaging.Administration;
 using Compze.Tessaging.Administration._private;
+using Compze.Tessaging.Administration._private.Tevents;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -64,6 +66,7 @@ public abstract class EndpointBuilder
    readonly List<IEndpointAddressAnnouncer> _addressAnnouncers = [];
    readonly List<EndpointId> _requiredPeers = [];
    readonly List<EndpointId> _peersNotQueuedFor = [];
+   readonly List<AdministrationTeventObserver> _administrationTeventObservers = [];
    HandlerAvailabilityPatience _handlerAvailabilityPatience = _private.HandlerAvailability.HandlerAvailabilityPatience.Default;
    bool _handlerAvailabilityPatienceDeclared;
    Action<IComponentRegistrar>? _registerTransportProtocol;
@@ -120,6 +123,21 @@ public abstract class EndpointBuilder
    {
       AssertStillComposing();
       _engine.ObserveTevents(registerObservations);
+      return this;
+   }
+
+   ///<summary>Declares observers of the administration tevents the endpoint publishes about itself, such as a failed try of a<br/>
+   /// tessage's handling: see <see cref="IAdministrationTeventObservationRegistrar"/>. Unlike <see cref="ObserveTevents"/>, whose<br/>
+   /// observers watch committed facts only, an administration tevent may tell of a unit of work that rolled back.</summary>
+   public EndpointBuilder ObserveAdministrationTevents(Action<IAdministrationTeventObservationRegistrar> observe)
+   {
+      //review-naming:administration: ObserveAdministrationTevents, as src/Compze.Tessaging/dev_docs/WIP/tessaging-administration-bus.md names it.
+      AssertStillComposing();
+      observe(new AdministrationTeventObservationRegistrar(observer =>
+      {
+         AssertStillComposing();
+         _administrationTeventObservers.Add(observer);
+      }));
       return this;
    }
 
@@ -316,7 +334,7 @@ public abstract class EndpointBuilder
                .RemoteTypermediaNavigator();
 
       //The endpoint's administration, over the inbox administration the tier registered.
-      Registrar.TessagingAdministration();
+      Registrar.TessagingAdministration([.._administrationTeventObservers]);
    }
 
    private protected TBuiltEndpoint BuildEndpoint<TBuiltEndpoint>(Func<IDependencyInjectionContainer, TBuiltEndpoint> createEndpoint) where TBuiltEndpoint : Endpoint
