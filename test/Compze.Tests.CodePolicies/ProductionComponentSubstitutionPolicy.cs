@@ -86,13 +86,16 @@ public static partial class ProductionComponentSubstitutionPolicy
    static IEnumerable<Assembly> TestAssemblies() =>
       AppDomain.CurrentDomain.AllCompzeAssemblies().Where(assembly => CompzeRepository.IsTestProject(assembly.GetName().Name!));
 
-   ///<summary>Every abstraction declared by a Compze library that a Compze library also implements, mapped to one such
+   ///<summary>Every public abstraction declared by a Compze library that a Compze library also implements, mapped to one such
    /// implementation so a violation can name the component the test is standing in for.</summary>
+   ///<remarks>Public only, since only a public seam lets a test substitute a component without any <see cref="InternalsVisibleToAttribute"/>
+   /// grant. An internal abstraction is reachable only from a white-box specification project, whose grant
+   /// <see cref="TestProjectInternalsVisibleToPolicy"/> governs, and which specifies an internal component through the seams it has.</remarks>
    static Dictionary<Type, Type> AbstractionsCompzeImplements()
    {
       var abstractionsCompzeImplements = new Dictionary<Type, Type>();
       foreach(var implementation in AppDomain.CurrentDomain.AllCompzeLibraryTypes().Where(type => type is { IsAbstract: false, IsInterface: false }))
-         foreach(var abstraction in CompzeAbstractionsImplementedBy(implementation))
+         foreach(var abstraction in CompzeAbstractionsImplementedBy(implementation).Where(abstraction => abstraction.IsVisible))
             abstractionsCompzeImplements.TryAdd(abstraction, implementation);
 
       return abstractionsCompzeImplements;
