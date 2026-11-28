@@ -45,7 +45,7 @@ delivery:**
    declares it.
 
 **The first increment serves the Claude tooling's hub, with no wire:** this endpoint's failed tessages, read in its own
-process, their retry, and an observer of the tessages its inbox marks failed.
+process, their retry, and observers of the tessages its inbox marks failed and of each try that fails.
 
 ## The need
 
@@ -55,6 +55,7 @@ process, their retry, and an observer of the tessages its inbox marks failed.
 |---|---|---|
 | See failed tessages, retry them once the problem is fixed | [failed-tessage administration](../TODO/failed-tessage-administration.md) | Increments 1, 2 |
 | Hear that a tessage was marked failed: alerting, and a flow that must end | the same; topic 7 | Increments 1, 3 |
+| Hear of each failed try, not only from a console warning | Magnus, on tooling-with-magnus's topic 325, forwarded 2026-11-28; recommended by tessaging-and-taggregates and tooling-owner | Increments 1, 3 |
 | Resolve orphaned tessages per kind; an archive; decommission that refuses while anything is owed | [peer administration](peer-administration.md) | Increment 5 |
 | Drop a retired endpoint's storage, refused while its process lock is held | `ITessagingSqlLayer.IEndpointCatalogSqlLayer`; [storage](../storage.md) | Increment 6 |
 | Distributed quiescence, readiness's sibling | [the style-substrate evaluation, question 6](../DONE/style-substrate-and-hosting-evaluation.md) | Increment 4 |
@@ -66,8 +67,8 @@ process, their retry, and an observer of the tessages its inbox marks failed.
   failed tessages, tessages owed to a peer that is down, stranded ones, best-effort queues. Who holds a process lock.
 - **Acting.** Retry a failed tessage. Resolve what will never be delivered: archive it, with the decision recorded. Forget a
   peer that is gone for good. Drop a retired endpoint's storage. Later, perhaps, pause sending ahead of an update.
-- **Hearing.** A tessage was marked failed; tessages were stranded; an endpoint lost its process lock's session. For
-  alerting, for a console, and for a flow that waits on a step.
+- **Hearing.** A try failed; a tessage was marked failed; tessages were stranded; an endpoint lost its process lock's
+  session. For alerting, for a console, for an application's own log, and for a flow that waits on a step.
 - **Winding down and coming up.** Readiness: safe to take traffic. Quiescence: safe to stop.
 - **The same, securely,** across processes and machines.
 
@@ -77,6 +78,12 @@ A deferred step that fails until its `RetryPolicy` gives up is marked failed, an
 ever ([durable multi-step work on one endpoint](durable-multi-step-work-on-one-endpoint.md)). Until it can hear of it, the
 hub's handler catches the failure itself and records the operation's end, which gives up the retries. The hub's need is in
 its own process: its own endpoint marks its own tessage failed.
+
+It needs to hear of each failed try as well. A step's handler once ran on a thread of its own, and the inbox's next
+database read went on on that thread. When the thread ended mid-read, Windows cancelled the read, the handling rolled
+back, and the inbox tried the step again at once: it typed into a session twice, every ten minutes or so. It went unseen
+for days, since the only trace was a warning that Compze's global logger wrote to the console. The tooling now routes
+Compze's warnings into the hub's log, but an application should hear of a failed try through Tessaging itself.
 
 ## What the plane holds to, and why
 
@@ -220,6 +227,26 @@ public sealed class AdministrationNoticeObservationRegistrar
    ///has committed, and again at each later start of the endpoint while the tessage stays marked failed.
    public AdministrationNoticeObservationRegistrar ForTessageMarkedFailed<TTessage>(
       Func<TTessage, IFailedTessage, IScopeResolver, Task> observer) where TTessage : ITessage;
+
+   //review-naming:administration:
+   ///Observes each failed try to handle a tessage compatible with TTessage in this endpoint's inbox: told off-thread once
+   ///the failed try is recorded, whether the tessage is to be tried again or marked failed.
+   public AdministrationNoticeObservationRegistrar ForFailedTry<TTessage>(
+      Func<TTessage, IFailedTry, IScopeResolver, Task> observer) where TTessage : ITessage;
+}
+
+//review-naming:administration:
+///One failed try to handle a tessage in the endpoint's inbox.
+public interface IFailedTry
+{
+   TessageId Id { get; }
+   EndpointId Sender { get; }
+   ///How many tries of the tessage have failed, this one included.
+   int FailedTries { get; }
+   ///How long the tessage has been failing, as its retry policy counts it.
+   TimeSpan FailingTime { get; }
+   ///What the try failed with: the exception itself, since the notice is told in the process that caught it.
+   Exception Failure { get; }
 }
 ```
 
@@ -230,10 +257,18 @@ public sealed class AdministrationNoticeObservationRegistrar
   observer of the compatible ones again. No row, column or outbox is added: the failed mark is the record, and the
   start's scan reads it. An observer must then be safe to repeat, as a handler's effect outside its database already must.
 - **No catch-22:** nothing waits for an observer. One that throws is reported and not told again until the next start.
+- **A failed try is told at most once,** and isn't told again at a start. It is history: the inbox row keeps only the
+  count and the last exception, and the next try's failure, if there is one, is told in its turn. The inbox tells the
+  observers right after it records the failed try with its count and failing time. Today the only trace is a warning in
+  Compze's log, written as the inbox waits to try again. An observer of `ITessage` hears of every failed try, which is
+  what an application's log needs, and what the hub lacked.
+- **No order is promised between notices,** each told off-thread; the failed-try count orders a tessage's own.
+- **What is lost is said.** A failed try is lost only when the process dies between recording it and telling it. Its
+  count is on the inbox row, which administration reads.
 
 ### To the administering endpoint: pulled, with every gap said
 
-- **Each endpoint keeps the notices of its current process** in a journal of fixed size, in memory, each with a sequence
+- **Each endpoint keeps the notices of its current process,** failed tries included, in a journal of fixed size, in memory, each with a sequence
   number. The bound is fixed, so the journal can't grow with the application's load or fail it.
 - **The administering endpoint pulls,** with a long-poll tuery: "notices after this sequence number, waiting up to 20
   seconds". The administered endpoint holds nothing for it between calls.
@@ -412,8 +447,8 @@ Each builds with no warnings, passes the full suite on MsSql, PgSql, MySql, Sqli
 alone. Specified through the public API only.
 
 1. **This endpoint's failed tessages, in its own process:** `ITessagingAdministration.ThisEndpoint`, `FailedTessagesAsync`,
-   `RetryAsync`, `ObserveAdministrationNotices` with `ForTessageMarkedFailed`, and the mark's time on the inbox row. No
-   wire. For the hub.
+   `RetryAsync`, `ObserveAdministrationNotices` with `ForTessageMarkedFailed` and `ForFailedTry`, and the mark's time on
+   the inbox row. No wire. For the hub.
 2. **The administration API on the wire:** the request kind, the fixed format, `DiscoveredEndpoints`, and authorization's
    default. For a UI or a tool, such as the hub's.
 3. **Pulled notices,** with the gap notice.
@@ -456,6 +491,9 @@ Increment 1 waits for Magnus's agreement to the design. The others are built whe
   once across crashes, from the record, with no delivery machinery. The point from the other helper, notices that may be
   lost, holds for the remote reach; in-process it would leave a flow waiting for ever after a crash in a window of
   milliseconds.
+- **A failed try is told at most once, with its live exception,** and never told again: the next failure tells of
+  itself, and the row keeps the count. Telling it again at a start would need a record of every try, and the row keeps
+  only the last try's exception.
 - **Administration at rest under the endpoint's process lock,** which extends the storage-drop equation already settled.
 - **A retry is idempotent,** handled at the end of the line, its failing time from zero, and refused while the line still
   holds the tessage, before the recovery scan and after the stop.
