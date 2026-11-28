@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 - **`IAwaitableShared`'s synchronous members mark their delegates `[InstantHandle]`,** as `IShared.Locked` does: they run only during the call, so ReSharper no longer warns that one captures what the caller disposes after the call. Nothing else changes.
 - **Breaking: `RunOnceAsync` is removed,** which no code used. Its public `IsFirstCall()` took the first call without running the action, so a `RunIfFirstCallAsync` after it waited for good. To run an async action once and have every caller await that one run, keep the task its first call starts: `new LazyCE<Task>(() => RunAsync())`, whose `Value` each caller awaits.
+- **Breaking: `CriticalSectionDoubleCheckedLocking` and `AwaitableCriticalSectionDoubleCheckedLocking` are removed,** the `DoubleCheckedLocking` extensions of `ICriticalSection` and `IAwaitableCriticalSection`. `LazyCE<TValue>`, `Lazy<T>` and `LazyInitializer` create a value once, the first time it is read, without taking a lock afterwards. Code that needs no lock-free read creates the value under the lock: `monitor.Locked(() => _value ??= Create())`.
 
 ## 0.14.0-alpha
 
