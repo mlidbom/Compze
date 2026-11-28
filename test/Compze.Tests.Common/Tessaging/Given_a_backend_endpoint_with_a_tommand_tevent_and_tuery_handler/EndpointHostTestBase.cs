@@ -54,7 +54,7 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
 
    protected ExactlyOnceEndpoint BackendEndPoint { get; private set; } = null!;
    TypermediaTestClient Client { get; set; } = null!;
-   protected IRemoteTypermediaNavigator Navigator => Client.Navigator;
+   protected IRemotableTypermediaNavigator Navigator => Client.Navigator;
    protected ExactlyOnceEndpoint RemoteEndpoint { get; private set; } = null!;
    IDependencyInjectionContainer? _rootContainer;
 

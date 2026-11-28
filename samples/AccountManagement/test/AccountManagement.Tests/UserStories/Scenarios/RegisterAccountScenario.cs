@@ -5,9 +5,9 @@ using Compze.Tessaging.Typermedia;
 
 namespace AccountManagement.UserStories.Scenarios;
 
-public class RegisterAccountScenario(IRemoteTypermediaNavigator navigator, string? email = null, string password = TestData.Passwords.ValidPassword) : ScenarioBase<(AccountResource.Tommand.Register.RegistrationAttemptResult Result, AccountResource? Account)>
+public class RegisterAccountScenario(IRemotableTypermediaNavigator navigator, string? email = null, string password = TestData.Passwords.ValidPassword) : ScenarioBase<(AccountResource.Tommand.Register.RegistrationAttemptResult Result, AccountResource? Account)>
 {
-   readonly IRemoteTypermediaNavigator _navigator = navigator;
+   readonly IRemotableTypermediaNavigator _navigator = navigator;
 
    public AccountId AccountId { get; private set; } = new();
    public string Email { get; private set; } = email ?? TestData.Emails.CreateUnusedEmail();

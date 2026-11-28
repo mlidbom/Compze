@@ -188,7 +188,7 @@ on the endpoint (Magnus, on topic 3, 2026-11-28: "Surely we can decide which of 
 control as public, and keep the great majority internal?"). It is navigated with a navigator of its own,
 `IAdministrationNavigator`, which takes only the administration API's tueries and tommands, so that the compiler keeps the
 two buses apart (Magnus, on topic 6 of this helper, 2026-11-28, which reshaped the first version: that one was navigated with
-the application's `IRemoteTypermediaNavigator`, and refused the other bus's tessages at run time).
+the application's `IRemotableTypermediaNavigator`, and refused the other bus's tessages at run time).
 
 ### Public API (sketch)
 
@@ -288,7 +288,7 @@ foreach(var tessage in failed.FailedTessages.Where(it => it.TessageTypeName.Cont
   them off the application's bus: its navigator refuses one, should a cast get one to it, and no application
   advertisement ever lists one.
 - **Each navigator is addressed to one endpoint:** `ThisEndpoint`, or an `IAdministeredEndpoint`'s `Navigator`. The
-  application's bus needs addressing one endpoint too, with `IRemoteTypermediaNavigator.At(EndpointId)` (below).
+  application's bus needs addressing one endpoint too, with `IRemotableTypermediaNavigator.At(EndpointId)` (below).
 - **Parameterized entry tueries,** such as the failed tessages marked failed since a time, come when a consumer needs one:
   a filter on `MarkedFailedUtc` wants the index the inbox table lacks (the `todo:urgent:` in `IInboxSqlLayer`).
 
@@ -677,7 +677,7 @@ alone. Specified through the public API only.
    bounded queue and the administration dispatcher, and observed in the endpoint's own process through
    `ObserveAdministrationTevents`, with the retelling at each start; the mark's time on the inbox row. No transport. For
    the hub. Built.
-2. **Addressing one endpoint, on both buses:** `IRemoteTypermediaNavigator.At(EndpointId)`, which the administration bus
+2. **Addressing one endpoint, on both buses:** `IRemotableTypermediaNavigator.At(EndpointId)`, which the administration bus
    needs for every navigation, and the application's bus for several endpoints serving one role.
 3. **The administration bus:** the administration transport, its registry and advertisement, the administration API on
    it, `DiscoveredEndpoints`, and authorization's default. For a UI or a tool, such as the hub's.

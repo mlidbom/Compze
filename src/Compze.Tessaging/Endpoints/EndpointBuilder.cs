@@ -331,7 +331,7 @@ public abstract class EndpointBuilder
       Registrar.TypermediaTransportServer()
                .TypermediaTransport()
                .TypermediaRouting()
-               .RemoteTypermediaNavigator();
+               .RemotableTypermediaNavigator();
 
       //The endpoint's administration, over the inbox administration the tier registered.
       Registrar.TessagingAdministration([.._administrationTeventObservers]);

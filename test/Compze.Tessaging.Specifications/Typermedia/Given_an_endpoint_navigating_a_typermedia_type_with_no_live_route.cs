@@ -24,7 +24,7 @@ public class Given_an_endpoint_navigating_a_typermedia_type_with_no_live_route :
 {
    readonly TestingEndpointHost _host;
    readonly BestEffortEndpoint _navigatorEndpoint;
-   IRemoteTypermediaNavigator _navigator = null!;
+   IRemotableTypermediaNavigator _navigator = null!;
 
    public Given_an_endpoint_navigating_a_typermedia_type_with_no_live_route()
    {
@@ -46,7 +46,7 @@ public class Given_an_endpoint_navigating_a_typermedia_type_with_no_live_route :
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync().caf();
-      _navigator = _navigatorEndpoint.ServiceLocator.Resolve<IRemoteTypermediaNavigator>();
+      _navigator = _navigatorEndpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
    }
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync().caf();

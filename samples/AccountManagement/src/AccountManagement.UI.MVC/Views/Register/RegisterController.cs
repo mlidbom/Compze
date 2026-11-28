@@ -6,9 +6,9 @@ using Compze.Tessaging.Typermedia;
 
 namespace AccountManagement.UI.MVC.Views.Register;
 
-public class RegisterController(IRemoteTypermediaNavigator remoteApiNavigator) : ControllerBase
+public class RegisterController(IRemotableTypermediaNavigator remoteApiNavigator) : ControllerBase
 {
-   readonly IRemoteTypermediaNavigator _bus = remoteApiNavigator;
+   readonly IRemotableTypermediaNavigator _bus = remoteApiNavigator;
 
    public IActionResult Register(AccountResource.Tommand.Register registrationTommand)
    {

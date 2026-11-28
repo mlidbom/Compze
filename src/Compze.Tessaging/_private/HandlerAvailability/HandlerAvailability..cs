@@ -103,8 +103,8 @@ class HandlerAvailability : IHandlerAvailability
    }
 
    ///<summary>Whether a send of the single-handler type <paramref name="tessageType"/> would proceed without waiting: the<br/>
-   /// endpoint's own roster serves it — reachable in-boundary, inline for tommands, the strictly-local navigator for<br/>
-   /// typermedia — or, per the type's kind, an exactly-once tommand has a bindable receiver (a live handler, or the sole<br/>
+   /// endpoint's own roster serves it — reachable in-boundary: inline for tommands, through the typermedia loopback for<br/>
+   /// remotable typermedia — or, per the type's kind, an exactly-once tommand has a bindable receiver (a live handler, or the sole<br/>
    /// remembered one: known-but-down is served by the outbox waiting out the peer's absence) or a request/response type has<br/>
    /// exactly one live route.</summary>
    bool AHandlerIsAvailableFor(Type tessageType) =>

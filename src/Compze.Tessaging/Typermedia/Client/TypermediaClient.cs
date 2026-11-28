@@ -22,13 +22,13 @@ public class TypermediaClient : IAsyncDisposable
    readonly ITypermediaClientRouter _typermediaClientRouter;
 
    ///<summary>Navigates the connected endpoints' typermedia.</summary>
-   public IRemoteTypermediaNavigator Navigator { get; }
+   public IRemotableTypermediaNavigator Navigator { get; }
 
    internal TypermediaClient(IDependencyInjectionContainer container)
    {
       _container = container;
       _typermediaClientRouter = container.Resolve<ITypermediaClientRouter>();
-      Navigator = container.Resolve<IRemoteTypermediaNavigator>();
+      Navigator = container.Resolve<IRemotableTypermediaNavigator>();
       _typermediaClientRouter.Start();
    }
 

@@ -28,7 +28,7 @@ tooling would be the first long-running, everyday use with several instances of 
   or a workspace.
 - **The `EndpointId` is the application's choice** (`EndpointConfiguration`), and peers are remembered by it forever.
   An application that creates a fresh id at each start leaves a remembered peer behind at each restart.
-- **`IRemoteTypermediaNavigator`** (`PostAsync`, `Post`, `GetAsync`, `Get`) takes no endpoint to send to.
+- **`IRemotableTypermediaNavigator`** (`PostAsync`, `Post`, `GetAsync`, `Get`) takes no endpoint to send to.
 - **A connect to a pipe that is gone** waits out the named-pipe client's 10-second connect timeout.
 
 ## What can be done today, without changing Compze

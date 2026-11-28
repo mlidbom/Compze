@@ -64,6 +64,7 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
          .Map<Tessaging.Navigator_specification.UserRegisteredConfirmationResource>("4ac96e70-aff6-45d4-9240-c1f556e7bb47")
          .Map<SameMachine.Given_two_hosts_sharing_an_interprocess_registry_where_the_receiving_host_starts_last.TommandDiscoveredThroughReconciliation>("f0a1c9e4-6a4b-4a37-9b39-4dd23a2b81c7")
          .Map<Hosting.Given_two_best_effort_endpoints_conversing_in_typermedia.GetTheAnswerTuery>("e94d17b6-3a82-4c05-bd61-f72a08c95e34")
+         .Map<Hosting.Given_two_best_effort_endpoints_conversing_in_typermedia.TueryNoEndpointServes>("64c5bca7-3722-4033-a6e3-3702758aab1f")
          .Map<Hosting.Given_two_best_effort_endpoints_conversing_in_typermedia.RegisterGreetingTypermediaTommand>("516f8ea2-d90c-47b3-a1e8-b64d20c7f9a8")
          .Map<Hosting.Given_two_best_effort_endpoints_conversing_in_typermedia.GreetingRegisteredConfirmationResource>("07a3c5d8-fb21-4e96-8c04-9d15e7b62af3")
          .Map<Hosting.Given_two_best_effort_endpoints_conversing_in_typermedia.RegisterGreetingWithAResolvedFlourishTommand>("222cb68f-8a54-4eb6-bf67-479c8c99540c")

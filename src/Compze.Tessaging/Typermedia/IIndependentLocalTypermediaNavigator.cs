@@ -3,7 +3,7 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Typermedia;
 
-///<summary>Navigates the local typermedia API — the API this endpoint itself serves — from code that runs outside any unit of<br/>
+///<summary>Navigates the strictly-local typermedia this endpoint itself serves from code that runs outside any unit of<br/>
 /// work: application code with no ambient scope or transaction. Each tommand executes as its own independent unit of work;<br/>
 /// each tuery executes in its own fresh scope with no transaction — a tuery changes nothing, so there is nothing to commit.<br/>
 /// The independent counterpart of <see cref="ILocalTypermediaNavigatorSession"/>, which navigates within the caller's<br/>
