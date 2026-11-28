@@ -137,7 +137,9 @@ public class InterprocessSignal_specification : UniversalTestBase
          var wholeWait = StartedWait.Begin(WaitTimeout.Infinite);
          Thread.Sleep(200);
 
-         signal.TryAwait(TimeSpan.FromMilliseconds(20), ref baseline, wholeWait).Must().BeFalse();
+         //A step long enough for the policy to be asked at least once, however busy the machine: with a step of 20 milliseconds a
+         //busy machine could end it before its first poll, and the policy was never asked.
+         signal.TryAwait(TimeSpan.FromMilliseconds(500), ref baseline, wholeWait).Must().BeFalse();
          recordingPolicy.LargestElapsedWaitTimeSeen.Must().BeGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(200));
       }
 
