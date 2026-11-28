@@ -1,8 +1,6 @@
 using System.ComponentModel.DataAnnotations;
-using System.Linq.Expressions;
 using AccountManagement.API;
 using AccountManagement.Extensions;
-using Compze.Internals.SystemCE.ComponentModelCE.DataAnnotationsCE;
 
 namespace AccountManagement.Domain.Passwords;
 
@@ -55,17 +53,17 @@ public partial class Password
       }
 
       // ReSharper disable once MemberHidesStaticFromOuterClass
-      internal static IEnumerable<ValidationResult> Validate(string password, IValidatableObject owner, Expression<Func<object>> passwordMember)
+      internal static IEnumerable<ValidationResult> Validate(string password, string passwordMemberName)
       {
          var policyFailures = GetPolicyFailures(password).ToList();
          if (policyFailures.Any())
          {
             yield return policyFailures.First() switch
             {
-               Failures.BorderedByWhitespace => owner.CreateValidationResult(RegisterAccountTommandResources.Password_BorderedByWhitespace, passwordMember),
-               Failures.MissingLowerCaseCharacter => owner.CreateValidationResult(RegisterAccountTommandResources.Password_MissingLowerCaseCharacter, passwordMember),
-               Failures.MissingUppercaseCharacter => owner.CreateValidationResult(RegisterAccountTommandResources.Password_MissingUpperCaseCharacter, passwordMember),
-               Failures.ShorterThanFourCharacters => owner.CreateValidationResult(RegisterAccountTommandResources.Password_ShorterThanFourCharacters, passwordMember),
+               Failures.BorderedByWhitespace => new ValidationResult(RegisterAccountTommandResources.Password_BorderedByWhitespace, [passwordMemberName]),
+               Failures.MissingLowerCaseCharacter => new ValidationResult(RegisterAccountTommandResources.Password_MissingLowerCaseCharacter, [passwordMemberName]),
+               Failures.MissingUppercaseCharacter => new ValidationResult(RegisterAccountTommandResources.Password_MissingUpperCaseCharacter, [passwordMemberName]),
+               Failures.ShorterThanFourCharacters => new ValidationResult(RegisterAccountTommandResources.Password_ShorterThanFourCharacters, [passwordMemberName]),
                Failures.Null => throw new Exception("Null should have been caught by the Required attribute"),
                _ => throw new Exception($"Unknown password failure type {policyFailures.First()}")
             };

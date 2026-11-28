@@ -23,7 +23,7 @@ public partial class AccountResource
          [Required] public string OldPassword { get; private set; } = string.Empty;
          [Required] public string NewPassword { get; private set; } = string.Empty;
 
-         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext) => Domain.Passwords.Password.Policy.Validate(NewPassword, this, () => NewPassword);
+         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext) => Domain.Passwords.Password.Policy.Validate(NewPassword, nameof(NewPassword));
 
          public ChangePassword WithValues(string oldPassword, string newPassword) => new(AccountId)
                                                                                      {

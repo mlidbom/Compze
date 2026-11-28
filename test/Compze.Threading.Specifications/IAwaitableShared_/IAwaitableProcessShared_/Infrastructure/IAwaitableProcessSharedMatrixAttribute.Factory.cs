@@ -1,6 +1,5 @@
 using Compze.Internals.SystemCE.LinqCE;
 using Compze.Threading.Interprocess.ResourceAccess;
-using Compze.Threading.Interprocess.MemoryPack;
 using Compze.Threading.Specifications.TestInfrastructure;
 using Compze.Underscore;
 using Compze.xUnitMatrix;
@@ -29,9 +28,9 @@ partial class IAwaitableProcessSharedMatrixAttribute
                                                                         ._tap(_disposables.Add),
             Implementation.LocalMutex => IAwaitableProcessShared.Local(UniqueName(), TestDirectory, shared, lockTimeout, waitTimeout)
                                                                        ._tap(_disposables.Add),
-            Implementation.GlobalInterprocessObject => MemoryPackInterprocessObject.NewGlobal(UniqueName(), () => shared, CorruptionAction.ThrowException, maxBytes: 4 * 1024, TestDirectory, lockTimeout: lockTimeout, waitTimeout: waitTimeout)
+            Implementation.GlobalInterprocessObject => IInterprocessObject.NewGlobal(UniqueName(), IInterprocessObjectSerializer.Json<SharedTestValue>(), () => shared, CorruptionAction.ThrowException, maxBytes: 4 * 1024, TestDirectory, lockTimeout: lockTimeout, waitTimeout: waitTimeout)
                                                                                                ._tap(_interprocessObjects.Add),
-            Implementation.LocalInterprocessObject => MemoryPackInterprocessObject.NewLocal(UniqueName(), () => shared, CorruptionAction.ThrowException, maxBytes: 4 * 1024, TestDirectory, lockTimeout: lockTimeout, waitTimeout: waitTimeout)
+            Implementation.LocalInterprocessObject => IInterprocessObject.NewLocal(UniqueName(), IInterprocessObjectSerializer.Json<SharedTestValue>(), () => shared, CorruptionAction.ThrowException, maxBytes: 4 * 1024, TestDirectory, lockTimeout: lockTimeout, waitTimeout: waitTimeout)
                                                                                               ._tap(_interprocessObjects.Add),
             _ => throw new ArgumentOutOfRangeException()
          };
