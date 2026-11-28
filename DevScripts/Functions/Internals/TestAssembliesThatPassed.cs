@@ -53,9 +53,11 @@ class TestAssembliesThatPassedRecord
    {
       _path = path;
       var recorded = File.Exists(path)
-                        ? JsonSerializer.Deserialize<Dictionary<string, SortedDictionary<string, string>>>(File.ReadAllText(path))!
+                        ? JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(File.ReadAllText(path))!
                         : [];
-      _inputsByTestAssembly = new Dictionary<string, SortedDictionary<string, string>>(recorded, StringComparer.OrdinalIgnoreCase);
+      _inputsByTestAssembly = recorded.ToDictionary(entry => entry.Key,
+                                                    entry => new SortedDictionary<string, string>(entry.Value, StringComparer.Ordinal),
+                                                    StringComparer.OrdinalIgnoreCase);
    }
 
    /// <summary>Compares each test assembly in the record, that is still built, with what it was when it passed.</summary>
