@@ -1,5 +1,6 @@
 using Compze.Threading._internal;
 using Compze.Contracts;
+using Compze.Threading.Tasks._private;
 
 namespace Compze.Threading;
 
@@ -54,7 +55,7 @@ public partial interface IAwaitableMonitor
 
             //Suppressed so that timing out or being cancelled while awaiting the next update both lead back to evaluating the condition,
             //which the synchronous wait also evaluates once more before it gives up or throws.
-            await nextUpdate.WaitAsync(wait.TimeRemaining, cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            await nextUpdate.WaitAsync(wait.TimeRemaining, cancellationToken).caf(ConfigureAwaitOptions.SuppressThrowing);
          }
       }
 

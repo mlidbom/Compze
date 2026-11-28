@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Compze.Contracts;
 using Compze.Threading.Tasks._private;
 
 namespace Compze.Threading.Tasks;
@@ -32,13 +33,22 @@ public readonly struct TaskAwaitableResumingOnTheThreadPool : ICriticalNotifyCom
 
    internal TaskAwaitableResumingOnTheThreadPool(Task task) => _awaiter = task.ConfigureAwait(continueOnCapturedContext: false).GetAwaiter();
 
+   ///<summary>Configured as the BCL's <see cref="Task.ConfigureAwait(ConfigureAwaitOptions)"/> configures an await, by any options but<br/>
+   /// <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/>, which would contradict resuming on the thread pool.</summary>
+   internal TaskAwaitableResumingOnTheThreadPool(Task task, ConfigureAwaitOptions options)
+   {
+      Argument.Assert(!options.HasFlag(ConfigureAwaitOptions.ContinueOnCapturedContext));
+      _awaiter = task.ConfigureAwait(options).GetAwaiter();
+   }
+
    ///<summary>This awaitable, which is its own awaiter.</summary>
    public TaskAwaitableResumingOnTheThreadPool GetAwaiter() => this;
 
    ///<summary>Whether the task has completed, so that the await goes on synchronously, on the thread it is on.</summary>
    public bool IsCompleted => _awaiter.IsCompleted;
 
-   ///<summary>Ends the await: throws the task's exception if it failed, or an <see cref="OperationCanceledException"/> if it was canceled.</summary>
+   ///<summary>Ends the await: throws the task's exception if it failed, or an <see cref="OperationCanceledException"/> if it was canceled,<br/>
+   /// unless the await was configured with <see cref="ConfigureAwaitOptions.SuppressThrowing"/>.</summary>
 #pragma warning disable VSTHRD002 // An awaiter's GetResult: the await calls it once the task has completed, so it never waits.
    public void GetResult() => _awaiter.GetResult();
 #pragma warning restore VSTHRD002

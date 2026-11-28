@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## 0.14.1-alpha
 
 - **`TaskAwaitableResumingOnTheThreadPool` and its siblings move here from Compze.Internals.SystemCE, in the new namespace `Compze.Threading.Tasks`:** the awaitables that Compze.Internals.SystemCE's `caf()` returns for a `Task`, a `Task<TResult>`, a `ValueTask`, a `ValueTask<TResult>` and an `IAsyncDisposable`, so that the code after an await resumes on the thread pool. A task already completed goes on synchronously, and otherwise the code after the await runs inline if a thread-pool thread completes the task, and is queued to the thread pool if another thread does.
+- **An async condition wait that a thread outside the thread pool cancels goes on on the thread pool,** in `IAwaitableMonitor`'s `TryAwaitAsync` and `TryUpdateWhenAsync`, and so in `ReadWhenAsync` and `UpdateWhenAsync`. Cancelling runs the token's callbacks inside `CancellationTokenSource.Cancel()`, and until now the wait went on there: before `Cancel()` returned, the cancelling thread took the lock, evaluated the condition once more, and ran the code of a caller that awaited the wait through `ConfigureAwait(false)`. Compze.Threading's own awaits now all resume on the thread pool, through these awaitables.
 - **`IAwaitableShared`'s synchronous members mark their delegates `[InstantHandle]`,** as `IShared.Locked` does: they run only during the call, so ReSharper no longer warns that one captures what the caller disposes after the call. Nothing else changes.
 
 ## 0.14.0-alpha
