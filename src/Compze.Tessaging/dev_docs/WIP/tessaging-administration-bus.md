@@ -22,6 +22,9 @@ them, for him to overrule.
 - **Decision 2 is settled the same day, on his comments on topic 3:** the administration API is a typermedia API on the
   administration bus, with the types a consumer holds public and the great majority internal, addressed with
   `navigator.At(endpointId)`, which the application's bus needs anyway.
+- **Magnus kept those calls the same day, as a start:** "That sounds like a good starting point. Let's try it and see what
+  happens." Pages that only structure the API create their own results, with no round trip. Increment 1 is being built
+  on that word.
 
 Magnus, on topic 7, 2026-11-27:
 
@@ -201,14 +204,13 @@ public interface IAdministeredEndpoint
 ///Where an endpoint's administration API starts, with a link to each part of it the endpoint's tier serves.
 public sealed class EndpointAdministration
 {
+   ///Creates its own result where it is navigated: no round trip, since the API's structure holds nothing of the running
+   ///endpoint's state.
    public static IRemotableTuery<EndpointAdministration> Start { get; }
 
-   public EndpointId Id { get; }
-   public string Name { get; }
-
-   ///The first page of the tessages the endpoint's inbox has marked failed. Null on a best-effort endpoint, which has no
+   ///The first page of the tessages the endpoint's inbox has marked failed. Empty on a best-effort endpoint, which has no
    ///inbox.
-   public IRemotableTuery<FailedTessagesPage>? FailedTessages { get; }
+   public IRemotableTuery<FailedTessagesPage> FailedTessages { get; }
 }
 
 ///A page of the tessages an endpoint's inbox has marked failed. No order is promised.
@@ -247,7 +249,7 @@ Retrying from the hub's own tooling, say:
 
 ```csharp
 var failed = await NavigationSpecification.Get(EndpointAdministration.Start)
-                                          .Get(start => start.FailedTessages!)
+                                          .Get(start => start.FailedTessages)
                                           .NavigateOn(administration.ThisEndpoint);
 foreach(var tessage in failed.FailedTessages.Where(it => it.TessageTypeName.Contains("WorktreeRemovalStep")))
    await administration.ThisEndpoint.PostAsync(tessage.Retry);
@@ -295,9 +297,13 @@ navigation on another endpoint can't take part in the caller's transaction.
 
 ### What each tier serves
 
-The start's links follow the tier ladder: a best-effort endpoint links its identity, its process-lifetime peers and its
-best-effort queues; an exactly-once endpoint adds its inbox, its outbox and its durable peer memory. Increment 1 serves
-only the failed tessages.
+- **Pages that only structure the API create their own results** where they are navigated, as `EndpointAdministration`
+  does: no round trip, since they hold nothing of the running endpoint's state (Magnus, on topic 3, 2026-11-28). Only the
+  pages that show the endpoint's state, such as a page of failed tessages, are tueries the endpoint answers.
+- **What each tier serves:** a best-effort endpoint serves its identity, its process-lifetime peers and its best-effort
+  queues; an exactly-once endpoint adds its inbox, its outbox and its durable peer memory. A part a tier doesn't have
+  answers that it holds nothing, as a best-effort endpoint's empty page of failed tessages does. Increment 1 serves only
+  the failed tessages.
 
 ## 3. Administration tevents: hearing
 
@@ -642,7 +648,7 @@ alone. Specified through the public API only.
 7. **Administration at rest,** and the storage drop.
 8. **Authorization by act,** when a transport authenticates its callers.
 
-Increment 1 waits for Magnus's agreement to the design. The others are built when a consumer needs them.
+Increment 1 is being built, on Magnus's word on topic 3, 2026-11-28. The others are built when a consumer needs them.
 
 ## Decisions for Magnus
 
