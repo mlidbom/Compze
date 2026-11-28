@@ -38,7 +38,10 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
             .Map<TessageBus.ITeventWhoseHandlersAllHaveATransactionTimeoutOfASecond>("1dbab4ad-b678-417d-bab3-9f7146bf4b49")
             .Map<TessageBus.TeventWhoseHandlersAllHaveATransactionTimeoutOfASecond>("22ab50b9-8f43-456e-9157-c8018fae3801")
             .Map<TessageBus.ITeventOneOfWhoseHandlersHasATransactionTimeoutOfASecond>("066e0844-517e-4d5a-949b-240b04b5ff22")
-            .Map<TessageBus.TeventOneOfWhoseHandlersHasATransactionTimeoutOfASecond>("190892b5-f650-4d7e-9529-440585254f99");
+            .Map<TessageBus.TeventOneOfWhoseHandlersHasATransactionTimeoutOfASecond>("190892b5-f650-4d7e-9529-440585254f99")
+            .Map<TessageBus.StepWhoseHandlerCompletesOnAThreadOfItsOwn>("1fa9a9be-cabe-4f62-9532-498a818b1b08")
+            .Map<TessageBus.ITeventWhoseFirstHandlerCompletesOnAThreadOfItsOwn>("fc76068b-5231-4a0a-b795-a8e614135e21")
+            .Map<TessageBus.TeventWhoseFirstHandlerCompletesOnAThreadOfItsOwn>("b023eb12-2893-41a2-acc4-b662fb5b30d5");
 }
 #pragma warning restore CA1812
 
