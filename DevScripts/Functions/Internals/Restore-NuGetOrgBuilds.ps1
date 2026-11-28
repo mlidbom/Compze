@@ -11,6 +11,12 @@ function Restore-NuGetOrgBuilds {
     source, so neither the pending-release feed nor nupkgs/ can serve a version. Empty Directory.Build.props,
     Directory.Build.targets and Directory.Packages.props stop MSBuild from importing any from the folders above.
 
+    It restores past NuGet's HTTP cache (--no-http-cache), since it runs just after a release. That cache keeps
+    nuget.org's list of a package's versions for 30 minutes, so for up to half an hour after a release the list it holds
+    can lack the version just released, though nuget.org serves it. Restoring through it then fails with NU1102, and the
+    local build stays in use: Compze.Internals.Logging 0.8.0-alpha and Compze.Internals.SystemCE 0.15.0-internal, on
+    2026-11-28. The restore past it neither reads nor updates the cache the machine's other restores use.
+
     Directory should be beside the global packages folder, on the same volume, so that a restored version's folder can
     be renamed into it. A version that doesn't restore from nuget.org is left out of the result, and its failure is
     written as a warning.
@@ -61,7 +67,7 @@ function Restore-NuGetOrgBuilds {
     $solutionLines = @('<Solution>') + @($projectPaths | ForEach-Object { '  <Project Path="{0}" />' -f $_ }) + @('</Solution>')
     Set-Content -LiteralPath $solution -Value $solutionLines
 
-    $output = & dotnet restore $solution --packages $packagesDirectory --configfile $nuGetConfig 2>&1
+    $output = & dotnet restore $solution --packages $packagesDirectory --configfile $nuGetConfig --no-http-cache 2>&1
     $restoreFailed = $LASTEXITCODE -ne 0
 
     $restored = @{}
