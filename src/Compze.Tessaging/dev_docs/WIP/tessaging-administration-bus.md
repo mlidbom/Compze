@@ -696,6 +696,19 @@ suites on MsSql, PgSql and MySql run against threadripper's servers, which compz
    `IBackgroundExceptionReporter`; the typed form built with the failed tessage's runtime type. Published from
    `HandlerExecutionTask` (`Inbox.HandlerExecutionEngine.Coordinator.QueuedTessage.cs`): `ITessageTryFailed` once
    `TryRecordFailedTryAsync` has recorded the try, `ITessageMarkedFailed` after `_coordinator.Failed`.
+   Worked out before building it:
+   - **The count of failed tries crosses processes,** as `FailedTessage.FailedTries` does: `UnHandledTessage` gains the
+     sender and the count of failed tries (`SenderEndpointId` and `ExceptionCount`, read by the recovery scan and by
+     `TryMarkForRetryAsync`), and `HandlerExecutionTask` keeps the count beside its failing time, from a value object of
+     the two that replaces the failing time it is handed now, and its sender: the sender of a received tessage is in its
+     `DeliveryStreamPosition`, and the endpoint itself sends what it sends itself.
+   - **The mark's time is taken by `HandlerExecutionTask`** and handed to `ITessageStorage.MarkAsFailedAsync`, so that
+     `ITessageMarkedFailed` tells the time the row holds.
+   - **What is published is how to make the tevent:** a `Func<IAdministrationTevent>`, written with `TryWrite`; the
+     dispatcher makes it, turning the exception into a `HandlingFailure` and building the typed form for the tessage's
+     runtime type, the tevent a received exactly-once tevent's `IPublisherTevent` wraps for a tevent.
+   - **The tessages-in-flight tracker doesn't count administration tevents:** nothing waits for the administering side,
+     so a specification waits for its observer itself.
 4. **Telling again at each start.** After the inbox's recovery scan (`Inbox.StartAsync`), on a task of its own, the
    rows marked failed are paged through and `ITessageMarkedFailed` published for each with `WriteAsync`.
 5. **The documents.** A public page on administration in `src/Compze.Tessaging/_docs`, with its table of contents entry;
