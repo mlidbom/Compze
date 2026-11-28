@@ -379,7 +379,7 @@ function C-Get-CompzeUpgradeReport {
             foreach ($dependency in $upgradedAlong) {
                 $crossing = if (TestCrossesAMinorVersion $dependency.FromVersion $dependency.Floor) { "across a minor version" } else { "a patch" }
                 $range = if ($dependency.IsExactVersion) { "exactly, since it uses its internals" } else { "or newer" }
-                "  $($dependency.PackageId) $($dependency.FromVersion) -> $($dependency.Floor) ${range}: $crossing."
+                "  $($dependency.PackageId) $($dependency.FromVersion) -> $(FormatVersions $dependency.PackageId @($dependency.Floor)) ${range}: $crossing."
                 "    $(DescribeWhatToRaise $dependency $packageId)"
             }
         }
@@ -387,13 +387,13 @@ function C-Get-CompzeUpgradeReport {
             ""
             "Requires exact versions of these Compze packages, whose internals it uses, which the solution has newer versions of. NuGet warns about the pairing (NU1608), or refuses it (NU1107) where a project doesn't reference the package directly, and it breaks at run time:"
             foreach ($dependency in $exactVersionsNewerInTheSolution) {
-                "  $($dependency.PackageId) $($dependency.Version) exactly, where the solution has $(FormatVersions $dependency.PackageId $dependency.VersionsInTheSolution). Wait for a release of $packageId built against it."
+                "  $($dependency.PackageId) $(FormatVersions $dependency.PackageId @($dependency.Version)) exactly, where the solution has $(FormatVersions $dependency.PackageId $dependency.VersionsInTheSolution). Wait for a release of $packageId built against it."
             }
         }
         if ($addedAlong.Count -gt 0) {
             ""
             "Adds these Compze packages to projects that use it and don't use them yet:"
-            foreach ($dependency in $addedAlong) { "  $($dependency.PackageId) $($dependency.Floor) or newer" }
+            foreach ($dependency in $addedAlong) { "  $($dependency.PackageId) $(FormatVersions $dependency.PackageId @($dependency.Floor)) or newer" }
         }
         if ($leftBehind.Count -gt 0) {
             WriteLeftBehind $leftBehind $packageId $NewestRelease $manifest
@@ -636,7 +636,9 @@ function C-Get-CompzeUpgradeReport {
 
     $retiredPackages = @(Get-RetiredNuGetPackageIds)
     $pendingReleaseFeedPackages = @(Get-PendingReleaseFeedPackages)
-    $versionsOnNuGetOrg = Get-NuGetOrgRestorableVersions -PackageId @($usedPackages | ForEach-Object { $_.PackageId })
+    # The pending-release feed's packages too, so that TestIsOnlyInThePendingReleaseFeed knows what nuget.org has of a
+    # package an upgrade adds, which the solution doesn't use yet.
+    $versionsOnNuGetOrg = Get-NuGetOrgRestorableVersions -PackageId @(@($usedPackages | ForEach-Object { $_.PackageId }) + @($pendingReleaseFeedPackages | ForEach-Object { $_.PackageId }))
     $newestReleases = @{}
     foreach ($usedPackage in $usedPackages) {
         $newestRelease = FindNewestRelease $usedPackage.PackageId
