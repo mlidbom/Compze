@@ -1,8 +1,8 @@
-namespace Compze.Internals.SystemCE.ThreadingCE.TasksCE._private;
+namespace Compze.Threading.Tasks._private;
 
 ///<summary>Wraps an await's continuation so that it runs on the thread pool: inline when the thread that completes the awaited<br/>
-/// task is a thread-pool thread, queued to the thread pool when it isn't. The awaitables that <see cref="ConfigureAwaitCE"/>'s<br/>
-/// <c>caf()</c> returns register their continuations through it.</summary>
+/// task is a thread-pool thread, queued to the thread pool when it isn't. The awaitables that <c>caf()</c> returns, such as<br/>
+/// <see cref="TaskAwaitableResumingOnTheThreadPool"/>, register their continuations through it.</summary>
 static class ContinuationOnTheThreadPool
 {
    static readonly Action<Action> Run = continuation => continuation();

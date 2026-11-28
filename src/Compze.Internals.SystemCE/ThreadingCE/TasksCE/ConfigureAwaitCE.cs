@@ -1,3 +1,5 @@
+using Compze.Threading.Tasks;
+
 namespace Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 
 ///<summary>
@@ -15,10 +17,11 @@ namespace Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 /// <c>ConfigureAwaitOptions.ForceYielding</c> doesn't help: it acts only on a task already completed when it is awaited.
 /// </para>
 /// <para>
-/// How: a task already completed goes on synchronously, on the thread the await is on. Otherwise the continuation is registered<br/>
-/// through <c>ConfigureAwait(false)</c>, wrapped: when the task completes, the continuation runs inline if the completing thread is a<br/>
-/// thread-pool thread, and is queued to the thread pool if it isn't. Under runtime async the runtime awaits caf's awaitable as any<br/>
-/// custom awaiter, through <c>AsyncHelpers.UnsafeAwaitAwaiter</c>.
+/// How: caf returns one of Compze.Threading's awaitables, such as <see cref="TaskAwaitableResumingOnTheThreadPool"/>. A task already<br/>
+/// completed goes on synchronously, on the thread the await is on. Otherwise the continuation is registered through<br/>
+/// <c>ConfigureAwait(false)</c>, wrapped: when the task completes, the continuation runs inline if the completing thread is a thread-pool<br/>
+/// thread, and is queued to the thread pool if it isn't. Under runtime async the runtime awaits caf's awaitable as any custom awaiter,<br/>
+/// through <c>AsyncHelpers.UnsafeAwaitAwaiter</c>.
 /// </para>
 /// <para>
 /// What it costs an await, compared with caf as it was until 2026-11-28, the BCL's <c>ConfigureAwait(false)</c> through an extension<br/>

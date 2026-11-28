@@ -10,6 +10,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Compze.Threading.InternalSpecifications" />
     <InternalsVisibleTo Include="Compze.Threading.Interprocess" />
+    <InternalsVisibleTo Include="Compze.Internals.SystemCE" />
   </ItemGroup>
   <!-- Compze.Contracts — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Contracts)' == 'true'">

@@ -1,10 +1,11 @@
 using System.Runtime.CompilerServices;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE._private;
+using Compze.Threading.Tasks._private;
 
-namespace Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+namespace Compze.Threading.Tasks;
 
-///<summary>What <c>await valueTask.caf()</c> awaits for a <see cref="ValueTask"/>: the await resumes on the thread pool, as<br/>
-/// <see cref="ConfigureAwaitCE"/> describes. It is its own awaiter: the code the compiler generates for the await calls its<br/>
+///<summary>What <c>await valueTask.caf()</c> awaits for a <see cref="ValueTask"/>, in place of the BCL's<br/>
+/// <see cref="ConfiguredValueTaskAwaitable"/>: the await resumes on the thread pool, as <see cref="TaskAwaitableResumingOnTheThreadPool"/><br/>
+/// describes. It is its own awaiter: the code the compiler generates for the await calls its<br/>
 /// members, and no other code needs to.</summary>
 #pragma warning disable CA1815 // An awaitable, used only by the code the compiler generates for an await, is never compared: the BCL's configured awaitables have no equality either.
 public readonly struct ValueTaskAwaitableResumingOnTheThreadPool : ICriticalNotifyCompletion
@@ -35,8 +36,9 @@ public readonly struct ValueTaskAwaitableResumingOnTheThreadPool : ICriticalNoti
    public void UnsafeOnCompleted(Action continuation) => _awaiter.UnsafeOnCompleted(ContinuationOnTheThreadPool.NotFlowingTheExecutionContext(continuation));
 }
 
-///<summary>What <c>await valueTask.caf()</c> awaits for a <see cref="ValueTask{TResult}"/>: the await resumes on the thread pool, as<br/>
-/// <see cref="ConfigureAwaitCE"/> describes. It is its own awaiter: the code the compiler generates for the await calls its<br/>
+///<summary>What <c>await valueTask.caf()</c> awaits for a <see cref="ValueTask{TResult}"/>, in place of the BCL's<br/>
+/// <see cref="ConfiguredValueTaskAwaitable{TResult}"/>: the await resumes on the thread pool, as<br/>
+/// <see cref="TaskAwaitableResumingOnTheThreadPool"/> describes. It is its own awaiter: the code the compiler generates for the await calls its<br/>
 /// members, and no other code needs to.</summary>
 #pragma warning disable CA1815 // An awaitable, used only by the code the compiler generates for an await, is never compared: the BCL's configured awaitables have no equality either.
 public readonly struct ValueTaskAwaitableResumingOnTheThreadPool<TResult> : ICriticalNotifyCompletion

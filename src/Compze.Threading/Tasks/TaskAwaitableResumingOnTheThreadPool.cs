@@ -1,11 +1,29 @@
 using System.Runtime.CompilerServices;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE._private;
+using Compze.Threading.Tasks._private;
 
-namespace Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+namespace Compze.Threading.Tasks;
 
-///<summary>What <c>await task.caf()</c> awaits for a <see cref="Task"/>: the await resumes on the thread pool, as<br/>
-/// <see cref="ConfigureAwaitCE"/> describes. It is its own awaiter: the code the compiler generates for the await calls its<br/>
-/// members, and no other code needs to.</summary>
+///<summary>What <c>await task.caf()</c> awaits for a <see cref="Task"/>, in place of the BCL's <see cref="ConfiguredTaskAwaitable"/>: the<br/>
+/// await doesn't capture the <see cref="SynchronizationContext"/>, and the code after it resumes on the thread pool. It is its own awaiter:<br/>
+/// the code the compiler generates for the await calls its members, and no other code needs to.</summary>
+///<remarks>
+/// <para>
+/// Why: an await resumes on the thread that completed the task it awaits, and <c>ConfigureAwait(false)</c> only declines to post to a<br/>
+/// captured <see cref="SynchronizationContext"/>. So the code after an await of a task that a thread outside the thread pool completes<br/>
+/// would run on that thread, which its owner never meant to run it, and which may end meanwhile: Windows cancels the I/O a thread began<br/>
+/// when it ends.
+/// </para>
+/// <para>
+/// How: a task already completed goes on synchronously, on the thread the await is on. Otherwise the code after the await runs inline<br/>
+/// when a thread-pool thread completes the task, and is queued to the thread pool when another thread does.
+/// </para>
+/// <para>
+/// <see cref="TaskAwaitableResumingOnTheThreadPool{TResult}"/>, <see cref="ValueTaskAwaitableResumingOnTheThreadPool"/>,<br/>
+/// <see cref="ValueTaskAwaitableResumingOnTheThreadPool{TResult}"/> and <see cref="AsyncDisposableResumingOnTheThreadPool"/> do the same<br/>
+/// for the other kinds of task, and for <c>await using</c>. Compze.Internals.SystemCE's <c>caf()</c> returns them, and its documentation<br/>
+/// says what they cost an await.
+/// </para>
+///</remarks>
 #pragma warning disable CA1815 // An awaitable, used only by the code the compiler generates for an await, is never compared: the BCL's configured awaitables have no equality either.
 public readonly struct TaskAwaitableResumingOnTheThreadPool : ICriticalNotifyCompletion
 #pragma warning restore CA1815
@@ -34,9 +52,9 @@ public readonly struct TaskAwaitableResumingOnTheThreadPool : ICriticalNotifyCom
    public void UnsafeOnCompleted(Action continuation) => _awaiter.UnsafeOnCompleted(ContinuationOnTheThreadPool.NotFlowingTheExecutionContext(continuation));
 }
 
-///<summary>What <c>await task.caf()</c> awaits for a <see cref="Task{TResult}"/>: the await resumes on the thread pool, as<br/>
-/// <see cref="ConfigureAwaitCE"/> describes. It is its own awaiter: the code the compiler generates for the await calls its<br/>
-/// members, and no other code needs to.</summary>
+///<summary>What <c>await task.caf()</c> awaits for a <see cref="Task{TResult}"/>, in place of the BCL's<br/>
+/// <see cref="ConfiguredTaskAwaitable{TResult}"/>: the await resumes on the thread pool, as <see cref="TaskAwaitableResumingOnTheThreadPool"/><br/>
+/// describes. It is its own awaiter: the code the compiler generates for the await calls its members, and no other code needs to.</summary>
 #pragma warning disable CA1815 // An awaitable, used only by the code the compiler generates for an await, is never compared: the BCL's configured awaitables have no equality either.
 public readonly struct TaskAwaitableResumingOnTheThreadPool<TResult> : ICriticalNotifyCompletion
 #pragma warning restore CA1815
