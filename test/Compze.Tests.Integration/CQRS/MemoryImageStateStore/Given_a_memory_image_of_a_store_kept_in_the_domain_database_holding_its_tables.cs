@@ -133,7 +133,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
          }
 
          [PCT] public void the_first_units_of_work_rolls_back_because_its_store_is_disposed() =>
-            _theFirstsCommitFailure.InnerException!.Message.Must().Contain("The memory image state store kept in the domain database's tables is disposed");
+            _theFirstsCommitFailure.Message.Must().Contain("The memory image state store kept in the domain database's tables is disposed");
 
          [PCT] public void a_reload_of_the_second_finds_no_taggregate_changed() => _aReloadOfTheSecond.Changed.Must().BeEmpty();
 
