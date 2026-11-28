@@ -10,8 +10,6 @@ namespace Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 public readonly struct TaskAwaitableResumingOnTheThreadPool : ICriticalNotifyCompletion
 #pragma warning restore CA1815
 {
-   //review-naming: TaskAwaitableResumingOnTheThreadPool, and its siblings for Task<TResult>, ValueTask, ValueTask<TResult> and
-   //   IAsyncDisposable, chosen 2026-11-28 for what caf returns in place of the BCL's configured awaitables.
    readonly ConfiguredTaskAwaitable.ConfiguredTaskAwaiter _awaiter;
 
    internal TaskAwaitableResumingOnTheThreadPool(Task task) => _awaiter = task.ConfigureAwait(continueOnCapturedContext: false).GetAwaiter();
