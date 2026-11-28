@@ -151,9 +151,6 @@ static class TaggregateStoresExample
 {
    internal static IDependencyInjectionContainer ComposeATeventStore(DirectoryInfo dataDirectory)
    {
-      //todo:compze: TeventStoreRegistrar.TeventStore's connectionName is only checked for being non-empty, and used for nothing:
-      //   the store uses the domain database's connection. Drop the "Users" argument here, and the page needs no word on it,
-      //   once Compze removes the parameter.
       #region composing-the-tevent-store
       IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
       containerBuilder.Registrar
@@ -163,7 +160,7 @@ static class TaggregateStoresExample
                       .SqliteTeventStoreSqlLayer()
                       .NewtonsoftTeventStoreSerializer()
                       .RequireMappedTypesFromAssemblyContaining<User>()
-                      .TeventStore("Users", store => store.Taggregate<User>())
+                      .TeventStore(store => store.Taggregate<User>())
                       .LocalTessagingEngine(UserHandlers.Declare);
 
       var container = containerBuilder.Build();

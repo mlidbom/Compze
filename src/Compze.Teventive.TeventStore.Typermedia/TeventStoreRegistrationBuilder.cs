@@ -13,7 +13,7 @@ public static class TeventStoreTypermediaRegistrar
       //The store's typermedia surface puts its own tessage types on the wire; the store proper requires the rest where it registers.
       TeventStoreBuilder? teventStore = null;
       @this.Registrar.RequireMappedTypesFromAssemblyContaining<TeventStoreApi>()
-                     .TeventStore(@this.Configuration.ConnectionStringName, declare: it => teventStore = it);
+                     .TeventStore(declare: it => teventStore = it);
       return new TeventStoreRegistrationBuilder(register => @this.RegisterTypermediaHandlers(register), teventStore!);
    }
 }
