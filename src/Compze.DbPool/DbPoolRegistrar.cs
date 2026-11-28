@@ -1,3 +1,4 @@
+using Compze.Contracts;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE;
 
@@ -5,6 +6,23 @@ namespace Compze.DbPool;
 
 public static class DbPoolRegistrar
 {
+   ///<summary>Registers a <see cref="Compze.DbPool.DbPool"/> whose reservations last 65 seconds, or 10 minutes when a debugger is attached as it<br/>
+   /// is registered, so that a test stopped at a breakpoint keeps its databases. <see cref="DbPool(IComponentRegistrar, TimeSpan)"/> says what<br/>
+   /// a reservation is.</summary>
    public static IComponentRegistrar DbPool(this IComponentRegistrar registrar) =>
-      Compze.DbPool.DbPool.RegisterWith(registrar, System.Diagnostics.Debugger.IsAttached ? 10.Minutes() : 65.Seconds());
+      registrar.DbPool(System.Diagnostics.Debugger.IsAttached ? 10.Minutes() : 65.Seconds());
+
+   ///<summary>Registers a <see cref="Compze.DbPool.DbPool"/>, which hands out empty databases for tests, as a singleton whose reservations each last<br/>
+   /// <paramref name="reservationLength"/>.</summary>
+   ///<remarks>The first time a pool is asked for the database of a reservation name, by <see cref="Compze.DbPool.DbPool.ConnectionStringFor"/>,<br/>
+   /// it reserves one of the databases that every pool on the machine shares, and keeps it until the pool is disposed. For the length of the<br/>
+   /// reservation, counted from that first call, no other pool takes the database. Once it has passed, another pool may reserve the database<br/>
+   /// and reset it, even while it is still in use, so <see cref="Compze.DbPool.DbPool.Dispose"/> throws if the pool still held it.<br/>
+   /// So a reservation should last longer than the pool is used, and be short enough that the databases of a pool that is never disposed<br/>
+   /// soon come back to the other pools.</remarks>
+   public static IComponentRegistrar DbPool(this IComponentRegistrar registrar, TimeSpan reservationLength)
+   {
+      Contract.Argument.Assert(reservationLength > TimeSpan.Zero);
+      return Compze.DbPool.DbPool.RegisterWith(registrar, reservationLength);
+   }
 }

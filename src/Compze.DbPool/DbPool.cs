@@ -23,7 +23,9 @@ public partial class DbPool : StrictlyManagedResourceBase<DbPool>
 
    readonly IDbPoolSqlLayer _sqlLayer;
    readonly DbPoolMachineWideState _machineWideState;
-   static TimeSpan _reservationLength;
+
+   ///<summary>How long each of this pool's reservations lasts: see <see cref="DbPoolRegistrar.DbPool(IComponentRegistrar, TimeSpan)"/>.</summary>
+   readonly TimeSpan _reservationLength;
 
    DbPool(IDbPoolSqlLayer sqlLayer, TimeSpan reservationLength) : base(forceStackTraceAllocation: false)
    {
@@ -45,7 +47,12 @@ public partial class DbPool : StrictlyManagedResourceBase<DbPool>
 
    static ILogger _log = CompzeLogger.For<DbPool>();
 
-   public void SetLogLevel(LogLevel logLevel) => _reservations.Update(_ => _log = _log.WithLogLevel(logLevel));
+   public void SetLogLevel(LogLevel logLevel)
+   {
+      //bug: sets the log level of every pool in the process, not only this one's, since _log is static. And it changes the static under
+      //   this pool's lock, which doesn't keep out another pool setting it at the same time.
+      _reservations.Update(_ => _log = _log.WithLogLevel(logLevel));
+   }
 
    ///<summary>The connection string of the database this pool holds for <paramref name="reservationName"/>: reserved and emptied<br/>
    /// by the first call for the name, the same database on every later call.</summary>

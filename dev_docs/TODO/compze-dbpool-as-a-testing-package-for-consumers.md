@@ -14,9 +14,8 @@ Compze.DbPool. It doesn't fit a consumer:
 - **A scenario can't own a pool outside its containers.** `DbPool` is a singleton of the container that registers it, so
   disposing a hub's container disposes the pool in it, which deletes the database the next hub has to read. Nothing
   public makes a pool outside a container.
-- **The reservation length is fixed at 65 seconds,** 10 minutes under a debugger: `RegisterWith` takes it, and is
-  internal.
-- **Every pool on the machine shares 100 databases** (`DbPool.NumberOfDatabases`), a consumer's runs with Compze's own.
+- **Every pool on the machine shares a SQL layer's databases,** 100 on a database server
+  (`IDbPoolSqlLayer.MaximumNumberOfDatabases`), a consumer's runs with Compze's own.
 
 What the tooling does instead, for SQLite: no pool. Each scenario makes its database file in a temporary folder of its
 own and hands it to the container through `SqliteDomainDatabase`'s overload that takes the file. A pool exists to reuse
@@ -29,5 +28,4 @@ For when a consumer needs a server database in its specifications:
 - A pool a test owns, made outside any container, whose reservations the test hands to each container it builds.
 - A testing registrar that is told its SQL layer and serializer, rather than reading them from `TestEnv`, and brings in
   only what it is told to.
-- A reservation length the consumer sets.
 - No machine-wide reservation for SQLite, whose databases are files that nothing else on the machine competes for.
