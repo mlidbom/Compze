@@ -33,7 +33,7 @@ public partial class AccountResource
          [Required(ErrorMessageResourceType = typeof(RegisterAccountTommandResources), ErrorMessageResourceName = "PasswordMissing")]
          public string Password { get; set; } = string.Empty;
 
-         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext) => Domain.Passwords.Password.Validate(Password, this, () => Password);
+         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext) => Domain.Passwords.Password.Validate(Password, nameof(Password));
 
          internal Register WithValues(AccountId accountId, string email, string password) => new()
                                                                                              {
