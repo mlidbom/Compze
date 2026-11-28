@@ -28,6 +28,10 @@ that either store can keep, and uses it; each store's own page composes it.
   holds them all until the container is disposed.
 - **One memory image at a time uses a memory image state store's storage.** A second, in another process or in another
   container of the same process, is refused at its first load.
+- **Several processes can share one tevent store's database.** Each read asks the database for the tevents newer than
+  its cache holds, so it reads what the other processes wrote. The database holds the update lock, so units of work in
+  different processes wait for each other as two in one process do. On SQLite, a unit of work waits for another
+  process's at most 5 seconds, then fails.
 - **JSON files** suit taggregates that people read, or that version control keeps: a file for each taggregate, holding
   its snapshot.
 - **A database's tables** suit a unit of work that also writes other data to the database, such as an exactly-once
