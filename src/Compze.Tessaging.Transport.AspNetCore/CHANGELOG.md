@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging.Transport.AspNetCore will be documented 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.5.2-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.15.2-alpha (was 0.15.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.5.1-alpha
 
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.Logging 0.8.0-alpha (was 0.7.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.

@@ -4,6 +4,10 @@ All notable changes to Compze.Serialization.Newtonsoft will be documented in thi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.6.4-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Abstractions 0.5.1-alpha (was 0.5.0-alpha), Compze.Tessaging 0.15.2-alpha (was 0.15.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.6.3-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.15.1-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

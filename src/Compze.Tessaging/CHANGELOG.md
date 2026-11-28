@@ -4,6 +4,12 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.15.2-alpha
+
+- **Internal: an endpoint goes on on the thread pool after a handler through `caf()`,** which now resumes on the thread pool in Compze.Internals.SystemCE 0.16.0-internal, instead of through a hop of the endpoint's own. This version requires that SystemCE, so the fix of 0.15.1-alpha holds whatever SystemCE a consumer has.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.16.0-internal (was 0.15.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.11.1-alpha (was 0.11.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.15.1-alpha
 
 - **Fixed: what an endpoint does after a handler goes on on the thread pool, not on the thread that completed the handler's task.** A handler that awaited work on a thread of its own completed its task on that thread, and the endpoint went on there: with the next handler, the commit of the handling's unit of work, and the inbox's marking the tessage handled. When the thread ended, Windows cancelled the database I/O it had begun (a `SocketException`, 995), the handling rolled back, and the inbox tried the tessage again, so the handler ran twice.

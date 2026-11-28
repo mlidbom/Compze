@@ -4,6 +4,11 @@ All notable changes to Compze.Threading.Interprocess will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.11.3-alpha
+
+- **Internal: its awaits go through `caf()`,** which resumes on the thread pool in Compze.Internals.SystemCE 0.16.0-internal, which this version requires. What they await completes on thread-pool threads already, so nothing behaves differently.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.16.0-internal (was 0.15.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.11.2-alpha
 
 - **`IProcessLock.LastHoldersDescription()` of a lock no holder has ever taken is null on Windows too,** as it was elsewhere and as its documentation says. It threw a `FileNotFoundException` there.

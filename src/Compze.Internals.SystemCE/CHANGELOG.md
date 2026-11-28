@@ -4,10 +4,13 @@ All notable changes to Compze.Internals.SystemCE will be documented in this file
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.15.0-internal
+## 0.16.0-internal
 
 - **Breaking: the code after an await through `caf()` runs on the thread pool, unless a thread-pool thread completed the awaited task,** where it goes on inline, as with `ConfigureAwait(false)`, and a task already completed goes on synchronously, as before. Until now `caf()` was `ConfigureAwait(false)`, and the code after the await ran on whichever thread completed the task: a thread of its own, such as one blocking work runs on, which may end meanwhile, and Windows cancels the I/O a thread began when it ends, so that a database read fails with a `SocketException` 995. Every `caf()` await of yours now resumes on the thread pool too. `caf()` returns `TaskAwaitableResumingOnTheThreadPool`, and siblings for `Task<TResult>`, `ValueTask`, `ValueTask<TResult>` and `IAsyncDisposable`, in place of the BCL's configured awaitables: code that names the type `caf()` returns, rather than awaiting it, changes that type. What it costs an await is in `ConfigureAwaitCE`'s documentation.
 - **`TaskCE.RunOnDedicatedThreadAsync`'s task runs its continuations on the thread pool, however it is awaited,** so that the code after an await of it never runs on the dedicated thread, which ends once its work is done. And tasks that its work creates as attached children no longer attach to it, as its code meant: `Task.Run` denies them too.
+
+## 0.15.0-internal
+
 - **Breaking: `FileReplacement`, `IdsOfTheProcessesUsingAFile` and `ExtendedLengthPath` are removed from `Compze.Internals.SystemCE.IOCE`,** as machinery for needs too unusual for Compze, which none of its own code used: their one user, the tooling they came from, keeps them itself, as it keeps the readers that 0.12.0-internal removed. To put a file in another's place while readers have that one open, rename it with POSIX semantics, through `SetFileInformationByHandle` with `FileRenameInfoEx`.
 
 ## 0.14.0-internal
