@@ -131,12 +131,20 @@ public static class EqualityAssertions
             var expectedToString = expected?.ToString();
 
             return actualToString == actualSerialized.Json && expectedToString == expectedSerialized.Json
-                      ? $"Expected {expectedToString} but got {actualToString}"
+                      ? ExpectedButGot(expectedSerialized.Json, actualSerialized.Json)
                       : $"""
                          Diff:
                          {AssertionContext.Separator}
                          {DiffGenerator.CreateDiff(expectedSerialized.Json, actualSerialized.Json).ShownInAMessage($"{context.Expression}-diff", "diff")}
                          """;
+
+            string ExpectedButGot(string expectedText, string actualText) =>
+               // Values of different types can print the same, as a long 1 and an int 1 do: then only their types tell them apart.
+               expectedText == actualText && TypeNameOf(expected) != TypeNameOf(context.Actual)
+                  ? $"Expected {expectedText} ({TypeNameOf(expected)}) but got {actualText} ({TypeNameOf(context.Actual)})"
+                  : $"Expected {expectedText} but got {actualText}";
+
+            static string? TypeNameOf(object? value) => value?.GetType().GetFullNameCompilable();
          }
 
          string FailureMessage() =>
