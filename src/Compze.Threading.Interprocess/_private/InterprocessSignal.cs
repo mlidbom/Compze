@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Threading._internal;
 
 namespace Compze.Threading.Interprocess._private;
@@ -71,7 +72,7 @@ class InterprocessSignal : IDisposable
             return false;
 
          //Suppressed so that cancellation surfaces as the OperationCanceledException thrown above, as in the synchronous wait, not as Task.Delay's TaskCanceledException.
-         await Task.Delay(pause, cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+         await Task.Delay(pause, cancellationToken).caf(ConfigureAwaitOptions.SuppressThrowing);
       }
 
       return true;

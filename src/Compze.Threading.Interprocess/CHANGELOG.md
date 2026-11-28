@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.11.3-alpha
 
+- **A pause between polls that a thread outside the thread pool cancels goes on on the thread pool,** in `IAwaitableMutex`'s async condition waits and `IProcessLock`'s async takes. Cancelling runs the token's callbacks inside `CancellationTokenSource.Cancel()`, and until now the code after the pause ran there, on the cancelling thread, up to the next await, which went on on the thread pool.
 - **Internal: its awaits go through `caf()`,** which resumes on the thread pool in Compze.Internals.SystemCE 0.16.0-internal, which this version requires. What they await completes on thread-pool threads already, so nothing behaves differently.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.16.0-internal (was 0.15.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 

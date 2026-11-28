@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Threading._internal;
 
 namespace Compze.Threading.Interprocess._private.ProcessLocks;
@@ -43,7 +44,7 @@ sealed class ProcessLockWait
    {
       if(PauseBeforeTheNextTry() is not {} pause) return false;
 
-      await Task.Delay(pause, _cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+      await Task.Delay(pause, _cancellationToken).caf(ConfigureAwaitOptions.SuppressThrowing);
       _cancellationToken.ThrowIfCancellationRequested();
       return true;
    }

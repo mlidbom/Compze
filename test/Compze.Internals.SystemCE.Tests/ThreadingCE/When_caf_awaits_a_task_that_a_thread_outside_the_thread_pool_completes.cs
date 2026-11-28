@@ -19,6 +19,9 @@ public class When_caf_awaits_a_task_that_a_thread_outside_the_thread_pool_comple
    [XF] public async Task after_awaiting_a_Task_with_a_result_the_code_runs_on_a_thread_pool_thread() =>
       (await OnceAThreadOutsideThePoolHasCompletedTheTask(IsOnAThreadPoolThreadAfterAwaitingAResultAsync(_completion.Task))).Must().BeTrue();
 
+   [XF] public async Task after_awaiting_a_Task_configured_by_ConfigureAwaitOptions_the_code_runs_on_a_thread_pool_thread() =>
+      (await OnceAThreadOutsideThePoolHasCompletedTheTask(IsOnAThreadPoolThreadAfterAwaitingSuppressingThrowingAsync(_completion.Task))).Must().BeTrue();
+
    [XF] public async Task after_awaiting_a_ValueTask_the_code_runs_on_a_thread_pool_thread() =>
       (await OnceAThreadOutsideThePoolHasCompletedTheTask(IsOnAThreadPoolThreadAfterAwaitingAsync(new ValueTask(_completion.Task)))).Must().BeTrue();
 
@@ -39,6 +42,12 @@ public class When_caf_awaits_a_task_that_a_thread_outside_the_thread_pool_comple
    static async Task<bool> IsOnAThreadPoolThreadAfterAwaitingAsync(Task task)
    {
       await task.caf();
+      return Thread.CurrentThread.IsThreadPoolThread;
+   }
+
+   static async Task<bool> IsOnAThreadPoolThreadAfterAwaitingSuppressingThrowingAsync(Task task)
+   {
+      await task.caf(ConfigureAwaitOptions.SuppressThrowing);
       return Thread.CurrentThread.IsThreadPoolThread;
    }
 

@@ -49,6 +49,13 @@ public static class ConfigureAwaitCE
    {
       ///<summary>Awaited, resumes on the thread pool without capturing the <see cref="SynchronizationContext"/>: see <see cref="ConfigureAwaitCE"/>.</summary>
       public TaskAwaitableResumingOnTheThreadPool caf() => new(@this);
+
+      ///<summary>Awaited, resumes on the thread pool without capturing the <see cref="SynchronizationContext"/>, the await configured by<br/>
+      /// <paramref name="options"/> as the BCL's <see cref="Task.ConfigureAwait(ConfigureAwaitOptions)"/> configures one: such as by<br/>
+      /// <see cref="ConfigureAwaitOptions.SuppressThrowing"/>, by which a failed or canceled task ends the await without throwing. Any<br/>
+      /// option but <see cref="ConfigureAwaitOptions.ContinueOnCapturedContext"/>, which would contradict resuming on the thread pool,<br/>
+      /// and throws an <see cref="ArgumentException"/>. See <see cref="ConfigureAwaitCE"/>.</summary>
+      public TaskAwaitableResumingOnTheThreadPool caf(ConfigureAwaitOptions options) => new(@this, options);
    }
 
    extension<TResult>(Task<TResult> @this)
