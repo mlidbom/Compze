@@ -62,7 +62,8 @@ public class NavigationSpecification_specification : UniversalTestBase
           {
              _specification._numbersRemembered.Enqueue(tommand.Number);
              return new NumberResource { Value = tommand.Number };
-          });
+          })
+         .ForTommand((RememberNumberWithoutAnsweringTommand tommand) => _specification._numbersRemembered.Enqueue(tommand.Number));
    }
 
    protected override async Task InitializeAsyncInternal()
@@ -98,5 +99,17 @@ public class NavigationSpecification_specification : UniversalTestBase
                              .NavigateOn(_navigator);
 
       _numbersRemembered.Single().Must().Be(42);
+   }
+
+   public class navigated_asynchronously_from_a_tommand_to_a_post_that_returns_nothing : NavigationSpecification_specification
+   {
+      protected override async Task InitializeAsyncInternal()
+      {
+         await base.InitializeAsyncInternal();
+         await _navigator.NavigateAsync(NavigationSpecification.Post(RememberNumberTommand.Create(7))
+                                                               .Post(remembered => RememberNumberWithoutAnsweringTommand.Create(remembered.Value + 1)));
+      }
+
+      [PCT] public void posts_the_tommand_it_starts_at_then_the_one_built_from_its_result() => _numbersRemembered.Must().SequenceEqual([7, 8]);
    }
 }

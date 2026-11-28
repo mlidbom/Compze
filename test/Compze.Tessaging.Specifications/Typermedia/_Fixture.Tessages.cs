@@ -71,6 +71,14 @@ public class AddTuery : Remotable.NonTransactional.Tueries.Tuery<NumberResource>
    public int Right { get; set; }
 }
 
+public class RememberNumberWithoutAnsweringTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand
+{
+   RememberNumberWithoutAnsweringTommand() {}
+   public static RememberNumberWithoutAnsweringTommand Create(int number) => new() { Id = TessageId.New(), Number = number };
+
+   public int Number { get; set; }
+}
+
 public class RememberNumberTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand<NumberResource>
 {
    RememberNumberTommand() {}

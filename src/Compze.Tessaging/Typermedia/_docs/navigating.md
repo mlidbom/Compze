@@ -35,7 +35,8 @@ navigated:
 
 [!code-csharp[](navigating.cs#navigation_specification)]
 
-- **`NavigationSpecification.Get(tuery)` starts at a tuery,** and `tommand.Post()` at a tommand.
+- **`NavigationSpecification.Get(tuery)` starts at a tuery, and `NavigationSpecification.Post(tommand)` at a tommand,**
+  or, the same, `tuery.Get()` and `tommand.Post()`.
 - **`Get` follows a link, and `Post` submits a form,** each built from the result of the step before.
 - **`Select` takes what the navigation is after** from the result of the step before, with no round trip:
 
@@ -44,8 +45,7 @@ navigated:
 A specification navigates on any remotable navigator, with `navigator.NavigateAsync(specification)`,
 `navigator.Navigate(specification)` or `specification.NavigateOn(navigator)`, and can be navigated as often as needed. So
 an API can publish its common navigations as specifications, for its clients to navigate as they are or to extend with
-more steps. A specification whose last step posts a tommand that returns nothing navigates only synchronously, with
-`NavigateOn`.
+more steps.
 
 ## What a navigation guarantees
 
