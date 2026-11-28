@@ -41,6 +41,9 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
    public void FailedTry(TransportTessage.InComing tessage, EndpointId handlingEndpointId, Exception exception) =>
       _implementation.Update(it => it.FailedTry(tessage, handlingEndpointId, exception));
 
+   public void Retried(TransportTessage.InComing tessage, EndpointId handlingEndpointId) =>
+      _implementation.Update(it => it.Retried(tessage, handlingEndpointId));
+
    public void DroppedBeforeDelivery(TransportTessage.OutGoing transportTessage, EndpointId remoteEndpointId) =>
       _implementation.Update(it => it.DroppedBeforeDelivery(transportTessage, remoteEndpointId));
 
@@ -122,6 +125,17 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
          if(_trackedTessages.TryGetValue(tessage.TessageId, out var inFlightTessage))
             inFlightTessage.LastFailedTries[handlingEndpointId] = exception;
       }
+
+      //A tessage the endpoint marked failed in an earlier process has no in-flight entry here, as in DoneWith.
+      internal void Retried(TransportTessage.InComing tessage, EndpointId handlingEndpointId) =>
+         _trackedTessages.GetOrAdd(tessage.TessageId,
+                                   () => new InFlightTessage
+                                         {
+                                            TessageId = tessage.TessageId,
+                                            TypeName = tessage.TessageTypeId.CanonicalString,
+                                            Body = tessage.Body
+                                         })
+                         .EndpointDeliveryStatus[handlingEndpointId] = false;
 
       internal void DroppedBeforeDelivery(TransportTessage.OutGoing transportTessage, EndpointId remoteEndpointId) =>
          _trackedTessages[transportTessage.TessageId].EndpointDeliveryStatus.Remove(remoteEndpointId);

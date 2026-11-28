@@ -23,8 +23,9 @@ partial class MySqlInboxSqlLayer
                {T.ExceptionCount}               int             NOT NULL  DEFAULT 0,
                {T.ExceptionType}                varchar(500)    NULL,
                {T.ExceptionStackTrace}          mediumtext      NULL,
-               {T.ExceptionTessage}             mediumtext      NULL,
+               {T.ExceptionMessage}             mediumtext      NULL,
                {T.FailingTimeMilliseconds}      bigint          NOT NULL  DEFAULT 0,
+               {T.MarkedFailedUtc}              datetime(6)     NULL,
 
 
                PRIMARY KEY ( {T.GeneratedId} ),

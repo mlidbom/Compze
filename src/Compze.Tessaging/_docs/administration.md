@@ -1,0 +1,64 @@
+# Administering endpoints
+
+An exactly-once endpoint tries a tessage whose handling fails again, for as long as its `RetryPolicy` allows. Then it
+marks the tessage failed, and goes on with the tessages behind it. Administration is how you see such tessages, retry
+them once their cause is fixed, and hear of failures as they happen.
+
+Every endpoint serves its own administration. For now it is reached in the endpoint's own process: every endpoint's
+container has an `ITessagingAdministration`, whose `ThisEndpoint` navigates the endpoint's administration API.
+
+## Listing and retrying failed tessages
+
+The administration API is a typermedia API of its own. `EndpointAdministration` holds where it starts, and each
+resource holds the tueries and tommands that go on from it, such as the next page and the retry:
+
+[!code-csharp[](administration.cs#retrying_failed_tessages)]
+
+- **A page holds at most 100 failed tessages, in no promised order.** A best-effort endpoint, which has no inbox, lists
+  none.
+- **A failed tessage tells what failed and how:** its sender, its type's name, its body as the endpoint's serializer
+  wrote it, how many of its tries failed, for how long it failed, when it was marked failed, and what its last try
+  failed with.
+- **A retried tessage is handled out of order.** Marking it failed gave up its place in its sender's order, and a retry
+  can't give that place back. The inbox handles it as a tessage just received, and its retry policy starts over.
+- **Retrying is safe to repeat.** Posting a retry for a tessage that isn't marked failed any more, such as one retried
+  already, does nothing.
+- **Retry while the endpoint runs.** A retry posted before the endpoint has started, or after its stop has ended, is
+  refused.
+- **Not within a transaction.** As with every navigator of remote APIs, navigating within a transaction fails.
+
+The administration API's tueries and tommands are only for `IAdministrationNavigator`, and the application's navigator
+doesn't take them, nor the other way round: the compiler keeps the two apart.
+
+## Hearing of failures: administration tevents
+
+An endpoint publishes tevents about itself as things happen to it, for whoever administers it: *administration
+tevents*. Only Compze publishes them. An endpoint declares their observers by overriding
+`ObserveAdministrationTevents`:
+
+[!code-csharp[](administration.cs#observing_administration_tevents)]
+
+- **`ITessageTryFailed`:** a try of a tessage's handling failed, and the inbox recorded it. The tessage is tried again,
+  or marked failed. Told once, and not again after a restart.
+- **`ITessageMarkedFailed`:** the inbox marked a tessage failed. Told once the mark has committed and the inbox has let go
+  of the tessage, so a retry it prompts is taken. Told again after each start of the endpoint, for each tessage still
+  marked failed, so that a mark is heard even when the process ended before its observers were told: an observer must be
+  safe to hear of a mark more than once.
+- **Typed by the tessage:** `ITessageTryFailed<TTessage>` and `ITessageMarkedFailed<TTessage>` come with the tessage
+  itself, so that an observer of the marks of one kind of tommand gets only those. For a tevent, the tessage is the tevent
+  itself. A tessage whose body can't be deserialized comes only untyped.
+- **`IAdministrationTeventsMayHaveBeenMissed`:** some administration tevents were dropped on their way. An observer that
+  keeps anything from them reads the failed tessages again.
+
+Administration tevents are not application tevents, and are not observed with `ObserveTevents`:
+
+- **They may tell of what rolled back.** A failed try's unit of work rolled back, and `ITessageTryFailed` tells of it
+  anyway. Application observers see committed facts only.
+- **Publishing one never slows the handling it tells of.** It is handed to a bounded queue in memory, in constant time.
+  Each observer has a bounded queue of its own, and gets its tevents one at a time, in order, off the handling's thread.
+  What doesn't fit in a full queue is dropped, and the observers of `IAdministrationTeventsMayHaveBeenMissed` are told.
+- **No transaction.** Each call gets a fresh scope of the container, with no transaction.
+- **Failures are reported, not retried.** A throwing observer's exception is reported through the endpoint's background
+  exceptions, and the observer goes on with its next tevent.
+- **Never handled.** Nothing handles an administration tevent in a transaction or through the inbox, so a failing
+  observer can't hold up the endpoint it administers.

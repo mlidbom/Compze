@@ -12,8 +12,8 @@ public class Retry_policies_AtMostOnceTommand_when_tommand_handler_fails : Endpo
    protected override async Task InitializeAsyncInternal()
    {
       await base.InitializeAsyncInternal();
-      const string exceptionTessage = "82369B6E-80D4-4E64-92B6-A564A7195CC5";
-      MyCreateTaggregateTommandHandlerThreadGate.FailTransactionOnPreparePostPassThrough(new Exception(exceptionTessage));
+      const string exceptionMessage = "82369B6E-80D4-4E64-92B6-A564A7195CC5";
+      MyCreateTaggregateTommandHandlerThreadGate.FailTransactionOnPreparePostPassThrough(new Exception(exceptionMessage));
 
       Invoking(() => Navigator.Post(MyCreateTaggregateTommand.Create()))
                                     .Must().Throw<TessageDispatchingFailedException>();

@@ -25,6 +25,9 @@ interface ITessagesInFlightTracker
     /// <paramref name="exception"/>, and the tessage is tried again or marked failed: still in flight. The at-rest wait's<br/>
     /// timeout shows each tessage's last failed try, so a test whose handler keeps failing says why it didn't come to rest.</summary>
     void FailedTry(TransportTessage.InComing tessage, EndpointId handlingEndpointId, Exception exception);
+    ///<summary>An administrator retried <paramref name="tessage"/>, which <paramref name="handlingEndpointId"/> had marked failed:<br/>
+    /// in flight again until the endpoint has handled it, or marked it failed again.</summary>
+    void Retried(TransportTessage.InComing tessage, EndpointId handlingEndpointId);
     ///<summary>A queued tessage was dropped without being handled by <paramref name="remoteEndpointId"/> — on the best-effort tier,<br/>
     /// the one tessage in flight at a delivery failure (see <c>src/Compze.Tessaging/dev_docs/tevent-delivery-model.md</c>).<br/>
     /// Nothing further will happen with it, so it is no longer in flight to that endpoint.</summary>

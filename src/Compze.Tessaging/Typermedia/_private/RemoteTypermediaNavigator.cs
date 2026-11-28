@@ -1,4 +1,7 @@
+using Compze.Contracts;
 using Compze.Tessaging.Validation._internal;
+using Compze.Tessaging.Administration;
+using Compze.Tessaging.Administration._private;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
@@ -33,7 +36,7 @@ static class RemoteTypermediaNavigatorRegistrar
 
    public Task PostAsync(IAtMostOnceTypermediaTommand tommand)
    {
-      TessageValidator.AssertValidToSendRemote(tommand);
+      AssertValidToSendRemote(tommand);
       return _typermediaRouting.PostAsync(tommand);
    }
 
@@ -47,13 +50,13 @@ static class RemoteTypermediaNavigatorRegistrar
 
    public Task<TResult> PostAsync<TResult>(IAtMostOnceTypermediaTommand<TResult> typermediaTommand)
    {
-      TessageValidator.AssertValidToSendRemote(typermediaTommand);
+      AssertValidToSendRemote(typermediaTommand);
       return _typermediaRouting.PostAsync(typermediaTommand);
    }
 
    public async Task<TResult> GetAsync<TResult>(IRemotableTuery<TResult> tuery)
    {
-      TessageValidator.AssertValidToSendRemote(tuery);
+      AssertValidToSendRemote(tuery);
       if(tuery is ICreateMyOwnResultTuery<TResult> selfCreating)
          return await Task.FromResult(selfCreating.CreateResult()).caf();
 
@@ -61,6 +64,13 @@ static class RemoteTypermediaNavigatorRegistrar
    }
 
    async Task<TResult> GetAfterFastPathOptimizationAsync<TResult>(IRemotableTuery<TResult> tuery) => await _typermediaRouting.GetAsync(tuery).caf();
+
+   static void AssertValidToSendRemote(ITessage tessage)
+   {
+      Argument.Assert(tessage is not IAdministrationTessage,
+                      () => $"{tessage.GetType().FullName} is of the administration API, which the application's {nameof(IRemoteTypermediaNavigator)} doesn't navigate: navigate it on {nameof(ITessagingAdministration)}.{nameof(ITessagingAdministration.ThisEndpoint)}.");
+      TessageValidator.AssertValidToSendRemote(tessage);
+   }
 
    TResult IRemoteTypermediaNavigator.Get<TResult>(IRemotableTuery<TResult> tuery)
    {

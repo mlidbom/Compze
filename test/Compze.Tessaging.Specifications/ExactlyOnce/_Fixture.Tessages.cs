@@ -21,3 +21,6 @@ public class IntentionalHandlerFailureException(int tommandNumber, int tryNumber
 {
    public int TommandNumber { get; } = tommandNumber;
 }
+
+public class IntentionalAdministrationObserverFailureException()
+   : Exception("Intentional failure of the Receiver's observer of administration tevents");
