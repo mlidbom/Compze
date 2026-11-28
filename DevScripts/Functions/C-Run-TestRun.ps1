@@ -55,8 +55,9 @@ function C-Run-TestRun {
     - FailedTests: Array of failed test objects with FullName and DisplayName properties
     - AbortedRuns: Number of test assembly runs that aborted, which report no failed test
     - AssembliesWithNoTestHost: File names of the test assemblies that aborted because no test host could be found for them
-    - TestAssemblyRuns: For each test assembly that ran a test, its DLL's path, in lower case as the results give it, and
-      whether it Passed: its test run completed, with no test failing and its test process alive to the end
+    - TestAssemblyRuns: For each test assembly that ran a test, its DLL's Path, in lower case as the results give it;
+      whether it Passed: its test run completed, with no test failing and its test process alive to the end; how many
+      FailedTests it had; and the Errors its run reported, such as its test process dying
 
     .EXAMPLE
     $result = C-Run-TestRun -SolutionPath "C:\Dev\Compze\Compze.AllProjects.slnx"
@@ -124,10 +125,6 @@ function C-Run-TestRun {
     $skipped = 0
     $executed = 0
     
-    # urgent: When a test assembly's host crashes, a stack overflow for instance, its summary line can still read "Passed!",
-    #   with fewer tests in it than the assembly has. C-Test fails the run on dotnet test's exit code, and counts the runs that
-    #   printed "Test Run Aborted", naming the assembly when its test host couldn't be found. Name a crashed host's assembly in
-    #   the failure too (Magnus, 2026-11-16).
     # A TRX file's path is read literally: VSTest names a file whose name is taken with a suffix such as "[1]", which a wildcard
     # path would read as a character class.
     $testAssemblyRuns = @()
@@ -147,8 +144,10 @@ function C-Run-TestRun {
             $testDefinition = @($results.TestRun.TestDefinitions.UnitTest)[0]
             if ($testDefinition) {
                 $testAssemblyRuns += [PSCustomObject]@{
-                    Path   = $testDefinition.storage
-                    Passed = $results.TestRun.ResultSummary.outcome -eq 'Completed'
+                    Path        = $testDefinition.storage
+                    Passed      = $results.TestRun.ResultSummary.outcome -eq 'Completed'
+                    FailedTests = @($results.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -notin 'Passed', 'NotExecuted' }).Count
+                    Errors      = @($results.TestRun.ResultSummary.RunInfos.RunInfo | Where-Object outcome -eq 'Error' | ForEach-Object Text)
                 }
             }
         }
