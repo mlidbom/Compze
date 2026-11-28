@@ -282,66 +282,6 @@
     },
     {
       "type": "Conceptual",
-      "source_relative_path": "about/core-beliefs.md",
-      "output": {
-        ".html": {
-          "relative_path": "about/core-beliefs.html"
-        }
-      },
-      "version": ""
-    },
-    {
-      "type": "Conceptual",
-      "source_relative_path": "about/design-principles.md",
-      "output": {
-        ".html": {
-          "relative_path": "about/design-principles.html"
-        }
-      },
-      "version": ""
-    },
-    {
-      "type": "Conceptual",
-      "source_relative_path": "about/faq.md",
-      "output": {
-        ".html": {
-          "relative_path": "about/faq.html"
-        }
-      },
-      "version": ""
-    },
-    {
-      "type": "Conceptual",
-      "source_relative_path": "about/faq_old.md",
-      "output": {
-        ".html": {
-          "relative_path": "about/faq_old.html"
-        }
-      },
-      "version": ""
-    },
-    {
-      "type": "Conceptual",
-      "source_relative_path": "about/index.md",
-      "output": {
-        ".html": {
-          "relative_path": "about/index.html"
-        }
-      },
-      "version": ""
-    },
-    {
-      "type": "Conceptual",
-      "source_relative_path": "about/primary-architectural-choices.md",
-      "output": {
-        ".html": {
-          "relative_path": "about/primary-architectural-choices.html"
-        }
-      },
-      "version": ""
-    },
-    {
-      "type": "Conceptual",
       "source_relative_path": "docs/concepts.md",
       "output": {
         ".html": {
