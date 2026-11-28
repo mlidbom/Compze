@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
@@ -104,21 +105,22 @@ class TessageHandlerExecutor
    static async Task ResumingOnTheThreadPoolAsync(Task handling)
    {
       await handling.caf();
-      await ResumeOnTheThreadPoolAsync().caf();
+      await ResumeOnTheThreadPool();
    }
 
    ///<summary>As <see cref="ResumingOnTheThreadPoolAsync(Task)"/>, for a handler that returns a result.</summary>
    static async Task<TResult> ResumingOnTheThreadPoolAsync<TResult>(Task<TResult> handling)
    {
       var result = await handling.caf();
-      await ResumeOnTheThreadPoolAsync().caf();
+      await ResumeOnTheThreadPool();
       return result;
    }
 
-   ///<summary>Goes on on a thread-pool thread, unless on one already: <see cref="ConfigureAwaitOptions.ForceYielding"/> queues the<br/>
-   /// rest of the method to the thread pool, whatever <see cref="SynchronizationContext"/> the thread has.</summary>
-   static async Task ResumeOnTheThreadPoolAsync()
-   {
-      if(!Thread.CurrentThread.IsThreadPoolThread) await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
-   }
+   ///<summary>Awaited, goes on on a thread-pool thread, unless on one already: <see cref="ConfigureAwaitOptions.ForceYielding"/><br/>
+   /// queues the rest of the awaiting method to the thread pool, whatever <see cref="SynchronizationContext"/> the thread has.</summary>
+   ///<remarks>It moves only the method that awaits it. An async method of its own that awaited it would return its task to its<br/>
+   /// caller still on this thread, and its caller would go on there whenever the thread pool had completed that task before the<br/>
+   /// caller looked, as some of the specification's cases did in CI.</remarks>
+   static ConfiguredTaskAwaitable ResumeOnTheThreadPool() =>
+      Task.CompletedTask.ConfigureAwait(Thread.CurrentThread.IsThreadPoolThread ? ConfigureAwaitOptions.None : ConfigureAwaitOptions.ForceYielding);
 }
