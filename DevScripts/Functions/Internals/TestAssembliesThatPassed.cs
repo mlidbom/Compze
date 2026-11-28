@@ -179,11 +179,14 @@ class TestAssembly
 
    IEnumerable<string> ProjectProperty(string name) => XDocument.Load(_projectFile.Value.FullName).Descendants(name).Select(property => property.Value.Trim());
 
+   ///<summary>The project file named after the assembly, in the output folder or a folder above it. By its name, since a project
+   /// folder may hold other project files too, such as the nCrunchTemp_*.csproj files NCrunch leaves beside it.</summary>
    FileInfo ProjectFile()
    {
+      var projectFileName = $"{Name}.csproj";
       for(var folder = new DirectoryInfo(OutputFolder); folder is not null; folder = folder.Parent)
       {
-         var projectFile = folder.GetFiles("*.csproj").SingleOrDefault();
+         var projectFile = folder.GetFiles(projectFileName).SingleOrDefault();
          if(projectFile is not null) return projectFile;
       }
       throw new InvalidOperationException($"Found no project file in {OutputFolder} or a folder above it.");
