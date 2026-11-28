@@ -32,12 +32,15 @@ public partial class DbPool : StrictlyManagedResourceBase<DbPool>
       _sqlLayer = sqlLayer;
       _reservationLength = reservationLength;
 
-      _machineWideState = new DbPoolMachineWideState(sqlLayer.GetType().GetFullNameCompilable(), sqlLayer.MaximumNumberOfDatabases);
+      _machineWideState = new DbPoolMachineWideState(sqlLayer.GetType().GetFullNameCompilable(), sqlLayer.MaximumNumberOfDatabases, PatienceWithNoFreeDatabase);
    }
+
+   ///<summary>How long a reservation waits for a free database, when every database the SQL layer allows is reserved, before it gives up.</summary>
+   static readonly TimeSpan PatienceWithNoFreeDatabase = 45.Seconds();
 
    ///<summary>How long a call waits for another call that is reserving and resetting the database for the same reservation name, and<br/>
    /// <see cref="Dispose"/> for the calls still doing so: longer than a reservation waits for a free database,<br/>
-   /// <see cref="DbPoolMachineWideState.PatienceWithNoFreeDatabase"/>, and<br/>
+   /// <see cref="PatienceWithNoFreeDatabase"/>, and<br/>
    /// than a reset takes on a server that a test suite keeps busy.</summary>
    static readonly WaitTimeout WaitForAnotherCallsPreparation = new(2.Minutes());
 

@@ -14,7 +14,11 @@ public class A_state_that_allows_100_databases : UniversalTestBase
    const int MaximumNumberOfDatabases = 100;
    static readonly TimeSpan ReservationLength = TimeSpan.FromSeconds(65);
 
-   readonly AStateOfItsOwn _stateOfItsOwn = new(MaximumNumberOfDatabases);
+   ///<summary>Short, so that the reservation that finds no database free gives up soon. Far shorter than <see cref="ReservationLength"/>, so<br/>
+   /// no reservation ends while it waits, and of no matter to the reservations that find one free: they never wait.</summary>
+   static readonly TimeSpan PatienceWithNoFreeDatabase = TimeSpan.FromSeconds(1);
+
+   readonly AStateOfItsOwn _stateOfItsOwn = new(MaximumNumberOfDatabases, PatienceWithNoFreeDatabase);
    DbPoolMachineWideState State => _stateOfItsOwn.State;
 
    protected override void DisposeInternal() => _stateOfItsOwn.Dispose();
