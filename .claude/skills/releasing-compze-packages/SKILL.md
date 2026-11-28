@@ -3,8 +3,8 @@ name: releasing-compze-packages
 description: >-
   How a release of Compze's packages to nuget.org is made: preparing it with C-Prepare-Release (version bumps,
   changelog sections, dependency floors), checking it with C-SimulateRelease, publishing the versions to the
-  pending-release feed, waiting for a CI run that covers the commit, the release gate, and the Create Releases
-  workflow. Use it before preparing or making any release: when Magnus asks to release, publish or ship a package or
+  pending-release feed, waiting for a CI run that covers the commit, the release gate, the Create Releases
+  workflow, and publishing compze.net from the released commit. Use it before preparing or making any release: when Magnus asks to release, publish or ship a package or
   a change, when a consumer such as Deskmancer or JAStudio waits for a Compze change, and before bumping a package's
   version or running Create Releases.
 ---
@@ -74,6 +74,12 @@ A release goes in this order:
    - It runs on the branch's head, not on a commit you pick. If anything CI tests was pushed since step 4, CI must pass
      on that too, or the gate stops the release.
    - It publishes to an external service, so it runs only on Magnus's explicit go-ahead: see below.
+6. **Then publish compze.net from the released commit,** once nuget.org lists the released versions: in a checkout of
+   the commit the release tags are on, run `src/Websites/Website/buildAndPublish.ps1`. It takes no arguments, builds
+   with `C-Build-Website`, stops on any DocFX warning, and pushes the gh-pages branch, which publishes the site.
+   - The site then documents what nuget.org has. Published from main before a release, it would document features
+     nuget.org's users don't have yet (Magnus's decision, 2026-11-28).
+   - The session website-and-docs owns the site: tell it the commit you published from.
 
 ## Keep main releasable: a change other packages must follow is released with them as it lands
 
@@ -98,9 +104,9 @@ releases none of them.
 Magnus usually wants the agent that prepared a release to carry it through, not hand him steps 2–5 (Magnus,
 2026-11-12). So once a release is prepared, ask him once: *push, wait for CI, and run Create Releases?*
 
-- **A yes covers steps 2–5 for that release, and only that one.** The next release needs its own yes: publishing
+- **A yes covers steps 2–6 for that release, and only that one.** The next release needs its own yes: publishing
   can't be undone.
 - **Then carry it through without stopping:** push, publish to the pending-release feed, watch the CI run to its end,
-  run the release gate, run Create Releases and watch it until it has published.
+  run the release gate, run Create Releases and watch it until it has published, then publish compze.net.
 - **If CI fails, don't release, and don't rerun CI hoping for green.** A failure is a finding, never noise: see the
   rule on diagnosing CI flakiness. Report it to Magnus.

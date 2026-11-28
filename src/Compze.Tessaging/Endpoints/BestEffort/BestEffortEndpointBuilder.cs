@@ -1,5 +1,6 @@
 using Compze.Contracts;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Tessaging.Administration._private;
 using Compze.Tessaging.Engine.HandlerRegistration;
 
 namespace Compze.Tessaging.Endpoints.BestEffort;
@@ -13,6 +14,9 @@ public sealed class BestEffortEndpointBuilder : EndpointBuilder
 
    internal BestEffortEndpoint Build() =>
       BuildEndpoint(container => new BestEffortEndpoint(container, Configuration, AddressAnnouncers, EndpointRegistry));
+
+   ///<summary>The administration of the inbox this endpoint doesn't have: nothing in it is marked failed.</summary>
+   private protected override void RegisterTheTierMachinery() => NoInboxAdministration.RegisterWith(Registrar);
 
    ///<summary>The wiring rule (see <c>src/Compze.Tessaging/dev_docs/tevent-delivery-model.md</c>): a handler demanding more than<br/>
    /// the endpoint delivers fails at composition. This endpoint has no inbox to persist, dedup, and retry with, so a handler<br/>

@@ -156,7 +156,7 @@ public class Experiment_with_unifying_tevents_and_tommands_test : UniversalTestB
 
       UserRegistrarTaggregate() {}
 
-      internal static RegisterUserResult RegisterUser(IRemoteTypermediaNavigator navigator) => UserRegistrarTommand.RegisterUserTypermediaTommand.Create().PostOn(navigator);
+      internal static RegisterUserResult RegisterUser(IRemotableTypermediaNavigator navigator) => UserRegistrarTommand.RegisterUserTypermediaTommand.Create().PostOn(navigator);
    }
 
    public sealed class UserTaggregate : Taggregate<UserTaggregate, IUserTevent, UserTevent, IUserTevent<IUserTevent>, UserTevent<UserTevent>>

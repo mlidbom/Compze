@@ -20,7 +20,7 @@ public class TypermediaTestClient : IAsyncDisposable
 {
    readonly TypermediaClient _client;
 
-   public IRemoteTypermediaNavigator Navigator => _client.Navigator;
+   public IRemotableTypermediaNavigator Navigator => _client.Navigator;
 
    TypermediaTestClient(TypermediaClient client) => _client = client;
 

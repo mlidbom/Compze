@@ -66,7 +66,7 @@ public sealed class TypermediaClientBuilder
 
       Registrar.TypermediaTransport()
                .TypermediaClientRouter()
-               .RemoteTypermediaNavigator();
+               .RemotableTypermediaNavigator();
 
       _composed = true;
       return new TypermediaClient(_containerBuilder.Build());

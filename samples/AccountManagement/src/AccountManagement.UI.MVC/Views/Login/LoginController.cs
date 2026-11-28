@@ -5,9 +5,9 @@ using Compze.Tessaging.Typermedia;
 
 namespace AccountManagement.UI.MVC.Views.Login;
 
-public class LoginController(IRemoteTypermediaNavigator remoteApiNavigator) : ControllerBase
+public class LoginController(IRemotableTypermediaNavigator remoteApiNavigator) : ControllerBase
 {
-   readonly IRemoteTypermediaNavigator _bus = remoteApiNavigator;
+   readonly IRemotableTypermediaNavigator _bus = remoteApiNavigator;
 
    public IActionResult Login(AccountResource.Tommand.LogIn loginTommand)
    {

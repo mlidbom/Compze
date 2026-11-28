@@ -6,7 +6,7 @@ namespace AccountManagement.UserStories.Scenarios;
 
 class ChangePasswordScenario : ScenarioBase<AccountResource>
 {
-   readonly IRemoteTypermediaNavigator _navigator;
+   readonly IRemotableTypermediaNavigator _navigator;
 
    internal string OldPassword { get; private set; }
    internal string NewPassword { get; private set; }
@@ -24,7 +24,7 @@ class ChangePasswordScenario : ScenarioBase<AccountResource>
       return this;
    }
 
-   internal static ChangePasswordScenario Create(IRemoteTypermediaNavigator navigator)
+   internal static ChangePasswordScenario Create(IRemotableTypermediaNavigator navigator)
    {
       var registerAccountScenario = new RegisterAccountScenario(navigator);
       var account = registerAccountScenario.Execute().Account;
@@ -32,7 +32,7 @@ class ChangePasswordScenario : ScenarioBase<AccountResource>
       return new ChangePasswordScenario(navigator, account!, registerAccountScenario.Password, TestData.Passwords.CreateValidPasswordString());
    }
 
-   ChangePasswordScenario(IRemoteTypermediaNavigator navigator, AccountResource account, string oldPassword, string newPassword)
+   ChangePasswordScenario(IRemotableTypermediaNavigator navigator, AccountResource account, string oldPassword, string newPassword)
    {
       Guard.IsNotNull(account);
       _navigator = navigator;

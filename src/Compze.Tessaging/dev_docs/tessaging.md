@@ -169,7 +169,7 @@ The whole set — including the remote-facing interfaces an endpoint adds — by
 | Send an exactly-once tommand as its own unit of work | `IIndependentTommandSender` | Exactly-once tier |
 | Execute strictly-local tueries/tommands in my session | `ILocalTypermediaNavigatorSession` | — |
 | Execute strictly-local tueries/tommands independently | `IIndependentLocalTypermediaNavigator` | — |
-| Navigate another endpoint's typermedia | `IRemoteTypermediaNavigator` | An endpoint (any tier) |
+| Navigate another endpoint's typermedia | `IRemotableTypermediaNavigator` | An endpoint (any tier) |
 | Navigate typermedia from outside any endpoint | `TypermediaClient` | An explicitly known address |
 
 ### Tevent observation
@@ -324,7 +324,7 @@ elsewhere crosses the boundary through the tier's machinery. Typermedia behaves 
 on both tiers — request/response neither queues nor persists. A send whose guarantee the composition cannot
 honor fails loud, never silently downgrades.
 
-An endpoint also extends the set with the remote-facing interfaces: `IRemoteTypermediaNavigator` for
+An endpoint also extends the set with the remote-facing interfaces: `IRemotableTypermediaNavigator` for
 navigating other endpoints' typermedia, and (on the exactly-once tier) the tommand senders.
 
 The third composed shape is the **pure client** — `TypermediaClient`: a navigator and a transport client
@@ -366,6 +366,12 @@ Administration surfaces:
   deliberately unimplemented: [the peer-administration roadmap](WIP/peer-administration.md).
 - **Readiness** (`IEndpoint.AwaitReadinessAsync`): awaitable "handlers for these types are available" —
   safe to start taking traffic.
+- **The administration bus** (`ITessagingAdministration`): every endpoint's own administration. Today, in the
+  endpoint's own process: its tessages marked failed, listed and retried through a typermedia API of its own
+  (`IAdministrationNavigator`), and administration tevents (`ITessageTryFailed`, `ITessageMarkedFailed`) told to the
+  observers it declares with `ObserveAdministrationTevents`. Increment 1 of
+  [the administration bus's design](WIP/tessaging-administration-bus.md), which grows it into a bus of its own, beside
+  the application's, sharing nothing with it.
 
 Readiness's sibling on the way down — quiescence, an awaitable "no volatile work is in flight across the
 suite" — is sketched in

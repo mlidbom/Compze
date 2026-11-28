@@ -1,4 +1,7 @@
 using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tessaging.Administration;
+using Compze.Tessaging.Administration._private;
+using Compze.Tessaging.Administration._private.Tevents;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -63,6 +66,7 @@ public abstract class EndpointBuilder
    readonly List<IEndpointAddressAnnouncer> _addressAnnouncers = [];
    readonly List<EndpointId> _requiredPeers = [];
    readonly List<EndpointId> _peersNotQueuedFor = [];
+   readonly List<AdministrationTeventObserver> _administrationTeventObservers = [];
    HandlerAvailabilityPatience _handlerAvailabilityPatience = _private.HandlerAvailability.HandlerAvailabilityPatience.Default;
    bool _handlerAvailabilityPatienceDeclared;
    Action<IComponentRegistrar>? _registerTransportProtocol;
@@ -119,6 +123,21 @@ public abstract class EndpointBuilder
    {
       AssertStillComposing();
       _engine.ObserveTevents(registerObservations);
+      return this;
+   }
+
+   ///<summary>Declares observers of the administration tevents the endpoint publishes about itself, such as a failed try of a<br/>
+   /// tessage's handling: see <see cref="IAdministrationTeventObservationRegistrar"/>. Unlike <see cref="ObserveTevents"/>, whose<br/>
+   /// observers watch committed facts only, an administration tevent may tell of a unit of work that rolled back.</summary>
+   public EndpointBuilder ObserveAdministrationTevents(Action<IAdministrationTeventObservationRegistrar> observe)
+   {
+      //review-naming:administration: ObserveAdministrationTevents, as src/Compze.Tessaging/dev_docs/WIP/tessaging-administration-bus.md names it.
+      AssertStillComposing();
+      observe(new AdministrationTeventObservationRegistrar(observer =>
+      {
+         AssertStillComposing();
+         _administrationTeventObservers.Add(observer);
+      }));
       return this;
    }
 
@@ -274,7 +293,8 @@ public abstract class EndpointBuilder
 
    ///<summary>The registrations both endpoint tiers share: the engine and its application-facing interfaces, identity, discovery serving, the<br/>
    /// transport-speaking substrate (router, peer memory and administration, the best-effort delivery leg, request handling),<br/>
-   /// and Typermedia's serving and navigating sides — both tiers serve all four tessage kinds, unconditionally.</summary>
+   /// Typermedia's serving and navigating sides — both tiers serve all four tessage kinds, unconditionally — and the endpoint's<br/>
+   /// administration.</summary>
    void RegisterTheSharedEndpointCore()
    {
       Registrar.Register(Singleton.For<EndpointId>().Instance(Configuration.Id),
@@ -311,7 +331,10 @@ public abstract class EndpointBuilder
       Registrar.TypermediaTransportServer()
                .TypermediaTransport()
                .TypermediaRouting()
-               .RemoteTypermediaNavigator();
+               .RemotableTypermediaNavigator();
+
+      //The endpoint's administration, over the inbox administration the tier registered.
+      Registrar.TessagingAdministration([.._administrationTeventObservers]);
    }
 
    private protected TBuiltEndpoint BuildEndpoint<TBuiltEndpoint>(Func<IDependencyInjectionContainer, TBuiltEndpoint> createEndpoint) where TBuiltEndpoint : Endpoint
@@ -337,7 +360,8 @@ public abstract class EndpointBuilder
       return createEndpoint(container);
    }
 
-   ///<summary>The tier's own registrations — the exactly-once endpoint's durable vertical; the best-effort endpoint adds nothing.</summary>
+   ///<summary>The tier's own registrations — the exactly-once endpoint's durable vertical; the best-effort endpoint's administration<br/>
+   /// of the inbox it doesn't have.</summary>
    private protected virtual void RegisterTheTierMachinery() {}
 
    ///<summary>Roster soundness fails at build, not when the first peer queries: computing the advertisement asserts that<br/>

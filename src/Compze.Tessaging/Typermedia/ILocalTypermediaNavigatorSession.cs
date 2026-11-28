@@ -3,12 +3,12 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Typermedia;
 
-///<summary>Navigates the local typermedia API — the API this endpoint itself serves — within the caller's session: the<br/>
+///<summary>Navigates the strictly-local typermedia this endpoint itself serves within the caller's session: the<br/>
 /// navigator lives in the caller's scope, and handlers execute synchronously, resolving their dependencies from that scope.<br/>
 /// A tuery needs only the scope; a tommand executes within the caller's unit of work — its ambient transaction, whose<br/>
 /// presence is asserted, decides the handler's effects' fate. Code outside any scope navigates through<br/>
-/// <see cref="IIndependentLocalTypermediaNavigator"/>, the independent counterpart. The remote sibling,<br/>
-/// <see cref="IRemoteTypermediaNavigator"/>, browses other endpoints' APIs.</summary>
+/// <see cref="IIndependentLocalTypermediaNavigator"/>, the independent counterpart. The remotable sibling,<br/>
+/// <see cref="IRemotableTypermediaNavigator"/>, browses remotable APIs, other endpoints' and this endpoint's own.</summary>
 public interface ILocalTypermediaNavigatorSession
 {
    ///<summary>Synchronously executes the local handler for <paramref name="tuery"/> in the caller's scope. A tuery demands no<br/>

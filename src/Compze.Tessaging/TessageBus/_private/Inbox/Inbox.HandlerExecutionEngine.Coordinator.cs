@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using Compze.Contracts;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
+using Compze.Tessaging.Administration._private.Tevents;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Engine.HandlerRegistration;
@@ -22,7 +23,7 @@ partial class Inbox
    {
       //refactor: Consider moving all tessage type specific responsibilities into the tessage class or other class. Probably create more subtypes so that no type checking is required. See also inbox.
       // ReSharper disable once ArrangeTypeMemberModifiers ReSharper is confused: a nested class is private without it, and the engine hands out an AdmissionOfATessageSentToItself.
-      internal partial class Coordinator(ITessagesInFlightTracker globalStateTracker, ITaskRunner taskRunner, ITessageStorage tessageStorage, IScopeFactory scopeFactory, TessageHandlerExecutor executor, TessageHandlerRoster roster, RetryPolicy retryPolicy, EndpointId endpointId) : IDisposable
+      internal partial class Coordinator(ITessagesInFlightTracker globalStateTracker, ITaskRunner taskRunner, ITessageStorage tessageStorage, IScopeFactory scopeFactory, TessageHandlerExecutor executor, TessageHandlerRoster roster, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, EndpointId endpointId) : IDisposable
       {
          readonly ITaskRunner _taskRunner = taskRunner;
          readonly TessageHandlerRoster _roster = roster;
@@ -30,12 +31,13 @@ partial class Inbox
          readonly IScopeFactory _scopeFactory = scopeFactory;
          readonly TessageHandlerExecutor _executor = executor;
          readonly RetryPolicy _retryPolicy = retryPolicy;
+         readonly AdministrationTeventDispatcher _administrationTevents = administrationTevents;
+         readonly EndpointId _endpointId = endpointId;
          readonly IAwaitableThreadShared<NonThreadsafeImplementation> _implementation = IAwaitableThreadShared.New(new NonThreadsafeImplementation(globalStateTracker, endpointId));
 
          ///<summary>Cancelled when handling stops: it ends the wait for the next dispatchable tessage, and every wait of a<br/>
          /// tessage to be tried again.</summary>
          readonly CancellationTokenSource _stopping = new();
-
          ///<summary>Waits for the next tessage that may be dispatched, and dispatches it; throws an<br/>
          /// <see cref="OperationCanceledException"/> once handling has stopped (<see cref="StopAsync"/>).</summary>
          internal HandlerExecutionTask AwaitExecutableHandlerExecutionTask()
@@ -104,10 +106,10 @@ partial class Inbox
                _stopping.Cancel();
             });
 
-         internal void EnqueueTessageTask(TransportTessage.InComing tessage, TimeSpan failingTime) => _implementation.Update(implementation =>
+         internal void EnqueueTessageTask(TransportTessage.InComing tessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar) => _implementation.Update(implementation =>
          {
             this.Log().Debug($"Enqueueing {tessage.TessageTypeEnum} tessage {tessage.TessageId}");
-            implementation.EnqueueTessageTask(NewHandlerExecutionTask(tessage, failingTime, sentByTheEndpointToItself: false));
+            implementation.EnqueueTessageTask(NewHandlerExecutionTask(tessage, sender, failuresSoFar, sentByTheEndpointToItself: false));
          });
 
          ///<summary>Opens the admission of the tessages the endpoint sends itself: once the recovery scan has enqueued what the<br/>
@@ -128,13 +130,60 @@ partial class Inbox
          internal async Task StopAdmittingTessagesSentToItselfAsync(WaitTimeout patience)
          {
             _implementation.Update(implementation => implementation.StopAdmittingTessagesSentToItself());
+            //A retry begun before the admission closed ends here; one begun after is refused.
+            await _implementation.AwaitAsync(implementation => !implementation.AFailedMarkIsChanging).caf();
             if(!await _implementation.TryAwaitAsync(implementation => implementation.AdmissionsOfTessagesSentToItselfInProgress == 0, timeout: patience).caf())
                this.Log().Warning(_implementation.Read(implementation =>
                   $"Stopping: {implementation.AdmissionsOfTessagesSentToItselfInProgress} transaction(s) sending a tessage to the endpoint itself had still not ended {patience} after the endpoint stopped admitting them. Proceeding with the stop: such a tessage that commits now may wait in the inbox until a later start of the endpoint, behind tessages sent after it."));
          }
 
-         HandlerExecutionTask NewHandlerExecutionTask(TransportTessage.InComing tessage, TimeSpan failingTime, bool sentByTheEndpointToItself) =>
-            new(tessage, InboxHandlingOf(tessage), failingTime, sentByTheEndpointToItself, this, _taskRunner, _tessageStorage, _scopeFactory, _executor, _retryPolicy, _stopping.Token);
+         ///<summary>Runs <paramref name="markFailed"/>, which marks a tessage failed and releases it from the line, once no other<br/>
+         /// change of a failed mark is under way (see <see cref="NonThreadsafeImplementation.AFailedMarkIsChanging"/>).</summary>
+         internal async Task<TResult> MarkFailedInTurnAsync<TResult>(Func<Task<TResult>> markFailed)
+         {
+            await _implementation.UpdateWhenAsync(implementation => !implementation.AFailedMarkIsChanging, implementation => implementation.BeginChangingAFailedMark()).caf();
+            try
+            {
+               return await markFailed().caf();
+            }
+            finally
+            {
+               _implementation.Update(implementation => implementation.EndChangingAFailedMark());
+            }
+         }
+
+         ///<summary>Runs <paramref name="retry"/>, which makes the tessage <paramref name="tessageId"/> unhandled again if it is<br/>
+         /// marked failed, and enqueues it, once no other change of a failed mark is under way (see<br/>
+         /// <see cref="NonThreadsafeImplementation.AFailedMarkIsChanging"/>). Doesn't run it while the line holds the tessage,<br/>
+         /// which is then not marked failed: so a retry never waits for a try of the tessage to end. Refused over the span in<br/>
+         /// which the inbox refuses the tessages the endpoint sends itself: before its recovery scan, and once the endpoint's stop<br/>
+         /// has ended (see <see cref="StartAdmittingTessagesSentToItself"/> and <see cref="StopAdmittingTessagesSentToItselfAsync"/>).</summary>
+         internal async Task RetryInTurnAsync(TessageId tessageId, Func<Task> retry)
+         {
+            if(!await _implementation.UpdateWhenAsync(implementation => !implementation.AFailedMarkIsChanging, implementation => implementation.TryBeginRetrying(tessageId)).caf())
+               return;
+
+            try
+            {
+               await retry().caf();
+            }
+            finally
+            {
+               _implementation.Update(implementation => implementation.EndChangingAFailedMark());
+            }
+         }
+
+         ///<summary>Enqueues a retried tessage behind every tessage enqueued before it, as at its arrival. Its failing time is<br/>
+         /// zero, as the retry recorded it, so that its retry policy starts over.</summary>
+         internal void EnqueueRetriedTessageTask(TransportTessage.InComing tessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar) => _implementation.Update(implementation =>
+         {
+            this.Log().Debug($"Enqueueing retried {tessage.TessageTypeEnum} tessage {tessage.TessageId}");
+            State.Assert(failuresSoFar.FailingTime == TimeSpan.Zero, () => $"Retried tessage {tessage.TessageId} was enqueued with the failing time {failuresSoFar.FailingTime}: a retry starts its retry policy over.");
+            implementation.EnqueueRetriedTessageTask(NewHandlerExecutionTask(tessage, sender, failuresSoFar, sentByTheEndpointToItself: false));
+         });
+
+         HandlerExecutionTask NewHandlerExecutionTask(TransportTessage.InComing tessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar, bool sentByTheEndpointToItself) =>
+            new(tessage, sender, failuresSoFar, InboxHandlingOf(tessage), sentByTheEndpointToItself, this, _taskRunner, _tessageStorage, _scopeFactory, _executor, _retryPolicy, _administrationTevents, _stopping.Token);
 
          //Refactor: Switching should not be necessary. See also inbox.
          InboxHandlingChoices InboxHandlingOf(TransportTessage.InComing tessage) =>
@@ -167,6 +216,7 @@ partial class Inbox
             readonly EndpointId _endpointId = endpointId;
 
             readonly List<HandlerExecutionTask> _tessagesWaitingToExecute = [];
+            readonly HashSet<HandlerExecutionTask> _executing = [];
             bool _dispatchingStopped;
             int _waitingToBeTriedAgainCount;
 
@@ -190,7 +240,7 @@ partial class Inbox
             internal bool IsDrained => ExecutingCount == _waitingToBeTriedAgainCount
                                     && (ExecutingCount >= MaxConcurrentlyExecutingHandlers || _tessagesWaitingToExecute.All(IsHeldUpByTheExecutingTessageKeepingItsPlace));
             internal int WaitingCount => _tessagesWaitingToExecute.Count;
-            internal int ExecutingCount { get; private set; }
+            internal int ExecutingCount => _executing.Count;
 
             internal bool TryGetDispatchableTessage([NotNullWhen(true)] out HandlerExecutionTask? dispatchable)
             {
@@ -262,6 +312,40 @@ partial class Inbox
 
             internal void StopAdmittingTessagesSentToItself() => _admissionOfTessagesSentToItself = AdmissionOfTessagesSentToItself.Closed;
 
+            ///<summary>True while a tessage's failed mark changes, together with the line: while a tessage is marked failed and<br/>
+            /// released from the line, or a retried tessage is made unhandled again and enqueued. One such change at a time, so<br/>
+            /// that no retry finds a tessage marked failed while the line still holds it.</summary>
+            internal bool AFailedMarkIsChanging { get; private set; }
+
+            internal void BeginChangingAFailedMark()
+            {
+               State.Assert(!AFailedMarkIsChanging);
+               AFailedMarkIsChanging = true;
+            }
+
+            ///<summary>Begins retrying the tessage <paramref name="tessageId"/>, unless the line holds it: false then.</summary>
+            internal bool TryBeginRetrying(TessageId tessageId)
+            {
+               State.Assert(_admissionOfTessagesSentToItself != AdmissionOfTessagesSentToItself.NotYetOpen,
+                            () => "A tessage marked failed was retried before the endpoint had started. Its inbox takes retries once its recovery scan has enqueued what its previous process left unhandled, which the scan would otherwise enqueue a second time: retry it once the endpoint has started.");
+               State.Assert(_admissionOfTessagesSentToItself != AdmissionOfTessagesSentToItself.Closed,
+                            () => "A tessage marked failed was retried after the endpoint's stop had ended. Its next process may already own its inbox: retry it there.");
+               if(Holds(tessageId)) return false;
+
+               BeginChangingAFailedMark();
+               return true;
+            }
+
+            bool Holds(TessageId tessageId) => _tessagesWaitingToExecute.Any(it => it.TessageId == tessageId) || _executing.Any(it => it.TessageId == tessageId);
+
+            internal void EndChangingAFailedMark() => AFailedMarkIsChanging = false;
+
+            internal void EnqueueRetriedTessageTask(HandlerExecutionTask retried)
+            {
+               _globalStateTracker.Retried(retried.TransportTessage, _endpointId);
+               EnqueueTessageTask(retried);
+            }
+
             ///<summary>The sender of a tessage the endpoint sent itself committed: the tessage, if it took a place in the line, may<br/>
             /// be handled, and is in flight until it is.</summary>
             internal void AdmissionOfATessageSentToItselfCommitted(HandlerExecutionTask? placeInTheLine)
@@ -304,7 +388,7 @@ partial class Inbox
             void Dispatching(HandlerExecutionTask dispatchable)
             {
                this.Log().Debug($"Dispatching {dispatchable.TransportTessage.TessageTypeEnum} tessage {dispatchable.TessageId} (executing: {ExecutingCount + 1}, waiting: {_tessagesWaitingToExecute.Count})");
-               ExecutingCount++;
+               _executing.Add(dispatchable);
                if(dispatchable.KeepsItsPlaceInTheOrder)
                {
                   State.Assert(!_aTessageKeepingItsPlaceExecutes);
@@ -323,7 +407,7 @@ partial class Inbox
 
             void StopExecuting(HandlerExecutionTask executing)
             {
-               ExecutingCount--;
+               State.Assert(_executing.Remove(executing));
                if(executing.KeepsItsPlaceInTheOrder) _aTessageKeepingItsPlaceExecutes = false;
             }
          }

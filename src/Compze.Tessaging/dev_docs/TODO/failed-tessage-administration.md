@@ -1,5 +1,10 @@
 # Failed-tessage administration: todo (agreed in outline, nothing designed or built)
 
+> **Superseded:** this effort is designed, and its first increment built, in
+> [the administration bus's design](../WIP/tessaging-administration-bus.md): listing and retrying the tessages an inbox
+> marked failed, and hearing of failed tries and marks as administration tevents. What follows is kept for its record of
+> what was agreed on the way there.
+
 ## Status
 
 Agreed with Magnus on 2026-11-27, as the effort that follows the exactly-once retry fix (branch `exactly-once-retries`).

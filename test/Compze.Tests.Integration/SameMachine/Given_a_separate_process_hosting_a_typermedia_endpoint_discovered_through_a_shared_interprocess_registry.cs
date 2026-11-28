@@ -27,7 +27,7 @@ namespace Compze.Tests.Integration.SameMachine;
 ///<summary>The same-machine Typermedia story end to end, across REAL process boundaries: a separate OS process hosts a<br/>
 /// typermedia-serving endpoint over named pipes with no database anywhere in either process, both processes discover each other<br/>
 /// through a shared <see cref="InterprocessEndpointRegistry"/>, and the specification's endpoint navigates the other process's<br/>
-/// typermedia through its own <see cref="IRemoteTypermediaNavigator"/> — routed by its typermedia router's live reconciliation<br/>
+/// typermedia through its own <see cref="IRemotableTypermediaNavigator"/> — routed by its typermedia router's live reconciliation<br/>
 /// against the registry, never by a configured address.</summary>
 public class Given_a_separate_process_hosting_a_typermedia_endpoint_discovered_through_a_shared_interprocess_registry : UniversalTestBase
 {
@@ -127,7 +127,7 @@ public class Given_a_separate_process_hosting_a_typermedia_endpoint_discovered_t
       try
       {
          answer = _specificationEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(
-            scope => scope.Resolve<IRemoteTypermediaNavigator>().Get(new TueryAskedByTheSpecificationProcess()));
+            scope => scope.Resolve<IRemotableTypermediaNavigator>().Get(new TueryAskedByTheSpecificationProcess()));
       }
       catch(NoHandlerForTypermediaTypeException notDiscoveredWithinPatience)
       {

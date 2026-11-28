@@ -4,9 +4,9 @@ using Compze.Tessaging.Typermedia;
 
 namespace AccountManagement.UserStories.Scenarios;
 
-public class AccountScenarioApi(IRemoteTypermediaNavigator navigator)
+public class AccountScenarioApi(IRemotableTypermediaNavigator navigator)
 {
-   readonly IRemoteTypermediaNavigator _navigator = navigator;
+   readonly IRemotableTypermediaNavigator _navigator = navigator;
 
    public RegisterAccountScenario Register => new(_navigator);
 

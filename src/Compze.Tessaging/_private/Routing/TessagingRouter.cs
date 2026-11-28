@@ -128,8 +128,9 @@ class TessagingRouter : ITessagingRouter, IDisposable
 
    ///<summary>One reconciliation pass: connections converge on the registry's current membership — minus our own announced<br/>
    /// address, which the registry lists like any other. Routes lead only to <em>other</em> endpoints: nothing self-addressed ever<br/>
-   /// crosses the wire, because the roster serves in-roster tommands inline and the endpoint's own tevent subscriptions by<br/>
-   /// in-boundary participation (the consistency law), so the router maintains no connection to self.</summary>
+   /// crosses the wire, because the roster serves in-roster tommands inline, the endpoint's own tevent subscriptions by<br/>
+   /// in-boundary participation (the consistency law), and the typermedia it serves itself through the typermedia loopback, so<br/>
+   /// the router maintains no connection to self.</summary>
    async Task ReconcileConnectionsAsync()
    {
       var desiredAddresses = (_endpointRegistry?.ServerEndpointAddresses ?? []).ToHashSet();

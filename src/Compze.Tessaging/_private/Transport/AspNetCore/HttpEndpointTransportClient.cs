@@ -45,7 +45,7 @@ class HttpEndpointTransportClient : IEndpointTransportClient
                                                    {request.Body}
 
                                                    Exception Type: {problemDetails.Type}
-                                                   Exception Tessage: {problemDetails.Detail}
+                                                   Exception: {problemDetails.Detail}
                                                    """);
    }
 
