@@ -8,14 +8,34 @@ function C-Test {
     Runs the full Compze test suite, or with -Filter the tests that match, on the combinations of pluggable components in
     src/TestUsingPluggableComponentCombinations, or with -Combinations on those. By default, builds the solution before running tests.
     Tests run in parallel according to assembly-level attributes by default.
-    
+
+    Skips each test assembly that is unchanged since it passed in this checkout, and lists those it skipped. A test assembly
+    is unchanged when its inputs, what it loads when it runs, hash the same as in a run in which it passed: every file in
+    its output folder but the PDBs and XML documentation files, among them the copy of TestUsingPluggableComponentCombinations,
+    and the environment variables whose names start with COMPOSABLE_, and the .NET runtimes installed. An assembly is hashed
+    without what its PDB puts in it, so a changed comment changes no input. A skipped test assembly counts as passed: a run
+    of it would run the same code on the same inputs. With -Verbose, it says why each recorded test assembly that runs, runs.
+
+    A test project whose tests read outside its output folder says so in its project file. When they read other projects'
+    output folders, such as a program they start, it names those projects in CompzeTestsReadTheOutputFolderOf, and their
+    output folders' files are among its inputs. When they read anything else, such as the repository's source files, it sets
+    CompzeTestsReadOutsideTheOutputFolder to true, and always runs.
+
+    It records a test assembly as passed when its test run completed with no test failing and its test process alive to the
+    end, in every iteration, and not under -Filter. It forgets one whose run failed, under -Filter too. The record is in the
+    checkout's obj folder; Internals/TestAssembliesThatPassed.cs keeps it, and says exactly what it hashes. -All, and -Filter,
+    skip nothing.
+
     Sets $LASTEXITCODE to 0 on success and 1 on failure, and reports a failure as an error of its own, so that
     `pwsh -Command "...; C-Test"` exits 1 too. A test run fails when dotnet test does, which includes a test process
     that died without reporting a failed test.
     
+    .PARAMETER All
+    Runs every test assembly, also those unchanged since they passed, which it skips by default
+
     .PARAMETER NoBuild
     Skip building the solution before running tests (assumes already built)
-    
+
     .PARAMETER Clean
     Performs a deep clean and build before running tests
     
@@ -26,7 +46,25 @@ function C-Test {
     
     .PARAMETER SingleThreadedTesting
     Run tests single-threaded (forces sequential test execution, useful for debugging)
-    
+
+    .PARAMETER MaxParallelAssemblies
+    Runs at most this many test assemblies at once (MSBuild's -m), where by default it runs one for each logical processor.
+
+    .PARAMETER MaxParallelThreads
+    Runs at most this many test collections at once within each test assembly (xUnit's MaxParallelThreads), where by
+    default xUnit runs one for each logical processor. 0 leaves it to xUnit.
+
+    By default 8 when the run includes a MySql combination, and xUnit's otherwise. MySQL's DDL is bound by its syncs to
+    disk, and its throughput stops rising at about 8 statements at once: with a test class per logical processor, the
+    DbPool's resets of its databases take seconds, tests run past their reservations, and two runs at once exhaust the
+    server's connections. At 8, the MySql suite runs fastest and passes on threadripper's server. The limit is per
+    assembly, so it holds for every combination in such a run. Measured in
+    src/Compze.DbPool.MySql/dev_docs/why-resets-take-seconds-on-mysql.md (Magnus, 2026-11-27).
+
+    .PARAMETER KeepResultsIn
+    Keeps each test run's TRX files, the test results with each failure's message and stack trace, in a folder of its own
+    under this folder, where by default they are deleted once counted.
+
     .PARAMETER Iterations
     Run the test suite multiple times and display a summary of results across all iterations
 
@@ -40,6 +78,9 @@ function C-Test {
     the run fails or is interrupted. The file itself is never changed, and it works with -NoBuild too. A run killed before
     it restores the copies leaves a record of them, and the next C-Test or C-Build restores them from it.
 
+    They are also put on the command line of the dotnet test it starts, as the MSBuild property CompzeCombinations, which
+    nothing reads: a list of the machine's processes then shows which combinations a run uses, whatever shell started it.
+
     .PARAMETER Filter
     Runs only the tests that match this filter, passed to dotnet test --filter, such as "FullyQualifiedName~CQRS.TaggregateStores".
     A filter that matches no test fails the run.
@@ -49,19 +90,23 @@ function C-Test {
     
     .EXAMPLE
     C-Test
+    Builds, then runs the tests of every test assembly that isn't unchanged since it passed (parallel)
+
+    .EXAMPLE
+    C-Test -All
     Builds then runs all tests (parallel)
-    
+
     .EXAMPLE
     C-Test -NoBuild
-    Runs all tests without building (parallel)
+    Runs the tests without building (parallel)
     
     .EXAMPLE
     C-Test -Clean
-    Cleans, builds, then runs all tests (parallel)
+    Cleans, builds, then runs the tests (parallel)
     
     .EXAMPLE
     C-Test -FullGitReset
-    Performs full git clean, builds, then runs all tests (parallel)
+    Performs full git clean, builds, then runs the tests (parallel)
     
     .EXAMPLE
     C-Test -FullGitReset -WhatIf
@@ -69,11 +114,11 @@ function C-Test {
     
     .EXAMPLE
     C-Test -SingleThreadedTesting
-    Builds then runs all tests single-threaded (for debugging)
+    Builds then runs the tests single-threaded (for debugging)
     
     .EXAMPLE
     C-Test -NoBuild -SingleThreadedTesting
-    Runs all tests single-threaded without building (for debugging)
+    Runs the tests single-threaded without building (for debugging)
     
     .EXAMPLE
     C-Test -Iterations 10
@@ -85,16 +130,20 @@ function C-Test {
 
     .EXAMPLE
     C-Test -NoBuild -Combinations 'MsSql:Microsoft:Newtonsoft:AspNetCore', 'MySql:Microsoft:Newtonsoft:AspNetCore'
-    Runs all tests, without building, on SQL Server and on MySQL
+    Runs the tests, without building, on SQL Server and on MySQL
     #>
     [CmdletBinding()]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '')]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidGlobalVars', '')]
     param(
+        [switch]$All,
         [switch]$NoBuild,
         [switch]$Clean,
         [switch]$FullGitReset,
         [switch]$SingleThreadedTesting,
+        [int]$MaxParallelAssemblies,
+        [int]$MaxParallelThreads,
+        [string]$KeepResultsIn,
         [int]$Iterations = 1,
         [string[]]$Combinations,
         [string]$Filter
@@ -125,6 +174,22 @@ function C-Test {
             Set-CombinationsFileCopies -Combinations $Combinations
         }
 
+        $runsMySql = @(if ($Combinations) { $Combinations } else { Get-ActiveCombinations }) | Where-Object { $_ -match '^\s*(MySql|\*):' }
+        if (-not $PSBoundParameters.ContainsKey('MaxParallelThreads') -and $runsMySql) {
+            $MaxParallelThreads = 8
+        }
+
+        # After the combinations are written into the copies, which are among the inputs. Decided once, for every iteration.
+        $testAssembliesToSkip = @()
+        if (-not $All -and -not $Filter) {
+            $comparisons = Compare-TestAssembliesWithTheirLastPass
+            $testAssembliesToSkip = @($comparisons | Where-Object Unchanged | Sort-Object Name)
+            $comparisons | Where-Object { -not $_.Unchanged } | ForEach-Object { Write-Verbose "$($_.Name) runs: $($_.WhyItRuns)" }
+            if ($testAssembliesToSkip) {
+                Write-Host "Skipped $($testAssembliesToSkip.Count) test assemblies, unchanged since they passed (-All runs them): $($testAssembliesToSkip.Name -join ', ')" -ForegroundColor DarkGray
+            }
+        }
+
         # Run tests for each iteration
         for ($i = 1; $i -le $Iterations; $i++) {
             if ($Iterations -gt 1) {
@@ -132,7 +197,7 @@ function C-Test {
             }
             
             # Run tests
-            $testRunResult = C-Run-TestRun -SolutionPath $script:CompzeSolutionPath -SingleThreaded:$SingleThreadedTesting -Filter $Filter
+            $testRunResult = C-Run-TestRun -SolutionPath $script:CompzeSolutionPath -SingleThreaded:$SingleThreadedTesting -MaxParallelAssemblies $MaxParallelAssemblies -MaxParallelThreads $MaxParallelThreads -KeepResultsIn $KeepResultsIn -Filter $Filter -TestAssembliesToSkip $testAssembliesToSkip.Name -ChosenCombinations $Combinations
             
             # Collect failed tests from this iteration
             if ($testRunResult.FailedTests -and $testRunResult.FailedTests.Count -gt 0) {
@@ -153,7 +218,13 @@ function C-Test {
             
             $iterationResults += $result
         }
-        
+
+        # Before the copies of the combinations are restored, since they are among the inputs recorded.
+        $runsByTestAssembly = @($iterationResults | ForEach-Object { $_.TestAssemblyRuns }) | Group-Object Path
+        $failedTestAssemblies = @($runsByTestAssembly | Where-Object { $_.Group | Where-Object { -not $_.Passed } } | ForEach-Object Name)
+        $passedTestAssemblies = if ($Filter) { @() } else { @($runsByTestAssembly | Where-Object { @($_.Group | Where-Object Passed).Count -eq $Iterations } | ForEach-Object Name) }
+        Update-TestAssembliesThatPassedRecord -Passed $passedTestAssemblies -Failed $failedTestAssemblies
+
         # Display summary if multiple iterations
         if ($Iterations -gt 1) {
             Write-Host "`n=== Test Iteration Summary ===" -ForegroundColor Cyan
@@ -198,7 +269,7 @@ function C-Test {
         if ($Filter -and ($iterationResults | Measure-Object -Property Executed -Sum).Sum -eq 0) {
             Write-CommandFailure -Command $PSCmdlet -Message "The filter $Filter matched no test."
         } elseif ($failedRuns.Count -gt 0) {
-            Write-CommandFailure -Command $PSCmdlet -Message "$($failedRuns.Count) of $Iterations test run(s) failed, with $totalFailedTests failed test(s)$(Get-AbortedTestRunsDescription -TestRunResults $iterationResults)."
+            Write-CommandFailure -Command $PSCmdlet -Message "$($failedRuns.Count) of $Iterations test run(s) failed, with $totalFailedTests failed test(s)$(Get-FailuresWithNoFailedTestDescription -TestRunResults $iterationResults)."
         } else {
             $global:LASTEXITCODE = 0
         }

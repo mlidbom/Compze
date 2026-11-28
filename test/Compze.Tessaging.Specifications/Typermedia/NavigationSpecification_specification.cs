@@ -11,7 +11,6 @@ using Compze.Tessaging.Typermedia;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 
-// ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 namespace Compze.Tessaging.Specifications.Typermedia;
@@ -23,7 +22,7 @@ public class NavigationSpecification_specification : UniversalTestBase
    readonly TestingEndpointHost _host;
    readonly BestEffortEndpoint _navigatingEndpoint;
    readonly ConcurrentQueue<int> _numbersRemembered = new();
-   IRemoteTypermediaNavigator _navigator = null!;
+   IRemotableTypermediaNavigator _navigator = null!;
 
    public NavigationSpecification_specification()
    {
@@ -39,7 +38,7 @@ public class NavigationSpecification_specification : UniversalTestBase
       public static string Name => "NavigationSpecificationNavigating";
       public static EndpointId Id => new(Guid.Parse("5D2A9F63-84C1-4E70-B3A8-16F027C4E9B5"));
 
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTypermediaHostingSpecificationTypeMappings();
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
    }
 
    ///<summary>Answers the tueries the chains navigate and remembers the tommands posted to it — the far side of every
@@ -52,7 +51,7 @@ public class NavigationSpecification_specification : UniversalTestBase
       readonly NavigationSpecification_specification _specification;
       internal AnsweringEndpointDeclaration(NavigationSpecification_specification specification) => _specification = specification;
 
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTypermediaHostingSpecificationTypeMappings();
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
          .ForTuery((TheAnswerTuery _) => new NumberResource { Value = 42 })
@@ -63,14 +62,15 @@ public class NavigationSpecification_specification : UniversalTestBase
           {
              _specification._numbersRemembered.Enqueue(tommand.Number);
              return new NumberResource { Value = tommand.Number };
-          });
+          })
+         .ForTommand((RememberNumberWithoutAnsweringTommand tommand) => _specification._numbersRemembered.Enqueue(tommand.Number));
    }
 
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync().caf();
       await _host.AwaitEndpointsHaveMetEachOtherAsync().caf();
-      _navigator = _navigatingEndpoint.ServiceLocator.Resolve<IRemoteTypermediaNavigator>();
+      _navigator = _navigatingEndpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
    }
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync().caf();
@@ -99,5 +99,17 @@ public class NavigationSpecification_specification : UniversalTestBase
                              .NavigateOn(_navigator);
 
       _numbersRemembered.Single().Must().Be(42);
+   }
+
+   public class navigated_asynchronously_from_a_tommand_to_a_post_that_returns_nothing : NavigationSpecification_specification
+   {
+      protected override async Task InitializeAsyncInternal()
+      {
+         await base.InitializeAsyncInternal();
+         await _navigator.NavigateAsync(NavigationSpecification.Post(RememberNumberTommand.Create(7))
+                                                               .Post(remembered => RememberNumberWithoutAnsweringTommand.Create(remembered.Value + 1)));
+      }
+
+      [PCT] public void posts_the_tommand_it_starts_at_then_the_one_built_from_its_result() => _numbersRemembered.Must().SequenceEqual([7, 8]);
    }
 }

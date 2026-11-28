@@ -4,6 +4,39 @@ All notable changes to Compze.Sql.Common will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.9.3-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Internals.SystemCE 0.16.0-internal (was 0.15.0-internal). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.9.2-alpha
+
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.Logging 0.8.0-alpha (was 0.7.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Internals.SystemCE 0.15.0-internal (was 0.14.0-internal). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.9.1-alpha
+
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.11.0-alpha (was 0.10.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Internals.SystemCE 0.14.0-internal (was 0.13.0-internal or newer). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.9.0-alpha
+
+- **For Compze's SQL packages: pools of their own on a database,** beside the pool its units of work hold their transactions' connections from, for operations that commit on their own and may run inside a unit of work, such as the type-id interner's. It records the connection string of each, for what clears a database's pools, such as the DbPool. Nothing public changes.
+
+## 0.8.0-alpha
+
+- **Internal: a use of a transaction's connection from inside another use of it fails at once, with an exception that says so,** where it ran on the connection together with the use it was inside, a collision no provider supports. No Compze code does it: a probe found none in the full suite on all five persistence layers. And a transaction that completes during a use of its connection, as one that holds a durable resource already does as it refuses Compze's SQLite connection, has the connection disposed as that use ends, not under it.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.13.0-internal (was 0.12.1-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.7.0-alpha
+
+- **For Compze's SQL packages: commands created, executed and read asynchronously throughout,** where a command was created synchronously on the asynchronous path. A connection whose command creation waits, as SQLite's does for its write gate, waits holding no thread.
+- **A transaction's connection goes back to the database provider's pool only once the provider is done with the completed transaction on it.** The pool disposed the connection in a completion handler it subscribed before the connection opened, so the handler ran before the provider's own, which the provider subscribes as the connection takes part in the transaction. The connection was back in the provider's pool while the provider still handled the completed transaction on it. The connection now subscribes its disposal once it has opened. See Compze.Sql.MicrosoftSql's changelog for what a consumer saw.
+
+## 0.6.1-alpha
+
+- **Internal: a database's process locks,** each held by one process at a time on whichever machine, which Compze.Tessaging's exactly-once endpoints and Compze.Teventive.MemoryImageStateStore's tables take: see Compze.Sql.MicrosoftSql and its siblings for what a consumer sees in the database.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.12.0-internal (was 0.10.0-internal), Compze.Threading 0.14.0-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.6.0-alpha
 
 - **Internal: what the memory image state store kept in database tables needs from Compze's SQL layers,** for the packages Compze.Teventive.MemoryImageStateStore.Sqlite, .MicrosoftSql, .PostgreSql and .MySql.

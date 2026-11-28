@@ -13,11 +13,15 @@ To edit your profile, run: `notepad $PROFILE`
 ## Available Commands
 
 ### C-Test
-Runs the full test suite. Builds by default before running tests.
+Runs the test suite, skipping each test assembly that is unchanged since it passed in this checkout. Builds by default
+before running tests.
 
 ```powershell
 # Build + run tests (default)
 C-Test
+
+# Build + run every test assembly, unchanged or not
+C-Test -All
 
 # Skip building, just run tests
 C-Test -NoBuild

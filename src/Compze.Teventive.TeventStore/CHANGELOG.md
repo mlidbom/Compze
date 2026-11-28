@@ -4,6 +4,29 @@ All notable changes to Compze.Teventive.TeventStore will be documented in this f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.9.2-alpha
+
+- **Breaking: `TeventStore.DeleteTaggregate` is gone,** with `ITeventStore.DeleteTaggregate`: see Compze.Teventive.TeventStore.Abstractions' changelog. To delete a taggregate, have it publish an `ITaggregateDeletedTevent`.
+- **Adding a taggregate the tevent store can't add says why, in the taggregate stores' words:** a taggregate whose tevents an earlier add took, or that was got from a store, throws an `InvalidOperationException` saying so, where it said to "load it from a session". One that has published no tevent, or that the unit of work holds already, throws an `InvalidOperationException` too, as in the memory image state store, where the first threw an `Exception` and the second a dictionary's `ArgumentException`.
+- **Internal: built against Compze.Internals.SystemCE 0.16.0-internal, whose `caf()` resumes on the thread pool,** which this version requires. The version before fails at runtime against that SystemCE, whose `caf()` returns an awaitable of Compze's own.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.Logging 0.8.1-alpha (was 0.7.0-alpha), Compze.Internals.SystemCE 0.16.0-internal (was 0.14.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.9.2-alpha (was 0.9.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.9.1-alpha
+
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.11.0-alpha (was 0.10.0-alpha), Compze.Internals.SystemCE 0.14.0-internal (was 0.13.0-internal), Compze.Tessaging 0.15.0-alpha (was 0.14.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.9.1-alpha (was 0.9.0-alpha or newer), Compze.Teventive.TeventStore.Abstractions 0.8.0-alpha (was 0.8.0-alpha or newer). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.9.0-alpha
+
+- **`TeventStore.PersistMigrations` persists each taggregate's migrations in a transaction at `ReadCommitted`, as a unit of work runs,** rather than at `TransactionScope`'s default, `Serializable`, which it had used by omission since units of work moved to `ReadCommitted`. Compze.Teventive.TeventStore.PostgreSql now reads a taggregate's history for update in the transaction, and refuses a higher isolation level, at which the read would miss tevents committed while it waited for the taggregate's lock.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.13.0-internal (was 0.12.1-internal), Compze.Tessaging 0.14.0-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.8.0-alpha
+
+- **Its part of `ITaggregateStoreUpdater.GetForUpdateAsync` and `TryGetForUpdateAsync`, of Compze.Teventive: it waits for the taggregate's lock in its database, and reads the taggregate's history, holding no thread.** With SQLite, the lock is the database's write gate, which a transaction now takes asynchronously as its first command is created asynchronously.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.12.1-internal (was 0.9.0-internal), Compze.Tessaging 0.13.0-alpha (was 0.10.0-alpha), Compze.Teventive 0.9.0-alpha (was 0.7.0-alpha), Compze.Teventive.TeventStore.Abstractions 0.8.0-alpha (was 0.7.0-alpha), Compze.Threading 0.14.0-alpha (was 0.12.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.7.0-alpha
 
 - **Changed without a signature changing, so no compiler error points at it:**

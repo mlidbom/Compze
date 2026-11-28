@@ -1,5 +1,7 @@
 using System.Transactions;
 using Compze.Abstractions;
+using Compze.Contracts;
+using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Sql.Common._internal;
 using Compze.Tessaging;
 using Compze.Teventive.TeventStore.Abstractions._internal.SqlLayer.Abstractions;
@@ -63,45 +65,75 @@ partial class PgSqlTeventStoreSqlLayer(PgSqlTeventStoreConnectionManager connect
    TeventDataRow ToDataRow((int TeventTypeId, string Json, TessageId TeventId, int Version, TaggregateId TaggregateId, DateTime UtcTimeStamp, TaggregateTeventStorageInformation Storage) raw) =>
       new(_typeIdInterner.GetTypeId(raw.TeventTypeId), raw.Json, raw.TeventId, raw.Version, raw.TaggregateId, raw.UtcTimeStamp, raw.Storage);
 
+   ///<summary>Reads the history of <paramref name="taggregateId"/>, after taking its lock when <paramref name="takeWriteLock"/>: in the<br/>
+   /// transaction, on its connection.</summary>
    public IReadOnlyList<TeventDataRow> GetTaggregateHistory(TaggregateId taggregateId, bool takeWriteLock, int startAfterInsertedVersion = 0)
    {
-      IReadOnlyList<TeventDataRow> GetHistory()
-      {
-         var raw = _connectionManager.UseCommand(suppressTransactionWarning: true,
-                                       command => command.SetCommandText($"""
+      if(takeWriteLock) TakeTheTaggregatesLock(taggregateId);
 
-
-                                                                          {CreateSelectClause()}
-                                                                          WHERE {Tevent.TaggregateId} = @{Tevent.TaggregateId}
-                                                                              AND {Tevent.InsertedVersion} >= @CachedVersion
-                                                                              AND {Tevent.EffectiveVersion} > 0
-                                                                          ORDER BY {Tevent.ReadOrder} ASC;
-
-                                                                          """)
-                                                         .AddParameter(Tevent.TaggregateId, taggregateId.Value)
-                                                         .AddParameter("CachedVersion", startAfterInsertedVersion)
-                                                         .PrepareStatement()
-                                                         .ExecuteReaderAndSelect(ReadRawDataRow)
-                                                         .SkipWhile(it => it.Storage.InsertedVersion <= startAfterInsertedVersion)
-                                                         .ToList());
-         return raw.Select(ToDataRow).ToList();
-      }
-
-      if(takeWriteLock)
-      {
-         _connectionManager.UseCommand(command => command.SetCommandText($"SELECT pg_advisory_xact_lock(hashtext(cast(@{Tevent.TaggregateId} as text)));")
-                                                         .AddParameter(Tevent.TaggregateId, taggregateId.Value)
-                                                         .PrepareStatement()
-                                                         .ExecuteNonQuery());
-
-         //Advisory lock serializes access. Since tevents are append-only, the lock is sufficient. Suppressing the current transaction keeps PostgreSql from incorrectly detecting a collision and failing our transactions.
-         using var ignore = new TransactionScope(TransactionScopeOption.Suppress);
-         return GetHistory();
-      } else
-      {
-         return GetHistory();
-      }
+      var raw = _connectionManager.UseCommand(suppressTransactionWarning: !takeWriteLock,
+                                              command => TheHistoryCommand(command, taggregateId, startAfterInsertedVersion).PrepareStatement().ExecuteReaderAndSelect(ReadRawDataRow));
+      return TheRowsAfter(startAfterInsertedVersion, raw);
    }
+
+   ///<summary>As <see cref="GetTaggregateHistory"/> taking the lock, waiting for the lock holding no thread.</summary>
+   public async Task<IReadOnlyList<TeventDataRow>> GetTaggregateHistoryForUpdateAsync(TaggregateId taggregateId, int startAfterInsertedVersion)
+   {
+      await TakeTheTaggregatesLockAsync(taggregateId).caf();
+
+      var raw = await _connectionManager.UseCommandAsync(suppressTransactionWarning: false,
+                                                         command => TheHistoryCommand(command, taggregateId, startAfterInsertedVersion).ExecutePreparedReaderAndSelectAsync(ReadRawDataRow)).caf();
+      return TheRowsAfter(startAfterInsertedVersion, raw);
+   }
+
+   ///<summary>Takes the taggregate's lock for the transaction: an advisory lock on its id, which PostgreSQL holds until the transaction<br/>
+   /// commits or rolls back, and which a transaction that asks for it meanwhile waits for.</summary>
+   ///<remarks>The read of the history after it, in the same transaction, sees every tevent committed before the read began, those of the<br/>
+   /// lock's previous holder included: at <see cref="IsolationLevel.ReadCommitted"/>, the isolation level of a unit of work's transaction,<br/>
+   /// each statement reads what was committed when it began. See <see cref="AssertTheTransactionIsAtReadCommitted"/> for higher levels.</remarks>
+   void TakeTheTaggregatesLock(TaggregateId taggregateId)
+   {
+      AssertTheTransactionIsAtReadCommitted();
+      _connectionManager.UseCommand(command => TheTaggregatesLockCommand(command, taggregateId).PrepareStatement().ExecuteNonQuery());
+   }
+
+   ///<summary>As <see cref="TakeTheTaggregatesLock"/>, waiting for the lock holding no thread.</summary>
+   async Task TakeTheTaggregatesLockAsync(TaggregateId taggregateId)
+   {
+      AssertTheTransactionIsAtReadCommitted();
+      await _connectionManager.UseCommandAsync(suppressTransactionWarning: false, command => TheTaggregatesLockCommand(command, taggregateId).ExecutePreparedNonQueryAsync()).caf();
+   }
+
+   ///<summary>Asserts that the ambient transaction, if there is one, is at <see cref="IsolationLevel.ReadCommitted"/>, as a unit of work's is.</summary>
+   ///<remarks>At a higher isolation level, a transaction reads the database as it was when its first statement began, which may be before<br/>
+   /// the lock's previous holder committed. Its read after the lock would then miss the tevents that holder added. Until 2026-03-16, units<br/>
+   /// of work ran at <see cref="IsolationLevel.Serializable"/>, and their reads for update failed with serialization failures; this store<br/>
+   /// read the history outside the transaction, on a second connection, for that reason.</remarks>
+   static void AssertTheTransactionIsAtReadCommitted() =>
+      Contract.State.Assert(Transaction.Current is not {} transaction || transaction.IsolationLevel == IsolationLevel.ReadCommitted,
+                            () => $"The PostgreSQL tevent store gets a taggregate for update only in a transaction at {IsolationLevel.ReadCommitted}, as a unit of work's is, and this one is at {Transaction.Current!.IsolationLevel}. "
+                                + "At a higher isolation level, a transaction reads the database as it was when its first statement began, which may be before the unit of work that held the taggregate's lock committed: its read would miss the tevents that unit of work added.");
+
+   static NpgsqlCommand TheTaggregatesLockCommand(NpgsqlCommand command, TaggregateId taggregateId) =>
+      command.SetCommandText($"SELECT pg_advisory_xact_lock(hashtext(cast(@{Tevent.TaggregateId} as text)));")
+             .AddParameter(Tevent.TaggregateId, taggregateId.Value);
+
+   static NpgsqlCommand TheHistoryCommand(NpgsqlCommand command, TaggregateId taggregateId, int startAfterInsertedVersion) =>
+      command.SetCommandText($"""
+
+
+                             {CreateSelectClause()}
+                             WHERE {Tevent.TaggregateId} = @{Tevent.TaggregateId}
+                                 AND {Tevent.InsertedVersion} >= @CachedVersion
+                                 AND {Tevent.EffectiveVersion} > 0
+                             ORDER BY {Tevent.ReadOrder} ASC;
+
+                             """)
+             .AddParameter(Tevent.TaggregateId, taggregateId.Value)
+             .AddParameter("CachedVersion", startAfterInsertedVersion);
+
+   IReadOnlyList<TeventDataRow> TheRowsAfter(int startAfterInsertedVersion, IEnumerable<(int TeventTypeId, string Json, TessageId TeventId, int Version, TaggregateId TaggregateId, DateTime UtcTimeStamp, TaggregateTeventStorageInformation Storage)> raw) =>
+      [..raw.SkipWhile(it => it.Storage.InsertedVersion <= startAfterInsertedVersion).Select(ToDataRow)];
 
    public IEnumerable<TeventDataRow> StreamTevents(int batchSize)
    {
@@ -153,7 +185,7 @@ partial class PgSqlTeventStoreSqlLayer(PgSqlTeventStoreConnectionManager connect
                                                                                       """)
                                                                      .PrepareStatement()
                                                                      .ExecuteReaderAndSelect(reader => (TaggregateId: new TaggregateId(reader.GetGuid(0)), TeventTypeId: reader.GetInt32(1))));
-      return raw.Select(it => new TaggregateTeventTypeRow(it.TaggregateId, _typeIdInterner.GetTypeId(it.TeventTypeId))).ToList();
+      return [..raw.Select(it => new TaggregateTeventTypeRow(it.TaggregateId, _typeIdInterner.GetTypeId(it.TeventTypeId)))];
    }
 
    public IReadOnlyList<TaggregateTeventTypeRow> ListTheLastTeventOfEachTaggregate()
@@ -171,6 +203,6 @@ partial class PgSqlTeventStoreSqlLayer(PgSqlTeventStoreConnectionManager connect
                                                                                       """)
                                                                      .PrepareStatement()
                                                                      .ExecuteReaderAndSelect(reader => (TaggregateId: new TaggregateId(reader.GetGuid(0)), TeventTypeId: reader.GetInt32(1))));
-      return raw.Select(it => new TaggregateTeventTypeRow(it.TaggregateId, _typeIdInterner.GetTypeId(it.TeventTypeId))).ToList();
+      return [..raw.Select(it => new TaggregateTeventTypeRow(it.TaggregateId, _typeIdInterner.GetTypeId(it.TeventTypeId)))];
    }
 }

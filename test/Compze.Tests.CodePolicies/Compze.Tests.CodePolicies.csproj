@@ -2,17 +2,20 @@
   <PropertyGroup>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
+    <!-- Its tests read the repository's solution, project and source files: C-Test, which skips a test assembly when its
+         inputs are unchanged since it passed, always runs it. -->
+    <CompzeTestsReadOutsideTheOutputFolder>true</CompzeTestsReadOutsideTheOutputFolder>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Compze.Abstractions.Specifications\Compze.Abstractions.Specifications.csproj" />
     <ProjectReference Include="..\Compze.Contracts.Specifications\Compze.Contracts.Specifications.csproj" />
+    <ProjectReference Include="..\Compze.DbPool.InternalSpecifications\Compze.DbPool.InternalSpecifications.csproj" />
     <ProjectReference Include="..\Compze.DbPool.Tests\Compze.DbPool.Tests.csproj" />
     <ProjectReference Include="..\Compze.DependencyInjection.MsDiCompliance\Compze.DependencyInjection.MsDiCompliance.csproj" />
     <ProjectReference Include="..\Compze.DependencyInjection.Specifications\Compze.DependencyInjection.Specifications.csproj" />
     <ProjectReference Include="..\Compze.Internals.Logging.Specifications\Compze.Internals.Logging.Specifications.csproj" />
     <ProjectReference Include="..\Compze.Internals.Testing.Specifications\Compze.Internals.Testing.Specifications.csproj" />
     <ProjectReference Include="..\Compze.Internals.SystemCE.Tests\Compze.Internals.SystemCE.Tests.csproj" />
-    <ProjectReference Include="..\Compze.InterprocessObject.Specifications\Compze.InterprocessObject.Specifications.csproj" />
     <ProjectReference Include="..\Compze.Must.Specifications\Compze.Must.Specifications.csproj" />
     <ProjectReference Include="..\Compze.Serialization.Newtonsoft.InternalSpecifications\Compze.Serialization.Newtonsoft.InternalSpecifications.csproj" />
     <ProjectReference Include="..\Compze.Sql.InternalSpecifications\Compze.Sql.InternalSpecifications.csproj" />
@@ -121,13 +124,6 @@
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' != 'true'">
     <ProjectReference Include="..\..\src\Compze.Internals.SystemCE\Compze.Internals.SystemCE.csproj" />
-  </ItemGroup>
-  <!-- Compze.InterprocessObject.MemoryPack — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_InterprocessObject_MemoryPack)' == 'true'">
-    <PackageReference Include="Compze.InterprocessObject.MemoryPack" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_InterprocessObject_MemoryPack)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.InterprocessObject.MemoryPack\Compze.InterprocessObject.MemoryPack.csproj" />
   </ItemGroup>
   <!-- Compze.Must — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Must)' == 'true'">

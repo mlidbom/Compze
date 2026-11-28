@@ -23,7 +23,9 @@ partial class PgSqlInboxSqlLayer
            {Tessage.ExceptionCount}               int                                 NOT NULL  DEFAULT 0,
            {Tessage.ExceptionType}                varchar(500)                        NULL,
            {Tessage.ExceptionStackTrace}          text                                NULL,
-           {Tessage.ExceptionTessage}             text                                NULL,
+           {Tessage.ExceptionMessage}             text                                NULL,
+           {Tessage.FailingTimeMilliseconds}      bigint                              NOT NULL  DEFAULT 0,
+           {Tessage.MarkedFailedUtc}              timestamptz                         NULL,
 
 
            PRIMARY KEY ( {Tessage.GeneratedId} ),

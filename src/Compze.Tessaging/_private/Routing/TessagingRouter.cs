@@ -131,8 +131,9 @@ class TessagingRouter : ITessagingRouter, IDisposable
 
    ///<summary>One reconciliation pass: connections converge on the registry's current membership — minus our own announced<br/>
    /// address, which the registry lists like any other. Routes lead only to <em>other</em> endpoints: nothing self-addressed ever<br/>
-   /// crosses the wire, because the roster serves in-roster tommands inline and the endpoint's own tevent subscriptions by<br/>
-   /// in-boundary participation (the consistency law), so the router maintains no connection to self.</summary>
+   /// crosses the wire, because the roster serves in-roster tommands inline, the endpoint's own tevent subscriptions by<br/>
+   /// in-boundary participation (the consistency law), and the typermedia it serves itself through the typermedia loopback, so<br/>
+   /// the router maintains no connection to self.</summary>
    async Task ReconcileConnectionsAsync()
    {
       var desiredAddresses = (_endpointRegistry?.ServerEndpointAddresses ?? []).ToHashSet();
@@ -359,8 +360,8 @@ class TessagingRouter : ITessagingRouter, IDisposable
    //The condition may call this router's own lookups: the monitor is reentrant, and the condition always runs on the thread
    //holding the monitor's lock - whichever thread the wait resumes on - so the nested lock acquisitions are balanced re-entries,
    //never contention.
-   public async Task<bool> TryAwaitConnectionsOrPeerMemorySatisfyingAsync(Func<bool> condition, WaitTimeout patience) =>
-      await _monitor.TryAwaitAsync(condition, waitTimeout: patience).caf();
+   public async Task<bool> TryAwaitConnectionsOrPeerMemorySatisfyingAsync(Func<bool> condition, WaitTimeout patience, CancellationToken cancellationToken = default) =>
+      await _monitor.TryAwaitAsync(condition, cancellationToken, waitTimeout: patience).caf();
 
    public void Dispose()
    {

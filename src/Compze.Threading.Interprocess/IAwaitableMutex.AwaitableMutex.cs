@@ -1,7 +1,7 @@
 using Compze.Contracts;
+using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Threading.Exceptions;
 using Compze.Threading._internal;
-using Compze.Threading.Interprocess._internal;
 using Compze.Threading.Interprocess._private;
 
 namespace Compze.Threading.Interprocess;
@@ -21,9 +21,9 @@ public partial interface IAwaitableMutex
       readonly IMutex _mutex;
       readonly InterprocessSignal _signal;
 
-      internal AwaitableMutex(string name, bool global, DirectoryInfo directory, LockTimeout? lockTimeout, WaitTimeout? waitTimeout, ISignalPollingPolicy? signalPollingPolicy, Action? onAbandonedMutex)
+      internal AwaitableMutex(string name, bool global, DirectoryInfo directory, LockTimeout? lockTimeout, WaitTimeout? waitTimeout, Action? onAbandonedMutex)
       {
-         _signal = new InterprocessSignal(name, directory, signalPollingPolicy);
+         _signal = new InterprocessSignal(name, directory);
 
          // Wrap the user's callback so abandoned-mutex detection also raises the signal,
          // waking any thread stuck waiting for a signal.
@@ -171,7 +171,7 @@ public partial interface IAwaitableMutex
                mutexLock.Dispose();
             }
 
-            await AwaitTheSignalProbingForAnAbandonedMutexAsync(signalBaseline, wait, cancellationToken).ConfigureAwait(false);
+            await AwaitTheSignalProbingForAnAbandonedMutexAsync(signalBaseline, wait, cancellationToken).caf();
          }
       }
 
@@ -179,7 +179,7 @@ public partial interface IAwaitableMutex
       /// whenever an <see cref="AbandonedMutexCheckInterval"/> passes without a signal. Either way the caller evaluates its condition once more next.</summary>
       async Task AwaitTheSignalProbingForAnAbandonedMutexAsync(long signalBaseline, StartedWait wait, CancellationToken cancellationToken)
       {
-         while(!await _signal.TryAwaitChangeFromAsync(signalBaseline, wait.TimeRemainingButNoMoreThan(AbandonedMutexCheckInterval), wait, cancellationToken).ConfigureAwait(false))
+         while(!await _signal.TryAwaitChangeFromAsync(signalBaseline, wait.TimeRemainingButNoMoreThan(AbandonedMutexCheckInterval), wait, cancellationToken).caf())
          {
             if(wait.HasExpired) return;
 

@@ -4,6 +4,27 @@ All notable changes to Compze.Teventive will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.9.2-alpha
+
+- **A taggregate class that the tevent store keeps needs no type mapping of its own,** only its tevent types do: the store keeps a taggregate as its tevents, and never stored the class's identity. Until now the store refused, at its first use, a class whose own type wasn't mapped.
+- **Internal: built against Compze.Internals.SystemCE 0.16.0-internal, whose `caf()` resumes on the thread pool,** which this version requires. The version before fails at runtime against that SystemCE, whose `caf()` returns an awaitable of Compze's own.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.16.0-internal (was 0.14.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.11.1-alpha (was 0.11.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.9.1-alpha
+
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.14.0-internal (was 0.12.1-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.11.0-alpha (was 0.10.0-alpha or newer), Compze.Tessaging.Abstractions 0.9.0-alpha (was 0.7.0-alpha or newer). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.9.0-alpha
+
+- **`ITaggregateStoreUpdater.GetForUpdateAsync` and `TryGetForUpdateAsync`,** for a unit of work that awaits while it holds taggregates, such as an asynchronous handler's: they wait while another unit of work holds the taggregate holding no thread. Through `GetForUpdate`, each unit of work waiting held a thread, and one holding the taggregate across an await needed a free thread to resume on: 128 such units of work at once, started on thread-pool threads, timed out waiting for each other after 30 seconds, and through `GetForUpdateAsync` completed in under 4 seconds. `TryGetForUpdateAsync` gives null where `TryGetForUpdate` returns false. With them there, the analyzers CA1849 and VSTHRD103 flag a call of `GetForUpdate` or `TryGetForUpdate` in asynchronous code. A class of a consumer's own that implements `ITaggregateStoreUpdater` must implement the two new methods.
+
+## 0.8.0-alpha
+
+- **Built against `TessageId.New()` of Compze.Tessaging.Abstractions, which replaces `TessageId`'s parameterless constructor:** the released version calls the constructor, which the new Compze.Tessaging.Abstractions no longer has, and would fail beside it with a `MissingMethodException`. Nothing else changed.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.5.0-alpha (was 0.4.1-alpha), Compze.Internals.SystemCE 0.12.0-internal (was 0.10.0-internal), Compze.Tessaging.Abstractions 0.7.0-alpha (was 0.6.0-alpha), Compze.Threading 0.14.0-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.7.1-alpha
 
 - **Built against `LazyCE` in Compze.Threading, where it moved from Compze.Internals.SystemCE:** the released version looks for it in Compze.Internals.SystemCE, and would fail beside the new one with a `TypeLoadException`. Nothing else changed.

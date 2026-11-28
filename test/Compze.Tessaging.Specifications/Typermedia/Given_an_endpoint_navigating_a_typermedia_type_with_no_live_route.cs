@@ -11,7 +11,6 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
 
-// ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 namespace Compze.Tessaging.Specifications.Typermedia;
@@ -25,7 +24,7 @@ public class Given_an_endpoint_navigating_a_typermedia_type_with_no_live_route :
 {
    readonly TestingEndpointHost _host;
    readonly BestEffortEndpoint _navigatorEndpoint;
-   IRemoteTypermediaNavigator _navigator = null!;
+   IRemotableTypermediaNavigator _navigator = null!;
 
    public Given_an_endpoint_navigating_a_typermedia_type_with_no_live_route()
    {
@@ -38,7 +37,7 @@ public class Given_an_endpoint_navigating_a_typermedia_type_with_no_live_route :
       public static string Name => "Navigator";
       public static EndpointId Id => new(Guid.Parse("6F8D2C15-B7A9-4E30-95D6-1A4B8C7E2F90"));
 
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTypermediaHostingSpecificationTypeMappings();
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
       //Short deliberately: these specifications pin what exhausted patience says, so waiting out the full default would only slow the suite.
       protected override TimeSpan? HandlerAvailabilityPatience => TimeSpan.FromMilliseconds(100);
@@ -47,7 +46,7 @@ public class Given_an_endpoint_navigating_a_typermedia_type_with_no_live_route :
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync().caf();
-      _navigator = _navigatorEndpoint.ServiceLocator.Resolve<IRemoteTypermediaNavigator>();
+      _navigator = _navigatorEndpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
    }
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync().caf();

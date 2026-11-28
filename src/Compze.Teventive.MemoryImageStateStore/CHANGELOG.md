@@ -4,6 +4,43 @@ All notable changes to Compze.Teventive.MemoryImageStateStore will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.4.4-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.11.1-alpha (was 0.11.0-alpha), Compze.Internals.SystemCE 0.16.0-internal (was 0.15.0-internal), Compze.Teventive 0.9.2-alpha (was 0.9.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.4.3-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Internals.SystemCE 0.15.0-internal (was 0.14.0-internal). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.4.2-alpha
+
+- **Requires newer minor versions of other Compze packages:** Compze.Tessaging.Abstractions 0.9.0-alpha (was 0.8.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.11.0-alpha (was 0.10.0-alpha or newer), Compze.Internals.SystemCE 0.14.0-internal (was 0.13.0-internal or newer), Compze.Teventive 0.9.1-alpha (was 0.9.0-alpha or newer). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.4.1-alpha
+
+- **A disposed store refuses every use, and releases its storage's lock only once no write of it can still land in the storage,** for files and tables alike. A store disposed while a unit of work still ran released the lock at once, and the unit of work's write landed after the next memory image had taken the storage, over what that one wrote: two memory images wrote the same storage, which the lock exists to prevent.
+  - **A unit of work that has prepared its write as disposing begins commits or rolls back as it would have, and disposing waits for it.** One that hasn't fails at its next get, add or read of the store, or as it commits, with an `InvalidOperationException` saying the store is disposed, and rolls back. Reads, reloads and `WriteAllToStorage()` after disposing fail the same way.
+  - **Disposing waits at most a minute for the loads and writes under way to end.** Should one still be under way then, disposing throws a `TimeoutException`, and the store keeps holding the storage until the process ends, rather than release it while a write can still land. A first load waiting for another memory image to release the storage is one of them.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.13.0-internal (was 0.12.1-internal), Compze.Tessaging.Abstractions 0.8.0-alpha (was 0.7.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.4.0-alpha
+
+- **Its part of `ITaggregateStoreUpdater.GetForUpdateAsync` and `TryGetForUpdateAsync`, of Compze.Teventive: it waits for its lock of the taggregate holding no thread.**
+- **Requires newer minor versions of other Compze packages:** Compze.Teventive 0.9.0-alpha (was 0.8.0-alpha), Compze.Threading.Interprocess 0.11.0-alpha (was 0.10.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.3.0-alpha
+
+- **A store's first load takes its storage's lock, and holds it until the container disposes the store: a second memory image is refused,** in another process, in another container of the same process, and, for a store kept in tables, on another machine. Its first load fails with a `TimeoutException` saying another memory image uses the storage, what that one holds it for, which process it is, on which machine, and since when, and how to declare a wait. A first load that fails takes nothing, and the next use tries again.
+  - **For files, the lock is `memory-image-state-store.lock` in the store's own folder, `.state-store`,** Compze.Threading.Interprocess's `IProcessLock`, which the operating system releases when its holder's process dies; on Unix the holder records itself in `memory-image-state-store.holder` beside it. So a second process no longer finishes another's commit as a crash's leftovers, nor writes over its files unseen.
+  - **For tables, the lock is a process lock of the domain database,** the kind an exactly-once endpoint holds, one for the database whichever classes a store keeps: two stores can no longer use one database, even with classes of their own. The database releases it when its holder's process dies. Should the database session holding it die under a live holder, as when the database becomes unreachable, the store logs it, and fails every unit of work that changes it from then on, and `WriteAllToStorage()`.
+- **`MemoryImageStateStoreBuilder.WaitingForAnotherMemoryImageToReleaseTheStorage(atMost)` has the first load wait at most that long for another memory image to release the storage,** for a hand-over between processes, and fail as above once the wait has passed. Compze doesn't tell the holder that another waits: the consumer's hand-over does.
+- **One memory image at a time uses a store's tables, as one uses a store's files: what served several memory images is gone.** The store is built to be fast for one process (Magnus, 2026-11-26). `rows.CatchingUpAsOtherMemoryImagesOnThisMachineCommit()` and `IMemoryImageStateStore.ChangesCommittedByOtherMemoryImages` are removed. A get for update or an add no longer takes the taggregate's lock in the database, nor reads its row; a unit of work no longer catches up with what others committed; and commits are no longer numbered from a counter in the database, so commits that write the store no longer commit one at a time. A unit of work's rows are written in its transaction as it prepares, and every read reads memory.
+  - **`LoadFromStorage()` on a store kept in tables reports a taggregate changed when the state its row holds isn't the state the store held,** compared as for files, by what the store's serializer and the consumer's options write, where it compared commit numbers. A reload costs one or two serializations for each taggregate the store held.
+  - **`WriteAllToStorage()` on a store kept in tables is one transaction that writes every row,** with no counter to take first.
+  - **A deleted taggregate's row is deleted,** where it was kept with no snapshot for other memory images to find the deletion.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.5.0-alpha (was 0.4.1-alpha), Compze.Tessaging.Abstractions 0.7.0-alpha (was 0.6.0-alpha), Compze.Teventive 0.8.0-alpha (was 0.7.1-alpha), Compze.Threading.Interprocess 0.10.0-alpha (was 0.8.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.2.1-alpha
 
 - **Internal: the wait for another memory image's commit is one wait on Compze.Threading.Interprocess's signal,** instead of a loop of one-minute waits. Nothing a consumer sees changes.

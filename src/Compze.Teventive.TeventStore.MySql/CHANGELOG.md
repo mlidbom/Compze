@@ -4,6 +4,29 @@ All notable changes to Compze.Teventive.TeventStore.MySql will be documented in 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.6.3-alpha
+
+- **Internal: the SQL layer no longer deletes a taggregate's tevents,** which only the removed `ITeventStore.DeleteTaggregate` asked of it.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.9.3-alpha (was 0.9.2-alpha), Compze.Sql.MySql 0.9.3-alpha (was 0.9.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.6.2-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.9.2-alpha (was 0.9.1-alpha), Compze.Sql.MySql 0.9.2-alpha (was 0.9.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.6.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.9.1-alpha (not required directly before), Compze.Sql.MySql 0.9.1-alpha (was 0.9.0-alpha or newer), Compze.Teventive.TeventStore.Abstractions 0.8.0-alpha (was 0.8.0-alpha or newer). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.6.0-alpha
+
+- **Storing a tevent type new to the database no longer deadlocks a full pool:** the type-id interner takes its connections from a pool of its own on the database, at most two, in Compze.TypeIdentifiers.Interning.MySql, which this version requires. It took them from the pool units of work hold their transactions' connections from, so with as many units of work waiting for one taggregate's lock as the pool has connections, the lock's holder got none to intern the type with, and every one of them waited until the pool timed out.
+- **Requires newer minor versions of other Compze packages:** Compze.Sql.MySql 0.9.0-alpha (was 0.8.0-alpha), Compze.TypeIdentifiers.Interning.MySql 0.4.0-alpha (was 0.3.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.5.0-alpha
+
+- **Reads a taggregate's history for update asynchronously,** for Compze.Teventive.TeventStore's part of `ITaggregateStoreUpdater.GetForUpdateAsync`: the taggregate's row in the lock table is waited for holding no thread. Requires the Compze.Teventive.TeventStore.Abstractions released with it.
+- **Requires newer minor versions of other Compze packages:** Compze.Sql.MySql 0.8.0-alpha (was 0.6.0-alpha), Compze.Teventive.TeventStore.Abstractions 0.8.0-alpha (was 0.7.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.4.0-alpha
 
 - **`TryGetForUpdate` holds the id's lock on MySQL also when it finds no taggregate,** as on SQL Server and PostgreSQL: no other unit of work adds a taggregate with that id until this one completes, so a get-or-create is safe. Before, both units of work went on, and the second to add the taggregate failed on the duplicate version. The lock is a row in a new table, `TaggregateLock`, which the store creates with the rest of its schema, and which keeps a row for every taggregate ever got for update.

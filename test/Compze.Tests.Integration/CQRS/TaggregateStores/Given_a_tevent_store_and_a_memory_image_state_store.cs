@@ -15,23 +15,22 @@ using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 using static Compze.Must.MustActions;
 
-// ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 namespace Compze.Tests.Integration.CQRS.TaggregateStores;
 
-///<summary>A tevent store keeping users and <see cref="TestTaggregate"/>s, and a memory image state store keeping vocab and sentences, in one<br/>
-/// container: one updater, one reader and one bulk reader serve both. Each store keeps a second class, for asking for a taggregate as<br/>
-/// another class its store keeps.</summary>
-public class Given_a_tevent_store_and_a_memory_image_state_store : UniversalTestBase
+///<summary>A tevent store keeping users and <see cref="TestTaggregate"/>s, and a memory image state store keeping vocab, sentences and decks,<br/>
+/// in one container: one updater, one reader and one bulk reader serve both. Each store keeps a second class, for asking for a taggregate<br/>
+/// as another class its store keeps. Getting for update asynchronously is in the GettingForUpdateAsynchronously partial.</summary>
+public partial class Given_a_tevent_store_and_a_memory_image_state_store : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _container;
-   readonly TaggregateId _userId = new();
+   readonly TaggregateId _userId = TaggregateId.New();
    readonly TaggregateId _vocabId = new(Guid.NewGuid());
 
    protected Given_a_tevent_store_and_a_memory_image_state_store() =>
       _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings(),
-                                                             configureContainer: register => register.MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab()).Taggregate(() => new StoredSentence())),
+                                                             configureContainer: register => register.MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab()).Taggregate(() => new StoredSentence()).Taggregate(StoredDeck.Empty)),
                                                              declareTeventStoreTaggregates: store => store.Taggregate<User>().Taggregate<TestTaggregate>());
 
    protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync().AsTask();
@@ -59,7 +58,7 @@ public class Given_a_tevent_store_and_a_memory_image_state_store : UniversalTest
    && message.Contains(heldClass.FullName!, StringComparison.Ordinal)
    && message.Contains(requestedClass.FullName!, StringComparison.Ordinal);
 
-   public class after_one_unit_of_work_adds_a_user_and_a_vocab : Given_a_tevent_store_and_a_memory_image_state_store
+   public partial class after_one_unit_of_work_adds_a_user_and_a_vocab : Given_a_tevent_store_and_a_memory_image_state_store
    {
       public after_one_unit_of_work_adds_a_user_and_a_vocab() => InUnitOfWork(AddAUserAndAVocab);
 
@@ -104,7 +103,7 @@ public class Given_a_tevent_store_and_a_memory_image_state_store : UniversalTest
 
       public class and_a_second_unit_of_work_registers_another_user_deletes_the_first_and_asks_for_every_user : after_one_unit_of_work_adds_a_user_and_a_vocab
       {
-         readonly TaggregateId _otherUserId = new();
+         readonly TaggregateId _otherUserId = TaggregateId.New();
          IReadOnlyList<TaggregateId> _everyUserInsideTheUnitOfWork = [];
 
          public and_a_second_unit_of_work_registers_another_user_deletes_the_first_and_asks_for_every_user() =>
@@ -261,7 +260,7 @@ public class Given_a_tevent_store_and_a_memory_image_state_store : UniversalTest
 
    public class after_three_units_of_work_each_register_a_user : Given_a_tevent_store_and_a_memory_image_state_store
    {
-      readonly TaggregateId[] _userIds = [new(), new(), new()];
+      readonly TaggregateId[] _userIds = [TaggregateId.New(), TaggregateId.New(), TaggregateId.New()];
 
       public after_three_units_of_work_each_register_a_user()
       {
@@ -270,6 +269,29 @@ public class Given_a_tevent_store_and_a_memory_image_state_store : UniversalTest
       }
 
       [PCT] public void the_bulk_reader_gives_the_three_users() => BulkReader.ReferencesToAll<User>().Select(it => it.Id).ToList().Must().Satisfy(it => it.Count == 3 && _userIds.All(it.Contains));
+   }
+
+   public class after_one_unit_of_work_adds_a_user_and_a_vocab_whose_instances_are_kept : Given_a_tevent_store_and_a_memory_image_state_store
+   {
+      readonly User _user = new();
+      readonly StoredVocab _vocab;
+
+      public after_one_unit_of_work_adds_a_user_and_a_vocab_whose_instances_are_kept()
+      {
+         _user.Register("registered@example.com", "password", _userId);
+         _vocab = StoredVocab.Create(_vocabId, "taberu");
+         InUnitOfWork(taggregates =>
+         {
+            taggregates.Add(_user);
+            taggregates.Add(_vocab);
+         });
+      }
+
+      [PCT] public void adding_the_users_instance_again_throws_naming_the_user() =>
+         MessageOfTheInvalidOperationExceptionThrownBy(() => InUnitOfWork(taggregates => taggregates.Add(_user))).Must().Contain(_userId.ToString());
+
+      [PCT] public void adding_the_vocabs_instance_again_throws_naming_the_vocab() =>
+         MessageOfTheInvalidOperationExceptionThrownBy(() => InUnitOfWork(taggregates => taggregates.Add(_vocab))).Must().Contain(_vocabId.ToString());
    }
 
    public class after_a_unit_of_work_that_adds_a_user_and_a_vocab_fails : Given_a_tevent_store_and_a_memory_image_state_store

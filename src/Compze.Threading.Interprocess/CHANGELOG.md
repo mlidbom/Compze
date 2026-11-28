@@ -4,6 +4,41 @@ All notable changes to Compze.Threading.Interprocess will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.11.3-alpha
+
+- **Internal: its awaits go through `caf()`,** which resumes on the thread pool in Compze.Internals.SystemCE 0.16.0-internal, which this version requires. What they await completes on thread-pool threads already, so nothing behaves differently.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.16.0-internal (was 0.15.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Breaking: `ISignalPollingPolicy` is internal, and the factories no longer take one:** `IAwaitableMutex.Global` and `.Local`, `IAwaitableProcessShared.Global` and `.Local`, and `IInterprocessObject.NewGlobal` and `.NewLocal` lose their `signalPollingPolicy` parameter, which no caller passed. Every wait polls as the default policy did: eagerly as it starts, then ever less often, until its polls are 50 milliseconds apart. A call that passed `signalPollingPolicy: null` drops it; one that passed `onAbandonedMutex` by position passes it one place earlier.
+
+## 0.11.2-alpha
+
+- **`IProcessLock.LastHoldersDescription()` of a lock no holder has ever taken is null on Windows too,** as it was elsewhere and as its documentation says. It threw a `FileNotFoundException` there.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.15.0-internal (was 0.14.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.11.1-alpha
+
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.14.0-internal (was 0.12.1-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Threading 0.14.1-alpha (was 0.14.0-alpha or newer). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.11.0-alpha
+
+- **`IProcessSemaphore` and `IProcessSemaphoreHold` are gone.** The semaphore came in 0.9.0-alpha for the one program that used it, whose first real load found a flaw within the day: a take waited behind takes that were only finishing. Compze.Threading.Interprocess holds only synchronization primitives that are well thought out, stable and tested for every consumer, so that program now has a semaphore of its own, built on `IProcessLock` and `IInterprocessObject<T>`. To upgrade, build what you need on those two, as it did, or keep to 0.9.0-alpha or 0.10.0-alpha.
+
+## 0.10.0-alpha
+
+- **`IProcessLock.LastHoldersDescription()` says who holds the lock,** for whoever is refused it and says so in words of its own: what the holder that took it last wrote of itself, what for, which process, on which machine and since when, in the words a `Take` that gives up says it in. Null if no holder has written it yet.
+- **Internal: the interprocess signal is Compze.Threading.Interprocess's own again,** now that Compze.Teventive.MemoryImageStateStore no longer tells other memory images of its commits.
+
+## 0.9.0-alpha
+
+- **`IProcessSemaphore`: a counting semaphore between processes, whose units belong to their holders.** `IProcessSemaphore.New(name, units, directory)` makes it, and every process that makes one of the same name in the same directory has the same semaphore. `TryTake`, `Take`, `TryTakeAsync` and `TakeAsync` take a number of its units for a purpose, waiting at most a `WaitTimeout`, and return an `IProcessSemaphoreHold`, which any thread may dispose to release them. `DescribeHoldersAndWaiters` says who holds units and who waits for them, for a holder that tells of a long wait.
+  - **A take of several units takes them all, or none,** so two holders never each hold a part of what the other needs, and **takes are served in the order they came,** so a take of many units isn't starved by takes of few: a take waits while an earlier one waits, even when there are units enough for it.
+  - **The operating system releases the units of a holder whose process dies, and a take whose process dies waiting gives up its place,** so a crashed or killed process never leaves units held, nor the takes after it waiting. Windows' named `Semaphore` has no holders: units a dead process held are gone until it is made anew.
+  - **A `Take` that gives up throws a `TimeoutException` saying who holds the units and who waits ahead:** how many units, what for, which process, and since when.
+  - **Each unit is a lock file, held as an `IProcessLock`'s is,** and the waiting takes are in a queue in an `IInterprocessObject<T>` beside them. A release ends the waits at once; the death of a holder or of a waiting take tells nothing, so a waiting take also looks every second.
+  - **All who use a semaphore at once use the same number of units:** one made with another number takes units only once none are held or waited for, and from then on the semaphore has that number; else its take throws an `InvalidOperationException`.
+- **`IInterprocessObject<T>`, an object shared between processes, is here now, in the namespace `Compze.Threading.Interprocess.ResourceAccess`, beside the `IAwaitableProcessShared<T>` it extends.** It came from Compze.InterprocessObject, which is retired: it has no versions after 0.10.0-alpha. With it came `IInterprocessObject` (its factory), `IInterprocessObjectSerializer<T>` and `IInterprocessObjectSerializer` (the factory of its JSON serializer), and `CorruptionAction`, unchanged but for their namespace, which was `Compze.InterprocessObject`. To upgrade, replace a reference to Compze.InterprocessObject with one to this package, and `using Compze.InterprocessObject;` with `using Compze.Threading.Interprocess.ResourceAccess;`. The package now depends on Compze.Internals.SystemCE, as Compze.InterprocessObject did.
+
 ## 0.8.0-alpha
 
 - **`IAwaitableMutex`'s condition waits time their `WaitTimeout` by `Stopwatch`, not by the system clock,** as `IAwaitableMonitor`'s are in Compze.Threading: setting the clock no longer shortens or lengthens a wait, nor the polling schedule between its signals.

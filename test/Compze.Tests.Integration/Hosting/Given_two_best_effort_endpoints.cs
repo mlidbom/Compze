@@ -24,7 +24,6 @@ using Compze.Threading;
 using Compze.Threading.Testing;
 using static Compze.Must.MustActions;
 
-// ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 namespace Compze.Tests.Integration.Hosting;
@@ -228,7 +227,7 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
 
    protected internal class TeventDeclaringTheExactlyOnceContract : ITeventDeclaringTheExactlyOnceContract
    {
-      public TessageId Id { get; } = new();
+      public TessageId Id { get; } = TessageId.New();
    }
 
    protected internal class TommandDeclaringTheExactlyOnceContract : Remotable.ExactlyOnce.Tommand;

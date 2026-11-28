@@ -4,6 +4,32 @@ All notable changes to Compze.Tessaging.Sqlite will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.7.2-alpha
+
+- **The inbox table's `ExceptionTessage` column is named `ExceptionMessage`:** it holds the message of the exception the last failed try of a tessage's handling failed with. An existing database's inbox table, `<endpoint name>_InboxTessages`, has the column under its old name: rename it, or recreate the database.
+- **The inbox table has a `MarkedFailedUtc` column:** when a tessage was marked failed, as its retry policy gave up on it, for the endpoint's administration to show. An existing database's inbox table, `<endpoint name>_InboxTessages`, lacks it: add it as `INTEGER NULL`, holding UTC ticks, or recreate the database.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.9.3-alpha (was 0.9.2-alpha), Compze.Sql.Sqlite 0.8.3-alpha (was 0.8.2-alpha), Compze.Tessaging 0.15.2-alpha (was 0.15.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.7.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.9.2-alpha (was 0.9.1-alpha), Compze.Sql.Sqlite 0.8.2-alpha (was 0.8.1-alpha), Compze.Tessaging 0.15.1-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.7.0-alpha
+
+- **The inbox admits a tommand an endpoint sends a deferred handler of its own (Compze.Tessaging 0.14.0-alpha), within the sender's transaction:** the inbox's admissions table, `<endpoint name>_InboxDeliveryStreamAdmissions`, gets a row whose sender is the endpoint itself, created when the endpoint starts, whose lock makes the sends to the endpoint itself commit one after another.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.9.1-alpha (not required directly before), Compze.Sql.Sqlite 0.8.1-alpha (was 0.8.0-alpha or newer), Compze.Tessaging 0.15.0-alpha (was 0.14.0-alpha or newer). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.6.0-alpha
+
+- **The inbox table has a `FailingTimeMilliseconds` column:** how long a tessage's handling has been failing, recorded with each failed try, so that an exactly-once endpoint's retries carry across restarts. An existing database's inbox table, `<endpoint name>_InboxTessages`, lacks it: add it as `bigint NOT NULL DEFAULT 0` (`INTEGER` in SQLite), or recreate the database.
+- **Requires newer minor versions of other Compze packages:** Compze.Sql.Sqlite 0.8.0-alpha (was 0.7.1-alpha), Compze.Tessaging 0.14.0-alpha (was 0.12.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.5.1-alpha
+
+- **An endpoint's process lock is one of the domain database's process locks,** from Compze.Sql.Sqlite: a file beside the database file named `CompzeDatabaseProcessLock_<hash>.lock`, where it was `CompzeEndpointProcessLock_<hash>.lock`, and for an in-memory database or a `file:` URI data source in `Compze/DatabaseProcessLocks` in the temp directory, where it was `Compze/EndpointProcessLocks`. So a process of this version and one of an earlier version don't keep each other from running the same endpoint. Its holder records itself in the lock's file, and the endpoint catalog no longer has a `LockHolderDescription` column: an existing database keeps the column, which nothing writes any more.
+- **No longer depends on Compze.Threading.Interprocess,** which Compze.Sql.Sqlite now does.
+- **Requires newer minor versions of other Compze packages:** Compze.Sql.Sqlite 0.7.1-alpha (was 0.6.0-alpha), Compze.Tessaging 0.12.1-alpha (was 0.11.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.5.0-alpha
 
 - **An endpoint's process lock is a file beside the database file, held open, instead of a system mutex,** Compze.Threading.Interprocess's `IProcessLock`. Every process that can open the database reaches it, whichever user it runs as, where the mutex was per machine; the operating system still releases it when its process dies. An in-memory database's lock is in `Compze/EndpointProcessLocks` in the temp directory, as is a `file:` URI data source's. Holding it no longer parks a thread for each endpoint: only the thread that took a mutex could release it.

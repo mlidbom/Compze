@@ -42,18 +42,22 @@ public static partial class TaskCE
       return taskCompletionSource.Task;
    }
 
-   static readonly TaskFactory DefaultSchedulerDenyChildAttachTaskFactory = new(CancellationToken.None, TaskCreationOptions.DenyChildAttach, TaskContinuationOptions.None, TaskScheduler.Default);
-#pragma warning disable CA2008 // Do not create tasks without passing a TaskScheduler We just did. On the line above...
    ///<summary>Runs <paramref name="action"/> on a thread of its own, not a thread-pool thread: for blocking work an async caller<br/>
-   /// must await, such as a wait on a synchronization primitive that has no async form.</summary>
+   /// must await, such as a wait on a synchronization primitive that has no async form. The code after an await of the task runs<br/>
+   /// on the thread pool, never on that thread, however it is awaited.</summary>
    ///<remarks>The thread pool keeps only about as many threads as the machine has processors and adds more slowly, about one<br/>
    /// or two a second, so every pool thread parked in a blocking wait leaves one fewer to run every async continuation in the<br/>
-   /// process. A few parked at once and continuations wait seconds for a thread; this costs a thread instead.</remarks>
+   /// process. A few parked at once and continuations wait seconds for a thread; this costs a thread instead.<br/>
+   /// An await resumes on the thread that completed the task it awaits, unless the task runs its continuations asynchronously, as<br/>
+   /// this one does: the thread ends once its work is done, and Windows cancels the I/O a thread began when it ends.</remarks>
    public static Task RunOnDedicatedThreadAsync(Action action) => RunOnDedicatedThreadAsync(action.ToFunc());
 
    ///<summary>Like <see cref="RunOnDedicatedThreadAsync(Action)"/>, for blocking work with a result.</summary>
-   public static Task<T> RunOnDedicatedThreadAsync<T>(Func<T> func) => DefaultSchedulerDenyChildAttachTaskFactory.StartNew(func, TaskCreationOptions.LongRunning);
-#pragma warning restore CA2008 // Do not create tasks without passing a TaskScheduler
+   public static Task<T> RunOnDedicatedThreadAsync<T>(Func<T> func) =>
+      Task.Factory.StartNew(func,
+                            CancellationToken.None,
+                            TaskCreationOptions.LongRunning | TaskCreationOptions.DenyChildAttach | TaskCreationOptions.RunContinuationsAsynchronously,
+                            TaskScheduler.Default);
 
    ///<summary>Task.ContinueWith may run the continuation synchronously on the calling thread, causing all kinds of subtle and hard to debug problems. This simply guarantees that that does not happen.</summary>
    public static Task ContinueWithAsync(this Task @this, Action<Task> continuation)

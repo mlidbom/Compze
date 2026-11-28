@@ -4,6 +4,34 @@ All notable changes to Compze.Sql.Sqlite will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.8.3-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.9.3-alpha (was 0.9.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.8.2-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.9.2-alpha (was 0.9.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.8.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.9.1-alpha (was 0.7.0-alpha or newer). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.8.0-alpha
+
+- **A transaction whose first command is created asynchronously waits for the database's write gate holding no thread,** where it held its thread until the transaction before it completed.
+- **A component used after its container has been disposed throws an `ObjectDisposedException` where it would use the SQLite database,** as disposing the container disposes Compze's connection pool for it. The pool went on serving, and Microsoft.Data.Sqlite kept each connection it opened then in a pool of its own, which held the database's file for the rest of the process.
+- **Requires newer minor versions of other Compze packages:** Compze.Sql.Common 0.7.0-alpha (was 0.6.1-alpha), Compze.Threading.Interprocess 0.11.0-alpha (was 0.10.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.7.1-alpha
+
+- **A domain database's process locks: what Compze takes where data in the database must be used by one process at a time,** such as an exactly-once endpoint's tables. SQLite has no sessions to scope a lock to, so each is Compze.Threading.Interprocess's `IProcessLock`, a file beside the database file named `CompzeDatabaseProcessLock_<hash>.lock`, which the operating system releases when its holder's process dies; an in-memory database's, and a `file:` URI data source's, are in `Compze/DatabaseProcessLocks` in the temp directory. Each holder records itself in its lock's file, as every `IProcessLock` does: what it holds the lock for, which process, on which machine, and since when, for the message that refuses another.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.5.0-alpha (was 0.4.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.7.0-alpha
+
+- **`SqliteDomainDatabase(databaseFile)` declares the domain database by its file,** a `FileInfo`, with no configuration to give a connection string's name its connection string: SQLite's usual case, an application whose database is in a file it knows. SQLite creates the file at the database's first use, in a folder that must exist. In a testing container the file is used as it is, rather than a database of the test database pool.
+- **Disposing a container no longer leaves its SQLite database file open.** Microsoft.Data.Sqlite keeps the connections Compze closes open in a pool of its own, which held the file until the process ended, so on Windows the file couldn't be deleted or replaced. Disposing Compze's connection pool, as disposing the container does, now clears Microsoft.Data.Sqlite's pool for the database.
+
 ## 0.6.0-alpha
 
 - **Internal: what Compze.Teventive.MemoryImageStateStore.Sqlite needs to keep a memory image state store in SQLite tables.**

@@ -3,9 +3,9 @@ using Compze.Tessaging.Typermedia;
 
 namespace AccountManagement.UserStories.Scenarios;
 
-public class LoginScenario(IRemoteTypermediaNavigator navigator, string email, string password) : ScenarioBase<AccountResource.Tommand.LogIn.LoginAttemptResult>
+public class LoginScenario(IRemotableTypermediaNavigator navigator, string email, string password) : ScenarioBase<AccountResource.Tommand.LogIn.LoginAttemptResult>
 {
-   readonly IRemoteTypermediaNavigator _navigator = navigator;
+   readonly IRemotableTypermediaNavigator _navigator = navigator;
    string Password { get; set; } = password;
    string Email { get; set; } = email;
 

@@ -11,7 +11,6 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Teventive.TaggregateStores;
 
-// ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 namespace Compze.Tests.Integration.CQRS.TeventStore;
@@ -22,7 +21,7 @@ namespace Compze.Tests.Integration.CQRS.TeventStore;
 public class Given_a_tevent_store_whose_participation_handler_changes_a_new_user_while_it_is_added : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _container;
-   readonly TaggregateId _userId = new();
+   readonly TaggregateId _userId = TaggregateId.New();
    readonly List<string> _receivedByTheHandlers = [];
    readonly User _userAdded = new();
    User? _userTheHandlerGot;

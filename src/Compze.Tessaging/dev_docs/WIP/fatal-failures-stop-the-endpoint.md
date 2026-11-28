@@ -28,20 +28,21 @@ Before this effort, no endpoint ever stopped itself:
   stay with `IBackgroundExceptionReporter`: logged, and thrown when the endpoint is disposed.
 - **A fatal failure** is Compze's own machinery meeting what it can't go on from: a loop or a background task that ends on
   an exception nothing in it expects, a reconciliation pass that fails for a reason other than a peer that can't be reached,
-  the process lock lost under its holder. These go to `IFatalFailureReporter`, and stop the endpoint.
+  the process lock lost under its holder. These go to `FatalFailures`, and stop the endpoint.
 
 ### What stopping on a fatal failure does
 
-The endpoint stops at once, without draining:
+The endpoint stops at once, as `StopAsync` with a token already cancelled does:
 
 1. Retracts its address, so its peers stop routing to it.
 2. Stops sending: the router's reconcile loop and every delivery stream end.
 3. Stops listening: nothing new arrives.
-4. Stops handling: the inbox starts no new handler execution, and waits for those executing to end.
-5. Releases its process lock, so the endpoint's next process can claim it.
-
-It doesn't drain: what the inbox has received and not handled stays in its storage for the endpoint's next start, and
-queued observations are not run.
+4. Stops handling without draining: the inbox dispatches nothing more, and the tries still running are cancelled, through
+   the token their handlers were handed, and roll back. What the inbox has received and not handled stays in its storage
+   for the endpoint's next start.
+5. Stops the administration tevents and drains the observation queues, as every stop does: the observation dispatcher
+   discards no observation, so a drain left to the container's disposal could no longer give the observers their scopes.
+6. Releases its process lock, so the endpoint's next process can claim it.
 
 The application learns of it through `IEndpoint.Stopped`, a task that completes when the endpoint has stopped and faults
 when a fatal failure stopped it. `StopAsync` and `DisposeAsync` throw it too. `EndpointHost` stops its other endpoints when
@@ -64,19 +65,19 @@ A fatal stop is never worse than a crash of the process, which exactly-once in-o
 - **The sending side:** undelivered outbox rows are durable and wait for the endpoint's next process, which loads them in
   delivery-stream order. A post in flight at the stop either reached the receiver, which deduplicates its re-send, or
   didn't, and is re-sent. `MarkAsReceived` not having run means only a re-send.
-- **The receiving side:** a registered tessage is durable. Its handling claim rides the handling transaction, so a handler
-  executing at the stop either commits its claim, its work and its success together, or rolls them all back. What was
-  queued and not yet executing is loaded again on the next start, in admission order.
-- **The process lock** is released only once no handler execution is running. Released earlier, the next process could
-  find a tessage claimed by a transaction of ours that then rolls back, skip it as another live execution's, and leave it
-  unhandled until a later restart.
+- **The receiving side:** a registered tessage is durable. A try running at the stop is cancelled and rolls back, its
+  work and its success together. It, and what was queued behind it, are loaded again on the next start, in their order:
+  the inbox's own cancellable stop, which a stop with a cancelled token already used before this effort.
+- **The process lock** is released only once the inbox handles nothing more (`IInbox.DrainAndStopHandlingAsync` returns
+  then) and no longer admits the tommands the endpoint sends itself (`StopAdmittingTessagesSentToItselfAsync`), as in
+  every stop.
 - **The best-effort tier** loses what its in-memory queues held, as in a crash, which is already that tier's loss surface.
 - **Peer memory:** recording an advertisement is its own act, so a stop in the middle of one is a crash in the middle of one.
 
 ## Increments
 
-1. The fatal path: `IFatalFailureReporter`, the endpoint's fatal stop and `IEndpoint.Stopped`. The task runner's loops and
-   tasks, the reconcile loop and the lost process lock report to it.
+1. The fatal path: `FatalFailures`, the endpoint's fatal stop and `IEndpoint.Stopped`. The task runner's loops and tasks,
+   the reconcile loop and the lost process lock report to it.
 2. `PeerUnreachableException` in both transport clients, and the narrowed catches: connecting in the reconcile pass, and
    both delivery streams.
 3. `EndpointHost` stops its other endpoints, and `IEndpointHost.Stopped`.

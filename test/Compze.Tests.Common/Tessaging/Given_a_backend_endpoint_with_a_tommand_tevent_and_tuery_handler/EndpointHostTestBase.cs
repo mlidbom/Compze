@@ -18,7 +18,6 @@ using Compze.Threading.Testing;
 using Compze.Tessaging.Typermedia;
 
 // ReSharper disable ClassNeverInstantiated.Global
-// ReSharper disable InconsistentNaming for testing
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 #pragma warning disable CA1724  // Type names should not match namespaces
@@ -55,7 +54,7 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
 
    protected ExactlyOnceEndpoint BackendEndPoint { get; private set; } = null!;
    TypermediaTestClient Client { get; set; } = null!;
-   protected IRemoteTypermediaNavigator Navigator => Client.Navigator;
+   protected IRemotableTypermediaNavigator Navigator => Client.Navigator;
    protected ExactlyOnceEndpoint RemoteEndpoint { get; private set; } = null!;
    IDependencyInjectionContainer? _rootContainer;
 

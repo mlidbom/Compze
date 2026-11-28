@@ -1,8 +1,8 @@
 # Typermedia in one process
 
 An API needn't cross processes. Strictly-local tueries and tommands are executed in the process that declares their
-handlers, synchronously, on the caller's thread: nothing is serialized and no endpoint is needed. The LocalTessagingEngine
-of [Tessaging in one process](~/Compze/Tessaging/_docs/in-one-process.md) executes them.
+handlers, starting on the caller's thread: nothing is serialized and no endpoint is needed. The LocalTessagingEngine of
+[Tessaging in one process](~/Compze/Tessaging/_docs/in-one-process.md) executes them.
 
 ## Strictly-local tueries and tommands
 
@@ -11,7 +11,7 @@ An application's account settings, as a resource with two forms:
 [!code-csharp[](in-one-process.cs#strictly_local_tessages)]
 
 A strictly-local tuery names its own type as its first type argument. Strictly-local tueries and tommands never leave
-their process: the remote navigator doesn't take them. So they need no type identities, and their resources need not be
+their process: the remotable navigator doesn't take them. So they need no type identities, and their resources need not be
 serializable.
 
 ## Declaring the handlers
@@ -49,9 +49,28 @@ written:
 
 A handler's exception reaches the caller as it was thrown, and the handler isn't run again.
 
+## Executing asynchronously
+
+Each navigator has `ExecuteAsync` beside each `Execute`, with the same semantics, for callers that are asynchronous
+themselves, such as an ASP.NET Core route or an asynchronous handler. A tommand's unit of work commits before the task
+completes, and the caller's transaction flows across the handler's awaits:
+
+[!code-csharp[](in-one-process.cs#executing_asynchronously)]
+
+While a handler awaits, `ExecuteAsync` holds no thread, where `Execute` holds the caller's thread until the handler has
+finished. What the handler does synchronously runs on the thread it is on either way, and so does a tommand's commit:
+System.Transactions commits synchronously. A handler that completes without awaiting holds its thread for its whole run
+through either.
+
 ## Local or remote is the type's
 
 A tuery or tommand is either strictly local or remotable, and each navigator takes only its own kind: the compiler
-refuses a remotable tuery on a local navigator, and a strictly-local one on the remote navigator. So moving an API out of
-its process changes its types, not only where it is deployed, and navigation specifications, which navigate remote
-navigators only, have no in-process counterpart.
+refuses a remotable tuery on a local navigator, and a strictly-local one on the remotable navigator. The difference is one of
+consistency: a strictly-local tommand commits with its caller's transaction, and a remotable one, which can't, commits in
+a unit of work of its own.
+
+A remotable API serves its own endpoint as well: the remotable navigator executes the types its own endpoint serves there,
+without the wire, as another endpoint would execute them. So an API that may move to another endpoint is declared
+remotable from the start, and moving it changes nothing for the code that navigates it, navigation specifications
+included. Moving a strictly-local API out of its process changes its types, and the compiler then shows every call that
+relied on joining its caller's transaction.

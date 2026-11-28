@@ -18,7 +18,7 @@ public partial class AccountResource
          public static Register Create() => new()
                                             {
                                                AccountId = new AccountId(),
-                                               Id = new TessageId()
+                                               Id = TessageId.New()
                                             };
 
          //Note the use of a custom validation attributes.
@@ -33,11 +33,11 @@ public partial class AccountResource
          [Required(ErrorMessageResourceType = typeof(RegisterAccountTommandResources), ErrorMessageResourceName = "PasswordMissing")]
          public string Password { get; set; } = string.Empty;
 
-         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext) => Domain.Passwords.Password.Validate(Password, this, () => Password);
+         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext) => Domain.Passwords.Password.Validate(Password, nameof(Password));
 
          internal Register WithValues(AccountId accountId, string email, string password) => new()
                                                                                              {
-                                                                                                Id = new TessageId(),
+                                                                                                Id = TessageId.New(),
                                                                                                 AccountId = accountId,
                                                                                                 Email = email,
                                                                                                 Password = password

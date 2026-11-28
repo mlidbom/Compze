@@ -135,16 +135,4 @@ partial class PgSqlTeventStoreSqlLayer
 
       return neighborhood._assert().NotNull();
    }
-
-   public void DeleteTaggregate(TaggregateId taggregateId)
-   {
-      _connectionManager.UseCommand(
-         command =>
-         {
-            command.SetCommandText($"DELETE FROM {Tevent.TableName} /*With(ROWLOCK)*/ WHERE {Tevent.TaggregateId} = @{Tevent.TaggregateId};")
-                   .AddParameter(Tevent.TaggregateId, taggregateId.Value)
-                   .PrepareStatement()
-                   .ExecuteNonQuery()._assert(rowsAffected => rowsAffected > 0);
-         });
-   }
 }

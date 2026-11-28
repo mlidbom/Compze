@@ -44,7 +44,9 @@ and design rules no inspection covers.
 
 ## Async
 
-- **`.caf()`** instead of `.ConfigureAwait(false)` — apply to every `await` in library code.
+- **`.caf()`** instead of `.ConfigureAwait(false)` — apply to every `await` in library code. Besides not capturing the
+  synchronization context, it resumes on the thread pool, so that the code after an await never runs on a thread outside
+  the pool that completed the task (`ConfigureAwaitCE`'s documentation says why, and what it costs).
 
 ## No records
 

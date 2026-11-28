@@ -22,7 +22,6 @@ using Compze.Teventive.TeventStore.Wiring;
 
 #pragma warning disable CA1715 //Interfaces without I prefix
 // ReSharper disable MemberCanBeInternal for testing
-// ReSharper disable InconsistentNaming for testing
 #pragma warning disable CA1724 // Type names should not match namespaces
 
 using Compze.TypeIdentifiers.DependencyInjection;
@@ -119,11 +118,11 @@ public class Experiment_with_unifying_tevents_and_tommands_test : UniversalTestB
    {
       public class RegisterUserTypermediaTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand<RegisterUserResult>
       {
-         public TaggregateId UserId { get; private set; } = new();
+         public TaggregateId UserId { get; private set; } = TaggregateId.New();
 
          RegisterUserTypermediaTommand() {}
 
-         internal static RegisterUserTypermediaTommand Create() => new() { Id = new TessageId() };
+         internal static RegisterUserTypermediaTommand Create() => new() { Id = TessageId.New() };
       }
    }
 
@@ -157,7 +156,7 @@ public class Experiment_with_unifying_tevents_and_tommands_test : UniversalTestB
 
       UserRegistrarTaggregate() {}
 
-      internal static RegisterUserResult RegisterUser(IRemoteTypermediaNavigator navigator) => UserRegistrarTommand.RegisterUserTypermediaTommand.Create().PostOn(navigator);
+      internal static RegisterUserResult RegisterUser(IRemotableTypermediaNavigator navigator) => UserRegistrarTommand.RegisterUserTypermediaTommand.Create().PostOn(navigator);
    }
 
    public sealed class UserTaggregate : Taggregate<UserTaggregate, IUserTevent, UserTevent, IUserTevent<IUserTevent>, UserTevent<UserTevent>>

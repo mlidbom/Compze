@@ -4,6 +4,34 @@ All notable changes to Compze.Internals.SystemCE will be documented in this file
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.16.0-internal
+
+- **A transaction that a participant refuses to commit says why:** `TransactionScopeCe`'s `Execute` and `ExecuteAsync`, which Compze.DependencyInjection's `ExecuteUnitOfWork` and `ExecuteUnitOfWorkAsync` run a unit of work in, throw a `TransactionAbortedException` whose message gives the participant's reason, which stays its inner exception, where .NET's said only "The transaction has aborted.". And joining an ambient transaction at another isolation level than the unit of work's `ReadCommitted`, such as the `Serializable` that a `TransactionScope` begins by default, throws an `InvalidOperationException` that names both levels and says what to do, where .NET threw an `ArgumentException` that named neither.
+- **Breaking: the code after an await through `caf()` runs on the thread pool, unless a thread-pool thread completed the awaited task,** where it goes on inline, as with `ConfigureAwait(false)`, and a task already completed goes on synchronously, as before. Until now `caf()` was `ConfigureAwait(false)`, and the code after the await ran on whichever thread completed the task: a thread of its own, such as one blocking work runs on, which may end meanwhile, and Windows cancels the I/O a thread began when it ends, so that a database read fails with a `SocketException` 995. Every `caf()` await of yours now resumes on the thread pool too. `caf()` returns `TaskAwaitableResumingOnTheThreadPool`, and siblings for `Task<TResult>`, `ValueTask`, `ValueTask<TResult>` and `IAsyncDisposable`, in place of the BCL's configured awaitables: code that names the type `caf()` returns, rather than awaiting it, changes that type. What it costs an await is in `ConfigureAwaitCE`'s documentation.
+- **`TaskCE.RunOnDedicatedThreadAsync`'s task runs its continuations on the thread pool, however it is awaited,** so that the code after an await of it never runs on the dedicated thread, which ends once its work is done. And tasks that its work creates as attached children no longer attach to it, as its code meant: `Task.Run` denies them too.
+- **Breaking: `IAsyncShared<TShared>` and its factory `IAsyncShared` are removed,** as no code uses them any more. An `IAsyncLockCE` beside the shared object serializes the work on it the same way: `await asyncLock.LockedAsync(async () => …)`.
+- **Breaking: `AssemblyBuilderCE` and `TypeBuilderCE` are removed,** reflection-emit helpers for a generator Compze no longer has. `AssemblyBuilder.DefineDynamicAssembly` and `TypeBuilder`'s own `DefineField`, `DefineProperty` and `DefineMethod` do what they did.
+- **Breaking: `ThreadCE.JoinCE`, `Constructor.HasDefaultConstructor`, `EnumerableCE.ToReadOnlyList` and `ReadonlyCollectionsCE.RemoveFromCopy` are removed,** as no code used them. Instead: `if(!thread.Join(timeout)) throw …`; `type.GetConstructor(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, Type.EmptyTypes) != null`; `ToList()` or `ToArray()`, each an `IReadOnlyList<T>`; and `new Dictionary<TKey, TValue>(dictionary)` with `Remove(key)` on the copy.
+- **Breaking: `ValidatableObjectCE.CreateValidationResult` is removed,** which made a `ValidationResult` from expressions such as `() => Password` naming the invalid members. Name them with `nameof` instead: `new ValidationResult(message, [nameof(Password)])`.
+
+## 0.15.0-internal
+
+- **Breaking: `FileReplacement`, `IdsOfTheProcessesUsingAFile` and `ExtendedLengthPath` are removed from `Compze.Internals.SystemCE.IOCE`,** as machinery for needs too unusual for Compze, which none of its own code used: their one user, the tooling they came from, keeps them itself, as it keeps the readers that 0.12.0-internal removed. To put a file in another's place while readers have that one open, rename it with POSIX semantics, through `SetFileInformationByHandle` with `FileRenameInfoEx`.
+
+## 0.14.0-internal
+
+- **`TransactionScopeCe.DefaultTimeout`, the 45-second backstop every unit of work created there carries, and `TransactionScopeCe.ExecuteAsync(Func<Task> action, TimeSpan timeout, TransactionScopeOption option = Required)`, whose transaction times out after the timeout given instead:** for work that runs longer by design, or must end sooner. `TransactionManager.MaximumTimeout` silently shortens a longer one, as .NET does.
+- **`TransactionScopeCe.ExecuteAsync(action, timeout)`'s timeout holds even where .NET 11.0.0 loses a transaction's own,** as it can when threads start transactions with new timeouts at the same moment ([dotnet/runtime#136986](https://github.com/dotnet/runtime/issues/136986)): a timer of its own rolls the transaction back at its timeout, with a `TimeoutException` as the cause, as .NET's would. `DefaultTimeout`, on the other units of work, is still .NET's timeout alone.
+
+## 0.13.0-internal
+
+- **`IThrowOnReentrancyAsyncLock`: a lock held across awaits that throws at once when it is taken from inside its own hold,** by a nested use on the flow that holds it, or by work started inside the hold while the hold lasts, where `IAsyncLockCE` lets both in. It's for what only one may use at a time, such as a database connection, which children that a holder of `IAsyncLockCE` starts and awaits together would use at once. Its `IsHeldOnThisFlow` says whether taking it would throw.
+
+## 0.12.1-internal
+
+- **`IAsyncLockCE` let work started while it was held enter it later, while another flow held it.** Such work, a task say, inherits the holder's flow, and the lock counted a flow's entrances in it, so the work found itself counted in and entered without waiting, even after the hold had ended. A lock meant to keep two flows apart let them in at once. The work may still enter while the hold lasts, and the lock stays held until it leaves too; once the hold has ended, it takes its turn as any other flow does.
+- **Requires newer minor versions of other Compze packages:** Compze.Threading 0.14.0-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.12.0-internal
 
 - **Breaking: `FileReadLettingItBeReplaced`, `LinesFromTheEnd` and `LinesWrittenAfterAPoint` are removed from `Compze.Internals.SystemCE.IOCE`,** as readers for needs too unusual for Compze: their one user, the tooling they came from, keeps them itself. A reader that lets a file be replaced while it reads opens it as `new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)`. `FileReplacement` and `IdsOfTheProcessesUsingAFile` stay.

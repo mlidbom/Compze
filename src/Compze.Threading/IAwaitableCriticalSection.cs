@@ -16,7 +16,8 @@ namespace Compze.Threading;
 ///</remarks>
 ///<remarks>
 /// All locks are exclusive, read locks included: a read declares what the code does, not that it may run alongside other reads.<br/>
-/// So a thread holding a read lock may take an update lock as well, as <see cref="AwaitableCriticalSectionDoubleCheckedLocking"/> does.
+/// So a thread holding a read lock may take an update lock as well: code that finds under a read lock that the state must change,<br/>
+/// such as a value created lazily the first time it is read, changes it under an update lock taken there, without letting go of the state in between.
 ///</remarks>
 ///<remarks>
 /// An async condition wait holds no thread while its condition is false: nothing waits but a task the next update-lock release completes.<br/>
@@ -84,7 +85,7 @@ public partial interface IAwaitableCriticalSection : ICriticalSectionInfo
    //- Condition waits would need machinery of their own. Monitor.Wait and Monitor.PulseAll work only with the exclusive Monitor, so shared
    //  reads need another way to wait, synchronous and async: a rewrite of the core.
    //- An update nested in a read deadlocks once two readers try it at the same time, each waiting for the other to leave. Today the nesting
-   //  works, since the lock is re-entrant, and AwaitableCriticalSectionDoubleCheckedLocking relies on it. Shared reads would have to forbid
+   //  works, since the lock is re-entrant, and code that creates a value lazily under a read lock relies on it. Shared reads would have to forbid
    //  it, with an assertion that fails at once, to stay safe by default.
    //- The deadlock diagnosis names the thread that blocked the one whose lock timed out. With shared reads, that can be several threads.
    //- IAwaitableMutex can't share: a system Mutex is exclusive. Shared reads on this interface, which it implements, would be exclusive

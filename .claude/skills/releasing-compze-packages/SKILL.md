@@ -3,8 +3,8 @@ name: releasing-compze-packages
 description: >-
   How a release of Compze's packages to nuget.org is made: preparing it with C-Prepare-Release (version bumps,
   changelog sections, dependency floors), checking it with C-SimulateRelease, publishing the versions to the
-  pending-release feed, waiting for a CI run that covers the commit, the release gate, and the Create Releases
-  workflow. Use it before preparing or making any release: when Magnus asks to release, publish or ship a package or
+  pending-release feed, waiting for a CI run that covers the commit, the release gate, the Create Releases
+  workflow, and publishing compze.net from the released commit. Use it before preparing or making any release: when Magnus asks to release, publish or ship a package or
   a change, when a consumer such as Deskmancer or JAStudio waits for a Compze change, and before bumping a package's
   version or running Create Releases.
 ---
@@ -32,13 +32,14 @@ stops the release unless a CI run that covers the commit ran its test jobs and e
 A release goes in this order:
 
 1. **Prepare it.** First find what changed without entries: `C-Get-PackagesChangedSinceTheirRelease` lists each package
-   whose shipped files changed since its release tag, with whether its version is bumped and its changelog changed. A
-   package that changed needs its entries before the preparation, which takes only what changelogs gained.
+   whose shipped files changed since its release tag, with whether its version is bumped and its changelog changed, and
+   the packages its release releases as well (below). A package that changed needs its entries before the preparation,
+   which takes only what changelogs gained.
    - **A change that ships nothing a consumer sees** needs no release: comments only, or build settings that produce the
      same result. Check it against `git diff <release tag> HEAD -- src/<PackageId>`, then acknowledge it:
-     `C-Prepare-Release -Acknowledge <PackageId>, ... -Reason '<why>'`. That records it in
+     `C-Acknowledge-UnreleasedChanges <PackageId>, ... -Reason '<why>'`. That records it in
      `.github/scripts/AcknowledgedUnreleasedChanges.txt`, to commit with the release, and it lasts until the package is
-     next released.
+     next released. It only records: it prepares nothing.
    - **Otherwise `C-Prepare-Release` refuses,** changing nothing, as `C-SimulateRelease` and Create Releases do: a package
      the release leaves at its released version must not have unacknowledged changes since its release tag. The refusal
      names each package and its changed files.
@@ -48,7 +49,12 @@ A release goes in this order:
      release that mixes the two, `-PatchPackageId` names those that get a patch bump;
    - it splits each changelog's top section into the new version's section and the released one, restored from its tag;
    - it adds the line stating the Compze dependencies whose minimum version the release raises across a minor version,
-     which a consumer's upgrade brings along (`.github/scripts/lib/DependencyFloors.ps1` says why).
+     which a consumer's upgrade brings along (`.github/scripts/lib/DependencyFloors.ps1` says why);
+   - it also prepares each package at a released version that uses the internals of a package the release releases,
+     and so on for the packages that use its internals, whatever `-PackageId` names. Such a package requires the exact
+     version of each package whose internals it uses, so the release can't leave it behind
+     (`.github/scripts/lib/ExactVersionDependencies.ps1` says why). One that gained no entries gets a patch bump;
+   - it adds the line naming the exact-version dependencies a version changed, to each section that needs one.
 
    Then run `C-SimulateRelease`, which checks it all as the release will. Each section also becomes its package's
    release notes on nuget.org.
@@ -68,6 +74,12 @@ A release goes in this order:
    - It runs on the branch's head, not on a commit you pick. If anything CI tests was pushed since step 4, CI must pass
      on that too, or the gate stops the release.
    - It publishes to an external service, so it runs only on Magnus's explicit go-ahead: see below.
+6. **Then publish compze.net from the released commit,** once nuget.org lists the released versions: in a checkout of
+   the commit the release tags are on, run `src/Websites/Website/buildAndPublish.ps1`. It takes no arguments, builds
+   with `C-Build-Website`, stops on any DocFX warning, and pushes the gh-pages branch, which publishes the site.
+   - The site then documents what nuget.org has. Published from main before a release, it would document features
+     nuget.org's users don't have yet (Magnus's decision, 2026-11-28).
+   - The session website-and-docs owns the site: tell it the commit you published from.
 
 ## Keep main releasable: a change other packages must follow is released with them as it lands
 
@@ -80,14 +92,21 @@ head would no longer be what consumers get.
 Decided 2026-11-24, on Magnus's leave to judge it ("Go with your best judgement"), after a patch of Compze.Sql.Sqlite and
 Compze.Sql.MySql had to wait for about fifteen packages that the unreleased move of `LazyCE` to Compze.Threading pulled in.
 
+**A change to a package whose internals other packages use is such a change.** Releasing it releases them too, since each
+requires its exact version: 28 more for Compze.Sql.Common, 31 for Compze.Internals.SystemCE (2026-11-27).
+`C-Get-PackagesChangedSinceTheirRelease` names them for each changed package, and `C-Prepare-Release` prepares them
+itself, so this costs releases, not hand work. Create Releases refuses to leave such a package behind, as it refuses to
+leave a changed one. A change acknowledged as shipping nothing a consumer sees keeps its package unreleased, and so
+releases none of them.
+
 ## Who carries it out: you, on one go-ahead per release
 
 Magnus usually wants the agent that prepared a release to carry it through, not hand him steps 2–5 (Magnus,
 2026-11-12). So once a release is prepared, ask him once: *push, wait for CI, and run Create Releases?*
 
-- **A yes covers steps 2–5 for that release, and only that one.** The next release needs its own yes: publishing
+- **A yes covers steps 2–6 for that release, and only that one.** The next release needs its own yes: publishing
   can't be undone.
 - **Then carry it through without stopping:** push, publish to the pending-release feed, watch the CI run to its end,
-  run the release gate, run Create Releases and watch it until it has published.
+  run the release gate, run Create Releases and watch it until it has published, then publish compze.net.
 - **If CI fails, don't release, and don't rerun CI hoping for green.** A failure is a finding, never noise: see the
   rule on diagnosing CI flakiness. Report it to Magnus.

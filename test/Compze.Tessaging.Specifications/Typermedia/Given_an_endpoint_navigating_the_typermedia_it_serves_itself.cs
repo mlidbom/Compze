@@ -1,0 +1,92 @@
+using Compze.Tessaging.Endpoints;
+using Compze.DependencyInjection.Abstractions;
+using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Must;
+using Compze.DependencyInjection;
+using Compze.Tessaging.Endpoints.BestEffort;
+using Compze.Tessaging.Typermedia;
+using Compze.Tessaging.Hosting.Testing;
+using Compze.Tests.Infrastructure;
+using Compze.Tests.Infrastructure.XUnit;
+using static Compze.Must.MustActions;
+
+#pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
+
+namespace Compze.Tessaging.Specifications.Typermedia;
+
+///<summary>An endpoint's remotable navigator finds the typermedia the endpoint serves itself, and executes it there as another<br/>
+/// endpoint would execute it, only without the wire: so a remotable API behaves the same wherever it is served.</summary>
+public class Given_an_endpoint_navigating_the_typermedia_it_serves_itself : UniversalTestBase
+{
+   const string TheThrowingHandlersMessage = "B7E4A2D9 the throwing handler threw";
+
+   readonly TestingEndpointHost _host;
+   readonly BestEffortEndpoint _navigatingEndpoint;
+   readonly TueryAnswer _theAnswerItsTueryHandlerKeeps = new() { Message = "from the navigating endpoint" };
+   IRemotableTypermediaNavigator _navigator = null!;
+
+   public Given_an_endpoint_navigating_the_typermedia_it_serves_itself()
+   {
+      _host = TestingEndpointHost.Create();
+      _navigatingEndpoint = _host.RegisterEndpoint(new NavigatingEndpointDeclaration(_theAnswerItsTueryHandlerKeeps));
+      _host.RegisterEndpoint(new OtherEndpointDeclaration());
+   }
+
+   class NavigatingEndpointDeclaration : BestEffortEndpointDeclaration<NavigatingEndpointDeclaration>, IEndpointIdentity
+   {
+      public static string Name => "Navigating";
+      public static EndpointId Id => new(Guid.Parse("3E9B6A41-7C25-4F80-B1D3-58A0C2E7F964"));
+
+      readonly TueryAnswer _theAnswerItsTueryHandlerKeeps;
+
+      internal NavigatingEndpointDeclaration(TueryAnswer theAnswerItsTueryHandlerKeeps) => _theAnswerItsTueryHandlerKeeps = theAnswerItsTueryHandlerKeeps;
+
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
+
+      protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
+         .ForTuery((TueryTheNavigatingEndpointServes _) => _theAnswerItsTueryHandlerKeeps)
+         .ForTuery((TueryBothEndpointsHandle _) => new TueryAnswer { Message = "from the navigating endpoint" });
+
+      protected override void RegisterTypermediaTommandHandlers(ITypermediaTommandHandlerRegistrar handle) => handle
+         .ForTommand((TommandTheNavigatingEndpointServes tommand) => new NumberResource { Value = tommand.Number * 2 })
+         .ForTommand((ThrowingTommandTheNavigatingEndpointServes _) => throw new InvalidOperationException(TheThrowingHandlersMessage));
+   }
+
+   class OtherEndpointDeclaration : BestEffortEndpointDeclaration<OtherEndpointDeclaration>, IEndpointIdentity
+   {
+      public static string Name => "Other";
+      public static EndpointId Id => new(Guid.Parse("A06D2F8C-91E4-4B37-8C5A-D4F1B9E02736"));
+
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
+
+      protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
+         .ForTuery((TueryBothEndpointsHandle _) => new TueryAnswer { Message = "from the other endpoint" });
+   }
+
+   protected override async Task InitializeAsyncInternal()
+   {
+      await _host.StartAsync().caf();
+      //The specification of a type both endpoints serve needs the other endpoint's advertisement seen by the navigating one:
+      //otherwise it would pass however the navigator chose.
+      await _host.AwaitEndpointsHaveMetEachOtherAsync().caf();
+      _navigator = _navigatingEndpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
+   }
+
+   protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync().caf();
+
+   [PCT] public async Task getting_a_tuery_it_serves_answers_with_its_own_handlers_result() =>
+      (await _navigator.GetAsync(new TueryTheNavigatingEndpointServes())).Message.Must().Be("from the navigating endpoint");
+
+   [PCT] public async Task the_tuerys_result_is_a_copy_of_what_the_handler_returned_as_when_another_endpoint_serves_it() =>
+      (await _navigator.GetAsync(new TueryTheNavigatingEndpointServes())).Must().Satisfy(it => !ReferenceEquals(it, _theAnswerItsTueryHandlerKeeps));
+
+   [PCT] public async Task posting_a_tommand_it_serves_answers_with_its_own_handlers_result() =>
+      (await _navigator.PostAsync(TommandTheNavigatingEndpointServes.Create(21))).Value.Must().Be(42);
+
+   [PCT] public async Task a_handler_that_throws_fails_the_navigation_with_TessageDispatchingFailedException_holding_the_handlers_exception() =>
+      (await InvokingAsync(() => _navigator.PostAsync(new ThrowingTommandTheNavigatingEndpointServes())).Must().ThrowAsync<TessageDispatchingFailedException>())
+      .Which.Message.Must().Contain(TheThrowingHandlersMessage);
+
+   [PCT] public async Task a_type_the_other_endpoint_serves_too_is_executed_by_the_navigating_endpoint() =>
+      (await _navigator.GetAsync(new TueryBothEndpointsHandle())).Message.Must().Be("from the navigating endpoint");
+}

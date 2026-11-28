@@ -1,4 +1,5 @@
 using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tessaging.Administration._private.Tevents;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -219,19 +220,22 @@ public abstract class Endpoint : IEndpoint
    private protected virtual Task StopTheDurableVerticalAsync() => Task.CompletedTask;
 
    ///<summary>Drains the exactly-once inbox before teardown: waits for every already-received tessage to finish handling so the<br/>
-   /// endpoint tears down with empty queues. The best-effort endpoint has no inbox, so the base does nothing.</summary>
-   private protected virtual Task DrainTheInboxAsync() => Task.CompletedTask;
+   /// endpoint tears down with empty queues, then stops its handling. A tessage waiting to be tried again, and those behind it,<br/>
+   /// are left for the recovery scan at the next start. The best-effort endpoint has no inbox, so the base does nothing.</summary>
+   ///<param name="cancellationToken">The stop's token: it ends the wait, cancelling the tries still running.</param>
+   private protected virtual Task DrainTheInboxAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-   ///<summary>Stops the exactly-once inbox's handling without draining, for a stop on a fatal failure: no new handler execution<br/>
-   /// starts, and those executing are waited for. The best-effort endpoint has no inbox, so the base does nothing.</summary>
-   private protected virtual Task StopHandlingAsync() => Task.CompletedTask;
+   ///<summary>Stops the exactly-once inbox's handling the moment the stop's token is cancelled, in whichever phase the stop then<br/>
+   /// is. The best-effort endpoint has no inbox, so the base registers nothing.</summary>
+   private protected virtual CancellationTokenRegistration StopHandlingInTheInboxWhenCancelled(CancellationToken cancellationToken) => default;
 
-   public async Task StopAsync()
+   public async Task StopAsync(CancellationToken cancellationToken = default)
    {
-      await _lifecycleGate.WaitAsync().caf();
+      //Not the stop's token: cancelling it lets go of what the inbox runs, and never abandons the stop itself.
+      await _lifecycleGate.WaitAsync(CancellationToken.None).caf();
       try
       {
-         if(!_hasStopped) await RunTheStoppingPhasesAsync(drain: true).caf();
+         if(!_hasStopped) await RunTheStoppingPhasesAsync(cancellationToken).caf();
       }
       finally
       {
@@ -242,8 +246,9 @@ public abstract class Endpoint : IEndpoint
    }
 
    ///<summary>Stops the endpoint at once on the first fatal failure reported (<see cref="FatalFailures"/>): the stopping phases<br/>
-   /// without the drain, after which <see cref="Stopped"/> faults with the failure. Ends without stopping anything when the<br/>
-   /// endpoint is disposed with no fatal failure reported.</summary>
+   /// with a token already cancelled, so the inbox handles nothing more and the tries still running are cancelled, after which<br/>
+   /// <see cref="Stopped"/> faults with the failure. Ends without stopping anything when the endpoint is disposed with no<br/>
+   /// fatal failure reported.</summary>
    async Task StopOnTheFirstFatalFailureAsync()
    {
       if(await Task.WhenAny(_fatalFailures.FirstReported, _disposed.Task).caf() == _disposed.Task) return;
@@ -253,7 +258,7 @@ public abstract class Endpoint : IEndpoint
          //A stop that already ran surfaced the failure in Stopped, or disposal throws it, if it was reported after.
          if(_hasStopped) return;
          this.Log().Critical($"Endpoint '{_configuration.Name}' ({Id}) stopping on a fatal failure");
-         await RunTheStoppingPhasesAsync(drain: false).caf();
+         await RunTheStoppingPhasesAsync(new CancellationToken(canceled: true)).caf();
       }
       finally
       {
@@ -262,9 +267,9 @@ public abstract class Endpoint : IEndpoint
    }
 
    ///<summary>Runs the stopping phases in the reverse order of <see cref="StartAsync"/>, then completes <see cref="Stopped"/>.<br/>
-   /// A graceful stop drains what has been received; a stop on a fatal failure only stops handling, and leaves what was not<br/>
-   /// handled in the inbox's storage for the endpoint's next start. Called holding the lifecycle gate.</summary>
-   async Task RunTheStoppingPhasesAsync(bool drain)
+   /// Called holding the lifecycle gate.</summary>
+   ///<param name="cancellationToken">The stop's token: cancelling it lets go of what the inbox runs, and ends its drain.</param>
+   async Task RunTheStoppingPhasesAsync(CancellationToken cancellationToken)
    {
       //Set before the first phase, so a stop that throws part-way is never re-run - not by a second call, and not by disposal,
       //which goes straight on to releasing resources.
@@ -274,13 +279,16 @@ public abstract class Endpoint : IEndpoint
       Exception? stoppingFailure = null;
       try
       {
-         await RetractAddressAsync().caf();
-         await StopSendingAsync().caf();
-         await StopListeningAsync().caf();
-         if(drain) await DrainAsync().caf();
-         else await StopHandlingAsync().caf();
-         //Nothing in this process writes to the domain database anymore, so the process lock can be freed for the endpoint's
-         //next process.
+         await StopListeningSendingAndHandlingAsync(cancellationToken).caf();
+         //The administration tevents first: an observer of them may publish application tevents, which the drain below then covers.
+         await ServiceLocator.Resolve<AdministrationTeventDispatcher>().StopAsync().caf();
+         //Drain the observation queues while the container still serves the observers their scopes: once container disposal
+         //begins, scope creation is refused, so a drain left to the container's own singleton teardown could no longer run the
+         //observers. Nothing enqueues new observation work after listening stopped - except observers themselves, which the
+         //drain's passes cover.
+         await ServiceLocator.Resolve<TeventObservationDispatcher>().DrainAsync().caf();
+         //After the drain: nothing in this process writes to the domain database anymore, so the process lock can be freed for
+         //the endpoint's next process.
          await ReleaseTheProcessLockAsync().caf();
       }
 #pragma warning disable CA1031 //Surfaced, not swallowed: Stopped faults with it, and stopping and disposing the endpoint throw it.
@@ -293,17 +301,26 @@ public abstract class Endpoint : IEndpoint
       CompleteStopped(stoppingFailure);
    }
 
-   async Task DrainAsync()
+   async Task StopListeningSendingAndHandlingAsync(CancellationToken cancellationToken)
    {
-      //After listening stops nothing new arrives, so the inbox drains to empty here - while the container still serves its
-      //handlers their scopes - before teardown. Empty queues before teardown is the graceful-shutdown property (nothing
-      //half-processed) that a rolling restart or a serialization-format change wants.
-      await DrainTheInboxAsync().caf();
-      //Drain the observation queues while the container still serves the observers their scopes: once container disposal
-      //begins, scope creation is refused, so a drain left to the container's own singleton teardown could no longer run the
-      //observers. Nothing enqueues new observation work after listening stopped - except observers themselves, which the
-      //drain's passes cover.
-      await ServiceLocator.Resolve<TeventObservationDispatcher>().DrainAsync().caf();
+      //The token lets go of what the inbox runs at once, whichever phase the stop is in: stopping the listening waits for the
+      //requests in flight, and a running handler can hold one up, as by holding SQLite's one write lock that the request's
+      //admission waits for.
+      var stopHandlingInTheInboxWhenCancelled = StopHandlingInTheInboxWhenCancelled(cancellationToken);
+      try
+      {
+         await RetractAddressAsync().caf();
+         await StopSendingAsync().caf();
+         await StopListeningAsync().caf();
+         //After listening stops nothing new arrives, so the inbox drains to empty here - while the container still serves its
+         //handlers their scopes - before teardown. Empty queues before teardown is the graceful-shutdown property (nothing
+         //half-processed) that a rolling restart or a serialization-format change wants.
+         await DrainTheInboxAsync(cancellationToken).caf();
+      }
+      finally
+      {
+         await stopHandlingInTheInboxWhenCancelled.DisposeAsync().caf();
+      }
    }
 
    void CompleteStopped(Exception? stoppingFailure)

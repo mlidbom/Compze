@@ -13,7 +13,6 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
 
-// ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
@@ -57,7 +56,7 @@ public class Given_a_memory_image_state_store_whose_index_key_function_reads_mor
       }
 
       [PCT] public void the_unit_of_work_rolls_back_saying_that_a_key_function_must_give_keys_from_the_taggregates_own_state() =>
-         _exception.InnerException!.Message.Must().Contain("must give keys from the taggregate's own state alone");
+         _exception.Message.Must().Contain("must give keys from the taggregate's own state alone");
 
       [PCT] public void the_reader_gets_the_meaning_committed_before() => Reader.Get<StoredVocab>(_vocabId).Meaning.Must().Be("");
       [PCT] public void the_index_still_files_the_vocab_under_the_key_it_was_filed_under() => IdsFiledUnder("first:taberu").Must().SequenceEqual([_vocabId]);

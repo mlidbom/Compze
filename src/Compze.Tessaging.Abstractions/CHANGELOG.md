@@ -4,6 +4,22 @@ All notable changes to Compze.Tessaging.Abstractions will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.9.0-alpha
+
+- **`IAtMostOnceTessage` and `IExactlyOnceTessage` say that what commits at most once, or exactly once, is the handler's transactional effects.** `IAtMostOnceTessage` said the tessage was handled at most once, through deduplication, which only exactly-once tessages have. A handler that throws is run again, in a new transaction, so what it does outside its transaction can happen more than once.
+- **The TessageBus senders and publishers take a `CancellationToken`, last and defaulted:** `SendAsync` on `IUnitOfWorkTommandSender` and `IIndependentTommandSender`, and `PublishAsync` on `IUnitOfWorkTeventPublisher` and `IIndependentTeventPublisher`. The handlers a send or a publish runs in the caller's execution are handed it, and cancelling it fails the send or publish with an `OperationCanceledException`, rolling back its unit of work. A class of a consumer's own that implements one of them must take the token.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.14.0-internal (was 0.13.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.8.0-alpha
+
+- **The documentation of `IAtLeastOnceTessage` and `IExactlyOnceTessage` says what the guarantee is:** handled in order, the handling retried while it fails for as long as the receiving endpoint's retry policy allows, and then marked failed, giving up its place in the order. It said only that the infrastructure guarantees it through retries.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.13.0-internal (was 0.12.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.7.0-alpha
+
+- **`TessageId` loses its parameterless constructor, which made a new version 7 id: `TessageId.New()` makes one now.** System.Text.Json, finding the constructor, read every `TessageId` back as a new one, with nothing failing. It now writes and reads a `TessageId` as its `Guid` string, with the `EntityIdJsonConverter` of Compze.Abstractions, which `TessageId` carries. Its constructor's parameter is named `value`, where it was `id`.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.5.0-alpha (was 0.4.0-alpha), Compze.Internals.SystemCE 0.12.0-internal (was 0.8.0-internal), Compze.Threading 0.14.0-alpha (was 0.12.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.6.0-alpha
 
 - **Targets .NET 11 (`net11.0`) instead of .NET 10, and is compiled with runtime async:** the runtime, instead of state machines the compiler generates, suspends and resumes its async methods, so live stack traces show the real call chain. An application that uses this version must target .NET 11.

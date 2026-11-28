@@ -23,7 +23,6 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
 
-// ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
@@ -266,7 +265,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
                      .Must().Throw<TransactionAbortedException>().Which;
       }
 
-      [PCT] public void the_unit_of_work_rolls_back_saying_a_publish_failed() => _exception.InnerException!.Message.Must().Contain("A publish failed");
+      [PCT] public void the_unit_of_work_rolls_back_saying_a_publish_failed() => _exception.Message.Must().Contain("A publish failed");
       [PCT] public void the_reader_gets_the_meaning_committed_before() => CommittedVocab(VocabId).Meaning.Must().Be("");
    }
 

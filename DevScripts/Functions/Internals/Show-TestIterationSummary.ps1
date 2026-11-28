@@ -59,7 +59,7 @@ function Show-TestIterationSummary {
         [int]$CumulativeFailures,
         
         [Parameter(Mandatory = $true)]
-        [decimal]$ElapsedSeconds
+        [double]$ElapsedSeconds
     )
     
     $color = if ($Failed -gt 0) { "Yellow" } else { "Green" }

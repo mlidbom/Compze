@@ -1,4 +1,3 @@
-using Compze.Teventive.MemoryImageStateStore._internal;
 namespace Compze.Teventive.MemoryImageStateStore._private.Storage;
 
 ///<summary>A write that <see cref="ITaggregateStorage.Prepare"/> has prepared, waiting for its unit of work to complete.</summary>
@@ -10,6 +9,8 @@ interface IPreparedWrite
    ///<summary>Abandons the write. Called when the unit of work rolls back.</summary>
    void Discard();
 
-   ///<summary>Once committed, the number the write committed as, for a storage that numbers its commits; else null.</summary>
-   CommitNumber? CommittedAs { get; }
+   ///<summary>The unit of work has completed: committed, rolled back, or with its outcome in doubt, when neither <see cref="Commit"/> nor<br/>
+   /// <see cref="Discard"/> is called. The write can no longer land, so disposing the storage may release its lock: see <see cref="StorageLock"/>.<br/>
+   /// Called once, last, whatever happened before.</summary>
+   void Complete();
 }

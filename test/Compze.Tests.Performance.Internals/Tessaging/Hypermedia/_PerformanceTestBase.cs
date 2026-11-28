@@ -15,7 +15,7 @@ public abstract class PerformanceTestBase : UniversalTestBase
    TestingEndpointHost Host { get; }
    protected BestEffortEndpoint ServerEndpoint { get; }
    TypermediaTestClient Client { get; set; } = null!;
-   protected IRemoteTypermediaNavigator Navigator => Client.Navigator;
+   protected IRemotableTypermediaNavigator Navigator => Client.Navigator;
 
    protected PerformanceTestBase()
    {

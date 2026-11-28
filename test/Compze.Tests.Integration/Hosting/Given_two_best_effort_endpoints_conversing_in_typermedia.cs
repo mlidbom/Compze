@@ -18,7 +18,6 @@ using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.TessageTypes;
 using static Compze.Must.MustActions;
 
-// ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 namespace Compze.Tests.Integration.Hosting;
@@ -27,9 +26,10 @@ namespace Compze.Tests.Integration.Hosting;
 /// Two best-effort endpoints (<see cref="BestEffortEndpointDeclaration{TIdentity}"/>) converse in typermedia —
 /// request/response neither queues nor persists, so the tier serves it identically to the exactly-once tier. The asking
 /// endpoint navigates the answering endpoint's tueries and tommands through its own
-/// <see cref="IRemoteTypermediaNavigator"/>, routed by its router's live reconciliation against the registry its
+/// <see cref="IRemotableTypermediaNavigator"/>, routed by its router's live reconciliation against the registry its
 /// environment declared it discovers through — never by a configured address. The answering endpoint's environment declares
-/// no registry: it only serves, and navigating from it fails loud naming the missing declaration. The host is the
+/// no registry: it only serves, and navigating from it to a type another endpoint would serve fails loud naming the missing
+/// declaration. The host is the
 /// production host and the environment is the specification's own — nothing is pre-registered: everything each endpoint is
 /// comes from its declaration and its environment.
 ///</summary>
@@ -98,15 +98,17 @@ public class Given_two_best_effort_endpoints_conversing_in_typermedia : Universa
       NavigateFromTheAskingEndpoint(navigator => navigator.Post(RegisterGreetingThroughTheCoreAsyncVerbTommand.Create("hello asynchronously")))
         .Greeting.Must().Be("hello asynchronously");
 
-   [PCT] public void navigating_from_the_endpoint_that_declared_no_discovery_registry_fails_loud_naming_the_missing_declaration() =>
+   [PCT] public void navigating_from_the_endpoint_that_declared_no_discovery_registry_to_a_type_it_does_not_serve_fails_loud_naming_the_missing_declaration() =>
       Invoking(() => _answeringEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(
-                  scope => scope.Resolve<IRemoteTypermediaNavigator>().Get(new GetTheAnswerTuery())))
+                  scope => scope.Resolve<IRemotableTypermediaNavigator>().Get(new TueryNoEndpointServes())))
         .Must().Throw<Exception>().Which.Message.Must().Contain("DiscoverEndpointsThrough/ParticipateIn");
 
-   TResult NavigateFromTheAskingEndpoint<TResult>(Func<IRemoteTypermediaNavigator, TResult> navigate) =>
-      _askingEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(scope => navigate(scope.Resolve<IRemoteTypermediaNavigator>()));
+   TResult NavigateFromTheAskingEndpoint<TResult>(Func<IRemotableTypermediaNavigator, TResult> navigate) =>
+      _askingEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(scope => navigate(scope.Resolve<IRemotableTypermediaNavigator>()));
 
    protected internal class GetTheAnswerTuery : Remotable.NonTransactional.Tueries.Tuery<AnswerResource>;
+
+   protected internal class TueryNoEndpointServes : Remotable.NonTransactional.Tueries.Tuery<AnswerResource>;
 
    protected internal class AnswerResource(string answeredBy)
    {
@@ -120,7 +122,7 @@ public class Given_two_best_effort_endpoints_conversing_in_typermedia : Universa
       public static RegisterGreetingTypermediaTommand Create(string greeting) => new()
                                                                                  {
                                                                                     Greeting = greeting,
-                                                                                    Id = new TessageId()
+                                                                                    Id = TessageId.New()
                                                                                  };
 
       public string Greeting { get; private init; } = "";
@@ -138,7 +140,7 @@ public class Given_two_best_effort_endpoints_conversing_in_typermedia : Universa
       public static RegisterGreetingWithAResolvedFlourishTommand Create(string greeting) => new()
                                                                                             {
                                                                                                Greeting = greeting,
-                                                                                               Id = new TessageId()
+                                                                                               Id = TessageId.New()
                                                                                             };
 
       public string Greeting { get; private init; } = "";
@@ -151,7 +153,7 @@ public class Given_two_best_effort_endpoints_conversing_in_typermedia : Universa
       public static RegisterGreetingThroughTheCoreAsyncVerbTommand Create(string greeting) => new()
                                                                                               {
                                                                                                  Greeting = greeting,
-                                                                                                 Id = new TessageId()
+                                                                                                 Id = TessageId.New()
                                                                                               };
 
       public string Greeting { get; private init; } = "";

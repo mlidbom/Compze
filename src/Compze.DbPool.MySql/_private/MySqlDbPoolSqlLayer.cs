@@ -1,3 +1,4 @@
+using Compze.Sql.Common._internal;
 using Compze.Underscore;
 using Compze.Sql.MySql._internal;
 using Compze.DependencyInjection;
@@ -43,16 +44,26 @@ sealed class MySqlDbPoolSqlLayer : IDbPoolSqlLayer
    public void ResetDatabase(DbPoolDatabase db)
    {
       ResetConnectionPool(db);
-      //I experimented with dropping objects like for the other databases, but it was not faster than just dropping and recreating the database.
+      //performance: with a test class per logical processor, this waits seconds for the server, which the suite then
+      //   saturates with DDL: with InnoDB's defaults, a pool database's use, a test's CREATE TABLE statements and this
+      //   drop, is about 440 syncs to disk. C-Test runs at most 8 classes at once per assembly in a run with MySql, and
+      //   this then takes about 1 s; runners without that cap, such as Rider's, still wait seconds. Dropping the tables
+      //   instead, as the other layers drop their objects, is no faster; emptying them and keeping them, with DELETE,
+      //   gave 23 times the database uses a second, and was declined: it would complicate the DbPool and the tests. All
+      //   measured in dev_docs/why-resets-take-seconds-on-mysql.md.
       _masterConnectionPool.ExecuteNonQuery($"""
                                              DROP DATABASE IF EXISTS {db.Name};
                                              CREATE DATABASE {db.Name};
                                              """);
    }
 
+   ///<summary>Clears every pool Compze keeps in this process on <paramref name="db"/>: the database's own, and the pools of their own on it.</summary>
    void ResetConnectionPool(DbPoolDatabase db)
    {
-      using var connection = new MySqlConnection(CompzeMySqlConnectionString.From(ConnectionStringFor(db)));
-      MySqlConnection.ClearPool(connection);
+      foreach(var connectionString in PoolsOfTheirOwn.ConnectionStringsOfEveryPoolOn(CompzeMySqlConnectionString.From(ConnectionStringFor(db))))
+      {
+         using var connection = new MySqlConnection(connectionString);
+         MySqlConnection.ClearPool(connection);
+      }
    }
 }

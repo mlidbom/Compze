@@ -35,6 +35,15 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
    public void DoneWith(TransportTessage.InComing tessage, EndpointId handlingEndpointId, Exception? exception) =>
       _implementation.Update(it => it.DoneWith(tessage, handlingEndpointId, exception));
 
+   public void AdmittedTessageSentToItself(TransportTessage.InComing tessage, EndpointId endpointId) =>
+      _implementation.Update(it => it.AdmittedTessageSentToItself(tessage, endpointId));
+
+   public void FailedTry(TransportTessage.InComing tessage, EndpointId handlingEndpointId, Exception exception) =>
+      _implementation.Update(it => it.FailedTry(tessage, handlingEndpointId, exception));
+
+   public void Retried(TransportTessage.InComing tessage, EndpointId handlingEndpointId) =>
+      _implementation.Update(it => it.Retried(tessage, handlingEndpointId));
+
    public void DroppedBeforeDelivery(TransportTessage.OutGoing transportTessage, EndpointId remoteEndpointId) =>
       _implementation.Update(it => it.DroppedBeforeDelivery(transportTessage, remoteEndpointId));
 
@@ -48,6 +57,10 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
       public required string TypeName { get; init; }
       public required string Body { get; init; }
       internal Dictionary<EndpointId, bool> EndpointDeliveryStatus { get; } = [];
+
+      ///<summary>What the last failed try of the tessage's handling failed with, in each endpoint where its handling is being<br/>
+      /// tried again.</summary>
+      internal Dictionary<EndpointId, Exception> LastFailedTries { get; } = [];
    }
 
    class NonThreadSafeImplementation
@@ -73,6 +86,16 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
          inFlightTessage.EndpointDeliveryStatus.TryAdd(remoteEndpointId, false); //Retrying messages must not reset the status of already delivered messages.
       }
 
+      internal void AdmittedTessageSentToItself(TransportTessage.InComing tessage, EndpointId endpointId) =>
+         _trackedTessages.GetOrAdd(tessage.TessageId,
+                                   () => new InFlightTessage
+                                         {
+                                            TessageId = tessage.TessageId,
+                                            TypeName = tessage.TessageTypeId.CanonicalString,
+                                            Body = tessage.Body
+                                         })
+                         .EndpointDeliveryStatus.TryAdd(endpointId, false);
+
       internal void DoneWith(TransportTessage.InComing tessage, EndpointId handlingEndpointId, Exception? exception)
       {
          if(tessage.TessageTypeId.Type == typeof(EndpointInformationQuery))
@@ -82,11 +105,37 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
             _busExceptions.Add(exception);
          }
 
-         //A tessage this process never sent - one the inbox recovery scan reloaded from its own rows after a crash - has no
-         //in-flight entry here: there is nothing to mark done, only the handling that just finished.
-         if(_trackedTessages.TryGetValue(tessage.TessageId, out var inFlightTessage))
-            inFlightTessage.EndpointDeliveryStatus[handlingEndpointId] = true;
+         //A tessage this process never sent - one the inbox recovery scan reloaded from its own rows after a crash or a stop - is
+         //recorded as handled here, so that the sender's next process redelivering it afterwards doesn't count as in flight: the
+         //receiver acknowledges that redelivery as a duplicate, and nothing would mark it done.
+         var inFlightTessage = _trackedTessages.GetOrAdd(tessage.TessageId,
+                                                         () => new InFlightTessage
+                                                               {
+                                                                  TessageId = tessage.TessageId,
+                                                                  TypeName = tessage.TessageTypeId.CanonicalString,
+                                                                  Body = tessage.Body
+                                                               });
+         inFlightTessage.EndpointDeliveryStatus[handlingEndpointId] = true;
+         inFlightTessage.LastFailedTries.Remove(handlingEndpointId);
       }
+
+      internal void FailedTry(TransportTessage.InComing tessage, EndpointId handlingEndpointId, Exception exception)
+      {
+         //A tessage the inbox recovery scan reloaded has no in-flight entry here, as in DoneWith.
+         if(_trackedTessages.TryGetValue(tessage.TessageId, out var inFlightTessage))
+            inFlightTessage.LastFailedTries[handlingEndpointId] = exception;
+      }
+
+      //A tessage the endpoint marked failed in an earlier process has no in-flight entry here, as in DoneWith.
+      internal void Retried(TransportTessage.InComing tessage, EndpointId handlingEndpointId) =>
+         _trackedTessages.GetOrAdd(tessage.TessageId,
+                                   () => new InFlightTessage
+                                         {
+                                            TessageId = tessage.TessageId,
+                                            TypeName = tessage.TessageTypeId.CanonicalString,
+                                            Body = tessage.Body
+                                         })
+                         .EndpointDeliveryStatus[handlingEndpointId] = false;
 
       internal void DroppedBeforeDelivery(TransportTessage.OutGoing transportTessage, EndpointId remoteEndpointId) =>
          _trackedTessages[transportTessage.TessageId].EndpointDeliveryStatus.Remove(remoteEndpointId);

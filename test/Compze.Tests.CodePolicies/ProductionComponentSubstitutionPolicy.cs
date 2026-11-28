@@ -58,11 +58,10 @@ public static partial class ProductionComponentSubstitutionPolicy
       typeof(TypeIdentifiers.IAssemblyTypeMapper),                    // an assembly's declaration of the persistent names of its types
       typeof(Abstractions.Configuration.IConfigurationParameterProvider), // where configuration parameters are read from
       typeof(DbPool.SystemCE.IStrictlyManagedResource),               // a resource whose disposal the consumer wants policed
-      typeof(Threading.Interprocess.ISignalPollingPolicy),            // how often a waiter re-checks an interprocess signal
       typeof(DependencyInjection.Abstractions.IComponentSet<>),       // a set of components registered together
       typeof(Internals.Logging.ILogBackend),                          // the logging backend log statements are written to
       typeof(Internals.SystemCE.IStaticInstancePropertySingleton<>),  // a type reached through a static Instance property
-      typeof(InterprocessObject.IInterprocessObjectSerializer<>)      // how an interprocess object crosses the process boundary
+      typeof(Threading.Interprocess.ResourceAccess.IInterprocessObjectSerializer<>) // how an interprocess object crosses the process boundary
    ];
 
    static IEnumerable<string> SubstitutedComponentsOf(Type testType, Dictionary<Type, Type> abstractionsCompzeImplements)
@@ -86,13 +85,16 @@ public static partial class ProductionComponentSubstitutionPolicy
    static IEnumerable<Assembly> TestAssemblies() =>
       AppDomain.CurrentDomain.AllCompzeAssemblies().Where(assembly => CompzeRepository.IsTestProject(assembly.GetName().Name!));
 
-   ///<summary>Every abstraction declared by a Compze library that a Compze library also implements, mapped to one such
+   ///<summary>Every public abstraction declared by a Compze library that a Compze library also implements, mapped to one such
    /// implementation so a violation can name the component the test is standing in for.</summary>
+   ///<remarks>Public only, since only a public seam lets a test substitute a component without any <see cref="InternalsVisibleToAttribute"/>
+   /// grant. An internal abstraction is reachable only from a white-box specification project, whose grant
+   /// <see cref="TestProjectInternalsVisibleToPolicy"/> governs, and which specifies an internal component through the seams it has.</remarks>
    static Dictionary<Type, Type> AbstractionsCompzeImplements()
    {
       var abstractionsCompzeImplements = new Dictionary<Type, Type>();
       foreach(var implementation in AppDomain.CurrentDomain.AllCompzeLibraryTypes().Where(type => type is { IsAbstract: false, IsInterface: false }))
-         foreach(var abstraction in CompzeAbstractionsImplementedBy(implementation))
+         foreach(var abstraction in CompzeAbstractionsImplementedBy(implementation).Where(abstraction => abstraction.IsVisible))
             abstractionsCompzeImplements.TryAdd(abstraction, implementation);
 
       return abstractionsCompzeImplements;
