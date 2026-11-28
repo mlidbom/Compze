@@ -72,7 +72,14 @@ public class EndpointHost : IEndpointHost
    readonly TaskCompletionSource _stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
    Task? _stoppingTheOtherEndpointsOnAFatalFailure;
 
-   public Task Stopped => _stopped.Task;
+   public Task Stopped
+   {
+      get
+      {
+         //review-naming: IEndpointHost.Stopped, named as IEndpoint.Stopped is. (unmappable-advertised-types, 2026-11-28)
+         return _stopped.Task;
+      }
+   }
 
    public async Task StartAsync()
    {
