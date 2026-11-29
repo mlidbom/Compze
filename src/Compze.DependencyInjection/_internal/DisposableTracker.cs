@@ -9,7 +9,7 @@ namespace Compze.DependencyInjection._internal;
 /// transient components they create, Compze.DependencyInjection.DryIoc's and Compze.DependencyInjection.LightInject's.</summary>
 sealed class DisposableTracker
 {
-   readonly ConcurrentBag<object> _trackedInstances = new();
+   readonly ConcurrentBag<object> _trackedInstances = [];
 
    ///<summary>Keeps <paramref name="instance"/>, to dispose it, if it is disposable, synchronously or asynchronously.</summary>
    public void Track(object instance)

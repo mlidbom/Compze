@@ -31,7 +31,7 @@ public static class AwaitThroughCafPolicy
       CallsToAConfigureAwaitThatCafReplacesIn(AppDomain.CurrentDomain.AllCompzeAssemblies()
                                                        .Where(assembly => librariesThatAwaitThroughCaf.Contains(assembly.GetName().Name!))
                                                        .SelectMany(assembly => assembly.GetTypes()))
-        .Must().SequenceEqual(Array.Empty<string>());
+        .Must().SequenceEqual([]);
    }
 
    ///<summary>What the policy reaches: each of those ConfigureAwait methods, wherever the compiler puts the code that calls it, awaited<br/>
@@ -72,14 +72,15 @@ public static class AwaitThroughCafPolicy
    const BindingFlags DeclaredByTheType = BindingFlags.DeclaredOnly | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
 
    static List<string> CallsToAConfigureAwaitThatCafReplacesIn(IEnumerable<Type> types) =>
-      types.Where(type => !CafsAwaitables.Contains(type))
-           .SelectMany(type => type.GetMethods(DeclaredByTheType).Concat<MethodBase>(type.GetConstructors(DeclaredByTheType)))
-           .SelectMany(method => method.MethodsItsBodyCalls()
-                                       .Where(IsAConfigureAwaitThatCafReplaces)
-                                       .Select(configureAwait => $"{method.TypeAndMemberItWasWrittenIn()} calls {ReadableSignatureOf(configureAwait)}"))
-           .Distinct()
-           .Order(StringComparer.Ordinal)
-           .ToList();
+   [
+      .. types.Where(type => !CafsAwaitables.Contains(type))
+              .SelectMany(type => type.GetMethods(DeclaredByTheType).Concat<MethodBase>(type.GetConstructors(DeclaredByTheType)))
+              .SelectMany(method => method.MethodsItsBodyCalls()
+                                          .Where(IsAConfigureAwaitThatCafReplaces)
+                                          .Select(configureAwait => $"{method.TypeAndMemberItWasWrittenIn()} calls {ReadableSignatureOf(configureAwait)}"))
+              .Distinct()
+              .Order(StringComparer.Ordinal)
+   ];
 
    static bool IsAConfigureAwaitThatCafReplaces(MethodBase method) =>
       method.Name == nameof(Task.ConfigureAwait)
