@@ -50,7 +50,8 @@ C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders
 ```
 
 ### C-Validate-SolutionStructure
-Validates the Compze solution structure.
+Validates the Compze solution structure: every root `.slnx` names only project files that exist, and every
+project has the flat layout. Silent when it is sound; C-Build runs it before building, and CI runs the same checks.
 
 ```powershell
 C-Validate-SolutionStructure

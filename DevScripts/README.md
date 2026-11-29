@@ -107,7 +107,7 @@ C-Build, C-Pack, C-Clean and C-Compare-PublicApi build with 8 MSBuild nodes (`-m
   - `-FilePattern` - File pattern to match (defaults to *.cs)
   - `-WhatIf` - Preview changes without applying
 
-- **C-Validate-SolutionStructure** - Validates the Compze solution structure
+- **C-Validate-SolutionStructure** - Validates the Compze solution structure: every root `.slnx` names only project files that exist, and every project has the flat layout. Silent when it is sound; fails, listing the violations, when not. C-Build runs it before building, and CI's build-and-test action runs the same checks (`.github/scripts/Assert-SolutionStructure.ps1`)
 
 - **C-Get-PublicApiUsage** - Lists who uses each public type and member of Compze's libraries, and what few or none use: for each library, what no other Compze library references and at most `-MaxUsers` (1 by default) of the repositories that use Compze's packages use, with its uses in its own library, in Compze's tests (its own specifications told apart from the other test projects) and in the published docs, the samples and DevScripts. For the question whether a type or member belongs in Compze, such as before a library goes stable. Builds first
   - Uses by other Compze libraries and by the repositories' builds come from the compiled assemblies, exactly; uses in the repositories' tracked source are marked `~`, as another type's member of the same name counts too. The report says how old each repository's builds are

@@ -12,6 +12,9 @@ function C-Build {
     processor time. dev_docs/msbuild-node-counts-of-builds-and-test-runs.md has the measurements. MSBuild and its nodes run
     below normal priority (-lowPriority), so that the rest of the machine's work comes first.
 
+    Before building it fails on a broken solution structure (C-Validate-SolutionStructure), such as a solution file that
+    names a project file that doesn't exist.
+
     Before building it brings the project files' generated exclusions up to date
     (C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders), so that a new _docs folder's example code
     is compiled only by the Website project, never into the project it documents.
@@ -74,6 +77,13 @@ function C-Build {
 
     # Fail loudly if the .claude/ symlinks into .claude-shared/ have degraded into plain files
     C-Verify-ClaudeConfigSymlinks
+
+    # A solution that names a project that is gone fails to restore, and nothing else would notice
+    C-Validate-SolutionStructure
+    if ($LASTEXITCODE -ne 0) {
+        Write-CommandFailure -Command $PSCmdlet -Message "Not building: the solution structure is broken."
+        return
+    }
 
     # A new _docs folder, or a new nested project, gets its exclusion before it can be compiled into the wrong assembly
     C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders
