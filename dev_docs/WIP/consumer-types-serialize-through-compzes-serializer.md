@@ -89,8 +89,12 @@ build is:
   `.state-store`. The public release ignores both, so it needs no schema change. A start that runs again, such as after
   the tooling's hand-over, finds the record and reads with Compze's serializer.
 - **What the consumer does:** makes its snapshot types readable by its earlier reader and serializable by Compze's, takes
-  the migration build, starts once, then takes the public release and deletes the declaration. JAStudio commits its
-  rewritten corpus.
+  the migration build, starts once, then takes the public release, deletes the declaration, and deletes the record: the
+  row, or the file. JAStudio commits its rewritten corpus.
+- **No trace in a public release** (Magnus, 2026-11-29): not in its code, its API, its documentation, its changelogs, nor
+  its versions on nuget.org. The public store has no code for the record either: it reads only the class names declared,
+  and deletes only its own temporary files under `.state-store`. Once both consumers have moved, the branch goes, and
+  this part of the design is cut down to a line.
 - **The cost:** the public release doesn't notice storage that was never moved. It reads it as Compze's serializer can,
   which may lose data silently. As far as I know, only JAStudio and the tooling hold such storage, and both will be told.
 
