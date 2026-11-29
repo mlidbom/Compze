@@ -7,7 +7,7 @@
     <Description>Empty SQLite databases on demand for integration testing etc.</Description>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="9.0.1" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="9.0.23" />
   </ItemGroup>
   <!-- Compze.Internals.Sql.Sqlite — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Sql_Sqlite)' == 'true'">
