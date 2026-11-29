@@ -19,10 +19,28 @@
   <!-- An incremental build compiles a project again only when the hash of its compile inputs changes, and the SDK leaves the
        compiler's features out of that hash: a build with /p:CompzeRuntimeAsync=false after one without, or the other way
        round, left every assembly compiled the way it was, silently. This puts the features in the hash. -->
+  <!-- hack: msbuild-compile-inputs-hash, in dev_docs/hacks-and-fragile-ways.md. This hooks the SDK's private target
+       _GenerateCompileDependencyCache and adds to its private item CoreCompileCache. Were either renamed, the features would
+       drop out of the hash again, silently, so CompzeStopWhenTheCompilerFeaturesAreOutsideTheHash stops the build instead. -->
   <Target Name="CompzeCompileAgainWhenTheCompilerFeaturesChange" BeforeTargets="_GenerateCompileDependencyCache">
     <ItemGroup>
       <CoreCompileCache Include="$(Features)" />
     </ItemGroup>
+  </Target>
+  <!-- Stops the build when the SDK no longer hashes the compiler's features: when CoreCompileCache lacks them, the target
+       hooked above didn't run, and when it holds none of the compiled files, the SDK hashes another item now. Not all of
+       them: the Razor SDK adds the files it generates after the hash. It runs when the SDK's target would, under the same
+       condition. -->
+  <Target Name="CompzeStopWhenTheCompilerFeaturesAreOutsideTheHash"
+          BeforeTargets="CoreCompile"
+          Condition="'$(DesignTimeBuild)' != 'true' And '$(BuildingProject)' == 'true'">
+    <ItemGroup>
+      <_CompzeCompilerFeaturesOutsideTheHash Include="$(Features)" Exclude="@(CoreCompileCache)" />
+      <_CompzeHashedOtherThanCompiledFiles Include="@(CoreCompileCache)" Exclude="@(Compile)" />
+      <_CompzeHashedCompiledFiles Include="@(CoreCompileCache)" Exclude="@(_CompzeHashedOtherThanCompiledFiles)" />
+    </ItemGroup>
+    <Error Condition="'@(_CompzeCompilerFeaturesOutsideTheHash)' != '' Or ('@(Compile)' != '' And '@(_CompzeHashedCompiledFiles)' == '')"
+           Text="The SDK's hash of the compile inputs no longer holds the compiler's features, so a change to them, such as /p:CompzeRuntimeAsync=false, would leave the assemblies compiled as they were. Its private target _GenerateCompileDependencyCache, or its item CoreCompileCache, has changed: hook what replaced them in CompzeCompileAgainWhenTheCompilerFeaturesChange in Directory.Build.targets. See msbuild-compile-inputs-hash in dev_docs/hacks-and-fragile-ways.md." />
   </Target>
   <!-- Local Debug builds leave the commit out of each assembly's informational version, where the SDK's Source Link puts it by
        default, as in 0.7.2+e53968abf…: C-Test skips a test assembly whose inputs are unchanged since it passed, and the
