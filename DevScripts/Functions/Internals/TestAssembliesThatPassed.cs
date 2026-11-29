@@ -2,6 +2,10 @@
 #:property NuGetAuditMode=direct
 #:property PublishAot=false
 #:package Compze.Threading.Interprocess@0.11.3-alpha
+//bug: the repository's nuget.config maps Compze.* to its nupkgs folder only, so the package above restores only where
+//   nupkgs or the NuGet cache already holds it: on threadripper's fresh checkout C-Test's record step failed, and a
+//   green run exited 1 (build-node-counts, 2026-11-29). A nuget.config beside the DevScripts that maps Compze.* to
+//   nuget.org would fix it, for released versions such as this one.
 
 // Keeps, for C-Test, the record of the test assemblies that passed: for each, the hashes of its inputs, what it loaded,
 // when it passed. C-Test skips a test assembly whose inputs hash the same now: a run of it would run the same code on the
