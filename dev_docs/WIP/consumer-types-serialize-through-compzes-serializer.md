@@ -140,6 +140,23 @@ Each moves once, at the version bump that takes it, through part 3.
 - **Speed:** Newtonsoft is slower than System.Text.Json, unmeasured here. A cold load of a large store reads every file
   with it; the MemoryPack cache spares the warm starts. I'll measure a cold load before and after in part 2.
 
+## Found on the tooling's real data
+
+state-on-compzes-serializer moved a copy of the tooling's hub database with the migration build, 2026-11-29: 845
+taggregates on PostgreSQL, nothing lost, each rewritten row byte-identical to what Compze's serializer writes of the old
+reading. Loading took 377 ms with Compze's serializer, against 395 ms with System.Text.Json. It found:
+
+- **A computed property returning a collection couldn't be read:** Newtonsoft fills the collection a read-only property
+  returns. **Fixed** on this branch: Compze's serializer writes a computed property and never reads it
+  (`LeaveComputedPropertiesUnread`). The migration build doesn't have the fix: there, mark such a property `[JsonIgnore]`.
+- **A value object whose one constructor is private can't be read,** such as the tooling's `SessionId`. The tooling gave its
+  ids a BCL `TypeConverter`, which Newtonsoft honours by writing the type as its text. **Open, for Magnus:** whether Compze's
+  serializer honours System.Text.Json's `[JsonConstructor]` too, as it does `[JsonIgnore]`, and whether the `TypeConverter`
+  behaviour gets a specification and a line in the guidance.
+- **Compze.Must's `DeepEqual` writes a `$type` for a collection behind an interface,** so a snapshot read back fails against
+  the original, an array against a `ReadOnlyCollection`, unless `WithoutTypeNames()` is set. **Open:** whether Must should
+  compare such collections as Compze's serializer writes them, without the type.
+
 ## Not in this design
 
 - **A Compze serializer on System.Text.Json,** for speed or Native AOT. The renames could be had through a
