@@ -10,12 +10,13 @@ using static Compze.Contracts.Contract;
 
 namespace Compze.Serialization.SystemTextJson._private;
 
-///<summary>Writes a value of a type derived from the type a member, an item or a root declares with a <c>$type</c> holding the<br/>
+///<summary>Writes a value of a type derived from the class a member, an item or a root declares with a <c>$type</c> holding the<br/>
 /// <see cref="TypeId"/> the <see cref="ITypeMap"/> gives its type, never its .NET name, and reads it back as that type: so that a consumer<br/>
-/// can rename its types freely, as Compze's Newtonsoft serializer lets it.</summary>
+/// can rename its types freely, as Compze's Newtonsoft serializer lets it. For a class that has instances of its own; a declared interface<br/>
+/// or abstract class is <see cref="PolymorphismOfInterfacesAndAbstractClasses"/>'s.</summary>
 ///<remarks>System.Text.Json's polymorphism needs every derived type of a declared type listed when it makes the declared type's contract,<br/>
-/// so each declared type gets every mapped type assignable to it. A derived type the type map composes an id for on demand, such as a<br/>
-/// constructed generic type, isn't listed, and writing one behind a declaration of another type fails, as does a member declared<br/>
+/// so each declared class gets every mapped type assignable to it. A derived type the type map composes an id for on demand, such as a<br/>
+/// constructed generic type, isn't listed, and writing one behind a declaration of another class fails, as does a member declared<br/>
 /// <see cref="object"/>, which System.Text.Json has no polymorphism for at all.</remarks>
 sealed class PolymorphismThroughTheTypeMap
 {
@@ -49,7 +50,7 @@ sealed class PolymorphismThroughTheTypeMap
    }
 
    static bool CanBeDeclaredForValuesOfOtherTypes(JsonTypeInfo typeInfo) =>
-      typeInfo is { Kind: JsonTypeInfoKind.Object, Type: { IsSealed: false, IsValueType: false } } && typeInfo.Type != typeof(object);
+      typeInfo is { Kind: JsonTypeInfoKind.Object, Type: { IsSealed: false, IsValueType: false, IsInterface: false, IsAbstract: false } } && typeInfo.Type != typeof(object);
 
    ///<summary>Whether a value of <paramref name="type"/> can be written as an object with a <c>$type</c>: a type that has instances of its<br/>
    /// own, and that System.Text.Json writes as an object, not as a collection, nor through a converter, as Compze's ids are.</summary>

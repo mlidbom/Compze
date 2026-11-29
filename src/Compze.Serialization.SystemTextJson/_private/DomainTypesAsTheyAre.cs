@@ -28,7 +28,7 @@ static class DomainTypesAsTheyAre
       if(typeInfo.CreateObject != null || type.IsAbstract || type.IsInterface || type.IsValueType || NamesItsConstructor(type)) return;
 
       if(type.GetConstructor(BindingFlags.Instance | BindingFlags.NonPublic, Type.EmptyTypes) is {} constructor)
-         typeInfo.CreateObject = () => constructor.Invoke(null);
+         typeInfo.CreateObject = () => constructor.Invoke(BindingFlags.DoNotWrapExceptions, binder: null, parameters: null, culture: null);
 
       static bool NamesItsConstructor(Type type) =>
          type.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Any(it => it.IsDefined(typeof(JsonConstructorAttribute)));
@@ -41,7 +41,7 @@ static class DomainTypesAsTheyAre
       switch(property.AttributeProvider)
       {
          case PropertyInfo { SetMethod: {} setter }:
-            property.Set = (target, value) => setter.Invoke(target, [value]);
+            property.Set = (target, value) => setter.Invoke(target, BindingFlags.DoNotWrapExceptions, binder: null, [value], culture: null);
             break;
          case PropertyInfo propertyInfo when BackingFieldOf(propertyInfo) is {} backingField:
             property.Set = backingField.SetValue;
