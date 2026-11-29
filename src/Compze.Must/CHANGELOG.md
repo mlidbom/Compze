@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.10.0-alpha
 
+- **Fixed: `DeepEqual` passed on two values that differ only in a private field of a base class.** Must read the fields .NET's `Type.GetFields` gives, which leaves those out. It now reads every field of a value, those each base class declares included, so `DeepEqual` compares them and failure messages show them; `DeepEqualInternal` and `DeepEqualPublic` still leave private fields out. The field that holds the value of a base class's private auto-property is written under the auto-property's name.
+- **Fixed: Must could serialize no value of a type with a field that hides a base class's field of the same name,** such as `System.Text.OSEncoding`, whose own `_codePage` hides `Encoding`'s: Newtonsoft threw "An item with the same key has already been added". The hidden field is now written qualified with the name of the class that declares it, such as `"Encoding._codePage"`, and so is a field that a property of a subclass hides.
 - **`Be` passes on two `double.NaN`s, or two `float.NaN`s,** as `Equals` and `CompareTo` find them equal. It failed on them, as their `==` operator says no, as IEEE 754 has it: so a value computed as NaN couldn't be specified with `Be`. A NaN and a number, or a `double.NaN` and a `float.NaN`, still fail.
 - **Fixed: a failing assertion on a value that held a `Thread` could run for over ten minutes before it failed,** serializing all the thread leads to: its execution context holds whatever any code put in an `AsyncLocal<T>`, the test framework's machinery included. A failing assertion now always fails promptly:
   - A thread is written as its id, its name and its state, such as `(thread 17 named 'Worker': Background, WaitSleepJoin)`.
