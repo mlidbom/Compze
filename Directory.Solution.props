@@ -1,0 +1,11 @@
+<Project>
+  <!-- What a build of a solution, such as dotnet build Compze.AllProjects.slnx, sets before it restores and builds the
+       projects: MSBuild imports this file into the project it makes of the solution, as it imports Directory.Build.props
+       into each project.
+       Static graph restore: NuGet reads the projects' package references from an evaluation of each project, in parallel,
+       rather than by running targets in every project. It restores exactly what the default restore does, and in a build
+       with nothing to restore it takes 2-3 s where the default took 5-10 s. -->
+  <PropertyGroup>
+    <RestoreUseStaticGraphEvaluation>true</RestoreUseStaticGraphEvaluation>
+  </PropertyGroup>
+</Project>
