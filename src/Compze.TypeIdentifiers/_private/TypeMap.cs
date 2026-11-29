@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
-using Compze.TypeIdentifiers._private;
+using Compze.TypeIdentifiers._internal;
 
 namespace Compze.TypeIdentifiers._private;
 
@@ -10,9 +10,12 @@ namespace Compze.TypeIdentifiers._private;
 /// constructed and stable types resolve structurally through <see cref="TypeNameMapper"/>. The produced
 /// <see cref="TypeId"/> is always canonical for its type.
 /// </summary>
-sealed class TypeMap(TypeNameMapper typeNameMapper) : ITypeMap
+sealed class TypeMap(TypeNameMapper typeNameMapper) : ITypeMapListingItsMappedTypes
 {
    readonly TypeNameMapper _typeNameMapper = typeNameMapper;
+
+   /// <inheritdoc />
+   public IReadOnlyCollection<Type> TypesMappedToAGuidOfTheirOwn => _typeNameMapper.LeafTypes;
 
    // Never invalidated: the mappings are fixed for this map's whole life, so a cached id can never go stale.
    readonly ConcurrentDictionary<Type, TypeId> _idCache = new();

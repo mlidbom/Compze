@@ -14,6 +14,7 @@
     <InternalsVisibleTo Include="Compze.Tessaging.PostgreSql" />
     <InternalsVisibleTo Include="Compze.Tessaging.Sqlite" />
     <InternalsVisibleTo Include="Compze.Serialization.Newtonsoft" />
+    <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson" />
     <InternalsVisibleTo Include="Compze.Tessaging.InternalSpecifications" />
   </ItemGroup>
   <ItemGroup>

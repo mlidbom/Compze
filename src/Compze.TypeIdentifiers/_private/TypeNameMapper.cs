@@ -43,6 +43,9 @@ sealed class TypeNameMapper : ITypeMappingLookup
    internal bool HasMappingForOpenGeneric(Type openGenericType) => _openGenericToGuid.ContainsKey(openGenericType);
    internal bool HasLeafMapping(Type type) => _leafTypeToGuid.ContainsKey(type);
 
+   ///<summary>Every leaf type mapped to a GUID of its own.</summary>
+   internal IReadOnlyCollection<Type> LeafTypes => _leafTypeToGuid.Keys;
+
    // A type is rename-safe ("stable") when its assembly is signed with a public key token we trust to keep its
    // type names (the framework tokens, plus any the composition declares), or when the assembly was declared stable
    // by name. Both are read from the live type at lookup time, so an assembly loaded after construction is still

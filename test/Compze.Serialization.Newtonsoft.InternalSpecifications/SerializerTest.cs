@@ -3,6 +3,7 @@ using Compze.Hosting.Testing;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Serialization.Newtonsoft.Wiring;
+using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Hosting.Testing.Wiring;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
@@ -37,6 +38,10 @@ public class SerializerTest : UniversalTestBase
                                           .NewtonsoftTypermediaSerializer()
                                           .NewtonsoftDocumentDbSerializer()
                                           .NewtonsoftTeventStoreSerializer(),
+         Serializer.SystemTextJson => register.SystemTextJsonTessagingSerializer()
+                                              .SystemTextJsonTypermediaSerializer()
+                                              .SystemTextJsonDocumentDbSerializer()
+                                              .SystemTextJsonTeventStoreSerializer(),
          _ => throw new ArgumentOutOfRangeException(nameof(serializer))
       };
 
