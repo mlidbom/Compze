@@ -33,7 +33,7 @@ partial class Inbox
                if(_hasEnded) return;
                if(!implementation.TakesTessagesSentToItselfIntoTheLine) return;
                _placeInTheLine = _coordinator.NewHandlerExecutionTask(tessage, sender: _coordinator._endpointId, HandlingFailuresSoFar.None, sentByTheEndpointToItself: true);
-               implementation.EnqueueTessageTask(_placeInTheLine);
+               implementation.EnqueueAwaitingItsSendersCommit(_placeInTheLine);
             });
 
             internal void ItsSenderCommitted() => _coordinator._implementation.Update(implementation =>

@@ -45,6 +45,10 @@ class MustContractResolver(MemberVisibility visibility, SerializationRules rules
                            .GroupBy(it => it.Name)
                            .Select(it => it.First()); // Take the most derived property when there are multiple with same name
 
+      //bug: A field that a derived class declares with the name of a non-private field of a base class, as System.Text.OSEncoding's
+      //   private _codePage does with Encoding's internal one, is returned twice by name, and Newtonsoft throws an ArgumentException,
+      //   "An item with the same key has already been added", so Must cannot serialize any value of the type. Properties are grouped
+      //   by name above; fields are not. Whether the hidden base field is left out or written under a qualified name is to decide.
       var fields = type.GetFields(EveryInstanceMember)
                        .Where(it => IsAValue(it.FieldType))
                        .Where(_visibility.Includes)

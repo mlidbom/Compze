@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.3.3-alpha
 
+- **Fixed: a container with a SQL Server domain database and the document db, and no tevent store or Tessaging, failed to resolve the document db,** as `MsSqlDocumentDbSqlLayer()` didn't register the type-id interner it uses. It now registers it, as the MySQL and PostgreSQL document db layers do, unless another sql layer has. So `MsSqlDomainDatabase(...)` followed by `MsSqlDocumentDbSqlLayer()` is the whole persistence wiring the document db needs, and the package now depends on Compze.TypeIdentifiers.Interning.MicrosoftSql.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.DocumentDb 0.3.1-alpha (was 0.3.0-alpha), Compze.Sql.Common 0.9.3-alpha (was 0.9.2-alpha), Compze.Sql.MicrosoftSql 0.8.3-alpha (was 0.8.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.3.2-alpha

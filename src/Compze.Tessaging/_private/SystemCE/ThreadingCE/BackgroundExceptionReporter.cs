@@ -36,13 +36,6 @@ static class BackgroundExceptionReporterRegistrar
          }
       }
 
-      public void ThrowIfAnyExceptions()
-      {
-         var exceptions = _collectedExceptions.Locked(exceptions => exceptions.ToArray());
-         if(exceptions.Length > 0)
-         {
-            throw new AggregateException("Exceptions were thrown on background threads during endpoint execution.", exceptions);
-         }
-      }
+      public IReadOnlyList<Exception> ReportedExceptions => _collectedExceptions.Locked(exceptions => (IReadOnlyList<Exception>)[..exceptions]);
    }
 }

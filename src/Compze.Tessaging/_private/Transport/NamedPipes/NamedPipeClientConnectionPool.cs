@@ -83,7 +83,7 @@ class NamedPipeClientConnectionPool : IDisposable
       try
       {
 #pragma warning disable CA2000 //Ownership is tracked on every path: a clean exchange returns the connection to the pool, a failed one disposes it in the catch below.
-         var connection = TakeIdleConnection() ?? await OpenConnectionAsync(request, cancellationToken).caf();
+         var connection = TakeIdleConnection() ?? await OpenConnectionAsync(cancellationToken).caf();
 #pragma warning restore CA2000
          try
          {
@@ -91,6 +91,13 @@ class NamedPipeClientConnectionPool : IDisposable
             var response = await NamedPipeFraming.ReadResponseAsync(connection, cancellationToken).caf();
             ReturnToPool(connection);
             return response;
+         }
+         //The pipe is the only I/O in the exchange, so an IOException is the wire failing: a broken pipe as the request is
+         //written, or the end of the stream before the whole response has come (EndOfStreamException is an IOException).
+         catch(IOException wireFailure)
+         {
+            await connection.DisposeAsync().caf();
+            throw new PeerUnreachableException(_address, wireFailure);
          }
          catch //Resource cleanup, not handling: the failure mid-exchange leaves the connection's lockstep state unknown, so it is discarded rather than returned - see the class remarks. The pool replaces it on demand.
          {
@@ -111,7 +118,7 @@ class NamedPipeClientConnectionPool : IDisposable
    ///<remarks>The connect briefly holds a thread-pool thread — Windows named pipes have no asynchronous connect, see the<br/>
    /// class remarks. Bounded by the slots and amortized over the connection's lifetime, that is harmless; the unbounded<br/>
    /// connect-per-send this pool replaced is what starved the process.</remarks>
-   async Task<NamedPipeClientStream> OpenConnectionAsync(TransportRequest request, CancellationToken cancellationToken)
+   async Task<NamedPipeClientStream> OpenConnectionAsync(CancellationToken cancellationToken)
    {
       var connection = new NamedPipeClientStream(serverName: ".", _pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
       try
@@ -119,17 +126,11 @@ class NamedPipeClientConnectionPool : IDisposable
          await connection.ConnectAsync((int)ConnectTimeout.TotalMilliseconds, cancellationToken).caf();
          return connection;
       }
-      catch(TimeoutException exception)
+      //No server instance of the pipe answered within the connect timeout: nothing listens at the address.
+      catch(TimeoutException wireFailure)
       {
          await connection.DisposeAsync().caf();
-         throw new TessageDispatchingFailedException($"""
-                                                      Timed out connecting to the named-pipe transport server.
-                                                      Address:    {_address.Uri}
-                                                      Kind:       {request.Kind}
-                                                      Type:       {request.PayloadTypeIdString}
-                                                      {ThreadPoolStateDescription()}
-                                                      {exception}
-                                                      """);
+         throw new PeerUnreachableException(_address, wireFailure);
       }
       catch //Resource cleanup, not handling: the connection never joined the pool, so nothing else will dispose it.
       {

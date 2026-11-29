@@ -25,7 +25,6 @@ partial class TessagingConnection : ITessagingInboxConnection, IDisposable, IAsy
    readonly ITransportMessagePoster _transportMessagePoster;
    readonly IEndpointInformationQueryTransport _endpointDiscoveryQueryTransport;
    readonly ITaskRunner _taskRunner;
-   readonly IBackgroundExceptionReporter _exceptionReporter;
 
    readonly ExactlyOnceDeliveryStream? _exactlyOnceStream;
    readonly BestEffortDeliveryStream _bestEffortStream;
@@ -40,8 +39,7 @@ partial class TessagingConnection : ITessagingInboxConnection, IDisposable, IAsy
                                 IEndpointInformationQueryTransport endpointDiscoveryQueryTransport,
                                 BestEffortDeliveryStream.Factory bestEffortStreamFactory,
                                 ExactlyOnceDeliveryStream.Factory? exactlyOnceStreamFactory,
-                                ITaskRunner taskRunner,
-                                IBackgroundExceptionReporter exceptionReporter)
+                                ITaskRunner taskRunner)
    {
       _tessagesInFlightTracker = tessagesInFlightTracker;
       RemoteAddress = remoteAddress;
@@ -50,7 +48,6 @@ partial class TessagingConnection : ITessagingInboxConnection, IDisposable, IAsy
       _transportMessagePoster = transportMessagePoster;
       _endpointDiscoveryQueryTransport = endpointDiscoveryQueryTransport;
       _taskRunner = taskRunner;
-      _exceptionReporter = exceptionReporter;
 
       //Which delivery streams a connection carries mirrors which delivery machinery the endpoint wires: the best-effort stream -
       //draining the peer's queue in the endpoint's best-effort delivery wiring - is intrinsic to every connection, while the
@@ -66,19 +63,17 @@ partial class TessagingConnection : ITessagingInboxConnection, IDisposable, IAsy
    {
       State.Assert(_exactlyOnceStream is not null, () => "An exactly-once delivery reached a connection that carries no exactly-once stream. Only the outbox sends exactly-once, and the wiring that registers the outbox is the wiring that grants every connection its exactly-once stream — this endpoint wires neither.");
 
-      var transportTessage = TransportTessage.OutGoing.Create(tessage, dedupId, _typeMap, _serializer, deliveryStreamSequenceNumber);
-      //Idempotent per (tessage, endpoint), so when the stream's sequence-keyed queue collapses the one legitimate
-      //double-enqueue — a commit hook and the recovery backlog load both offering the same tessage — the tracker needs no
-      //correction: the surviving entry is delivered and marked done exactly once.
-      _tessagesInFlightTracker.SendingTessageOnTransport(transportTessage, EndpointInformation.Id);
-      _exactlyOnceStream!.Enqueue(transportTessage);
+      _exactlyOnceStream!.Enqueue(TransportTessage.OutGoing.Create(tessage, dedupId, _typeMap, _serializer, deliveryStreamSequenceNumber));
    }
 
    public void StartDelivery()
    {
       _deliveryRunning = true;
-      _exactlyOnceStream?.Start();
+      //The best-effort stream first: its start touches no storage, while the exactly-once stream's loads its backlog, which can
+      //fail. Such a failure is fatal, and leaves a connection whose stop finds what it stops: the peer's queue attached, and a
+      //send loop to cancel.
       _bestEffortStream.Start();
+      _exactlyOnceStream?.Start();
    }
 
    ///<summary>Stops this connection being the peer's delivery path and tells its send loops to stop, without waiting for them to<br/>

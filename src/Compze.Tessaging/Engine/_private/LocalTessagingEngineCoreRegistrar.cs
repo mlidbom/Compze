@@ -35,6 +35,7 @@ static class LocalTessagingEngineCoreRegistrar
                                                                                 => new TeventObservationDispatcher(roster, scopeFactory, backgroundExceptionReporter, tessagesInFlightTracker, taskRunner)),
                       Singleton.For<IDynamicTeventObservers>().CreatedBy((TeventObservationDispatcher observationDispatcher) => new DynamicTeventObservers(observationDispatcher)))
             .TaskRunner()
+            .Register(FatalFailures.RegisterWith)
             .BackgroundExceptionReporter();
    }
 }

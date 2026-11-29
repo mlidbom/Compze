@@ -95,7 +95,7 @@ class BestEffortTeventDeliveryLeg : IBestEffortTeventDeliveryLeg
       {
          foreach(var subscriber in subscribers)
          {
-            _tessagesInFlightTracker.SendingTessageOnTransport(transportTessage, subscriber.Id);
+            _tessagesInFlightTracker.QueuedForBestEffortDelivery(transportTessage, subscriber.Id);
             //A not-queued-for peer's queue declines the tessage while no stream is draining it: published while such a peer is down, the tevent is simply gone - the declared opt-down.
             if(!subscriber.Queue.Enqueue(transportTessage))
                _tessagesInFlightTracker.DroppedBeforeDelivery(transportTessage, subscriber.Id);

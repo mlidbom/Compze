@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.6.0-alpha
 
+- **Internal: `RegisterTeventStore` no longer passes the endpoint's connection string name to `TeventStore`,** which no longer takes one.
 - **Changed without a signature changing:** the `GetForUpdate` tuery and the `Add` tommand change taggregates through Compze.Teventive's `ITaggregateStoreUpdater`, so they need a unit of work that `ExecuteUnitOfWork` began, as Compze.Teventive.TeventStore's changelog says.
 - The tevent store's typermedia API constrains its taggregates to `ITaggregate<ITaggregateTeventWithIdentity>`, and `HandleTaggregate` its tevent type to `ITaggregateTeventWithIdentity`.
 - **`HandleTaggregate` also declares that the tevent store keeps the class.** Its handlers use Compze.Teventive's `ITaggregateStoreUpdater` and `ITaggregateStoreReader`: the `GetForUpdate` tuery gets the taggregate in the caller's unit of work, which gets the instance it already holds, if it holds one.

@@ -75,6 +75,8 @@ public class Given_a_started_exactly_once_endpoint : UniversalTestBase
 
       [PCT] public void it_has_no_address() => _endpoint.Address.Must().BeNull();
 
+      [PCT] public void its_Stopped_task_has_run_to_completion() => _endpoint.Stopped.Status.Must().Be(TaskStatus.RanToCompletion);
+
       [PCT] public void its_container_still_resolves_a_component_not_yet_disposed() =>
          _endpoint.ServiceLocator.Resolve<DisposalThreadRecorder>().DisposingThreadId.Must().BeNull();
 

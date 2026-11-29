@@ -48,14 +48,11 @@ public partial class DbPool : StrictlyManagedResourceBase<DbPool>
    readonly IAwaitableThreadShared<Reservations> _reservations = IAwaitableThreadShared.New(new Reservations(), LockTimeout.Seconds(30));
    readonly Guid _poolId = Guid.NewGuid();
 
-   static ILogger _log = CompzeLogger.For<DbPool>();
+   ILogger _log = CompzeLogger.For<DbPool>();
 
-   public void SetLogLevel(LogLevel logLevel)
-   {
-      //bug: sets the log level of every pool in the process, not only this one's, since _log is static. And it changes the static under
-      //   this pool's lock, which doesn't keep out another pool setting it at the same time.
-      _reservations.Update(_ => _log = _log.WithLogLevel(logLevel));
-   }
+   ///<summary>Sets the level from which this pool logs, such as <see cref="LogLevel.Warning"/> to leave out its log of each<br/>
+   /// reservation. Other pools in the process keep theirs.</summary>
+   public void SetLogLevel(LogLevel logLevel) => _reservations.Update(_ => _log = _log.WithLogLevel(logLevel));
 
    ///<summary>The connection string of the database this pool holds for <paramref name="reservationName"/>: reserved and emptied<br/>
    /// by the first call for the name, the same database on every later call.</summary>
