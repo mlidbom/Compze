@@ -38,8 +38,9 @@ would hit every snapshot:
 
 - **An id as a dictionary key can't be read back.** `Dictionary<TaggregateId, …>` writes, and reading it throws
   "Could not convert string … to dictionary key type". An id as a value is written as an object, `{"Value": "…"}`.
-  **Fix:** Compze's serializer writes every `ValueWrapper<TValue>`, every id among them, as the value it wraps, as a
-  value and as a key, as `EntityIdJsonConverter` does for System.Text.Json.
+  **Fix:** a dictionary keyed by a `ValueWrapper<TValue>`, every id among them, writes each key as the value it wraps and
+  reads it back through the key type's constructor that takes that value. An id as a value keeps its object form: that
+  is how a `List<EntityId>` keeps the type of each id in it (`When_serializing_polymorphic_wrapper_objects`).
 - **A collection behind an interface gets `$type`.** A `List<Part>` in an `IReadOnlyList<Part>` property is written as
   `{"$type": "System.Collections.Generic.List`1[[Part…]]…", "$values": […]}`. Through the renaming, that `$type` also
   demands a type mapping for `Part`, which isn't polymorphic at all. **Fix:** the contract resolver creates the BCL
@@ -148,8 +149,8 @@ Each moves once, at the version bump that takes it, through part 3.
 Each builds, passes C-Test, and is committed and pushed on the branch `harmonize-serialization`:
 
 1. The rule and this design.
-2. Compze's serializer: value wrappers as their values, collections behind interfaces without `$type`, `[JsonIgnore]`
-   honoured (part 1).
+2. Compze's serializer: dictionaries keyed by value wrappers read back, collections behind interfaces without `$type`,
+   `[JsonIgnore]` honoured (part 1).
 3. The store through Compze's serializer, the public builder changed, the published pages (parts 2, 4, 5).
 4. The migration build (part 3), on a branch of its own, to the pending-release feed only.
 5. Merge increments 1 to 3 through compze-agent-rep. JAStudio and the tooling move through the migration build, then the

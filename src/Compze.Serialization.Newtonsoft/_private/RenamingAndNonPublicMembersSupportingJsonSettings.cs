@@ -8,12 +8,22 @@ namespace Compze.Serialization.Newtonsoft._private;
 
 static class RenamingAndNonPublicMembersSupportingJsonSettings
 {
+   ///<summary>The rules every one of Compze's serializers writes and reads a consumer's types by.</summary>
+   static readonly IJsonContractModifier[] ForEveryConsumersType =
+   [
+      new IncludeMembersWithPrivateSetters(),
+      new IncludeGetOnlyAutoProperties(),
+      new HonourSystemTextJsonIgnore(),
+      new WriteCollectionsBehindTheirInterfacesWithoutTypeNames(),
+      new ReadValueWrapperKeysBack()
+   ];
+
    static readonly JsonSerializerSettings Default =
       new()
       {
          TypeNameHandling = TypeNameHandling.Auto,
          ConstructorHandling = ConstructorHandling.AllowNonPublicDefaultConstructor,
-         ContractResolver = new CompositeContractResolver(new IncludeMembersWithPrivateSetters(), new IncludeGetOnlyAutoProperties())
+         ContractResolver = new CompositeContractResolver(ForEveryConsumersType)
       };
 
    public static readonly JsonSerializerSettings DocumentDb = Default;
@@ -25,8 +35,6 @@ static class RenamingAndNonPublicMembersSupportingJsonSettings
    public static readonly JsonSerializerSettings TeventStore =
       new(Default)
       {
-         ContractResolver = new CompositeContractResolver(new IncludeMembersWithPrivateSetters(),
-                                                          new IncludeGetOnlyAutoProperties(),
-                                                          new IgnoreTaggregateTeventDeclaredPropertiesBecauseTheyAreAlreadyStoredInSql())
+         ContractResolver = new CompositeContractResolver([..ForEveryConsumersType, new IgnoreTaggregateTeventDeclaredPropertiesBecauseTheyAreAlreadyStoredInSql()])
       };
 }

@@ -11,7 +11,7 @@ namespace Compze.Serialization.Newtonsoft._private;
 /// lost without a word: in the tevent store, only once its cache of histories no longer holds the tevent, as after a restart.</remarks>
 ///<remarks>The compiler names an auto-property's field &lt;Name&gt;k__BackingField, which Entity Framework Core's backing field<br/>
 /// conventions rely on too. A property computed from others has no such field, and stays read only: its value needs no restoring.</remarks>
-class IncludeGetOnlyAutoProperties : IJsonPropertyModifier
+class IncludeGetOnlyAutoProperties : IJsonContractModifier
 {
    public void ModifyProperty(JsonProperty property, MemberInfo memberInfo, MemberSerialization memberSerialization)
    {
