@@ -34,6 +34,9 @@ public class When_a_failing_assertion_shows_a_value_that_once_killed_the_test_pr
    {
       [XF] public async Task the_assertion_fails_promptly_and_the_message_says_the_JSON_grows_too_long() =>
          (await RunInAChildProcessAsync(nameof(ScenariosThatOnceKilledTheTestProcess.a_value_whose_shared_objects_make_its_JSON_immense))).Must().Contain(TheScenarioPassed);
+
+      [XF] public async Task DeepEqual_fails_promptly_and_says_it_could_not_compare_the_values_as_their_JSON_grows_too_long() =>
+         (await RunInAChildProcessAsync(nameof(ScenariosThatOnceKilledTheTestProcess.DeepEqual_on_two_values_whose_shared_objects_make_their_JSON_immense))).Must().Contain(TheScenarioPassed);
    }
 
    public class that_is_a_list_of_a_million_objects : When_a_failing_assertion_shows_a_value_that_once_killed_the_test_process

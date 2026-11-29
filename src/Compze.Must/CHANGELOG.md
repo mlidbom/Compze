@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.10.0-alpha
 
+- **Fixed: `DeepEqual` on a value whose JSON is immense could run for hours, or never finish.** It compared all of both values, however long their JSON, and Must writes an object by every path that leads to it, so the JSON of a graph whose objects are shared by many others can be immense without the graph being large. `DeepEqual` now stops at 10,000,000 characters, as failure messages do, and fails, saying it could not compare the values because a value's JSON grows longer than Must serializes, and where it stopped. So values whose JSON is longer than that, which `DeepEqual` compared before, however slowly, now fail it. What it compares, and the JSON it compares, are unchanged.
+  - The message that says JSON grows too long, in any assertion's failure, now reads "The value's JSON grows longer than Must serializes", without "for a failure message".
 - **`Be` passes on two `double.NaN`s, or two `float.NaN`s,** as `Equals` and `CompareTo` find them equal. It failed on them, as their `==` operator says no, as IEEE 754 has it: so a value computed as NaN couldn't be specified with `Be`. A NaN and a number, or a `double.NaN` and a `float.NaN`, still fail.
 - **Fixed: a failing assertion on a value that held a `Thread` could run for over ten minutes before it failed,** serializing all the thread leads to: its execution context holds whatever any code put in an `AsyncLocal<T>`, the test framework's machinery included. A failing assertion now always fails promptly:
   - A thread is written as its id, its name and its state, such as `(thread 17 named 'Worker': Background, WaitSleepJoin)`.
