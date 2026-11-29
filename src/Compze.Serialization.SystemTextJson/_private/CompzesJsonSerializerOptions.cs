@@ -2,6 +2,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using Compze.Abstractions;
 using Compze.TypeIdentifiers;
 
 namespace Compze.Serialization.SystemTextJson._private;
@@ -31,7 +32,9 @@ static class CompzesJsonSerializerOptions
                        IncludeFields = true,
                        NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
                        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-                       TypeInfoResolver = resolver
+                       TypeInfoResolver = resolver,
+                       //An id type of the consumer's own carries no converter of its own, since System.Text.Json reads one only off the type itself.
+                       Converters = { new EntityIdJsonConverter() }
                     };
       options.MakeReadOnly();
       return options;

@@ -2,6 +2,7 @@ using System.Collections;
 using System.Reflection;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using Compze.Abstractions;
 using Compze.Contracts;
 using Compze.TypeIdentifiers;
 using Compze.TypeIdentifiers._internal;
@@ -51,12 +52,14 @@ sealed class PolymorphismThroughTheTypeMap
       typeInfo is { Kind: JsonTypeInfoKind.Object, Type: { IsSealed: false, IsValueType: false } } && typeInfo.Type != typeof(object);
 
    ///<summary>Whether a value of <paramref name="type"/> can be written as an object with a <c>$type</c>: a type that has instances of its<br/>
-   /// own, and that System.Text.Json writes as an object, not as a collection, nor through a converter its declaration names, as Compze's<br/>
-   /// ids are.</summary>
+   /// own, and that System.Text.Json writes as an object, not as a collection, nor through a converter, as Compze's ids are.</summary>
    static bool CanBeWrittenWithItsTypeId(Type type) =>
       type is { IsAbstract: false, IsInterface: false, ContainsGenericParameters: false }
    && !type.IsDefined(typeof(JsonConverterAttribute), inherit: false)
+   && !EntityIds.CanConvert(type)
    && !IsACollection(type);
+
+   static readonly EntityIdJsonConverter EntityIds = new();
 
    static bool IsACollection(Type type) => type != typeof(string) && typeof(IEnumerable).IsAssignableFrom(type);
 }
