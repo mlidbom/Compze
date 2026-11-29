@@ -36,8 +36,8 @@ namespace Compze.Tests.Integration.Hosting;
 ///<summary>
 /// The consumer-proof for the domain-database registrar extensions: an exactly-once endpoint whose environment declares its persistence
 /// exactly the way a consumer declares it — the current backend's public registrar extension (<c>MsSqlDomainDatabase(...)</c>,
-/// <c>MySqlDomainDatabase(...)</c>, <c>PgSqlDomainDatabase(...)</c>, <c>SqliteDomainDatabase(...)</c>,
-/// <c>SqliteMemoryDomainDatabase(...)</c>) followed by the feature sql layers, never the testing hosts' backend switch. The
+/// <c>MySqlDomainDatabase(...)</c>, <c>PgSqlDomainDatabase(...)</c>, <c>SqliteDomainDatabase(...)</c>, which the test database pool
+/// backs in memory or in files as the current combination says) followed by the feature sql layers, never the testing hosts' backend switch. The
 /// endpoint then converses with itself, proving the whole durable vertical — schema creation included — stands on the
 /// extension-declared pool.
 ///</summary>
@@ -82,14 +82,10 @@ public class Given_an_exactly_once_endpoint_declaring_its_domain_database_throug
                                        .PgSqlDocumentDbSqlLayer()
                                        .PgSqlTessagingSqlLayer()
                                        .PgSqlTeventStoreSqlLayer(),
-            SqlLayer.Sqlite => registrar.SqliteDomainDatabase(connectionStringName)
-                                        .SqliteDocumentDbSqlLayer()
-                                        .SqliteTessagingSqlLayer()
-                                        .SqliteTeventStoreSqlLayer(),
-            SqlLayer.SqliteMemory => registrar.SqliteMemoryDomainDatabase(connectionStringName)
-                                              .SqliteDocumentDbSqlLayer()
-                                              .SqliteTessagingSqlLayer()
-                                              .SqliteTeventStoreSqlLayer(),
+            SqlLayer.Sqlite or SqlLayer.SqliteMemory => registrar.SqliteDomainDatabase(connectionStringName)
+                                                                 .SqliteDocumentDbSqlLayer()
+                                                                 .SqliteTessagingSqlLayer()
+                                                                 .SqliteTeventStoreSqlLayer(),
             _ => throw new ArgumentOutOfRangeException()
          };
    }

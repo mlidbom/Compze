@@ -58,14 +58,10 @@ public static class TestingComponentRegistrarSqlLayer
                                 .PgSqlDocumentDbSqlLayer()
                                 .PgSqlTessagingSqlLayer()
                                 .PgSqlTeventStoreSqlLayer(),
-         SqlLayer.Sqlite => @this.SqliteDomainDatabase(connectionStringName)
-                                 .SqliteDocumentDbSqlLayer()
-                                 .SqliteTessagingSqlLayer()
-                                 .SqliteTeventStoreSqlLayer(),
-         SqlLayer.SqliteMemory => @this.SqliteMemoryDomainDatabase(connectionStringName)
-                                       .SqliteDocumentDbSqlLayer()
-                                       .SqliteTessagingSqlLayer()
-                                       .SqliteTeventStoreSqlLayer(),
+         SqlLayer.Sqlite or SqlLayer.SqliteMemory => @this.SqliteDomainDatabase(connectionStringName)
+                                                          .SqliteDocumentDbSqlLayer()
+                                                          .SqliteTessagingSqlLayer()
+                                                          .SqliteTeventStoreSqlLayer(),
          _ => throw new ArgumentOutOfRangeException()
       };
 }

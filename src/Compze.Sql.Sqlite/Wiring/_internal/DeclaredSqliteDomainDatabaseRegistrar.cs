@@ -37,10 +37,6 @@ static class DeclaredSqliteDomainDatabaseRegistrar
          return @this.TheDomainDatabasesConnectionPool();
       }
 
-      ///<summary>Whether this is a testing container's registrar, whose domain databases declared by a connection string name are<br/>
-      /// databases of the test database pool.</summary>
-      internal bool IsATestingContainersRegistrar => @this.TryGetTestingRegistrar<ITestingRegistrar>() is not null;
-
       IComponentRegistrar TheDomainDatabasesConnectionPool() =>
          @this.Register(Singleton.For<ISqliteConnectionPool>()
                                  .CreatedBy((SqliteDomainDatabase domainDatabase) => ISqliteConnectionPool.CreateInstance(() => domainDatabase.ConnectionString)));
