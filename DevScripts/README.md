@@ -21,6 +21,8 @@ Then reload: `. $PROFILE`
 
 ### Build & Test Workflow
 
+C-Build, C-Pack, C-Clean and C-Compare-PublicApi build with 8 MSBuild nodes (`-maxCpuCount:8`), or one for each logical processor on a machine with fewer, where dotnet by default starts one for each logical processor. `dev_docs/msbuild-node-counts-of-builds-and-test-runs.md` has the measurements.
+
 - **C-Clean** - Performs a deep clean of the Compze solution
   - `-FullGitReset` - Performs full git reset, removes all untracked files (requires clean working tree, backs up TestUsingPluggableComponentCombinations)
   - `-Verbose` - Show detailed output

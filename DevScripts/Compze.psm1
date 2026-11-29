@@ -11,6 +11,11 @@ $script:CombinationsFileCopiesRecordPath = Join-Path $script:CompzeRoot "obj\com
 # Where C-Test records the test assemblies that passed, with the hashes of their inputs, to skip each until its inputs change.
 $script:TestAssembliesThatPassedRecordPath = Join-Path $script:CompzeRoot "obj\test-assemblies-that-passed.json"
 
+# How many MSBuild nodes the scripts' builds, packs and cleans use, passed as -maxCpuCount: 8, or one for each logical
+# processor on a machine with fewer. dotnet's own default, one for each logical processor, builds no faster on a machine
+# with more, and takes more of its processor time: dev_docs/msbuild-node-counts-of-builds-and-test-runs.md.
+$script:BuildNodeCount = [Math]::Min(8, [Environment]::ProcessorCount)
+
 # Import all function files from the Functions directory and collect function names
 $functionFiles = @()
 $functionFiles += Get-ChildItem -Path (Join-Path $PSScriptRoot "Functions") -Filter "*.ps1" -ErrorAction SilentlyContinue
