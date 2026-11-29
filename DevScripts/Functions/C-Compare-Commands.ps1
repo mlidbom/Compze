@@ -19,13 +19,19 @@ function C-Compare-Commands {
     Each runs under cmd.exe /c, as C-Measure-Command runs it. They run in the order of their names.
 
     .PARAMETER OutputDirectory
-    The folder each run's output is written to, as <name>-<run>.log
+    The folder each run's output is written to, as <name>-<run>.log, and each warm-up run's as <name>-warm-up-<run>.log
 
     .PARAMETER UndisturbedRuns
     How many undisturbed runs each command line needs
 
     .PARAMETER MaxOtherCoresBusy
-    The most cores the rest of the machine may keep busy, on average, during a run that counts, and before a run starts
+    The most cores the rest of the machine may keep busy, on average, during a run that counts, and before a run starts.
+    Magnus's machine keeps about 3 of its 32 busy when nothing else runs (7-9% at night, 2026-11-27 and 28), so less than
+    that is never reached there.
+
+    .PARAMETER WarmUpRuns
+    How many times each command line runs first, uncounted: so that the runs that count find the file cache warm, and what
+    the first run builds or restores already done
 
     .PARAMETER TimeLimitMinutes
     Stops after this long, with what it has, when the machine is too busy for the runs it needs
@@ -58,7 +64,9 @@ function C-Compare-Commands {
 
         [int]$UndisturbedRuns = 5,
 
-        [double]$MaxOtherCoresBusy = 2,
+        [double]$MaxOtherCoresBusy = 4,
+
+        [int]$WarmUpRuns = 1,
 
         [int]$TimeLimitMinutes = 60,
 
@@ -73,19 +81,30 @@ function C-Compare-Commands {
 
     function Get-UndisturbedRuns([string]$name) { @($runs[$name] | Where-Object { $_.Undisturbed }) }
 
+    function Measure-Run([string]$name, [string]$run) {
+        $log = Join-Path $OutputDirectory "$name-$run.log"
+        $measurement = C-Measure-Command -CommandLine $CommandLines[$name] -OutputPath $log
+        $measurement | Add-Member -NotePropertyName Undisturbed -NotePropertyValue ($measurement.OtherAverageCoresBusy -le $MaxOtherCoresBusy)
+        $measurement | Add-Member -NotePropertyName Log -NotePropertyValue $log
+        if ($measurement.ExitCode -ne 0) {
+            if (-not $IncludeFailedRuns) { throw "$name exited with $($measurement.ExitCode): see $log" }
+            Write-Host "$name run $run exited with $($measurement.ExitCode): see $log" -ForegroundColor DarkGray
+        }
+        $measurement
+    }
+
+    foreach ($name in $names) {
+        for ($warmUpRun = 1; $warmUpRun -le $WarmUpRuns; $warmUpRun++) {
+            if (Wait-UntilTheMachineIsQuiet -MaxBusyCores $MaxOtherCoresBusy -Deadline $deadline) { $null = Measure-Run $name "warm-up-$warmUpRun" }
+        }
+    }
+
     while ((Get-Date) -lt $deadline -and @($names | Where-Object { (Get-UndisturbedRuns $_).Count -lt $UndisturbedRuns }).Count -gt 0) {
         foreach ($name in $names | Where-Object { (Get-UndisturbedRuns $_).Count -lt $UndisturbedRuns }) {
             if (-not (Wait-UntilTheMachineIsQuiet -MaxBusyCores $MaxOtherCoresBusy -Deadline $deadline)) { break }
             $run = $runs[$name].Count + 1
-            $log = Join-Path $OutputDirectory "$name-$run.log"
-            $measurement = C-Measure-Command -CommandLine $CommandLines[$name] -OutputPath $log
-            $measurement | Add-Member -NotePropertyName Undisturbed -NotePropertyValue ($measurement.OtherAverageCoresBusy -le $MaxOtherCoresBusy)
-            $measurement | Add-Member -NotePropertyName Log -NotePropertyValue $log
+            $measurement = Measure-Run $name $run
             $runs[$name].Add($measurement)
-            if ($measurement.ExitCode -ne 0) {
-                if (-not $IncludeFailedRuns) { throw "$name exited with $($measurement.ExitCode): see $log" }
-                Write-Host "$name run $run exited with $($measurement.ExitCode): see $log" -ForegroundColor DarkGray
-            }
             if (-not $measurement.Undisturbed) {
                 Write-Host "$name run $run was disturbed: the rest of the machine kept $($measurement.OtherAverageCoresBusy) cores busy" -ForegroundColor DarkGray
             }
