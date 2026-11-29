@@ -73,20 +73,26 @@ Greenfield: what Compze's serializer writes changes for tevents and tessages too
 The tooling's hub holds Magnus's topic lists, about 2,300 topics with their threads, and JAStudio's corpus is its data:
 starting afresh is no option for either (tooling-with-magnus, 2026-11-29). Neither can read its old snapshots with
 Compze's serializer: the tooling's are written by System.Text.Json converters of its own, such as `SessionId`'s. Only the
-consumer can read what its own options wrote, and only the store can write its storage. So:
+consumer can read what its own options wrote, and only the store can write its storage.
 
+**A migration build, never released** (Magnus, 2026-11-29: "a temporary hack we put that on the local feed for tooling
+to use before we make the clean cut"). The public release is the clean cut, with nothing of this in it. The migration
+build is:
+
+- **A branch of its own on top of the clean cut,** never merged, packed at a version that sorts below the public release,
+  so that moving on to it is an upgrade, and published only to this machine's pending-release feed. It leaves the feed
+  once JAStudio and the tooling have both moved.
 - **`ReadingOnceWhatAnEarlierSerializerWrote((snapshotType, text) => …)`** on `MemoryImageStateStoreBuilder` declares the
   consumer's earlier reader, such as `JsonSerializer.Deserialize(text, snapshotType, AsTheRowsHoldThem)`.
-- **The storage records that Compze's serializer wrote it:** the tables in a table of the store's own; the files in a file
-  beside the class folders, which version control keeps with them, unlike `.state-store`.
-- **At the first load of storage without that record,** the store reads every file or row with the earlier reader, writes
-  them all anew with Compze's serializer as one commit, and records it. From then on the reader isn't used, and the
-  consumer deletes the declaration in its next release. A start that runs again, such as after a hand-over, finds the
-  record and reads as usual.
-- **Without the declaration,** storage that holds taggregates and no record is refused at the first load, with a message
-  naming the declaration. Empty storage is recorded at once.
-- **What the consumer does:** makes its snapshot types readable by its earlier reader and serializable by Compze's, ships
-  one release with the declaration, and deletes it in the next. JAStudio commits its rewritten corpus with the record.
+- **At the first load,** the store reads every file or row with the earlier reader, writes them all anew with Compze's
+  serializer as one commit, and records that it did: in a row of a class name no consumer declares, and in a file under
+  `.state-store`. The public release ignores both, so it needs no schema change. A start that runs again, such as after
+  the tooling's hand-over, finds the record and reads with Compze's serializer.
+- **What the consumer does:** makes its snapshot types readable by its earlier reader and serializable by Compze's, takes
+  the migration build, starts once, then takes the public release and deletes the declaration. JAStudio commits its
+  rewritten corpus.
+- **The cost:** the public release doesn't notice storage that was never moved. It reads it as Compze's serializer can,
+  which may lose data silently. As far as I know, only JAStudio and the tooling hold such storage, and both will be told.
 
 ### 4. The MemoryPack cache stays
 
@@ -141,6 +147,6 @@ Each builds, passes C-Test, and is committed and pushed on the branch `harmonize
 2. Compze's serializer: value wrappers as their values, collections behind interfaces without `$type`, `[JsonIgnore]`
    honoured (part 1).
 3. The store through Compze's serializer, the public builder changed, the published pages (parts 2, 4, 5).
-4. Existing storage moves once (part 3), released together with increment 3.
-5. Merge through compze-agent-rep; a release on Magnus's go-ahead; a note to jastudio-agent-rep and tooling-with-magnus
-   before it publishes.
+4. The migration build (part 3), on a branch of its own, to the pending-release feed only.
+5. Merge increments 1 to 3 through compze-agent-rep. JAStudio and the tooling move through the migration build, then the
+   public release goes out on Magnus's go-ahead.
