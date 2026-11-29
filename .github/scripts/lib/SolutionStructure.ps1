@@ -29,7 +29,10 @@ function GetSolutionStructureViolations {
 }
 
 function GetProjectFilesNamedBySolutionsThatDoNotExist {
-    foreach ($solution in Get-ChildItem -LiteralPath $RepositoryRoot -Filter '*.slnx' -File) {
+    $solutions = @(Get-ChildItem -LiteralPath $RepositoryRoot -Filter '*.slnx' -File)
+    if ($solutions.Count -eq 0) { throw "Found no solution file in $RepositoryRoot, so the check would pass having checked nothing." }
+
+    foreach ($solution in $solutions) {
         foreach ($project in ([xml](Get-Content -Raw -LiteralPath $solution.FullName)).SelectNodes('//Project')) {
             $projectFile = $project.GetAttribute('Path').Replace('\', '/')
             if (-not (Test-Path -LiteralPath (Join-Path $RepositoryRoot $projectFile) -PathType Leaf)) {
@@ -40,8 +43,9 @@ function GetProjectFilesNamedBySolutionsThatDoNotExist {
 }
 
 function GetProjectFilesOutsideTheFlatLayout {
-    $projectFiles = git -C $RepositoryRoot ls-files --cached --others --exclude-standard -- 'src/*.csproj' 'test/*.csproj'
+    $projectFiles = @(git -C $RepositoryRoot ls-files --cached --others --exclude-standard -- 'src/*.csproj' 'test/*.csproj')
     if ($LASTEXITCODE -ne 0) { throw "git couldn't list the project files of $RepositoryRoot." }
+    if ($projectFiles.Count -eq 0) { throw "git listed no project files under src/ and test/ of $RepositoryRoot, so the check would pass having checked nothing." }
 
     foreach ($projectFile in $projectFiles) {
         if (@($FoldersExemptFromTheFlatLayout | Where-Object { $projectFile.StartsWith($_, [StringComparison]::Ordinal) }).Count -gt 0) { continue }
