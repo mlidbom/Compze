@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.4.3-alpha
 
+- **`SqliteTypeIdInterner()` takes no arguments, and replaces `SqliteTypeIdInterner(SqliteDomainDatabase)` and `SqliteTypeIdInterner(string)`:** the interner's database is an auxiliary database of the SQLite domain database the container declares, beside its file or reached through the connection string name derived from its own, such as `Accounts.TypeIdInterner`. So it can no longer be pointed at a database other than the one belonging to the domain database whose rows store its ids. Each SQLite SQL layer that stores type ids registers it: a composition doesn't need to.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.9.3-alpha (was 0.9.2-alpha), Compze.Sql.Sqlite 0.8.3-alpha (was 0.8.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.4.2-alpha

@@ -5,7 +5,6 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
 using Compze.Serialization.Newtonsoft.Wiring;
-using Compze.Sql.Sqlite;
 using Compze.Sql.Sqlite.Wiring;
 using Compze.Tessaging.Engine;
 using Compze.Tessaging.Engine.Wiring;
@@ -21,7 +20,6 @@ using Compze.Teventive.TeventStore.Sqlite.Wiring;
 using Compze.Teventive.TeventStore.Wiring;
 using Compze.TypeIdentifiers;
 using Compze.TypeIdentifiers.DependencyInjection;
-using Compze.TypeIdentifiers.Interning.Sqlite.Wiring;
 
 #pragma warning disable // Documentation example code: a small example domain, shown in regions.
 // ReSharper disable ClassNeverInstantiated.Global
@@ -156,7 +154,6 @@ static class TaggregateStoresExample
       containerBuilder.Registrar
                       .Register(Singleton.For<IConfigurationParameterProvider>().CreatedBy(() => new SqliteFilesIn(dataDirectory)))
                       .SqliteDomainDatabase("Users")
-                      .SqliteTypeIdInterner(new SqliteDomainDatabase("Users"))
                       .SqliteTeventStoreSqlLayer()
                       .NewtonsoftTeventStoreSerializer()
                       .RequireMappedTypesFromAssemblyContaining<User>()

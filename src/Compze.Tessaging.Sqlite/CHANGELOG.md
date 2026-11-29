@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.7.2-alpha
 
+- **`SqliteTessagingSqlLayer()` takes no arguments, where it took a `SqliteDomainDatabase`:** the peer registry's database is an auxiliary database of the SQLite domain database the container declares, beside its file or reached through the connection string name derived from its own, such as `Accounts.PeerRegistry`. It registers the type-id interner the layers share too.
 - **The inbox table's `ExceptionTessage` column is named `ExceptionMessage`:** it holds the message of the exception the last failed try of a tessage's handling failed with. An existing database's inbox table, `<endpoint name>_InboxTessages`, has the column under its old name: rename it, or recreate the database.
 - **The inbox table has a `MarkedFailedUtc` column:** when a tessage was marked failed, as its retry policy gave up on it, for the endpoint's administration to show. An existing database's inbox table, `<endpoint name>_InboxTessages`, lacks it: add it as `INTEGER NULL`, holding UTC ticks, or recreate the database.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.9.3-alpha (was 0.9.2-alpha), Compze.Sql.Sqlite 0.8.3-alpha (was 0.8.2-alpha), Compze.Tessaging 0.15.2-alpha (was 0.15.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

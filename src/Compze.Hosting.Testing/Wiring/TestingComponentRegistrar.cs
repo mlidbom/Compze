@@ -28,9 +28,7 @@ public class TestingComponentRegistrar : ComponentRegistrar
                               { typeof(MsSqlSqlConnectionPoolRegistrar.ITestingRegistrar), new MsSqlDbPoolRegistrar(this) },
                               { typeof(MySqlConnectionPoolRegistrar.ITestingRegistrar), new MySqlDbPoolRegistrar(this) },
                               { typeof(PgSqlConnectionPoolRegistrar.ITestingRegistrar), new PostgreSqlSqlDbPoolRegistrar(this) },
-                              { typeof(DeclaredSqliteDomainDatabaseRegistrar.ITestingRegistrar), new SqliteDomainDatabaseDbPoolRegistrar(this) },
-                              { typeof(SqliteTypeIdInternerConnectionPoolRegistrar.ITestingRegistrar), new SqliteTypeIdInternerDbPoolRegistrar(this) },
-                              { typeof(SqliteAuxiliaryDatabaseConnectionPoolRegistrar.ITestingRegistrar), new SqliteAuxiliaryDatabaseDbPoolRegistrar(this) }
+                              { typeof(DeclaredSqliteDomainDatabaseRegistrar.ITestingRegistrar), new SqliteDomainDatabaseDbPoolRegistrar(this) }
                            };
    }
 
@@ -86,28 +84,7 @@ public class TestingComponentRegistrar : ComponentRegistrar
 
       public IComponentRegistrar RegisterByConnectionStringName(string connectionStringName) =>
          _registrar.CurrentTestsDbPoolIfNotCloneContainer()
-                   .Register(Singleton.For<DeclaredSqliteDomainDatabase>()
-                                      .CreatedBy((global::Compze.DbPool.DbPool pool) => DeclaredSqliteDomainDatabase.ByConnectionStringName(connectionStringName, pool.ConnectionStringFor)));
-   }
-
-   class SqliteTypeIdInternerDbPoolRegistrar(IComponentRegistrar registrar) : SqliteTypeIdInternerConnectionPoolRegistrar.ITestingRegistrar
-   {
-      readonly IComponentRegistrar _registrar = registrar;
-
-      public IComponentRegistrar Register(string connectionStringName) => _registrar.CurrentTestsDbPoolIfNotCloneContainer()
-                                                                                    .Register(
-                                                                                        Singleton.For<ISqliteTypeIdInternerConnectionPool>()
-                                                                                                 .CreatedBy((global::Compze.DbPool.DbPool pool) => new ISqliteTypeIdInternerConnectionPool.Pool(() => pool.ConnectionStringFor(connectionStringName))));
-   }
-
-   class SqliteAuxiliaryDatabaseDbPoolRegistrar(IComponentRegistrar registrar) : SqliteAuxiliaryDatabaseConnectionPoolRegistrar.ITestingRegistrar
-   {
-      readonly IComponentRegistrar _registrar = registrar;
-
-      public IComponentRegistrar Register<TPool>(string connectionStringName, Func<Func<string>, TPool> createPool) where TPool : class, ISqliteConnectionPool =>
-         _registrar.CurrentTestsDbPoolIfNotCloneContainer()
-                   .Register(
-                       Singleton.For<TPool>()
-                                .CreatedBy((global::Compze.DbPool.DbPool pool) => createPool(() => pool.ConnectionStringFor(connectionStringName))));
+                   .Register(Singleton.For<SqliteDomainDatabase>()
+                                      .CreatedBy((global::Compze.DbPool.DbPool pool) => SqliteDomainDatabase.ByConnectionStringName(connectionStringName, pool.ConnectionStringFor)));
    }
 }

@@ -5,7 +5,7 @@ using Compze.Sql.Sqlite._internal;
 
 namespace Compze.Sql.Sqlite.Wiring._internal;
 
-///<summary>Registers the <see cref="DeclaredSqliteDomainDatabase"/> a container declares, and the connection pool every SQL layer<br/>
+///<summary>Registers the <see cref="SqliteDomainDatabase"/> a container declares, and the connection pool every SQL layer<br/>
 /// stores its data through, <see cref="ISqliteConnectionPool"/>, created from it.</summary>
 static class DeclaredSqliteDomainDatabaseRegistrar
 {
@@ -20,7 +20,7 @@ static class DeclaredSqliteDomainDatabaseRegistrar
    {
       ///<summary>Declares the domain database in <paramref name="databaseFile"/>, in a testing container too.</summary>
       internal IComponentRegistrar DeclaredSqliteDomainDatabaseInFile(FileInfo databaseFile) =>
-         @this.Register(Singleton.For<DeclaredSqliteDomainDatabase>().Instance(DeclaredSqliteDomainDatabase.InFile(databaseFile)))
+         @this.Register(Singleton.For<SqliteDomainDatabase>().Instance(SqliteDomainDatabase.InFile(databaseFile)))
               .TheDomainDatabasesConnectionPool();
 
       ///<summary>Declares the domain database reached through <paramref name="connectionStringName"/>: its connection string comes from<br/>
@@ -30,9 +30,9 @@ static class DeclaredSqliteDomainDatabaseRegistrar
          if(@this.TryGetTestingRegistrar<ITestingRegistrar>() is {} testingRegistrar)
             testingRegistrar.RegisterByConnectionStringName(connectionStringName);
          else
-            @this.Register(Singleton.For<DeclaredSqliteDomainDatabase>()
+            @this.Register(Singleton.For<SqliteDomainDatabase>()
                                     .CreatedBy((IConfigurationParameterProvider configuration) =>
-                                                  DeclaredSqliteDomainDatabase.ByConnectionStringName(connectionStringName, name => configuration.GetString(name))));
+                                                  SqliteDomainDatabase.ByConnectionStringName(connectionStringName, name => configuration.GetString(name))));
 
          return @this.TheDomainDatabasesConnectionPool();
       }
@@ -43,6 +43,6 @@ static class DeclaredSqliteDomainDatabaseRegistrar
 
       IComponentRegistrar TheDomainDatabasesConnectionPool() =>
          @this.Register(Singleton.For<ISqliteConnectionPool>()
-                                 .CreatedBy((DeclaredSqliteDomainDatabase domainDatabase) => ISqliteConnectionPool.CreateInstance(() => domainDatabase.ConnectionString)));
+                                 .CreatedBy((SqliteDomainDatabase domainDatabase) => ISqliteConnectionPool.CreateInstance(() => domainDatabase.ConnectionString)));
    }
 }

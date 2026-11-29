@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.8.3-alpha
 
+- **The public class `SqliteDomainDatabase` is gone:** no public member takes it any more. Each SQLite component finds the domain database the container declares, with `SqliteDomainDatabase(connectionStringName)` or `SqliteDomainDatabase(databaseFile)`, and asks it where its own database is.
+- **A domain database declared by its file keeps its auxiliary databases beside it,** the type-id interner's and the peer registry's, named with the auxiliary database's name before the extension: `Accounts.TypeIdInterner.sqlite` and `Accounts.PeerRegistry.sqlite` beside `Accounts.sqlite`. They were reached through connection string names that configuration had to give. They belong to the database: back them up, move them and delete them together with its file.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.9.3-alpha (was 0.9.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.8.2-alpha

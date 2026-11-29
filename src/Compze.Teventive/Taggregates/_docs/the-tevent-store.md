@@ -39,8 +39,8 @@ as after a restart.
   for SQLite, `SqliteTeventStoreSqlLayer()`. Compze.Teventive.TeventStore.MicrosoftSql, .PostgreSql and .MySql have the
   layers for the other databases. [Endpoints](~/Compze/Tessaging/_docs/endpoints.md#the-environment) says more of the
   domain database.
-- **The type-id interner** stores each type identity once, and the rows refer to it by a number. On SQLite it has a
-  database of its own: `SqliteTypeIdInterner(new SqliteDomainDatabase("Users"))` names it `Users.TypeIdInterner`.
+- **The type-id interner** stores each type identity once, and the rows refer to it by a number. The SQL layer registers
+  it. On SQLite it has a database of its own, which belongs to the domain database: `Users.TypeIdInterner`.
 - **Databases are reached by name,** through the connection strings that the container's
   `IConfigurationParameterProvider` gives. `SqliteFilesIn` gives each name a file of its own in a data directory:
 

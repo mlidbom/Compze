@@ -10,7 +10,6 @@ using Compze.Must;
 using Compze.Sql.MicrosoftSql.Wiring;
 using Compze.Sql.MySql.Wiring;
 using Compze.Sql.PostgreSql.Wiring;
-using Compze.Sql.Sqlite;
 using Compze.Sql.Sqlite.Wiring;
 using Compze.DocumentDb.MicrosoftSql.Wiring;
 using Compze.DocumentDb.MySql.Wiring;
@@ -29,7 +28,6 @@ using Compze.Teventive.TeventStore.MicrosoftSql.Wiring;
 using Compze.Teventive.TeventStore.MySql.Wiring;
 using Compze.Teventive.TeventStore.PostgreSql.Wiring;
 using Compze.Teventive.TeventStore.Sqlite.Wiring;
-using Compze.TypeIdentifiers.Interning.Sqlite.Wiring;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -84,16 +82,13 @@ public class Given_an_exactly_once_endpoint_declaring_its_domain_database_throug
                                        .PgSqlDocumentDbSqlLayer()
                                        .PgSqlTessagingSqlLayer()
                                        .PgSqlTeventStoreSqlLayer(),
-            //The declaration-object interner form rides the on-disk branch so the one extension that takes a SqliteDomainDatabase is consumer-proven too.
             SqlLayer.Sqlite => registrar.SqliteDomainDatabase(connectionStringName)
-                                        .SqliteTypeIdInterner(new SqliteDomainDatabase($"{connectionStringName}.TypeIdInterner"))
                                         .SqliteDocumentDbSqlLayer()
-                                        .SqliteTessagingSqlLayer(new SqliteDomainDatabase(connectionStringName))
+                                        .SqliteTessagingSqlLayer()
                                         .SqliteTeventStoreSqlLayer(),
             SqlLayer.SqliteMemory => registrar.SqliteMemoryDomainDatabase(connectionStringName)
-                                              .SqliteTypeIdInterner($"{connectionStringName}.TypeIdInterner")
                                               .SqliteDocumentDbSqlLayer()
-                                              .SqliteTessagingSqlLayer(new SqliteDomainDatabase(connectionStringName))
+                                              .SqliteTessagingSqlLayer()
                                               .SqliteTeventStoreSqlLayer(),
             _ => throw new ArgumentOutOfRangeException()
          };
