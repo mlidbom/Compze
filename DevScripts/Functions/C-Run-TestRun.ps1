@@ -22,7 +22,8 @@ function C-Run-TestRun {
 
     .PARAMETER MaxParallelThreads
     Runs at most this many test collections at once within each test assembly (xUnit's MaxParallelThreads, as a RunSettings
-    argument). Ignored with SingleThreaded.
+    argument): by default 8, or one for each logical processor on a machine with fewer, which is xUnit's own default. 0
+    leaves it to xUnit. Ignored with SingleThreaded.
 
     .PARAMETER KeepResultsIn
     Moves the run's TRX files into a folder of their own under this folder once counted, where by default they are deleted.
@@ -77,7 +78,7 @@ function C-Run-TestRun {
 
         [int]$MaxParallelAssemblies = $script:DefaultMaxParallelTestAssemblies,
 
-        [int]$MaxParallelThreads,
+        [int]$MaxParallelThreads = $script:DefaultMaxParallelTestThreads,
 
         [string]$KeepResultsIn,
 
