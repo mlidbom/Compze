@@ -9,7 +9,7 @@ function C-Run-TestRun {
     This is a low-level helper function used by C-Test and C-Test-Commit.
     
     .PARAMETER SolutionPath
-    Path to the solution file to test
+    Path to the solution to test, or to a solution filter of it, an .slnf file, such as C-Test -Filter gives it
     
     .PARAMETER SingleThreaded
     Runs one test at a time: the test assemblies one after another (MSBuild's -m:1), and within each, no test collections in

@@ -24,7 +24,9 @@ function C-Test {
     It records a test assembly as passed when its test run completed with no test failing and its test process alive to the
     end, in every iteration, and not under -Filter. It forgets one whose run failed, under -Filter too. The record is in the
     checkout's obj folder; Internals/TestAssembliesThatPassed.cs keeps it, and says exactly what it hashes. -All, and -Filter,
-    skip nothing.
+    skip nothing for having passed.
+
+    Under -Filter, it runs only the test projects that can hold a test the filter matches: see -Filter.
 
     Sets $LASTEXITCODE to 0 on success and 1 on failure, and reports a failure as an error of its own, so that
     `pwsh -Command "...; C-Test"` exits 1 too. A test run fails when dotnet test does, which includes a test process
@@ -66,7 +68,7 @@ function C-Test {
 
     .PARAMETER KeepResultsIn
     Keeps each test run's TRX files, the test results with each failure's message and stack trace, in a folder of its own
-    under this folder, where by default they are deleted once counted.
+    under this folder, where by default they are deleted once counted. A relative path is relative to the current folder.
 
     .PARAMETER Iterations
     Run the test suite multiple times and display a summary of results across all iterations
@@ -87,6 +89,15 @@ function C-Test {
     .PARAMETER Filter
     Runs only the tests that match this filter, passed to dotnet test --filter, such as "FullyQualifiedName~CQRS.TaggregateStores".
     A filter that matches no test fails the run.
+
+    Starts only the test hosts of the test projects that can hold a test the filter matches, and lists those projects:
+    dotnet test is given a solution filter of them alone, which starts no test host, nor MSBuild node, for the others. A
+    test project can hold a matching test when its built assembly holds a class and a method whose names, as
+    <class>.<method>, the filter can match. That is how xUnit names a test, with a + between a nested class and the class
+    it is nested in, as in FullyQualifiedName~Given_a_thing+when_it_moves. A method counts whether the class declares it or
+    inherits it. A condition on anything but FullyQualifiedName, such as a trait, may hold in any test project, and a filter
+    it can't read runs them all. With -Verbose, it says why each runs. Internals/TestProjectsAFilterCanMatch.cs says
+    exactly how it reads a filter.
 
     .PARAMETER WhatIf
     Shows what would be deleted by git clean without actually deleting anything (only applies with -FullGitReset).
@@ -155,10 +166,17 @@ function C-Test {
     # Array to store results from each iteration
     $iterationResults = @()
     $allFailedTests = @()
-    
+    # Under -Filter, the solution with only the test projects that can hold a test the filter matches.
+    $solutionFilter = $null
+
     # Default to stress-test-only mode for performance tests (skip timing assertions, keep stress testing)
     if (-not $env:COMPOSABLE_PERFORMANCE_TESTS_STRESS_TEST_ONLY) {
         $env:COMPOSABLE_PERFORMANCE_TESTS_STRESS_TEST_ONLY = "true"
+    }
+
+    # Relative to the caller's folder, before the Push-Location below.
+    if ($KeepResultsIn) {
+        $KeepResultsIn = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($KeepResultsIn)
     }
 
     Push-Location $script:CompzeSrcRoot
@@ -193,14 +211,30 @@ function C-Test {
             }
         }
 
+        # After the build, since it reads the built assemblies.
+        if ($Filter) {
+            $projectsTheFilterCanMatch = Get-TestProjectsAFilterCanMatch -Filter $Filter
+            if ($projectsTheFilterCanMatch.WhyEveryProjectRuns) {
+                Write-Verbose "Every test project runs: $($projectsTheFilterCanMatch.WhyEveryProjectRuns)"
+            } elseif (-not $projectsTheFilterCanMatch.Projects) {
+                Write-CommandFailure -Command $PSCmdlet -Message "The filter $Filter matched no test: no test project holds a class and method of a name it matches."
+                return
+            } else {
+                $projectsTheFilterCanMatch.Projects | ForEach-Object { Write-Verbose "$($_.Name) runs: $($_.WhyItRuns)" }
+                Write-Host "Runs the test projects the filter can match: $($projectsTheFilterCanMatch.Projects.Name -join ', ')" -ForegroundColor DarkGray
+                $solutionFilter = New-SolutionFilter -Projects $projectsTheFilterCanMatch.Projects.Path
+            }
+        }
+        $solutionToTest = if ($solutionFilter) { $solutionFilter } else { $script:CompzeSolutionPath }
+
         # Run tests for each iteration
         for ($i = 1; $i -le $Iterations; $i++) {
             if ($Iterations -gt 1) {
                 Write-Host "`n=== Running test iteration $i of $Iterations ===" -ForegroundColor Cyan
             }
-            
+
             # Run tests
-            $testRunResult = C-Run-TestRun -SolutionPath $script:CompzeSolutionPath -SingleThreaded:$SingleThreadedTesting -MaxParallelAssemblies $MaxParallelAssemblies -MaxParallelThreads $MaxParallelThreads -KeepResultsIn $KeepResultsIn -Filter $Filter -TestAssembliesToSkip $testAssembliesToSkip.Name -ChosenCombinations $Combinations
+            $testRunResult = C-Run-TestRun -SolutionPath $solutionToTest -SingleThreaded:$SingleThreadedTesting -MaxParallelAssemblies $MaxParallelAssemblies -MaxParallelThreads $MaxParallelThreads -KeepResultsIn $KeepResultsIn -Filter $Filter -TestAssembliesToSkip $testAssembliesToSkip.Name -ChosenCombinations $Combinations
             
             # Collect failed tests from this iteration
             if ($testRunResult.FailedTests -and $testRunResult.FailedTests.Count -gt 0) {
@@ -226,7 +260,9 @@ function C-Test {
         $runsByTestAssembly = @($iterationResults | ForEach-Object { $_.TestAssemblyRuns }) | Group-Object Path
         $failedTestAssemblies = @($runsByTestAssembly | Where-Object { $_.Group | Where-Object { -not $_.Passed } } | ForEach-Object Name)
         $passedTestAssemblies = if ($Filter) { @() } else { @($runsByTestAssembly | Where-Object { @($_.Group | Where-Object Passed).Count -eq $Iterations } | ForEach-Object Name) }
-        Update-TestAssembliesThatPassedRecord -Passed $passedTestAssemblies -Failed $failedTestAssemblies
+        if ($passedTestAssemblies -or $failedTestAssemblies) {
+            Update-TestAssembliesThatPassedRecord -Passed $passedTestAssemblies -Failed $failedTestAssemblies
+        }
 
         # Display summary if multiple iterations
         if ($Iterations -gt 1) {
@@ -279,6 +315,7 @@ function C-Test {
     } finally {
         # Also when the run failed, or was interrupted with Ctrl+C. A killed run leaves the record for the next C-Test or C-Build.
         Restore-CombinationsFileCopies
+        if ($solutionFilter) { Remove-Item -LiteralPath $solutionFilter }
         Pop-Location
     }
 }

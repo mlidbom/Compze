@@ -58,11 +58,38 @@ test assemblies of 5,966 tests in all.
   slowest gets slower: 71 s beside 7 others, 74 to 75 s beside 15, 78 to 80 s beside 31.
 - **8 at once use the least processor time,** about 7% less than 16 or 32.
 - **xUnit's MaxParallelThreads at 8, rather than its default of one thread for each logical processor, saved about 10% of
-  the processor time,** at the same wall time, with 16 or 32 assemblies at once. Not measured with 8 at once, and not made
-  C-Test's default: it is a change of its own to propose.
+  the processor time,** at the same wall time, with 16 or 32 assemblies at once. With 8 at once it saves 18%: see below.
+  Not made C-Test's default: it is a change of its own to propose.
 - **On Magnus's machine, loaded,** a C-Test of 2026-11-28 ran 34 test assemblies, 32 at once: the slowest took 75 s, they
   added up to 485 s, and the run 76 s. 485 s over 8 at once is about 61 s, still less than the slowest, so 8 at once
   should take no longer there either. That is an estimate: the machine was too busy to time on.
+
+### 8 test assemblies at once, with xUnit's MaxParallelThreads at its default and at 8
+
+**MaxParallelThreads at 8 cut the run's processor time by 18%, and its wall time by about 1 s,** with 8 test assemblies
+at once, C-Test's default. Threadripper, 2026-11-29, main at cf0032b7a, in four rounds that alternated the two settings,
+after one uncounted warm-up run of each. Every run passed: 33 test assemblies of 5,970 tests in all. The run's
+processor-seconds are those of the run's own processes; the whole machine's add what the rest of the machine used
+meanwhile, about 1.7 cores.
+
+| xUnit's MaxParallelThreads | Seconds | The run's processor-seconds | The whole machine's processor-seconds |
+|---|---|---|---|
+| xUnit's default, 32 | 82.7, 82.8, 82.3, 83.1 | 819, 839, 834, 864 | 963, 985, 1,002, 1,082 |
+| 8 | 81.3, 81.4, 81.3, 82.9 | 683, 673, 686, 725 | 817, 806, 829, 975 |
+
+- **The first three rounds:** the run's own processor time 830 processor-seconds on average with xUnit's default, 681 with
+  8, 18% less; the whole machine's 983 against 817, 17% less. The wall time 82.3 to 82.8 s against 81.3 to 81.4 s.
+- **The fourth round was disturbed in both settings,** under C-Compare-Commands' limit of 4 cores: a download by aria2c
+  began on threadripper during it, and Windows Defender scanned beside it at 1 to 2 cores, by the machine stall
+  recorder. Its runs cost more processor time at both settings, and the saving stays about the same: 864 against 725.
+- **The slowest test assembly is no slower with 8 threads:** Compze.Threading.Specifications took 70.5 to 70.8 s with
+  xUnit's default, 69.8 to 70.6 s with 8. The test assemblies' times, by their TRX files' start and finish, added up to
+  313 to 326 s with xUnit's default, 292 to 305 s with 8.
+- **The figures for xUnit's default agree with the first table's row of 8 at once,** 809 to 846 processor-seconds, in
+  the run's own processor time: that table's processor-seconds are evidently the run's own too, not the whole machine's.
+- **Measured as below,** with C-Compare-Commands, from the branch faster-no-op-build at 6d007c728, where it isn't merged
+  yet, and its C-Measure-Command. MaxParallelThreads was passed as C-Run-TestRun passes it, as a RunSettings argument:
+  `-- xUnit.MaxParallelThreads=8`. `COMPOSABLE_PERFORMANCE_TESTS_STRESS_TEST_ONLY` was `true`, as C-Test sets it.
 
 ## How it was measured
 

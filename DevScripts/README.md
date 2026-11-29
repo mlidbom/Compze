@@ -21,7 +21,7 @@ Then reload: `. $PROFILE`
 
 ### Build & Test Workflow
 
-C-Build, C-Pack, C-Clean and C-Compare-PublicApi build with 8 MSBuild nodes (`-maxCpuCount:8`), or one for each logical processor on a machine with fewer, where dotnet by default starts one for each logical processor. C-Test runs 8 test assemblies at once by default, which is no slower than more. `dev_docs/msbuild-node-counts-of-builds-and-test-runs.md` has the measurements.
+C-Build, C-Pack, C-Clean and C-Compare-PublicApi build with 8 MSBuild nodes (`-maxCpuCount:8`), or one for each logical processor on a machine with fewer, where dotnet by default starts one for each logical processor, and below normal priority (`-lowPriority`), so that the rest of the machine's work comes first. C-Test runs 8 test assemblies at once by default, which is no slower than more. `dev_docs/msbuild-node-counts-of-builds-and-test-runs.md` has the measurements.
 
 - **C-Clean** - Performs a deep clean of the Compze solution
   - `-FullGitReset` - Performs full git reset, removes all untracked files (requires clean working tree, backs up TestUsingPluggableComponentCombinations)
@@ -45,7 +45,7 @@ C-Build, C-Pack, C-Clean and C-Compare-PublicApi build with 8 MSBuild nodes (`-m
   - `-KeepResultsIn <folder>` - Keep each run's TRX files, with each failure's message and stack trace, under this folder
   - `-Iterations <n>` - Run suite multiple times and show summary
   - `-Combinations <combination>, ...` - Run on these combinations of pluggable components instead of those in `src/TestUsingPluggableComponentCombinations`, such as `'PgSql:Microsoft:Newtonsoft:AspNetCore'`. Writes them into each test project's copy of the file after the build, and restores every copy to exactly what it was once the run is over, also when it fails or is interrupted; the file itself is never changed. Works with `-NoBuild`. Also puts them on the `dotnet test` command line, as the MSBuild property `CompzeCombinations`, which nothing reads, so that a list of processes shows them
-  - `-Filter <filter>` - Run only the tests that match, passed to `dotnet test --filter`, such as `"FullyQualifiedName~CQRS.TaggregateStores"`. A filter that matches no test fails the run
+  - `-Filter <filter>` - Run only the tests that match, passed to `dotnet test --filter`, such as `"FullyQualifiedName~CQRS.TaggregateStores"`. A filter that matches no test fails the run. Starts the test hosts of only the test projects whose built assemblies hold a class and method whose names, as `<class>.<method>`, the filter can match, through a solution filter of them alone; a nested class is joined to the class it is nested in with a `+`
   - `-WhatIf` - Preview what would be deleted by git clean (with `-FullGitReset`)
 
 - **C-Watch-DbPool** - Watches the DbPool's reservations of one SQL layer's databases on this machine while tests run, to see why tests time out waiting for a pool database: once a second, how many are reserved, by how many pools, how many each pool holds, and the reservations per test project; each reservation and release in a log; and at the end a summary of how full the pool got and how long the reservations were held. Reads the state without its lock, with the Compze.DbPool.dll the checkout built. Start it, then C-Test in another shell
@@ -107,7 +107,7 @@ C-Build, C-Pack, C-Clean and C-Compare-PublicApi build with 8 MSBuild nodes (`-m
   - `-FilePattern` - File pattern to match (defaults to *.cs)
   - `-WhatIf` - Preview changes without applying
 
-- **C-Validate-SolutionStructure** - Validates the Compze solution structure
+- **C-Validate-SolutionStructure** - Validates the Compze solution structure: every root `.slnx` names only project files that exist, and every project has the flat layout. Silent when it is sound; fails, listing the violations, when not. C-Build runs it before building, and CI's build-and-test action runs the same checks (`.github/scripts/Assert-SolutionStructure.ps1`)
 
 - **C-Get-PublicApiUsage** - Lists who uses each public type and member of Compze's libraries, and what few or none use: for each library, what no other Compze library references and at most `-MaxUsers` (1 by default) of the repositories that use Compze's packages use, with its uses in its own library, in Compze's tests (its own specifications told apart from the other test projects) and in the published docs, the samples and DevScripts. For the question whether a type or member belongs in Compze, such as before a library goes stable. Builds first
   - Uses by other Compze libraries and by the repositories' builds come from the compiled assemblies, exactly; uses in the repositories' tracked source are marked `~`, as another type's member of the same name counts too. The report says how old each repository's builds are

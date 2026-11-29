@@ -40,6 +40,10 @@ which it passed: the files in its output folder, the environment variables whose
 .NET runtimes installed. A changed comment changes no input. It lists what it skipped; `-Verbose` says why each of the
 others runs. A test project whose tests read outside its output folder says so in its project file: see C-Test's help.
 
+`-Filter` starts the test hosts of only the test projects whose built assemblies hold a class and method whose names, as
+`<class>.<method>`, the filter can match, and lists them. A test's fully qualified name has a `+` between a nested class
+and the class it is nested in: `FullyQualifiedName~Given_a_thing+when_it_moves`.
+
 `-Combinations` runs the tests on those combinations, and leaves the configuration file and its copies (below) as they
 were, also when the run fails or is interrupted. Use it rather than editing the file, which needs a rebuild, and whose
 copies a restored file doesn't overwrite.
