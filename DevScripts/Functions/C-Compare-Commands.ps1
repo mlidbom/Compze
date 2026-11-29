@@ -30,6 +30,10 @@ function C-Compare-Commands {
     .PARAMETER TimeLimitMinutes
     Stops after this long, with what it has, when the machine is too busy for the runs it needs
 
+    .PARAMETER IncludeFailedRuns
+    Counts a run that exits with a non-zero exit code like any other, as for a test run in which a flaky test failed, whose
+    time is still that of the whole run. Without it, the first such run stops the comparison.
+
     .OUTPUTS
     PSCustomObject for each command line, with properties:
     - Name: its name
@@ -37,6 +41,8 @@ function C-Compare-Commands {
     - MedianSeconds, MinimumSeconds: the wall time of its undisturbed runs
     - MedianProcessorSeconds: the processor time of its undisturbed runs
     - DisturbedRuns: how many of its runs were disturbed and didn't count
+    - Runs: each of its runs, in the order they ran, the disturbed ones included: what C-Measure-Command measured, with
+      Undisturbed, whether the run counted, and Log, the file its output went to
 
     .EXAMPLE
     C-Compare-Commands -CommandLines @{ main = 'cd /d C:\Dev\Compze && dotnet build Compze.AllProjects.slnx'; branch = 'cd /d C:\Dev\Compze.worktrees\my-branch && dotnet build Compze.AllProjects.slnx' } -OutputDirectory C:\Dev\comparison
@@ -54,7 +60,9 @@ function C-Compare-Commands {
 
         [double]$MaxOtherCoresBusy = 2,
 
-        [int]$TimeLimitMinutes = 60
+        [int]$TimeLimitMinutes = 60,
+
+        [switch]$IncludeFailedRuns
     )
 
     New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
@@ -63,18 +71,22 @@ function C-Compare-Commands {
     $runs = @{}
     foreach ($name in $names) { $runs[$name] = [System.Collections.Generic.List[object]]::new() }
 
-    function Get-UndisturbedRuns([string]$name) { @($runs[$name] | Where-Object { $_.OtherAverageCoresBusy -le $MaxOtherCoresBusy }) }
+    function Get-UndisturbedRuns([string]$name) { @($runs[$name] | Where-Object { $_.Undisturbed }) }
 
     while ((Get-Date) -lt $deadline -and @($names | Where-Object { (Get-UndisturbedRuns $_).Count -lt $UndisturbedRuns }).Count -gt 0) {
         foreach ($name in $names | Where-Object { (Get-UndisturbedRuns $_).Count -lt $UndisturbedRuns }) {
             if (-not (Wait-UntilTheMachineIsQuiet -MaxBusyCores $MaxOtherCoresBusy -Deadline $deadline)) { break }
             $run = $runs[$name].Count + 1
-            $measurement = C-Measure-Command -CommandLine $CommandLines[$name] -OutputPath (Join-Path $OutputDirectory "$name-$run.log")
+            $log = Join-Path $OutputDirectory "$name-$run.log"
+            $measurement = C-Measure-Command -CommandLine $CommandLines[$name] -OutputPath $log
+            $measurement | Add-Member -NotePropertyName Undisturbed -NotePropertyValue ($measurement.OtherAverageCoresBusy -le $MaxOtherCoresBusy)
+            $measurement | Add-Member -NotePropertyName Log -NotePropertyValue $log
             $runs[$name].Add($measurement)
             if ($measurement.ExitCode -ne 0) {
-                throw "$name exited with $($measurement.ExitCode): see $(Join-Path $OutputDirectory "$name-$run.log")"
+                if (-not $IncludeFailedRuns) { throw "$name exited with $($measurement.ExitCode): see $log" }
+                Write-Host "$name run $run exited with $($measurement.ExitCode): see $log" -ForegroundColor DarkGray
             }
-            if ($measurement.OtherAverageCoresBusy -gt $MaxOtherCoresBusy) {
+            if (-not $measurement.Undisturbed) {
                 Write-Host "$name run $run was disturbed: the rest of the machine kept $($measurement.OtherAverageCoresBusy) cores busy" -ForegroundColor DarkGray
             }
         }
@@ -91,6 +103,7 @@ function C-Compare-Commands {
             MinimumSeconds         = if ($seconds.Count) { $seconds[0] } else { $null }
             MedianProcessorSeconds = if ($processorSeconds.Count) { $processorSeconds[[math]::Floor($processorSeconds.Count / 2)] } else { $null }
             DisturbedRuns          = $runs[$name].Count - $undisturbed.Count
+            Runs                   = $runs[$name].ToArray()
         }
     }
 }
