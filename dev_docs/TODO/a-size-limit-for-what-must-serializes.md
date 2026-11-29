@@ -1,7 +1,12 @@
 # Compze.Must: a size limit for what an assertion's failure message serializes
 
 Decided by Magnus 2026-11-26, passed on by tooling-with-magnus: to be done once the tooling's work on the machine's load
-is done, not while the machine is loaded. Not started.
+is done, not while the machine is loaded.
+
+**Built on branch `must-failure-messages`, 2026-11-29,** with the fix for failing assertions on values holding a `Thread`:
+`LimitingJsonWriter`, as `NestingLimitingJsonWriter` is now named, stops a failure message's JSON at 10,000,000
+characters, and the message says so. What is left is below: shipping it with `Be` on two NaNs, and telling
+tooling-with-magnus once it's released.
 
 ## Why
 

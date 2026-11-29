@@ -63,15 +63,18 @@ public class When_calling_Must_Be : UniversalTestBase
       {
          string ExceptionMessage() => Invoking(() => _actual.Must().Be(_expected)).Must().Throw<AssertionFailedException>().Which.Message;
 
+         [XF] public void whose_message_leads_with_the_types_that_tell_the_values_apart() =>
+            ExceptionMessage().Must().Contain("Expected 42 (System.Int64) but got 42 (System.Int32)");
+
          [XF] public void and_the_exception_message__is() =>
             ExceptionMessage().Must().Be("""
-                                         
+
                                          --------------------------------------------------
                                          Failing assertion:
                                          --------------------------------------------------
                                          _actual.Must().Be(_expected)
                                          --------------------------------------------------
-                                         Expected 42 but got 42
+                                         Expected 42 (System.Int64) but got 42 (System.Int32)
                                          --------------------------------------------------
                                          _actual was a System.Int32 with the value: 42
                                          --------------------------------------------------

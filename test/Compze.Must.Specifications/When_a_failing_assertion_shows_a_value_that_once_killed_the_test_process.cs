@@ -24,6 +24,24 @@ public class When_a_failing_assertion_shows_a_value_that_once_killed_the_test_pr
          (await RunInAChildProcessAsync(nameof(ScenariosThatOnceKilledTheTestProcess.a_value_holding_a_task_that_never_completes))).Must().Contain(TheScenarioPassed);
    }
 
+   public class that_holds_a_thread : When_a_failing_assertion_shows_a_value_that_once_killed_the_test_process
+   {
+      [XF] public async Task the_assertion_fails_promptly_and_the_message_describes_the_thread() =>
+         (await RunInAChildProcessAsync(nameof(ScenariosThatOnceKilledTheTestProcess.a_value_holding_a_thread))).Must().Contain(TheScenarioPassed);
+   }
+
+   public class whose_shared_objects_make_its_JSON_immense : When_a_failing_assertion_shows_a_value_that_once_killed_the_test_process
+   {
+      [XF] public async Task the_assertion_fails_promptly_and_the_message_says_the_JSON_grows_too_long() =>
+         (await RunInAChildProcessAsync(nameof(ScenariosThatOnceKilledTheTestProcess.a_value_whose_shared_objects_make_its_JSON_immense))).Must().Contain(TheScenarioPassed);
+   }
+
+   public class that_is_a_list_of_a_million_objects : When_a_failing_assertion_shows_a_value_that_once_killed_the_test_process
+   {
+      [XF] public async Task the_assertion_fails_promptly_and_the_message_says_the_JSON_grows_too_long() =>
+         (await RunInAChildProcessAsync(nameof(ScenariosThatOnceKilledTheTestProcess.a_list_of_a_million_objects))).Must().Contain(TheScenarioPassed);
+   }
+
    public class that_is_nested_deeper_than_Must_serializes : When_a_failing_assertion_shows_a_value_that_once_killed_the_test_process
    {
       [XF] public async Task the_process_survives_and_the_message_says_the_value_nests_too_deep() =>
