@@ -48,7 +48,10 @@ function C-Test {
     Run tests single-threaded (forces sequential test execution, useful for debugging)
 
     .PARAMETER MaxParallelAssemblies
-    Runs at most this many test assemblies at once (MSBuild's -m), where by default it runs one for each logical processor.
+    Runs at most this many test assemblies at once (MSBuild's -m): by default 8, or one for each logical processor on a
+    machine with fewer. 0 leaves it to MSBuild, which runs one for each logical processor. On a machine with 32, a run
+    takes no longer with 8 at once than with 16 or 32, since the slowest test assembly takes most of it, and uses less
+    processor time: dev_docs/msbuild-node-counts-of-builds-and-test-runs.md has the measurements.
 
     .PARAMETER MaxParallelThreads
     Runs at most this many test collections at once within each test assembly (xUnit's MaxParallelThreads), where by
@@ -141,7 +144,7 @@ function C-Test {
         [switch]$Clean,
         [switch]$FullGitReset,
         [switch]$SingleThreadedTesting,
-        [int]$MaxParallelAssemblies,
+        [int]$MaxParallelAssemblies = $script:DefaultMaxParallelTestAssemblies,
         [int]$MaxParallelThreads,
         [string]$KeepResultsIn,
         [int]$Iterations = 1,

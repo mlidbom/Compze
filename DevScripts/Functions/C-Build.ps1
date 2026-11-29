@@ -7,6 +7,10 @@ function C-Build {
     .DESCRIPTION
     Builds the Compze solution. Optionally performs a deep clean before building.
 
+    Builds with 8 MSBuild nodes (-maxCpuCount:8), or one for each logical processor on a machine with fewer, where dotnet
+    by default starts one for each logical processor: on a machine with more, 8 build no slower, and take less of its
+    processor time. dev_docs/msbuild-node-counts-of-builds-and-test-runs.md has the measurements.
+
     Before building it brings the project files' generated exclusions up to date
     (C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders), so that a new _docs folder's example code
     is compiled only by the Website project, never into the project it documents.
@@ -87,8 +91,8 @@ function C-Build {
             C-Clean
         }
         
-        dotnet build $script:CompzeSolutionPath
-        
+        dotnet build $script:CompzeSolutionPath -maxCpuCount:$script:BuildNodeCount
+
         if ($LASTEXITCODE -ne 0) {
             Write-CommandFailure -Command $PSCmdlet -Message "Build failed!"
             return
