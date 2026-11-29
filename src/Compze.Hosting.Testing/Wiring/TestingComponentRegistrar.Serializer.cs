@@ -7,14 +7,18 @@ namespace Compze.Hosting.Testing.Wiring;
 
 public static class TestingComponentRegistrarSerializer
 {
-   ///<summary>Registers the serializers selected by the current test's pluggable-component configuration, unless this is a cloned container (clones inherit them from the root container).</summary>
+   ///<summary>Registers the serializers selected by the current test's pluggable-component configuration, unless this is a cloned container<br/>
+   /// (clones inherit them from the root container), or they are registered already: a container whose test database pool registered them,<br/>
+   /// as it does, may also hold a component that asks for them itself, such as a memory image state store.</summary>
    public static IComponentRegistrar CurrentTestsSerializersIfNotClonedContainer(this IComponentRegistrar register) =>
       register.CastTo<TestingComponentRegistrar>().CurrentTestsSerializersIfNotClonedContainer();
 
    public static IComponentRegistrar CurrentTestsSerializersIfNotClonedContainer(this TestingComponentRegistrar @this)
    {
-      if(@this.IsClone)
+      if(@this.IsClone || @this.HasTheCurrentTestsSerializers)
          return @this;
+
+      @this.HasTheCurrentTestsSerializers = true;
 
       switch(TestEnv.Serializer)
       {
@@ -23,7 +27,8 @@ public static class TestingComponentRegistrarSerializer
             return @this.NewtonsoftTessagingSerializer()
                         .NewtonsoftTypermediaSerializer()
                         .NewtonsoftDocumentDbSerializer()
-                        .NewtonsoftTeventStoreSerializer();
+                        .NewtonsoftTeventStoreSerializer()
+                        .NewtonsoftTaggregateSnapshotSerializer();
          default:
             throw new ArgumentOutOfRangeException();
       }

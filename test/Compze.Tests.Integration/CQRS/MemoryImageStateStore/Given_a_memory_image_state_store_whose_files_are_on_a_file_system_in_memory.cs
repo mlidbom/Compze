@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -21,16 +20,15 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 /// must never come to: vocabs in "vocab", sentences in "sentences", each in the default layout.</summary>
 public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_in_memory : UniversalTestBase
 {
-   static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
    readonly DirectoryInfo _folder = new(Path.Combine(Path.GetTempPath(), "compze-state-store-files-in-memory", Guid.NewGuid().ToString("N")));
    readonly IDependencyInjectionContainer _store;
 
    protected Given_a_memory_image_state_store_whose_files_are_on_a_file_system_in_memory()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
+      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
                                                  .Taggregate(() => new StoredSentence())
-                                                 .StoredInJsonFiles(_folder, Options, files => files.OnAFileSystemInMemory()
+                                                 .StoredInJsonFiles(_folder, files => files.OnAFileSystemInMemory()
                                                                                                 .FolderOf<StoredVocab>("vocab")
                                                                                                 .FolderOf<StoredSentence>("sentences")));
       builder.Registrar.LocalTessagingEngine(_ => {});
@@ -51,7 +49,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
    void InUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
       _store.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
 
-   static string SerializedVocab(TaggregateId id, string question, string meaning) => JsonSerializer.Serialize(new StoredVocabSnapshot(id, question, meaning), Options);
+   static string SerializedVocab(TaggregateId id, string question, string meaning) => SnapshotTexts.AsCompzesSerializerWritesIt(new StoredVocabSnapshot(id, question, meaning));
 
    protected override async Task DisposeAsyncInternal() => await _store.DisposeAsync();
 
@@ -61,7 +59,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
 
       [PCT] public void the_files_are_the_vocabs_file_alone_in_the_default_layout() => Files.Paths.Must().SequenceEqual([VocabFile]);
 
-      [PCT] public void the_vocabs_file_holds_exactly_what_the_consumers_options_make_of_its_snapshot() => Files.ReadAllText(VocabFile).Must().Be(SerializedVocab(VocabId, "taberu", ""));
+      [PCT] public void the_vocabs_file_holds_exactly_what_compzes_serializer_makes_of_its_snapshot() => Files.ReadAllText(VocabFile).Must().Be(SerializedVocab(VocabId, "taberu", ""));
 
       [PCT] public void nothing_is_written_to_the_disk() => Directory.Exists(_folder.FullName).Must().BeFalse();
 

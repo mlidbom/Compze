@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -24,7 +23,6 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 /// on, and commits there.</summary>
 public class Given_a_memory_image_state_store_whose_deck_tommands_are_navigated_asynchronously : UniversalTestBase
 {
-   static readonly JsonSerializerOptions Options = new();
    const string DomainDatabase = "memory-image-state-store-navigated-asynchronously";
 
    readonly IDependencyInjectionContainer _container;
@@ -34,10 +32,10 @@ public class Given_a_memory_image_state_store_whose_deck_tommands_are_navigated_
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.CurrentTestsDomainDatabaseWithTheMemoryImageStateStoresSqlLayer(DomainDatabase);
-      builder.Registrar.MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
+      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
                                                            .Taggregate(() => new StoredSentence())
                                                            .Taggregate(StoredDeck.Empty)
-                                                           .StoredInTheDomainDatabase(Options, rows => rows.ClassNamed<StoredVocab>("vocab")
+                                                           .StoredInTheDomainDatabase(rows => rows.ClassNamed<StoredVocab>("vocab")
                                                                                                            .ClassNamed<StoredSentence>("sentence")
                                                                                                            .ClassNamed<StoredDeck>("deck")));
       builder.Registrar.LocalTessagingEngine(engine => engine.RegisterTypermediaHandlers(handle => handle

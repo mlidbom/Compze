@@ -7,7 +7,7 @@ public static class TaggregateFilesBuilderTestingCE
    extension(TaggregateFilesBuilder @this)
    {
       ///<summary>Puts the files on a file system in memory instead of on the disk, for specifications: the store works as it does on<br/>
-      /// the disk, with the same layout, the consumer's JSON options, the journal and any cache, and touches no file on the disk. The<br/>
+      /// the disk, with the same layout, the same serializer, the journal and any cache, and touches no file on the disk. The<br/>
       /// folder the store is composed with is then only where the files' paths begin. A specification reads and changes the files<br/>
       /// through <see cref="IFileSystemInMemory"/>, which the container then resolves, and finds a taggregate's file through<br/>
       /// <see cref="ITaggregateJsonFiles"/>, as on the disk.</summary>

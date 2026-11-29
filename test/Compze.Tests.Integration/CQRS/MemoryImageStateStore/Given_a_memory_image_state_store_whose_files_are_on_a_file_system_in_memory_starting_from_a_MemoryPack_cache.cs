@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -22,15 +21,14 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 /// a folder that doesn't exist on the disk and must never come to.</summary>
 public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_in_memory_starting_from_a_MemoryPack_cache : UniversalTestBase
 {
-   static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
    readonly DirectoryInfo _folder = new(Path.Combine(Path.GetTempPath(), "compze-state-store-files-in-memory-cached", Guid.NewGuid().ToString("N")));
    readonly IDependencyInjectionContainer _store;
 
    protected Given_a_memory_image_state_store_whose_files_are_on_a_file_system_in_memory_starting_from_a_MemoryPack_cache()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.MemoryImageStateStore(store => store.Taggregate(() => new CachedVocab())
-                                                 .StoredInJsonFiles(_folder, Options, files => files.StartingFromAMemoryPackCache()
+      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(() => new CachedVocab())
+                                                 .StoredInJsonFiles(_folder, files => files.StartingFromAMemoryPackCache()
                                                                                                 .OnAFileSystemInMemory()
                                                                                                 .FolderOf<CachedVocab>("vocab")));
       builder.Registrar.LocalTessagingEngine(_ => {});

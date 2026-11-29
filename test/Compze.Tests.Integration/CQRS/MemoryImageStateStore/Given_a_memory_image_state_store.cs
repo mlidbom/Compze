@@ -2,7 +2,6 @@ using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
-using System.Text.Json;
 using System.Transactions;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
@@ -42,7 +41,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       _registrar = builder.Registrar;
       register?.Invoke(builder.Registrar);
-      builder.Registrar.MemoryImageStateStore(declare ?? (store => store.Taggregate(() => new StoredVocab()).Taggregate(() => new StoredSentence())));
+      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(declare ?? (store => store.Taggregate(() => new StoredVocab()).Taggregate(() => new StoredSentence())));
       builder.Registrar.LocalTessagingEngine(engine =>
       {
          if(participation != null) engine.RegisterTessageBusHandlers(participation);
@@ -445,7 +444,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       public when_the_store_is_stored_in_json_files_in_the_folder_a_scoped_service_gives() =>
          _thrown = Invoking(() => Compose(register: registrar => registrar.Register(Scoped.For<TheFilesFolder>().CreatedBy(() => new TheFilesFolder())),
                                           declare: store => store.Taggregate(() => new StoredVocab())
-                                                                 .StoredInJsonFiles((TheFilesFolder it) => it.Folder, new JsonSerializerOptions(), files => files.FolderOf<StoredVocab>("vocab"))))
+                                                                 .StoredInJsonFiles((TheFilesFolder it) => it.Folder, files => files.FolderOf<StoredVocab>("vocab"))))
                   .Must().Throw<Exception>().Which;
 
       [PCT] public void building_the_container_fails_naming_the_scoped_service() =>

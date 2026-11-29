@@ -1,10 +1,9 @@
-using System.Text.Json;
 using Compze.Abstractions;
 
 namespace Compze.Teventive.MemoryImageStateStore;
 
 ///<summary>The JSON files of a memory image state store composed with<br/>
-/// <see cref="MemoryImageStateStoreBuilder.StoredInJsonFiles(DirectoryInfo,JsonSerializerOptions,Action{TaggregateFilesBuilder})"/>:<br/>
+/// <see cref="MemoryImageStateStoreBuilder.StoredInJsonFiles(DirectoryInfo,Action{TaggregateFilesBuilder})"/>:<br/>
 /// the file of each taggregate, and the taggregate each file is the file of. Resolved from the container when the store is stored<br/>
 /// in JSON files, on the disk or on a file system in memory.</summary>
 ///<remarks>The files are the consumer's artifact as much as the store's: JSON, so that they can be read, diffed and kept in version<br/>

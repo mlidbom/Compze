@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Compze.Abstractions;
 using Compze.Abstractions.Configuration;
 using Compze.DependencyInjection;
@@ -173,9 +172,10 @@ static class TaggregateStoresExample
       #region composing-the-memory-image-state-store
       IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
       containerBuilder.Registrar
+                      .NewtonsoftTaggregateSnapshotSerializer()
                       .MemoryImageStateStore(store => store
                          .Taggregate(User.Empty)
-                         .StoredInJsonFiles(folder, new JsonSerializerOptions { WriteIndented = true }, files => files.FolderOf<User>("users")))
+                         .StoredInJsonFiles(folder, files => files.FolderOf<User>("users")))
                       .LocalTessagingEngine(UserHandlers.Declare);
 
       var container = containerBuilder.Build();
@@ -191,9 +191,10 @@ static class TaggregateStoresExample
       containerBuilder.Registrar
                       .SqliteDomainDatabase(databaseFile)
                       .SqliteMemoryImageStateStoreSqlLayer()
+                      .NewtonsoftTaggregateSnapshotSerializer()
                       .MemoryImageStateStore(store => store
                          .Taggregate(User.Empty)
-                         .StoredInTheDomainDatabase(new JsonSerializerOptions(), rows => rows.ClassNamed<User>("user")))
+                         .StoredInTheDomainDatabase(rows => rows.ClassNamed<User>("user")))
                       .LocalTessagingEngine(UserHandlers.Declare);
       #endregion
       var container = containerBuilder.Build();

@@ -1,3 +1,4 @@
+using System.Runtime.Serialization;
 using Compze.Abstractions;
 using Compze.Teventive;
 using Compze.Teventive.Taggregates;
@@ -76,6 +77,9 @@ class StoredVocabSnapshot(TaggregateId id, string question, string meaning)
    public TaggregateId Id { get; } = id;
    public string Question { get; } = question;
    public string Meaning { get; } = meaning;
+
+   ///<summary>Tells <see cref="VocabSnapshotSerializations"/> that the serializer writes this snapshot.</summary>
+   [OnSerializing] void TellTheWatch(StreamingContext _) => VocabSnapshotSerializations.Writing(Id);
 }
 
 interface IStoredVocabTevent<out T> : ITaggregateTevent<T> where T : IStoredVocabTevent;

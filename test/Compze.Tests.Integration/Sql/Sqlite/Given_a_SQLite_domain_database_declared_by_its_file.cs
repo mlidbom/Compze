@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -24,7 +23,6 @@ namespace Compze.Tests.Integration.Sql.Sqlite;
 /// an application is.</summary>
 public class Given_a_SQLite_domain_database_declared_by_its_file : UniversalTestBase
 {
-   static readonly JsonSerializerOptions Options = new();
    readonly DirectoryInfo _folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "compze-sqlite-domain-database-file", Guid.NewGuid().ToString("N")));
    readonly List<IDependencyInjectionContainer> _containers = [];
 
@@ -36,8 +34,8 @@ public class Given_a_SQLite_domain_database_declared_by_its_file : UniversalTest
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.SqliteDomainDatabase(DatabaseFile).SqliteMemoryImageStateStoreSqlLayer();
-      builder.Registrar.MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
-                                                           .StoredInTheDomainDatabase(Options, rows => rows.ClassNamed<StoredVocab>("vocab")));
+      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
+                                                           .StoredInTheDomainDatabase(rows => rows.ClassNamed<StoredVocab>("vocab")));
       builder.Registrar.LocalTessagingEngine(_ => {});
       var container = builder.Build();
       _containers.Add(container);

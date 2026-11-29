@@ -47,6 +47,10 @@ public class TestingComponentRegistrar : ComponentRegistrar
 
    public override IComponentRegistrar Clone() => new TestingComponentRegistrar();
 
+   ///<summary>Whether <see cref="TestingComponentRegistrarSerializer.CurrentTestsSerializersIfNotClonedContainer(TestingComponentRegistrar)"/><br/>
+   /// has registered the current test's serializers in this container.</summary>
+   internal bool HasTheCurrentTestsSerializers { get; set; }
+
    class MsSqlDbPoolRegistrar(IComponentRegistrar registrar) : MsSqlSqlConnectionPoolRegistrar.ITestingRegistrar
    {
       readonly IComponentRegistrar _registrar = registrar;

@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Text.Json;
 using System.Transactions;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
@@ -28,7 +27,6 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 /// process is. The store is declared to wait for another memory image to release the storage as long as each nested class says.</summary>
 public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_database_holding_its_tables : UniversalTestBase
 {
-   static readonly JsonSerializerOptions Options = new();
 
    ///<summary>The container each memory image is a clone of: clones share its database of the test database pool. It never uses the store itself.</summary>
    readonly IDependencyInjectionContainer _composition;
@@ -53,9 +51,9 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.CurrentTestsDomainDatabaseWithTheMemoryImageStateStoresSqlLayer("memory-images-holding-the-tables");
-      builder.Registrar.MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
+      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
                                                            .WaitingForAnotherMemoryImageToReleaseTheStorage(waitingForAnotherMemoryImageToReleaseTheStorage)
-                                                           .StoredInTheDomainDatabase(Options, rows => rows.ClassNamed<StoredVocab>("vocab")));
+                                                           .StoredInTheDomainDatabase(rows => rows.ClassNamed<StoredVocab>("vocab")));
       builder.Registrar.LocalTessagingEngine(_ => {});
       return builder.Build();
    }

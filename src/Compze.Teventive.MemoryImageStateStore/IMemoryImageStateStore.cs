@@ -38,11 +38,11 @@ public interface IMemoryImageStateStore
    /// longer fails the units of work that wait for it. During the store's first load, a unit of work waits as every use of the store<br/>
    /// waits for that load: for at most Compze.Threading's <see cref="LockTimeout.Default"/>.</remarks>
    ///<remarks>In a store kept in tables, a taggregate counts as changed when the state its row holds isn't the state the store held, as the<br/>
-   /// store's serializer and the consumer's options write state, so snapshot types need no equality: the row's text is compared with what<br/>
+   /// store's serializer writes state, so snapshot types need no equality: the row's text is compared with what<br/>
    /// the store would write for the taggregate it held, and where the text differs, the snapshot loaded from it is serialized too. So a<br/>
    /// reload costs one or two serializations for each taggregate the store held. It reads the rows outside any transaction.</remarks>
    ///<remarks>In a store kept in files, a taggregate counts as changed when the state its file holds now isn't the state the store held, as the store's<br/>
-   /// serializer and the consumer's options write state, so snapshot types need no equality. A file unchanged since the store last read<br/>
+   /// serializer writes state, so snapshot types need no equality. A file unchanged since the store last read<br/>
    /// or wrote it, by its length and last write time, holds what the store holds, and is compared with nothing. A changed file is<br/>
    /// compared with what the store would write for the taggregate it held, and where the text differs, the snapshot loaded from it is<br/>
    /// serialized too: the same text is the same state, written otherwise, such as indented differently. So a reload costs nothing for<br/>
@@ -55,9 +55,9 @@ public interface IMemoryImageStateStore
    ///<returns>Which taggregates the storage held that the store didn't, which it held with another state, and which it no longer holds.</returns>
    ChangesFoundInStorage LoadFromStorage(Action? changeTheStorageFirst = null);
 
-   ///<summary>Writes every taggregate's file anew, as the store's serializer and the consumer's options write its snapshot now, whether<br/>
-   /// it changed or not: after a change to the snapshot types or to the serializer's options, so that the files don't stay a mix of the<br/>
-   /// old form and the new until each taggregate next changes.</summary>
+   ///<summary>Writes every taggregate's file anew, as the store's serializer writes its snapshot now, whether it changed or not: after a<br/>
+   /// change to the snapshot types or to the serializer, so that the files don't stay a mix of the old form and the new until each<br/>
+   /// taggregate next changes.</summary>
    ///<remarks>In a store kept in tables: one database transaction, which writes every row. A failure rolls it all back.</remarks>
    ///<remarks>In a store kept in files: one commit, through the journal, as a unit of work's: every file is written under a temporary name, then the journal,<br/>
    /// then the renames. A failure before the journal is written, such as a snapshot that can't be serialized, writes nothing, and comes<br/>

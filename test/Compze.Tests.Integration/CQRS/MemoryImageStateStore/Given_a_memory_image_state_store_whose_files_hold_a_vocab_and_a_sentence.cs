@@ -1,6 +1,5 @@
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using System.Collections.Concurrent;
-using System.Text.Json;
 using System.Transactions;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
@@ -30,8 +29,6 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 /// own, which a reload doesn't need.</summary>
 public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence : UniversalTestBase
 {
-   static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
-   static readonly JsonSerializerOptions OptionsOfAnotherProgram = new() { WriteIndented = false };
    readonly DirectoryInfo _folder = new(Path.Combine(Path.GetTempPath(), "compze-state-store-files-in-memory", Guid.NewGuid().ToString("N")));
    readonly IDependencyInjectionContainer _container;
    TaggregateId VocabId { get; } = new(Guid.NewGuid());
@@ -47,10 +44,10 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
          FolderWasResolved = true;
          return new TheFilesFolder(_folder);
       }));
-      builder.Registrar.MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
+      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
                                                  .Taggregate(() => new StoredSentence())
                                                  .Index<StoredVocab, string>(vocab => [vocab.Question])
-                                                 .StoredInJsonFiles((TheFilesFolder it) => it.Folder, Options, files => files.OnAFileSystemInMemory()
+                                                 .StoredInJsonFiles((TheFilesFolder it) => it.Folder, files => files.OnAFileSystemInMemory()
                                                                                                                          .FolderOf<StoredVocab>("vocab")
                                                                                                                          .FolderOf<StoredSentence>("sentences")));
       builder.Registrar.LocalTessagingEngine(engine => engine.ObserveTevents(observe => observe.ForTevent((IStoredVocabTevent it) => ObservationLog.Enqueue(it.GetType().Name))));
@@ -84,23 +81,23 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
    string SentenceFile => Path.Combine(_folder.FullName, "sentences", SentenceId.Value.ToString("N")[..2], $"{SentenceId.Value}.json");
 
    ///<summary>Writes a vocab's file, as the store would write it: what the store loads when it is first used or reloads.</summary>
-   void WriteTheVocabsFile(TaggregateId id, string question, string meaning) => Files.WriteAllText(VocabFile(id), JsonSerializer.Serialize(new StoredVocabSnapshot(id, question, meaning), Options));
+   void WriteTheVocabsFile(TaggregateId id, string question, string meaning) => Files.WriteAllText(VocabFile(id), SnapshotTexts.AsCompzesSerializerWritesIt(new StoredVocabSnapshot(id, question, meaning)));
 
-   void WriteTheSentencesFile(string text) => Files.WriteAllText(SentenceFile, JsonSerializer.Serialize(new StoredSentenceSnapshot(SentenceId, text), Options));
+   void WriteTheSentencesFile(string text) => Files.WriteAllText(SentenceFile, SnapshotTexts.AsCompzesSerializerWritesIt(new StoredSentenceSnapshot(SentenceId, text)));
 
    ///<summary>Writes a vocab's file as another program would, not indented: the same state as <see cref="WriteTheVocabsFile"/> writes,<br/>
    /// written otherwise.</summary>
    void WriteTheVocabsFileOtherwise(TaggregateId id, string question, string meaning) =>
-      Files.WriteAllText(VocabFile(id), JsonSerializer.Serialize(new StoredVocabSnapshot(id, question, meaning), OptionsOfAnotherProgram));
+      Files.WriteAllText(VocabFile(id), SnapshotTexts.AsAnotherProgramWritesIt(new StoredVocabSnapshot(id, question, meaning)));
 
-   static string AsTheStoreWrites(StoredVocabSnapshot snapshot) => JsonSerializer.Serialize(snapshot, Options);
+   static string AsTheStoreWrites(StoredVocabSnapshot snapshot) => SnapshotTexts.AsCompzesSerializerWritesIt(snapshot);
 
    ///<summary>The vocabs the vocab files hold.</summary>
    IReadOnlyList<StoredVocabSnapshot> StoredVocabs =>
       [..Files.Paths.Where(it => it.StartsWith(VocabFolder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-              .Select(it => JsonSerializer.Deserialize<StoredVocabSnapshot>(Files.ReadAllText(it), Options)!)];
+              .Select(it => SnapshotTexts.VocabIn(Files.ReadAllText(it)))];
 
-   string StoredSentenceText => JsonSerializer.Deserialize<StoredSentenceSnapshot>(Files.ReadAllText(SentenceFile), Options)!.Text;
+   string StoredSentenceText => SnapshotTexts.SentenceIn(Files.ReadAllText(SentenceFile)).Text;
 
    ///<summary>Every file, sorted, so that a specification can compare them with the files it expects.</summary>
    IReadOnlyList<string> SortedPaths => [..Files.Paths.Order(StringComparer.OrdinalIgnoreCase)];
@@ -366,11 +363,11 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
          await WaitForTheObserversAsync();
       }
 
-      [PCT] public void the_vocabs_file_holds_exactly_what_the_consumers_options_make_of_its_snapshot() =>
+      [PCT] public void the_vocabs_file_holds_exactly_what_compzes_serializer_makes_of_its_snapshot() =>
          Files.ReadAllText(VocabFile(VocabId)).Must().Be(AsTheStoreWrites(new StoredVocabSnapshot(VocabId, "taberu", "to eat")));
 
-      [PCT] public void the_sentences_file_holds_exactly_what_the_consumers_options_make_of_its_snapshot() =>
-         Files.ReadAllText(SentenceFile).Must().Be(JsonSerializer.Serialize(new StoredSentenceSnapshot(SentenceId, "taberu yo"), Options));
+      [PCT] public void the_sentences_file_holds_exactly_what_compzes_serializer_makes_of_its_snapshot() =>
+         Files.ReadAllText(SentenceFile).Must().Be(SnapshotTexts.AsCompzesSerializerWritesIt(new StoredSentenceSnapshot(SentenceId, "taberu yo")));
 
       [PCT] public void no_file_but_the_vocabs_and_the_sentences_is_left() => SortedPaths.Must().SequenceEqual(Sorted(VocabFile(VocabId), SentenceFile));
       [PCT] public void the_reader_gets_the_vocab_as_before() => new { CommittedVocab.Question, CommittedVocab.Meaning }.Must().DeepEqual(new { Question = "taberu", Meaning = "to eat" });

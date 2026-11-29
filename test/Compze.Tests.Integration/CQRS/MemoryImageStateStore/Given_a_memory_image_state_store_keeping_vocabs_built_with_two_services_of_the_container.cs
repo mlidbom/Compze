@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -21,7 +20,6 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 /// factory takes two singleton services: the store builds every vocab it restores through the container.</summary>
 public class Given_a_memory_image_state_store_keeping_vocabs_built_with_two_services_of_the_container : UniversalTestBase
 {
-   static readonly JsonSerializerOptions Options = new();
    readonly DirectoryInfo _folder = new(Path.Combine(Path.GetTempPath(), "compze-state-store-with-dependencies", Guid.NewGuid().ToString("N")));
    readonly IDependencyInjectionContainer _container;
 
@@ -30,8 +28,8 @@ public class Given_a_memory_image_state_store_keeping_vocabs_built_with_two_serv
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.Register(Singleton.For<VocabDictionary>().CreatedBy(() => new VocabDictionary()),
                                  Singleton.For<VocabReadings>().CreatedBy(() => new VocabReadings()));
-      builder.Registrar.MemoryImageStateStore(store => store.Taggregate(TrackedTransient.For<StoredVocab>().CreatedBy((VocabDictionary dictionary, VocabReadings readings) => new StoredVocab(dictionary, readings)))
-                                                 .StoredInJsonFiles(_folder, Options, files => files.OnAFileSystemInMemory().FolderOf<StoredVocab>("vocab")));
+      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(TrackedTransient.For<StoredVocab>().CreatedBy((VocabDictionary dictionary, VocabReadings readings) => new StoredVocab(dictionary, readings)))
+                                                 .StoredInJsonFiles(_folder, files => files.OnAFileSystemInMemory().FolderOf<StoredVocab>("vocab")));
       builder.Registrar.LocalTessagingEngine(_ => {});
       _container = builder.Build();
       InUnitOfWork(taggregates => taggregates.Add(StoredVocab.Create(VocabId, "taberu")));

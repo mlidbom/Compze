@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Transactions;
 using Compze.Abstractions;
 using Compze.Contracts;
@@ -11,9 +10,9 @@ using Compze.Threading.ResourceAccess;
 namespace Compze.Teventive.MemoryImageStateStore._private.Files;
 
 ///<summary>Compze's own storage for a memory image state store: a JSON file for each taggregate, in a folder for each class, each file holding<br/>
-/// exactly what the consumer's <see cref="JsonSerializerOptions"/> make of the taggregate's snapshot. A commit writes all its files or<br/>
+/// exactly what Compze's serializer of snapshots (<see cref="ITaggregateSnapshotSerializer"/>) makes of the taggregate's snapshot. A commit writes all its files or<br/>
 /// none: see <see cref="CommitJournal"/>.</summary>
-///<remarks>Composed with <see cref="MemoryImageStateStoreBuilder.StoredInJsonFiles(DirectoryInfo,JsonSerializerOptions,Action{TaggregateFilesBuilder})"/>.<br/>
+///<remarks>Composed with <see cref="MemoryImageStateStoreBuilder.StoredInJsonFiles(DirectoryInfo,Action{TaggregateFilesBuilder})"/>.<br/>
 /// Where each file is, is <see cref="TaggregateJsonFiles"/>. The store's own files, the journals, the temporary files and the caches<br/>
 /// of a <see cref="ITaggregateFilesLoadCache"/>, are in <see cref="TaggregateJsonFiles.OwnFolderName"/> under the store's folder, on<br/>
 /// the same volume as the taggregates' files, so renaming a temporary file moves no data.</remarks>
@@ -39,14 +38,14 @@ sealed class TaggregateFileStorage : ITaggregateStorage
    /// the disk, or a file system in memory for specifications. <paramref name="isAcceptingNonAtomicCommitsWithADatabase"/>: as<br/>
    /// <see cref="TaggregateFilesBuilder.AcceptingNonAtomicCommitsWithADatabase"/> declares. The first load waits at most<br/>
    /// <paramref name="waitForTheFiles"/> for another memory image to release them.</summary>
-   internal TaggregateFileStorage(TaggregateJsonFiles jsonFiles, JsonSerializerOptions options, IEnumerable<SnapshotableTaggregateClass> classes, ITaggregateFilesLoadCache? loadCache, IFileSystem files, bool isAcceptingNonAtomicCommitsWithADatabase, WaitTimeout waitForTheFiles)
+   internal TaggregateFileStorage(TaggregateJsonFiles jsonFiles, ITaggregateSnapshotSerializer serializer, IEnumerable<SnapshotableTaggregateClass> classes, ITaggregateFilesLoadCache? loadCache, IFileSystem files, bool isAcceptingNonAtomicCommitsWithADatabase, WaitTimeout waitForTheFiles)
    {
       _jsonFiles = jsonFiles;
       _files = files;
       _isAcceptingNonAtomicCommitsWithADatabase = isAcceptingNonAtomicCommitsWithADatabase;
       _waitForTheFiles = waitForTheFiles;
       _classes = classes.ToDictionary(it => it.Class);
-      _snapshotJson = new SnapshotJson(options, _classes.Values);
+      _snapshotJson = new SnapshotJson(serializer, _classes.Values);
       _loadCache = loadCache;
       _theStoresLock = new StorageLock(_jsonFiles.Folder, take: TakeTheStoresLock);
    }
@@ -177,7 +176,7 @@ sealed class TaggregateFileStorage : ITaggregateStorage
          var text = cachedSnapshot == null ? _files.ReadAllText(file.FullPath) : null;
          var snapshot = cachedSnapshot
                      ?? _snapshotJson.SnapshotIn(text!, taggregateClass)
-                     ?? throw new JsonException("The file holds null.");
+                     ?? throw new InvalidDataException("The file holds null.");
          var taggregate = taggregateClass.Restore(snapshot);
          var (isAsLastReadOrWritten, theStoreHeldIt) = _storedFiles.Locked(it => (it.IsAsLastReadOrWritten(taggregate.Id.Value, file), it.Holds(taggregate.Id.Value)));
          return new LoadedFile(file,

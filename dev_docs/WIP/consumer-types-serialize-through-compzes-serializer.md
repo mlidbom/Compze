@@ -58,7 +58,7 @@ Greenfield: what Compze's serializer writes changes for tevents and tessages too
 - **An internal seam,** `ITaggregateSnapshotSerializer` in Compze.Teventive's `Taggregates._internal`, beside
   `ISnapshotable`, which owns the concept: serialize a snapshot as its class's snapshot type, and read it back.
   Compze.Serialization.Newtonsoft implements it, as it implements the other seams, and needs no reference to the store.
-- **Public registrar:** `registrar.NewtonsoftMemoryImageStateStoreSerializer()`, as `NewtonsoftTeventStoreSerializer()`
+- **Public registrar:** `registrar.NewtonsoftTaggregateSnapshotSerializer()`, as `NewtonsoftTeventStoreSerializer()`
   and `NewtonsoftDocumentDbSerializer()` are. Compze.Hosting.Testing's serializer registrar adds it, so the store's
   specifications run on every pluggable serializer.
 - **The builder loses its options:** `StoredInJsonFiles(folder, files => …)`,

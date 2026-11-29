@@ -33,7 +33,7 @@ public static class MemoryImageStateStoreRegistrar
    /// wait for the load, for at most Compze.Threading's <see cref="LockTimeout.Default"/>, then throw. To choose when the store loads,<br/>
    /// and on which thread, call <see cref="IMemoryImageStateStore.LoadFromStorage"/> at the application's start. What a later load waits<br/>
    /// for is in <see cref="IMemoryImageStateStore"/>'s documentation, and what the store does when a commit of its files fails is in<br/>
-   /// <see cref="MemoryImageStateStoreBuilder.StoredInJsonFiles(DirectoryInfo,System.Text.Json.JsonSerializerOptions,Action{TaggregateFilesBuilder})"/>'s.</remarks>
+   /// <see cref="MemoryImageStateStoreBuilder.StoredInJsonFiles(DirectoryInfo,Action{TaggregateFilesBuilder})"/>'s.</remarks>
    ///<remarks>A taggregate's <see cref="ITaggregate.Version"/> counts the changes since the store loaded it, not its whole history: each<br/>
    /// load restores it at version 1, so the <see cref="ITaggregateTevent.TaggregateVersion"/> of its tevents repeats across loads.</remarks>
    ///<remarks><b>Declarations that can't work are refused before anything runs:</b> most here, where the store is composed, and a<br/>

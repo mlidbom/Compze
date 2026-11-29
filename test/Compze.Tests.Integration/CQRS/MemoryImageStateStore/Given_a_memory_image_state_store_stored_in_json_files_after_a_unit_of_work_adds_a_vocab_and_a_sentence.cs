@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -24,7 +23,6 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 /// What the store wrote is specified on both. How the paths are read is the same on either, and is specified on a file system in memory.</summary>
 public abstract class Given_a_memory_image_state_store_stored_in_json_files_after_a_unit_of_work_adds_a_vocab_and_a_sentence : UniversalTestBase
 {
-   static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
    readonly DirectoryInfo _folder = new(Path.Combine(Path.GetTempPath(), "compze-memory-image-state-store-json-files", Guid.NewGuid().ToString("N")));
    readonly IComponentRegistrar _registrar;
    readonly IDependencyInjectionContainer _container;
@@ -32,9 +30,9 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
    Given_a_memory_image_state_store_stored_in_json_files_after_a_unit_of_work_adds_a_vocab_and_a_sentence(bool onAFileSystemInMemory)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
+      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
                                                  .Taggregate(() => new StoredSentence())
-                                                 .StoredInJsonFiles(_folder, Options, files =>
+                                                 .StoredInJsonFiles(_folder, files =>
                                                   {
                                                      if(onAFileSystemInMemory) files.OnAFileSystemInMemory();
                                                      files.FolderOf<StoredVocab>("vocab")
@@ -80,7 +78,7 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
 
    object TheSentence => new { Class = typeof(StoredSentence).FullName, SentenceId.Value };
 
-   static string SerializedVocab(TaggregateId id, string question, string meaning) => JsonSerializer.Serialize(new StoredVocabSnapshot(id, question, meaning), Options);
+   static string SerializedVocab(TaggregateId id, string question, string meaning) => SnapshotTexts.AsCompzesSerializerWritesIt(new StoredVocabSnapshot(id, question, meaning));
 
    ///<summary>The file of the taggregate <paramref name="id"/> in the layout, &lt;first two hex digits of the id&gt;/&lt;id&gt;.json, under <paramref name="classFolder"/>.</summary>
    static string FileInTheLayout(string classFolder, TaggregateId id) => Path.Combine(classFolder, id.Value.ToString("N")[..2], $"{id.Value}.json");
@@ -102,7 +100,7 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
 
       [PCT] public void ITaggregateJsonFiles_is_registered() => _registrar.IsRegistered<ITaggregateJsonFiles>().Must().BeTrue();
 
-      [PCT] public void the_file_at_the_vocabs_PathOf_holds_what_the_consumers_options_make_of_its_snapshot() =>
+      [PCT] public void the_file_at_the_vocabs_PathOf_holds_what_compzes_serializer_makes_of_its_snapshot() =>
          ReadAllText(JsonFiles.PathOf<StoredVocab>(VocabId)).Must().Be(SerializedVocab(VocabId, "taberu", ""));
 
       [PCT] public void TaggregateWhoseFileIs_each_file_in_the_vocab_folder_gives_the_vocab_alone() => FilesIn("vocab").Select(TaggregateWhoseFileIs).Must().SequenceEqual([TheVocab]);
@@ -141,7 +139,7 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
 
       [PCT] public void ITaggregateJsonFiles_is_registered() => _registrar.IsRegistered<ITaggregateJsonFiles>().Must().BeTrue();
 
-      [PCT] public void the_file_at_the_vocabs_PathOf_holds_what_the_consumers_options_make_of_its_snapshot() =>
+      [PCT] public void the_file_at_the_vocabs_PathOf_holds_what_compzes_serializer_makes_of_its_snapshot() =>
          ReadAllText(JsonFiles.PathOf<StoredVocab>(VocabId)).Must().Be(SerializedVocab(VocabId, "taberu", ""));
 
       [PCT] public void TaggregateWhoseFileIs_each_file_in_the_vocab_folder_gives_the_vocab_alone() => FilesIn("vocab").Select(TaggregateWhoseFileIs).Must().SequenceEqual([TheVocab]);

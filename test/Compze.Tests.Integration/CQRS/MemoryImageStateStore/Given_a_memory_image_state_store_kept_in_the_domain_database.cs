@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Transactions;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
@@ -23,11 +22,10 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
 ///<summary>A memory image state store keeping vocabs, sentences and decks in the tables of a domain database of the current test's<br/>
 /// persistence layer, with an index of the vocabs by question. Each memory image is a container of its own on the database, as each<br/>
-/// start of an application is, one after the other. The snapshots are written with <see cref="JsonSerializerOptions"/> that have no<br/>
-/// converter of their own, as the <see cref="TaggregateId"/>s they hold need none.</summary>
+/// start of an application is, one after the other. The snapshots are written with Compze's serializer of snapshots, which the<br/>
+/// testing container registers.</summary>
 public class Given_a_memory_image_state_store_kept_in_the_domain_database : UniversalTestBase
 {
-   static readonly JsonSerializerOptions Options = new();
    const string DomainDatabase = "memory-image-state-store-in-tables";
 
    ///<summary>The container each memory image is a clone of: clones share its database of the test database pool. It never uses the store itself.</summary>
@@ -52,11 +50,11 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database : Univ
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.CurrentTestsDomainDatabaseWithTheMemoryImageStateStoresSqlLayer(DomainDatabase);
-      builder.Registrar.MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
+      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
                                                            .Taggregate(() => new StoredSentence())
                                                            .Taggregate(StoredDeck.Empty)
                                                            .Index<StoredVocab, string>(it => [it.Question])
-                                                           .StoredInTheDomainDatabase(Options, rows => rows.ClassNamed<StoredVocab>("vocab")
+                                                           .StoredInTheDomainDatabase(rows => rows.ClassNamed<StoredVocab>("vocab")
                                                                                                            .ClassNamed<StoredSentence>("sentence")
                                                                                                            .ClassNamed<StoredDeck>("deck")));
       builder.Registrar.LocalTessagingEngine(_ => {});
