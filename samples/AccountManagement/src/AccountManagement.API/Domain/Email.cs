@@ -16,7 +16,7 @@ public record Email
 
    public override string ToString() => StringValue;
 
-   [JsonConstructor] Email(string stringValue)
+   [JsonConstructor, System.Text.Json.Serialization.JsonConstructor] Email(string stringValue)
    {
       AssertIsValid(stringValue);
       StringValue = stringValue;

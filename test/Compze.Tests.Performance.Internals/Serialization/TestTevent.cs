@@ -8,7 +8,7 @@ namespace Compze.Tests.Performance.Internals.Serialization;
 /// the serializer leaves them out, so they make no difference to the work measured.</summary>
 public class TestTevent : TaggregateTeventWithIdentity
 {
-   [JsonConstructor]public TestTevent(string test1, string test2)
+   [JsonConstructor, System.Text.Json.Serialization.JsonConstructor]public TestTevent(string test1, string test2)
    {
       Test1 = test1;
       Test2 = test2;

@@ -14,7 +14,7 @@ public partial class AccountResource
    {
       public class ChangeEmail : Remotable.AtMostOnce.AtMostOnceTypermediaTommand
       {
-         [JsonConstructor]public ChangeEmail(AccountId accountId, string email)
+         [JsonConstructor, System.Text.Json.Serialization.JsonConstructor]public ChangeEmail(AccountId accountId, string email)
          {
             AccountId = accountId;
             Email = email;
