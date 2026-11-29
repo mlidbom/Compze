@@ -13,6 +13,7 @@ static class RenamingAndNonPublicMembersSupportingJsonSettings
    [
       new IncludeMembersWithPrivateSetters(),
       new IncludeGetOnlyAutoProperties(),
+      new LeaveComputedPropertiesUnread(),
       new HonourSystemTextJsonIgnore(),
       new WriteCollectionsBehindTheirInterfacesWithoutTypeNames(),
       new ReadValueWrapperKeysBack()

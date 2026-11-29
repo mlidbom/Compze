@@ -21,6 +21,6 @@ class IncludeGetOnlyAutoProperties : IJsonContractModifier
       property.Writable = true;
    }
 
-   static FieldInfo? BackingFieldOf(PropertyInfo property) =>
+   internal static FieldInfo? BackingFieldOf(PropertyInfo property) =>
       property.DeclaringType?.GetField($"<{property.Name}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
 }
