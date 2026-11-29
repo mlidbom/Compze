@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.6.0-alpha
 
+- **Internal: the tracking of the disposable components of the tracked transient lifestyle, which it disposes with the container or the scope that created them, moves to Compze.DependencyInjection,** shared with Compze.DependencyInjection.DryIoc, which had a copy of its own. Nothing public changes. It uses Compze.DependencyInjection's internals for it, so it requires the exact version of Compze.DependencyInjection it was built against.
 - **A container disposed asynchronously goes on on the thread pool when a component's `DisposeAsync` completes on a thread outside it,** and so does the code of a caller that awaits the container's `DisposeAsync` through `ConfigureAwait(false)`: until now both went on on that thread, disposing the rest of the components there. Its awaits go through Compze.Internals.SystemCE's `caf()`, which it now references directly, as it already depended on it through Compze.DependencyInjection.
 - **Targets .NET 11 (`net11.0`) instead of .NET 10, and is compiled with runtime async:** the runtime, instead of state machines the compiler generates, suspends and resumes its async methods, so live stack traces show the real call chain. An application that uses this version must target .NET 11.
 - **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.9.0-alpha (was 0.8.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.

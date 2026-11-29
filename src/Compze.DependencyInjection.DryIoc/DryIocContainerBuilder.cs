@@ -1,7 +1,7 @@
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.LinqCE;
 using DryIoc;
-using Compze.DependencyInjection.DryIoc._private;
+using Compze.DependencyInjection._internal;
 
 namespace Compze.DependencyInjection.DryIoc;
 

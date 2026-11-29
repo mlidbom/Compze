@@ -16,6 +16,14 @@
   <PropertyGroup Condition="'$(CompzeRuntimeAsync)' != 'false' And '$(TargetFrameworkIdentifier)' == '.NETCoreApp'">
     <Features>$(Features);runtime-async=on</Features>
   </PropertyGroup>
+  <!-- An incremental build compiles a project again only when the hash of its compile inputs changes, and the SDK leaves the
+       compiler's features out of that hash: a build with /p:CompzeRuntimeAsync=false after one without, or the other way
+       round, left every assembly compiled the way it was, silently. This puts the features in the hash. -->
+  <Target Name="CompzeCompileAgainWhenTheCompilerFeaturesChange" BeforeTargets="_GenerateCompileDependencyCache">
+    <ItemGroup>
+      <CoreCompileCache Include="$(Features)" />
+    </ItemGroup>
+  </Target>
   <!-- Local Debug builds leave the commit out of each assembly's informational version, where the SDK's Source Link puts it by
        default, as in 0.7.2+e53968abf…: C-Test skips a test assembly whose inputs are unchanged since it passed, and the
        commit would change every assembly at every commit. Release builds, which C-Pack packs, and CI builds keep it, so

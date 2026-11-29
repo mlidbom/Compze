@@ -6,8 +6,8 @@ It also fixes the failure Deskmancer hit, described below.
 
 ## Why
 
-- `MicrosoftContainer.Dispose()`, its scopes' `Dispose()`, and the `DisposableTracker` of the DryIoc and LightInject
-  adapters block on `DisposeAsync` for components that are only `IAsyncDisposable`. That blocking holds a thread, which
+- `MicrosoftContainer.Dispose()`, its scopes' `Dispose()`, and the `DisposableTracker` that the DryIoc and LightInject
+  adapters share block on `DisposeAsync` for components that are only `IAsyncDisposable`. That blocking holds a thread, which
   Compze.Tessaging and Compze.Threading have just stopped doing.
 - Scope disposal runs inside async code: the async overloads of `IScopeFactoryUnitOfWorkRunner`, and the inbox's
   handling loop. There a truly async disposal parks a pool thread, which is how the starvation of 2026-11-12 came about.
