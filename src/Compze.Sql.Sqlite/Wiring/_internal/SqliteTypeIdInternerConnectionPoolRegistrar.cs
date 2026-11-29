@@ -7,7 +7,7 @@ namespace Compze.Sql.Sqlite.Wiring._internal;
 
 /// <summary>
 /// Registers the <see cref="ISqliteTypeIdInternerConnectionPool"/> — the pool for the interner's own database.
-/// Mirrors <see cref="SqliteConnectionPoolRegistrar"/>: in a test container it defers to the test database pool,
+/// Mirrors <see cref="DeclaredSqliteDomainDatabaseRegistrar"/>: in a test container it defers to the test database pool,
 /// otherwise it reads the connection string from configuration.
 /// </summary>
 static class SqliteTypeIdInternerConnectionPoolRegistrar

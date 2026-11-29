@@ -12,7 +12,7 @@ namespace Compze.Sql.Sqlite.Wiring._internal;
 /// A consumer declares one by defining a pool type of its own — a marker interface extending <see cref="ISqliteConnectionPool"/>,<br/>
 /// since the container resolves by service type and cannot hold two registrations of the same type — and registering it here<br/>
 /// with the factory that constructs it.</summary>
-///<remarks>Mirrors <see cref="SqliteConnectionPoolRegistrar"/>: in a test container it defers to the test database pool,<br/>
+///<remarks>Mirrors <see cref="DeclaredSqliteDomainDatabaseRegistrar"/>: in a test container it defers to the test database pool,<br/>
 /// which hands every distinct <c>connectionStringName</c> its own pooled database; otherwise it reads the connection string<br/>
 /// from configuration.</remarks>
 static class SqliteAuxiliaryDatabaseConnectionPoolRegistrar

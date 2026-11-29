@@ -1,3 +1,4 @@
+using Compze.Contracts;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Sql.Sqlite.Wiring._internal;
 
@@ -20,6 +21,12 @@ public static class SqliteMemoryDomainDatabaseRegistrar
    /// "Implicit distributed transactions have not been enabled".<br/>
    /// With distributed transactions enabled, the connection refuses to prepare a two-phase commit, and the transaction rolls back.<br/>
    /// Keep each database, and each other durable resource, in transactions of its own.</remarks>
-   public static IComponentRegistrar SqliteMemoryDomainDatabase(this IComponentRegistrar registrar, string databaseName) =>
-      registrar.SqliteMemoryConnectionPool(databaseName);
+   public static IComponentRegistrar SqliteMemoryDomainDatabase(this IComponentRegistrar registrar, string databaseName)
+   {
+      //todo:review: Should a production composition be able to declare an in-memory sqlite domain database as transient storage?
+      //Supporting it needs more than this pool: a keep-alive connection so the database survives between uses, and an
+      //in-memory route for the type-id interner's own database, whose production wiring resolves connection strings from configuration.
+      Contract.State.Assert(registrar.IsATestingContainersRegistrar, () => "An in-memory sqlite domain database is composable only under the testing hosts for now.");
+      return registrar.DeclaredSqliteDomainDatabaseByConnectionStringName(databaseName);
+   }
 }

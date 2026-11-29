@@ -18,7 +18,7 @@ public static class SqliteDomainDatabaseRegistrar
    /// With distributed transactions enabled, the connection refuses to prepare a two-phase commit, and the transaction rolls back.<br/>
    /// Keep each database, and each other durable resource, in transactions of its own.</remarks>
    public static IComponentRegistrar SqliteDomainDatabase(this IComponentRegistrar registrar, string connectionStringName) =>
-      registrar.SqliteConnectionPool(connectionStringName);
+      registrar.DeclaredSqliteDomainDatabaseByConnectionStringName(connectionStringName);
 
    ///<summary>Declares the domain database this endpoint joins: the sqlite database in <paramref name="databaseFile"/>, which<br/>
    /// sqlite creates at the database's first use if it doesn't exist, in a folder that must. Otherwise as<br/>
@@ -29,5 +29,5 @@ public static class SqliteDomainDatabaseRegistrar
    /// <see cref="SqliteDomainDatabase(IComponentRegistrar, string)"/> say: keep each database, and each other durable resource, in<br/>
    /// transactions of its own.</remarks>
    public static IComponentRegistrar SqliteDomainDatabase(this IComponentRegistrar registrar, FileInfo databaseFile) =>
-      registrar.SqliteConnectionPool(databaseFile);
+      registrar.DeclaredSqliteDomainDatabaseInFile(databaseFile);
 }
