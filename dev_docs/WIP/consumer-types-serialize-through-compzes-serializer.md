@@ -98,6 +98,12 @@ build is:
   this part of the design is cut down to a line.
 - **The cost:** the public release doesn't notice storage that was never moved. It reads it as Compze's serializer can,
   which may lose data silently. As far as I know, only JAStudio and the tooling hold such storage, and both will be told.
+- **As built** (2026-11-29): the branch `harmonize-serialization-migration`. The record is the file
+  `.state-store/written-by-compzes-serializer.txt`, or a row of the class name `compze:written-by-compzes-serializer`,
+  each written in the commit that rewrites everything. Its 17 packages, those whose sources differ from main's and every
+  package that depends on one, are at `<the prepared version's numbers>-0.migration.1`, such as Compze.Teventive
+  `0.10.0-0.migration.1`. That sorts below the prepared version, so **the public release that follows must carry the
+  clean cut**: the prepared release of 58 packages, if it waits for this branch's merge, or a later one.
 
 ### 4. The MemoryPack cache stays
 
