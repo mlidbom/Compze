@@ -4,6 +4,10 @@ All notable changes to Compze.Serialization.Newtonsoft will be documented in thi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.7.0-0.migration.1
+
+- **The migration build, never released to nuget.org:** this checkout's pending-release feed only, for the tooling and JAStudio to move their memory image state stores once, from what System.Text.Json wrote to what Compze's serializer writes, with `ReadingOnceWhatAnEarlierSerializerWrote(...)`. Move on to the public release that follows once the store has moved.
+
 ## 0.7.0-alpha
 
 - **`NewtonsoftTaggregateSnapshotSerializer()` registers the serializer of taggregate snapshots,** which the memory image state store writes them to its files and rows with: a snapshot is serialized as Compze serializes every consumer's type it keeps.

@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.MemoryImageStateStore.Sqlite will be doc
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.3.0-0.migration.1
+
+- **The migration build, never released to nuget.org:** this checkout's pending-release feed only, for the tooling and JAStudio to move their memory image state stores once, from what System.Text.Json wrote to what Compze's serializer writes, with `ReadingOnceWhatAnEarlierSerializerWrote(...)`. Move on to the public release that follows once the store has moved.
+
 ## 0.3.0-alpha
 
 - **Brings SQLitePCLRaw 2.1.13, which has no known vulnerabilities, instead of 2.1.10:** depends on Microsoft.Data.Sqlite 9.0.23 (was 9.0.1), which brings it. SQLitePCLRaw 2.1.10 has a high-severity vulnerability (GHSA-2m69-gcr7-jv3q).

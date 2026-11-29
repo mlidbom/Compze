@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.MemoryImageStateStore will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.4.5-0.migration.1
+
+- **The migration build, never released to nuget.org:** this checkout's pending-release feed only, for the tooling and JAStudio to move their memory image state stores once, from what System.Text.Json wrote to what Compze's serializer writes, with `ReadingOnceWhatAnEarlierSerializerWrote(...)`. Move on to the public release that follows once the store has moved.
+
 ## 0.4.5-alpha
 
 - **Breaking: the store serializes snapshots with Compze's serializer, never with options of the consumer's own.** `StoredInJsonFiles(folder, files => …)`, `StoredInJsonFiles((TService it) => …, files => …)` and `StoredInTheDomainDatabase(rows => …)` take no `JsonSerializerOptions`, and the container registers Compze's serializer of snapshots, such as with Compze.Serialization.Newtonsoft's `NewtonsoftTaggregateSnapshotSerializer()`. A snapshot is a consumer's type, so it is serialized as Compze serializes every consumer's type it keeps: a polymorphic value in it is written with the type map's `TypeId` for its type, which needs a mapping, so that the type can be renamed freely. The snapshot type itself needs none. The files and rows hold what Compze's serializer writes, so what a store wrote with System.Text.Json isn't read.
