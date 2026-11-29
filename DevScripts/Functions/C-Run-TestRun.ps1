@@ -17,7 +17,8 @@ function C-Run-TestRun {
     to start too: MSBuild then goes through the solution's projects one at a time.
     
     .PARAMETER MaxParallelAssemblies
-    Runs at most this many test assemblies at once (MSBuild's -m). Ignored with SingleThreaded.
+    Runs at most this many test assemblies at once (MSBuild's -m): by default 8, or one for each logical processor on a
+    machine with fewer. 0 leaves it to MSBuild, which runs one for each logical processor. Ignored with SingleThreaded.
 
     .PARAMETER MaxParallelThreads
     Runs at most this many test collections at once within each test assembly (xUnit's MaxParallelThreads, as a RunSettings
@@ -74,7 +75,7 @@ function C-Run-TestRun {
         
         [switch]$SingleThreaded,
 
-        [int]$MaxParallelAssemblies,
+        [int]$MaxParallelAssemblies = $script:DefaultMaxParallelTestAssemblies,
 
         [int]$MaxParallelThreads,
 
