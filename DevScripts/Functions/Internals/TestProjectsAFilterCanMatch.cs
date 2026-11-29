@@ -375,7 +375,9 @@ abstract class TestFilter
    /// <summary>Whether a test of this fully qualified name matches the filter, may match it, or can't.</summary>
    public abstract Match MatchOf(string fullyQualifiedName);
 
-   public static TestFilter Parse(string filter) => new TestFilterParser(filter).Filter();
+   /// <summary>Reads the filter as dotnet test passes it on: as an MSBuild property, whose value MSBuild unescapes, so that
+   /// %2c is a comma and %2B a +.</summary>
+   public static TestFilter Parse(string filter) => new TestFilterParser(Uri.UnescapeDataString(filter)).Filter();
 
    /// <summary>Conditions joined by |: a test matches when it matches any of them.</summary>
    internal sealed class AnyOf : TestFilter
