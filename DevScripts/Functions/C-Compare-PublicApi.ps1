@@ -8,7 +8,7 @@ function C-Compare-PublicApi {
     What a branch changes in what code outside the repository can compile against: for a review of a branch's public
     API, and for a release's changelog.
 
-    It builds the changed projects on both sides, with the MSBuild nodes C-Build builds with, has DocFX's metadata step
+    It builds the changed projects on both sides, with the MSBuild nodes and priority C-Build builds with, has DocFX's metadata step
     (the one that generates the website's API pages) describe each one's public API as a declaration per type and member,
     and compares the declarations. A side
     that is a commit rather than the working tree is checked out in a temporary worktree, which is removed afterwards.
@@ -150,7 +150,7 @@ function C-Compare-PublicApi {
         if ($existing.Count -eq 0) { return @{} }
 
         foreach ($project in $existing) {
-            $output = & dotnet build -c Debug -nologo -v q -maxCpuCount:$script:BuildNodeCount (Join-Path $root "src/$project/$project.csproj") 2>&1
+            $output = & dotnet build -c Debug -nologo -v q $script:ArgumentsThatKeepABuildToItsShareOfTheMachine (Join-Path $root "src/$project/$project.csproj") 2>&1
             if ($LASTEXITCODE -ne 0) { throw "Building $project in $root failed:`n$($output -join "`n")" }
         }
 

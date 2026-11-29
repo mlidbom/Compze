@@ -9,7 +9,8 @@ function C-Build {
 
     Builds with 8 MSBuild nodes (-maxCpuCount:8), or one for each logical processor on a machine with fewer, where dotnet
     by default starts one for each logical processor: on a machine with more, 8 build no slower, and take less of its
-    processor time. dev_docs/msbuild-node-counts-of-builds-and-test-runs.md has the measurements.
+    processor time. dev_docs/msbuild-node-counts-of-builds-and-test-runs.md has the measurements. MSBuild and its nodes run
+    below normal priority (-lowPriority), so that the rest of the machine's work comes first.
 
     Before building it brings the project files' generated exclusions up to date
     (C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders), so that a new _docs folder's example code
@@ -91,7 +92,7 @@ function C-Build {
             C-Clean
         }
         
-        dotnet build $script:CompzeSolutionPath -maxCpuCount:$script:BuildNodeCount
+        dotnet build $script:CompzeSolutionPath $script:ArgumentsThatKeepABuildToItsShareOfTheMachine
 
         if ($LASTEXITCODE -ne 0) {
             Write-CommandFailure -Command $PSCmdlet -Message "Build failed!"
