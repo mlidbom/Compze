@@ -16,18 +16,26 @@ public static class SqliteTessagingRegistrar
 {
    extension(ExactlyOnceEndpointBuilder @this)
    {
-      ///<summary>Declares the domain database this endpoint joins: sqlite, reached through <paramref name="connectionStringName"/> —<br/>
-      /// filling the exactly-once endpoint's one domain-database parameter with the whole engine pairing: the connection pool,<br/>
-      /// and Tessaging's sqlite sql layers with the type-id interner they share.</summary>
-      public ExactlyOnceEndpointBuilder SqliteDomainDatabase(string connectionStringName)
+      ///<summary>Declares the domain database this endpoint joins: sqlite, in <paramref name="databaseFile"/> — filling the<br/>
+      /// exactly-once endpoint's one domain-database parameter with the whole engine pairing: the connection pool, and Tessaging's<br/>
+      /// sqlite sql layers with the type-id interner they share. The peer registry's and the type-id interner's databases are files<br/>
+      /// beside it: Accounts.PeerRegistry.sqlite and Accounts.TypeIdInterner.sqlite beside Accounts.sqlite. They belong to the<br/>
+      /// database: back them up, move them and delete them together with its file.</summary>
+      public ExactlyOnceEndpointBuilder SqliteDomainDatabase(FileInfo databaseFile)
       {
-         //refactor: A SQLite domain database named X takes three connection strings, X, X.PeerRegistry and X.TypeIdInterner, which
-         //   the application supplies through an IConfigurationParameterProvider it writes itself, giving each name a file. The
-         //   reference composition and the public docs' example both hand-write that provider. An overload taking a directory, or a
-         //   shipped provider of files in a directory, would spare every application that knowledge. (website-and-docs, 2026-11-24)
-         return @this.ConfigurePersistence(registrar => registrar.SqliteDomainDatabase(connectionStringName)
+         //review-naming: SqliteDomainDatabase(FileInfo), beside SqliteDomainDatabase(string), as on the registrar.
+         return @this.ConfigurePersistence(registrar => registrar.SqliteDomainDatabase(databaseFile)
                                                                  .SqliteTessagingSqlLayer());
       }
+
+      ///<summary>Declares the domain database this endpoint joins: sqlite, reached through <paramref name="connectionStringName"/> —<br/>
+      /// filling the exactly-once endpoint's one domain-database parameter with the whole engine pairing: the connection pool,<br/>
+      /// and Tessaging's sqlite sql layers with the type-id interner they share. The peer registry's and the type-id interner's<br/>
+      /// databases are reached through the connection string names derived from it: Accounts.PeerRegistry and<br/>
+      /// Accounts.TypeIdInterner for Accounts.</summary>
+      public ExactlyOnceEndpointBuilder SqliteDomainDatabase(string connectionStringName) =>
+         @this.ConfigurePersistence(registrar => registrar.SqliteDomainDatabase(connectionStringName)
+                                                          .SqliteTessagingSqlLayer());
    }
 
    ///<summary>Wires Tessaging's sqlite sql layers, and the type-id interner they share, for the SQLite domain database the container<br/>
