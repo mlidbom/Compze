@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.11.1-alpha
 
+- **Internal: holds the tracking of the disposable components of the tracked transient lifestyle that Compze.DependencyInjection.DryIoc and Compze.DependencyInjection.LightInject share,** as neither container disposes the transient components it creates, and grants both adapters its internals for it. Nothing public changes.
 - **Documentation: `ExecuteUnitOfWork` joins an ambient transaction only at `ReadCommitted`, a unit of work's isolation level,** and its remarks now say so, and that a `TransactionScope` of the caller's own begins one at `Serializable` by default. With Compze.Internals.SystemCE's next version, joining one at another level throws an `InvalidOperationException` naming both, and a unit of work's transaction that a participant refuses to commit throws a `TransactionAbortedException` whose message gives the reason.
 - **Internal: built against Compze.Internals.SystemCE 0.16.0-internal, whose `caf()` resumes on the thread pool,** which this version requires. The version before fails at runtime against that SystemCE, whose `caf()` returns an awaitable of Compze's own.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.Logging 0.8.1-alpha (was 0.7.0-alpha), Compze.Internals.SystemCE 0.16.0-internal (was 0.14.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
