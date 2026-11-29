@@ -37,9 +37,10 @@
   <!-- Compile every co-located _docs example file in the framework so the compiler catches documentation rot.
          The production projects exclude _docs from compilation (see src/Documentation-CoLocation.README.md);
          this project is the one place the examples compile. Reaches through the real relative paths, not the
-         junctions, so plain dotnet builds need no junction setup. -->
+         junctions, so plain dotnet builds need no junction setup. Excluding bin and obj keeps the search out of the
+         build output, which holds no _docs: with them, evaluating this project took 0.3 s longer. -->
   <ItemGroup>
-    <Compile Include="..\..\Compze.*\**\_docs\*.cs" LinkBase="CompzeDocsExamples" />
+    <Compile Include="..\..\Compze.*\**\_docs\*.cs" Exclude="..\..\**\bin\**;..\..\**\obj\**" LinkBase="CompzeDocsExamples" />
   </ItemGroup>
   <!-- Compze.Abstractions — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">
