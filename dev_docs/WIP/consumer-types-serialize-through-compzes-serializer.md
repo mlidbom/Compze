@@ -33,18 +33,22 @@ with `JsonSerializerOptions`.
 
 ### 1. Compze's serializer writes what snapshots hold, cleanly
 
-A probe of Newtonsoft with Compze's settings (2026-11-29) showed two defects. Both hit tevents and tessages today, and
+A probe of Newtonsoft with Compze's settings (2026-11-29) showed three defects. All hit tevents and tessages today, and
 would hit every snapshot:
 
 - **An id as a dictionary key can't be read back.** `Dictionary<TaggregateId, …>` writes, and reading it throws
   "Could not convert string … to dictionary key type". An id as a value is written as an object, `{"Value": "…"}`.
-  **Fix:** an internal Newtonsoft converter writes every `EntityId<TPrimitive>` as its primitive value, as a value and as
-  a key, as `EntityIdJsonConverter` does for System.Text.Json.
+  **Fix:** Compze's serializer writes every `ValueWrapper<TValue>`, every id among them, as the value it wraps, as a
+  value and as a key, as `EntityIdJsonConverter` does for System.Text.Json.
 - **A collection behind an interface gets `$type`.** A `List<Part>` in an `IReadOnlyList<Part>` property is written as
   `{"$type": "System.Collections.Generic.List`1[[Part…]]…", "$values": […]}`. Through the renaming, that `$type` also
   demands a type mapping for `Part`, which isn't polymorphic at all. **Fix:** the contract resolver creates the BCL
   collection the interface implies (`List<T>` for the list and collection interfaces, `Dictionary<,>`, `HashSet<T>`), so
   `TypeNameHandling.Auto` writes no `$type` for it. A collection of another type still gets its `$type`.
+- **A member marked to be left out is written anyway.** Newtonsoft ignores System.Text.Json's `[JsonIgnore]`, so a
+  computed property, such as the tooling's `ProcessInItsFile.RunInIt`, is written. It honours the BCL's
+  `[IgnoreDataMember]`. **Fix:** Compze's serializer honours `[JsonIgnore]` too. Both are the BCL's, so a consumer marks
+  what isn't state with no reference to Newtonsoft.
 
 Greenfield: what Compze's serializer writes changes for tevents and tessages too, and nothing is migrated.
 
@@ -64,12 +68,25 @@ Greenfield: what Compze's serializer writes changes for tevents and tessages too
 - **Unchanged:** the files' layout, `ITaggregateJsonFiles`, the journal, the lock, reloads comparing serialized text,
   `WriteAllToStorage()`. The files stay indented JSON that diffs well; the rows hold the same JSON.
 
-### 3. The rows name their class by its `TypeId` (recommended, separable)
+### 3. Existing storage moves once, read with the consumer's earlier reader
 
-`rows.ClassNamed<User>("user")` is a rename-safe name for a class, chosen by the consumer. That is what the type map
-already is, and the code standards ask that one concept be implemented once. So a row holds its class's `TypeId`, and
-`ClassNamed` goes: a consumer maps each taggregate class, as the tevent store already asks of tevents. The files keep
-`FolderOf<User>("users")`: a folder is part of the files' layout, which people read, not a serialization.
+The tooling's hub holds Magnus's topic lists, about 2,300 topics with their threads, and JAStudio's corpus is its data:
+starting afresh is no option for either (tooling-with-magnus, 2026-11-29). Neither can read its old snapshots with
+Compze's serializer: the tooling's are written by System.Text.Json converters of its own, such as `SessionId`'s. Only the
+consumer can read what its own options wrote, and only the store can write its storage. So:
+
+- **`ReadingOnceWhatAnEarlierSerializerWrote((snapshotType, text) => …)`** on `MemoryImageStateStoreBuilder` declares the
+  consumer's earlier reader, such as `JsonSerializer.Deserialize(text, snapshotType, AsTheRowsHoldThem)`.
+- **The storage records that Compze's serializer wrote it:** the tables in a table of the store's own; the files in a file
+  beside the class folders, which version control keeps with them, unlike `.state-store`.
+- **At the first load of storage without that record,** the store reads every file or row with the earlier reader, writes
+  them all anew with Compze's serializer as one commit, and records it. From then on the reader isn't used, and the
+  consumer deletes the declaration in its next release. A start that runs again, such as after a hand-over, finds the
+  record and reads as usual.
+- **Without the declaration,** storage that holds taggregates and no record is refused at the first load, with a message
+  naming the declaration. Empty storage is recorded at once.
+- **What the consumer does:** makes its snapshot types readable by its earlier reader and serializable by Compze's, ships
+  one release with the declaration, and deletes it in the next. JAStudio commits its rewritten corpus with the record.
 
 ### 4. The MemoryPack cache stays
 
@@ -90,16 +107,18 @@ System.Text.Json, such as a web API answering with a `TaggregateId`, and for the
 
 ## What it costs consumers
 
-Each moves once, at the version bump that takes it. Compze is greenfield, so the store offers no migration.
+Each moves once, at the version bump that takes it, through part 3.
 
 - **JAStudio** (jastudio-agent-rep, 2026-11-29): its corpus, tens of thousands of note files in a repository of their own,
-  changes format, so JAStudio rewrites it once and commits it with the source. It loses control of the bytes: camelCase
+  is rewritten once, at the first start, and committed with the source. It loses control of the bytes: camelCase
   names become Compze's PascalCase, its string enums become numbers, and its strict check of unknown members
   (`JsonUnmappedMemberHandling.Disallow`) goes. `VocabMatchingDto.Condition`, a System.Text.Json `JsonObject`, must
   become a type of its own: Newtonsoft can't serialize a `JsonObject` (the probe fails on its `Parent` loop). The
   MemoryPack cache costs it one cold start.
-- **The tooling:** its hub's rows change format (camelCase, string enums and omitted nulls today), and with part 3 their
-  class names too. Native AOT isn't touched: the store is used only by the hub, which isn't AOT-published.
+- **The tooling:** its hub's rows are rewritten once, at the first start (camelCase, string enums and omitted nulls
+  today). A snapshot that holds a value object its own System.Text.Json converter writes, such as `SessionId`, holds the
+  primitive instead, since Compze's serializer runs no converters of a consumer's. Native AOT isn't touched: the store is
+  used only by the hub, which isn't AOT-published.
 - **Speed:** Newtonsoft is slower than System.Text.Json, unmeasured here. A cold load of a large store reads every file
   with it; the MemoryPack cache spares the warm starts. I'll measure a cold load before and after in part 2.
 
@@ -110,13 +129,18 @@ Each moves once, at the version bump that takes it. Compze is greenfield, so the
   source-generated context for every type, and private setters can't be reached without attributes or reflection. So
   "domain types as they are" under AOT is unverified, and probably partial. Nothing asks for it now.
 - **Options for Compze's format,** such as camelCase: a format for every consumer, not one per store.
+- **Rows naming their class by its `TypeId`.** `rows.ClassNamed<User>("user")` is a rename-safe name for a class, which is
+  the type map's job too. I first recommended replacing it, but a row's class name is how part 3 finds what the earlier
+  reader reads, so it stays. Worth another look once JAStudio and the tooling have moved.
 
 ## Increments
 
 Each builds, passes C-Test, and is committed and pushed on the branch `harmonize-serialization`:
 
 1. The rule and this design.
-2. Compze's serializer: ids as primitives, collections behind interfaces without `$type` (part 1).
+2. Compze's serializer: value wrappers as their values, collections behind interfaces without `$type`, `[JsonIgnore]`
+   honoured (part 1).
 3. The store through Compze's serializer, the public builder changed, the published pages (parts 2, 4, 5).
-4. The rows by `TypeId` (part 3), if Magnus wants it.
-5. Merge through compze-agent-rep; a release on Magnus's go-ahead; a note to jastudio-agent-rep before it publishes.
+4. Existing storage moves once (part 3), released together with increment 3.
+5. Merge through compze-agent-rep; a release on Magnus's go-ahead; a note to jastudio-agent-rep and tooling-with-magnus
+   before it publishes.
