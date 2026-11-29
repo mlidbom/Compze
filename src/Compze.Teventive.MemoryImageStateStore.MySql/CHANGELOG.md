@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## 0.2.4-0.migration.1
 
 - **The migration build, never released to nuget.org:** this checkout's pending-release feed only, for the tooling and JAStudio to move their memory image state stores once, from what System.Text.Json wrote to what Compze's serializer writes, with `ReadingOnceWhatAnEarlierSerializerWrote(...)`. Move on to the public release that follows once the store has moved.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.10.0-alpha (was 0.9.3-alpha), Compze.Sql.MySql 0.9.4-alpha (was 0.9.3-alpha), Compze.Teventive.MemoryImageStateStore 0.4.5-0.migration.1 (was 0.4.4-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.2.4-alpha
 

@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## 0.4.4-0.migration.1
 
 - **The migration build, never released to nuget.org:** this checkout's pending-release feed only, for the tooling and JAStudio to move their memory image state stores once, from what System.Text.Json wrote to what Compze's serializer writes, with `ReadingOnceWhatAnEarlierSerializerWrote(...)`. Move on to the public release that follows once the store has moved.
+- **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.5.0-alpha (was 0.4.0-alpha), Compze.DbPool.Sqlite 0.5.0-alpha (was 0.4.0-alpha), Compze.DependencyInjection 0.12.0-alpha (was 0.11.1-alpha), Compze.DependencyInjection.DryIoc 0.7.0-alpha (was 0.6.0-alpha), Compze.DependencyInjection.LightInject 0.7.0-alpha (was 0.6.0-alpha), Compze.Hosting 0.6.0-alpha (was 0.5.2-alpha), Compze.Internals.SystemCE 0.17.0-internal (was 0.16.0-internal), Compze.Serialization.Newtonsoft 0.7.0-0.migration.1 (was 0.6.4-alpha), Compze.Tessaging 0.16.0-alpha (was 0.15.2-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.MicrosoftSql 0.9.0-alpha (was 0.8.3-alpha), Compze.Sql.MySql 0.9.4-alpha (was 0.9.3-alpha), Compze.Sql.PostgreSql 0.8.4-alpha (was 0.8.3-alpha), Compze.Sql.Sqlite 0.9.0-alpha (was 0.8.3-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.4.4-alpha
 
