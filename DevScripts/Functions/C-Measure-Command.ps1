@@ -20,7 +20,9 @@ function C-Measure-Command {
     The command line to run, as cmd.exe /c runs it
 
     .PARAMETER OutputPath
-    The file the command's standard output and standard error are written to
+    The file the command's standard output and standard error are written to. Write it to a folder that antivirus leaves
+    alone, such as one under C:\Dev on Magnus's machine: scanning the output as it is written slows the command, and %TEMP%
+    is scanned.
 
     .PARAMETER WorkingDirectory
     The directory the command runs in. The current location if left out.
@@ -35,7 +37,7 @@ function C-Measure-Command {
     - ExitCode: the command's exit code
 
     .EXAMPLE
-    C-Measure-Command -CommandLine 'dotnet test test\Compze.Tests.Integration --no-build' -OutputPath $env:TEMP\run.log
+    C-Measure-Command -CommandLine 'dotnet test test\Compze.Tests.Integration --no-build' -OutputPath C:\Dev\measurements\run.log
     #>
     [CmdletBinding()]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '')]
