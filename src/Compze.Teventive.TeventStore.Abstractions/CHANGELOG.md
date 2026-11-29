@@ -4,10 +4,14 @@ All notable changes to Compze.Teventive.TeventStore.Abstractions will be documen
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.8.0-alpha
+## 0.9.0-alpha
 
 - **Breaking: `ITeventStore.DeleteTaggregate` is gone.** It removed a taggregate's history from the database but only from its own container's cache, so another container on the same database, in any process, went on reading the deleted taggregate from its cache, and a unit of work there that got it for update broke its history for good. To delete a taggregate, have it publish an `ITaggregateDeletedTevent`: its history is kept, ending with that tevent, and every store reads it as deleted.
 - **Internal: the exceptions the tevent store threw for an add it can't make are gone,** as it now asserts what it requires; nothing public changes.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.12.0-alpha (was 0.10.0-alpha), Compze.Internals.SystemCE 0.17.0-internal (was 0.12.1-internal), Compze.Teventive 0.10.0-alpha (was 0.9.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.8.0-alpha
+
 - **The tevent store's SQL layer reads a taggregate's history for update asynchronously too:** a member of the internal interface that the SQL layer packages implement. Compze.Teventive.TeventStore.MicrosoftSql, .MySql, .PostgreSql and .Sqlite of the versions released with this one implement it, and those released before fail to load beside this version: upgrade them with it.
 - **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.5.0-alpha (was 0.4.0-alpha), Compze.Internals.SystemCE 0.12.1-internal (was 0.9.0-internal), Compze.Teventive 0.9.0-alpha (was 0.7.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 

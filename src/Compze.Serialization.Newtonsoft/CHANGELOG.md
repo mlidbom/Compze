@@ -4,9 +4,14 @@ All notable changes to Compze.Serialization.Newtonsoft will be documented in thi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.6.4-alpha
+## 0.7.0-alpha
 
 - **A get-only auto-property, such as `public string Email { get; }`, is restored when deserialized, whatever the constructor it is deserialized through:** through the field the compiler keeps its value in. Until now such a property was restored only through a constructor parameter of its name, so a class whose constructor parameter had another name, or that had a parameterless constructor, lost the value without a word: for a tevent in the tevent store, once its cache of histories no longer held it, as after a restart. Tessages and documents are restored the same way.
+- **Requires newer minor versions of other Compze packages:** Compze.Teventive 0.10.0-alpha (was 0.9.2-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Abstractions 0.5.2-alpha (was 0.5.1-alpha), Compze.Tessaging 0.16.0-alpha (was 0.15.2-alpha), Compze.Teventive.TeventStore.Abstractions 0.9.0-alpha (was 0.8.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.6.4-alpha
+
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Abstractions 0.5.1-alpha (was 0.5.0-alpha), Compze.Tessaging 0.15.2-alpha (was 0.15.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.6.3-alpha
