@@ -101,9 +101,10 @@ build is:
 - **As built** (2026-11-29): the branch `harmonize-serialization-migration`. The record is the file
   `.state-store/written-by-compzes-serializer.txt`, or a row of the class name `compze:written-by-compzes-serializer`,
   each written in the commit that rewrites everything. Its 17 packages, those whose sources differ from main's and every
-  package that depends on one, are at `<the prepared version's numbers>-0.migration.1`, such as Compze.Teventive
-  `0.10.0-0.migration.1`. That sorts below the prepared version, so **the public release that follows must carry the
-  clean cut**: the prepared release of 58 packages, if it waits for this branch's merge, or a later one.
+  package that depends on one, are at `<the last released version's numbers>-0.migration.1`, such as Compze.Teventive
+  `0.10.0-0.migration.1`. That sorts below the last released version, so that Compze's own builds, which take the
+  highest version of a package outside their solution, never take it, and below the next public release, which
+  C-Prepare-Release prepares once the clean cut is merged.
 
 ### 4. The MemoryPack cache stays
 
