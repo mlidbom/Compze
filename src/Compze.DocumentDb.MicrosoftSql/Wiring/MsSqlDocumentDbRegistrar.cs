@@ -1,11 +1,19 @@
 using Compze.DependencyInjection.Abstractions;
+using Compze.DocumentDb.Wiring;
 using Layer = Compze.DocumentDb.MicrosoftSql._private.MsSqlDocumentDbSqlLayer;
 using Compze.Sql.MicrosoftSql.Wiring._internal;
+using Compze.TypeIdentifiers.Interning;
+using Compze.TypeIdentifiers.Interning.MicrosoftSql.Wiring;
 
 namespace Compze.DocumentDb.MicrosoftSql.Wiring;
 
+///<summary>Registers the SQL of a document db kept in a SQL Server domain database's tables.</summary>
 public static class MsSqlDocumentDbRegistrar
 {
+   ///<summary>Registers, for the document db that <see cref="DocumentDbRegistrar.DocumentDb"/> composes, the SQL of its table in the SQL Server<br/>
+   /// domain database this container declares, with <c>MsSqlDomainDatabase(...)</c>, and contributes the table to the database's schema.<br/>
+   /// It registers the <see cref="ITypeIdInterner"/> that names the type of each document in the table, unless another sql layer has.</summary>
    public static IComponentRegistrar MsSqlDocumentDbSqlLayer(this IComponentRegistrar registrar) =>
-      Layer.RegisterWith(registrar.MsSqlSchemaContribution(Layer.SchemaCreationSql));
+      Layer.RegisterWith(registrar.MsSqlTypeIdInterner()
+                                  .MsSqlSchemaContribution(Layer.SchemaCreationSql));
 }
