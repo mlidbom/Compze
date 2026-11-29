@@ -4,6 +4,6 @@
 
    <ItemGroup>
       <None Include="../../.claude*/**" Exclude="**/node_modules/**"  KeepDuplicates="false" />
-      <None Include="../../**/.github/**/*.md"  Exclude="**/node_modules/**" KeepDuplicates="false" />
+      <None Include="../../**/.github/**/*.md" Exclude="$(CompzeExcludes)" KeepDuplicates="false" />
    </ItemGroup>
 </Project>
