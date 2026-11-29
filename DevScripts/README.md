@@ -21,7 +21,7 @@ Then reload: `. $PROFILE`
 
 ### Build & Test Workflow
 
-C-Build, C-Pack, C-Clean and C-Compare-PublicApi build with 8 MSBuild nodes (`-maxCpuCount:8`), or one for each logical processor on a machine with fewer, where dotnet by default starts one for each logical processor. `dev_docs/msbuild-node-counts-of-builds-and-test-runs.md` has the measurements.
+C-Build, C-Pack, C-Clean and C-Compare-PublicApi build with 8 MSBuild nodes (`-maxCpuCount:8`), or one for each logical processor on a machine with fewer, where dotnet by default starts one for each logical processor. C-Test runs 8 test assemblies at once by default, which is no slower than more. `dev_docs/msbuild-node-counts-of-builds-and-test-runs.md` has the measurements.
 
 - **C-Clean** - Performs a deep clean of the Compze solution
   - `-FullGitReset` - Performs full git reset, removes all untracked files (requires clean working tree, backs up TestUsingPluggableComponentCombinations)
@@ -40,7 +40,7 @@ C-Build, C-Pack, C-Clean and C-Compare-PublicApi build with 8 MSBuild nodes (`-m
   - `-Clean` - Clean and build before testing
   - `-FullGitReset` - Full git reset, build, then test (implies `-Clean`)
   - `-SingleThreadedTesting` - Run tests single-threaded for debugging
-  - `-MaxParallelAssemblies <n>` - Run at most this many test assemblies at once, where by default it runs one for each logical processor
+  - `-MaxParallelAssemblies <n>` - Run at most this many test assemblies at once: by default 8, or one for each logical processor on a machine with fewer; 0 leaves it to MSBuild, which runs one for each logical processor
   - `-MaxParallelThreads <n>` - Run at most this many test classes at once within each test assembly. By default 8 when the run includes a MySql combination, since MySQL's DDL throughput stops rising at about 8 at once, and xUnit's own, one for each logical processor, otherwise; 0 leaves it to xUnit
   - `-KeepResultsIn <folder>` - Keep each run's TRX files, with each failure's message and stack trace, under this folder
   - `-Iterations <n>` - Run suite multiple times and show summary
