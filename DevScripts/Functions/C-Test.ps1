@@ -255,7 +255,9 @@ function C-Test {
         $runsByTestAssembly = @($iterationResults | ForEach-Object { $_.TestAssemblyRuns }) | Group-Object Path
         $failedTestAssemblies = @($runsByTestAssembly | Where-Object { $_.Group | Where-Object { -not $_.Passed } } | ForEach-Object Name)
         $passedTestAssemblies = if ($Filter) { @() } else { @($runsByTestAssembly | Where-Object { @($_.Group | Where-Object Passed).Count -eq $Iterations } | ForEach-Object Name) }
-        Update-TestAssembliesThatPassedRecord -Passed $passedTestAssemblies -Failed $failedTestAssemblies
+        if ($passedTestAssemblies -or $failedTestAssemblies) {
+            Update-TestAssembliesThatPassedRecord -Passed $passedTestAssemblies -Failed $failedTestAssemblies
+        }
 
         # Display summary if multiple iterations
         if ($Iterations -gt 1) {
