@@ -8,8 +8,8 @@ hot-swap compatibility with what Newtonsoft writes. The spike is the branch `spi
 
 The whole suite passes on System.Text.Json, except four serializer specifications that pin the one difference by design: ids
 are written as their values (below). Run with Microsoft's DI container on SqliteMemory with both transports, and on PostgreSQL,
-MySQL and SQL Server over ASP.NET Core and Sqlite files over named pipes (2026-11-30). The rest of the suite passes on
-Newtonsoft as before.
+MySQL and SQL Server over ASP.NET Core and Sqlite files over named pipes; with Autofac and DryIoc on SqliteMemory (2026-11-30).
+The rest of the suite passes on Newtonsoft as before.
 
 | Interface | Implementation | What it needed beyond the shared rules |
 |---|---|---|
