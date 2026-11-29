@@ -68,7 +68,7 @@ function C-Test {
 
     .PARAMETER KeepResultsIn
     Keeps each test run's TRX files, the test results with each failure's message and stack trace, in a folder of its own
-    under this folder, where by default they are deleted once counted.
+    under this folder, where by default they are deleted once counted. A relative path is relative to the current folder.
 
     .PARAMETER Iterations
     Run the test suite multiple times and display a summary of results across all iterations
@@ -172,6 +172,11 @@ function C-Test {
     # Default to stress-test-only mode for performance tests (skip timing assertions, keep stress testing)
     if (-not $env:COMPOSABLE_PERFORMANCE_TESTS_STRESS_TEST_ONLY) {
         $env:COMPOSABLE_PERFORMANCE_TESTS_STRESS_TEST_ONLY = "true"
+    }
+
+    # Relative to the caller's folder, before the Push-Location below.
+    if ($KeepResultsIn) {
+        $KeepResultsIn = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($KeepResultsIn)
     }
 
     Push-Location $script:CompzeSrcRoot
