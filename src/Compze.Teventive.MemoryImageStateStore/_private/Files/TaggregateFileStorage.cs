@@ -2,6 +2,7 @@ using System.Transactions;
 using Compze.Abstractions;
 using Compze.Contracts;
 using Compze.Teventive.MemoryImageStateStore._internal;
+using Compze.Teventive.MemoryImageStateStore._private.Migration;
 using Compze.Teventive.MemoryImageStateStore._private.Storage;
 using Compze.Teventive.Taggregates._internal;
 using Compze.Threading;
@@ -33,18 +34,20 @@ sealed class TaggregateFileStorage : ITaggregateStorage
    readonly WaitTimeout _waitForTheFiles;
    readonly IThreadShared<StoredFiles> _storedFiles = IThreadShared.New(new StoredFiles());
    readonly StorageLock _theStoresLock;
+   readonly MoveFromAnEarlierSerializer? _move;
 
    ///<summary>The storage of <paramref name="classes"/> in files laid out as <paramref name="jsonFiles"/> says, on <paramref name="files"/>:<br/>
    /// the disk, or a file system in memory for specifications. <paramref name="isAcceptingNonAtomicCommitsWithADatabase"/>: as<br/>
    /// <see cref="TaggregateFilesBuilder.AcceptingNonAtomicCommitsWithADatabase"/> declares. The first load waits at most<br/>
    /// <paramref name="waitForTheFiles"/> for another memory image to release them.</summary>
-   internal TaggregateFileStorage(TaggregateJsonFiles jsonFiles, ITaggregateSnapshotSerializer serializer, IEnumerable<SnapshotableTaggregateClass> classes, ITaggregateFilesLoadCache? loadCache, IFileSystem files, bool isAcceptingNonAtomicCommitsWithADatabase, WaitTimeout waitForTheFiles)
+   internal TaggregateFileStorage(TaggregateJsonFiles jsonFiles, MoveFromAnEarlierSerializer? move, ITaggregateSnapshotSerializer serializer, IEnumerable<SnapshotableTaggregateClass> classes, ITaggregateFilesLoadCache? loadCache, IFileSystem files, bool isAcceptingNonAtomicCommitsWithADatabase, WaitTimeout waitForTheFiles)
    {
       _jsonFiles = jsonFiles;
       _files = files;
       _isAcceptingNonAtomicCommitsWithADatabase = isAcceptingNonAtomicCommitsWithADatabase;
       _waitForTheFiles = waitForTheFiles;
       _classes = classes.ToDictionary(it => it.Class);
+      _move = move;
       _snapshotJson = new SnapshotJson(serializer, _classes.Values);
       _loadCache = loadCache;
       _theStoresLock = new StorageLock(_jsonFiles.Folder, take: TakeTheStoresLock);
@@ -57,10 +60,22 @@ sealed class TaggregateFileStorage : ITaggregateStorage
    public IReadOnlyList<TaggregateSnapshot> LoadAll() => _theStoresLock.WhileLoading<IReadOnlyList<TaggregateSnapshot>>(() =>
    {
       CommitJournal.FinishInterruptedCommits(_files, _jsonFiles.Folder, _jsonFiles.OwnFolder);
-      var loaded = _jsonFiles.Classes.SelectMany(LoadTheFilesOf).ToList();
+      var moves = _move != null && !_files.FileExists(RecordOfTheMove);
+      var loaded = moves ? _move!.WhileReadingWhatTheEarlierSerializerWrote(LoadEveryFile) : LoadEveryFile();
       _storedFiles.Locked(it => it.ReplaceWith(loaded.Select(load => (load.Taggregate!.Id.Value, load.File))));
-      return [..loaded.Select(it => it.Snapshot)];
+      IReadOnlyList<TaggregateSnapshot> snapshots = [..loaded.Select(it => it.Snapshot)];
+      if(moves) WriteAll(snapshots, alsoRecordingTheMove: true);
+      return snapshots;
    });
+
+   List<LoadedFile> LoadEveryFile() => _jsonFiles.Classes.SelectMany(LoadTheFilesOf).ToList();
+
+   ///<summary>The file that records that the store moved its files from what an earlier serializer wrote: see<br/>
+   /// <see cref="MoveFromAnEarlierSerializer"/>.</summary>
+   string RecordOfTheMove => Path.Combine(_jsonFiles.OwnFolder, "written-by-compzes-serializer.txt");
+
+   ///<summary>The id under which a commit writes <see cref="RecordOfTheMove"/>, which no taggregate has.</summary>
+   static readonly Guid IdOfTheRecordOfTheMove = Guid.Parse("5c2a7d0e-63b1-4f0a-9a8e-2f6d1c4b7e90");
 
    ///<summary>Takes the store's lock in its own folder, for the first load, waiting at most as long as declared for another memory image to<br/>
    /// release it, or throws that memory image's refusal.</summary>
@@ -128,12 +143,15 @@ sealed class TaggregateFileStorage : ITaggregateStorage
 
    ///<summary>Writes the file of each of <paramref name="everything"/> under a temporary name, then commits them as one, through the journal,<br/>
    /// with no transaction: a failure before the journal is written writes nothing, and comes out of this call.</summary>
-   public void WriteAll(IReadOnlyList<TaggregateSnapshot> everything)
+   public void WriteAll(IReadOnlyList<TaggregateSnapshot> everything) => WriteAll(everything, alsoRecordingTheMove: false);
+
+   void WriteAll(IReadOnlyList<TaggregateSnapshot> everything, bool alsoRecordingTheMove)
    {
       var write = _theStoresLock.PreparingAWrite(underWay =>
       {
          var prepared = NewWrite(underWay);
          Write(prepared, everything, toDelete: []);
+         if(alsoRecordingTheMove) prepared.Save(IdOfTheRecordOfTheMove, RecordOfTheMove, MoveFromAnEarlierSerializer.RecordOfTheMove);
          return prepared;
       });
       try
