@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.9.3-alpha
 
+- **Fixed: a failing assertion on a value that held a `Thread` could run for over ten minutes before it failed,** serializing all the thread leads to: its execution context holds whatever any code put in an `AsyncLocal<T>`, the test framework's machinery included. A failing assertion now always fails promptly:
+  - A thread is written as its id, its name and its state, such as `(thread 17 named 'Worker': Background, WaitSleepJoin)`.
+  - An execution context is written as the marker `(execution context)`. Many objects capture one, such as each callback registered with a `CancellationTokenSource`: a value holding one with a single callback wrote over ten million characters of the test framework's test cases.
+  - JSON for a failure message stops at 10,000,000 characters, and the message says the value's JSON grows longer than that, and where Must stopped, in place of the JSON. Must writes an object by every path that leads to it, so a graph whose objects are shared by many others could take forever. `DeepEqual` still compares all of both values, however long their JSON.
 - **Fixed: `Be` on two values that print the same but differ in type said "Expected 1 but got 1".** `someLong.Must().Be(1)` now leads with the types that tell them apart: `Expected 1 (System.Int32) but got 1 (System.Int64)`.
 - **Internal: built against Compze.Internals.SystemCE 0.16.0-internal, whose `caf()` resumes on the thread pool,** which this version requires. The version before fails at runtime against that SystemCE, whose `caf()` returns an awaitable of Compze's own.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.16.0-internal (was 0.10.0-internal), Compze.Threading 0.14.1-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.

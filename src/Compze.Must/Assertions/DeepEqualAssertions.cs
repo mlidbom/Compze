@@ -47,8 +47,8 @@ public static class DeepEqualAssertions
                                                           string expectedExpression,
                                                           MemberVisibility visibility)
    {
-      var actualSerialized = SerializedValue.Of(context.Actual, visibility, context.SerializationRules);
-      var expectedSerialized = SerializedValue.Of(expected, visibility, context.SerializationRules);
+      var actualSerialized = SerializedValue.ForAComparison(context.Actual, visibility, context.SerializationRules);
+      var expectedSerialized = SerializedValue.ForAComparison(expected, visibility, context.SerializationRules);
 
       if(!actualSerialized.Succeeded || !expectedSerialized.Succeeded)
       {

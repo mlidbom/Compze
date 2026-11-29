@@ -56,7 +56,7 @@ class SerializationFailure
        """;
 
    string WhatWentWrong() =>
-      _exception is SerializationNestsTooDeepException
+      _exception is SerializationLimitReachedException
          ? _exception.Message
          : $"{_exception.GetType().FullName}: {_exception.Message}";
 
@@ -69,7 +69,8 @@ class SerializationFailure
 
    string HowToLeaveItOut()
    {
-      if(_declaringType == null)
+      // Where JSON grew too long is only where Must stopped: without that one member, the rest would be as long.
+      if(_declaringType == null || _exception is SerializationGrowsTooLongException)
          return "";
 
       var rule = _memberName != null
