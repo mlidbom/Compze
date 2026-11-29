@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.8.3-alpha
 
+- **Brings System.Security.Cryptography.Pkcs 11.0.0, which has no known vulnerabilities, instead of 9.0.4:** Microsoft.Data.SqlClient 6.1.3 depends on 9.0.4, which has two (GHSA-2fmv-rv2c-59x7, GHSA-846f-f764-76mx).
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.9.3-alpha (was 0.9.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.8.2-alpha
