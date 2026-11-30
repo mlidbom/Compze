@@ -131,6 +131,20 @@ memory. Each cold load composes a fresh store. At `93810d336`, with every optimi
 - **Not what JAStudio's start costs:** JAStudio's store starts from its MemoryPack cache (`StartingFromAMemoryPackCache`), reading
   only the note files changed since, and its files are on a disk, not in memory.
 
+**UTF-8 instead of text where the medium is bytes** (`SystemTextJsonTextVersusUtf8Benchmarks`, threadripper alone at `d3daa514`): a
+snapshot file is written today as the serializer's text, then encoded as UTF-8, and read the other way. System.Text.Json writing and
+reading UTF-8 directly, with Compze's options:
+
+| System.Text.Json, 5,000 notes | Via text, as today | UTF-8 directly |
+|---|---|---|
+| Write, no conditions | 18.5 ms, 16.1 MB | 13.1 ms, 7.0 MB |
+| Write, 3 conditions | 24.8 ms, 21.2 MB | 18.9 ms, 8.9 MB |
+| Read, no conditions | 32.2 ms, 22.6 MB | 26.7 ms, 13.5 MB |
+| Read, 3 conditions | 45.0 ms, 29.9 MB | 38.0 ms, 17.6 MB |
+
+15–30% less time and 40–58% less memory; reading through text is a lower bound, as the store reads through a `StreamReader`. Not yet
+done: the seams whose medium is bytes, the store's files and Tessaging's transports, would gain UTF-8 members beside their string ones.
+
 **What profiling found** (dotTrace, sampling, of the serializers alone):
 
 - **Fixed:** the encoder's search, character by character (vectorized, about 5% of a write), and values declared as an
