@@ -62,22 +62,45 @@ The package is about the size of the Newtonsoft one. Each rule is one class:
 
 ## Speed
 
-`SnapshotSerializationBenchmarks` in Compze.Tests.Benchmarks, through the memory image state store's public API on a file system in
-memory: 5,000 notes shaped like JAStudio's, run 2026-11-30 on this machine, 30 iterations, medians.
+Two benchmarks in Compze.Tests.Benchmarks, 5,000 notes shaped like JAStudio's, with no conditions or three, values declared as an
+interface. Run on threadripper alone, 2026-11-30 at `5ed451fbe`; means. Threadripper's runs of the same code differed by up to 10%,
+so compare within a run.
+
+`SnapshotSerializerAloneBenchmarks`: the serializers alone, warm, through `ITaggregateSnapshotSerializer`.
+
+| | Newtonsoft | System.Text.Json | System.Text.Json is |
+|---|---|---|---|
+| Write, no conditions | 23.7 ms, 27.2 MB | 15.8 ms, 11.0 MB | 1.5× as fast, 2.5× less memory |
+| Read, no conditions | 38.0 ms, 35.1 MB | 28.5 ms, 13.2 MB | 1.3× as fast, 2.7× less memory |
+| Write, 3 conditions | 74.5 ms, 87.4 MB | 34.8 ms, 31.6 MB | 2.1× as fast, 2.8× less memory |
+| Read, 3 conditions | 64.5 ms, 74.6 MB | 47.8 ms, 17.6 MB | 1.35× as fast, 4.2× less memory |
+
+`SnapshotSerializationThroughTheStoreBenchmarks`: through the memory image state store's public API, on a file system in memory.
+Each cold load composes a fresh store.
 
 | | Newtonsoft | System.Text.Json |
 |---|---|---|
-| Write every note anew, no interface members | 44 ms, 56 MB | 28 ms, 40 MB |
-| Write every note anew, 3 interface members each | 63 ms, 120 MB | 47 ms, 64 MB |
-| Cold load, no interface members | 44 ms, 93 MB | 58 ms, 71 MB |
-| Cold load, 3 interface members each | 58 ms, 137 MB | 47 ms, 95 MB |
+| Write every note anew, no conditions | 99 ms, 57 MB | 88 ms, 41 MB |
+| Write every note anew, 3 conditions | 154 ms, 121 MB | 113 ms, 65 MB |
+| Cold load, no conditions | 106 ms ±28, 93 MB | 109 ms ±36, 71 MB |
+| Cold load, 3 conditions | 138 ms, 138 MB | 112 ms, 81 MB |
 
-Writing is about a third faster on System.Text.Json; loading is even within the noise, the first row's spread being wide. Each
-cold load composes a fresh store, so System.Text.Json builds its contracts anew each time, while Newtonsoft's settings are
-static and keep theirs across stores: a cost a real process pays once. System.Text.Json allocates a quarter to a half less.
+- **The store's own work is most of it:** about 72 ms of a write and 70–80 ms of a cold load of 5,000 notes, whichever serializer.
+- **The plain cold load is even,** within a wide spread. Consistent with System.Text.Json building its contracts for each fresh
+  store, where Newtonsoft's settings are static, but not shown.
+
+**What profiling found** (dotTrace, sampling, of the serializers alone):
+
+- **Fixed:** the encoder's search, character by character (vectorized, about 5% of a write), and values declared as an
+  interface read through a `JsonNode` (now straight from the reader: that read 18% faster, half the memory).
+- **System.Text.Json, left:** converting between .NET strings and UTF-8 both ways, which the string-based serializer interfaces
+  impose: their passing UTF-8 bytes would end it, as files are bytes anyway. The interface converter's writing still goes through
+  a `JsonNode`. Contracts are built once per container.
+- **Newtonsoft, left:** Compze's renaming pass, a regex over every text and `Type.GetType` for every `$type`: Compze's largest
+  cost in Newtonsoft's profile, on notes with conditions. A serialization binder might replace it.
 
 ## Not done
 
 - Expected text for System.Text.Json in the serializer specifications, and a decision on the id difference.
-- The serializers' cost apart from the store's, such as a warm load in a process that already built its contracts.
+- The optimizations profiling found and left, above.
 - CI's matrix has `serializer: [Newtonsoft]` only.
