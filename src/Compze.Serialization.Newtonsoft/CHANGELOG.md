@@ -4,6 +4,11 @@ All notable changes to Compze.Serialization.Newtonsoft will be documented in thi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.7.0-0.migration.1
+
+- **The migration build, never released to nuget.org:** this checkout's pending-release feed only, for the tooling and JAStudio to move their memory image state stores once, from what System.Text.Json wrote to what Compze's serializer writes, with `ReadingOnceWhatAnEarlierSerializerWrote(...)`. Move on to the public release that follows once the store has moved.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Abstractions 0.5.2-alpha (was 0.5.1-alpha), Compze.Tessaging 0.16.0-alpha (was 0.15.2-alpha), Compze.Teventive 0.10.0-0.migration.1 (was 0.9.2-alpha or newer), Compze.Teventive.TeventStore.Abstractions 0.9.0-0.migration.1 (was 0.8.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.7.0-alpha
 
 - **`NewtonsoftTaggregateSnapshotSerializer()` registers the serializer of taggregate snapshots,** which the memory image state store writes them to its files and rows with: a snapshot is serialized as Compze serializes every consumer's type it keeps.

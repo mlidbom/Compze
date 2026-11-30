@@ -4,6 +4,12 @@ All notable changes to Compze.Teventive.TeventStore will be documented in this f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.10.0-0.migration.1
+
+- **The migration build, never released to nuget.org:** this checkout's pending-release feed only, for the tooling and JAStudio to move their memory image state stores once, from what System.Text.Json wrote to what Compze's serializer writes, with `ReadingOnceWhatAnEarlierSerializerWrote(...)`. Move on to the public release that follows once the store has moved.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.12.0-alpha (was 0.11.1-alpha), Compze.Internals.Logging 0.9.0-alpha (was 0.8.1-alpha), Compze.Internals.SystemCE 0.17.0-internal (was 0.16.0-internal), Compze.Tessaging 0.16.0-alpha (was 0.15.2-alpha), Compze.Threading 0.15.0-alpha (was 0.14.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.10.0-0.migration.1 (was 0.9.2-alpha), Compze.Teventive.TeventStore.Abstractions 0.9.0-0.migration.1 (was 0.8.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.10.0-alpha
 
 - **Breaking: `TeventStore` and `TeventStoreForFlexibleTesting` no longer take a `connectionName`.** It was only checked for being non-empty: the tevent store keeps its tevents in the domain database, through the unit of work's connection, whatever was passed. Drop the argument: `registrar.TeventStore(store => store.Taggregate<User>())`.

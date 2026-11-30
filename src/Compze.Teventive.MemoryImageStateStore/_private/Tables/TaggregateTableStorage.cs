@@ -4,6 +4,7 @@ using Compze.Contracts;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Teventive.MemoryImageStateStore._internal.SqlLayer;
+using Compze.Teventive.MemoryImageStateStore._private.Migration;
 using Compze.Teventive.MemoryImageStateStore._private.Storage;
 using Compze.Threading;
 
@@ -27,6 +28,7 @@ sealed class TaggregateTableStorage : ITaggregateStorage
 
    readonly IMemoryImageStateStoreSqlLayer _sqlLayer;
    readonly SnapshotJson _snapshotJson;
+   readonly MoveFromAnEarlierSerializer? _move;
    readonly TaggregateClassNames _classNames;
    readonly WaitTimeout _waitForTheTables;
    readonly StorageLock _theTablesLock;
@@ -36,10 +38,11 @@ sealed class TaggregateTableStorage : ITaggregateStorage
 
    ///<summary>The storage in the tables <paramref name="sqlLayer"/> reads and writes, whose first load waits at most <paramref name="waitForTheTables"/><br/>
    /// for another memory image to release them.</summary>
-   internal TaggregateTableStorage(IMemoryImageStateStoreSqlLayer sqlLayer, SnapshotJson snapshotJson, TaggregateClassNames classNames, WaitTimeout waitForTheTables)
+   internal TaggregateTableStorage(IMemoryImageStateStoreSqlLayer sqlLayer, MoveFromAnEarlierSerializer? move, SnapshotJson snapshotJson, TaggregateClassNames classNames, WaitTimeout waitForTheTables)
    {
       _sqlLayer = sqlLayer;
       _snapshotJson = snapshotJson;
+      _move = move;
       _classNames = classNames;
       _waitForTheTables = waitForTheTables;
       _theTablesLock = new StorageLock(WhereItIsKept, take: TakeTheTablesLock);
@@ -55,8 +58,19 @@ sealed class TaggregateTableStorage : ITaggregateStorage
       //   with every connection held, the load gets none, and all wait until the pool times out. Those waiting at the loading monitor
       //   may hold theirs too. Found 2026-11-27 while fixing the tevent stores' second connections, the same deadlock: see
       //   Given_a_tevent_store_holding_a_user. No specification reproduces it yet.
-      return [..TransactionScopeCe.Execute(() => _sqlLayer.ReadAll(_classNames.Names), TransactionScopeOption.Suppress).Select(SnapshotIn)];
+      var moves = _move != null && TransactionScopeCe.Execute(() => _sqlLayer.ReadAll([ClassNameOfTheRecordOfTheMove]), TransactionScopeOption.Suppress).Count == 0;
+      IReadOnlyList<TaggregateSnapshot> snapshots = moves ? _move!.WhileReadingWhatTheEarlierSerializerWrote(ReadEveryRow) : ReadEveryRow();
+      if(moves) WriteAll(snapshots, alsoRecordingTheMove: true);
+      return snapshots;
    });
+
+   List<TaggregateSnapshot> ReadEveryRow() => [..TransactionScopeCe.Execute(() => _sqlLayer.ReadAll(_classNames.Names), TransactionScopeOption.Suppress).Select(SnapshotIn)];
+
+   ///<summary>The class name of the row that records that the store moved its rows from what an earlier serializer wrote, a name no store<br/>
+   /// declares: see <see cref="MoveFromAnEarlierSerializer"/>.</summary>
+   const string ClassNameOfTheRecordOfTheMove = "compze:written-by-compzes-serializer";
+
+   static readonly TaggregateRowToSave RecordOfTheMove = new(new TaggregateId(Guid.Parse("5c2a7d0e-63b1-4f0a-9a8e-2f6d1c4b7e90")), ClassNameOfTheRecordOfTheMove, $"\"{MoveFromAnEarlierSerializer.RecordOfTheMove}\"");
 
    ///<summary>Takes the domain database's process lock on the tables, for the first load, waiting at most as long as declared for another<br/>
    /// memory image to release it, or throws that memory image's refusal.</summary>
@@ -102,10 +116,12 @@ sealed class TaggregateTableStorage : ITaggregateStorage
    }
 
    ///<summary>Writes every row anew, in a transaction of its own.</summary>
-   public void WriteAll(IReadOnlyList<TaggregateSnapshot> everything) => _theTablesLock.WhileWriting(() =>
+   public void WriteAll(IReadOnlyList<TaggregateSnapshot> everything) => WriteAll(everything, alsoRecordingTheMove: false);
+
+   void WriteAll(IReadOnlyList<TaggregateSnapshot> everything, bool alsoRecordingTheMove) => _theTablesLock.WhileWriting(() =>
    {
       AssertTheTablesLockIsNotLost();
-      var rows = everything.Select(RowToSave).ToList();
+      List<TaggregateRowToSave> rows = [..everything.Select(RowToSave), ..alsoRecordingTheMove ? [RecordOfTheMove] : Array.Empty<TaggregateRowToSave>()];
       TransactionScopeCe.Execute(() => _sqlLayer.Write(rows, deleted: []), TransactionScopeOption.RequiresNew);
    });
 

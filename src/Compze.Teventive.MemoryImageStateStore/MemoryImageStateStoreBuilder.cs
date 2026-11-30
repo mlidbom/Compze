@@ -5,6 +5,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.LinqCE;
 using Compze.Teventive.MemoryImageStateStore._private;
 using Compze.Teventive.MemoryImageStateStore._private.Files;
+using Compze.Teventive.MemoryImageStateStore._private.Migration;
 using Compze.Teventive.MemoryImageStateStore._internal.SqlLayer;
 using Compze.Teventive.MemoryImageStateStore._private.Storage;
 using Compze.Teventive.MemoryImageStateStore._private.Tables;
@@ -29,6 +30,7 @@ public sealed class MemoryImageStateStoreBuilder
    readonly List<Func<TaggregateMemoryImageStateStore, ITaggregateIndexMaintenance>> _indexes = [];
    readonly HashSet<(Type TaggregateClass, Type KeyType)> _indexTypes = [];
    Func<IRootResolver, IReadOnlyList<SnapshotableTaggregateClass>, ITaggregateStorage>? _storage;
+   Func<Type, string, object?>? _readAsTheEarlierSerializerWroteIt;
    TaggregateFilesBuilder? _files;
    TaggregateRowsBuilder? _rows;
    WaitTimeout? _waitForAnotherMemoryImageToReleaseTheStorage;
@@ -172,13 +174,18 @@ public sealed class MemoryImageStateStoreBuilder
       var files = new TaggregateFilesBuilder();
       declare(files);
       _files = files;
-      DeclareStorage((resolver, classes) => new TaggregateFileStorage(resolver.Resolve<TaggregateJsonFiles>(),
-                                                                      resolver.Resolve<ITaggregateSnapshotSerializer>(),
-                                                                      classes,
-                                                                      files.LoadCache,
-                                                                      files.IsOnAFileSystemInMemory ? resolver.Resolve<FileSystemInMemory>() : FilesOnDisk.Instance,
-                                                                      files.IsAcceptingNonAtomicCommitsWithADatabase,
-                                                                      WaitForAnotherMemoryImageToReleaseTheStorage));
+      DeclareStorage((resolver, classes) =>
+      {
+         var move = MoveFromAnEarlierSerializerIfDeclared(resolver);
+         return new TaggregateFileStorage(resolver.Resolve<TaggregateJsonFiles>(),
+                                          move,
+                                          (ITaggregateSnapshotSerializer?)move ?? resolver.Resolve<ITaggregateSnapshotSerializer>(),
+                                          classes,
+                                          files.LoadCache,
+                                          files.IsOnAFileSystemInMemory ? resolver.Resolve<FileSystemInMemory>() : FilesOnDisk.Instance,
+                                          files.IsAcceptingNonAtomicCommitsWithADatabase,
+                                          WaitForAnotherMemoryImageToReleaseTheStorage);
+      });
       _registrar.Register(Singleton.For<ITaggregateJsonFiles, TaggregateJsonFiles>()
                                    .ResolvingFromTheRoot(servicesTheFolderIsFoundWith)
                                    .CreatedBy((IRootResolver resolver) => new TaggregateJsonFiles(folderWith(resolver), files.Declarations)));
@@ -209,8 +216,34 @@ public sealed class MemoryImageStateStoreBuilder
       var rows = new TaggregateRowsBuilder();
       declare(rows);
       _rows = rows;
-      return DeclareStorage((resolver, classes) => new TaggregateTableStorage(resolver.Resolve<IMemoryImageStateStoreSqlLayer>(), new SnapshotJson(resolver.Resolve<ITaggregateSnapshotSerializer>(), classes), new TaggregateClassNames(rows.NamesByClass, classes), WaitForAnotherMemoryImageToReleaseTheStorage));
+      return DeclareStorage((resolver, classes) =>
+      {
+         var move = MoveFromAnEarlierSerializerIfDeclared(resolver);
+         return new TaggregateTableStorage(resolver.Resolve<IMemoryImageStateStoreSqlLayer>(),
+                                           move,
+                                           new SnapshotJson((ITaggregateSnapshotSerializer?)move ?? resolver.Resolve<ITaggregateSnapshotSerializer>(), classes),
+                                           new TaggregateClassNames(rows.NamesByClass, classes),
+                                           WaitForAnotherMemoryImageToReleaseTheStorage);
+      });
    }
+
+   ///<summary><b>Of the migration build only, which is never released.</b> Has the store's storage read, once, what an earlier serializer<br/>
+   /// wrote, with <paramref name="readAsTheEarlierSerializerWroteIt"/>, given each snapshot's type and its text, such as<br/>
+   /// <c>(snapshotType, text) => JsonSerializer.Deserialize(text, snapshotType, theOptionsTheStoreWasComposedWithBefore)</c>.</summary>
+   ///<remarks>At the first load of storage that holds no record that Compze's serializer wrote it, the store reads every file or row with<br/>
+   /// <paramref name="readAsTheEarlierSerializerWroteIt"/>, writes them all anew with Compze's serializer, and records that it did, in the same<br/>
+   /// commit: in a file under <c>.state-store</c>, or in a row of a class name no store declares. A later load, such as the next start's,<br/>
+   /// finds the record and reads with Compze's serializer. Once the store has moved, take a public release, which has neither the<br/>
+   /// declaration nor the record: delete the declaration, and the record.</remarks>
+   public MemoryImageStateStoreBuilder ReadingOnceWhatAnEarlierSerializerWrote(Func<Type, string, object?> readAsTheEarlierSerializerWroteIt)
+   {
+      State.Assert(_readAsTheEarlierSerializerWroteIt == null, () => "What an earlier serializer wrote is declared to be read twice.");
+      _readAsTheEarlierSerializerWroteIt = readAsTheEarlierSerializerWroteIt;
+      return this;
+   }
+
+   MoveFromAnEarlierSerializer? MoveFromAnEarlierSerializerIfDeclared(IRootResolver resolver) =>
+      _readAsTheEarlierSerializerWroteIt is {} read ? new MoveFromAnEarlierSerializer(resolver.Resolve<ITaggregateSnapshotSerializer>(), read) : null;
 
    ///<summary>Has the store's first load wait at most <paramref name="atMost"/> for another memory image to release the storage, its files or<br/>
    /// its tables, instead of failing at once: for a hand-over, as when a process starts its successor and the successor takes over the store<br/>
