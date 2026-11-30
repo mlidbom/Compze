@@ -8,7 +8,7 @@ using JetBrains.Annotations;
 #pragma warning disable CS0108 //Hides inherited member.
 // ReSharper disable MemberHidesStaticFromOuterClass
 // ReSharper disable RedundantNameQualifier
-namespace Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.IntegerId.Domain;
+namespace Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.NestedEntities.Domain;
 
 class RootTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IRootTevent<T> where T : IRootTevent;
 abstract class RootTevent : TaggregateTevent, IRootTevent
@@ -30,17 +30,17 @@ abstract class RootTevent : TaggregateTevent, IRootTevent
 
       public abstract class Entity : Component, IRootTevent.Component.Entity
       {
-         public int EntityId { get; private set; }
+         public EntityId EntityId { get; private set; } = null!;
 
-         [UsedImplicitly] public class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<int, Entity, IRootTevent.Component.Entity>
+         [UsedImplicitly] public class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<Entity, IRootTevent.Component.Entity>
          {
-            public void SetEntityId(Entity tevent, int id) => tevent.EntityId = id;
-            public int GetId(IRootTevent.Component.Entity tevent) => tevent.EntityId;
+            public void SetEntityId(Entity tevent, EntityId id) => tevent.EntityId = id;
+            public EntityId GetId(IRootTevent.Component.Entity tevent) => tevent.EntityId;
          }
 
          public class Created : Entity, IRootTevent.Component.Entity.Created
          {
-            public Created(int entityId, string name)
+            public Created(EntityId entityId, string name)
             {
                EntityId = entityId;
                Name = name;
@@ -60,19 +60,19 @@ abstract class RootTevent : TaggregateTevent, IRootTevent
 
    public abstract class Entity : RootTevent, IRootTevent.Entity
    {
-      public int EntityId { get; private set; }
+      public EntityId EntityId { get; private set; } = null!;
 
 #pragma warning disable CA1812 // Used via reflection in taggregate infrastructure
-      [UsedImplicitly] public class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<int, Entity, IRootTevent.Entity>
+      [UsedImplicitly] public class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<Entity, IRootTevent.Entity>
 #pragma warning restore CA1812
       {
-         public void SetEntityId(Entity tevent, int id) => tevent.EntityId = id;
-         public int GetId(IRootTevent.Entity tevent) => tevent.EntityId;
+         public void SetEntityId(Entity tevent, EntityId id) => tevent.EntityId = id;
+         public EntityId GetId(IRootTevent.Entity tevent) => tevent.EntityId;
       }
 
       public class Created : Entity, IRootTevent.Entity.Created
       {
-         public Created(int entityId, string name)
+         public Created(EntityId entityId, string name)
          {
             EntityId = entityId;
             Name = name;
@@ -90,19 +90,19 @@ abstract class RootTevent : TaggregateTevent, IRootTevent
 
       public abstract class NestedEntity : Entity, IRootTevent.Entity.NestedEntity
       {
-         public int NestedEntityId { get; private set; }
+         public EntityId NestedEntityId { get; private set; } = null!;
 
 #pragma warning disable CA1812 // Used via reflection in taggregate infrastructure
-         [UsedImplicitly] public new class IdGetterSetter : NestedEntity, IGetSetTaggregateEntityTeventEntityId<int, NestedEntity, IRootTevent.Entity.NestedEntity>
+         [UsedImplicitly] public new class IdGetterSetter : NestedEntity, IGetSetTaggregateEntityTeventEntityId<NestedEntity, IRootTevent.Entity.NestedEntity>
 #pragma warning restore CA1812
          {
-            public void SetEntityId(NestedEntity tevent, int id) => tevent.NestedEntityId = id;
-            public int GetId(IRootTevent.Entity.NestedEntity tevent) => tevent.NestedEntityId;
+            public void SetEntityId(NestedEntity tevent, EntityId id) => tevent.NestedEntityId = id;
+            public EntityId GetId(IRootTevent.Entity.NestedEntity tevent) => tevent.NestedEntityId;
          }
 
          public class Created : NestedEntity, IRootTevent.Entity.NestedEntity.Created
          {
-            public Created(int nestedEntityId, string name)
+            public Created(EntityId nestedEntityId, string name)
             {
                NestedEntityId = nestedEntityId;
                Name = name;

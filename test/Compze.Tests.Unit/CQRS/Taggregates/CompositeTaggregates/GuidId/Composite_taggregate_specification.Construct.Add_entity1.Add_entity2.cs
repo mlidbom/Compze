@@ -1,3 +1,4 @@
+using Compze.Abstractions;
 using Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.GuidId.Domain;
 using Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.GuidId.QueryModels;
 using Compze.Must;
@@ -37,7 +38,6 @@ public static partial class Composite_taggregate_specification
                {
                   [XF] public void Contains_returns_true() => _taggregate.Entities.Contains(_entity2.Id).Must().Be(true);
                   [XF] public void Get_returns_the_entity() => _taggregate.Entities.Get(_entity2.Id).Must().Be(_entity2);
-                  [XF] public void Indexer_returns_the_entity() => _taggregate.Entities[_entity2.Id].Must().Be(_entity2);
 
                   [XF] public void TryGet_returns_true_and_the_out_parameter_is_the_entity()
                   {
@@ -57,7 +57,6 @@ public static partial class Composite_taggregate_specification
                {
                   [XF] public void Contains_returns_true() => _queryModel.Entities.Contains(_entity2.Id).Must().Be(true);
                   [XF] public void Get_returns_the_entity_tuery_model() => _queryModel.Entities.Get(_entity2.Id).Must().Be(_qmEntity2);
-                  [XF] public void Indexer_returns_the_entity() => _queryModel.Entities[_entity2.Id].Must().Be(_qmEntity2);
 
                   [XF] public void TryGet_returns_true_and_the_out_parameter_is_the_entity()
                   {

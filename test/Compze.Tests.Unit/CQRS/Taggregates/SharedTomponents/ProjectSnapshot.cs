@@ -19,14 +19,14 @@ class ProjectSnapshot
 ///<summary>The state of an item in a project's checklist.</summary>
 class ChecklistItemSnapshot
 {
-   public ChecklistItemSnapshot(ChecklistItemId id, string? title, bool isCompleted)
+   public ChecklistItemSnapshot(EntityId id, string? title, bool isCompleted)
    {
       Id = id;
       Title = title;
       IsCompleted = isCompleted;
    }
 
-   public ChecklistItemId Id { get; }
+   public EntityId Id { get; }
    public string? Title { get; }
    public bool IsCompleted { get; }
 }

@@ -1,3 +1,4 @@
+using Compze.Abstractions;
 using Compze.Teventive.Taggregates.Tevents;
 
 namespace Compze.Teventive.TeventStore.QueryModels.SelfGeneratingQueryModels;
@@ -7,14 +8,13 @@ public abstract partial class SelfGeneratingQueryModel<TQueryModel, TTaggregateT
    where TTaggregateTevent : class, ITaggregateTevent
 {
    ///<summary>An entity that a <typeparamref name="TEntityRemovedTevent"/> removes from its collection, once the tevent has reached the entity's appliers.</summary>
-   public abstract class Entity<TEntity, TEntityId, TEntityTevent, TEntityCreatedTevent, TEntityRemovedTevent, TTeventEntityIdGetter> :
-      Entity<TEntity, TEntityId, TEntityTevent, TEntityCreatedTevent, TTeventEntityIdGetter>
-      where TEntityId : struct
+   public abstract class Entity<TEntity, TEntityTevent, TEntityCreatedTevent, TEntityRemovedTevent, TTeventEntityIdGetter> :
+      Entity<TEntity, TEntityTevent, TEntityCreatedTevent, TTeventEntityIdGetter>
       where TEntityTevent : class, TTaggregateTevent
       where TEntityCreatedTevent : TEntityTevent
       where TEntityRemovedTevent : TEntityTevent
-      where TEntity : Entity<TEntity, TEntityId, TEntityTevent, TEntityCreatedTevent, TEntityRemovedTevent, TTeventEntityIdGetter>
-      where TTeventEntityIdGetter : IGetTaggregateEntityTeventEntityId<TEntityTevent, TEntityId>
+      where TEntity : Entity<TEntity, TEntityTevent, TEntityCreatedTevent, TEntityRemovedTevent, TTeventEntityIdGetter>
+      where TTeventEntityIdGetter : IGetTaggregateEntityTeventEntityId<TEntityTevent>
    {
       ///<summary>Declares the tevent appliers of <typeparamref name="TEntity"/>, as the entity's do, with the routes in the same order, letting its <typeparamref name="TEntityRemovedTevent"/> reach no applier:<br/>
       /// its collection removes it once the tevent has reached any it has.</summary>
@@ -28,7 +28,7 @@ public abstract partial class SelfGeneratingQueryModel<TQueryModel, TTaggregateT
       ///<summary>A collection of the entities of <paramref name="parent"/>, the query model or component whose routing routes their tevents to it.</summary>
       public new static ICollectionManager CreateSelfManagingCollection(IParent parent) => new CollectionManager(parent);
 
-      new class CollectionManager(IParent parent) : Entity<TEntity, TEntityId, TEntityTevent, TEntityCreatedTevent, TTeventEntityIdGetter>.CollectionManager(parent)
+      new class CollectionManager(IParent parent) : Entity<TEntity, TEntityTevent, TEntityCreatedTevent, TTeventEntityIdGetter>.CollectionManager(parent)
       {
          protected override bool Removes(TEntityTevent tevent) => tevent is TEntityRemovedTevent;
       }

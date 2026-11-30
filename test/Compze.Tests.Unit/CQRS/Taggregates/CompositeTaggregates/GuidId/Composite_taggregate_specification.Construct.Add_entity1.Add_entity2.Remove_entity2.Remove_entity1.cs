@@ -1,3 +1,4 @@
+using Compze.Abstractions;
 using Compze.Must;
 
 using Compze.xUnitBDD;
@@ -29,7 +30,6 @@ public static partial class Composite_taggregate_specification
                      {
                         [XF] public void Contains_returns_false() => _taggregate.Entities.Contains(_entity1.Id).Must().Be(false);
                         [XF] public void Get_throws() => Invoking(() => _taggregate.Entities.Get(_entity1.Id)).Must().Throw<Exception>();
-                        [XF] public void Indexer_throws() => Invoking(() => _taggregate.Entities[_entity1.Id]).Must().Throw<Exception>();
 
                         [XF] public void TryGet_returns_false_and_the_out_parameter_is_null()
                         {
@@ -49,7 +49,6 @@ public static partial class Composite_taggregate_specification
                      {
                         [XF] public void Contains_returns_false() => _queryModel.Entities.Contains(_entity1.Id).Must().Be(false);
                         [XF] public void Get_throws() => Invoking(() => _queryModel.Entities.Get(_entity1.Id)).Must().Throw<Exception>();
-                        [XF] public void Indexer_throws() => Invoking(() => _queryModel.Entities[_entity1.Id]).Must().Throw<Exception>();
 
                         [XF] public void TryGet_returns_false_and_the_out_parameter_is_null()
                         {

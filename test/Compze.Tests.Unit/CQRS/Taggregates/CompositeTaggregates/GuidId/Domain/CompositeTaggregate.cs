@@ -57,8 +57,8 @@ class CompositeTaggregate : Taggregate<CompositeTaggregate, ICompositeTaggregate
    }
 
    ///<summary>Adds an entity as a restore does, though this taggregate isn't being restored: for the specification that it is refused.</summary>
-   internal RemovableEntity AddARestoredEntityOutsideARestore() => _entities.AddWhileRestoring(Guid.NewGuid());
+   internal RemovableEntity AddARestoredEntityOutsideARestore() => _entities.AddWhileRestoring(EntityId.New());
 
-   public IReadOnlyEntityCollection<RemovableEntity, Guid> Entities => _entities.Entities;
-   public RemovableEntity AddEntity(string name) => _entities.AddByPublishing(new CompositeTaggregateTevent.Entity.Created(Guid.NewGuid(), name));
+   public IReadOnlyEntityCollection<RemovableEntity> Entities => _entities.Entities;
+   public RemovableEntity AddEntity(string name) => _entities.AddByPublishing(new CompositeTaggregateTevent.Entity.Created(EntityId.New(), name));
 }

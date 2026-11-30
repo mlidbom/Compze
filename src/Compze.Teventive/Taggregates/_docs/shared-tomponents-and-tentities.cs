@@ -169,21 +169,8 @@ class Examples
    }
 }
 
-readonly struct ReviewId : IEquatable<ReviewId>
-{
-   readonly Guid _value;
-
-   ReviewId(Guid value) => _value = value;
-
-   public static ReviewId New() => new(Guid.NewGuid());
-
-   public bool Equals(ReviewId other) => _value == other._value;
-   public override bool Equals(object? obj) => obj is ReviewId other && Equals(other);
-   public override int GetHashCode() => _value.GetHashCode();
-}
-
 #region IReviewTevent
-interface IReviewTevent : ISharedTentityTevent<ReviewId>
+interface IReviewTevent : ISharedTentityTevent
 {
    interface IWritten : IReviewTevent
    {
@@ -198,16 +185,16 @@ interface IReviewTevent : ISharedTentityTevent<ReviewId>
 #endregion
 
 #region ReviewTevent
-abstract class ReviewTevent(ReviewId entityId) : IReviewTevent
+abstract class ReviewTevent(EntityId entityId) : IReviewTevent
 {
-   public ReviewId EntityId { get; } = entityId;
+   public EntityId EntityId { get; } = entityId;
 
-   internal class Written(ReviewId entityId, int stars) : ReviewTevent(entityId), IReviewTevent.IWritten
+   internal class Written(EntityId entityId, int stars) : ReviewTevent(entityId), IReviewTevent.IWritten
    {
       public int Stars { get; } = stars;
    }
 
-   internal class Answered(ReviewId entityId, string answer) : ReviewTevent(entityId), IReviewTevent.IAnswered
+   internal class Answered(EntityId entityId, string answer) : ReviewTevent(entityId), IReviewTevent.IAnswered
    {
       public string Answer { get; } = answer;
    }
@@ -215,7 +202,7 @@ abstract class ReviewTevent(ReviewId entityId) : IReviewTevent
 #endregion
 
 #region Review
-class Review : SharedTentity<Review, ReviewId, IReviewTevent, IReviewTevent.IWritten>
+class Review : SharedTentity<Review, IReviewTevent, IReviewTevent.IWritten>
 {
    static readonly TeventRouting<Review, IReviewTevent> Appliers = DeclareAppliers(it => it
      .For<IReviewTevent.IWritten>(static (review, written) => review.Stars = written.Stars)
@@ -223,7 +210,7 @@ class Review : SharedTentity<Review, ReviewId, IReviewTevent, IReviewTevent.IWri
 
    protected override TeventRouting TeventAppliers => Appliers;
 
-   public Review(SharedTentityCollection<Review, ReviewId, IReviewTevent, IReviewTevent.IWritten> reviews) : base(reviews) {}
+   public Review(SharedTentityCollection<Review, IReviewTevent, IReviewTevent.IWritten> reviews) : base(reviews) {}
 
    public int Stars { get; private set; }
    public string? Answer { get; private set; }
@@ -290,12 +277,12 @@ class Bundle : Taggregate<Bundle, IBundleTevent, BundleTevent, IBundleTevent<IBu
    Bundle()
    {
       Price = new Price(Slots.Price.In(this));
-      Reviews = new SharedTentityCollection<Review, ReviewId, IReviewTevent, IReviewTevent.IWritten>(Slots.Reviews.In(this));
+      Reviews = new SharedTentityCollection<Review, IReviewTevent, IReviewTevent.IWritten>(Slots.Reviews.In(this));
    }
 
    public string Name { get; private set; } = "";
    public Price Price { get; }
-   public SharedTentityCollection<Review, ReviewId, IReviewTevent, IReviewTevent.IWritten> Reviews { get; }
+   public SharedTentityCollection<Review, IReviewTevent, IReviewTevent.IWritten> Reviews { get; }
 
    public static Bundle Create(string name)
    {
@@ -304,6 +291,6 @@ class Bundle : Taggregate<Bundle, IBundleTevent, BundleTevent, IBundleTevent<IBu
       return bundle;
    }
 
-   public Review AddReview(int stars) => Reviews.AddByPublishing(new ReviewTevent.Written(ReviewId.New(), stars));
+   public Review AddReview(int stars) => Reviews.AddByPublishing(new ReviewTevent.Written(EntityId.New(), stars));
 }
 #endregion

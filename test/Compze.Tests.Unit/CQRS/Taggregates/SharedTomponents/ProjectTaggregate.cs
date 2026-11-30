@@ -32,7 +32,7 @@ class ProjectTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IProjectTevent<T
 
 ///<summary>The adopting wrapper tevent of the project's checklist slot: an <see cref="IProjectTevent"/> that adopts an<br/>
 /// <see cref="IChecklistItemTevent"/> into the project's tevent hierarchy. The whole checklist - every <see cref="ChecklistItem"/> in it -<br/>
-/// publishes through this one wrapper type; individual items are told apart by the <see cref="ISharedTentityTevent{TTentityId}.EntityId"/> their tevents carry.</summary>
+/// publishes through this one wrapper type; individual items are told apart by the <see cref="ISharedTentityTevent.EntityId"/> their tevents carry.</summary>
 interface IChecklistTevent<out T> : IProjectTevent, IPublisherTevent<T> where T : IChecklistItemTevent;
 
 class ChecklistTevent<T>(T tevent) : ProjectTevent, IChecklistTevent<T> where T : IChecklistItemTevent
@@ -56,7 +56,7 @@ class ProjectTaggregate : Taggregate<ProjectTaggregate, IProjectTevent, ProjectT
 
    protected override TeventRouting TeventAppliers => Appliers;
 
-   public SharedTentityCollection<ChecklistItem, ChecklistItemId, IChecklistItemTevent, IChecklistItemTevent.Added> Checklist { get; }
+   public SharedTentityCollection<ChecklistItem, IChecklistItemTevent, IChecklistItemTevent.Added> Checklist { get; }
 
    ///<summary>Whether <see cref="RestoreFrom"/> leaves out the checklist, as a mistaken restore would: for the specifications of the check that a<br/>
    /// snapshot loses nothing.</summary>
@@ -65,7 +65,7 @@ class ProjectTaggregate : Taggregate<ProjectTaggregate, IProjectTevent, ProjectT
    ProjectTaggregate(bool restoreLeavesOutTheChecklist = false)
    {
       _restoreLeavesOutTheChecklist = restoreLeavesOutTheChecklist;
-      Checklist = new SharedTentityCollection<ChecklistItem, ChecklistItemId, IChecklistItemTevent, IChecklistItemTevent.Added>(Slots.Checklist.In(this));
+      Checklist = new SharedTentityCollection<ChecklistItem, IChecklistItemTevent, IChecklistItemTevent.Added>(Slots.Checklist.In(this));
    }
 
    ///<summary>A new, empty instance, to restore from a snapshot.</summary>
@@ -89,7 +89,7 @@ class ProjectTaggregate : Taggregate<ProjectTaggregate, IProjectTevent, ProjectT
       foreach(var item in snapshot.Checklist) Checklist.AddWhileRestoring(item.Id).RestoreFrom(item);
    }
 
-   public ChecklistItem AddChecklistItem(string title) => Checklist.AddByPublishing(new ChecklistItemTevent.Added(ChecklistItemId.New(), title));
+   public ChecklistItem AddChecklistItem(string title) => Checklist.AddByPublishing(new ChecklistItemTevent.Added(EntityId.New(), title));
 
    public static ProjectTaggregate Create()
    {

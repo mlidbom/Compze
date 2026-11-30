@@ -29,6 +29,6 @@ partial class Component : RootQueryModel.Component<Component, ICompositeTaggrega
    public NestedComponent CComponent { get; private set; }
 
    public string Name { get; private set; } = string.Empty;
-   public IReadOnlyEntityCollection<Entity, Guid> Entities => _entities.Entities;
-   public IReadOnlyEntityCollection<NonRemovableEntity, Guid> NonRemovableEntities => _nonRemovableEntities.Entities;
+   public IReadOnlyEntityCollection<Entity> Entities => _entities.Entities;
+   public IReadOnlyEntityCollection<NonRemovableEntity> NonRemovableEntities => _nonRemovableEntities.Entities;
 }

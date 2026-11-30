@@ -1,3 +1,4 @@
+using Compze.Abstractions;
 using Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.GuidId.Domain;
 using Compze.Must;
 
@@ -15,13 +16,13 @@ public static partial class Composite_taggregate_specification
          {
             public partial class After_calling_AddEntity_with_name_entity2_and_a_newGuid : After_calling_AddEntity_with_name_entity1_and_a_newGuid
             {
-               readonly Guid _entity2Id;
+               readonly EntityId _entity2Id;
                readonly Component.Entity _entity2;
                readonly QueryModels.Component.Entity _qmEntity2;
 
                public After_calling_AddEntity_with_name_entity2_and_a_newGuid()
                {
-                  _entity2Id = Guid.NewGuid();
+                  _entity2Id = EntityId.New();
                   _entity2 = _component.AddEntity("entity2", _entity2Id);
                   _qmEntity2 = _qmComponent.Entities.InCreationOrder[1];
                }
@@ -42,7 +43,6 @@ public static partial class Composite_taggregate_specification
                   {
                      [XF] public void Contains_returns_true() => _component.Entities.Contains(_entity2.Id).Must().Be(true);
                      [XF] public void Get_returns_the_entity() => _component.Entities.Get(_entity2.Id).Must().Be(_entity2);
-                     [XF] public void Indexer_returns_the_entity() => _component.Entities[_entity2.Id].Must().Be(_entity2);
 
                      [XF] public void TryGet_returns_true_and_the_out_parameter_is_the_entity()
                      {
@@ -62,7 +62,6 @@ public static partial class Composite_taggregate_specification
                   {
                      [XF] public void Contains_returns_true() => _qmComponent.Entities.Contains(_entity2.Id).Must().Be(true);
                      [XF] public void Get_returns_the_entity_tuery_model() => _qmComponent.Entities.Get(_entity2.Id).Must().Be(_qmEntity2);
-                     [XF] public void Indexer_returns_the_entity() => _qmComponent.Entities[_entity2.Id].Must().Be(_qmEntity2);
 
                      [XF] public void TryGet_returns_true_and_the_out_parameter_is_the_entity()
                      {

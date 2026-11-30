@@ -166,3 +166,19 @@ Each builds with no warnings, passes the whole suite on threadripper, and is com
   qualified now. `Entity<TEntity, TKey>` folded into `Entity<TEntity>`, in `Entity.cs`; the files `IPersistentEntity.cs` and
   `VersionedTentity.cs` are named after what they hold now, `IEntity.cs` and `VersionedEntity.cs`. The Compze.Must
   specifications that used `ValueWrapper<int>` as any value with value equality use `EntityId`.
+- **4:** as designed, and the shared tentities too: `ISharedTentityTevent` is no longer generic and declares
+  `EntityId EntityId`, which a Compze-declared property can do there, as shared tentities don't nest. `GetId` returns an
+  `EntityId?`: null until the entity publishes the tevent, so a tevent class initializes its id property with `null!`,
+  as `TaggregateTevent` does its `TaggregateId`. `IReadOnlyEntityCollection`'s indexer went: CA1043 warns of an
+  indexer by anything but an integer or a string, and `Get(id)` does the same. The specifications of the composite
+  taggregate with `int` ids, `CompositeTaggregates.IntegerId`, are `CompositeTaggregates.NestedEntities` now, on
+  `EntityId`s. The published examples' `ReviewId`, a struct id of the example's own, is gone.
+
+### Found while building 4: the tooling numbers its topics by their nested entity id
+
+The tooling's `TopicList` keeps its topics as nested entities whose id is the topic's number, an `int`
+(`IGetSetTaggregateEntityTeventEntityId<int, Topic, …>`, `TheTopicNumbered(int)`), and its rows restore each topic by that
+number. Under the decision a topic needs an `EntityId` of its own, with its number a property of the topic, and its
+stored rows a `Guid` for each topic, which they don't hold: the tooling derives or adds one when it takes the release.
+This is the cost of nested entities' ids being `EntityId`s for a consumer that keyed them naturally; `IEntity`'s
+documentation already said such keys belong in a property of their own.
