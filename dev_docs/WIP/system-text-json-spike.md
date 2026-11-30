@@ -63,31 +63,43 @@ The package is about the size of the Newtonsoft one. Each rule is one class:
 ## Speed
 
 Two benchmarks in Compze.Tests.Benchmarks, 5,000 notes shaped like JAStudio's, with no conditions or three, values declared as an
-interface. Run on threadripper alone, 2026-11-30 at `5ed451fbe`; means. Threadripper's runs of the same code differed by up to 10%,
-so compare within a run.
+interface. Run on threadripper alone, both in one run, 2026-11-30 at `5e034076b`; means. Threadripper's runs of the same code have
+differed by up to 10%, so compare within a run.
 
-`SnapshotSerializerAloneBenchmarks`: the serializers alone, warm, through `ITaggregateSnapshotSerializer`.
+`SnapshotSerializerAloneBenchmarks`: the serializers alone, through `ITaggregateSnapshotSerializer`. Warm, and reading every note once
+with a serializer composed for the iteration, as in a cold load of the store.
 
 | | Newtonsoft | System.Text.Json | System.Text.Json is |
 |---|---|---|---|
-| Write, no conditions | 23.7 ms, 27.2 MB | 15.8 ms, 11.0 MB | 1.5× as fast, 2.5× less memory |
-| Read, no conditions | 38.0 ms, 35.1 MB | 28.5 ms, 13.2 MB | 1.3× as fast, 2.7× less memory |
-| Write, 3 conditions | 74.5 ms, 87.4 MB | 34.8 ms, 31.6 MB | 2.1× as fast, 2.8× less memory |
-| Read, 3 conditions | 64.5 ms, 74.6 MB | 47.8 ms, 17.6 MB | 1.35× as fast, 4.2× less memory |
+| Write, no conditions | 25.2 ms, 27.2 MB | 17.7 ms, 11.0 MB | 1.4× as fast, 2.5× less memory |
+| Read, no conditions | 39.2 ms, 35.1 MB | 29.3 ms, 13.2 MB | 1.3× as fast, 2.7× less memory |
+| Read once in a fresh container, no conditions | 45.4 ms, 35.1 MB | 37.1 ms, 13.3 MB | 1.2× as fast |
+| Write, 3 conditions | 77.9 ms, 87.4 MB | 39.3 ms, 31.6 MB | 2.0× as fast, 2.8× less memory |
+| Read, 3 conditions | 67.0 ms, 74.6 MB | 48.0 ms, 17.6 MB | 1.4× as fast, 4.2× less memory |
+| Read once in a fresh container, 3 conditions | 73.0 ms, 74.6 MB | 56.8 ms, 17.8 MB | 1.3× as fast |
 
-`SnapshotSerializationThroughTheStoreBenchmarks`: through the memory image state store's public API, on a file system in memory.
-Each cold load composes a fresh store.
+`SnapshotSerializationThroughTheStoreBenchmarks`: through the memory image state store's public API, on Compze's file system in
+memory. Each cold load composes a fresh store.
 
 | | Newtonsoft | System.Text.Json |
 |---|---|---|
-| Write every note anew, no conditions | 99 ms, 57 MB | 88 ms, 41 MB |
-| Write every note anew, 3 conditions | 154 ms, 121 MB | 113 ms, 65 MB |
-| Cold load, no conditions | 106 ms ±28, 93 MB | 109 ms ±36, 71 MB |
-| Cold load, 3 conditions | 138 ms, 138 MB | 112 ms, 81 MB |
+| Write every note anew, no conditions | 101.5 ms, 58 MB | 101.6 ms, 41 MB |
+| Write every note anew, 3 conditions | 173.0 ms, 121 MB | 117.7 ms, 65 MB |
+| Cold load, no conditions | 104.5 ms, 93 MB | 88.7 ms, 71 MB |
+| Cold load, 3 conditions | 139.6 ms, 138 MB | 112.6 ms, 81 MB |
 
-- **The store's own work is most of it:** about 72 ms of a write and 70–80 ms of a cold load of 5,000 notes, whichever serializer.
-- **The plain cold load is even,** within a wide spread. Consistent with System.Text.Json building its contracts for each fresh
-  store, where Newtonsoft's settings are static, but not shown.
+- **The store's own work is most of it,** whichever serializer: 76–95 ms of a write of 5,000 notes, and 52–67 ms of a cold load,
+  beyond what reading in a fresh container costs. About 10–19 µs a note.
+- **A serializer composed fresh reads only 6–8 ms slower than a warm one,** Newtonsoft's static settings or not: building
+  System.Text.Json's contracts for each store doesn't explain the cold load. An earlier run's even plain cold load, with a spread
+  of ±30 ms, was noise.
+- **A dotTrace profile of the store benchmark** (local, sampling) puts about half of writing in the store: the file system in memory
+  writing, stamping and renaming the temporary files, and the commit journal, with full and relative paths computed for every file.
+  For a cold load it showed most of the time in deserializing, which the benchmark doesn't leave room for. The cold load allocates
+  58 MB beyond the read's, about 12 KB a note; the garbage collections that costs, triggered while deserializing, may be counted
+  there. Not followed up.
+- **Not what JAStudio's start costs:** JAStudio's store starts from its MemoryPack cache (`StartingFromAMemoryPackCache`), reading
+  only the note files changed since, and its files are on a disk, not in memory.
 
 **What profiling found** (dotTrace, sampling, of the serializers alone):
 
