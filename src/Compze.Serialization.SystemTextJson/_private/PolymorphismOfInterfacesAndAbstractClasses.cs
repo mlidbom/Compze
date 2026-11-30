@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -36,7 +37,11 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
    && !typeToConvert.IsDefined(typeof(JsonConverterAttribute), inherit: false);
 
    public override JsonConverter CreateConverter(Type typeToConvert, JsonSerializerOptions options) =>
-      (JsonConverter)Activator.CreateInstance(typeof(Converter<>).MakeGenericType(typeToConvert), _typeMap)!;
+      (JsonConverter)TheConverterOfAType.MakeGenericMethod(typeToConvert).Invoke(this, parameters: null)!;
+
+   static readonly MethodInfo TheConverterOfAType = typeof(PolymorphismOfInterfacesAndAbstractClasses).GetMethod(nameof(TheConverterOf), BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+   JsonConverter<TDeclared> TheConverterOf<TDeclared>() => new Converter<TDeclared>(_typeMap);
 
    static bool IsACollection(Type type) => type != typeof(string) && typeof(IEnumerable).IsAssignableFrom(type);
 
