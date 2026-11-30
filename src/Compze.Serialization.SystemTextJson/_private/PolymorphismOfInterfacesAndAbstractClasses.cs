@@ -71,14 +71,29 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
          withItsTypeId.WriteTo(writer, options);
       }
 
+      ///<summary>Reads the <c>$type</c> that <see cref="Write"/> wrote first, ahead of the reader, and then the object as that type, straight from<br/>
+      /// the reader, which passes over the <c>$type</c> as a member the type doesn't have.</summary>
+      ///<remarks>A type that has polymorphism of its own, a class with mapped derived types, would read the <c>$type</c> as a discriminator it<br/>
+      /// doesn't know, its own type not being among its derived types. So it is read from the object without its <c>$type</c>.</remarks>
       public override TDeclared? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
       {
-         if(JsonNode.Parse(ref reader) is not JsonObject properties) return default;
+         if(reader.TokenType == JsonTokenType.Null) return default;
 
-         State.Assert(properties[TypeIdPropertyName] is JsonValue, () => $"A {typeToConvert.FullName} can't be read without the {TypeIdPropertyName} of its own type: {properties.ToJsonString()}");
-         var type = _typeMap.GetId((string)properties[TypeIdPropertyName]!).Type;
+         var type = TheTypeWrittenFirst(reader, typeToConvert);
+         if(options.GetTypeInfo(type).PolymorphismOptions == null) return (TDeclared?)JsonSerializer.Deserialize(ref reader, type, options);
+
+         var properties = JsonNode.Parse(ref reader)!.AsObject();
          properties.Remove(TypeIdPropertyName);
          return (TDeclared?)properties.Deserialize(type, options);
+      }
+
+      Type TheTypeWrittenFirst(Utf8JsonReader aheadOfTheReader, Type typeToConvert)
+      {
+         var hasItsTypeIdFirst = aheadOfTheReader.TokenType == JsonTokenType.StartObject
+                              && aheadOfTheReader.Read() && aheadOfTheReader.TokenType == JsonTokenType.PropertyName && aheadOfTheReader.ValueTextEquals(TypeIdPropertyName)
+                              && aheadOfTheReader.Read() && aheadOfTheReader.TokenType == JsonTokenType.String;
+         State.Assert(hasItsTypeIdFirst, () => $"A {typeToConvert.FullName} can't be read without the {TypeIdPropertyName} of its own type as its first member.");
+         return _typeMap.GetId(aheadOfTheReader.GetString()!).Type;
       }
    }
 }
