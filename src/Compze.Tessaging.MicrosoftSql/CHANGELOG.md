@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging.MicrosoftSql will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.7.0-0.stj-spike.1
+
+- **The System.Text.Json spike build, never released to nuget.org:** this machine's pending-release feed only, for JAStudio to try Compze's serializer on System.Text.Json, Compze.Serialization.SystemTextJson, against its corpus. It carries the migration build's `ReadingOnceWhatAnEarlierSerializerWrote(...)`. Never move a consumer's committed code onto it.
+
 ## 0.7.0-alpha
 
 - **The inbox table's `ExceptionTessage` column is named `ExceptionMessage`:** it holds the message of the exception the last failed try of a tessage's handling failed with. An existing database's inbox table, `<endpoint name>_InboxTessages`, has the column under its old name: rename it, or recreate the database.

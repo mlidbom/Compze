@@ -4,6 +4,10 @@ All notable changes to Compze.Sql.MicrosoftSql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.9.0-0.stj-spike.1
+
+- **The System.Text.Json spike build, never released to nuget.org:** this machine's pending-release feed only, for JAStudio to try Compze's serializer on System.Text.Json, Compze.Serialization.SystemTextJson, against its corpus. It carries the migration build's `ReadingOnceWhatAnEarlierSerializerWrote(...)`. Never move a consumer's committed code onto it.
+
 ## 0.9.0-alpha
 
 - **Brings System.Security.Cryptography.Pkcs 11.0.0, which has no known vulnerabilities, instead of 9.0.4:** Microsoft.Data.SqlClient 6.1.3 depends on 9.0.4, which has two (GHSA-2fmv-rv2c-59x7, GHSA-846f-f764-76mx).

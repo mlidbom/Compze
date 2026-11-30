@@ -4,6 +4,10 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.6.0-0.stj-spike.1
+
+- **The System.Text.Json spike build, never released to nuget.org:** this machine's pending-release feed only, for JAStudio to try Compze's serializer on System.Text.Json, Compze.Serialization.SystemTextJson, against its corpus. It carries the migration build's `ReadingOnceWhatAnEarlierSerializerWrote(...)`. Never move a consumer's committed code onto it.
+
 ## 0.6.0-alpha
 
 - **When one of an `EndpointHost`'s endpoints stops on a failure, the host stops its other endpoints, and its `Stopped` faults with the failure.** `IEndpointHost.Stopped`, new in Compze.Tessaging, completes when every endpoint the host started has stopped. An endpoint stops on its own on a fatal failure in its own machinery (see `IEndpoint.Stopped`): the host then stops the others rather than run on with a part missing. What happens to the process is the application's to decide: await `Stopped` to learn of it.

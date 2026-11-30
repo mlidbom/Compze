@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.16.0-0.stj-spike.1
+
+- **The System.Text.Json spike build, never released to nuget.org:** this machine's pending-release feed only, for JAStudio to try Compze's serializer on System.Text.Json, Compze.Serialization.SystemTextJson, against its corpus. It carries the migration build's `ReadingOnceWhatAnEarlierSerializerWrote(...)`. Never move a consumer's committed code onto it.
+
 ## 0.16.0-alpha
 
 - **An endpoint stops itself, at once, on a fatal failure in its own machinery, and `IEndpoint.Stopped` tells the application.** A fatal failure is one the endpoint can't go on from: its process lock lost under it, a peer answering discovery with this endpoint's own identity, a peer whose advertisement names a type this endpoint can't map, or a background loop or task of Compze's ending on an exception nothing in it expects. Before, the endpoint logged it and ran on without what had failed: a peer it couldn't remember never got the tevents it published, and after losing its process lock it went on handling tessages while another process might claim the endpoint. Now it stops as `StopAsync` with a token already cancelled does: its inbox handles nothing more, and an exactly-once endpoint releases its process lock. `Stopped`, a task that completes when the endpoint has stopped, faults with the failure, and `StopAsync` and disposal throw it. What happens to the process is the application's to decide. A handler's or an observer's failure is not a fatal failure. A class of a consumer's own that implements `IEndpoint` must implement `Stopped`.

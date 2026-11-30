@@ -4,6 +4,10 @@ All notable changes to Compze.DocumentDb.MicrosoftSql will be documented in this
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.4.0-0.stj-spike.1
+
+- **The System.Text.Json spike build, never released to nuget.org:** this machine's pending-release feed only, for JAStudio to try Compze's serializer on System.Text.Json, Compze.Serialization.SystemTextJson, against its corpus. It carries the migration build's `ReadingOnceWhatAnEarlierSerializerWrote(...)`. Never move a consumer's committed code onto it.
+
 ## 0.4.0-alpha
 
 - **Fixed: a container with a SQL Server domain database and the document db, and no tevent store or Tessaging, failed to resolve the document db,** as `MsSqlDocumentDbSqlLayer()` didn't register the type-id interner it uses. It now registers it, as the MySQL and PostgreSQL document db layers do, unless another sql layer has. So `MsSqlDomainDatabase(...)` followed by `MsSqlDocumentDbSqlLayer()` is the whole persistence wiring the document db needs, and the package now depends on Compze.TypeIdentifiers.Interning.MicrosoftSql.
