@@ -11,13 +11,13 @@ using static Compze.Contracts.Contract;
 namespace Compze.Serialization.SystemTextJson._private;
 
 ///<summary>Writes a value that a member, an item or a root declares as an interface or an abstract class with a <c>$type</c> holding the<br/>
-/// <see cref="TypeId"/> the <see cref="ITypeMap"/> gives its type, and reads it back as that type: any type the type map can identify,<br/>
-/// such as a taggregate's wrapper tevent, a generic type closed over the tevent it wraps, in the history<br/>
-/// <c>ITeventStoreReader.GetHistory</c> returns.</summary>
-///<remarks>System.Text.Json's own polymorphism, which <see cref="PolymorphismThroughTheTypeMap"/> configures for a class that has instances<br/>
-/// of its own, needs every derived type listed in advance, and the type map composes the ids of constructed generic types only when<br/>
-/// asked. A value declared as an interface or an abstract class is never of the declared type itself, so this converter can write each<br/>
-/// as its own type, with its <c>$type</c> first.</remarks>
+/// <see cref="TypeId"/> the <see cref="ITypeMap"/> gives its type, and reads it back as that type, where <see cref="TypesTheTypeMapLists"/><br/>
+/// can't list every type such a value can have: any type the type map can identify, such as a taggregate's wrapper tevent, a generic type<br/>
+/// closed over the tevent it wraps, in the history <c>ITeventStoreReader.GetHistory</c> returns.</summary>
+///<remarks>System.Text.Json's own polymorphism, which <see cref="PolymorphismThroughTheTypeMap"/> configures where the types can be listed,<br/>
+/// needs every derived type listed in advance, and the type map composes the ids of constructed generic types only when asked. A value<br/>
+/// declared as an interface or an abstract class is never of the declared type itself, so this converter can write each as its own type,<br/>
+/// with its <c>$type</c> first. It writes through a <see cref="JsonNode"/>, which costs: hence System.Text.Json's polymorphism wherever it can do.</remarks>
 ///<remarks>Collections, Compze's ids, System.Text.Json's own <see cref="JsonNode"/> and types that name a converter of their own are left to<br/>
 /// System.Text.Json.</remarks>
 sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
@@ -25,8 +25,13 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
    const string TypeIdPropertyName = "$type";
 
    readonly ITypeMap _typeMap;
+   readonly TypesTheTypeMapLists _types;
 
-   internal PolymorphismOfInterfacesAndAbstractClasses(ITypeMap typeMap) => _typeMap = typeMap;
+   internal PolymorphismOfInterfacesAndAbstractClasses(ITypeMap typeMap, TypesTheTypeMapLists types)
+   {
+      _typeMap = typeMap;
+      _types = types;
+   }
 
    public override bool CanConvert(Type typeToConvert) =>
       typeToConvert is { IsInterface: true } or { IsAbstract: true, IsValueType: false }
@@ -34,7 +39,8 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
    && !IsACollection(typeToConvert)
    && !typeof(JsonNode).IsAssignableFrom(typeToConvert)
    && !EntityIds.CanConvert(typeToConvert)
-   && !typeToConvert.IsDefined(typeof(JsonConverterAttribute), inherit: false);
+   && !typeToConvert.IsDefined(typeof(JsonConverterAttribute), inherit: false)
+   && !_types.ListsTheTypesOfEveryValueDeclaredAs(typeToConvert);
 
    public override JsonConverter CreateConverter(Type typeToConvert, JsonSerializerOptions options) =>
       (JsonConverter)TheConverterOfAType.MakeGenericMethod(typeToConvert).Invoke(this, parameters: null)!;

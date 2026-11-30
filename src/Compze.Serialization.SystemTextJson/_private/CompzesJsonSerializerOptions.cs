@@ -25,7 +25,8 @@ static class CompzesJsonSerializerOptions
                      };
       foreach(var rule in rulesOfTheSerializer) resolver.Modifiers.Add(rule);
       resolver.Modifiers.Add(DefaultsForConstructorParametersNoPropertyHolds.Modify);
-      resolver.Modifiers.Add(new PolymorphismThroughTheTypeMap(typeMap).Modify);
+      var types = new TypesTheTypeMapLists(typeMap);
+      resolver.Modifiers.Add(new PolymorphismThroughTheTypeMap(types).Modify);
 
       var options = new JsonSerializerOptions
                     {
@@ -38,7 +39,7 @@ static class CompzesJsonSerializerOptions
                        {
                           //An id type of the consumer's own carries no converter of its own, since System.Text.Json reads one only off the type itself.
                           new EntityIdJsonConverter(),
-                          new PolymorphismOfInterfacesAndAbstractClasses(typeMap)
+                          new PolymorphismOfInterfacesAndAbstractClasses(typeMap, types)
                        }
                     };
       options.MakeReadOnly();

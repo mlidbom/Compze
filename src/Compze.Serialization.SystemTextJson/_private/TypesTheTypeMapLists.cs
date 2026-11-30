@@ -1,0 +1,66 @@
+using System.Collections;
+using System.Text.Json.Serialization;
+using Compze.Abstractions;
+using Compze.Contracts;
+using Compze.TypeIdentifiers;
+using Compze.TypeIdentifiers._internal;
+using static Compze.Contracts.Contract;
+
+namespace Compze.Serialization.SystemTextJson._private;
+
+///<summary>The types the <see cref="ITypeMap"/> can list that a value may have, with each one's <see cref="TypeId"/>: what System.Text.Json's<br/>
+/// polymorphism needs, as it takes every derived type of a declared type when it makes the declared type's contract.</summary>
+///<remarks>The type map lists the types an assembly maps to a GUID of their own. It can't list the constructed types of a generic type<br/>
+/// definition it maps, whose ids it composes when asked, nor the types whose .NET names it keeps, the framework's among them.</remarks>
+sealed class TypesTheTypeMapLists
+{
+   readonly ITypeMap _typeMap;
+   readonly ITypeMapListingItsMappedTypes _listing;
+   readonly Type[] _typesThatCanBeWrittenWithTheirTypeId;
+
+   internal TypesTheTypeMapLists(ITypeMap typeMap)
+   {
+      _typeMap = typeMap;
+      var listing = typeMap as ITypeMapListingItsMappedTypes;
+      State.Assert(listing != null, () => $"The type map, a {typeMap.GetType().FullName}, can't list the types it maps, which System.Text.Json's polymorphism needs.");
+      _listing = listing!;
+      _typesThatCanBeWrittenWithTheirTypeId = _listing.TypesMappedToAGuidOfTheirOwn.Where(CanBeWrittenWithItsTypeId).ToArray();
+   }
+
+   ///<summary>Each listed type, other than <paramref name="declaredType"/> itself, that a value declared as <paramref name="declaredType"/> can have.</summary>
+   internal Type[] AssignableTo(Type declaredType) => _typesThatCanBeWrittenWithTheirTypeId.Where(it => it != declaredType && declaredType.IsAssignableFrom(it)).ToArray();
+
+   internal string TypeIdOf(Type type) => _typeMap.GetId(type).CanonicalString;
+
+   ///<summary>Whether the type map lists every type a value declared as the interface or abstract class <paramref name="declaredType"/> can have,<br/>
+   /// and at least one: so that System.Text.Json's own polymorphism can write and read such values.</summary>
+   ///<remarks>It can't when the framework's types may implement <paramref name="declaredType"/>, as they may a type whose name the type map<br/>
+   /// keeps, or when a generic type definition it maps may: a taggregate's wrapper tevents are such, constructed over the tevent each wraps.</remarks>
+   internal bool ListsTheTypesOfEveryValueDeclaredAs(Type declaredType) =>
+      !_listing.KeepsTheNameOf(declaredType)
+   && !_listing.OpenGenericTypesMappedToAGuidOfTheirOwn.Any(it => SomeConstructionOf(it, declaredType))
+   && AssignableTo(declaredType).Length > 0;
+
+   ///<summary>Whether a type constructed from <paramref name="genericTypeDefinition"/> may be of <paramref name="declaredType"/>: the definition,<br/>
+   /// a class it derives from or an interface it implements is the declared type, or of the same generic type definition.</summary>
+   static bool SomeConstructionOf(Type genericTypeDefinition, Type declaredType) =>
+      TheTypesItIs(genericTypeDefinition).Any(it => it == declaredType || it.IsGenericType && declaredType.IsGenericType && it.GetGenericTypeDefinition() == declaredType.GetGenericTypeDefinition());
+
+   static IEnumerable<Type> TheTypesItIs(Type type)
+   {
+      for(var current = type; current != null; current = current.BaseType) yield return current;
+      foreach(var implemented in type.GetInterfaces()) yield return implemented;
+   }
+
+   ///<summary>Whether a value of <paramref name="type"/> can be written as an object with a <c>$type</c>: a type that has instances of its<br/>
+   /// own, and that System.Text.Json writes as an object, not as a collection, nor through a converter, as Compze's ids are.</summary>
+   static bool CanBeWrittenWithItsTypeId(Type type) =>
+      type is { IsAbstract: false, IsInterface: false, ContainsGenericParameters: false }
+   && !type.IsDefined(typeof(JsonConverterAttribute), inherit: false)
+   && !EntityIds.CanConvert(type)
+   && !IsACollection(type);
+
+   static readonly EntityIdJsonConverter EntityIds = new();
+
+   static bool IsACollection(Type type) => type != typeof(string) && typeof(IEnumerable).IsAssignableFrom(type);
+}

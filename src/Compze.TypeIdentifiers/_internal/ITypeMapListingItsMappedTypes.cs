@@ -9,4 +9,12 @@ interface ITypeMapListingItsMappedTypes : ITypeMap
 {
    ///<summary>Every leaf type mapped to a GUID of its own.</summary>
    IReadOnlyCollection<Type> TypesMappedToAGuidOfTheirOwn { get; }
+
+   ///<summary>Every generic type definition mapped to a GUID of its own: each of its constructed types gets an id composed of that GUID<br/>
+   /// and its type arguments' ids, so these are the types that can't be listed in advance.</summary>
+   IReadOnlyCollection<Type> OpenGenericTypesMappedToAGuidOfTheirOwn { get; }
+
+   ///<summary>Whether the type map writes <paramref name="type"/>'s .NET name as it is, as it does for the framework's types and for the<br/>
+   /// types of an assembly declared stable, instead of a GUID: such types aren't listed either.</summary>
+   bool KeepsTheNameOf(Type type);
 }

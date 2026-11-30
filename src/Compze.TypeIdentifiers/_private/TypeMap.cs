@@ -17,6 +17,12 @@ sealed class TypeMap(TypeNameMapper typeNameMapper) : ITypeMapListingItsMappedTy
    /// <inheritdoc />
    public IReadOnlyCollection<Type> TypesMappedToAGuidOfTheirOwn => _typeNameMapper.LeafTypes;
 
+   /// <inheritdoc />
+   public IReadOnlyCollection<Type> OpenGenericTypesMappedToAGuidOfTheirOwn => _typeNameMapper.OpenGenericTypes;
+
+   /// <inheritdoc />
+   public bool KeepsTheNameOf(Type type) => _typeNameMapper.IsStableType(type);
+
    // Never invalidated: the mappings are fixed for this map's whole life, so a cached id can never go stale.
    readonly ConcurrentDictionary<Type, TypeId> _idCache = new();
 

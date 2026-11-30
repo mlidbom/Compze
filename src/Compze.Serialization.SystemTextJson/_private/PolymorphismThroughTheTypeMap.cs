@@ -1,43 +1,32 @@
-using System.Collections;
-using System.Reflection;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
-using Compze.Abstractions;
-using Compze.Contracts;
 using Compze.TypeIdentifiers;
-using Compze.TypeIdentifiers._internal;
-using static Compze.Contracts.Contract;
 
 namespace Compze.Serialization.SystemTextJson._private;
 
-///<summary>Writes a value of a type derived from the class a member, an item or a root declares with a <c>$type</c> holding the<br/>
-/// <see cref="TypeId"/> the <see cref="ITypeMap"/> gives its type, never its .NET name, and reads it back as that type: so that a consumer<br/>
-/// can rename its types freely, as Compze's Newtonsoft serializer lets it. For a class that has instances of its own; a declared interface<br/>
-/// or abstract class is <see cref="PolymorphismOfInterfacesAndAbstractClasses"/>'s.</summary>
+///<summary>Writes a value of a type other than the one a member, an item or a root declares with a <c>$type</c> holding the <see cref="TypeId"/><br/>
+/// the <see cref="ITypeMap"/> gives its type, never its .NET name, and reads it back as that type: so that a consumer can rename its types<br/>
+/// freely, as Compze's Newtonsoft serializer lets it. Through System.Text.Json's own polymorphism, for a declared class that has instances of<br/>
+/// its own, and for a declared interface or abstract class whose every value's type <see cref="TypesTheTypeMapLists"/> lists.<br/>
+/// <see cref="PolymorphismOfInterfacesAndAbstractClasses"/> has the other interfaces and abstract classes.</summary>
 ///<remarks>System.Text.Json's polymorphism needs every derived type of a declared type listed when it makes the declared type's contract,<br/>
-/// so each declared class gets every mapped type assignable to it. A derived type the type map composes an id for on demand, such as a<br/>
-/// constructed generic type, isn't listed, and writing one behind a declaration of another class fails, as does a member declared<br/>
+/// so each declared type gets every mapped type assignable to it. A derived type the type map composes an id for on demand, such as a<br/>
+/// constructed generic type, isn't listed, and writing one behind a declaration of a class fails, as does a member declared<br/>
 /// <see cref="object"/>, which System.Text.Json has no polymorphism for at all.</remarks>
 sealed class PolymorphismThroughTheTypeMap
 {
    const string TypeIdPropertyName = "$type";
 
-   readonly ITypeMap _typeMap;
-   readonly Type[] _typesThatCanBeWrittenWithTheirTypeId;
+   readonly TypesTheTypeMapLists _types;
 
-   internal PolymorphismThroughTheTypeMap(ITypeMap typeMap)
-   {
-      _typeMap = typeMap;
-      var listing = typeMap as ITypeMapListingItsMappedTypes;
-      State.Assert(listing != null, () => $"The type map, a {typeMap.GetType().FullName}, can't list the types it maps, which System.Text.Json's polymorphism needs.");
-      _typesThatCanBeWrittenWithTheirTypeId = listing!.TypesMappedToAGuidOfTheirOwn.Where(CanBeWrittenWithItsTypeId).ToArray();
-   }
+   internal PolymorphismThroughTheTypeMap(TypesTheTypeMapLists types) => _types = types;
 
    internal void Modify(JsonTypeInfo typeInfo)
    {
       if(!CanBeDeclaredForValuesOfOtherTypes(typeInfo)) return;
+      if(IsNeverAValueOfItsOwn(typeInfo.Type) && !_types.ListsTheTypesOfEveryValueDeclaredAs(typeInfo.Type)) return;
 
-      var derivedTypes = _typesThatCanBeWrittenWithTheirTypeId.Where(it => it != typeInfo.Type && typeInfo.Type.IsAssignableFrom(it)).ToArray();
+      var derivedTypes = _types.AssignableTo(typeInfo.Type);
       if(derivedTypes.Length == 0) return;
 
       typeInfo.PolymorphismOptions = new JsonPolymorphismOptions
@@ -46,21 +35,11 @@ sealed class PolymorphismThroughTheTypeMap
                                         UnknownDerivedTypeHandling = JsonUnknownDerivedTypeHandling.FailSerialization
                                      };
       foreach(var derivedType in derivedTypes)
-         typeInfo.PolymorphismOptions.DerivedTypes.Add(new JsonDerivedType(derivedType, _typeMap.GetId(derivedType).CanonicalString));
+         typeInfo.PolymorphismOptions.DerivedTypes.Add(new JsonDerivedType(derivedType, _types.TypeIdOf(derivedType)));
    }
 
    static bool CanBeDeclaredForValuesOfOtherTypes(JsonTypeInfo typeInfo) =>
-      typeInfo is { Kind: JsonTypeInfoKind.Object, Type: { IsSealed: false, IsValueType: false, IsInterface: false, IsAbstract: false } } && typeInfo.Type != typeof(object);
+      typeInfo is { Kind: JsonTypeInfoKind.Object, Type: { IsSealed: false, IsValueType: false } } && typeInfo.Type != typeof(object);
 
-   ///<summary>Whether a value of <paramref name="type"/> can be written as an object with a <c>$type</c>: a type that has instances of its<br/>
-   /// own, and that System.Text.Json writes as an object, not as a collection, nor through a converter, as Compze's ids are.</summary>
-   static bool CanBeWrittenWithItsTypeId(Type type) =>
-      type is { IsAbstract: false, IsInterface: false, ContainsGenericParameters: false }
-   && !type.IsDefined(typeof(JsonConverterAttribute), inherit: false)
-   && !EntityIds.CanConvert(type)
-   && !IsACollection(type);
-
-   static readonly EntityIdJsonConverter EntityIds = new();
-
-   static bool IsACollection(Type type) => type != typeof(string) && typeof(IEnumerable).IsAssignableFrom(type);
+   static bool IsNeverAValueOfItsOwn(Type type) => type.IsInterface || type.IsAbstract;
 }
