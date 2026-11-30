@@ -1,11 +1,14 @@
 using System.Linq.Expressions;
 using BenchmarkDotNet.Attributes;
 using Compze.Abstractions;
+using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
 using Compze.Teventive.Taggregates;
 using Compze.TypeIdentifiers.DependencyInjection;
+
+using static Compze.Contracts.Contract;
 
 namespace Compze.Tests.Benchmarks.Serialization;
 
@@ -25,10 +28,14 @@ public class SnapshotSerializerAloneBenchmarks
    ///<summary>How many of each note's conditions, values declared as an interface, it holds: none, as JAStudio's notes, or three.</summary>
    [Params(0, 3)] public int ConditionsPerNote { get; set; }
 
+   ///<summary>Where each note's classes take their values from when read: their constructors' parameters, or their private members.</summary>
+   [Params(SnapshotShape.ConstructorParameters, SnapshotShape.PrivateMembers)] public SnapshotShape Shape { get; set; }
+
    IDependencyInjectionContainer _container = null!;
    Func<object, Type, string> _serialize = null!;
    Func<Type, string, object?> _deserialize = null!;
-   NoteSnapshot[] _snapshots = [];
+   Type _snapshotType = null!;
+   object[] _snapshots = [];
    string[] _texts = [];
    IDependencyInjectionContainer _freshContainer = null!;
    Func<Type, string, object?> _freshlyComposedDeserialize = null!;
@@ -39,10 +46,19 @@ public class SnapshotSerializerAloneBenchmarks
       _container = AContainerWithTheSerializer();
       (_serialize, _deserialize) = TheSnapshotSerializerOf(_container);
 
-      _snapshots = [..Enumerable.Range(0, Notes).Select(index => new NoteSnapshot(TaggregateId.New(), NoteContents.ShapedLikeJAStudios(index, ConditionsPerNote)))];
-      _texts = [.._snapshots.Select(snapshot => _serialize(snapshot, typeof(NoteSnapshot)))];
-      foreach(var text in _texts) _deserialize(typeof(NoteSnapshot), text);
+      var snapshots = Enumerable.Range(0, Notes).Select(index => new NoteSnapshot(TaggregateId.New(), NoteContents.ShapedLikeJAStudios(index, ConditionsPerNote)));
+      (_snapshotType, _snapshots) = InTheShapeBenchmarked(snapshots);
+      _texts = [.._snapshots.Select(snapshot => _serialize(snapshot, _snapshotType))];
+      foreach(var text in _texts)
+         State.Assert(_serialize(_deserialize(_snapshotType, text)!, _snapshotType) == text, () => $"A {Shape} note read back by {Serializer} doesn't write the text it was read from:{Environment.NewLine}{text}");
    }
+
+   (Type SnapshotType, object[] Snapshots) InTheShapeBenchmarked(IEnumerable<NoteSnapshot> snapshots) => Shape switch
+   {
+      SnapshotShape.ConstructorParameters => (typeof(NoteSnapshot), [..snapshots]),
+      SnapshotShape.PrivateMembers => (typeof(KeptInPrivateMembers.NoteSnapshot), [..snapshots.Select(KeptInPrivateMembers.SnapshotOf)]),
+      _ => throw new ArgumentOutOfRangeException(nameof(Shape), Shape, null)
+   };
 
    [GlobalCleanup] public void DisposeTheContainer() => _container.Dispose();
 
@@ -59,7 +75,7 @@ public class SnapshotSerializerAloneBenchmarks
    public int WriteEveryNote()
    {
       var characters = 0;
-      foreach(var snapshot in _snapshots) characters += _serialize(snapshot, typeof(NoteSnapshot)).Length;
+      foreach(var snapshot in _snapshots) characters += _serialize(snapshot, _snapshotType).Length;
       return characters;
    }
 
@@ -74,7 +90,7 @@ public class SnapshotSerializerAloneBenchmarks
    {
       var read = 0;
       foreach(var text in _texts)
-         if(deserialize(typeof(NoteSnapshot), text) != null) read++;
+         if(deserialize(_snapshotType, text) != null) read++;
       return read;
    }
 

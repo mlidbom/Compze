@@ -16,5 +16,7 @@ class NoteTypeMappings : IAssemblyTypeMapper
       .MapOpenGeneric(typeof(NoteTevent<>), "a2b4c6d8-5e7f-4a1b-8c9d-3e4f5a6b7c55")
       .Map<IMatchCondition>("b3c5d7e9-6f8a-4b2c-9d0e-4f5a6b7c8d66")
       .Map<ContainsWord>("c4d6e8fa-7a9b-4c3d-8e1f-5a6b7c8d9e77")
-      .Map<StartsWith>("d5e7f9ab-8bac-4d4e-9f2a-6b7c8d9eaf88");
+      .Map<StartsWith>("d5e7f9ab-8bac-4d4e-9f2a-6b7c8d9eaf88")
+      .Map<KeptInPrivateMembers.ContainsWord>("60874902-5a92-4387-869c-182b5fd2e9ae")
+      .Map<KeptInPrivateMembers.StartsWith>("51773887-df1c-4e3a-abe4-05f8910c087c");
 }
