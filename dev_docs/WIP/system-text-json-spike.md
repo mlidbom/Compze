@@ -63,23 +63,31 @@ The package is about the size of the Newtonsoft one. Each rule is one class:
 ## Speed
 
 Two benchmarks in Compze.Tests.Benchmarks, 5,000 notes shaped like JAStudio's, with no conditions or three, values declared as an
-interface. Run on threadripper alone, both in one run, 2026-11-30 at `5e034076b`; means. Threadripper's runs of the same code have
-differed by up to 10%, so compare within a run.
+interface. Run on threadripper alone, 2026-11-30; means. Threadripper's runs of the same code have differed by up to 10%, so compare
+within a run.
 
 `SnapshotSerializerAloneBenchmarks`: the serializers alone, through `ITaggregateSnapshotSerializer`. Warm, and reading every note once
-with a serializer composed for the iteration, as in a cold load of the store.
+with a serializer composed for the iteration, as in a cold load of the store. At `3885801ed`, with Newtonsoft's serialization binder
+(below).
 
 | | Newtonsoft | System.Text.Json | System.Text.Json is |
 |---|---|---|---|
-| Write, no conditions | 25.2 ms, 27.2 MB | 17.7 ms, 11.0 MB | 1.4× as fast, 2.5× less memory |
-| Read, no conditions | 39.2 ms, 35.1 MB | 29.3 ms, 13.2 MB | 1.3× as fast, 2.7× less memory |
-| Read once in a fresh container, no conditions | 45.4 ms, 35.1 MB | 37.1 ms, 13.3 MB | 1.2× as fast |
-| Write, 3 conditions | 77.9 ms, 87.4 MB | 39.3 ms, 31.6 MB | 2.0× as fast, 2.8× less memory |
-| Read, 3 conditions | 67.0 ms, 74.6 MB | 48.0 ms, 17.6 MB | 1.4× as fast, 4.2× less memory |
-| Read once in a fresh container, 3 conditions | 73.0 ms, 74.6 MB | 56.8 ms, 17.8 MB | 1.3× as fast |
+| Write, no conditions | 23.6 ms, 26.9 MB | 16.1 ms, 11.0 MB | 1.5× as fast, 2.4× less memory |
+| Read, no conditions | 39.3 ms, 34.9 MB | 28.7 ms, 13.2 MB | 1.4× as fast, 2.6× less memory |
+| Read once in a fresh container, no conditions | 45.0 ms, 34.9 MB | 36.5 ms, 13.3 MB | 1.2× as fast |
+| Write, 3 conditions | 33.7 ms, 47.0 MB | 36.3 ms, 31.6 MB | 0.93× as fast, 1.5× less memory |
+| Read, 3 conditions | 52.6 ms, 44.1 MB | 47.2 ms, 17.6 MB | 1.1× as fast, 2.5× less memory |
+| Read once in a fresh container, 3 conditions | 59.0 ms, 44.1 MB | 55.6 ms, 17.8 MB | 1.06× as fast |
+
+**Newtonsoft's serialization binder,** `TypeMapSerializationBinder` (branch `newtonsoft-serialization-binder`, merged here), writes
+`$type` as the type map's `TypeId` where `RenamingDecorator` rewrote every text with a regular expression and `Type.GetType`. In the
+same run, before it (`505fa7e0b`): writing notes with conditions took 75.2 ms and 87.4 MB, now 33.7 ms and 47.0 MB; reading them
+65.5 ms and 74.6 MB, now 52.6 ms and 44.1 MB. Notes with no conditions have no `$type`, and barely changed. System.Text.Json, which
+the binder doesn't touch, measured within 1.5% of its own before. The profiles had put a quarter to a third of writing in the
+renaming pass: this time they understated it.
 
 `SnapshotSerializationThroughTheStoreBenchmarks`: through the memory image state store's public API, on Compze's file system in
-memory. Each cold load composes a fresh store.
+memory. Each cold load composes a fresh store. At `5e034076b`, before the binder.
 
 | | Newtonsoft | System.Text.Json |
 |---|---|---|
@@ -108,8 +116,9 @@ memory. Each cold load composes a fresh store.
 - **System.Text.Json, left:** converting between .NET strings and UTF-8 both ways, which the string-based serializer interfaces
   impose: their passing UTF-8 bytes would end it, as files are bytes anyway. The interface converter's writing still goes through
   a `JsonNode`. Contracts are built once per container.
-- **Newtonsoft, left:** Compze's renaming pass, a regex over every text and `Type.GetType` for every `$type`: Compze's largest
-  cost in Newtonsoft's profile, on notes with conditions. A serialization binder might replace it.
+- **Newtonsoft, fixed:** Compze's renaming pass, a regex over every text and `Type.GetType` for every `$type`, by the serialization
+  binder above. System.Text.Json now writes notes with conditions slower than Newtonsoft: its interface converter's `JsonNode` is
+  the likely cost.
 
 ## Not done
 
