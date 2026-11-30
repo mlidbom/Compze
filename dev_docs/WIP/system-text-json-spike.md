@@ -71,17 +71,35 @@ interface. Run on threadripper alone, 2026-11-30; means. Threadripper's runs of 
 within a run.
 
 `SnapshotSerializerAloneBenchmarks`: the serializers alone, through `ITaggregateSnapshotSerializer`. Warm, and reading every note once
-with a serializer composed for the iteration, as in a cold load of the store. At `3885801ed`, with Newtonsoft's serialization binder
-(below).
+with a serializer composed for the iteration, as in a cold load of the store; notes read through constructor parameters, and the
+reading of notes kept in private members. At `e48344824`, with every optimization below.
 
 | | Newtonsoft | System.Text.Json | System.Text.Json is |
 |---|---|---|---|
-| Write, no conditions | 23.6 ms, 26.9 MB | 16.1 ms, 11.0 MB | 1.5× as fast, 2.4× less memory |
-| Read, no conditions | 39.3 ms, 34.9 MB | 28.7 ms, 13.2 MB | 1.4× as fast, 2.6× less memory |
-| Read once in a fresh container, no conditions | 45.0 ms, 34.9 MB | 36.5 ms, 13.3 MB | 1.2× as fast |
-| Write, 3 conditions | 33.7 ms, 47.0 MB | 36.3 ms, 31.6 MB | 0.93× as fast, 1.5× less memory |
-| Read, 3 conditions | 52.6 ms, 44.1 MB | 47.2 ms, 17.6 MB | 1.1× as fast, 2.5× less memory |
-| Read once in a fresh container, 3 conditions | 59.0 ms, 44.1 MB | 55.6 ms, 17.8 MB | 1.06× as fast |
+| Write, no conditions | 23.3 ms, 26.9 MB | 16.3 ms, 11.0 MB | 1.4× as fast, 2.4× less memory |
+| Read, no conditions | 37.7 ms, 34.9 MB | 29.5 ms, 13.2 MB | 1.3× as fast, 2.6× less memory |
+| Read once in a fresh container, no conditions | 44.2 ms, 34.9 MB | 38.6 ms, 13.4 MB | 1.15× as fast |
+| Write, 3 conditions | 33.4 ms, 47.0 MB | 22.4 ms, 14.5 MB | 1.5× as fast, 3.2× less memory |
+| Read, 3 conditions | 52.4 ms, 44.1 MB | 41.9 ms, 17.3 MB | 1.25× as fast, 2.5× less memory |
+| Read once in a fresh container, 3 conditions | 58.2 ms, 44.1 MB | 50.5 ms, 17.5 MB | 1.15× as fast |
+| Read private members, no conditions | 35.3 ms, 23.2 MB | 27.5 ms, 10.6 MB | 1.3× as fast, 2.2× less memory |
+| Read private members, 3 conditions | 49.5 ms, 29.4 MB | 39.7 ms, 13.2 MB | 1.25× as fast, 2.2× less memory |
+
+**System.Text.Json's own polymorphism for interfaces** (`e48344824`): a value declared as an interface or an abstract class went
+through `PolymorphismOfInterfacesAndAbstractClasses`, which wrote it through a `JsonNode` tree copied into a second `JsonObject` to put
+`$type` first. Now `PolymorphismThroughTheTypeMap` gives every declared type whose value types `TypesTheTypeMapLists` lists System.Text.
+Json's own polymorphism; the converter keeps those a mapped generic type definition's constructed types may be, such as the tevent
+interfaces wrapper tevents implement. In the same run, before it (`8785a37ce`), notes with conditions:
+
+| System.Text.Json, 3 conditions | Before | After |
+|---|---|---|
+| Write | 36.3 ms, 31.6 MB | 22.4 ms, 14.5 MB |
+| Read | 50.0 ms, 17.6 MB | 41.9 ms, 17.3 MB |
+| Read once in a fresh container | 56.3 ms, 17.8 MB | 50.5 ms, 17.5 MB |
+| Read private members | 45.9 ms, 13.6 MB | 39.7 ms, 13.2 MB |
+
+Three conditions a note now add 6.1 ms to writing, where they added 20.2 ms, and Newtonsoft's add 10.1 ms. Notes with no conditions,
+and Newtonsoft throughout, measured as before, within 4%.
 
 **Newtonsoft's serialization binder,** `TypeMapSerializationBinder` (branch `newtonsoft-serialization-binder`, merged here), writes
 `$type` as the type map's `TypeId` where `RenamingDecorator` rewrote every text with a regular expression and `Type.GetType`. In the
@@ -117,12 +135,12 @@ memory. Each cold load composes a fresh store. At `5e034076b`, before the binder
 
 - **Fixed:** the encoder's search, character by character (vectorized, about 5% of a write), and values declared as an
   interface read through a `JsonNode` (now straight from the reader: that read 18% faster, half the memory).
+- **System.Text.Json, fixed since:** the interface converter's writing through a `JsonNode`, by System.Text.Json's own polymorphism
+  wherever the type map lists the types (above). The converter still writes so for the declared types it keeps.
 - **System.Text.Json, left:** converting between .NET strings and UTF-8 both ways, which the string-based serializer interfaces
-  impose: their passing UTF-8 bytes would end it, as files are bytes anyway. The interface converter's writing still goes through
-  a `JsonNode`. Contracts are built once per container.
+  impose: their passing UTF-8 bytes would end it, as files are bytes anyway. Contracts are built once per container.
 - **Newtonsoft, fixed:** Compze's renaming pass, a regex over every text and `Type.GetType` for every `$type`, by the serialization
-  binder above. System.Text.Json now writes notes with conditions slower than Newtonsoft: its interface converter's `JsonNode` is
-  the likely cost.
+  binder above.
 
 **Private members** (`Shape` `PrivateMembers` in `SnapshotSerializerAloneBenchmarks`: notes read through non-public default
 constructors, private setters and the fields behind get-only auto-properties, as domain types often keep state). `DomainTypesAsTheyAre`
