@@ -55,7 +55,7 @@ public sealed class SharedTentityCollection<TTentity, TTentityTevent, TTentityCr
    {
       var tevent = adopted.Tevent;
       if(tevent is TTentityCreatedTevent) _entities.Add(CreateTentity(), tevent.EntityId);
-      _entities.Get(tevent.EntityId).ApplyAdopted(adopted);
+      _entities[tevent.EntityId].ApplyAdopted(adopted);
    }
 
    TTentity CreateTentity() => Constructor.For<TTentity>.WithArguments<SharedTentityCollection<TTentity, TTentityTevent, TTentityCreatedTevent>>.Instance(this);

@@ -41,6 +41,7 @@ public static partial class Composite_taggregate_specification
                {
                   [XF] public void Contains_returns_true() => _component.NonRemovableEntities.Contains(_nonRemovableEntity1.Id).Must().Be(true);
                   [XF] public void Get_returns_the_entity() => _component.NonRemovableEntities.Get(_nonRemovableEntity1.Id).Must().Be(_nonRemovableEntity1);
+                  [XF] public void Indexer_returns_the_entity() => _component.NonRemovableEntities[_nonRemovableEntity1.Id].Must().Be(_nonRemovableEntity1);
 
                   [XF] public void TryGet_returns_true_and_the_out_parameter_is_the_entity()
                   {
@@ -60,6 +61,7 @@ public static partial class Composite_taggregate_specification
                {
                   [XF] public void Contains_returns_true() => _qmComponent.NonRemovableEntities.Contains(_nonRemovableEntity1.Id).Must().Be(true);
                   [XF] public void Get_returns_the_entity_tuery_model() => _qmComponent.NonRemovableEntities.Get(_nonRemovableEntity1.Id).Must().Be(_qmNonRemovableEntity1);
+                  [XF] public void Indexer_returns_the_entity() => _qmComponent.NonRemovableEntities[_nonRemovableEntity1.Id].Must().Be(_qmNonRemovableEntity1);
 
                   [XF] public void TryGet_returns_true_and_the_out_parameter_is_the_entity()
                   {

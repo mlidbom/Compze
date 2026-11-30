@@ -145,7 +145,7 @@ static class TentitiesExample
       var user = User.Register("ada@example.com");
       var home = user.AddAddress("12 Marylebone Road");
       home.MoveTo("1 St James's Square");
-      //home.Street is now "1 St James's Square", and user.Addresses.Get(home.Id) is home.
+      //home.Street is now "1 St James's Square", and user.Addresses[home.Id] is home.
       home.Remove();
       //user.Addresses is empty again.
       #endregion
