@@ -87,9 +87,9 @@
         <article data-uid="">
 <h1 id="navigating-a-typermedia-api">Navigating a typermedia API</h1>
 
-<p>Code navigates the APIs that other endpoints serve through <code>IRemoteTypermediaNavigator</code>. It gets remotable tueries'
-results and posts at-most-once typermedia tommands, each to the one endpoint that serves its type, found the way
-endpoints find each other: no addresses, no routes, nothing to configure.</p>
+<p>Code navigates remotable typermedia APIs through <code>IRemotableTypermediaNavigator</code>, other endpoints' and its own endpoint's
+alike. It gets remotable tueries' results and posts at-most-once typermedia tommands, each to the one endpoint that serves
+its type, found the way endpoints find each other: no addresses, no routes, nothing to configure.</p>
 <h2 id="the-navigating-endpoint">The navigating endpoint</h2>
 <p>The navigator belongs to an endpoint. This one serves nothing itself: it navigates the accounts API of
 <a href="declaring-an-api.html">Declaring a typermedia API</a>, and requires the type mappings of its tueries and tommands:</p>
@@ -111,7 +111,7 @@ host.RegisterEndpoint(new AccountsApiEndpoint());
 var admin = host.RegisterEndpoint(new AccountsAdminEndpoint());
 await host.StartAsync();
 
-var navigator = admin.ServiceLocator.Resolve&lt;IRemoteTypermediaNavigator&gt;();
+var navigator = admin.ServiceLocator.Resolve&lt;IRemotableTypermediaNavigator&gt;();
 </code></pre>
 <p>The navigator is a singleton, so an application's own classes take it as an ordinary constructor dependency.</p>
 <h2 id="one-step-at-a-time">One step at a time</h2>
@@ -133,7 +133,8 @@ navigated:</p>
 var grace = await navigator.NavigateAsync(openAndChangeEmail);
 </code></pre>
 <ul>
-<li><strong><code>NavigationSpecification.Get(tuery)</code> starts at a tuery,</strong> and <code>tommand.Post()</code> at a tommand.</li>
+<li><strong><code>NavigationSpecification.Get(tuery)</code> starts at a tuery, and <code>NavigationSpecification.Post(tommand)</code> at a tommand,</strong>
+or, the same, <code>tuery.Get()</code> and <code>tommand.Post()</code>.</li>
 <li><strong><code>Get</code> follows a link, and <code>Post</code> submits a form,</strong> each built from the result of the step before.</li>
 <li><strong><code>Select</code> takes what the navigation is after</strong> from the result of the step before, with no round trip:</li>
 </ul>
@@ -142,11 +143,10 @@ var grace = await navigator.NavigateAsync(openAndChangeEmail);
                                          .Select(account =&gt; account.Email)
                                          .NavigateOn(navigator);
 </code></pre>
-<p>A specification navigates on any remote navigator, with <code>navigator.NavigateAsync(specification)</code>,
+<p>A specification navigates on any remotable navigator, with <code>navigator.NavigateAsync(specification)</code>,
 <code>navigator.Navigate(specification)</code> or <code>specification.NavigateOn(navigator)</code>, and can be navigated as often as needed. So
 an API can publish its common navigations as specifications, for its clients to navigate as they are or to extend with
-more steps. A specification whose last step posts a tommand that returns nothing navigates only synchronously, with
-<code>NavigateOn</code>.</p>
+more steps.</p>
 <h2 id="what-a-navigation-guarantees">What a navigation guarantees</h2>
 <ul>
 <li><strong>It waits for a server.</strong> A navigation to a type that no connected endpoint serves waits for one, within the
@@ -154,13 +154,17 @@ navigating endpoint's handler-availability patience, and a navigation to a type 
 waits for that to resolve: see <a href="../../_docs/readiness-and-waiting-sends.html">Readiness and waiting sends</a>.</li>
 <li><strong>Never within a transaction.</strong> Navigating from code within a transaction fails at once: a remote tuery or tommand
 can't take part in the caller's transaction, so it never seems to.</li>
-<li><strong>Only other endpoints.</strong> An endpoint's navigator reaches the APIs that other endpoints serve. A type that only the
-navigating endpoint serves is never found: navigating to it waits, then fails as if nothing served it.</li>
+<li><strong>Its own endpoint's API too.</strong> A type the navigating endpoint serves itself is executed there, at once, even when
+another endpoint serves the type too. It is executed as another endpoint would execute it: serialized, in a scope or
+unit of work of its own, with the same guarantees, and the caller gets copies of what the handler returned. Only the
+wire is skipped. So an API that moves to another endpoint changes nothing for the code that navigates it.</li>
 <li><strong>A handler's failure reaches the caller.</strong> When a handler throws, the navigation fails with
 <code>TessageDispatchingFailedException</code>, whose message holds the handler's exception, as text: its type doesn't cross.</li>
 <li><strong>A tommand's transactional effects commit at most once for each post.</strong> A tommand handler that throws is run again at
 once, in a new unit of work, up to five times in all. Its effects outside the transaction happen again with each try,
-such as an email sent. A tuery handler that throws is not run again.</li>
+such as an email sent. A failure once the handler has returned, such as a commit that fails, is not retried: the
+commit may have gone through, so the navigation fails, and the caller can't tell whether the tommand's effects
+committed. A tuery handler that throws is not run again.</li>
 <li><strong>Nothing deduplicates posts.</strong> Posting the same tommand twice executes it twice. The navigator never posts again by
 itself, so when a post fails on its way, the caller can't tell whether the tommand was executed.</li>
 </ul>

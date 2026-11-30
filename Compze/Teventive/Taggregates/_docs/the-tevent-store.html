@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>The tevent store | Compze </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="The tevent store | Compze ">
+      
+      
+      <link rel="icon" href="../../../../favicon.ico">
+      <link rel="stylesheet" href="../../../../public/docfx.min.css">
+      <link rel="stylesheet" href="../../../../public/main.css">
+      <meta name="docfx:navrel" content="../../../../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../../../../">
+      
+      
+      
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../../../../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../../../../index.html">
+            <img id="logo" class="svg" src="../../../../logo.jpg" alt="Compze">
+            Compze
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="the-tevent-store">The tevent store</h1>
+
+<p>The tevent store is a <a href="taggregate-stores.html">taggregate store</a> that keeps every tevent a taggregate has published, the
+taggregate's <em>history</em>, in a SQL database, and builds the taggregate by applying its history again. It keeps what
+happened, not only what is: <code>ITeventStoreReader</code> reads a taggregate's history, and the taggregate as it was at any
+version. This page composes it for the <code>User</code> of <a href="taggregate-stores.html">Taggregate stores</a>.</p>
+<h2 id="what-it-asks-of-a-taggregate">What it asks of a taggregate</h2>
+<ul>
+<li><strong>Tevents with an identity of their own.</strong> It keeps each tevent by its <code>Id</code>, which <code>ITaggregateTeventWithIdentity</code>
+declares, and which <code>TaggregateTeventWithIdentity</code> gives each tevent as it is created. A class whose tevents don't have
+one can't be declared for the tevent store: it doesn't compile.</li>
+<li><strong>A parameterless constructor, public or not.</strong> It builds each instance through it, and then applies the history.</li>
+<li><strong>Mapped types,</strong> as <a href="#composing-it">Composing it</a> shows.</li>
+</ul>
+<h2 id="what-it-asks-of-tevent-classes">What it asks of tevent classes</h2>
+<p>The store writes each tevent as JSON, and reads it back when it applies a history whose tevents its cache doesn't hold,
+as after a restart.</p>
+<ul>
+<li><strong>Each public property with a getter is written,</strong> and restored as it was: through its setter, of any accessibility,
+or, for a get-only auto-property such as <code>public string Email { get; } = email</code>, through the field that holds its
+value. Properties that aren't public aren't written. The ids, the version and the time that <code>TaggregateTevent</code> and
+<code>TaggregateTeventWithIdentity</code> declare have columns of their own.</li>
+<li><strong>A constructor the store can call:</strong> a parameterless one, of any accessibility, or else the class's one public
+constructor. That constructor's parameters are given the values of the properties of the same names, ignoring case,
+so name each after the property it sets. A parameter that matches no property is given null: one that the
+constructor only passes on to its base class, such as <code>userId</code> in the user's
+<a href="taggregate-stores.html#a-taggregate-both-stores-can-keep"><code>Registered</code></a> tevent, does no harm, since the store
+restores the ids itself.</li>
+<li><strong>A property whose type is an interface or a base class</strong> keeps the type of the value it holds, by its type identity,
+so that type is mapped too.</li>
+</ul>
+<h2 id="composing-it">Composing it</h2>
+<pre><code class="lang-csharp">IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
+containerBuilder.Registrar
+                .Register(Singleton.For&lt;IConfigurationParameterProvider&gt;().CreatedBy(() =&gt; new SqliteFilesIn(dataDirectory)))
+                .SqliteDomainDatabase(&quot;Users&quot;)
+                .SqliteTypeIdInterner(new SqliteDomainDatabase(&quot;Users&quot;))
+                .SqliteTeventStoreSqlLayer()
+                .NewtonsoftTeventStoreSerializer()
+                .RequireMappedTypesFromAssemblyContaining&lt;User&gt;()
+                .TeventStore(store =&gt; store.Taggregate&lt;User&gt;())
+                .LocalTessagingEngine(UserHandlers.Declare);
+
+var container = containerBuilder.Build();
+</code></pre>
+<ul>
+<li><strong>The domain database</strong> holds the histories: here a SQLite database named <code>Users</code>, beside the tevent store's SQL layer
+for SQLite, <code>SqliteTeventStoreSqlLayer()</code>. Compze.Teventive.TeventStore.MicrosoftSql, .PostgreSql and .MySql have the
+layers for the other databases. <a href="../../../Tessaging/_docs/endpoints.html#the-environment">Endpoints</a> says more of the
+domain database.</li>
+<li><strong>The type-id interner</strong> stores each type identity once, and the rows refer to it by a number. On SQLite it has a
+database of its own: <code>SqliteTypeIdInterner(new SqliteDomainDatabase(&quot;Users&quot;))</code> names it <code>Users.TypeIdInterner</code>.</li>
+<li><strong>Databases are reached by name,</strong> through the connection strings that the container's
+<code>IConfigurationParameterProvider</code> gives. <code>SqliteFilesIn</code> gives each name a file of its own in a data directory:</li>
+</ul>
+<pre><code class="lang-csharp">//Gives every connection string name a SQLite database file of its own in the data directory.
+class SqliteFilesIn(DirectoryInfo dataDirectory) : IConfigurationParameterProvider
+{
+   readonly DirectoryInfo _dataDirectory = dataDirectory;
+
+   public string GetString(string parameterName, string? valueIfMissing = null) =&gt;
+      $&quot;Data Source={Path.Combine(_dataDirectory.FullName, parameterName + &quot;.sqlite&quot;)}&quot;;
+}
+</code></pre>
+<ul>
+<li><strong><code>NewtonsoftTeventStoreSerializer()</code></strong> serializes the tevents the store writes.</li>
+<li><strong>Its types are mapped.</strong> The store keeps each tevent's type by an identity that survives renaming and moving the type,
+as <a href="../../../Tessaging/_docs/endpoints.html#type-identities">Endpoints</a> explains for tessages.
+<code>RequireMappedTypesFromAssemblyContaining&lt;User&gt;()</code> declares that the types of the user's assembly are mapped, and the
+assembly maps them, in the class it declares with <code>[assembly: AssemblyTypeMapper(typeof(UserTypeMappings))]</code>:</li>
+</ul>
+<pre><code class="lang-csharp">class UserTypeMappings : IAssemblyTypeMapper
+{
+   public void Map(IAssemblyTypeMappingRegistrar map) =&gt; map
+      .Map&lt;IUserTevent&gt;(&quot;ef02a7c7-939b-446d-8815-53ce207ef1a4&quot;)
+      .Map&lt;IUserTevent.IPropertyUpdated&gt;(&quot;afe08b01-7cb9-4bf0-98bf-741b0bc538ad&quot;)
+      .Map&lt;IUserTevent.IPropertyUpdated.IEmail&gt;(&quot;e7715993-23e8-4b28-95df-45e13732eb52&quot;)
+      .Map&lt;IUserTevent.IRegistered&gt;(&quot;1eca21cc-194c-41e0-87f8-5f0b276217a8&quot;)
+      .Map&lt;IUserTevent.IChangedEmail&gt;(&quot;b048018c-ef55-4b22-9f0f-86b9101ad2f3&quot;)
+      .Map&lt;UserTevent&gt;(&quot;830075ee-aa88-4f55-aded-76af9e9ac3a4&quot;)
+      .Map&lt;UserTevent.Registered&gt;(&quot;28fa53e8-8252-4b6c-8788-2f2c921f8692&quot;)
+      .Map&lt;UserTevent.ChangedEmail&gt;(&quot;08633e53-c32c-4f8c-b91f-3d19a5cecad1&quot;)
+      .MapOpenGeneric(typeof(UserTevent&lt;&gt;), &quot;0594c73a-624a-4cfe-be88-342636e2a0d6&quot;);
+}
+</code></pre>
+<p>The mapped types are every interface and class of the taggregate's tevent hierarchy, and the class of its wrapper
+tevent, as an open generic type. A store that keeps a class with a type unmapped fails at its first use,
+naming the type.</p>
+<ul>
+<li><strong><code>TeventStore</code> declares the classes the store keeps:</strong> <code>store =&gt; store.Taggregate&lt;User&gt;()</code>.</li>
+<li><strong>The LocalTessagingEngine</strong> delivers the users' tevents to the handlers <code>UserHandlers.Declare</code> declares: see
+<a href="taggregate-stores.html#where-the-tevents-go">Where the tevents go</a>.</li>
+</ul>
+<p>A user's <code>Version</code>, in the tevent store, counts the tevents of its history.</p>
+
+</article>
+
+        <div class="contribution d-print-none">
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

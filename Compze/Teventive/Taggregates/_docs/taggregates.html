@@ -182,7 +182,7 @@ user.ChangeEmail(&quot;ada.lovelace@example.com&quot;);
 <p>Publishing a tevent applies it at once. The user's <code>Version</code> counts its changes: 1 when it is created, and one more for
 each tevent it publishes.</p>
 <h2 id="where-its-tevents-go">Where its tevents go</h2>
-<p>Taggregates are kept by a <a href="../../../../docs/concepts.html#taggregate-store">taggregate store</a>. A taggregate that a store keeps
+<p>Taggregates are kept by a <a href="taggregate-stores.html">taggregate store</a>. A taggregate that a store keeps
 publishes its tevents to the handlers of <a href="../../../Tessaging/_docs/in-one-process.html">Tessaging</a> right after each
 publish, inside the unit of work that changes it, as the user tevents on the <a href="introduction.html">introduction</a> page are
 handled.</p>

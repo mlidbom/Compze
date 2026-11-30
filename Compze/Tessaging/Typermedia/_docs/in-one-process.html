@@ -113,7 +113,7 @@ public class ChangeDisplayName(string displayName) : StrictlyLocal.Tommands.Stri
 public class ToggleNewsletter : StrictlyLocal.Tommands.StrictlyLocalTommand&lt;AccountSettings&gt;;
 </code></pre>
 <p>A strictly-local tuery names its own type as its first type argument. Strictly-local tueries and tommands never leave
-their process: the remote navigator doesn't take them. So they need no type identities, and their resources need not be
+their process: the remotable navigator doesn't take them. So they need no type identities, and their resources need not be
 serializable.</p>
 <h2 id="declaring-the-handlers">Declaring the handlers</h2>
 <p>Typermedia handlers are declared in the engine's composition block, under a verb of their own beside
@@ -179,9 +179,14 @@ System.Transactions commits synchronously. A handler that completes without awai
 through either.</p>
 <h2 id="local-or-remote-is-the-types">Local or remote is the type's</h2>
 <p>A tuery or tommand is either strictly local or remotable, and each navigator takes only its own kind: the compiler
-refuses a remotable tuery on a local navigator, and a strictly-local one on the remote navigator. So moving an API out of
-its process changes its types, not only where it is deployed, and navigation specifications, which navigate remote
-navigators only, have no in-process counterpart.</p>
+refuses a remotable tuery on a local navigator, and a strictly-local one on the remotable navigator. The difference is one of
+consistency: a strictly-local tommand commits with its caller's transaction, and a remotable one, which can't, commits in
+a unit of work of its own.</p>
+<p>A remotable API serves its own endpoint as well: the remotable navigator executes the types its own endpoint serves there,
+without the wire, as another endpoint would execute them. So an API that may move to another endpoint is declared
+remotable from the start, and moving it changes nothing for the code that navigates it, navigation specifications
+included. Moving a strictly-local API out of its process changes its types, and the compiler then shows every call that
+relied on joining its caller's transaction.</p>
 
 </article>
 

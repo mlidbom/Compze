@@ -108,7 +108,7 @@ when it is declared or when it is published: a guarantee is never silently weake
 </tr>
 <tr>
 <td><strong>Exactly-once</strong></td>
-<td>The tevent is stored in the publisher's transaction, and each subscribing endpoint handles it exactly once, in a transaction of its own.</td>
+<td>The tevent is stored in the publisher's transaction, and each subscribing endpoint handles it in a transaction of its own, which commits exactly once.</td>
 <td>Taking part in the publisher's transaction.</td>
 </tr>
 <tr>

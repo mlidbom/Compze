@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Administering endpoints | Compze </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Administering endpoints | Compze ">
+      
+      
+      <link rel="icon" href="../../../favicon.ico">
+      <link rel="stylesheet" href="../../../public/docfx.min.css">
+      <link rel="stylesheet" href="../../../public/main.css">
+      <meta name="docfx:navrel" content="../../../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../../../">
+      
+      
+      
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../../../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../../../index.html">
+            <img id="logo" class="svg" src="../../../logo.jpg" alt="Compze">
+            Compze
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="administering-endpoints">Administering endpoints</h1>
+
+<p>An exactly-once endpoint tries a tessage whose handling fails again, for as long as its <code>RetryPolicy</code> allows. Then it
+marks the tessage failed, and goes on with the tessages behind it. Administration is how you see such tessages, retry
+them once their cause is fixed, and hear of failures as they happen.</p>
+<p>Every endpoint serves its own administration. For now it is reached in the endpoint's own process: every endpoint's
+container has an <code>ITessagingAdministration</code>, whose <code>ThisEndpoint</code> navigates the endpoint's administration API.</p>
+<h2 id="listing-and-retrying-failed-tessages">Listing and retrying failed tessages</h2>
+<p>The administration API is a typermedia API of its own. <code>EndpointAdministration</code> holds where it starts, and each
+resource holds the tueries and tommands that go on from it, such as the next page and the retry:</p>
+<pre><code class="lang-csharp">internal static async Task RetryEveryFailedTessageAsync(ITessagingAdministration administration)
+{
+   var page = await administration.ThisEndpoint.GetAsync(EndpointAdministration.FailedTessages);
+   while(true)
+   {
+      foreach(var failed in page.FailedTessages)
+      {
+         Console.WriteLine($&quot;{failed.TessageTypeName} from endpoint {failed.Sender} failed {failed.FailedTries} times: {failed.LastFailure.Message}&quot;);
+         await administration.ThisEndpoint.PostAsync(failed.Retry);
+      }
+
+      if(page.Next is not {} next) break;
+      page = await administration.ThisEndpoint.GetAsync(next);
+   }
+}
+</code></pre>
+<ul>
+<li><strong>A page holds at most 100 failed tessages, in no promised order.</strong> A best-effort endpoint, which has no inbox, lists
+none.</li>
+<li><strong>A failed tessage tells what failed and how:</strong> its sender, its type's name, its body as the endpoint's serializer
+wrote it, how many of its tries failed, for how long it failed, when it was marked failed, and what its last try
+failed with.</li>
+<li><strong>A retried tessage is handled out of order.</strong> Marking it failed gave up its place in its sender's order, and a retry
+can't give that place back. The inbox handles it as a tessage just received, and its retry policy starts over.</li>
+<li><strong>Retrying is safe to repeat.</strong> Posting a retry for a tessage that isn't marked failed any more, such as one retried
+already, does nothing.</li>
+<li><strong>Retry while the endpoint runs.</strong> A retry posted before the endpoint has started, or after its stop has ended, is
+refused.</li>
+<li><strong>Not within a transaction.</strong> As with every navigator of remote APIs, navigating within a transaction fails.</li>
+</ul>
+<p>The administration API's tueries and tommands are only for <code>IAdministrationNavigator</code>, and the application's navigator
+doesn't take them, nor the other way round: the compiler keeps the two apart.</p>
+<h2 id="hearing-of-failures-administration-tevents">Hearing of failures: administration tevents</h2>
+<p>An endpoint publishes tevents about itself as things happen to it, for whoever administers it: <em>administration
+tevents</em>. Only Compze publishes them. An endpoint declares their observers by overriding
+<code>ObserveAdministrationTevents</code>:</p>
+<pre><code class="lang-csharp">class OrdersEndpoint : ExactlyOnceEndpointDeclaration&lt;OrdersEndpoint&gt;, IEndpointIdentity
+{
+   public static string Name =&gt; &quot;Orders&quot;;
+   public static EndpointId Id { get; } = new(Guid.Parse(&quot;5B8E2D41-7C3A-4F69-9E1D-0A6B4C2F8D73&quot;));
+
+   protected override void ObserveAdministrationTevents(IAdministrationTeventObservationRegistrar observe) =&gt; observe
+      .ForTevent((ITessageTryFailed tryFailed, IScopeResolver _) =&gt;
+       {
+          Console.WriteLine($&quot;Try {tryFailed.FailedTries} of tessage {tryFailed.TessageId} failed: {tryFailed.Failure.Message}&quot;);
+          return Task.CompletedTask;
+       })
+      .ForTevent((ITessageMarkedFailed&lt;IExactlyOnceTommand&gt; marked, IScopeResolver _) =&gt;
+       {
+          Console.WriteLine($&quot;Gave up on the tommand {marked.Tessage.GetType().Name} {marked.TessageId} at {marked.MarkedFailedUtc}&quot;);
+          return Task.CompletedTask;
+       })
+      .ForTevent((IAdministrationTeventsMayHaveBeenMissed _, IScopeResolver _) =&gt;
+       {
+          Console.WriteLine(&quot;Some administration tevents were dropped: reading the failed tessages again&quot;);
+          return Task.CompletedTask;
+       });
+}
+</code></pre>
+<ul>
+<li><strong><code>ITessageTryFailed</code>:</strong> a try of a tessage's handling failed, and the inbox recorded it. The tessage is tried again,
+or marked failed. Told once, and not again after a restart.</li>
+<li><strong><code>ITessageMarkedFailed</code>:</strong> the inbox marked a tessage failed. Told once the mark has committed and the inbox has let go
+of the tessage, so a retry it prompts is taken. Told again after each start of the endpoint, for each tessage still
+marked failed, so that a mark is heard even when the process ended before its observers were told: an observer must be
+safe to hear of a mark more than once.</li>
+<li><strong>Typed by the tessage:</strong> <code>ITessageTryFailed&lt;TTessage&gt;</code> and <code>ITessageMarkedFailed&lt;TTessage&gt;</code> come with the tessage
+itself, so that an observer of the marks of one kind of tommand gets only those. For a tevent, the tessage is the tevent
+itself. A tessage whose body can't be deserialized comes only untyped.</li>
+<li><strong><code>IAdministrationTeventsMayHaveBeenMissed</code>:</strong> some administration tevents were dropped on their way. An observer that
+keeps anything from them reads the failed tessages again.</li>
+</ul>
+<p>Administration tevents are not application tevents, and are not observed with <code>ObserveTevents</code>:</p>
+<ul>
+<li><strong>They may tell of what rolled back.</strong> A failed try's unit of work rolled back, and <code>ITessageTryFailed</code> tells of it
+anyway. Application observers see committed facts only.</li>
+<li><strong>Publishing one never slows the handling it tells of.</strong> It is handed to a bounded queue in memory, in constant time.
+Each observer has a bounded queue of its own, and gets its tevents one at a time, in order, off the handling's thread.
+What doesn't fit in a full queue is dropped, and the observers of <code>IAdministrationTeventsMayHaveBeenMissed</code> are told.</li>
+<li><strong>No transaction.</strong> Each call gets a fresh scope of the container, with no transaction.</li>
+<li><strong>Failures are reported, not retried.</strong> A throwing observer's exception is reported through the endpoint's background
+exceptions, and the observer goes on with its next tevent.</li>
+<li><strong>Never handled.</strong> Nothing handles an administration tevent in a transaction or through the inbox, so a failing
+observer can't hold up the endpoint it administers.</li>
+</ul>
+
+</article>
+
+        <div class="contribution d-print-none">
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -1,6 +1,6 @@
 {
   "docfx_version": "2.81.0+ba844df625370a6bd7c1ecab0d0ec4d1d9128ac4",
-  "source_base_path": "C:/Dev/Compze.worktrees/publish-compze-net/src/Websites/Website",
+  "source_base_path": "C:/Dev/Compze.worktrees/publish-website-c150a8455/src/Websites/Website",
   "xrefmap": "xrefmap.yml",
   "files": [
     {
@@ -70,6 +70,16 @@
         },
         ".json": {
           "relative_path": "Compze/Tessaging/Typermedia/_docs/toc.json"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
+      "source_relative_path": "Compze/Tessaging/_docs/administration.md",
+      "output": {
+        ".html": {
+          "relative_path": "Compze/Tessaging/_docs/administration.html"
         }
       },
       "version": ""
@@ -229,6 +239,16 @@
     },
     {
       "type": "Conceptual",
+      "source_relative_path": "Compze/Teventive/Taggregates/_docs/taggregate-stores.md",
+      "output": {
+        ".html": {
+          "relative_path": "Compze/Teventive/Taggregates/_docs/taggregate-stores.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
       "source_relative_path": "Compze/Teventive/Taggregates/_docs/taggregates.md",
       "output": {
         ".html": {
@@ -253,6 +273,26 @@
       "output": {
         ".html": {
           "relative_path": "Compze/Teventive/Taggregates/_docs/tevent-naming.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
+      "source_relative_path": "Compze/Teventive/Taggregates/_docs/the-memory-image-state-store.md",
+      "output": {
+        ".html": {
+          "relative_path": "Compze/Teventive/Taggregates/_docs/the-memory-image-state-store.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
+      "source_relative_path": "Compze/Teventive/Taggregates/_docs/the-tevent-store.md",
+      "output": {
+        ".html": {
+          "relative_path": "Compze/Teventive/Taggregates/_docs/the-tevent-store.html"
         }
       },
       "version": ""

@@ -137,12 +137,12 @@ inheriting a base class, from <code>Compze.Tessaging.TessageTypes</code>:</p>
 <tr>
 <td>Remotable tuery</td>
 <td><code>Remotable.NonTransactional.Tueries.Tuery&lt;TResult&gt;</code></td>
-<td>By the endpoint that serves it, for code in other endpoints.</td>
+<td>By the endpoint that serves it, for code in that endpoint and in others.</td>
 </tr>
 <tr>
 <td>At-most-once typermedia tommand</td>
 <td><code>Remotable.AtMostOnce.AtMostOnceTypermediaTommand</code>, or <code>...AtMostOnceTypermediaTommand&lt;TResult&gt;</code></td>
-<td>By the endpoint that serves it, for code in other endpoints.</td>
+<td>By the endpoint that serves it, for code in that endpoint and in others.</td>
 </tr>
 <tr>
 <td>Strictly-local tuery</td>
@@ -212,7 +212,7 @@ doesn't within the navigating endpoint's patience.</li>
 tessage, so the API's tueries and tommands are mapped to type identities, and both the serving endpoint and the endpoints
 that navigate it require those mappings: see <a href="../../_docs/endpoints.html#type-identities">type identities</a>.
 The resources need no mapping.</p>
-<p><a href="navigating.html">Navigating a typermedia API</a> shows how other endpoints use it.</p>
+<p><a href="navigating.html">Navigating a typermedia API</a> shows how code navigates it.</p>
 
 </article>
 

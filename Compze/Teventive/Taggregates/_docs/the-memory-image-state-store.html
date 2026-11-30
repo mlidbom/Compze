@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>The memory image state store | Compze </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="The memory image state store | Compze ">
+      
+      
+      <link rel="icon" href="../../../../favicon.ico">
+      <link rel="stylesheet" href="../../../../public/docfx.min.css">
+      <link rel="stylesheet" href="../../../../public/main.css">
+      <meta name="docfx:navrel" content="../../../../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../../../../">
+      
+      
+      
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../../../../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../../../../index.html">
+            <img id="logo" class="svg" src="../../../../logo.jpg" alt="Compze">
+            Compze
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="the-memory-image-state-store">The memory image state store</h1>
+
+<p>The memory image state store is a <a href="taggregate-stores.html">taggregate store</a> that holds every taggregate in memory for
+the life of the container: a <em>memory image</em>. It keeps a <em>snapshot</em> of each taggregate's state in its <em>storage</em>, JSON
+files or a database's tables, or in no storage at all, and restores every taggregate from its snapshot when it loads.
+This page composes it for the <code>User</code> of <a href="taggregate-stores.html">Taggregate stores</a>.</p>
+<h2 id="what-it-asks-of-a-taggregate">What it asks of a taggregate</h2>
+<ul>
+<li><strong><code>ISnapshotable&lt;User, UserSnapshot&gt;</code>.</strong> <code>TakeSnapshot</code> gives the user's whole state, as a <code>UserSnapshot</code>, a type of the
+user's own choosing. <code>RestoreFrom</code> gives that state to a new, empty instance, its id first, through the protected
+<code>RestoreIdentity</code>. Restoring applies no tevents.</li>
+<li><strong>The whole state in the snapshot.</strong> The store copies a taggregate through its snapshot each time a unit of work gets
+it for update, so what the snapshot misses is lost at the next change.</li>
+<li><strong>A function that builds an empty instance,</strong> declared where the store is composed: <code>User.Empty</code>.</li>
+<li><strong>A snapshot that JSON can hold,</strong> when the store keeps it in files or tables. It is serialized with
+<code>System.Text.Json</code>, with options of the consumer's own.</li>
+</ul>
+<h2 id="kept-in-json-files">Kept in JSON files</h2>
+<pre><code class="lang-csharp">IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
+containerBuilder.Registrar
+                .MemoryImageStateStore(store =&gt; store
+                   .Taggregate(User.Empty)
+                   .StoredInJsonFiles(folder, new JsonSerializerOptions { WriteIndented = true }, files =&gt; files.FolderOf&lt;User&gt;(&quot;users&quot;)))
+                .LocalTessagingEngine(UserHandlers.Declare);
+
+var container = containerBuilder.Build();
+container.RootResolver.Resolve&lt;IMemoryImageStateStore&gt;().LoadFromStorage();
+</code></pre>
+<ul>
+<li><p><strong><code>Taggregate(User.Empty)</code></strong> declares a class the store keeps, by the function that builds empty instances of it.</p>
+</li>
+<li><p><strong><code>StoredInJsonFiles</code></strong> keeps a file for each taggregate, in a folder of its class's own, which
+<code>files =&gt; files.FolderOf&lt;User&gt;(&quot;users&quot;)</code> declares: a user's file is
+<code>users/&lt;the first two hex digits of its id&gt;/&lt;its id&gt;.json</code>. It holds the snapshot as the options write it:</p>
+<pre><code class="lang-json">{
+  &quot;Id&quot;: &quot;153b0d41-7581-467f-9914-4f502bc6acee&quot;,
+  &quot;Email&quot;: &quot;ada@example.com&quot;
+}
+</code></pre>
+<p>A unit of work's files are written all or none. The store keeps its own files, its lock and its journals, in
+<code>.state-store</code> under the folder. Where version control keeps the store's files, it ignores <code>.state-store</code>.</p>
+</li>
+<li><p><strong><code>LoadFromStorage()</code></strong> loads every taggregate. Called at the application's start, it chooses when the store loads,
+and on which thread: otherwise the store loads at its first use, on that use's thread.</p>
+</li>
+</ul>
+<h2 id="kept-in-tables">Kept in tables</h2>
+<p>In the domain database's tables, a row for each taggregate holds its class, by the name declared for it,
+and its snapshot:</p>
+<pre><code class="lang-csharp">containerBuilder.Registrar
+                .SqliteDomainDatabase(databaseFile)
+                .SqliteMemoryImageStateStoreSqlLayer()
+                .MemoryImageStateStore(store =&gt; store
+                   .Taggregate(User.Empty)
+                   .StoredInTheDomainDatabase(new JsonSerializerOptions(), rows =&gt; rows.ClassNamed&lt;User&gt;(&quot;user&quot;)))
+                .LocalTessagingEngine(UserHandlers.Declare);
+</code></pre>
+<p><code>SqliteMemoryImageStateStoreSqlLayer()</code> is the store's SQL for SQLite. Compze.Teventive.MemoryImageStateStore.MicrosoftSql,
+.PostgreSql and .MySql have the others. The rows are written in the unit of work's database transaction, so they commit
+with whatever else the unit of work writes to the database. Declared with no storage, with only <code>Taggregate(...)</code>, the
+store keeps its taggregates in memory only.</p>
+<h2 id="its-limits">Its limits</h2>
+<ul>
+<li><strong>One memory image at a time.</strong> Its first load takes the storage's lock, and holds it until the container is disposed.
+A second memory image's first load throws a <code>TimeoutException</code> that names the holder.
+<code>WaitingForAnotherMemoryImageToReleaseTheStorage(...)</code> has it wait for the holder instead, for a hand-over between
+processes.</li>
+<li><strong>Files and a database don't commit as one.</strong> A unit of work that writes the store's files and holds a database
+connection, such as the tevent store's, is refused, and rolls back: a crash between the two commits would lose the
+files' change. Where that loss is acceptable, <code>files.AcceptingNonAtomicCommitsWithADatabase()</code> declares it.</li>
+<li><strong>A commit that fails after its journal is written stops the process,</strong> with <code>Environment.FailFast</code>, and the next start
+finishes the commit from the journal. The files are written, not flushed to the disk: a commit outlives the process,
+not the machine losing its power.</li>
+<li><strong>A user's <code>Version</code> counts its changes since the store loaded it.</strong> Each load restores it at version 1.</li>
+</ul>
+<p>Compze.Teventive.MemoryImageStateStore.MemoryPack adds a cache that a store kept in files starts from, so that a start
+reads only the files changed since: <code>files =&gt; files.StartingFromAMemoryPackCache().FolderOf&lt;User&gt;(&quot;users&quot;)</code>.</p>
+
+</article>
+
+        <div class="contribution d-print-none">
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

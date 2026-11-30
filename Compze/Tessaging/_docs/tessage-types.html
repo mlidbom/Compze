@@ -232,8 +232,9 @@ public class AccountClosed(Guid accountId) : IAccountClosed
 </table>
 <p><a href="delivery-guarantees.html">Delivery guarantees</a> says what each guarantee means in full.</p>
 <h2 id="tommands-exactly-one-handler">Tommands: exactly one handler</h2>
-<p>A tommand tells its one handler to do something. The tommand of the TessageBus is the exactly-once tommand: it is
-delivered to its handler exactly once, wherever the handler is, and the sender doesn't wait for it to be handled. The
+<p>A tommand tells its one handler to do something. The tommand of the TessageBus is the exactly-once tommand: its
+handler's transactional effects commit exactly once, wherever the handler is, and the sender doesn't wait for it to be
+handled. The
 <code>Remotable.ExactlyOnce.Tommand</code> base class gives a tommand the <code>Id</code> its deduplication needs:</p>
 <pre><code class="lang-csharp">public class CloseAccount(Guid accountId) : Remotable.ExactlyOnce.Tommand
 {
