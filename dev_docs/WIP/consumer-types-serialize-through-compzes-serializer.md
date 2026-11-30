@@ -99,8 +99,11 @@ build is:
 - **The cost:** the public release doesn't notice storage that was never moved. It reads it as Compze's serializer can,
   which may lose data silently. As far as I know, only JAStudio and the tooling hold such storage, and both will be told.
 - **As built** (2026-11-29): the branch `harmonize-serialization-migration`. The record is the file
-  `.state-store/written-by-compzes-serializer.txt`, or a row of the class name `compze:written-by-compzes-serializer`,
-  each written in the commit that rewrites everything. Its 17 packages, those whose sources differ from main's and every
+  `written-by-compzes-serializer.txt` beside the classes' folders, which version control keeps with the files, or a row of
+  the class name `compze:written-by-compzes-serializer`, each written in the commit that rewrites everything. (It lay in
+  `.state-store` at first, which version control ignores, so a fresh clone of a moved corpus would have been moved again:
+  found on JAStudio's real corpus, 2026-11-30.) The load cache a move writes is of the files before the rewrite, so the
+  start after a move reads every file once more: about 24 s for JAStudio, once, left as it is. Its 17 packages, those whose sources differ from main's and every
   package that depends on one, are at `<the last released version's numbers>-0.migration.1`, such as Compze.Teventive
   `0.10.0-0.migration.1`. That sorts below the last released version, so that Compze's own builds, which take the
   highest version of a package outside their solution, never take it, and below the next public release, which
