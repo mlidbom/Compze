@@ -60,8 +60,24 @@ The package is about the size of the Newtonsoft one. Each rule is one class:
 - Three memory image state store specifications waited for good when a unit of work on another thread failed:
   `SignalFromAnotherThread` ends that, on main's terms too.
 
+## Speed
+
+`SnapshotSerializationBenchmarks` in Compze.Tests.Benchmarks, through the memory image state store's public API on a file system in
+memory: 5,000 notes shaped like JAStudio's, run 2026-11-30 on this machine, 30 iterations, medians.
+
+| | Newtonsoft | System.Text.Json |
+|---|---|---|
+| Write every note anew, no interface members | 44 ms, 56 MB | 28 ms, 40 MB |
+| Write every note anew, 3 interface members each | 63 ms, 120 MB | 47 ms, 64 MB |
+| Cold load, no interface members | 44 ms, 93 MB | 58 ms, 71 MB |
+| Cold load, 3 interface members each | 58 ms, 137 MB | 47 ms, 95 MB |
+
+Writing is about a third faster on System.Text.Json; loading is even within the noise, the first row's spread being wide. Each
+cold load composes a fresh store, so System.Text.Json builds its contracts anew each time, while Newtonsoft's settings are
+static and keep theirs across stores: a cost a real process pays once. System.Text.Json allocates a quarter to a half less.
+
 ## Not done
 
 - Expected text for System.Text.Json in the serializer specifications, and a decision on the id difference.
-- Speed, measured against Newtonsoft.
+- The serializers' cost apart from the store's, such as a warm load in a process that already built its contracts.
 - CI's matrix has `serializer: [Newtonsoft]` only.
