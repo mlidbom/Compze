@@ -31,7 +31,8 @@ sealed unsafe class EscapingOnlyWhatNewtonsoftEscapes : JavaScriptEncoder
    public override bool WillEncode(int unicodeScalar) =>
       unicodeScalar is < 0x20 or '"' or '\\' or NextLine or LineSeparator or ParagraphSeparator;
 
-   ///<remarks>A vectorized search: checking each character in turn took a third of what writing a snapshot took.</remarks>
+   ///<remarks>A vectorized search, as the BCL's own encoders do: checking each character in turn made writing JAStudio-shaped snapshots about<br/>
+   /// 5% slower (SnapshotSerializerAloneBenchmarks on threadripper, 2026-11-30).</remarks>
    public override int FindFirstCharacterToEncode(char* text, int textLength) => new ReadOnlySpan<char>(text, textLength).IndexOfAny(CharactersEscaped);
 
    public override int FindFirstCharacterToEncodeUtf8(ReadOnlySpan<byte> utf8Text)
