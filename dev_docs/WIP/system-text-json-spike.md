@@ -142,8 +142,30 @@ reading UTF-8 directly, with Compze's options:
 | Read, no conditions | 32.2 ms, 22.6 MB | 26.7 ms, 13.5 MB |
 | Read, 3 conditions | 45.0 ms, 29.9 MB | 38.0 ms, 17.6 MB |
 
-15–30% less time and 40–58% less memory; reading through text is a lower bound, as the store reads through a `StreamReader`. Not yet
-done: the seams whose medium is bytes, the store's files and Tessaging's transports, would gain UTF-8 members beside their string ones.
+15–30% less time and 40–58% less memory; reading through text is a lower bound, as the store reads through a `StreamReader`.
+
+**Done for the store's files** (`5e4eba2fe`): `ITaggregateSnapshotSerializer` has `SerializeToUtf8` and `DeserializeFromUtf8` beside its
+text members. System.Text.Json implements them natively; Newtonsoft keeps text, through default implementations that encode and
+decode. The files are written and read as bytes, past a byte order mark another program may have written; the tables keep text.
+`SnapshotSerializationThroughTheStoreBenchmarks`, threadripper alone, in the same run, before it (`5eb2b9544`) and after:
+
+| | Newtonsoft before | after | System.Text.Json before | after |
+|---|---|---|---|---|
+| Write every note anew, no conditions | 96.8 ms, 57 MB | 93.8 ms, 57 MB | 100.9 ms, 41 MB | 95.5 ms, 32 MB |
+| Write every note anew, 3 conditions | 118.9 ms, 81 MB | 117.8 ms, 81 MB | 107.6 ms, 48 MB | 100.9 ms, 36 MB |
+| Cold load, no conditions | 108.2 ms, 93 MB | 94.4 ms, 58 MB | 89.2 ms, 71 MB | 78.0 ms, 28 MB |
+| Cold load, 3 conditions | 123.7 ms, 107 MB | 118.0 ms, 73 MB | 108.2 ms, 80 MB | 91.0 ms, 33 MB |
+
+- **System.Text.Json's cold load is 13–16% faster with 2.4–2.6× less memory,** its writes 5–6% faster with a quarter less memory.
+- **Newtonsoft's cold load gained too,** 5–13% and 35 MB: the store no longer reads each file through a `StreamReader`, whose buffers
+  cost more than decoding the bytes. Its writes are unchanged, as they should be.
+- **Through the store, System.Text.Json now** loads 1.2–1.3× as fast as Newtonsoft with 2.1–2.2× less memory, and writes as fast with
+  no conditions, 1.17× as fast with three.
+
+**Tessaging's transports: recommended against, waiting for Magnus's word.** UTF-8 saved about 1 µs a note each way above, where a
+remote tuery's budget in the performance specifications is 1.7 ms: about a thousandth of a tessage's cost, for a change to the
+transport request, both transports' framing, the server's controller, the responses, and bodies held as text or UTF-8. The
+exactly-once tiers persist the body as text in the inbox and the outbox, so they would transcode once anyway.
 
 **What profiling found** (dotTrace, sampling, of the serializers alone):
 
