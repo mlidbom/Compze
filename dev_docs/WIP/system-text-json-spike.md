@@ -162,7 +162,7 @@ decode. The files are written and read as bytes, past a byte order mark another 
 - **Through the store, System.Text.Json now** loads 1.2–1.3× as fast as Newtonsoft with 2.1–2.2× less memory, and writes as fast with
   no conditions, 1.17× as fast with three.
 
-**Tessaging's transports: recommended against, waiting for Magnus's word.** UTF-8 saved about 1 µs a note each way above, where a
+**Tessaging's transports stay on text** (Magnus, 2026-11-30, on my recommendation). UTF-8 saved about 1 µs a note each way above, where a
 remote tuery's budget in the performance specifications is 1.7 ms: about a thousandth of a tessage's cost, for a change to the
 transport request, both transports' framing, the server's controller, the responses, and bodies held as text or UTF-8. The
 exactly-once tiers persist the body as text in the inbox and the outbox, so they would transcode once anyway.
