@@ -137,9 +137,11 @@ called each private setter and non-public constructor through reflection; delega
 - **12–15% faster reading, 15% less memory.** The same notes read through constructor parameters, Newtonsoft throughout, and every
   write measured as before. Reading private members is now faster than reading through constructor parameters (29.9 and 48.4 ms),
   where it was slower; and faster than Newtonsoft's reading of them (35.5 and 49.9 ms).
-- **Left on reflection: the fields behind get-only auto-properties, and read-only fields,** through `FieldInfo.SetValue`, which an
-  expression tree can't replace: it can't assign a read-only field. A `DynamicMethod` emitting the store could; about ten such
-  fields a note here, at a gain not measured. And a struct's private setters: a compiled delegate would set a copy of the box.
+- **Left on reflection, measured not to matter: the fields behind get-only auto-properties, and read-only fields,** through
+  `FieldInfo.SetValue`, about ten a note here. An expression tree can't assign a read-only field, so every member went through IL
+  emitted per member (`5c1a72205`), as Newtonsoft does: in one run against the expression trees, reading measured the same, within
+  the 2% the untouched cases moved by. Reverted, for the plainer code. A struct's private setters stay on reflection too: a delegate
+  compiled from an expression tree would set a copy of the box. `When_serializing_a_struct_kept_in_private_members` covers them.
 - **dotTrace couldn't show this cost:** a sampling profile folds System.Text.Json's frames, and the reflection under them, into
   `JsonSerializer.ReadFromSpanAsObject`.
 
