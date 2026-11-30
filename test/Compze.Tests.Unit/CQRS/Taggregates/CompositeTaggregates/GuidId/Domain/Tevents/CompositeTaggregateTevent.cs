@@ -16,9 +16,9 @@ class CompositeTaggregateTevent<T>(T tevent) : TaggregateTevent<T>(tevent), ICom
 abstract class CompositeTaggregateTevent : TaggregateTevent, ICompositeTaggregateTevent
 {
    protected CompositeTaggregateTevent() {}
-   CompositeTaggregateTevent(TaggregateId taggregateId) : base(taggregateId) {}
+   CompositeTaggregateTevent(EntityId taggregateId) : base(taggregateId) {}
 
-   internal class Created(TaggregateId id, string name) : CompositeTaggregateTevent(id), ICompositeTaggregateTevent.Created
+   internal class Created(EntityId id, string name) : CompositeTaggregateTevent(id), ICompositeTaggregateTevent.Created
    {
       public string Name { get; } = name;
    }
@@ -40,19 +40,19 @@ abstract class CompositeTaggregateTevent : TaggregateTevent, ICompositeTaggregat
 
       public new abstract class Entity : Component, ICompositeTaggregateTevent.Component.Entity
       {
-         public Guid EntityId { get; private set; }
+         public EntityId EntityId { get; private set; } = null!;
 
 #pragma warning disable CA1812 // Used via reflection in taggregate infrastructure
-         [UsedImplicitly] public class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<Guid, Entity, ICompositeTaggregateTevent.Component.Entity>
+         [UsedImplicitly] public class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<Entity, ICompositeTaggregateTevent.Component.Entity>
 #pragma warning restore CA1812
          {
-            public void SetEntityId(Entity tevent, Guid id) => tevent.EntityId = id;
-            public Guid GetId(ICompositeTaggregateTevent.Component.Entity tevent) => tevent.EntityId;
+            public void SetEntityId(Entity tevent, EntityId id) => tevent.EntityId = id;
+            public EntityId GetId(ICompositeTaggregateTevent.Component.Entity tevent) => tevent.EntityId;
          }
 
          public new class Created : Entity, ICompositeTaggregateTevent.Component.Entity.Created
          {
-            public Created(Guid entityId, string name)
+            public Created(EntityId entityId, string name)
             {
                EntityId = entityId;
                Name = name;
@@ -71,19 +71,19 @@ abstract class CompositeTaggregateTevent : TaggregateTevent, ICompositeTaggregat
 
       public abstract class NonRemovableEntity : Component, ICompositeTaggregateTevent.Component.NonRemovableEntity
       {
-         public Guid NonRemovableEntityId { get; private set; }
+         public EntityId NonRemovableEntityId { get; private set; } = null!;
 
 #pragma warning disable CA1812 // Used via reflection in taggregate infrastructure
-         [UsedImplicitly] public class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<Guid, NonRemovableEntity, ICompositeTaggregateTevent.Component.NonRemovableEntity>
+         [UsedImplicitly] public class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<NonRemovableEntity, ICompositeTaggregateTevent.Component.NonRemovableEntity>
 #pragma warning restore CA1812
          {
-            public void SetEntityId(NonRemovableEntity tevent, Guid id) => tevent.NonRemovableEntityId = id;
-            public Guid GetId(ICompositeTaggregateTevent.Component.NonRemovableEntity tevent) => tevent.NonRemovableEntityId;
+            public void SetEntityId(NonRemovableEntity tevent, EntityId id) => tevent.NonRemovableEntityId = id;
+            public EntityId GetId(ICompositeTaggregateTevent.Component.NonRemovableEntity tevent) => tevent.NonRemovableEntityId;
          }
 
          public new class Created : NonRemovableEntity, ICompositeTaggregateTevent.Component.NonRemovableEntity.Created
          {
-            public Created(Guid nonRemovableEntityId, string name)
+            public Created(EntityId nonRemovableEntityId, string name)
             {
                NonRemovableEntityId = nonRemovableEntityId;
                Name = name;
@@ -101,19 +101,19 @@ abstract class CompositeTaggregateTevent : TaggregateTevent, ICompositeTaggregat
 
    public abstract class Entity : CompositeTaggregateTevent, ICompositeTaggregateTevent.Entity
    {
-      public Guid EntityId { get; private set; }
+      public EntityId EntityId { get; private set; } = null!;
 
 #pragma warning disable CA1812 // Used via reflection in taggregate infrastructure
-      [UsedImplicitly] public class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<Guid, Entity, ICompositeTaggregateTevent.Entity>
+      [UsedImplicitly] public class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<Entity, ICompositeTaggregateTevent.Entity>
 #pragma warning restore CA1812
       {
-         public void SetEntityId(Entity tevent, Guid id) => tevent.EntityId = id;
-         public Guid GetId(ICompositeTaggregateTevent.Entity tevent) => tevent.EntityId;
+         public void SetEntityId(Entity tevent, EntityId id) => tevent.EntityId = id;
+         public EntityId GetId(ICompositeTaggregateTevent.Entity tevent) => tevent.EntityId;
       }
 
       public new class Created : Entity, ICompositeTaggregateTevent.Entity.Created
       {
-         public Created(Guid entityId, string name)
+         public Created(EntityId entityId, string name)
          {
             EntityId = entityId;
             Name = name;
@@ -131,19 +131,19 @@ abstract class CompositeTaggregateTevent : TaggregateTevent, ICompositeTaggregat
 
       public abstract class NestedEntity : Entity, ICompositeTaggregateTevent.Entity.NestedEntity
       {
-         public Guid NestedEntityId { get; private set; }
+         public EntityId NestedEntityId { get; private set; } = null!;
 
 #pragma warning disable CA1812 // Used via reflection in taggregate infrastructure
-         [UsedImplicitly] public new class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<Guid, NestedEntity, ICompositeTaggregateTevent.Entity.NestedEntity>
+         [UsedImplicitly] public new class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<NestedEntity, ICompositeTaggregateTevent.Entity.NestedEntity>
 #pragma warning restore CA1812
          {
-            public void SetEntityId(NestedEntity tevent, Guid id) => tevent.NestedEntityId = id;
-            public Guid GetId(ICompositeTaggregateTevent.Entity.NestedEntity tevent) => tevent.NestedEntityId;
+            public void SetEntityId(NestedEntity tevent, EntityId id) => tevent.NestedEntityId = id;
+            public EntityId GetId(ICompositeTaggregateTevent.Entity.NestedEntity tevent) => tevent.NestedEntityId;
          }
 
          public new class Created : NestedEntity, ICompositeTaggregateTevent.Entity.NestedEntity.Created
          {
-            public Created(Guid id, string name)
+            public Created(EntityId id, string name)
             {
                NestedEntityId = id;
                Name = name;

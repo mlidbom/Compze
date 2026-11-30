@@ -23,15 +23,15 @@ public interface ITaggregateStoreReader
    /// Asked for as a base class of its own class, the memory image state store gives the taggregate. The tevent store gives it only<br/>
    /// when one class alone of those declared for it derives from the base class, since a history doesn't say which class it is the<br/>
    /// history of: get a taggregate of the tevent store as its own class.</remarks>
-   TTaggregate Get<TTaggregate>(TaggregateId id) where TTaggregate : class, ITaggregate;
+   TTaggregate Get<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;
 
    ///<summary>As <see cref="Get{TTaggregate}"/>, or false if the store that keeps <typeparamref name="TTaggregate"/> holds no taggregate<br/>
    /// <paramref name="id"/>. It throws where <see cref="Get{TTaggregate}"/> throws for another reason than the absence: for an id the<br/>
    /// store holds as a taggregate of another class.</summary>
-   bool TryGet<TTaggregate>(TaggregateId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate;
+   bool TryGet<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate;
 
    ///<summary>The <see cref="ITaggregateReference{TTaggregate}"/> that stands for the taggregate <paramref name="id"/>: what to hold<br/>
    /// across units of work, instead of an instance. It reads nothing, so it is made for any id, held or not: its<br/>
    /// <see cref="ITaggregateReference{TTaggregate}.Current"/> throws while no store holds the taggregate.</summary>
-   ITaggregateReference<TTaggregate> Reference<TTaggregate>(TaggregateId id) where TTaggregate : class, ITaggregate;
+   ITaggregateReference<TTaggregate> Reference<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;
 }

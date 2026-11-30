@@ -24,5 +24,5 @@ class RootQueryModel : SelfGeneratingQueryModel<RootQueryModel, ICompositeTaggre
       _entities = Entity.CreateSelfManagingCollection(this);
    }
 
-   public IReadOnlyEntityCollection<Entity, Guid> Entities => _entities.Entities;
+   public IReadOnlyEntityCollection<Entity> Entities => _entities.Entities;
 }

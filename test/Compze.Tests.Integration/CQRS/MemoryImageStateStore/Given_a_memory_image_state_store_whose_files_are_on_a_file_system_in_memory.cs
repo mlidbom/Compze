@@ -35,7 +35,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
       _store = builder.Build();
    }
 
-   TaggregateId VocabId { get; } = new(Guid.NewGuid());
+   EntityId VocabId { get; } = new(Guid.NewGuid());
 
    ///<summary>The vocab's file in the default layout: &lt;first two hex digits of the id&gt;/&lt;id&gt;.json under the vocab folder.</summary>
    string VocabFile => Path.Combine(_folder.FullName, "vocab", VocabId.Value.ToString("N")[..2], $"{VocabId.Value}.json");
@@ -49,7 +49,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
    void InUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
       _store.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
 
-   static string SerializedVocab(TaggregateId id, string question, string meaning) => SnapshotTexts.AsCompzesSerializerWritesIt(new StoredVocabSnapshot(id, question, meaning));
+   static string SerializedVocab(EntityId id, string question, string meaning) => SnapshotTexts.AsCompzesSerializerWritesIt(new StoredVocabSnapshot(id, question, meaning));
 
    protected override async Task DisposeAsyncInternal() => await _store.DisposeAsync();
 

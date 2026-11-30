@@ -33,7 +33,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
 
    bool _theFirstIsDisposed;
 
-   protected TaggregateId VocabId { get; } = new(Guid.NewGuid());
+   protected EntityId VocabId { get; } = new(Guid.NewGuid());
 
    protected IDependencyInjectionContainer TheFirst { get; }
 

@@ -113,7 +113,7 @@ sealed class TaggregateFileStorage : ITaggregateStorage
    ///<remarks>A write that writes or deletes a file takes part in the unit of work's transaction as its one durable participant, before<br/>
    /// anything is written, unless the files accept commits that aren't atomic with a database's: see<br/>
    /// <see cref="FilesAsADurableParticipant"/>.</remarks>
-   public IPreparedWrite Prepare(IReadOnlyList<TaggregateSnapshot> toSave, IReadOnlyList<TaggregateId> toDelete)
+   public IPreparedWrite Prepare(IReadOnlyList<TaggregateSnapshot> toSave, IReadOnlyList<EntityId> toDelete)
    {
       if(toSave.Count == 0 && toDelete.Count == 0) return NothingToWrite.Instance;
       return _theStoresLock.PreparingAWrite(underWay =>
@@ -150,7 +150,7 @@ sealed class TaggregateFileStorage : ITaggregateStorage
 
    ///<summary>Prepares <paramref name="write"/>: writes the file of each of <paramref name="toSave"/> under a temporary name, and notes<br/>
    /// each of <paramref name="toDelete"/> to delete. Discards what it wrote if any of it fails.</summary>
-   void Write(PreparedFileWrite write, IReadOnlyList<TaggregateSnapshot> toSave, IReadOnlyList<TaggregateId> toDelete)
+   void Write(PreparedFileWrite write, IReadOnlyList<TaggregateSnapshot> toSave, IReadOnlyList<EntityId> toDelete)
    {
       try
       {

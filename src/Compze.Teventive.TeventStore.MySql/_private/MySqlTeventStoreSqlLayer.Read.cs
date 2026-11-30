@@ -27,14 +27,14 @@ partial class MySqlTeventStoreSqlLayer(MySqlTeventStoreConnectionManager connect
    /// lock until the transaction commits or rolls back, at any isolation level, and a transaction that asks for it meanwhile waits. So<br/>
    /// a unit of work that finds no taggregate to get for update keeps another from adding it until it completes, as SQL Server's<br/>
    /// application lock and PostgreSQL's advisory lock on the id do. The table keeps a row for every taggregate ever got for update.</summary>
-   void TakeTheTaggregatesLock(TaggregateId taggregateId) =>
+   void TakeTheTaggregatesLock(EntityId taggregateId) =>
       _connectionManager.UseCommand(command => TheTaggregatesLockCommand(command, taggregateId).ExecuteNonQuery());
 
    ///<summary>As <see cref="TakeTheTaggregatesLock"/>, waiting for the lock holding no thread.</summary>
-   async Task TakeTheTaggregatesLockAsync(TaggregateId taggregateId) =>
+   async Task TakeTheTaggregatesLockAsync(EntityId taggregateId) =>
       await _connectionManager.UseCommandAsync(suppressTransactionWarning: false, command => TheTaggregatesLockCommand(command, taggregateId).ExecuteNonQueryAsync()).caf();
 
-   static MySqlCommand TheTaggregatesLockCommand(MySqlCommand command, TaggregateId taggregateId) =>
+   static MySqlCommand TheTaggregatesLockCommand(MySqlCommand command, EntityId taggregateId) =>
       command.SetCommandText($"INSERT INTO {TaggregateLockTableName} ({Tevent.TaggregateId}) VALUES (@{Tevent.TaggregateId}) ON DUPLICATE KEY UPDATE {Tevent.TaggregateId} = {Tevent.TaggregateId};")
              .AddParameter(Tevent.TaggregateId, taggregateId.Value);
    // ReSharper disable once UnusedParameter.Local
@@ -55,12 +55,12 @@ partial class MySqlTeventStoreSqlLayer(MySqlTeventStoreConnectionManager connect
    // The TeventType column holds an interned int. We read it raw here and resolve it to the canonical type string
    // in ToDataRow AFTER the reader has closed — resolving during the read could open a second connection on a
    // cache miss while this reader is held.
-   static (int TeventTypeId, string Json, TessageId TeventId, int Version, TaggregateId TaggregateId, DateTime UtcTimeStamp, TaggregateTeventStorageInformation Storage) ReadRawDataRow(MySqlDataReader teventReader) => (
+   static (int TeventTypeId, string Json, TessageId TeventId, int Version, EntityId TaggregateId, DateTime UtcTimeStamp, TaggregateTeventStorageInformation Storage) ReadRawDataRow(MySqlDataReader teventReader) => (
       TeventTypeId: teventReader.GetInt32(0),
       Json: teventReader.GetString(1),
       TeventId: new TessageId(teventReader.GetGuid(4)),
       Version: teventReader.GetInt32(3),
-      TaggregateId: new TaggregateId(teventReader.GetGuid(2)),
+      TaggregateId: new EntityId(teventReader.GetGuid(2)),
       //Without this the datetime will be DateTimeKind.Unspecified and will not convert correctly into Local time....
       UtcTimeStamp: DateTime.SpecifyKind(teventReader.GetDateTime(5), DateTimeKind.Utc),
       Storage: new TaggregateTeventStorageInformation
@@ -79,10 +79,10 @@ partial class MySqlTeventStoreSqlLayer(MySqlTeventStoreConnectionManager connect
                }
    );
 
-   TeventDataRow ToDataRow((int TeventTypeId, string Json, TessageId TeventId, int Version, TaggregateId TaggregateId, DateTime UtcTimeStamp, TaggregateTeventStorageInformation Storage) raw) =>
+   TeventDataRow ToDataRow((int TeventTypeId, string Json, TessageId TeventId, int Version, EntityId TaggregateId, DateTime UtcTimeStamp, TaggregateTeventStorageInformation Storage) raw) =>
       new(_typeIdInterner.GetTypeId(raw.TeventTypeId), raw.Json, raw.TeventId, raw.Version, raw.TaggregateId, raw.UtcTimeStamp, raw.Storage);
 
-   public IReadOnlyList<TeventDataRow> GetTaggregateHistory(TaggregateId taggregateId, bool takeWriteLock, int startAfterInsertedVersion = 0)
+   public IReadOnlyList<TeventDataRow> GetTaggregateHistory(EntityId taggregateId, bool takeWriteLock, int startAfterInsertedVersion = 0)
    {
       if(takeWriteLock) TakeTheTaggregatesLock(taggregateId);
 
@@ -91,7 +91,7 @@ partial class MySqlTeventStoreSqlLayer(MySqlTeventStoreConnectionManager connect
       return TheRowsAfter(startAfterInsertedVersion, raw);
    }
 
-   public async Task<IReadOnlyList<TeventDataRow>> GetTaggregateHistoryForUpdateAsync(TaggregateId taggregateId, int startAfterInsertedVersion)
+   public async Task<IReadOnlyList<TeventDataRow>> GetTaggregateHistoryForUpdateAsync(EntityId taggregateId, int startAfterInsertedVersion)
    {
       await TakeTheTaggregatesLockAsync(taggregateId).caf();
 
@@ -100,7 +100,7 @@ partial class MySqlTeventStoreSqlLayer(MySqlTeventStoreConnectionManager connect
       return TheRowsAfter(startAfterInsertedVersion, raw);
    }
 
-   static MySqlCommand TheHistoryCommand(MySqlCommand command, TaggregateId taggregateId, bool takeWriteLock, int startAfterInsertedVersion) =>
+   static MySqlCommand TheHistoryCommand(MySqlCommand command, EntityId taggregateId, bool takeWriteLock, int startAfterInsertedVersion) =>
       command.SetCommandText($"""
 
                              {CreateSelectClause()}
@@ -113,7 +113,7 @@ partial class MySqlTeventStoreSqlLayer(MySqlTeventStoreConnectionManager connect
              .AddParameter(Tevent.TaggregateId, taggregateId.Value)
              .AddParameter("CachedVersion", startAfterInsertedVersion);
 
-   IReadOnlyList<TeventDataRow> TheRowsAfter(int startAfterInsertedVersion, IEnumerable<(int TeventTypeId, string Json, TessageId TeventId, int Version, TaggregateId TaggregateId, DateTime UtcTimeStamp, TaggregateTeventStorageInformation Storage)> raw) =>
+   IReadOnlyList<TeventDataRow> TheRowsAfter(int startAfterInsertedVersion, IEnumerable<(int TeventTypeId, string Json, TessageId TeventId, int Version, EntityId TaggregateId, DateTime UtcTimeStamp, TaggregateTeventStorageInformation Storage)> raw) =>
       [..raw.SkipWhile(row => row.Storage.InsertedVersion <= startAfterInsertedVersion).Select(ToDataRow)];
 
    public IEnumerable<TeventDataRow> StreamTevents(int batchSize)
@@ -163,7 +163,7 @@ partial class MySqlTeventStoreSqlLayer(MySqlTeventStoreConnectionManager connect
                                                                                       WHERE {Tevent.EffectiveVersion} = 1
                                                                                       ORDER BY {Tevent.ReadOrder} ASC
                                                                                       """)
-                                                                     .ExecuteReaderAndSelect(reader => (TaggregateId: new TaggregateId(reader.GetGuid(0)), TeventTypeId: reader.GetInt32(1))));
+                                                                     .ExecuteReaderAndSelect(reader => (TaggregateId: new EntityId(reader.GetGuid(0)), TeventTypeId: reader.GetInt32(1))));
       return [..raw.Select(it => new TaggregateTeventTypeRow(it.TaggregateId, _typeIdInterner.GetTypeId(it.TeventTypeId)))];
    }
 
@@ -180,7 +180,7 @@ partial class MySqlTeventStoreSqlLayer(MySqlTeventStoreConnectionManager connect
                                                                                               ON lastVersions.{Tevent.TaggregateId} = lastRow.{Tevent.TaggregateId}
                                                                                              AND lastVersions.LastVersion = lastRow.{Tevent.EffectiveVersion}
                                                                                       """)
-                                                                     .ExecuteReaderAndSelect(reader => (TaggregateId: new TaggregateId(reader.GetGuid(0)), TeventTypeId: reader.GetInt32(1))));
+                                                                     .ExecuteReaderAndSelect(reader => (TaggregateId: new EntityId(reader.GetGuid(0)), TeventTypeId: reader.GetInt32(1))));
       return [..raw.Select(it => new TaggregateTeventTypeRow(it.TaggregateId, _typeIdInterner.GetTypeId(it.TeventTypeId)))];
    }
 }

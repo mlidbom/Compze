@@ -1,5 +1,4 @@
 using Compze.Abstractions;
-using Compze.Serialization.Newtonsoft._private;
 using Compze.TypeIdentifiers;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -19,7 +18,7 @@ class NewtonsoftTeventStoreSerializer : ITeventStoreSerializer
 
    internal static IComponentRegistrar RegisterWith(IComponentRegistrar registrar)
       => registrar
-        .RequireMappedTypesFromAssemblyContaining<TentityId>()
+        .RequireMappedTypesFromAssemblyContaining<EntityId>()
         .RequireMappedTypesFromAssemblyContaining<IExactlyOnceTevent>()
         .RequireMappedTypesFromAssemblyContaining<ITaggregateTevent>()
         .Register(

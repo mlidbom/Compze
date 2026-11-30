@@ -48,7 +48,7 @@ class StoredVocab : Taggregate<StoredVocab, IStoredVocabTevent, StoredVocabTeven
    }
 
 
-   public static StoredVocab Create(TaggregateId id, string question)
+   public static StoredVocab Create(EntityId id, string question)
    {
       var vocab = new StoredVocab();
       vocab.Publish(new StoredVocabCreated(id, question));
@@ -72,9 +72,9 @@ class StoredVocab : Taggregate<StoredVocab, IStoredVocabTevent, StoredVocabTeven
 }
 
 ///<summary>A vocab's whole state, as a memory image state store's storage keeps it. It doesn't override Equals, which a reload doesn't need.</summary>
-class StoredVocabSnapshot(TaggregateId id, string question, string meaning)
+class StoredVocabSnapshot(EntityId id, string question, string meaning)
 {
-   public TaggregateId Id { get; } = id;
+   public EntityId Id { get; } = id;
    public string Question { get; } = question;
    public string Meaning { get; } = meaning;
 
@@ -90,7 +90,7 @@ class StoredVocabTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IStoredVocab
 abstract class StoredVocabTevent : TaggregateTevent, IStoredVocabTevent
 {
    protected StoredVocabTevent() {}
-   protected StoredVocabTevent(TaggregateId taggregateId) : base(taggregateId) {}
+   protected StoredVocabTevent(EntityId taggregateId) : base(taggregateId) {}
 }
 
 interface IStoredVocabCreated : IStoredVocabTevent, ITaggregateCreatedTevent
@@ -98,7 +98,7 @@ interface IStoredVocabCreated : IStoredVocabTevent, ITaggregateCreatedTevent
    string Question { get; }
 }
 
-class StoredVocabCreated(TaggregateId id, string question) : StoredVocabTevent(id), IStoredVocabCreated
+class StoredVocabCreated(EntityId id, string question) : StoredVocabTevent(id), IStoredVocabCreated
 {
    public string Question { get; private set; } = question;
 }

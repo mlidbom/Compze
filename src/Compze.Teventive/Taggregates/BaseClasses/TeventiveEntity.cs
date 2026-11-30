@@ -1,3 +1,4 @@
+using Compze.Abstractions;
 using Compze.Contracts;
 using Compze.Internals.SystemCE.ReflectionCE;
 using Compze.Teventive._private.Implementation;
@@ -13,7 +14,6 @@ public abstract class Tentity<TParent,
                               TParentTevent,
                               TParentTeventImplementation,
                               TTentity,
-                              TTentityId,
                               TTentityTeventImplementation,
                               TTentityTevent,
                               TTentityCreatedTevent,
@@ -21,20 +21,19 @@ public abstract class Tentity<TParent,
    : TeventiveComponent<TParent, TParentTevent, TParentTeventImplementation, TTentity, TTentityTevent, TTentityTeventImplementation>
    where TParent : ITeventiveInternals<TParentTevent, TParentTeventImplementation>
    where TParentTevent : class, ITaggregateTevent
-   where TTentityId : struct
    where TTentityTevent : class, TParentTevent
    where TParentTeventImplementation : TaggregateTevent, TParentTevent
    where TTentityTeventImplementation : TParentTeventImplementation, TTentityTevent
    where TTentityCreatedTevent : TTentityTevent
-   where TTentity : Tentity<TParent, TParentTevent, TParentTeventImplementation, TTentity, TTentityId, TTentityTeventImplementation, TTentityTevent, TTentityCreatedTevent, TTentityTeventIdGetterSetter>
-   where TTentityTeventIdGetterSetter : IGetSetTaggregateEntityTeventEntityId<TTentityId, TTentityTeventImplementation, TTentityTevent>
+   where TTentity : Tentity<TParent, TParentTevent, TParentTeventImplementation, TTentity, TTentityTeventImplementation, TTentityTevent, TTentityCreatedTevent, TTentityTeventIdGetterSetter>
+   where TTentityTeventIdGetterSetter : IGetSetTaggregateEntityTeventEntityId<TTentityTeventImplementation, TTentityTevent>
 {
    static Tentity() => TaggregateTypeValidator<TTentity, TTentityTeventImplementation, TTentityTevent>.AssertStaticStructureIsValid();
 
    static readonly TTentityTeventIdGetterSetter IdGetterSetter = Constructor.For<TTentityTeventIdGetterSetter>.DefaultConstructor.Instance();
 
-   TTentityId _id;
-   public TTentityId Id => _id._assert().NotDefault();
+   EntityId? _id;
+   public EntityId Id => _id._assert().NotNull();
 
    protected Tentity(TParent taggregate) : base(taggregate) {}
 
@@ -44,22 +43,22 @@ public abstract class Tentity<TParent,
    /// it matches, one after another: that applier first, then those <paramref name="declare"/> declares, in the order declared.</summary>
    protected new static TeventRouting<TTentity, TTentityTevent> DeclareAppliers(Action<TeventRouting<TTentity, TTentityTevent>.Declaration> declare) => DeclareTentityAppliers(declare);
 
-   ///<summary>What <see cref="DeclareAppliers"/> declares, for the subclasses of <see cref="Tentity{TParent,TParentTevent,TParentTeventImplementation,TTentity,TTentityId,TTentityTeventImplementation,TTentityTevent,TTentityCreatedTevent,TTentityTeventIdGetterSetter}"/><br/>
+   ///<summary>What <see cref="DeclareAppliers"/> declares, for the subclasses of <see cref="Tentity{TParent,TParentTevent,TParentTeventImplementation,TTentity,TTentityTeventImplementation,TTentityTevent,TTentityCreatedTevent,TTentityTeventIdGetterSetter}"/><br/>
    /// whose own <c>DeclareAppliers</c> adds routes of theirs after the entity's.</summary>
    private protected static TeventRouting<TTentity, TTentityTevent> DeclareTentityAppliers(Action<TeventRouting<TTentity, TTentityTevent>.Declaration> declare) =>
       TeventRouting<TTentity, TTentityTevent>.DeclareAppliers(it =>
       {
-         it.For<TTentityCreatedTevent>(static (entity, created) => entity._id = IdGetterSetter.GetId(created));
+         it.For<TTentityCreatedTevent>(static (entity, created) => entity._id = IdGetterSetter.GetId(created)._assert().NotNull());
          declare(it);
       });
 
    protected override void Publish(TTentityTeventImplementation tevent)
    {
       var id = IdGetterSetter.GetId(tevent);
-      if(Equals(id, default(TTentityId)))
+      if(id is null)
       {
          IdGetterSetter.SetEntityId(tevent, Id);
-      } else if(!Equals(id, Id))
+      } else if(id != Id)
       {
          throw new Exception($"Attempted to raise tevent with EntityId: {id} from within entity with EntityId: {Id}");
       }
@@ -67,11 +66,11 @@ public abstract class Tentity<TParent,
       base.Publish(tevent);
    }
 
-   public interface ICollectionManager : IEntityCollectionManager<TTentity, TTentityId, TTentityTevent, TTentityTeventImplementation, TTentityCreatedTevent>, ITeventRoutedPart<TTentityTevent>;
+   public interface ICollectionManager : IEntityCollectionManager<TTentity, TTentityTevent, TTentityTeventImplementation, TTentityCreatedTevent>, ITeventRoutedPart<TTentityTevent>;
 
    public static ICollectionManager CreateSelfManagingCollection(TParent parent) => new CollectionManager(parent);
 
-   internal class CollectionManager : RoutedEntityCollection<TTentity, TTentityId, TTentityTevent>, ICollectionManager
+   internal class CollectionManager : RoutedEntityCollection<TTentity, TTentityTevent>, ICollectionManager
    {
       static readonly TTentityTeventIdGetterSetter IdGetter = Constructor.For<TTentityTeventIdGetterSetter>.DefaultConstructor.Instance();
 
@@ -85,15 +84,15 @@ public abstract class Tentity<TParent,
 #pragma warning restore CS0618
       }
 
-      protected override TTentityId IdOf(TTentityTevent tevent) => IdGetter.GetId(tevent);
+      protected override EntityId IdOf(TTentityTevent tevent) => IdGetter.GetId(tevent)._assert().NotNull();
       protected override bool Creates(TTentityTevent tevent) => tevent is TTentityCreatedTevent;
 
       ///<summary>A new entity of the parent. It applies its created tevent itself, which gives it its id.</summary>
       protected override TTentity CreateEntity() => Constructor.For<TTentity>.WithArguments<TParent>.Instance(_parent);
 
-      public IReadOnlyEntityCollection<TTentity, TTentityId> Entities => ManagedEntities;
+      public IReadOnlyEntityCollection<TTentity> Entities => ManagedEntities;
 
-      public TTentity AddWhileRestoring(TTentityId id)
+      public TTentity AddWhileRestoring(EntityId id)
       {
          State.Assert(((ITeventiveInATaggregate)_parent).ItsTaggregateIsBeingRestored,
                       () => $"A {typeof(TTentity).Name} is added without its created tevent only while its taggregate is being restored from a snapshot, by its RestoreFrom. Add it by publishing its created tevent, with {nameof(AddByPublishing)}.");

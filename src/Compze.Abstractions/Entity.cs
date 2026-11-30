@@ -3,31 +3,26 @@ using Compze.Contracts;
 
 namespace Compze.Abstractions;
 
-/// <summary>
-/// Base class for any class that considers equality to be that the Ids for two instances are the same,
-/// this includes transient entities that exists only in memory and thus this class does not carry the <see cref="Guid"/> only
-/// Ids requirement of <see cref="IEntity"/>.
-/// 
-/// It provides implementations of  <see cref="object.Equals(object)"/>, <see cref="object.GetHashCode"/>, and <see cref="IEquatable{T}"/>.
-/// 
-/// Equals is implemented as: return <code>!ReferenceEquals(null, other) &amp;&amp; other.Id.Equals(Id)</code>
-/// the operators simply uses Equals.
-/// 
-/// </summary>
-[DebuggerDisplay("{" + nameof(ToString) + "()}")]
-public class Entity<TEntity, TKey> : IEntity<TKey>
-   where TEntity : Entity<TEntity, TKey>
-   where TKey: IEquatable<TKey>
+///<summary>Base class for an <see cref="IEntity"/>: an object whose identity is its <see cref="Id"/>, which it keeps through every change, and<br/>
+/// through any number of persist and load cycles.</summary>
+[DebuggerDisplay("{GetType().Name} Id={Id}")]
+public class Entity<TEntity> : IEntity where TEntity : Entity<TEntity>
 {
-   ///<summary>Construct an instance with <param name="id"> as the <see cref="Id"/></param>.</summary>
-   protected Entity(EntityId<TKey> id) => _id = id;
+   ///<summary>An entity whose <see cref="Id"/> is the <see cref="EntityId"/> of <paramref name="id"/>.</summary>
+   protected Entity(Guid id) : this(new EntityId(id)) {}
 
-   EntityId<TKey> _id;
+   ///<summary>An entity whose <see cref="Id"/> is <paramref name="id"/>.</summary>
+   protected Entity(EntityId id) => _id = id;
+
+   ///<summary>An entity with a new <see cref="Id"/>.</summary>
+   protected Entity() : this(EntityId.New()) {}
+
+   EntityId _id;
 
    /// <inheritdoc />
-   public virtual EntityId<TKey> Id
+   public virtual EntityId Id
    {
-      get => _id._assert(it => !it.Value.Equals(default));
+      get => _id._assert().NotNull();
       [Obsolete(ObsoleteMessage.ForInternalUseOnly)]
       protected set => _id = Argument.NotNull(value).__(value);
    }

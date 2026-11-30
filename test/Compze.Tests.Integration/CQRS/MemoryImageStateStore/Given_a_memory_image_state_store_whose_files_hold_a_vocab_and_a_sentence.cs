@@ -31,8 +31,8 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
 {
    readonly DirectoryInfo _folder = new(Path.Combine(Path.GetTempPath(), "compze-state-store-files-in-memory", Guid.NewGuid().ToString("N")));
    readonly IDependencyInjectionContainer _container;
-   TaggregateId VocabId { get; } = new(Guid.NewGuid());
-   TaggregateId SentenceId { get; } = new(Guid.NewGuid());
+   EntityId VocabId { get; } = new(Guid.NewGuid());
+   EntityId SentenceId { get; } = new(Guid.NewGuid());
    bool FolderWasResolved { get; set; }
    ConcurrentQueue<string> ObservationLog { get; } = new();
 
@@ -69,25 +69,25 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
 
    IFileSystemInMemory Files => _container.RootResolver.Resolve<IFileSystemInMemory>();
 
-   IReadOnlyList<TaggregateId> IdsFiledUnder(string question) => [.._container.RootResolver.Resolve<ITaggregateIndex<StoredVocab, string>>().Lookup(question).Select(it => it.Id)];
+   IReadOnlyList<EntityId> IdsFiledUnder(string question) => [.._container.RootResolver.Resolve<ITaggregateIndex<StoredVocab, string>>().Lookup(question).Select(it => it.Id)];
 
    async Task WaitForTheObserversAsync() => await _container.RootResolver.Resolve<ILocalTessagingEngine>().AwaitNoTessagesInFlightAsync();
 
    string VocabFolder => Path.Combine(_folder.FullName, "vocab");
 
    ///<summary>A vocab's file in the default layout: &lt;first two hex digits of the id&gt;/&lt;id&gt;.json under the vocab folder.</summary>
-   string VocabFile(TaggregateId id) => Path.Combine(VocabFolder, id.Value.ToString("N")[..2], $"{id.Value}.json");
+   string VocabFile(EntityId id) => Path.Combine(VocabFolder, id.Value.ToString("N")[..2], $"{id.Value}.json");
 
    string SentenceFile => Path.Combine(_folder.FullName, "sentences", SentenceId.Value.ToString("N")[..2], $"{SentenceId.Value}.json");
 
    ///<summary>Writes a vocab's file, as the store would write it: what the store loads when it is first used or reloads.</summary>
-   void WriteTheVocabsFile(TaggregateId id, string question, string meaning) => Files.WriteAllText(VocabFile(id), SnapshotTexts.AsCompzesSerializerWritesIt(new StoredVocabSnapshot(id, question, meaning)));
+   void WriteTheVocabsFile(EntityId id, string question, string meaning) => Files.WriteAllText(VocabFile(id), SnapshotTexts.AsCompzesSerializerWritesIt(new StoredVocabSnapshot(id, question, meaning)));
 
    void WriteTheSentencesFile(string text) => Files.WriteAllText(SentenceFile, SnapshotTexts.AsCompzesSerializerWritesIt(new StoredSentenceSnapshot(SentenceId, text)));
 
    ///<summary>Writes a vocab's file as another program would, not indented: the same state as <see cref="WriteTheVocabsFile"/> writes,<br/>
    /// written otherwise.</summary>
-   void WriteTheVocabsFileOtherwise(TaggregateId id, string question, string meaning) =>
+   void WriteTheVocabsFileOtherwise(EntityId id, string question, string meaning) =>
       Files.WriteAllText(VocabFile(id), SnapshotTexts.AsAnotherProgramWritesIt(new StoredVocabSnapshot(id, question, meaning)));
 
    static string AsTheStoreWrites(StoredVocabSnapshot snapshot) => SnapshotTexts.AsCompzesSerializerWritesIt(snapshot);
@@ -127,7 +127,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
 
       public class and_another_program_then_writes_another_vocabs_file : when_the_store_is_first_used
       {
-         readonly TaggregateId _writtenAfterTheFirstUse = new(Guid.NewGuid());
+         readonly EntityId _writtenAfterTheFirstUse = new(Guid.NewGuid());
 
          protected override async Task InitializeAsyncInternal()
          {
@@ -141,7 +141,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
 
    public class when_the_files_also_hold_five_vocabs_with_one_question_and_the_store_is_first_used : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
    {
-      readonly TaggregateId[] _ids = [TaggregateId.New(), TaggregateId.New(), TaggregateId.New(), TaggregateId.New(), TaggregateId.New()];
+      readonly EntityId[] _ids = [EntityId.New(), EntityId.New(), EntityId.New(), EntityId.New(), EntityId.New()];
 
       public when_the_files_also_hold_five_vocabs_with_one_question_and_the_store_is_first_used()
       {
@@ -161,8 +161,8 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
 
    public class when_a_unit_of_work_that_added_a_new_vocab_and_deleted_the_stored_one_asks_for_every_vocab : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
    {
-      readonly TaggregateId _newVocabId = new(Guid.NewGuid());
-      IReadOnlyList<TaggregateId> _everyVocabInsideTheUnitOfWork = [];
+      readonly EntityId _newVocabId = new(Guid.NewGuid());
+      IReadOnlyList<EntityId> _everyVocabInsideTheUnitOfWork = [];
 
       public when_a_unit_of_work_that_added_a_new_vocab_and_deleted_the_stored_one_asks_for_every_vocab() =>
          InUnitOfWork(taggregates =>
@@ -206,7 +206,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
 
    public class after_a_unit_of_work_adds_a_new_vocab : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
    {
-      public after_a_unit_of_work_adds_a_new_vocab() => InUnitOfWork(taggregates => taggregates.Add(StoredVocab.Create(new TaggregateId(Guid.NewGuid()), "kuu")));
+      public after_a_unit_of_work_adds_a_new_vocab() => InUnitOfWork(taggregates => taggregates.Add(StoredVocab.Create(new EntityId(Guid.NewGuid()), "kuu")));
 
       [PCT] public void the_vocab_files_hold_both_vocabs() => StoredVocabs.Select(it => it.Question).Order().Must().SequenceEqual(["kuu", "taberu"]);
    }
@@ -221,7 +221,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
 
    public class after_a_unit_of_work_adds_a_new_vocab_and_deletes_it : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
    {
-      readonly TaggregateId _newVocabId = new(Guid.NewGuid());
+      readonly EntityId _newVocabId = new(Guid.NewGuid());
 
       public after_a_unit_of_work_adds_a_new_vocab_and_deletes_it() =>
          InUnitOfWork(taggregates =>
@@ -267,7 +267,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
 
    public class after_another_program_changes_the_vocabs_file_and_writes_another_and_the_store_reloads : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
    {
-      readonly TaggregateId _addedVocabId = new(Guid.NewGuid());
+      readonly EntityId _addedVocabId = new(Guid.NewGuid());
       ITaggregateReference<StoredVocab> _referenceHeldThroughout = null!;
       ChangesFoundInStorage _reloaded = null!;
 

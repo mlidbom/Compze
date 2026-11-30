@@ -23,7 +23,7 @@ class AnimalTaggregate : Taggregate<AnimalTaggregate, IAnimalTevent, AnimalTeven
 
    DateTime TimeOfBirth { get; set; }
 
-   protected void RegisterBirthProtected() => Publish(new AnimalTevent.Born(TaggregateId.New()));
+   protected void RegisterBirthProtected() => Publish(new AnimalTevent.Born(EntityId.New()));
 
    protected AnimalSnapshot TakeAnimalSnapshot() => new(Id, TimeOfBirth);
 
@@ -89,9 +89,9 @@ class AnimalTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IAnimalTevent<T> 
 class AnimalTevent : TaggregateTevent, IAnimalTevent
 {
    protected AnimalTevent(){}
-   AnimalTevent(TaggregateId taggregateId):base(taggregateId){ }
+   AnimalTevent(EntityId taggregateId):base(taggregateId){ }
 
-    internal class Born(TaggregateId taggregateId) : AnimalTevent(taggregateId), IAnimalTevent.Born;
+    internal class Born(EntityId taggregateId) : AnimalTevent(taggregateId), IAnimalTevent.Born;
 }
 
 interface ICatTevent : IAnimalTevent;

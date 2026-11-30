@@ -11,6 +11,7 @@ sealed class AssemblyTypeMappingRegistrar(Assembly declaringAssembly) : IAssembl
    readonly Assembly _declaringAssembly = declaringAssembly;
    internal readonly Dictionary<Type, Guid> LeafTypeMappings = new();
    internal readonly Dictionary<Type, Guid> OpenGenericMappings = new();
+   internal readonly Dictionary<Guid, Type> RetiredTypesReadAs = new();
 
    public IAssemblyTypeMappingRegistrar Map<T>(string id)
    {
@@ -35,6 +36,28 @@ sealed class AssemblyTypeMappingRegistrar(Assembly declaringAssembly) : IAssembl
 
       AddMapping(OpenGenericMappings, openGenericType, Guid.Parse(id));
       return this;
+   }
+
+   public IAssemblyTypeMappingRegistrar ReadRetiredTypeAs<T>(string retiredTypeId)
+   {
+      //review-naming: ReadRetiredTypeAs, chosen by the sealed-ids haigent (2026-11-30), for a public member of an alpha package.
+      var type = typeof(T);
+      AssertTypeIsFromDeclaringAssembly(type);
+
+      var retiredGuid = Guid.Parse(retiredTypeId);
+      if(!RetiredTypesReadAs.TryAdd(retiredGuid, type))
+         throw new InvalidOperationException(
+            $"The retired type GUID '{retiredGuid}' is already read as '{RetiredTypesReadAs[retiredGuid].FullName}' and cannot also be read as '{type.FullName}'.");
+      return this;
+   }
+
+   ///<summary>Asserts that each type a retired GUID is read as is mapped to a GUID of its own, which is what it is written with.</summary>
+   internal void AssertEachTypeRetiredTypesAreReadAsIsMapped()
+   {
+      foreach(var (retiredGuid, type) in RetiredTypesReadAs)
+         if(!LeafTypeMappings.ContainsKey(type))
+            throw new InvalidOperationException(
+               $"The retired type GUID '{retiredGuid}' is read as '{type.FullName}', which isn't mapped. Map it with {nameof(Map)}, to the GUID it is written with.");
    }
 
    void AssertTypeIsFromDeclaringAssembly(Type type)

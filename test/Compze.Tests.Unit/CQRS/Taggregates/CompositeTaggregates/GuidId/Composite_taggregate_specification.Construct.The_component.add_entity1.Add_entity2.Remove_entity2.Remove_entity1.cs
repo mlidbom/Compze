@@ -32,7 +32,6 @@ public static partial class Composite_taggregate_specification
                         {
                            [XF] public void Contains_returns_false() => _component.Entities.Contains(_entity1.Id).Must().BeFalse();
                            [XF] public void Get_throws() => Invoking(() => _component.Entities.Get(_entity1.Id)).Must().Throw<Exception>();
-                           [XF] public void Indexer_throws() => Invoking(() => _component.Entities[_entity1.Id]).Must().Throw<Exception>();
 
                            [XF] public void TryGet_returns_false_and_the_out_parameter_is_null()
                            {
@@ -52,7 +51,6 @@ public static partial class Composite_taggregate_specification
                         {
                            [XF] public void Contains_returns_false() => _qmComponent.Entities.Contains(_entity1.Id).Must().BeFalse();
                            [XF] public void Get_throws() => Invoking(() => _qmComponent.Entities.Get(_entity1.Id)).Must().Throw<Exception>();
-                           [XF] public void Indexer_throws() => Invoking(() => _qmComponent.Entities[_entity1.Id]).Must().Throw<Exception>();
 
                            [XF] public void TryGet_returns_false_and_the_out_parameter_is_null()
                            {

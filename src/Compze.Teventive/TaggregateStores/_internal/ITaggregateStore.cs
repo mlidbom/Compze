@@ -17,10 +17,10 @@ interface ITaggregateStore
    IReadOnlyList<Type> TaggregateClasses { get; }
 
    ///<summary>As <see cref="ITaggregateStoreReader.TryGet{TTaggregate}"/>, for the taggregates of this store.</summary>
-   bool TryGet<TTaggregate>(TaggregateId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate;
+   bool TryGet<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate;
 
    ///<summary>As <see cref="ITaggregateStoreReader.Reference{TTaggregate}"/>, for the taggregates of this store.</summary>
-   ITaggregateReference<TTaggregate> Reference<TTaggregate>(TaggregateId id) where TTaggregate : class, ITaggregate;
+   ITaggregateReference<TTaggregate> Reference<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;
 
    ///<summary>As <see cref="ITaggregateStoreBulkReader.ReferencesToAll{TTaggregate}"/>, for the taggregates of this store.</summary>
    IReadOnlyCollection<ITaggregateReference<TTaggregate>> ReferencesToAll<TTaggregate>() where TTaggregate : class, ITaggregate;

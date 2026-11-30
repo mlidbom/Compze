@@ -7,5 +7,5 @@ public interface IDocumentDbReader : IDisposable
 {
    TValue Get<TValue>(object key) where TValue : class;
    bool TryGet<TValue>(object key, [NotNullWhen(true)]out TValue? document) where TValue : class;
-   IEnumerable<T> GetAll<T>(IEnumerable<EntityId<Guid>> ids ) where T : IEntity<Guid>;
+   IEnumerable<T> GetAll<T>(IEnumerable<EntityId> ids ) where T : IEntity;
 }

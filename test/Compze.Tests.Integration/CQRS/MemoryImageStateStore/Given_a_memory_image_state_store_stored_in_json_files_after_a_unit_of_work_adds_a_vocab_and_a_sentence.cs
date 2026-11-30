@@ -48,9 +48,9 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
       });
    }
 
-   TaggregateId VocabId { get; } = new(Guid.NewGuid());
+   EntityId VocabId { get; } = new(Guid.NewGuid());
 
-   TaggregateId SentenceId { get; } = new(Guid.NewGuid());
+   EntityId SentenceId { get; } = new(Guid.NewGuid());
 
    ITaggregateJsonFiles JsonFiles => _container.RootResolver.Resolve<ITaggregateJsonFiles>();
 
@@ -60,7 +60,7 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
    /// classes through a type they share holds them.</summary>
    IReadOnlyList<ITaggregate> TheVocabAndTheSentenceAsTaggregates => [Reader.Get<StoredVocab>(VocabId), Reader.Get<StoredSentence>(SentenceId)];
 
-   ///<summary>The paths <see cref="ITaggregateJsonFiles.PathOf{TTaggregate}(TaggregateId)"/> gives the vocab's class and id, and the sentence's.</summary>
+   ///<summary>The paths <see cref="ITaggregateJsonFiles.PathOf{TTaggregate}(EntityId)"/> gives the vocab's class and id, and the sentence's.</summary>
    IReadOnlyList<string> PathsOfTheVocabAndTheSentenceByClassAndId => [JsonFiles.PathOf<StoredVocab>(VocabId), JsonFiles.PathOf<StoredSentence>(SentenceId)];
 
    void InUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
@@ -78,10 +78,10 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
 
    object TheSentence => new { Class = typeof(StoredSentence).FullName, SentenceId.Value };
 
-   static string SerializedVocab(TaggregateId id, string question, string meaning) => SnapshotTexts.AsCompzesSerializerWritesIt(new StoredVocabSnapshot(id, question, meaning));
+   static string SerializedVocab(EntityId id, string question, string meaning) => SnapshotTexts.AsCompzesSerializerWritesIt(new StoredVocabSnapshot(id, question, meaning));
 
    ///<summary>The file of the taggregate <paramref name="id"/> in the layout, &lt;first two hex digits of the id&gt;/&lt;id&gt;.json, under <paramref name="classFolder"/>.</summary>
-   static string FileInTheLayout(string classFolder, TaggregateId id) => Path.Combine(classFolder, id.Value.ToString("N")[..2], $"{id.Value}.json");
+   static string FileInTheLayout(string classFolder, EntityId id) => Path.Combine(classFolder, id.Value.ToString("N")[..2], $"{id.Value}.json");
 
    string ClassFolder(string name) => Path.Combine(_folder.FullName, name);
 
@@ -135,7 +135,7 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
 
       private protected override string ReadAllText(string path) => FileSystem.ReadAllText(path);
 
-      TaggregateId AVocabTheStoreDoesNotHold { get; } = new(Guid.NewGuid());
+      EntityId AVocabTheStoreDoesNotHold { get; } = new(Guid.NewGuid());
 
       [PCT] public void ITaggregateJsonFiles_is_registered() => _registrar.IsRegistered<ITaggregateJsonFiles>().Must().BeTrue();
 
@@ -183,7 +183,7 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
       [PCT] public void TaggregateWhoseFileIs_a_relative_path_throws() => Invoking(() => JsonFiles.TaggregateWhoseFileIs(FileInTheLayout("vocab", VocabId))).Must().Throw<Exception>();
 
       [PCT] public void PathOf_a_class_the_store_does_not_keep_throws_naming_the_class() =>
-         Invoking(() => JsonFiles.PathOf<StoredDeck>(TaggregateId.New())).Must().Throw<Exception>().Which.Message.Must().Contain(typeof(StoredDeck).FullName!);
+         Invoking(() => JsonFiles.PathOf<StoredDeck>(EntityId.New())).Must().Throw<Exception>().Which.Message.Must().Contain(typeof(StoredDeck).FullName!);
 
       [PCT] public void PathOf_a_taggregate_passed_as_an_ITaggregate_of_a_class_the_store_does_not_keep_throws_naming_the_class() =>
          Invoking(() => JsonFiles.PathOf(ADeckAsATaggregate)).Must().Throw<Exception>().Which.Message.Must().Contain(typeof(StoredDeck).FullName!);
@@ -192,11 +192,11 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
          Invoking(() => JsonFiles.PathOf(ADerivedVocabAsATaggregate)).Must().Throw<Exception>().Which.Message.Must().Contain(typeof(DerivedStoredVocab).FullName!);
 
       ///<summary>A new <see cref="StoredDeck"/>, a class the store doesn't keep, as an <see cref="ITaggregate"/>.</summary>
-      static ITaggregate ADeckAsATaggregate => StoredDeck.Create(new TaggregateId(Guid.NewGuid()));
+      static ITaggregate ADeckAsATaggregate => StoredDeck.Create(new EntityId(Guid.NewGuid()));
 
       ///<summary>A new <see cref="DerivedStoredVocab"/>, of a class derived from <see cref="StoredVocab"/>, which the store keeps, as an<br/>
       /// <see cref="ITaggregate"/>.</summary>
-      static ITaggregate ADerivedVocabAsATaggregate => DerivedStoredVocab.Create(new TaggregateId(Guid.NewGuid()));
+      static ITaggregate ADerivedVocabAsATaggregate => DerivedStoredVocab.Create(new EntityId(Guid.NewGuid()));
 
       ///<summary>A vocab of a class derived from <see cref="StoredVocab"/>: a store keeps exactly the classes declared for it, so a store<br/>
       /// that keeps <see cref="StoredVocab"/> doesn't keep this one.</summary>
@@ -206,7 +206,7 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
 
          protected override TeventRouting TeventAppliers => DerivedAppliers;
 
-         internal static DerivedStoredVocab Create(TaggregateId id)
+         internal static DerivedStoredVocab Create(EntityId id)
          {
             var vocab = new DerivedStoredVocab();
             vocab.Publish(new StoredVocabCreated(id, "taberu"));

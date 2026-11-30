@@ -40,13 +40,13 @@ static class SnapshotTexts
    internal static StoredVocabSnapshot VocabIn(string text)
    {
       var json = JsonNode.Parse(text)!;
-      return new StoredVocabSnapshot(new TaggregateId(Guid.Parse((string)json["Id"]!["Value"]!)), (string)json["Question"]!, (string)json["Meaning"]!);
+      return new StoredVocabSnapshot(new EntityId(Guid.Parse((string)json["Id"]!["Value"]!)), (string)json["Question"]!, (string)json["Meaning"]!);
    }
 
    ///<summary>The sentence's snapshot that <paramref name="text"/>, written by the store, holds.</summary>
    internal static StoredSentenceSnapshot SentenceIn(string text)
    {
       var json = JsonNode.Parse(text)!;
-      return new StoredSentenceSnapshot(new TaggregateId(Guid.Parse((string)json["Id"]!["Value"]!)), (string)json["Text"]!);
+      return new StoredSentenceSnapshot(new EntityId(Guid.Parse((string)json["Id"]!["Value"]!)), (string)json["Text"]!);
    }
 }

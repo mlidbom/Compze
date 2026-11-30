@@ -38,8 +38,8 @@ public static class Remotable
             // ReSharper disable once UnusedMember.Global
             public TaggregateLink() {}
 #pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.
-            public TaggregateLink(TaggregateId taggregateId) => TaggregateId = taggregateId;
-            public TaggregateId TaggregateId { get; private set; }
+            public TaggregateLink(EntityId taggregateId) => TaggregateId = taggregateId;
+            public EntityId TaggregateId { get; private set; }
          }
 
          /// <summary>Implements <see cref="IRemotableCreateMyOwnResultTuery{TResult}"/> by calling the default constructor on <typeparamref name="TResult"/></summary>

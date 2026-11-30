@@ -36,11 +36,11 @@ with `JsonSerializerOptions`.
 A probe of Newtonsoft with Compze's settings (2026-11-29) showed three defects. All hit tevents and tessages today, and
 would hit every snapshot:
 
-- **An id as a dictionary key can't be read back.** `Dictionary<TaggregateId, …>` writes, and reading it throws
+- **An id as a dictionary key can't be read back.** `Dictionary<EntityId, …>` writes, and reading it throws
   "Could not convert string … to dictionary key type". An id as a value is written as an object, `{"Value": "…"}`.
-  **Fix:** a dictionary keyed by a `ValueWrapper<TValue>`, every id among them, writes each key as the value it wraps and
-  reads it back through the key type's constructor that takes that value. An id as a value keeps its object form: that
-  is how a `List<EntityId>` keeps the type of each id in it (`When_serializing_polymorphic_wrapper_objects`).
+  **Fix:** a dictionary keyed by one of Compze's ids, `EntityId`, `TessageId` or `EndpointId`, writes each key as the
+  `Guid` it holds and reads it back as an id of the key type (`ReadIdKeysBack`). An id as a value keeps its object form,
+  which stored data holds. (Built for `ValueWrapper<TValue>` at first; the sealed ids, merged 2026-11-30, replaced it.)
 - **A collection behind an interface gets `$type`.** A `List<Part>` in an `IReadOnlyList<Part>` property is written as
   `{"$type": "System.Collections.Generic.List`1[[Part…]]…", "$values": […]}`. Through the renaming, that `$type` also
   demands a type mapping for `Part`, which isn't polymorphic at all. **Fix:** the contract resolver creates the BCL
@@ -118,7 +118,8 @@ it was built. The rule says so: a cache rebuilt from what Compze's serializer st
 ### 5. `EntityIdJsonConverter` stays
 
 No Compze component will serialize a consumer's ids with System.Text.Json any more. It stays for consumers' own
-System.Text.Json, such as a web API answering with a `TaggregateId`, and for the endpoint advertisement's `EndpointId`.
+System.Text.Json, such as a web API answering with an `EntityId`, and for the endpoint advertisement's `EndpointId`. The
+sealed ids, merged 2026-11-30, made it private: each id type carries its converter as its attribute.
 
 ### 6. The rule, written down
 

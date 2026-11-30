@@ -6,14 +6,14 @@ namespace Compze.Teventive.MemoryImageStateStore._internal.SqlLayer;
 /// Compze's serializer of snapshots writes it.</summary>
 sealed class TaggregateRowToSave
 {
-   internal TaggregateRowToSave(TaggregateId id, string className, string snapshot)
+   internal TaggregateRowToSave(EntityId id, string className, string snapshot)
    {
       Id = id;
       ClassName = className;
       Snapshot = snapshot;
    }
 
-   internal TaggregateId Id { get; }
+   internal EntityId Id { get; }
    internal string ClassName { get; }
    internal string Snapshot { get; }
 }

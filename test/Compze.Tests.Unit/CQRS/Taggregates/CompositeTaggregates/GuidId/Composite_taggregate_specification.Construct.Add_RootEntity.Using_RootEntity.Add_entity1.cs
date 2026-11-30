@@ -1,3 +1,4 @@
+using Compze.Abstractions;
 using Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.GuidId.Domain;
 using Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.GuidId.QueryModels;
 using Compze.Must;
@@ -16,13 +17,13 @@ public static partial class Composite_taggregate_specification
          {
             public partial class After_calling_AddEntity_with_name_entity1_and_a_newGuid : After_calling_AddEntity_with_name_RootEntity_and_a_new_Guid
             {
-               readonly Guid _entity1Id;
+               readonly EntityId _entity1Id;
                readonly RemovableEntity.RemovableNestedEntity _entity1;
                readonly Entity.RemovableNestedEntity _qmEntity1;
 
                public After_calling_AddEntity_with_name_entity1_and_a_newGuid()
                {
-                  _entity1Id = Guid.NewGuid();
+                  _entity1Id = EntityId.New();
                   _entity1 = _rootEntity.AddEntity("entity1", _entity1Id);
                   _qmEntity1 = _qmRootEntity.Entities.InCreationOrder[0];
                }
@@ -43,7 +44,6 @@ public static partial class Composite_taggregate_specification
                   {
                      [XF] public void Contains_returns_true() => _rootEntity.Entities.Contains(_entity1.Id).Must().Be(true);
                      [XF] public void Get_returns_the_entity() => _rootEntity.Entities.Get(_entity1.Id).Must().Be(_entity1);
-                     [XF] public void Indexer_returns_the_entity() => _rootEntity.Entities[_entity1.Id].Must().Be(_entity1);
 
                      [XF] public void TryGet_returns_true_and_the_out_parameter_is_the_entity()
                      {
@@ -63,7 +63,6 @@ public static partial class Composite_taggregate_specification
                   {
                      [XF] public void Contains_returns_true() => _qmRootEntity.Entities.Contains(_entity1.Id).Must().Be(true);
                      [XF] public void Get_returns_the_entity_tuery_model() => _qmRootEntity.Entities.Get(_entity1.Id).Must().Be(_qmEntity1);
-                     [XF] public void Indexer_returns_the_entity() => _qmRootEntity.Entities[_entity1.Id].Must().Be(_qmEntity1);
 
                      [XF] public void TryGet_returns_true_and_the_out_parameter_is_the_entity()
                      {
