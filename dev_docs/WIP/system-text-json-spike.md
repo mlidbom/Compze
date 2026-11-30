@@ -109,14 +109,14 @@ the binder doesn't touch, measured within 1.5% of its own before. The profiles h
 renaming pass: this time they understated it.
 
 `SnapshotSerializationThroughTheStoreBenchmarks`: through the memory image state store's public API, on Compze's file system in
-memory. Each cold load composes a fresh store. At `5e034076b`, before the binder.
+memory. Each cold load composes a fresh store. At `93810d336`, with every optimization; in brackets, at `5e034076b`, before them.
 
 | | Newtonsoft | System.Text.Json |
 |---|---|---|
-| Write every note anew, no conditions | 101.5 ms, 58 MB | 101.6 ms, 41 MB |
-| Write every note anew, 3 conditions | 173.0 ms, 121 MB | 117.7 ms, 65 MB |
-| Cold load, no conditions | 104.5 ms, 93 MB | 88.7 ms, 71 MB |
-| Cold load, 3 conditions | 139.6 ms, 138 MB | 112.6 ms, 81 MB |
+| Write every note anew, no conditions | 97.5 ms, 57 MB (101.5 ms) | 98.2 ms, 41 MB (101.6 ms) |
+| Write every note anew, 3 conditions | 122.9 ms, 81 MB (173.0 ms, 121 MB) | 106.8 ms, 48 MB (117.7 ms, 65 MB) |
+| Cold load, no conditions | 101.5 ms, 93 MB (104.5 ms) | 86.4 ms, 71 MB (88.7 ms) |
+| Cold load, 3 conditions | 120.8 ms, 107 MB (139.6 ms, 138 MB) | 104.8 ms, 80 MB (112.6 ms, 81 MB) |
 
 - **The store's own work is most of it,** whichever serializer: 76–95 ms of a write of 5,000 notes, and 52–67 ms of a cold load,
   beyond what reading in a fresh container costs. About 10–19 µs a note.
