@@ -1,28 +1,28 @@
 using System.Diagnostics.CodeAnalysis;
+using Compze.Abstractions;
 
 namespace Compze.Teventive.Taggregates.BaseClasses;
 
-public interface IReadOnlyEntityCollection<TEntity, in TEntityId> : IEnumerable<TEntity> where TEntity : class
+public interface IReadOnlyEntityCollection<TEntity> : IEnumerable<TEntity> where TEntity : class
 {
    IReadOnlyList<TEntity> InCreationOrder { get; }
    // ReSharper disable once UnusedMember.Global todo:write test
-   bool TryGet(TEntityId id, [NotNullWhen(true)]out TEntity? component);
-   bool Contains(TEntityId id);
-   TEntity Get(TEntityId id);
-   TEntity this[TEntityId id] { get; }
+   bool TryGet(EntityId id, [NotNullWhen(true)]out TEntity? component);
+   bool Contains(EntityId id);
+   TEntity Get(EntityId id);
 }
 
-public interface IEntityCollectionManager<TEntity, in TEntityId,in TEntityTevent, in TEntityTeventImplementation, in TEntityCreatedTevent>
+public interface IEntityCollectionManager<TEntity, in TEntityTevent, in TEntityTeventImplementation, in TEntityCreatedTevent>
    where TEntity : class
    where TEntityTevent : class
    where TEntityCreatedTevent : TEntityTevent
 {
-   IReadOnlyEntityCollection<TEntity, TEntityId> Entities { get; }
+   IReadOnlyEntityCollection<TEntity> Entities { get; }
    TEntity AddByPublishing<TCreationTevent>(TCreationTevent creationTevent) where TCreationTevent : TEntityTeventImplementation, TEntityCreatedTevent;
 
    ///<summary>Adds a new entity with the id <paramref name="id"/>, publishing nothing, for the restore of its taggregate from a snapshot to give<br/>
    /// the rest of its state, as that restore does a component's. Only while the taggregate is being restored: from its <c>RestoreIdentity</c><br/>
    /// until its restoring code returns to the taggregate store restoring it, or else until its first publish. At any other time an entity is<br/>
    /// added by publishing its created tevent, with <see cref="AddByPublishing{TCreationTevent}"/>.</summary>
-   TEntity AddWhileRestoring(TEntityId id);
+   TEntity AddWhileRestoring(EntityId id);
 }

@@ -1,3 +1,4 @@
+using Compze.Abstractions;
 using Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.GuidId.Domain;
 using Compze.Must;
 
@@ -15,13 +16,13 @@ public static partial class Composite_taggregate_specification
          {
             public partial class After_calling_AddNonRemovableEntity_with_name_entity2_and_a_newGuid : After_calling_AddNonRemovableEntity_with_name_entity1_and_a_newGuid
             {
-               readonly Guid _nonRemovableEntity2Id;
+               readonly EntityId _nonRemovableEntity2Id;
                readonly Component.NonRemovableEntity _nonRemovableEntity2;
                readonly QueryModels.Component.NonRemovableEntity _qmNonRemovableEntity2;
 
                public After_calling_AddNonRemovableEntity_with_name_entity2_and_a_newGuid()
                {
-                  _nonRemovableEntity2Id = Guid.NewGuid();
+                  _nonRemovableEntity2Id = EntityId.New();
                   _nonRemovableEntity2 = _component.AddNonRemovableEntity("entity2", _nonRemovableEntity2Id);
                   _qmNonRemovableEntity2 = _qmComponent.NonRemovableEntities.InCreationOrder[1];
                }
@@ -42,7 +43,6 @@ public static partial class Composite_taggregate_specification
                   {
                      [XF] public void Contains_returns_true() => _component.NonRemovableEntities.Contains(_nonRemovableEntity2.Id).Must().Be(true);
                      [XF] public void Get_returns_the_entity() => _component.NonRemovableEntities.Get(_nonRemovableEntity2.Id).Must().Be(_nonRemovableEntity2);
-                     [XF] public void Indexer_returns_the_entity() => _component.NonRemovableEntities[_nonRemovableEntity2.Id].Must().Be(_nonRemovableEntity2);
 
                      [XF] public void TryGet_returns_true_and_the_out_parameter_is_the_entity()
                      {
@@ -62,7 +62,6 @@ public static partial class Composite_taggregate_specification
                   {
                      [XF] public void Contains_returns_true() => _qmComponent.NonRemovableEntities.Contains(_nonRemovableEntity2.Id).Must().Be(true);
                      [XF] public void Get_returns_the_entity_tuery_model() => _qmComponent.NonRemovableEntities.Get(_nonRemovableEntity2.Id).Must().Be(_qmNonRemovableEntity2);
-                     [XF] public void Indexer_returns_the_entity() => _qmComponent.NonRemovableEntities[_nonRemovableEntity2.Id].Must().Be(_qmNonRemovableEntity2);
 
                      [XF] public void TryGet_returns_true_and_the_out_parameter_is_the_entity()
                      {

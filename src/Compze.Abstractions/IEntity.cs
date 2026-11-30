@@ -31,10 +31,10 @@ namespace Compze.Abstractions;
 /// Guids enable guaranteed traceability of entities. Search for a Guid in a log, database, or code, and you
 /// are guaranteed to find all references to that entity and ONLY to that entity, a major advantage when debugging.
 /// </summary>
-public interface IEntity : IEntity<Guid>
+public interface IEntity
 {
-   EntityId<Guid> IEntity<Guid>.Id => Id;
-   new EntityId Id { get; }
+   /// <summary>The unique identifier for this instance.</summary>
+   EntityId Id { get; }
 }
 
 public interface ITentity : IEntity;

@@ -14,7 +14,7 @@ interface ITaggregateIndexMaintenance
 {
    ///<summary>Files exactly <paramref name="committedTaggregates"/>, and nothing filed before: when the store loads everything.</summary>
    void FileExactly(IEnumerable<ITaggregate> committedTaggregates);
-   IPreparedIndexChange Prepare(IReadOnlyList<(TaggregateId Id, ITaggregate? NewState)> changedTaggregates);
+   IPreparedIndexChange Prepare(IReadOnlyList<(EntityId Id, ITaggregate? NewState)> changedTaggregates);
 }
 
 ///<summary>How an index files the taggregates a unit of work changed, computed when it prepared, and applied when it commits.</summary>
@@ -71,7 +71,7 @@ sealed class TaggregateIndex<TTaggregate, TKey> : ITaggregateIndex<TTaggregate, 
    ///<summary>The keys each changed taggregate leaves and gains. The index keeps no record of a taggregate's keys: those it leaves are<br/>
    /// the keys of its committed instance, which stays the old one until the commit, and which no other unit of work can commit<br/>
    /// meanwhile, since this one holds the taggregate's lock.</summary>
-   public IPreparedIndexChange Prepare(IReadOnlyList<(TaggregateId Id, ITaggregate? NewState)> changedTaggregates)
+   public IPreparedIndexChange Prepare(IReadOnlyList<(EntityId Id, ITaggregate? NewState)> changedTaggregates)
    {
       var refilings = changedTaggregates.Select(it => new Refiling(it.Id,
                                                                    oldKeys: KeysOf(_store.Committed.InstanceOf(it.Id) as TTaggregate),
@@ -113,14 +113,14 @@ sealed class TaggregateIndex<TTaggregate, TKey> : ITaggregateIndex<TTaggregate, 
    ///<summary>How a unit of work's commit refiles one taggregate: from the keys of its committed instance to those of its new state.</summary>
    sealed class Refiling
    {
-      internal Refiling(TaggregateId id, TKey[] oldKeys, TKey[] newKeys)
+      internal Refiling(EntityId id, TKey[] oldKeys, TKey[] newKeys)
       {
          Id = id;
          OldKeys = oldKeys;
          NewKeys = newKeys;
       }
 
-      internal TaggregateId Id { get; }
+      internal EntityId Id { get; }
       internal TKey[] OldKeys { get; }
       internal TKey[] NewKeys { get; }
 

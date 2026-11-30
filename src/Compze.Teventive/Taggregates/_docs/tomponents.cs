@@ -44,9 +44,9 @@ interface IUserTevent<out T> : ITaggregateTevent<T> where T : IUserTevent;
 abstract class UserTevent : TaggregateTevent, IUserTevent
 {
    protected UserTevent() {}
-   UserTevent(TaggregateId userId) : base(userId) {}
+   UserTevent(EntityId userId) : base(userId) {}
 
-   internal class Registered(TaggregateId userId, string email) : UserTevent(userId), IUserTevent.IRegistered
+   internal class Registered(EntityId userId, string email) : UserTevent(userId), IUserTevent.IRegistered
    {
       public string Email { get; } = email;
    }
@@ -96,7 +96,7 @@ class User : Taggregate<User, IUserTevent, UserTevent, IUserTevent<IUserTevent>,
    public static User Register(string email)
    {
       var user = new User();
-      user.Publish(new UserTevent.Registered(TaggregateId.New(), email));
+      user.Publish(new UserTevent.Registered(EntityId.New(), email));
       return user;
    }
 }

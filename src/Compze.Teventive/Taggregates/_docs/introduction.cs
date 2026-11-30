@@ -26,7 +26,7 @@ namespace Website.Teventive.Taggregates
          public interface ITaggregateTevent : ITevent
          {
             int TaggregateVersion { get; }
-            TaggregateId TaggregateId { get; }
+            EntityId TaggregateId { get; }
             DateTime UtcTimeStamp { get; }
          }
          #endregion

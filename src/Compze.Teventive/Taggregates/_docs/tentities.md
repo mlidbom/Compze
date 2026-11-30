@@ -14,7 +14,7 @@ be removed.
 
 ## Its tevents
 A tentity's tevents are rooted in an interface nested in the taggregate's root tevent interface, as a tomponent's are,
-which declares the tentity's id: `IUserTevent.IAddress` declares `AddressId`.
+which declares the tentity's id, an `EntityId`: `IUserTevent.IAddress` declares `AddressId`.
 
 [!code-csharp[](tentities.cs#tevents)]
 
@@ -27,14 +27,14 @@ class that tells Compze how to read and set the address id of an address tevent:
 [!code-csharp[](tentities.cs#tevent-classes)]
 
 Only `Added` is given the address's id. Every other address tevent gets it from the address that publishes it, through
-the id getter-setter.
+the id getter-setter: until then its `AddressId` is null, which is why the class initializes it with `null!`.
 
 ## The tentity
 
 [!code-csharp[](tentities.cs#address)]
 
 * **It derives from `User.RemovableEntity<...>`,** a base class every taggregate class has. Its type arguments are the
-  tentity's own class, the type of its id, its root tevent interface and the class implementing it, the tevents that
+  tentity's own class, its root tevent interface and the class implementing it, the tevents that
   create and remove it, and its id getter-setter. A tentity that is never removed derives from `User.Entity<...>`
   instead, which takes no removed tevent.
 * **Its constructor takes the user it belongs to.** Compze constructs it, when its created tevent is applied.

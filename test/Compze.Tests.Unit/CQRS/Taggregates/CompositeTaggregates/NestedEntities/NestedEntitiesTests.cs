@@ -1,5 +1,5 @@
 using Compze.Tests.Infrastructure;
-using Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.IntegerId.Domain;
+using Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.NestedEntities.Domain;
 using Compze.Must;
 
 using Compze.xUnitBDD;
@@ -10,7 +10,7 @@ using Compze.xUnitBDD;
 
 #pragma warning disable CA1724 // Type names should not match namespaces
 
-namespace Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.IntegerId;
+namespace Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.NestedEntities;
 
 public class NestedEntitiesTests : UniversalTestBase
 {
@@ -27,13 +27,12 @@ public class NestedEntitiesTests : UniversalTestBase
       root.Entities.InCreationOrder.Count.Must().Be(1);
       root.Entities.Contains(entity1.Id).Must().Be(true);
       root.Entities.Get(entity1.Id).Must().Be(entity1);
-      root.Entities[entity1.Id].Must().Be(entity1);
 
       var entity2 = root.AddEntity("entity2");
       entity2.Name.Must().Be("entity2");
       root.Entities.InCreationOrder.Count.Must().Be(2);
       root.Entities.Contains(entity2.Id).Must().Be(true);
-      root.Entities[entity2.Id].Must().Be(entity2);
+      root.Entities.Get(entity2.Id).Must().Be(entity2);
 
       entity1.Rename("newName");
       entity1.Name.Must().Be("newName");
@@ -49,13 +48,11 @@ public class NestedEntitiesTests : UniversalTestBase
       root.Entities.Contains(entity2.Id).Must().Be(false);
       root.Entities.InCreationOrder.Count.Must().Be(1);
       root.Invoking(it => it.Entities.Get(entity2.Id)).Must().Throw<Exception>();
-      root.Invoking(it => { _ = it.Entities[entity2.Id]; }).Must().Throw<Exception>();
 
       entity1.Remove();
       root.Entities.Contains(entity1.Id).Must().Be(false);
       root.Entities.InCreationOrder.Count.Must().Be(0);
       root.Invoking(it => it.Entities.Get(entity1.Id)).Must().Throw<Exception>();
-      root.Invoking(it => { _ = it.Entities[entity1.Id]; }).Must().Throw<Exception>();
    }
 
    [XF]
@@ -79,13 +76,12 @@ public class NestedEntitiesTests : UniversalTestBase
       root.Entities.InCreationOrder.Count.Must().Be(1);
       root.Entities.Contains(entity1.Id).Must().Be(true);
       root.Entities.Get(entity1.Id).Must().Be(entity1);
-      root.Entities[entity1.Id].Must().Be(entity1);
 
       var entity2 = root.AddEntity("entity2");
       entity2.Name.Must().Be("entity2");
       root.Entities.InCreationOrder.Count.Must().Be(2);
       root.Entities.Contains(entity2.Id).Must().Be(true);
-      root.Entities[entity2.Id].Must().Be(entity2);
+      root.Entities.Get(entity2.Id).Must().Be(entity2);
 
       entity1.Rename("newName");
       entity1.Name.Must().Be("newName");
@@ -101,13 +97,11 @@ public class NestedEntitiesTests : UniversalTestBase
       root.Entities.Contains(entity2.Id).Must().Be(false);
       root.Entities.InCreationOrder.Count.Must().Be(1);
       root.Invoking(it => it.Entities.Get(entity2.Id)).Must().Throw<Exception>();
-      root.Invoking(it => { _ = it.Entities[entity2.Id]; }).Must().Throw<Exception>();
 
       entity1.Remove();
       root.Entities.Contains(entity1.Id).Must().Be(false);
       root.Entities.InCreationOrder.Count.Must().Be(0);
       root.Invoking(it => it.Entities.Get(entity1.Id)).Must().Throw<Exception>();
-      root.Invoking(it => { _ = it.Entities[entity1.Id]; }).Must().Throw<Exception>();
    }
 
 
@@ -121,13 +115,12 @@ public class NestedEntitiesTests : UniversalTestBase
       root.Entities.InCreationOrder.Count.Must().Be(1);
       root.Entities.Contains(entity1.Id).Must().Be(true);
       root.Entities.Get(entity1.Id).Must().Be(entity1);
-      root.Entities[entity1.Id].Must().Be(entity1);
 
       var entity2 = root.AddEntity("entity2");
       entity2.Name.Must().Be("entity2");
       root.Entities.InCreationOrder.Count.Must().Be(2);
       root.Entities.Contains(entity2.Id).Must().Be(true);
-      root.Entities[entity2.Id].Must().Be(entity2);
+      root.Entities.Get(entity2.Id).Must().Be(entity2);
 
       entity1.Rename("newName");
       entity1.Name.Must().Be("newName");
@@ -143,13 +136,11 @@ public class NestedEntitiesTests : UniversalTestBase
       root.Entities.Contains(entity2.Id).Must().Be(false);
       root.Entities.InCreationOrder.Count.Must().Be(1);
       root.Invoking(it => it.Entities.Get(entity2.Id)).Must().Throw<Exception>();
-      root.Invoking(it => { _ = it.Entities[entity2.Id]; }).Must().Throw<Exception>();
 
       entity1.Remove();
       root.Entities.Contains(entity1.Id).Must().Be(false);
       root.Entities.InCreationOrder.Count.Must().Be(0);
       root.Invoking(it => it.Entities.Get(entity1.Id)).Must().Throw<Exception>();
-      root.Invoking(it => { _ = it.Entities[entity1.Id]; }).Must().Throw<Exception>();
    }
 
 }

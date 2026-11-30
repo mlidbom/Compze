@@ -21,8 +21,8 @@ public partial class TeventStoreApi
          public TaggregateLink() {}
 #pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.
 
-         internal TaggregateLink(TaggregateId id) => Id = id;
-         public TaggregateId Id { get; private set; }
+         internal TaggregateLink(EntityId id) => Id = id;
+         public EntityId Id { get; private set; }
 
          internal static void RegisterHandler(TypermediaHandlerRegistrar registrar) => registrar.ForTuery((TaggregateLink<TTaggregate> tuery, ITaggregateStoreUpdater updater) => updater.GetForUpdate<TTaggregate>(tuery.Id));
       }
@@ -33,8 +33,8 @@ public partial class TeventStoreApi
          // ReSharper disable once UnusedMember.Global
          public GetTaggregateHistory() => Id = null!;
 
-         internal GetTaggregateHistory(TaggregateId id) => Id = id;
-         public TaggregateId Id { get; private set; }
+         internal GetTaggregateHistory(EntityId id) => Id = id;
+         public EntityId Id { get; private set; }
 
          internal static void RegisterHandler(TypermediaHandlerRegistrar registrar) => registrar.ForTuery((GetTaggregateHistory<TTevent> tuery, ITeventStoreReader reader) => reader.GetHistory(tuery.Id).Cast<ITaggregateTevent<TTevent>>());
       }
@@ -48,8 +48,8 @@ public partial class TeventStoreApi
          public GetTaggregate() {}
 #pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.
 
-         internal GetTaggregate(TaggregateId id) => Id = id;
-         public TaggregateId Id { get; private set; }
+         internal GetTaggregate(EntityId id) => Id = id;
+         public EntityId Id { get; private set; }
 
          internal static void RegisterHandler(TypermediaHandlerRegistrar registrar) => registrar.ForTuery((GetTaggregate<TTaggregate> tuery, ITaggregateStoreReader reader) => reader.Get<TTaggregate>(tuery.Id));
       }
@@ -62,13 +62,13 @@ public partial class TeventStoreApi
          public GetReadonlyCopyOfTaggregateVersion() {}
 #pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.
 
-         internal GetReadonlyCopyOfTaggregateVersion(TaggregateId id, int version)
+         internal GetReadonlyCopyOfTaggregateVersion(EntityId id, int version)
          {
             Id = id;
             Version = version;
          }
 
-         public TaggregateId Id { get; private set; }
+         public EntityId Id { get; private set; }
          public int Version { get; private set; }
 
          internal static void RegisterHandler(TypermediaHandlerRegistrar registrar) => registrar.ForTuery((GetReadonlyCopyOfTaggregateVersion<TTaggregate> tuery, ITeventStoreReader reader) => reader.GetReadonlyCopyOfVersion<TTaggregate>(tuery.Id, tuery.Version));

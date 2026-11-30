@@ -22,11 +22,11 @@ public static partial class Composite_taggregate_specification
    {
       readonly CompositeTaggregate _taggregate;
       readonly RootQueryModel _queryModel;
-      readonly TaggregateId _taggregateId;
+      readonly EntityId _taggregateId;
 
       public After_constructing_root_taggregate_with_name_root_and_slaving_a_tuery_model_to_the_taggregates_tevents()
       {
-         _taggregateId = TaggregateId.New();
+         _taggregateId = EntityId.New();
          _taggregate = new CompositeTaggregate("root", _taggregateId);
          _queryModel = new RootQueryModel();
          ITaggregate<ICompositeTaggregateTevent> taggregate = _taggregate;

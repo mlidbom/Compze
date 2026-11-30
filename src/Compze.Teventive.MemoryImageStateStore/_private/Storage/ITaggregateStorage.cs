@@ -24,7 +24,7 @@ interface ITaggregateStorage : IDisposable
 
    ///<summary>Prepares writing <paramref name="toSave"/>, the new and changed taggregates of a unit of work, and removing<br/>
    /// the taggregates whose ids are <paramref name="toDelete"/>, so that committing the write can't fail.</summary>
-   IPreparedWrite Prepare(IReadOnlyList<TaggregateSnapshot> toSave, IReadOnlyList<TaggregateId> toDelete);
+   IPreparedWrite Prepare(IReadOnlyList<TaggregateSnapshot> toSave, IReadOnlyList<EntityId> toDelete);
 
    ///<summary>Writes <paramref name="everything"/>, a snapshot of every taggregate the store holds, anew, as one commit, outside any unit<br/>
    /// of work: <see cref="IMemoryImageStateStore.WriteAllToStorage"/>.</summary>

@@ -37,7 +37,7 @@ class TeventDataRow
                            };
    }
 
-   public TeventDataRow(TypeId teventType, string teventJson, TessageId teventId, int taggregateVersion, TaggregateId taggregateId, DateTime utcTimeStamp, TaggregateTeventStorageInformation storageInformation)
+   public TeventDataRow(TypeId teventType, string teventJson, TessageId teventId, int taggregateVersion, EntityId taggregateId, DateTime utcTimeStamp, TaggregateTeventStorageInformation storageInformation)
    {
       TeventType = teventType;
       TeventJson = teventJson;
@@ -54,7 +54,7 @@ class TeventDataRow
    public TessageId TeventId { get; private set; }
    public int TaggregateVersion { get; private set; }
 
-   public TaggregateId TaggregateId { get; private set; }
+   public EntityId TaggregateId { get; private set; }
    public DateTime UtcTimeStamp { get; private set; }
 
    public TaggregateTeventStorageInformation StorageInformation { get; private set; }

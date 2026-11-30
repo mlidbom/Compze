@@ -3,7 +3,7 @@ using Compze.Teventive;
 using Compze.Teventive.Taggregates.BaseClasses;
 using JetBrains.Annotations;
 
-namespace Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.IntegerId.Domain;
+namespace Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.NestedEntities.Domain;
 
 class Root : Taggregate<Root, IRootTevent, RootTevent, IRootTevent<IRootTevent>, RootTevent<RootTevent>>
 {
@@ -14,7 +14,6 @@ class Root : Taggregate<Root, IRootTevent, RootTevent, IRootTevent<IRootTevent>,
 
    protected override TeventRouting TeventAppliers => Appliers;
 
-   static int _instances;
    public string Name { get; private set; } = string.Empty;
    readonly RemovableEntity.ICollectionManager _entities;
    public Component Component { get; private set; }
@@ -24,11 +23,11 @@ class Root : Taggregate<Root, IRootTevent, RootTevent, IRootTevent<IRootTevent>,
       Component = new Component(this);
       _entities = RemovableEntity.CreateSelfManagingCollection(this);
 
-      Publish(new RootTevent.Created(TaggregateId.New(), name));
+      Publish(new RootTevent.Created(EntityId.New(), name));
    }
 
-   public IReadOnlyEntityCollection<RemovableEntity, int> Entities => _entities.Entities;
-   public RemovableEntity AddEntity(string name) => _entities.AddByPublishing(new RootTevent.Entity.Created(++_instances, name));
+   public IReadOnlyEntityCollection<RemovableEntity> Entities => _entities.Entities;
+   public RemovableEntity AddEntity(string name) => _entities.AddByPublishing(new RootTevent.Entity.Created(EntityId.New(), name));
 }
 
 class Component : Root.Component<Component, IRootTevent.Component, RootTevent.Component>
@@ -39,21 +38,19 @@ class Component : Root.Component<Component, IRootTevent.Component, RootTevent.Co
 
    protected override TeventRouting TeventAppliers => Appliers;
 
-   static int _instances;
    public string? Name { get; private set; } = string.Empty;
 
    public Component(Root parent): base(parent) => _entities = Entity.CreateSelfManagingCollection(this);
 
-   public IReadOnlyEntityCollection<Entity, int> Entities => _entities.Entities;
+   public IReadOnlyEntityCollection<Entity> Entities => _entities.Entities;
    readonly Entity.ICollectionManager _entities;
 
    public void Rename(string name) => Publish(new RootTevent.Component.Renamed(name));
-   public Entity AddEntity(string name) => _entities.AddByPublishing(new RootTevent.Component.Entity.Created(++_instances, name));
+   public Entity AddEntity(string name) => _entities.AddByPublishing(new RootTevent.Component.Entity.Created(EntityId.New(), name));
 
 #pragma warning disable CA1812 // Used via reflection in taggregate infrastructure
    [UsedImplicitly]public class Entity : RemovableEntity<Entity,
 #pragma warning restore CA1812
-      int,
       IRootTevent.Component.Entity,
       RootTevent.Component.Entity,
       IRootTevent.Component.Entity.Created,
@@ -76,7 +73,6 @@ class Component : Root.Component<Component, IRootTevent.Component, RootTevent.Co
 #pragma warning disable CA1812 // Used via reflection in taggregate infrastructure
 [UsedImplicitly]class RemovableEntity : Root.RemovableEntity<RemovableEntity,
 #pragma warning restore CA1812
-   int,
    IRootTevent.Entity,
    RootTevent.Entity,
    IRootTevent.Entity.Created,
@@ -89,11 +85,10 @@ class Component : Root.Component<Component, IRootTevent.Component, RootTevent.Co
 
    protected override TeventRouting TeventAppliers => Appliers;
 
-   static int _instances;
    public string Name { get; private set; } = string.Empty;
    public RemovableEntity(Root root) : base(root) => _entities = RemovableNestedEntity.CreateSelfManagingCollection(this);
 
-   public IReadOnlyEntityCollection<RemovableNestedEntity, int> Entities => _entities.Entities;
+   public IReadOnlyEntityCollection<RemovableNestedEntity> Entities => _entities.Entities;
    readonly RemovableNestedEntity.ICollectionManager _entities;
 
    public void Rename(string name) => Publish(new RootTevent.Entity.Renamed(name));
@@ -103,7 +98,6 @@ class Component : Root.Component<Component, IRootTevent.Component, RootTevent.Co
    // ReSharper disable once ClassNeverInstantiated.Global
    public class RemovableNestedEntity : RemovableEntity<RemovableNestedEntity,
 #pragma warning restore CA1812
-      int,
       IRootTevent.Entity.NestedEntity,
       RootTevent.Entity.NestedEntity,
       IRootTevent.Entity.NestedEntity.Created,
@@ -124,5 +118,5 @@ class Component : Root.Component<Component, IRootTevent.Component, RootTevent.Co
    }
 
    public RemovableNestedEntity AddEntity(string name)
-      => _entities.AddByPublishing(new RootTevent.Entity.NestedEntity.Created(nestedEntityId: ++_instances, name: name));
+      => _entities.AddByPublishing(new RootTevent.Entity.NestedEntity.Created(nestedEntityId: EntityId.New(), name: name));
 }

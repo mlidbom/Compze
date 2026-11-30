@@ -14,17 +14,17 @@ namespace Compze.TypeIdentifiers.Specifications;
 /// </summary>
 public class TryGetId_specification
 {
-   static ITypeMap BuildMapper() => new TypeMapBuilder().MapTypesFromAssembly(typeof(TentityId).Assembly).Build();
+   static ITypeMap BuildMapper() => new TypeMapBuilder().MapTypesFromAssembly(typeof(EntityId).Assembly).Build();
 
    public class For_a_mapped_type : TryGetId_specification
    {
       [XF] public void returns_true() =>
-         BuildMapper().TryGetId(typeof(TentityId), out _).Must().Be(true);
+         BuildMapper().TryGetId(typeof(EntityId), out _).Must().Be(true);
 
       [XF] public void out_parameter_is_the_canonical_id()
       {
-         BuildMapper().TryGetId(typeof(TentityId), out var id);
-         id!.CanonicalString.Must().Be("a1d63763-f934-493b-ae92-aeb2f15368b7, 0");
+         BuildMapper().TryGetId(typeof(EntityId), out var id);
+         id!.CanonicalString.Must().Be("ba8578e1-f907-4470-ba0e-9c7606996581, 0");
       }
    }
 

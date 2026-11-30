@@ -37,7 +37,7 @@ public class Given_a_memory_image_state_store_keeping_vocabs_built_with_two_serv
       InUnitOfWork(taggregates => taggregates.Add(StoredVocab.Create(VocabId, "taberu")));
    }
 
-   TaggregateId VocabId { get; } = new(Guid.NewGuid());
+   EntityId VocabId { get; } = new(Guid.NewGuid());
 
    ITaggregateStoreReader Reader => _container.RootResolver.Resolve<ITaggregateStoreReader>();
 

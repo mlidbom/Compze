@@ -1,3 +1,4 @@
+using Compze.Abstractions;
 using Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.GuidId.Domain;
 using Compze.Must;
 
@@ -13,13 +14,13 @@ public static partial class Composite_taggregate_specification
       {
          public partial class After_calling_AddEntity_with_name_entity1_and_a_newGuid : The_component
          {
-            readonly Guid _entity1Id;
+            readonly EntityId _entity1Id;
             readonly Component.Entity _entity1;
             readonly QueryModels.Component.Entity _qmEntity1;
 
             public After_calling_AddEntity_with_name_entity1_and_a_newGuid()
             {
-               _entity1Id = Guid.NewGuid();
+               _entity1Id = EntityId.New();
                _entity1 = _component.AddEntity("entity1", _entity1Id);
                _qmEntity1 = _qmComponent.Entities.InCreationOrder[0];
             }
@@ -40,7 +41,6 @@ public static partial class Composite_taggregate_specification
                {
                   [XF] public void Contains_returns_true() => _component.Entities.Contains(_entity1.Id).Must().Be(true);
                   [XF] public void Get_returns_the_entity() => _component.Entities.Get(_entity1.Id).Must().Be(_entity1);
-                  [XF] public void Indexer_returns_the_entity() => _component.Entities[_entity1.Id].Must().Be(_entity1);
 
                   [XF] public void TryGet_returns_true_and_the_out_parameter_is_the_entity()
                   {
@@ -60,7 +60,6 @@ public static partial class Composite_taggregate_specification
                {
                   [XF] public void Contains_returns_true() => _qmComponent.Entities.Contains(_entity1.Id).Must().Be(true);
                   [XF] public void Get_returns_the_entity_tuery_model() => _qmComponent.Entities.Get(_entity1.Id).Must().Be(_qmEntity1);
-                  [XF] public void Indexer_returns_the_entity() => _qmComponent.Entities[_entity1.Id].Must().Be(_qmEntity1);
 
                   [XF] public void TryGet_returns_true_and_the_out_parameter_is_the_entity()
                   {

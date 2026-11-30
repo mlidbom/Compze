@@ -19,8 +19,8 @@ sealed class TeventStoreSession : ITaggregateStoreSession
 {
    readonly TaggregateTeventStore _store;
    readonly TaggregateUnitOfWork _unitOfWork;
-   readonly Dictionary<TaggregateId, ITaggregate> _heldTaggregates = new();
-   readonly HashSet<TaggregateId> _deletedTaggregates = [];
+   readonly Dictionary<EntityId, ITaggregate> _heldTaggregates = new();
+   readonly HashSet<EntityId> _deletedTaggregates = [];
    readonly List<IDisposable> _teventStreamSubscriptions = [];
 
    internal TeventStoreSession(TaggregateTeventStore store, TaggregateUnitOfWork unitOfWork)
@@ -30,14 +30,14 @@ sealed class TeventStoreSession : ITaggregateStoreSession
    }
 
    ///<summary>Whether this unit of work holds the taggregate <paramref name="id"/>, and if so its instance, or null when it is deleted.</summary>
-   internal bool TryGetHeld(TaggregateId id, out ITaggregate? held)
+   internal bool TryGetHeld(EntityId id, out ITaggregate? held)
    {
       var holds = _heldTaggregates.TryGetValue(id, out held);
       if(_deletedTaggregates.Contains(id)) held = null;
       return holds;
    }
 
-   public bool TryGetForUpdate<TTaggregate>(TaggregateId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate
+   public bool TryGetForUpdate<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate
    {
       if(TryGetHeld(id, out var held))
       {
@@ -50,7 +50,7 @@ sealed class TeventStoreSession : ITaggregateStoreSession
       return taggregate != null;
    }
 
-   public async Task<TTaggregate?> TryGetForUpdateAsync<TTaggregate>(TaggregateId id) where TTaggregate : class, ITaggregate
+   public async Task<TTaggregate?> TryGetForUpdateAsync<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate
    {
       if(TryGetHeld(id, out var held)) return held == null ? null : TaggregateTeventStore.AsRequested<TTaggregate>(held);
 
@@ -60,7 +60,7 @@ sealed class TeventStoreSession : ITaggregateStoreSession
 
    ///<summary>The taggregate <paramref name="id"/> built from <paramref name="history"/>, which this unit of work now holds, or null if the<br/>
    /// history is empty.</summary>
-   TTaggregate? HoldTheInstanceFrom<TTaggregate>(TaggregateId id, IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> history) where TTaggregate : class, ITaggregate
+   TTaggregate? HoldTheInstanceFrom<TTaggregate>(EntityId id, IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> history) where TTaggregate : class, ITaggregate
    {
       var taggregate = _store.InstanceFrom<TTaggregate>(history);
       if(taggregate == null) return null;

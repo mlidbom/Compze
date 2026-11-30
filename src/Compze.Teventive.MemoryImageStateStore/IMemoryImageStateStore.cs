@@ -74,7 +74,7 @@ public interface IMemoryImageStateStore
 ///<summary>How what the store's storage, such as its files, held differed from what the memory image state store held, as <see cref="IMemoryImageStateStore.LoadFromStorage"/> found it.</summary>
 public sealed class ChangesFoundInStorage
 {
-   internal ChangesFoundInStorage(IReadOnlyCollection<TaggregateId> added, IReadOnlyCollection<TaggregateId> changed, IReadOnlyCollection<TaggregateId> removed)
+   internal ChangesFoundInStorage(IReadOnlyCollection<EntityId> added, IReadOnlyCollection<EntityId> changed, IReadOnlyCollection<EntityId> removed)
    {
       Added = added;
       Changed = changed;
@@ -82,12 +82,12 @@ public sealed class ChangesFoundInStorage
    }
 
    ///<summary>The taggregates the storage held that the store didn't, in no particular order.</summary>
-   public IReadOnlyCollection<TaggregateId> Added { get; }
+   public IReadOnlyCollection<EntityId> Added { get; }
 
    ///<summary>The taggregates the storage held with another state than the store did: see <see cref="IMemoryImageStateStore.LoadFromStorage"/>.<br/>
    /// In no particular order.</summary>
-   public IReadOnlyCollection<TaggregateId> Changed { get; }
+   public IReadOnlyCollection<EntityId> Changed { get; }
 
    ///<summary>The taggregates the store held that the storage no longer did, in no particular order.</summary>
-   public IReadOnlyCollection<TaggregateId> Removed { get; }
+   public IReadOnlyCollection<EntityId> Removed { get; }
 }
