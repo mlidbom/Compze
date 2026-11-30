@@ -6,9 +6,9 @@ using Compze.Internals.SystemCE.ReflectionCE;
 
 namespace Compze.Abstractions;
 
-///<summary>Has System.Text.Json write an <see cref="EntityId{TPrimitive}"/> as the primitive value it wraps, such as a <see cref="TaggregateId"/><br/>
+///<summary>Has System.Text.Json write an <see cref="EntityId{TPrimitive}"/> as the primitive value it wraps, such as a <see cref="EntityId"/><br/>
 /// as its <see cref="Guid"/>, and read it back as an id of the same type, both as a value and as the key of a dictionary.<br/>
-/// <see cref="EntityId{TPrimitive}"/>, <see cref="EntityId"/>, <see cref="TentityId"/> and <see cref="TaggregateId"/> carry it as their<br/>
+/// <see cref="EntityId{TPrimitive}"/>, <see cref="EntityId"/>, <see cref="EntityId"/> and <see cref="EntityId"/> carry it as their<br/>
 /// <see cref="JsonConverterAttribute"/>, so no <see cref="JsonSerializerOptions"/> need register it.</summary>
 ///<remarks>System.Text.Json reads a <see cref="JsonConverterAttribute"/> off the type it serializes alone, never off a base type, so an id type<br/>
 /// of your own carries it too: <c>[JsonConverter(typeof(EntityIdJsonConverter))] public class NoteId(Guid value) : TaggregateId(value);</c><br/>

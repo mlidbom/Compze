@@ -24,9 +24,9 @@ class NoteTevent<T>(T tevent) : TaggregateTevent<T>(tevent), INoteTevent<T> wher
 class NoteTevent : TaggregateTevent, INoteTevent
 {
    protected NoteTevent() {}
-   NoteTevent(TaggregateId taggregateId) : base(taggregateId) {}
+   NoteTevent(EntityId taggregateId) : base(taggregateId) {}
 
-   internal class Created(TaggregateId taggregateId) : NoteTevent(taggregateId), INoteTevent.Created;
+   internal class Created(EntityId taggregateId) : NoteTevent(taggregateId), INoteTevent.Created;
    internal class Renamed(string name) : NoteTevent, INoteTevent.Renamed { public string Name { get; } = name; }
    internal class Archived : NoteTevent, INoteTevent.Archived;
 }
@@ -155,7 +155,7 @@ class Note : Taggregate<Note, INoteTevent, NoteTevent, INoteTevent<INoteTevent>,
 
    public void Archive() => Publish(new NoteTevent.Archived());
 
-   protected void PublishCreated() => Publish(new NoteTevent.Created(TaggregateId.New()));
+   protected void PublishCreated() => Publish(new NoteTevent.Created(EntityId.New()));
 }
 
 ///<summary>A subclass with a component of its own, as JAStudio's VocabNote is.</summary>

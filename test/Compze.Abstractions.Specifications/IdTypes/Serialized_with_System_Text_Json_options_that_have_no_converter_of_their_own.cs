@@ -22,7 +22,7 @@ public class Serialized_with_System_Text_Json_options_that_have_no_converter_of_
 
    public class an_object_holding_one_of_each_of_compzes_id_types : Serialized_with_System_Text_Json_options_that_have_no_converter_of_their_own
    {
-      readonly OneOfEachOfCompzesIdTypes _original = new(new EntityId<Guid>(FirstGuid), new EntityId(SecondGuid), new TentityId(ThirdGuid), new TaggregateId(FourthGuid), new TessageId(FifthGuid));
+      readonly OneOfEachOfCompzesIdTypes _original = new(new EntityId<Guid>(FirstGuid), new EntityId(SecondGuid), new EntityId(ThirdGuid), new EntityId(FourthGuid), new TessageId(FifthGuid));
       readonly string _json;
 
       public an_object_holding_one_of_each_of_compzes_id_types() => _json = JsonSerializer.Serialize(_original, Options);
@@ -42,7 +42,7 @@ public class Serialized_with_System_Text_Json_options_that_have_no_converter_of_
 
    public class a_dictionary_keyed_by_TaggregateId : Serialized_with_System_Text_Json_options_that_have_no_converter_of_their_own
    {
-      readonly Dictionary<TaggregateId, string> _original = new() { [new TaggregateId(FirstGuid)] = "taberu" };
+      readonly Dictionary<EntityId, string> _original = new() { [new EntityId(FirstGuid)] = "taberu" };
       readonly string _json;
 
       public a_dictionary_keyed_by_TaggregateId() => _json = JsonSerializer.Serialize(_original, Options);
@@ -51,9 +51,9 @@ public class Serialized_with_System_Text_Json_options_that_have_no_converter_of_
 
       public class and_read_back : a_dictionary_keyed_by_TaggregateId
       {
-         readonly Dictionary<TaggregateId, string> _readBack;
+         readonly Dictionary<EntityId, string> _readBack;
 
-         public and_read_back() => _readBack = JsonSerializer.Deserialize<Dictionary<TaggregateId, string>>(_json, Options)!;
+         public and_read_back() => _readBack = JsonSerializer.Deserialize<Dictionary<EntityId, string>>(_json, Options)!;
 
          [XF] public void holds_the_key_and_value_it_was_written_with() => _readBack.Single().Must().Be(_original.Single());
       }
@@ -93,23 +93,23 @@ public class Serialized_with_System_Text_Json_options_that_have_no_converter_of_
       }
    }
 
-   class OneOfEachOfCompzesIdTypes(EntityId<Guid> entityIdOfAGuid, EntityId entityId, TentityId tentityId, TaggregateId taggregateId, TessageId tessageId)
+   class OneOfEachOfCompzesIdTypes(EntityId<Guid> entityIdOfAGuid, EntityId entityId, EntityId tentityId, EntityId taggregateId, TessageId tessageId)
    {
       public EntityId<Guid> EntityIdOfAGuid { get; } = entityIdOfAGuid;
       public EntityId EntityId { get; } = entityId;
-      public TentityId TentityId { get; } = tentityId;
-      public TaggregateId TaggregateId { get; } = taggregateId;
+      public EntityId TentityId { get; } = tentityId;
+      public EntityId TaggregateId { get; } = taggregateId;
       public TessageId TessageId { get; } = tessageId;
 
       [JsonIgnore] public IReadOnlyList<EntityId<Guid>> Ids => [EntityIdOfAGuid, EntityId, TentityId, TaggregateId, TessageId];
    }
 
    [JsonConverter(typeof(EntityIdJsonConverter))]
-   class NoteId(Guid value) : TaggregateId(value);
+   class NoteId(Guid value) : EntityId(value);
 
    [JsonConverter(typeof(EntityIdJsonConverter))]
    class OrderNumber(int value) : EntityId<int>(value);
 
    [JsonConverter(typeof(EntityIdJsonConverter))]
-   class NoteIdParsedFromText(string text) : TaggregateId(Guid.Parse(text));
+   class NoteIdParsedFromText(string text) : EntityId(Guid.Parse(text));
 }

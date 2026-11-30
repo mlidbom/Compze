@@ -4,5 +4,5 @@ namespace Compze.Teventive.TeventStore.Abstractions.QueryModels;
 
 public interface ISingleTaggregateQueryModel : IEntity<Guid>
 {
-   void SetId(TaggregateId id);
+   void SetId(EntityId id);
 }

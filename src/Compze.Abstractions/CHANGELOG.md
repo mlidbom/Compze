@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.5.2-alpha
 
+- **`TentityId` and `TaggregateId` are gone: every entity, tentity and taggregate is identified by an `EntityId`.** Replace both with `EntityId`, and `TaggregateId.New()` with `EntityId.New()`. Identity belongs to the entity: what a tentity or a taggregate adds says nothing about it. What was stored with the `$type` of either, by Compze's serializer, reads as an `EntityId`.
+- **Two ids are equal only when they are of the same type and value.** They were equal when the type of one derived from the other's, so ids of three types could each equal the next and not the last, and a `HashSet` held one or two of them depending on the order they were added in.
 - **Internal: built against Compze.Internals.SystemCE 0.17.0-internal, which no longer has `caf()` and its awaitables:** they moved to Compze.Threading. The previous version fails at runtime beside it, with a `TypeLoadException` or `MissingMethodException`. Nothing else changed.
 - **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.12.0-alpha (was 0.11.1-alpha), Compze.Internals.SystemCE 0.17.0-internal (was 0.16.0-internal), Compze.Threading 0.15.0-alpha (was 0.14.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 

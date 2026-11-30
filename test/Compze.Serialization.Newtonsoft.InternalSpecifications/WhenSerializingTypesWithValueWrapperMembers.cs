@@ -62,7 +62,7 @@ namespace Compze.Serialization.Newtonsoft.InternalSpecifications
 
       ///<summary>An id type of a consumer's own, shaped as Compze's own are: no constructor that generates an id, and the one constructor's<br/>
       /// parameter named as the <see cref="Abstractions.Infrastructure.ValueWrapper{TValue}.Value"/> it sets.</summary>
-      internal class PersonId(Guid value) : TentityId(value);
+      internal class PersonId(Guid value) : EntityId(value);
 
       internal class UserId(Guid value) : PersonId(value);
 

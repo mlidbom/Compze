@@ -24,7 +24,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 ///<summary>A memory image state store keeping vocabs, sentences and decks in the tables of a domain database of the current test's<br/>
 /// persistence layer, with an index of the vocabs by question. Each memory image is a container of its own on the database, as each<br/>
 /// start of an application is, one after the other. The snapshots are written with <see cref="JsonSerializerOptions"/> that have no<br/>
-/// converter of their own, as the <see cref="TaggregateId"/>s they hold need none.</summary>
+/// converter of their own, as the <see cref="EntityId"/>s they hold need none.</summary>
 public class Given_a_memory_image_state_store_kept_in_the_domain_database : UniversalTestBase
 {
    static readonly JsonSerializerOptions Options = new();
@@ -35,7 +35,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database : Univ
 
    IDependencyInjectionContainer? _theMemoryImage;
 
-   TaggregateId VocabId { get; } = new(Guid.NewGuid());
+   EntityId VocabId { get; } = new(Guid.NewGuid());
 
    ///<summary>The memory image started last, starting one if none is.</summary>
    IDependencyInjectionContainer TheMemoryImage => _theMemoryImage ??= _composition.CloneAndBuild();
@@ -70,10 +70,10 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database : Univ
 
    static IMemoryImageStateStore TheStoreOf(IDependencyInjectionContainer memoryImage) => memoryImage.RootResolver.Resolve<IMemoryImageStateStore>();
 
-   static IReadOnlySet<TaggregateId> IdsOfTheSentencesIn(IDependencyInjectionContainer memoryImage) =>
+   static IReadOnlySet<EntityId> IdsOfTheSentencesIn(IDependencyInjectionContainer memoryImage) =>
       memoryImage.RootResolver.Resolve<ITaggregateStoreBulkReader>().ReferencesToAll<StoredSentence>().Select(it => it.Id).ToHashSet();
 
-   static IReadOnlyCollection<TaggregateId> IdsOfTheVocabsWithTheQuestion(IDependencyInjectionContainer memoryImage, string question) =>
+   static IReadOnlyCollection<EntityId> IdsOfTheVocabsWithTheQuestion(IDependencyInjectionContainer memoryImage, string question) =>
       [..memoryImage.RootResolver.Resolve<ITaggregateIndex<StoredVocab, string>>().Lookup(question).Select(it => it.Id)];
 
    protected override async Task DisposeAsyncInternal()
@@ -164,7 +164,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database : Univ
    public class after_forty_units_of_work_add_cards_to_one_deck_from_many_threads_at_once : Given_a_memory_image_state_store_kept_in_the_domain_database
    {
       const int Cards = 40;
-      readonly TaggregateId _deckId = new(Guid.NewGuid());
+      readonly EntityId _deckId = new(Guid.NewGuid());
 
       protected override async Task InitializeAsyncInternal()
       {
@@ -188,7 +188,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database : Univ
    public class after_forty_units_of_work_each_add_a_sentence_from_many_threads_at_once : Given_a_memory_image_state_store_kept_in_the_domain_database
    {
       const int Sentences = 40;
-      readonly IReadOnlyList<TaggregateId> _sentenceIds = [..Enumerable.Range(0, Sentences).Select(_ => new TaggregateId(Guid.NewGuid()))];
+      readonly IReadOnlyList<EntityId> _sentenceIds = [..Enumerable.Range(0, Sentences).Select(_ => new EntityId(Guid.NewGuid()))];
 
       protected override async Task InitializeAsyncInternal()
       {

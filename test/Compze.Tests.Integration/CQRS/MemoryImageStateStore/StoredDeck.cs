@@ -24,7 +24,7 @@ class StoredDeck : Taggregate<StoredDeck, IStoredDeckTevent, StoredDeckTevent, I
 
    public IReadOnlyEntityCollection<StoredCard, Guid> Cards => _cards.Entities;
 
-   public static StoredDeck Create(TaggregateId id)
+   public static StoredDeck Create(EntityId id)
    {
       var deck = new StoredDeck();
       deck.Publish(new StoredDeckTevent.Created(id));
@@ -64,9 +64,9 @@ class StoredCard : StoredDeck.Entity<StoredCard, Guid, IStoredDeckTevent.Card, S
    internal void RestoreFrom(StoredCardSnapshot snapshot) => Text = snapshot.Text;
 }
 
-class StoredDeckSnapshot(TaggregateId id, IReadOnlyList<StoredCardSnapshot> cards)
+class StoredDeckSnapshot(EntityId id, IReadOnlyList<StoredCardSnapshot> cards)
 {
-   public TaggregateId Id { get; } = id;
+   public EntityId Id { get; } = id;
    public IReadOnlyList<StoredCardSnapshot> Cards { get; } = cards;
 }
 
@@ -101,9 +101,9 @@ class StoredDeckTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IStoredDeckTe
 abstract class StoredDeckTevent : TaggregateTevent, IStoredDeckTevent
 {
    protected StoredDeckTevent() {}
-   protected StoredDeckTevent(TaggregateId taggregateId) : base(taggregateId) {}
+   protected StoredDeckTevent(EntityId taggregateId) : base(taggregateId) {}
 
-   internal sealed class Created(TaggregateId id) : StoredDeckTevent(id), IStoredDeckTevent.Created;
+   internal sealed class Created(EntityId id) : StoredDeckTevent(id), IStoredDeckTevent.Created;
 
    internal abstract class Card : StoredDeckTevent, IStoredDeckTevent.Card
    {

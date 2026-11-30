@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.10.0-alpha
 
+- **`TaggregateLink.TaggregateId` is an `EntityId`,** as `TaggregateId` is gone from Compze.Abstractions.
 - **`IAtMostOnceTessage` and `IExactlyOnceTessage` say that what commits at most once, or exactly once, is the handler's transactional effects.** `IAtMostOnceTessage` said the tessage was handled at most once, through deduplication, which only exactly-once tessages have. A handler that throws is run again, in a new transaction, so what it does outside its transaction can happen more than once.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.17.0-internal (was 0.14.0-internal), Compze.Threading 0.15.0-alpha (was 0.14.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 

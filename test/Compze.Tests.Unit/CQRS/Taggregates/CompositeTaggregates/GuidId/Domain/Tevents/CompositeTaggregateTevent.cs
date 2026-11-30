@@ -16,9 +16,9 @@ class CompositeTaggregateTevent<T>(T tevent) : TaggregateTevent<T>(tevent), ICom
 abstract class CompositeTaggregateTevent : TaggregateTevent, ICompositeTaggregateTevent
 {
    protected CompositeTaggregateTevent() {}
-   CompositeTaggregateTevent(TaggregateId taggregateId) : base(taggregateId) {}
+   CompositeTaggregateTevent(EntityId taggregateId) : base(taggregateId) {}
 
-   internal class Created(TaggregateId id, string name) : CompositeTaggregateTevent(id), ICompositeTaggregateTevent.Created
+   internal class Created(EntityId id, string name) : CompositeTaggregateTevent(id), ICompositeTaggregateTevent.Created
    {
       public string Name { get; } = name;
    }

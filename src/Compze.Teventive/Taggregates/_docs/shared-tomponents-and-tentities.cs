@@ -69,9 +69,9 @@ interface IProductTevent<out T> : ITaggregateTevent<T> where T : IProductTevent;
 abstract class ProductTevent : TaggregateTevent, IProductTevent
 {
    protected ProductTevent() {}
-   ProductTevent(TaggregateId taggregateId) : base(taggregateId) {}
+   ProductTevent(EntityId taggregateId) : base(taggregateId) {}
 
-   internal class Created(TaggregateId taggregateId, string name) : ProductTevent(taggregateId), IProductTevent.ICreated
+   internal class Created(EntityId taggregateId, string name) : ProductTevent(taggregateId), IProductTevent.ICreated
    {
       public string Name { get; } = name;
    }
@@ -134,7 +134,7 @@ class Product : Taggregate<Product, IProductTevent, ProductTevent, IProductTeven
    public static Product Create(string name)
    {
       var product = new Product();
-      product.Publish(new ProductTevent.Created(TaggregateId.New(), name));
+      product.Publish(new ProductTevent.Created(EntityId.New(), name));
       return product;
    }
 }
@@ -249,9 +249,9 @@ interface IBundleReviewsTevent<out T> : IBundleTevent, IPublisherTevent<T> where
 abstract class BundleTevent : TaggregateTevent, IBundleTevent
 {
    protected BundleTevent() {}
-   BundleTevent(TaggregateId taggregateId) : base(taggregateId) {}
+   BundleTevent(EntityId taggregateId) : base(taggregateId) {}
 
-   internal class Created(TaggregateId taggregateId, string name) : BundleTevent(taggregateId), IBundleTevent.ICreated
+   internal class Created(EntityId taggregateId, string name) : BundleTevent(taggregateId), IBundleTevent.ICreated
    {
       public string Name { get; } = name;
    }
@@ -300,7 +300,7 @@ class Bundle : Taggregate<Bundle, IBundleTevent, BundleTevent, IBundleTevent<IBu
    public static Bundle Create(string name)
    {
       var bundle = new Bundle();
-      bundle.Publish(new BundleTevent.Created(TaggregateId.New(), name));
+      bundle.Publish(new BundleTevent.Created(EntityId.New(), name));
       return bundle;
    }
 

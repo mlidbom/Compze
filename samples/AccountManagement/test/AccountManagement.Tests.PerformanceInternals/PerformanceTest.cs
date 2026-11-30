@@ -12,10 +12,9 @@ using Compze.Tests.Infrastructure.SystemCE.CollectionsCE.ConcurrentCE;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Internals.SystemCE;
 using System.Collections.Concurrent;
+using Compze.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Must;
-
-using AccountId = AccountManagement.Domain.AccountId;
 using Compze.Tessaging.Typermedia;
 
 namespace AccountManagement;
@@ -94,9 +93,9 @@ public class PerformanceTest : UniversalTestBase
                                    maxTotal: 30.Milliseconds());
    }
 
-   ConcurrentBag<(string Email, string Password, AccountId Id)> CreateAccountsThreaded(int accountCount)
+   ConcurrentBag<(string Email, string Password, EntityId Id)> CreateAccountsThreaded(int accountCount)
    {
-      var created = new ConcurrentBag<(string Email, string Password, AccountId Id)>();
+      var created = new ConcurrentBag<(string Email, string Password, EntityId Id)>();
 
       StopwatchCE.TimeExecutionThreaded(
          () =>

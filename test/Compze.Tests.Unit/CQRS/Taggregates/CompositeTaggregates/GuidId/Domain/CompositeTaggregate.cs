@@ -31,12 +31,12 @@ class CompositeTaggregate : Taggregate<CompositeTaggregate, ICompositeTaggregate
       _entities = RemovableEntity.CreateSelfManagingCollection(this);
    }
 
-   public CompositeTaggregate(string name, TaggregateId id) : this() => Publish(new CompositeTaggregateTevent.Created(id, name));
+   public CompositeTaggregate(string name, EntityId id) : this() => Publish(new CompositeTaggregateTevent.Created(id, name));
 
    ///<summary>A new, empty instance, to restore from a snapshot.</summary>
    internal static CompositeTaggregate Empty() => new();
 
-   internal static CompositeTaggregate CreateWhoseRestoreLeavesOutItsEntities(string name, TaggregateId id)
+   internal static CompositeTaggregate CreateWhoseRestoreLeavesOutItsEntities(string name, EntityId id)
    {
       var taggregate = new CompositeTaggregate(restoreLeavesOutTheEntities: true);
       taggregate.Publish(new CompositeTaggregateTevent.Created(id, name));

@@ -15,13 +15,13 @@ public class EntityId_specification
 
    public class given_a_TentityId : EntityId_specification
    {
-      readonly TentityId _tentityId = new(ExpectedGuidValue);
+      readonly EntityId _tentityId = new(ExpectedGuidValue);
 
       public class and_another_TentityId : given_a_TentityId
       {
          public class with_the_same_value : and_a_taggregate_id_which_inherits_from_EntityId
          {
-            readonly TentityId _sameTentityId = new(ExpectedGuidValue);
+            readonly EntityId _sameTentityId = new(ExpectedGuidValue);
             [XF] public void IEquatable_equals_returns_true() => _tentityId.Equals(_sameTentityId).Must().BeTrue();
             [XF] public void Object_equals_returns_true() => Equals(_tentityId, _sameTentityId).Must().BeTrue();
             [XF] public void equals_operator_returns_true() => (_tentityId == _sameTentityId).Must().BeTrue();
@@ -30,7 +30,7 @@ public class EntityId_specification
 
          public class with_a_different_value : and_another_TentityId
          {
-            readonly TentityId _differentTentityId = new(DifferentGuidValue);
+            readonly EntityId _differentTentityId = new(DifferentGuidValue);
             [XF] public void IEquatable_equals_returns_false() => _tentityId.Equals(_differentTentityId).Must().BeFalse();
             [XF] public void Object_equals_returns_false() => Equals(_tentityId, _differentTentityId).Must().BeFalse();
             [XF] public void equals_operator_returns_false() => (_tentityId == _differentTentityId).Must().BeFalse();
@@ -42,7 +42,7 @@ public class EntityId_specification
       {
          public class with_the_same_value : and_a_taggregate_id_which_inherits_from_EntityId
          {
-            readonly TaggregateId _sameTaggregateId = new(ExpectedGuidValue);
+            readonly EntityId _sameTaggregateId = new(ExpectedGuidValue);
             [XF] public void IEquatable_equals_returns_true() => _tentityId.Equals(_sameTaggregateId).Must().BeTrue();
             [XF] public void Object_equals_returns_true() => Equals(_tentityId, _sameTaggregateId).Must().BeTrue();
             [XF] public void equals_operator_returns_true() => (_tentityId == _sameTaggregateId).Must().BeTrue();

@@ -14,9 +14,9 @@ class RootTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IRootTevent<T> wher
 abstract class RootTevent : TaggregateTevent, IRootTevent
 {
    protected RootTevent() {}
-   RootTevent(TaggregateId taggregateId) : base(taggregateId) {}
+   RootTevent(EntityId taggregateId) : base(taggregateId) {}
 
-   public class Created(TaggregateId id, string name) : RootTevent(id), IRootTevent.Created
+   public class Created(EntityId id, string name) : RootTevent(id), IRootTevent.Created
    {
       public string Name { get; } = name;
    }

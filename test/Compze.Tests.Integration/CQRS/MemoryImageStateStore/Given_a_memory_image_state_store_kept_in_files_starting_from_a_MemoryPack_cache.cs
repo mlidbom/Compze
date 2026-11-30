@@ -28,7 +28,7 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
    bool _keepsVocabsWithTags;
    IDependencyInjectionContainer? _store;
 
-   TaggregateId VocabId { get; } = new(Guid.NewGuid());
+   EntityId VocabId { get; } = new(Guid.NewGuid());
 
    string VocabFile => Path.Combine(_folder.FullName, "vocab", VocabId.Value.ToString("N")[..2], $"{VocabId.Value}.json");
 
@@ -135,7 +135,7 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
 
       public class and_the_second_store_adds_another_vocab : after_a_store_adds_a_vocab_and_a_second_store_starts_on_the_folder
       {
-         readonly TaggregateId _otherVocabId = new(Guid.NewGuid());
+         readonly EntityId _otherVocabId = new(Guid.NewGuid());
 
          public and_the_second_store_adds_another_vocab()
          {

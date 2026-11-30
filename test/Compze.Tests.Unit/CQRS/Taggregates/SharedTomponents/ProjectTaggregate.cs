@@ -23,9 +23,9 @@ interface IProjectTevent<out T> : ITaggregateTevent<T> where T : IProjectTevent;
 class ProjectTevent : TaggregateTevent, IProjectTevent
 {
    protected ProjectTevent() {}
-   ProjectTevent(TaggregateId taggregateId) : base(taggregateId) {}
+   ProjectTevent(EntityId taggregateId) : base(taggregateId) {}
 
-   internal class Created(TaggregateId taggregateId) : ProjectTevent(taggregateId), IProjectTevent.Created;
+   internal class Created(EntityId taggregateId) : ProjectTevent(taggregateId), IProjectTevent.Created;
 }
 
 class ProjectTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IProjectTevent<T> where T : IProjectTevent;
@@ -74,7 +74,7 @@ class ProjectTaggregate : Taggregate<ProjectTaggregate, IProjectTevent, ProjectT
    internal static ProjectTaggregate CreateWhoseRestoreLeavesOutItsChecklist()
    {
       var project = new ProjectTaggregate(restoreLeavesOutTheChecklist: true);
-      project.Publish(new ProjectTevent.Created(TaggregateId.New()));
+      project.Publish(new ProjectTevent.Created(EntityId.New()));
       return project;
    }
 
@@ -94,7 +94,7 @@ class ProjectTaggregate : Taggregate<ProjectTaggregate, IProjectTevent, ProjectT
    public static ProjectTaggregate Create()
    {
       var project = new ProjectTaggregate();
-      project.Publish(new ProjectTevent.Created(TaggregateId.New()));
+      project.Publish(new ProjectTevent.Created(EntityId.New()));
       return project;
    }
 

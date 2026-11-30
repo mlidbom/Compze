@@ -19,7 +19,7 @@ class NewtonsoftTeventStoreSerializer : ITeventStoreSerializer
 
    internal static IComponentRegistrar RegisterWith(IComponentRegistrar registrar)
       => registrar
-        .RequireMappedTypesFromAssemblyContaining<TentityId>()
+        .RequireMappedTypesFromAssemblyContaining<EntityId>()
         .RequireMappedTypesFromAssemblyContaining<IExactlyOnceTevent>()
         .RequireMappedTypesFromAssemblyContaining<ITaggregateTevent>()
         .Register(

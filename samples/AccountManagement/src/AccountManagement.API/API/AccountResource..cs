@@ -1,4 +1,5 @@
 using AccountManagement.Domain;
+using Compze.Abstractions;
 using AccountManagement.Domain.Passwords;
 using Newtonsoft.Json;
 
@@ -7,7 +8,7 @@ namespace AccountManagement.API;
 public partial class AccountResource
 {
 #pragma warning disable IDE0051 // Remove unused private members
-   [JsonConstructor]AccountResource(AccountId id, Email email, Password password, AccountTommands tommands)
+   [JsonConstructor]AccountResource(EntityId id, Email email, Password password, AccountTommands tommands)
 #pragma warning restore IDE0051 // Remove unused private members
    {
       Id = id;
@@ -16,7 +17,7 @@ public partial class AccountResource
       Tommands = tommands;
    }
 
-   public AccountId Id { get; private set; }
+   public EntityId Id { get; private set; }
 
    //Todo:review: this conversion smells
    public AccountResource(IAccountResourceData account)

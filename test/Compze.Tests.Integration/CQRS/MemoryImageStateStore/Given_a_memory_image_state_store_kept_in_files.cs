@@ -31,7 +31,7 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
    bool _folderGivenByAService;
    IDependencyInjectionContainer? _store;
 
-   TaggregateId VocabId { get; } = new(Guid.NewGuid());
+   EntityId VocabId { get; } = new(Guid.NewGuid());
 
    DirectoryInfo VocabFolder => new(Path.Combine(_folder.FullName, "vocab"));
 
@@ -94,7 +94,7 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
 
    const string OnlyUnixLetsAProgramReplaceTheFolderOfAHeldLock = "Only on Unix can a program replace the store's own folder while the store holds the lock in it.";
 
-   static string SerializedVocab(TaggregateId id, string question, string meaning) => JsonSerializer.Serialize(new StoredVocabSnapshot(id, question, meaning), Options);
+   static string SerializedVocab(EntityId id, string question, string meaning) => JsonSerializer.Serialize(new StoredVocabSnapshot(id, question, meaning), Options);
 
    protected override async Task DisposeAsyncInternal()
    {

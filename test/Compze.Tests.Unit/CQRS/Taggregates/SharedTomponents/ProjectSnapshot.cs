@@ -6,13 +6,13 @@ namespace Compze.Tests.Unit.CQRS.Taggregates.SharedTomponents;
 /// the round-trip check needs.</summary>
 class ProjectSnapshot
 {
-   public ProjectSnapshot(TaggregateId id, IReadOnlyList<ChecklistItemSnapshot> checklist)
+   public ProjectSnapshot(EntityId id, IReadOnlyList<ChecklistItemSnapshot> checklist)
    {
       Id = id;
       Checklist = checklist;
    }
 
-   public TaggregateId Id { get; }
+   public EntityId Id { get; }
    public IReadOnlyList<ChecklistItemSnapshot> Checklist { get; }
 }
 

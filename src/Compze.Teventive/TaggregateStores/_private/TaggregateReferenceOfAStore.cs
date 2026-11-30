@@ -9,7 +9,7 @@ abstract class TaggregateReferenceOfAStore
 {
    //review-naming: TaggregateReferenceOfAStore, a name of the end review's fixes (2026-11-18).
 
-   private protected TaggregateReferenceOfAStore(ITaggregateStore store, TaggregateId id)
+   private protected TaggregateReferenceOfAStore(ITaggregateStore store, EntityId id)
    {
       Store = store;
       Id = id;
@@ -17,7 +17,7 @@ abstract class TaggregateReferenceOfAStore
 
    private protected ITaggregateStore Store { get; }
 
-   public TaggregateId Id { get; }
+   public EntityId Id { get; }
 
    public sealed override bool Equals(object? other) => other is TaggregateReferenceOfAStore reference && ReferenceEquals(reference.Store, Store) && reference.Id == Id;
    public sealed override int GetHashCode() => Id.GetHashCode();

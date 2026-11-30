@@ -153,4 +153,10 @@ Each builds with no warnings, passes the whole suite on threadripper, and is com
 
 ## As built
 
-(Filled in as the increments land.)
+- **1, `06e83c525`:** `ReadRetiredTypeAs<T>` as designed. The registrar checks that `T` is mapped in the same declaration; the
+  builder checks a retired GUID against every mapped one, in either order.
+- **2:** a rename to a placeholder name, by Royder, then a text replacement of the placeholder: so that the type was replaced
+  and the properties named `TaggregateId`, such as `ITaggregateTevent.TaggregateId`, kept their names. Id equality is
+  by exact type from this increment on, a step early, so that no specification sees `EntityId(g) == TessageId(g)`.
+  What only the inheritance needed went with it: `ITaggregate` and `Taggregate` re-declared `Id` as a `TaggregateId`. The
+  sample's `AccountId`, and its validation attribute that checked that an `AccountId` is an id, are gone.

@@ -22,7 +22,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 public class Given_a_memory_image_state_store_whose_index_key_function_reads_more_than_the_vocabs_state : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _container;
-   readonly TaggregateId _vocabId = new(Guid.NewGuid());
+   readonly EntityId _vocabId = new(Guid.NewGuid());
    string _prefixOutsideTheVocab = "first:";
 
    protected Given_a_memory_image_state_store_whose_index_key_function_reads_more_than_the_vocabs_state()
@@ -40,7 +40,7 @@ public class Given_a_memory_image_state_store_whose_index_key_function_reads_mor
 
    ITaggregateStoreReader Reader => _container.RootResolver.Resolve<ITaggregateStoreReader>();
 
-   IReadOnlyList<TaggregateId> IdsFiledUnder(string key) => [.._container.RootResolver.Resolve<ITaggregateIndex<StoredVocab, string>>().Lookup(key).Select(it => it.Id)];
+   IReadOnlyList<EntityId> IdsFiledUnder(string key) => [.._container.RootResolver.Resolve<ITaggregateIndex<StoredVocab, string>>().Lookup(key).Select(it => it.Id)];
 
    protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();
 

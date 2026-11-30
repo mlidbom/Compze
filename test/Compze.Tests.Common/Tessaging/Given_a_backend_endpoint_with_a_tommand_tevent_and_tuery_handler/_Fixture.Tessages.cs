@@ -60,7 +60,7 @@ class MyUpdateTaggregateTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTomma
    // ReSharper disable once UnusedMember.Global
    public MyUpdateTaggregateTommand() {}
 #pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.
-   public TaggregateId TaggregateId { get; private set; }
+   public EntityId TaggregateId { get; private set; }
 }
 
 public class MyCreateTaggregateTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand
@@ -71,12 +71,12 @@ public class MyCreateTaggregateTommand : Remotable.AtMostOnce.AtMostOnceTypermed
    MyCreateTaggregateTommand() {}
 #pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.
 
-   MyCreateTaggregateTommand(TaggregateId taggregateId) => TaggregateId = taggregateId;
+   MyCreateTaggregateTommand(EntityId taggregateId) => TaggregateId = taggregateId;
 
-   public static MyCreateTaggregateTommand Create() => new(TaggregateId.New());
+   public static MyCreateTaggregateTommand Create() => new(EntityId.New());
 
    // ReSharper disable once MemberCanBeInternal — Serialized via Newtonsoft
-   public TaggregateId TaggregateId { get; set; }
+   public EntityId TaggregateId { get; set; }
 }
 
 public sealed class MyTaggregate : Taggregate<MyTaggregate, IMyTaggregateTevent, MyTaggregateTevent, IMyTaggregateTevent<IMyTaggregateTevent>, MyTaggregateTevent<MyTaggregateTevent>>
@@ -90,7 +90,7 @@ public sealed class MyTaggregate : Taggregate<MyTaggregate, IMyTaggregateTevent,
 
    internal void Update() => Publish(new MyTaggregateTevent.Updated());
 
-   internal static void Create(TaggregateId id, ILocalTypermediaNavigatorSession bus)
+   internal static void Create(EntityId id, ILocalTypermediaNavigatorSession bus)
    {
       var created = new MyTaggregate();
       created.Publish(new MyTaggregateTevent.Created(id));
@@ -111,9 +111,9 @@ public class MyTaggregateTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IMyT
 public class MyTaggregateTevent : TaggregateTeventWithIdentity, IMyTaggregateTevent
 {
    MyTaggregateTevent() {}
-   MyTaggregateTevent(TaggregateId accountId) : base(accountId) {}
+   MyTaggregateTevent(EntityId accountId) : base(accountId) {}
 
-   internal class Created(TaggregateId accountId) : MyTaggregateTevent(accountId), IMyTaggregateTevent.Created;
+   internal class Created(EntityId accountId) : MyTaggregateTevent(accountId), IMyTaggregateTevent.Created;
 
    internal class Updated : MyTaggregateTevent, IMyTaggregateTevent.Updated;
 }

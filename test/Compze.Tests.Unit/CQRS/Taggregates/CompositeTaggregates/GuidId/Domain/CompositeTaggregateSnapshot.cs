@@ -6,7 +6,7 @@ namespace Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.GuidId.Domain;
 /// Equals, which neither a state store nor the round-trip check needs.</summary>
 class CompositeTaggregateSnapshot
 {
-   public CompositeTaggregateSnapshot(TaggregateId id, string name, ComponentSnapshot component, IReadOnlyList<EntitySnapshot> entities)
+   public CompositeTaggregateSnapshot(EntityId id, string name, ComponentSnapshot component, IReadOnlyList<EntitySnapshot> entities)
    {
       Id = id;
       Name = name;
@@ -14,7 +14,7 @@ class CompositeTaggregateSnapshot
       Entities = entities;
    }
 
-   public TaggregateId Id { get; }
+   public EntityId Id { get; }
    public string Name { get; }
    public ComponentSnapshot Component { get; }
    public IReadOnlyList<EntitySnapshot> Entities { get; }

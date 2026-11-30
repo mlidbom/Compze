@@ -12,16 +12,16 @@ public partial class TeventStoreApi
 
    public partial class TueryApi
    {
-      public TaggregateLink<TTaggregate> GetForUpdate<TTaggregate>(TaggregateId id) where TTaggregate : class, ITaggregate<ITaggregateTeventWithIdentity> =>
+      public TaggregateLink<TTaggregate> GetForUpdate<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate<ITaggregateTeventWithIdentity> =>
          new(id);
 
-      public GetTaggregate<TTaggregate> Get<TTaggregate>(TaggregateId id) where TTaggregate : class, ITaggregate<ITaggregateTeventWithIdentity> =>
+      public GetTaggregate<TTaggregate> Get<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate<ITaggregateTeventWithIdentity> =>
          new(id);
 
-      public GetReadonlyCopyOfTaggregateVersion<TTaggregate> GetReadOnlyCopyOfVersion<TTaggregate>(TaggregateId id, int version) where TTaggregate : class, ITaggregate<ITaggregateTeventWithIdentity> =>
+      public GetReadonlyCopyOfTaggregateVersion<TTaggregate> GetReadOnlyCopyOfVersion<TTaggregate>(EntityId id, int version) where TTaggregate : class, ITaggregate<ITaggregateTeventWithIdentity> =>
          new(id, version);
 
-      public GetTaggregateHistory<TTevent> GetHistory<TTevent>(TaggregateId id) where TTevent : class, ITaggregateTeventWithIdentity =>
+      public GetTaggregateHistory<TTevent> GetHistory<TTevent>(EntityId id) where TTevent : class, ITaggregateTeventWithIdentity =>
          new(id);
    }
 

@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.10.0-alpha
 
+- **`TaggregateId` is gone: a taggregate's id, `ITaggregate.Id`, and a tevent's `ITaggregateTevent.TaggregateId` are `EntityId`s,** as is every id the taggregate stores take and return. Replace `TaggregateId` with `EntityId`, and `TaggregateId.New()` with `EntityId.New()`.
 - **A taggregate class that the tevent store keeps needs no type mapping of its own,** only its tevent types do: the store keeps a taggregate as its tevents, and never stored the class's identity. Until now the store refused, at its first use, a class whose own type wasn't mapped.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.17.0-internal (was 0.16.0-internal), Compze.Threading 0.15.0-alpha (was 0.14.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.12.0-alpha (was 0.11.1-alpha), Compze.Tessaging.Abstractions 0.10.0-alpha (was 0.9.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

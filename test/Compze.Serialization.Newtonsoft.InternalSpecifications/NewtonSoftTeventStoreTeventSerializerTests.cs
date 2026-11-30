@@ -18,7 +18,7 @@ public class NewtonSoftTeventStoreTeventSerializerTests : SerializerTest
       var teventWithAllValuesSet = new TestTevent(
          test1: "Test1",
          test2: "Test2",
-         taggregateId: TaggregateId.New(),
+         taggregateId: EntityId.New(),
          taggregateVersion: 2,
          utcTimeStamp: DateTime.UtcNow + 1.Minutes());
 
@@ -56,7 +56,7 @@ public class NewtonSoftTeventStoreTeventSerializerTests : SerializerTest
          string test1,
          string test2,
          int taggregateVersion,
-         TaggregateId taggregateId,
+         EntityId taggregateId,
          DateTime utcTimeStamp) : base(taggregateId)
       {
          Test1 = test1;
