@@ -1,3 +1,4 @@
+using System.Text;
 using System.Transactions;
 using Compze.Abstractions;
 using Compze.Contracts;
@@ -154,7 +155,7 @@ sealed class TaggregateFileStorage : ITaggregateStorage
    {
       try
       {
-         foreach(var saved in toSave) write.Save(saved.Id.Value, _jsonFiles.Of(saved.TaggregateClass).FileOf(saved.Id), _snapshotJson.Of(saved.TaggregateClass, saved.Snapshot));
+         foreach(var saved in toSave) write.Save(saved.Id.Value, _jsonFiles.Of(saved.TaggregateClass).FileOf(saved.Id), _snapshotJson.Utf8Of(saved.TaggregateClass, saved.Snapshot));
          foreach(var deleted in toDelete) write.Delete(deleted.Value);
       }
       catch
@@ -173,9 +174,9 @@ sealed class TaggregateFileStorage : ITaggregateStorage
    {
       try
       {
-         var text = cachedSnapshot == null ? _files.ReadAllText(file.FullPath) : null;
+         var content = cachedSnapshot == null ? _files.ReadAllBytes(file.FullPath) : null;
          var snapshot = cachedSnapshot
-                     ?? _snapshotJson.SnapshotIn(text!, taggregateClass)
+                     ?? _snapshotJson.SnapshotIn(Utf8JsonIn(content!), taggregateClass)
                      ?? throw new InvalidDataException("The file holds null.");
          var taggregate = taggregateClass.Restore(snapshot);
          var (isAsLastReadOrWritten, theStoreHeldIt) = _storedFiles.Locked(it => (it.IsAsLastReadOrWritten(taggregate.Id.Value, file), it.Holds(taggregate.Id.Value)));
@@ -184,7 +185,7 @@ sealed class TaggregateFileStorage : ITaggregateStorage
                                {
                                   RestoredTaggregate = taggregate,
                                   IsUnchangedSinceTheStoreLastReadOrWroteIt = isAsLastReadOrWritten,
-                                  TextReadFrom = !isAsLastReadOrWritten && theStoreHeldIt ? text : null
+                                  TextReadFrom = !isAsLastReadOrWritten && theStoreHeldIt && content != null ? Encoding.UTF8.GetString(Utf8JsonIn(content)) : null
                                });
       }
       catch(Exception exception)
@@ -192,6 +193,10 @@ sealed class TaggregateFileStorage : ITaggregateStorage
          throw new InvalidOperationException($"The memory image state store can't load {file.FullPath} as a {taggregateClass.Class.Name}: {exception.Message}", exception);
       }
    }
+
+   ///<summary>The JSON a file's <paramref name="content"/> holds, in UTF-8: past the byte order mark that a program other than the store, such<br/>
+   /// as an editor, may have written before it, which the serializers of snapshots don't read past.</summary>
+   static ReadOnlySpan<byte> Utf8JsonIn(byte[] content) => content.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? content.AsSpan(Encoding.UTF8.Preamble.Length) : content;
 
    ///<summary>Refuses every load and write from now on, and releases the store's lock, for the next memory image to take, once no write of<br/>
    /// this one can still land: see <see cref="StorageLock"/>.</summary>
