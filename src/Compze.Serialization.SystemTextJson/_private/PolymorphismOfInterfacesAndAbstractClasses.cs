@@ -63,6 +63,9 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
          var written = JsonSerializer.SerializeToNode(value, type, options);
          if(written is not JsonObject properties)
          {
+            //bug: a value whose own type writes no object, such as a collection behind the interface, or a type with a converter of its
+            //   own, is written with no $type, and Read fails on it once it is stored. Newtonsoft wraps such a value in $values. Wrap it
+            //   likewise, or assert here, so that it fails when written rather than when read.
             written?.WriteTo(writer, options);
             return;
          }
