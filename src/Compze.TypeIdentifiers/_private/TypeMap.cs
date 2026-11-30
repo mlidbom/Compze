@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
+using System.Reflection;
 using Compze.TypeIdentifiers._internal;
 
 namespace Compze.TypeIdentifiers._private;
@@ -10,12 +11,16 @@ namespace Compze.TypeIdentifiers._private;
 /// constructed and stable types resolve structurally through <see cref="TypeNameMapper"/>. The produced
 /// <see cref="TypeId"/> is always canonical for its type.
 /// </summary>
-sealed class TypeMap(TypeNameMapper typeNameMapper) : ITypeMapListingItsMappedTypes
+sealed class TypeMap(TypeNameMapper typeNameMapper, IReadOnlyCollection<Assembly> assembliesDeclaredStableNamed) : ITypeMapListingItsMappedTypes
 {
    readonly TypeNameMapper _typeNameMapper = typeNameMapper;
+   readonly IReadOnlyCollection<Assembly> _assembliesDeclaredStableNamed = assembliesDeclaredStableNamed;
 
    /// <inheritdoc />
    public IReadOnlyCollection<Type> TypesMappedToAGuidOfTheirOwn => _typeNameMapper.LeafTypes;
+
+   /// <inheritdoc />
+   public IReadOnlyCollection<Type> TypesOfTheAssembliesDeclaredStableNamed => [.._assembliesDeclaredStableNamed.SelectMany(it => it.GetTypes())];
 
    /// <inheritdoc />
    public IReadOnlyCollection<Type> OpenGenericTypesMappedToAGuidOfTheirOwn => _typeNameMapper.OpenGenericTypes;

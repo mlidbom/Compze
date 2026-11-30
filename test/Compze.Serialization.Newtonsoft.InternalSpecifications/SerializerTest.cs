@@ -31,7 +31,7 @@ public class SerializerTest : UniversalTestBase
 #pragma warning restore CA2000
    }
 
-   static IComponentRegistrar RegisterSerializers(IComponentRegistrar register, Serializer serializer) =>
+   internal static IComponentRegistrar RegisterSerializers(IComponentRegistrar register, Serializer serializer) =>
       serializer switch
       {
          Serializer.Newtonsoft => register.NewtonsoftTessagingSerializer()

@@ -99,7 +99,8 @@ public sealed class TypeMapBuilder
                                      new Dictionary<Guid, Type>(_guidToOpenGeneric),
                                      new Dictionary<Type, Guid>(_openGenericToGuid),
                                      [.._stableAssemblyNames],
-                                     [.._stablePublicKeyTokens]));
+                                     [.._stablePublicKeyTokens]),
+                  [.._declaredStrategies.Where(it => it.Value == AssemblyTypeIdentityStrategy.StableTypeNames).Select(it => it.Key)]);
 
    /// <summary>Records <paramref name="strategy"/> as this assembly's, and reports whether it is new — a repeat of the
    /// same declaration is a no-op, a contradicting one throws.</summary>

@@ -10,8 +10,9 @@ namespace Compze.Serialization.SystemTextJson._private;
 
 ///<summary>The types the <see cref="ITypeMap"/> can list that a value may have, with each one's <see cref="TypeId"/>: what System.Text.Json's<br/>
 /// polymorphism needs, as it takes every derived type of a declared type when it makes the declared type's contract.</summary>
-///<remarks>The type map lists the types an assembly maps to a GUID of their own. It can't list the constructed types of a generic type<br/>
-/// definition it maps, whose ids it composes when asked, nor the types whose .NET names it keeps, the framework's among them.</remarks>
+///<remarks>The type map lists the types an assembly maps to a GUID of their own, and the types of the assemblies declared stable-named,<br/>
+/// whose ids are their names. It can't list the constructed types of a generic type definition it maps, whose ids it composes when<br/>
+/// asked, nor the framework's types, whose names it keeps as well.</remarks>
 sealed class TypesTheTypeMapLists
 {
    readonly ITypeMap _typeMap;
@@ -24,7 +25,7 @@ sealed class TypesTheTypeMapLists
       var listing = typeMap as ITypeMapListingItsMappedTypes;
       State.Assert(listing != null, () => $"The type map, a {typeMap.GetType().FullName}, can't list the types it maps, which System.Text.Json's polymorphism needs.");
       _listing = listing!;
-      _typesThatCanBeWrittenWithTheirTypeId = _listing.TypesMappedToAGuidOfTheirOwn.Where(CanBeWrittenWithItsTypeId).ToArray();
+      _typesThatCanBeWrittenWithTheirTypeId = [.._listing.TypesMappedToAGuidOfTheirOwn.Concat(_listing.TypesOfTheAssembliesDeclaredStableNamed).Where(CanBeWrittenWithItsTypeId)];
    }
 
    ///<summary>Each listed type, other than <paramref name="declaredType"/> itself, that a value declared as <paramref name="declaredType"/> can have.</summary>

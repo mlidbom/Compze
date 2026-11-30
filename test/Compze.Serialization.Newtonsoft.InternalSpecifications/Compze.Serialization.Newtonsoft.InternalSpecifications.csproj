@@ -17,6 +17,9 @@
   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Serialization_Newtonsoft)' == 'true'">
     <PackageReference Include="Compze.Internals.Serialization.Newtonsoft" Version="*-*" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Compze.Tests.Common\Compze.Tests.Common.csproj" />
+  </ItemGroup>
   <!-- Compze.Must — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Must)' == 'true'">
     <PackageReference Include="Compze.Must" Version="*-*" />
