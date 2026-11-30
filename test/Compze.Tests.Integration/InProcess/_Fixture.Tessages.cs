@@ -1,5 +1,4 @@
 using Compze.Abstractions;
-using Compze.Tessaging;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
 using Compze.Teventive.Taggregates.Tevents;

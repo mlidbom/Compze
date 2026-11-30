@@ -1,5 +1,4 @@
 using Compze.Abstractions;
-using Compze.Serialization.Newtonsoft._private;
 using Compze.TypeIdentifiers;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;

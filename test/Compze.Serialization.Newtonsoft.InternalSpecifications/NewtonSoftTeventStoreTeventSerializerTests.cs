@@ -1,7 +1,6 @@
 using Compze.Abstractions;
 
 using Compze.Tests.Infrastructure.XUnit;
-using Compze.Teventive;
 using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Teventive.Taggregates.Tevents;
 using JetBrains.Annotations;

@@ -43,8 +43,8 @@ public class EntityId_specification
       public class and_a_TessageId_of_the_same_value : an_EntityId
       {
          readonly TessageId _tessageId = new(TheValue);
-         [XF] public void Object_equals_of_the_EntityId_returns_false() => _entityId.Equals((object)_tessageId).Must().BeFalse();
-         [XF] public void Object_equals_of_the_TessageId_returns_false() => _tessageId.Equals((object)_entityId).Must().BeFalse();
+         [XF] public void Object_equals_of_the_EntityId_returns_false() => _entityId.Equals(_tessageId).Must().BeFalse();
+         [XF] public void Object_equals_of_the_TessageId_returns_false() => _tessageId.Equals(_entityId).Must().BeFalse();
       }
 
       public class and_null : an_EntityId

@@ -1,4 +1,3 @@
-using Compze.Abstractions;
 using Compze.Teventive.Taggregates.Tevents;
 using JetBrains.Annotations;
 

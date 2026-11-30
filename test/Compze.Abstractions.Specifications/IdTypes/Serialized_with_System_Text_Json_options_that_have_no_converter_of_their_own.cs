@@ -53,8 +53,9 @@ public class Serialized_with_System_Text_Json_options_that_have_no_converter_of_
          public and_read_back() => _readBack = JsonSerializer.Deserialize<KeyedByIds>(_json, Options)!;
 
          [XF] public void hold_the_keys_and_values_they_were_written_with() =>
-            new { EntityIdKeyed = _readBack.ByEntityId.Single(), TessageIdKeyed = _readBack.ByTessageId.Single() }
-              .Must().Satisfy(it => it.EntityIdKeyed.Equals(_original.ByEntityId.Single()) && it.TessageIdKeyed.Equals(_original.ByTessageId.Single()));
+            new { _readBack.ByEntityId, _readBack.ByTessageId }
+              .Must().Satisfy(it => it.ByEntityId.Keys.Single() == _original.ByEntityId.Keys.Single() && it.ByEntityId.Values.Single() == "taberu"
+                                 && it.ByTessageId.Keys.Single() == _original.ByTessageId.Keys.Single() && it.ByTessageId.Values.Single() == "nomu");
       }
    }
 

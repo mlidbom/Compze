@@ -1,4 +1,5 @@
 using Compze.Abstractions;
+using JetBrains.Annotations;
 using Compze.Tests.Infrastructure.XUnit;
 
 // ReSharper disable UnusedAutoPropertyAccessor.Global
@@ -58,7 +59,7 @@ public class Entity_ids_stored_with_the_type_GUIDs_of_TentityId_and_TaggregateId
    internal class HoldingIds
    {
       public HoldingIds(IEnumerable<EntityId> ids) => Ids = [..ids];
-      HoldingIds() {}
+      [UsedImplicitly] HoldingIds() {}
 
       public List<EntityId> Ids { get; private set; } = [];
    }

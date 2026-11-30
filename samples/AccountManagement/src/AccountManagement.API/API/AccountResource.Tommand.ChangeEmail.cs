@@ -1,5 +1,4 @@
 using AccountManagement.API.ValidationAttributes;
-using AccountManagement.Domain;
 using Compze.Abstractions;
 using Newtonsoft.Json;
 using System.ComponentModel.DataAnnotations;

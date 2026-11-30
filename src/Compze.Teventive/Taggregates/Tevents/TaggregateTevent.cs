@@ -1,6 +1,5 @@
 using Compze.Abstractions;
 using Compze.Abstractions.Time;
-using Compze.Tessaging;
 using Compze.Teventive.Taggregates.Tevents._internal;
 
 namespace Compze.Teventive.Taggregates.Tevents;
