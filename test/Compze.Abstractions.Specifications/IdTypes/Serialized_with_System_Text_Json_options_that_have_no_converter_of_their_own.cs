@@ -1,10 +1,7 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
-using Compze.Contracts.Exceptions;
 using Compze.Must;
 using Compze.Tessaging;
 using Compze.xUnitBDD;
-using static Compze.Must.MustActions;
 
 #pragma warning disable CA1052 //I should make an inherited class static? Really?
 
@@ -16,100 +13,60 @@ public class Serialized_with_System_Text_Json_options_that_have_no_converter_of_
 
    static readonly Guid FirstGuid = Guid.Parse("10000000-0000-0000-0000-000000000000");
    static readonly Guid SecondGuid = Guid.Parse("20000000-0000-0000-0000-000000000000");
-   static readonly Guid ThirdGuid = Guid.Parse("30000000-0000-0000-0000-000000000000");
-   static readonly Guid FourthGuid = Guid.Parse("40000000-0000-0000-0000-000000000000");
-   static readonly Guid FifthGuid = Guid.Parse("50000000-0000-0000-0000-000000000000");
 
-   public class an_object_holding_one_of_each_of_compzes_id_types : Serialized_with_System_Text_Json_options_that_have_no_converter_of_their_own
+   public class an_object_holding_an_EntityId_and_a_TessageId : Serialized_with_System_Text_Json_options_that_have_no_converter_of_their_own
    {
-      readonly OneOfEachOfCompzesIdTypes _original = new(new EntityId<Guid>(FirstGuid), new EntityId(SecondGuid), new EntityId(ThirdGuid), new EntityId(FourthGuid), new TessageId(FifthGuid));
+      readonly HoldingAnEntityIdAndATessageId _original = new(new EntityId(FirstGuid), new TessageId(SecondGuid));
       readonly string _json;
 
-      public an_object_holding_one_of_each_of_compzes_id_types() => _json = JsonSerializer.Serialize(_original, Options);
+      public an_object_holding_an_EntityId_and_a_TessageId() => _json = JsonSerializer.Serialize(_original, Options);
 
       [XF] public void is_written_with_each_id_as_the_string_of_its_guid() =>
-         _json.Must().Be("""{"EntityIdOfAGuid":"10000000-0000-0000-0000-000000000000","EntityId":"20000000-0000-0000-0000-000000000000","TentityId":"30000000-0000-0000-0000-000000000000","TaggregateId":"40000000-0000-0000-0000-000000000000","TessageId":"50000000-0000-0000-0000-000000000000"}""");
+         _json.Must().Be("""{"EntityId":"10000000-0000-0000-0000-000000000000","TessageId":"20000000-0000-0000-0000-000000000000"}""");
 
-      public class and_read_back : an_object_holding_one_of_each_of_compzes_id_types
+      public class and_read_back : an_object_holding_an_EntityId_and_a_TessageId
       {
-         readonly OneOfEachOfCompzesIdTypes _readBack;
+         readonly HoldingAnEntityIdAndATessageId _readBack;
 
-         public and_read_back() => _readBack = JsonSerializer.Deserialize<OneOfEachOfCompzesIdTypes>(_json, Options)!;
+         public and_read_back() => _readBack = JsonSerializer.Deserialize<HoldingAnEntityIdAndATessageId>(_json, Options)!;
 
-         [XF] public void holds_each_id_it_was_written_with() => _readBack.Ids.Must().SequenceEqual(_original.Ids);
+         [XF] public void holds_the_EntityId_it_was_written_with() => _readBack.EntityId.Must().Be(_original.EntityId);
+         [XF] public void holds_the_TessageId_it_was_written_with() => _readBack.TessageId.Must().Be(_original.TessageId);
       }
    }
 
-   public class a_dictionary_keyed_by_TaggregateId : Serialized_with_System_Text_Json_options_that_have_no_converter_of_their_own
+   public class dictionaries_keyed_by_an_EntityId_and_by_a_TessageId : Serialized_with_System_Text_Json_options_that_have_no_converter_of_their_own
    {
-      readonly Dictionary<EntityId, string> _original = new() { [new EntityId(FirstGuid)] = "taberu" };
+      readonly KeyedByIds _original = new(new Dictionary<EntityId, string> { [new EntityId(FirstGuid)] = "taberu" },
+                                          new Dictionary<TessageId, string> { [new TessageId(SecondGuid)] = "nomu" });
       readonly string _json;
 
-      public a_dictionary_keyed_by_TaggregateId() => _json = JsonSerializer.Serialize(_original, Options);
+      public dictionaries_keyed_by_an_EntityId_and_by_a_TessageId() => _json = JsonSerializer.Serialize(_original, Options);
 
-      [XF] public void is_written_with_each_key_as_the_string_of_its_guid() => _json.Must().Be("""{"10000000-0000-0000-0000-000000000000":"taberu"}""");
+      [XF] public void are_written_with_each_key_as_the_string_of_its_guid() =>
+         _json.Must().Be("""{"ByEntityId":{"10000000-0000-0000-0000-000000000000":"taberu"},"ByTessageId":{"20000000-0000-0000-0000-000000000000":"nomu"}}""");
 
-      public class and_read_back : a_dictionary_keyed_by_TaggregateId
+      public class and_read_back : dictionaries_keyed_by_an_EntityId_and_by_a_TessageId
       {
-         readonly Dictionary<EntityId, string> _readBack;
+         readonly KeyedByIds _readBack;
 
-         public and_read_back() => _readBack = JsonSerializer.Deserialize<Dictionary<EntityId, string>>(_json, Options)!;
+         public and_read_back() => _readBack = JsonSerializer.Deserialize<KeyedByIds>(_json, Options)!;
 
-         [XF] public void holds_the_key_and_value_it_was_written_with() => _readBack.Single().Must().Be(_original.Single());
+         [XF] public void hold_the_keys_and_values_they_were_written_with() =>
+            new { EntityIdKeyed = _readBack.ByEntityId.Single(), TessageIdKeyed = _readBack.ByTessageId.Single() }
+              .Must().Satisfy(it => it.EntityIdKeyed.Equals(_original.ByEntityId.Single()) && it.TessageIdKeyed.Equals(_original.ByTessageId.Single()));
       }
    }
 
-   public class an_id_type_of_a_consumers_own_that_carries_the_EntityIdJsonConverter : Serialized_with_System_Text_Json_options_that_have_no_converter_of_their_own
+   class HoldingAnEntityIdAndATessageId(EntityId entityId, TessageId tessageId)
    {
-      public class derived_from_TaggregateId : an_id_type_of_a_consumers_own_that_carries_the_EntityIdJsonConverter
-      {
-         readonly NoteId _original = new(FirstGuid);
-         readonly string _json;
-
-         public derived_from_TaggregateId() => _json = JsonSerializer.Serialize(_original, Options);
-
-         [XF] public void is_written_as_the_string_of_its_guid() => _json.Must().Be("\"10000000-0000-0000-0000-000000000000\"");
-
-         [XF] public void is_read_back_as_the_id_it_was_written_from() => JsonSerializer.Deserialize<NoteId>(_json, Options).Must().Be(_original);
-      }
-
-      public class derived_from_EntityId_of_an_int : an_id_type_of_a_consumers_own_that_carries_the_EntityIdJsonConverter
-      {
-         readonly OrderNumber _original = new(42);
-         readonly string _json;
-
-         public derived_from_EntityId_of_an_int() => _json = JsonSerializer.Serialize(_original, Options);
-
-         [XF] public void is_written_as_its_int() => _json.Must().Be("42");
-
-         [XF] public void is_read_back_as_the_id_it_was_written_from() => JsonSerializer.Deserialize<OrderNumber>(_json, Options).Must().Be(_original);
-      }
-
-      public class that_has_no_constructor_taking_its_guid_alone : an_id_type_of_a_consumers_own_that_carries_the_EntityIdJsonConverter
-      {
-         [XF] public void serializing_it_throws_naming_the_id_type() =>
-            Invoking(() => JsonSerializer.Serialize(new NoteIdParsedFromText(FirstGuid.ToString()), Options)).Must().Throw<ArgumentAssertionFailedException>()
-                                                                                                      .Which.Message.Must().Contain(nameof(NoteIdParsedFromText));
-      }
-   }
-
-   class OneOfEachOfCompzesIdTypes(EntityId<Guid> entityIdOfAGuid, EntityId entityId, EntityId tentityId, EntityId taggregateId, TessageId tessageId)
-   {
-      public EntityId<Guid> EntityIdOfAGuid { get; } = entityIdOfAGuid;
       public EntityId EntityId { get; } = entityId;
-      public EntityId TentityId { get; } = tentityId;
-      public EntityId TaggregateId { get; } = taggregateId;
       public TessageId TessageId { get; } = tessageId;
-
-      [JsonIgnore] public IReadOnlyList<EntityId<Guid>> Ids => [EntityIdOfAGuid, EntityId, TentityId, TaggregateId, TessageId];
    }
 
-   [JsonConverter(typeof(EntityIdJsonConverter))]
-   class NoteId(Guid value) : EntityId(value);
-
-   [JsonConverter(typeof(EntityIdJsonConverter))]
-   class OrderNumber(int value) : EntityId<int>(value);
-
-   [JsonConverter(typeof(EntityIdJsonConverter))]
-   class NoteIdParsedFromText(string text) : EntityId(Guid.Parse(text));
+   class KeyedByIds(Dictionary<EntityId, string> byEntityId, Dictionary<TessageId, string> byTessageId)
+   {
+      public Dictionary<EntityId, string> ByEntityId { get; } = byEntityId;
+      public Dictionary<TessageId, string> ByTessageId { get; } = byTessageId;
+   }
 }

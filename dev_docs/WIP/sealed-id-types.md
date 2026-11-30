@@ -160,3 +160,9 @@ Each builds with no warnings, passes the whole suite on threadripper, and is com
   by exact type from this increment on, a step early, so that no specification sees `EntityId(g) == TessageId(g)`.
   What only the inheritance needed went with it: `ITaggregate` and `Taggregate` re-declared `Id` as a `TaggregateId`. The
   sample's `AccountId`, and its validation attribute that checked that an `AccountId` is an id, are gone.
+- **3:** as designed. Each id's converter sits in its assembly's `_private`: `Compze.Abstractions._private`,
+  `Compze.Tessaging._private` (Compze.Tessaging.Abstractions) and `Compze.Tessaging.Endpoints._private`. The last made
+  `_private.HandlerAvailability…` in `EndpointBuilder` resolve to the new namespace, so that one reference is fully
+  qualified now. `Entity<TEntity, TKey>` folded into `Entity<TEntity>`, in `Entity.cs`; the files `IPersistentEntity.cs` and
+  `VersionedTentity.cs` are named after what they hold now, `IEntity.cs` and `VersionedEntity.cs`. The Compze.Must
+  specifications that used `ValueWrapper<int>` as any value with value equality use `EntityId`.

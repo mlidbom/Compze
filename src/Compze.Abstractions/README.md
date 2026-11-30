@@ -8,7 +8,7 @@ Compze is a .NET framework for building expressive domains through **Teventive p
 
 ## What's in this package?
 
-- **Entity and identity types** — `EntityId`, the `Entity<>` base classes, and `ValueWrapper<>`
+- **Entity and identity types** — `EntityId` and the `Entity<>` base class
 - **Time abstractions** — `IUtcTimeTimeSource`, and the testing time source that overrides it
 - **Configuration** — `IConfigurationParameterProvider`, the extension point a host fills to answer connection-string
   and parameter lookups

@@ -11,7 +11,7 @@ public static class StrictlyLocal
 #pragma warning restore CA1724 //
 
       public sealed class EntityLink<TResult>(EntityId entityId) : StrictlyLocal.Tueries.StrictlyLocalTuery<EntityLink<TResult>, TResult>
-         where TResult : IEntity<Guid>
+         where TResult : IEntity
       {
          public EntityId EntityId { get; private set; } = entityId;
       }

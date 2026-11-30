@@ -27,8 +27,6 @@ class AccountQueryModel : SelfGeneratingQueryModel<AccountQueryModel, IAccountTe
 
    AccountQueryModel(IEnumerable<ITaggregateTevent<IAccountTevent>> tevents) => LoadFromHistory(tevents);
 
-   EntityId IAccountResourceData.Id => (EntityId)base.Id;
-
    protected override void AssertInvariantsAreMet()
    {
       Guard.IsNotNull(Email);

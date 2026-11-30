@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.9.0-alpha
 
+- **`ISingleTaggregateQueryModel` is an `IEntity`,** as `IEntity<Guid>` is gone.
 - **The ids `ITeventStore` and `ITeventStoreReader` take and return are `EntityId`s,** as `TaggregateId` is gone from Compze.Abstractions.
 - **Breaking: `ITeventStore.DeleteTaggregate` is gone.** It removed a taggregate's history from the database but only from its own container's cache, so another container on the same database, in any process, went on reading the deleted taggregate from its cache, and a unit of work there that got it for update broke its history for good. To delete a taggregate, have it publish an `ITaggregateDeletedTevent`: its history is kept, ending with that tevent, and every store reads it as deleted.
 - **Internal: the exceptions the tevent store threw for an add it can't make are gone,** as it now asserts what it requires; nothing public changes.

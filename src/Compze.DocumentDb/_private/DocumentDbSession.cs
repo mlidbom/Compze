@@ -39,11 +39,11 @@ partial class DocumentDbSession : IDocumentDbSession
 
       public bool TryGet<TValue>(object key, [NotNullWhen(true)] out TValue? document) where TValue : class => Guarded.TryGet(key, out document);
 
-      public IEnumerable<T> GetAll<T>(IEnumerable<EntityId<Guid>> ids) where T : IEntity<Guid> => Guarded.GetAll<T>(ids);
+      public IEnumerable<T> GetAll<T>(IEnumerable<EntityId> ids) where T : IEntity => Guarded.GetAll<T>(ids);
 
-      public IEnumerable<T> GetAll<T>() where T : IEntity<Guid> => Guarded.GetAll<T>();
+      public IEnumerable<T> GetAll<T>() where T : IEntity => Guarded.GetAll<T>();
 
-      public IEnumerable<Guid> GetAllIds<T>() where T : IEntity<Guid> => Guarded.GetAllIds<T>();
+      public IEnumerable<Guid> GetAllIds<T>() where T : IEntity => Guarded.GetAllIds<T>();
 
       public TValue GetForUpdate<TValue>(object key) where TValue : class => Guarded.GetForUpdate<TValue>(key);
 
@@ -51,9 +51,9 @@ partial class DocumentDbSession : IDocumentDbSession
 
       public void Delete<TEntity>(object id) where TEntity : class => Guarded.Delete<TEntity>(id);
 
-      public void Save<TEntity>(TEntity entity) where TEntity : class, IEntity<Guid> => Guarded.Save(entity);
+      public void Save<TEntity>(TEntity entity) where TEntity : class, IEntity => Guarded.Save(entity);
 
-      public void Delete<TEntity>(TEntity entity) where TEntity : class, IEntity<Guid> => Guarded.Delete(entity);
+      public void Delete<TEntity>(TEntity entity) where TEntity : class, IEntity => Guarded.Delete(entity);
    }
 
    readonly EntitiesByIdAndTypeCache _entitiesByIdAndType = new();
@@ -108,7 +108,7 @@ partial class DocumentDbSession : IDocumentDbSession
    public virtual TValue GetForUpdate<TValue>(object key) where TValue : class =>
       GetInternal<TValue>(key, useUpdateLock: true);
 
-   public IEnumerable<TValue> GetAll<TValue>(IEnumerable<EntityId<Guid>> ids) where TValue : IEntity<Guid>
+   public IEnumerable<TValue> GetAll<TValue>(IEnumerable<EntityId> ids) where TValue : IEntity
    {
       var idSet = ids.ToHashSet(); //Avoid multiple enumerations.
 
@@ -157,9 +157,9 @@ partial class DocumentDbSession : IDocumentDbSession
       documentItem.CommitChangesToBackingStore();
    }
 
-   public virtual void Save<TEntity>(TEntity entity) where TEntity : class, IEntity<Guid> => Save(entity.Id, entity);
+   public virtual void Save<TEntity>(TEntity entity) where TEntity : class, IEntity => Save(entity.Id, entity);
 
-   public virtual void Delete<TEntity>(TEntity entity) where TEntity : class, IEntity<Guid> => Delete<TEntity>(entity.Id);
+   public virtual void Delete<TEntity>(TEntity entity) where TEntity : class, IEntity => Delete<TEntity>(entity.Id);
 
    public virtual void Delete<T>(object id) where T : class
    {
@@ -175,7 +175,7 @@ partial class DocumentDbSession : IDocumentDbSession
       documentItem.CommitChangesToBackingStore();
    }
 
-   public virtual IEnumerable<T> GetAll<T>() where T : IEntity<Guid>
+   public virtual IEnumerable<T> GetAll<T>() where T : IEntity
    {
       var stored = _backingStore.GetAll<T>();
       stored.Where(document => !_entitiesByIdAndType.Contains(typeof(T), document.Id))
@@ -183,7 +183,7 @@ partial class DocumentDbSession : IDocumentDbSession
       return _entitiesByIdAndType.GetAll().Select(pair => pair.Value).OfType<T>();
    }
 
-   public IEnumerable<Guid> GetAllIds<T>() where T : IEntity<Guid> => _backingStore.GetAllIds<T>();
+   public IEnumerable<Guid> GetAllIds<T>() where T : IEntity => _backingStore.GetAllIds<T>();
 
    public virtual void Dispose() {}
 
