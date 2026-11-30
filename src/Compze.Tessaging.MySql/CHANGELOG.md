@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## 0.7.0-0.stj-spike.1
 
 - **The System.Text.Json spike build, never released to nuget.org:** this machine's pending-release feed only, for JAStudio to try Compze's serializer on System.Text.Json, Compze.Serialization.SystemTextJson, against its corpus. It carries the migration build's `ReadingOnceWhatAnEarlierSerializerWrote(...)`. Never move a consumer's committed code onto it.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.10.0-alpha (was 0.9.3-alpha), Compze.Sql.MySql 0.9.4-0.stj-spike.1 (was 0.9.3-alpha), Compze.Tessaging 0.16.0-0.stj-spike.1 (was 0.15.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.7.0-alpha
 

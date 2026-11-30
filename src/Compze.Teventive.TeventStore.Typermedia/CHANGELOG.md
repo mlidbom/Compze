@@ -7,7 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## 0.7.0-0.stj-spike.1
 
 - **The System.Text.Json spike build, never released to nuget.org:** this machine's pending-release feed only, for JAStudio to try Compze's serializer on System.Text.Json, Compze.Serialization.SystemTextJson, against its corpus. It carries the migration build's `ReadingOnceWhatAnEarlierSerializerWrote(...)`. Never move a consumer's committed code onto it.
-- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.5.2-alpha (was 0.4.0-alpha), Compze.DependencyInjection 0.12.0-alpha (was 0.10.0-alpha), Compze.Tessaging 0.16.0-alpha (was 0.10.0-alpha), Compze.Teventive 0.10.0-0.stj-spike.1 (was 0.7.0-alpha), Compze.Teventive.TeventStore 0.10.0-0.stj-spike.1 (was 0.7.0-alpha), Compze.Teventive.TeventStore.Abstractions 0.9.0-0.stj-spike.1 (was 0.7.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.5.2-0.stj-spike.1 (was 0.4.0-alpha), Compze.DependencyInjection 0.12.0-alpha (was 0.10.0-alpha), Compze.Tessaging 0.16.0-0.stj-spike.1 (was 0.10.0-alpha), Compze.Teventive 0.10.0-0.stj-spike.1 (was 0.7.0-alpha), Compze.Teventive.TeventStore 0.10.0-0.stj-spike.1 (was 0.7.0-alpha), Compze.Teventive.TeventStore.Abstractions 0.9.0-0.stj-spike.1 (was 0.7.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 
 ## 0.7.0-alpha
 
