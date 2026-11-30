@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text.Encodings.Web;
 
 namespace Compze.Serialization.SystemTextJson._private;
@@ -17,14 +18,41 @@ sealed unsafe class EscapingOnlyWhatNewtonsoftEscapes : JavaScriptEncoder
    ///<summary>The longest escape, <c>\uXXXX</c>.</summary>
    public override int MaxOutputCharactersPerInputCharacter => 6;
 
-   public override bool WillEncode(int unicodeScalar) =>
-      unicodeScalar is < 0x20 or '"' or '\\' or 0x85 or 0x2028 or 0x2029;
+   const char NextLine = (char)0x85;
+   const char LineSeparator = (char)0x2028;
+   const char ParagraphSeparator = (char)0x2029;
 
-   public override int FindFirstCharacterToEncode(char* text, int textLength)
+   static readonly SearchValues<char> CharactersEscaped = SearchValues.Create([..Enumerable.Range(0, 0x20).Select(it => (char)it), '"', '\\', NextLine, LineSeparator, ParagraphSeparator]);
+
+   ///<summary>The bytes that begin a character's UTF-8 that may be escaped: control characters, the quote, the backslash, and the first byte of<br/>
+   /// <see cref="NextLine"/>'s two and of <see cref="LineSeparator"/>'s and <see cref="ParagraphSeparator"/>'s three.</summary>
+   static readonly SearchValues<byte> BytesBeginningAnEscapedCharacter = SearchValues.Create([..Enumerable.Range(0, 0x20).Select(it => (byte)it), (byte)'"', (byte)'\\', (byte)0xC2, (byte)0xE2]);
+
+   public override bool WillEncode(int unicodeScalar) =>
+      unicodeScalar is < 0x20 or '"' or '\\' or NextLine or LineSeparator or ParagraphSeparator;
+
+   ///<remarks>A vectorized search: checking each character in turn took a third of what writing a snapshot took.</remarks>
+   public override int FindFirstCharacterToEncode(char* text, int textLength) => new ReadOnlySpan<char>(text, textLength).IndexOfAny(CharactersEscaped);
+
+   public override int FindFirstCharacterToEncodeUtf8(ReadOnlySpan<byte> utf8Text)
    {
-      for(var index = 0; index < textLength; index++)
-         if(WillEncode(text[index])) return index;
-      return -1;
+      for(var searchedUpTo = 0;;)
+      {
+         var found = utf8Text[searchedUpTo..].IndexOfAny(BytesBeginningAnEscapedCharacter);
+         if(found < 0) return -1;
+
+         var index = searchedUpTo + found;
+         if(BeginsAnEscapedCharacter(utf8Text[index..])) return index;
+         searchedUpTo = index + 1;
+      }
+
+      static bool BeginsAnEscapedCharacter(ReadOnlySpan<byte> utf8) => utf8 switch
+      {
+         [< 0x20 or (byte)'"' or (byte)'\\', ..] => true,
+         [0xC2, 0x85, ..] => true,
+         [0xE2, 0x80, 0xA8 or 0xA9, ..] => true,
+         _ => false
+      };
    }
 
    public override bool TryEncodeUnicodeScalar(int unicodeScalar, char* buffer, int bufferLength, out int numberOfCharactersWritten)
