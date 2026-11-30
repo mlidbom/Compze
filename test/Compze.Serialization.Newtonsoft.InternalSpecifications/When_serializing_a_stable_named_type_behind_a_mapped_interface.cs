@@ -32,7 +32,7 @@ public class When_serializing_a_stable_named_type_behind_a_mapped_interface : Un
 
    [PCTSerializer] public void it_reads_back_as_its_own_type() =>
       Serializer.Deserialize<HoldsADiscount>(Serializer.Serialize(new HoldsADiscount(new BlackFridayDiscount(30))))
-                .Discount.Must().Satisfy(it => it is BlackFridayDiscount { PercentOff: 30 });
+                .Discount.Must().Satisfy(it => it is BlackFridayDiscount { Percent: 30 });
 
    protected override void DisposeInternal() => _container.Dispose();
 
@@ -41,8 +41,8 @@ public class When_serializing_a_stable_named_type_behind_a_mapped_interface : Un
       public IDiscount Discount { get; } = discount;
    }
 
-   class BlackFridayDiscount(int percentOff) : IDiscount
+   class BlackFridayDiscount(int percent) : IDiscount
    {
-      public int PercentOff { get; } = percentOff;
+      public int Percent { get; } = percent;
    }
 }
