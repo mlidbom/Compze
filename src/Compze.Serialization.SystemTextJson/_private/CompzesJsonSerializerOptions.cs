@@ -1,4 +1,3 @@
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
@@ -8,7 +7,7 @@ using Compze.TypeIdentifiers;
 namespace Compze.Serialization.SystemTextJson._private;
 
 ///<summary>The <see cref="JsonSerializerOptions"/> every one of Compze's System.Text.Json serializers writes and reads a consumer's types<br/>
-/// with: indented, with non-ASCII text as it is, polymorphism through the type map, and domain types as they are.</summary>
+/// with: indented, text escaped only as Newtonsoft escapes it, polymorphism through the type map, and domain types as they are.</summary>
 static class CompzesJsonSerializerOptions
 {
    ///<summary>The options for <paramref name="typeMap"/>'s types, with <paramref name="rulesOfTheSerializer"/> applied to each contract among<br/>
@@ -33,7 +32,7 @@ static class CompzesJsonSerializerOptions
                        WriteIndented = true,
                        IncludeFields = true,
                        NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
-                       Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+                       Encoder = EscapingOnlyWhatNewtonsoftEscapes.Instance,
                        TypeInfoResolver = resolver,
                        Converters =
                        {

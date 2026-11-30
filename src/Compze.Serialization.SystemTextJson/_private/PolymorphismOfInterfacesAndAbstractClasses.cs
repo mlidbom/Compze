@@ -17,7 +17,8 @@ namespace Compze.Serialization.SystemTextJson._private;
 /// of its own, needs every derived type listed in advance, and the type map composes the ids of constructed generic types only when<br/>
 /// asked. A value declared as an interface or an abstract class is never of the declared type itself, so this converter can write each<br/>
 /// as its own type, with its <c>$type</c> first.</remarks>
-///<remarks>Collections, Compze's ids and types that name a converter of their own are left to System.Text.Json.</remarks>
+///<remarks>Collections, Compze's ids, System.Text.Json's own <see cref="JsonNode"/> and types that name a converter of their own are left to<br/>
+/// System.Text.Json.</remarks>
 sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
 {
    const string TypeIdPropertyName = "$type";
@@ -30,6 +31,7 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
       typeToConvert is { IsInterface: true } or { IsAbstract: true, IsValueType: false }
    && !typeToConvert.ContainsGenericParameters
    && !IsACollection(typeToConvert)
+   && !typeof(JsonNode).IsAssignableFrom(typeToConvert)
    && !EntityIds.CanConvert(typeToConvert)
    && !typeToConvert.IsDefined(typeof(JsonConverterAttribute), inherit: false);
 

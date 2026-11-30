@@ -2,6 +2,8 @@
   <PropertyGroup>
     <Nullable>enable</Nullable>
     <Version>0.1.0-alpha</Version>
+    <!-- System.Text.Json's JavaScriptEncoder, which EscapingOnlyWhatNewtonsoftEscapes derives from, has only pointer-based members to override. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Description>System.Text.Json serialization support for the Compze framework: a spike, written to measure how much of Compze works on System.Text.Json.</Description>
   </PropertyGroup>
   <!-- Compze.Abstractions — flex reference -->
