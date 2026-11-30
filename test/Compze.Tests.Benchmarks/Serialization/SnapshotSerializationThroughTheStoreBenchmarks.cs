@@ -2,8 +2,6 @@ using BenchmarkDotNet.Attributes;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
-using Compze.Serialization.Newtonsoft.Wiring;
-using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tessaging.Engine;
 using Compze.Tessaging.Engine.Wiring;
 using Compze.Teventive.MemoryImageStateStore;
@@ -15,12 +13,13 @@ namespace Compze.Tests.Benchmarks.Serialization;
 
 ///<summary>What Compze's two serializers cost a consumer, measured through the memory image state store on a file system in memory: a<br/>
 /// cold load reads every snapshot file, and writing every taggregate anew serializes every snapshot. The notes are shaped like<br/>
-/// JAStudio's: <c>dotnet run -c Release --project test/Compze.Tests.Benchmarks -- --filter *SnapshotSerialization*</c>.</summary>
+/// JAStudio's: <c>dotnet run -c Release --project test/Compze.Tests.Benchmarks -- --filter *ThroughTheStore*</c>.</summary>
+///<remarks>A cold load composes a fresh store each time, so it includes System.Text.Json building its contracts for the snapshot types,<br/>
+/// which Newtonsoft's settings, static in Compze.Serialization.Newtonsoft, keep from one store to the next.<br/>
+/// <see cref="SnapshotSerializerAloneBenchmarks"/> measures the serializers warm, apart from the store.</remarks>
 [MemoryDiagnoser]
-public class SnapshotSerializationBenchmarks
+public class SnapshotSerializationThroughTheStoreBenchmarks
 {
-   public enum CompzeSerializer { Newtonsoft, SystemTextJson }
-
    const int Notes = 5_000;
    static readonly DirectoryInfo TheNotesFolder = new(Path.Combine(Path.GetTempPath(), "compze-snapshot-serialization-benchmarks"));
 
@@ -41,7 +40,7 @@ public class SnapshotSerializationBenchmarks
       _storeHoldingTheNotes.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
          var taggregates = unitOfWork.Resolve<ITaggregateStoreUpdater>();
-         for(var index = 0; index < Notes; index++) taggregates.Add(Note.Create(TheContentOfNote(index)));
+         for(var index = 0; index < Notes; index++) taggregates.Add(Note.Create(NoteContents.ShapedLikeJAStudios(index, ConditionsPerNote)));
       });
       var files = _storeHoldingTheNotes.RootResolver.Resolve<IFileSystemInMemory>();
       _theNotesFiles = [..files.Paths.Select(path => new KeyValuePair<string, string>(path, files.ReadAllText(path)))];
@@ -66,23 +65,11 @@ public class SnapshotSerializationBenchmarks
    IDependencyInjectionContainer AStore()
    {
       IContainerBuilder builder = new MicrosoftContainerBuilder();
-      var registrar = builder.Registrar.RequireMappedTypesFromAssemblyContaining<Note>();
-      _ = Serializer switch
-      {
-         CompzeSerializer.Newtonsoft => registrar.NewtonsoftTaggregateSnapshotSerializer(),
-         CompzeSerializer.SystemTextJson => registrar.SystemTextJsonTaggregateSnapshotSerializer(),
-         _ => throw new ArgumentOutOfRangeException(nameof(Serializer), Serializer, null)
-      };
-      registrar.MemoryImageStateStore(store => store.Taggregate(Note.Empty)
-                                                    .StoredInJsonFiles(TheNotesFolder, files => files.OnAFileSystemInMemory().FolderOf<Note>("notes")))
-               .LocalTessagingEngine(_ => {});
+      builder.Registrar.RequireMappedTypesFromAssemblyContaining<Note>()
+             .TaggregateSnapshotSerializerOf(Serializer)
+             .MemoryImageStateStore(store => store.Taggregate(Note.Empty)
+                                                  .StoredInJsonFiles(TheNotesFolder, files => files.OnAFileSystemInMemory().FolderOf<Note>("notes")))
+             .LocalTessagingEngine(_ => {});
       return builder.Build();
    }
-
-   NoteContent TheContentOfNote(int index) =>
-      new(question: $"食べる{index}",
-          answer: "to eat",
-          sentences: [..Enumerable.Range(0, 5).Select(position => new Sentence($"毎朝パンを食べる。{index}-{position}", "I eat bread every morning.", position))],
-          flags: new Dictionary<string, bool> { ["suspended"] = false, ["verified"] = true, ["has-audio"] = index % 2 == 0 },
-          conditions: [..Enumerable.Range(0, ConditionsPerNote).Select(IMatchCondition (it) => it % 2 == 0 ? new ContainsWord($"食べ{it}") : new StartsWith("毎", ignoringKana: true))]);
 }
