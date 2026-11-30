@@ -51,6 +51,10 @@ The package is about the size of the Newtonsoft one. Each rule is one class:
   `[JsonConstructor]`. The sample and two specification types carry both now.
 - **Members declared `object`,** and a constructed generic type behind a declared class that has instances of its own, aren't
   supported. Nothing in the suite hits them.
+- **Property names are matched case-sensitively when reading,** as System.Text.Json does by default; Newtonsoft matches them
+  case-insensitively when no exact match is found. JAStudio's try met it: a camelCase note file read by the System.Text.Json
+  serializer loaded with every property skipped, caught only by its id's assertion. `PropertyNameCaseInsensitive` would match
+  Newtonsoft, at some cost in reading, not measured.
 
 ## What else the spike changed
 
@@ -119,6 +123,25 @@ memory. Each cold load composes a fresh store. At `5e034076b`, before the binder
 - **Newtonsoft, fixed:** Compze's renaming pass, a regex over every text and `Type.GetType` for every `$type`, by the serialization
   binder above. System.Text.Json now writes notes with conditions slower than Newtonsoft: its interface converter's `JsonNode` is
   the likely cost.
+
+**Private members** (`Shape` `PrivateMembers` in `SnapshotSerializerAloneBenchmarks`: notes read through non-public default
+constructors, private setters and the fields behind get-only auto-properties, as domain types often keep state). `DomainTypesAsTheyAre`
+called each private setter and non-public constructor through reflection; delegates compiled from expression trees now call them
+(`be4b826a`). Threadripper alone, before and after in one run:
+
+| System.Text.Json, private members | Before | After |
+|---|---|---|
+| Read, no conditions | 31.4 ms, 12.6 MB | 26.9 ms, 10.6 MB |
+| Read, 3 conditions | 50.2 ms, 16.0 MB | 44.2 ms, 13.6 MB |
+
+- **12–15% faster reading, 15% less memory.** The same notes read through constructor parameters, Newtonsoft throughout, and every
+  write measured as before. Reading private members is now faster than reading through constructor parameters (29.9 and 48.4 ms),
+  where it was slower; and faster than Newtonsoft's reading of them (35.5 and 49.9 ms).
+- **Left on reflection: the fields behind get-only auto-properties, and read-only fields,** through `FieldInfo.SetValue`, which an
+  expression tree can't replace: it can't assign a read-only field. A `DynamicMethod` emitting the store could; about ten such
+  fields a note here, at a gain not measured. And a struct's private setters: a compiled delegate would set a copy of the box.
+- **dotTrace couldn't show this cost:** a sampling profile folds System.Text.Json's frames, and the reflection under them, into
+  `JsonSerializer.ReadFromSpanAsObject`.
 
 ## Not done
 
