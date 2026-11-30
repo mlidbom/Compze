@@ -36,8 +36,11 @@ The package is about the size of the Newtonsoft one. Each rule is one class:
   `Registered(TaggregateId userId, string email) : UserTevent(userId)`.
 - `HonourIgnoreDataMember` and `HonourSerializationCallbacks`: the BCL attributes Newtonsoft honours, `[IgnoreDataMember]` and
   `[OnSerializing]` with the rest. System.Text.Json honours its own `[JsonIgnore]` by itself.
-- `CompzesJsonSerializerOptions`: indented, non-ASCII text as it is, public fields, named floating point literals, and
-  `EntityIdJsonConverter` for every id type, a consumer's own included.
+- `CompzesJsonSerializerOptions`: indented, public fields, named floating point literals, and `EntityIdJsonConverter` for
+  every id type, a consumer's own included.
+- `EscapingOnlyWhatNewtonsoftEscapes`: text escaped only where Newtonsoft escapes it. System.Text.Json's most lenient encoder
+  still escapes space separators such as U+3000, and every character outside the Basic Multilingual Plane, such as rarer
+  kanji. `When_serializing_text` specifies it, for both serializers.
 
 ## What a consumer sees differently
 
