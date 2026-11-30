@@ -71,8 +71,9 @@ sealed class TaggregateFileStorage : ITaggregateStorage
    List<LoadedFile> LoadEveryFile() => _jsonFiles.Classes.SelectMany(LoadTheFilesOf).ToList();
 
    ///<summary>The file that records that the store moved its files from what an earlier serializer wrote: see<br/>
-   /// <see cref="MoveFromAnEarlierSerializer"/>.</summary>
-   string RecordOfTheMove => Path.Combine(_jsonFiles.OwnFolder, "written-by-compzes-serializer.txt");
+   /// <see cref="MoveFromAnEarlierSerializer"/>. Beside the classes' folders, not in the store's own folder, so that version control keeps<br/>
+   /// it with the files: a clone of files moved and committed must never be moved again, read with the earlier reader.</summary>
+   string RecordOfTheMove => Path.Combine(_jsonFiles.Folder, "written-by-compzes-serializer.txt");
 
    ///<summary>The id under which a commit writes <see cref="RecordOfTheMove"/>, which no taggregate has.</summary>
    static readonly Guid IdOfTheRecordOfTheMove = Guid.Parse("5c2a7d0e-63b1-4f0a-9a8e-2f6d1c4b7e90");

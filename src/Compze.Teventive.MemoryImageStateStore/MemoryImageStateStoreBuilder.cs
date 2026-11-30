@@ -232,7 +232,8 @@ public sealed class MemoryImageStateStoreBuilder
    /// <c>(snapshotType, text) => JsonSerializer.Deserialize(text, snapshotType, theOptionsTheStoreWasComposedWithBefore)</c>.</summary>
    ///<remarks>At the first load of storage that holds no record that Compze's serializer wrote it, the store reads every file or row with<br/>
    /// <paramref name="readAsTheEarlierSerializerWroteIt"/>, writes them all anew with Compze's serializer, and records that it did, in the same<br/>
-   /// commit: in a file under <c>.state-store</c>, or in a row of a class name no store declares. A later load, such as the next start's,<br/>
+   /// commit: in the file <c>written-by-compzes-serializer.txt</c> beside the classes' folders, which version control keeps with the files,<br/>
+   /// or in a row of a class name no store declares. A later load, such as the next start's, or one on a clone of the files,<br/>
    /// finds the record and reads with Compze's serializer. Once the store has moved, take a public release, which has neither the<br/>
    /// declaration nor the record: delete the declaration, and the record.</remarks>
    public MemoryImageStateStoreBuilder ReadingOnceWhatAnEarlierSerializerWrote(Func<Type, string, object?> readAsTheEarlierSerializerWroteIt)

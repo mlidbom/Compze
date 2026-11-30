@@ -120,6 +120,22 @@ public abstract class Given_a_memory_image_state_store_moving_from_an_earlier_se
             [PCT] public void the_store_holds_the_vocab_as_compzes_serializer_wrote_it() => QuestionOfTheVocabIn(_next, VocabId).Must().Be("TABERU");
          }
 
+         ///<summary>As on a fresh clone of the files, after they were moved and committed: version control ignores the store's own folder.</summary>
+         public class and_its_own_folder_is_gone_when_another_store_reading_once_what_an_earlier_serializer_wrote_starts : when_a_store_reading_once_what_an_earlier_serializer_wrote_starts
+         {
+            readonly IDependencyInjectionContainer _next;
+
+            public and_its_own_folder_is_gone_when_another_store_reading_once_what_an_earlier_serializer_wrote_starts()
+            {
+               DisposeOf(_store);
+               Directory.Delete(Path.Combine(_folder.FullName, ".state-store"), recursive: true);
+               _next = AStartedStore(readingOnceWhatAnEarlierSerializerWrote: true);
+            }
+
+            [PCT] public void the_earlier_serializer_reads_nothing_more() => ReadsByTheEarlierSerializer.Must().Be(1);
+            [PCT] public void the_store_holds_the_vocab_as_compzes_serializer_wrote_it() => QuestionOfTheVocabIn(_next, VocabId).Must().Be("TABERU");
+         }
+
          public class and_a_store_not_reading_what_an_earlier_serializer_wrote_starts_after_it : when_a_store_reading_once_what_an_earlier_serializer_wrote_starts
          {
             readonly IDependencyInjectionContainer _next;
