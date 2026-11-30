@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Reflection;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
@@ -28,7 +29,7 @@ static class DomainTypesAsTheyAre
       if(typeInfo.CreateObject != null || type.IsAbstract || type.IsInterface || type.IsValueType || NamesItsConstructor(type)) return;
 
       if(type.GetConstructor(BindingFlags.Instance | BindingFlags.NonPublic, Type.EmptyTypes) is {} constructor)
-         typeInfo.CreateObject = () => constructor.Invoke(BindingFlags.DoNotWrapExceptions, binder: null, parameters: null, culture: null);
+         typeInfo.CreateObject = Expression.Lambda<Func<object>>(Expression.New(constructor)).Compile();
 
       static bool NamesItsConstructor(Type type) =>
          type.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Any(it => it.IsDefined(typeof(JsonConstructorAttribute)));
@@ -40,8 +41,11 @@ static class DomainTypesAsTheyAre
 
       switch(property.AttributeProvider)
       {
-         case PropertyInfo { SetMethod: {} setter }:
-            property.Set = (target, value) => setter.Invoke(target, BindingFlags.DoNotWrapExceptions, binder: null, [value], culture: null);
+         case PropertyInfo { SetMethod: {} setter, DeclaringType.IsValueType: false }:
+            property.Set = CompiledCallOf(setter);
+            break;
+         case PropertyInfo { SetMethod: {} setterOfAStruct }:
+            property.Set = (target, value) => setterOfAStruct.Invoke(target, BindingFlags.DoNotWrapExceptions, binder: null, [value], culture: null);
             break;
          case PropertyInfo propertyInfo when BackingFieldOf(propertyInfo) is {} backingField:
             property.Set = backingField.SetValue;
@@ -50,6 +54,17 @@ static class DomainTypesAsTheyAre
             property.Set = field.SetValue;
             break;
       }
+   }
+
+   ///<summary>A delegate that calls the setter <paramref name="setter"/> of a class's property, private or not, as a direct call would.</summary>
+   ///<remarks>A struct's setters are called through reflection instead: System.Text.Json passes a struct boxed, and a delegate compiled<br/>
+   /// like this one would set a copy of it.</remarks>
+   static Action<object, object?> CompiledCallOf(MethodInfo setter)
+   {
+      var target = Expression.Parameter(typeof(object), "target");
+      var value = Expression.Parameter(typeof(object), "value");
+      var call = Expression.Call(Expression.Convert(target, setter.DeclaringType!), setter, Expression.Convert(value, setter.GetParameters()[0].ParameterType));
+      return Expression.Lambda<Action<object, object?>>(call, target, value).Compile();
    }
 
    ///<summary>The field the compiler keeps the value of the auto-property <paramref name="property"/> in, named &lt;Name&gt;k__BackingField.</summary>
