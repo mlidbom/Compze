@@ -4,6 +4,7 @@ using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using LightInject;
 using IScope = Compze.DependencyInjection.Abstractions.IScope;
 using LightInjectScope = global::LightInject.Scope;
+using Compze.DependencyInjection._internal;
 using Compze.DependencyInjection.LightInject._private;
 
 namespace Compze.DependencyInjection.LightInject;

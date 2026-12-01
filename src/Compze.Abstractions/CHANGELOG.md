@@ -4,6 +4,16 @@ All notable changes to Compze.Abstractions will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.5.2-alpha
+
+- **`TentityId` and `TaggregateId` are gone: every entity, tentity and taggregate is identified by an `EntityId`.** Replace both with `EntityId`, and `TaggregateId.New()` with `EntityId.New()`. Identity belongs to the entity: what a tentity or a taggregate adds says nothing about it. What was stored with the `$type` of either, by Compze's serializer, reads as an `EntityId`.
+- **`EntityId` is sealed, and derives from nothing: Compze's three id types, `EntityId`, `TessageId` and `EndpointId`, are unrelated,** so an id of one kind can't be passed, compared or stored as one of another, and `entityId == tessageId` doesn't compile. Ids that derived from `EntityId`, `TentityId` or `TaggregateId` become `EntityId`s.
+- **`EntityId<TPrimitive>`, `ValueWrapper<TValue>`, `IEntity<TKeyType>` and `Entity<TEntity, TKey>` are gone:** an entity's id is an `EntityId`, of a `Guid`. `IEntity.Id` is an `EntityId`, and `Entity<TEntity>` is the one base class.
+- **`EntityIdJsonConverter` is internal:** `EntityId` still carries it, and System.Text.Json writes an `EntityId` as before, but no id type of your own derives from `EntityId` to carry it.
+- **Two ids are equal only when they are of the same type and value.** They were equal when the type of one derived from the other's, so ids of three types could each equal the next and not the last, and a `HashSet` held one or two of them depending on the order they were added in.
+- **Internal: built against Compze.Internals.SystemCE 0.17.0-internal, which no longer has `caf()` and its awaitables:** they moved to Compze.Threading. The previous version fails at runtime beside it, with a `TypeLoadException` or `MissingMethodException`. Nothing else changed.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.12.0-alpha (was 0.11.1-alpha), Compze.Internals.SystemCE 0.17.0-internal (was 0.16.0-internal), Compze.Threading 0.15.0-alpha (was 0.14.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.5.1-alpha
 
 - **Internal: built against Compze.Internals.SystemCE 0.16.0-internal, whose `caf()` resumes on the thread pool,** which this version requires. The version before fails at runtime against that SystemCE, whose `caf()` returns an awaitable of Compze's own.

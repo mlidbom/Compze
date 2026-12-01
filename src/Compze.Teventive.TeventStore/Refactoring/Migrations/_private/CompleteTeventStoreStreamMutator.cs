@@ -15,7 +15,7 @@ abstract class CompleteTeventStoreStreamMutator
 
    class OnlySerializeVersionsMutator : ICompleteTeventStreamMutator
    {
-      readonly Dictionary<TaggregateId, int> _taggregateVersions = new();
+      readonly Dictionary<EntityId, int> _taggregateVersions = new();
 
       public IEnumerable<ITaggregateTevent<ITaggregateTeventWithIdentity>> Mutate(IEnumerable<ITaggregateTevent<ITaggregateTeventWithIdentity>> teventStream)
       {
@@ -32,7 +32,7 @@ abstract class CompleteTeventStoreStreamMutator
    class RealMutator(IReadOnlyList<ITeventMigration> teventMigrationFactories) : ICompleteTeventStreamMutator
    {
       readonly IReadOnlyList<ITeventMigration> _teventMigrationFactories = teventMigrationFactories;
-      readonly Dictionary<TaggregateId, ISingleTaggregateInstanceTeventStreamMutator> _taggregateMutatorsCache = new();
+      readonly Dictionary<EntityId, ISingleTaggregateInstanceTeventStreamMutator> _taggregateMutatorsCache = new();
 
       public IEnumerable<ITaggregateTevent<ITaggregateTeventWithIdentity>> Mutate(IEnumerable<ITaggregateTevent<ITaggregateTeventWithIdentity>> teventStream)
       {

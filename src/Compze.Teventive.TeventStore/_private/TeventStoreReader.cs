@@ -14,9 +14,9 @@ sealed class TeventStoreReader : ITeventStoreReader
 
    internal TeventStoreReader(TaggregateTeventStore store) => _store = store;
 
-   public IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> GetHistory(TaggregateId taggregateId) => _store.TeventStore.GetTaggregateHistory(taggregateId);
+   public IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> GetHistory(EntityId taggregateId) => _store.TeventStore.GetTaggregateHistory(taggregateId);
 
-   public TTaggregate GetReadonlyCopyOfVersion<TTaggregate>(TaggregateId taggregateId, int version) where TTaggregate : class, ITaggregate<ITaggregateTeventWithIdentity>
+   public TTaggregate GetReadonlyCopyOfVersion<TTaggregate>(EntityId taggregateId, int version) where TTaggregate : class, ITaggregate<ITaggregateTeventWithIdentity>
    {
       Argument.Assert(version > 0);
       var history = GetHistory(taggregateId);

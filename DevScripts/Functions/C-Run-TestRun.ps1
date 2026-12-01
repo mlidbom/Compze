@@ -9,7 +9,7 @@ function C-Run-TestRun {
     This is a low-level helper function used by C-Test and C-Test-Commit.
     
     .PARAMETER SolutionPath
-    Path to the solution file to test
+    Path to the solution to test, or to a solution filter of it, an .slnf file, such as C-Test -Filter gives it
     
     .PARAMETER SingleThreaded
     Runs one test at a time: the test assemblies one after another (MSBuild's -m:1), and within each, no test collections in
@@ -17,11 +17,13 @@ function C-Run-TestRun {
     to start too: MSBuild then goes through the solution's projects one at a time.
     
     .PARAMETER MaxParallelAssemblies
-    Runs at most this many test assemblies at once (MSBuild's -m). Ignored with SingleThreaded.
+    Runs at most this many test assemblies at once (MSBuild's -m): by default 8, or one for each logical processor on a
+    machine with fewer. 0 leaves it to MSBuild, which runs one for each logical processor. Ignored with SingleThreaded.
 
     .PARAMETER MaxParallelThreads
     Runs at most this many test collections at once within each test assembly (xUnit's MaxParallelThreads, as a RunSettings
-    argument). Ignored with SingleThreaded.
+    argument): by default 8, or one for each logical processor on a machine with fewer, which is xUnit's own default. 0
+    leaves it to xUnit. Ignored with SingleThreaded.
 
     .PARAMETER KeepResultsIn
     Moves the run's TRX files into a folder of their own under this folder once counted, where by default they are deleted.
@@ -74,9 +76,9 @@ function C-Run-TestRun {
         
         [switch]$SingleThreaded,
 
-        [int]$MaxParallelAssemblies,
+        [int]$MaxParallelAssemblies = $script:DefaultMaxParallelTestAssemblies,
 
-        [int]$MaxParallelThreads,
+        [int]$MaxParallelThreads = $script:DefaultMaxParallelTestThreads,
 
         [string]$KeepResultsIn,
 

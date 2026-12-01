@@ -15,12 +15,10 @@ class RenamingSupportingJsonSerializer : IJsonSerializer
       _renamingDecorator = new RenamingDecorator(typeMap);
    }
 
-   public string Serialize(object instance)
-   {
-      var json = JsonConvert.SerializeObject(instance, Formatting.Indented, _jsonSettings);
-      json = _renamingDecorator.ReplaceTypeNames(json);
-      return json;
-   }
+   public string Serialize(object instance) => _renamingDecorator.ReplaceTypeNames(JsonConvert.SerializeObject(instance, Formatting.Indented, _jsonSettings));
+
+   ///<summary>Writes <paramref name="instance"/> as a <paramref name="declaredType"/>: with a <c>$type</c> when it is of a type derived from it.</summary>
+   public string Serialize(object instance, Type declaredType) => _renamingDecorator.ReplaceTypeNames(JsonConvert.SerializeObject(instance, declaredType, Formatting.Indented, _jsonSettings));
 
    public object Deserialize(Type type, string json)
    {

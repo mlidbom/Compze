@@ -25,7 +25,7 @@ interface IUserTevent : ITaggregateTevent
 
    interface IAddress : IUserTevent
    {
-      Guid AddressId { get; }
+      EntityId AddressId { get; }
 
       interface IPropertyUpdated : IAddress
       {
@@ -48,26 +48,26 @@ interface IUserTevent<out T> : ITaggregateTevent<T> where T : IUserTevent;
 abstract class UserTevent : TaggregateTevent, IUserTevent
 {
    protected UserTevent() {}
-   UserTevent(TaggregateId userId) : base(userId) {}
+   UserTevent(EntityId userId) : base(userId) {}
 
-   internal class Registered(TaggregateId userId, string email) : UserTevent(userId), IUserTevent.IRegistered
+   internal class Registered(EntityId userId, string email) : UserTevent(userId), IUserTevent.IRegistered
    {
       public string Email { get; } = email;
    }
 
    internal abstract class Address : UserTevent, IUserTevent.IAddress
    {
-      public Guid AddressId { get; private set; }
+      public EntityId AddressId { get; private set; } = null!;
 
-      public class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<Guid, Address, IUserTevent.IAddress>
+      public class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<Address, IUserTevent.IAddress>
       {
-         public void SetEntityId(Address tevent, Guid id) => tevent.AddressId = id;
-         public Guid GetId(IUserTevent.IAddress tevent) => tevent.AddressId;
+         public void SetEntityId(Address tevent, EntityId id) => tevent.AddressId = id;
+         public EntityId GetId(IUserTevent.IAddress tevent) => tevent.AddressId;
       }
 
       internal class Added : Address, IUserTevent.IAddress.IAdded
       {
-         public Added(Guid addressId, string street)
+         public Added(EntityId addressId, string street)
          {
             AddressId = addressId;
             Street = street;
@@ -90,7 +90,6 @@ class UserTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IUserTevent<T> wher
 
 #region address
 class Address : User.RemovableEntity<Address,
-                                     Guid,
                                      IUserTevent.IAddress,
                                      UserTevent.Address,
                                      IUserTevent.IAddress.IAdded,
@@ -125,14 +124,14 @@ class User : Taggregate<User, IUserTevent, UserTevent, IUserTevent<IUserTevent>,
    User() => _addresses = Address.CreateSelfManagingCollection(this);
 
    public string Email { get; private set; } = "";
-   public IReadOnlyEntityCollection<Address, Guid> Addresses => _addresses.Entities;
+   public IReadOnlyEntityCollection<Address> Addresses => _addresses.Entities;
 
-   public Address AddAddress(string street) => _addresses.AddByPublishing(new UserTevent.Address.Added(Guid.NewGuid(), street));
+   public Address AddAddress(string street) => _addresses.AddByPublishing(new UserTevent.Address.Added(EntityId.New(), street));
 
    public static User Register(string email)
    {
       var user = new User();
-      user.Publish(new UserTevent.Registered(TaggregateId.New(), email));
+      user.Publish(new UserTevent.Registered(EntityId.New(), email));
       return user;
    }
 }

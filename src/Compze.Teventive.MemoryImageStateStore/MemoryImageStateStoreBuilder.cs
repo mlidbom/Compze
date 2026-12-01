@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Text.Json;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -126,9 +125,13 @@ public sealed class MemoryImageStateStoreBuilder
    }
 
    ///<summary>Declares that the store keeps what it commits in JSON files, in <paramref name="folder"/>: a file for each taggregate, in a<br/>
-   /// folder for each class, which <paramref name="declare"/> declares, holding exactly what <paramref name="options"/> make of the<br/>
+   /// folder for each class, which <paramref name="declare"/> declares, holding exactly what Compze's serializer of snapshots makes of the<br/>
    /// taggregate's snapshot. A unit of work's files are written all or none. The container then resolves <see cref="ITaggregateJsonFiles"/>,<br/>
    /// which gives the path of each taggregate's file, and the taggregate each file is the file of.</summary>
+   ///<remarks><b>The container registers Compze's serializer of snapshots,</b> such as with Compze.Serialization.Newtonsoft's<br/>
+   /// <c>NewtonsoftTaggregateSnapshotSerializer()</c>. A snapshot is a consumer's type, so the store serializes it as Compze serializes every<br/>
+   /// consumer's type it keeps: a polymorphic value in it is written with the <c>TypeId</c> the type map gives its type, which needs a<br/>
+   /// mapping, so that its type can be renamed freely. The snapshot type itself needs none.</remarks>
    ///<remarks><b>One memory image at a time uses the files,</b> whichever process on the machine it is in: the store's first load takes the<br/>
    /// lock of its files, a file in its own folder, and holds it until the container is disposed, and the operating system releases it<br/>
    /// when the process dies. A second memory image, in another process or another container of the same process, is refused at its first<br/>
@@ -149,28 +152,28 @@ public sealed class MemoryImageStateStoreBuilder
    /// is written stops the process</b> (<see cref="Environment.FailFast(string)"/>), such as a file another program holds for more<br/>
    /// than about two seconds: the commit has happened, and the next start finishes it from its journal. The files are written, not<br/>
    /// flushed to the disk: a commit outlives the process, not the machine losing its power.</remarks>
-   public MemoryImageStateStoreBuilder StoredInJsonFiles(DirectoryInfo folder, JsonSerializerOptions options, Action<TaggregateFilesBuilder> declare) =>
-      DeclareFiles(_ => folder, servicesTheFolderIsFoundWith: [], options, declare);
+   public MemoryImageStateStoreBuilder StoredInJsonFiles(DirectoryInfo folder, Action<TaggregateFilesBuilder> declare) =>
+      DeclareFiles(_ => folder, servicesTheFolderIsFoundWith: [], declare);
 
-   ///<summary>As <see cref="StoredInJsonFiles(DirectoryInfo,JsonSerializerOptions,Action{TaggregateFilesBuilder})"/>, for a folder that a service of<br/>
-   /// the container knows: <c>store.StoredInJsonFiles((CorpusPaths paths) => paths.Corpus, options, files => ...)</c>.</summary>
+   ///<summary>As <see cref="StoredInJsonFiles(DirectoryInfo,Action{TaggregateFilesBuilder})"/>, for a folder that a service of<br/>
+   /// the container knows: <c>store.StoredInJsonFiles((CorpusPaths paths) => paths.Corpus, files => ...)</c>.</summary>
    ///<remarks>The service is resolved from the container's root when the store is built, at its first use, or when<br/>
    /// <see cref="ITaggregateJsonFiles"/> is first resolved. So it can't be scoped: a <typeparamref name="TService"/> that is scoped, or takes<br/>
    /// a scoped service, directly or through a tracked transient it takes, is refused when the container is built, with a message naming<br/>
    /// the scoped service, the same whichever container Compze builds on.</remarks>
-   public MemoryImageStateStoreBuilder StoredInJsonFiles<TService>(Func<TService, DirectoryInfo> folderWith, JsonSerializerOptions options, Action<TaggregateFilesBuilder> declare) where TService : class =>
-      DeclareFiles(resolver => folderWith(resolver.Resolve<TService>()), servicesTheFolderIsFoundWith: [typeof(TService)], options, declare);
+   public MemoryImageStateStoreBuilder StoredInJsonFiles<TService>(Func<TService, DirectoryInfo> folderWith, Action<TaggregateFilesBuilder> declare) where TService : class =>
+      DeclareFiles(resolver => folderWith(resolver.Resolve<TService>()), servicesTheFolderIsFoundWith: [typeof(TService)], declare);
 
    ///<summary>Declares the store's JSON files, in the folder <paramref name="folderWith"/> finds with the<br/>
    /// <paramref name="servicesTheFolderIsFoundWith"/>, which it resolves from the container's root: the registration of<br/>
    /// <see cref="ITaggregateJsonFiles"/> declares them, so that building the container refuses a scoped one.</summary>
-   MemoryImageStateStoreBuilder DeclareFiles(Func<IRootResolver, DirectoryInfo> folderWith, IReadOnlyList<Type> servicesTheFolderIsFoundWith, JsonSerializerOptions options, Action<TaggregateFilesBuilder> declare)
+   MemoryImageStateStoreBuilder DeclareFiles(Func<IRootResolver, DirectoryInfo> folderWith, IReadOnlyList<Type> servicesTheFolderIsFoundWith, Action<TaggregateFilesBuilder> declare)
    {
       var files = new TaggregateFilesBuilder();
       declare(files);
       _files = files;
       DeclareStorage((resolver, classes) => new TaggregateFileStorage(resolver.Resolve<TaggregateJsonFiles>(),
-                                                                      options,
+                                                                      resolver.Resolve<ITaggregateSnapshotSerializer>(),
                                                                       classes,
                                                                       files.LoadCache,
                                                                       files.IsOnAFileSystemInMemory ? resolver.Resolve<FileSystemInMemory>() : FilesOnDisk.Instance,
@@ -186,8 +189,9 @@ public sealed class MemoryImageStateStoreBuilder
    ///<summary>Declares that the store keeps what it commits in tables of the domain database: the database the container declares, such as<br/>
    /// with <c>SqliteDomainDatabase(...)</c>, beside the store's SQL layer for it, such as <c>SqliteMemoryImageStateStoreSqlLayer()</c>,<br/>
    /// of the package Compze.Teventive.MemoryImageStateStore.Sqlite or its siblings for SQL Server, PostgreSQL and MySQL. A row for each<br/>
-   /// taggregate holds the name <paramref name="declare"/> declares for its class, and exactly what <paramref name="options"/> make of<br/>
-   /// its snapshot. A unit of work commits as one database transaction, which also holds whatever else the unit of work writes to the<br/>
+   /// taggregate holds the name <paramref name="declare"/> declares for its class, and exactly what Compze's serializer of snapshots makes<br/>
+   /// of its snapshot, which the container registers, as for <see cref="StoredInJsonFiles(DirectoryInfo,Action{TaggregateFilesBuilder})"/>.<br/>
+   /// A unit of work commits as one database transaction, which also holds whatever else the unit of work writes to the<br/>
    /// domain database, such as an exactly-once endpoint's inbox and outbox.</summary>
    ///<remarks><b>One memory image at a time uses the tables,</b> whichever process, on whichever machine, it is in: the store is built to be<br/>
    /// fast for one process. Its first load takes a process lock of the domain database, the kind an exactly-once endpoint holds, and holds<br/>
@@ -200,12 +204,12 @@ public sealed class MemoryImageStateStoreBuilder
    /// prepares, so they commit, or roll back, with it; on SQLite, every transaction that writes the database runs alone, across processes<br/>
    /// too, as everything Compze does on SQLite does. Should the database session holding the lock die, as when the database becomes<br/>
    /// unreachable, another memory image may take the tables: the store logs it, and fails every unit of work that changes it from then on.</remarks>
-   public MemoryImageStateStoreBuilder StoredInTheDomainDatabase(JsonSerializerOptions options, Action<TaggregateRowsBuilder> declare)
+   public MemoryImageStateStoreBuilder StoredInTheDomainDatabase(Action<TaggregateRowsBuilder> declare)
    {
       var rows = new TaggregateRowsBuilder();
       declare(rows);
       _rows = rows;
-      return DeclareStorage((resolver, classes) => new TaggregateTableStorage(resolver.Resolve<IMemoryImageStateStoreSqlLayer>(), new SnapshotJson(options, classes), new TaggregateClassNames(rows.NamesByClass, classes), WaitForAnotherMemoryImageToReleaseTheStorage));
+      return DeclareStorage((resolver, classes) => new TaggregateTableStorage(resolver.Resolve<IMemoryImageStateStoreSqlLayer>(), new SnapshotJson(resolver.Resolve<ITaggregateSnapshotSerializer>(), classes), new TaggregateClassNames(rows.NamesByClass, classes), WaitForAnotherMemoryImageToReleaseTheStorage));
    }
 
    ///<summary>Has the store's first load wait at most <paramref name="atMost"/> for another memory image to release the storage, its files or<br/>

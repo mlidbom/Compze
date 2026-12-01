@@ -1,4 +1,8 @@
-<!-- Common properties for all solution organization projects -->
+<!-- Common properties for all solution organization projects: the projects that only show the repository's other files in the
+     IDE's solution explorer. The solutions don't build them (Build Project="false" in each .slnx), so neither does dotnet
+     build: their globs over the whole repository made each evaluation take up to a second, twice in every build, restore
+     and build, and they share one obj folder, so every restore found one of them out of date. -->
+
 <Project>
    <PropertyGroup>
       <TargetFramework>net11.0</TargetFramework>

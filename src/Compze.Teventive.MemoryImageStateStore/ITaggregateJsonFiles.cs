@@ -1,10 +1,9 @@
-using System.Text.Json;
 using Compze.Abstractions;
 
 namespace Compze.Teventive.MemoryImageStateStore;
 
 ///<summary>The JSON files of a memory image state store composed with<br/>
-/// <see cref="MemoryImageStateStoreBuilder.StoredInJsonFiles(DirectoryInfo,JsonSerializerOptions,Action{TaggregateFilesBuilder})"/>:<br/>
+/// <see cref="MemoryImageStateStoreBuilder.StoredInJsonFiles(DirectoryInfo,Action{TaggregateFilesBuilder})"/>:<br/>
 /// the file of each taggregate, and the taggregate each file is the file of. Resolved from the container when the store is stored<br/>
 /// in JSON files, on the disk or on a file system in memory.</summary>
 ///<remarks>The files are the consumer's artifact as much as the store's: JSON, so that they can be read, diffed and kept in version<br/>
@@ -16,10 +15,10 @@ public interface ITaggregateJsonFiles
 {
    ///<summary>The full path of the file of the <typeparamref name="TTaggregate"/> <paramref name="id"/>, whether it exists yet or not.<br/>
    /// Throws if the store keeps no <typeparamref name="TTaggregate"/>.</summary>
-   string PathOf<TTaggregate>(TaggregateId id) where TTaggregate : class, ITaggregate;
+   string PathOf<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;
 
    ///<summary>The full path of the file of <paramref name="taggregate"/>, whether it exists yet or not: the path<br/>
-   /// <see cref="PathOf{TTaggregate}(TaggregateId)"/> gives for its class at runtime and its <see cref="ITaggregate.Id"/>.<br/>
+   /// <see cref="PathOf{TTaggregate}(EntityId)"/> gives for its class at runtime and its <see cref="IEntity.Id"/>.<br/>
    /// For code that holds taggregates of several classes through a type they share, such as a base class of theirs, and so can't<br/>
    /// name the class: it needs no switch over the classes the store keeps.<br/>
    /// Throws if the store keeps no taggregate of <paramref name="taggregate"/>'s own class. The store keeps exactly the classes<br/>

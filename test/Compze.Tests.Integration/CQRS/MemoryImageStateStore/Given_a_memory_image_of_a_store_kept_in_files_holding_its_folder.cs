@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Text.Json;
 using System.Transactions;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
@@ -28,11 +27,10 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 /// memory image to release the storage as long as each nested class says.</summary>
 public abstract class Given_a_memory_image_of_a_store_kept_in_files_holding_its_folder : UniversalTestBase
 {
-   static readonly JsonSerializerOptions Options = new();
    readonly DirectoryInfo _folder = new(Path.Combine(Path.GetTempPath(), "compze-state-store-held", Guid.NewGuid().ToString("N")));
    bool _theFirstIsDisposed;
 
-   protected TaggregateId VocabId { get; } = new(Guid.NewGuid());
+   protected EntityId VocabId { get; } = new(Guid.NewGuid());
 
    protected IDependencyInjectionContainer TheFirst { get; }
 
@@ -48,9 +46,9 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_files_holding_its_
    IDependencyInjectionContainer StartAMemoryImage(WaitTimeout waitingForAnotherMemoryImageToReleaseTheStorage)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
+      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
                                                            .WaitingForAnotherMemoryImageToReleaseTheStorage(waitingForAnotherMemoryImageToReleaseTheStorage)
-                                                           .StoredInJsonFiles(_folder, Options, files => files.FolderOf<StoredVocab>("vocab")));
+                                                           .StoredInJsonFiles(_folder, files => files.FolderOf<StoredVocab>("vocab")));
       builder.Registrar.LocalTessagingEngine(_ => {});
       return builder.Build();
    }

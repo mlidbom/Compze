@@ -51,8 +51,7 @@ public static partial class ProductionComponentSubstitutionPolicy
    static readonly Type[] ExtensionPointsConsumersImplement =
    [
       typeof(Tessaging.TessageTypes.ITessage),                        // every tevent, tommand and tuery
-      typeof(Abstractions.IEntity<>),                                 // taggregates and the entities within them
-      typeof(Abstractions.Infrastructure.ValueWrapper<>),             // the ids and value objects entities are built from
+      typeof(Abstractions.IEntity),                                   // taggregates and the entities within them
       typeof(Teventive.Taggregates.BaseClasses.Shared.SharedTomponent<>), // the components shared between taggregates
       typeof(Tessaging.Endpoints.IEndpointEnvironment),               // what an endpoint's surroundings supply: transport, serializer, databases
       typeof(TypeIdentifiers.IAssemblyTypeMapper),                    // an assembly's declaration of the persistent names of its types

@@ -4,9 +4,16 @@ All notable changes to Compze.Teventive.TeventStore.Sqlite will be documented in
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.6.0-alpha
+
+- **`SqliteTeventStoreSqlLayer()` registers the type-id interner it uses,** in an auxiliary database of the SQLite domain database the container declares: a composition no longer registers it.
+- **Internal: built against Compze.Abstractions without `TentityId` and `TaggregateId`,** which this version requires: the previous version fails at runtime beside it, with a `TypeLoadException`. Nothing else changed.
+- **Brings SQLitePCLRaw 2.1.13, which has no known vulnerabilities, instead of 2.1.10:** depends on Microsoft.Data.Sqlite 9.0.23 (was 9.0.1), which brings it. SQLitePCLRaw 2.1.10 has a high-severity vulnerability (GHSA-2m69-gcr7-jv3q).
+- **Internal: the SQL layer no longer deletes a taggregate's tevents,** which only the removed `ITeventStore.DeleteTaggregate` asked of it.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.10.0-alpha (was 0.9.3-alpha), Compze.Sql.Sqlite 0.9.0-alpha (was 0.8.3-alpha), Compze.Teventive.TeventStore.Abstractions 0.9.0-alpha (was 0.8.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.5.3-alpha
 
-- **Internal: the SQL layer no longer deletes a taggregate's tevents,** which only the removed `ITeventStore.DeleteTaggregate` asked of it.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.9.3-alpha (was 0.9.2-alpha), Compze.Sql.Sqlite 0.8.3-alpha (was 0.8.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.5.2-alpha

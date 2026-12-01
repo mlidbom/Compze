@@ -1,11 +1,8 @@
-using System.Text.Json;
 using Compze.Abstractions;
-using Compze.Abstractions.Configuration;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
 using Compze.Serialization.Newtonsoft.Wiring;
-using Compze.Sql.Sqlite;
 using Compze.Sql.Sqlite.Wiring;
 using Compze.Tessaging.Engine;
 using Compze.Tessaging.Engine.Wiring;
@@ -21,7 +18,6 @@ using Compze.Teventive.TeventStore.Sqlite.Wiring;
 using Compze.Teventive.TeventStore.Wiring;
 using Compze.TypeIdentifiers;
 using Compze.TypeIdentifiers.DependencyInjection;
-using Compze.TypeIdentifiers.Interning.Sqlite.Wiring;
 
 #pragma warning disable // Documentation example code: a small example domain, shown in regions.
 // ReSharper disable ClassNeverInstantiated.Global
@@ -52,9 +48,9 @@ interface IUserTevent<out T> : ITaggregateTevent<T> where T : IUserTevent;
 abstract class UserTevent : TaggregateTeventWithIdentity, IUserTevent
 {
    protected UserTevent() {}
-   UserTevent(TaggregateId userId) : base(userId) {}
+   UserTevent(EntityId userId) : base(userId) {}
 
-   internal class Registered(TaggregateId userId, string email) : UserTevent(userId), IUserTevent.IRegistered
+   internal class Registered(EntityId userId, string email) : UserTevent(userId), IUserTevent.IRegistered
    {
       public string Email { get; } = email;
    }
@@ -84,7 +80,7 @@ class User : Taggregate<User, IUserTevent, UserTevent, IUserTevent<IUserTevent>,
    public static User Register(string email)
    {
       var user = new User();
-      user.Publish(new UserTevent.Registered(TaggregateId.New(), email));
+      user.Publish(new UserTevent.Registered(EntityId.New(), email));
       return user;
    }
 
@@ -101,9 +97,9 @@ class User : Taggregate<User, IUserTevent, UserTevent, IUserTevent<IUserTevent>,
    }
 }
 
-class UserSnapshot(TaggregateId id, string email)
+class UserSnapshot(EntityId id, string email)
 {
-   public TaggregateId Id { get; } = id;
+   public EntityId Id { get; } = id;
    public string Email { get; } = email;
 }
 #endregion
@@ -126,17 +122,6 @@ class UserTypeMappings : IAssemblyTypeMapper
 }
 #endregion
 
-#region sqlite-files
-//Gives every connection string name a SQLite database file of its own in the data directory.
-class SqliteFilesIn(DirectoryInfo dataDirectory) : IConfigurationParameterProvider
-{
-   readonly DirectoryInfo _dataDirectory = dataDirectory;
-
-   public string GetString(string parameterName, string? valueIfMissing = null) =>
-      $"Data Source={Path.Combine(_dataDirectory.FullName, parameterName + ".sqlite")}";
-}
-#endregion
-
 #region handlers
 static class UserHandlers
 {
@@ -154,9 +139,7 @@ static class TaggregateStoresExample
       #region composing-the-tevent-store
       IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
       containerBuilder.Registrar
-                      .Register(Singleton.For<IConfigurationParameterProvider>().CreatedBy(() => new SqliteFilesIn(dataDirectory)))
-                      .SqliteDomainDatabase("Users")
-                      .SqliteTypeIdInterner(new SqliteDomainDatabase("Users"))
+                      .SqliteDomainDatabase(new FileInfo(Path.Combine(dataDirectory.FullName, "Users.sqlite")))
                       .SqliteTeventStoreSqlLayer()
                       .NewtonsoftTeventStoreSerializer()
                       .RequireMappedTypesFromAssemblyContaining<User>()
@@ -173,9 +156,10 @@ static class TaggregateStoresExample
       #region composing-the-memory-image-state-store
       IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
       containerBuilder.Registrar
+                      .NewtonsoftTaggregateSnapshotSerializer()
                       .MemoryImageStateStore(store => store
                          .Taggregate(User.Empty)
-                         .StoredInJsonFiles(folder, new JsonSerializerOptions { WriteIndented = true }, files => files.FolderOf<User>("users")))
+                         .StoredInJsonFiles(folder, files => files.FolderOf<User>("users")))
                       .LocalTessagingEngine(UserHandlers.Declare);
 
       var container = containerBuilder.Build();
@@ -191,9 +175,10 @@ static class TaggregateStoresExample
       containerBuilder.Registrar
                       .SqliteDomainDatabase(databaseFile)
                       .SqliteMemoryImageStateStoreSqlLayer()
+                      .NewtonsoftTaggregateSnapshotSerializer()
                       .MemoryImageStateStore(store => store
                          .Taggregate(User.Empty)
-                         .StoredInTheDomainDatabase(new JsonSerializerOptions(), rows => rows.ClassNamed<User>("user")))
+                         .StoredInTheDomainDatabase(rows => rows.ClassNamed<User>("user")))
                       .LocalTessagingEngine(UserHandlers.Declare);
       #endregion
       var container = containerBuilder.Build();
@@ -201,7 +186,7 @@ static class TaggregateStoresExample
       return container;
    }
 
-   internal static TaggregateId Add(IDependencyInjectionContainer container)
+   internal static EntityId Add(IDependencyInjectionContainer container)
    {
       #region adding
       var userId = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
@@ -214,7 +199,7 @@ static class TaggregateStoresExample
       return userId;
    }
 
-   internal static void Change(IDependencyInjectionContainer container, TaggregateId userId)
+   internal static void Change(IDependencyInjectionContainer container, EntityId userId)
    {
       #region getting-for-update
       container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
@@ -225,7 +210,7 @@ static class TaggregateStoresExample
       #endregion
    }
 
-   internal static async Task ChangeAsynchronously(IDependencyInjectionContainer container, TaggregateId userId)
+   internal static async Task ChangeAsynchronously(IDependencyInjectionContainer container, EntityId userId)
    {
       #region getting-for-update-asynchronously
       await container.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
@@ -236,20 +221,20 @@ static class TaggregateStoresExample
       #endregion
    }
 
-   internal static (string email, bool found) Read(IDependencyInjectionContainer container, TaggregateId userId)
+   internal static (string email, bool found) Read(IDependencyInjectionContainer container, EntityId userId)
    {
       #region reading
       var taggregates = container.RootResolver.Resolve<ITaggregateStoreReader>();
       var user = taggregates.Get<User>(userId);
       //user.Email is "ada.lovelace@example.com". Calling user.ChangeEmail(...) would throw: the instance is read only.
 
-      var found = taggregates.TryGet(TaggregateId.New(), out User? _);
+      var found = taggregates.TryGet(EntityId.New(), out User? _);
       //found is false: no store holds a user with that id.
       #endregion
       return (user.Email, found);
    }
 
-   internal static ITaggregateReference<User> Reference(IDependencyInjectionContainer container, TaggregateId userId)
+   internal static ITaggregateReference<User> Reference(IDependencyInjectionContainer container, EntityId userId)
    {
       #region referencing
       var ada = container.RootResolver.Resolve<ITaggregateStoreReader>().Reference<User>(userId);

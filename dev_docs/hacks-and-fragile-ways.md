@@ -2,7 +2,7 @@
 
 Where Compze's code depends on something that may change without notice, such as an operating system's interface that
 its documentation reserves for itself. Each entry's code carries a `hack:` comment naming it, so that one search finds
-every place: `grep -rn "hack:" src`.
+every place: `grep -rn "hack:" src Directory.Build.targets`.
 
 ### `windows-process-ids-using-a-file`: the processes using one file
 
@@ -16,3 +16,15 @@ every place: `grep -rn "hack:" src`.
 - **Could replace it:** Windows' Restart Manager, which is documented, at about 700 ms a file instead of about 80 ms,
   and which refuses a folder (measured 2026-11-24).
 - **Also used by:** the tooling in `~/.claude`, whose entry of the same name is in its `dev_docs/hacks-and-fragile-ways.md`.
+
+### `msbuild-compile-inputs-hash`: compiling again when the compiler's features change
+
+- **Does:** adds `$(Features)` to the item `CoreCompileCache` before the SDK's target `_GenerateCompileDependencyCache`
+  hashes it into `obj/<project>.CoreCompileInputs.cache`, which decides whether an incremental build compiles again.
+  `Directory.Build.targets`, target `CompzeCompileAgainWhenTheCompilerFeaturesChange`.
+- **Depends on:** the names of that target and that item, both private to the SDK (`Microsoft.Common.CurrentVersion.targets`).
+- **Fails:** loudly. `CompzeStopWhenTheCompilerFeaturesAreOutsideTheHash` stops the build before `CoreCompile` when
+  `CoreCompileCache` lacks the features or holds none of the compiled files. Without it, a rename would leave each assembly compiled as
+  it was after a build with `/p:CompzeRuntimeAsync=false`, or the reverse, silently.
+- **Could replace it:** nothing documented, as of the .NET 11 SDK: the SDK hashes the defines and the language version,
+  not the features.

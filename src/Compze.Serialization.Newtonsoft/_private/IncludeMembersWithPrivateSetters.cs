@@ -4,7 +4,7 @@ using Newtonsoft.Json.Serialization;
 
 namespace Compze.Serialization.Newtonsoft._private;
 
-class IncludeMembersWithPrivateSetters : IJsonPropertyModifier
+class IncludeMembersWithPrivateSetters : IJsonContractModifier
 {
    public void ModifyProperty(JsonProperty property, MemberInfo memberInfo, MemberSerialization memberSerialization)
    {

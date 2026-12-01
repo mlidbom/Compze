@@ -10,7 +10,7 @@ public interface IDocumentDb
    void Update(IEnumerable<KeyValuePair<string, object>> values, Dictionary<Type, Dictionary<string, string>> persistentValues);
 
    void Remove(object id, Type documentType);
-   IEnumerable<TDocument> GetAll<TDocument>() where TDocument : IEntity<Guid>;
-   IEnumerable<TDocument> GetAll<TDocument>(IEnumerable<Guid> ids) where TDocument : IEntity<Guid>;
-   IEnumerable<Guid> GetAllIds<TDocument>() where TDocument : IEntity<Guid>;
+   IEnumerable<TDocument> GetAll<TDocument>() where TDocument : IEntity;
+   IEnumerable<TDocument> GetAll<TDocument>(IEnumerable<Guid> ids) where TDocument : IEntity;
+   IEnumerable<Guid> GetAllIds<TDocument>() where TDocument : IEntity;
 }

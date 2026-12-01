@@ -28,7 +28,7 @@ sealed class FilesOfAClass
 
    ///<summary>The full path of the file of the taggregate <paramref name="id"/>: <c>&lt;first two hex digits of the id&gt;/&lt;id&gt;.json</c><br/>
    /// under the class's folder, so that no folder holds more than a few thousand files of a store with hundreds of thousands.</summary>
-   internal string FileOf(TaggregateId id) => Path.GetFullPath(Path.Combine(Folder.FullName, id.Value.ToString("N")[..2], $"{id.Value}{FileExtension}"));
+   internal string FileOf(EntityId id) => Path.GetFullPath(Path.Combine(Folder.FullName, id.Value.ToString("N")[..2], $"{id.Value}{FileExtension}"));
 
    ///<summary>The taggregate whose file <paramref name="fullPath"/> is, or null when it is no taggregate's file of the class: the id its<br/>
    /// name gives, if <see cref="FileOf"/> gives that id's file as <paramref name="fullPath"/>, ignoring case, so that the layout is<br/>
@@ -36,8 +36,8 @@ sealed class FilesOfAClass
    internal TaggregateOfAFile? TaggregateWhoseFileIs(string fullPath) =>
       Guid.TryParse(Path.GetFileNameWithoutExtension(fullPath), out var id)
    && id != Guid.Empty
-   && string.Equals(FileOf(new TaggregateId(id)), fullPath, StringComparison.OrdinalIgnoreCase)
-         ? new TaggregateOfAFile(TaggregateClass, new TaggregateId(id))
+   && string.Equals(FileOf(new EntityId(id)), fullPath, StringComparison.OrdinalIgnoreCase)
+         ? new TaggregateOfAFile(TaggregateClass, new EntityId(id))
          : null;
 
    ///<summary>Every file of the class: each .json file under its folder, at any depth, as <paramref name="files"/> hold them now, with<br/>

@@ -36,7 +36,7 @@ partial class SqliteMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLay
          command.SetCommandText($"SELECT {Schema.Id}, {Schema.ClassName}, {Schema.Snapshot} FROM {Schema.TaggregateTable} WHERE {Schema.ClassName} IN ({ClassNameParameters(command, classNames)});");
          using var reader = command.ExecuteReader();
          var rows = new List<TaggregateRow>();
-         while(reader.Read()) rows.Add(new TaggregateRow(new TaggregateId(reader.GetGuidFromString(0)), reader.GetString(1), reader.GetString(2)));
+         while(reader.Read()) rows.Add(new TaggregateRow(new EntityId(reader.GetGuidFromString(0)), reader.GetString(1), reader.GetString(2)));
          return rows;
       });
    }
@@ -50,7 +50,7 @@ partial class SqliteMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLay
       return string.Join(", ", classNames.Select((_, index) => $"@{Schema.ClassName}{index}"));
    }
 
-   public void Write(IReadOnlyList<TaggregateRowToSave> saved, IReadOnlyList<TaggregateId> deleted) =>
+   public void Write(IReadOnlyList<TaggregateRowToSave> saved, IReadOnlyList<EntityId> deleted) =>
       _connectionPool.UseConnection(connection =>
       {
          foreach(var row in saved)

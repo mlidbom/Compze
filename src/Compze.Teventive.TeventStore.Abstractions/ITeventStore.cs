@@ -7,8 +7,8 @@ namespace Compze.Teventive.TeventStore.Abstractions;
 /// inside its publisher's <see cref="ITaggregateTevent{TTeventInterface}"/> wrapper - persisted under the wrapper type's identity with zero information loss.</summary>
 public interface ITeventStore : IDisposable
 {
-   IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> GetTaggregateHistoryForUpdate(TaggregateId id);
-   IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> GetTaggregateHistory(TaggregateId id);
+   IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> GetTaggregateHistoryForUpdate(EntityId id);
+   IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> GetTaggregateHistory(EntityId id);
    void SaveSingleTaggregateTevents(IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> wrappedTevents);
    //todo: Utilize C# 8 asynchronous streams.
    void StreamTevents(int batchSize, Action<IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>>> handleTevents);
@@ -16,12 +16,12 @@ public interface ITeventStore : IDisposable
 
    ///<summary>The passed <paramref name="teventType"/> filters the taggregate Ids so that only ids of taggregates that are created by a tevent compatible with <paramref name="teventType"/> are returned.<br/>
    /// An inner tevent type matches every wrapping of it; a wrapper type matches as it stands.</summary>
-   IEnumerable<TaggregateId> StreamTaggregateIdsInCreationOrder(Type? teventType = null);
+   IEnumerable<EntityId> StreamTaggregateIdsInCreationOrder(Type? teventType = null);
 }
 
 public static class TeventStoreExtensions
 {
-   public static IEnumerable<TaggregateId> StreamTaggregateIdsInCreationOrder<TTaggregateTevent>(this ITeventStore @this) => @this.StreamTaggregateIdsInCreationOrder(typeof(TTaggregateTevent));
+   public static IEnumerable<EntityId> StreamTaggregateIdsInCreationOrder<TTaggregateTevent>(this ITeventStore @this) => @this.StreamTaggregateIdsInCreationOrder(typeof(TTaggregateTevent));
 }
 
 public static class TeventStoreTestingExtensions

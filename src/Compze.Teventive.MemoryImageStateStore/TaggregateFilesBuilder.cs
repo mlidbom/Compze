@@ -6,7 +6,7 @@ using static Compze.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore;
 
-///<summary>Declares, for a memory image state store kept in files (<see cref="MemoryImageStateStoreBuilder.StoredInJsonFiles(DirectoryInfo,System.Text.Json.JsonSerializerOptions,Action{TaggregateFilesBuilder})"/>),<br/>
+///<summary>Declares, for a memory image state store kept in files (<see cref="MemoryImageStateStoreBuilder.StoredInJsonFiles(DirectoryInfo,Action{TaggregateFilesBuilder})"/>),<br/>
 /// the folder each taggregate class's files are in, and the options that apply to all of them.</summary>
 ///<remarks>Write the options for all the files first, before the folders, so that none reads as an option of the class declared<br/>
 /// before it: <c>files => files.AcceptingNonAtomicCommitsWithADatabase().FolderOf&lt;VocabNote&gt;("vocab").FolderOf&lt;KanjiNote&gt;("kanji")</c>.<br/>
@@ -42,7 +42,7 @@ public sealed class TaggregateFilesBuilder
    ///<summary>Accepts that a unit of work that writes the files and a database doesn't commit the two atomically: a crash between<br/>
    /// their commits loses the files' change, or, in an endpoint with exactly-once delivery, delivers a tevent about a change that was<br/>
    /// lost, or counts a tessage as handled while its change was lost. Without it such a unit of work is refused: see<br/>
-   /// <see cref="MemoryImageStateStoreBuilder.StoredInJsonFiles(DirectoryInfo,System.Text.Json.JsonSerializerOptions,Action{TaggregateFilesBuilder})"/>.</summary>
+   /// <see cref="MemoryImageStateStoreBuilder.StoredInJsonFiles(DirectoryInfo,Action{TaggregateFilesBuilder})"/>.</summary>
    ///<remarks>The files then commit when the unit of work commits, which is after the database has committed, whichever the database: each<br/>
    /// of Compze's connections commits as its transaction's decision. A failure committing them stops the process<br/>
    /// (<see cref="Environment.FailFast(string)"/>), since the transaction can no longer roll back by then.<br/>

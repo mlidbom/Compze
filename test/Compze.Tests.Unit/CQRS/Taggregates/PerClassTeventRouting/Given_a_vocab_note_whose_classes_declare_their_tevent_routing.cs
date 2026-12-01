@@ -1,3 +1,4 @@
+using Compze.Abstractions;
 using Compze.Contracts.Exceptions;
 using Compze.Must;
 using Compze.Teventive;
@@ -50,8 +51,8 @@ public class Given_a_vocab_note_whose_classes_declare_their_tevent_routing
 
       public class and_then_given_two_senses_one_of_them_redefined_and_an_audio_file : after_it_is_created_renamed_and_given_two_forms
       {
-         static readonly Guid EatSenseId = Guid.NewGuid();
-         static readonly Guid ConsumeSenseId = Guid.NewGuid();
+         static readonly EntityId EatSenseId = EntityId.New();
+         static readonly EntityId ConsumeSenseId = EntityId.New();
 
          public and_then_given_two_senses_one_of_them_redefined_and_an_audio_file()
          {
@@ -85,7 +86,7 @@ public class Given_a_vocab_note_whose_classes_declare_their_tevent_routing
 
    public class after_it_is_created_and_given_an_example_that_is_edited_then_removed : Given_a_vocab_note_whose_classes_declare_their_tevent_routing
    {
-      static readonly Guid ExampleId = Guid.NewGuid();
+      static readonly EntityId ExampleId = EntityId.New();
       readonly VocabNote _vocab = VocabNote.Create();
       readonly VocabExample _example;
 

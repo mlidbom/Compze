@@ -14,7 +14,9 @@ namespace Compze.Must;
 /// The method decides which members are compared: all of them, internal and public ones, or public ones. The Must call's
 /// <see cref="ISerializationConfig{TValue}"/>, and the global rules of <see cref="MustSerialization"/>, decide what is
 /// left out or written differently.<br/>
-/// When either value cannot be serialized, the assertion fails, saying why, instead of comparing what could be serialized.
+/// When either value cannot be serialized, the assertion fails, saying why, instead of comparing what could be serialized.<br/>
+/// So it does when a value's JSON grows longer than 10,000,000 characters, as a graph whose objects are shared by many others can,<br/>
+/// since Must writes an object by every path that leads to it.
 /// </remarks>
 public static class DeepEqualAssertions
 {
@@ -47,8 +49,8 @@ public static class DeepEqualAssertions
                                                           string expectedExpression,
                                                           MemberVisibility visibility)
    {
-      var actualSerialized = SerializedValue.Of(context.Actual, visibility, context.SerializationRules);
-      var expectedSerialized = SerializedValue.Of(expected, visibility, context.SerializationRules);
+      var actualSerialized = SerializedValue.ForAComparison(context.Actual, visibility, context.SerializationRules);
+      var expectedSerialized = SerializedValue.ForAComparison(expected, visibility, context.SerializationRules);
 
       if(!actualSerialized.Succeeded || !expectedSerialized.Succeeded)
       {

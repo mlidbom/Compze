@@ -25,12 +25,12 @@ public class Given_a_memory_image_state_store_with_an_index_by_question : Univer
 {
    readonly IDependencyInjectionContainer _container;
    IDependencyInjectionContainer Container => _container;
-   TaggregateId VocabId { get; } = new(Guid.NewGuid());
+   EntityId VocabId { get; } = new(Guid.NewGuid());
 
    protected Given_a_memory_image_state_store_with_an_index_by_question()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
+      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
                                                  .Taggregate(() => new StoredSentence())
                                                  .Index<StoredVocab, string>(vocab => [vocab.Question]));
       builder.Registrar.LocalTessagingEngine(_ => {});
@@ -45,9 +45,9 @@ public class Given_a_memory_image_state_store_with_an_index_by_question : Univer
 
    ITaggregateIndex<StoredVocab, string> ByQuestion => Container.RootResolver.Resolve<ITaggregateIndex<StoredVocab, string>>();
 
-   ITaggregateReference<StoredVocab> ReferenceTo(TaggregateId id) => Reader.Reference<StoredVocab>(id);
+   ITaggregateReference<StoredVocab> ReferenceTo(EntityId id) => Reader.Reference<StoredVocab>(id);
 
-   IReadOnlyList<TaggregateId> IdsFiledUnder(string question) => [..ByQuestion.Lookup(question).Select(it => it.Id)];
+   IReadOnlyList<EntityId> IdsFiledUnder(string question) => [..ByQuestion.Lookup(question).Select(it => it.Id)];
 
    ///<summary>Runs <paramref name="read"/> on a thread of its own, with no ambient transaction flowing to it. Not a task: waiting<br/>
    /// for a task that hasn't started may run it inline, on the waiting thread, inside the transaction.</summary>
@@ -64,8 +64,8 @@ public class Given_a_memory_image_state_store_with_an_index_by_question : Univer
 
    public class after_three_units_of_work_each_add_a_vocab_with_the_same_question : Given_a_memory_image_state_store_with_an_index_by_question
    {
-      readonly TaggregateId[] _firstThree = [TaggregateId.New(), TaggregateId.New(), TaggregateId.New()];
-      readonly TaggregateId _fourth = TaggregateId.New();
+      readonly EntityId[] _firstThree = [EntityId.New(), EntityId.New(), EntityId.New()];
+      readonly EntityId _fourth = EntityId.New();
 
       public after_three_units_of_work_each_add_a_vocab_with_the_same_question()
       {
@@ -77,7 +77,7 @@ public class Given_a_memory_image_state_store_with_an_index_by_question : Univer
 
       public class and_a_unit_of_work_adds_a_fourth : after_three_units_of_work_each_add_a_vocab_with_the_same_question
       {
-         IReadOnlyList<TaggregateId> _filedInsideTheUnitOfWork = [];
+         IReadOnlyList<EntityId> _filedInsideTheUnitOfWork = [];
 
          public and_a_unit_of_work_adds_a_fourth() =>
             InUnitOfWorkWithItsUpdater(taggregates =>
@@ -94,16 +94,16 @@ public class Given_a_memory_image_state_store_with_an_index_by_question : Univer
    public class while_a_unit_of_work_renames_the_vocab_and_after_it_commits : Given_a_memory_image_state_store_with_an_index_by_question
    {
       readonly ITaggregateReference<StoredVocab> _referenceHeldThroughout;
-      readonly IReadOnlyList<TaggregateId> _filedUnderTheOldQuestionInside;
-      readonly IReadOnlyList<TaggregateId> _filedUnderTheNewQuestionInside;
-      readonly IReadOnlyList<TaggregateId> _filedUnderTheOldQuestionOutside;
+      readonly IReadOnlyList<EntityId> _filedUnderTheOldQuestionInside;
+      readonly IReadOnlyList<EntityId> _filedUnderTheNewQuestionInside;
+      readonly IReadOnlyList<EntityId> _filedUnderTheOldQuestionOutside;
       readonly string _questionTheReferenceGaveInside;
       readonly string _questionTheReferenceGaveOutside;
 
       public while_a_unit_of_work_renames_the_vocab_and_after_it_commits()
       {
          _referenceHeldThroughout = ReferenceTo(VocabId);
-         IReadOnlyList<TaggregateId> oldInside = [], newInside = [], oldOutside = [];
+         IReadOnlyList<EntityId> oldInside = [], newInside = [], oldOutside = [];
          string referenceInside = "", referenceOutside = "";
          InUnitOfWorkWithItsUpdater(taggregates =>
          {
@@ -154,7 +154,7 @@ public class Given_a_memory_image_state_store_with_an_index_by_question : Univer
 
             void CreateUnlessOneIsFiledUnder(string question)
             {
-               if(ByQuestion.Lookup(question).Count == 0) taggregates.Add(StoredVocab.Create(new TaggregateId(Guid.NewGuid()), question));
+               if(ByQuestion.Lookup(question).Count == 0) taggregates.Add(StoredVocab.Create(new EntityId(Guid.NewGuid()), question));
             }
          });
 
@@ -163,11 +163,11 @@ public class Given_a_memory_image_state_store_with_an_index_by_question : Univer
 
    public class after_a_unit_of_work_deletes_the_vocab : Given_a_memory_image_state_store_with_an_index_by_question
    {
-      readonly IReadOnlyList<TaggregateId> _filedUnderItsQuestionInside;
+      readonly IReadOnlyList<EntityId> _filedUnderItsQuestionInside;
 
       public after_a_unit_of_work_deletes_the_vocab()
       {
-         IReadOnlyList<TaggregateId> inside = [];
+         IReadOnlyList<EntityId> inside = [];
          Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
          {
             unitOfWork.Resolve<ITaggregateStoreUpdater>().GetForUpdate<StoredVocab>(VocabId).Delete();
@@ -202,7 +202,7 @@ public class Given_a_memory_image_state_store_with_an_index_by_question : Univer
             Measure("a reference's Current outside any unit of work", 20_000, () => _ = reference.Current)
          };
 
-         var sentenceId = new TaggregateId(Guid.NewGuid());
+         var sentenceId = new EntityId(Guid.NewGuid());
          InUnitOfWorkWithItsUpdater(taggregates => taggregates.Add(StoredSentence.Create(sentenceId, "taberu")));
          InUnitOfWorkWithItsUpdater(taggregates =>
          {
@@ -212,7 +212,7 @@ public class Given_a_memory_image_state_store_with_an_index_by_question : Univer
 
          foreach(var copiesHeld in (int[])[1, 100, 1_000])
          {
-            var ids = Enumerable.Range(0, copiesHeld).Select(_ => new TaggregateId(Guid.NewGuid())).ToList();
+            var ids = Enumerable.Range(0, copiesHeld).Select(_ => new EntityId(Guid.NewGuid())).ToList();
             InUnitOfWorkWithItsUpdater(taggregates => ids.ForEach(id => taggregates.Add(StoredVocab.Create(id, id.ToString()))));
             InUnitOfWorkWithItsUpdater(taggregates =>
             {

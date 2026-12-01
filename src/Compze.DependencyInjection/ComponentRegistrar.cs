@@ -35,7 +35,7 @@ public class ComponentRegistrar : IComponentRegistrar
    public bool IsClone => _builder?.IsClone ?? false;
 
    public bool IsRegistered<TComponent>() where TComponent : class =>
-      _builder?.RegisteredComponents().Any(it => it.ServiceTypes.Contains(typeof(TComponent))) ?? false;
+      _builder?.IsRegistered(typeof(TComponent)) ?? false;
 
    public virtual TTestingRegistrar? TryGetTestingRegistrar<TTestingRegistrar>() where TTestingRegistrar : class => null;
 }

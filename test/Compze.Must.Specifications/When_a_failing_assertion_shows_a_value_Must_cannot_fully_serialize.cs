@@ -104,6 +104,18 @@ public class When_a_failing_assertion_shows_a_value_Must_cannot_fully_serialize 
          MessageOf(() => _actual.Must().Satisfy(_ => false)).Must().Contain($"(excluded {typeof(ExcludedForEveryAssertion).FullName!.Replace('+', '.')})");
    }
 
+   public class that_holds_a_callback_registered_with_a_cancellation_token_source : When_a_failing_assertion_shows_a_value_Must_cannot_fully_serialize
+   {
+      readonly CancellationTokenSource _actual = new();
+
+      public that_holds_a_callback_registered_with_a_cancellation_token_source() => _actual.Token.Register(() => {});
+
+      protected override void DisposeInternal() => _actual.Dispose();
+
+      [XF] public void the_message_shows_a_marker_in_place_of_the_execution_context_the_callback_captured() =>
+         MessageOf(() => _actual.Must().Satisfy(_ => false)).Must().Contain("\"(execution context)\"");
+   }
+
    public class too_long_to_show_in_full : When_a_failing_assertion_shows_a_value_Must_cannot_fully_serialize
    {
       readonly List<string> _actual = [..1.Through(10_000).Select(it => $"the item numbered {it}")];

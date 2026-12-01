@@ -18,14 +18,14 @@ public static class Checking_that_taggregates_of_every_shape_lose_nothing_throug
 {
    public class a_composite_taggregate_with_state_in_its_component_its_nested_component_and_entities_at_every_level
    {
-      readonly CompositeTaggregate _taggregate = WithStateInEveryPart(new CompositeTaggregate("the root", TaggregateId.New()));
+      readonly CompositeTaggregate _taggregate = WithStateInEveryPart(new CompositeTaggregate("the root", EntityId.New()));
 
       [XF] public void loses_nothing() => SnapshotRoundTrip.DifferencesBetweenItAndItsCopy(_taggregate, CompositeTaggregate.Empty).Must().BeEmpty();
    }
 
    public class a_composite_taggregate_whose_restore_leaves_out_its_entities
    {
-      readonly CompositeTaggregate _taggregate = WithStateInEveryPart(CompositeTaggregate.CreateWhoseRestoreLeavesOutItsEntities("the root", TaggregateId.New()));
+      readonly CompositeTaggregate _taggregate = WithStateInEveryPart(CompositeTaggregate.CreateWhoseRestoreLeavesOutItsEntities("the root", EntityId.New()));
 
       [XF] public void the_differences_name_the_entity_collection_and_how_many_entities_each_holds() =>
          SnapshotRoundTrip.DifferencesBetweenItAndItsCopy(_taggregate, CompositeTaggregate.EmptyWhoseRestoreLeavesOutItsEntities)
@@ -58,10 +58,10 @@ public static class Checking_that_taggregates_of_every_shape_lose_nothing_throug
    public static class adding_a_restored_entity
    {
       [XF] public static void to_a_taggregate_created_by_publishing_throws() =>
-         Invoking(() => new CompositeTaggregate("the root", TaggregateId.New()).AddARestoredEntityOutsideARestore()).Must().Throw<StateAssertionFailedException>();
+         Invoking(() => new CompositeTaggregate("the root", EntityId.New()).AddARestoredEntityOutsideARestore()).Must().Throw<StateAssertionFailedException>();
 
       [XF] public static void to_a_shared_tentity_collection_of_a_taggregate_created_by_publishing_throws() =>
-         Invoking(() => ProjectTaggregate.Create().Checklist.AddWhileRestoring(ChecklistItemId.New())).Must().Throw<StateAssertionFailedException>();
+         Invoking(() => ProjectTaggregate.Create().Checklist.AddWhileRestoring(EntityId.New())).Must().Throw<StateAssertionFailedException>();
 
       [XF] public static void to_a_restored_taggregate_after_its_first_publish_throws()
       {
@@ -69,7 +69,7 @@ public static class Checking_that_taggregates_of_every_shape_lose_nothing_throug
          project.RestoreFrom(ProjectTaggregate.Create().TakeSnapshot());
          project.AddChecklistItem("written after the restore");
 
-         Invoking(() => project.Checklist.AddWhileRestoring(ChecklistItemId.New())).Must().Throw<StateAssertionFailedException>();
+         Invoking(() => project.Checklist.AddWhileRestoring(EntityId.New())).Must().Throw<StateAssertionFailedException>();
       }
    }
 
@@ -77,10 +77,10 @@ public static class Checking_that_taggregates_of_every_shape_lose_nothing_throug
    {
       taggregate.Component.Rename("the component");
       taggregate.Component.CComponent.Rename("the nested component");
-      taggregate.Component.AddEntity("an entity of the component", Guid.NewGuid());
-      taggregate.Component.AddEntity("another entity of the component", Guid.NewGuid()).Rename("another entity of the component, renamed");
-      taggregate.Component.AddNonRemovableEntity("a non-removable entity of the component", Guid.NewGuid());
-      taggregate.AddEntity("an entity at the root").AddEntity("a nested entity", Guid.NewGuid());
+      taggregate.Component.AddEntity("an entity of the component", EntityId.New());
+      taggregate.Component.AddEntity("another entity of the component", EntityId.New()).Rename("another entity of the component, renamed");
+      taggregate.Component.AddNonRemovableEntity("a non-removable entity of the component", EntityId.New());
+      taggregate.AddEntity("an entity at the root").AddEntity("a nested entity", EntityId.New());
       taggregate.AddEntity("another entity at the root");
       return taggregate;
    }

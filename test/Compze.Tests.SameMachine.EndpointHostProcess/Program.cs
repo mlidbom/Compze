@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.Loader;
-using Compze.Abstractions.Configuration;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
@@ -112,8 +111,8 @@ public static class Program
    }
 
    ///<summary>The environment of the exactly-once composition: named pipes, Newtonsoft serialization, participation in the<br/>
-   /// shared registry, and a sqlite domain database in the work directory — connection strings resolve to sqlite files there,<br/>
-   /// which is the only configuration this process reads.</summary>
+   /// shared registry, and a sqlite domain database in a file in the work directory, with its auxiliary databases beside it — no<br/>
+   /// configuration.</summary>
    class ExactlyOnceTessagingEnvironment : IEndpointEnvironment
    {
       readonly InterprocessEndpointRegistry _registry;
@@ -130,12 +129,8 @@ public static class Program
          .NewtonsoftSerializer()
          .ParticipateIn(_registry);
 
-      public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder)
-      {
-         endpointBuilder.Registrar.Register(Singleton.For<IConfigurationParameterProvider>()
-                                                     .CreatedBy(() => new SqliteDatabasePerConnectionStringNameConfigurationParameterProvider(_workDirectory)));
-         endpointBuilder.SqliteDomainDatabase(EndpointHostProcessEndpointIdentity.Name);
-      }
+      public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
+         endpointBuilder.SqliteDomainDatabase(new FileInfo(Path.Combine(_workDirectory.FullName, EndpointHostProcessEndpointIdentity.Name + ".sqlite")));
    }
 
    ///<summary>The environment of the database-less composition: named pipes, Newtonsoft serialization, and participation in<br/>
@@ -171,15 +166,5 @@ public static class Program
          var candidate = Path.Combine(nCrunchRuntimeAssemblyDirectory, assemblyName.Name + ".dll");
          return File.Exists(candidate) ? loadContext.LoadFromAssemblyPath(candidate) : null;
       };
-   }
-
-   ///<summary>Serves every requested connection string as a sqlite database file named after it in this process's work directory —<br/>
-   /// connection strings are the only configuration this composition reads.</summary>
-   class SqliteDatabasePerConnectionStringNameConfigurationParameterProvider(DirectoryInfo workDirectory) : IConfigurationParameterProvider
-   {
-      readonly DirectoryInfo _workDirectory = workDirectory;
-
-      public string GetString(string parameterName, string? valueIfMissing = null) =>
-         $"Data Source={Path.Combine(_workDirectory.FullName, parameterName + ".sqlite")}";
    }
 }

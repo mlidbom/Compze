@@ -4,9 +4,20 @@ All notable changes to Compze.Serialization.Newtonsoft will be documented in thi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.7.0-alpha
+
+- **`NewtonsoftTaggregateSnapshotSerializer()` registers the serializer of taggregate snapshots,** which the memory image state store writes them to its files and rows with: a snapshot is serialized as Compze serializes every consumer's type it keeps.
+- **A collection that a member or an item declares as one of the BCL's collection interfaces, such as `IReadOnlyList<T>`, is written without a `$type`,** and read back as the collection Newtonsoft creates for the interface, its items keeping their own `$type`s. Until now a `List<T>` behind an `IReadOnlyList<T>` got a `$type`, which also demanded a type mapping for `T`, and the types the compiler makes for a collection expression, such as `<>z__ReadOnlyArray`, failed as unmapped. An `IReadOnlySet<T>` is read back as a `HashSet<T>`.
+- **A dictionary keyed by an `EntityId`, a `TessageId` or an `EndpointId` can be read back:** each key is written as the `Guid` it holds, and read back as an id of the key type. Until now such a dictionary was written, and reading it threw.
+- **A computed property, one with no setter and no field behind it, is never read,** only written. Until now an object with one that returns a collection, such as a LINQ query or a collection expression, couldn't be read: Newtonsoft tried to fill the collection it returned.
+- **A member that System.Text.Json's `[JsonIgnore]` marks is left out,** always, or only when it is null or its type's default, as the attribute's `Condition` says. Until now a computed property marked `[JsonIgnore]` was written.
+- **Internal: built against Compze.Abstractions without `TentityId` and `TaggregateId`,** which this version requires: the previous version fails at runtime beside it, with a `TypeLoadException`. Nothing else changed.
+- **A get-only auto-property, such as `public string Email { get; }`, is restored when deserialized, whatever the constructor it is deserialized through:** through the field the compiler keeps its value in. Until now such a property was restored only through a constructor parameter of its name, so a class whose constructor parameter had another name, or that had a parameterless constructor, lost the value without a word: for a tevent in the tevent store, once its cache of histories no longer held it, as after a restart. Tessages and documents are restored the same way.
+- **Requires newer minor versions of other Compze packages:** Compze.Teventive 0.10.0-alpha (was 0.9.2-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Abstractions 0.5.2-alpha (was 0.5.1-alpha), Compze.Tessaging 0.16.0-alpha (was 0.15.2-alpha), Compze.Teventive.TeventStore.Abstractions 0.9.0-alpha (was 0.8.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.6.4-alpha
 
-- **A get-only auto-property, such as `public string Email { get; }`, is restored when deserialized, whatever the constructor it is deserialized through:** through the field the compiler keeps its value in. Until now such a property was restored only through a constructor parameter of its name, so a class whose constructor parameter had another name, or that had a parameterless constructor, lost the value without a word: for a tevent in the tevent store, once its cache of histories no longer held it, as after a restart. Tessages and documents are restored the same way.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Abstractions 0.5.1-alpha (was 0.5.0-alpha), Compze.Tessaging 0.15.2-alpha (was 0.15.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.6.3-alpha
