@@ -7,7 +7,7 @@ namespace Compze.Threading.ResourceAccess._internal;
 
 ///<summary>The base implementation every <see cref="IAwaitableShared{TShared}"/> flavor builds on: holds the shared object and<br/>
 /// runs each verb inside the <see cref="IAwaitableCriticalSection"/> the flavor supplies.</summary>
-class AwaitableShared<TShared> : IAwaitableShared<TShared>
+class AwaitableShared<TShared> : IAwaitableShared<TShared> where TShared : class
 {
    readonly TShared _shared;
 

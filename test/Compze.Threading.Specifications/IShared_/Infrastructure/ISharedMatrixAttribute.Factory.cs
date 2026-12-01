@@ -16,7 +16,7 @@ partial class ISharedMatrixAttribute
       // ReSharper disable once MemberCanBeMadeStatic.Local
       Implementation CurrentImplementation => (Implementation)MatrixCombination.Current.DimensionValues[0];
 
-      public IShared<TShared> Create<TShared>(TShared shared, LockTimeout? timeout = null)
+      public IShared<TShared> Create<TShared>(TShared shared, LockTimeout? timeout = null) where TShared : class
       {
          return CurrentImplementation switch
          {

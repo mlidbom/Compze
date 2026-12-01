@@ -10,7 +10,7 @@ namespace Compze.Threading.ResourceAccess;
 ///<remarks>A read must not change the shared object, and neither may a condition: a change made there wakes no wait, so a wait whose<br/>
 /// condition it made true goes on waiting until the next update, or until its timeout, which by default is never.<br/>
 /// <see cref="IAwaitableCriticalSection"/> tells why reads and updates are declared apart, and that all locks are exclusive, read locks included.</remarks>
-public interface IAwaitableShared<out TShared>
+public interface IAwaitableShared<out TShared> where TShared : class
 {
    ///<summary>The underlying critical section used to protect access.</summary>
    IAwaitableCriticalSection CriticalSection { get; }

@@ -25,8 +25,8 @@ public class IShared_specification : UniversalTestBase
    {
       [ISharedMatrix] public void returns_the_value_from_the_function()
       {
-         var shared = _factory.Create(42);
-         shared.Locked(value => value).Must().Be(42);
+         var shared = _factory.Create(new object());
+         shared.Locked(_ => 42).Must().Be(42);
       }
 
       [ISharedMatrix] public void provides_the_shared_value_to_the_function()
