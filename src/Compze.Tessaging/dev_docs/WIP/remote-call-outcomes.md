@@ -31,7 +31,7 @@ machines have designs of their own.
 
 | Evidence for this attempt | Caller observes | May another post duplicate this attempt? |
 |---|---|---|
-| No route, pool wait expired, connect failed before any request could be sent, deadline elapsed before send, or explicit refusal before execution | `TessageNotExecutedException`, including its more specific forms below | No. Choose a viable route and a still-valid budget. |
+| No route, deadline expired waiting for capacity, connect failed before any request could be sent, deadline elapsed before send, or explicit refusal before execution | `TessageNotExecutedException`, including its more specific forms below | No. Choose a viable route and a still-valid budget. |
 | The receiver closed admission before this request acquired it and returned the complete stopping reply | `EndpointStoppingBeforeExecutionException`, a `TessageNotExecutedException` | No. Wait for the successor or reconnect the explicit client, then post again. |
 | A tuery handler threw, or a tommand handler threw and its unit of work rolled back. The receiver finished its permitted tries and returned that failure | `TessageHandlerFailedException` with the receiver's exception type and detail as diagnostic text | The handler ran. Its transactional work rolled back. External effects may already have happened. |
 | A send might have reached the receiver and no definitive answer arrived, or the receiver cannot certify its outcome | `TessageOutcomeUnknownException` | Yes. Reconcile with application state before considering another post. |
@@ -60,8 +60,8 @@ serialization errors retain their own diagnostics.
 
 - **At the navigator.** A supplied deadline fixes its instant at construction. An omitted deadline is five minutes from
   entry, leaving room for the known two-minute call. Normalize to UTC milliseconds, rounding down. An already
-  expired deadline or cancelled token ends a valid call before dispatch. Give route selection, lease, connect,
-  request write and response read the same remaining budget. A shorter existing route, pool or connect patience
+  expired deadline or cancelled token ends a valid call before dispatch. Give route selection, waiting for capacity, connect,
+  request write and response read the same remaining budget. A shorter route or connect patience
   still wins its own phase. Use monotonic elapsed time for local waits. User-supplied synchronous serialization or
   projection code can only be checked at its boundaries.
 - **At the router.** Pass the token into `TryAwaitConnectionsOrPeerMemorySatisfyingAsync`. If handler-availability
@@ -147,24 +147,10 @@ body retain their meanings. Consumer types still go through Compze's serializer.
 | 5 `RefusedBeforeExecution` | Other positive refusal, including an inbox awaiting the declared predecessor | 409, reason and detail |
 | 6 `OutcomeUnknown` | Receiver cannot certify a terminal result, including an interrupted admitted call | 500, reason and detail |
 
-**Named pipes.** Advertise a fresh `Compze.v2.<guid>` pipe. Negotiate once per connection before sending any
-application bytes. Client writes ASCII `CPZE` and major byte 2. Server echoes that preface on acceptance. Each
-frame then carries, in order, a little-endian uint32 byte count for the remainder, a one-byte request/response
-discriminator (1/2), a one-byte request kind or response code, a uint16 little-endian extension length, the
-extension bytes and the payload. For v2 the request extension is the eight-byte little-endian deadline for kinds
-3–5 and empty otherwise. Response extensions are empty. Request payload fields follow today's order and encodings.
-Response payloads use the existing length-prefixed UTF-8 string encoding, with zero, one or two strings as
-specified by the response above. Validate lengths against the complete frame and reject unknown codes or extensions
-before dispatch or accepting an answer.
-
-One lease still covers one round trip. On abandonment the client discards only that lease and releases its slot. A
-complete reply, including a typed refusal, leaves a reusable pipe. Retire cancellation registrations before
-returning a pipe to the pool. At the server, keep **one** reader per connection. After reading a request, start a
-read of the first byte of the next frame before invoking the handler. EOF or a pipe error signals loss of the
-active caller while the handler runs. A byte from a continuing client belongs to the next frame. Carry that read
-into the next iteration and start its dispatch only after the current reply finishes. Track execution separately
-from stream ownership. This avoids two readers racing for one byte and avoids a cancellation tommand queued behind
-eight busy leases.
+**Named pipes.** Magnus subsequently authorized the topic 64 design. Its proposed frame assigns an exchange id to
+every request, response and cancellation in the first version 2 release. It replaces the original lockstep
+proposal here. Increment 2 waits for his decision on that design. The deadline, envelope, response codes and
+meaning of the admission decision above apply to either carrier. [Multiplexed named-pipe transport](multiplexed-named-pipe-transport.md)
 
 **HTTP.** Use versioned POST routes under `/compze/v2/`. Carry the deadline in `Compze-Deadline-Unix-Ms` alongside
 the existing envelope headers. Every v2 reply carries `Compze-Protocol: 2` and `Compze-Outcome` with the numeric
@@ -189,12 +175,6 @@ new HTTP server answers the seven legacy routes with a 426 problem document read
 admission gate. Neither version retries on the other's routes. An unmarked reply on a business call to a
 stale/reused HTTP address still gives the new caller an unknown outcome. Mixed peers may log discovery failures
 until all participants upgrade. Their durable backlogs wait.
-
-**Room for topic 64.** A future negotiated version can put an exchange id into the extension of every request and
-response, and address a cancellation frame by that id. It can reuse the request kinds, deadline and outcome codes.
-A `TessageId` identifies a tessage across delivery attempts. An exchange id would identify one attempt on one
-connection. V2 has one outstanding request per pipe, hence no id allocation, multiplexed dispatch or out-of-order
-replies.
 
 ## Exactly-once delivery, step by step
 
@@ -265,7 +245,7 @@ their own local exchanges. Thread the reconciliation token through `TessagingCon
 discovery call currently omits the token, so a held advertisement reply can stall the join in
 `TessagingRouter.StopDeliveryAsync`. Only typermedia carries the caller's deadline and links caller loss to
 handler cancellation.
-Closing one pipe lease cannot cancel any other lease. A transport receipt or retry never marks an inbox tessage
+Abandoning one typermedia call leaves the other calls on its pipe alone. A transport receipt or retry never marks an inbox tessage
 failed. [Delivery and ordering](../tevent-delivery-model.md) · [Peer queue policies](../peers.md)
 
 ## Public API
@@ -288,7 +268,7 @@ forwarding lambda.
 | New `RemoteCallDeadline`, with constructors accepting a `TimeSpan` or `DateTimeOffset`, factories `Seconds` and `Minutes`, and getter `Instant` | Express a deadline as a duration from construction or an absolute instant and pass the same value onwards. Working sname for review. |
 | New `RemoteCallCanceledException : OperationCanceledException`, with getter `bool MayHaveExecuted` | Preserve .NET cancellation while letting callers determine whether replay can duplicate work. Working sname for review. |
 | New `IRemoteTypermediaCall`, with getters `RemoteCallDeadline Deadline` and `CancellationToken CancellationToken` | A handler can see its effective instant and stop work, using its existing scope. |
-| New `TessageNotExecutedException` | Catch the whole class of safe-to-repeat attempts, including deadline expiry before sending and a busy pool. |
+| New `TessageNotExecutedException` | Catch the whole class of safe-to-repeat attempts, including deadline expiry while waiting for capacity. |
 | Existing `NoHandlerForTypermediaTypeException` and `MultipleHandlersForTypermediaTypeException` derive from `TessageNotExecutedException` | Existing specific catches still work. One catch suffices for proof that routing never started a handler. |
 | New `EndpointStoppingBeforeExecutionException : TessageNotExecutedException` | A caller can distinguish handover from other refusals without parsing text. |
 | Replace `TessageDispatchingFailedException` (including its public string constructor) with `TessageHandlerFailedException` | Catch a receiver's confirmed handler failure, including when served through loopback. |
@@ -303,7 +283,7 @@ classification and transport context are internal.
 
 | Alternative | Trade-off behind the proposal |
 |---|---|
-| Local `WaitAsync` only, or an application cancel tommand | The former leaves the receiver working. The latter requires an application protocol and can queue behind the call it must cancel. Closing the active lease costs one reconnect on pipes. |
+| Local `WaitAsync` only, or an application cancel tommand | The former leaves the receiver working. The latter requires an application protocol and can queue behind the call it must cancel. An exchange-addressed cancellation can pass waiting calls on the pipe. |
 | Relative timeout renewed at each hop | Easy to express on one host, but a route wait, a retry and a forwarded call can each spend the original budget. One absolute instant composes and makes clock skew visible. |
 | A bound navigator carrying a deadline, or deadline/token overloads for each handler registration | A bound navigator saves forwarding signatures at the price of another navigator lifetime and rules for rebinding. A scoped call interface already fits both handler registrars and dependency-taking overloads. |
 | Automatic failover, or receiver deduplication for every typermedia post | Automatic replay after uncertainty can duplicate effects. A deduplicated request/reply protocol needs durable result storage and a retention policy. The stopping refusal gives the caller the narrower proof it needs. |
@@ -320,10 +300,10 @@ classification and transport context are internal.
    refusal, a lost refusal, predecessor refusal and an unmarked HTTP 503. With two real endpoints, hold an admitted
    handler, start stop, then show that a later refused post has zero handler entries and can run once on the
    successor.
-3. **Carry deadline and cancellation from every navigation entry to each handler shape.** Exercise route and pool
+3. **Carry deadline and cancellation from every navigation entry to each handler shape.** Exercise route and capacity
    waits, an expired arrival, disconnect during execution, loopback and explicit-address clients. Use a held
-   handler to verify cancellation at the receiver and a separate live call to verify isolation. Reuse a pipe
-   immediately after racing success with cancellation and check which result the next caller receives. Count
+   handler to verify cancellation at the receiver and a separate live call to verify isolation. Race success with
+   cancellation on a pipe carrying other calls and check which result each caller receives. Count
    attempts and committed effects across handler failure, cancellation, commit ambiguity and lost reply.
 4. **Complete bounded stop and durable recovery.** Exercise graceful, already-cancelled and fatal stop, including a
    handler that ignores its token. Verify when a successor can acquire the process lock. Interrupt delivery on both

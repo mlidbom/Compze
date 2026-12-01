@@ -1,0 +1,145 @@
+# Many calls on one named pipe
+
+**Give each request an exchange id.** A client writes its next request as soon as the preceding frame has been
+written. The server reads it even while earlier handlers are running. Whichever handler finishes first can send
+its answer first. The client delivers the answer to the caller registered for that id.
+
+Topic 64, design for Magnus's review. Magnus authorized the design on 2026-12-01. The wire below is proposed for
+the first version 2 implementation in increment 2. Its terminal outcomes, deadline and stopping refusal come from
+the approved [remote call design](remote-call-outcomes.md). HTTP keeps its request-scoped transport.
+
+## What this buys
+
+Today `NamedPipeClientConnectionPool` leases one of eight pipes through both the request write and the response
+read. Eight two-minute handlers occupy all eight. A ninth call can time out waiting for a lease before its handler
+gets a chance to run. The Java sidecar design calls out exactly this case. [Java participants](../TODO/java-participants-through-a-dotnet-sidecar.md)
+
+Consider a long-running tommand, then a short tuery, then cancellation of the tommand. On the proposed pipe the
+sequence can be `Request(1)`, `Request(2)`, `Response(2, Success)`, `Cancel(1)`, `Response(1, OutcomeUnknown)`.
+The second caller gets its own result immediately. The first caller can abandon its wait as soon as it cancels.
+Only complete frames take turns writing to the pipe. A large frame can delay the next frame for its transmission
+time. A handler's execution time consumes one outstanding-request slot, never exclusive ownership of the pipe.
+
+## Wire proposed for version 2
+
+Use the fresh `Compze.v2.<guid>` address and the `CPZE` major-version handshake. The client preface is four ASCII
+bytes `CPZE`, byte 2, then a 16-byte client instance id (GUID in RFC 4122 byte order). The server accepts with
+`CPZE`, byte 2 and a positive uint16 little-endian maximum number of outstanding requests. Complete the handshake
+before sending application frames. A bad preface closes without dispatch. Legacy peers meet the mixed-version
+behavior in the remote call design. No lockstep flavor of version 2 ships first.
+
+| Field in wire order | Encoding | Meaning |
+|---|---|---|
+| Remaining frame length | uint32 LE | Bytes following this field. Check the header, extensions and payload against this length before using them. |
+| Frame kind | byte | 1 request, 2 response, 3 cancellation. |
+| Code | byte | Existing request kind 1–7, approved response outcome 1–6, or 0 on cancellation. |
+| Exchange id | uint64 LE | Nonzero and unique within this physical connection. The client assigns ids in write order. Responses and cancellations echo the request's id. |
+| Extension length, then extension bytes | uint16 LE, then that many bytes | A typermedia request carries eight little-endian bytes of signed Unix milliseconds. Other version 2 extensions are empty. |
+| Payload | Remainder of frame | Existing envelope and stream position on requests, outcome-specific data on responses, empty on cancellation. |
+
+An id belongs to one attempt. Reconnecting starts another sequence on a different pipe. Retire a connection
+before id exhaustion and drain it without wrapping the counter. The tessage's `TessageId`, sender's `EndpointId`
+and delivery stream position keep their existing meanings. The client instance id identifies the lifetime of the
+transport client across reconnects, including a pure client with no `EndpointId`. It grants no authority.
+
+## Client
+
+Keep one lazily opened, duplex connection per peer address. All callers share the opening task. A caller can
+cancel its own wait for the connection without cancelling another caller's open. Give each connection one reader
+and one writer. Neither runs consumer continuations inline.
+
+1. **Wait for capacity.** Queue callers in arrival order at the peer. Keep each caller's own cancellation and
+   deadline active while it waits. Replace the ten-second busy-pool exception with an asynchronous wait. Prepare
+   the serialized frame only once capacity has been acquired. A queued call whose budget expires has never been
+   sent. The transport also accepts an ordinary stopping token for delivery and discovery.
+2. **Claim the write.** Under one short synchronized update the writer claims a still-live request, assigns its
+   id and registers its pending completion. That update is the transition to “may have executed”. It precedes the
+   first possible application byte. A caller cancelling before the claim removes the request. A caller cancelling
+   afterwards cannot undo the claim. A transport-owned token finishes the current frame or fails the connection.
+   Cancelling one caller must never leave half its frame in front of someone else's.
+3. **Match the reply.** The reader validates a complete response and settles exactly the entry for that id.
+   Completion and local abandonment contend for one terminal transition visible to the caller. Success or a
+   typed refusal already accepted by the reader wins over late cancellation. An abandoned caller gets its
+   `RemoteCallCanceledException` or typed deadline outcome immediately. Keep its id and capacity until the
+   terminal response arrives or the pipe dies. Drop the late result, then release the slot once.
+4. **Send cancellation.** Queue at most one `Cancel(id)` for a written or writer-claimed typermedia request.
+   Finish its request frame first. Give cancellation precedence over waiting request frames, with no second slot
+   or credit to acquire. Cancellation needs no reply of its own. The original request still gets exactly one
+   terminal response while the connection lives. Outgoing delivery and discovery can abandon their local waits
+   without sending a typermedia cancellation into the receiver's work.
+
+A writer or reader failure retires that connection exactly once. Complete writer-claimed requests still pending
+as unknown. Work proven unsent can fail as not executed. A settled caller keeps its original outcome. Wake the
+capacity waiters and let future sends open one replacement. No active post is replayed. A late read or close from
+the retired connection can touch only its own pending table.
+
+## Receiver, capacity and stop
+
+The reader parses complete frames in wire order. It registers a request id before scheduling its execution and
+immediately resumes reading. Handler execution, including a synchronous handler before its first await, takes
+place off the reader. Each execution submits its complete terminal response to one writer when it finishes.
+The writer serializes bytes in completion order. There is no waiting for a lower id to finish first.
+
+Propose **64 outstanding requests per peer**, shared by all request kinds. This is an initial internal setting.
+The client uses the smaller of its local limit and the server's advertised limit. For a conforming peer a full
+window makes the next request wait at its sender. The reader always remains able to consume cancellations.
+A duplicate request id, unsupported frame, over-window request, or response to an unknown id breaks that
+connection. A late cancellation of an already finished id is harmless.
+
+At the server, keep each client instance's running-request count across reconnects. A replacement pipe retires
+its predecessor's admission under the same synchronization that registers work. Drop queued, unstarted requests
+on the retired pipe and signal its running typermedia calls. Occupied execution slots return only when their
+work actually exits. A new pipe may queue up to its negotiated window while old work winds down. Only free
+execution slots may start that work. The reader never waits for a slot. Discard the per-client state once its
+connection is gone and the last execution exits. This prevents a caller that times out and reconnects repeatedly
+from accumulating handlers which ignore cancellation.
+
+A `Cancel(id)` addresses only that connection's registered request. Signal the request's linked token outside
+the reader and its lock. If the receiver still owns an unstarted request, withdraw it and answer
+`RefusedBeforeExecution`. An admitted handler that already started can finish, cooperate with cancellation or
+ignore it. Its reply reports only what the receiver can prove. A cancel frame arriving after success cannot
+change that success. A disconnect cancels outstanding typermedia calls on that pipe. Durable inbox receipt and
+admitted best-effort work continue under their own ownership.
+
+Endpoint stop closes the shared admission gate before retracting the address. It refuses newly decoded requests
+and waiting, unstarted requests it withdraws with `StoppingBeforeExecution`. It drains admitted executions
+through their response writes while the reader still accepts cancels. Slow readers use up only their own window.
+The stop deadline bounds the wait for their writes. A partially transmitted refusal gives the caller an unknown
+outcome. Endpoint resource release still waits for live writers to domain state under the approved stop policy.
+
+## Why delivery order still holds
+
+| Traffic | What owns its order |
+|---|---|
+| Exactly-once tevents and tommands | One `ExactlyOnceDeliveryStream` per sender–receiver pair still posts only its lowest outstanding sequence. It waits for the matching durable-admission acknowledgement and for `MarkAsReceivedAsync` before advancing. Other exchange ids may finish around it. None can acknowledge its head. |
+| Refused or unanswered exactly-once head | Keep it in the outbox. On reconnect, retry the same receiver, id and sequence, recomputing the declared predecessor. The inbox accepts against its high-water mark or acknowledges the duplicate. Sender cancellation never counts a failed inbox try, marks an inbox row failed or releases the line. |
+| Best-effort tevents | One `BestEffortDeliveryStream` still sends one dequeued tevent at a time and awaits its own reply. Preserve the existing drop, pause, probe and opted-out queue policies. Across a broken pipe to the same receiver instance, let the next best-effort dispatch from that client instance wait for previously admitted best-effort work to finish. A discovery probe can establish reachability while that work is still running. |
+| Typermedia and discovery | Independent calls can run and finish concurrently. A caller needing an order awaits the first call before making the second. An explicitly refused post can be sent to a successor. An unknown post cannot be safely replayed on the strength of its exchange id. |
+
+The ordering authority for durable delivery remains the outbox and inbox. In particular, increasing the pipe
+window cannot start the next durable delivery while the sender awaits its current acknowledgement.
+
+## Cost, alternatives and acceptance
+
+- **One pipe per address** removes the pool of eight leased streams. It introduces per-connection reader/writer
+  lifetimes, a pending table, a bounded window, and receiver execution ownership across reconnects. One broken
+  pipe can make several calls unknown at once. Several pipes per peer would reduce that failure's reach, at the
+  cost of scheduling calls across them and coordinating their windows.
+- **A stable client instance id** costs 16 handshake bytes and receiver bookkeeping. A per-connection limit
+  alone is simpler but reconnecting could repeatedly start another full window of uncooperative handlers. An
+  endpoint-wide limit alone would make unrelated peers compete for every slot.
+- **Estimated size**, from the six current named-pipe files (619 lines). Roughly 400–700 new or substantially
+  rewritten production lines across framing, the duplex connection and receiver dispatch, plus 250–450 lines of
+  transport and endpoint specifications. This is an engineering estimate before implementation. No public API
+  additions are required specifically for multiplexing.
+- **Black-box acceptance.** Hold the first handler, finish later tueries in reverse order, and assert their
+  distinct results. Fill the window, cancel a waiter and prove zero handler entries. Cancel one running call with
+  other calls still succeeding. Race a result with its cancel, lose a reply, and reconnect while the old handler
+  ignores cancellation. Verify the execution bound and that a new connection can reuse an id safely. Interleave
+  these cases with exactly-once and best-effort tevents. Restart at the durable-admission boundary and assert
+  the receiver's recorded id sequence and committed effects. Exercise old/new version rejection in both directions.
+
+**Decisions for Magnus.** Adopt one pipe and a shared initial window of 64? Adopt the client instance id and its
+receiver-side accounting across reconnects? The proposal keeps the limit internal and uses one complete frame as
+the smallest write. Public tuning, several pipes per peer and fragmenting large frames would each need a measured
+reason.
