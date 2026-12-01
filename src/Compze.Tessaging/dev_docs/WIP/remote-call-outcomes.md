@@ -1,6 +1,6 @@
 # Remote typermedia calls during cancellation and endpoint handover
 
-Design for Magnus's review, 2026-12-01. Topics 40, 42 and 46. Source baseline `1aa76c244`.
+Approved by Magnus on 2026-12-01 for implementation. Topics 40, 42 and 46. Source baseline `1aa76c244`.
 
 **A caller may repeat an at-most-once post when Compze can prove its handler never started.** The proof is either
 local, before sending could begin, or a complete refusal from the endpoint that received this attempt. Once the
@@ -31,10 +31,11 @@ machines have designs of their own.
 
 | Evidence for this attempt | Caller observes | May another post duplicate this attempt? |
 |---|---|---|
-| No route, pool wait expired, connect failed before any request could be sent, caller cancelled or deadline elapsed before send, or explicit refusal before execution | `TessageNotExecutedException`, including its more specific forms below | No. Choose a viable route and a still-valid budget. |
+| No route, pool wait expired, connect failed before any request could be sent, deadline elapsed before send, or explicit refusal before execution | `TessageNotExecutedException`, including its more specific forms below | No. Choose a viable route and a still-valid budget. |
 | The receiver closed admission before this request acquired it and returned the complete stopping reply | `EndpointStoppingBeforeExecutionException`, a `TessageNotExecutedException` | No. Wait for the successor or reconnect the explicit client, then post again. |
 | A tuery handler threw, or a tommand handler threw and its unit of work rolled back. The receiver finished its permitted tries and returned that failure | `TessageHandlerFailedException` with the receiver's exception type and detail as diagnostic text | The handler ran. Its transactional work rolled back. External effects may already have happened. |
 | A send might have reached the receiver and no definitive answer arrived, or the receiver cannot certify its outcome | `TessageOutcomeUnknownException` | Yes. Reconcile with application state before considering another post. |
+| The caller's own cancellation wins before a definitive reply | `RemoteCallCanceledException`, an `OperationCanceledException` carrying the original token and `MayHaveExecuted` | Safe to repeat only when `MayHaveExecuted` is false. |
 | Complete success reply | Return the result or complete the void post | The call succeeded. A local failure decoding a confirmed result surfaces as a serialization failure. Repeating the post would repeat completed work. |
 
 Track the sender's phase inside the exchange owner. Prepare the request before the first possible application
@@ -49,14 +50,15 @@ unknown result with a late refusal or hand a late success to a different caller.
 nothing about an earlier unanswered attempt, even if both posts have the same `TessageId`. Typermedia has no
 durable record to deduplicate those posts.
 
-Caller cancellation carries an `OperationCanceledException` with the original token as the outcome exception's
-inner exception. Deadline expiry carries a `TimeoutException`. This intentionally faults a cancelled navigation
-with an execution outcome that a caller can catch. Local validation, composition errors and request serialization
-errors retain their own diagnostics.
+Caller cancellation throws `RemoteCallCanceledException` with the original cancellation token. Its
+`MayHaveExecuted` property is false only with proof that the handler never ran. A caller can catch the .NET
+`OperationCanceledException` normally and inspect the subtype when deciding about replay. Deadline expiry keeps the
+typed execution outcome with a `TimeoutException` as its cause. Local validation, composition errors and request
+serialization errors retain their own diagnostics.
 
 ## Deadline and handler execution
 
-- **At the navigator.** Resolve the deadline once. Proposed default for an omitted deadline is five minutes from
+- **At the navigator.** A supplied deadline fixes its instant at construction. An omitted deadline is five minutes from
   entry, leaving room for the known two-minute call. Normalize to UTC milliseconds, rounding down. An already
   expired deadline or cancelled token ends a valid call before dispatch. Give route selection, lease, connect,
   request write and response read the same remaining budget. A shorter existing route, pool or connect patience
@@ -116,8 +118,7 @@ reaching the closed gate receives a refusal. A probe admitted earlier can still 
    and observation drains, and release of the process lock. Join the required work before releasing resources. The
    internal `IEndpointTransportServer` participates in these phases on both transports.
 4. **If a handler ignores cancellation**, a deadline can release the caller, but another process cannot safely take
-   ownership while that handler can still write. Give outstanding work a final bounded join (proposed five
-   seconds), including pending durable writes and cancellation callbacks. Run callbacks outside the admission lock.
+   ownership while that handler can still write. Give outstanding work a final bounded join (five seconds), including pending durable writes and cancellation callbacks. Run callbacks outside the admission lock.
    On expiry, fault the stop attempt with a `TimeoutException` identifying the outstanding work. Keep admission
    closed and keep the container and process lock alive. One endpoint-owned continuation completes the stopping
    phases when the work actually exits. `Stopped` reaches its terminal state after that cleanup and reports the
@@ -267,10 +268,10 @@ handler cancellation.
 Closing one pipe lease cannot cancel any other lease. A transport receipt or retry never marks an inbox tessage
 failed. [Delivery and ordering](../tevent-delivery-model.md) · [Peer queue policies](../peers.md)
 
-## Public API proposed for Magnus's naming review
+## Public API
 
 All six existing navigator members gain the trailing parameters
-`DateTimeOffset? deadline = null, CancellationToken cancellationToken = default`. The table lists every public
+`CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null`. The table lists every public
 change, including the forwarding entry points. Optional parameters preserve ordinary source calls. Changing
 signatures requires rebuilding implementations and binary callers, and some method-group conversions need a
 forwarding lambda.
@@ -284,8 +285,10 @@ forwarding lambda.
 | `NavigationSpecificationTessageExtensions.Navigate`, `NavigateAsync`, generic and void forms | Forward both arguments when executing a navigation through the navigator. An outcome describes the failing step. Earlier successful posts stay committed. |
 | `NavigationSpecificationTessageExtensions.PostOn<TResult>`, `GetOn<TResult>` | Forward both arguments on the direct tessage entry points. |
 | `TypermediaClient.ConnectAsync(EndpointAddress)` | Same signature. Use the same typed exchange failures for discovery. A failed discovery attempt installs no route and can be repeated safely. |
-| New `IRemoteTypermediaCall`, with getters `DateTimeOffset Deadline` and `CancellationToken CancellationToken` | A handler can see its effective instant and stop work, using its existing scope. |
-| New `TessageNotExecutedException` | Catch the whole class of safe-to-repeat attempts, including cancellation before sending and a busy pool. |
+| New `RemoteCallDeadline`, with constructors accepting a `TimeSpan` or `DateTimeOffset`, factories `Seconds` and `Minutes`, and getter `Instant` | Express a deadline as a duration from construction or an absolute instant and pass the same value onwards. Working sname for review. |
+| New `RemoteCallCanceledException : OperationCanceledException`, with getter `bool MayHaveExecuted` | Preserve .NET cancellation while letting callers determine whether replay can duplicate work. Working sname for review. |
+| New `IRemoteTypermediaCall`, with getters `RemoteCallDeadline Deadline` and `CancellationToken CancellationToken` | A handler can see its effective instant and stop work, using its existing scope. |
+| New `TessageNotExecutedException` | Catch the whole class of safe-to-repeat attempts, including deadline expiry before sending and a busy pool. |
 | Existing `NoHandlerForTypermediaTypeException` and `MultipleHandlersForTypermediaTypeException` derive from `TessageNotExecutedException` | Existing specific catches still work. One catch suffices for proof that routing never started a handler. |
 | New `EndpointStoppingBeforeExecutionException : TessageNotExecutedException` | A caller can distinguish handover from other refusals without parsing text. |
 | Replace `TessageDispatchingFailedException` (including its public string constructor) with `TessageHandlerFailedException` | Catch a receiver's confirmed handler failure, including when served through loopback. |
@@ -307,7 +310,7 @@ classification and transport context are internal.
 | Keep a refused best-effort tevent at the front | It could safely be sent on that proof, but stop, detach, reconnect, overflow and tracker accounting would all have to transfer ownership of the head. Retain today's explicit loss policy. |
 | Dispose a handler's dependencies when its stop deadline elapses | Bounds stop time by allowing a live writer to overlap its successor. Faulting the stop and retaining ownership can delay handover, while preserving the process-lock guarantee. |
 
-## Implementation increments after approval
+## Implementation increments
 
 1. **Introduce the outcome boundary.** Replace the catch filters in all four consumers together, preserving
    previous wire behavior behind the boundary. Specify through endpoint APIs that an unavailable peer leaves the
@@ -333,15 +336,18 @@ Use black-box specifications on named pipes and ASP.NET Core for the shared beha
 transactions, observed tevents and process lifetime. Where a lost reply must be forced, control bytes at the public
 transport address. Use observable barriers for interleavings. A timing-only race cannot establish which side won.
 
-## Decisions for Magnus
+## Decisions by Magnus on 2026-12-01
 
-1. Adopt the proposed five-minute default, or preserve calls with no deadline when the caller omits it? Explicit
-   deadlines work in either case. The finite default changes existing long-running calls.
-2. Should cancellation fault the call with the execution outcome and retain the standard cancellation exception as
-   its cause? This lets every caller catch safe-to-repeat and unknown attempts uniformly, at the cost of the usual
-   .NET cancelled-task convention.
-3. Approve retaining ownership after the final five-second join expires? This gives hosts a bounded stop attempt.
-   An uncooperative handler can delay a safe same-identity restart until it exits or its process ends.
-4. Approve the proposed public snames and scope-based handler access? In particular,
-   `EndpointStoppingBeforeExecutionException` is a positive statement about this one attempt that callers can act
-   on.
+Magnus approved implementation on topic 40. Compze's raigent forwarded these decisions.
+
+1. The default deadline is five minutes. A caller can specify a duration or instant through the small deadline
+   type. Its instant is fixed when constructed. The handler receives the same type for onward calls.
+2. The cancellation token precedes the deadline on all six navigator members and the navigation specification
+   entry points, following Compze.Threading's ordering.
+3. Caller cancellation follows the .NET `OperationCanceledException` convention and exposes the execution
+   outcome. Deadline expiry continues to report its typed execution outcome. The implementation uses
+   `RemoteCallCanceledException.MayHaveExecuted` for the two possible states at abandonment.
+4. An endpoint retains its process lock while an uncooperative handler can still write.
+5. The accepted public snames are `TessageNotExecutedException`, `EndpointStoppingBeforeExecutionException`,
+   `TessageHandlerFailedException`, `TessageOutcomeUnknownException` and `IRemoteTypermediaCall`.
+   `RemoteCallDeadline` and `RemoteCallCanceledException` carry `review-naming:` for Magnus's pass.
