@@ -1,6 +1,6 @@
 function Invoke-PendingReleasePublication {
     [CmdletBinding()]
-    param([switch]$Replace)
+    param([switch]$Replace, [string]$TrialVersionSuffix, [scriptblock]$RecordTrialNumber)
 
     $ErrorActionPreference = 'Stop'
     $uncommittedChanges = @(git -C $script:CompzeRoot status --porcelain)
@@ -11,6 +11,10 @@ function Invoke-PendingReleasePublication {
     Update-CompzeReleaseTags
 
     Invoke-InCleanWorktreeOfHead {
+        if ($TrialVersionSuffix) {
+            $trial = Set-PackageReleaseVersions -TrialVersionSuffix $TrialVersionSuffix
+            if (-not $trial) { return }
+        }
         . (Join-Path $script:CompzeRoot ".github/scripts/lib/UnreleasedChanges.ps1")
         $unacknowledgedUnreleasedChanges = @(GetUnacknowledgedUnreleasedChanges)
         if ($unacknowledgedUnreleasedChanges.Count -gt 0) {
@@ -20,6 +24,10 @@ function Invoke-PendingReleasePublication {
         C-Pack -CI
 
         $nupkgsDirectory = Join-Path $script:CompzeRoot "nupkgs"
+        if ($TrialVersionSuffix) {
+            Set-ReleaseDependencyLines $trial.AwaitingRelease
+            Write-ChangelogSectionsIntoPackages -NupkgsDirectory $nupkgsDirectory
+        }
         Push-Location $script:CompzeRoot
         try {
             $packagesToRelease = @(& (Join-Path $script:CompzeRoot ".github/scripts/Get-PackagesToRelease.ps1") -NupkgsPath $nupkgsDirectory)
@@ -33,6 +41,9 @@ function Invoke-PendingReleasePublication {
         if ($packagesToRelease.Count -eq 0) {
             Write-Host "Nothing to publish: every packed version already has a release tag."
             return
+        }
+        if ($TrialVersionSuffix -and @($packagesToRelease | Where-Object { -not $_.Version.EndsWith($TrialVersionSuffix) }).Count) {
+            throw "The trial includes a version outside $TrialVersionSuffix. Nothing was published."
         }
 
         $restorableOnNuGetOrg = Get-NuGetOrgRestorableVersions -PackageId @($packagesToRelease | ForEach-Object { $_.PackageName })
@@ -62,6 +73,7 @@ function Invoke-PendingReleasePublication {
             $packedNupkg = Join-Path $nupkgsDirectory $nupkgFileName
             $publishedFrom = if (Test-Path -LiteralPath $publishedNupkg) { (Read-PackageManifest -NupkgPath $publishedNupkg).RepositoryCommit } else { $null }
             $isNew = -not $publishedFrom
+            if ($TrialVersionSuffix -and -not $isNew) { throw "$publishedNupkg already exists. Nothing was published." }
             # A package that uses another's internals was built against that package's source too.
             $sourcesBuiltFrom = @($package.PackageName) + @((Read-PackageManifest -NupkgPath $packedNupkg).CompzeExactVersionDependencies.Keys)
             $changedSources = @(if (-not $isNew) { $sourcesBuiltFrom | Where-Object { Test-PackageSourceChangedBetweenCommits -PackageId $_ -FromCommit $publishedFrom -ToCommit $headCommit } })
@@ -99,8 +111,25 @@ function Invoke-PendingReleasePublication {
             Write-Host "Nothing to publish: the pending-release feed already has every version the release would publish, built from the same package source."
             return
         }
+        if ($TrialVersionSuffix) { & $RecordTrialNumber }
+        $published = [Collections.Generic.List[string]]::new()
+        try {
+            foreach ($publication in $toPublish) {
+                # Only expose a complete archive to concurrent restores and to C-Clear-ReleasedLocalBuilds.
+                $staged = Join-Path $feedDirectory ".$([guid]::NewGuid()).tmp"
+                try {
+                    [IO.File]::Copy($publication.PackedNupkg, $staged)
+                    [IO.File]::Move($staged, $publication.PublishedNupkg, $publication.IsChanged)
+                    $published.Add($publication.PublishedNupkg)
+                } finally { [IO.File]::Delete($staged) }
+            }
+        } catch {
+            if ($TrialVersionSuffix) {
+                foreach ($path in $published) { [IO.File]::Delete($path) }
+            }
+            throw
+        }
         foreach ($publication in $toPublish) {
-            Copy-Item -LiteralPath $publication.PackedNupkg -Destination $publication.PublishedNupkg -Force
             Write-Host "Published $($publication.Package.PackageName) $($publication.Package.Version) to the pending-release feed."
         }
     }

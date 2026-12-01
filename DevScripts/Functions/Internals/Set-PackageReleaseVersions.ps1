@@ -3,51 +3,48 @@ function Set-PackageReleaseVersions {
     param(
         [string[]]$PackageId,
         [switch]$Patch,
-        [string[]]$PatchPackageId = @()
+        [string[]]$PatchPackageId = @(),
+        [string]$TrialVersionSuffix
     )
 
     $ErrorActionPreference = 'Stop'
 
-    function Get-PackagesWithAChangelog([string[]]$PackageId) {
-        # The packable projects under src that have a changelog, limited to $PackageId when given, each with whether its
-        # <Version> has a release tag (<PackageId>/v<Version>).
-        $tags = @(git -C $script:CompzeRoot tag --list "*/v*")
-        foreach ($project in Get-ChildItem -Path (Join-Path $script:CompzeRoot "src") -Directory) {
-            if ($PackageId -and $PackageId -notcontains $project.Name) { continue }
-            $projectFile = Join-Path $project.FullName "$($project.Name).csproj"
-            $changelog = Join-Path $project.FullName "CHANGELOG.md"
-            if (-not ((Test-Path -LiteralPath $projectFile) -and (Test-Path -LiteralPath $changelog))) { continue }
-            $versionMatch = [regex]::Match((Read-ReleaseTextFile $projectFile).Text, '<Version>([^<]+)</Version>')
-            if (-not $versionMatch.Success) { continue }
-            $version = $versionMatch.Groups[1].Value
+    function Get-ReleasePackages {
+        $tags = @(git -C $script:CompzeRoot tag --list '*/v*')
+        foreach ($package in GetPublishablePackagesUnderSrc) {
+            $folder = Join-Path $script:CompzeRoot $package.ProjectFolder
+            $changelog = Join-Path $folder 'CHANGELOG.md'
+            if (-not $TrialVersionSuffix -and -not (Test-Path -LiteralPath $changelog)) { continue }
             [PSCustomObject]@{
-                PackageId     = $project.Name
-                Version       = $version
-                ProjectFile   = $projectFile
-                Changelog     = $changelog
-                IsReleased    = $tags -contains "$($project.Name)/v$version"
+                PackageId   = $package.PackageId
+                Version     = $package.Version
+                ProjectFile = Join-Path $folder "$($package.PackageId).csproj"
+                Changelog   = $changelog
+                IsReleased  = $tags -contains "$($package.PackageId)/v$($package.Version)"
             }
         }
     }
 
-    function Get-PackagesAwaitingRelease([string[]]$PackageId) {
-        # The packages whose version has no release tag, and has its changelog section: prepared, now or before.
-        Get-PackagesWithAChangelog $PackageId | Where-Object { -not $_.IsReleased -and (Get-TopChangelogSection (Read-ReleaseTextFile $_.Changelog).Lines).Version -eq $_.Version }
+    function Get-PackagesAwaitingRelease($Packages) {
+        $Packages | Where-Object { -not $_.IsReleased -and ($TrialVersionSuffix -or
+            (Get-TopChangelogSection (Read-ReleaseTextFile $_.Changelog).Lines).Version -eq $_.Version) }
     }
 
-    function Get-PackagesToPrepareForTheInternalsTheyUse($ToPrepare, $PackagesWhoseInternalsEachUses) {
+    function Get-PackagesToPrepareForTheInternalsTheyUse($Packages, $ToPrepare, $AlreadyAwaitingRelease, $PackagesWhoseInternalsEachUses) {
         # The packages at a released version that use the internals of a package the release releases, one of $ToPrepare
         # or one already awaiting release, or of one this adds: each as a preparation, with what its changelog gained and
         # the packages whose internals it uses as its reason. -PackageId doesn't limit them: the release can't leave them
         # behind, since each requires the exact version of the packages whose internals it uses.
-        $released = @(@($ToPrepare | ForEach-Object { $_.Package.PackageId }) + @(Get-PackagesAwaitingRelease | ForEach-Object { $_.PackageId }))
+        $released = @(@($ToPrepare | ForEach-Object { $_.Package.PackageId }) + @($AlreadyAwaitingRelease | ForEach-Object { $_.PackageId }))
         $added = @(GetPackagesThatUseTheInternalsOf $released $PackagesWhoseInternalsEachUses)
         $releasedTogether = $released + $added
-        foreach ($package in @(Get-PackagesWithAChangelog | Where-Object { $_.IsReleased -and $added -contains $_.PackageId })) {
+        foreach ($package in @($Packages | Where-Object { $_.IsReleased -and $added -contains $_.PackageId })) {
             $usesTheInternalsOf = @($PackagesWhoseInternalsEachUses[$package.PackageId] | Where-Object { $releasedTogether -contains $_ })
+            $gainedLines = @(if (-not $TrialVersionSuffix) { Get-ChangelogLinesGainedSinceTheRelease $package })
             [PSCustomObject]@{
                 Package     = $package
-                GainedLines = @(Get-ChangelogLinesGainedSinceTheRelease $package)
+                GainedLines = $gainedLines
+                Patch       = -not ($gainedLines | Where-Object { $_.Trim() })
                 Reason      = "uses the internals of $($usesTheInternalsOf -join ', ')"
             }
         }
@@ -110,13 +107,21 @@ function Set-PackageReleaseVersions {
     . (Join-Path $script:CompzeRoot ".github/scripts/lib/ExactVersionDependencies.ps1")
     . (Join-Path $script:CompzeRoot ".github/scripts/lib/UnreleasedChanges.ps1")
 
-    $toPrepare = @(foreach ($package in @(Get-PackagesWithAChangelog $PackageId | Where-Object IsReleased)) {
+    $packages = @(Get-ReleasePackages)
+    $alreadyAwaitingRelease = @(Get-PackagesAwaitingRelease $packages)
+    $changedSinceRelease = @(if ($TrialVersionSuffix) { GetUnacknowledgedUnreleasedChanges | ForEach-Object PackageId })
+    $toPrepare = @(foreach ($package in $packages) {
+        if (-not $package.IsReleased -or ($PackageId -and $PackageId -notcontains $package.PackageId)) { continue }
+        if ($changedSinceRelease -contains $package.PackageId) {
+            [PSCustomObject]@{ Package = $package; GainedLines = @(); Reason = 'its shipped files'; Patch = $false }
+            continue
+        }
         $gainedLines = @(Get-ChangelogLinesGainedSinceTheRelease $package)
-        if ($gainedLines | Where-Object { $_.Trim() }) { [PSCustomObject]@{ Package = $package; GainedLines = $gainedLines; Reason = 'its changelog' } }
+        if ($gainedLines | Where-Object { $_.Trim() }) { [PSCustomObject]@{ Package = $package; GainedLines = $gainedLines; Reason = 'its changelog'; Patch = $false } }
     })
-    $packagesWhoseInternalsEachUses = ReadPackagesWhoseInternalsEachPackageUses @(Get-PackagesWithAChangelog | ForEach-Object { $_.PackageId })
-    $toPrepare += @(Get-PackagesToPrepareForTheInternalsTheyUse $toPrepare $packagesWhoseInternalsEachUses)
-    if ($toPrepare.Count -eq 0 -and @(Get-PackagesAwaitingRelease $PackageId).Count -eq 0) {
+    $packagesWhoseInternalsEachUses = ReadPackagesWhoseInternalsEachPackageUses @($packages | ForEach-Object { $_.PackageId })
+    $toPrepare += @(Get-PackagesToPrepareForTheInternalsTheyUse $packages $toPrepare $alreadyAwaitingRelease $packagesWhoseInternalsEachUses)
+    if ($toPrepare.Count -eq 0 -and @($alreadyAwaitingRelease | Where-Object { -not $PackageId -or $PackageId -contains $_.PackageId }).Count -eq 0) {
         Write-Host "Nothing to prepare: no released package's changelog has gained entries since its release."
         return
     }
@@ -124,20 +129,36 @@ function Set-PackageReleaseVersions {
     $notPrepared = @($PatchPackageId | Where-Object { @($toPrepare | ForEach-Object { $_.Package.PackageId }) -notcontains $_ })
     if ($notPrepared.Count -gt 0) { throw "C-Prepare-Release refuses, and prepared nothing: -PatchPackageId names packages it doesn't prepare in this run: $($notPrepared -join ', ')." }
 
-    $unacknowledgedUnreleasedChanges = @(GetUnacknowledgedUnreleasedChanges -PackagesBeingPrepared @($toPrepare | ForEach-Object { $_.Package.PackageId }))
-    if ($unacknowledgedUnreleasedChanges.Count -gt 0) { throw "C-Prepare-Release refuses, and prepared nothing: $(FormatUnreleasedChangesRefusal $unacknowledgedUnreleasedChanges)" }
+    if ($TrialVersionSuffix) {
+        $toPrepare += @(foreach ($package in $alreadyAwaitingRelease) {
+            [PSCustomObject]@{ Package = $package; GainedLines = @(); Reason = 'its unreleased version'; Patch = $false }
+        })
+    } else {
+        $unacknowledgedUnreleasedChanges = @(GetUnacknowledgedUnreleasedChanges -PackagesBeingPrepared @($toPrepare | ForEach-Object { $_.Package.PackageId }))
+        if ($unacknowledgedUnreleasedChanges.Count -gt 0) { throw "C-Prepare-Release refuses, and prepared nothing: $(FormatUnreleasedChangesRefusal $unacknowledgedUnreleasedChanges)" }
+    }
 
     $prepared = @(foreach ($preparation in $toPrepare) {
-        $gainedNothing = -not ($preparation.GainedLines | Where-Object { $_.Trim() })
-        $newVersion = Get-BumpedVersion $preparation.Package.Version -Patch:($Patch -or $gainedNothing -or $PatchPackageId -contains $preparation.Package.PackageId)
+        $newVersion = $preparation.Package.Version
+        if ($preparation.Package.IsReleased) {
+            $newVersion = Get-BumpedVersion $newVersion -Patch:($Patch -or $preparation.Patch -or $PatchPackageId -contains $preparation.Package.PackageId)
+        }
+        if ($TrialVersionSuffix) {
+            $trialVersion = ($newVersion -split '-', 2)[0] + $TrialVersionSuffix
+            if ([semver]$trialVersion -ge [semver]$newVersion) { throw "Trial version $trialVersion must precede its release $newVersion." }
+            $newVersion = $trialVersion
+            # This changelog lives only in the detached worktree. Give even a new package a nonempty section.
+            Set-Content -LiteralPath $preparation.Package.Changelog -Value @("# $($preparation.Package.PackageId)", "", "## $newVersion", "", "- Local trial build of $($preparation.Package.PackageId).")
+        } else {
+            Split-ReleasedChangelogSection $preparation.Package $newVersion $preparation.GainedLines
+        }
         Set-ProjectVersion $preparation.Package $newVersion
-        Split-ReleasedChangelogSection $preparation.Package $newVersion $preparation.GainedLines
         [PSCustomObject]@{ PackageId = $preparation.Package.PackageId; From = $preparation.Package.Version; To = $newVersion; Reason = $preparation.Reason }
     })
     if ($prepared.Count -gt 0) { RemoveUnreleasedChangeAcknowledgements @($prepared | ForEach-Object { $_.PackageId }) }
     # Every version awaiting release gets its lines, also with -PackageId: a version prepared earlier that depends on a package
     # prepared now has a line naming that package's version, and the release checks every version's lines.
-    $awaitingRelease = @(Get-PackagesAwaitingRelease)
+    $awaitingRelease = @(Get-PackagesAwaitingRelease (Get-ReleasePackages))
 
     [PSCustomObject]@{ Prepared = $prepared; AwaitingRelease = $awaitingRelease }
 }
