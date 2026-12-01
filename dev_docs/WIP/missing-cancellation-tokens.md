@@ -12,7 +12,7 @@
 | Open token-propagation groups detailed below | 8 |
 | Shared SQL dependency / fixed discovery path | 1 each |
 | Navigator and navigation entry points covered by topic 40 | 14 (5 async, 9 synchronous) |
-| Public declarations with a timeout or patience before the token | 7 |
+| Public declarations whose parameter order should change | 0 (see [Parameter order](#parameter-order-nothing-to-change)) |
 | Synchronous declarations in the selected blocking families below | 186 |
 
 The **100 async declarations** include overloads, interface and concrete declarations, four completion properties, disposal contracts, and two compile-time misuse guards. They are a surface count. A single change to a wait can fix several declarations. The synchronous count covers the listed families of blocking operations. It excludes brief incidental locks unless the lock itself is significant to the caller.
@@ -49,7 +49,7 @@ Each row can be assigned with its black-box specification. The send, inbox, deli
 | 24 | Type-id interning. Pass cancellation through cold-load and serialized writes. | Cancel behind a writer. Concurrent interning afterwards yields one durable id for the spelling. |
 | 25 | Run-once wait. Let a later `RunOnce.RunIfFirstCall` caller abandon its wait for the first action. | Cancel one waiter. The first action still runs exactly once and its completion reaches other waiters. |
 | 26 | **SQL process-lock keepalive.** Interrupt an in-progress keepalive when its holder requests release. The existing release signal only ends the wait between pings. | Hold the ping during release. An orderly release completes without reporting a lost lock. A genuine connection loss while held still reaches the failure reporter. |
-| 27 | Parameter order. Change the seven public declarations listed below as one API consistency pass. | Compile representative positional and named calls and run the existing timeout and cancellation specifications. |
+| 27 | Parameter order: nothing to change. See [Parameter order](#parameter-order-nothing-to-change). | None. |
 
 ## Token propagation by package, including the discovery fix
 
@@ -98,7 +98,7 @@ Each linked member points to its declaration. A multiplier counts overloads on t
 | Compze.Must | 1 | `MustActions` [`ThrowAsync`](../../src/Compze.Must/MustActions.cs#L93) | Awaits the assertion subject to check the exception it throws. The subject supplies its own token. |
 | Compze.Tessaging | 3 | `Endpoint` [`StartAsync`](../../src/Compze.Tessaging/Endpoints/Endpoint.cs#L108)<br>`IEndpoint` [`StartAsync`](../../src/Compze.Tessaging/Endpoints/IEndpoint.cs#L31)<br>`IEndpointHost` [`StartAsync`](../../src/Compze.Tessaging/Endpoints/IEndpointHost.cs#L43) | Startup semaphore, process lock/catalog, recovery, transport and initial peer discovery. New token from the starter. |
 | Compze.Tessaging | 1 | `Endpoint` [`StopListeningAsync`](../../src/Compze.Tessaging/Endpoints/Endpoint.cs#L191) | Awaits transport stop and outstanding requests. Stop token is available on the full stop path. This concrete phase is exposed for a downtime specification. See visibility below. |
-| Compze.Tessaging | 2 | `Endpoint` [`AwaitReadinessAsync`](../../src/Compze.Tessaging/Endpoints/Endpoint.cs#L200)<br>`IEndpoint` [`AwaitReadinessAsync`](../../src/Compze.Tessaging/Endpoints/IEndpoint.cs#L79) | Router condition wait already accepts a token. Add the probe token before patience. |
+| Compze.Tessaging | 2 | `Endpoint` [`AwaitReadinessAsync`](../../src/Compze.Tessaging/Endpoints/Endpoint.cs#L200)<br>`IEndpoint` [`AwaitReadinessAsync`](../../src/Compze.Tessaging/Endpoints/IEndpoint.cs#L79) | Router condition wait already accepts a token. Add the probe token, placed as [Parameter order](#parameter-order-nothing-to-change) says. |
 | Compze.Tessaging | 2 | `ILocalTessagingEngine` [`StopAsync`](../../src/Compze.Tessaging/Engine/ILocalTessagingEngine.cs#L19), [`AwaitNoTessagesInFlightAsync`](../../src/Compze.Tessaging/Engine/ILocalTessagingEngine.cs#L32) | Observer queue drain waits for calls and pending items, repeating if a queue had work. New caller token can bound the wait. |
 | Compze.Tessaging | 1 | `TypermediaClient` [`ConnectAsync`](../../src/Compze.Tessaging/Typermedia/Client/TypermediaClient.cs#L48) | Explicit peer discovery. Pass the caller token to the existing token-capable advertisement transport. |
 | Compze.Tessaging | 6 | `IIndependentLocalTypermediaNavigator` [`ExecuteAsync`](../../src/Compze.Tessaging/Typermedia/IIndependentLocalTypermediaNavigator.cs#L34) ×3<br>`ILocalTypermediaNavigatorSession` [`ExecuteAsync`](../../src/Compze.Tessaging/Typermedia/ILocalTypermediaNavigatorSession.cs#L32) ×3 | Each has a void tommand, result tommand and tuery. The void executor accepts a token but gets None. Result/tuery registration and execution need a cooperative handler seam. The independent form owns the scope. New local caller token. |
@@ -187,31 +187,15 @@ These are the public families with an identifiable blocking operation, including
 
 These providers sit behind their respective public interfaces. A wiring method that only registers a later operation does not itself block on the database.
 
-## Token before timeout or deadline
+## Parameter order: nothing to change
 
-Magnus’s precedent is `TakeLock(CancellationToken cancellationToken = default, LockTimeout? timeout = null)`. Seven reachable declarations put the timeout or patience first. For `IProcessLock` the timeout is currently required and the token optional. C# cannot put an optional token before a required timeout. Decide the intended overload/defaults explicitly and retain the meaning of a zero wait.
+Magnus decided this on topic 70, 2026-12-02. A parameter that callers pass much more rarely than the cancellation token, and that is optional, goes after the token, so that most callers need not name it. A required parameter stays first. So does an optional one that callers pass more often than the token. Timeouts don't go last as such. By that, none of the seven public declarations is out of order:
 
-| Package | Declaring type | Members with timeout before token |
-| --- | --- | --- |
-| Compze.Hosting | `SameMachine.InterprocessEndpointRegistry` | [`AwaitPossibleMembershipChange`](../../src/Compze.Hosting/SameMachine/InterprocessEndpointRegistry.cs#L46) |
-| Compze.Tessaging | `Endpoints.Discovery.IEndpointRegistry` | [`AwaitPossibleMembershipChange`](../../src/Compze.Tessaging/Endpoints/Discovery/IEndpointRegistry.cs#L29) |
-| Compze.Threading.Interprocess | `IMutex` | [`TryTakeLock`](../../src/Compze.Threading.Interprocess/IMutex..cs#L28) |
-| Compze.Threading.Interprocess | `IProcessLock` | [`TryTake`](../../src/Compze.Threading.Interprocess/IProcessLock.cs#L37), [`Take`](../../src/Compze.Threading.Interprocess/IProcessLock.cs#L41), [`TryTakeAsync`](../../src/Compze.Threading.Interprocess/IProcessLock.cs#L44), [`TakeAsync`](../../src/Compze.Threading.Interprocess/IProcessLock.cs#L47) |
+- **`IProcessLock`'s `TryTake`, `Take`, `TryTakeAsync` and `TakeAsync`:** the `WaitTimeout` is required. A holder may rightly hold the lock for minutes, or for as long as the hub runs, so no default fits every caller.
+- **`IMutex.TryTakeLock`:** for a try, the timeout is what callers pass. Every call in Compze passes one, mostly `LockTimeout.Zero`, and only some pass a token.
+- **`IEndpointRegistry.AwaitPossibleMembershipChange` and `InterprocessEndpointRegistry.AwaitPossibleMembershipChange`:** both parameters are required. Its timeout is a bare `TimeSpan` where Compze elsewhere uses `WaitTimeout`, worth changing only alongside other work on the registry.
 
-The same ordering occurs in 21 non-public declarations. This includes implementations of the public methods and internal forwarding methods.
-
-| Package | Declaring type | Members with timeout before token |
-| --- | --- | --- |
-| Compze.Tessaging | `TessageBus._private.Inbox.Inbox.HandlerExecutionEngine.Coordinator` | [`DrainAndStopAsync`](../../src/Compze.Tessaging/TessageBus/_private/Inbox/Inbox.HandlerExecutionEngine.Coordinator.cs#L58), [`TryDrainAsync`](../../src/Compze.Tessaging/TessageBus/_private/Inbox/Inbox.HandlerExecutionEngine.Coordinator.cs#L74) |
-| Compze.Tessaging | `_private.Routing.ITessagingRouter` | [`TryAwaitConnectionsOrPeerMemorySatisfyingAsync`](../../src/Compze.Tessaging/_private/Routing/ITessagingRouter.cs#L60) |
-| Compze.Tessaging | `_private.Routing.TessagingRouter` | [`TryAwaitConnectionsOrPeerMemorySatisfyingAsync`](../../src/Compze.Tessaging/_private/Routing/TessagingRouter.cs#L349) |
-| Compze.Threading | `IAwaitableMonitor.MonitorCE` | [`TryExecuteWhenAsync`](../../src/Compze.Threading/IAwaitableMonitor.MonitorCE.AsyncConditionWaits.cs#L24), [`TakeLock`](../../src/Compze.Threading/IAwaitableMonitor.MonitorCE.cs#L63), [`TakeLockWhen`](../../src/Compze.Threading/IAwaitableMonitor.MonitorCE.cs#L71), [`TryTakeLockWhen`](../../src/Compze.Threading/IAwaitableMonitor.MonitorCE.cs#L74) |
-| Compze.Threading | `IAwaitableMonitor.MonitorCE.ThinMonitorWrapper` | [`TryTakeLock`](../../src/Compze.Threading/IAwaitableMonitor.MonitorCE.ThinMonitorWrapper.cs#L19) |
-| Compze.Threading.Interprocess | `IAwaitableMutex.AwaitableMutex` | [`TryTakeLockWhen`](../../src/Compze.Threading.Interprocess/IAwaitableMutex.AwaitableMutex.cs#L69), [`TryExecuteWhenAsync`](../../src/Compze.Threading.Interprocess/IAwaitableMutex.AwaitableMutex.cs#L141) |
-| Compze.Threading.Interprocess | `IMutex.MutexCE` | [`TryTakeLock`](../../src/Compze.Threading.Interprocess/IMutex.MutexCE.cs#L67) |
-| Compze.Threading.Interprocess | `IProcessLock.ProcessLock` | [`TryTake`](../../src/Compze.Threading.Interprocess/IProcessLock.ProcessLock.cs#L21), [`TryTakeAsync`](../../src/Compze.Threading.Interprocess/IProcessLock.ProcessLock.cs#L34), [`Take`](../../src/Compze.Threading.Interprocess/IProcessLock.ProcessLock.cs#L47), [`TakeAsync`](../../src/Compze.Threading.Interprocess/IProcessLock.ProcessLock.cs#L50) |
-| Compze.Threading.Interprocess | `_private.InterprocessSignal` | [`TryAwait`](../../src/Compze.Threading.Interprocess/_private/InterprocessSignal.cs#L37) ×2, [`TryAwaitChangeFromAsync`](../../src/Compze.Threading.Interprocess/_private/InterprocessSignal.cs#L64) |
-| Compze.Threading.Interprocess | `_private.ProcessLocks.ProcessLockWait` | [`constructor`](../../src/Compze.Threading.Interprocess/_private/ProcessLocks/ProcessLockWait.cs#L16), [`Begin`](../../src/Compze.Threading.Interprocess/_private/ProcessLocks/ProcessLockWait.cs#L23) |
+Where a declaration in this inventory gains a token, the same reasoning places it.
 
 ## Visibility, conventions and coverage
 
