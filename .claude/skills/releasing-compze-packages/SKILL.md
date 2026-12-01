@@ -5,7 +5,7 @@ description: >-
   changelog sections, dependency floors), checking it with C-SimulateRelease, publishing the versions to the
   pending-release feed, waiting for a CI run that covers the commit, the release gate, the Create Releases
   workflow, and publishing compze.net from the released commit. Use it before preparing or making any release: when Magnus asks to release, publish or ship a package or
-  a change, when a consumer such as Deskmancer or JAStudio waits for a Compze change, and before bumping a package's
+  a change, when a consumer such as Deskmancer or JAStudio wants a local trial build of a branch, and before bumping a package's
   version or running Create Releases.
 ---
 
@@ -80,6 +80,20 @@ A release goes in this order:
    - The site then documents what nuget.org has. Published from main before a release, it would document features
      nuget.org's users don't have yet (Magnus's decision, 2026-11-28).
    - The session website-and-docs owns the site: tell it the commit you published from.
+
+## A consumer can try a branch before its release
+
+1. Commit the branch changes and run `C-Publish-TrialBuild -Label <label>` in that checkout. It prepares the
+   changed packages, unreleased versions and transitive dependents that require their exact versions, in a detached
+   worktree under the temporary folder. Trial versions and changelog sections exist there only. The pending-feed
+   publisher checks dependency floors, exact versions and runtime binding before publishing.
+2. Reference the printed versions in the consumer and restore on this machine. Each version uses the numeric
+   part of the planned release and the suffix `-0.<label>.<number>`, so the eventual alpha or stable release sorts
+   above it. Publishing the same label again gives the whole build the next number. The start hook reports each
+   build's label, number, package count and source commit.
+3. Once consumers have moved on, run `C-Remove-TrialBuild -Label <label>`. It removes all numbers of that label
+   from the pending-release feed and NuGet global packages folder. Ordinary release preparation still starts from
+   the branch's own changelog entries and versions.
 
 ## Keep main releasable: a change other packages must follow is released with them as it lands
 
