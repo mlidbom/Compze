@@ -47,19 +47,19 @@ public class When_a_type_keeps_the_stored_members_it_doesnt_have : SerializerTes
    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)] public class OrderKeepingWhatItDoesntHave
    {
       public int Total { get; set; }
-      [SystemTextJsonExtensionData, NewtonsoftExtensionData] public Dictionary<string, object> Kept { get; set; } = new();
+      [SystemTextJsonExtensionData, NewtonsoftExtensionData] public Dictionary<string, object> Kept { get; } = new();
    }
 
    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)] public class OrderReadThroughItsConstructor
    {
       public OrderReadThroughItsConstructor(int total) => Total = total;
       public int Total { get; }
-      [SystemTextJsonExtensionData, NewtonsoftExtensionData] public Dictionary<string, object> Kept { get; set; } = new();
+      [SystemTextJsonExtensionData, NewtonsoftExtensionData] public Dictionary<string, object> Kept { get; } = new();
    }
 
    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)] public class OrderWithExtensionDataNullUntilRead
    {
       public int Total { get; set; }
-      [SystemTextJsonExtensionData, NewtonsoftExtensionData] public IDictionary<string, object>? Kept { get; set; }
+      [SystemTextJsonExtensionData, NewtonsoftExtensionData] public IDictionary<string, object>? Kept { get; init; }
    }
 }
