@@ -1,13 +1,19 @@
 using Compze.Tessaging.Endpoints;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Hosting.Testing;
+using Compze.Hosting.Testing.Wiring;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Internals.Testing;
 using Compze.Must;
+using Compze.Serialization.Newtonsoft.Wiring;
+using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.Hosting.Testing;
-using Compze.Tessaging.Hosting.Testing.Typermedia;
+using Compze.Tessaging.Hosting.Testing.Typermedia.Wiring;
+using Compze.Tessaging.Typermedia.Client;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -17,12 +23,23 @@ public class Given_an_endpoint_hosting_only_typermedia : UniversalTestBase
 {
    readonly TestingEndpointHost _host;
    readonly BestEffortEndpoint _endpoint;
-   TypermediaTestClient _client = null!;
+   readonly TypermediaClient _client;
 
    public Given_an_endpoint_hosting_only_typermedia()
    {
       _host = TestingEndpointHost.Create();
       _endpoint = _host.RegisterEndpoint(new TypermediaOnlyEndpointDeclaration());
+      _client = TypermediaClient.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), builder =>
+      {
+         builder.ConfigureTransport(registrar => registrar.CurrentTestsEndpointTransportClient())
+                .ConfigureSerializer(TestEnv.Serializer switch
+                 {
+                    Serializer.Newtonsoft     => registrar => registrar.NewtonsoftTypermediaSerializer(),
+                    Serializer.SystemTextJson => registrar => registrar.SystemTextJsonTypermediaSerializer(),
+                    _                         => throw new ArgumentOutOfRangeException()
+                 })
+                .DeclareRequiredTypeMappings(registrar => registrar.RequireTessagingSpecificationTypeMappings());
+      });
    }
 
    class TypermediaOnlyEndpointDeclaration : BestEffortEndpointDeclaration<TypermediaOnlyEndpointDeclaration>, IEndpointIdentity
@@ -42,7 +59,7 @@ public class Given_an_endpoint_hosting_only_typermedia : UniversalTestBase
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync().caf();
-      _client = await TypermediaTestClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings()).caf();
+      await _client.ConnectAsync(_endpoint.Address!).caf();
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -51,7 +68,7 @@ public class Given_an_endpoint_hosting_only_typermedia : UniversalTestBase
       await _host.DisposeAsync().caf();
    }
 
-   [PCT] public void a_remote_client_executing_a_tuery_receives_the_handlers_result() =>
+   [PCT] public void a_pure_client_declaring_only_its_own_type_mappings_can_connect_and_get_the_tuery_handlers_result() =>
       _client.Navigator.Get(new GreetingTuery { Name = "World" }).Message.Must().Be("Hello World!");
 
    [PCT] public void a_remote_client_posting_a_tommand_receives_the_handlers_result() =>
