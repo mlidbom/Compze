@@ -33,7 +33,7 @@ sealed class StoredJsonReader(string json) : JsonTextReader(new StringReader(jso
    internal string DateTokenAsJsonString()
    {
       var end = PositionInText();
-      var start = _json.AsSpan(0, end - 1).LastIndexOf(QuoteChar);
+      var start = _json.AsSpan(0, end - 1).LastIndexOf(_json[end - 1]);
       return _json[start..end];
    }
 
