@@ -8,17 +8,17 @@ class MigrationScenario
    public readonly IEnumerable<Type> OriginalHistory;
    public readonly IEnumerable<Type> ExpectedHistory;
    public readonly IReadOnlyList<ITeventMigration> Migrations;
-   public TaggregateId TaggregateId { get; }
+   public EntityId TaggregateId { get; }
    static int _instances = 1;
 
    public MigrationScenario(IEnumerable<Type> originalHistory, IEnumerable<Type> expectedHistory, params ITeventMigration[] migrations)
-      : this(new TaggregateId(Guid.Parse($"00000000-0000-0000-0000-0000000{_instances:D5}")),
+      : this(new EntityId(Guid.Parse($"00000000-0000-0000-0000-0000000{_instances:D5}")),
              originalHistory,
              expectedHistory,
              migrations) {}
 
    MigrationScenario
-   (TaggregateId taggregateId,
+   (EntityId taggregateId,
     IEnumerable<Type> originalHistory,
     IEnumerable<Type> expectedHistory,
     params ITeventMigration[] migrations)

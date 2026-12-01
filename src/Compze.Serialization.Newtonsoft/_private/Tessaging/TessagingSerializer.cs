@@ -14,7 +14,7 @@ class NewtonsoftTessagingSerializer : ITessagingSerializer
 
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar
-        .RequireMappedTypesFromAssemblyContaining<TentityId>()
+        .RequireMappedTypesFromAssemblyContaining<EntityId>()
         .RequireMappedTypesFromAssemblyContaining<IExactlyOnceTevent>()
         .RequireMappedTypesFromAssemblyContaining<ITessagingSerializer>()
         .Register(Singleton.For<ITessagingSerializer>()

@@ -13,7 +13,6 @@ namespace Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.GuidId.Domain;
 #pragma warning restore CA1812
         RemovableEntity.RemovableEntity<
             RemovableNestedEntity,
-            Guid,
             ICompositeTaggregateTevent.Entity.NestedEntity,
             CompositeTaggregateTevent.Entity.NestedEntity,
             ICompositeTaggregateTevent.Entity.NestedEntity.Created,

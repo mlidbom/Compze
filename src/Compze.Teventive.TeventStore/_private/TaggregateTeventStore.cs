@@ -37,7 +37,7 @@ sealed class TaggregateTeventStore : ITaggregateStore
    internal TeventStore TeventStore { get; }
 
    ///<summary>Inside a unit of work that holds the taggregate, its instance. Otherwise one built from its history, read only.</summary>
-   public bool TryGet<TTaggregate>(TaggregateId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate
+   public bool TryGet<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate
    {
       if(AmbientSession is {} session && session.TryGetHeld(id, out var held))
       {
@@ -49,7 +49,7 @@ sealed class TaggregateTeventStore : ITaggregateStore
       return taggregate != null;
    }
 
-   public ITaggregateReference<TTaggregate> Reference<TTaggregate>(TaggregateId id) where TTaggregate : class, ITaggregate =>
+   public ITaggregateReference<TTaggregate> Reference<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate =>
       new TaggregateReference<TTaggregate>(this, id);
 
    ///<summary>The histories whose creation tevent is a tevent of the class, but for the deleted ones, read through the ambient<br/>

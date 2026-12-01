@@ -13,7 +13,6 @@ partial class Component
 #pragma warning restore CA1812
         Component.RemovableEntity<
             Entity,
-            Guid,
             ICompositeTaggregateTevent.Component.Entity,
             CompositeTaggregateTevent.Component.Entity,
             ICompositeTaggregateTevent.Component.Entity.Created,

@@ -179,7 +179,7 @@ static class AssertionContextWriter
 
       /// <summary>The value serialized as failure messages show values: every member, by this assertion chain's serialization rules.</summary>
       public SerializedValue SerializedForMessages(object? value) =>
-         SerializedValue.Of(value, MemberVisibility.AllMembers, @this.SerializationRules);
+         SerializedValue.ForAFailureMessage(value, @this.SerializationRules);
 
       public string NormalizeExpressionIndentation(string expression)
       {

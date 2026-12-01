@@ -16,10 +16,10 @@ sealed class TaggregateUpdateLocks
 
    static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 
-   readonly IThreadShared<Dictionary<TaggregateId, UpdateLock>> _locksHeldOrWaitedFor = IThreadShared.New(new Dictionary<TaggregateId, UpdateLock>());
+   readonly IThreadShared<Dictionary<EntityId, UpdateLock>> _locksHeldOrWaitedFor = IThreadShared.New(new Dictionary<EntityId, UpdateLock>());
 
    ///<summary>Takes the lock of the taggregate <paramref name="id"/>, waiting while another unit of work holds it.</summary>
-   internal UpdateLock Take(TaggregateId id)
+   internal UpdateLock Take(EntityId id)
    {
       var updateLock = Use(id);
       if(!updateLock.Semaphore.Wait(Timeout)) LeaveAndThrowTheTimeout(updateLock);
@@ -27,7 +27,7 @@ sealed class TaggregateUpdateLocks
    }
 
    ///<summary>As <see cref="Take"/>, holding no thread while another unit of work holds the lock.</summary>
-   internal async Task<UpdateLock> TakeAsync(TaggregateId id)
+   internal async Task<UpdateLock> TakeAsync(EntityId id)
    {
       var updateLock = Use(id);
       if(!await updateLock.Semaphore.WaitAsync(Timeout).caf()) LeaveAndThrowTheTimeout(updateLock);
@@ -35,7 +35,7 @@ sealed class TaggregateUpdateLocks
    }
 
    ///<summary>The lock of the taggregate <paramref name="id"/>, counting the caller among its users, who holds it or waits for it.</summary>
-   UpdateLock Use(TaggregateId id) => _locksHeldOrWaitedFor.Locked(locks =>
+   UpdateLock Use(EntityId id) => _locksHeldOrWaitedFor.Locked(locks =>
    {
       if(!locks.TryGetValue(id, out var existing)) locks[id] = existing = new UpdateLock(this, id);
       existing.Users++;
@@ -56,10 +56,10 @@ sealed class TaggregateUpdateLocks
    });
 
    ///<summary>The lock of one taggregate, kept while a unit of work holds it or waits for it.</summary>
-   internal sealed class UpdateLock(TaggregateUpdateLocks locks, TaggregateId id)
+   internal sealed class UpdateLock(TaggregateUpdateLocks locks, EntityId id)
    {
       readonly TaggregateUpdateLocks _locks = locks;
-      internal TaggregateId Id { get; } = id;
+      internal EntityId Id { get; } = id;
       internal SemaphoreSlim Semaphore { get; } = new(1, 1);
 
       ///<summary>The units of work holding or waiting for this lock. Read and written only under the lock of the table of locks.</summary>

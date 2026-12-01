@@ -28,10 +28,11 @@ function C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolder
     function Get-SourceFiles {
         # The repository-relative paths, with forward slashes, of the files under src/ and test/ that git tracks and
         # still exist, and of the new ones it doesn't ignore.
-        $listed = git -C $script:CompzeRoot ls-files --cached --others --exclude-standard -- src test
+        # --deduplicate lists a file in a merge conflict once, rather than once for each side
+        $listed = git -C $script:CompzeRoot ls-files --cached --others --exclude-standard --deduplicate -- src test
         if ($LASTEXITCODE -ne 0) { throw "git ls-files failed in $($script:CompzeRoot)" }
         $deleted = [System.Collections.Generic.HashSet[string]]::new([string[]]@(git -C $script:CompzeRoot ls-files --deleted -- src test))
-        return @($listed | Where-Object { -not $deleted.Contains($_) } | Select-Object -Unique)
+        return @($listed | Where-Object { -not $deleted.Contains($_) })
     }
 
     function Build-DocsSection {
@@ -88,25 +89,45 @@ $($lines -join "`r`n")
         return $content
     }
 
+    function Get-ChildProjectDirectories {
+        # The directories, relative to the project's and with backslashes, of the other projects below the project's directory
+        param([string]$projectFile, [string]$prefix, [string[]]$projectFiles)
+
+        $directories = [System.Collections.Generic.List[string]]::new()
+        foreach ($otherProjectFile in $projectFiles) {
+            if (-not $otherProjectFile.StartsWith($prefix, [StringComparison]::Ordinal) -or $otherProjectFile -eq $projectFile) { continue }
+            $directory = (Split-Path $otherProjectFile.Substring($prefix.Length) -Parent) -replace '/', '\'
+            if ($directory -and -not $directories.Contains($directory)) { $directories.Add($directory) }
+        }
+        return , $directories.ToArray()
+    }
+
+    function Get-DocsFolders {
+        # The _docs folders, relative to the project's directory and with backslashes, that hold files of the project's own:
+        # files in a child project's directory are that project's.
+        param([string]$prefix, [string[]]$childProjectDirectories, [string[]]$docsFiles)
+
+        $folders = [System.Collections.Generic.List[string]]::new()
+        foreach ($docsFile in $docsFiles) {
+            if (-not $docsFile.StartsWith($prefix, [StringComparison]::Ordinal)) { continue }
+            $file = $docsFile.Substring($prefix.Length) -replace '/', '\'
+            if ($childProjectDirectories.Where({ $file.StartsWith("$_\", [StringComparison]::Ordinal) }, 'First').Count -gt 0) { continue }
+            if ($file -match '^(.*?(?:^|\\)_docs)\\' -and -not $folders.Contains($Matches[1])) { $folders.Add($Matches[1]) }
+        }
+        return , $folders.ToArray()
+    }
+
     $sourceFiles = Get-SourceFiles
     $projectFiles = @($sourceFiles | Where-Object { $_ -like '*.csproj' })
+    # Only a file with a _docs folder in its path can be in a project's _docs folder: each project looks through these alone
+    $docsFiles = @($sourceFiles | Where-Object { $_ -match '(^|/)_docs/' })
 
     foreach ($projectFile in $projectFiles) {
         $projectDirectory = Split-Path $projectFile -Parent
         $prefix = "$($projectDirectory -replace '\\', '/')/"
 
-        $childProjectDirectories = @($projectFiles |
-            Where-Object { $_.StartsWith($prefix) -and $_ -ne $projectFile } |
-            ForEach-Object { (Split-Path $_.Substring($prefix.Length) -Parent) -replace '/', '\' } |
-            Where-Object { $_ } |
-            Select-Object -Unique)
-
-        $docsFolders = @($sourceFiles |
-            Where-Object { $_.StartsWith($prefix) } |
-            ForEach-Object { $_.Substring($prefix.Length) -replace '/', '\' } |
-            Where-Object { $file = $_; -not ($childProjectDirectories | Where-Object { $file.StartsWith("$_\") }) } |
-            ForEach-Object { if ($_ -match '^(.*?(?:^|\\)_docs)\\') { $Matches[1] } } |
-            Select-Object -Unique)
+        $childProjectDirectories = Get-ChildProjectDirectories -projectFile $projectFile -prefix $prefix -projectFiles $projectFiles
+        $docsFolders = Get-DocsFolders -prefix $prefix -childProjectDirectories $childProjectDirectories -docsFiles $docsFiles
 
         $docsSection = if ($docsFolders.Count -gt 0) { Build-DocsSection -docsFolders $docsFolders } else { '' }
         $subdirectoriesSection = if ($childProjectDirectories.Count -gt 0) { Build-SubdirectoriesSection -subdirectories $childProjectDirectories } else { '' }

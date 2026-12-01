@@ -1,5 +1,4 @@
-using AccountManagement.API.ValidationAttributes;
-using AccountManagement.Domain;
+using Compze.Abstractions;
 using System.ComponentModel.DataAnnotations;
 using Compze.Tessaging.TessageTypes;
 
@@ -17,9 +16,9 @@ public partial class AccountResource
 #pragma warning disable CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.
          public ChangePassword() {}
 #pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.
-         public ChangePassword(AccountId accountId) => AccountId = accountId;
+         public ChangePassword(EntityId accountId) => AccountId = accountId;
 
-         [Required] [TaggregateId] public AccountId AccountId { get; set; }
+         [Required] public EntityId AccountId { get; set; }
          [Required] public string OldPassword { get; private set; } = string.Empty;
          [Required] public string NewPassword { get; private set; } = string.Empty;
 

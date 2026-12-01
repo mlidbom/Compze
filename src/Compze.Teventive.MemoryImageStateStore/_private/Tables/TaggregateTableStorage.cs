@@ -89,7 +89,7 @@ sealed class TaggregateTableStorage : ITaggregateStorage
    /// image holding the tables' lock is the only one that writes them, so no other transaction writes the same rows meanwhile. The write is<br/>
    /// under way until the unit of work has completed, its transaction committing the rows or rolling them back, so the tables' lock is held<br/>
    /// until then.</remarks>
-   public IPreparedWrite Prepare(IReadOnlyList<TaggregateSnapshot> toSave, IReadOnlyList<TaggregateId> toDelete)
+   public IPreparedWrite Prepare(IReadOnlyList<TaggregateSnapshot> toSave, IReadOnlyList<EntityId> toDelete)
    {
       if(toSave.Count == 0 && toDelete.Count == 0) return NothingToWrite.Instance;
       return _theTablesLock.PreparingAWrite(underWay =>

@@ -1,0 +1,9 @@
+<Project>
+  <!-- The solution organization projects all lie in this folder, so by default they shared one obj folder, and with it one
+       project.assets.json: each restore wrote the assets of one of them over the others', and every restore found one of
+       them out of date. Each has an obj folder of its own. -->
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>obj\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
+  </PropertyGroup>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)..'))" />
+</Project>

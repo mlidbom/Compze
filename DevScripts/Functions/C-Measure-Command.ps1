@@ -16,11 +16,18 @@ function C-Measure-Command {
     MSBuild's node reuse is turned off for the command, so that a dotnet build or test neither borrows the nodes of another
     build, whose time would count as the rest of the machine's, nor leaves nodes of its own behind for others to use.
 
+    The Microsoft Store's pwsh, the one on Magnus's machines, escapes the job: Windows starts it outside the job, by its
+    alias and by its path alike, so its processor time and that of every command it starts would count as the rest of the
+    machine's. C-Measure-Command refuses a command line that starts it. Time dotnet, or what a script would run, straight
+    from the command line instead. A command line that starts pwsh only through a script it runs isn't caught.
+
     .PARAMETER CommandLine
     The command line to run, as cmd.exe /c runs it
 
     .PARAMETER OutputPath
-    The file the command's standard output and standard error are written to
+    The file the command's standard output and standard error are written to. Write it to a folder that antivirus leaves
+    alone, such as one under C:\Dev on Magnus's machine: scanning the output as it is written slows the command, and %TEMP%
+    is scanned.
 
     .PARAMETER WorkingDirectory
     The directory the command runs in. The current location if left out.
@@ -35,7 +42,7 @@ function C-Measure-Command {
     - ExitCode: the command's exit code
 
     .EXAMPLE
-    C-Measure-Command -CommandLine 'dotnet test test\Compze.Tests.Integration --no-build' -OutputPath $env:TEMP\run.log
+    C-Measure-Command -CommandLine 'dotnet test test\Compze.Tests.Integration --no-build' -OutputPath C:\Dev\measurements\run.log
     #>
     [CmdletBinding()]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '')]
@@ -49,6 +56,7 @@ function C-Measure-Command {
         [string]$WorkingDirectory = (Get-Location).ProviderPath
     )
 
+    Assert-CommandStartsNoStorePwsh $CommandLine
     Initialize-JobMeasuredCommandType
 
     $outputFullPath = [IO.Path]::GetFullPath($OutputPath, $WorkingDirectory)
@@ -68,6 +76,13 @@ function C-Measure-Command {
         OtherAverageCoresBusy   = [math]::Round($measurement.OtherProcessorSeconds / $measurement.ElapsedSeconds, 2)
         LogicalProcessors       = [Environment]::ProcessorCount
         ExitCode                = $measurement.ExitCode
+    }
+}
+
+function Assert-CommandStartsNoStorePwsh([string]$CommandLine) {
+    $pwsh = (Get-Command pwsh -CommandType Application -ErrorAction Ignore | Select-Object -First 1).Source
+    if ($pwsh -like '*\WindowsApps\*' -and $CommandLine -match '(^|[\s"''&|(\\/])pwsh(\.exe)?([\s"'']|$)') {
+        throw "The command line starts pwsh, which here is the Microsoft Store's: Windows starts it outside the job, so its processor time, and that of every command it starts, would count as the rest of the machine's. Time dotnet, or what the script would run, straight from the command line."
     }
 }
 

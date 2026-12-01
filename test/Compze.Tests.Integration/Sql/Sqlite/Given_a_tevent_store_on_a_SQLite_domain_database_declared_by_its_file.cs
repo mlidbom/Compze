@@ -61,7 +61,7 @@ public class Given_a_tevent_store_on_a_SQLite_domain_database_declared_by_its_fi
 
    public class after_a_container_on_it_registered_an_account_and_was_disposed : Given_a_tevent_store_on_a_SQLite_domain_database_declared_by_its_file
    {
-      readonly TaggregateId _accountId = TaggregateId.New();
+      readonly EntityId _accountId = EntityId.New();
 
       public after_a_container_on_it_registered_an_account_and_was_disposed()
       {
