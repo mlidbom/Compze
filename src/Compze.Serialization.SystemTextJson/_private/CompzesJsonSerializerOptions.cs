@@ -27,7 +27,9 @@ static class CompzesJsonSerializerOptions
       resolver.Modifiers.Add(DefaultsForConstructorParametersNoPropertyHolds.Modify);
       resolver.Modifiers.Add(HonourRemovedMembers.Modify);
       var types = new TypesTheTypeMapLists(typeMap);
+      var polymorphismOfInterfacesAndAbstractClasses = new PolymorphismOfInterfacesAndAbstractClasses(typeMap, types);
       resolver.Modifiers.Add(new PolymorphismThroughTheTypeMap(types).Modify);
+      resolver.Modifiers.Add(polymorphismOfInterfacesAndAbstractClasses.ReadPastTheTypeIdItWrites);
 
       var options = new JsonSerializerOptions
                     {
@@ -37,7 +39,7 @@ static class CompzesJsonSerializerOptions
                        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
                        Encoder = EscapingOnlyWhatNewtonsoftEscapes.Instance,
                        TypeInfoResolver = resolver,
-                       Converters = { new PolymorphismOfInterfacesAndAbstractClasses(typeMap, types) }
+                       Converters = { polymorphismOfInterfacesAndAbstractClasses }
                     };
       options.MakeReadOnly();
       return options;

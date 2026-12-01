@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using Compze.Abstractions;
 using Compze.Contracts;
 using Compze.TypeIdentifiers;
@@ -45,13 +46,35 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
 
    static readonly MethodInfo TheConverterOfAType = typeof(PolymorphismOfInterfacesAndAbstractClasses).GetMethod(nameof(TheConverterOf), BindingFlags.Instance | BindingFlags.NonPublic)!;
 
-   JsonConverter<TDeclared> TheConverterOf<TDeclared>() => new Converter<TDeclared>(_typeMap);
+   JsonConverter<TDeclared> TheConverterOf<TDeclared>() => new Converter<TDeclared>(_typeMap, this);
 
    static bool IsACollection(Type type) => type != typeof(string) && typeof(IEnumerable).IsAssignableFrom(type);
 
-   sealed class Converter<TDeclared>(ITypeMap typeMap) : JsonConverter<TDeclared>
+   ///<summary>Gives the contract of each type <see cref="IsReadStraightPastItsTypeId"/> a property named <c>$type</c> that is never written,<br/>
+   /// and whose value is dropped. So <see cref="Converter{TDeclared}.Read"/> can read such an object straight from the reader, past the<br/>
+   /// <c>$type</c> that <see cref="Converter{TDeclared}.Write"/> wrote first, where Compze's options refuse a member the type doesn't have.</summary>
+   ///<remarks>Runs after <see cref="PolymorphismThroughTheTypeMap"/>, which gives contracts their polymorphism.</remarks>
+   internal void ReadPastTheTypeIdItWrites(JsonTypeInfo typeInfo)
+   {
+      if(!IsReadStraightPastItsTypeId(typeInfo)) return;
+
+      var typeId = typeInfo.CreateJsonPropertyInfo(typeof(JsonElement), TypeIdPropertyName);
+      typeId.Get = null;
+      typeId.Set = (_, _) => {};
+      typeInfo.Properties.Add(typeId);
+   }
+
+   ///<summary>Whether an object of the contract <paramref name="typeInfo"/> is read straight from the reader, past its <c>$type</c>, rather than<br/>
+   /// from the object without it. Not when the contract has polymorphism of its own, which would read the <c>$type</c> as a discriminator it<br/>
+   /// doesn't know, its own type not being among its derived types. Nor when the type is one <see cref="TypesTheTypeMapLists"/> lists, which<br/>
+   /// may be among the derived types of another contract's polymorphism, whose derived types can't have a property named <c>$type</c>.</summary>
+   bool IsReadStraightPastItsTypeId(JsonTypeInfo typeInfo) =>
+      typeInfo is { Kind: JsonTypeInfoKind.Object, PolymorphismOptions: null } && !_types.Lists(typeInfo.Type);
+
+   sealed class Converter<TDeclared>(ITypeMap typeMap, PolymorphismOfInterfacesAndAbstractClasses polymorphism) : JsonConverter<TDeclared>
    {
       readonly ITypeMap _typeMap = typeMap;
+      readonly PolymorphismOfInterfacesAndAbstractClasses _polymorphism = polymorphism;
 
       public override void Write(Utf8JsonWriter writer, TDeclared value, JsonSerializerOptions options)
       {
@@ -76,16 +99,15 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
          withItsTypeId.WriteTo(writer, options);
       }
 
-      ///<summary>Reads the <c>$type</c> that <see cref="Write"/> wrote first, ahead of the reader, and then the object as that type, straight from<br/>
-      /// the reader, which passes over the <c>$type</c> as a member the type doesn't have.</summary>
-      ///<remarks>A type that has polymorphism of its own, a class with mapped derived types, would read the <c>$type</c> as a discriminator it<br/>
-      /// doesn't know, its own type not being among its derived types. So it is read from the object without its <c>$type</c>.</remarks>
+      ///<summary>Reads the <c>$type</c> that <see cref="Write"/> wrote first, ahead of the reader, and then the object as that type: straight<br/>
+      /// from the reader, which passes over the <c>$type</c> as the property <see cref="ReadPastTheTypeIdItWrites"/> gives the type's contract,<br/>
+      /// where <see cref="IsReadStraightPastItsTypeId"/>, and otherwise from the object without its <c>$type</c>.</summary>
       public override TDeclared? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
       {
          if(reader.TokenType == JsonTokenType.Null) return default;
 
          var type = TheTypeWrittenFirst(reader, typeToConvert);
-         if(options.GetTypeInfo(type).PolymorphismOptions == null) return (TDeclared?)JsonSerializer.Deserialize(ref reader, type, options);
+         if(_polymorphism.IsReadStraightPastItsTypeId(options.GetTypeInfo(type))) return (TDeclared?)JsonSerializer.Deserialize(ref reader, type, options);
 
          var properties = JsonNode.Parse(ref reader)!.AsObject();
          properties.Remove(TypeIdPropertyName);

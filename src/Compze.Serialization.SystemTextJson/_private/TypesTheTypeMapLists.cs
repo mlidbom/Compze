@@ -18,6 +18,7 @@ sealed class TypesTheTypeMapLists
    readonly ITypeMap _typeMap;
    readonly ITypeMapListingItsMappedTypes _listing;
    readonly Type[] _typesThatCanBeWrittenWithTheirTypeId;
+   readonly HashSet<Type> _listed;
 
    internal TypesTheTypeMapLists(ITypeMap typeMap)
    {
@@ -26,7 +27,11 @@ sealed class TypesTheTypeMapLists
       State.Assert(listing != null, () => $"The type map, a {typeMap.GetType().FullName}, can't list the types it maps, which System.Text.Json's polymorphism needs.");
       _listing = listing;
       _typesThatCanBeWrittenWithTheirTypeId = [.._listing.TypesMappedToAGuidOfTheirOwn.Concat(_listing.TypesOfTheAssembliesDeclaredStableNamed).Where(CanBeWrittenWithItsTypeId)];
+      _listed = [.._typesThatCanBeWrittenWithTheirTypeId];
    }
+
+   ///<summary>Whether <paramref name="type"/> is one of the types listed, which System.Text.Json's polymorphism may take as a derived type.</summary>
+   internal bool Lists(Type type) => _listed.Contains(type);
 
    ///<summary>Each listed type, other than <paramref name="declaredType"/> itself, that a value declared as <paramref name="declaredType"/> can have.</summary>
    internal Type[] AssignableTo(Type declaredType) => _typesThatCanBeWrittenWithTheirTypeId.Where(it => it != declaredType && declaredType.IsAssignableFrom(it)).ToArray();
