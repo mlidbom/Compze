@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Reflection;
+using System.Runtime.Serialization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Newtonsoft.Json;
@@ -25,7 +26,16 @@ sealed class HonourSystemTextJsonStringEnums : IJsonContractModifier
    {
       var type = Nullable.GetUnderlyingType(contract.UnderlyingType) ?? contract.UnderlyingType;
       if(type.IsEnum && contract.Converter == null && Supports(type.GetCustomAttribute<SystemTextJsonConverter>(inherit: false), type)) contract.Converter = EnumAsText.Instance;
+      if(contract is JsonDictionaryContract { DictionaryKeyType: { IsEnum: true } key } dictionary
+      && Supports(key.GetCustomAttribute<SystemTextJsonConverter>(inherit: false), key)
+      && key.GetFields(BindingFlags.Public | BindingFlags.Static).Any(HasCustomKeySpelling))
+         dictionary.DictionaryKeyResolver = _ => throw new NotSupportedException($"Compze's Newtonsoft serializer can't write dictionary keys of {key} with custom enum names. "
+                                                                               + "Newtonsoft formats and reads dictionary keys separately from the enum's value converter.");
    }
+
+   static bool HasCustomKeySpelling(FieldInfo member) =>
+      member.GetCustomAttribute<JsonStringEnumMemberNameAttribute>()?.Name is {} stored && stored != member.Name
+   || member.GetCustomAttribute<EnumMemberAttribute>()?.Value is {} newtonsoft && newtonsoft != member.Name;
 
    internal static bool Supports(SystemTextJsonConverter? attribute, Type type)
    {
@@ -56,6 +66,7 @@ sealed class HonourSystemTextJsonStringEnums : IJsonContractModifier
          {
             JsonToken.Null when Nullable.GetUnderlyingType(objectType) != null => null,
             JsonToken.String => SystemTextJsonSerializer.SerializeToElement((string)reader.Value!).Deserialize(objectType, Options),
+            JsonToken.Date when reader is StoredJsonReader stored => SystemTextJsonSerializer.Deserialize(stored.DateTokenAsJsonString(), objectType, Options),
             JsonToken.Integer => SystemTextJsonSerializer.Deserialize(Convert.ToString(reader.Value, CultureInfo.InvariantCulture)!, objectType, Options),
             _ => throw new JsonSerializationException($"Expected an enum name or integer at '{reader.Path}', found {reader.TokenType}.")
          };

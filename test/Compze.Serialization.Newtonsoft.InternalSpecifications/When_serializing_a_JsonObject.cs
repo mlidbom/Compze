@@ -42,6 +42,13 @@ public class When_serializing_a_JsonObject : SerializerTest
    [PCTSerializer] public void json_null_is_read_back_as_null() =>
       DocumentSerializer.Deserialize<HoldsJson>(WithNull).Data.Must().BeNull();
 
+   [PCTSerializer] public void an_integer_too_large_for_a_CLR_number_is_kept_as_stored()
+   {
+      var number = new string('9', 400);
+      var stored = $$$"""{"Data":{"numbers":[1,{{{number}}}]}}""";
+      DocumentSerializer.Deserialize<HoldsJson>(stored).Data!["numbers"]![1]!.ToJsonString().Must().Be(number);
+   }
+
    class HoldsJson(JsonObject? data)
    {
       public JsonObject? Data { get; } = data;

@@ -15,8 +15,26 @@ sealed class StoredJsonReader(string json) : JsonTextReader(new StringReader(jso
    internal JsonObject ReadJsonObject()
    {
       var start = PositionInText() - 1; // The reader has consumed the opening brace.
-      Skip();
+      var depth = Depth;
+      do
+      {
+         // Newtonsoft limits integers it materializes to 380 digits. A number inside a JsonObject is JSON text of any length.
+         var next = _json.AsSpan(PositionInText()).TrimStart();
+         if(next is [',', ..]) next = next[1..].TrimStart();
+         if(next is ['-' or >= '0' and <= '9', ..]) ReadAsString();
+         else if(!Read()) throw new JsonReaderException("Unexpected end of a stored JSON object.");
+      } while(Depth != depth || TokenType != JsonToken.EndObject);
+
       return JsonNode.Parse(_json[start..PositionInText()])!.AsObject();
+   }
+
+   ///<summary>The original JSON string of a token Newtonsoft has already interpreted as a date. Its UTC offset and fractional<br/>
+   /// seconds can be part of an enum member's spelling. An ISO date contains no quote of its own.</summary>
+   internal string DateTokenAsJsonString()
+   {
+      var end = PositionInText();
+      var start = _json.AsSpan(0, end - 1).LastIndexOf(QuoteChar);
+      return _json[start..end];
    }
 
    ///<summary>The position just past the token, from the line and column Newtonsoft exposes. Each line ending is visited at most once,<br/>

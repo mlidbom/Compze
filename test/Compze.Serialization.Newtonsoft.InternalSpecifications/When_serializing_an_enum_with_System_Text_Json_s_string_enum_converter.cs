@@ -1,5 +1,7 @@
 using System.Text.Json.Serialization;
+using Compze.Hosting.Testing;
 using Compze.Tests.Infrastructure.XUnit;
+using static Compze.Must.MustActions;
 
 namespace Compze.Serialization.Newtonsoft.InternalSpecifications;
 
@@ -60,6 +62,25 @@ public class When_serializing_an_enum_with_System_Text_Json_s_string_enum_conver
 
    [JsonConverter(typeof(JsonStringEnumConverter<Sky>))]
    enum Sky { Rain, [JsonStringEnumMemberName("partly cloudy")] PartlyCloudy }
+
+   [PCTSerializer] public void a_dictionary_key_with_a_custom_enum_name_keeps_its_spelling_or_is_refused_when_written()
+   {
+      var dictionary = new Dictionary<Sky, int> { [Sky.PartlyCloudy] = 3 };
+      if(PCTSerializerAttribute.Serializer == Serializer.SystemTextJson)
+         DocumentSerializer.Serialize(dictionary).Must().Be("""
+                                                           {
+                                                             "partly cloudy": 3
+                                                           }
+                                                           """);
+      else
+         Invoking(() => DocumentSerializer.Serialize(dictionary)).Must().Throw<NotSupportedException>().Which.Message.Must().Contain("custom enum names");
+   }
+
+   [PCTSerializer] public void a_custom_enum_name_that_looks_like_a_date_is_read_as_its_exact_text() =>
+      DocumentSerializer.Deserialize<Edition>("\"2030-01-02T03:04:05.000+01:00\"").Must().Be(Edition.First);
+
+   [JsonConverter(typeof(JsonStringEnumConverter<Edition>))]
+   enum Edition { [JsonStringEnumMemberName("2030-01-02T03:04:05.000+01:00")] First }
 
    class Weather
    {
