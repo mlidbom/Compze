@@ -9,6 +9,7 @@ namespace Compze.DependencyInjection;
 public abstract class ContainerBuilder : IContainerBuilder
 {
    readonly List<ComponentRegistration> _registeredComponents = [];
+   readonly RegisteredServiceTypes _registeredServiceTypes = new();
    readonly IComponentRegistrar _registrar;
    bool _built;
 
@@ -34,7 +35,7 @@ public abstract class ContainerBuilder : IContainerBuilder
       AssertLifeStyleCombinationsAreValid();
       AssertTheRootCanResolveTheServicesResolvedFromIt();
       AssertNoSingularDependenciesOnComponentSetTypes();
-      RegisterInContainer(_registeredComponents.ToArray());
+      RegisterInContainer([.._registeredComponents]);
       return BuildInternal();
    }
 
@@ -43,8 +44,7 @@ public abstract class ContainerBuilder : IContainerBuilder
       var associatedRegistrations = CollectAssociatedRegistrationsRecursively();
       if(associatedRegistrations.Length == 0) return;
       AssertNoHandWrittenComponentSetInjectionRegistrations(associatedRegistrations);
-      ValidateNoDuplicateRegistrations(associatedRegistrations);
-      _registeredComponents.AddRange(associatedRegistrations);
+      AddRegistrations(associatedRegistrations);
       return;
 
       ComponentRegistration[] CollectAssociatedRegistrationsRecursively()
@@ -74,8 +74,7 @@ public abstract class ContainerBuilder : IContainerBuilder
    {
       Contract.State.Assert(!_built, () => "Cannot register components after the container has been built.");
       AssertNoHandWrittenComponentSetInjectionRegistrations(registrations);
-      ValidateNoDuplicateRegistrations(registrations);
-      _registeredComponents.AddRange(registrations);
+      AddRegistrations(registrations);
    }
 
    public IComponentRegistrar Registrar => _registrar;
@@ -84,33 +83,14 @@ public abstract class ContainerBuilder : IContainerBuilder
 
    public IReadOnlyList<ComponentRegistration> RegisteredComponents() => _registeredComponents;
 
-   void ValidateNoDuplicateRegistrations(ComponentRegistration[] newRegistrations)
+   internal bool IsRegistered(Type serviceType) => _registeredServiceTypes.Contains(serviceType);
+
+   /// <summary>Every registration is added here, so that <see cref="_registeredServiceTypes"/> holds the service types of all of<br/>
+   /// <see cref="_registeredComponents"/>, and refuses a duplicate among them.</summary>
+   void AddRegistrations(ComponentRegistration[] registrations)
    {
-      // Adding the new registrations' service types to the sets as we check catches duplicates within the new batch itself, not just against what is already registered.
-      var singularServiceTypes = _registeredComponents.Where(it => !it.IsComponentSetMember).SelectMany(it => it.ServiceTypes).ToHashSet();
-      var componentSetServiceTypes = _registeredComponents.Where(it => it.IsComponentSetMember).SelectMany(it => it.ServiceTypes).ToHashSet();
-
-      foreach(var registration in newRegistrations)
-      {
-         foreach(var serviceType in registration.ServiceTypes)
-         {
-            if(registration.IsComponentSetMember)
-            {
-               if(singularServiceTypes.Contains(serviceType))
-                  throw new InvalidOperationException($"Service type '{serviceType.FullName}' is already registered as a singular service and cannot also be registered as a component set member.");
-
-               // Multiple registrations sharing a component set's service type is the entire point of a component set — no duplicate check here.
-               componentSetServiceTypes.Add(serviceType);
-            } else
-            {
-               if(componentSetServiceTypes.Contains(serviceType))
-                  throw new InvalidOperationException($"Service type '{serviceType.FullName}' is already registered as a component set member and cannot also be registered as a singular service.");
-
-               if(!singularServiceTypes.Add(serviceType))
-                  throw new InvalidOperationException($"Service type '{serviceType.FullName}' is already registered.");
-            }
-         }
-      }
+      _registeredServiceTypes.Add(registrations);
+      _registeredComponents.AddRange(registrations);
    }
 
    void AssertLifeStyleCombinationsAreValid() =>
@@ -169,16 +149,13 @@ public abstract class ContainerBuilder : IContainerBuilder
    /// <see cref="ComponentRegistrationExtensions"/>), so depending on a component set's service type there could never mean what
    /// it looks like — it would silently bind to whichever set member the container happens to resolve first, not the whole set.
    /// </summary>
-   void AssertNoSingularDependenciesOnComponentSetTypes()
-   {
-      var componentSetServiceTypes = _registeredComponents.Where(it => it.IsComponentSetMember).SelectMany(it => it.ServiceTypes).ToHashSet();
+   void AssertNoSingularDependenciesOnComponentSetTypes() =>
       _registeredComponents.ForEach(consumer =>
          consumer.DependencyTypes
-                 .Where(componentSetServiceTypes.Contains)
+                 .Where(_registeredServiceTypes.IsAComponentSetServiceType)
                  .ForEach(dependencyType => throw new InvalidOperationException(
                     $"{consumer.InstantiationSpec.FactoryMethodReturnType.FullName} depends on '{dependencyType.FullName}' via CreatedBy(...), "
                     + $"but '{dependencyType.FullName}' is registered as a component set member — depend on IComponentSet<{dependencyType.Name}> to receive the whole set.")));
-   }
 
    /// <summary>
    /// Synthesizes the singular <see cref="IComponentSet{TService}"/> registration for each component-set service type, so
@@ -197,25 +174,22 @@ public abstract class ContainerBuilder : IContainerBuilder
    /// </remarks>
    void AddComponentSetRegistrations()
    {
-      var alreadyProvidedSetInjectionTypes = _registeredComponents.SelectMany(it => it.ServiceTypes).Where(IsComponentSetInjectionType).ToHashSet();
+      AddRegistrations([
+         .._registeredComponents.Where(it => it.IsComponentSetMember)
+                                .GroupBy(it => it.ServiceTypes.Single())
+                                .Where(setMembers => !IsRegistered(typeof(IComponentSet<>).MakeGenericType(setMembers.Key)))
+                                .Select(setMembers => CreateComponentSetRegistration(
+                                           setMembers.Key,
+                                           setMembers.All(member => member.Lifestyle == Lifestyle.Singleton) ? Lifestyle.Singleton : Lifestyle.Scoped))
+      ]);
 
-      _registeredComponents.Where(it => it.IsComponentSetMember)
-                           .GroupBy(it => it.ServiceTypes.Single())
-                           .Where(setMembers => !alreadyProvidedSetInjectionTypes.Contains(typeof(IComponentSet<>).MakeGenericType(setMembers.Key)))
-                           .Select(setMembers => CreateComponentSetRegistration(
-                                      setMembers.Key,
-                                      setMembers.All(member => member.Lifestyle == Lifestyle.Singleton) ? Lifestyle.Singleton : Lifestyle.Scoped))
-                           .ToList()
-                           .ForEach(_registeredComponents.Add);
-
-      var providedSetInjectionTypes = _registeredComponents.SelectMany(it => it.ServiceTypes).Where(IsComponentSetInjectionType).ToHashSet();
-      _registeredComponents.SelectMany(it => it.DependencyTypes)
-                           .Where(IsComponentSetInjectionType)
-                           .Distinct()
-                           .Where(dependedOnSetInjectionType => !providedSetInjectionTypes.Contains(dependedOnSetInjectionType))
-                           .Select(dependedOnSetInjectionType => CreateComponentSetRegistration(dependedOnSetInjectionType.GenericTypeArguments[0], Lifestyle.Singleton))
-                           .ToList()
-                           .ForEach(_registeredComponents.Add);
+      AddRegistrations([
+         .._registeredComponents.SelectMany(it => it.DependencyTypes)
+                                .Where(IsComponentSetInjectionType)
+                                .Distinct()
+                                .Where(dependedOnSetInjectionType => !IsRegistered(dependedOnSetInjectionType))
+                                .Select(dependedOnSetInjectionType => CreateComponentSetRegistration(dependedOnSetInjectionType.GenericTypeArguments[0], Lifestyle.Singleton))
+      ]);
    }
 
    /// <summary>
