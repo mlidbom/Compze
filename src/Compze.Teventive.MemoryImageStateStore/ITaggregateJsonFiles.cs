@@ -1,10 +1,11 @@
 using Compze.Abstractions;
+using Compze.Abstractions.Serialization;
 
 namespace Compze.Teventive.MemoryImageStateStore;
 
 ///<summary>The JSON files of a memory image state store composed with<br/>
 /// <see cref="MemoryImageStateStoreBuilder.StoredInJsonFiles(DirectoryInfo,Action{TaggregateFilesBuilder})"/>:<br/>
-/// the file of each taggregate, and the taggregate each file is the file of. Resolved from the container when the store is stored<br/>
+/// the path and text of each taggregate's file. Resolved from the container when the store is stored<br/>
 /// in JSON files, on the disk or on a file system in memory.</summary>
 ///<remarks>The files are the consumer's artifact as much as the store's: JSON, so that they can be read, diffed and kept in version<br/>
 /// control. This is how code around them, such as a view of what version control lists as changed, finds its way between files and<br/>
@@ -24,6 +25,17 @@ public interface ITaggregateJsonFiles
    /// Throws if the store keeps no taggregate of <paramref name="taggregate"/>'s own class. The store keeps exactly the classes<br/>
    /// declared for it, so an instance of a class derived from a class the store keeps throws too.</summary>
    string PathOf(ITaggregate taggregate);
+
+   ///<summary>The text the store would write for the current state of <paramref name="taggregate"/>, using its registered serializer.<br/>
+   /// Encoding the result as UTF-8 gives the exact file bytes. The file need not exist.</summary>
+   string FileTextOf(ITaggregate taggregate);
+
+   ///<summary>Restores a new instance of <paramref name="taggregateClass"/> from <paramref name="text"/> using the store's serializer<br/>
+   /// and its factory for that class. The class can come from <see cref="TaggregateOfAFile.Class"/> when reading a version from source control.<br/>
+   /// Reading the text leaves the store and its files untouched.</summary>
+   ///<remarks>The same snapshot rules apply as when loading a file, including <see cref="RemovedMembersAttribute"/> for members<br/>
+   /// removed since the text was written. Both this and <see cref="FileTextOf"/> require a class the store is declared to keep.</remarks>
+   ITaggregate TaggregateFromFileText(Type taggregateClass, string text);
 
    ///<summary>The taggregate whose file <paramref name="path"/> is, or null when it is no taggregate's file: a path outside the folders<br/>
    /// of the store's classes, the store's own files under <c>.state-store</c>, or anything but a taggregate's .json file.</summary>

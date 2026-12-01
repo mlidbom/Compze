@@ -26,8 +26,6 @@ sealed class TaggregateFileStorage : ITaggregateStorage
    const string LoadCacheExtension = ".load-cache";
 
    readonly TaggregateJsonFiles _jsonFiles;
-   readonly SnapshotJson _snapshotJson;
-   readonly IReadOnlyDictionary<Type, SnapshotableTaggregateClass> _classes;
    readonly ITaggregateFilesLoadCache? _loadCache;
    readonly IFileSystem _files;
    readonly bool _isAcceptingNonAtomicCommitsWithADatabase;
@@ -35,18 +33,16 @@ sealed class TaggregateFileStorage : ITaggregateStorage
    readonly IThreadShared<StoredFiles> _storedFiles = IThreadShared.New(new StoredFiles());
    readonly StorageLock _theStoresLock;
 
-   ///<summary>The storage of <paramref name="classes"/> in files laid out as <paramref name="jsonFiles"/> says, on <paramref name="files"/>:<br/>
+   ///<summary>The storage of the files <paramref name="jsonFiles"/> describes, on <paramref name="files"/>:<br/>
    /// the disk, or a file system in memory for specifications. <paramref name="isAcceptingNonAtomicCommitsWithADatabase"/>: as<br/>
    /// <see cref="TaggregateFilesBuilder.AcceptingNonAtomicCommitsWithADatabase"/> declares. The first load waits at most<br/>
    /// <paramref name="waitForTheFiles"/> for another memory image to release them.</summary>
-   internal TaggregateFileStorage(TaggregateJsonFiles jsonFiles, ITaggregateSnapshotSerializer serializer, IEnumerable<SnapshotableTaggregateClass> classes, ITaggregateFilesLoadCache? loadCache, IFileSystem files, bool isAcceptingNonAtomicCommitsWithADatabase, WaitTimeout waitForTheFiles)
+   internal TaggregateFileStorage(TaggregateJsonFiles jsonFiles, ITaggregateFilesLoadCache? loadCache, IFileSystem files, bool isAcceptingNonAtomicCommitsWithADatabase, WaitTimeout waitForTheFiles)
    {
       _jsonFiles = jsonFiles;
       _files = files;
       _isAcceptingNonAtomicCommitsWithADatabase = isAcceptingNonAtomicCommitsWithADatabase;
       _waitForTheFiles = waitForTheFiles;
-      _classes = classes.ToDictionary(it => it.Class);
-      _snapshotJson = new SnapshotJson(serializer, _classes.Values);
       _loadCache = loadCache;
       _theStoresLock = new StorageLock(_jsonFiles.Folder, take: TakeTheStoresLock);
    }
@@ -71,11 +67,11 @@ sealed class TaggregateFileStorage : ITaggregateStorage
 
    ///<summary>Whether <paramref name="loaded"/> holds the state <paramref name="heldSnapshot"/> holds, as the files hold state: see<br/>
    /// <see cref="SnapshotJson.HoldTheSameState"/>.</summary>
-   public bool HoldTheSameState(TaggregateSnapshot loaded, object heldSnapshot) => _snapshotJson.HoldTheSameState(loaded, heldSnapshot);
+   public bool HoldTheSameState(TaggregateSnapshot loaded, object heldSnapshot) => _jsonFiles.Snapshots.HoldTheSameState(loaded, heldSnapshot);
 
    IReadOnlyList<LoadedFile> LoadTheFilesOf(FilesOfAClass files)
    {
-      var taggregateClass = _classes[files.TaggregateClass];
+      var taggregateClass = _jsonFiles.Snapshots.DeclaredClass(files.TaggregateClass);
       if(_loadCache == null) return [..files.Files(_files).Select(file => Load(taggregateClass, file, cachedSnapshot: null))];
 
       var cacheFile = LoadCacheFileOf(files);
@@ -155,7 +151,7 @@ sealed class TaggregateFileStorage : ITaggregateStorage
    {
       try
       {
-         foreach(var saved in toSave) write.Save(saved.Id.Value, _jsonFiles.Of(saved.TaggregateClass).FileOf(saved.Id), _snapshotJson.Utf8Of(saved.TaggregateClass, saved.Snapshot));
+         foreach(var saved in toSave) write.Save(saved.Id.Value, _jsonFiles.Of(saved.TaggregateClass).FileOf(saved.Id), _jsonFiles.Snapshots.Utf8Of(saved.TaggregateClass, saved.Snapshot));
          foreach(var deleted in toDelete) write.Delete(deleted.Value);
       }
       catch
@@ -175,9 +171,7 @@ sealed class TaggregateFileStorage : ITaggregateStorage
       try
       {
          var content = cachedSnapshot == null ? _files.ReadAllBytes(file.FullPath) : null;
-         var snapshot = cachedSnapshot
-                     ?? _snapshotJson.SnapshotIn(Utf8JsonIn(content!), taggregateClass)
-                     ?? throw new InvalidDataException("The file holds null.");
+         var snapshot = cachedSnapshot ?? _jsonFiles.Snapshots.SnapshotInFile(content!, taggregateClass);
          var taggregate = taggregateClass.Restore(snapshot);
          var (isAsLastReadOrWritten, theStoreHeldIt) = _storedFiles.Locked(it => (it.IsAsLastReadOrWritten(taggregate.Id.Value, file), it.Holds(taggregate.Id.Value)));
          return new LoadedFile(file,
@@ -185,7 +179,7 @@ sealed class TaggregateFileStorage : ITaggregateStorage
                                {
                                   RestoredTaggregate = taggregate,
                                   IsUnchangedSinceTheStoreLastReadOrWroteIt = isAsLastReadOrWritten,
-                                  TextReadFrom = !isAsLastReadOrWritten && theStoreHeldIt && content != null ? Encoding.UTF8.GetString(Utf8JsonIn(content)) : null
+                                  TextReadFrom = !isAsLastReadOrWritten && theStoreHeldIt && content != null ? Encoding.UTF8.GetString(SnapshotJson.Utf8JsonIn(content)) : null
                                });
       }
       catch(Exception exception)
@@ -193,10 +187,6 @@ sealed class TaggregateFileStorage : ITaggregateStorage
          throw new InvalidOperationException($"The memory image state store can't load {file.FullPath} as a {taggregateClass.Class.Name}: {exception.Message}", exception);
       }
    }
-
-   ///<summary>The JSON a file's <paramref name="content"/> holds, in UTF-8: past the byte order mark that a program other than the store, such<br/>
-   /// as an editor, may have written before it, which the serializers of snapshots don't read past.</summary>
-   static ReadOnlySpan<byte> Utf8JsonIn(byte[] content) => content.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? content.AsSpan(Encoding.UTF8.Preamble.Length) : content;
 
    ///<summary>Refuses every load and write from now on, and releases the store's lock, for the next memory image to take, once no write of<br/>
    /// this one can still land: see <see cref="StorageLock"/>.</summary>

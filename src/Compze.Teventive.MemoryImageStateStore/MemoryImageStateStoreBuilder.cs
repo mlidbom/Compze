@@ -127,7 +127,7 @@ public sealed class MemoryImageStateStoreBuilder
    ///<summary>Declares that the store keeps what it commits in JSON files, in <paramref name="folder"/>: a file for each taggregate, in a<br/>
    /// folder for each class, which <paramref name="declare"/> declares, holding exactly what Compze's serializer of snapshots makes of the<br/>
    /// taggregate's snapshot. A unit of work's files are written all or none. The container then resolves <see cref="ITaggregateJsonFiles"/>,<br/>
-   /// which gives the path of each taggregate's file, and the taggregate each file is the file of.</summary>
+   /// which gives each file's path and text and restores a taggregate from that text.</summary>
    ///<remarks><b>The container registers Compze's serializer of snapshots,</b> such as with Compze.Serialization.Newtonsoft's<br/>
    /// <c>NewtonsoftTaggregateSnapshotSerializer()</c>. A snapshot is a consumer's type, so the store serializes it as Compze serializes every<br/>
    /// consumer's type it keeps: a polymorphic value in it is written with the <c>TypeId</c> the type map gives its type, which needs a<br/>
@@ -172,16 +172,15 @@ public sealed class MemoryImageStateStoreBuilder
       var files = new TaggregateFilesBuilder();
       declare(files);
       _files = files;
-      DeclareStorage((resolver, classes) => new TaggregateFileStorage(resolver.Resolve<TaggregateJsonFiles>(),
-                                                                      resolver.Resolve<ITaggregateSnapshotSerializer>(),
-                                                                      classes,
-                                                                      files.LoadCache,
-                                                                      files.IsOnAFileSystemInMemory ? resolver.Resolve<FileSystemInMemory>() : FilesOnDisk.Instance,
-                                                                      files.IsAcceptingNonAtomicCommitsWithADatabase,
-                                                                      WaitForAnotherMemoryImageToReleaseTheStorage));
+      DeclareStorage((resolver, _) => new TaggregateFileStorage(resolver.Resolve<TaggregateJsonFiles>(),
+                                                                files.LoadCache,
+                                                                files.IsOnAFileSystemInMemory ? resolver.Resolve<FileSystemInMemory>() : FilesOnDisk.Instance,
+                                                                files.IsAcceptingNonAtomicCommitsWithADatabase,
+                                                                WaitForAnotherMemoryImageToReleaseTheStorage));
       _registrar.Register(Singleton.For<ITaggregateJsonFiles, TaggregateJsonFiles>()
                                    .ResolvingFromTheRoot(servicesTheFolderIsFoundWith)
-                                   .CreatedBy((IRootResolver resolver) => new TaggregateJsonFiles(folderWith(resolver), files.Declarations)));
+                                   .CreatedBy((IRootResolver resolver, ITaggregateSnapshotSerializer serializer) =>
+                                                 new TaggregateJsonFiles(folderWith(resolver), files.Declarations, new SnapshotJson(serializer, DeclaredClasses(resolver)))));
       if(files.IsOnAFileSystemInMemory) _registrar.Register(Singleton.For<IFileSystemInMemory, FileSystemInMemory>().CreatedBy(() => new FileSystemInMemory()));
       return this;
    }
@@ -267,8 +266,10 @@ public sealed class MemoryImageStateStoreBuilder
 
    internal TaggregateMemoryImageStateStore Build(TaggregateUnitsOfWork unitsOfWork, IRootResolver resolver)
    {
-      var classes = _taggregateClasses.Values.Select(declare => declare(resolver)).ToList();
+      var classes = DeclaredClasses(resolver);
       var storage = _storage?.Invoke(resolver, classes) ?? NoStorage.Instance;
       return new(unitsOfWork, classes, _indexes, storage);
    }
+
+   IReadOnlyList<SnapshotableTaggregateClass> DeclaredClasses(IRootResolver resolver) => [.._taggregateClasses.Values.Select(declare => declare(resolver))];
 }
