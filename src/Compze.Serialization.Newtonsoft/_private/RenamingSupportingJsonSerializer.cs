@@ -17,7 +17,12 @@ class RenamingSupportingJsonSerializer : IJsonSerializer
    public string Serialize(object instance) => JsonConvert.SerializeObject(instance, Formatting.Indented, _jsonSettings);
 
    ///<summary>Writes <paramref name="instance"/> as a <paramref name="declaredType"/>: with a <c>$type</c> when it is of a type derived from it.</summary>
-   public string Serialize(object instance, Type declaredType) => JsonConvert.SerializeObject(instance, declaredType, Formatting.Indented, _jsonSettings);
+   public string Serialize(object instance, Type declaredType)
+   {
+      if(instance?.GetType() != declaredType && _jsonSettings.ContractResolver!.ResolveContract(declaredType).Converter is RefuseUnsupportedSystemTextJsonConverters.RefusedConverter refused)
+         throw refused.Exception();
+      return JsonConvert.SerializeObject(instance, declaredType, Formatting.Indented, _jsonSettings);
+   }
 
    ///<remarks>Newtonsoft wraps what its contracts throw in an exception of its own, about the extension data it set. A stored member<br/>
    /// <see cref="RefuseMembersTheTypeDoesntHave"/> refuses is thrown as itself instead, saying what to do about it.</remarks>
@@ -25,7 +30,8 @@ class RenamingSupportingJsonSerializer : IJsonSerializer
    {
       try
       {
-         return JsonConvert.DeserializeObject(json, type, _jsonSettings)!;
+         using var reader = new StoredJsonReader(json);
+         return JsonSerializer.CreateDefault(_jsonSettings).Deserialize(reader, type)!;
       }
       catch(JsonSerializationException wrapper) when(wrapper.InnerException is RefuseMembersTheTypeDoesntHave.StoredMemberRefused refused)
       {

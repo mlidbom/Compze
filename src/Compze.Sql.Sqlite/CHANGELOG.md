@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.10.0-alpha
 
-- Named domain database declarations use the root's pooled connection strings when its DbPool provider has been selected with `SqliteTestDatabases()` and `SqliteMemoryTestDatabases()`.
+- Named domain database declarations use the root's pooled connection strings when its DbPool provider has been selected with `SqliteTestDatabases()` or `SqliteMemoryTestDatabases()`.
 - **`SqliteMemoryDomainDatabase(databaseName)` is gone,** with its class `SqliteMemoryDomainDatabaseRegistrar`: in a testing container it declared exactly what `SqliteDomainDatabase(connectionStringName)` declares, a database of the test database pool, which the pool keeps in memory or in a file as the test's combination of pluggable components says, and outside one it threw.
 - **The public class `SqliteDomainDatabase` is gone:** no public member takes it any more. Each SQLite component finds the domain database the container declares, with `SqliteDomainDatabase(connectionStringName)` or `SqliteDomainDatabase(databaseFile)`, and asks it where its own database is.
 - **A domain database declared by its file keeps its auxiliary databases beside it,** the type-id interner's and the peer registry's, named with the auxiliary database's name before the extension: `Accounts.TypeIdInterner.sqlite` and `Accounts.PeerRegistry.sqlite` beside `Accounts.sqlite`. They were reached through connection string names that configuration had to give. They belong to the database: back them up, move them and delete them together with its file.

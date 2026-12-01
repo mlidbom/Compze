@@ -4,9 +4,14 @@ All notable changes to Compze.Tessaging.Hosting.Testing will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.10.0-alpha
+## 0.10.1-alpha
 
 - **Breaking change.** Pass a configured builder or caller-owned root, the transport, and an optional exactly-once database binding to `TestingEndpointHost.Create`. Use `DatabaseByEndpointId` to reopen each endpoint's database by its durable id across restarts. A pure client uses `TypermediaClient.Build` and `ConnectAsync`. The package no longer installs every SQL driver and DI adapter.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.7.0-alpha (was 0.6.0-alpha), Compze.Tessaging.Transport.AspNetCore 0.6.0-alpha (was 0.5.4-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.18.0-alpha (was 0.17.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.10.0-alpha
+
 - **The SQLite test combinations declare their domain database alone,** which now brings its type-id interner and
   auxiliary databases itself: see Compze.Sql.Sqlite's changelog. What a test container holds is unchanged.
 - **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.6.0-alpha (was 0.5.2-alpha), Compze.DependencyInjection 0.13.0-alpha (was 0.12.0-alpha), Compze.DocumentDb.Sqlite 0.5.0-alpha (was 0.4.0-alpha), Compze.Hosting.Testing 0.5.0-alpha (was 0.4.4-alpha), Compze.Sql.Sqlite 0.10.0-alpha (was 0.9.0-alpha), Compze.Tessaging.Sqlite 0.9.0-alpha (was 0.8.0-alpha), Compze.Teventive.TeventStore.Abstractions 0.10.0-alpha (was 0.9.0-alpha), Compze.Teventive.TeventStore.MicrosoftSql 0.8.0-alpha (was 0.7.0-alpha), Compze.Teventive.TeventStore.MySql 0.8.0-alpha (was 0.7.0-alpha), Compze.Teventive.TeventStore.PostgreSql 0.8.0-alpha (was 0.7.0-alpha), Compze.Teventive.TeventStore.Sqlite 0.7.0-alpha (was 0.6.0-alpha), Compze.TypeIdentifiers.Interning.Sqlite 0.6.0-alpha (was 0.5.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.

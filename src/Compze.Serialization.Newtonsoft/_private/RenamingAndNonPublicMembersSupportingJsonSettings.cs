@@ -15,18 +15,22 @@ static class RenamingAndNonPublicMembersSupportingJsonSettings
       new IncludeGetOnlyAutoProperties(),
       new LeaveComputedPropertiesUnread(),
       new HonourSystemTextJsonIgnore(),
+      new HonourSystemTextJsonStringEnums(),
       new HonourRemovedMembers(),
       new RefuseMembersTheTypeDoesntHave(),
       new RefuseSingleValuesBehindADeclaredType(),
       new ReadCollectionInterfacesAsListsSetsAndDictionaries(),
       new WriteEveryCollectionBehindAnInterfaceWithItsTypeId(),
       new WriteCollectionExpressionListsAsLists(),
-      new WriteIdsAsTheirGuids()
+      new WriteIdsAsTheirGuids(),
+      new WriteJsonObjectsInline(),
+      new RefuseUnsupportedSystemTextJsonConverters()
    ];
 
    static readonly JsonSerializerSettings Default =
       new()
       {
+         CheckAdditionalContent = true,
          TypeNameHandling = TypeNameHandling.Auto,
          ConstructorHandling = ConstructorHandling.AllowNonPublicDefaultConstructor,
          ContractResolver = new CompositeContractResolver(ForEveryConsumersType)

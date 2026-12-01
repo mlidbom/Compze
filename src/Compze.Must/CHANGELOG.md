@@ -4,9 +4,12 @@ All notable changes to Compze.Must will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.11.0-alpha
+## 0.12.0-alpha
 
 - **Fixed: failure messages now show a value's members in ordinal order in every culture.** Previously the current culture determined their order. In expected messages that show both properties starting with `A`–`Z` and fields starting with `_`, those properties now come before those fields.
+
+## 0.11.0-alpha
+
 - **Fixed: `DeepEqual` passed on two values that differ only in a private field of a base class.** Must read the fields .NET's `Type.GetFields` gives, which leaves those out. It now reads every field of a value, those each base class declares included, so `DeepEqual` compares them and failure messages show them; `DeepEqualInternal` and `DeepEqualPublic` still leave private fields out. The field that holds the value of a base class's private auto-property is written under the auto-property's name.
 - **Fixed: Must could serialize no value of a type with a field that hides a base class's field of the same name,** such as `System.Text.OSEncoding`, whose own `_codePage` hides `Encoding`'s: Newtonsoft threw "An item with the same key has already been added". The hidden field is now written qualified with the name of the class that declares it, such as `"Encoding._codePage"`, and so is a field that a property of a subclass hides.
 - **Fixed: `DeepEqual` on a value whose JSON is immense could run for hours, or never finish.** It compared all of both values, however long their JSON, and Must writes an object by every path that leads to it, so the JSON of a graph whose objects are shared by many others can be immense without the graph being large. `DeepEqual` now stops at 10,000,000 characters, as failure messages do, and fails, saying it could not compare the values because a value's JSON grows longer than Must serializes, and where it stopped. So values whose JSON is longer than that, which `DeepEqual` compared before, however slowly, now fail it. What it compares, and the JSON it compares, are unchanged.

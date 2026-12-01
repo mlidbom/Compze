@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging.Sqlite will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.9.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.18.0-alpha (was 0.17.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.9.0-alpha
 
 - **`SqliteDomainDatabase(databaseFile)` on `ExactlyOnceEndpointBuilder` declares the domain database an endpoint joins by its file,** a `FileInfo`, with the peer registry's and the type-id interner's databases in files beside it, such as `Accounts.PeerRegistry.sqlite` and `Accounts.TypeIdInterner.sqlite` beside `Accounts.sqlite`: no configuration needs to give a connection string a name.

@@ -4,6 +4,10 @@ All notable changes to Compze.Abstractions will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.7.0-alpha
+
+- **Internal: the reason Compze's serializers give when they refuse to write a single value, such as a number, a text or an id, behind a member declared as `object`, an interface or an abstract class,** which Compze.Serialization.Newtonsoft and Compze.Serialization.SystemTextJson of this release require. Nothing public changes.
+
 ## 0.6.0-alpha
 
 - **`EntityId` carries a `TypeConverter`, to and from the text of its `Guid`,** so what reads types through `TypeDescriptor` reads one from that text, such as Newtonsoft reading a dictionary keyed by ids, or ASP.NET Core binding a route value.

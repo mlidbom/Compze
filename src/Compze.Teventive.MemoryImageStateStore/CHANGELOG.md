@@ -4,6 +4,11 @@ All notable changes to Compze.Teventive.MemoryImageStateStore will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.6.0-alpha
+
+- **`ITaggregateJsonFiles` gives a taggregate's file text and restores a taggregate from it.** `FileTextOf(taggregate)` gives the exact text the store would write for the supplied instance. `TaggregateFromFileText(taggregateClass, text)` restores a new instance from that text, including an earlier version from source control, with the same strict reading as loading a file. Both use the store's registered snapshot serializer.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.7.0-alpha (was 0.6.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.5.0-alpha
 
 - **Breaking: the store serializes snapshots with Compze's serializer, never with options of the consumer's own.** `StoredInJsonFiles(folder, files => …)`, `StoredInJsonFiles((TService it) => …, files => …)` and `StoredInTheDomainDatabase(rows => …)` take no `JsonSerializerOptions`, and the container registers Compze's serializer of snapshots, such as with Compze.Serialization.Newtonsoft's `NewtonsoftTaggregateSnapshotSerializer()`. A snapshot is a consumer's type, so it is serialized as Compze serializes every consumer's type it keeps: a polymorphic value in it is written with the type map's `TypeId` for its type, which needs a mapping, so that the type can be renamed freely. The snapshot type itself needs none. The files and rows hold what Compze's serializer writes, so what a store wrote with System.Text.Json isn't read.

@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.MemoryImageStateStore.MySql will be docu
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.3.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive.MemoryImageStateStore 0.6.0-alpha (was 0.5.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.3.0-alpha
 
 - **Internal: built against Compze.Abstractions without `TentityId` and `TaggregateId`,** which this version requires: the previous version fails at runtime beside it, with a `TypeLoadException`. Nothing else changed.

@@ -13,6 +13,7 @@ This package provides Compze's serializer on System.Text.Json. It writes and rea
 
 - **Type renaming without broken data** — a value's type is stored as its type map identity, never its .NET name
 - **Strict reading** — a stored member the type no longer has fails the read, unless `[RemovedMembers("…")]` names it
+- **Custom converters** — both serializers honour System.Text.Json's string-enum converter and store `JsonObject` members inline. A consumer's own converter defines the JSON it handles directly, including type identifiers and checks for unknown members. Newtonsoft needs a matching converter to write that format.
 - **The registrars** — `SystemTextJsonSerializer()` fills the one serializer parameter an endpoint takes and the pure
   client's; the per-component registrars fill Tessaging's, Typermedia's, the tevent store's, the document db's and the
   taggregate snapshots' serializers

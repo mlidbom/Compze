@@ -4,6 +4,10 @@ All notable changes to Compze.DocumentDb.MicrosoftSql will be documented in this
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.4.2-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DocumentDb 0.4.1-alpha (was 0.4.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.4.1-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.DocumentDb 0.4.0-alpha (was 0.3.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

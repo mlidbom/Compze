@@ -1,13 +1,14 @@
+using System.Text;
 using Compze.Abstractions;
 using Compze.Contracts;
 using Compze.Teventive.MemoryImageStateStore._internal;
+using Compze.Teventive.MemoryImageStateStore._private.Storage;
 using static Compze.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Files;
 
-///<summary>The layout of a memory image state store's JSON files: the store's folder, the files of each class in it, and the store's own<br/>
-/// folder. The storage writes and reads by it, and the container resolves it as <see cref="ITaggregateJsonFiles"/>, one for each<br/>
-/// container.</summary>
+///<summary>The layout and contents of a memory image state store's JSON files. The storage writes and reads by it, and the container<br/>
+/// resolves it as <see cref="ITaggregateJsonFiles"/>.</summary>
 sealed class TaggregateJsonFiles : ITaggregateJsonFiles
 {
    ///<summary>The store's own folder under its folder, for the journals of its commits, its temporary files and the caches of a<br/>
@@ -16,12 +17,14 @@ sealed class TaggregateJsonFiles : ITaggregateJsonFiles
 
    readonly IReadOnlyDictionary<Type, FilesOfAClass> _classes;
 
-   ///<summary>The layout of the store in <paramref name="folder"/>, whose classes' files are as <paramref name="declarations"/> declare.</summary>
-   internal TaggregateJsonFiles(DirectoryInfo folder, IEnumerable<FilesOfAClass.Declaration> declarations)
+   ///<summary>The store in <paramref name="folder"/>, whose files are laid out as <paramref name="declarations"/> declare<br/>
+   /// and hold the JSON <paramref name="snapshots"/> writes.</summary>
+   internal TaggregateJsonFiles(DirectoryInfo folder, IEnumerable<FilesOfAClass.Declaration> declarations, SnapshotJson snapshots)
    {
       Folder = Path.GetFullPath(folder.FullName);
       OwnFolder = Path.Combine(Folder, OwnFolderName);
       _classes = declarations.Select(it => it.In(Folder)).ToDictionary(it => it.TaggregateClass);
+      Snapshots = snapshots;
    }
 
    ///<summary>The full path of the store's folder.</summary>
@@ -29,6 +32,9 @@ sealed class TaggregateJsonFiles : ITaggregateJsonFiles
 
    ///<summary>The full path of the store's own folder, <see cref="OwnFolderName"/> under its folder.</summary>
    internal string OwnFolder { get; }
+
+   ///<summary>The snapshot format shared by the file storage and the text operations on <see cref="ITaggregateJsonFiles"/>.</summary>
+   internal SnapshotJson Snapshots { get; }
 
    internal IReadOnlyCollection<FilesOfAClass> Classes => [.._classes.Values];
 
@@ -38,6 +44,18 @@ sealed class TaggregateJsonFiles : ITaggregateJsonFiles
    public string PathOf<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate => PathOf(typeof(TTaggregate), id);
 
    public string PathOf(ITaggregate taggregate) => PathOf(taggregate.GetType(), taggregate.Id);
+
+   public string FileTextOf(ITaggregate taggregate)
+   {
+      var declared = Snapshots.DeclaredClass(taggregate.GetType());
+      return Encoding.UTF8.GetString(Snapshots.Utf8Of(declared.Class, declared.TakeSnapshot(taggregate)));
+   }
+
+   public ITaggregate TaggregateFromFileText(Type taggregateClass, string text)
+   {
+      var declared = Snapshots.DeclaredClass(taggregateClass);
+      return declared.Restore(Snapshots.SnapshotInFile(Encoding.UTF8.GetBytes(text), declared));
+   }
 
    ///<summary>The full path of the file of the <paramref name="taggregateClass"/> <paramref name="id"/>. Throws, naming<br/>
    /// <paramref name="taggregateClass"/> and the classes the store keeps, if the store keeps no <paramref name="taggregateClass"/>.</summary>

@@ -4,6 +4,10 @@ All notable changes to Compze.DependencyInjection.LightInject will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.8.0-alpha
+
+- **Fixed: a singleton or scoped component resolved through multiple service types is disposed once.** Only the registration that creates the component owns its lifetime.
+
 ## 0.7.1-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.13.0-alpha (was 0.12.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

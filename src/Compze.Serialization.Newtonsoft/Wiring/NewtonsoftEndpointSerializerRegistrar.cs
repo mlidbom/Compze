@@ -3,6 +3,10 @@ using Compze.Tessaging.Typermedia.Client;
 
 namespace Compze.Serialization.Newtonsoft.Wiring;
 
+///<summary>Declares Newtonsoft.Json as the serializer of an endpoint.</summary>
+///<remarks>Compze honours System.Text.Json's string-enum converter. A member or type that chooses another format needs a converter<br/>
+/// Newtonsoft can honour, or writing it fails. A consumer's converter owns the JSON it handles directly, including type identification<br/>
+/// across renames and checks for unknown members. Nested values delegated to the supplied serializer use Compze's rules.</remarks>
 public static class NewtonsoftEndpointSerializerRegistrar
 {
    extension(EndpointBuilder @this)
