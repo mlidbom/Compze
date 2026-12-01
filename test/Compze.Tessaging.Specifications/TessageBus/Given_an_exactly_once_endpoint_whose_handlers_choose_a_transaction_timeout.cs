@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Matrix;
 using System.Collections.Concurrent;
 using System.Transactions;
 using Compze.DependencyInjection;
@@ -29,7 +30,7 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_choose_a_tra
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
    static readonly WaitTimeout HowLongTheFirstTryWaitsForItsTransactionToEnd = WaitTimeout.Seconds(10);
 
-   readonly TestingEndpointHost _host = TestingEndpointHost.Create();
+   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
    readonly ExactlyOnceEndpoint _endpoint;
    readonly ExactlyOnceEndpoint _otherEndpoint;
    readonly ConcurrentQueue<string> _tries = new();

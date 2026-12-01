@@ -1,3 +1,5 @@
+using Compze.Tests.Infrastructure.Matrix;
+using Compze.Tessaging.Typermedia.Client;
 using Compze.Tessaging.Endpoints;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
@@ -7,7 +9,6 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.Hosting.Testing;
-using Compze.Tessaging.Hosting.Testing.Typermedia;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -17,11 +18,11 @@ public class Given_an_endpoint_hosting_only_typermedia : UniversalTestBase
 {
    readonly TestingEndpointHost _host;
    readonly BestEffortEndpoint _endpoint;
-   TypermediaTestClient _client = null!;
+   TypermediaClient _client = null!;
 
    public Given_an_endpoint_hosting_only_typermedia()
    {
-      _host = TestingEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create();
       _endpoint = _host.RegisterEndpoint(new TypermediaOnlyEndpointDeclaration());
    }
 
@@ -42,7 +43,7 @@ public class Given_an_endpoint_hosting_only_typermedia : UniversalTestBase
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync().caf();
-      _client = await TypermediaTestClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings()).caf();
+      _client = await CurrentTestsTypermediaClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings()).caf();
    }
 
    protected override async Task DisposeAsyncInternal()

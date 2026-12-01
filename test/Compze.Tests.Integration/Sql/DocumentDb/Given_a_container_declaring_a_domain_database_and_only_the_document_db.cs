@@ -5,8 +5,7 @@ using Compze.DocumentDb.MySql.Wiring;
 using Compze.DocumentDb.PostgreSql.Wiring;
 using Compze.DocumentDb.Sqlite.Wiring;
 using Compze.DocumentDb.Wiring;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Sql.MicrosoftSql.Wiring;
@@ -35,6 +34,7 @@ public class Given_a_container_declaring_a_domain_database_and_only_the_document
    static IDependencyInjectionContainer BuildTheContainer()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
+      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
       DeclareTheDomainDatabaseAndTheDocumentDbsSqlLayer(builder.Registrar)
          .RequireCommonTestTypeMappings()
          .DocumentDb();

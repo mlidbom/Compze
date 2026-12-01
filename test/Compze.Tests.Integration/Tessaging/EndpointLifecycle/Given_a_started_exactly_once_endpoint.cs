@@ -1,7 +1,6 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Endpoints;
@@ -32,7 +31,7 @@ public class Given_a_started_exactly_once_endpoint : UniversalTestBase
       _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
                               ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer())
                               .Build();
-      _host = TestingEndpointHost.Create(_rootContainer);
+      _host = CurrentTestsEndpointHost.Create(_rootContainer);
       _endpoint = _host.RegisterEndpoint(new StoppedEndpointDeclaration());
    }
 
@@ -91,7 +90,7 @@ public class Given_a_started_exactly_once_endpoint : UniversalTestBase
 
          public and_an_endpoint_with_the_same_identity_then_starts_on_another_host()
          {
-            _otherHost = TestingEndpointHost.Create(_rootContainer);
+            _otherHost = CurrentTestsEndpointHost.Create(_rootContainer);
             _endpointOnTheOtherHost = _otherHost.RegisterEndpoint(new StoppedEndpointDeclaration());
          }
 

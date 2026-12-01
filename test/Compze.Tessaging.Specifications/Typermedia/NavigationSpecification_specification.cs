@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Matrix;
 using System.Collections.Concurrent;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -26,7 +27,7 @@ public class NavigationSpecification_specification : UniversalTestBase
 
    public NavigationSpecification_specification()
    {
-      _host = TestingEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create();
       _navigatingEndpoint = _host.RegisterEndpoint(new NavigatingEndpointDeclaration());
       _host.RegisterEndpoint(new AnsweringEndpointDeclaration(this));
    }

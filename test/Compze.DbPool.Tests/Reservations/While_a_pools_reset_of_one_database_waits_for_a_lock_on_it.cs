@@ -1,6 +1,6 @@
 using System.Data.Common;
 using Compze.DependencyInjection;
-using Compze.Hosting.Testing;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tests.Infrastructure.XUnit;

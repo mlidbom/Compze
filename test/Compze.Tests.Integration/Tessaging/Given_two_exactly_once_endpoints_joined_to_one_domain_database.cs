@@ -1,14 +1,12 @@
 using Compze.Tessaging.Endpoints;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
-using Compze.Tessaging.Hosting.Testing.Wiring;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
@@ -43,7 +41,7 @@ public class Given_two_exactly_once_endpoints_joined_to_one_domain_database : Un
       _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
                               ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer())
                               .Build();
-      _host = TestingEndpointHost.Create(_rootContainer);
+      _host = CurrentTestsEndpointHost.Create(_rootContainer);
 
       _firstNeighbor = _host.RegisterEndpoint(new FirstNeighborEndpointDeclaration(_firstNeighborReplyHandlerGate), new EnvironmentJoiningTheNeighborsDomainDatabase(_host.Environment));
       _secondNeighbor = _host.RegisterEndpoint(new SecondNeighborEndpointDeclaration(_secondNeighborHandlerGate), new EnvironmentJoiningTheNeighborsDomainDatabase(_host.Environment));
@@ -128,7 +126,7 @@ public class Given_two_exactly_once_endpoints_joined_to_one_domain_database : Un
 
    [PCT] public async Task a_third_endpoint_claiming_an_occupied_name_with_a_different_id_fails_loud_naming_the_collision()
    {
-      var otherHost = TestingEndpointHost.Create(_rootContainer);
+      var otherHost = CurrentTestsEndpointHost.Create(_rootContainer);
       otherHost.RegisterEndpoint(new EndpointDeclarationClaimingTheFirstNeighborsName(), new EnvironmentJoiningTheNeighborsDomainDatabase(otherHost.Environment));
 
       var startFailure = (await InvokingAsync(async () => await otherHost.StartAsync()).Must().ThrowAsync<AggregateException>()).Which;
@@ -141,7 +139,7 @@ public class Given_two_exactly_once_endpoints_joined_to_one_domain_database : Un
 
    [PCT] public async Task an_endpoint_reclaiming_its_id_under_a_new_name_fails_loud_naming_the_remembered_name()
    {
-      var otherHost = TestingEndpointHost.Create(_rootContainer);
+      var otherHost = CurrentTestsEndpointHost.Create(_rootContainer);
       otherHost.RegisterEndpoint(new EndpointDeclarationReclaimingTheFirstNeighborsIdUnderANewName(), new EnvironmentJoiningTheNeighborsDomainDatabase(otherHost.Environment));
 
       var startFailure = (await InvokingAsync(async () => await otherHost.StartAsync()).Must().ThrowAsync<AggregateException>()).Which;

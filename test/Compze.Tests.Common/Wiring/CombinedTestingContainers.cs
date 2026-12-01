@@ -1,8 +1,7 @@
 using Compze.DocumentDb.Wiring;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
+using static Compze.Hosting.Testing.Wiring.DummyConfigurationParameterProviderRegistrar;
 using Compze.Tessaging.Engine;
-using Compze.Tessaging.Hosting.Testing.Wiring;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Underscore;
 using Compze.Tessaging.Engine.Wiring;

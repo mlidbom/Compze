@@ -131,6 +131,8 @@ Move the four enums, `PluggableComponents`, the dimension-specific `ValueFor` ex
 
 Keep combined-feature composition in `Compze.Tests.Common` where it is already used. Put the matrix methods needed by lower-level tests and the AccountManagement sample tests in `Compze.Tests.Infrastructure` so referencing them introduces no cycle. Provider references point **from** these test sprojs to the leaves. Keep the same-machine child executable's explicit serializer argument across the process boundary. Preserve the example's two SQLite-memory/Microsoft/System.Text.Json rows and the three rows in `.github-ci`. Actual Linux CI generates every SQL × DI × transport combination with System.Text.Json and the SQLite-memory subset with Newtonsoft. Windows repeats the SQLite modes with System.Text.Json. [CI matrix](../../../../.github/workflows/ci.yml) · [CI configuration file](../../../TestUsingPluggableComponentCombinations.github-ci)
 
+The matrix adapters now live in `test/Compze.Tests.Infrastructure/Matrix`, referenced by the lower specifications as well as the combined suites. The combined fixture in `Compze.Tests.Common` still decides which features it needs. Matrix host and pure-client factories capture the row at construction. The suite returns a real `TypermediaClient`.
+
 ## Upgrade at the three consumers
 
 | Checkout inspected | What changes for the consumer |

@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Endpoints;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
@@ -28,7 +29,7 @@ public class Given_an_endpoint_navigating_a_typermedia_type_with_no_live_route :
 
    public Given_an_endpoint_navigating_a_typermedia_type_with_no_live_route()
    {
-      _host = TestingEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create();
       _navigatorEndpoint = _host.RegisterEndpoint(new NavigatorEndpointDeclaration());
    }
 

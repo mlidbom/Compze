@@ -1,7 +1,6 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Sql.MicrosoftSql._internal;
 using Compze.Sql.MicrosoftSql.Wiring;
@@ -25,6 +24,7 @@ sealed class DomainDatabaseOnTheCurrentSqlLayer : IAsyncDisposable
    internal static DomainDatabaseOnTheCurrentSqlLayer Named(string databaseName)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
+      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
       _ = TestEnv.SqlLayer switch
       {
          SqlLayer.MsSql                           => builder.Registrar.MsSqlDomainDatabase(databaseName),

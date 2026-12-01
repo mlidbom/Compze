@@ -1,5 +1,5 @@
 using Compze.Abstractions.Serialization;
-using Compze.Hosting.Testing;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using JetBrains.Annotations;
 using static Compze.Must.MustActions;

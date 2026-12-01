@@ -1,5 +1,5 @@
 using Compze.DependencyInjection;
-using Compze.Hosting.Testing;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Must;
 using Compze.Sql.Sqlite._internal;
 using Compze.Tests.Infrastructure;

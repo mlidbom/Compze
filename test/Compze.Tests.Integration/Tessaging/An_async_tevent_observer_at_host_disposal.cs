@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Endpoints;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -31,7 +32,7 @@ public class An_async_tevent_observer_at_host_disposal : UniversalTestBase
 
    private protected async Task StartAHostWithAnEndpointObservingAsync(Func<IMyGreetingRequestedTevent, Task> observer)
    {
-      Host = TestingEndpointHost.Create();
+      Host = CurrentTestsEndpointHost.Create();
       _endpoint = Host.RegisterEndpoint(new AsyncObservingEndpointDeclaration(observer));
       await Host.StartAsync();
    }

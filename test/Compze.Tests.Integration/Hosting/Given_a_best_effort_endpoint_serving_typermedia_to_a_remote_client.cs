@@ -1,8 +1,8 @@
+using Compze.Tessaging.Typermedia.Client;
 using Compze.Tessaging.Endpoints;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Internals.Testing;
 using Compze.Must;
@@ -12,7 +12,6 @@ using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tessaging.Typermedia;
-using Compze.Tessaging.Hosting.Testing.Typermedia;
 using Compze.Tessaging.TessageTypes;
 using static Compze.Must.MustActions;
 
@@ -32,7 +31,7 @@ public class Given_a_best_effort_endpoint_serving_typermedia_to_a_remote_client 
 {
    readonly IEndpointHost _host;
    readonly BestEffortEndpoint _endpoint;
-   TypermediaTestClient _client = null!;
+   TypermediaClient _client = null!;
 
    public Given_a_best_effort_endpoint_serving_typermedia_to_a_remote_client()
    {
@@ -64,7 +63,7 @@ public class Given_a_best_effort_endpoint_serving_typermedia_to_a_remote_client 
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync().caf();
-      _client = await TypermediaTestClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireIntegrationTestTypeMappings()).caf();
+      _client = await CurrentTestsTypermediaClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireIntegrationTestTypeMappings()).caf();
    }
 
    protected override async Task DisposeAsyncInternal()

@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Endpoints;
 using Compze.Abstractions.Time;
 using Compze.DependencyInjection;
@@ -25,7 +26,7 @@ public class Given_a_domain_database_remembering_a_crashed_processes_catalog_ent
 
    public Given_a_domain_database_remembering_a_crashed_processes_catalog_entry()
    {
-      _host = TestingEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create();
       _rebornEndpoint = _host.RegisterEndpoint(new RebornEndpointDeclaration());
    }
 

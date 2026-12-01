@@ -1,6 +1,6 @@
 using Compze.Abstractions.Time;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
+using static Compze.Hosting.Testing.Wiring.ContainerCloner;
 using Compze.Internals.Testing;
 using Compze.Tests.Common;
 using Compze.Tests.Common.Wiring;

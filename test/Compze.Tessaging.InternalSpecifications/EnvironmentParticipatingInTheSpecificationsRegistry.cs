@@ -1,8 +1,7 @@
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Hosting.SameMachine;
-using Compze.Hosting.Testing.Wiring;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
-using Compze.Tessaging.Hosting.Testing.Wiring;
 
 namespace Compze.Tessaging.InternalSpecifications;
 

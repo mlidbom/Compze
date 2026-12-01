@@ -1,6 +1,7 @@
+using Compze.Tests.Infrastructure.Matrix;
+using Compze.Tessaging.Typermedia.Client;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Hosting.Testing;
-using Compze.Tessaging.Hosting.Testing.Typermedia;
 using Compze.Tests.Common;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
@@ -33,12 +34,12 @@ public class Experiment_with_unifying_tevents_and_tommands_test : UniversalTestB
    readonly TestingEndpointHost _host;
 
    IScopeFactory _userDomainScopeFactory = null!;
-   TypermediaTestClient _client = null!;
+   TypermediaClient _client = null!;
    readonly ExactlyOnceEndpoint _userManagementDomainEndpoint;
 
    public Experiment_with_unifying_tevents_and_tommands_test()
    {
-      _host = TestingEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create();
       _userManagementDomainEndpoint = _host.RegisterEndpoint(new UserManagementDomainEndpointDeclaration());
    }
 
@@ -76,7 +77,7 @@ public class Experiment_with_unifying_tevents_and_tommands_test : UniversalTestB
    {
       await _host.StartAsync();
 
-      _client = await TypermediaTestClient.ConnectToAsync(_userManagementDomainEndpoint.Address!,
+      _client = await CurrentTestsTypermediaClient.ConnectToAsync(_userManagementDomainEndpoint.Address!,
                                                      registrar => registrar.RequireIntegrationTestTypeMappings());
 
       _userDomainScopeFactory = _userManagementDomainEndpoint.ServiceLocator.Resolve<IScopeFactory>();

@@ -1,8 +1,8 @@
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Endpoints;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Must;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
-using Compze.Tessaging.Hosting.Testing;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
@@ -18,7 +18,7 @@ public class Given_an_exactly_once_endpoint_declaration : UniversalTestBase
 {
    [PCT] public async Task whose_name_contains_a_dot_building_fails_loud_naming_the_name_and_the_identifier_material_rule()
    {
-      await using var host = TestingEndpointHost.Create();
+      await using var host = CurrentTestsEndpointHost.Create();
       Invoking(() => host.RegisterEndpoint(new EndpointDeclarationWhoseNameContainsADot()))
          .Must().Throw<Exception>()
          .Which.Message.Must().Contain(EndpointDeclarationWhoseNameContainsADot.Name)
@@ -27,7 +27,7 @@ public class Given_an_exactly_once_endpoint_declaration : UniversalTestBase
 
    [PCT] public async Task whose_name_starts_with_a_digit_building_fails_loud_naming_the_identifier_material_rule()
    {
-      await using var host = TestingEndpointHost.Create();
+      await using var host = CurrentTestsEndpointHost.Create();
       Invoking(() => host.RegisterEndpoint(new EndpointDeclarationWhoseNameStartsWithADigit()))
          .Must().Throw<Exception>()
          .Which.Message.Must().Contain("identifier material");
@@ -35,7 +35,7 @@ public class Given_an_exactly_once_endpoint_declaration : UniversalTestBase
 
    [PCT] public async Task whose_name_exceeds_the_28_character_cap_building_fails_loud_naming_the_cap()
    {
-      await using var host = TestingEndpointHost.Create();
+      await using var host = CurrentTestsEndpointHost.Create();
       Invoking(() => host.RegisterEndpoint(new EndpointDeclarationWhoseNameExceedsTheCap()))
          .Must().Throw<Exception>()
          .Which.Message.Must().Contain("28");
@@ -43,7 +43,7 @@ public class Given_an_exactly_once_endpoint_declaration : UniversalTestBase
 
    [PCT] public async Task whose_name_is_exactly_at_the_28_character_cap_builds()
    {
-      await using var host = TestingEndpointHost.Create();
+      await using var host = CurrentTestsEndpointHost.Create();
       host.RegisterEndpoint(new EndpointDeclarationWhoseNameIsExactlyAtTheCap()).Must().NotBeNull();
    }
 
