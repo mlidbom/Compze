@@ -22,7 +22,7 @@ class TypermediaRequests
    internal TransportRequest RequestFor(TransportRequestKind kind, ITypermediaTessage tessage) =>
       new(kind,
           (tessage as IAtMostOnceTessage)?.Id ?? TessageId.New(),
-          _typeMap.GetId(tessage.GetType()).CanonicalString,
+          _typeMap.GetId(tessage.GetType()),
           _serializer.SerializeTessage(tessage));
 
    internal TResult ResultFrom<TResult>(string response) => _serializer.DeserializeResult<TResult>(response);

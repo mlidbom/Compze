@@ -36,7 +36,7 @@ class TransportMessagePoster : ITransportMessagePoster
    }
 
    public async Task PostAsync(TransportTessage.OutGoing tessage, EndpointAddress endPointAddress, long? deliveryStreamPredecessorSequenceNumber = null, CancellationToken cancellationToken = default) =>
-      await _transportClient.SendAsync(new TransportRequest(RequestKindFor(tessage), tessage.TessageId, tessage.Type.CanonicalString, tessage.Body, DeliveryStreamPositionFor(tessage, deliveryStreamPredecessorSequenceNumber)),
+      await _transportClient.SendAsync(new TransportRequest(RequestKindFor(tessage), tessage.TessageId, tessage.Type, tessage.Body, DeliveryStreamPositionFor(tessage, deliveryStreamPredecessorSequenceNumber)),
                                        endPointAddress, cancellationToken).caf();
 
    ///<summary>The exactly-once kinds carry the tessage's <see cref="DeliveryStreamPosition"/> on the wire — this endpoint is<br/>

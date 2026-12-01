@@ -72,11 +72,12 @@ class TransportRequestController : Controller
    {
       var tessageId = new TessageId(Guid.Parse(Request.Headers[HttpConstants.Headers.TessageId][0]._assert().NotNull()));
       var payloadTypeIdString = Request.Headers[HttpConstants.Headers.PayLoadTypeId][0]._assert().NotNull();
+      var payloadTypeName = Uri.UnescapeDataString(Request.Headers[HttpConstants.Headers.PayloadTypeName][0]._assert().NotNull());
 
       using var reader = new StreamReader(HttpContext.Request.Body);
       var body = await reader.ReadToEndAsync().caf();
 
-      return new TransportRequest(kind, tessageId, payloadTypeIdString, body, ReadDeliveryStreamPosition(kind));
+      return new TransportRequest(kind, tessageId, payloadTypeIdString, payloadTypeName, body, ReadDeliveryStreamPosition(kind));
    }
 
    ///<summary>The exactly-once kinds always carry the tessage's <see cref="DeliveryStreamPosition"/> in the<br/>
