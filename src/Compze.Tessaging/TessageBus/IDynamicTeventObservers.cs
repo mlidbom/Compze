@@ -27,7 +27,8 @@ public interface IDynamicTeventObservers
    /// the endpoint didn't subscribe to with <see cref="Endpoints.EndpointBuilder.SubscribeForDynamicObservers{TTevent}"/>.</summary>
    ///<returns>What ends the observers when disposed: nothing more is queued for them, and what is queued and not yet started is<br/>
    /// dropped. Disposing doesn't wait for a call already running, so a view disposed on its UI thread can't deadlock with an<br/>
-   /// observer waiting for that thread; such a call may still finish after disposing returns. Disposing is safe from inside the<br/>
+   /// observer waiting for that thread; such a call may still finish after disposing returns. <see cref="ILocalTessagingEngine.AwaitNoTessagesInFlightAsync"/>,<br/>
+   /// <see cref="ILocalTessagingEngine.StopAsync"/> and an endpoint's stop still wait for it. Disposing is safe from inside the<br/>
    /// observer's own call, and disposing twice does nothing more.</returns>
    IDisposable ObserveTevents(Action<TeventObservationRegistrar> observe);
 }
