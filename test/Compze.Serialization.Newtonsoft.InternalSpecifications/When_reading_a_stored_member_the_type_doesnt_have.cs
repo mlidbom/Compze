@@ -10,8 +10,14 @@ public class When_reading_a_stored_member_the_type_doesnt_have : SerializerTest
 {
    const string StoredWithADiscount = """{ "Total": 100, "Discount": 30 }""";
 
-   [PCTSerializer] public void the_read_fails_naming_the_member() =>
-      Invoking(() => DocumentSerializer.Deserialize<Order>(StoredWithADiscount)).Must().Throw<Exception>().Which.Message.Must().Contain("Discount");
+   [PCTSerializer] public void the_read_fails_naming_the_attribute_that_would_have_the_member_skipped() =>
+      Invoking(() => DocumentSerializer.Deserialize<Order>(StoredWithADiscount)).Must().Throw<Exception>().Which.Message.Must().Contain("""[RemovedMembers("Discount")]""");
+
+   [PCTSerializer] public void in_a_member_the_read_fails_naming_the_attribute_that_would_have_the_member_skipped() =>
+      Invoking(() => DocumentSerializer.Deserialize<OrderHolder>("""{ "Order": { "Total": 100, "Discount": 30 } }""")).Must().Throw<Exception>().Which.Message.Must().Contain("""[RemovedMembers("Discount")]""");
+
+   [PCTSerializer] public void read_through_its_constructor_the_read_fails_naming_the_attribute_that_would_have_the_member_skipped() =>
+      Invoking(() => DocumentSerializer.Deserialize<OrderOfAConstructor>(StoredWithADiscount)).Must().Throw<Exception>().Which.Message.Must().Contain("""[RemovedMembers("Discount")]""");
 
    [PCTSerializer] public void stored_in_another_letter_case_it_is_never_lost_Newtonsoft_reads_it_and_System_Text_Json_refuses_it()
    {
@@ -40,6 +46,17 @@ public class When_reading_a_stored_member_the_type_doesnt_have : SerializerTest
    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)] public class Order
    {
       public int Total { get; set; }
+   }
+
+   [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)] public class OrderHolder
+   {
+      public Order Order { get; set; } = new();
+   }
+
+   [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)] public class OrderOfAConstructor
+   {
+      public OrderOfAConstructor(int total) => Total = total;
+      public int Total { get; }
    }
 
    [RemovedMembers("Discount"), UsedImplicitly(ImplicitUseTargetFlags.WithMembers)] public class OrderThatDroppedItsDiscount

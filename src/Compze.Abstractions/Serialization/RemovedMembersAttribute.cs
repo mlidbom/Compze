@@ -13,8 +13,6 @@ namespace Compze.Abstractions.Serialization;
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct, AllowMultiple = true)]
 public sealed class RemovedMembersAttribute : Attribute
 {
-   //review-naming: RemovedMembers, the working name Magnus agreed to on topic 7 (2026-12-01), for a public type of an alpha package.
-
    ///<summary>Names the members the type no longer has, by the names they were stored under.</summary>
    public RemovedMembersAttribute(params string[] names) => Names = names;
 
@@ -24,4 +22,10 @@ public sealed class RemovedMembersAttribute : Attribute
    ///<summary>The names of the members that <paramref name="type"/> and its base types name as removed.</summary>
    internal static IReadOnlySet<string> NamesRemovedFrom(Type type) =>
       type.GetCustomAttributes<RemovedMembersAttribute>(inherit: true).SelectMany(it => it.Names).ToHashSet();
+
+   ///<summary>Why Compze's serializers refuse to read the stored <paramref name="member"/> into a <paramref name="type"/>, which has no member of<br/>
+   /// that name, and how to have it skipped instead.</summary>
+   internal static string WhyAStoredMemberCantBeRead(Type type, string member) =>
+      $"A {type.FullName} has no member {member}, so the stored value of {member} would be lost. If {type.Name} no longer has {member} on "
+    + $"purpose, name it on the type to have it skipped: [RemovedMembers(\"{member}\")]";
 }

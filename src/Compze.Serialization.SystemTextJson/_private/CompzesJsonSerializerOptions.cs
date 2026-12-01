@@ -26,6 +26,7 @@ static class CompzesJsonSerializerOptions
       foreach(var rule in rulesOfTheSerializer) resolver.Modifiers.Add(rule);
       resolver.Modifiers.Add(DefaultsForConstructorParametersNoPropertyHolds.Modify);
       resolver.Modifiers.Add(HonourRemovedMembers.Modify);
+      resolver.Modifiers.Add(RefuseMembersTheTypeDoesntHave.Modify);
       var types = new TypesTheTypeMapLists(typeMap);
       var polymorphismOfInterfacesAndAbstractClasses = new PolymorphismOfInterfacesAndAbstractClasses(typeMap, types);
       resolver.Modifiers.Add(new PolymorphismThroughTheTypeMap(types).Modify);
@@ -36,7 +37,6 @@ static class CompzesJsonSerializerOptions
                        WriteIndented = true,
                        IncludeFields = true,
                        NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
-                       UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
                        Encoder = EscapingOnlyWhatNewtonsoftEscapes.Instance,
                        TypeInfoResolver = resolver,
                        Converters = { polymorphismOfInterfacesAndAbstractClasses }

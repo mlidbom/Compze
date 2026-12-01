@@ -16,6 +16,7 @@ static class RenamingAndNonPublicMembersSupportingJsonSettings
       new LeaveComputedPropertiesUnread(),
       new HonourSystemTextJsonIgnore(),
       new HonourRemovedMembers(),
+      new RefuseMembersTheTypeDoesntHave(),
       new WriteCollectionsBehindTheirInterfacesWithoutTypeNames(),
       new WriteIdsAsTheirGuids(),
       new ReadDictionariesKeyedByIdsBack()
@@ -26,7 +27,6 @@ static class RenamingAndNonPublicMembersSupportingJsonSettings
       {
          TypeNameHandling = TypeNameHandling.Auto,
          ConstructorHandling = ConstructorHandling.AllowNonPublicDefaultConstructor,
-         MissingMemberHandling = MissingMemberHandling.Error,
          ContractResolver = new CompositeContractResolver(ForEveryConsumersType)
       };
 

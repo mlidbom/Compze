@@ -1,5 +1,6 @@
 using Compze.TypeIdentifiers;
 using Compze.Abstractions.Serialization._internal;
+using System.Runtime.ExceptionServices;
 using Newtonsoft.Json;
 
 namespace Compze.Serialization.Newtonsoft._private;
@@ -18,5 +19,18 @@ class RenamingSupportingJsonSerializer : IJsonSerializer
    ///<summary>Writes <paramref name="instance"/> as a <paramref name="declaredType"/>: with a <c>$type</c> when it is of a type derived from it.</summary>
    public string Serialize(object instance, Type declaredType) => JsonConvert.SerializeObject(instance, declaredType, Formatting.Indented, _jsonSettings);
 
-   public object Deserialize(Type type, string json) => JsonConvert.DeserializeObject(json, type, _jsonSettings)!;
+   ///<remarks>Newtonsoft wraps what its contracts throw in an exception of its own, about the extension data it set. A stored member<br/>
+   /// <see cref="RefuseMembersTheTypeDoesntHave"/> refuses is thrown as itself instead, saying what to do about it.</remarks>
+   public object Deserialize(Type type, string json)
+   {
+      try
+      {
+         return JsonConvert.DeserializeObject(json, type, _jsonSettings)!;
+      }
+      catch(JsonSerializationException wrapper) when(wrapper.InnerException is RefuseMembersTheTypeDoesntHave.StoredMemberRefused refused)
+      {
+         ExceptionDispatchInfo.Throw(refused);
+         throw;
+      }
+   }
 }
