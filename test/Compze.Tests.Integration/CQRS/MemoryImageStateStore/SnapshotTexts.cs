@@ -50,7 +50,7 @@ static class SnapshotTexts
    }
 
    ///<summary>The text the current test's serializer writes of <paramref name="id"/>, as the value of a member.</summary>
-   static string TheIdAsWritten(TaggregateId id) => TestEnv.Serializer switch
+   static string TheIdAsWritten(EntityId id) => TestEnv.Serializer switch
    {
       Serializer.Newtonsoft => $$"""
                                  {
@@ -61,5 +61,5 @@ static class SnapshotTexts
       _ => throw new ArgumentOutOfRangeException(nameof(id), TestEnv.Serializer, "No snapshot text for this serializer.")
    };
 
-   static TaggregateId TheIdIn(JsonNode snapshot) => new(Guid.Parse((string)(snapshot["Id"] is JsonObject idObject ? idObject["Value"] : snapshot["Id"])!));
+   static EntityId TheIdIn(JsonNode snapshot) => new(Guid.Parse((string)(snapshot["Id"] is JsonObject idObject ? idObject["Value"] : snapshot["Id"])!));
 }

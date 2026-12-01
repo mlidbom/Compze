@@ -1,3 +1,4 @@
+using Compze.Abstractions;
 using Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.GuidId.Domain;
 using Compze.Must;
 
@@ -13,13 +14,13 @@ public static partial class Composite_taggregate_specification
       {
          public partial class After_calling_AddNonRemovableEntity_with_name_entity1_and_a_newGuid : The_component
          {
-            readonly Guid _nonRemovableEntity1Id;
+            readonly EntityId _nonRemovableEntity1Id;
             readonly Component.NonRemovableEntity _nonRemovableEntity1;
             readonly QueryModels.Component.NonRemovableEntity _qmNonRemovableEntity1;
 
             public After_calling_AddNonRemovableEntity_with_name_entity1_and_a_newGuid()
             {
-               _nonRemovableEntity1Id = Guid.NewGuid();
+               _nonRemovableEntity1Id = EntityId.New();
                _nonRemovableEntity1 = _component.AddNonRemovableEntity("entity1", _nonRemovableEntity1Id);
                _qmNonRemovableEntity1 = _qmComponent.NonRemovableEntities.InCreationOrder[0];
             }

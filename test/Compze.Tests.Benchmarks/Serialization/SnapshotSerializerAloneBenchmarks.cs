@@ -46,7 +46,7 @@ public class SnapshotSerializerAloneBenchmarks
       _container = AContainerWithTheSerializer();
       (_serialize, _deserialize) = TheSnapshotSerializerOf(_container);
 
-      var snapshots = Enumerable.Range(0, Notes).Select(index => new NoteSnapshot(TaggregateId.New(), NoteContents.ShapedLikeJAStudios(index, ConditionsPerNote)));
+      var snapshots = Enumerable.Range(0, Notes).Select(index => new NoteSnapshot(EntityId.New(), NoteContents.ShapedLikeJAStudios(index, ConditionsPerNote)));
       (_snapshotType, _snapshots) = InTheShapeBenchmarked(snapshots);
       _texts = [.._snapshots.Select(snapshot => _serialize(snapshot, _snapshotType))];
       foreach(var text in _texts)

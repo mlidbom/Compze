@@ -29,13 +29,13 @@ static class KeptInPrivateMembers
    {
       NoteSnapshot() {}
 
-      public NoteSnapshot(TaggregateId id, NoteContent content)
+      public NoteSnapshot(EntityId id, NoteContent content)
       {
          Id = id;
          Content = content;
       }
 
-      public TaggregateId Id { get; private set; } = null!;
+      public EntityId Id { get; private set; } = null!;
       public NoteContent Content { get; } = null!;
    }
 

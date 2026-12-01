@@ -21,7 +21,7 @@ class Note : Taggregate<Note, INoteTevent, NoteTevent, INoteTevent<INoteTevent>,
    public static Note Create(NoteContent content)
    {
       var note = new Note();
-      note.Publish(new NoteTevent.Created(TaggregateId.New(), content));
+      note.Publish(new NoteTevent.Created(EntityId.New(), content));
       return note;
    }
 

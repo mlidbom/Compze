@@ -45,7 +45,7 @@ sealed class SnapshotableTaggregateClass
    internal object TakeSnapshot(ITaggregate taggregate) => _takeSnapshot(taggregate);
 
    ///<summary>A new instance, holding the state <paramref name="snapshot"/> holds of the taggregate <paramref name="id"/>.</summary>
-   internal ITaggregate Restore(TaggregateId id, object snapshot)
+   internal ITaggregate Restore(EntityId id, object snapshot)
    {
       var restored = Restore(snapshot);
       State.Assert(restored.Id == id, () => $"{Class.FullName}.{nameof(ISnapshotable<,>.RestoreFrom)} restored taggregate {restored.Id} from a snapshot of taggregate {id}.");

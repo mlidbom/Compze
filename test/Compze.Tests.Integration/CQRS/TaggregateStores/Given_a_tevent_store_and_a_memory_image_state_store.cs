@@ -26,8 +26,8 @@ namespace Compze.Tests.Integration.CQRS.TaggregateStores;
 public partial class Given_a_tevent_store_and_a_memory_image_state_store : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _container;
-   readonly TaggregateId _userId = TaggregateId.New();
-   readonly TaggregateId _vocabId = new(Guid.NewGuid());
+   readonly EntityId _userId = EntityId.New();
+   readonly EntityId _vocabId = new(Guid.NewGuid());
 
    protected Given_a_tevent_store_and_a_memory_image_state_store() =>
       _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings(),
@@ -54,7 +54,7 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store : Unive
 
    ///<summary>Whether <paramref name="message"/> names the taggregate <paramref name="id"/>, the <paramref name="heldClass"/> its store holds<br/>
    /// it as, and the <paramref name="requestedClass"/> it was asked for as.</summary>
-   static bool NamesTheTaggregateAndBothClasses(string message, TaggregateId id, Type heldClass, Type requestedClass) =>
+   static bool NamesTheTaggregateAndBothClasses(string message, EntityId id, Type heldClass, Type requestedClass) =>
       message.Contains(id.ToString(), StringComparison.Ordinal)
    && message.Contains(heldClass.FullName!, StringComparison.Ordinal)
    && message.Contains(requestedClass.FullName!, StringComparison.Ordinal);
@@ -104,8 +104,8 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store : Unive
 
       public class and_a_second_unit_of_work_registers_another_user_deletes_the_first_and_asks_for_every_user : after_one_unit_of_work_adds_a_user_and_a_vocab
       {
-         readonly TaggregateId _otherUserId = TaggregateId.New();
-         IReadOnlyList<TaggregateId> _everyUserInsideTheUnitOfWork = [];
+         readonly EntityId _otherUserId = EntityId.New();
+         IReadOnlyList<EntityId> _everyUserInsideTheUnitOfWork = [];
 
          public and_a_second_unit_of_work_registers_another_user_deletes_the_first_and_asks_for_every_user() =>
             InUnitOfWork(taggregates =>
@@ -123,7 +123,7 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store : Unive
       {
          bool _insideTheReaderFoundTheUser = true, _insideTheReaderFoundTheVocab = true;
          bool _insideGettingTheUserForUpdateFoundIt = true, _insideGettingTheVocabForUpdateFoundIt = true;
-         IReadOnlyList<TaggregateId> _insideEveryUser = [], _insideEveryVocab = [];
+         IReadOnlyList<EntityId> _insideEveryUser = [], _insideEveryVocab = [];
 
          public and_a_second_unit_of_work_deletes_both() =>
             InUnitOfWork(taggregates =>
@@ -261,7 +261,7 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store : Unive
 
    public class after_three_units_of_work_each_register_a_user : Given_a_tevent_store_and_a_memory_image_state_store
    {
-      readonly TaggregateId[] _userIds = [TaggregateId.New(), TaggregateId.New(), TaggregateId.New()];
+      readonly EntityId[] _userIds = [EntityId.New(), EntityId.New(), EntityId.New()];
 
       public after_three_units_of_work_each_register_a_user()
       {

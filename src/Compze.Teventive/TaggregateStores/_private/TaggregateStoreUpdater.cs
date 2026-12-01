@@ -20,23 +20,23 @@ sealed class TaggregateStoreUpdater : ITaggregateStoreUpdater
       _reader = reader;
    }
 
-   public TTaggregate Get<TTaggregate>(TaggregateId id) where TTaggregate : class, ITaggregate => _reader.Get<TTaggregate>(id);
+   public TTaggregate Get<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate => _reader.Get<TTaggregate>(id);
 
-   public bool TryGet<TTaggregate>(TaggregateId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate =>
+   public bool TryGet<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate =>
       _reader.TryGet(id, out taggregate);
 
-   public ITaggregateReference<TTaggregate> Reference<TTaggregate>(TaggregateId id) where TTaggregate : class, ITaggregate => _reader.Reference<TTaggregate>(id);
+   public ITaggregateReference<TTaggregate> Reference<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate => _reader.Reference<TTaggregate>(id);
 
-   public TTaggregate GetForUpdate<TTaggregate>(TaggregateId id) where TTaggregate : class, ITaggregate =>
+   public TTaggregate GetForUpdate<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate =>
       TryGetForUpdate(id, out TTaggregate? taggregate) ? taggregate : throw new TaggregateNotFoundException(id);
 
-   public bool TryGetForUpdate<TTaggregate>(TaggregateId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate =>
+   public bool TryGetForUpdate<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate =>
       SessionKeeping(typeof(TTaggregate)).TryGetForUpdate(id, out taggregate);
 
-   public async Task<TTaggregate> GetForUpdateAsync<TTaggregate>(TaggregateId id) where TTaggregate : class, ITaggregate =>
+   public async Task<TTaggregate> GetForUpdateAsync<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate =>
       await TryGetForUpdateAsync<TTaggregate>(id).caf() ?? throw new TaggregateNotFoundException(id);
 
-   public Task<TTaggregate?> TryGetForUpdateAsync<TTaggregate>(TaggregateId id) where TTaggregate : class, ITaggregate =>
+   public Task<TTaggregate?> TryGetForUpdateAsync<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate =>
       SessionKeeping(typeof(TTaggregate)).TryGetForUpdateAsync<TTaggregate>(id);
 
    public void Add(ITaggregate taggregate) => SessionKeeping(taggregate.GetType()).Add(taggregate);

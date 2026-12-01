@@ -24,7 +24,7 @@ sealed class TypesTheTypeMapLists
       _typeMap = typeMap;
       var listing = typeMap as ITypeMapListingItsMappedTypes;
       State.Assert(listing != null, () => $"The type map, a {typeMap.GetType().FullName}, can't list the types it maps, which System.Text.Json's polymorphism needs.");
-      _listing = listing!;
+      _listing = listing;
       _typesThatCanBeWrittenWithTheirTypeId = [.._listing.TypesMappedToAGuidOfTheirOwn.Concat(_listing.TypesOfTheAssembliesDeclaredStableNamed).Where(CanBeWrittenWithItsTypeId)];
    }
 
@@ -58,10 +58,7 @@ sealed class TypesTheTypeMapLists
    static bool CanBeWrittenWithItsTypeId(Type type) =>
       type is { IsAbstract: false, IsInterface: false, ContainsGenericParameters: false }
    && !type.IsDefined(typeof(JsonConverterAttribute), inherit: false)
-   && !EntityIds.CanConvert(type)
    && !IsACollection(type);
-
-   static readonly EntityIdJsonConverter EntityIds = new();
 
    static bool IsACollection(Type type) => type != typeof(string) && typeof(IEnumerable).IsAssignableFrom(type);
 }

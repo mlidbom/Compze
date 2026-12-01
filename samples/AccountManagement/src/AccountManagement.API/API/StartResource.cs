@@ -1,4 +1,4 @@
-using AccountManagement.Domain;
+using Compze.Abstractions;
 using Compze.Tessaging.TessageTypes;
 using JetBrains.Annotations;
 // ReSharper disable MemberCanBeMadeStatic.Global
@@ -15,7 +15,7 @@ namespace AccountManagement.API;
    internal class TueriesResource
 #pragma warning restore CA1724 // Type names should not match namespaces
    {
-      internal Remotable.NonTransactional.Tueries.TaggregateLink<AccountResource> AccountById(AccountId accountId) => new(accountId);
+      internal Remotable.NonTransactional.Tueries.TaggregateLink<AccountResource> AccountById(EntityId accountId) => new(accountId);
    }
 
    internal class TommandsResource

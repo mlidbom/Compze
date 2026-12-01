@@ -19,7 +19,7 @@ namespace Compze.Teventive.TeventStore.Refactoring.Migrations._private;
 //Each of the optimizations were done with the help of a profiler and running benchmarks on the tested performance improvements time and time again.
 class SingleTaggregateInstanceTeventStreamMutator : ISingleTaggregateInstanceTeventStreamMutator
 {
-   readonly TaggregateId _taggregateId;
+   readonly EntityId _taggregateId;
    readonly ISingleTaggregateInstanceHandlingTeventMigrator[] _teventMigrators;
    readonly TeventModifier _teventModifier;
 
@@ -131,5 +131,5 @@ class SingleTaggregateInstanceTeventStreamMutator : ISingleTaggregateInstanceTev
 }
 
 sealed class EndOfTaggregateHistoryTeventPlaceHolder : TaggregateTeventWithIdentity {
-    public EndOfTaggregateHistoryTeventPlaceHolder(TaggregateId taggregateId, int i):base(taggregateId) => ((IMutableTaggregateTevent)this).SetTaggregateVersionInternal(i);
+    public EndOfTaggregateHistoryTeventPlaceHolder(EntityId taggregateId, int i):base(taggregateId) => ((IMutableTaggregateTevent)this).SetTaggregateVersionInternal(i);
 }

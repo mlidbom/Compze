@@ -26,7 +26,7 @@ public class Given_a_memory_image_state_store_whose_deck_tommands_are_navigated_
    const string DomainDatabase = "memory-image-state-store-navigated-asynchronously";
 
    readonly IDependencyInjectionContainer _container;
-   protected TaggregateId DeckId { get; } = new(Guid.NewGuid());
+   protected EntityId DeckId { get; } = new(Guid.NewGuid());
 
    public Given_a_memory_image_state_store_whose_deck_tommands_are_navigated_asynchronously()
    {
@@ -69,13 +69,13 @@ public class Given_a_memory_image_state_store_whose_deck_tommands_are_navigated_
    ///<summary>Adds a card to the deck <see cref="DeckId"/>, after its handler has got the deck for update and awaited.</summary>
    protected class AddACardToTheDeckAfterAnAwait : StrictlyLocal.Tommands.StrictlyLocalTommand
    {
-      internal AddACardToTheDeckAfterAnAwait(TaggregateId deckId, string text)
+      internal AddACardToTheDeckAfterAnAwait(EntityId deckId, string text)
       {
          DeckId = deckId;
          Text = text;
       }
 
-      internal TaggregateId DeckId { get; }
+      internal EntityId DeckId { get; }
       internal string Text { get; }
    }
 }

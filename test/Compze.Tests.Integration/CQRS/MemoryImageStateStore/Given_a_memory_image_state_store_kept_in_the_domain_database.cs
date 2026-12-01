@@ -33,7 +33,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database : Univ
 
    IDependencyInjectionContainer? _theMemoryImage;
 
-   TaggregateId VocabId { get; } = new(Guid.NewGuid());
+   EntityId VocabId { get; } = new(Guid.NewGuid());
 
    ///<summary>The memory image started last, starting one if none is.</summary>
    IDependencyInjectionContainer TheMemoryImage => _theMemoryImage ??= _composition.CloneAndBuild();
@@ -68,10 +68,10 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database : Univ
 
    static IMemoryImageStateStore TheStoreOf(IDependencyInjectionContainer memoryImage) => memoryImage.RootResolver.Resolve<IMemoryImageStateStore>();
 
-   static IReadOnlySet<TaggregateId> IdsOfTheSentencesIn(IDependencyInjectionContainer memoryImage) =>
+   static IReadOnlySet<EntityId> IdsOfTheSentencesIn(IDependencyInjectionContainer memoryImage) =>
       memoryImage.RootResolver.Resolve<ITaggregateStoreBulkReader>().ReferencesToAll<StoredSentence>().Select(it => it.Id).ToHashSet();
 
-   static IReadOnlyCollection<TaggregateId> IdsOfTheVocabsWithTheQuestion(IDependencyInjectionContainer memoryImage, string question) =>
+   static IReadOnlyCollection<EntityId> IdsOfTheVocabsWithTheQuestion(IDependencyInjectionContainer memoryImage, string question) =>
       [..memoryImage.RootResolver.Resolve<ITaggregateIndex<StoredVocab, string>>().Lookup(question).Select(it => it.Id)];
 
    protected override async Task DisposeAsyncInternal()
@@ -162,7 +162,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database : Univ
    public class after_forty_units_of_work_add_cards_to_one_deck_from_many_threads_at_once : Given_a_memory_image_state_store_kept_in_the_domain_database
    {
       const int Cards = 40;
-      readonly TaggregateId _deckId = new(Guid.NewGuid());
+      readonly EntityId _deckId = new(Guid.NewGuid());
 
       protected override async Task InitializeAsyncInternal()
       {
@@ -186,7 +186,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database : Univ
    public class after_forty_units_of_work_each_add_a_sentence_from_many_threads_at_once : Given_a_memory_image_state_store_kept_in_the_domain_database
    {
       const int Sentences = 40;
-      readonly IReadOnlyList<TaggregateId> _sentenceIds = [..Enumerable.Range(0, Sentences).Select(_ => new TaggregateId(Guid.NewGuid()))];
+      readonly IReadOnlyList<EntityId> _sentenceIds = [..Enumerable.Range(0, Sentences).Select(_ => new EntityId(Guid.NewGuid()))];
 
       protected override async Task InitializeAsyncInternal()
       {

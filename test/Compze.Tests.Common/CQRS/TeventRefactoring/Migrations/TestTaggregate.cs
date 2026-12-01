@@ -20,7 +20,7 @@ namespace Compze.Tests.Common.CQRS.TeventRefactoring.Migrations
    public abstract class TestTaggregateTevent : TaggregateTeventWithIdentity, ITestTaggregateTevent
    {
       protected TestTaggregateTevent() {}
-      protected TestTaggregateTevent(TaggregateId taggregateId) : base(taggregateId) {}
+      protected TestTaggregateTevent(EntityId taggregateId) : base(taggregateId) {}
    }
 
    namespace Tevents
@@ -29,13 +29,13 @@ namespace Compze.Tests.Common.CQRS.TeventRefactoring.Migrations
       public abstract class EcAbstract : TestTaggregateTevent, ITaggregateCreatedTevent
       {
          protected EcAbstract() {}
-         protected EcAbstract(TaggregateId taggregateId) : base(taggregateId) {}
+         protected EcAbstract(EntityId taggregateId) : base(taggregateId) {}
       }
 
       public class Ec1 : EcAbstract
       {
          [UsedImplicitly] public Ec1() {}
-         [UsedImplicitly] public Ec1(TaggregateId taggregateId) : base(taggregateId) {}
+         [UsedImplicitly] public Ec1(EntityId taggregateId) : base(taggregateId) {}
       }
 
       // ReSharper disable ClassNeverInstantiated.Global
@@ -75,10 +75,10 @@ namespace Compze.Tests.Common.CQRS.TeventRefactoring.Migrations
 
       ///<summary>A new taggregate that has published a tevent of each of the <paramref name="tevents"/> types, in order. The first type is the<br/>
       /// <see cref="ITaggregateCreatedTevent"/> that creates it with the id <paramref name="id"/>, or a new id when that is null.</summary>
-      public static TestTaggregate FromTevents(TaggregateId? id, IEnumerable<Type> tevents)
+      public static TestTaggregate FromTevents(EntityId? id, IEnumerable<Type> tevents)
       {
          var types = tevents.ToList();
-         var created = (TestTaggregateTevent)Activator.CreateInstance(types.First(), id ?? TaggregateId.New())._assert().NotNull();
+         var created = (TestTaggregateTevent)Activator.CreateInstance(types.First(), id ?? EntityId.New())._assert().NotNull();
          return new TestTaggregate([created, ..types.Skip(1).ToTevents()]);
       }
 

@@ -1,5 +1,6 @@
 using Compze.Abstractions;
 using Compze.Tests.Infrastructure.XUnit;
+using JetBrains.Annotations;
 
 // ReSharper disable UnusedAutoPropertyAccessor.Global
 // ReSharper disable MemberCanBePrivate.Global
@@ -23,7 +24,7 @@ public class When_serializing_a_dictionary_keyed_by_ids : SerializerTest
                                          }
                                          """;
 
-   [PCTSerializer] public void each_key_is_written_as_the_value_it_wraps_and_each_value_keeps_its_type_name() =>
+   [PCTSerializer] public void each_key_is_written_as_the_Guid_of_its_id_and_each_value_keeps_its_type_name() =>
       Root.Create()
           ._(DocumentSerializer.Serialize)
           .Must()
@@ -34,24 +35,22 @@ public class When_serializing_a_dictionary_keyed_by_ids : SerializerTest
                         .Must()
                         .DeepEqual(Root.Create());
 
-   internal class NameId(Guid value) : TentityId(value);
-
-   class Root
+   [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)] class Root
    {
       internal static Root Create() => new()
                                        {
-                                          NamesById = new Dictionary<NameId, string>
+                                          NamesById = new Dictionary<EntityId, string>
                                                       {
-                                                         [new NameId(Guid.Parse("10000000-0000-0000-0000-000000000000"))] = "one",
-                                                         [new NameId(Guid.Parse("20000000-0000-0000-0000-000000000000"))] = "two"
+                                                         [new EntityId(Guid.Parse("10000000-0000-0000-0000-000000000000"))] = "one",
+                                                         [new EntityId(Guid.Parse("20000000-0000-0000-0000-000000000000"))] = "two"
                                                       },
-                                          AnimalsByName = new Dictionary<TaggregateId, When_serializing_collections_behind_their_interfaces.Animal>
+                                          AnimalsByName = new Dictionary<EntityId, When_serializing_collections_behind_their_interfaces.Animal>
                                                           {
-                                                             [new TaggregateId(Guid.Parse("30000000-0000-0000-0000-000000000000"))] = new When_serializing_collections_behind_their_interfaces.Dog { Name = "Rex" }
+                                                             [new EntityId(Guid.Parse("30000000-0000-0000-0000-000000000000"))] = new When_serializing_collections_behind_their_interfaces.Dog { Name = "Rex" }
                                                           }
                                        };
 
-      public Dictionary<NameId, string> NamesById { get; set; } = new();
-      public IReadOnlyDictionary<TaggregateId, When_serializing_collections_behind_their_interfaces.Animal> AnimalsByName { get; set; } = new Dictionary<TaggregateId, When_serializing_collections_behind_their_interfaces.Animal>();
+      public Dictionary<EntityId, string> NamesById { get; set; } = new();
+      public IReadOnlyDictionary<EntityId, When_serializing_collections_behind_their_interfaces.Animal> AnimalsByName { get; set; } = new Dictionary<EntityId, When_serializing_collections_behind_their_interfaces.Animal>();
    }
 }

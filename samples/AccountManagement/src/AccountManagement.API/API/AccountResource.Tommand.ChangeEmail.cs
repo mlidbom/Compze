@@ -1,5 +1,5 @@
 using AccountManagement.API.ValidationAttributes;
-using AccountManagement.Domain;
+using Compze.Abstractions;
 using Newtonsoft.Json;
 using System.ComponentModel.DataAnnotations;
 using Compze.Tessaging.TessageTypes;
@@ -14,15 +14,15 @@ public partial class AccountResource
    {
       public class ChangeEmail : Remotable.AtMostOnce.AtMostOnceTypermediaTommand
       {
-         [JsonConstructor, System.Text.Json.Serialization.JsonConstructor]public ChangeEmail(AccountId accountId, string email)
+         [JsonConstructor, System.Text.Json.Serialization.JsonConstructor]public ChangeEmail(EntityId accountId, string email)
          {
             AccountId = accountId;
             Email = email;
          }
 
-         internal ChangeEmail(AccountId accountId) => AccountId = accountId;
+         internal ChangeEmail(EntityId accountId) => AccountId = accountId;
 
-         [Required] [TaggregateId] public AccountId AccountId { get; private set; }
+         [Required] public EntityId AccountId { get; private set; }
          [Required] [Email] public string Email { get; private set; } = string.Empty;
 
          public ChangeEmail WithEmail(string email) => new(AccountId)

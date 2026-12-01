@@ -30,7 +30,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_files_holding_its_
    readonly DirectoryInfo _folder = new(Path.Combine(Path.GetTempPath(), "compze-state-store-held", Guid.NewGuid().ToString("N")));
    bool _theFirstIsDisposed;
 
-   protected TaggregateId VocabId { get; } = new(Guid.NewGuid());
+   protected EntityId VocabId { get; } = new(Guid.NewGuid());
 
    protected IDependencyInjectionContainer TheFirst { get; }
 

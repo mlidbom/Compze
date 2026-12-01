@@ -1,3 +1,4 @@
+using Compze.Abstractions;
 using Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.GuidId.Domain.Tevents;
 using Compze.Teventive;
 using Compze.Teventive.Taggregates.BaseClasses;
@@ -29,8 +30,8 @@ partial class Component : CompositeTaggregate.Component<Component, ICompositeTag
     public NestedComponent CComponent { get; private set; }
 
     public string Name { get; private set; } = string.Empty;
-    public IReadOnlyEntityCollection<Entity, Guid> Entities => _entities.Entities;
-    public IReadOnlyEntityCollection<NonRemovableEntity, Guid> NonRemovableEntities => _nonRemovableEntities.Entities;
+    public IReadOnlyEntityCollection<Entity> Entities => _entities.Entities;
+    public IReadOnlyEntityCollection<NonRemovableEntity> NonRemovableEntities => _nonRemovableEntities.Entities;
     public void Rename(string name) => Publish(new CompositeTaggregateTevent.Component.Renamed(name));
 
     internal ComponentSnapshot TakeSnapshot() => new(Name, [..Entities.Select(it => it.TakeSnapshot())], [..NonRemovableEntities.Select(it => it.TakeSnapshot())], CComponent.Name);
@@ -42,6 +43,6 @@ partial class Component : CompositeTaggregate.Component<Component, ICompositeTag
         foreach(var entity in snapshot.NonRemovableEntities) _nonRemovableEntities.AddWhileRestoring(entity.Id).RestoreFrom(entity);
         CComponent.RestoreFrom(snapshot.NestedComponentName);
     }
-    public Component.Entity AddEntity(string name, Guid id) => _entities.AddByPublishing(new CompositeTaggregateTevent.Component.Entity.Created(id, name));
-    public Component.NonRemovableEntity AddNonRemovableEntity(string name, Guid id) => _nonRemovableEntities.AddByPublishing(new CompositeTaggregateTevent.Component.NonRemovableEntity.Created(id, name));
+    public Component.Entity AddEntity(string name, EntityId id) => _entities.AddByPublishing(new CompositeTaggregateTevent.Component.Entity.Created(id, name));
+    public Component.NonRemovableEntity AddNonRemovableEntity(string name, EntityId id) => _nonRemovableEntities.AddByPublishing(new CompositeTaggregateTevent.Component.NonRemovableEntity.Created(id, name));
 }

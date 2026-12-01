@@ -1,5 +1,6 @@
 using AccountManagement.Domain.Passwords;
 using CommunityToolkit.Diagnostics;
+using Compze.Abstractions;
 using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Teventive.Taggregates.Tevents;
 using Newtonsoft.Json;
@@ -15,7 +16,7 @@ public class AccountTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IAccountT
 public class AccountTevent : TaggregateTeventWithIdentity, IAccountTevent
 {
    protected AccountTevent() {}
-   AccountTevent(AccountId accountId) : base(accountId) {}
+   AccountTevent(EntityId accountId) : base(accountId) {}
 
    public class UserRegistered : AccountTevent, IAccountTevent.UserRegistered
    {
@@ -32,7 +33,7 @@ public class AccountTevent : TaggregateTeventWithIdentity, IAccountTevent
       /// Once again we are saved from doing work here by using value objects for <see cref="Email"/> and <see cref="Password"/>
       /// The base class will ensure that the GUID is not empty.
       /// </summary>
-      public UserRegistered(AccountId accountId, Email email, Password password) : base(accountId)
+      public UserRegistered(EntityId accountId, Email email, Password password) : base(accountId)
       {
          Guard.IsNotNull(email);
          Guard.IsNotNull(password);

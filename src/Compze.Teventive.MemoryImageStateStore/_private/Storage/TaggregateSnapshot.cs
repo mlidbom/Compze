@@ -7,7 +7,7 @@ namespace Compze.Teventive.MemoryImageStateStore._private.Storage;
 sealed class TaggregateSnapshot
 {
    ///<summary>The snapshot of a taggregate of <paramref name="taggregateClass"/> with the id <paramref name="id"/>.</summary>
-   public TaggregateSnapshot(Type taggregateClass, TaggregateId id, object snapshot)
+   public TaggregateSnapshot(Type taggregateClass, EntityId id, object snapshot)
    {
       TaggregateClass = taggregateClass;
       Id = id;
@@ -18,7 +18,7 @@ sealed class TaggregateSnapshot
    public Type TaggregateClass { get; }
 
    ///<summary>The taggregate's id.</summary>
-   public TaggregateId Id { get; }
+   public EntityId Id { get; }
 
    ///<summary>The snapshot, of the type the taggregate's class takes and restores from.</summary>
    public object Snapshot { get; }

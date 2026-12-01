@@ -35,12 +35,7 @@ static class CompzesJsonSerializerOptions
                        NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
                        Encoder = EscapingOnlyWhatNewtonsoftEscapes.Instance,
                        TypeInfoResolver = resolver,
-                       Converters =
-                       {
-                          //An id type of the consumer's own carries no converter of its own, since System.Text.Json reads one only off the type itself.
-                          new EntityIdJsonConverter(),
-                          new PolymorphismOfInterfacesAndAbstractClasses(typeMap, types)
-                       }
+                       Converters = { new PolymorphismOfInterfacesAndAbstractClasses(typeMap, types) }
                     };
       options.MakeReadOnly();
       return options;

@@ -27,8 +27,8 @@ namespace Compze.Tests.Integration.CQRS.TaggregateStores;
 public class Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files : UniversalTestBase
 {
    readonly DirectoryInfo _folder = new(Path.Combine(Path.GetTempPath(), "compze-tevent-store-and-state-store-in-files", Guid.NewGuid().ToString("N")));
-   readonly TaggregateId _userId = TaggregateId.New();
-   readonly TaggregateId _vocabId = new(Guid.NewGuid());
+   readonly EntityId _userId = EntityId.New();
+   readonly EntityId _vocabId = new(Guid.NewGuid());
    bool _filesAreAcceptingNonAtomicCommitsWithADatabase;
    IDependencyInjectionContainer? _container;
 
@@ -69,7 +69,7 @@ public class Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files :
       InUnitOfWork(taggregates => taggregates.Add(StoredVocab.Create(_vocabId, "taberu")));
    }
 
-   static string SerializedVocab(TaggregateId id, string question, string meaning) => SnapshotTexts.AsCompzesSerializerWritesIt(new StoredVocabSnapshot(id, question, meaning));
+   static string SerializedVocab(EntityId id, string question, string meaning) => SnapshotTexts.AsCompzesSerializerWritesIt(new StoredVocabSnapshot(id, question, meaning));
 
    public class after_a_user_and_a_vocab_are_added_in_units_of_work_of_their_own : Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files
    {

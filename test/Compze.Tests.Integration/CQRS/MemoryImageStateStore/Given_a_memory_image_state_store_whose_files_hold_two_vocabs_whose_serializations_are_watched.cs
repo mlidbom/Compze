@@ -24,8 +24,8 @@ public class Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_
 {
    readonly DirectoryInfo _folder = new(Path.Combine(Path.GetTempPath(), "compze-state-store-files-in-memory", Guid.NewGuid().ToString("N")));
    readonly IDependencyInjectionContainer _container;
-   TaggregateId TaberuId { get; } = new(Guid.NewGuid());
-   TaggregateId NomuId { get; } = new(Guid.NewGuid());
+   EntityId TaberuId { get; } = new(Guid.NewGuid());
+   EntityId NomuId { get; } = new(Guid.NewGuid());
 
    protected Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_serializations_are_watched()
    {
@@ -49,12 +49,12 @@ public class Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_
    void InUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
       _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
 
-   string VocabFile(TaggregateId id) => Path.Combine(_folder.FullName, "vocab", id.Value.ToString("N")[..2], $"{id.Value}.json");
+   string VocabFile(EntityId id) => Path.Combine(_folder.FullName, "vocab", id.Value.ToString("N")[..2], $"{id.Value}.json");
 
    ///<summary>Writes a vocab's file behind the store's back, as another program would.</summary>
-   void WriteTheVocabsFile(TaggregateId id, string question, string meaning) => Files.WriteAllText(VocabFile(id), SnapshotTexts.AsCompzesSerializerWritesIt(new StoredVocabSnapshot(id, question, meaning)));
+   void WriteTheVocabsFile(EntityId id, string question, string meaning) => Files.WriteAllText(VocabFile(id), SnapshotTexts.AsCompzesSerializerWritesIt(new StoredVocabSnapshot(id, question, meaning)));
 
-   IReadOnlyList<TaggregateId> SnapshotsWritten => VocabSnapshotSerializations.WrittenOf(TaberuId, NomuId);
+   IReadOnlyList<EntityId> SnapshotsWritten => VocabSnapshotSerializations.WrittenOf(TaberuId, NomuId);
 
    void ForgetWhatWasWritten() => VocabSnapshotSerializations.ForgetWhatWasWrittenOf(TaberuId, NomuId);
 

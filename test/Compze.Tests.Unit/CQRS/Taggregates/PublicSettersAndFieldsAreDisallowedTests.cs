@@ -1,3 +1,4 @@
+using Compze.Abstractions;
 using Compze.Tests.Infrastructure;
 using Compze.Must;
 
@@ -73,10 +74,10 @@ public class PublicSettersAndFieldsAreDisallowedTests : UniversalTestBase
          public string Public4 { get; set; } = string.Empty;
 
             [UsedImplicitly]
-            public class GetterSetter : IGetSetTaggregateEntityTeventEntityId<Guid, RootTevent, IRootTevent>
+            public class GetterSetter : IGetSetTaggregateEntityTeventEntityId<RootTevent, IRootTevent>
             {
-                public Guid GetId(IRootTevent tevent) => throw new Exception();
-                public void SetEntityId(RootTevent tevent, Guid id) => throw new Exception();
+                public EntityId GetId(IRootTevent tevent) => throw new Exception();
+                public void SetEntityId(RootTevent tevent, EntityId id) => throw new Exception();
             }
 
             public class Component : Entity, IRootTevent.Entity.Component
@@ -107,7 +108,7 @@ public class PublicSettersAndFieldsAreDisallowedTests : UniversalTestBase
          }
       }
 
-      public class AggEntity(Root taggregate) : Root.Entity<AggEntity, Guid, IRootTevent.Entity, RootTevent.Entity, IRootTevent.Entity, RootTevent.Entity.GetterSetter>(taggregate)
+      public class AggEntity(Root taggregate) : Root.Entity<AggEntity, IRootTevent.Entity, RootTevent.Entity, IRootTevent.Entity, RootTevent.Entity.GetterSetter>(taggregate)
       {
          ///<summary>Never read: the type validator refuses the class before any instance of it is constructed.</summary>
          protected override TeventRouting TeventAppliers => null!;

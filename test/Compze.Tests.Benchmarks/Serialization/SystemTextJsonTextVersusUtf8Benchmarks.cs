@@ -45,7 +45,7 @@ public class SystemTextJsonTextVersusUtf8Benchmarks
       _container = builder.Build();
       _options = CompzesOptionsFor(_container.RootResolver.Resolve<ITypeMap>());
 
-      _snapshots = [..Enumerable.Range(0, Notes).Select(index => new NoteSnapshot(TaggregateId.New(), NoteContents.ShapedLikeJAStudios(index, ConditionsPerNote)))];
+      _snapshots = [..Enumerable.Range(0, Notes).Select(index => new NoteSnapshot(EntityId.New(), NoteContents.ShapedLikeJAStudios(index, ConditionsPerNote)))];
       _files = [.._snapshots.Select(snapshot => JsonSerializer.SerializeToUtf8Bytes(snapshot, _options))];
       for(var index = 0; index < Notes; index++)
          State.Assert(Utf8WithoutByteOrderMark.GetBytes(JsonSerializer.Serialize(_snapshots[index], _options)).AsSpan().SequenceEqual(_files[index]),

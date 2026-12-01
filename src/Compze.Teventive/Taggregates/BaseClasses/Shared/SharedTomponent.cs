@@ -40,7 +40,7 @@ public abstract class SharedTomponent<TTomponentTevent> : ISharedTomponentIntern
    /// or a subclass with <see cref="TeventRouting{TInstance,TTevent}.Extend{TSubclass}"/>, keeps in a static field, and returns from its override:<br/>
    /// <c>protected override TeventRouting TeventAppliers => Appliers;</c><br/>
    /// Every class overrides it with its own: one that returns none, or inherits its base class's, is refused when it is constructed. None only in<br/>
-   /// Compze's own <see cref="SharedTentityCollection{TTentity,TTentityId,TTentityTevent,TTentityCreatedTevent}"/>, which routes its tentities'<br/>
+   /// Compze's own <see cref="SharedTentityCollection{TTentity,TTentityTevent,TTentityCreatedTevent}"/>, which routes its tentities'<br/>
    /// tevents in code of its own. A shared tomponent has no tevent handlers.</summary>
    protected abstract TeventRouting? TeventAppliers { get; }
 

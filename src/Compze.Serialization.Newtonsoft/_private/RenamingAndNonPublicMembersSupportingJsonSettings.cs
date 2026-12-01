@@ -16,7 +16,7 @@ static class RenamingAndNonPublicMembersSupportingJsonSettings
       new LeaveComputedPropertiesUnread(),
       new HonourSystemTextJsonIgnore(),
       new WriteCollectionsBehindTheirInterfacesWithoutTypeNames(),
-      new ReadValueWrapperKeysBack()
+      new ReadDictionariesKeyedByIdsBack()
    ];
 
    static readonly JsonSerializerSettings Default =

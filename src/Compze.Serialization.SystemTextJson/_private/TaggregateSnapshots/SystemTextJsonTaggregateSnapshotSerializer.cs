@@ -15,7 +15,7 @@ class SystemTextJsonTaggregateSnapshotSerializer : ITaggregateSnapshotSerializer
 
    internal static IComponentRegistrar RegisterWith(IComponentRegistrar registrar)
       => registrar
-        .RequireMappedTypesFromAssemblyContaining<TentityId>()
+        .RequireMappedTypesFromAssemblyContaining<EntityId>()
         .Register(Singleton.For<ITaggregateSnapshotSerializer>()
                            .CreatedBy((ITypeMap typeMap) => new SystemTextJsonTaggregateSnapshotSerializer(typeMap)));
 

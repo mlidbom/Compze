@@ -28,7 +28,7 @@ public class Given_a_SQLite_domain_database_declared_by_its_file : UniversalTest
 
    FileInfo DatabaseFile => new(Path.Combine(_folder.FullName, "domain.sqlite"));
 
-   TaggregateId VocabId { get; } = new(Guid.NewGuid());
+   EntityId VocabId { get; } = new(Guid.NewGuid());
 
    IDependencyInjectionContainer AContainerOnIt()
    {

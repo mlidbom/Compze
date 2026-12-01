@@ -2,9 +2,9 @@ using Compze.Abstractions;
 
 namespace Compze.Tests.Benchmarks.Serialization;
 
-class NoteSnapshot(TaggregateId id, NoteContent content)
+class NoteSnapshot(EntityId id, NoteContent content)
 {
-   public TaggregateId Id { get; } = id;
+   public EntityId Id { get; } = id;
    public NoteContent Content { get; } = content;
 }
 

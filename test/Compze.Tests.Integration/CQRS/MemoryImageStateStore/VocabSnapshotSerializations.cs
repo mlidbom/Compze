@@ -9,24 +9,24 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 /// time don't see each other's.</remarks>
 static class VocabSnapshotSerializations
 {
-   static readonly ConcurrentDictionary<TaggregateId, int> TimesWritten = new();
-   static readonly ConcurrentDictionary<TaggregateId, bool> Refused = new();
+   static readonly ConcurrentDictionary<EntityId, int> TimesWritten = new();
+   static readonly ConcurrentDictionary<EntityId, bool> Refused = new();
 
    ///<summary>Called as the serializer begins to write the snapshot of vocab <paramref name="id"/>.</summary>
-   internal static void Writing(TaggregateId id)
+   internal static void Writing(EntityId id)
    {
       if(Refused.ContainsKey(id)) throw new InvalidOperationException($"The specification refuses to have taggregate {id} written.");
       TimesWritten.AddOrUpdate(id, 1, (_, times) => times + 1);
    }
 
    ///<summary>Those of <paramref name="ids"/> whose snapshots were written since <see cref="ForgetWhatWasWrittenOf"/>, in the order given.</summary>
-   internal static IReadOnlyList<TaggregateId> WrittenOf(params TaggregateId[] ids) => [..ids.Where(TimesWritten.ContainsKey)];
+   internal static IReadOnlyList<EntityId> WrittenOf(params EntityId[] ids) => [..ids.Where(TimesWritten.ContainsKey)];
 
-   internal static void ForgetWhatWasWrittenOf(params TaggregateId[] ids)
+   internal static void ForgetWhatWasWrittenOf(params EntityId[] ids)
    {
       foreach(var id in ids) TimesWritten.TryRemove(id, out _);
    }
 
    ///<summary>Has every later write of <paramref name="id"/>'s snapshot throw.</summary>
-   internal static void RefuseToWrite(TaggregateId id) => Refused[id] = true;
+   internal static void RefuseToWrite(EntityId id) => Refused[id] = true;
 }

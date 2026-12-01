@@ -17,9 +17,9 @@ interface INoteTevent<out T> : ITaggregateTevent<T> where T : INoteTevent;
 abstract class NoteTevent : TaggregateTeventWithIdentity, INoteTevent
 {
    protected NoteTevent() {}
-   NoteTevent(TaggregateId noteId) : base(noteId) {}
+   NoteTevent(EntityId noteId) : base(noteId) {}
 
-   internal class Created(TaggregateId noteId, NoteContent content) : NoteTevent(noteId), INoteTevent.ICreated
+   internal class Created(EntityId noteId, NoteContent content) : NoteTevent(noteId), INoteTevent.ICreated
    {
       public NoteContent Content { get; } = content;
    }

@@ -1,5 +1,4 @@
 using Compze.Abstractions;
-using Compze.Tessaging;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
 using Compze.Teventive.Taggregates.Tevents;
@@ -54,6 +53,6 @@ class MyStrictlyLocalRegisterGreeterReturningTotalCountTommand : StrictlyLocal.T
 class MyTaggregateTevent : ITaggregateTevent
 {
    public int TaggregateVersion => 1;
-   public TaggregateId TaggregateId { get; } = TaggregateId.New();
+   public EntityId TaggregateId { get; } = EntityId.New();
    public DateTime UtcTimeStamp { get; } = DateTime.UtcNow;
 }
