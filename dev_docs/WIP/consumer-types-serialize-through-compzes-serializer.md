@@ -36,16 +36,19 @@ with `JsonSerializerOptions`.
 A probe of Newtonsoft with Compze's settings (2026-11-29) showed three defects. All hit tevents and tessages today, and
 would hit every snapshot:
 
-- **An id as a dictionary key can't be read back.** `Dictionary<TaggregateId, …>` writes, and reading it throws
+- **An id as a dictionary key can't be read back.** `Dictionary<EntityId, …>` writes, and reading it throws
   "Could not convert string … to dictionary key type". An id as a value is written as an object, `{"Value": "…"}`.
-  **Fix:** a dictionary keyed by a `ValueWrapper<TValue>`, every id among them, writes each key as the value it wraps and
-  reads it back through the key type's constructor that takes that value. An id as a value keeps its object form: that
-  is how a `List<EntityId>` keeps the type of each id in it (`When_serializing_polymorphic_wrapper_objects`).
+  **Fix:** a dictionary keyed by one of Compze's ids, `EntityId`, `TessageId` or `EndpointId`, writes each key as the
+  `Guid` it holds and reads it back as an id of the key type (`ReadDictionariesKeyedByIdsBack`). (Built for `ValueWrapper<TValue>`
+  at first; the sealed ids, merged 2026-11-30, replaced it.) Since the System.Text.Json spike, an id as a value is written as
+  that text too, by both serializers, and its object form no longer reads (Magnus, 2026-12-01).
 - **A collection behind an interface gets `$type`.** A `List<Part>` in an `IReadOnlyList<Part>` property is written as
   `{"$type": "System.Collections.Generic.List`1[[Part…]]…", "$values": […]}`. Through the renaming, that `$type` also
   demands a type mapping for `Part`, which isn't polymorphic at all. **Fix:** the contract resolver creates the BCL
   collection the interface implies (`List<T>` for the list and collection interfaces, `Dictionary<,>`, `HashSet<T>`), so
-  `TypeNameHandling.Auto` writes no `$type` for it. A collection of another type still gets its `$type`.
+  `TypeNameHandling.Auto` writes no `$type` for it. A collection of another type still gets its `$type`, except the lists the
+  compiler makes for collection expressions, which are written plain and read back as `List<T>` (the System.Text.Json spike's
+  topic 13, 2026-12-01).
 - **A member marked to be left out is written anyway.** Newtonsoft ignores System.Text.Json's `[JsonIgnore]`, so a
   computed property, such as the tooling's `ProcessInItsFile.RunInIt`, is written. It honours the BCL's
   `[IgnoreDataMember]`. **Fix:** Compze's serializer honours `[JsonIgnore]` too. Both are the BCL's, so a consumer marks
@@ -99,8 +102,11 @@ build is:
 - **The cost:** the public release doesn't notice storage that was never moved. It reads it as Compze's serializer can,
   which may lose data silently. As far as I know, only JAStudio and the tooling hold such storage, and both will be told.
 - **As built** (2026-11-29): the branch `harmonize-serialization-migration`. The record is the file
-  `.state-store/written-by-compzes-serializer.txt`, or a row of the class name `compze:written-by-compzes-serializer`,
-  each written in the commit that rewrites everything. Its 17 packages, those whose sources differ from main's and every
+  `written-by-compzes-serializer.txt` beside the classes' folders, which version control keeps with the files, or a row of
+  the class name `compze:written-by-compzes-serializer`, each written in the commit that rewrites everything. (It lay in
+  `.state-store` at first, which version control ignores, so a fresh clone of a moved corpus would have been moved again:
+  found on JAStudio's real corpus, 2026-11-30.) The load cache a move writes is of the files before the rewrite, so the
+  start after a move reads every file once more: about 24 s for JAStudio, once, left as it is. Its 17 packages, those whose sources differ from main's and every
   package that depends on one, are at `<the last released version's numbers>-0.migration.1`, such as Compze.Teventive
   `0.10.0-0.migration.1`. That sorts below the last released version, so that Compze's own builds, which take the
   highest version of a package outside their solution, never take it, and below the next public release, which
@@ -115,7 +121,8 @@ it was built. The rule says so: a cache rebuilt from what Compze's serializer st
 ### 5. `EntityIdJsonConverter` stays
 
 No Compze component will serialize a consumer's ids with System.Text.Json any more. It stays for consumers' own
-System.Text.Json, such as a web API answering with a `TaggregateId`, and for the endpoint advertisement's `EndpointId`.
+System.Text.Json, such as a web API answering with an `EntityId`, and for the endpoint advertisement's `EndpointId`. The
+sealed ids, merged 2026-11-30, made it private: each id type carries its converter as its attribute.
 
 ### 6. The rule, written down
 
