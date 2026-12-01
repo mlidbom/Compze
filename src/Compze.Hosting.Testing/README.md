@@ -10,7 +10,12 @@ This package provides two extensions for a test's dependency injection container
 Reference `Compze.DbPool.PostgreSql` and the DI adapter the application uses. With Microsoft DI a specification can write:
 
 ```csharp
-var builder = new MicrosoftContainerBuilder();
+using Compze.DependencyInjection.Abstractions;
+using Compze.DependencyInjection.Microsoft;
+using Compze.DbPool.PostgreSql;
+using Compze.Sql.PostgreSql.Wiring;
+
+IContainerBuilder builder = new MicrosoftContainerBuilder();
 builder.Registrar.PgSqlTestDatabases(TimeSpan.FromMinutes(30));
 using var root = builder.Build();
 

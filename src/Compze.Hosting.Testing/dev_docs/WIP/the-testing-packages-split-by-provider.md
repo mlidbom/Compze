@@ -25,10 +25,11 @@ On the repository side, `Compze.Tests.Infrastructure` directly references every 
 
 ```csharp
 using Compze.DbPool.PostgreSql;
+using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
 using Compze.Sql.PostgreSql.Wiring;
 
-var builder = new MicrosoftContainerBuilder();
+IContainerBuilder builder = new MicrosoftContainerBuilder();
 builder.Registrar.PgSqlTestDatabases(TimeSpan.FromMinutes(30));
 using var root = builder.Build();
 
