@@ -1,5 +1,6 @@
 using System.Runtime.Serialization;
 using Compze.Abstractions;
+using Compze.Abstractions.Serialization;
 using Compze.Teventive;
 using Compze.Teventive.Taggregates;
 using Compze.Teventive.Taggregates.BaseClasses;
@@ -72,6 +73,7 @@ class StoredVocab : Taggregate<StoredVocab, IStoredVocabTevent, StoredVocabTeven
 }
 
 ///<summary>A vocab's whole state, as a memory image state store's storage keeps it. It doesn't override Equals, which a reload doesn't need.</summary>
+[RemovedMembers("Reading")]
 class StoredVocabSnapshot(EntityId id, string question, string meaning)
 {
    public EntityId Id { get; } = id;
