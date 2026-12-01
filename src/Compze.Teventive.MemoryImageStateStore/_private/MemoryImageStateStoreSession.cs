@@ -1,9 +1,11 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Transactions;
 using Compze.Abstractions;
 using Compze.Contracts;
 using Compze.Internals.SystemCE.LinqCE;
 using Compze.Internals.SystemCE.ReactiveCE;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Teventive._internal;
 using Compze.Teventive.MemoryImageStateStore._private.Storage;
 using Compze.Teventive.TaggregateStores._internal;
@@ -23,19 +25,22 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
    readonly TaggregateUnitOfWork _unitOfWork;
    readonly Dictionary<EntityId, HeldTaggregate> _heldTaggregates = new();
    readonly HashSet<Type> _classesHeld = [];
-   readonly Dictionary<EntityId, TaggregateUpdateLocks.UpdateLock> _heldUpdateLocks = new();
+   readonly HashSet<EntityId> _idsLockedForUpdate = [];
    readonly List<IDisposable> _teventStreamSubscriptions = [];
-   readonly Action _leaveTheGate;
+   readonly CancellationToken _transactionEnded;
    IPreparedWrite? _preparedWrite;
    IReadOnlyList<IPreparedIndexChange> _preparedIndexChanges = [];
 
-   ///<summary>The session of <paramref name="unitOfWork"/> in <paramref name="store"/>. <paramref name="leaveTheGate"/> runs when the<br/>
-   /// unit of work completes, so that a reload waiting for it may begin.</summary>
-   internal MemoryImageStateStoreSession(TaggregateMemoryImageStateStore store, TaggregateUnitOfWork unitOfWork, Action leaveTheGate)
+   ///<summary>The session of <paramref name="unitOfWork"/> in <paramref name="store"/>. Its transaction's completion ends every wait<br/>
+   /// and releases every lock the session took.</summary>
+   internal MemoryImageStateStoreSession(TaggregateMemoryImageStateStore store, TaggregateUnitOfWork unitOfWork, UnitsOfWorkAndReloadsGate gate)
    {
       _store = store;
       _unitOfWork = unitOfWork;
-      _leaveTheGate = leaveTheGate;
+      var completed = new CancellationTokenSource();
+      _transactionEnded = completed.Token;
+      Transaction.Current._assert().NotNull().OnCompleted(completed.Cancel);
+      gate.EnterUnitOfWork(_transactionEnded);
    }
 
    ///<summary>Whether this unit of work holds a copy of any <typeparamref name="TTaggregate"/>, deleted or not. Allocates nothing.</summary>
@@ -145,15 +150,17 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
    /// to get for update a taggregate the store doesn't hold: a lock can't be taken twice, even by its holder.</summary>
    void HoldUpdateLock(EntityId id)
    {
-      if(_heldUpdateLocks.ContainsKey(id)) return;
-      _heldUpdateLocks.Add(id, _store.UpdateLocks.Take(id));
+      if(_idsLockedForUpdate.Contains(id)) return;
+      _store.UpdateLocks.Take(id, _transactionEnded);
+      _idsLockedForUpdate.Add(id);
    }
 
    ///<summary>As <see cref="HoldUpdateLock"/>, holding no thread while another unit of work holds the lock.</summary>
    async Task HoldUpdateLockAsync(EntityId id)
    {
-      if(_heldUpdateLocks.ContainsKey(id)) return;
-      _heldUpdateLocks.Add(id, await _store.UpdateLocks.TakeAsync(id).caf());
+      if(_idsLockedForUpdate.Contains(id)) return;
+      await _store.UpdateLocks.TakeAsync(id, _transactionEnded).caf();
+      _idsLockedForUpdate.Add(id);
    }
 
    static TTaggregate AsRequested<TTaggregate>(ITaggregate taggregate) where TTaggregate : class, ITaggregate
@@ -197,9 +204,6 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
    {
       _preparedWrite?.Complete();
       _teventStreamSubscriptions.ForEach(it => it.Dispose());
-      _heldUpdateLocks.Values.ForEach(it => it.Release());
-      _heldUpdateLocks.Clear();
-      _leaveTheGate();
    }
 
    ///<summary>A taggregate this unit of work holds: a copy got for update, or a new one added.</summary>

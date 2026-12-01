@@ -1,3 +1,4 @@
+using System.Transactions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Teventive.MemoryImageStateStore._private;
@@ -23,8 +24,9 @@ public static class MemoryImageStateStoreRegistrar
    /// every reader the one committed instance the store holds, read only: a lookup in memory, with no lock and no copy.<br/>
    /// A get for update copies the taggregate through its snapshot (<see cref="ISnapshotable{TSelf,TSnapshot}"/>), so it costs in<br/>
    /// proportion to the taggregate's whole state, and takes the taggregate's lock, which the unit of work holds until it completes.<br/>
-   /// Another unit of work that gets the same taggregate for update waits at most 30 seconds, then throws a <see cref="TimeoutException"/><br/>
-   /// naming the taggregate. A unit of work that waits for a lock while it holds one can deadlock with another, until one of them gives up.<br/>
+   /// Another unit of work that gets the same taggregate for update waits for the holder to complete. If the waiting transaction ends<br/>
+   /// first, the get throws a <see cref="TransactionException"/> identifying the taggregate. Two units of work can deadlock when each<br/>
+   /// needs a lock the other holds, until one transaction times out or is rolled back.<br/>
    /// <see cref="ITaggregateStoreBulkReader.ReferencesToAll{TTaggregate}"/> is a scan of what the store holds, and each index,<br/>
    /// <see cref="ITaggregateIndex{TTaggregate,TKey}"/>, files every taggregate of its class that the store holds.</remarks>
    ///<remarks><b>It loads every taggregate at its first use,</b> of any kind: a read, a reference's <see cref="ITaggregateReference{TTaggregate}.Current"/>,<br/>

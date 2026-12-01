@@ -482,6 +482,64 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
       [PCT] public void the_reader_gets_the_changed_vocab() => CommittedVocab.Question.Must().Be("kuu");
    }
 
+   public class when_a_waiting_units_transaction_times_out : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
+   {
+      [PCT] public Task a_synchronous_get_for_update_fails_identifying_the_vocab() =>
+         AssertTheTransactionEndsTheWait(HoldTheVocab, taggregates => TaskCE.RunOnDedicatedThreadAsync(() => taggregates.GetForUpdate<StoredVocab>(VocabId)), $"taggregate {VocabId}");
+
+      [PCT] public Task an_asynchronous_get_for_update_fails_identifying_the_vocab() =>
+         AssertTheTransactionEndsTheWait(HoldTheVocab, taggregates => taggregates.GetForUpdateAsync<StoredVocab>(VocabId), $"taggregate {VocabId}");
+
+      [PCT] public Task entry_to_the_store_fails_while_the_reload_is_still_running() =>
+         AssertTheTransactionEndsTheWait(keepHolding => MemoryImageStateStore.LoadFromStorage(keepHolding),
+                                         taggregates => taggregates.GetForUpdateAsync<StoredVocab>(VocabId), "reload");
+
+      void HoldTheVocab(Action keepHolding) => InUnitOfWork(taggregates =>
+      {
+         taggregates.GetForUpdate<StoredVocab>(VocabId);
+         keepHolding();
+      });
+
+      async Task AssertTheTransactionEndsTheWait(Action<Action> hold, Func<ITaggregateStoreUpdater, Task> getForUpdate, string identifies)
+      {
+         _ = CommittedVocab; //All three waits are on a store that has finished its first load.
+         using var holding = new ManualResetEventSlim();
+         using var release = new ManualResetEventSlim();
+         var holder = TaskCE.RunOnDedicatedThreadAsync(() => hold(() =>
+         {
+            holding.Set();
+            if(!release.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException("The waiting unit of work did not finish while the holder was still running.");
+         }));
+         try
+         {
+            await holding.AwaitUnlessItsSetterFails(holder);
+            TransactionStatus? statusWhenTheGetReturned = null;
+            var failure = await InvokingAsync(() => _container.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
+            {
+               var transaction = Transaction.Current!;
+               using var shortScope = new TransactionScope(transaction, TimeSpan.FromSeconds(1), TransactionScopeAsyncFlowOption.Enabled);
+               try
+               {
+                  await getForUpdate(unitOfWork.Resolve<ITaggregateStoreUpdater>());
+                  shortScope.Complete();
+               }
+               finally
+               {
+                  statusWhenTheGetReturned = transaction.TransactionInformation.Status;
+               }
+            })).Must().ThrowAsync<TransactionException>();
+            statusWhenTheGetReturned.Must().Be(TransactionStatus.Aborted);
+            failure.Which.Message.Must().Contain("waiting transaction ended");
+            failure.Which.Message.Must().Contain(identifies);
+         }
+         finally
+         {
+            release.Set();
+            await holder;
+         }
+      }
+   }
+
    public class when_a_unit_of_work_on_another_thread_begins_while_the_change_before_a_reload_runs : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
    {
       protected override async Task InitializeAsyncInternal()

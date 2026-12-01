@@ -32,11 +32,11 @@ public interface IMemoryImageStateStore
    /// <see cref="ITaggregateReference{TTaggregate}"/> is kept, and gives the reloaded state; the indexes file the reloaded state.<br/>
    /// During a load again, readers don't wait: they read what was committed until the load replaces it.<br/>
    /// Throws for a store composed with no storage, which keeps its taggregates in memory only.</remarks>
-   ///<remarks><b>Its waits are fixed at 30 seconds.</b> It waits at most 30 seconds for the open units of work to complete, then throws,<br/>
-   /// having run nothing: units of work that keep overlapping, each beginning before the last has completed, keep it from starting.<br/>
-   /// A unit of work that begins during a load again waits at most 30 seconds for it to end, then throws, so a load again that takes<br/>
-   /// longer fails the units of work that wait for it. During the store's first load, a unit of work waits as every use of the store<br/>
-   /// waits for that load: for at most Compze.Threading's <see cref="LockTimeout.Default"/>.</remarks>
+   ///<remarks>A reload has no transaction of its own to bound its wait. It waits at most 30 seconds for open units of work, another<br/>
+   /// reload or a <see cref="WriteAllToStorage"/> to finish, then throws before changing anything. New units of work may enter while<br/>
+   /// it waits for open units of work, so overlapping units of work can keep it from starting.<br/>
+   /// A unit of work that begins during a reload waits until the reload finishes or its own transaction ends. During the store's<br/>
+   /// first load, a unit of work waits as every use of the store waits for that load, for at most <see cref="LockTimeout.Default"/>.</remarks>
    ///<remarks>In a store kept in tables, a taggregate counts as changed when the state its row holds isn't the state the store held, as the<br/>
    /// store's serializer writes state, so snapshot types need no equality: the row's text is compared with what<br/>
    /// the store would write for the taggregate it held, and where the text differs, the snapshot loaded from it is serialized too. So a<br/>
@@ -64,7 +64,8 @@ public interface IMemoryImageStateStore
    /// out of this call. A failure after it stops the process (<see cref="Environment.FailFast(string)"/>), as a commit's does: the next<br/>
    /// start finishes it from the journal.<br/>
    /// Waits for the units of work open in the store to complete, and keeps new ones from starting until it is done, as<br/>
-   /// <see cref="LoadFromStorage"/> does, with the same 30-second waits.<br/>
+   /// <see cref="LoadFromStorage"/> does. The rewrite has the same 30-second wait to start, and a unit of work that begins during<br/>
+   /// the rewrite waits until it finishes or the waiting transaction ends.<br/>
    /// Changes no taggregate, nor any version, and dispatches no tevent: a reload afterwards reports nothing changed. Every file has<br/>
    /// then changed, so the next start reads every file, and writes a load cache anew.<br/>
    /// Throws for a store composed with no storage, and inside a unit of work that has changed the store's taggregates.</remarks>

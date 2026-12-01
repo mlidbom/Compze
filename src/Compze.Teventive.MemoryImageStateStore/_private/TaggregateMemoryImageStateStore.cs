@@ -95,8 +95,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
    public ITaggregateStoreSession NewSession(TaggregateUnitOfWork unitOfWork)
    {
       EnsureLoaded();
-      _gate.EnterUnitOfWork();
-      return new MemoryImageStateStoreSession(this, unitOfWork, leaveTheGate: _gate.LeaveUnitOfWork);
+      return new MemoryImageStateStoreSession(this, unitOfWork, _gate);
    }
 
    public ChangesFoundInStorage LoadFromStorage(Action? changeTheStorageFirst = null)
