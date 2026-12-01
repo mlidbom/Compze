@@ -33,6 +33,7 @@ static class CompzesJsonSerializerOptions
                        WriteIndented = true,
                        IncludeFields = true,
                        NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
+                       UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
                        Encoder = EscapingOnlyWhatNewtonsoftEscapes.Instance,
                        TypeInfoResolver = resolver,
                        Converters = { new PolymorphismOfInterfacesAndAbstractClasses(typeMap, types) }

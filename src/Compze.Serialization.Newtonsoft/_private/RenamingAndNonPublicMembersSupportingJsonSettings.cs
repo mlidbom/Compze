@@ -25,6 +25,7 @@ static class RenamingAndNonPublicMembersSupportingJsonSettings
       {
          TypeNameHandling = TypeNameHandling.Auto,
          ConstructorHandling = ConstructorHandling.AllowNonPublicDefaultConstructor,
+         MissingMemberHandling = MissingMemberHandling.Error,
          ContractResolver = new CompositeContractResolver(ForEveryConsumersType)
       };
 
