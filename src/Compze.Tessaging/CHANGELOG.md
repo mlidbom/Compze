@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.18.0-alpha
 
+- **Fixed stopping a disposed endpoint.** `IEndpoint.StopAsync` now returns the original stopping outcome after disposal. Calling `StartAsync` or `AwaitReadinessAsync` on a disposed endpoint throws `ObjectDisposedException` identifying the endpoint.
 - Pure clients can select `NamedPipeEndpointTransportClient()`.
 - **Fixed: disposing an exactly-once endpoint's inbox a second time could throw `ObjectDisposedException`.** Repeated disposal now leaves the stopped inbox alone.
 - **Fixed: a pure Typermedia client can connect to an endpoint when it declares only its own type mappings.** With only its Typermedia serializer configured, `TypermediaClient.ConnectAsync` failed because the discovery transport had not registered the type mapping for `EndpointInformationQuery`.

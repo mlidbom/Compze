@@ -48,7 +48,8 @@ public abstract class Endpoint : IEndpoint
    readonly FatalFailures _fatalFailures;
 
    //One gate for starting, stopping and stopping on a fatal failure, so that a fatal failure reported while the endpoint starts
-   //or stops waits for that to finish rather than racing it. Held across awaits, which is the job SemaphoreSlim does fully.
+   //or stops waits for that to finish rather than racing it. The gate stays usable during and after disposal so callers
+   //can still observe the endpoint's state. It owns no OS handle since nothing requests its AvailableWaitHandle.
    readonly SemaphoreSlim _lifecycleGate = new(1, 1);
    readonly TaskCompletionSource _stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource _disposed = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -108,6 +109,7 @@ public abstract class Endpoint : IEndpoint
       await _lifecycleGate.WaitAsync().caf();
       try
       {
+         ThrowIfDisposed();
          //An endpoint a fatal failure stopped throws that failure: why it stopped is what its caller needs to know.
          if(_hasStopped) await Stopped.caf();
          State.Assert(!_hasStopped, () => $"Endpoint '{_configuration.Name}' ({Id}) has stopped, and a stopped endpoint never starts again: build a new endpoint from its declaration instead.");
@@ -196,6 +198,7 @@ public abstract class Endpoint : IEndpoint
 
    public async Task AwaitReadinessAsync(ReadinessTypes readinessTypes, TimeSpan? patience = null)
    {
+      ThrowIfDisposed();
       //Asserted rather than waited for: readiness measures the world outside the endpoint, and an endpoint that has not
       //started cannot see that world - its router discovers nothing before the sending phase - so awaiting readiness on it
       //would time out with a message blaming the deployment for what is a startup-ordering mistake here.
@@ -359,10 +362,15 @@ public abstract class Endpoint : IEndpoint
          //The fatal-stop watcher ends here at the latest: it either stops nothing, or finds the endpoint stopped already.
          _disposed.SetResult();
          await _stoppingOnTheFirstFatalFailure.caf();
-         _lifecycleGate.Dispose();
       }
 
       ThrowWhatOnlyDisposalSurfaces();
+   }
+
+   void ThrowIfDisposed()
+   {
+      if(Volatile.Read(ref _disposalStarted) != 0)
+         throw new ObjectDisposedException(_configuration.Name, $"Endpoint '{_configuration.Name}' ({Id}) has been disposed.");
    }
 
    ///<summary>Throws the failures that <see cref="Stopped"/> doesn't carry: the background failures of the application's own<br/>

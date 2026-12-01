@@ -6,6 +6,7 @@ using Compze.Must;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
+using Compze.Tests.Common.Tessaging.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
@@ -60,6 +61,24 @@ public class Given_a_started_exactly_once_endpoint : UniversalTestBase
    {
       await _host.DisposeAsync();
       await _rootContainer.DisposeAsync();
+   }
+
+   public class after_it_is_disposed : Given_a_started_exactly_once_endpoint
+   {
+      protected override async Task InitializeAsyncInternal()
+      {
+         await base.InitializeAsyncInternal();
+         await _endpoint.DisposeAsync();
+      }
+
+      [PCT] public Task stopping_it_again_completes_successfully() => _endpoint.StopAsync();
+
+      [PCT] public async Task starting_it_throws_ObjectDisposedException_identifying_the_disposed_endpoint() =>
+         (await InvokingAsync(_endpoint.StartAsync).Must().ThrowAsync<ObjectDisposedException>())
+           .Which.Message.Must().Contain($"Endpoint '{StoppedEndpointDeclaration.Name}' ({StoppedEndpointDeclaration.Id}) has been disposed");
+
+      [PCT] public async Task awaiting_readiness_throws_ObjectDisposedException() =>
+         await InvokingAsync(() => _endpoint.AwaitReadinessAsync(ReadinessTypes.These(typeof(MyTuery)))).Must().ThrowAsync<ObjectDisposedException>();
    }
 
    public class after_it_stops : Given_a_started_exactly_once_endpoint
