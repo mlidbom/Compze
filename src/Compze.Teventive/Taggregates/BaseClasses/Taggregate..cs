@@ -50,9 +50,6 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
    protected static TeventRouting<TTaggregate, TTaggregateTevent> DeclareHandlers(Action<TeventRouting<TTaggregate, TTaggregateTevent>.Declaration> declare) =>
       TeventRouting<TTaggregate, TTaggregateTevent>.DeclareHandlers(declare);
 
-   EntityId IEntity.Id => Id;
-   public override TaggregateId Id => (TaggregateId)base.Id;
-
    readonly List<ITaggregateTevent<TTaggregateTevent>> _unCommittedTevents = [];
 
    int _reentrancyLevel;
@@ -102,7 +99,7 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
    /// restoring code calls it first, before it sets any other state. A restored taggregate exists, so its version is at least 1.<br/>
    /// From then until the restore is over, its entity collections take restored entities, through <c>AddWhileRestoring</c>. A restore by a<br/>
    /// taggregate store is over when the restoring code returns; any other, at the instance's first publish.</summary>
-   protected void RestoreIdentity(TaggregateId id)
+   protected void RestoreIdentity(EntityId id)
    {
       State.Assert(Version == 0, () => $"{nameof(RestoreIdentity)} restores a new, empty instance, and this {GetType().Name} has version {Version}.");
 #pragma warning disable CS0618 // Type or member is obsolete

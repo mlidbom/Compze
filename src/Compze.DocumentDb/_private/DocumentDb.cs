@@ -108,14 +108,14 @@ sealed class DocumentDb : IDocumentDb
       return storedList.Select(Deserialize<TDocument>);
    }
 
-   public IEnumerable<TDocument> GetAll<TDocument>(IEnumerable<Guid> ids) where TDocument : IEntity<Guid>
+   public IEnumerable<TDocument> GetAll<TDocument>(IEnumerable<Guid> ids) where TDocument : IEntity
    {
       var storedList = _sqlLayer.GetAll(ids, _typeMap.GetId(typeof(TDocument)));
 
       return storedList.Select(Deserialize<TDocument>);
    }
 
-   public IEnumerable<Guid> GetAllIds<T>() where T : IEntity<Guid> => _sqlLayer.GetAllIds(_typeMap.GetId(typeof(T)));
+   public IEnumerable<Guid> GetAllIds<T>() where T : IEntity => _sqlLayer.GetAllIds(_typeMap.GetId(typeof(T)));
 
    [return: NotNull] TDocument Deserialize<TDocument>(IDocumentDbSqlLayer.ReadRow stored) =>
       (TDocument)_serializer.Deserialize(stored.TypeId.Type, stored.SerializedDocument)._assert().NotNull();

@@ -6,7 +6,7 @@ namespace Compze.Teventive.MemoryImageStateStore;
 /// same class and id.</summary>
 public sealed class TaggregateOfAFile : IEquatable<TaggregateOfAFile>
 {
-   internal TaggregateOfAFile(Type @class, TaggregateId id)
+   internal TaggregateOfAFile(Type @class, EntityId id)
    {
       Class = @class;
       Id = id;
@@ -16,7 +16,7 @@ public sealed class TaggregateOfAFile : IEquatable<TaggregateOfAFile>
    public Type Class { get; }
 
    ///<summary>The taggregate's id: the id the file is named by.</summary>
-   public TaggregateId Id { get; }
+   public EntityId Id { get; }
 
    ///<summary>Whether <paramref name="other"/> is of the same class and id.</summary>
    public bool Equals(TaggregateOfAFile? other) => other is not null && Class == other.Class && Id == other.Id;

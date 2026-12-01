@@ -1,5 +1,5 @@
 using Compze.Tests.Infrastructure;
-using Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.IntegerId.Domain;
+using Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.NestedEntities.Domain;
 using Compze.Must;
 
 using Compze.xUnitBDD;
@@ -10,7 +10,7 @@ using Compze.xUnitBDD;
 
 #pragma warning disable CA1724 // Type names should not match namespaces
 
-namespace Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.IntegerId;
+namespace Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.NestedEntities;
 
 public class NestedEntitiesTests : UniversalTestBase
 {

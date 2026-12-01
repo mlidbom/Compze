@@ -1,5 +1,5 @@
 using AccountManagement.API;
-using AccountManagement.Domain;
+using Compze.Abstractions;
 using AccountManagement.Domain.Registration;
 using Compze.Tessaging.Typermedia;
 
@@ -9,11 +9,11 @@ public class RegisterAccountScenario(IRemotableTypermediaNavigator navigator, st
 {
    readonly IRemotableTypermediaNavigator _navigator = navigator;
 
-   public AccountId AccountId { get; private set; } = new();
+   public EntityId AccountId { get; private set; } = EntityId.New();
    public string Email { get; private set; } = email ?? TestData.Emails.CreateUnusedEmail();
    public string Password  { get; private set; } = password;
 
-   internal RegisterAccountScenario WithAccountId(AccountId acountId)
+   internal RegisterAccountScenario WithAccountId(EntityId acountId)
    {
       AccountId = acountId;
       return this;

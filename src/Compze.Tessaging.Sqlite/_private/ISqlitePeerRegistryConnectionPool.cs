@@ -17,6 +17,10 @@ namespace Compze.Tessaging.Sqlite._private;
 /// different database.</remarks>
 interface ISqlitePeerRegistryConnectionPool : ISqliteConnectionPool
 {
+   ///<summary>The name of the peer registry's auxiliary database, which the domain database derives its location from:<br/>
+   /// Accounts.PeerRegistry.sqlite beside Accounts.sqlite, or the connection string named Accounts.PeerRegistry.</summary>
+   const string AuxiliaryDatabaseName = "PeerRegistry";
+
    ///<summary>The domain <see cref="ISqliteConnectionPool.SqliteConnectionPool"/> behaviour, tagged as the peer registry's pool<br/>
    /// so the container can hold both. Construct it for the peer registry database reached through<br/>
    /// <paramref name="getConnectionString"/>.</summary>

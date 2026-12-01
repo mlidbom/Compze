@@ -22,9 +22,9 @@ interface IOrderTevent<out T> : ITaggregateTevent<T> where T : IOrderTevent;
 class OrderTevent : TaggregateTevent, IOrderTevent
 {
    protected OrderTevent() {}
-   OrderTevent(TaggregateId taggregateId) : base(taggregateId) {}
+   OrderTevent(EntityId taggregateId) : base(taggregateId) {}
 
-   internal class Created(TaggregateId taggregateId) : OrderTevent(taggregateId), IOrderTevent.Created;
+   internal class Created(EntityId taggregateId) : OrderTevent(taggregateId), IOrderTevent.Created;
 }
 
 class OrderTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IOrderTevent<T> where T : IOrderTevent;
@@ -77,7 +77,7 @@ class OrderTaggregate : Taggregate<OrderTaggregate, IOrderTevent, OrderTevent, I
    public static OrderTaggregate Create()
    {
       var order = new OrderTaggregate();
-      order.Publish(new OrderTevent.Created(TaggregateId.New()));
+      order.Publish(new OrderTevent.Created(EntityId.New()));
       return order;
    }
 

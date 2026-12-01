@@ -1,3 +1,4 @@
+using Compze.Abstractions;
 using Compze.Teventive.Taggregates.Tevents;
 
 // ReSharper disable PossibleInterfaceMemberAmbiguity
@@ -49,7 +50,7 @@ interface ICompositeTaggregateTevent : ITaggregateTevent
 
       public interface Entity : Component
       {
-         Guid EntityId { get; }
+         EntityId EntityId { get; }
 
          public interface Created : Entity, PropertyUpdated.Name;
 
@@ -68,7 +69,7 @@ interface ICompositeTaggregateTevent : ITaggregateTevent
 
       public interface NonRemovableEntity : Component
       {
-         Guid NonRemovableEntityId { get; }
+         EntityId NonRemovableEntityId { get; }
 
          public interface Created : NonRemovableEntity, PropertyUpdated.Name;
 
@@ -86,7 +87,7 @@ interface ICompositeTaggregateTevent : ITaggregateTevent
 
    public interface Entity : ICompositeTaggregateTevent
    {
-      Guid EntityId { get; }
+      EntityId EntityId { get; }
 
       public interface Created : Entity, PropertyUpdated.Name;
 
@@ -104,7 +105,7 @@ interface ICompositeTaggregateTevent : ITaggregateTevent
 
       public interface NestedEntity : Entity
       {
-         Guid NestedEntityId { get; }
+         EntityId NestedEntityId { get; }
 
          public interface Created : NestedEntity, PropertyUpdated.Name;
 

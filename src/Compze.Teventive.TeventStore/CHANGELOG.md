@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.10.0-alpha
 
+- **`SelfGeneratingQueryModel<…>.Entity<…>` and its removable form lose their id type parameter: a query model's entity is identified by an `EntityId`,** as the taggregate's entity it mirrors is.
+- **The ids it takes and returns are `EntityId`s,** as `TaggregateId` is gone from Compze.Abstractions.
 - **Breaking: `TeventStore` and `TeventStoreForFlexibleTesting` no longer take a `connectionName`.** It was only checked for being non-empty: the tevent store keeps its tevents in the domain database, through the unit of work's connection, whatever was passed. Drop the argument: `registrar.TeventStore(store => store.Taggregate<User>())`.
 - **Breaking: `TeventStore.DeleteTaggregate` is gone,** with `ITeventStore.DeleteTaggregate`: see Compze.Teventive.TeventStore.Abstractions' changelog. To delete a taggregate, have it publish an `ITaggregateDeletedTevent`.
 - **Adding a taggregate the tevent store can't add says why, in the taggregate stores' words:** a taggregate whose tevents an earlier add took, or that was got from a store, throws an `InvalidOperationException` saying so, where it said to "load it from a session". One that has published no tevent, or that the unit of work holds already, throws an `InvalidOperationException` too, as in the memory image state store, where the first threw an `Exception` and the second a dictionary's `ArgumentException`.

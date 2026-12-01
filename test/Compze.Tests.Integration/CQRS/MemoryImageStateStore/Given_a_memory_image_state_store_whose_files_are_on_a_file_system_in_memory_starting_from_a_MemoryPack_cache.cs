@@ -37,7 +37,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
       _store = builder.Build();
    }
 
-   TaggregateId VocabId { get; } = new(Guid.NewGuid());
+   EntityId VocabId { get; } = new(Guid.NewGuid());
 
    string VocabFile => Path.Combine(_folder.FullName, "vocab", VocabId.Value.ToString("N")[..2], $"{VocabId.Value}.json");
 

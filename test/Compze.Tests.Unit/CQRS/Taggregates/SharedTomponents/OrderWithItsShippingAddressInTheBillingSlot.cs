@@ -38,7 +38,7 @@ class OrderWithItsShippingAddressInTheBillingSlot : Taggregate<OrderWithItsShipp
    public static OrderWithItsShippingAddressInTheBillingSlot Create()
    {
       var order = new OrderWithItsShippingAddressInTheBillingSlot();
-      order.Publish(new OrderTevent.Created(TaggregateId.New()));
+      order.Publish(new OrderTevent.Created(EntityId.New()));
       return order;
    }
 

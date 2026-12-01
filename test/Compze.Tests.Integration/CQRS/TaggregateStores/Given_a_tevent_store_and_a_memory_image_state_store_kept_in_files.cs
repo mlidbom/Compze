@@ -28,8 +28,8 @@ public class Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files :
 {
    static readonly JsonSerializerOptions Options = new();
    readonly DirectoryInfo _folder = new(Path.Combine(Path.GetTempPath(), "compze-tevent-store-and-state-store-in-files", Guid.NewGuid().ToString("N")));
-   readonly TaggregateId _userId = TaggregateId.New();
-   readonly TaggregateId _vocabId = new(Guid.NewGuid());
+   readonly EntityId _userId = EntityId.New();
+   readonly EntityId _vocabId = new(Guid.NewGuid());
    bool _filesAreAcceptingNonAtomicCommitsWithADatabase;
    IDependencyInjectionContainer? _container;
 
@@ -70,7 +70,7 @@ public class Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files :
       InUnitOfWork(taggregates => taggregates.Add(StoredVocab.Create(_vocabId, "taberu")));
    }
 
-   static string SerializedVocab(TaggregateId id, string question, string meaning) => JsonSerializer.Serialize(new StoredVocabSnapshot(id, question, meaning), Options);
+   static string SerializedVocab(EntityId id, string question, string meaning) => JsonSerializer.Serialize(new StoredVocabSnapshot(id, question, meaning), Options);
 
    public class after_a_user_and_a_vocab_are_added_in_units_of_work_of_their_own : Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files
    {

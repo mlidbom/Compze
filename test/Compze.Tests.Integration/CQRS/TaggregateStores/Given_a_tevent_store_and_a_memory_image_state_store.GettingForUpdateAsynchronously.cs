@@ -65,8 +65,8 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
 
       public class and_a_second_unit_of_work_tries_to_get_for_update_asynchronously_a_user_and_a_vocab_no_store_holds : after_one_unit_of_work_adds_a_user_and_a_vocab
       {
-         readonly TaggregateId _idOfNoUser = TaggregateId.New();
-         readonly TaggregateId _idOfNoVocab = new(Guid.NewGuid());
+         readonly EntityId _idOfNoUser = EntityId.New();
+         readonly EntityId _idOfNoVocab = new(Guid.NewGuid());
          User? _userTriedFor;
          StoredVocab? _vocabTriedFor;
 
@@ -100,7 +100,7 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
       public class and_four_units_of_work_for_each_processor_at_once_each_get_a_deck_for_update_asynchronously_and_add_a_card_after_an_await : after_one_unit_of_work_adds_a_user_and_a_vocab
       {
          static readonly int UnitsOfWork = Environment.ProcessorCount * 4;
-         readonly TaggregateId _deckId = new(Guid.NewGuid());
+         readonly EntityId _deckId = new(Guid.NewGuid());
 
          protected override async Task InitializeAsyncInternal()
          {

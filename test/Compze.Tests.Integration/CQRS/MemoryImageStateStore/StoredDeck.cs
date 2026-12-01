@@ -22,9 +22,9 @@ class StoredDeck : Taggregate<StoredDeck, IStoredDeckTevent, StoredDeckTevent, I
 
    StoredDeck() => _cards = StoredCard.CreateSelfManagingCollection(this);
 
-   public IReadOnlyEntityCollection<StoredCard, Guid> Cards => _cards.Entities;
+   public IReadOnlyEntityCollection<StoredCard> Cards => _cards.Entities;
 
-   public static StoredDeck Create(TaggregateId id)
+   public static StoredDeck Create(EntityId id)
    {
       var deck = new StoredDeck();
       deck.Publish(new StoredDeckTevent.Created(id));
@@ -34,10 +34,10 @@ class StoredDeck : Taggregate<StoredDeck, IStoredDeckTevent, StoredDeckTevent, I
    ///<summary>A new, empty instance, to restore from a snapshot.</summary>
    internal static StoredDeck Empty() => new();
 
-   public StoredCard AddCard(string text) => _cards.AddByPublishing(new StoredDeckTevent.Card.Added(Guid.NewGuid(), text));
+   public StoredCard AddCard(string text) => _cards.AddByPublishing(new StoredDeckTevent.Card.Added(EntityId.New(), text));
 
    ///<summary>Adds a card without its tevent, as a restore does: for the specification that only a restore may.</summary>
-   internal StoredCard AddARestoredCard() => _cards.AddWhileRestoring(Guid.NewGuid());
+   internal StoredCard AddARestoredCard() => _cards.AddWhileRestoring(EntityId.New());
 
    public StoredDeckSnapshot TakeSnapshot() => new(Id, [..Cards.InCreationOrder.Select(it => it.TakeSnapshot())]);
 
@@ -49,7 +49,7 @@ class StoredDeck : Taggregate<StoredDeck, IStoredDeckTevent, StoredDeckTevent, I
 }
 
 ///<summary>A card of a <see cref="StoredDeck"/>.</summary>
-class StoredCard : StoredDeck.Entity<StoredCard, Guid, IStoredDeckTevent.Card, StoredDeckTevent.Card, IStoredDeckTevent.Card.Added, StoredDeckTevent.Card.IdGetterSetter>
+class StoredCard : StoredDeck.Entity<StoredCard, IStoredDeckTevent.Card, StoredDeckTevent.Card, IStoredDeckTevent.Card.Added, StoredDeckTevent.Card.IdGetterSetter>
 {
    static readonly TeventRouting<StoredCard, IStoredDeckTevent.Card> CardAppliers = DeclareAppliers(it => it
      .For<IStoredDeckTevent.Card.Added>(static (card, tevent) => card.Text = tevent.Text));
@@ -64,15 +64,15 @@ class StoredCard : StoredDeck.Entity<StoredCard, Guid, IStoredDeckTevent.Card, S
    internal void RestoreFrom(StoredCardSnapshot snapshot) => Text = snapshot.Text;
 }
 
-class StoredDeckSnapshot(TaggregateId id, IReadOnlyList<StoredCardSnapshot> cards)
+class StoredDeckSnapshot(EntityId id, IReadOnlyList<StoredCardSnapshot> cards)
 {
-   public TaggregateId Id { get; } = id;
+   public EntityId Id { get; } = id;
    public IReadOnlyList<StoredCardSnapshot> Cards { get; } = cards;
 }
 
-class StoredCardSnapshot(Guid id, string text)
+class StoredCardSnapshot(EntityId id, string text)
 {
-   public Guid Id { get; } = id;
+   public EntityId Id { get; } = id;
    public string Text { get; } = text;
 }
 
@@ -85,7 +85,7 @@ interface IStoredDeckTevent : ITaggregateTevent
 
    interface Card : IStoredDeckTevent
    {
-      Guid CardId { get; }
+      EntityId CardId { get; }
 
       interface Added : Card
       {
@@ -101,23 +101,23 @@ class StoredDeckTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IStoredDeckTe
 abstract class StoredDeckTevent : TaggregateTevent, IStoredDeckTevent
 {
    protected StoredDeckTevent() {}
-   protected StoredDeckTevent(TaggregateId taggregateId) : base(taggregateId) {}
+   protected StoredDeckTevent(EntityId taggregateId) : base(taggregateId) {}
 
-   internal sealed class Created(TaggregateId id) : StoredDeckTevent(id), IStoredDeckTevent.Created;
+   internal sealed class Created(EntityId id) : StoredDeckTevent(id), IStoredDeckTevent.Created;
 
    internal abstract class Card : StoredDeckTevent, IStoredDeckTevent.Card
    {
-      public Guid CardId { get; private set; }
+      public EntityId CardId { get; private set; } = null!;
 
-      [UsedImplicitly] internal sealed class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<Guid, Card, IStoredDeckTevent.Card>
+      [UsedImplicitly] internal sealed class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<Card, IStoredDeckTevent.Card>
       {
-         public void SetEntityId(Card tevent, Guid id) => tevent.CardId = id;
-         public Guid GetId(IStoredDeckTevent.Card tevent) => tevent.CardId;
+         public void SetEntityId(Card tevent, EntityId id) => tevent.CardId = id;
+         public EntityId GetId(IStoredDeckTevent.Card tevent) => tevent.CardId;
       }
 
       internal sealed class Added : Card, IStoredDeckTevent.Card.Added
       {
-         public Added(Guid cardId, string text)
+         public Added(EntityId cardId, string text)
          {
             CardId = cardId;
             Text = text;

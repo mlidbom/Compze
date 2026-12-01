@@ -24,7 +24,7 @@ class CachedVocab : Taggregate<CachedVocab, ICachedVocabTevent, CachedVocabTeven
    string Question { get; set; } = "";
    public string Meaning { get; private set; } = "";
 
-   public static CachedVocab Create(TaggregateId id, string question, string meaning)
+   public static CachedVocab Create(EntityId id, string question, string meaning)
    {
       var vocab = new CachedVocab();
       vocab.Publish(new CachedVocabCreated(id, question));
@@ -40,7 +40,7 @@ class CachedVocab : Taggregate<CachedVocab, ICachedVocabTevent, CachedVocabTeven
 
    public void RestoreFrom(CachedVocabSnapshot snapshot)
    {
-      RestoreIdentity(new TaggregateId(snapshot.Id));
+      RestoreIdentity(new EntityId(snapshot.Id));
       Question = snapshot.Question;
       Meaning = snapshot.Meaning;
    }
@@ -75,7 +75,7 @@ class CachedVocabWithTags : Taggregate<CachedVocabWithTags, ICachedVocabTevent, 
 
    public void RestoreFrom(CachedVocabWithTagsSnapshot snapshot)
    {
-      RestoreIdentity(new TaggregateId(snapshot.Id));
+      RestoreIdentity(new EntityId(snapshot.Id));
       Question = snapshot.Question;
       Meaning = snapshot.Meaning;
       Tags = snapshot.Tags;
@@ -100,7 +100,7 @@ class CachedVocabTevent<T>(T tevent) : TaggregateTevent<T>(tevent), ICachedVocab
 abstract class CachedVocabTevent : TaggregateTevent, ICachedVocabTevent
 {
    protected CachedVocabTevent() {}
-   protected CachedVocabTevent(TaggregateId taggregateId) : base(taggregateId) {}
+   protected CachedVocabTevent(EntityId taggregateId) : base(taggregateId) {}
 }
 
 interface ICachedVocabCreated : ICachedVocabTevent, ITaggregateCreatedTevent
@@ -108,7 +108,7 @@ interface ICachedVocabCreated : ICachedVocabTevent, ITaggregateCreatedTevent
    string Question { get; }
 }
 
-class CachedVocabCreated(TaggregateId id, string question) : CachedVocabTevent(id), ICachedVocabCreated
+class CachedVocabCreated(EntityId id, string question) : CachedVocabTevent(id), ICachedVocabCreated
 {
    public string Question { get; private set; } = question;
 }

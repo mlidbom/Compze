@@ -27,8 +27,6 @@ class AccountQueryModel : SelfGeneratingQueryModel<AccountQueryModel, IAccountTe
 
    AccountQueryModel(IEnumerable<ITaggregateTevent<IAccountTevent>> tevents) => LoadFromHistory(tevents);
 
-   AccountId IAccountResourceData.Id => (AccountId)base.Id;
-
    protected override void AssertInvariantsAreMet()
    {
       Guard.IsNotNull(Email);
@@ -49,6 +47,6 @@ class AccountQueryModel : SelfGeneratingQueryModel<AccountQueryModel, IAccountTe
       static void Get(ITueryHandlerRegistrar registrar) => registrar.ForTuery(
          (StrictlyLocal.Tueries.EntityLink<AccountQueryModel> tuery, ILocalTypermediaNavigatorSession navigator) =>
             //todo this Id conversion feels iffy
-            new AccountQueryModel(navigator.Execute(new TeventStoreApi().Tueries.GetHistory<IAccountTevent>(new TaggregateId(tuery.EntityId.Value)))));
+            new AccountQueryModel(navigator.Execute(new TeventStoreApi().Tueries.GetHistory<IAccountTevent>(new EntityId(tuery.EntityId.Value)))));
    }
 }

@@ -79,15 +79,6 @@ namespace AccountManagement.API {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The account id is invalid..
-        /// </summary>
-        public static string IdInvalid {
-            get {
-                return ResourceManager.GetString("IdInvalid", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to The account id is missing.
         /// </summary>
         public static string IdMissing {

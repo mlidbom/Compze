@@ -66,6 +66,10 @@ public sealed class TypeMapBuilder
       foreach(var (openGenericType, guid) in registrar.OpenGenericMappings)
          AddMapping(_openGenericToGuid, _guidToOpenGeneric, openGenericType, guid);
 
+      registrar.AssertEachTypeRetiredTypesAreReadAsIsMapped();
+      foreach(var (retiredGuid, type) in registrar.RetiredTypesReadAs)
+         AddRetiredTypeReadAs(retiredGuid, type);
+
       return this;
    }
 
@@ -158,6 +162,17 @@ public sealed class TypeMapBuilder
 
       typeToGuid.Add(type, guid);
       guidToType.Add(guid, type);
+   }
+
+   ///<summary>Has <paramref name="retiredGuid"/> read as <paramref name="type"/>, which is written with the GUID of its own mapping. A retired GUID<br/>
+   /// passes through the same check as a mapped one, so that it can be neither mapped again nor read as two types.</summary>
+   void AddRetiredTypeReadAs(Guid retiredGuid, Type type)
+   {
+      if(_guidToLeafType.TryGetValue(retiredGuid, out var existingType))
+         throw new InvalidOperationException(
+            $"GUID '{retiredGuid}' is already mapped to type '{existingType.FullName}' and cannot also be a retired type's GUID read as '{type.FullName}'.");
+
+      _guidToLeafType.Add(retiredGuid, type);
    }
 
    /// <summary>How one assembly's types get their persisted identity. Two declarations naming one assembly must agree.</summary>

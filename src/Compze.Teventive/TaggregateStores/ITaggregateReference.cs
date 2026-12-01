@@ -12,7 +12,7 @@ namespace Compze.Teventive.TaggregateStores;
 public interface ITaggregateReference<out TTaggregate> where TTaggregate : class, ITaggregate
 {
    ///<summary>The id of the taggregate this reference stands for.</summary>
-   TaggregateId Id { get; }
+   EntityId Id { get; }
 
    ///<summary>The taggregate now, as <see cref="ITaggregateStoreReader.Get{TTaggregate}"/> gets it: inside a unit of work that holds it,<br/>
    /// the unit of work's own instance; otherwise the taggregate as last committed, read only.</summary>
