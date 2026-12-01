@@ -25,11 +25,9 @@ public static class PgSqlDomainDatabaseRegistrar
    /// thread. So a process whose pool threads block, such as on synchronous units of work waiting for one another's locks, can stall<br/>
    /// its own database calls for seconds, on Linux only: Windows blocks such a read for real. There, run such work asynchronously, as<br/>
    /// with <c>ExecuteUnitOfWorkAsync</c>.</remarks>
-   public static IComponentRegistrar PgSqlDomainDatabase(this IComponentRegistrar registrar, string connectionStringName)
-   {
-      var connectionPool = Singleton.For<IPgSqlConnectionPool>();
-      return registrar.Register(registrar.IsRegistered<PooledDatabaseConnectionStrings>()
-         ? connectionPool.CreatedBy((PooledDatabaseConnectionStrings pooled) => IPgSqlConnectionPool.CreateInstance(() => pooled.For<NpgsqlConnection>(connectionStringName)))
-         : connectionPool.CreatedBy((IConfigurationParameterProvider configuration) => IPgSqlConnectionPool.CreateInstance(configuration.GetString(connectionStringName))));
-   }
+   public static IComponentRegistrar PgSqlDomainDatabase(this IComponentRegistrar registrar, string connectionStringName) =>
+      PooledDatabaseConnectionStrings.RegisterNamedDatabase<IPgSqlConnectionPool, IConfigurationParameterProvider>(
+         registrar,
+         pooled => IPgSqlConnectionPool.CreateInstance(() => pooled.For<NpgsqlConnection>(connectionStringName)),
+         configuration => IPgSqlConnectionPool.CreateInstance(configuration.GetString(connectionStringName)));
 }

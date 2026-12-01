@@ -25,10 +25,10 @@ public static class SqliteDomainDatabaseRegistrar
    /// Keep each database, and each other durable resource, in transactions of its own.</remarks>
    public static IComponentRegistrar SqliteDomainDatabase(this IComponentRegistrar registrar, string connectionStringName)
    {
-      var database = Singleton.For<DeclaredDatabase>();
-      registrar.Register(registrar.IsRegistered<PooledDatabaseConnectionStrings>()
-         ? database.CreatedBy((PooledDatabaseConnectionStrings pooled) => DeclaredDatabase.ByConnectionStringName(connectionStringName, pooled.For<SqliteConnection>))
-         : database.CreatedBy((IConfigurationParameterProvider configuration) => DeclaredDatabase.ByConnectionStringName(connectionStringName, name => configuration.GetString(name))));
+      PooledDatabaseConnectionStrings.RegisterNamedDatabase<DeclaredDatabase, IConfigurationParameterProvider>(
+         registrar,
+         pooled => DeclaredDatabase.ByConnectionStringName(connectionStringName, pooled.For<SqliteConnection>),
+         configuration => DeclaredDatabase.ByConnectionStringName(connectionStringName, name => configuration.GetString(name)));
       return RegisterConnectionPool(registrar);
    }
 

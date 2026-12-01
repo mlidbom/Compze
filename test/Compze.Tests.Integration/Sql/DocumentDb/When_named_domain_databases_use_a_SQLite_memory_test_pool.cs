@@ -1,3 +1,5 @@
+using Compze.Hosting.Configuration;
+using Compze.Contracts.Exceptions;
 using Compze.DbPool.Sqlite;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -45,6 +47,16 @@ public class When_named_domain_databases_use_a_SQLite_memory_test_pool
       reader.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<User>(user.Id)).Email.Must().Be(user.Email);
       using var other = OpenDatabase(root, "second");
       other.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().TryGet<User>(user.Id, out _)).Must().BeFalse();
+   }
+
+   [XF] public void selecting_a_test_pool_after_a_named_database_declaration_fails_during_registration()
+   {
+      var builder = new MicrosoftContainerBuilder();
+      builder.Registrar.JSonAppConfigFileConfigurationParameterProvider();
+      builder.Registrar.SqliteDomainDatabase("Hub");
+
+      Action selectPool = () => builder.Registrar.SqliteMemoryTestDatabases();
+      selectPool.Must().Throw<StateAssertionFailedException>().Which.Message.Must().Contain("before declaring any named domain database");
    }
 
    [XF] public void declaring_a_PostgreSQL_database_on_the_SQLite_pool_rejects_the_provider_mismatch()
