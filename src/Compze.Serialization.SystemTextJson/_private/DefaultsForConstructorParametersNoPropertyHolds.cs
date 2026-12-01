@@ -5,7 +5,7 @@ using System.Text.Json.Serialization.Metadata;
 namespace Compze.Serialization.SystemTextJson._private;
 
 ///<summary>Constructs a type through its constructor with parameters even when a parameter matches none of its properties, as Newtonsoft<br/>
-/// does: such a parameter is given its default. A tevent such as <c>Registered(TaggregateId userId, string email) : UserTevent(userId)</c><br/>
+/// does: such a parameter is given its default. A tevent such as <c>Registered(EntityId userId, string email) : UserTevent(userId)</c><br/>
 /// passes <c>userId</c> on to its base class, whose property has another name, and which the tevent store leaves out besides.</summary>
 ///<remarks>System.Text.Json otherwise refuses the type: each parameter of the constructor it reads through must match a property of its<br/>
 /// name and type. So each parameter that matches none gets a property of its name that is never written, and that the parameter is bound<br/>

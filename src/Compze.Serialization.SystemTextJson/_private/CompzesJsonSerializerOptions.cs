@@ -25,6 +25,7 @@ static class CompzesJsonSerializerOptions
                      };
       foreach(var rule in rulesOfTheSerializer) resolver.Modifiers.Add(rule);
       resolver.Modifiers.Add(DefaultsForConstructorParametersNoPropertyHolds.Modify);
+      resolver.Modifiers.Add(HonourRemovedMembers.Modify);
       var types = new TypesTheTypeMapLists(typeMap);
       resolver.Modifiers.Add(new PolymorphismThroughTheTypeMap(types).Modify);
 

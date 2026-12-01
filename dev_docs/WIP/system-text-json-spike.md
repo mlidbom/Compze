@@ -53,10 +53,12 @@ The package is about the size of the Newtonsoft one. Each rule is one class:
   `[JsonConstructor]`. The sample and two specification types carry both now.
 - **Members declared `object`,** and a constructed generic type behind a declared class that has instances of its own, aren't
   supported. Nothing in the suite hits them.
-- **Property names are matched case-sensitively when reading,** as System.Text.Json does by default; Newtonsoft matches them
-  case-insensitively when no exact match is found. JAStudio's try met it: a camelCase note file read by the System.Text.Json
-  serializer loaded with every property skipped, caught only by its id's assertion. `PropertyNameCaseInsensitive` would match
-  Newtonsoft, at some cost in reading, not measured.
+- **Both serializers read strictly (2026-12-01, Magnus: "strict by default is my preference. Silent data loss is a much nastier
+  problem then an exception in testing"):** a stored member the type doesn't have fails the read, naming it, unless the type
+  names it with `[RemovedMembers]`. So a member stored in another letter case fails on System.Text.Json, which matches names
+  case-sensitively, and Newtonsoft, which matches them case-insensitively when no exact match is found, reads it. Before,
+  System.Text.Json skipped it: JAStudio's try loaded a camelCase note file with every property skipped, caught only by its id's
+  assertion.
 
 ## What else the spike changed
 
