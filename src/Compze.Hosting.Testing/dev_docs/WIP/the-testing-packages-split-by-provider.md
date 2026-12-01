@@ -65,13 +65,13 @@ Keep the behavior a testing host supplies that production composition cannot sup
 // review-naming: TestingEndpointHost.Create overloads and the public parameter snames
 static TestingEndpointHost Create(IContainerBuilder rootBuilder,
                                   Action<IComponentRegistrar> registerTransport,
-                                  Action<IComponentRegistrar, string>? registerPersistence = null)
+                                  Action<ExactlyOnceEndpointBuilder>? configureDomainDatabase = null)
 static TestingEndpointHost Create(IDependencyInjectionContainer rootContainer,
                                   Action<IComponentRegistrar> registerTransport,
-                                  Action<IComponentRegistrar, string>? registerPersistence = null)
+                                  Action<ExactlyOnceEndpointBuilder>? configureDomainDatabase = null)
 ```
 
-The first builds and owns the root. The second borrows the caller's root, including across host restarts. Apply transport through `EndpointBuilder.TransportProtocol`. Let the exactly-once environment pass the endpoint id as the connection string name to `registerPersistence` through `ExactlyOnceEndpointBuilder.ConfigurePersistence`. A best-effort host needs no persistence callback or pool. An exactly-once declaration without a binding fails at composition. Keep decorating `host.Environment` for tests in which two endpoints deliberately share another key. Serializers for the chosen features are registered on the root and their registrations arrive with the clones. This preserves the DI registrations' own lifetime semantics without running a serializer switch on a clone.
+The first builds and owns the root. The second borrows the caller's root, including across host restarts. Apply transport through `EndpointBuilder.TransportProtocol`. The exactly-once environment passes the existing typed builder to `configureDomainDatabase`. Its configuration identifies the endpoint; the consumer chooses the reservation name at the SQL registration. A best-effort host needs no persistence callback or pool. An exactly-once declaration without a binding fails at composition. Keep decorating `host.Environment` for tests in which two endpoints deliberately share another key. Serializers for the chosen features are registered on the root and their registrations arrive with the clones. This preserves the DI registrations' own lifetime semantics without running a serializer switch on a clone.
 
 ```csharp
 var builder = new MicrosoftContainerBuilder();
@@ -81,12 +81,13 @@ builder.Registrar.PgSqlTestDatabases()
 await using var host = TestingEndpointHost.Create(
    builder,
    registerTransport: r => r.NamedPipeEndpointTransport(),
-   registerPersistence: (r, name) => r.PgSqlDomainDatabase(name).PgSqlTessagingSqlLayer());
+   configureDomainDatabase: endpoint => endpoint.ConfigurePersistence(r =>
+      r.PgSqlDomainDatabase(endpoint.Configuration.Id.ToString()).PgSqlTessagingSqlLayer()));
 ```
 
 A declaration using DocumentDb, TeventStore or snapshots also supplies those features' serializers and SQL layers as appropriate. For HTTP, use `AspNetCoreEndpointTransport()` and call the chosen DI adapter's child-container host integration, e.g. `MicrosoftChildContainerHostIntegration.RegisterWith(builder.Registrar)`. A standalone test running the Tessaging SQL layer today receives a synthetic `EndpointTableSet`; an exactly-once endpoint supplies its own. Preserve the standalone capability as **review-naming: `TestingComponentRegistrarSqlLayer.TestingEndpointTables(this IComponentRegistrar registrar)`**, returning the registrar and installing the current testing table set only when absent. The raw table type remains internal.
 
-For a pure client use the existing `TypermediaClient.Build`, `ConnectAsync`, `Navigator` and `DisposeAsync`. Multiple addresses are multiple calls to `ConnectAsync`. The current test wrapper's extra behavior is choosing a matrix cell. Move that convenience into the suite. Add **review-naming: `NamedPipeEndpointTransportRegistrar.NamedPipeEndpointTransportClient(this IComponentRegistrar registrar)`** in `Compze.Tessaging`, returning `IComponentRegistrar`, parallel to the existing public `AspNetCoreEndpointTransportClient`. Today the client-only named-pipe registration is on an internal type. A client can now be composed without server registration, host integration or SQL:
+For a pure client use the existing `TypermediaClient.Build`, `ConnectAsync`, `Navigator` and `DisposeAsync`. Multiple addresses are multiple calls to `ConnectAsync`. The current test wrapper's extra behavior is choosing a matrix cell. Move that convenience into the suite. The discovery query transport itself requires the type mappings for its wire query, so a client registering only its Typermedia serializer can connect. Add **review-naming: `NamedPipeEndpointTransportRegistrar.NamedPipeEndpointTransportClient(this IComponentRegistrar registrar)`** in `Compze.Tessaging`, returning `IComponentRegistrar`, parallel to the existing public `AspNetCoreEndpointTransportClient`. Today the client-only named-pipe registration is on an internal type. A client can now be composed without server registration, host integration or SQL:
 
 ```csharp
 await using var client = TypermediaClient.Build(new MicrosoftContainerBuilder(), b =>

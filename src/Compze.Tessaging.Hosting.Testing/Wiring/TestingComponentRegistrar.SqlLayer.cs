@@ -34,13 +34,18 @@ public static class TestingComponentRegistrarSqlLayer
    ///</summary>
    public static IComponentRegistrar CurrentTestsConfiguredSqlLayer(this IComponentRegistrar register, string connectionStringName)
    {
-      //A plain testing container is not an endpoint, so no composition declares the table-set Tessaging's sql layers prefix
-      //their tables with - declare one for the container. An endpoint composition registers the endpoint's own set first.
-      if(!register.IsRegistered<EndpointTableSet>())
-         register.Register(Singleton.For<EndpointTableSet>().Instance(EndpointTableSet.For(new EndpointConfiguration("TestingContainer", new EndpointId(Guid.NewGuid())))));
+      return register.TestingEndpointTables().CastTo<TestingComponentRegistrar>()
+                     .CurrentTestsConfiguredSqlLayer(connectionStringName);
+   }
 
-      return register.CastTo<TestingComponentRegistrar>()
-              .CurrentTestsConfiguredSqlLayer(connectionStringName);
+   ///<summary>Gives the inbox, outbox and peer registry a table set when composing their SQL layers in a standalone test
+   /// container. An endpoint already declares its own table set.</summary>
+   public static IComponentRegistrar TestingEndpointTables(this IComponentRegistrar registrar)
+   {
+      //review-naming: TestingEndpointTables supplies the tables that a standalone test container's endpoint would declare.
+      if(!registrar.IsRegistered<EndpointTableSet>())
+         registrar.Register(Singleton.For<EndpointTableSet>().Instance(EndpointTableSet.For(new EndpointConfiguration("TestingContainer", EndpointId.New()))));
+      return registrar;
    }
 
    static IComponentRegistrar CurrentTestsConfiguredSqlLayer(this TestingComponentRegistrar @this, string connectionStringName) =>

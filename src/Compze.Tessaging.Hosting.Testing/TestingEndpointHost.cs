@@ -18,8 +18,8 @@ namespace Compze.Tessaging.Hosting.Testing;
 
 ///<summary>
 /// The endpoint host tests use: an <see cref="EndpointHost"/> plus the per-tier test wiring that hands each registered
-/// endpoint its test concerns at construction — the host's one tessages-in-flight tracker, the current test's transport
-/// protocol and serializers, the pooled test database (exactly-once tier), and participation in the host's endpoint
+/// endpoint its test concerns at construction — the host's one tessages-in-flight tracker, the transport and serializers the test selected,
+/// the declared domain database (exactly-once tier), and participation in the host's endpoint
 /// registry: a real interprocess registry, the same announce/discover pipeline a production same-machine suite runs, private
 /// to this host and deleted with it.
 ///
@@ -38,59 +38,68 @@ public class TestingEndpointHost : EndpointHost
    readonly DirectoryInfo _endpointRegistryDirectory;
    readonly InterprocessEndpointRegistry _endpointRegistry;
 
-   TestingEndpointHost(IDependencyInjectionContainer rootContainer, bool ownsRootContainer) : base(rootContainer.CreateCloneContainerBuilder)
+   TestingEndpointHost(IDependencyInjectionContainer rootContainer, bool ownsRootContainer,
+                       Action<IComponentRegistrar> registerTransport,
+                       Action<ExactlyOnceEndpointBuilder>? configureDomainDatabase) : base(rootContainer.CreateCloneContainerBuilder)
    {
       _rootContainer = rootContainer;
       _ownsRootContainer = ownsRootContainer;
 
       _endpointRegistryDirectory = new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "TestingHostEndpointRegistries", Guid.NewGuid().ToString("N")))._mutate(it => it.Create());
       _endpointRegistry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal("EndpointRegistry", _endpointRegistryDirectory);
-      Environment = new TestingEndpointEnvironment(_tessagesInFlightTracker, _endpointRegistry);
+      Environment = new TestingEndpointEnvironment(_tessagesInFlightTracker, _endpointRegistry, registerTransport, configureDomainDatabase);
    }
 
-   ///<summary>The environment every endpoint of this host runs in — the current test's concerns as an<br/>
-   /// <see cref="IEndpointEnvironment"/>: the host's tessages-in-flight tracker, the current test's transport protocol,<br/>
-   /// participation in the host's own interprocess endpoint registry, and the pooled test database keyed by the endpoint's id<br/>
-   /// (so an endpoint keeps its database across host rebuilds and specs can script restarts). The serializers arrive with the<br/>
-   /// cloned root container, so the environment declares none.</summary>
-   class TestingEndpointEnvironment : IEndpointEnvironment
+   ///<summary>Applies this host's transport and database choices to its endpoints. They share its tracker and private registry.</summary>
+   class TestingEndpointEnvironment(TessagesInFlightTracker tessagesInFlightTracker, InterprocessEndpointRegistry endpointRegistry,
+                                    Action<IComponentRegistrar> registerTransport, Action<ExactlyOnceEndpointBuilder>? configureDomainDatabase) : IEndpointEnvironment
    {
-      readonly TessagesInFlightTracker _tessagesInFlightTracker;
-      readonly InterprocessEndpointRegistry _endpointRegistry;
-
-      internal TestingEndpointEnvironment(TessagesInFlightTracker tessagesInFlightTracker, InterprocessEndpointRegistry endpointRegistry)
-      {
-         _tessagesInFlightTracker = tessagesInFlightTracker;
-         _endpointRegistry = endpointRegistry;
-      }
+      readonly TessagesInFlightTracker _tessagesInFlightTracker = tessagesInFlightTracker;
+      readonly InterprocessEndpointRegistry _endpointRegistry = endpointRegistry;
+      readonly Action<IComponentRegistrar> _registerTransport = registerTransport;
+      readonly Action<ExactlyOnceEndpointBuilder>? _configureDomainDatabase = configureDomainDatabase;
 
       public void Configure(EndpointBuilder endpointBuilder)
       {
          endpointBuilder.TrackTessagesInFlightWith(_tessagesInFlightTracker);
-         endpointBuilder.TransportProtocol(registrar => registrar.CurrentTestsEndpointTransport());
+         endpointBuilder.TransportProtocol(_registerTransport);
          endpointBuilder.ParticipateIn(_endpointRegistry);
       }
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
-         endpointBuilder.ConfigurePersistence(registrar => registrar.CurrentTestsConfiguredSqlLayer(connectionStringName: endpointBuilder.Configuration.Id.ToString()));
+         _configureDomainDatabase?.Invoke(endpointBuilder);
    }
 
-   ///<summary>Creates a testing host with its own root container, set up with the current test's DI container technology, serializers and database pool.</summary>
+   ///<summary>Builds and owns the root whose registrations its endpoints clone. Register the chosen serializers on
+   /// <paramref name="rootBuilder"/>. Supply the transport registration for each endpoint and, when hosting an
+   /// exactly-once endpoint, declare its database through <paramref name="configureDomainDatabase"/>.</summary>
+   public static TestingEndpointHost Create(IContainerBuilder rootBuilder, Action<IComponentRegistrar> registerTransport,
+                                            Action<ExactlyOnceEndpointBuilder>? configureDomainDatabase = null)
+   {
+      //review-naming: Create, registerTransport and configureDomainDatabase for explicitly composed testing hosts.
+      return new TestingEndpointHost(rootBuilder.Build(), true, registerTransport, configureDomainDatabase);
+   }
+
+   ///<summary>Hosts endpoints on clones of a caller-owned root. Disposing this host leaves the root and its database
+   /// reservations available to the next host.</summary>
+   public static TestingEndpointHost Create(IDependencyInjectionContainer rootContainer, Action<IComponentRegistrar> registerTransport,
+                                            Action<ExactlyOnceEndpointBuilder>? configureDomainDatabase = null) =>
+      new(rootContainer, false, registerTransport, configureDomainDatabase);
+
+   ///<summary>Creates the owning host for the current matrix case.</summary>
    public static TestingEndpointHost Create()
    {
-      //refactor: This is public, in a published package, but builds on Compze's own test setup: TestEnv from
-      //   Compze.Internals.Testing, with its DI container choice and the pooled test databases. So a consumer's test project
-      //   likely can't use it as it is. Either give consumers a Create that takes what they need, or keep the package's public
-      //   surface to what works outside Compze. (website-and-docs, 2026-11-24)
-      var rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                                 ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer())
-                                 .Build();
-      return new TestingEndpointHost(rootContainer, ownsRootContainer: true);
+      var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
+      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
+      return Create(builder, registrar => registrar.CurrentTestsEndpointTransport(), ConfigureCurrentTestsDomainDatabase);
    }
 
-   ///<summary>Creates a testing host on a root container the test owns and will dispose itself.</summary>
+   ///<summary>Creates the current matrix case's host on a root the caller owns.</summary>
    public static TestingEndpointHost Create(IDependencyInjectionContainer rootContainer) =>
-      new(rootContainer, ownsRootContainer: false);
+      Create(rootContainer, registrar => registrar.CurrentTestsEndpointTransport(), ConfigureCurrentTestsDomainDatabase);
+
+   static void ConfigureCurrentTestsDomainDatabase(ExactlyOnceEndpointBuilder endpoint) =>
+      endpoint.ConfigurePersistence(registrar => registrar.CurrentTestsConfiguredSqlLayer(endpoint.Configuration.Id.ToString()));
 
    ///<summary>Awaits every endpoint of this host remembering every other endpoint of the host as a peer — mutual first<br/>
    /// contact. <see cref="EndpointHost.StartAsync"/> completes when every endpoint has started; whether the endpoints have<br/>
