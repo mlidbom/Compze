@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.1.0-alpha
 
+- **Breaking: a value behind a member declared as `object` is written with its `$type`, and read back as its own type,** as behind an interface. Until now it was written without one, and read back as a `JsonElement`. A value written as a single value, such as a number, a text or one of Compze's ids, has no room for a `$type`, so it fails when written there, saying why: a `Dictionary<string, object>` holding numbers or texts now fails when written.
 - **Compze's serializer on System.Text.Json,** for each of Compze's components that keeps or sends a consumer's types:
   `SystemTextJsonTessagingSerializer()`, `SystemTextJsonTypermediaSerializer()`, `SystemTextJsonTeventStoreSerializer()`,
   `SystemTextJsonDocumentDbSerializer()` and `SystemTextJsonTaggregateSnapshotSerializer()` on a component registrar.

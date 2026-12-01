@@ -51,8 +51,11 @@ The package is about the size of the Newtonsoft one. Each rule is one class:
   which drains before it upgrades.
 - **Each serializer honours its own library's attributes:** a type naming its constructor needs System.Text.Json's
   `[JsonConstructor]`. The sample and two specification types carry both now.
-- **Members declared `object`,** and a constructed generic type behind a declared class that has instances of its own, aren't
-  supported. Nothing in the suite hits them.
+- **Members declared `object` (2026-12-01, topic 8):** a value behind one is written with its `$type` and read back as its own type,
+  on both serializers. A value written as a single value, such as a number or a text, fails when written, on both: Newtonsoft read
+  an `int` behind `object` back as a `long`, and System.Text.Json read any value there back as a `JsonElement`.
+- **A constructed generic type behind a declared class that has instances of its own** fails when written on System.Text.Json,
+  saying to declare the member as an interface or an abstract class. Newtonsoft writes it with its `$type`.
 - **Collections behind the BCL's collection interfaces (2026-12-01, topic 13, corrected the same day by compze-owner-rep on Magnus's
   words, "Compze will NEVER write a collection declared as an interface without `$type`"):** every one is written with its
   `$type`, which needs its item types mapped. A list the compiler makes for a collection expression, recognized exactly
