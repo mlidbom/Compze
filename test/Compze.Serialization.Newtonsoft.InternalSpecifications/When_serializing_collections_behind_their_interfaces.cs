@@ -9,37 +9,56 @@ public class When_serializing_collections_behind_their_interfaces : SerializerTe
 {
    const string ExpectedSerializedData = """
                                          {
-                                           "FromACollectionExpression": [
-                                             1,
-                                             2
-                                           ],
-                                           "AList": [
-                                             3
-                                           ],
-                                           "ASet": [
-                                             4
-                                           ],
+                                           "FromACollectionExpression": {
+                                             "$type": "System.Collections.Generic.List`1[[System.Int32, System.Private.CoreLib]], System.Private.CoreLib",
+                                             "$values": [
+                                               1,
+                                               2
+                                             ]
+                                           },
+                                           "AList": {
+                                             "$type": "System.Collections.Generic.List`1[[System.Int32, System.Private.CoreLib]], System.Private.CoreLib",
+                                             "$values": [
+                                               3
+                                             ]
+                                           },
+                                           "ASet": {
+                                             "$type": "System.Collections.Generic.HashSet`1[[System.Int32, System.Private.CoreLib]], System.Private.CoreLib",
+                                             "$values": [
+                                               4
+                                             ]
+                                           },
                                            "ADictionary": {
+                                             "$type": "System.Collections.Generic.Dictionary`2[[System.String, System.Private.CoreLib],[System.Int32, System.Private.CoreLib]], System.Private.CoreLib",
                                              "five": 5
                                            },
-                                           "Animals": [
-                                             {
-                                               "$type": "0b6f4c39-3e0e-4f3b-a5d6-7a9e0c4f6d21, 0",
-                                               "Name": "Rex"
-                                             }
-                                           ],
-                                           "ListsOfAnimals": [
-                                             [
+                                           "Animals": {
+                                             "$type": "System.Collections.Generic.List`1[[cd2f6750-492c-4824-8a09-09b44c01ca7a, 0]], System.Private.CoreLib",
+                                             "$values": [
                                                {
                                                  "$type": "0b6f4c39-3e0e-4f3b-a5d6-7a9e0c4f6d21, 0",
-                                                 "Name": "Fido"
+                                                 "Name": "Rex"
                                                }
                                              ]
-                                           ]
+                                           },
+                                           "ListsOfAnimals": {
+                                             "$type": "System.Collections.Generic.List`1[[System.Collections.Generic.IReadOnlyList`1[[cd2f6750-492c-4824-8a09-09b44c01ca7a, 0]], System.Private.CoreLib]], System.Private.CoreLib",
+                                             "$values": [
+                                               {
+                                                 "$type": "System.Collections.Generic.List`1[[cd2f6750-492c-4824-8a09-09b44c01ca7a, 0]], System.Private.CoreLib",
+                                                 "$values": [
+                                                   {
+                                                     "$type": "0b6f4c39-3e0e-4f3b-a5d6-7a9e0c4f6d21, 0",
+                                                     "Name": "Fido"
+                                                   }
+                                                 ]
+                                               }
+                                             ]
+                                           }
                                          }
                                          """;
 
-   [PCTSerializer] public void the_collections_have_no_type_names_while_their_items_keep_theirs() =>
+   [PCTSerializer] public void each_collection_is_written_with_its_type_id_and_its_items_with_theirs() =>
       Root.Create()
           ._(DocumentSerializer.Serialize)
           .Must()

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Text.Json.Serialization;
 using Compze.Contracts;
 using Compze.Tessaging._private;
@@ -13,6 +14,7 @@ namespace Compze.Tessaging;
 /// index.</remarks>
 ///<remarks>System.Text.Json writes it as its <see cref="Guid"/>'s string, as a value and as the key of a dictionary.</remarks>
 [JsonConverter(typeof(TessageIdJsonConverter))]
+[TypeConverter(typeof(TessageIdTypeConverter))]
 public sealed class TessageId : IEquatable<TessageId>
 {
    ///<summary>The id of <paramref name="value"/>, which must not be <see cref="Guid.Empty"/>.</summary>
