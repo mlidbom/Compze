@@ -3,10 +3,10 @@ using Compze.Must;
 
 namespace Compze.DependencyInjection.Specifications.Multi_type_registrations;
 
-public class When_disposing_a_container_that_resolved_a_singleton_through_two_service_types
+public class When_disposing_components_resolved_through_two_service_types
 {
    [DependencyInjectionContainerMatrix]
-   public async Task it_disposes_a_singleton_created_by_its_factory_once()
+   public async Task the_container_disposes_a_singleton_created_by_its_factory_once()
    {
       var builder = DependencyInjectionContainerFactory.CreateContainerBuilder();
       builder.Registrar.Register(Singleton.For<ICounted, IAlsoCounted>().CreatedBy(() => new Counted()));
@@ -22,7 +22,7 @@ public class When_disposing_a_container_that_resolved_a_singleton_through_two_se
    }
 
    [DependencyInjectionContainerMatrix]
-   public async Task it_leaves_a_supplied_singleton_instance_for_its_owner_to_dispose()
+   public async Task the_container_leaves_a_supplied_singleton_instance_for_its_owner_to_dispose()
    {
       using var supplied = new Counted();
       var builder = DependencyInjectionContainerFactory.CreateContainerBuilder();
@@ -35,6 +35,23 @@ public class When_disposing_a_container_that_resolved_a_singleton_through_two_se
       }
 
       supplied.Disposals.Must().Be(0);
+   }
+
+   [DependencyInjectionContainerMatrix]
+   public void the_scope_disposes_a_scoped_component_once()
+   {
+      var builder = DependencyInjectionContainerFactory.CreateContainerBuilder();
+      builder.Registrar.Register(Scoped.For<ICounted, IAlsoCounted>().CreatedBy(() => new Counted()));
+      using var container = builder.Build();
+
+      ICounted component;
+      using(var scope = container.BeginScope())
+      {
+         component = scope.Resolve<ICounted>();
+         scope.Resolve<IAlsoCounted>().Must().Be(component);
+      }
+
+      component.Disposals.Must().Be(1);
    }
 
    interface ICounted
