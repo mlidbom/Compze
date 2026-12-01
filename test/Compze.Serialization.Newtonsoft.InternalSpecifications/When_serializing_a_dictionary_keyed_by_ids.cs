@@ -17,6 +17,7 @@ public class When_serializing_a_dictionary_keyed_by_ids : SerializerTest
                                              "20000000-0000-0000-0000-000000000000": "two"
                                            },
                                            "AnimalsByTessage": {
+                                             "$type": "System.Collections.Generic.Dictionary`2[[0469d68b-776e-4844-8766-1cec0a563e9c, 0],[cd2f6750-492c-4824-8a09-09b44c01ca7a, 0]], System.Private.CoreLib",
                                              "30000000-0000-0000-0000-000000000000": {
                                                "$type": "0b6f4c39-3e0e-4f3b-a5d6-7a9e0c4f6d21, 0",
                                                "Name": "Rex"

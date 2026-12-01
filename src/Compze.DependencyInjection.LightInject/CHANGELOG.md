@@ -4,6 +4,10 @@ All notable changes to Compze.DependencyInjection.LightInject will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.7.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.13.0-alpha (was 0.12.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.7.0-alpha
 
 - **Internal: the tracking of the disposable components of the tracked transient lifestyle, which it disposes with the container or the scope that created them, moves to Compze.DependencyInjection,** shared with Compze.DependencyInjection.DryIoc, which had a copy of its own. Nothing public changes. It uses Compze.DependencyInjection's internals for it, so it requires the exact version of Compze.DependencyInjection it was built against.

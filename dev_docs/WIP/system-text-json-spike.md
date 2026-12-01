@@ -53,12 +53,12 @@ The package is about the size of the Newtonsoft one. Each rule is one class:
   `[JsonConstructor]`. The sample and two specification types carry both now.
 - **Members declared `object`,** and a constructed generic type behind a declared class that has instances of its own, aren't
   supported. Nothing in the suite hits them.
-- **Collections behind the BCL's collection interfaces (2026-12-01, topic 13):** written with no `$type` only when of the type the
-  interface is read back as (`List<T>`, `HashSet<T>`, `Dictionary<,>`), or a list the compiler makes for a collection expression,
-  recognized exactly (`CollectionExpressionLists`). Any other collection keeps its `$type`, which demands its item types be mapped:
-  Magnus, "You are required to either map the types serialized or mark their assembly as stable". The type map refuses every other
-  compiler-made type, and .NET's non-public ones such as LINQ's iterators, so a computed property returning a LINQ query fails when
-  written: "I find it 100% reasonable to require clients ... to not use values in their tessages that are NOT normal values".
+- **Collections behind the BCL's collection interfaces (2026-12-01, topic 13, corrected the same day by compze-owner-rep on Magnus's
+  words, "Compze will NEVER write a collection declared as an interface without `$type`"):** every one is written with its
+  `$type`, which needs its item types mapped. A list the compiler makes for a collection expression, recognized exactly
+  (`CollectionExpressionLists`), is written as the `List<T>` of its items. A collection stored with no `$type` reads back as a
+  `List<T>`, `HashSet<T>` or `Dictionary<,>`. The type map refuses every other compiler-made type, and .NET's non-public ones
+  such as LINQ's iterators, so a computed property returning a LINQ query fails when written.
 - **Behind an interface or an abstract class (2026-12-01, topic 9):** a collection is written as `{"$type": …, "$values": […]}`,
   Newtonsoft's form, by both serializers. A value whose own converter writes it as a single value fails when written, on both:
   Newtonsoft can't write its `$type`, and supporting it there would cost a reader of our own for every such member. Magnus:

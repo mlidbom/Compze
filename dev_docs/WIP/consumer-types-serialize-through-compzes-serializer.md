@@ -39,16 +39,17 @@ would hit every snapshot:
 - **An id as a dictionary key can't be read back.** `Dictionary<EntityId, …>` writes, and reading it throws
   "Could not convert string … to dictionary key type". An id as a value is written as an object, `{"Value": "…"}`.
   **Fix:** a dictionary keyed by one of Compze's ids, `EntityId`, `TessageId` or `EndpointId`, writes each key as the
-  `Guid` it holds and reads it back as an id of the key type (`ReadDictionariesKeyedByIdsBack`). (Built for `ValueWrapper<TValue>`
+  `Guid` it holds and reads it back as an id of the key type (the `TypeConverter` each id type carries, since 2026-12-01). (Built for `ValueWrapper<TValue>`
   at first; the sealed ids, merged 2026-11-30, replaced it.) Since the System.Text.Json spike, an id as a value is written as
   that text too, by both serializers, and its object form no longer reads (Magnus, 2026-12-01).
 - **A collection behind an interface gets `$type`.** A `List<Part>` in an `IReadOnlyList<Part>` property is written as
   `{"$type": "System.Collections.Generic.List`1[[Part…]]…", "$values": […]}`. Through the renaming, that `$type` also
   demands a type mapping for `Part`, which isn't polymorphic at all. **Fix:** the contract resolver creates the BCL
   collection the interface implies (`List<T>` for the list and collection interfaces, `Dictionary<,>`, `HashSet<T>`), so
-  `TypeNameHandling.Auto` writes no `$type` for it. A collection of another type still gets its `$type`, except the lists the
-  compiler makes for collection expressions, which are written plain and read back as `List<T>` (the System.Text.Json spike's
-  topic 13, 2026-12-01).
+  `TypeNameHandling.Auto` writes no `$type` for it. A collection of another type still gets its `$type`. Superseded
+  2026-12-01: every collection behind an interface gets its `$type`, and a collection expression's list is written as the
+  `List<T>` of its items (Magnus: "Compze will NEVER write a collection declared as an interface without `$type`"). Reading a
+  collection with no `$type` as the interface's list, set or dictionary stays.
 - **A member marked to be left out is written anyway.** Newtonsoft ignores System.Text.Json's `[JsonIgnore]`, so a
   computed property, such as the tooling's `ProcessInItsFile.RunInIt`, is written. It honours the BCL's
   `[IgnoreDataMember]`. **Fix:** Compze's serializer honours `[JsonIgnore]` too. Both are the BCL's, so a consumer marks
