@@ -6,9 +6,9 @@ namespace Compze.Must._private.Serialization;
 /// <summary>
 /// A <see cref="JsonTextWriter"/> that keeps serialization within Must's limits, throwing a
 /// <see cref="SerializationLimitReachedException"/> where it would go past one: it refuses to nest objects and arrays deeper than
-/// <see cref="DeepestNesting"/> levels, or deeper than the thread's stack allows, and, for a failure message, once the JSON is
-/// longer than <see cref="LongestJsonForAFailureMessage"/> characters, to start another object or array, or to write another member
-/// or item after the first of its object or array.
+/// <see cref="DeepestNesting"/> levels, or deeper than the thread's stack allows, and, once the JSON is longer than
+/// <see cref="LongestJson"/> characters, to start another object or array, or to write another member or item after the first of
+/// its object or array.
 /// </summary>
 /// <remarks>
 /// Each limit on nesting keeps a deep graph from taking the test process down. The stack: a stack overflow kills the process and
@@ -20,11 +20,11 @@ namespace Compze.Must._private.Serialization;
 /// machine whose test threads have a stack of a megabyte or more.
 /// </remarks>
 /// <remarks>
-/// The limit on length keeps any value from stalling its failure message. A graph need not be deep to have immense JSON: Must
-/// writes an object each time it reaches it, by every path that leads to it, so a graph whose objects are shared by many others
-/// can write the same objects countless times, and a graph that leads into the runtime or the test framework can be huge. A
-/// comparison, as <see cref="DeepEqualAssertions"/>' assertions make, has no limit on length: what it compares must be all of
-/// both values.
+/// The limit on length keeps any value from stalling an assertion. A graph need not be deep to have immense JSON: Must writes an
+/// object each time it reaches it, by every path that leads to it, so a graph whose objects are shared by many others can write
+/// the same objects countless times, and a graph that leads into the runtime or the test framework can be huge. A comparison, as
+/// <see cref="DeepEqualAssertions"/>' assertions make, stops at the same length as a failure message: what it compares must be all
+/// of both values, so a value it stops on can't be compared, and the assertion fails, saying why.
 /// </remarks>
 /// <remarks>
 /// The checks alone are not enough: Newtonsoft catches and rethrows an exception at every level it unwinds through, at a
@@ -38,23 +38,13 @@ class LimitingJsonWriter : JsonTextWriter
    /// <summary>The deepest nesting of objects and arrays Must serializes.</summary>
    internal const int DeepestNesting = 1_000;
 
-   /// <summary>The length of JSON, in characters, past which Must writes no other object, array, member or item for a failure message.</summary>
-   internal const int LongestJsonForAFailureMessage = 10_000_000;
+   /// <summary>The length of JSON, in characters, past which Must writes no other object, array, member or item.</summary>
+   internal const int LongestJson = 10_000_000;
 
    readonly StringWriter _json;
-   readonly int _longestJson;
-
-   LimitingJsonWriter(StringWriter json, int longestJson) : base(json)
-   {
-      _json = json;
-      _longestJson = longestJson;
-   }
 
    /// <summary>A writer that limits both the nesting and the length of the JSON it writes to <paramref name="json"/>.</summary>
-   public static LimitingJsonWriter ForAFailureMessage(StringWriter json) => new(json, LongestJsonForAFailureMessage);
-
-   /// <summary>A writer that limits only the nesting of the JSON it writes to <paramref name="json"/>.</summary>
-   public static LimitingJsonWriter ForAComparison(StringWriter json) => new(json, int.MaxValue);
+   public LimitingJsonWriter(StringWriter json) : base(json) => _json = json;
 
    public override void WriteStartObject()
    {
@@ -91,7 +81,7 @@ class LimitingJsonWriter : JsonTextWriter
 
    bool AnotherLevelWouldNestTooDeep => Top >= DeepestNesting || !RuntimeHelpers.TryEnsureSufficientExecutionStack();
 
-   bool TheJsonIsTooLong => Length > _longestJson;
+   bool TheJsonIsTooLong => Length > LongestJson;
 
    int Length => _json.GetStringBuilder().Length;
 }
