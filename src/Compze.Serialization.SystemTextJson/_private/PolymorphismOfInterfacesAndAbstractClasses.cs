@@ -11,7 +11,7 @@ using static Compze.Contracts.Contract;
 
 namespace Compze.Serialization.SystemTextJson._private;
 
-///<summary>Writes a value that a member, an item or a root declares as an interface or an abstract class with a <c>$type</c> holding the<br/>
+///<summary>Writes a value that a member, an item or a root declares as <see cref="object"/>, an interface or an abstract class with a <c>$type</c> holding the<br/>
 /// <see cref="TypeId"/> the <see cref="ITypeMap"/> gives its type, and reads it back as that type, where <see cref="TypesTheTypeMapLists"/><br/>
 /// can't list every type such a value can have: any type the type map can identify, such as a taggregate's wrapper tevent, a generic type<br/>
 /// closed over the tevent it wraps, in the history <c>ITeventStoreReader.GetHistory</c> returns.</summary>
@@ -39,7 +39,7 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
    }
 
    public override bool CanConvert(Type typeToConvert) =>
-      typeToConvert is { IsInterface: true } or { IsAbstract: true, IsValueType: false }
+      (typeToConvert == typeof(object) || typeToConvert is { IsInterface: true } or { IsAbstract: true, IsValueType: false })
    && !typeToConvert.ContainsGenericParameters
    && !typeof(JsonNode).IsAssignableFrom(typeToConvert)
    && !typeToConvert.IsDefined(typeof(JsonConverterAttribute), inherit: false)
@@ -99,7 +99,7 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
             }
          } else
          {
-            State.Assert(written is JsonArray, () => ValuesItsOwnConverterWrites.WhyOneCantBeWrittenAs(type, typeof(TDeclared)));
+            State.Assert(written is JsonArray, () => SingleValuesBehindADeclaredType.WhyOneCantBeWrittenAs(type, typeof(TDeclared)));
             withItsTypeId[ItemsPropertyName] = written;
          }
 

@@ -60,10 +60,7 @@ class MustContractResolver(MemberVisibility visibility, SerializationRules rules
                      .Concat(fields.Where(_visibility.Includes))
                      .Where(it => !_rules.Excludes(type, it))
                      .Select(it => CreateProperty(it, memberSerialization, namesInTheJson.Of(it)))
-                     //bug: The order is the current culture's, so the members of a value can come in another order on a machine with
-                     //   another culture, and a specification's expected message fail there. An ordinal order would be the same everywhere,
-                     //   but puts a field such as _value after the properties, and so changes the expected messages that show both.
-                     .OrderBy(it => it.PropertyName) // Ensure deterministic order
+                     .OrderBy(it => it.PropertyName, StringComparer.Ordinal)
       ];
    }
 

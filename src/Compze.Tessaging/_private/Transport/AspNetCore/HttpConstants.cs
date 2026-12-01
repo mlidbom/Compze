@@ -31,6 +31,8 @@ static class HttpConstants
    {
       public const string TessageId = nameof(TessageId);
       public const string PayLoadTypeId = nameof(PayLoadTypeId);
+      ///<summary>The payload type's name (<c>TransportRequest.PayloadTypeName</c>), escaped as a URI's data, since a type's name may hold characters a header can't.</summary>
+      public const string PayloadTypeName = nameof(PayloadTypeName);
       public const string SenderEndpointId = nameof(SenderEndpointId);
       public const string DeliveryStreamSequenceNumber = nameof(DeliveryStreamSequenceNumber);
       public const string DeliveryStreamPredecessorSequenceNumber = nameof(DeliveryStreamPredecessorSequenceNumber);

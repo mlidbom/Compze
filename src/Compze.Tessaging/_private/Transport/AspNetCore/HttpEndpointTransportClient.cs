@@ -24,6 +24,7 @@ class HttpEndpointTransportClient : IEndpointTransportClient
       using var content = new StringContent(request.Body);
       content.Headers.Add(HttpConstants.Headers.TessageId, request.TessageId.ToString());
       content.Headers.Add(HttpConstants.Headers.PayLoadTypeId, request.PayloadTypeIdString);
+      content.Headers.Add(HttpConstants.Headers.PayloadTypeName, Uri.EscapeDataString(request.PayloadTypeName));
       if(request.DeliveryStreamPosition is { } position)
       {
          content.Headers.Add(HttpConstants.Headers.SenderEndpointId, position.SenderEndpointId.Value.ToString());

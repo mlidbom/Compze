@@ -17,7 +17,7 @@ static class RenamingAndNonPublicMembersSupportingJsonSettings
       new HonourSystemTextJsonIgnore(),
       new HonourRemovedMembers(),
       new RefuseMembersTheTypeDoesntHave(),
-      new RefuseValuesItsOwnConverterWritesBehindADeclaredType(),
+      new RefuseSingleValuesBehindADeclaredType(),
       new ReadCollectionInterfacesAsListsSetsAndDictionaries(),
       new WriteEveryCollectionBehindAnInterfaceWithItsTypeId(),
       new WriteCollectionExpressionListsAsLists(),
