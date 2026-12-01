@@ -13,7 +13,7 @@ namespace Compze.Must._private.Serialization;
 /// Serializing a value runs code Must does not control, every getter in the object graph, so it can fail. A failure
 /// must never take the assertion's own message with it, must never take the test process down, and must never stall a
 /// failure message: the <see cref="FirstSerializationError"/> handles every error at most one level above where it is thrown, and the
-/// <see cref="LimitingJsonWriter"/> stops a graph nested too deep, and, for a failure message, JSON grown too long.
+/// <see cref="LimitingJsonWriter"/> stops a graph nested too deep, and JSON grown too long.
 /// </remarks>
 class SerializedValue
 {
@@ -33,19 +33,19 @@ class SerializedValue
 
    /// <summary>The value serialized as failure messages show values: every member, by <paramref name="rules"/>, within every limit of the <see cref="LimitingJsonWriter"/>.</summary>
    public static SerializedValue ForAFailureMessage(object? value, SerializationRules rules) =>
-      Of(value, MemberVisibility.AllMembers, rules, LimitingJsonWriter.ForAFailureMessage);
+      Of(value, MemberVisibility.AllMembers, rules);
 
-   /// <summary>The value serialized as <see cref="DeepEqualAssertions"/>' assertions compare values: the members <paramref name="visibility"/> includes, by <paramref name="rules"/>, however long its JSON grows.</summary>
+   /// <summary>The value serialized as <see cref="DeepEqualAssertions"/>' assertions compare values: the members <paramref name="visibility"/> includes, by <paramref name="rules"/>, within every limit of the <see cref="LimitingJsonWriter"/>.</summary>
    public static SerializedValue ForAComparison(object? value, MemberVisibility visibility, SerializationRules rules) =>
-      Of(value, visibility, rules, LimitingJsonWriter.ForAComparison);
+      Of(value, visibility, rules);
 
-   static SerializedValue Of(object? value, MemberVisibility visibility, SerializationRules rules, Func<StringWriter, LimitingJsonWriter> limitingWriterFor)
+   static SerializedValue Of(object? value, MemberVisibility visibility, SerializationRules rules)
    {
       var serializer = JsonSerializer.Create(rules.SettingsFor(visibility));
       var firstError = new FirstSerializationError(serializer);
 
       using var json = new StringWriter(new StringBuilder(256), CultureInfo.InvariantCulture);
-      using(var writer = limitingWriterFor(json))
+      using(var writer = new LimitingJsonWriter(json))
       {
          writer.Formatting = serializer.Formatting;
          serializer.Serialize(writer, value);

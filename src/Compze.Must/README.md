@@ -297,12 +297,12 @@ MustSerialization.SerializeAs<JsonNode>(node => node.ToJsonString());
 `MustSerialization.LongestTextShownInFull` (100,000 characters by default) is written to a file under the test
 assembly's output folder, `MustOutput`, and the message shows its start and the file's path.
 
-**Nothing Must serializes can take the test process down, or stall a failure message.** A getter that throws, at any
+**Nothing Must serializes can take the test process down, or stall an assertion.** A getter that throws, at any
 depth, fails the serialization, not the process. A graph nested deeper than 1,000 levels, or than the thread's stack
-allows, fails the same way, instead of overflowing the stack or running out of memory. So does JSON for a failure
-message that grows longer than 10,000,000 characters: Must writes an object by every path that leads to it, so a
-graph whose objects are shared by many others can be immense without being deep. `DeepEqual` compares all of both
-values, however long their JSON.
+allows, fails the same way, instead of overflowing the stack or running out of memory. So does JSON that grows longer
+than 10,000,000 characters: Must writes an object by every path that leads to it, so a graph whose objects are shared
+by many others can be immense without being deep. `DeepEqual` then fails, saying it could not compare the values and
+why, as it does for any value it can't serialize.
 
 ## `Satisfy` — the universal assertion
 
