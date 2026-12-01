@@ -1,0 +1,347 @@
+# Remote typermedia calls during cancellation and endpoint handover
+
+Design for Magnus's review, 2026-12-01. Topics 40, 42 and 46. Source baseline `1aa76c244`.
+
+**A caller may repeat an at-most-once post when Compze can prove its handler never started.** The proof is either
+local, before sending could begin, or a complete refusal from the endpoint that received this attempt. Once the
+receiver admits the call, a deadline, cancellation, broken connection or lost answer can all leave the caller
+uncertain. The navigator sends each post once. The application decides whether and where to make another post.
+
+Give each call one absolute deadline and one cancellation token. Let the handler observe both. Put the decision to
+admit or refuse in the one place shared by named pipes, HTTP and loopback. Keep the exactly-once sender's
+obligation alive until the inbox acknowledges durable admission.
+
+## What goes wrong today
+
+| Path | Consequence |
+|---|---|
+| The six `IRemotableTypermediaNavigator` members take only the tessage. `HandlerAvailability` bounds route lookup. `TypermediaTransport.SendAsync` supplies the transport client with no token. | A caller cannot bound the whole call. A pipe lease and a new connection each have a separate ten-second wait. Reading the answer can wait indefinitely. The HTTP client inherits a 100-second timeout, shorter than the sidecar's two-minute typing operation. [HttpClient.Timeout](https://learn.microsoft.com/en-us/dotnet/api/system.net.http.httpclient.timeout) |
+| `TransportRequestHandlerMap` dispatches a `Func<TransportRequest, Task<string>>`. `TransportRequestController` leaves the HTTP request context before dispatch. `TypermediaHandlerExecutor` supplies `CancellationToken.None` on its void-tommand path. | Tuery, result-bearing tommand and void-tommand handlers all lack the caller's deadline and cancellation. |
+| `NamedPipeTransportServer.StopAsync` disposes open streams, then joins the serving tasks. The ASP.NET Core server stops its host. Neither transport server's stop accepts the endpoint's stop token. | A handler can still commit after its caller loses the answer. A stuck handler can hold up the handover. The existing inbox stop registration reaches an exactly-once handler during this wait, but cannot reach a typermedia handler. |
+| A busy pipe pool and a throwing handler both produce `TessageDispatchingFailedException`. A failed pipe connect and a lost answer both produce `PeerUnreachableException`. | Parsing exception text is the only way to distinguish some cases. An automatic retry after a lost answer could execute a post twice. |
+
+The original TODO records the options. The Java sidecar would use this contract through its .NET participant.
+Future TCP could reuse the pipe framing and its outcomes. Addressing multiple endpoints and discovering them across
+machines have designs of their own.
+[Original TODO](../TODO/remote-typermedia-calls-deadlines-cancellation-and-stopping.md) ·
+[Java participants](../TODO/java-participants-through-a-dotnet-sidecar.md) ·
+[TCP and discovery](../TODO/tcp-transport-and-discovery-across-machines.md)
+
+## What the caller learns
+
+| Evidence for this attempt | Caller observes | May another post duplicate this attempt? |
+|---|---|---|
+| No route, pool wait expired, connect failed before any request could be sent, caller cancelled or deadline elapsed before send, or explicit refusal before execution | `TessageNotExecutedException`, including its more specific forms below | No. Choose a viable route and a still-valid budget. |
+| The receiver closed admission before this request acquired it and returned the complete stopping reply | `EndpointStoppingBeforeExecutionException`, a `TessageNotExecutedException` | No. Wait for the successor or reconnect the explicit client, then post again. |
+| A tuery handler threw, or a tommand handler threw and its unit of work rolled back. The receiver finished its permitted tries and returned that failure | `TessageHandlerFailedException` with the receiver's exception type and detail as diagnostic text | The handler ran. Its transactional work rolled back. External effects may already have happened. |
+| A send might have reached the receiver and no definitive answer arrived, or the receiver cannot certify its outcome | `TessageOutcomeUnknownException` | Yes. Reconcile with application state before considering another post. |
+| Complete success reply | Return the result or complete the void post | The call succeeded. A local failure decoding a confirmed result surfaces as a serialization failure. Repeating the post would repeat completed work. |
+
+Track the sender's phase inside the exchange owner. Prepare the request before the first possible application
+write. Enter “possibly sent” **before** invoking that write, including on a reused connection. A failed write can
+be partial. At the receiver, admitting a request means irrevocably taking responsibility for running its dispatch.
+Only the pre-dispatch path may issue the stopping refusal. A handler throwing a similarly named exception can never
+manufacture that proof.
+
+One completion wins between a validated, complete reply and local abandonment. If the reply wins, return its
+outcome even if the token is now cancelled. If abandonment wins, use the phase at that instant. Never overwrite an
+unknown result with a late refusal or hand a late success to a different caller. A refusal of a second attempt says
+nothing about an earlier unanswered attempt, even if both posts have the same `TessageId`. Typermedia has no
+durable record to deduplicate those posts.
+
+Caller cancellation carries an `OperationCanceledException` with the original token as the outcome exception's
+inner exception. Deadline expiry carries a `TimeoutException`. This intentionally faults a cancelled navigation
+with an execution outcome that a caller can catch. Local validation, composition errors and request serialization
+errors retain their own diagnostics.
+
+## Deadline and handler execution
+
+- **At the navigator.** Resolve the deadline once. Proposed default for an omitted deadline is five minutes from
+  entry, leaving room for the known two-minute call. Normalize to UTC milliseconds, rounding down. An already
+  expired deadline or cancelled token ends a valid call before dispatch. Give route selection, lease, connect,
+  request write and response read the same remaining budget. A shorter existing route, pool or connect patience
+  still wins its own phase. Use monotonic elapsed time for local waits. User-supplied synchronous serialization or
+  projection code can only be checked at its boundaries.
+- **At the router.** Pass the token into `TryAwaitConnectionsOrPeerMemorySatisfyingAsync`. If handler-availability
+  patience expires first, preserve the precise no-handler or multiple-handlers exception.
+  `TypermediaClient.Navigator` still reports either routing error immediately. A caller repeating a refused post
+  resolves the route again. An explicit-address client can call `ConnectAsync` for the successor with the same
+  `EndpointId`. Each attempt chooses exactly one handler.
+- **At the receiver.** Read the same UTC instant, reject an expired call before admission and arm a local timer for
+  its remaining time. Link expiry, observed caller disconnect and forced endpoint stop into one token. A normal
+  stop allows an admitted call to finish. Across machines a receiver's clock can run ahead or behind. The caller
+  still enforces its own budget, and a partition can delay notification at the receiver. The deadline bounds
+  waiting and signals cooperative work. It cannot interrupt arbitrary application code.
+- **Inside the handler.** Pass the call explicitly through `TransportRequestHandlerMap`,
+  `TypermediaRequestHandlers` and all three paths through `TypermediaHandlerExecutor`. Initialize the scoped
+  implementation of `IRemoteTypermediaCall` before resolving any handler dependency. A handler can obtain it from
+  its existing `IScopeResolver` or `IUnitOfWorkResolver`, or through the dependency-taking registration overloads.
+  It can pass `call.CancellationToken` to an asynchronous operation and `call.Deadline` to a permitted onward call.
+  Each retry scope sees the same deadline and linked token. Access outside a remotable call fails with an
+  explanation. Tueries keep their transactionless scopes.
+- **At a retry or commit.** Tueries run once. Tommands retain the receiver's maximum of five handler tries in fresh
+  units of work. Check cancellation before starting each try and before authorizing commit. Once any try started,
+  cancellation cannot yield a pre-execution refusal, even if a later try never starts. Stop retrying when the call
+  token fires. Preserve the existing exclusion of `NoHandlerException`. A confirmed handler exception and rollback
+  can be reported as handler failure. An ambiguous rollback, commit acknowledgement loss, or a failure producing
+  the answer after commit yields an unconfirmed outcome. Once the handler has returned, no failure retries it. A
+  commit already under way can win a race with cancellation.
+- **Loopback.** Use the same admission decision, execution context, reply classification and result copying in
+  `TypermediaLoopback`. Give the caller a cancellable wait on endpoint-owned execution, including a handler that
+  blocks before returning its task. Keep that execution and its scope tracked to actual completion after
+  abandonment. `ICreateMyOwnResultTuery.CreateResult()` checks the budget before its caller-local fast path. It
+  invokes no endpoint handler. Strictly-local navigation and this endpoint's administration API have their own
+  contracts.
+
+## Stopping an endpoint
+
+The endpoint owns a single admission decision shared by the two server implementations and loopback. Under one
+short synchronized update, either admit a fully read request and register its execution, or observe the closed
+admission and refuse it. Close admission as the **first** step of stopping, before retracting the address. It
+covers discovery, best-effort dispatch and exactly-once inbox receipt as well as typermedia. A discovery probe
+reaching the closed gate receives a refusal. A probe admitted earlier can still finish.
+
+1. Retract the address. Keep the transport serving refusals while admitted work drains. Requests already read on
+   open connections, and new arrivals that reach the gate, can get the typed reply. A refusal creates no scope,
+   inbox row, observer notification or handler execution. Once listeners close, a failed connect is evidence of no
+   send. Losing a connection while sending or reading a refusal remains ambiguous.
+2. Track admitted work through its handler or inbox receipt **and** the attempt to finish its reply. Retain the
+   router, outbox, observers, container and any process lock the admitted work can use. Close idle streams and
+   incomplete reads during teardown. Give refusal writes a bounded lifetime and exclude them from the count of
+   admitted work, so clients sending more requests cannot prolong the drain.
+3. Use the existing 30-second inbox drain patience as a shared grace period from the start of stop. The stop token,
+   including an already cancelled token on a fatal stop, cuts that grace period short in any phase. Signal the
+   typermedia calls and the inbox's own stopping machinery. Abort remaining wire waits. Finish or resolve durable
+   writes already under way. Preserve the existing ordering of admission quiescence, inbox drain, administration
+   and observation drains, and release of the process lock. Join the required work before releasing resources. The
+   internal `IEndpointTransportServer` participates in these phases on both transports.
+4. **If a handler ignores cancellation**, a deadline can release the caller, but another process cannot safely take
+   ownership while that handler can still write. Give outstanding work a final bounded join (proposed five
+   seconds), including pending durable writes and cancellation callbacks. Run callbacks outside the admission lock.
+   On expiry, fault the stop attempt with a `TimeoutException` identifying the outstanding work. Keep admission
+   closed and keep the container and process lock alive. One endpoint-owned continuation completes the stopping
+   phases when the work actually exits. `Stopped` reaches its terminal state after that cleanup and reports the
+   failure. A repeated stop or disposal while still held reports the outstanding stop failure promptly. Disposal
+   after quiescence can dispose the container on its caller's thread. Process termination is the host's available
+   hard boundary. This requires changing today's disposal-on-stop-failure path.
+   [Endpoint lifecycle](../../Endpoints/Endpoint.cs)
+
+On a graceful handover, a call admitted just before the gate closed can therefore succeed on the retiring endpoint.
+A call refused just after closure can run on its successor. If the retiring process dies after committing but
+before replying, the caller gets an unknown outcome. Re-advertisement alone proves nothing about that first call.
+
+## Wire contract
+
+Version 2 uses the existing seven request kinds. A typermedia request (kind 3, 4 or 5) also carries its UTC
+deadline as a signed 64-bit Unix millisecond value. Kinds 1 and 2 retain the sender's `EndpointId`, sequence
+number and declared predecessor. The `TessageId`, canonical type id, diagnostic payload type name and serialized
+body retain their meanings. Consumer types still go through Compze's serializer.
+
+| Response code | Meaning | HTTP status and body |
+|---|---|---|
+| 1 `Success` | Complete result, or the acknowledgement specific to this kind | 200, existing payload, including empty |
+| 2 `HandlerFailed` | Receiver certifies handler failure | 500, exception type and detail |
+| 3 `StoppingBeforeExecution` | Admission was closed | 503, empty |
+| 4 `ExpiredBeforeExecution` | Receiver rejected an expired call before admission | 408, empty |
+| 5 `RefusedBeforeExecution` | Other positive refusal, including an inbox awaiting the declared predecessor | 409, reason and detail |
+| 6 `OutcomeUnknown` | Receiver cannot certify a terminal result, including an interrupted admitted call | 500, reason and detail |
+
+**Named pipes.** Advertise a fresh `Compze.v2.<guid>` pipe. Negotiate once per connection before sending any
+application bytes. Client writes ASCII `CPZE` and major byte 2. Server echoes that preface on acceptance. Each
+frame then carries, in order, a little-endian uint32 byte count for the remainder, a one-byte request/response
+discriminator (1/2), a one-byte request kind or response code, a uint16 little-endian extension length, the
+extension bytes and the payload. For v2 the request extension is the eight-byte little-endian deadline for kinds
+3–5 and empty otherwise. Response extensions are empty. Request payload fields follow today's order and encodings.
+Response payloads use the existing length-prefixed UTF-8 string encoding, with zero, one or two strings as
+specified by the response above. Validate lengths against the complete frame and reject unknown codes or extensions
+before dispatch or accepting an answer.
+
+One lease still covers one round trip. On abandonment the client discards only that lease and releases its slot. A
+complete reply, including a typed refusal, leaves a reusable pipe. Retire cancellation registrations before
+returning a pipe to the pool. At the server, keep **one** reader per connection. After reading a request, start a
+read of the first byte of the next frame before invoking the handler. EOF or a pipe error signals loss of the
+active caller while the handler runs. A byte from a continuing client belongs to the next frame. Carry that read
+into the next iteration and start its dispatch only after the current reply finishes. Track execution separately
+from stream ownership. This avoids two readers racing for one byte and avoids a cancellation tommand queued behind
+eight busy leases.
+
+**HTTP.** Use versioned POST routes under `/compze/v2/`. Carry the deadline in `Compze-Deadline-Unix-Ms` alongside
+the existing envelope headers. Every v2 reply carries `Compze-Protocol: 2` and `Compze-Outcome` with the numeric
+code. Validate the code, status and complete body together. Error detail uses the existing problem-details
+type/detail fields. A generic 503, gateway timeout, truncated result or malformed problem document after sending is
+unknown. A connection refusal proven to precede every possible application write means the request was never sent.
+Default to unknown where `HttpClient` hides the phase.
+
+Use the call budget throughout reading the response, including error content. Disable `HttpClient.Timeout` for
+budgeted typermedia exchanges and disable redirects. Use direct POSTs with a body and no application retry on
+ambiguous loss. Capture `HttpContext.RequestAborted` before `RunOutsideRequestContextAsync`, then pass the token
+explicitly. An abort signals the handler without importing the HTTP execution context. For both transports the
+receiver's timer remains effective even if the disconnect signal never arrives.
+[ASP.NET Core request abortion](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/use-http-context?view=aspnetcore-11.0#requestaborted)
+·
+[HTTP redirects](https://learn.microsoft.com/en-us/dotnet/api/system.net.http.socketshttphandler.allowautoredirect)
+
+**Mixed versions.** A new pipe client declines a legacy pipe address before writing. A new server closes on the
+first invalid preface byte, so a legacy kind byte cannot dispatch and the old client sees the broken exchange. A
+new HTTP client discovers only through the v2 route. An old server's 404 there yields no usable advertisement. A
+new HTTP server answers the seven legacy routes with a 426 problem document readable by the old client, before the
+admission gate. Neither version retries on the other's routes. An unmarked reply on a business call to a
+stale/reused HTTP address still gives the new caller an unknown outcome. Mixed peers may log discovery failures
+until all participants upgrade. Their durable backlogs wait.
+
+**Room for topic 64.** A future negotiated version can put an exchange id into the extension of every request and
+response, and address a cancellation frame by that id. It can reuse the request kinds, deadline and outcome codes.
+A `TessageId` identifies a tessage across delivery attempts. An exchange id would identify one attempt on one
+connection. V2 has one outstanding request per pipe, hence no id allocation, multiplexed dispatch or out-of-order
+replies.
+
+## Exactly-once delivery, step by step
+
+1. The outbox assigns a per-receiver sequence number in the transaction that saves the tessage. The single sender
+   for that peer leads with the lowest outstanding sequence. Each attempt reuses its `TessageId`, receiver
+   identity and sequence and recomputes its predecessor from durable rows. A successor address can serve the same
+   `EndpointId`. Selecting a different receiver would start a different pair's stream.
+2. Closing admission and acquiring it are mutually exclusive. If stop wins, no call into `Inbox.ReceiveAsync` is
+   possible. If admission wins, finish the receive independently of the sender's timeout or disconnect. The inbox
+   admits only against the declared predecessor and advances its high-water mark with the row. At or below the mark
+   it acknowledges the duplicate. A missing predecessor is a retryable refusal. Admission queues observation and
+   handling on first receipt only.
+3. On a refusal, failed connect, partial write, missing reply or receiver failure the sender keeps the head. It
+   records a delivery-attempt failure and backs off. Cancelling the sending connection for stop leaves the outbox
+   row undelivered for recovery. Only a complete success lets `MarkAsReceivedAsync` run, and only its success
+   removes the head. If either process dies after durable admission but before sender bookkeeping, recovery sends
+   the same row and receives the duplicate acknowledgement. If it dies before admission, the same retry admits it
+   once. Nothing advances a later row around this one. Existing route registration/backlog loading and old-stream
+   termination before replacement still apply.
+4. An inbox acknowledgement promises durable receipt. Its handler belongs to the inbox from then on. Its claim,
+   transactional effects and success mark commit together. With `HandlingOrder.AsAdmitted` the head holds its place
+   through failed tries and backoff. The endpoint's `RetryPolicy` owns the deliberate terminal failure that frees
+   the line. A caller deadline, `RequestAborted`, a missing acknowledgement and an outbox delivery failure each
+   leave that policy alone. Existing explicit choices of handling order and administrative retry retain their
+   meaning.
+
+**Where a stop races a failed mark.** `TryRecordFailedTryAsync` writes the try and failing time.
+`MarkFailedInTurnAsync` serializes the later durable mark and release from the line against `RetryInTurnAsync`. A
+single check of the stopping token before recording the try leaves a window across both storage awaits and waiting
+for the mark's turn. Order the permission to start each write with the coordinator's decision to stop inbox
+handling. A write that already took its turn finishes or reconciles its durable outcome. A stop that wins the turn
+prevents the write from starting. Inbox handlers still have the ordinary graceful drain in which to finish.
+[Handling a queued tessage](../../TessageBus/_private/Inbox/Inbox.HandlerExecutionEngine.Coordinator.QueuedTessage.cs)
+· [Coordinator](../../TessageBus/_private/Inbox/Inbox.HandlerExecutionEngine.Coordinator.cs)
+
+| Last durable boundary | What must happen at stop or restart |
+|---|---|
+| Handler rolled back, stop won before recording the try | Leave the row `UnHandled` with its earlier history. Recovery enqueues it in admission order. |
+| Genuine failed try recorded, terminal mark still waiting for its turn | Keep the recorded history and the row's place. Recheck permission inside the mark's turn. A cancelled wait cannot release the next tessage. |
+| Terminal mark in progress, acknowledgement uncertain | Hold the line while resolving the row. A failed write leaves it unhandled. A committed mark is authoritative even if the write's reply was lost. Finish this turn before handing ownership to a successor. A process crash lets recovery read that same durable state. |
+| Mark committed, line release or notification still pending | Complete the in-memory release before allowing an administrative retry. Publish `ITessageMarkedFailed` after the durable mark. The startup scan re-enqueues unhandled rows and republishes recorded failed marks. A retry of a marked row re-enters at the tail through its existing serialized turn. |
+
+### Best-effort delivery and discovery
+
+Keep the existing best-effort policy. `BestEffortDeliveryStream` dequeues once and never resends that tevent,
+including a proven refusal. A queueing peer drops the one in-flight tevent, records the loss and retains the tail
+in publish order. It waits for a successful, tessage-free discovery probe or a replacement connection. A
+`DoNotQueueTeventsFor` peer drops the failed tevent and queued remainder together. A stop that cancels an
+already-dequeued send accounts for that tevent once, joins the outgoing loop and preserves the peer's queue policy
+on detach. Receiver-side handling already admitted runs independently of that sender's disconnect. Best-effort
+handler failures continue through the receiver's exception reporter. A probe proves reachability only. It cannot
+establish when a previously disconnected handler finished.
+
+Reuse one **internal** classification at the exchange boundary for all non-success outcomes in the wire table and
+all transport-phase failures. The navigator and the explicit client's discovery call translate it to the public
+exceptions. All four sites below must consume that classification in the first increment that emits it. A new
+outcome escaping any of the four today can stop the endpoint.
+
+| Current filter at the baseline | Policy |
+|---|---|
+| `TessagingRouter.ReconcileConnectionsAsync` (line 167) | A failed discovery exchange or incompatible peer leaves the address unconnected. Retry on reconciliation. A local storage failure recording a valid advertisement or a peer advertising our own identity still takes the fatal path. |
+| `BestEffortDeliveryStream.SendLoop` (109) | Apply the declared drop policy, including a stopping refusal. |
+| `BestEffortDeliveryStream.DropTheInFlightTessageAndPauseUntilThePeerAnswersAProbe` (167) | Any unsuccessful probe keeps the stream paused. A locally cancelled connection exits. |
+| `ExactlyOnceDeliveryStream.TrySend` (164) | Any unsuccessful exchange retains the durable head. A locally cancelled connection exits. Sender storage, bookkeeping and invariants are outside the exchange classification. |
+
+The streams and discovery share physical connections with typermedia. Their transport cancellation tokens end
+their own local exchanges. Thread the reconciliation token through `TessagingConnection.InitAsync` as well. Its
+discovery call currently omits the token, so a held advertisement reply can stall the join in
+`TessagingRouter.StopDeliveryAsync`. Only typermedia carries the caller's deadline and links caller loss to
+handler cancellation.
+Closing one pipe lease cannot cancel any other lease. A transport receipt or retry never marks an inbox tessage
+failed. [Delivery and ordering](../tevent-delivery-model.md) · [Peer queue policies](../peers.md)
+
+## Public API proposed for Magnus's naming review
+
+All six existing navigator members gain the trailing parameters
+`DateTimeOffset? deadline = null, CancellationToken cancellationToken = default`. The table lists every public
+change, including the forwarding entry points. Optional parameters preserve ordinary source calls. Changing
+signatures requires rebuilding implementations and binary callers, and some method-group conversions need a
+forwarding lambda.
+
+| Type and member | Why a consumer needs it |
+|---|---|
+| `IRemotableTypermediaNavigator.PostAsync`, `Post` | Bound a void tommand in either calling style. |
+| `IRemotableTypermediaNavigator.PostAsync<TResult>`, `Post<TResult>` | Bound a tommand whose result the caller awaits or reads synchronously. |
+| `IRemotableTypermediaNavigator.GetAsync<TResult>`, `Get<TResult>` | Bound a remotable tuery. |
+| `NavigationSpecification.NavigateOn`, `NavigationSpecification<TResult>.NavigateOn` | Take the same two arguments for a composed navigation. Resolve one deadline at entry and pass it through every step. |
+| `NavigationSpecificationTessageExtensions.Navigate`, `NavigateAsync`, generic and void forms | Forward both arguments when executing a navigation through the navigator. An outcome describes the failing step. Earlier successful posts stay committed. |
+| `NavigationSpecificationTessageExtensions.PostOn<TResult>`, `GetOn<TResult>` | Forward both arguments on the direct tessage entry points. |
+| `TypermediaClient.ConnectAsync(EndpointAddress)` | Same signature. Use the same typed exchange failures for discovery. A failed discovery attempt installs no route and can be repeated safely. |
+| New `IRemoteTypermediaCall`, with getters `DateTimeOffset Deadline` and `CancellationToken CancellationToken` | A handler can see its effective instant and stop work, using its existing scope. |
+| New `TessageNotExecutedException` | Catch the whole class of safe-to-repeat attempts, including cancellation before sending and a busy pool. |
+| Existing `NoHandlerForTypermediaTypeException` and `MultipleHandlersForTypermediaTypeException` derive from `TessageNotExecutedException` | Existing specific catches still work. One catch suffices for proof that routing never started a handler. |
+| New `EndpointStoppingBeforeExecutionException : TessageNotExecutedException` | A caller can distinguish handover from other refusals without parsing text. |
+| Replace `TessageDispatchingFailedException` (including its public string constructor) with `TessageHandlerFailedException` | Catch a receiver's confirmed handler failure, including when served through loopback. |
+| Replace `PeerUnreachableException` with `TessageOutcomeUnknownException` | Catch uncertainty about the effect or result of an attempt. A failed connect moves to the proven-not-executed case. |
+| `IEndpoint.StopAsync(CancellationToken)`, `Stopped` and inherited `IAsyncDisposable.DisposeAsync` | Same signatures. Stopping governs admitted calls as well as the inbox. The stop attempt can time out while the endpoint still owns outstanding work. `Stopped` distinguishes eventual release. |
+
+The new exception types inherit diagnostic members from `Exception` and have internal constructors. The new
+interface and exceptions live in `Compze.Tessaging.Typermedia`. Admission, timers, reply codes, stream
+classification and transport context are internal.
+
+## Alternatives and costs
+
+| Alternative | Trade-off behind the proposal |
+|---|---|
+| Local `WaitAsync` only, or an application cancel tommand | The former leaves the receiver working. The latter requires an application protocol and can queue behind the call it must cancel. Closing the active lease costs one reconnect on pipes. |
+| Relative timeout renewed at each hop | Easy to express on one host, but a route wait, a retry and a forwarded call can each spend the original budget. One absolute instant composes and makes clock skew visible. |
+| A bound navigator carrying a deadline, or deadline/token overloads for each handler registration | A bound navigator saves forwarding signatures at the price of another navigator lifetime and rules for rebinding. A scoped call interface already fits both handler registrars and dependency-taking overloads. |
+| Automatic failover, or receiver deduplication for every typermedia post | Automatic replay after uncertainty can duplicate effects. A deduplicated request/reply protocol needs durable result storage and a retention policy. The stopping refusal gives the caller the narrower proof it needs. |
+| Keep a refused best-effort tevent at the front | It could safely be sent on that proof, but stop, detach, reconnect, overflow and tracker accounting would all have to transfer ownership of the head. Retain today's explicit loss policy. |
+| Dispose a handler's dependencies when its stop deadline elapses | Bounds stop time by allowing a live writer to overlap its successor. Faulting the stop and retaining ownership can delay handover, while preserving the process-lock guarantee. |
+
+## Implementation increments after approval
+
+1. **Introduce the outcome boundary.** Replace the catch filters in all four consumers together, preserving
+   previous wire behavior behind the boundary. Specify through endpoint APIs that an unavailable peer leaves the
+   endpoint running and a local invariant failure still faults `Stopped`.
+2. **Version both transports and place the admission gate.** Use the default deadline internally until callers can
+   supply one in increment 3. Exercise mixed versions both ways, a complete stopping
+   refusal, a lost refusal, predecessor refusal and an unmarked HTTP 503. With two real endpoints, hold an admitted
+   handler, start stop, then show that a later refused post has zero handler entries and can run once on the
+   successor.
+3. **Carry deadline and cancellation from every navigation entry to each handler shape.** Exercise route and pool
+   waits, an expired arrival, disconnect during execution, loopback and explicit-address clients. Use a held
+   handler to verify cancellation at the receiver and a separate live call to verify isolation. Reuse a pipe
+   immediately after racing success with cancellation and check which result the next caller receives. Count
+   attempts and committed effects across handler failure, cancellation, commit ambiguity and lost reply.
+4. **Complete bounded stop and durable recovery.** Exercise graceful, already-cancelled and fatal stop, including a
+   handler that ignores its token. Verify when a successor can acquire the process lock. Interrupt delivery on both
+   sides of durable receipt and sender acknowledgement. Fail a handler, race stop with recording its try, terminal
+   mark and administrative retry, then restart with the same storage. Assert committed tessage ids, order, failed
+   history and notifications through the bus and administration API. Exercise queueing and opted-out best-effort
+   peers and failed probes on the same transport.
+
+Use black-box specifications on named pipes and ASP.NET Core for the shared behavior. Coordinate through handlers,
+transactions, observed tevents and process lifetime. Where a lost reply must be forced, control bytes at the public
+transport address. Use observable barriers for interleavings. A timing-only race cannot establish which side won.
+
+## Decisions for Magnus
+
+1. Adopt the proposed five-minute default, or preserve calls with no deadline when the caller omits it? Explicit
+   deadlines work in either case. The finite default changes existing long-running calls.
+2. Should cancellation fault the call with the execution outcome and retain the standard cancellation exception as
+   its cause? This lets every caller catch safe-to-repeat and unknown attempts uniformly, at the cost of the usual
+   .NET cancelled-task convention.
+3. Approve retaining ownership after the final five-second join expires? This gives hosts a bounded stop attempt.
+   An uncooperative handler can delay a safe same-identity restart until it exits or its process ends.
+4. Approve the proposed public snames and scope-based handler access? In particular,
+   `EndpointStoppingBeforeExecutionException` is a positive statement about this one attempt that callers can act
+   on.
