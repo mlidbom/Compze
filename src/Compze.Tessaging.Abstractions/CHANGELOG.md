@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.10.0-alpha
 
+- **`TessageId` carries a `TypeConverter`, to and from the text of its `Guid`,** so what reads types through `TypeDescriptor` reads one from that text, such as Newtonsoft reading a dictionary keyed by ids, or ASP.NET Core binding a route value.
 - **`TessageId` is sealed, and no longer an `EntityId`:** Compze's three id types are unrelated, so a `TessageId` equals only another `TessageId` of the same value. It carries a System.Text.Json converter of its own, which writes it as its `Guid`'s string, as before.
 - **`StrictlyLocal.Tueries.EntityLink<TResult>` requires an `IEntity`,** as `IEntity<Guid>` is gone.
 - **`TaggregateLink.TaggregateId` is an `EntityId`,** as `TaggregateId` is gone from Compze.Abstractions.

@@ -10,6 +10,7 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
    public void Map(IAssemblyTypeMappingRegistrar map)
    {
       map.Map<CQRS.IMigratedAfterUserChangedEmailTevent>("99302c63-3bfc-4e81-a678-16e73ff982c5")
+         .Map<CQRS.MemoryImageStateStore.StoredCardSnapshot>("637bac93-0549-4a86-8a33-53c3015d90ca")
          .Map<Tessaging.MyExactlyOnceTommandHandledOnlyByTheLateEndpoint>("b8f4a2d6-91c7-4e83-a5f0-6d2b9c41e758")
          .Map<Tessaging.MyTueryHandledOnlyByTheLateEndpoint>("4c7e19a3-d582-4b60-9f14-8a3d5e72c091")
          .Map<Tessaging.MyTommandHandledByTheSecondNeighbor>("a92c5e17-6b04-4d38-8f2a-31c7e9d05b46")

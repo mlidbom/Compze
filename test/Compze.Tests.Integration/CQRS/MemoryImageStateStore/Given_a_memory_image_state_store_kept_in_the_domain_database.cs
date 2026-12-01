@@ -49,6 +49,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database : Univ
    static IDependencyInjectionContainer BuildTheComposition()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
+      builder.Registrar.RequireIntegrationTestTypeMappings();
       builder.Registrar.CurrentTestsDomainDatabaseWithTheMemoryImageStateStoresSqlLayer(DomainDatabase);
       builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
                                                            .Taggregate(() => new StoredSentence())

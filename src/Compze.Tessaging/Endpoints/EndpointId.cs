@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Text.Json.Serialization;
 using Compze.Contracts;
 using Compze.Tessaging.Endpoints._private;
@@ -9,6 +10,7 @@ namespace Compze.Tessaging.Endpoints;
 /// Two are equal when their <see cref="Value"/>s are.</summary>
 ///<remarks>System.Text.Json writes it as its <see cref="Guid"/>'s string, as a value and as the key of a dictionary.</remarks>
 [JsonConverter(typeof(EndpointIdJsonConverter))]
+[TypeConverter(typeof(EndpointIdTypeConverter))]
 public sealed class EndpointId : IEquatable<EndpointId>
 {
    ///<summary>The id of <paramref name="value"/>, which must not be <see cref="Guid.Empty"/>.</summary>
