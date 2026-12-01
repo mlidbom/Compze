@@ -23,7 +23,8 @@ static class RenamingAndNonPublicMembersSupportingJsonSettings
       new WriteEveryCollectionBehindAnInterfaceWithItsTypeId(),
       new WriteCollectionExpressionListsAsLists(),
       new WriteIdsAsTheirGuids(),
-      new WriteJsonObjectsInline()
+      new WriteJsonObjectsInline(),
+      new RefuseUnsupportedSystemTextJsonConverters()
    ];
 
    static readonly JsonSerializerSettings Default =

@@ -17,20 +17,20 @@ sealed class HonourSystemTextJsonStringEnums : IJsonContractModifier
 {
    public void ModifyProperty(JsonProperty property, MemberInfo memberInfo, MemberSerialization memberSerialization)
    {
-      if(property.Converter == null && property.PropertyType is {} type && UsesStringEnumConverter(memberInfo, type))
+      if(property.Converter == null && property.PropertyType is {} type && Supports(memberInfo.GetCustomAttribute<SystemTextJsonConverter>(inherit: false), type))
          property.Converter = EnumAsText.Instance;
    }
 
    public void ModifyContract(JsonContract contract)
    {
       var type = Nullable.GetUnderlyingType(contract.UnderlyingType) ?? contract.UnderlyingType;
-      if(contract.Converter == null && UsesStringEnumConverter(type, type)) contract.Converter = EnumAsText.Instance;
+      if(type.IsEnum && contract.Converter == null && Supports(type.GetCustomAttribute<SystemTextJsonConverter>(inherit: false), type)) contract.Converter = EnumAsText.Instance;
    }
 
-   static bool UsesStringEnumConverter(MemberInfo declaration, Type type)
+   internal static bool Supports(SystemTextJsonConverter? attribute, Type type)
    {
       var enumType = Nullable.GetUnderlyingType(type) ?? type;
-      if(!enumType.IsEnum || declaration.GetCustomAttribute<SystemTextJsonConverter>(inherit: false)?.ConverterType is not {} converter) return false;
+      if(!enumType.IsEnum || attribute?.ConverterType is not {} converter) return false;
       return converter == typeof(JsonStringEnumConverter)
           || converter.IsGenericType && converter.GetGenericTypeDefinition() == typeof(JsonStringEnumConverter<>) && converter.GenericTypeArguments[0] == enumType;
    }
