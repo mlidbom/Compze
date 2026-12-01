@@ -57,6 +57,11 @@ C-Build, C-Pack, C-Clean and C-Compare-PublicApi build with 8 MSBuild nodes (`-m
 
 ### Packing & Releasing
 
+- **C-Publish-TrialBuild** `-Label <label>` builds a numbered trial from the branch's committed changes in a temporary
+  worktree and publishes the changed packages and their required dependents to this machine's pending-release feed.
+- **C-Remove-TrialBuild** `-Label <label>` removes all numbered builds of that label from the feed and NuGet global
+  packages folder.
+
 - **C-Pack** - Packs every package into the local `nupkgs/` feed that Compze's focused solutions restore from
   - Default: timestamped dev versions (`0.6.0-alpha.dev.20261110093000`), each a fresh NuGet cache entry
   - `-CI` - Real versions, as the release workflow packs them, each with its changelog section for its version as its release notes (what nuget.org's package page shows)

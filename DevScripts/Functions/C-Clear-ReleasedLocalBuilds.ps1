@@ -24,7 +24,8 @@ function C-Clear-ReleasedLocalBuilds {
     A local build in use (open or memory-mapped by a build server, the IDE or NCrunch) is left entirely as it is, and
     reported, to be cleared on a later run.
 
-    Also reports each version in the pending-release feed that nuget.org has not released yet. Writes nothing when
+    Reports each local trial build in one line with its label, number, package count and source commit. Also
+    reports each version pending a real release that nuget.org has not released yet. Writes nothing when
     there is nothing to clear or report, so a user-level SessionStart hook runs it in every Claude session on this machine.
 
     .EXAMPLE
@@ -39,10 +40,21 @@ function C-Clear-ReleasedLocalBuilds {
     $ErrorActionPreference = 'Stop'
 
     $globalPackagesDirectory = Get-NuGetGlobalPackagesDirectory
-    $feedPackages = @(Get-PendingReleaseFeedPackages)
+    $trialBuilds = @{}
+    $feedPackages = @(foreach ($package in Get-PendingReleaseFeedPackages) {
+        $trial = Get-TrialBuildIdentity $package.Version
+        if ($trial) {
+            $build = "$($trial.Label).$($trial.Number) (commit $($package.RepositoryCommit.Substring(0, 9)))"
+            $trialBuilds[$build]++
+        } else { $package }
+    })
+    foreach ($build in $trialBuilds.Keys | Sort-Object) {
+        $packages = if ($trialBuilds[$build] -eq 1) { 'package' } else { 'packages' }
+        Write-Host "Trial build $build has $($trialBuilds[$build]) $packages in the pending-release feed."
+    }
     $feedVersions = @($feedPackages | ForEach-Object { "$($_.PackageId)/$($_.Version)".ToLowerInvariant() })
     $otherLocalBuilds = @(Get-CompzeLocalBuildsInGlobalPackages -GlobalPackagesDirectory $globalPackagesDirectory |
-                          Where-Object { $feedVersions -notcontains "$($_.PackageId)/$($_.Version)".ToLowerInvariant() })
+                          Where-Object { -not (Get-TrialBuildIdentity $_.Version) -and $feedVersions -notcontains "$($_.PackageId)/$($_.Version)".ToLowerInvariant() })
     if ($feedPackages.Count -eq 0 -and $otherLocalBuilds.Count -eq 0) { return }
 
     $restorableOnNuGetOrg = Get-NuGetOrgRestorableVersions -PackageId @(@($feedPackages) + @($otherLocalBuilds) | ForEach-Object { $_.PackageId })

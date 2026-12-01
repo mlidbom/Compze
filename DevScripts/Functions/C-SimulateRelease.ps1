@@ -68,16 +68,7 @@ function C-SimulateRelease {
 
     . (Join-Path $script:CompzeRoot ".github/scripts/lib/UnreleasedChanges.ps1")
 
-    # Release detection (PackagesWithNoMatchingReleaseTag) and the summary table
-    # (GetLatestTagVersion) read only local tags, so a clone that lags the remote reports
-    # already-released packages as pending. Refresh every remote's tags first so the run
-    # reflects the true published state. No --prune-tags: it would delete a local-only tag
-    # left by a real release that crashed before pushing — exactly the drift the summary
-    # report is meant to surface. A failed fetch (e.g. offline) warns but does not abort.
-    $fetchResult = git fetch --all --tags --quiet 2>&1
-    if ($LASTEXITCODE -ne 0) {
-        Write-Warning "Could not fetch the latest tags — the release simulation may be based on stale tags.`n$fetchResult"
-    }
+    Update-CompzeReleaseTags
 
     $unacknowledgedUnreleasedChanges = @(GetUnacknowledgedUnreleasedChanges)
     if ($unacknowledgedUnreleasedChanges.Count -gt 0) { throw "C-SimulateRelease refuses: $(FormatUnreleasedChangesRefusal $unacknowledgedUnreleasedChanges)" }
