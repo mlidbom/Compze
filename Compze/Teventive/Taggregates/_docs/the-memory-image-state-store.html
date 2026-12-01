@@ -99,15 +99,20 @@ user's own choosing. <code>RestoreFrom</code> gives that state to a new, empty i
 <li><strong>The whole state in the snapshot.</strong> The store copies a taggregate through its snapshot each time a unit of work gets
 it for update, so what the snapshot misses is lost at the next change.</li>
 <li><strong>A function that builds an empty instance,</strong> declared where the store is composed: <code>User.Empty</code>.</li>
-<li><strong>A snapshot that JSON can hold,</strong> when the store keeps it in files or tables. It is serialized with
-<code>System.Text.Json</code>, with options of the consumer's own.</li>
+<li><strong>A snapshot that Compze's serializer can hold,</strong> when the store keeps it in files or tables. A snapshot is a type of
+the user's own, so it is serialized as Compze serializes every type of a consumer's it keeps, by the serializer of
+snapshots the container registers: <code>NewtonsoftTaggregateSnapshotSerializer()</code>. A polymorphic value in it is written
+with the <code>TypeId</code> the type map gives its type, so that the type can be renamed freely, at the cost of one line mapping
+it. The snapshot type itself needs none. A stored member that the snapshot type doesn't have fails the load, naming
+it. A member removed from the type on purpose is named on it, with <code>[RemovedMembers(&quot;Discount&quot;)]</code>, and then skipped.</li>
 </ul>
 <h2 id="kept-in-json-files">Kept in JSON files</h2>
 <pre><code class="lang-csharp">IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
 containerBuilder.Registrar
+                .NewtonsoftTaggregateSnapshotSerializer()
                 .MemoryImageStateStore(store =&gt; store
                    .Taggregate(User.Empty)
-                   .StoredInJsonFiles(folder, new JsonSerializerOptions { WriteIndented = true }, files =&gt; files.FolderOf&lt;User&gt;(&quot;users&quot;)))
+                   .StoredInJsonFiles(folder, files =&gt; files.FolderOf&lt;User&gt;(&quot;users&quot;)))
                 .LocalTessagingEngine(UserHandlers.Declare);
 
 var container = containerBuilder.Build();
@@ -118,7 +123,7 @@ container.RootResolver.Resolve&lt;IMemoryImageStateStore&gt;().LoadFromStorage()
 </li>
 <li><p><strong><code>StoredInJsonFiles</code></strong> keeps a file for each taggregate, in a folder of its class's own, which
 <code>files =&gt; files.FolderOf&lt;User&gt;(&quot;users&quot;)</code> declares: a user's file is
-<code>users/&lt;the first two hex digits of its id&gt;/&lt;its id&gt;.json</code>. It holds the snapshot as the options write it:</p>
+<code>users/&lt;the first two hex digits of its id&gt;/&lt;its id&gt;.json</code>. It holds the snapshot as Compze's serializer writes it:</p>
 <pre><code class="lang-json">{
   &quot;Id&quot;: &quot;153b0d41-7581-467f-9914-4f502bc6acee&quot;,
   &quot;Email&quot;: &quot;ada@example.com&quot;
@@ -137,9 +142,10 @@ and its snapshot:</p>
 <pre><code class="lang-csharp">containerBuilder.Registrar
                 .SqliteDomainDatabase(databaseFile)
                 .SqliteMemoryImageStateStoreSqlLayer()
+                .NewtonsoftTaggregateSnapshotSerializer()
                 .MemoryImageStateStore(store =&gt; store
                    .Taggregate(User.Empty)
-                   .StoredInTheDomainDatabase(new JsonSerializerOptions(), rows =&gt; rows.ClassNamed&lt;User&gt;(&quot;user&quot;)))
+                   .StoredInTheDomainDatabase(rows =&gt; rows.ClassNamed&lt;User&gt;(&quot;user&quot;)))
                 .LocalTessagingEngine(UserHandlers.Declare);
 </code></pre>
 <p><code>SqliteMemoryImageStateStoreSqlLayer()</code> is the store's SQL for SQLite. Compze.Teventive.MemoryImageStateStore.MicrosoftSql,

@@ -98,7 +98,7 @@ the tevent is for.</p>
 be removed.</p>
 <h2 id="its-tevents">Its tevents</h2>
 <p>A tentity's tevents are rooted in an interface nested in the taggregate's root tevent interface, as a tomponent's are,
-which declares the tentity's id: <code>IUserTevent.IAddress</code> declares <code>AddressId</code>.</p>
+which declares the tentity's id, an <code>EntityId</code>: <code>IUserTevent.IAddress</code> declares <code>AddressId</code>.</p>
 <pre><code class="lang-csharp">interface IUserTevent : ITaggregateTevent
 {
    interface IPropertyUpdated : IUserTevent
@@ -113,7 +113,7 @@ which declares the tentity's id: <code>IUserTevent.IAddress</code> declares <cod
 
    interface IAddress : IUserTevent
    {
-      Guid AddressId { get; }
+      EntityId AddressId { get; }
 
       interface IPropertyUpdated : IAddress
       {
@@ -138,26 +138,26 @@ class that tells Compze how to read and set the address id of an address tevent:
 <pre><code class="lang-csharp">abstract class UserTevent : TaggregateTevent, IUserTevent
 {
    protected UserTevent() {}
-   UserTevent(TaggregateId userId) : base(userId) {}
+   UserTevent(EntityId userId) : base(userId) {}
 
-   internal class Registered(TaggregateId userId, string email) : UserTevent(userId), IUserTevent.IRegistered
+   internal class Registered(EntityId userId, string email) : UserTevent(userId), IUserTevent.IRegistered
    {
       public string Email { get; } = email;
    }
 
    internal abstract class Address : UserTevent, IUserTevent.IAddress
    {
-      public Guid AddressId { get; private set; }
+      public EntityId AddressId { get; private set; } = null!;
 
-      public class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId&lt;Guid, Address, IUserTevent.IAddress&gt;
+      public class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId&lt;Address, IUserTevent.IAddress&gt;
       {
-         public void SetEntityId(Address tevent, Guid id) =&gt; tevent.AddressId = id;
-         public Guid GetId(IUserTevent.IAddress tevent) =&gt; tevent.AddressId;
+         public void SetEntityId(Address tevent, EntityId id) =&gt; tevent.AddressId = id;
+         public EntityId GetId(IUserTevent.IAddress tevent) =&gt; tevent.AddressId;
       }
 
       internal class Added : Address, IUserTevent.IAddress.IAdded
       {
-         public Added(Guid addressId, string street)
+         public Added(EntityId addressId, string street)
          {
             AddressId = addressId;
             Street = street;
@@ -178,10 +178,9 @@ class that tells Compze how to read and set the address id of an address tevent:
 class UserTevent&lt;T&gt;(T tevent) : TaggregateTevent&lt;T&gt;(tevent), IUserTevent&lt;T&gt; where T : IUserTevent;
 </code></pre>
 <p>Only <code>Added</code> is given the address's id. Every other address tevent gets it from the address that publishes it, through
-the id getter-setter.</p>
+the id getter-setter: until then its <code>AddressId</code> is null, which is why the class initializes it with <code>null!</code>.</p>
 <h2 id="the-tentity">The tentity</h2>
 <pre><code class="lang-csharp">class Address : User.RemovableEntity&lt;Address,
-                                     Guid,
                                      IUserTevent.IAddress,
                                      UserTevent.Address,
                                      IUserTevent.IAddress.IAdded,
@@ -203,7 +202,7 @@ the id getter-setter.</p>
 </code></pre>
 <ul>
 <li><strong>It derives from <code>User.RemovableEntity&lt;...&gt;</code>,</strong> a base class every taggregate class has. Its type arguments are the
-tentity's own class, the type of its id, its root tevent interface and the class implementing it, the tevents that
+tentity's own class, its root tevent interface and the class implementing it, the tevents that
 create and remove it, and its id getter-setter. A tentity that is never removed derives from <code>User.Entity&lt;...&gt;</code>
 instead, which takes no removed tevent.</li>
 <li><strong>Its constructor takes the user it belongs to.</strong> Compze constructs it, when its created tevent is applied.</li>
@@ -226,14 +225,14 @@ address's id and the user's.</li>
    User() =&gt; _addresses = Address.CreateSelfManagingCollection(this);
 
    public string Email { get; private set; } = &quot;&quot;;
-   public IReadOnlyEntityCollection&lt;Address, Guid&gt; Addresses =&gt; _addresses.Entities;
+   public IReadOnlyEntityCollection&lt;Address&gt; Addresses =&gt; _addresses.Entities;
 
-   public Address AddAddress(string street) =&gt; _addresses.AddByPublishing(new UserTevent.Address.Added(Guid.NewGuid(), street));
+   public Address AddAddress(string street) =&gt; _addresses.AddByPublishing(new UserTevent.Address.Added(EntityId.New(), street));
 
    public static User Register(string email)
    {
       var user = new User();
-      user.Publish(new UserTevent.Registered(TaggregateId.New(), email));
+      user.Publish(new UserTevent.Registered(EntityId.New(), email));
       return user;
    }
 }

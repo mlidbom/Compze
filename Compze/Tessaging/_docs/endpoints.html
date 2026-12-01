@@ -304,14 +304,21 @@ class TessageTypeMappings : IAssemblyTypeMapper
 </code></pre>
 <p>Map the tommands sent, the tevent interfaces subscribed to, and the tevent classes published. Each endpoint then
 declares, in <code>RegisterComponents</code>, the assemblies whose types it needs, with
-<code>RequireMappedTypesFromAssemblyContaining&lt;T&gt;()</code>: those of the types it sends, publishes, handles and subscribes to, and
-those of every type that the endpoints it converses with handle or subscribe to. An endpoint that handles or subscribes
-to a type it can't map fails when it is built, naming the type.</p>
+<code>RequireMappedTypesFromAssemblyContaining&lt;T&gt;()</code>: those of the types it sends, handles and subscribes to, and those in
+the type-closure of each tevent it publishes: every type in the tevent's type hierarchy, its interfaces' type arguments
+included, since another endpoint may subscribe through any of them. An endpoint that handles or subscribes to a type it
+can't map fails when it is built, naming the type, and publishing a tevent with a type in its type-closure that the
+endpoint can't map throws, naming the type and its assembly. The other types that the endpoints it converses with
+handle or subscribe to, it needn't map: none of them can match what it sends or publishes.</p>
+<p>A tevent type whose interfaces have a contravariant (<code>in</code>) type parameter can't be published to other endpoints:
+a subscription could then replace the type argument with any type derived from it, in any assembly.</p>
 <div class="WARNING">
 <h5>Warning</h5>
-<p>An endpoint connects to another only if it can map every type the other handles and subscribes to. When it can't, it
-logs a warning at each attempt to connect, and its sends to that endpoint wait, then fail as if nothing handled their
-tessages.</p>
+<p>Only the endpoint that owns a contract assembly, the one that publishes its tevents, may run a newer version of it
+than the endpoints it converses with, and a newer version only adds types and supertypes. Upgrade the endpoints that
+subscribe to its tevents through a supertype before the owner publishes a new tevent type. An endpoint that receives a
+tevent of a type it doesn't map stops, and <code>IEndpoint.Stopped</code> faults with the reason. An exactly-once tevent waits in
+its publisher's outbox until the endpoint runs a version that has the type.</p>
 </div>
 <h2 id="the-environment">The environment</h2>
 <p>What a declaration doesn't say is where its endpoint runs: the transport, the serializer, how it finds the other
@@ -333,21 +340,8 @@ for every endpoint of a deployment:</p>
       .NewtonsoftSerializer()
       .ParticipateIn(_registry);
 
-   public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder)
-   {
-      endpointBuilder.Registrar.Register(Singleton.For&lt;IConfigurationParameterProvider&gt;()
-                                                  .CreatedBy(() =&gt; new SqliteFilesIn(_dataDirectory)));
-      endpointBuilder.SqliteDomainDatabase(&quot;Accounts&quot;);
-   }
-}
-
-//Gives every connection string name a sqlite database file of its own in the data directory.
-class SqliteFilesIn(DirectoryInfo dataDirectory) : IConfigurationParameterProvider
-{
-   readonly DirectoryInfo _dataDirectory = dataDirectory;
-
-   public string GetString(string parameterName, string? valueIfMissing = null) =&gt;
-      $&quot;Data Source={Path.Combine(_dataDirectory.FullName, parameterName + &quot;.sqlite&quot;)}&quot;;
+   public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =&gt;
+      endpointBuilder.SqliteDomainDatabase(new FileInfo(Path.Combine(_dataDirectory.FullName, &quot;Accounts.sqlite&quot;)));
 }
 </code></pre>
 <div class="NOTE">
@@ -359,10 +353,12 @@ ambiguous. <code>using EndpointBuilder = Compze.Tessaging.Endpoints.EndpointBuil
 environments.</p>
 <p>The domain database is the domain's, not the endpoint's: any number of exactly-once endpoints join one, each with tables
 of its own, and the database holds the domain's own data too, so that an endpoint's handlers change the domain and
-record their tessages in one transaction. The domain database is reached through connection strings, by name, from the
-container's <code>IConfigurationParameterProvider</code>. On SQLite, an endpoint whose domain database is named <code>Accounts</code> uses
-three databases: <code>Accounts</code>, <code>Accounts.PeerRegistry</code> and <code>Accounts.TypeIdInterner</code>. The environment above gives each a
-file of its own in a data directory.</p>
+record their tessages in one transaction. The environment above declares it by its file, <code>Accounts.sqlite</code> in a data
+directory. On SQLite, the domain database keeps two databases of Compze's beside its file, <code>Accounts.PeerRegistry.sqlite</code>
+and <code>Accounts.TypeIdInterner.sqlite</code>. They belong to it, so back up, move and delete the three files together. A
+domain database can also be declared by the name of a connection string, which the container's
+<code>IConfigurationParameterProvider</code> gives: <code>SqliteDomainDatabase(&quot;Accounts&quot;)</code> then reaches the other two through the
+connection strings named <code>Accounts.PeerRegistry</code> and <code>Accounts.TypeIdInterner</code>.</p>
 <h2 id="hosting">Hosting</h2>
 <p>An <code>EndpointHost</code> builds each registered declaration in its environment, on a new container builder from the factory
 it was given, and starts and disposes them together:</p>

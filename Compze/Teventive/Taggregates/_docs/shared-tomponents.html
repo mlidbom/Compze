@@ -152,9 +152,9 @@ interface IProductTevent&lt;out T&gt; : ITaggregateTevent&lt;T&gt; where T : IPr
 </code></pre><pre><code class="lang-csharp">abstract class ProductTevent : TaggregateTevent, IProductTevent
 {
    protected ProductTevent() {}
-   ProductTevent(TaggregateId taggregateId) : base(taggregateId) {}
+   ProductTevent(EntityId taggregateId) : base(taggregateId) {}
 
-   internal class Created(TaggregateId taggregateId, string name) : ProductTevent(taggregateId), IProductTevent.ICreated
+   internal class Created(EntityId taggregateId, string name) : ProductTevent(taggregateId), IProductTevent.ICreated
    {
       public string Name { get; } = name;
    }

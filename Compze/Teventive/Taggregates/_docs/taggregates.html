@@ -122,9 +122,9 @@ what it makes possible.</p>
 <pre><code class="lang-csharp">abstract class UserTevent : TaggregateTevent, IUserTevent
 {
    protected UserTevent() {}
-   UserTevent(TaggregateId userId) : base(userId) {}
+   UserTevent(EntityId userId) : base(userId) {}
 
-   internal class Registered(TaggregateId userId, string email) : UserTevent(userId), IUserTevent.IRegistered
+   internal class Registered(EntityId userId, string email) : UserTevent(userId), IUserTevent.IRegistered
    {
       public string Email { get; } = email;
    }
@@ -153,7 +153,7 @@ class UserTevent&lt;T&gt;(T tevent) : TaggregateTevent&lt;T&gt;(tevent), IUserTe
    public static User Register(string email)
    {
       var user = new User();
-      user.Publish(new UserTevent.Registered(TaggregateId.New(), email));
+      user.Publish(new UserTevent.Registered(EntityId.New(), email));
       return user;
    }
 

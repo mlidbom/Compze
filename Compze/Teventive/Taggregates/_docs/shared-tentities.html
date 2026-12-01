@@ -89,7 +89,7 @@
 
 <p>A <a href="tentities.html">tentity</a> belongs to one taggregate. A <em>shared tentity</em> is to a tentity what a <a href="shared-tomponents.html">shared tomponent</a> is to a tomponent: written once, with an id of its own, and kept in a collection by any number of different taggregates. It builds on shared tomponents, so read that page first: this one continues its example of products and their prices.</p>
 <p>Reviews are an example. Every tevent of a review carries, as ordinary domain data, the id of the review it belongs to: its <code>EntityId</code>.</p>
-<pre><code class="lang-csharp">interface IReviewTevent : ISharedTentityTevent&lt;ReviewId&gt;
+<pre><code class="lang-csharp">interface IReviewTevent : ISharedTentityTevent
 {
    interface IWritten : IReviewTevent
    {
@@ -101,21 +101,21 @@
       string Answer { get; }
    }
 }
-</code></pre><pre><code class="lang-csharp">abstract class ReviewTevent(ReviewId entityId) : IReviewTevent
+</code></pre><pre><code class="lang-csharp">abstract class ReviewTevent(EntityId entityId) : IReviewTevent
 {
-   public ReviewId EntityId { get; } = entityId;
+   public EntityId EntityId { get; } = entityId;
 
-   internal class Written(ReviewId entityId, int stars) : ReviewTevent(entityId), IReviewTevent.IWritten
+   internal class Written(EntityId entityId, int stars) : ReviewTevent(entityId), IReviewTevent.IWritten
    {
       public int Stars { get; } = stars;
    }
 
-   internal class Answered(ReviewId entityId, string answer) : ReviewTevent(entityId), IReviewTevent.IAnswered
+   internal class Answered(EntityId entityId, string answer) : ReviewTevent(entityId), IReviewTevent.IAnswered
    {
       public string Answer { get; } = answer;
    }
 }
-</code></pre><pre><code class="lang-csharp">class Review : SharedTentity&lt;Review, ReviewId, IReviewTevent, IReviewTevent.IWritten&gt;
+</code></pre><pre><code class="lang-csharp">class Review : SharedTentity&lt;Review, IReviewTevent, IReviewTevent.IWritten&gt;
 {
    static readonly TeventRouting&lt;Review, IReviewTevent&gt; Appliers = DeclareAppliers(it =&gt; it
      .For&lt;IReviewTevent.IWritten&gt;(static (review, written) =&gt; review.Stars = written.Stars)
@@ -123,7 +123,7 @@
 
    protected override TeventRouting TeventAppliers =&gt; Appliers;
 
-   public Review(SharedTentityCollection&lt;Review, ReviewId, IReviewTevent, IReviewTevent.IWritten&gt; reviews) : base(reviews) {}
+   public Review(SharedTentityCollection&lt;Review, IReviewTevent, IReviewTevent.IWritten&gt; reviews) : base(reviews) {}
 
    public int Stars { get; private set; }
    public string? Answer { get; private set; }
@@ -131,9 +131,8 @@
    public void AnswerWith(string answer) =&gt; Publish(new ReviewTevent.Answered(Id, answer));
 }
 </code></pre>
-<p><code>ReviewId</code> is a small value type of the example's own, around a <code>Guid</code>.</p>
 <ul>
-<li>A review derives from <code>SharedTentity&lt;Review, ReviewId, IReviewTevent, IReviewTevent.IWritten&gt;</code>: its own class, its id, its tevent root, and the tevent that creates one.</li>
+<li>A review derives from <code>SharedTentity&lt;Review, IReviewTevent, IReviewTevent.IWritten&gt;</code>: its own class, its tevent root, and the tevent that creates one.</li>
 <li>Its routing starts with an applier of the base class's, which gives a new review the <code>EntityId</code> of its created tevent as its <code>Id</code>. The review's own applier of <code>IWritten</code> comes after it.</li>
 <li>A review publishes tevents that carry its own <code>Id</code>, and <code>Publish</code> asserts that they do.</li>
 <li>The owner keeps its reviews in a <code>SharedTentityCollection</code>, which is itself a shared tomponent: it takes one slot, and every review in it publishes through that slot's adopting wrapper tevent. The collection creates a review when a created tevent arrives, and routes every other tevent to the review whose id it carries. A review is added by publishing its created tevent, with <code>AddByPublishing</code>, which returns the new review.</li>
@@ -156,9 +155,9 @@ interface IBundleReviewsTevent&lt;out T&gt; : IBundleTevent, IPublisherTevent&lt
 abstract class BundleTevent : TaggregateTevent, IBundleTevent
 {
    protected BundleTevent() {}
-   BundleTevent(TaggregateId taggregateId) : base(taggregateId) {}
+   BundleTevent(EntityId taggregateId) : base(taggregateId) {}
 
-   internal class Created(TaggregateId taggregateId, string name) : BundleTevent(taggregateId), IBundleTevent.ICreated
+   internal class Created(EntityId taggregateId, string name) : BundleTevent(taggregateId), IBundleTevent.ICreated
    {
       public string Name { get; } = name;
    }
@@ -197,26 +196,26 @@ class Bundle : Taggregate&lt;Bundle, IBundleTevent, BundleTevent, IBundleTevent&
    Bundle()
    {
       Price = new Price(Slots.Price.In(this));
-      Reviews = new SharedTentityCollection&lt;Review, ReviewId, IReviewTevent, IReviewTevent.IWritten&gt;(Slots.Reviews.In(this));
+      Reviews = new SharedTentityCollection&lt;Review, IReviewTevent, IReviewTevent.IWritten&gt;(Slots.Reviews.In(this));
    }
 
    public string Name { get; private set; } = &quot;&quot;;
    public Price Price { get; }
-   public SharedTentityCollection&lt;Review, ReviewId, IReviewTevent, IReviewTevent.IWritten&gt; Reviews { get; }
+   public SharedTentityCollection&lt;Review, IReviewTevent, IReviewTevent.IWritten&gt; Reviews { get; }
 
    public static Bundle Create(string name)
    {
       var bundle = new Bundle();
-      bundle.Publish(new BundleTevent.Created(TaggregateId.New(), name));
+      bundle.Publish(new BundleTevent.Created(EntityId.New(), name));
       return bundle;
    }
 
-   public Review AddReview(int stars) =&gt; Reviews.AddByPublishing(new ReviewTevent.Written(ReviewId.New(), stars));
+   public Review AddReview(int stars) =&gt; Reviews.AddByPublishing(new ReviewTevent.Written(EntityId.New(), stars));
 }
 </code></pre>
 <p>The price and the review are written once, each:</p>
 <ol>
-<li>Its tevent interfaces, rooted in an interface of its own that implements <code>ITevent</code>, or <code>ISharedTentityTevent&lt;TId&gt;</code> for a shared tentity, and the classes implementing them.</li>
+<li>Its tevent interfaces, rooted in an interface of its own that implements <code>ITevent</code>, or <code>ISharedTentityTevent</code> for a shared tentity, and the classes implementing them.</li>
 <li>Its class, deriving from <code>SharedTomponent&lt;&gt;</code> or <code>SharedTentity&lt;,,,&gt;</code>, with its tevent routing.</li>
 </ol>
 <p>Each owner then writes, for each shared tomponent it holds:</p>

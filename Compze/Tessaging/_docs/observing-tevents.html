@@ -136,7 +136,8 @@ creates them, and disposing what it returns ends them:</p>
 </code></pre>
 <p>A dynamic observer observes the tevents committed after <code>ObserveTevents</code> returns. Disposing it drops what is queued
 for it and not yet started, and doesn't wait for a call that is already running, so a view disposed on its UI thread
-can't deadlock with an observer that waits for that thread.</p>
+can't deadlock with an observer that waits for that thread. Waiting for the observers, below, and stopping the engine or
+the endpoint still wait for that call.</p>
 <h2 id="waiting-for-the-observers">Waiting for the observers</h2>
 <p>A batch job or a tool that reports, exports or backs up once the observers have caught up waits for them:</p>
 <pre><code class="lang-csharp">await engine.AwaitNoTessagesInFlightAsync();

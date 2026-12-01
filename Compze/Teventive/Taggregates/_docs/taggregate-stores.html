@@ -146,9 +146,9 @@ interface IUserTevent&lt;out T&gt; : ITaggregateTevent&lt;T&gt; where T : IUserT
 </code></pre><pre><code class="lang-csharp">abstract class UserTevent : TaggregateTeventWithIdentity, IUserTevent
 {
    protected UserTevent() {}
-   UserTevent(TaggregateId userId) : base(userId) {}
+   UserTevent(EntityId userId) : base(userId) {}
 
-   internal class Registered(TaggregateId userId, string email) : UserTevent(userId), IUserTevent.IRegistered
+   internal class Registered(EntityId userId, string email) : UserTevent(userId), IUserTevent.IRegistered
    {
       public string Email { get; } = email;
    }
@@ -177,7 +177,7 @@ class UserTevent&lt;T&gt;(T tevent) : TaggregateTevent&lt;T&gt;(tevent), IUserTe
    public static User Register(string email)
    {
       var user = new User();
-      user.Publish(new UserTevent.Registered(TaggregateId.New(), email));
+      user.Publish(new UserTevent.Registered(EntityId.New(), email));
       return user;
    }
 
@@ -194,9 +194,9 @@ class UserTevent&lt;T&gt;(T tevent) : TaggregateTevent&lt;T&gt;(tevent), IUserTe
    }
 }
 
-class UserSnapshot(TaggregateId id, string email)
+class UserSnapshot(EntityId id, string email)
 {
-   public TaggregateId Id { get; } = id;
+   public EntityId Id { get; } = id;
    public string Email { get; } = email;
 }
 </code></pre>
@@ -255,7 +255,7 @@ of the caller's own.</li>
 var user = taggregates.Get&lt;User&gt;(userId);
 //user.Email is &quot;ada.lovelace@example.com&quot;. Calling user.ChangeEmail(...) would throw: the instance is read only.
 
-var found = taggregates.TryGet(TaggregateId.New(), out User? _);
+var found = taggregates.TryGet(EntityId.New(), out User? _);
 //found is false: no store holds a user with that id.
 </code></pre>
 <ul>

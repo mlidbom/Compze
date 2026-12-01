@@ -119,9 +119,7 @@ so that type is mapped too.</li>
 <h2 id="composing-it">Composing it</h2>
 <pre><code class="lang-csharp">IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
 containerBuilder.Registrar
-                .Register(Singleton.For&lt;IConfigurationParameterProvider&gt;().CreatedBy(() =&gt; new SqliteFilesIn(dataDirectory)))
-                .SqliteDomainDatabase(&quot;Users&quot;)
-                .SqliteTypeIdInterner(new SqliteDomainDatabase(&quot;Users&quot;))
+                .SqliteDomainDatabase(new FileInfo(Path.Combine(dataDirectory.FullName, &quot;Users.sqlite&quot;)))
                 .SqliteTeventStoreSqlLayer()
                 .NewtonsoftTeventStoreSerializer()
                 .RequireMappedTypesFromAssemblyContaining&lt;User&gt;()
@@ -131,25 +129,13 @@ containerBuilder.Registrar
 var container = containerBuilder.Build();
 </code></pre>
 <ul>
-<li><strong>The domain database</strong> holds the histories: here a SQLite database named <code>Users</code>, beside the tevent store's SQL layer
-for SQLite, <code>SqliteTeventStoreSqlLayer()</code>. Compze.Teventive.TeventStore.MicrosoftSql, .PostgreSql and .MySql have the
+<li><strong>The domain database</strong> holds the histories: here a SQLite database in the file <code>Users.sqlite</code>, beside the tevent
+store's SQL layer for SQLite, <code>SqliteTeventStoreSqlLayer()</code>. Compze.Teventive.TeventStore.MicrosoftSql, .PostgreSql and .MySql have the
 layers for the other databases. <a href="../../../Tessaging/_docs/endpoints.html#the-environment">Endpoints</a> says more of the
 domain database.</li>
-<li><strong>The type-id interner</strong> stores each type identity once, and the rows refer to it by a number. On SQLite it has a
-database of its own: <code>SqliteTypeIdInterner(new SqliteDomainDatabase(&quot;Users&quot;))</code> names it <code>Users.TypeIdInterner</code>.</li>
-<li><strong>Databases are reached by name,</strong> through the connection strings that the container's
-<code>IConfigurationParameterProvider</code> gives. <code>SqliteFilesIn</code> gives each name a file of its own in a data directory:</li>
-</ul>
-<pre><code class="lang-csharp">//Gives every connection string name a SQLite database file of its own in the data directory.
-class SqliteFilesIn(DirectoryInfo dataDirectory) : IConfigurationParameterProvider
-{
-   readonly DirectoryInfo _dataDirectory = dataDirectory;
-
-   public string GetString(string parameterName, string? valueIfMissing = null) =&gt;
-      $&quot;Data Source={Path.Combine(_dataDirectory.FullName, parameterName + &quot;.sqlite&quot;)}&quot;;
-}
-</code></pre>
-<ul>
+<li><strong>The type-id interner</strong> stores each type identity once, and the rows refer to it by a number. The SQL layer registers
+it. On SQLite it has a database of its own, in a file beside the domain database's: <code>Users.TypeIdInterner.sqlite</code>. It
+belongs to the domain database, so back up, move and delete the two files together.</li>
 <li><strong><code>NewtonsoftTeventStoreSerializer()</code></strong> serializes the tevents the store writes.</li>
 <li><strong>Its types are mapped.</strong> The store keeps each tevent's type by an identity that survives renaming and moving the type,
 as <a href="../../../Tessaging/_docs/endpoints.html#type-identities">Endpoints</a> explains for tessages.
