@@ -147,9 +147,9 @@ body retain their meanings. Consumer types still go through Compze's serializer.
 | 5 `RefusedBeforeExecution` | Other positive refusal, including an inbox awaiting the declared predecessor | 409, reason and detail |
 | 6 `OutcomeUnknown` | Receiver cannot certify a terminal result, including an interrupted admitted call | 500, reason and detail |
 
-**Named pipes.** Magnus subsequently authorized the topic 64 design. Its proposed frame assigns an exchange id to
+**Named pipes.** Magnus approved the topic 64 design on 2026-12-02. Its frame assigns an exchange id to
 every request, response and cancellation in the first version 2 release. It replaces the original lockstep
-proposal here. Increment 2 waits for his decision on that design. The deadline, envelope, response codes and
+proposal here. The deadline, envelope, response codes and
 meaning of the admission decision above apply to either carrier. [Multiplexed named-pipe transport](multiplexed-named-pipe-transport.md)
 
 **HTTP.** Use versioned POST routes under `/compze/v2/`. Carry the deadline in `Compze-Deadline-Unix-Ms` alongside

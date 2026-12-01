@@ -4,7 +4,7 @@
 written. The server reads it even while earlier handlers are running. Whichever handler finishes first can send
 its answer first. The client delivers the answer to the caller registered for that id.
 
-Topic 64, design for Magnus's review. Magnus authorized the design on 2026-12-01. The wire below is proposed for
+Magnus approved topic 64 for implementation on 2026-12-02. The wire below is the contract for
 the first version 2 implementation in increment 2. Its terminal outcomes, deadline and stopping refusal come from
 the approved [remote call design](remote-call-outcomes.md). HTTP keeps its request-scoped transport.
 
@@ -20,7 +20,7 @@ The second caller gets its own result immediately. The first caller can abandon 
 Only complete frames take turns writing to the pipe. A large frame can delay the next frame for its transmission
 time. A handler's execution time consumes one outstanding-request slot, never exclusive ownership of the pipe.
 
-## Wire proposed for version 2
+## Version 2 wire
 
 Use the fresh `Compze.v2.<guid>` address and the `CPZE` major-version handshake. The client preface is four ASCII
 bytes `CPZE`, byte 2, then a 16-byte client instance id (GUID in RFC 4122 byte order). The server accepts with
@@ -80,7 +80,7 @@ immediately resumes reading. Handler execution, including a synchronous handler 
 place off the reader. Each execution submits its complete terminal response to one writer when it finishes.
 The writer serializes bytes in completion order. There is no waiting for a lower id to finish first.
 
-Propose **64 outstanding requests per peer**, shared by all request kinds. This is an initial internal setting.
+Allow **64 outstanding requests per peer**, shared by all request kinds. This is an internal setting.
 The client uses the smaller of its local limit and the server's advertised limit. For a conforming peer a full
 window makes the next request wait at its sender. The reader always remains able to consume cancellations.
 A duplicate request id, unsupported frame, over-window request, or response to an unknown id breaks that
@@ -139,7 +139,19 @@ window cannot start the next durable delivery while the sender awaits its curren
   these cases with exactly-once and best-effort tevents. Restart at the durable-admission boundary and assert
   the receiver's recorded id sequence and committed effects. Exercise old/new version rejection in both directions.
 
-**Decisions for Magnus.** Adopt one pipe and a shared initial window of 64? Adopt the client instance id and its
-receiver-side accounting across reconnects? The proposal keeps the limit internal and uses one complete frame as
-the smallest write. Public tuning, several pipes per peer and fragmenting large frames would each need a measured
-reason.
+## Decisions and pipe presence
+
+On 2026-12-02 Magnus approved building multiplexing and delegated the choices to Compze's raigent. The raigent
+confirmed one pipe per peer address, an internal shared window of 64, and the client instance id with accounting
+across reconnects. Version 2 ships with multiplexing from its first release.
+
+Magnus also approved checking a fresh GUID address before waiting for a connection (topic 45). Publish the
+server address only after creating its listening pipe. On Windows, a missing named pipe fails immediately.
+A busy instance still exists and the client waits to connect. [Win32 WaitNamedPipe](https://learn.microsoft.com/en-us/windows/win32/api/namedpipeapi/nf-namedpipeapi-waitnamedpipew)
+
+On Unix, .NET uses a filesystem socket. A relative pipe sname resolves in the temporary directory with the
+`CoreFxPipe_` prefix. A missing socket path proves there is currently no server at this instance address.
+A socket file can survive a crashed process, so its presence alone proves nothing about liveness. Use the normal
+bounded connect for a present path. A failure during connect or handshake proves that no request was sent.
+[.NET pipe paths](https://github.com/dotnet/runtime/blob/release/11.0/src/libraries/System.IO.Pipes/src/System/IO/Pipes/PipeStream.Unix.cs) ·
+[.NET Unix client](https://github.com/dotnet/runtime/blob/release/11.0/src/libraries/System.IO.Pipes/src/System/IO/Pipes/NamedPipeClientStream.Unix.cs)
