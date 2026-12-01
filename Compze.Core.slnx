@@ -104,6 +104,7 @@
    </Folder>
    <Folder Name="/Compze.Internals/Serialization/">
       <Project Path="src/Compze.Serialization.Newtonsoft/Compze.Serialization.Newtonsoft.csproj" />
+      <Project Path="src/Compze.Serialization.SystemTextJson/Compze.Serialization.SystemTextJson.csproj" />
    </Folder>
    <Folder Name="/Compze.Internals/Serialization/Specifications/">
       <Project Path="test/Compze.Serialization.Newtonsoft.InternalSpecifications/Compze.Serialization.Newtonsoft.InternalSpecifications.csproj" />

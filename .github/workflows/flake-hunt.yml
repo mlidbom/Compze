@@ -42,7 +42,7 @@ jobs:
         os: [ubuntu-latest]
         persistence: [PgSql]
         di: [LightInject]
-        serializer: [Newtonsoft]
+        serializer: [SystemTextJson]
         transport: [AspNetCore]
 
     name: "Hunt ${{ matrix.runner }} on ${{ matrix.os }} (${{ matrix.persistence }}:${{ matrix.di }}:${{ matrix.serializer }}:${{ matrix.transport }})"

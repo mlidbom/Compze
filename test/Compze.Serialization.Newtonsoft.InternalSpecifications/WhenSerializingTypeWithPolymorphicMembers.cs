@@ -61,7 +61,12 @@ namespace Compze.Serialization.Newtonsoft.InternalSpecifications
 
    namespace OriginalTypes
    {
-      class BaseTypeA
+      interface IHoldsATypeName
+      {
+         string Value { get; }
+      }
+
+      class BaseTypeA : IHoldsATypeName
       {
          //Use the full type name to ensure that our code does not get confused by the types containing properties containing the type names.
          protected BaseTypeA() => Value = GetType().FullName!;

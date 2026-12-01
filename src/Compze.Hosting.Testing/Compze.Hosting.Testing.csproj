@@ -169,6 +169,13 @@
   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_Newtonsoft)' != 'true'">
     <ProjectReference Include="..\Compze.Serialization.Newtonsoft\Compze.Serialization.Newtonsoft.csproj" />
   </ItemGroup>
+  <!-- Compze.Serialization.SystemTextJson — flex reference -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson)' == 'true'">
+    <PackageReference Include="Compze.Serialization.SystemTextJson" Version="*-*" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson)' != 'true'">
+    <ProjectReference Include="..\Compze.Serialization.SystemTextJson\Compze.Serialization.SystemTextJson.csproj" />
+  </ItemGroup>
   <!-- Compze.Sql.MicrosoftSql — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_MicrosoftSql)' == 'true'">
     <PackageReference Include="Compze.Sql.MicrosoftSql" Version="*-*" />

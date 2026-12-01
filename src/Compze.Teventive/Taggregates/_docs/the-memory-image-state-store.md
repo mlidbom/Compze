@@ -17,7 +17,8 @@ This page composes it for the `User` of [Taggregate stores](taggregate-stores.md
   the user's own, so it is serialized as Compze serializes every type of a consumer's it keeps, by the serializer of
   snapshots the container registers: `NewtonsoftTaggregateSnapshotSerializer()`. A polymorphic value in it is written
   with the `TypeId` the type map gives its type, so that the type can be renamed freely, at the cost of one line mapping
-  it. The snapshot type itself needs none.
+  it. The snapshot type itself needs none. A stored member that the snapshot type doesn't have fails the load, naming
+  it. A member removed from the type on purpose is named on it, with `[RemovedMembers("Discount")]`, and then skipped.
 
 ## Kept in JSON files
 [!code-csharp[](taggregate-stores.cs#composing-the-memory-image-state-store)]
@@ -29,9 +30,7 @@ This page composes it for the `User` of [Taggregate stores](taggregate-stores.md
 
   ```json
   {
-    "Id": {
-      "Value": "153b0d41-7581-467f-9914-4f502bc6acee"
-    },
+    "Id": "153b0d41-7581-467f-9914-4f502bc6acee",
     "Email": "ada@example.com"
   }
   ```

@@ -366,6 +366,17 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
          Invoking(() => Reader.TryGet(VocabId, out StoredVocab? _)).Must().Throw<InvalidOperationException>().Which.Message.Must().Contain(VocabFileByDefault);
    }
 
+   public class when_a_program_wrote_a_vocabs_file_with_a_byte_order_mark_before_its_json : Given_a_memory_image_state_store_kept_in_files
+   {
+      public when_a_program_wrote_a_vocabs_file_with_a_byte_order_mark_before_its_json()
+      {
+         Directory.CreateDirectory(Path.GetDirectoryName(VocabFileByDefault)!);
+         File.WriteAllText(VocabFileByDefault, SerializedVocab(VocabId, "taberu", "to eat"), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+      }
+
+      [PCT] public void a_store_started_on_the_folder_has_the_vocab() => Reader.Get<StoredVocab>(VocabId).Meaning.Must().Be("to eat");
+   }
+
    public class when_two_files_hold_one_vocab : Given_a_memory_image_state_store_kept_in_files
    {
       readonly string _otherFile;

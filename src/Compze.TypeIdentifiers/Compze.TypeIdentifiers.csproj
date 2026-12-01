@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Compze.TypeIdentifiers.InternalSpecifications" />
+    <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson" />
   </ItemGroup>
   <!-- Compze.Contracts — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Contracts)' == 'true'">

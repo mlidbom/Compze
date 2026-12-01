@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.3.0-alpha
 
+- **A type that nothing reading stored data could build back is refused an identity:** `GetId` throws, saying why, and `TryGetId` returns false. That is a type the compiler makes, such as an anonymous type, a closure, the sequence of a `yield` method or the list a collection expression builds, and a non-public type of .NET's own, such as the sequence of a LINQ query: its `$type` would have been stored, and failed only when read.
 - **`IAssemblyTypeMappingRegistrar.ReadRetiredTypeAs<T>(retiredTypeId)` reads a persisted `$type` holding the GUID of a type that no longer exists as a `T`,** alone or as a generic argument: for when a mapped type is merged into another, as a renamed type keeps its GUID. `T` is still written with the GUID of its own mapping, which the same assembly must declare with `Map<T>`, and a retired GUID can't be mapped again.
 - **Targets .NET 11 (`net11.0`) instead of .NET 10, and is compiled with runtime async:** the runtime, instead of state machines the compiler generates, suspends and resumes its async methods, so live stack traces show the real call chain. An application that uses this version must target .NET 11.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.8.0-internal (was 0.4.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.

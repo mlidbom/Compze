@@ -474,7 +474,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
             Thread.Sleep(200); //Gives the second unit of work time to reach GetForUpdate while the first holds the vocab.
             vocab.ChangeMeaning("first");
          }));
-         _theFirstUnitOfWorkHasTheVocab.Wait();
+         await _theFirstUnitOfWorkHasTheVocab.AwaitUnlessItsSetterFails(first);
 
          var meaningTheSecondGot = "";
          InUnitOfWork(taggregates =>

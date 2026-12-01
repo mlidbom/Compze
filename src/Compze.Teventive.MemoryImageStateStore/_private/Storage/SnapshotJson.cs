@@ -22,6 +22,14 @@ sealed class SnapshotJson
    ///<summary>The snapshot of a <paramref name="taggregateClass"/> that <paramref name="json"/> holds, or null for JSON that holds null.</summary>
    internal object? SnapshotIn(string json, SnapshotableTaggregateClass taggregateClass) => _serializer.Deserialize(taggregateClass.SnapshotType, json);
 
+   ///<summary>What a storage whose medium is bytes, the files, holds of <paramref name="snapshot"/>: the text <see cref="Of"/> gives, in UTF-8<br/>
+   /// without a byte order mark.</summary>
+   internal byte[] Utf8Of(Type taggregateClass, object snapshot) => _serializer.SerializeToUtf8(snapshot, _classes[taggregateClass].SnapshotType);
+
+   ///<summary>The snapshot of a <paramref name="taggregateClass"/> that <paramref name="utf8Json"/>, JSON in UTF-8 without a byte order mark,<br/>
+   /// holds, or null for JSON that holds null.</summary>
+   internal object? SnapshotIn(ReadOnlySpan<byte> utf8Json, SnapshotableTaggregateClass taggregateClass) => _serializer.DeserializeFromUtf8(taggregateClass.SnapshotType, utf8Json);
+
    ///<summary>Whether <paramref name="loaded"/> holds the state <paramref name="heldSnapshot"/> holds, as the storage writes state: if the text it<br/>
    /// was read from is what the storage would write for <paramref name="heldSnapshot"/>, or else if <paramref name="loaded"/>'s snapshot<br/>
    /// serializes to that text too, the storage holding the same state written otherwise, such as indented differently.</summary>

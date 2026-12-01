@@ -1,0 +1,43 @@
+using System.Runtime.CompilerServices;
+using Compze.Internals.SystemCE.ReflectionCE;
+
+namespace Compze.TypeIdentifiers._private;
+
+///<summary>The types the type map refuses an identity, because nothing reading stored data could build them back from it: the types the<br/>
+/// compiler makes, such as an anonymous type, a closure, the sequence of a <c>yield</c> method or the list a collection expression builds,<br/>
+/// and the non-public types of .NET's own, such as the sequence of a LINQ query.</summary>
+///<remarks>A compiler-made type's name may change with any build, and it lives in the assembly that made it, which the reading side may not<br/>
+/// have. A non-public type of .NET's own, such as LINQ's iterators, has a name every reader can resolve, but no way to be built from its<br/>
+/// items. Given an identity, either would be stored, and fail only when read.</remarks>
+static class TypesNoReaderCanBuild
+{
+   ///<summary>Why nothing reading stored data could build <paramref name="type"/>, or one of the types it is made of, such as an array's<br/>
+   /// items or a generic type's arguments; or null when something could.</summary>
+   internal static string? WhyNothingCouldBuild(Type type)
+   {
+      foreach(var part in TheTypesItIsMadeOf(type))
+      {
+         if(IsMadeByTheCompiler(part))
+            return $"A {part.FullName} is made by the compiler, so nothing reading stored data could build it: its name may change with any build, and it lives in "
+                 + $"the assembly that made it, {part.Assembly.GetName().Name}. Store a type of your own instead, or, for a collection, a List<T> or an array.";
+         if(IsANonPublicTypeOfDotNetsOwn(part))
+            return $"A {part.FullName} is one of .NET's non-public types, such as the sequence of a LINQ query, so nothing reading stored data could build it. "
+                 + "Store its items instead, such as with ToList().";
+      }
+      return null;
+   }
+
+   static IEnumerable<Type> TheTypesItIsMadeOf(Type type) =>
+      type.IsArray ? TheTypesItIsMadeOf(type.GetElementType()!)
+      : type.IsConstructedGenericType ? [type.GetGenericTypeDefinition(), ..type.GetGenericArguments().SelectMany(TheTypesItIsMadeOf)]
+      : [type];
+
+   static bool IsMadeByTheCompiler(Type type) => TheTypeAndTheTypesDeclaringIt(type).Any(it => it.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false));
+
+   static bool IsANonPublicTypeOfDotNetsOwn(Type type) => !type.IsVisible && !type.IsGenericParameter && TypeMapBuilder.MicrosoftPublicKeyTokens.Contains(type.Assembly.PublicKeyTokenString);
+
+   static IEnumerable<Type> TheTypeAndTheTypesDeclaringIt(Type type)
+   {
+      for(var current = type; current != null; current = current.DeclaringType) yield return current;
+   }
+}

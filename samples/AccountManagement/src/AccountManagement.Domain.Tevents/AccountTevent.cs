@@ -21,7 +21,7 @@ public class AccountTevent : TaggregateTeventWithIdentity, IAccountTevent
    public class UserRegistered : AccountTevent, IAccountTevent.UserRegistered
    {
 #pragma warning disable IDE0051 // Remove unused private members
-      [JsonConstructor] UserRegistered(Email email, Password password)
+      [JsonConstructor, System.Text.Json.Serialization.JsonConstructor] UserRegistered(Email email, Password password)
 #pragma warning restore IDE0051 // Remove unused private members
       {
          Email = email;
