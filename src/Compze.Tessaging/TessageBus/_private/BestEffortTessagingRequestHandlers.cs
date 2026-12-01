@@ -28,12 +28,12 @@ class BestEffortTessagingRequestHandlers : ITransportRequestHandlerContribution
    public static void RegisterWith(IComponentRegistrar registrar) =>
       registrar.Register(
          Singleton.ForSet<ITransportRequestHandlerContribution>()
-                  .CreatedBy((BestEffortTeventDirectDispatcher bestEffortTeventDirectDispatcher, ITessagingSerializer serializer, ITypeMap typeMap)
-                                => new BestEffortTessagingRequestHandlers(bestEffortTeventDirectDispatcher, serializer, typeMap)));
+                  .CreatedBy((BestEffortTeventDirectDispatcher bestEffortTeventDirectDispatcher, ITessagingSerializer serializer, ITypeMap typeMap, ReceivedTessageTypes receivedTessageTypes)
+                                => new BestEffortTessagingRequestHandlers(bestEffortTeventDirectDispatcher, serializer, typeMap, receivedTessageTypes)));
 
    public IReadOnlyDictionary<TransportRequestKind, Func<TransportRequest, Task<string>>> RequestHandlers { get; }
 
-   BestEffortTessagingRequestHandlers(BestEffortTeventDirectDispatcher bestEffortTeventDirectDispatcher, ITessagingSerializer serializer, ITypeMap typeMap)
+   BestEffortTessagingRequestHandlers(BestEffortTeventDirectDispatcher bestEffortTeventDirectDispatcher, ITessagingSerializer serializer, ITypeMap typeMap, ReceivedTessageTypes receivedTessageTypes)
    {
       RequestHandlers = new Dictionary<TransportRequestKind, Func<TransportRequest, Task<string>>>
       {
@@ -45,6 +45,7 @@ class BestEffortTessagingRequestHandlers : ITransportRequestHandlerContribution
       //The acknowledgement is written after the handlers have executed, so one-tessage-in-flight-per-destination keeps handling in send order.
       async Task<string> DispatchDirectlyAsync(TransportRequest request)
       {
+         receivedTessageTypes.AssertThisEndpointMapsTheTypeOf(request);
          await bestEffortTeventDirectDispatcher.DispatchAsync(new TransportTessage.InComing(request.Body, request.PayloadTypeIdString, request.TessageId, typeMap, serializer)).caf();
          return "";
       }
