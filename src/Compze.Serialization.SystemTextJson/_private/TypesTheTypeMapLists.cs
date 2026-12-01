@@ -19,6 +19,7 @@ sealed class TypesTheTypeMapLists
    readonly ITypeMapListingItsMappedTypes _listing;
    readonly Type[] _typesThatCanBeWrittenWithTheirTypeId;
    readonly HashSet<Type> _listed;
+   readonly Type[] _typesWrittenAsNoObject;
 
    internal TypesTheTypeMapLists(ITypeMap typeMap)
    {
@@ -26,8 +27,10 @@ sealed class TypesTheTypeMapLists
       var listing = typeMap as ITypeMapListingItsMappedTypes;
       State.Assert(listing != null, () => $"The type map, a {typeMap.GetType().FullName}, can't list the types it maps, which System.Text.Json's polymorphism needs.");
       _listing = listing;
-      _typesThatCanBeWrittenWithTheirTypeId = [.._listing.TypesMappedToAGuidOfTheirOwn.Concat(_listing.TypesOfTheAssembliesDeclaredStableNamed).Where(CanBeWrittenWithItsTypeId)];
+      var identifiedTypes = _listing.TypesMappedToAGuidOfTheirOwn.Concat(_listing.TypesOfTheAssembliesDeclaredStableNamed).ToArray();
+      _typesThatCanBeWrittenWithTheirTypeId = [..identifiedTypes.Where(CanBeWrittenWithItsTypeId)];
       _listed = [.._typesThatCanBeWrittenWithTheirTypeId];
+      _typesWrittenAsNoObject = [..identifiedTypes.Where(IsWrittenAsNoObject)];
    }
 
    ///<summary>Whether <paramref name="type"/> is one of the types listed, which System.Text.Json's polymorphism may take as a derived type.</summary>
@@ -41,10 +44,13 @@ sealed class TypesTheTypeMapLists
    ///<summary>Whether the type map lists every type a value declared as the interface or abstract class <paramref name="declaredType"/> can have,<br/>
    /// and at least one: so that System.Text.Json's own polymorphism can write and read such values.</summary>
    ///<remarks>It can't when the framework's types may implement <paramref name="declaredType"/>, as they may a type whose name the type map<br/>
-   /// keeps, or when a generic type definition it maps may: a taggregate's wrapper tevents are such, constructed over the tevent each wraps.</remarks>
+   /// keeps, or when a generic type definition it maps may: a taggregate's wrapper tevents are such, constructed over the tevent each wraps.<br/>
+   /// Nor when one of the types it identifies is written as no object, but as a collection or through a converter of its own: that one is<br/>
+   /// written wrapped beside its <c>$type</c>, which System.Text.Json's polymorphism doesn't do.</remarks>
    internal bool ListsTheTypesOfEveryValueDeclaredAs(Type declaredType) =>
       !_listing.KeepsTheNameOf(declaredType)
    && !_listing.OpenGenericTypesMappedToAGuidOfTheirOwn.Any(it => SomeConstructionOf(it, declaredType))
+   && !_typesWrittenAsNoObject.Any(declaredType.IsAssignableFrom)
    && AssignableTo(declaredType).Length > 0;
 
    ///<summary>Whether a type constructed from <paramref name="genericTypeDefinition"/> may be of <paramref name="declaredType"/>: the definition,<br/>
@@ -64,6 +70,12 @@ sealed class TypesTheTypeMapLists
       type is { IsAbstract: false, IsInterface: false, ContainsGenericParameters: false }
    && !type.IsDefined(typeof(JsonConverterAttribute), inherit: false)
    && !IsACollection(type);
+
+   ///<summary>Whether a value of <paramref name="type"/> is written as no object: a type that has instances of its own, and that System.Text.Json<br/>
+   /// writes as a collection, or through a converter of its own.</summary>
+   static bool IsWrittenAsNoObject(Type type) =>
+      type is { IsAbstract: false, IsInterface: false, ContainsGenericParameters: false }
+   && (type.IsDefined(typeof(JsonConverterAttribute), inherit: false) || IsACollection(type));
 
    static bool IsACollection(Type type) => type != typeof(string) && typeof(IEnumerable).IsAssignableFrom(type);
 }

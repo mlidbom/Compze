@@ -23,6 +23,8 @@ namespace Compze.Serialization.SystemTextJson._private;
 sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
 {
    const string TypeIdPropertyName = "$type";
+   const string ItemsPropertyName = "$values";
+   const string ValuePropertyName = "$value";
 
    readonly ITypeMap _typeMap;
    readonly TypesTheTypeMapLists _types;
@@ -80,33 +82,32 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
       {
          var type = value!.GetType();
          var written = JsonSerializer.SerializeToNode(value, type, options);
-         if(written is not JsonObject properties)
-         {
-            //bug: a value whose own type writes no object, such as a collection behind the interface, or a type with a converter of its
-            //   own, is written with no $type, and Read fails on it once it is stored. Newtonsoft wraps such a value in $values. Wrap it
-            //   likewise, or assert here, so that it fails when written rather than when read.
-            written?.WriteTo(writer, options);
-            return;
-         }
-
          var withItsTypeId = new JsonObject { [TypeIdPropertyName] = _typeMap.GetId(type).CanonicalString };
-         foreach(var (name, property) in properties.ToList())
+         if(written is JsonObject properties)
          {
-            properties.Remove(name);
-            withItsTypeId[name] = property;
+            foreach(var (name, property) in properties.ToList())
+            {
+               properties.Remove(name);
+               withItsTypeId[name] = property;
+            }
+         } else
+         {
+            withItsTypeId[written is JsonArray ? ItemsPropertyName : ValuePropertyName] = written;
          }
 
          withItsTypeId.WriteTo(writer, options);
       }
 
-      ///<summary>Reads the <c>$type</c> that <see cref="Write"/> wrote first, ahead of the reader, and then the object as that type: straight<br/>
-      /// from the reader, which passes over the <c>$type</c> as the property <see cref="ReadPastTheTypeIdItWrites"/> gives the type's contract,<br/>
-      /// where <see cref="IsReadStraightPastItsTypeId"/>, and otherwise from the object without its <c>$type</c>.</summary>
+      ///<summary>Reads the <c>$type</c> that <see cref="Write"/> wrote first, ahead of the reader, and then the value as that type: the array or<br/>
+      /// the single value it wrapped beside its <c>$type</c>, or else the object, straight from the reader, which passes over the <c>$type</c><br/>
+      /// as the property <see cref="ReadPastTheTypeIdItWrites"/> gives the type's contract, where <see cref="IsReadStraightPastItsTypeId"/>,<br/>
+      /// and otherwise from the object without its <c>$type</c>.</summary>
       public override TDeclared? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
       {
          if(reader.TokenType == JsonTokenType.Null) return default;
 
          var type = TheTypeWrittenFirst(reader, typeToConvert);
+         if(WrapsAValueThatIsNoObject(reader)) return (TDeclared?)TheWrappedValue(ref reader, type, options);
          if(_polymorphism.IsReadStraightPastItsTypeId(options.GetTypeInfo(type))) return (TDeclared?)JsonSerializer.Deserialize(ref reader, type, options);
 
          var properties = JsonNode.Parse(ref reader)!.AsObject();
@@ -121,6 +122,31 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
                               && aheadOfTheReader.Read() && aheadOfTheReader.TokenType == JsonTokenType.String;
          State.Assert(hasItsTypeIdFirst, () => $"A {typeToConvert.FullName} can't be read without the {TypeIdPropertyName} of its own type as its first member.");
          return _typeMap.GetId(aheadOfTheReader.GetString()!).Type;
+      }
+
+      ///<summary>Whether the member after the <c>$type</c> is the array or the single value that <see cref="Write"/> wrapped.</summary>
+      static bool WrapsAValueThatIsNoObject(Utf8JsonReader aheadOfTheReader)
+      {
+         aheadOfTheReader.Read();
+         aheadOfTheReader.Read();
+         return aheadOfTheReader.Read()
+             && aheadOfTheReader.TokenType == JsonTokenType.PropertyName
+             && (aheadOfTheReader.ValueTextEquals(ItemsPropertyName) || aheadOfTheReader.ValueTextEquals(ValuePropertyName));
+      }
+
+      ///<summary>Reads the array or the single value <see cref="Write"/> wrapped beside its <c>$type</c>, as <paramref name="type"/>, leaving<br/>
+      /// <paramref name="reader"/> at the end of the object that wraps it.</summary>
+      static object? TheWrappedValue(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
+      {
+         reader.Read();
+         reader.Read();
+         reader.Read();
+         reader.Read();
+         var value = JsonSerializer.Deserialize(ref reader, type, options);
+         reader.Read();
+         var following = reader.TokenType;
+         State.Assert(following == JsonTokenType.EndObject, () => $"A {type.FullName} wrapped beside its {TypeIdPropertyName} is followed by a {following}, where the object that wraps it should end.");
+         return value;
       }
    }
 }
