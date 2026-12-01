@@ -14,6 +14,7 @@ using Compze.Tessaging._private.SystemCE.ThreadingCE;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging.TessageTypes;
+using Compze.Threading;
 using Compze.TypeIdentifiers;
 using JetBrains.Annotations;
 using Compze.Tessaging._private.Transport;
@@ -54,6 +55,7 @@ static class InboxRegistrar
    readonly ITypeMap _typeMap;
    readonly ITessagingSerializer _serializer;
    readonly RepublishingOfTheTessagesMarkedFailed _republishingOfTheTessagesMarkedFailed;
+   readonly RunOnce _disposal = new();
 
    internal Inbox(HandlerExecutionEngine handlerExecutionEngine, ITessageStorage tessageStorage, TeventObservationDispatcher observationDispatcher, AdministrationTeventDispatcher administrationTevents, ITaskRunner taskRunner, ITypeMap typeMap, ITessagingSerializer serializer)
    {
@@ -169,6 +171,8 @@ static class InboxRegistrar
 
    public async ValueTask DisposeAsync()
    {
+      if(!_disposal.IsFirstCall()) return;
+
       this.Log().Debug("Disposing");
       await _republishingOfTheTessagesMarkedFailed.StopAsync().caf();
       _republishingOfTheTessagesMarkedFailed.Dispose();
