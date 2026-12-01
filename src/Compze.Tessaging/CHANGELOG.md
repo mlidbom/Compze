@@ -4,12 +4,9 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
-
-- **Fixed:** stopping an endpoint interrupts a pending discovery exchange with an unresponsive peer.
-
 ## 0.18.0-alpha
 
+- **Fixed:** stopping an endpoint interrupts a pending discovery exchange with an unresponsive peer.
 - Pure clients can select `NamedPipeEndpointTransportClient()`.
 - **Fixed: disposing an exactly-once endpoint's inbox a second time could throw `ObjectDisposedException`.** Repeated disposal now leaves the stopped inbox alone.
 - **Fixed: a pure Typermedia client can connect to an endpoint when it declares only its own type mappings.** With only its Typermedia serializer configured, `TypermediaClient.ConnectAsync` failed because the discovery transport had not registered the type mapping for `EndpointInformationQuery`.
