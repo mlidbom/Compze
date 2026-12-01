@@ -4,10 +4,15 @@ All notable changes to Compze.Tessaging.Hosting.Testing will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.9.0-alpha
+## 0.10.0-alpha
 
 - **The SQLite test combinations declare their domain database alone,** which now brings its type-id interner and
   auxiliary databases itself: see Compze.Sql.Sqlite's changelog. What a test container holds is unchanged.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.6.0-alpha (was 0.5.2-alpha), Compze.DependencyInjection 0.13.0-alpha (was 0.12.0-alpha), Compze.DocumentDb.Sqlite 0.5.0-alpha (was 0.4.0-alpha), Compze.Hosting.Testing 0.5.0-alpha (was 0.4.4-alpha), Compze.Sql.Sqlite 0.10.0-alpha (was 0.9.0-alpha), Compze.Tessaging.Sqlite 0.9.0-alpha (was 0.8.0-alpha), Compze.Teventive.TeventStore.Abstractions 0.10.0-alpha (was 0.9.0-alpha), Compze.Teventive.TeventStore.MicrosoftSql 0.8.0-alpha (was 0.7.0-alpha), Compze.Teventive.TeventStore.MySql 0.8.0-alpha (was 0.7.0-alpha), Compze.Teventive.TeventStore.PostgreSql 0.8.0-alpha (was 0.7.0-alpha), Compze.Teventive.TeventStore.Sqlite 0.7.0-alpha (was 0.6.0-alpha), Compze.TypeIdentifiers.Interning.Sqlite 0.6.0-alpha (was 0.5.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.17.0-alpha (was 0.16.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.9.0-alpha
+
 - **`TypermediaTestClient.Navigator` is an `IRemotableTypermediaNavigator`,** the name Compze.Tessaging now gives what was `IRemoteTypermediaNavigator`.
 - **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.12.0-alpha (was 0.11.1-alpha), Compze.DocumentDb.MicrosoftSql 0.4.0-alpha (was 0.3.3-alpha), Compze.DocumentDb.Sqlite 0.4.0-alpha (was 0.3.3-alpha), Compze.Internals.SystemCE 0.17.0-internal (was 0.16.0-internal), Compze.Sql.MicrosoftSql 0.9.0-alpha (was 0.8.3-alpha), Compze.Sql.Sqlite 0.9.0-alpha (was 0.8.3-alpha), Compze.Tessaging.MicrosoftSql 0.7.0-alpha (was 0.6.2-alpha), Compze.Tessaging.MySql 0.7.0-alpha (was 0.6.2-alpha), Compze.Tessaging.PostgreSql 0.7.0-alpha (was 0.6.2-alpha), Compze.Tessaging.Sqlite 0.8.0-alpha (was 0.7.2-alpha), Compze.Teventive.TeventStore.Abstractions 0.9.0-alpha (was 0.8.0-alpha), Compze.Teventive.TeventStore.MicrosoftSql 0.7.0-alpha (was 0.6.3-alpha), Compze.Teventive.TeventStore.MySql 0.7.0-alpha (was 0.6.3-alpha), Compze.Teventive.TeventStore.PostgreSql 0.7.0-alpha (was 0.6.3-alpha), Compze.Teventive.TeventStore.Sqlite 0.6.0-alpha (was 0.5.3-alpha), Compze.Threading 0.15.0-alpha (was 0.14.1-alpha), Compze.TypeIdentifiers.Interning.Sqlite 0.5.0-alpha (was 0.4.3-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.16.0-alpha (was 0.15.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

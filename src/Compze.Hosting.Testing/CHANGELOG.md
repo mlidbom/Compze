@@ -4,10 +4,15 @@ All notable changes to Compze.Hosting.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.4.4-alpha
+## 0.5.0-alpha
 
 - **`Serializer.SystemTextJson` runs tests on Compze's System.Text.Json serializer,** from the new Compze.Serialization.SystemTextJson, in a combination such as `SqliteMemory:Microsoft:SystemTextJson:AspNetCore`, and a `[PCTSerializer]` test runs on it beside Newtonsoft.
 - **The current test's serializers include the serializer of taggregate snapshots,** and registering them again in the same container does nothing: so a container whose test database pool registered them can also hold a component that registers them itself, such as a memory image state store's.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.6.0-alpha (was 0.5.2-alpha), Compze.DependencyInjection 0.13.0-alpha (was 0.12.0-alpha), Compze.Serialization.Newtonsoft 0.8.0-alpha (was 0.7.0-alpha), Compze.Tessaging 0.17.0-alpha (was 0.16.0-alpha), Compze.TypeIdentifiers 0.4.0-alpha (was 0.3.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Sqlite 0.10.0-alpha (was 0.9.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.4.4-alpha
+
 - **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.5.0-alpha (was 0.4.0-alpha), Compze.DbPool.Sqlite 0.5.0-alpha (was 0.4.0-alpha), Compze.DependencyInjection 0.12.0-alpha (was 0.11.1-alpha), Compze.DependencyInjection.DryIoc 0.7.0-alpha (was 0.6.0-alpha), Compze.DependencyInjection.LightInject 0.7.0-alpha (was 0.6.0-alpha), Compze.Hosting 0.6.0-alpha (was 0.5.2-alpha), Compze.Internals.SystemCE 0.17.0-internal (was 0.16.0-internal), Compze.Serialization.Newtonsoft 0.7.0-alpha (was 0.6.4-alpha), Compze.Tessaging 0.16.0-alpha (was 0.15.2-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.MicrosoftSql 0.9.0-alpha (was 0.8.3-alpha), Compze.Sql.MySql 0.9.4-alpha (was 0.9.3-alpha), Compze.Sql.PostgreSql 0.8.4-alpha (was 0.8.3-alpha), Compze.Sql.Sqlite 0.9.0-alpha (was 0.8.3-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 

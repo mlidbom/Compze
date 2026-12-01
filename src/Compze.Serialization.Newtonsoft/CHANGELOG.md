@@ -4,7 +4,7 @@ All notable changes to Compze.Serialization.Newtonsoft will be documented in thi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.7.0-alpha
+## 0.8.0-alpha
 
 - **A value that a converter of its own writes, behind a member declared as an interface or an abstract class, or as a collection or a dictionary of them, fails when written, saying why:** it has no room for the `$type` it needs there. Until now it was written without one, stored, and failed only when read.
 - **Breaking: a stored member that the type doesn't have fails the read, naming it,** where it was skipped without a word, losing what it held: a member the type has dropped, or one it spells otherwise. Name a member removed on purpose with Compze.Abstractions' `[RemovedMembers]` on the type, and it is skipped.
@@ -16,6 +16,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **A member that System.Text.Json's `[JsonIgnore]` marks is left out,** always, or only when it is null or its type's default, as the attribute's `Condition` says. Until now a computed property marked `[JsonIgnore]` was written.
 - **Writes and reads polymorphic values faster:** a `$type` is written as the type map's `TypeId` by a Newtonsoft serialization binder, as Newtonsoft writes it, instead of by rewriting every serialized text with a regular expression and resolving each `$type`'s .NET type by name. What is written is unchanged.
 - **Internal: built against Compze.Abstractions without `TentityId` and `TaggregateId`,** which this version requires: the previous version fails at runtime beside it, with a `TypeLoadException`.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Abstractions 0.6.0-alpha (was 0.5.2-alpha), Compze.Tessaging 0.17.0-alpha (was 0.16.0-alpha), Compze.Teventive 0.11.0-alpha (was 0.10.0-alpha or newer), Compze.Teventive.TeventStore.Abstractions 0.10.0-alpha (was 0.9.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.7.0-alpha
+
 - **A get-only auto-property, such as `public string Email { get; }`, is restored when deserialized, whatever the constructor it is deserialized through:** through the field the compiler keeps its value in. Until now such a property was restored only through a constructor parameter of its name, so a class whose constructor parameter had another name, or that had a parameterless constructor, lost the value without a word: for a tevent in the tevent store, once its cache of histories no longer held it, as after a restart. Tessages and documents are restored the same way.
 - **Requires newer minor versions of other Compze packages:** Compze.Teventive 0.10.0-alpha (was 0.9.2-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Abstractions 0.5.2-alpha (was 0.5.1-alpha), Compze.Tessaging 0.16.0-alpha (was 0.15.2-alpha), Compze.Teventive.TeventStore.Abstractions 0.9.0-alpha (was 0.8.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
