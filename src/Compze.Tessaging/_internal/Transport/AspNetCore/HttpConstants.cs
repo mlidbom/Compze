@@ -1,6 +1,6 @@
 using Compze.Tessaging._internal.Transport;
 
-namespace Compze.Tessaging._private.Transport.AspNetCore;
+namespace Compze.Tessaging._internal.Transport.AspNetCore;
 
 #pragma warning disable CA1724 // Nested type names intentionally match namespace concepts
 static class HttpConstants

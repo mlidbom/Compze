@@ -2,9 +2,9 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Must;
+using Compze.Hosting.SameMachine;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.BestEffort;
-using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.Typermedia.Client;
@@ -19,12 +19,15 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
 {
    static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
    readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
-   readonly Server _server = new();
+   readonly InterprocessEndpointRegistry _announcements = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(Guid.NewGuid().ToString(),
+      Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "EndpointRegistry")));
+   Server _server = null!;
    BestEffortEndpoint _endpoint = null!;
    TypermediaClient _client = null!;
 
    protected override async Task InitializeAsyncInternal()
    {
+      _server = new Server(_announcements);
       _endpoint = _host.RegisterEndpoint(_server);
       await _host.StartAsync();
       _client = await CurrentTestsTypermediaClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings());
@@ -35,6 +38,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
       _server.ReleaseAll();
       await _client.DisposeAsync();
       await _host.DisposeAsync();
+      _announcements.Dispose();
    }
 
    [PCT] public async Task twelve_handlers_can_run_at_once_and_each_caller_receives_its_own_answer_in_reverse_completion_order()
@@ -57,10 +61,17 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
    {
       var running = _client.Navigator.GetAsync(new GreetingTuery { Name = "admitted" });
       await _server.Call("admitted").Entered.Task.WaitAsync(Patience);
+      var address = _endpoint.Address!;
+      _announcements.ServerEndpointAddresses.Contains(address).Must().BeTrue();
       var stopping = _endpoint.StopAsync();
       try
       {
-         await _server.Retracted.Task.WaitAsync(Patience);
+         using var patience = new CancellationTokenSource(Patience);
+         while(_announcements.ServerEndpointAddresses.Contains(address))
+         {
+            patience.Token.ThrowIfCancellationRequested();
+            _announcements.AwaitPossibleMembershipChange(TimeSpan.FromMilliseconds(100), patience.Token);
+         }
          var post = RegisterGreeterTommand.Create("Greta");
          await InvokingAsync(() => _client.Navigator.PostAsync(post)).Must().ThrowAsync<EndpointStoppingBeforeExecutionException>();
          _server.Posts.Must().Be(0);
@@ -91,18 +102,19 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
       }
    }
 
-   sealed class Server : BestEffortEndpointDeclaration<Server>, IEndpointIdentity, IEndpointAddressAnnouncer
+   sealed class Server(InterprocessEndpointRegistry? announcements = null) : BestEffortEndpointDeclaration<Server>, IEndpointIdentity
    {
       public static string Name => nameof(Server);
       public static EndpointId Id { get; } = new(Guid.Parse("16aebfec-be4a-4da9-add1-aaac62fd5031"));
       readonly ConcurrentDictionary<string, HeldCall> _calls = new();
-      internal TaskCompletionSource Retracted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+      readonly InterprocessEndpointRegistry? _announcements = announcements;
       internal int Posts;
       internal HeldCall Call(string name) => _calls.GetOrAdd(name, _ => new HeldCall());
       internal void ReleaseAll() { foreach(var call in _calls.Values) call.Release.TrySetResult(); }
-      public void AnnounceEndpointAddress(EndpointId endpointId, EndpointAddress address) {}
-      public void RetractEndpointAddress(EndpointId endpointId) => Retracted.TrySetResult();
-      protected override void Declare(BestEffortEndpointBuilder endpoint) => endpoint.AnnounceAddressTo(this);
+      protected override void Declare(BestEffortEndpointBuilder endpoint)
+      {
+         if(_announcements != null) endpoint.AnnounceAddressTo(_announcements);
+      }
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) =>

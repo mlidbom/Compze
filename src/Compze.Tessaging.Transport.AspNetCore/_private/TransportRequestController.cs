@@ -9,7 +9,7 @@ using System.Globalization;
 using Compze.Tessaging._internal.Transport;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Compze.Tessaging._private.Transport.AspNetCore;
+using Compze.Tessaging._internal.Transport.AspNetCore;
 
 using Compze.Tessaging._private.Transport.Advertisement;
 

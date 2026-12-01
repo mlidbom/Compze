@@ -1,6 +1,7 @@
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging._internal.Transport;
+using Compze.Tessaging._internal.Transport.AspNetCore;
 using System.Globalization;
 using Compze.Tessaging.Typermedia;
 using System.Net;

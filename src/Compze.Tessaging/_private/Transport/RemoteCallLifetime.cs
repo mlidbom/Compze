@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 
-namespace Compze.Tessaging._internal.Transport;
+namespace Compze.Tessaging._private.Transport;
 
 ///<summary>A deadline is converted to a monotonic timer once. Rearm long deadlines in intervals representable by a CLR timer.</summary>
 sealed class RemoteCallLifetime : IAsyncDisposable
