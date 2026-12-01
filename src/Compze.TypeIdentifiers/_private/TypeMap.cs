@@ -41,6 +41,16 @@ sealed class TypeMap(TypeNameMapper typeNameMapper) : ITypeMap
    }
 
    /// <inheritdoc />
+   public bool TryGetId(string persistedTypeString, [NotNullWhen(true)] out TypeId? id)
+   {
+      if(_typeNameMapper.TryGetTypeFromPersistedString(persistedTypeString, out var type))
+         return TryGetId(type, out id);
+
+      id = null;
+      return false;
+   }
+
+   /// <inheritdoc />
    public void AssertMappingsExistFor(IEnumerable<Type> types)
    {
       var missing = types.Where(type => !CanResolve(type)).ToList();
