@@ -1,3 +1,5 @@
+using Compze.Sql.Common._internal;
+using Microsoft.Data.SqlClient;
 using Compze.Abstractions.Configuration;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -14,6 +16,11 @@ static class MsSqlSqlConnectionPoolRegistrar
 
    public static IComponentRegistrar MsSqlConnectionPool(this IComponentRegistrar registrar, string connectionStringName)
    {
+      if(registrar.IsRegistered<PooledDatabaseConnectionStrings>())
+         return registrar.Register(Singleton.For<IMsSqlConnectionPool>()
+                                            .CreatedBy((PooledDatabaseConnectionStrings pooled) =>
+                                                          IMsSqlConnectionPool.CreateInstance(() => pooled.For<SqlConnection>(connectionStringName))));
+
       if(registrar.TryGetTestingRegistrar<ITestingRegistrar>() is {} testingRegistrar)
       {
          return testingRegistrar.Register(connectionStringName);

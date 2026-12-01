@@ -1,3 +1,7 @@
+using Compze.DbPool.MicrosoftSql;
+using Compze.DbPool.MySql;
+using Compze.DbPool.PostgreSql;
+using Compze.DbPool.Sqlite;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Endpoints;
@@ -49,11 +53,25 @@ public class Given_an_exactly_once_endpoint_declaring_its_domain_database_throug
 
    public Given_an_exactly_once_endpoint_declaring_its_domain_database_through_the_public_backend_registrar_extensions()
    {
-      _host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder()
-                                                          ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer()),
-                                             new EnvironmentDeclaringTheDomainDatabaseThroughThePublicBackendRegistrarExtensions());
+      _host = EndpointHost.Production.Create(CreateRootBuilder, new EnvironmentDeclaringTheDomainDatabaseThroughThePublicBackendRegistrarExtensions());
 
       _endpoint = _host.RegisterEndpoint(new PublicApiDomainDatabaseEndpointDeclaration(this));
+   }
+
+   static IContainerBuilder CreateRootBuilder()
+   {
+      var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
+      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer();
+      _ = TestEnv.SqlLayer switch
+      {
+         SqlLayer.MsSql => builder.Registrar.MsSqlTestDatabases(),
+         SqlLayer.MySql => builder.Registrar.MySqlTestDatabases(),
+         SqlLayer.PgSql => builder.Registrar.PgSqlTestDatabases(TimeSpan.FromMinutes(30)),
+         SqlLayer.Sqlite => builder.Registrar.SqliteTestDatabases(),
+         SqlLayer.SqliteMemory => builder.Registrar.SqliteMemoryTestDatabases(),
+         _ => throw new ArgumentOutOfRangeException()
+      };
+      return builder;
    }
 
    ///<summary>The environment whose database binding is this specification's point: the domain database declared exactly the<br/>

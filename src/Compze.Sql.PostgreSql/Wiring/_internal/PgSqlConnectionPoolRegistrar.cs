@@ -1,3 +1,5 @@
+using Compze.Sql.Common._internal;
+using Npgsql;
 using Compze.Abstractions.Configuration;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -14,6 +16,11 @@ static class PgSqlConnectionPoolRegistrar
 
    public static IComponentRegistrar PgSqlConnectionPoolIfNotAlreadyRegistered(this IComponentRegistrar registrar, string connectionStringName)
    {
+      if(registrar.IsRegistered<PooledDatabaseConnectionStrings>())
+         return registrar.Register(Singleton.For<IPgSqlConnectionPool>()
+                                            .CreatedBy((PooledDatabaseConnectionStrings pooled) =>
+                                                          IPgSqlConnectionPool.CreateInstance1(() => pooled.For<NpgsqlConnection>(connectionStringName))));
+
       if(registrar.TryGetTestingRegistrar<ITestingRegistrar>() is {} testingRegistrar)
       {
          return testingRegistrar.Register(connectionStringName);

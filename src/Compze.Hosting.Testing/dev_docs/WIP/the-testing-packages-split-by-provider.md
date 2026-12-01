@@ -4,6 +4,8 @@
 
 Give each existing `Compze.DbPool.<provider>` package one registration for using its pool as the source of named domain databases. A PostgreSQL specification can then use its ordinary Microsoft container builder, call `PgSqlTestDatabases`, and run the very same `PgSqlDomainDatabase` declaration as production. Its two direct package choices are `Compze.DependencyInjection.Microsoft` and `Compze.DbPool.PostgreSql`. It can do this without a hosting package, a serializer, a transport, xUnit, or a matrix file.
 
+**Implementation baseline.** The branch includes main at `d3054f878`. The first increment adds the five pool registrations beside the legacy path. The SQL packages share one internal lookup, `PooledDatabaseConnectionStrings`, so production database declarations and their configuration provider retain their existing contract.
+
 **New published packages: zero.** There are already four separately installable pool implementations, four DI implementations, two serializer implementations and a separate ASP.NET Core transport. The work is to make those boundaries hold through registration and restore. The cost is a change to the named-database wiring in the four SQL packages and a breaking alpha upgrade for callers of the two testing packages.
 
 ## What brings the providers in today

@@ -1,3 +1,5 @@
+using Compze.Sql.Common._internal;
+using Microsoft.Data.Sqlite;
 using Compze.Abstractions.Configuration;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -27,7 +29,11 @@ static class DeclaredSqliteDomainDatabaseRegistrar
       /// the container's <see cref="IConfigurationParameterProvider"/>, or in a testing container from the test database pool.</summary>
       internal IComponentRegistrar DeclaredSqliteDomainDatabaseByConnectionStringName(string connectionStringName)
       {
-         if(@this.TryGetTestingRegistrar<ITestingRegistrar>() is {} testingRegistrar)
+         if(@this.IsRegistered<PooledDatabaseConnectionStrings>())
+            @this.Register(Singleton.For<SqliteDomainDatabase>()
+                                    .CreatedBy((PooledDatabaseConnectionStrings pooled) =>
+                                                  SqliteDomainDatabase.ByConnectionStringName(connectionStringName, pooled.For<SqliteConnection>)));
+         else if(@this.TryGetTestingRegistrar<ITestingRegistrar>() is {} testingRegistrar)
             testingRegistrar.RegisterByConnectionStringName(connectionStringName);
          else
             @this.Register(Singleton.For<SqliteDomainDatabase>()

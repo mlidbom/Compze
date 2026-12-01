@@ -1,3 +1,5 @@
+using Compze.Sql.Common._internal;
+using MySqlConnector;
 using Compze.Abstractions.Configuration;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -14,6 +16,11 @@ static class MySqlConnectionPoolRegistrar
 
    public static IComponentRegistrar MySqlConnectionPool(this IComponentRegistrar registrar, string connectionStringName)
    {
+      if(registrar.IsRegistered<PooledDatabaseConnectionStrings>())
+         return registrar.Register(Singleton.For<IMySqlConnectionPool>()
+                                            .CreatedBy((PooledDatabaseConnectionStrings pooled) =>
+                                                          IMySqlConnectionPool.CreateInstance(() => pooled.For<MySqlConnection>(connectionStringName))));
+
       if(registrar.TryGetTestingRegistrar<ITestingRegistrar>() is {} testingRegistrar)
       {
          return testingRegistrar.Register(connectionStringName);
