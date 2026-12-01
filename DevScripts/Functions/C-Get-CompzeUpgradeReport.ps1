@@ -212,13 +212,13 @@ function C-Get-CompzeUpgradeReport {
                                              @($newestReleases.Values | Where-Object IsPending).Count -gt 0
         if ($usesOrCanUpgradeToAPendingVersion) {
             ""
-            "(pending) marks a version only this machine's pending-release feed has: a commit that references it fails CI everywhere else until nuget.org has it, so push none before."
+            "(pending) marks a version only this machine's pending-release feed has: CI restores from nuget.org, so until nuget.org has it, push no branch whose head references it."
         }
         ""
         if ($versionsNotOnNuGetOrg.Count -eq 0) {
             "nuget.org has every Compze version the solution names or resolves, so CI can restore them."
         } else {
-            "NOT ON NUGET.ORG YET: $(JoinWithAnd @($versionsNotOnNuGetOrg | ForEach-Object { "$($_.PackageId) $(FormatVersions $_.PackageId @($_.Version))" })), which the solution names or resolves. CI restores from nuget.org, so push no commit that references a version nuget.org lacks."
+            "NOT ON NUGET.ORG YET: $(JoinWithAnd @($versionsNotOnNuGetOrg | ForEach-Object { "$($_.PackageId) $(FormatVersions $_.PackageId @($_.Version))" })), which the solution names or resolves. CI restores from nuget.org, so push no branch whose head references a version nuget.org lacks."
         }
         if ($upgrades.Count -eq 0) {
             ""
