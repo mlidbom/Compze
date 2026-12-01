@@ -21,6 +21,7 @@ static class NamedPipeFraming
       await WriteByteAsync(pipe, (byte)request.Kind, cancellationToken).caf();
       await WriteStringAsync(pipe, request.TessageId.ToString(), cancellationToken).caf();
       await WriteStringAsync(pipe, request.PayloadTypeIdString, cancellationToken).caf();
+      await WriteStringAsync(pipe, request.PayloadTypeName, cancellationToken).caf();
       await WriteStringAsync(pipe, request.Body, cancellationToken).caf();
       //The exactly-once kinds always carry the tessage's delivery stream position, so its presence is decided by the kind
       //byte already written — deterministic framing, no marker byte needed.
@@ -40,13 +41,14 @@ static class NamedPipeFraming
       var kind = (TransportRequestKind)await ReadByteAsync(pipe, cancellationToken).caf();
       var tessageId = new TessageId(Guid.Parse(await ReadStringAsync(pipe, cancellationToken).caf()));
       var payloadTypeIdString = await ReadStringAsync(pipe, cancellationToken).caf();
+      var payloadTypeName = await ReadStringAsync(pipe, cancellationToken).caf();
       var body = await ReadStringAsync(pipe, cancellationToken).caf();
-      if(!KindCarriesADeliveryStreamPosition(kind)) return new TransportRequest(kind, tessageId, payloadTypeIdString, body);
+      if(!KindCarriesADeliveryStreamPosition(kind)) return new TransportRequest(kind, tessageId, payloadTypeIdString, payloadTypeName, body);
 
       var senderEndpointId = new EndpointId(Guid.Parse(await ReadStringAsync(pipe, cancellationToken).caf()));
       var sequenceNumber = await ReadInt64Async(pipe, cancellationToken).caf();
       var predecessorSequenceNumber = await ReadInt64Async(pipe, cancellationToken).caf();
-      return new TransportRequest(kind, tessageId, payloadTypeIdString, body, new DeliveryStreamPosition(senderEndpointId, sequenceNumber, predecessorSequenceNumber));
+      return new TransportRequest(kind, tessageId, payloadTypeIdString, payloadTypeName, body, new DeliveryStreamPosition(senderEndpointId, sequenceNumber, predecessorSequenceNumber));
    }
 
    static bool KindCarriesADeliveryStreamPosition(TransportRequestKind kind) =>

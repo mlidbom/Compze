@@ -24,7 +24,7 @@ class EndpointInformationQueryTransport : IEndpointInformationQueryTransport
    {
       var request = new TransportRequest(TransportRequestKind.EndpointDiscoveryQuery,
                                          TessageId.New(),
-                                         _typeMap.GetId(query.GetType()).CanonicalString,
+                                         _typeMap.GetId(query.GetType()),
                                          EndpointInformationQuerySerializer.SerializeQuery(query));
 
       var responseJson = await _transportClient.SendAsync(request, address, cancellationToken).caf();

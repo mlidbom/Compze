@@ -32,7 +32,9 @@ never sends or publishes. Since the fatal path (`fatal-failures-stop-the-endpoin
 - **A tevent of a type the receiver doesn't map is fatal at the receiver** (`ReceivedTessageTypes`). A tessage arrives
   only where the receiver's advertisement routes it, which lists only types it maps, so such a tevent is one whose type
   is new in a newer version of its contract assembly than the receiver runs, matching a subscription through a
-  supertype. The receiver can't handle it and must not skip it.
+  supertype. The receiver can't handle it and must not skip it. Its failure names the type, and the name and version of
+  each assembly the type's parts are declared in, as the sender has them: every transport request carries them
+  (`TransportRequest.PayloadTypeName`), since the receiver can't know a type it doesn't map.
 
 ## The contract rules (Magnus, 2026-11-28 and 2026-12-01)
 
@@ -57,8 +59,6 @@ never sends or publishes. Since the fatal path (`fatal-failures-stop-the-endpoin
 
 ## Still to do
 
-- **Increment 2:** the receiver's failure names the type id only, as the receiver can't know the type. The wire should
-  carry the type's name and assembly, so the message can name them.
 - **Increment 3, remaining case 1 of topic 1:** a subscriber that owns an interface the publisher's tevent implements,
   such as Audit's `IAuditedTevent`, may run a newer version of it that gives the interface a new supertype, and
   subscribe through that. The publisher can't know of it, and silently misses the subscription. The advertisement will

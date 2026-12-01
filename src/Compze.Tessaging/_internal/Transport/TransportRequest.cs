@@ -1,4 +1,7 @@
 
+using Compze.Internals.SystemCE.ReflectionCE;
+using Compze.TypeIdentifiers;
+
 namespace Compze.Tessaging._internal.Transport;
 
 ///<summary>One request sent to an endpoint's transport server (<see cref="IEndpointTransportServer"/>): the transport-level envelope<br/>
@@ -16,6 +19,10 @@ class TransportRequest
    ///<summary>The canonical string of the payload type's type id (<c>TypeId.CanonicalString</c>); the receiver resolves it to the .NET type to deserialize <see cref="Body"/> as.</summary>
    internal string PayloadTypeIdString { get; }
 
+   ///<summary>The payload type's name, and the name and version of each assembly its parts are declared in, as the sender has<br/>
+   /// them: what a receiver that doesn't map the type names it by.</summary>
+   internal string PayloadTypeName { get; }
+
    ///<summary>The serialized tessage.</summary>
    internal string Body { get; }
 
@@ -24,12 +31,26 @@ class TransportRequest
    /// other kind, which rides no delivery stream.</summary>
    internal DeliveryStreamPosition? DeliveryStreamPosition { get; }
 
-   internal TransportRequest(TransportRequestKind kind, TessageId tessageId, string payloadTypeIdString, string body, DeliveryStreamPosition? deliveryStreamPosition = null)
+   ///<summary>A request to send, of a payload of the type <paramref name="payloadType"/>.</summary>
+   internal TransportRequest(TransportRequestKind kind, TessageId tessageId, TypeId payloadType, string body, DeliveryStreamPosition? deliveryStreamPosition = null)
+      : this(kind, tessageId, payloadType.CanonicalString, NameOf(payloadType.Type), body, deliveryStreamPosition) {}
+
+   ///<summary>A request as it was read from the wire.</summary>
+   internal TransportRequest(TransportRequestKind kind, TessageId tessageId, string payloadTypeIdString, string payloadTypeName, string body, DeliveryStreamPosition? deliveryStreamPosition = null)
    {
       Kind = kind;
       TessageId = tessageId;
       PayloadTypeIdString = payloadTypeIdString;
+      PayloadTypeName = payloadTypeName;
       Body = body;
       DeliveryStreamPosition = deliveryStreamPosition;
    }
+
+   static string NameOf(Type payloadType) =>
+      $"{payloadType.GetFullNameCompilable()} ({string.Join(", ", AssembliesOf(payloadType).Distinct().Select(assembly => $"{assembly.GetName().Name} {assembly.GetName().Version}"))})";
+
+   static IEnumerable<System.Reflection.Assembly> AssembliesOf(Type type) =>
+      type.HasElementType
+         ? AssembliesOf(type.GetElementType()!)
+         : [type.Assembly, ..type.GenericTypeArguments.SelectMany(AssembliesOf)];
 }
