@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.5.2-alpha
 
-- **`TentityId` and `TaggregateId` are gone: every entity, tentity and taggregate is identified by an `EntityId`.** Replace both with `EntityId`, and `TaggregateId.New()` with `EntityId.New()`. Identity belongs to the entity: what a tentity or a taggregate adds says nothing about it. What was stored with the `$type` of either, by Compze's serializer, reads as an `EntityId`.
+- **`TentityId` and `TaggregateId` are gone: every entity, tentity and taggregate is identified by an `EntityId`.** Replace both with `EntityId`, and `TaggregateId.New()` with `EntityId.New()`. Identity belongs to the entity: what a tentity or a taggregate adds says nothing about it.
 - **`EntityId` is sealed, and derives from nothing: Compze's three id types, `EntityId`, `TessageId` and `EndpointId`, are unrelated,** so an id of one kind can't be passed, compared or stored as one of another, and `entityId == tessageId` doesn't compile. Ids that derived from `EntityId`, `TentityId` or `TaggregateId` become `EntityId`s.
 - **`EntityId<TPrimitive>`, `ValueWrapper<TValue>`, `IEntity<TKeyType>` and `Entity<TEntity, TKey>` are gone:** an entity's id is an `EntityId`, of a `Guid`. `IEntity.Id` is an `EntityId`, and `Entity<TEntity>` is the one base class.
 - **`EntityIdJsonConverter` is internal:** `EntityId` still carries it, and System.Text.Json writes an `EntityId` as before, but no id type of your own derives from `EntityId` to carry it.

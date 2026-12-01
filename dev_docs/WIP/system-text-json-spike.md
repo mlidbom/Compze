@@ -6,9 +6,8 @@ hot-swap compatibility with what Newtonsoft writes. The spike is the branch `spi
 
 ## Result
 
-The whole suite passes on System.Text.Json, except three serializer specifications that pin the one difference left: how ids
-are stored (below). Until main sealed the ids, four other specifications pinned a member declared as a base id type, which
-System.Text.Json read back as the base type; the sealed ids, merged in 2026-12-01, have no base type. Run with Microsoft's DI container on SqliteMemory with both transports, and on PostgreSQL,
+The whole suite passes on System.Text.Json. The two serializers write the same text, so what one stores the other reads: since
+2026-12-01, when Newtonsoft began writing ids as System.Text.Json does, as the text of their `Guid`, on Magnus's decision. Run with Microsoft's DI container on SqliteMemory with both transports, and on PostgreSQL,
 MySQL and SQL Server over ASP.NET Core and Sqlite files over named pipes; with Autofac and DryIoc on SqliteMemory (2026-11-30).
 The rest of the suite passes on Newtonsoft as before.
 
@@ -45,9 +44,11 @@ The package is about the size of the Newtonsoft one. Each rule is one class:
 
 ## What a consumer sees differently
 
-- **Ids are stored as their values,** by the converter each id type carries as its `[JsonConverter]`, not as an object holding
-  `Value` as Newtonsoft stores them, and System.Text.Json fails on that object form. The three failing specifications pin
-  Newtonsoft's form. Whether both serializers should store one form is put to Magnus.
+- **Ids are stored as the text of their `Guid`,** by both serializers: System.Text.Json through the converter each id type
+  carries, Newtonsoft through `WriteIdsAsTheirGuids`. Newtonsoft wrote them as an object holding `Value` until then, which
+  neither reads now. Magnus, 2026-12-01: "If we are already that close to complete compatibility I would prefer to achieve
+  it, and to have the smaller and cleaner json". The only stored ids of the old form known were in the tooling hub's inbox,
+  which drains before it upgrades.
 - **Each serializer honours its own library's attributes:** a type naming its constructor needs System.Text.Json's
   `[JsonConstructor]`. The sample and two specification types carry both now.
 - **Members declared `object`,** and a constructed generic type behind a declared class that has instances of its own, aren't
@@ -202,7 +203,6 @@ called each private setter and non-public constructor through reflection; delega
 
 ## Not done
 
-- A decision on how ids are stored, the only text in the serializer specifications that differs between the serializers.
 - The optimizations profiling found and left, above.
 
 CI runs every combination with System.Text.Json, and Newtonsoft with SqliteMemory, and the default combinations of the test

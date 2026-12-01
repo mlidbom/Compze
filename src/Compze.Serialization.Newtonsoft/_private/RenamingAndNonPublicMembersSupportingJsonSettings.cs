@@ -16,6 +16,7 @@ static class RenamingAndNonPublicMembersSupportingJsonSettings
       new LeaveComputedPropertiesUnread(),
       new HonourSystemTextJsonIgnore(),
       new WriteCollectionsBehindTheirInterfacesWithoutTypeNames(),
+      new WriteIdsAsTheirGuids(),
       new ReadDictionariesKeyedByIdsBack()
    ];
 
