@@ -53,6 +53,10 @@ The package is about the size of the Newtonsoft one. Each rule is one class:
   `[JsonConstructor]`. The sample and two specification types carry both now.
 - **Members declared `object`,** and a constructed generic type behind a declared class that has instances of its own, aren't
   supported. Nothing in the suite hits them.
+- **Behind an interface or an abstract class (2026-12-01, topic 9):** a collection is written as `{"$type": …, "$values": […]}`,
+  Newtonsoft's form, by both serializers. A value whose own converter writes it as a single value fails when written, on both:
+  Newtonsoft can't write its `$type`, and supporting it there would cost a reader of our own for every such member. Magnus:
+  "We are probably not spend effort on trying to support that unless it is proven to be really important".
 - **Both serializers read strictly (2026-12-01, Magnus: "strict by default is my preference. Silent data loss is a much nastier
   problem then an exception in testing"):** a stored member the type doesn't have fails the read, naming it, unless the type
   names it with `[RemovedMembers]`. So a member stored in another letter case fails on System.Text.Json, which matches names

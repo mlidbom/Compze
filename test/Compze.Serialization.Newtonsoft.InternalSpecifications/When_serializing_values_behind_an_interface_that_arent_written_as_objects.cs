@@ -1,14 +1,15 @@
 using System.Text.Json;
-using Compze.Hosting.Testing;
 using Compze.Tests.Infrastructure.XUnit;
 using JetBrains.Annotations;
 using Newtonsoft.Json;
+using static Compze.Must.MustActions;
 using Dog = Compze.Serialization.Newtonsoft.InternalSpecifications.When_serializing_collections_behind_their_interfaces.Dog;
 
 namespace Compze.Serialization.Newtonsoft.InternalSpecifications;
 
-///<summary>A value behind an interface carries a <c>$type</c>, which only a JSON object has room for. A value written as an array or as a<br/>
-/// single value, such as a collection or a type whose own converter writes a number, is wrapped in an object that has its <c>$type</c>.</summary>
+///<summary>A value behind an interface carries a <c>$type</c>, which only a JSON object has room for. A collection, written as an array, is<br/>
+/// wrapped in an object that has its <c>$type</c>. A value whose own converter writes it as a single value, such as a number, is refused when<br/>
+/// written, rather than stored to fail when read.</summary>
 public class When_serializing_values_behind_an_interface_that_arent_written_as_objects : SerializerTest
 {
    const string AHerdAsWritten = """
@@ -24,35 +25,21 @@ public class When_serializing_values_behind_an_interface_that_arent_written_as_o
                                  }
                                  """;
 
-   const string AnAmountAsWritten = """
-                                    {
-                                      "Amount": {
-                                        "$type": "99f495c9-ce25-4af4-83c8-af5058bc4c1e, 0",
-                                        "$value": 3
-                                      }
-                                    }
-                                    """;
-
    [PCTSerializer] public void a_collection_is_written_as_its_items_values_beside_its_type_id() =>
       DocumentSerializer.Serialize(new HoldsAHerd { Herd = new Pack { new() { Name = "Rex" } } }).Must().Be(AHerdAsWritten);
 
    [PCTSerializer] public void a_collection_reads_back_as_its_own_type_with_its_items() =>
       DocumentSerializer.Deserialize<HoldsAHerd>(AHerdAsWritten).Herd.Must().Satisfy(it => it is Pack and [{ Name: "Rex" }]);
 
-   [PCTSerializer] public void a_value_its_converter_writes_as_a_number_is_written_as_the_value_beside_its_type_id()
-   {
-      //bug: Newtonsoft writes such a value bare, with no $type, and can't read it back: its contract for an interface member hands the value
-      //   to the value's own converter, and after a $type it reads an object, never a $value. Put to Magnus on topic 9 (2026-12-01).
-      if(PCTSerializerAttribute.Serializer == Serializer.Newtonsoft) return;
-      DocumentSerializer.Serialize(new HoldsAnAmount { Amount = new Quantity(3) }).Must().Be(AnAmountAsWritten);
-   }
+   [PCTSerializer] public void a_value_its_converter_writes_as_a_number_is_refused_when_written_saying_why() =>
+      Invoking(() => DocumentSerializer.Serialize(new HoldsAnAmount { Amount = new Quantity(3) })).Must().Throw<Exception>()
+                                                                                                  .Which.ToString().Must().Contain(TheRefusalOfAQuantity);
 
-   [PCTSerializer] public void a_value_its_converter_writes_as_a_number_reads_back_as_its_own_type()
-   {
-      //bug: as above.
-      if(PCTSerializerAttribute.Serializer == Serializer.Newtonsoft) return;
-      DocumentSerializer.Deserialize<HoldsAnAmount>(AnAmountAsWritten).Amount.Must().Satisfy(it => it is Quantity { Count: 3 });
-   }
+   [PCTSerializer] public void in_a_collection_a_value_its_converter_writes_as_a_number_is_refused_when_written_saying_why() =>
+      Invoking(() => DocumentSerializer.Serialize(new HoldsAmounts { Amounts = [new Quantity(3)] })).Must().Throw<Exception>()
+                                                                                                    .Which.ToString().Must().Contain(TheRefusalOfAQuantity);
+
+   const string TheRefusalOfAQuantity = "Quantity can't be written where a Compze.Serialization.Newtonsoft.InternalSpecifications.When_serializing_values_behind_an_interface_that_arent_written_as_objects+IAmount is declared";
 
    internal interface IHerd
    {
@@ -80,6 +67,11 @@ public class When_serializing_values_behind_an_interface_that_arent_written_as_o
    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)] public class HoldsAnAmount
    {
       public IAmount? Amount { get; set; }
+   }
+
+   [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)] public class HoldsAmounts
+   {
+      public IReadOnlyList<IAmount> Amounts { get; init; } = [];
    }
 
    public class QuantityAsItsCount : System.Text.Json.Serialization.JsonConverter<Quantity>

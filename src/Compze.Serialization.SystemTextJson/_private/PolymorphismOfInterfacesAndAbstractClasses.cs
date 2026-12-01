@@ -4,7 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
-using Compze.Abstractions;
+using Compze.Abstractions.Serialization._internal;
 using Compze.Contracts;
 using Compze.TypeIdentifiers;
 using static Compze.Contracts.Contract;
@@ -24,7 +24,6 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
 {
    const string TypeIdPropertyName = "$type";
    const string ItemsPropertyName = "$values";
-   const string ValuePropertyName = "$value";
 
    readonly ITypeMap _typeMap;
    readonly TypesTheTypeMapLists _types;
@@ -92,14 +91,15 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
             }
          } else
          {
-            withItsTypeId[written is JsonArray ? ItemsPropertyName : ValuePropertyName] = written;
+            State.Assert(written is JsonArray, () => ValuesItsOwnConverterWrites.WhyOneCantBeWrittenAs(type, typeof(TDeclared)));
+            withItsTypeId[ItemsPropertyName] = written;
          }
 
          withItsTypeId.WriteTo(writer, options);
       }
 
-      ///<summary>Reads the <c>$type</c> that <see cref="Write"/> wrote first, ahead of the reader, and then the value as that type: the array or<br/>
-      /// the single value it wrapped beside its <c>$type</c>, or else the object, straight from the reader, which passes over the <c>$type</c><br/>
+      ///<summary>Reads the <c>$type</c> that <see cref="Write"/> wrote first, ahead of the reader, and then the value as that type: the items it<br/>
+      /// wrapped beside its <c>$type</c>, or else the object, straight from the reader, which passes over the <c>$type</c><br/>
       /// as the property <see cref="ReadPastTheTypeIdItWrites"/> gives the type's contract, where <see cref="IsReadStraightPastItsTypeId"/>,<br/>
       /// and otherwise from the object without its <c>$type</c>.</summary>
       public override TDeclared? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
@@ -107,7 +107,7 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
          if(reader.TokenType == JsonTokenType.Null) return default;
 
          var type = TheTypeWrittenFirst(reader, typeToConvert);
-         if(WrapsAValueThatIsNoObject(reader)) return (TDeclared?)TheWrappedValue(ref reader, type, options);
+         if(WrapsTheItemsOfACollection(reader)) return (TDeclared?)TheCollectionWrapped(ref reader, type, options);
          if(_polymorphism.IsReadStraightPastItsTypeId(options.GetTypeInfo(type))) return (TDeclared?)JsonSerializer.Deserialize(ref reader, type, options);
 
          var properties = JsonNode.Parse(ref reader)!.AsObject();
@@ -124,19 +124,19 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
          return _typeMap.GetId(aheadOfTheReader.GetString()!).Type;
       }
 
-      ///<summary>Whether the member after the <c>$type</c> is the array or the single value that <see cref="Write"/> wrapped.</summary>
-      static bool WrapsAValueThatIsNoObject(Utf8JsonReader aheadOfTheReader)
+      ///<summary>Whether the member after the <c>$type</c> is the items of a collection, which <see cref="Write"/> wrapped beside it.</summary>
+      static bool WrapsTheItemsOfACollection(Utf8JsonReader aheadOfTheReader)
       {
          aheadOfTheReader.Read();
          aheadOfTheReader.Read();
          return aheadOfTheReader.Read()
              && aheadOfTheReader.TokenType == JsonTokenType.PropertyName
-             && (aheadOfTheReader.ValueTextEquals(ItemsPropertyName) || aheadOfTheReader.ValueTextEquals(ValuePropertyName));
+             && aheadOfTheReader.ValueTextEquals(ItemsPropertyName);
       }
 
-      ///<summary>Reads the array or the single value <see cref="Write"/> wrapped beside its <c>$type</c>, as <paramref name="type"/>, leaving<br/>
+      ///<summary>Reads the collection whose items <see cref="Write"/> wrapped beside its <c>$type</c>, as <paramref name="type"/>, leaving<br/>
       /// <paramref name="reader"/> at the end of the object that wraps it.</summary>
-      static object? TheWrappedValue(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
+      static object? TheCollectionWrapped(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
       {
          reader.Read();
          reader.Read();
