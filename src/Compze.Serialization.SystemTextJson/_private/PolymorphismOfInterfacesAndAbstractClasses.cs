@@ -19,7 +19,10 @@ namespace Compze.Serialization.SystemTextJson._private;
 /// needs every derived type listed in advance, and the type map composes the ids of constructed generic types only when asked. A value<br/>
 /// declared as an interface or an abstract class is never of the declared type itself, so this converter can write each as its own type,<br/>
 /// with its <c>$type</c> first. It writes through a <see cref="JsonNode"/>, which costs: hence System.Text.Json's polymorphism wherever it can do.</remarks>
-///<remarks>Collections, System.Text.Json's own <see cref="JsonNode"/> and types that name a converter of their own are left to System.Text.Json.</remarks>
+///<remarks>A collection behind one of the BCL's collection interfaces is written with no <c>$type</c> when it is of the type the interface is<br/>
+/// read back as, or a list the compiler made for a collection expression: see <see cref="CollectionInterfaces"/> and<br/>
+/// <see cref="CollectionExpressionLists"/>. Any other collection is written with its <c>$type</c>, and its items beside it.</remarks>
+///<remarks>System.Text.Json's own <see cref="JsonNode"/> and types that name a converter of their own are left to System.Text.Json.</remarks>
 sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
 {
    const string TypeIdPropertyName = "$type";
@@ -37,7 +40,6 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
    public override bool CanConvert(Type typeToConvert) =>
       typeToConvert is { IsInterface: true } or { IsAbstract: true, IsValueType: false }
    && !typeToConvert.ContainsGenericParameters
-   && !IsACollection(typeToConvert)
    && !typeof(JsonNode).IsAssignableFrom(typeToConvert)
    && !typeToConvert.IsDefined(typeof(JsonConverterAttribute), inherit: false)
    && !_types.ListsTheTypesOfEveryValueDeclaredAs(typeToConvert);
@@ -48,8 +50,6 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
    static readonly MethodInfo TheConverterOfAType = typeof(PolymorphismOfInterfacesAndAbstractClasses).GetMethod(nameof(TheConverterOf), BindingFlags.Instance | BindingFlags.NonPublic)!;
 
    JsonConverter<TDeclared> TheConverterOf<TDeclared>() => new Converter<TDeclared>(_typeMap, this);
-
-   static bool IsACollection(Type type) => type != typeof(string) && typeof(IEnumerable).IsAssignableFrom(type);
 
    ///<summary>Gives the contract of each type <see cref="IsReadStraightPastItsTypeId"/> a property named <c>$type</c> that is never written,<br/>
    /// and whose value is dropped. So <see cref="Converter{TDeclared}.Read"/> can read such an object straight from the reader, past the<br/>
@@ -77,9 +77,19 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
       readonly ITypeMap _typeMap = typeMap;
       readonly PolymorphismOfInterfacesAndAbstractClasses _polymorphism = polymorphism;
 
+      ///<summary>The type a collection declared as <typeparamref name="TDeclared"/> is read back as when it has no <c>$type</c>, or null if<br/>
+      /// <typeparamref name="TDeclared"/> is none of the BCL's collection interfaces.</summary>
+      static readonly Type? TheTypeReadBackAs = CollectionInterfaces.TheTypeReadBackAs(typeof(TDeclared));
+
       public override void Write(Utf8JsonWriter writer, TDeclared value, JsonSerializerOptions options)
       {
          var type = value!.GetType();
+         if(IsWrittenWithNoTypeId(type))
+         {
+            JsonSerializer.Serialize(writer, value, type, options);
+            return;
+         }
+
          var written = JsonSerializer.SerializeToNode(value, type, options);
          var withItsTypeId = new JsonObject { [TypeIdPropertyName] = _typeMap.GetId(type).CanonicalString };
          if(written is JsonObject properties)
@@ -105,6 +115,7 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
       public override TDeclared? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
       {
          if(reader.TokenType == JsonTokenType.Null) return default;
+         if(TheTypeReadBackAs != null && HasNoTypeId(reader)) return (TDeclared?)JsonSerializer.Deserialize(ref reader, TheTypeReadBackAs, options);
 
          var type = TheTypeWrittenFirst(reader, typeToConvert);
          if(WrapsTheItemsOfACollection(reader)) return (TDeclared?)TheCollectionWrapped(ref reader, type, options);
@@ -114,6 +125,16 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
          properties.Remove(TypeIdPropertyName);
          return (TDeclared?)properties.Deserialize(type, options);
       }
+
+      ///<summary>Whether a value of <paramref name="type"/> is written with no <c>$type</c>: a collection of the type it is read back as, or a<br/>
+      /// list the compiler made for a collection expression, which is read back as that type too.</summary>
+      static bool IsWrittenWithNoTypeId(Type type) => TheTypeReadBackAs != null && (type == TheTypeReadBackAs || CollectionExpressionLists.Include(type));
+
+      ///<summary>Whether the collection ahead of the reader was written with no <c>$type</c>: as an array, or as an object whose first member<br/>
+      /// isn't a <c>$type</c>, as a dictionary is.</summary>
+      static bool HasNoTypeId(Utf8JsonReader aheadOfTheReader) =>
+         aheadOfTheReader.TokenType == JsonTokenType.StartArray
+      || aheadOfTheReader.TokenType == JsonTokenType.StartObject && !(aheadOfTheReader.Read() && aheadOfTheReader.TokenType == JsonTokenType.PropertyName && aheadOfTheReader.ValueTextEquals(TypeIdPropertyName));
 
       Type TheTypeWrittenFirst(Utf8JsonReader aheadOfTheReader, Type typeToConvert)
       {

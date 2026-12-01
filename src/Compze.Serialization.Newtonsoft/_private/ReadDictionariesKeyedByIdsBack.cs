@@ -58,13 +58,8 @@ class ReadDictionariesKeyedByIdsBack : IJsonContractModifier
       }
 
       ///<summary>Writes <paramref name="value"/> as a member declared as <paramref name="valueType"/> is written: with a <c>$type</c><br/>
-      /// when it is of another type, unless <paramref name="valueType"/> is a collection interface, as
-      /// <see cref="WriteCollectionsBehindTheirInterfacesWithoutTypeNames"/> writes those.</summary>
-      static void WriteValue(JsonWriter writer, object? value, Type valueType, JsonSerializer serializer)
-      {
-         if(WriteCollectionsBehindTheirInterfacesWithoutTypeNames.IsACollectionInterface(valueType)) serializer.Serialize(writer, value);
-         else serializer.Serialize(writer, value, valueType);
-      }
+      /// when it is of another type.</summary>
+      static void WriteValue(JsonWriter writer, object? value, Type valueType, JsonSerializer serializer) => serializer.Serialize(writer, value, valueType);
 
       Type DictionaryValueTypeOf(Type dictionaryType) =>
          (dictionaryType.IsInterface && dictionaryType.IsGenericType ? [dictionaryType] : dictionaryType.GetInterfaces())
