@@ -78,6 +78,12 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
          .Map<Hosting.Given_an_exactly_once_tessaging_endpoint_declaring_no_discovery_registry.TommandWhoseHandlerFails>("3d9f61c8-2b74-4e0a-9c15-8a4b7e26d5f1")
          .Map<Hosting.Given_a_best_effort_endpoint_serving_typermedia_to_a_remote_client.GetUserTuery>("337c7aba-a875-4271-9fcd-b511349d8886")
          .Map<Hosting.Given_a_best_effort_endpoint_serving_typermedia_to_a_remote_client.RegisterUserTypermediaTommand>("62561306-d74a-4c6a-ae0a-cd3e9ce9ddee")
-         .Map<Hosting.Given_a_best_effort_endpoint_serving_typermedia_to_a_remote_client.UserRegisteredConfirmationResource>("06eac6b0-3623-4061-a057-87e893547812");
+         .Map<Hosting.Given_a_best_effort_endpoint_serving_typermedia_to_a_remote_client.UserRegisteredConfirmationResource>("06eac6b0-3623-4061-a057-87e893547812")
+         .Map<Tessaging.TypeMappings.IBestEffortTeventOfTheIntegrationTests>("3b6f0e42-9d17-4c8a-b5e1-72a4c09d6f13")
+         .Map<Tessaging.TypeMappings.BestEffortTeventOfTheIntegrationTests>("c8e25a71-40b9-4f6d-9e23-5d1a87b4c690")
+         .Map<Tessaging.TypeMappings.TueryOfTheIntegrationTests>("e41d97c3-6a58-4b20-8f74-19c3b5e0a2d8")
+         .Map<Tessaging.TypeMappings.TeventWithASupertypeNoTypeMapperMaps>("7a90c4e6-1b23-4d85-a6f9-e0d2b7c51438")
+         .MapOpenGeneric(typeof(Tessaging.TypeMappings.IContravariantTevent<>), "52d8b1f0-e7a4-4c39-9b06-a3f61c2e8d75")
+         .Map<Tessaging.TypeMappings.ContravariantTevent>("f6c3a2d9-58e1-4b07-8d4a-0e9b76f13c52");
    }
 }

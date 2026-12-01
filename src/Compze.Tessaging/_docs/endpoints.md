@@ -83,14 +83,22 @@ moving the type. So every type that crosses is mapped to a `Guid`, in a class it
 
 Map the tommands sent, the tevent interfaces subscribed to, and the tevent classes published. Each endpoint then
 declares, in `RegisterComponents`, the assemblies whose types it needs, with
-`RequireMappedTypesFromAssemblyContaining<T>()`: those of the types it sends, publishes, handles and subscribes to, and
-those of every type that the endpoints it converses with handle or subscribe to. An endpoint that handles or subscribes
-to a type it can't map fails when it is built, naming the type.
+`RequireMappedTypesFromAssemblyContaining<T>()`: those of the types it sends, handles and subscribes to, and those in
+the type-closure of each tevent it publishes: every type in the tevent's type hierarchy, its interfaces' type arguments
+included, since another endpoint may subscribe through any of them. An endpoint that handles or subscribes to a type it
+can't map fails when it is built, naming the type, and publishing a tevent with a type in its type-closure that the
+endpoint can't map throws, naming the type and its assembly. The other types that the endpoints it converses with
+handle or subscribe to, it needn't map: none of them can match what it sends or publishes.
+
+A tevent type whose interfaces have a contravariant (`in`) type parameter can't be published to other endpoints:
+a subscription could then replace the type argument with any type derived from it, in any assembly.
 
 > [!WARNING]
-> An endpoint connects to another only if it can map every type the other handles and subscribes to. When it can't, it
-> logs a warning at each attempt to connect, and its sends to that endpoint wait, then fail as if nothing handled their
-> tessages.
+> Only the endpoint that owns a contract assembly, the one that publishes its tevents, may run a newer version of it
+> than the endpoints it converses with, and a newer version only adds types and supertypes. Upgrade the endpoints that
+> subscribe to its tevents through a supertype before the owner publishes a new tevent type. An endpoint that receives a
+> tevent of a type it doesn't map stops, and `IEndpoint.Stopped` faults with the reason. An exactly-once tevent waits in
+> its publisher's outbox until the endpoint runs a version that has the type.
 
 ## The environment
 

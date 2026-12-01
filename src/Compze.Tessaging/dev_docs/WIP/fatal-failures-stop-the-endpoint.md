@@ -94,10 +94,10 @@ receive is the receiver's to handle, and fatal there: see Open.
 
 ## Open
 
-- **The receiving side:** a receiver that can't register an exactly-once tessage, such as one whose type it can't
-  resolve, answers its sender with a failure and runs on, while the sender's in-order stream to it waits forever. The
-  delivery model says failing to receive is fatal. How it should be depends on Magnus's answer about peers running
-  different versions of a contract assembly (topic 1 of the unmappable-advertised-types helper).
+- **The receiving side:** a tevent of a type the receiver doesn't map is fatal at the receiver since 2026-12-01
+  (`ReceivedTessageTypes`; see [advertised types an endpoint doesn't map](../advertised-types-an-endpoint-does-not-map.md)).
+  A receiver that can't register an exactly-once tessage for another reason, such as its storage failing, still answers
+  its sender with a failure and runs on, while the sender's in-order stream to it waits.
 - **From the review, still to do:** T7 (a best-effort tevent whose body can't be deserialized is reported and lost), T10
   (the inbox retries a failing record or mark forever), T11 (the named-pipe server loses a failed conversation's
   exception and catches every `IOException`), T12 (typermedia handlers rerun five times at once), and logging failed
