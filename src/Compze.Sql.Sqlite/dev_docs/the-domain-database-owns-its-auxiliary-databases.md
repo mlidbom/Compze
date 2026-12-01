@@ -100,8 +100,6 @@ SQLite is the shape of a composition: a declaration, then SQL layers that take n
 
 ## Noticed while building, left for later
 
-- **`MsSqlDocumentDbSqlLayer()` doesn't register the type-id interner it resolves,** while MySQL's and PostgreSQL's do.
-  A container with an MsSql domain database and only the document database fails to resolve `ITypeIdInterner`.
 - **Only SQLite has `ExactlyOnceEndpointBuilder.XDomainDatabase(...)`.** The servers' consumers write
   `ConfigurePersistence(registrar => …)`, which carries `todo:review: This just dealing in an IComponentRegistrar feels
   questionable`.
