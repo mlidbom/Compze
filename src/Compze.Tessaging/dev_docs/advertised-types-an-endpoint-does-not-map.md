@@ -32,7 +32,9 @@ never sends or publishes. Since the fatal path (`fatal-failures-stop-the-endpoin
 - **A tevent of a type the receiver doesn't map is fatal at the receiver** (`ReceivedTessageTypes`). A tessage arrives
   only where the receiver's advertisement routes it, which lists only types it maps, so such a tevent is one whose type
   is new in a newer version of its contract assembly than the receiver runs, matching a subscription through a
-  supertype. The receiver can't handle it and must not skip it.
+  supertype. The receiver can't handle it and must not skip it. Its failure names the type, and the name and version of
+  each assembly the type's parts are declared in, as the sender has them: every transport request carries them
+  (`TransportRequest.PayloadTypeName`), since the receiver can't know a type it doesn't map.
 
 ## The contract rules (Magnus, 2026-11-28 and 2026-12-01)
 
@@ -55,12 +57,15 @@ never sends or publishes. Since the fatal path (`fatal-failures-stop-the-endpoin
   until the receiver runs again. Upgraded, it admits the tevent in order, and the stream goes on. Not upgraded, it stops
   again on the same tevent. A best-effort tevent may be lost, as best-effort delivery allows.
 
-## Still to do
+## Open: case 1 of topic 1, on hold (Magnus, 2026-12-01)
 
-- **Increment 2:** the receiver's failure names the type id only, as the receiver can't know the type. The wire should
-  carry the type's name and assembly, so the message can name them.
-- **Increment 3, remaining case 1 of topic 1:** a subscriber that owns an interface the publisher's tevent implements,
-  such as Audit's `IAuditedTevent`, may run a newer version of it that gives the interface a new supertype, and
-  subscribe through that. The publisher can't know of it, and silently misses the subscription. The advertisement will
-  carry the version of every contract assembly the endpoint maps, and publishing will throw when a subscriber has a
-  newer version of an assembly in the tevent's type-closure. The contract rules then go in the public docs in full.
+- **The case:** a subscriber that owns an interface the publisher's tevent implements, such as Audit's
+  `IAuditedTevent`, may run a newer version of it that gives the interface a new supertype, and subscribe through that.
+  The publisher can't know of it, and silently misses the subscription.
+- **Proposed, not built (increment 3):** the advertisement carries the version of every contract assembly the endpoint
+  maps, and publishing throws when a subscriber has a newer version of an assembly in the tevent's type-closure. It
+  needs the versions persisted wherever advertisements are.
+- **Rejected:** a contract rule that a newer version never changes an existing type's supertypes. Magnus: "Absolutely
+  unfeasible. Modifying the interface inheritance hierarchy is pretty much the central method of refactoring a teventive
+  system".
+- **On hold:** tooling was unblocked by the design above, so Magnus takes time to consider carefully what is possible.

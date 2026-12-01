@@ -43,7 +43,7 @@ class ReceivedTessageTypes
    }
 
    string UnmappedMessage(TransportRequest request) =>
-      $"The endpoint {_configuration.Name} received a tessage ({request.Kind}) of the type id {request.PayloadTypeIdString}, which it has no type mapping for, so it stops. "
+      $"The endpoint {_configuration.Name} received a tessage ({request.Kind}) of the type {request.PayloadTypeName}, type id {request.PayloadTypeIdString}, which it has no type mapping for, so it stops. "
     + "A tessage arrives only where this endpoint's advertisement routes it, which lists only types this endpoint maps, so it is a tevent whose type is new in a newer version of its contract assembly than this endpoint runs, matching one of this endpoint's subscriptions through a supertype. "
     + "Only the endpoint that owns a contract assembly may run a newer version of it, and the endpoints subscribing through a supertype must be upgraded before it publishes a new tevent type. "
     + (request.Kind == TransportRequestKind.ExactlyOnceTevent
