@@ -8,8 +8,7 @@ namespace Compze.DependencyInjection;
 
 public abstract class ContainerBuilder : IContainerBuilder
 {
-   readonly List<ComponentRegistration> _registeredComponents = [];
-   readonly RegisteredServiceTypes _registeredServiceTypes = new();
+   readonly RegisteredComponents _registeredComponents = new();
    readonly IComponentRegistrar _registrar;
    bool _built;
 
@@ -44,7 +43,7 @@ public abstract class ContainerBuilder : IContainerBuilder
       var associatedRegistrations = CollectAssociatedRegistrationsRecursively();
       if(associatedRegistrations.Length == 0) return;
       AssertNoHandWrittenComponentSetInjectionRegistrations(associatedRegistrations);
-      AddRegistrations(associatedRegistrations);
+      _registeredComponents.Add(associatedRegistrations);
       return;
 
       ComponentRegistration[] CollectAssociatedRegistrationsRecursively()
@@ -74,7 +73,7 @@ public abstract class ContainerBuilder : IContainerBuilder
    {
       Contract.State.Assert(!_built, () => "Cannot register components after the container has been built.");
       AssertNoHandWrittenComponentSetInjectionRegistrations(registrations);
-      AddRegistrations(registrations);
+      _registeredComponents.Add(registrations);
    }
 
    public IComponentRegistrar Registrar => _registrar;
@@ -83,15 +82,7 @@ public abstract class ContainerBuilder : IContainerBuilder
 
    public IReadOnlyList<ComponentRegistration> RegisteredComponents() => _registeredComponents;
 
-   internal bool IsRegistered(Type serviceType) => _registeredServiceTypes.Contains(serviceType);
-
-   /// <summary>Every registration is added here, so that <see cref="_registeredServiceTypes"/> holds the service types of all of<br/>
-   /// <see cref="_registeredComponents"/>, and refuses a duplicate among them.</summary>
-   void AddRegistrations(ComponentRegistration[] registrations)
-   {
-      _registeredServiceTypes.Add(registrations);
-      _registeredComponents.AddRange(registrations);
-   }
+   internal bool IsRegistered(Type serviceType) => _registeredComponents.ProvideService(serviceType);
 
    void AssertLifeStyleCombinationsAreValid() =>
       _registeredComponents.ForEach(consumer =>
@@ -99,7 +90,7 @@ public abstract class ContainerBuilder : IContainerBuilder
          foreach(var dependencyType in consumer.DependencyTypes)
          {
             _registeredComponents
-              .Where(it => it.ProvidesService(dependencyType))
+              .ProvidersOf(dependencyType)
               .Where(dependency => IsInvalidLifestyleCombination(consumer, dependency))
               .ForEach(invalidDependency => throw new InvalidLifeStyleCombinationException(consumer, invalidDependency, dependencyType));
          }
@@ -129,7 +120,7 @@ public abstract class ContainerBuilder : IContainerBuilder
    /// <see langword="null"/> when there is none: see <see cref="AssertTheRootCanResolveTheServicesResolvedFromIt"/>.</summary>
    IReadOnlyList<(Type ServiceType, ComponentRegistration Registration)>? FromTheRootToAScopedService(Type serviceType, HashSet<ComponentRegistration> alreadySearched)
    {
-      foreach(var registration in _registeredComponents.Where(it => it.ProvidesService(serviceType)))
+      foreach(var registration in _registeredComponents.ProvidersOf(serviceType))
       {
          if(!alreadySearched.Add(registration)) continue;
          if(registration.Lifestyle == Lifestyle.Scoped) return [(serviceType, registration)];
@@ -152,7 +143,7 @@ public abstract class ContainerBuilder : IContainerBuilder
    void AssertNoSingularDependenciesOnComponentSetTypes() =>
       _registeredComponents.ForEach(consumer =>
          consumer.DependencyTypes
-                 .Where(_registeredServiceTypes.IsAComponentSetServiceType)
+                 .Where(_registeredComponents.IsAComponentSetServiceType)
                  .ForEach(dependencyType => throw new InvalidOperationException(
                     $"{consumer.InstantiationSpec.FactoryMethodReturnType.FullName} depends on '{dependencyType.FullName}' via CreatedBy(...), "
                     + $"but '{dependencyType.FullName}' is registered as a component set member — depend on IComponentSet<{dependencyType.Name}> to receive the whole set.")));
@@ -174,7 +165,7 @@ public abstract class ContainerBuilder : IContainerBuilder
    /// </remarks>
    void AddComponentSetRegistrations()
    {
-      AddRegistrations([
+      _registeredComponents.Add([
          .._registeredComponents.Where(it => it.IsComponentSetMember)
                                 .GroupBy(it => it.ServiceTypes.Single())
                                 .Where(setMembers => !IsRegistered(typeof(IComponentSet<>).MakeGenericType(setMembers.Key)))
@@ -183,7 +174,7 @@ public abstract class ContainerBuilder : IContainerBuilder
                                            setMembers.All(member => member.Lifestyle == Lifestyle.Singleton) ? Lifestyle.Singleton : Lifestyle.Scoped))
       ]);
 
-      AddRegistrations([
+      _registeredComponents.Add([
          .._registeredComponents.SelectMany(it => it.DependencyTypes)
                                 .Where(IsComponentSetInjectionType)
                                 .Distinct()
