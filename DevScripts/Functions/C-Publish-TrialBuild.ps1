@@ -27,19 +27,10 @@ function C-Publish-TrialBuild {
 
     $ErrorActionPreference = 'Stop'
     Invoke-WithTrialBuildLock $Label {
-        param($sequenceFile)
-        $previous = if (Test-Path -LiteralPath $sequenceFile) { [long][IO.File]::ReadAllText($sequenceFile) } else { 0L }
-        foreach ($package in Get-PendingReleaseFeedPackages) {
-            $trial = Get-TrialBuildIdentity $package.Version
-            if ($trial -and $trial.Label -eq $Label) { $previous = [Math]::Max($previous, $trial.Number) }
-        }
-        foreach ($package in Get-CachedTrialBuildPackages (Get-NuGetGlobalPackagesDirectory) $Label) {
-            $previous = [Math]::Max($previous, $package.Number)
-        }
-        $number = $previous + 1
+        param($series)
+        $number = $series.LastNumber + 1
         Invoke-PendingReleasePublication -TrialVersionSuffix "-0.$($Label.ToLowerInvariant()).$number" -RecordTrialNumber {
-            [IO.File]::WriteAllText("$sequenceFile.tmp", [string]$number)
-            [IO.File]::Move("$sequenceFile.tmp", $sequenceFile, $true)
+            Save-TrialBuildNumber $series.SequenceFile $number
         }
     }
 }

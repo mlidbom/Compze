@@ -12,10 +12,34 @@ function Invoke-WithTrialBuildLock([string]$Label, [scriptblock]$Action) {
     }
     $directory = Join-Path (Split-Path (Get-PendingReleaseFeedDirectory) -Parent) 'compze-trial-builds'
     [IO.Directory]::CreateDirectory($directory) | Out-Null
-    $series = Join-Path $directory "trial-$($Label.ToLowerInvariant())"
+    $path = Join-Path $directory "trial-$($Label.ToLowerInvariant())"
     # Keep one publisher or remover per label. Closing the handle also releases it after a process interruption.
-    $lock = [IO.FileStream]::new("$series.lock", 'OpenOrCreate', 'ReadWrite', 'None', 1, [IO.FileOptions]::DeleteOnClose)
-    try { & $Action "$series.sequence" } finally { $lock.Dispose() }
+    $lock = [IO.FileStream]::new("$path.lock", 'OpenOrCreate', 'ReadWrite', 'None', 1, [IO.FileOptions]::DeleteOnClose)
+    try { & $Action (Read-TrialBuildSeries $Label "$path.sequence") } finally { $lock.Dispose() }
+}
+
+function Read-TrialBuildSeries([string]$Label, [string]$SequenceFile) {
+    $recorded = if (Test-Path -LiteralPath $SequenceFile) { [long][IO.File]::ReadAllText($SequenceFile) } else { 0L }
+    $last = $recorded
+    $feedPackages = @(foreach ($package in Get-PendingReleaseFeedPackages) {
+        $trial = Get-TrialBuildIdentity $package.Version
+        if ($trial -and $trial.Label -eq $Label) {
+            $last = [Math]::Max($last, $trial.Number)
+            $package
+        }
+    })
+    $globalPackages = Get-NuGetGlobalPackagesDirectory
+    foreach ($package in Get-CachedTrialBuildPackages $globalPackages $Label) {
+        $last = [Math]::Max($last, $package.Number)
+    }
+    # Remember hand-published numbers before a removal erases the only record of them.
+    if ($last -gt $recorded) { Save-TrialBuildNumber $SequenceFile $last }
+    [PSCustomObject]@{ LastNumber = $last; SequenceFile = $SequenceFile; FeedPackages = $feedPackages; GlobalPackages = $globalPackages }
+}
+
+function Save-TrialBuildNumber([string]$SequenceFile, [long]$Number) {
+    [IO.File]::WriteAllText("$SequenceFile.tmp", [string]$Number)
+    [IO.File]::Move("$SequenceFile.tmp", $SequenceFile, $true)
 }
 
 function Get-CachedTrialBuildPackages([string]$GlobalPackagesDirectory, [string]$Label) {

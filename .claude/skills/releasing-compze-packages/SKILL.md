@@ -5,7 +5,7 @@ description: >-
   changelog sections, dependency floors), checking it with C-SimulateRelease, publishing the versions to the
   pending-release feed, waiting for a CI run that covers the commit, the release gate, the Create Releases
   workflow, and publishing compze.net from the released commit. Use it before preparing or making any release: when Magnus asks to release, publish or ship a package or
-  a change, when a consumer such as Deskmancer or JAStudio wants a local trial build of a branch, and before bumping a package's
+  a change, when a consumer such as Deskmancer or JAStudio waits for a release or a local trial build, and before bumping a package's
   version or running Create Releases.
 ---
 
@@ -83,7 +83,8 @@ A release goes in this order:
 
 ## A consumer can try a branch before its release
 
-1. Commit the branch changes and run `C-Publish-TrialBuild -Label <label>` in that checkout. It prepares the
+1. Commit the branch changes, import that checkout's `DevScripts/Compze.psm1`, and run
+   `C-Publish-TrialBuild -Label <label>`. It prepares the
    changed packages, unreleased versions and transitive dependents that require their exact versions, in a detached
    worktree under the temporary folder. Trial versions and changelog sections exist there only. The pending-feed
    publisher checks dependency floors, exact versions and runtime binding before publishing.

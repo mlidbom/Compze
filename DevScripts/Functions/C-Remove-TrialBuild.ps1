@@ -18,14 +18,11 @@ function C-Remove-TrialBuild {
 
     $ErrorActionPreference = 'Stop'
     Invoke-WithTrialBuildLock $Label {
-        foreach ($package in Get-PendingReleaseFeedPackages) {
-            $trial = Get-TrialBuildIdentity $package.Version
-            if ($trial -and $trial.Label -eq $Label) { Remove-Item -LiteralPath $package.NupkgPath }
-        }
-        $globalPackages = Get-NuGetGlobalPackagesDirectory
-        foreach ($package in Get-CachedTrialBuildPackages $globalPackages $Label) {
-            if (-not (Remove-NuGetGlobalPackagesEntry $globalPackages $package.PackageId $package.Version)) {
-                throw "$($package.PackageId) $($package.Version) is in use in $globalPackages. Close its holder and rerun C-Remove-TrialBuild -Label $Label."
+        param($series)
+        foreach ($package in $series.FeedPackages) { Remove-Item -LiteralPath $package.NupkgPath }
+        foreach ($package in Get-CachedTrialBuildPackages $series.GlobalPackages $Label) {
+            if (-not (Remove-NuGetGlobalPackagesEntry $series.GlobalPackages $package.PackageId $package.Version)) {
+                throw "$($package.PackageId) $($package.Version) is in use in $($series.GlobalPackages). Close its holder and rerun C-Remove-TrialBuild -Label $Label."
             }
         }
     }
