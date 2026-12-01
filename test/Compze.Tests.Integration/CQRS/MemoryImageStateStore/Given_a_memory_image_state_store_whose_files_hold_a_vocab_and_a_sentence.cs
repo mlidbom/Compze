@@ -409,7 +409,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
             vocab.ChangeMeaning("to dine");
             _theWriteHadReturnedWhenTheUnitOfWorkFinishedChangingTheVocab = _theWriteHasReturned;
          }));
-         _theUnitOfWorkHasTheVocab.Wait();
+         await _theUnitOfWorkHasTheVocab.AwaitUnlessItsSetterFails(unitOfWork);
          MemoryImageStateStore.WriteAllToStorage();
          _theWriteHasReturned = true;
          await unitOfWork;
@@ -460,7 +460,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
             Thread.Sleep(200); //Gives the reload time to begin waiting while the unit of work is open.
             vocab.ChangeMeaning("to dine");
          }));
-         _theUnitOfWorkHasTheVocab.Wait();
+         await _theUnitOfWorkHasTheVocab.AwaitUnlessItsSetterFails(unitOfWork);
          _reloaded = MemoryImageStateStore.LoadFromStorage();
          await unitOfWork;
       }

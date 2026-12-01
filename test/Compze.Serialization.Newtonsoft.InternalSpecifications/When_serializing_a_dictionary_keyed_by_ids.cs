@@ -1,6 +1,7 @@
 using Compze.Abstractions;
 using Compze.Tessaging;
 using Compze.Tests.Infrastructure.XUnit;
+using JetBrains.Annotations;
 
 // ReSharper disable UnusedAutoPropertyAccessor.Global
 // ReSharper disable MemberCanBePrivate.Global
@@ -35,7 +36,7 @@ public class When_serializing_a_dictionary_keyed_by_ids : SerializerTest
                         .Must()
                         .DeepEqual(Root.Create());
 
-   class Root
+   [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)] class Root
    {
       internal static Root Create() => new()
                                        {

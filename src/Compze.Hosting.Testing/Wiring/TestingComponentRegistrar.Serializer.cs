@@ -1,4 +1,5 @@
 using Compze.Serialization.Newtonsoft.Wiring;
+using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE;
 using Compze.Internals.Testing;
@@ -29,6 +30,12 @@ public static class TestingComponentRegistrarSerializer
                         .NewtonsoftDocumentDbSerializer()
                         .NewtonsoftTeventStoreSerializer()
                         .NewtonsoftTaggregateSnapshotSerializer();
+         case Serializer.SystemTextJson:
+            return @this.SystemTextJsonTessagingSerializer()
+                        .SystemTextJsonTypermediaSerializer()
+                        .SystemTextJsonDocumentDbSerializer()
+                        .SystemTextJsonTeventStoreSerializer()
+                        .SystemTextJsonTaggregateSnapshotSerializer();
          default:
             throw new ArgumentOutOfRangeException();
       }

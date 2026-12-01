@@ -9,6 +9,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Compze.DocumentDb" />
     <InternalsVisibleTo Include="Compze.Serialization.Newtonsoft" />
+    <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson" />
     <InternalsVisibleTo Include="Compze.Serialization.Newtonsoft.InternalSpecifications" />
   </ItemGroup>
   <!-- Compze.Contracts — flex reference -->

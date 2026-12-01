@@ -1,8 +1,8 @@
 using Compze.Serialization.Newtonsoft._private.TeventStore;
 using Newtonsoft.Json;
 
-#pragma warning disable CA2326 //Todo about this resides elsewhere search for CA2326 to find it
-#pragma warning disable CA2327 //Todo about this resides elsewhere search for CA2326 to find it
+#pragma warning disable CA2326 // TypeNameHandling is safe here: each serializer copies these settings with a TypeMapSerializationBinder, which resolves a $type only through the type map.
+#pragma warning disable CA2327 // As above: the binder is set on each serializer's copy of these settings, not on these.
 
 namespace Compze.Serialization.Newtonsoft._private;
 
@@ -15,8 +15,13 @@ static class RenamingAndNonPublicMembersSupportingJsonSettings
       new IncludeGetOnlyAutoProperties(),
       new LeaveComputedPropertiesUnread(),
       new HonourSystemTextJsonIgnore(),
-      new WriteCollectionsBehindTheirInterfacesWithoutTypeNames(),
-      new ReadIdKeysBack()
+      new HonourRemovedMembers(),
+      new RefuseMembersTheTypeDoesntHave(),
+      new RefuseValuesItsOwnConverterWritesBehindADeclaredType(),
+      new ReadCollectionInterfacesAsListsSetsAndDictionaries(),
+      new WriteCollectionExpressionListsAsPlainArrays(),
+      new WriteIdsAsTheirGuids(),
+      new ReadDictionariesKeyedByIdsBack()
    ];
 
    static readonly JsonSerializerSettings Default =

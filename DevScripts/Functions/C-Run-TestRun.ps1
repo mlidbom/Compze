@@ -112,15 +112,12 @@ function C-Run-TestRun {
         if ($MaxParallelThreads -gt 0) { $testArguments += @('--', "xUnit.MaxParallelThreads=$MaxParallelThreads") }
     }
     $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
-    $testOutput = dotnet @testArguments 2>&1
+    # Each line shows as dotnet test writes it, so that a run elsewhere, such as on threadripper, shows its progress and a stall in
+    # its log as they happen; $testOutput keeps every line for what is counted from it below.
+    dotnet @testArguments 2>&1 | Tee-Object -Variable testOutput | Where-Object { $DisplayOutput } | C-Filter-TestOutput | ForEach-Object { Write-Host $_ }
     $stopwatch.Stop()
     $exitCode = $LASTEXITCODE
 
-    # Display output if requested
-    if ($DisplayOutput) {
-        $testOutput | C-Filter-TestOutput | ForEach-Object { Write-Host $_ }
-    }
-    
     # Count the results
     $failed = 0
     $succeeded = 0

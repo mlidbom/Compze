@@ -51,6 +51,8 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
          .Map<Tessaging.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler.MyTaggregateTevent.Created>("69068b48-4efd-4e3f-9f84-17c3f7881ef0")
          .Map<Tessaging.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler.MyTaggregateTevent.Updated>("139c9a83-92ce-4f52-9a09-02f579a9e61b")
          .Map<Tessaging.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler.MyTuery>("c4f84bc9-82e2-4ba5-8840-585ede693d69")
-         .Map<Tessaging.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler.MyUpdateTaggregateTommand>("5f82364d-820a-4bba-9dca-470c75e73ea4");
+         .Map<Tessaging.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler.MyUpdateTaggregateTommand>("5f82364d-820a-4bba-9dca-470c75e73ea4")
+         .Map<Serialization.IDiscount>("3e445905-58a0-49d7-aeb8-20530c4bfcd8")
+         .Map<Serialization.PercentOff>("4e4ae61e-79aa-4cee-96c8-81958d916b00");
    }
 }

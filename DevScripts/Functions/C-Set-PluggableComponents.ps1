@@ -7,12 +7,12 @@ function C-Set-PluggableComponents {
     .DESCRIPTION
     Sets the TestUsingPluggableComponentCombinations file, which says which combinations of pluggable components the
     tests run with, one per line: SqlLayer:DIContainer:Serializer:Transport, such as
-    SqliteMemory:Microsoft:Newtonsoft:AspNetCore.
+    SqliteMemory:Microsoft:SystemTextJson:AspNetCore.
 
     The combinations start from the defaults file's. The SQL layers and DI containers you select replace those of each
     default combination, and what you don't select stays as the defaults have it: with defaults of
-    SqliteMemory:Microsoft:Newtonsoft:AspNetCore and SqliteMemory:Microsoft:Newtonsoft:NamedPipes, -MySql gives
-    MySql:Microsoft:Newtonsoft:AspNetCore and MySql:Microsoft:Newtonsoft:NamedPipes.
+    SqliteMemory:Microsoft:SystemTextJson:AspNetCore and SqliteMemory:Microsoft:SystemTextJson:NamedPipes, -MySql gives
+    MySql:Microsoft:SystemTextJson:AspNetCore and MySql:Microsoft:SystemTextJson:NamedPipes.
 
     Each test project's build copies the file into its output folder, which is where the tests read it. So run the tests
     with a build after changing it, as C-Test does by default, not with --no-build.

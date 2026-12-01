@@ -8,6 +8,7 @@ using Compze.Hosting;
 using Compze.Internals.Logging;
 using Compze.Hosting.SameMachine;
 using Compze.Serialization.Newtonsoft.Wiring;
+using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Endpoints.BestEffort;
@@ -38,6 +39,12 @@ public static class Program
    /// Typermedia — the best-effort tevent conversation and the tuery conversation, with nothing persisted anywhere.</summary>
    public const string DatabaselessComposition = "Databaseless";
 
+   ///<summary>The serializer argument selecting Compze's Newtonsoft serializer: the name of the testing <c>Serializer</c> it is.</summary>
+   public const string NewtonsoftSerializer = "Newtonsoft";
+
+   ///<summary>The serializer argument selecting Compze's System.Text.Json serializer: the name of the testing <c>Serializer</c> it is.</summary>
+   public const string SystemTextJsonSerializer = "SystemTextJson";
+
    public static async Task<int> Main(string[] args)
    {
       MakeNCrunchInstrumentedDependenciesLoadable();
@@ -51,6 +58,7 @@ public static class Program
       var workDirectory = new DirectoryInfo(args[1]); //Holds the registry's backing file and, for the exactly-once composition, this process's sqlite database files.
       var specificationProcessId = int.Parse(args[2], CultureInfo.InvariantCulture);
       var composition = args[3];
+      var declareTheSerializer = TheSerializerDeclarationFor(args[4]);
 
       using var registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(registryName, workDirectory);
       var host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder(new ComponentRegistrar()));
@@ -59,10 +67,10 @@ public static class Program
          switch(composition)
          {
             case ExactlyOnceTessagingComposition:
-               host.RegisterEndpoint(new ExactlyOnceTessagingEndpointDeclaration(), new ExactlyOnceTessagingEnvironment(registry, workDirectory));
+               host.RegisterEndpoint(new ExactlyOnceTessagingEndpointDeclaration(), new ExactlyOnceTessagingEnvironment(registry, workDirectory, declareTheSerializer));
                break;
             case DatabaselessComposition:
-               host.RegisterEndpoint(new DatabaselessEndpointDeclaration(), new DatabaselessEnvironment(registry));
+               host.RegisterEndpoint(new DatabaselessEndpointDeclaration(), new DatabaselessEnvironment(registry, declareTheSerializer));
                break;
             default:
                throw new ArgumentOutOfRangeException(nameof(args), composition, $"Unknown composition argument. Pass {ExactlyOnceTessagingComposition} or {DatabaselessComposition}.");
@@ -110,41 +118,61 @@ public static class Program
          .ForTuery((TueryAskedByTheSpecificationProcess _) => new AnswerToTheTueryAskedByTheSpecificationProcess(answeredBy: EndpointHostProcessEndpointIdentity.Name));
    }
 
-   ///<summary>The environment of the exactly-once composition: named pipes, Newtonsoft serialization, participation in the<br/>
+   ///<summary>Declares the serializer the serializer argument names: the one the launching specification runs on, since both<br/>
+   /// sides of a conversation must speak the same.</summary>
+   static Action<EndpointBuilder> TheSerializerDeclarationFor(string serializer) => serializer switch
+   {
+      NewtonsoftSerializer => endpointBuilder => endpointBuilder.NewtonsoftSerializer(),
+      SystemTextJsonSerializer => endpointBuilder => endpointBuilder.SystemTextJsonSerializer(),
+      _ => throw new ArgumentOutOfRangeException(nameof(serializer), serializer, $"Unknown serializer argument. Pass {NewtonsoftSerializer} or {SystemTextJsonSerializer}.")
+   };
+
+   ///<summary>The environment of the exactly-once composition: named pipes, the specification's serializer, participation in the<br/>
    /// shared registry, and a sqlite domain database in a file in the work directory, with its auxiliary databases beside it — no<br/>
    /// configuration.</summary>
    class ExactlyOnceTessagingEnvironment : IEndpointEnvironment
    {
       readonly InterprocessEndpointRegistry _registry;
       readonly DirectoryInfo _workDirectory;
+      readonly Action<EndpointBuilder> _declareTheSerializer;
 
-      internal ExactlyOnceTessagingEnvironment(InterprocessEndpointRegistry registry, DirectoryInfo workDirectory)
+      internal ExactlyOnceTessagingEnvironment(InterprocessEndpointRegistry registry, DirectoryInfo workDirectory, Action<EndpointBuilder> declareTheSerializer)
       {
          _registry = registry;
          _workDirectory = workDirectory;
+         _declareTheSerializer = declareTheSerializer;
       }
 
-      public void Configure(EndpointBuilder endpointBuilder) => endpointBuilder
-         .NamedPipeEndpointTransport()
-         .NewtonsoftSerializer()
-         .ParticipateIn(_registry);
+      public void Configure(EndpointBuilder endpointBuilder)
+      {
+         endpointBuilder.NamedPipeEndpointTransport();
+         _declareTheSerializer(endpointBuilder);
+         endpointBuilder.ParticipateIn(_registry);
+      }
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
          endpointBuilder.SqliteDomainDatabase(new FileInfo(Path.Combine(_workDirectory.FullName, EndpointHostProcessEndpointIdentity.Name + ".sqlite")));
    }
 
-   ///<summary>The environment of the database-less composition: named pipes, Newtonsoft serialization, and participation in<br/>
+   ///<summary>The environment of the database-less composition: named pipes, the specification's serializer, and participation in<br/>
    /// the shared registry — no database, no configuration, nothing persisted anywhere in this process.</summary>
    class DatabaselessEnvironment : IEndpointEnvironment
    {
       readonly InterprocessEndpointRegistry _registry;
+      readonly Action<EndpointBuilder> _declareTheSerializer;
 
-      internal DatabaselessEnvironment(InterprocessEndpointRegistry registry) => _registry = registry;
+      internal DatabaselessEnvironment(InterprocessEndpointRegistry registry, Action<EndpointBuilder> declareTheSerializer)
+      {
+         _registry = registry;
+         _declareTheSerializer = declareTheSerializer;
+      }
 
-      public void Configure(EndpointBuilder endpointBuilder) => endpointBuilder
-         .NamedPipeEndpointTransport()
-         .NewtonsoftSerializer()
-         .ParticipateIn(_registry);
+      public void Configure(EndpointBuilder endpointBuilder)
+      {
+         endpointBuilder.NamedPipeEndpointTransport();
+         _declareTheSerializer(endpointBuilder);
+         endpointBuilder.ParticipateIn(_registry);
+      }
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) {}
    }

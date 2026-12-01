@@ -1,4 +1,5 @@
 using Compze.Tests.Infrastructure.XUnit;
+using static Compze.Must.MustActions;
 
 // ReSharper disable UnusedAutoPropertyAccessor.Global
 // ReSharper disable MemberCanBePrivate.Global
@@ -20,6 +21,10 @@ public class When_serializing_a_type_with_computed_properties : SerializerTest
                         .Must()
                         .Contain("\"Word\": \"taberu\"");
 
+   [PCTSerializer] public void one_that_returns_a_linq_query_is_refused_when_written_saying_to_store_its_items() =>
+      Invoking(() => DocumentSerializer.Serialize(new WithAQuery { Readings = ["たべる"] })).Must().Throw<Exception>()
+                                                                                           .Which.ToString().Must().Contain("Store its items instead, such as with ToList()");
+
    class Root(string word)
    {
       readonly string _word = word;
@@ -28,8 +33,15 @@ public class When_serializing_a_type_with_computed_properties : SerializerTest
 
       public List<string> Readings { get; set; } = [];
 
-      public IEnumerable<string> ReadingsInCapitals => Readings.Select(it => it.ToUpperInvariant());
+      public IReadOnlyList<string> ReadingsInCapitals => [..Readings.Select(it => it.ToUpperInvariant())];
 
       public IReadOnlyList<string> WordTwice => [Word, Word];
+   }
+
+   class WithAQuery
+   {
+      public List<string> Readings { get; set; } = [];
+
+      public IEnumerable<string> ReadingsInCapitals => Readings.Select(it => it.ToUpperInvariant());
    }
 }

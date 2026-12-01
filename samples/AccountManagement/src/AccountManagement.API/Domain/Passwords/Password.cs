@@ -12,7 +12,7 @@ public partial class Password
    public byte[] GetSalt() => _salt;
 
 #pragma warning disable IDE0051 // Remove unused private members
-   [JsonConstructor]Password(byte[] hash, byte[] salt)
+   [JsonConstructor, System.Text.Json.Serialization.JsonConstructor]Password(byte[] hash, byte[] salt)
    {
       _hash = hash;
       _salt = salt;
