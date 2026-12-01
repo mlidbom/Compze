@@ -1,7 +1,8 @@
 using Compze.Contracts;
+using Compze.Sql.Sqlite._internal;
 using Microsoft.Data.Sqlite;
 
-namespace Compze.Sql.Sqlite._internal;
+namespace Compze.Sql.Sqlite._private;
 
 ///<summary>The SQLite domain database a container declares, which knows where it is, in a file or reached through a connection<br/>
 /// string name, and where each of its auxiliary databases is. The container's connection pool for it,<br/>

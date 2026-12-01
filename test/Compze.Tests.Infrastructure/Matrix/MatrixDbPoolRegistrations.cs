@@ -8,8 +8,10 @@ using Compze.Internals.Testing;
 
 namespace Compze.Tests.Infrastructure.Matrix;
 
-public static class TestingComponentRegistrarDbPool
+///<summary>Selects the current row's database pool for a standalone container or a shared root.</summary>
+public static class MatrixDbPoolRegistrations
 {
+   //review-naming: MatrixDbPoolRegistrations in the suite's matrix composition.
    public static IComponentRegistrar CurrentTestsDbPoolIfNotCloneContainer(this IComponentRegistrar registrar)
    {
       if(registrar.IsRegistered<global::Compze.DbPool.DbPool>()) return registrar;

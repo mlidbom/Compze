@@ -1,7 +1,7 @@
 using Compze.Tessaging._internal.Transport;
 using Compze.DependencyInjection.Abstractions;
 
-using Compze.Tessaging._internal.Transport.NamedPipes;
+using Compze.DependencyInjection;
 using Compze.Tessaging._private.Transport.NamedPipes;
 using Compze.Tessaging._private.Transport;
 
@@ -16,7 +16,7 @@ public static class NamedPipeEndpointTransportRegistrar
    /// transport server (<see cref="IEndpointTransportServer"/>) serving every remotable capability's contributed request handlers —<br/>
    /// the same-machine protocol, with no web stack.</summary>
    public static IComponentRegistrar NamedPipeEndpointTransport(this IComponentRegistrar registrar)
-      => registrar.NamedPipeEndpointTransportClientIfNotRegistered()
+      => registrar.NamedPipeEndpointTransportClient()
                   .EndpointInformationQueryTransportIfNotRegistered()
                   .NamedPipeEndpointTransportServerIfNotRegistered();
 
@@ -24,7 +24,9 @@ public static class NamedPipeEndpointTransportRegistrar
    public static IComponentRegistrar NamedPipeEndpointTransportClient(this IComponentRegistrar registrar)
    {
       //review-naming: NamedPipeEndpointTransportClient parallels AspNetCoreEndpointTransportClient.
-      return registrar.NamedPipeEndpointTransportClientIfNotRegistered();
+      return registrar.IsRegistered<IEndpointTransportClient>()
+                ? registrar
+                : registrar.Register(Singleton.For<IEndpointTransportClient>().CreatedBy(() => new NamedPipeEndpointTransportClient()));
    }
 
    extension(Endpoints.EndpointBuilder @this)

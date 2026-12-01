@@ -16,13 +16,14 @@ using Compze.Teventive.TeventStore.MicrosoftSql.Wiring;
 using Compze.Teventive.TeventStore.MySql.Wiring;
 using Compze.Teventive.TeventStore.PostgreSql.Wiring;
 using Compze.Teventive.TeventStore.Sqlite.Wiring;
-
 using Compze.Tessaging.Hosting.Testing.Wiring;
 
 namespace Compze.Tests.Infrastructure.Matrix;
 
-public static class TestingComponentRegistrarSqlLayer
+///<summary>Composes the storage features of a combined specification using the row's selected SQL backend.</summary>
+public static class MatrixPersistenceRegistrations
 {
+   //review-naming: MatrixPersistenceRegistrations in the suite's matrix composition.
    public static IComponentRegistrar CurrentTestsConfiguredSqlLayer(this IComponentRegistrar registrar, string connectionStringName) =>
       TestEnv.SqlLayer.RegisterPersistence(registrar.CurrentTestsDbPoolIfNotCloneContainer().TestingEndpointTables(), connectionStringName);
 

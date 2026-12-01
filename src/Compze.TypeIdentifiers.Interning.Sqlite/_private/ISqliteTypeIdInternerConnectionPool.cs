@@ -3,7 +3,7 @@ using Compze.Sql.Sqlite._internal;
 namespace Compze.TypeIdentifiers.Interning.Sqlite._private;
 
 ///<summary>The connection pool for the type-id interner's <em>own</em> database: an auxiliary database of the SQLite domain database<br/>
-/// (see <see cref="SqliteDomainDatabase"/>), separate from the one that holds the domain's data.</summary>
+/// (see <see cref="Compze.Sql.Sqlite.Wiring.SqliteDomainDatabaseRegistrar"/>), separate from the one that holds the domain's data.</summary>
 ///<remarks>SQLite allows only one writer per database and does not tolerate a second connection writing the same database<br/>
 /// while a transaction holds its write lock. Interning a type-id is reference-data bookkeeping that is deliberately<br/>
 /// <em>not</em> part of a domain change's transaction (the other engines already commit it independently), so on<br/>

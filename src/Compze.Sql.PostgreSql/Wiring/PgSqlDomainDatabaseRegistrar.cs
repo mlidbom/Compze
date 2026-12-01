@@ -1,5 +1,9 @@
 using Compze.DependencyInjection.Abstractions;
-using Compze.Sql.PostgreSql.Wiring._internal;
+using Compze.Abstractions.Configuration;
+using Compze.DependencyInjection;
+using Compze.Sql.Common._internal;
+using Compze.Sql.PostgreSql._internal;
+using Npgsql;
 
 namespace Compze.Sql.PostgreSql.Wiring;
 
@@ -21,6 +25,11 @@ public static class PgSqlDomainDatabaseRegistrar
    /// thread. So a process whose pool threads block, such as on synchronous units of work waiting for one another's locks, can stall<br/>
    /// its own database calls for seconds, on Linux only: Windows blocks such a read for real. There, run such work asynchronously, as<br/>
    /// with <c>ExecuteUnitOfWorkAsync</c>.</remarks>
-   public static IComponentRegistrar PgSqlDomainDatabase(this IComponentRegistrar registrar, string connectionStringName) =>
-      registrar.PgSqlConnectionPoolIfNotAlreadyRegistered(connectionStringName);
+   public static IComponentRegistrar PgSqlDomainDatabase(this IComponentRegistrar registrar, string connectionStringName)
+   {
+      var connectionPool = Singleton.For<IPgSqlConnectionPool>();
+      return registrar.Register(registrar.IsRegistered<PooledDatabaseConnectionStrings>()
+         ? connectionPool.CreatedBy((PooledDatabaseConnectionStrings pooled) => IPgSqlConnectionPool.CreateInstance(() => pooled.For<NpgsqlConnection>(connectionStringName)))
+         : connectionPool.CreatedBy((IConfigurationParameterProvider configuration) => IPgSqlConnectionPool.CreateInstance(configuration.GetString(connectionStringName))));
+   }
 }

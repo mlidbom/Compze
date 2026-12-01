@@ -1,5 +1,10 @@
 using Compze.DependencyInjection.Abstractions;
-using Compze.Sql.Sqlite.Wiring._internal;
+using Compze.Abstractions.Configuration;
+using Compze.DependencyInjection;
+using Compze.Sql.Common._internal;
+using Compze.Sql.Sqlite._internal;
+using Microsoft.Data.Sqlite;
+using DeclaredDatabase = Compze.Sql.Sqlite._private.SqliteDomainDatabase;
 
 namespace Compze.Sql.Sqlite.Wiring;
 
@@ -18,8 +23,14 @@ public static class SqliteDomainDatabaseRegistrar
    /// "Implicit distributed transactions have not been enabled".<br/>
    /// With distributed transactions enabled, the connection refuses to prepare a two-phase commit, and the transaction rolls back.<br/>
    /// Keep each database, and each other durable resource, in transactions of its own.</remarks>
-   public static IComponentRegistrar SqliteDomainDatabase(this IComponentRegistrar registrar, string connectionStringName) =>
-      registrar.DeclaredSqliteDomainDatabaseByConnectionStringName(connectionStringName);
+   public static IComponentRegistrar SqliteDomainDatabase(this IComponentRegistrar registrar, string connectionStringName)
+   {
+      var database = Singleton.For<DeclaredDatabase>();
+      registrar.Register(registrar.IsRegistered<PooledDatabaseConnectionStrings>()
+         ? database.CreatedBy((PooledDatabaseConnectionStrings pooled) => DeclaredDatabase.ByConnectionStringName(connectionStringName, pooled.For<SqliteConnection>))
+         : database.CreatedBy((IConfigurationParameterProvider configuration) => DeclaredDatabase.ByConnectionStringName(connectionStringName, name => configuration.GetString(name))));
+      return RegisterConnectionPool(registrar);
+   }
 
    ///<summary>Declares the domain database this endpoint joins: the sqlite database in <paramref name="databaseFile"/>, which<br/>
    /// sqlite creates at the database's first use if it doesn't exist, in a folder that must. Otherwise as<br/>
@@ -33,5 +44,9 @@ public static class SqliteDomainDatabaseRegistrar
    /// <see cref="SqliteDomainDatabase(IComponentRegistrar, string)"/> say: keep each database, and each other durable resource, in<br/>
    /// transactions of its own.</remarks>
    public static IComponentRegistrar SqliteDomainDatabase(this IComponentRegistrar registrar, FileInfo databaseFile) =>
-      registrar.DeclaredSqliteDomainDatabaseInFile(databaseFile);
+      RegisterConnectionPool(registrar.Register(Singleton.For<DeclaredDatabase>().Instance(DeclaredDatabase.InFile(databaseFile))));
+
+   static IComponentRegistrar RegisterConnectionPool(IComponentRegistrar registrar) =>
+      registrar.Register(Singleton.For<ISqliteConnectionPool>()
+                                  .CreatedBy((DeclaredDatabase database) => ISqliteConnectionPool.CreateInstance(() => database.ConnectionString)));
 }

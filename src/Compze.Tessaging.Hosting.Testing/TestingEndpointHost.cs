@@ -1,14 +1,10 @@
+using Compze.DependencyInjection;
 using Compze.Tessaging.Endpoints;
 using Compze.Hosting;
 using Compze.Hosting.SameMachine;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
-using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
-using Compze.Internals.Testing;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
-using Compze.Tessaging.Hosting.Testing.Wiring;
 using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging.Peers._internal;
 using Compze.Threading;
@@ -85,21 +81,6 @@ public class TestingEndpointHost : EndpointHost
    public static TestingEndpointHost Create(IDependencyInjectionContainer rootContainer, Action<IComponentRegistrar> registerTransport,
                                             Action<ExactlyOnceEndpointBuilder>? configureDomainDatabase = null) =>
       new(rootContainer, false, registerTransport, configureDomainDatabase);
-
-   ///<summary>Creates the owning host for the current matrix case.</summary>
-   public static TestingEndpointHost Create()
-   {
-      var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
-      return Create(builder, registrar => registrar.CurrentTestsEndpointTransport(), ConfigureCurrentTestsDomainDatabase);
-   }
-
-   ///<summary>Creates the current matrix case's host on a root the caller owns.</summary>
-   public static TestingEndpointHost Create(IDependencyInjectionContainer rootContainer) =>
-      Create(rootContainer, registrar => registrar.CurrentTestsEndpointTransport(), ConfigureCurrentTestsDomainDatabase);
-
-   static void ConfigureCurrentTestsDomainDatabase(ExactlyOnceEndpointBuilder endpoint) =>
-      endpoint.ConfigurePersistence(registrar => registrar.CurrentTestsConfiguredSqlLayer(endpoint.Configuration.Id.ToString()));
 
    ///<summary>Awaits every endpoint of this host remembering every other endpoint of the host as a peer — mutual first<br/>
    /// contact. <see cref="EndpointHost.StartAsync"/> completes when every endpoint has started; whether the endpoints have<br/>

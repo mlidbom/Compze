@@ -7,8 +7,10 @@ using Compze.Tessaging.Typermedia.Client;
 
 namespace Compze.Tests.Infrastructure.Matrix;
 
-public static class TestingComponentRegistrarSerializer
+///<summary>Registers the selected serializers once in a suite root, or just the Typermedia serializer in a pure client.</summary>
+public static class MatrixSerializerRegistrations
 {
+   //review-naming: MatrixSerializerRegistrations in the suite's matrix composition.
    sealed class SuiteSerializers;
 
    public static IComponentRegistrar CurrentTestsSerializersIfNotClonedContainer(this IComponentRegistrar registrar) =>

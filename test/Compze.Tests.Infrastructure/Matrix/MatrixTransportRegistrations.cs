@@ -5,8 +5,10 @@ using Compze.Tessaging.Transport.NamedPipes;
 
 namespace Compze.Tests.Infrastructure.Matrix;
 
-public static class TestingComponentRegistrarEndpointTransport
+///<summary>Selects the server or client registration of the matrix row's transport.</summary>
+public static class MatrixTransportRegistrations
 {
+   //review-naming: MatrixTransportRegistrations in the suite's matrix composition.
    public static IComponentRegistrar CurrentTestsEndpointTransport(this IComponentRegistrar registrar) =>
       TestEnv.Transport.RegisterEndpointTransport(registrar);
 

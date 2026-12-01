@@ -14,7 +14,7 @@ sealed class PooledDatabaseConnectionStrings(Type connectionType, Func<string, s
    ///<summary>Looks up a name only for the engine whose pool the root selected.</summary>
    internal string For<TConnection>(string reservationName) where TConnection : DbConnection
    {
-      Contract.State.Assert(_connectionType == typeof(TConnection),
+      State.Assert(_connectionType == typeof(TConnection),
                             () => $"This test pool supplies {_connectionType.FullName}, but the domain database requires {typeof(TConnection).FullName}.");
       return _connectionStringFor(reservationName);
    }
@@ -26,7 +26,7 @@ sealed class PooledDatabaseConnectionStrings(Type connectionType, Func<string, s
       where TConnection : DbConnection
       where TPool : class
    {
-      Contract.State.Assert(!registrar.IsClone && !registrar.IsRegistered<TPool>(),
+      State.Assert(!registrar.IsClone && !registrar.IsRegistered<TPool>(),
                             () => "Select one test database pool on the root before declaring named databases or creating clones.");
       registerPool(registrar);
       return registrar.Register(Singleton.For<PooledDatabaseConnectionStrings>()

@@ -4,7 +4,7 @@ using Compze.Tessaging.Typermedia._private;
 namespace Compze.Tessaging.Typermedia.Client._private;
 
 ///<summary>An external client application's typermedia router — the static composition a client uses when it knows the<br/>
-/// addresses it talks to (e.g. <c>TypermediaTestClient</c>). An endpoint navigating other endpoints' typermedia routes<br/>
+/// addresses it talks to (see <see cref="TypermediaClient.ConnectAsync"/>). An endpoint navigating other endpoints' typermedia routes<br/>
 /// through its one router instead, which discovers endpoints dynamically.</summary>
 interface ITypermediaClientRouter : ITypermediaRouting
 {
