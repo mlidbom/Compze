@@ -19,7 +19,7 @@ namespace Compze.Tessaging.Hosting.Testing;
 /// registry: a real interprocess registry, the same announce/discover pipeline a production same-machine suite runs, private
 /// to this host and deleted with it.
 ///
-/// All endpoints are built from clones of one root container, so they share the test database pool and serializers. On
+/// All endpoints are built from clones of one root container, so they share the root's pooled database reservations and serializer registrations. On
 /// dispose the host waits until no tessages are in flight and rethrows any background exceptions no assertion observed, so
 /// tests cannot silently drop in-flight work or background failures.
 ///</summary>
@@ -62,25 +62,44 @@ public class TestingEndpointHost : EndpointHost
          endpointBuilder.ParticipateIn(_endpointRegistry);
       }
 
-      public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
-         _configureDomainDatabase?.Invoke(endpointBuilder);
+      public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder)
+      {
+         if(_configureDomainDatabase is null)
+            throw new InvalidOperationException($"Hosting exactly-once endpoint {endpointBuilder.Configuration.Id} requires a database binding. Pass configureDomainDatabase to TestingEndpointHost.Create.");
+         _configureDomainDatabase(endpointBuilder);
+      }
    }
 
    ///<summary>Builds and owns the root whose registrations its endpoints clone. Register the chosen serializers on
    /// <paramref name="rootBuilder"/>. Supply the transport registration for each endpoint and, when hosting an
    /// exactly-once endpoint, declare its database through <paramref name="configureDomainDatabase"/>.</summary>
+   ///<remarks>Use <see cref="DatabaseByEndpointId"/> to reserve by endpoint id. Each id then keeps its own data across
+   /// host restarts on the same live root. Disposing an owning host also releases the root's reservations.</remarks>
    public static TestingEndpointHost Create(IContainerBuilder rootBuilder, Action<IComponentRegistrar> registerTransport,
                                             Action<ExactlyOnceEndpointBuilder>? configureDomainDatabase = null)
    {
       //review-naming: Create, registerTransport and configureDomainDatabase for explicitly composed testing hosts.
-      return new TestingEndpointHost(rootBuilder.Build(), true, registerTransport, configureDomainDatabase);
+      return new TestingEndpointHost(rootBuilder.Build(), ownsRootContainer: true, registerTransport, configureDomainDatabase);
    }
 
    ///<summary>Hosts endpoints on clones of a caller-owned root. Disposing this host leaves the root and its database
-   /// reservations available to the next host.</summary>
+   /// reservations available to the next host. <see cref="DatabaseByEndpointId"/> binds each endpoint to the reservation
+   /// keyed by its id, so rebuilding the same endpoint on that root reopens its database.</summary>
    public static TestingEndpointHost Create(IDependencyInjectionContainer rootContainer, Action<IComponentRegistrar> registerTransport,
                                             Action<ExactlyOnceEndpointBuilder>? configureDomainDatabase = null) =>
-      new(rootContainer, false, registerTransport, configureDomainDatabase);
+      new(rootContainer, ownsRootContainer: false, registerTransport, configureDomainDatabase);
+
+   ///<summary>Uses each exactly-once endpoint's durable id as its connection-string name. Pass the selected provider's ordinary named domain
+   /// database declaration as <paramref name="declareDomainDatabase"/> and its persistence registrations as <paramref name="registerSqlLayers"/>.</summary>
+   ///<remarks>With a test pool on the root, the durable <see cref="EndpointId"/> is its reservation name. Hosts sharing that root therefore
+   /// reopen the same database for the same endpoint after a restart, while distinct ids keep their databases separate.</remarks>
+   public static Action<ExactlyOnceEndpointBuilder> DatabaseByEndpointId(
+      Func<IComponentRegistrar, string, IComponentRegistrar> declareDomainDatabase, Func<IComponentRegistrar, IComponentRegistrar> registerSqlLayers)
+   {
+      //review-naming: DatabaseByEndpointId selects the connection-string name from the endpoint's durable id.
+      return endpoint => endpoint.ConfigurePersistence(registrar =>
+         registerSqlLayers(declareDomainDatabase(registrar, endpoint.Configuration.Id.ToString())));
+   }
 
    ///<summary>Awaits every endpoint of this host remembering every other endpoint of the host as a peer — mutual first<br/>
    /// contact. <see cref="EndpointHost.StartAsync"/> completes when every endpoint has started; whether the endpoints have<br/>

@@ -1,6 +1,8 @@
 using Compze.DependencyInjection.Microsoft;
 using Compze.Must;
 using Compze.Serialization.SystemTextJson.Wiring;
+using Compze.Tessaging.Endpoints;
+using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.Transport.NamedPipes;
 using Compze.Tessaging.Typermedia.Client;
@@ -27,5 +29,18 @@ public class When_a_testing_host_serves_a_pure_client_without_a_database
       });
       await client.ConnectAsync(endpoint.Address!);
       (await client.Navigator.GetAsync(new GetTheAnswerTuery())).AnsweredBy.Must().Be(AnsweringEndpointDeclaration.Name);
+   }
+
+   [XF] public async Task adding_an_exactly_once_endpoint_identifies_the_missing_host_database_binding()
+   {
+      await using var host = TestingEndpointHost.Create(new MicrosoftContainerBuilder(), registrar => registrar.NamedPipeEndpointTransport());
+      Action addEndpoint = () => host.RegisterEndpoint(new DurableEndpointDeclaration());
+      addEndpoint.Must().Throw<InvalidOperationException>().Which.Message.Must().Contain("configureDomainDatabase");
+   }
+
+   sealed class DurableEndpointDeclaration : ExactlyOnceEndpointDeclaration<DurableEndpointDeclaration>, IEndpointIdentity
+   {
+      public static string Name => "DurableEndpoint";
+      public static EndpointId Id { get; } = EndpointId.New();
    }
 }

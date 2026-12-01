@@ -39,7 +39,7 @@ public static class MatrixSerializerRegistrations
          switch(@this)
          {
             case Serializer.Newtonsoft:
-               //The testing host may host endpoints speaking anything, so it registers every feature's @this; each feature resolves only its own.
+               //The testing host may host endpoints speaking anything, so it registers every feature's serializer. Each feature resolves its own.
                return registrar.NewtonsoftTessagingSerializer()
                            .NewtonsoftTypermediaSerializer()
                            .NewtonsoftDocumentDbSerializer()

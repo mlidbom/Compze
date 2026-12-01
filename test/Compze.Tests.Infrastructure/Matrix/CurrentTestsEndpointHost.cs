@@ -27,5 +27,6 @@ public static class CurrentTestsEndpointHost
    }
 
    static Action<ExactlyOnceEndpointBuilder> PersistenceFor(SqlLayer layer) =>
-      endpoint => endpoint.ConfigurePersistence(registrar => layer.RegisterPersistence(registrar, endpoint.Configuration.Id.ToString()));
+      TestingEndpointHost.DatabaseByEndpointId((registrar, name) => layer.DeclareDatabase(registrar, name),
+                                                   registrar => layer.RegisterEndpointLayers(registrar));
 }

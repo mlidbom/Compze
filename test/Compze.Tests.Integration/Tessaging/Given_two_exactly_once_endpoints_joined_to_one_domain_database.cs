@@ -103,7 +103,7 @@ public class Given_two_exactly_once_endpoints_joined_to_one_domain_database : Un
          _environment.Configure(endpointBuilder);
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
-         endpointBuilder.ConfigurePersistence(registrar => registrar.CurrentTestsConfiguredSqlLayer(connectionStringName: DomainDatabaseName));
+         endpointBuilder.ConfigurePersistence(registrar => registrar.CurrentTestsEndpointPersistence(connectionStringName: DomainDatabaseName));
    }
 
    protected override async Task InitializeAsyncInternal() => await _host.StartAsync();
