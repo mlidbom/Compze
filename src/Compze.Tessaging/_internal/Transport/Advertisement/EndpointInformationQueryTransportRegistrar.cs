@@ -3,6 +3,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging._private.Transport.Advertisement;
 using Compze.TypeIdentifiers;
+using Compze.TypeIdentifiers.DependencyInjection;
 
 namespace Compze.Tessaging._internal.Transport.Advertisement;
 
@@ -14,6 +15,7 @@ static class EndpointInformationQueryTransportRegistrar
    public static IComponentRegistrar EndpointInformationQueryTransportIfNotRegistered(this IComponentRegistrar registrar)
       => registrar.IsRegistered<IEndpointInformationQueryTransport>()
             ? registrar
-            : registrar.Register(Singleton.For<IEndpointInformationQueryTransport>()
+            : registrar.RequireMappedTypesFromAssemblyContaining<EndpointInformationQuery>()
+                       .Register(Singleton.For<IEndpointInformationQueryTransport>()
                                           .CreatedBy((IEndpointTransportClient transportClient, ITypeMap typeMap) => new EndpointInformationQueryTransport(transportClient, typeMap)));
 }
