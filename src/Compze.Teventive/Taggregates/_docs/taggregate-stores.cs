@@ -1,11 +1,9 @@
 using System.Text.Json;
 using Compze.Abstractions;
-using Compze.Abstractions.Configuration;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
 using Compze.Serialization.Newtonsoft.Wiring;
-using Compze.Sql.Sqlite;
 using Compze.Sql.Sqlite.Wiring;
 using Compze.Tessaging.Engine;
 using Compze.Tessaging.Engine.Wiring;
@@ -21,7 +19,6 @@ using Compze.Teventive.TeventStore.Sqlite.Wiring;
 using Compze.Teventive.TeventStore.Wiring;
 using Compze.TypeIdentifiers;
 using Compze.TypeIdentifiers.DependencyInjection;
-using Compze.TypeIdentifiers.Interning.Sqlite.Wiring;
 
 #pragma warning disable // Documentation example code: a small example domain, shown in regions.
 // ReSharper disable ClassNeverInstantiated.Global
@@ -126,17 +123,6 @@ class UserTypeMappings : IAssemblyTypeMapper
 }
 #endregion
 
-#region sqlite-files
-//Gives every connection string name a SQLite database file of its own in the data directory.
-class SqliteFilesIn(DirectoryInfo dataDirectory) : IConfigurationParameterProvider
-{
-   readonly DirectoryInfo _dataDirectory = dataDirectory;
-
-   public string GetString(string parameterName, string? valueIfMissing = null) =>
-      $"Data Source={Path.Combine(_dataDirectory.FullName, parameterName + ".sqlite")}";
-}
-#endregion
-
 #region handlers
 static class UserHandlers
 {
@@ -154,9 +140,7 @@ static class TaggregateStoresExample
       #region composing-the-tevent-store
       IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
       containerBuilder.Registrar
-                      .Register(Singleton.For<IConfigurationParameterProvider>().CreatedBy(() => new SqliteFilesIn(dataDirectory)))
-                      .SqliteDomainDatabase("Users")
-                      .SqliteTypeIdInterner(new SqliteDomainDatabase("Users"))
+                      .SqliteDomainDatabase(new FileInfo(Path.Combine(dataDirectory.FullName, "Users.sqlite")))
                       .SqliteTeventStoreSqlLayer()
                       .NewtonsoftTeventStoreSerializer()
                       .RequireMappedTypesFromAssemblyContaining<User>()
