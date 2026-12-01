@@ -35,13 +35,13 @@ sealed class TaggregateJsonFiles : ITaggregateJsonFiles
    ///<summary>The files of <paramref name="taggregateClass"/>, which the store keeps.</summary>
    internal FilesOfAClass Of(Type taggregateClass) => _classes[taggregateClass];
 
-   public string PathOf<TTaggregate>(TaggregateId id) where TTaggregate : class, ITaggregate => PathOf(typeof(TTaggregate), id);
+   public string PathOf<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate => PathOf(typeof(TTaggregate), id);
 
    public string PathOf(ITaggregate taggregate) => PathOf(taggregate.GetType(), taggregate.Id);
 
    ///<summary>The full path of the file of the <paramref name="taggregateClass"/> <paramref name="id"/>. Throws, naming<br/>
    /// <paramref name="taggregateClass"/> and the classes the store keeps, if the store keeps no <paramref name="taggregateClass"/>.</summary>
-   string PathOf(Type taggregateClass, TaggregateId id)
+   string PathOf(Type taggregateClass, EntityId id)
    {
       Argument.Assert(_classes.ContainsKey(taggregateClass),
                       () => $"The memory image state store keeps no {taggregateClass.FullName}, so it has no file of one: it keeps {string.Join(", ", _classes.Keys.Select(it => it.FullName))}.");

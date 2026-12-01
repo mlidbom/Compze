@@ -15,7 +15,7 @@ interface IMemoryImageStateStoreSqlLayer
 
    ///<summary>Inside the ambient transaction: writes the row of each of <paramref name="saved"/>, adding it for a new taggregate, and deletes<br/>
    /// the row of each of <paramref name="deleted"/>.</summary>
-   void Write(IReadOnlyList<TaggregateRowToSave> saved, IReadOnlyList<TaggregateId> deleted);
+   void Write(IReadOnlyList<TaggregateRowToSave> saved, IReadOnlyList<EntityId> deleted);
 
    ///<summary>Takes the domain database's process lock named <paramref name="lockName"/> for <paramref name="purpose"/>, waiting at most<br/>
    /// <paramref name="waitTimeout"/> for another holder to release it, and returns the hold, whose disposal releases it: or null if another<br/>

@@ -12,7 +12,7 @@ sealed class NoStorage : ITaggregateStorage
    NoStorage() {}
 
    public IReadOnlyList<TaggregateSnapshot> LoadAll() => [];
-   public IPreparedWrite Prepare(IReadOnlyList<TaggregateSnapshot> toSave, IReadOnlyList<TaggregateId> toDelete) => NothingToWrite.Instance;
+   public IPreparedWrite Prepare(IReadOnlyList<TaggregateSnapshot> toSave, IReadOnlyList<EntityId> toDelete) => NothingToWrite.Instance;
 
    ///<summary>Never asked: the store refuses a reload when it has no storage.</summary>
    public bool HoldTheSameState(TaggregateSnapshot loaded, object heldSnapshot) => throw new UnreachableException("A memory image state store with no storage is never reloaded.");

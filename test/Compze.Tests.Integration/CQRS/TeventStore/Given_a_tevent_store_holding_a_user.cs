@@ -28,7 +28,7 @@ public class Given_a_tevent_store_holding_a_user : UniversalTestBase
    const int UnitsOfWork = 20;
 
    readonly IDependencyInjectionContainer _container;
-   readonly TaggregateId _userId = TaggregateId.New();
+   readonly EntityId _userId = EntityId.New();
 
    protected Given_a_tevent_store_holding_a_user()
    {

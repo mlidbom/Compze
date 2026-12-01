@@ -19,16 +19,16 @@ using static Compze.Must.MustActions;
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
 ///<summary>A memory image state store kept in JSON files on a file system in memory, whose files hold two vocabs, "taberu" and "nomu", and which has been used once.<br/>
-/// The consumer's JSON options serialize taggregate ids with a <see cref="WatchedTaggregateIdConverter"/>, so a specification sees whose<br/>
+/// The consumer's JSON options serialize taggregate ids with a <see cref="WatchedEntityIdConverter"/>, so a specification sees whose<br/>
 /// snapshots the store serializes, and can have one refused, as a snapshot that can't be serialized.</summary>
 public class Given_a_memory_image_state_store_whose_files_hold_two_vocabs_written_with_a_watched_serializer : UniversalTestBase
 {
    readonly DirectoryInfo _folder = new(Path.Combine(Path.GetTempPath(), "compze-state-store-files-in-memory", Guid.NewGuid().ToString("N")));
-   readonly WatchedTaggregateIdConverter _converter = new();
+   readonly WatchedEntityIdConverter _converter = new();
    readonly JsonSerializerOptions _options;
    readonly IDependencyInjectionContainer _container;
-   TaggregateId TaberuId { get; } = new(Guid.NewGuid());
-   TaggregateId NomuId { get; } = new(Guid.NewGuid());
+   EntityId TaberuId { get; } = new(Guid.NewGuid());
+   EntityId NomuId { get; } = new(Guid.NewGuid());
 
    protected Given_a_memory_image_state_store_whose_files_hold_two_vocabs_written_with_a_watched_serializer()
    {
@@ -53,10 +53,10 @@ public class Given_a_memory_image_state_store_whose_files_hold_two_vocabs_writte
    void InUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
       _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
 
-   string VocabFile(TaggregateId id) => Path.Combine(_folder.FullName, "vocab", id.Value.ToString("N")[..2], $"{id.Value}.json");
+   string VocabFile(EntityId id) => Path.Combine(_folder.FullName, "vocab", id.Value.ToString("N")[..2], $"{id.Value}.json");
 
    ///<summary>Writes a vocab's file behind the store's back, as another program would, then forgets that the converter wrote its id.</summary>
-   void WriteTheVocabsFile(TaggregateId id, string question, string meaning)
+   void WriteTheVocabsFile(EntityId id, string question, string meaning)
    {
       Files.WriteAllText(VocabFile(id), JsonSerializer.Serialize(new StoredVocabSnapshot(id, question, meaning), _options));
       _converter.ForgetWhatWasWritten();

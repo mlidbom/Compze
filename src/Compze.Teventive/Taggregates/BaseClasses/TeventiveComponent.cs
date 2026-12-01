@@ -52,7 +52,6 @@ public abstract class TeventiveComponent<TParent,
        where TEcComponent : Component<TEcComponent, TEcComponentTeventImplementation, TEcComponentTevent>;
 
     public abstract class Entity<TEntity,
-                                 TEntityId,
                                  TEntityTevent,
                                  TEntityTeventImplementation,
                                  TEntityCreatedTevent,
@@ -62,20 +61,17 @@ public abstract class TeventiveComponent<TParent,
           TComponentTevent,
           TComponentTeventImplementation,
           TEntity,
-          TEntityId,
           TEntityTeventImplementation,
           TEntityTevent,
           TEntityCreatedTevent,
           TEntityTeventIdGetterSetter>(taggregate)
-       where TEntityId : struct
        where TEntityTevent : class, TComponentTevent
        where TEntityTeventImplementation : TComponentTeventImplementation, TEntityTevent
        where TEntityCreatedTevent : TEntityTevent
-       where TEntity : Entity<TEntity, TEntityId, TEntityTevent, TEntityTeventImplementation, TEntityCreatedTevent, TEntityTeventIdGetterSetter>
-       where TEntityTeventIdGetterSetter : IGetSetTaggregateEntityTeventEntityId<TEntityId, TEntityTeventImplementation, TEntityTevent>;
+       where TEntity : Entity<TEntity, TEntityTevent, TEntityTeventImplementation, TEntityCreatedTevent, TEntityTeventIdGetterSetter>
+       where TEntityTeventIdGetterSetter : IGetSetTaggregateEntityTeventEntityId<TEntityTeventImplementation, TEntityTevent>;
 
     public abstract class RemovableEntity<TEntity,
-                                          TEntityId,
                                           TEntityTevent,
                                           TEntityTeventImplementation,
                                           TEntityCreatedTevent,
@@ -86,17 +82,15 @@ public abstract class TeventiveComponent<TParent,
           TComponentTevent,
           TComponentTeventImplementation,
           TEntity,
-          TEntityId,
           TEntityTevent,
           TEntityTeventImplementation,
           TEntityCreatedTevent,
           TEntityRemovedTevent,
           TEntityTeventIdGetterSetter>(taggregate)
-       where TEntityId : struct
        where TEntityTevent : class, TComponentTevent
        where TEntityTeventImplementation : TComponentTeventImplementation, TEntityTevent
        where TEntityCreatedTevent : TEntityTevent
        where TEntityRemovedTevent : TEntityTevent
-       where TEntity : RemovableEntity<TEntity, TEntityId, TEntityTevent, TEntityTeventImplementation, TEntityCreatedTevent, TEntityRemovedTevent, TEntityTeventIdGetterSetter>
-       where TEntityTeventIdGetterSetter : IGetSetTaggregateEntityTeventEntityId<TEntityId, TEntityTeventImplementation, TEntityTevent>;
+       where TEntity : RemovableEntity<TEntity, TEntityTevent, TEntityTeventImplementation, TEntityCreatedTevent, TEntityRemovedTevent, TEntityTeventIdGetterSetter>
+       where TEntityTeventIdGetterSetter : IGetSetTaggregateEntityTeventEntityId<TEntityTeventImplementation, TEntityTevent>;
 }

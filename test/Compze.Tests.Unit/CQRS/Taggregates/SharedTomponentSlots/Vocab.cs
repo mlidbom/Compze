@@ -29,9 +29,9 @@ class VocabTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IVocabTevent<T> wh
 class VocabTevent : TaggregateTevent, IVocabTevent
 {
    protected VocabTevent() {}
-   VocabTevent(TaggregateId taggregateId) : base(taggregateId) {}
+   VocabTevent(EntityId taggregateId) : base(taggregateId) {}
 
-   internal class Created(TaggregateId taggregateId, string question) : VocabTevent(taggregateId), IVocabTevent.Created { public string Question { get; } = question; }
+   internal class Created(EntityId taggregateId, string question) : VocabTevent(taggregateId), IVocabTevent.Created { public string Question { get; } = question; }
    internal abstract class Related : VocabTevent, IVocabTevent.Related;
 }
 
@@ -88,7 +88,7 @@ class Vocab : Taggregate<Vocab, IVocabTevent, VocabTevent, IVocabTevent<IVocabTe
    public static Vocab Create(string question)
    {
       var vocab = new Vocab();
-      vocab.Publish(new VocabTevent.Created(TaggregateId.New(), question));
+      vocab.Publish(new VocabTevent.Created(EntityId.New(), question));
       return vocab;
    }
 

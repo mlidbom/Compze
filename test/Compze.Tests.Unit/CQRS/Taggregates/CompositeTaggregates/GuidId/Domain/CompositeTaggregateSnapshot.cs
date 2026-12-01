@@ -6,7 +6,7 @@ namespace Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.GuidId.Domain;
 /// Equals, which neither a state store nor the round-trip check needs.</summary>
 class CompositeTaggregateSnapshot
 {
-   public CompositeTaggregateSnapshot(TaggregateId id, string name, ComponentSnapshot component, IReadOnlyList<EntitySnapshot> entities)
+   public CompositeTaggregateSnapshot(EntityId id, string name, ComponentSnapshot component, IReadOnlyList<EntitySnapshot> entities)
    {
       Id = id;
       Name = name;
@@ -14,7 +14,7 @@ class CompositeTaggregateSnapshot
       Entities = entities;
    }
 
-   public TaggregateId Id { get; }
+   public EntityId Id { get; }
    public string Name { get; }
    public ComponentSnapshot Component { get; }
    public IReadOnlyList<EntitySnapshot> Entities { get; }
@@ -40,14 +40,14 @@ class ComponentSnapshot
 ///<summary>The state of an entity at a composite taggregate's root: its id, its name, and its nested entities'.</summary>
 class EntitySnapshot
 {
-   public EntitySnapshot(Guid id, string name, IReadOnlyList<NamedEntitySnapshot> nestedEntities)
+   public EntitySnapshot(EntityId id, string name, IReadOnlyList<NamedEntitySnapshot> nestedEntities)
    {
       Id = id;
       Name = name;
       NestedEntities = nestedEntities;
    }
 
-   public Guid Id { get; }
+   public EntityId Id { get; }
    public string Name { get; }
    public IReadOnlyList<NamedEntitySnapshot> NestedEntities { get; }
 }
@@ -55,12 +55,12 @@ class EntitySnapshot
 ///<summary>The state of an entity with no parts of its own: its id and its name.</summary>
 class NamedEntitySnapshot
 {
-   public NamedEntitySnapshot(Guid id, string name)
+   public NamedEntitySnapshot(EntityId id, string name)
    {
       Id = id;
       Name = name;
    }
 
-   public Guid Id { get; }
+   public EntityId Id { get; }
    public string Name { get; }
 }

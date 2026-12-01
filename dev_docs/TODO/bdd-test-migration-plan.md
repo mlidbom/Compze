@@ -69,7 +69,7 @@ These are the best starting points. Each is a small, self-contained file with st
 
 | # | File | Tests | Notes |
 |---|------|-------|-------|
-| 27 | [NestedEntitiesTests.cs](../test/Compze.Tests.Unit/CQRS/Taggregates/CompositeTaggregates/IntegerId/NestedEntitiesTests.cs) | 5 | Tests composite taggregates with integer IDs. Some setup complexity with entity creation sequences. |
+| 27 | [NestedEntitiesTests.cs](../test/Compze.Tests.Unit/CQRS/Taggregates/CompositeTaggregates/NestedEntities/NestedEntitiesTests.cs) | 5 | Tests composite taggregates with nested entities. Some setup complexity with entity creation sequences. |
 | 28 | [MachineWideSharedObjectTests.cs](../test/Compze.Tests.Unit.Internals/SystemCE/ThreadingCE/MachineWideSharedObjectTests.cs) | 5 | Complex setup (file cleanup in constructor), shared state across processes. Tests could nest into `creating` / `sharing_data` / `persistence` / `blocking`. |
 | 29 | [MonitorCE_specification.cs](../test/Compze.Tests.Unit.Internals/SystemCE/ThreadingCE/ResourceAccess/MonitorCE_specification.cs) | 5 | Partially nested already — the flat tests at the top level should be moved into nested context classes. |
 

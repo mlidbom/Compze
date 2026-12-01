@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.8.0-alpha
 
+- **`SqliteDomainDatabase(databaseFile)` on `ExactlyOnceEndpointBuilder` declares the domain database an endpoint joins by its file,** a `FileInfo`, with the peer registry's and the type-id interner's databases in files beside it, such as `Accounts.PeerRegistry.sqlite` and `Accounts.TypeIdInterner.sqlite` beside `Accounts.sqlite`: no configuration needs to give a connection string a name.
+- **`SqliteTessagingSqlLayer()` takes no arguments, where it took a `SqliteDomainDatabase`:** the peer registry's database is an auxiliary database of the SQLite domain database the container declares, beside its file or reached through the connection string name derived from its own, such as `Accounts.PeerRegistry`. It registers the type-id interner the layers share too.
 - **Brings SQLitePCLRaw 2.1.13, which has no known vulnerabilities, instead of 2.1.10:** depends on Microsoft.Data.Sqlite 9.0.23 (was 9.0.1), which brings it. SQLitePCLRaw 2.1.10 has a high-severity vulnerability (GHSA-2m69-gcr7-jv3q).
 - **The inbox table's `ExceptionTessage` column is named `ExceptionMessage`:** it holds the message of the exception the last failed try of a tessage's handling failed with. An existing database's inbox table, `<endpoint name>_InboxTessages`, has the column under its old name: rename it, or recreate the database.
 - **The inbox table has a `MarkedFailedUtc` column:** when a tessage was marked failed, as its retry policy gave up on it, for the endpoint's administration to show. An existing database's inbox table, `<endpoint name>_InboxTessages`, lacks it: add it as `INTEGER NULL`, holding UTC ticks, or recreate the database.

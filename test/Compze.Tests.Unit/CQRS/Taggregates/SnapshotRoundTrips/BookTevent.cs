@@ -11,9 +11,9 @@ class BookTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IBookTevent<T> wher
 class BookTevent : TaggregateTevent, IBookTevent
 {
    protected BookTevent() {}
-   BookTevent(TaggregateId taggregateId) : base(taggregateId) {}
+   BookTevent(EntityId taggregateId) : base(taggregateId) {}
 
-   internal class Created(TaggregateId taggregateId, string title, string author) : BookTevent(taggregateId), IBookTevent.Created
+   internal class Created(EntityId taggregateId, string title, string author) : BookTevent(taggregateId), IBookTevent.Created
    {
       public string Title { get; } = title;
       public string Author { get; } = author;

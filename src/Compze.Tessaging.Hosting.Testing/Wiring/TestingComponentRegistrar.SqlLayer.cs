@@ -1,7 +1,6 @@
 using Compze.Sql.MicrosoftSql.Wiring;
 using Compze.Sql.MySql.Wiring;
 using Compze.Sql.PostgreSql.Wiring;
-using Compze.Sql.Sqlite;
 using Compze.Sql.Sqlite.Wiring;
 using Compze.DocumentDb.MicrosoftSql.Wiring;
 using Compze.DocumentDb.MySql.Wiring;
@@ -13,7 +12,6 @@ using Compze.Tessaging.MicrosoftSql.Wiring;
 using Compze.Tessaging.MySql.Wiring;
 using Compze.Tessaging.PostgreSql.Wiring;
 using Compze.Tessaging.Sqlite.Wiring;
-using Compze.TypeIdentifiers.Interning.Sqlite.Wiring;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Endpoints;
@@ -60,16 +58,10 @@ public static class TestingComponentRegistrarSqlLayer
                                 .PgSqlDocumentDbSqlLayer()
                                 .PgSqlTessagingSqlLayer()
                                 .PgSqlTeventStoreSqlLayer(),
-         SqlLayer.Sqlite => @this.SqliteDomainDatabase(connectionStringName)
-                                 .SqliteTypeIdInterner($"{connectionStringName}.TypeIdInterner")
-                                 .SqliteDocumentDbSqlLayer()
-                                 .SqliteTessagingSqlLayer(new SqliteDomainDatabase(connectionStringName))
-                                 .SqliteTeventStoreSqlLayer(),
-         SqlLayer.SqliteMemory => @this.SqliteMemoryDomainDatabase(connectionStringName)
-                                       .SqliteTypeIdInterner($"{connectionStringName}.TypeIdInterner")
-                                       .SqliteDocumentDbSqlLayer()
-                                       .SqliteTessagingSqlLayer(new SqliteDomainDatabase(connectionStringName))
-                                       .SqliteTeventStoreSqlLayer(),
+         SqlLayer.Sqlite or SqlLayer.SqliteMemory => @this.SqliteDomainDatabase(connectionStringName)
+                                                          .SqliteDocumentDbSqlLayer()
+                                                          .SqliteTessagingSqlLayer()
+                                                          .SqliteTeventStoreSqlLayer(),
          _ => throw new ArgumentOutOfRangeException()
       };
 }

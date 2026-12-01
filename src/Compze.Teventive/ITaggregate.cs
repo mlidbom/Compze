@@ -5,9 +5,6 @@ namespace Compze.Teventive;
 
 public interface ITaggregate : ITentity
 {
-   EntityId IEntity.Id => Id;
-   new TaggregateId Id { get; }
-
    ///<summary>How many changes the taggregate has been through: at least 1 once it exists, and one more for each tevent it publishes.</summary>
    ///<remarks>What it counts from depends on the store that keeps the taggregate. A tevent store rebuilds a taggregate from its whole<br/>
    /// history, so the version counts every tevent the taggregate has ever published. A memory image state store keeps a taggregate's<br/>

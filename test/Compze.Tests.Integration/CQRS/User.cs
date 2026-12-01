@@ -28,9 +28,9 @@ class User : Taggregate<User, IUserTevent, UserTevent, IUserTevent<IUserTevent>,
    public string Email { get; private set; } = "";
    public string Password { get; private set; } = "";
 
-   public void Register(string email, string password, TaggregateId id) => Publish(new UserRegistered(id, email, password));
+   public void Register(string email, string password, EntityId id) => Publish(new UserRegistered(id, email, password));
 
-   public static User Register(ITaggregateStoreUpdater taggregates, string email, string password, TaggregateId id)
+   public static User Register(ITaggregateStoreUpdater taggregates, string email, string password, EntityId id)
    {
       var user = new User();
       user.Register(email, password, id);
@@ -52,7 +52,7 @@ class UserTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IUserTevent<T> wher
 abstract class UserTevent : TaggregateTeventWithIdentity, IUserTevent
 {
    protected UserTevent() {}
-   protected UserTevent(TaggregateId taggregateId) : base(taggregateId) {}
+   protected UserTevent(EntityId taggregateId) : base(taggregateId) {}
 }
 
 interface IUserChangedEmail : IUserTevent
@@ -80,7 +80,7 @@ interface IUserRegistered : IUserTevent, ITaggregateCreatedTevent
    string Password { get; }
 }
 
-class UserRegistered(TaggregateId userId, string email, string password) : UserTevent(userId), IUserRegistered
+class UserRegistered(EntityId userId, string email, string password) : UserTevent(userId), IUserRegistered
 {
    public string Email { get; private set; } = email;
    public string Password { get; private set; } = password;

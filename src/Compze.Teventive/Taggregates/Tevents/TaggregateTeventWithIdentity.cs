@@ -9,7 +9,7 @@ namespace Compze.Teventive.Taggregates.Tevents;
 public abstract class TaggregateTeventWithIdentity : TaggregateTevent, IMutableTaggregateTeventWithIdentity
 {
    protected TaggregateTeventWithIdentity() {}
-   protected TaggregateTeventWithIdentity(TaggregateId taggregateId) : base(taggregateId) {}
+   protected TaggregateTeventWithIdentity(EntityId taggregateId) : base(taggregateId) {}
 
    ///<summary>Identifies this tevent: made when the tevent is created, and restored when a tevent store reads it back.</summary>
    public TessageId Id { get; private set; } = TessageId.New();

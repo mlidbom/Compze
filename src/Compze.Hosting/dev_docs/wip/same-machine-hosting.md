@@ -198,7 +198,7 @@ class BackgroundWorkerEndpointDeclaration : ExactlyOnceEndpointDeclaration<Backg
       handle.ForTommand(async (MyTommand tommand, IUnitOfWorkResolver unitOfWork) => ...);
 }
 
-class SameMachineEnvironment(InterprocessEndpointRegistry registry) : IEndpointEnvironment
+class SameMachineEnvironment(InterprocessEndpointRegistry registry, DirectoryInfo dataDirectory) : IEndpointEnvironment
 {
    public void Configure(EndpointBuilder endpointBuilder) => endpointBuilder
       .NamedPipeEndpointTransport()
@@ -206,11 +206,11 @@ class SameMachineEnvironment(InterprocessEndpointRegistry registry) : IEndpointE
       .ParticipateIn(registry);   // discover the others through it AND announce ourselves to it
 
    public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
-      endpointBuilder.SqliteDomainDatabase(BackgroundWorkerEndpointDeclaration.Name);
+      endpointBuilder.SqliteDomainDatabase(new FileInfo(Path.Combine(dataDirectory.FullName, "BackgroundWorker.sqlite")));
 }
 
 using var registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal("MySuite.EndpointRegistry", dataDirectory);
-var host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder(new ComponentRegistrar()), new SameMachineEnvironment(registry));
+var host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder(new ComponentRegistrar()), new SameMachineEnvironment(registry, dataDirectory));
 host.RegisterEndpoint(new BackgroundWorkerEndpointDeclaration());
 await host.StartAsync();
 ```
@@ -222,8 +222,8 @@ Tessaging's sqlite inbox/outbox sql layers — through one named extension on th
 `ParticipateIn` declares the registry's two faces at once: `DiscoverEndpointsThrough`, the *read* side the
 router reconciles against, and `AnnounceAddressTo`, the *write* side the endpoint's lifecycle drives — declare
 the sides separately when a deployment is asymmetric. No address, port, or connection string appears anywhere — the
-pipe names are generated, the announcements distribute them, and the connection strings resolve to sqlite
-files in the process's data directory. No schema setup appears either: each sql layer contributes its
+pipe names are generated, the announcements distribute them, and the domain database is a file in the process's data
+directory, with its auxiliary databases beside it. No schema setup appears either: each sql layer contributes its
 own schema-creation SQL as part of registering itself, and all of it runs as one batch before the database's
 first use.
 
