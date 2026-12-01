@@ -19,11 +19,10 @@ static class MemoryImageStateStoreInTablesTestingRegistrar
    internal static IComponentRegistrar CurrentTestsDomainDatabaseWithTheMemoryImageStateStoresSqlLayer(this IComponentRegistrar registrar, string connectionStringName) =>
       TestEnv.SqlLayer switch
       {
-         SqlLayer.MsSql        => registrar.MsSqlDomainDatabase(connectionStringName).MsSqlMemoryImageStateStoreSqlLayer(),
-         SqlLayer.MySql        => registrar.MySqlDomainDatabase(connectionStringName).MySqlMemoryImageStateStoreSqlLayer(),
-         SqlLayer.PgSql        => registrar.PgSqlDomainDatabase(connectionStringName).PgSqlMemoryImageStateStoreSqlLayer(),
-         SqlLayer.Sqlite       => registrar.SqliteDomainDatabase(connectionStringName).SqliteMemoryImageStateStoreSqlLayer(),
-         SqlLayer.SqliteMemory => registrar.SqliteMemoryDomainDatabase(connectionStringName).SqliteMemoryImageStateStoreSqlLayer(),
-         _                     => throw new ArgumentOutOfRangeException()
+         SqlLayer.MsSql                           => registrar.MsSqlDomainDatabase(connectionStringName).MsSqlMemoryImageStateStoreSqlLayer(),
+         SqlLayer.MySql                           => registrar.MySqlDomainDatabase(connectionStringName).MySqlMemoryImageStateStoreSqlLayer(),
+         SqlLayer.PgSql                           => registrar.PgSqlDomainDatabase(connectionStringName).PgSqlMemoryImageStateStoreSqlLayer(),
+         SqlLayer.Sqlite or SqlLayer.SqliteMemory => registrar.SqliteDomainDatabase(connectionStringName).SqliteMemoryImageStateStoreSqlLayer(),
+         _                                        => throw new ArgumentOutOfRangeException()
       };
 }

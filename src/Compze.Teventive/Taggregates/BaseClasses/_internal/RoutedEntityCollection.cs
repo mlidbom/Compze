@@ -35,7 +35,7 @@ abstract class RoutedEntityCollection<TEntity, TEntityTevent> : ITeventRoutedPar
       var tevent = (TEntityTevent)wrapped.Tevent;
       var id = IdOf(tevent);
       if(Creates(tevent)) ManagedEntities.Add(CreateEntity(), id);
-      ManagedEntities.Get(id).DispatchInternal(wrapped);
+      ManagedEntities[id].DispatchInternal(wrapped);
       if(Removes(tevent)) ManagedEntities.Remove(id);
    }
 #pragma warning restore CS0618

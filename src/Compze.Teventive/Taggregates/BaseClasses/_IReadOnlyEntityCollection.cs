@@ -10,6 +10,9 @@ public interface IReadOnlyEntityCollection<TEntity> : IEnumerable<TEntity> where
    bool TryGet(EntityId id, [NotNullWhen(true)]out TEntity? component);
    bool Contains(EntityId id);
    TEntity Get(EntityId id);
+#pragma warning disable CA1043 // An entity collection is a store of entities keyed by their EntityId, as a dictionary is by its key: Magnus approved, 2026-11-30.
+   TEntity this[EntityId id] { get; }
+#pragma warning restore CA1043
 }
 
 public interface IEntityCollectionManager<TEntity, in TEntityTevent, in TEntityTeventImplementation, in TEntityCreatedTevent>

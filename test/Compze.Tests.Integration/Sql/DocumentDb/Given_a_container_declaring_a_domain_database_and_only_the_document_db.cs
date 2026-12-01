@@ -12,13 +12,11 @@ using Compze.Must;
 using Compze.Sql.MicrosoftSql.Wiring;
 using Compze.Sql.MySql.Wiring;
 using Compze.Sql.PostgreSql.Wiring;
-using Compze.Sql.Sqlite;
 using Compze.Sql.Sqlite.Wiring;
 using Compze.Tests.Common;
 using Compze.Tests.Common.Sql.DocumentDb;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
-using Compze.TypeIdentifiers.Interning.Sqlite.Wiring;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -46,13 +44,11 @@ public class Given_a_container_declaring_a_domain_database_and_only_the_document
    static IComponentRegistrar DeclareTheDomainDatabaseAndTheDocumentDbsSqlLayer(IComponentRegistrar registrar) =>
       TestEnv.SqlLayer switch
       {
-         SqlLayer.MsSql        => registrar.MsSqlDomainDatabase(DomainDatabase).MsSqlDocumentDbSqlLayer(),
-         SqlLayer.MySql        => registrar.MySqlDomainDatabase(DomainDatabase).MySqlDocumentDbSqlLayer(),
-         SqlLayer.PgSql        => registrar.PgSqlDomainDatabase(DomainDatabase).PgSqlDocumentDbSqlLayer(),
-         //On sqlite the type-id interner keeps a database of its own, which a consumer declares beside the domain database.
-         SqlLayer.Sqlite       => registrar.SqliteDomainDatabase(DomainDatabase).SqliteTypeIdInterner(new SqliteDomainDatabase(DomainDatabase)).SqliteDocumentDbSqlLayer(),
-         SqlLayer.SqliteMemory => registrar.SqliteMemoryDomainDatabase(DomainDatabase).SqliteTypeIdInterner(new SqliteDomainDatabase(DomainDatabase)).SqliteDocumentDbSqlLayer(),
-         _                     => throw new ArgumentOutOfRangeException(nameof(SqlLayer), TestEnv.SqlLayer, null)
+         SqlLayer.MsSql                           => registrar.MsSqlDomainDatabase(DomainDatabase).MsSqlDocumentDbSqlLayer(),
+         SqlLayer.MySql                           => registrar.MySqlDomainDatabase(DomainDatabase).MySqlDocumentDbSqlLayer(),
+         SqlLayer.PgSql                           => registrar.PgSqlDomainDatabase(DomainDatabase).PgSqlDocumentDbSqlLayer(),
+         SqlLayer.Sqlite or SqlLayer.SqliteMemory => registrar.SqliteDomainDatabase(DomainDatabase).SqliteDocumentDbSqlLayer(),
+         _                                        => throw new ArgumentOutOfRangeException(nameof(SqlLayer), TestEnv.SqlLayer, null)
       };
 
    protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();

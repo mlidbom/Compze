@@ -169,8 +169,9 @@ Each builds with no warnings, passes the whole suite on threadripper, and is com
 - **4:** as designed, and the shared tentities too: `ISharedTentityTevent` is no longer generic and declares
   `EntityId EntityId`, which a Compze-declared property can do there, as shared tentities don't nest. `GetId` returns an
   `EntityId?`: null until the entity publishes the tevent, so a tevent class initializes its id property with `null!`,
-  as `TaggregateTevent` does its `TaggregateId`. `IReadOnlyEntityCollection`'s indexer went: CA1043 warns of an
-  indexer by anything but an integer or a string, and `Get(id)` does the same. The specifications of the composite
+  as `TaggregateTevent` does its `TaggregateId`. `IReadOnlyEntityCollection`'s indexer went at first,
+  as CA1043 warns of an indexer by anything but an integer or a string; Magnus had it back, with CA1043 suppressed on it:
+  an entity collection is a store keyed by `EntityId`, as a dictionary is by its key (2026-11-30). The specifications of the composite
   taggregate with `int` ids, `CompositeTaggregates.IntegerId`, are `CompositeTaggregates.NestedEntities` now, on
   `EntityId`s. The published examples' `ReviewId`, a struct id of the example's own, is gone.
 

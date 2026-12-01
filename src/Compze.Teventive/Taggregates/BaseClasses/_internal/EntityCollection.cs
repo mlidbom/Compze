@@ -15,6 +15,7 @@ class EntityCollection<TEntity> : IReadOnlyEntityCollection<TEntity> where TEnti
    public bool TryGet(EntityId id, [NotNullWhen(true)]out TEntity? component) => _entities.TryGetValue(id, out component);
    public bool Contains(EntityId id) => _entities.ContainsKey(id);
    public TEntity Get(EntityId id) => _entities[id];
+   public TEntity this[EntityId id] => _entities[id];
 
    public void Remove(EntityId id)
    {
