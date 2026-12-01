@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Endpoints;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
@@ -24,7 +25,7 @@ public class Given_an_endpoint_whose_typermedia_navigation_races_discovery : Uni
 
    public Given_an_endpoint_whose_typermedia_navigation_races_discovery()
    {
-      _host = TestingEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create();
       _navigatorEndpoint = _host.RegisterEndpoint(new NavigatorEndpointDeclaration());
    }
 

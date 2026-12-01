@@ -1,7 +1,6 @@
 using Compze.Tessaging.Endpoints;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
@@ -34,7 +33,7 @@ public class Given_two_hosts_each_starting_an_endpoint_with_the_same_name_and_id
       _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
                               ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer())
                               .Build();
-      _firstHost = TestingEndpointHost.Create(_rootContainer);
+      _firstHost = CurrentTestsEndpointHost.Create(_rootContainer);
       _runningEndpoint = RegisterTheContestedEndpointWith(_firstHost);
    }
 
@@ -59,7 +58,7 @@ public class Given_two_hosts_each_starting_an_endpoint_with_the_same_name_and_id
 
    [PCT] public async Task the_second_start_fails_loud_naming_the_endpoint_and_the_live_holder_and_the_running_endpoint_is_unaffected()
    {
-      var secondHost = TestingEndpointHost.Create(_rootContainer);
+      var secondHost = CurrentTestsEndpointHost.Create(_rootContainer);
       RegisterTheContestedEndpointWith(secondHost);
 
       //The host reports its endpoints' start failures as one AggregateException - several endpoints can fail one start phase.

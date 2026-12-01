@@ -1,5 +1,5 @@
 using Compze.Abstractions;
-using Compze.Hosting.Testing;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Tests.Common;
 using Compze.Tests.Common.Wiring;

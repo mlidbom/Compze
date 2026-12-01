@@ -1,8 +1,7 @@
 using Compze.DocumentDb.Wiring;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
+using static Compze.Hosting.Testing.Wiring.DummyConfigurationParameterProviderRegistrar;
 using Compze.Tessaging.Engine;
-using Compze.Tessaging.Hosting.Testing.Wiring;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Underscore;
 using Compze.Tessaging.Engine.Wiring;
@@ -14,15 +13,15 @@ namespace Compze.Tests.Common.Wiring;
 ///<summary>Container wiring for the combined test suite, whose endpoints and containers use both Tessaging and Typermedia and the full persistence stack.</summary>
 public static class CombinedTestingContainers
 {
-   ///<summary>Registers everything a combined Tessaging+Typermedia test endpoint needs of the current test's pluggable components: both transports and the full SQL persistence stack, against a unique throwaway database.</summary>
+   ///<summary>Registers everything a standalone test container needs of the current test's pluggable components: both transports and the document db and tevent store SQL layers, against a unique throwaway database.</summary>
    public static IComponentRegistrar CurrentTestsPluggableComponents(this IComponentRegistrar register) =>
       register.CurrentTestsPluggableComponents(Guid.NewGuid().ToString());
 
-   ///<summary>Registers everything a combined Tessaging+Typermedia test endpoint needs of the current test's pluggable components: the endpoint transport and the full SQL persistence stack.<br/>
+   ///<summary>Registers everything a standalone test container needs of the current test's pluggable components: the endpoint transport and the document db and tevent store SQL layers.<br/>
    /// (Each communication style's feature registers its own transport client and request handling on top of the endpoint transport.)</summary>
    public static IComponentRegistrar CurrentTestsPluggableComponents(this IComponentRegistrar register, string connectionStringName) =>
       register.CurrentTestsEndpointTransport()
-              .CurrentTestsConfiguredSqlLayer(connectionStringName);
+              .CurrentTestsStandaloneStorage(connectionStringName);
 
    public static IContainerBuilder CreateWithCurrentTestsPluggableComponents(this DIContainer @this) =>
       @this.CreateTestingContainerBuilder()

@@ -1,5 +1,9 @@
 using Compze.DependencyInjection.Abstractions;
-using Compze.Sql.PostgreSql.Wiring._internal;
+using Compze.Abstractions.Configuration;
+using Compze.DependencyInjection;
+using Compze.Sql.Common._internal;
+using Compze.Sql.PostgreSql._internal;
+using Npgsql;
 
 namespace Compze.Sql.PostgreSql.Wiring;
 
@@ -22,5 +26,8 @@ public static class PgSqlDomainDatabaseRegistrar
    /// its own database calls for seconds, on Linux only: Windows blocks such a read for real. There, run such work asynchronously, as<br/>
    /// with <c>ExecuteUnitOfWorkAsync</c>.</remarks>
    public static IComponentRegistrar PgSqlDomainDatabase(this IComponentRegistrar registrar, string connectionStringName) =>
-      registrar.PgSqlConnectionPoolIfNotAlreadyRegistered(connectionStringName);
+      PooledDatabaseConnectionStrings.RegisterNamedDatabase<IPgSqlConnectionPool, IConfigurationParameterProvider>(
+         registrar,
+         pooled => IPgSqlConnectionPool.CreateInstance(() => pooled.For<NpgsqlConnection>(connectionStringName)),
+         configuration => IPgSqlConnectionPool.CreateInstance(configuration.GetString(connectionStringName)));
 }

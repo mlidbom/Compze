@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Matrix;
 using System.Transactions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -23,7 +24,7 @@ public class Given_a_best_effort_endpoint : UniversalTestBase
 
    public Given_a_best_effort_endpoint()
    {
-      _host = TestingEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create();
       _endpoint = _host.RegisterEndpoint(new Declaration());
    }
 

@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Must;
@@ -28,7 +29,7 @@ public class Publishing_a_tevent_to_other_endpoints : UniversalTestBase
 
    public Publishing_a_tevent_to_other_endpoints()
    {
-      _host = TestingEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create();
       _endpoint = _host.RegisterEndpoint(new PublishingEndpoint());
    }
 

@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Matrix;
 using System.Collections.Concurrent;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -30,7 +31,7 @@ public class Given_an_endpoint_observing_best_effort_tevents_from_other_endpoint
 
    protected Given_an_endpoint_observing_best_effort_tevents_from_other_endpoints_and_an_endpoint_publishing_them()
    {
-      _host = TestingEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create();
       _publishingEndpoint = _host.RegisterEndpoint(new PublishingEndpointDeclaration());
       _observingEndpoint = _host.RegisterEndpoint(new ObservingEndpointDeclaration());
    }

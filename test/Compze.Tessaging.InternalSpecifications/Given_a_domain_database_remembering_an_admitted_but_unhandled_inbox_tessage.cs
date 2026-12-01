@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Endpoints;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -33,7 +34,7 @@ public class Given_a_domain_database_remembering_an_admitted_but_unhandled_inbox
 
    public Given_a_domain_database_remembering_an_admitted_but_unhandled_inbox_tessage()
    {
-      _host = TestingEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create();
       _rebornEndpoint = _host.RegisterEndpoint(new RebornEndpointDeclaration(this));
    }
 

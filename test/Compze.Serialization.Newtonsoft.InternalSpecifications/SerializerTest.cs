@@ -1,10 +1,9 @@
 using Compze.Abstractions.Serialization._internal;
-using Compze.Hosting.Testing;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Serialization.Newtonsoft.Wiring;
 using Compze.Serialization.SystemTextJson.Wiring;
-using Compze.Hosting.Testing.Wiring;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Teventive.TeventStore.Abstractions._internal;

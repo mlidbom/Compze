@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Matrix;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using Compze.DependencyInjection;
@@ -31,7 +32,7 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_wait_for_the
 
    protected Given_an_exactly_once_endpoint_whose_handlers_wait_for_their_token_to_be_cancelled()
    {
-      _host = TestingEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create();
       _endpoint = _host.RegisterEndpoint(new TheEndpoint(this));
    }
 

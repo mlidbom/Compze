@@ -1,12 +1,11 @@
+using Compze.Tessaging.Typermedia.Client;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.BestEffort;
-using Compze.Tessaging.Hosting.Testing.Typermedia;
 using Compze.Tessaging.Typermedia;
 using Compze.Tests.Common;
 using Compze.Tests.Common.Tessaging.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
@@ -26,7 +25,7 @@ public class Given_a_client_connected_to_an_endpoint_advertising_types_the_clien
 {
    readonly IEndpointHost _host;
    readonly BestEffortEndpoint _endpoint;
-   TypermediaTestClient _client = null!;
+   TypermediaClient _client = null!;
 
    public Given_a_client_connected_to_an_endpoint_advertising_types_the_client_does_not_map()
    {
@@ -37,7 +36,7 @@ public class Given_a_client_connected_to_an_endpoint_advertising_types_the_clien
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync();
-      _client = await TypermediaTestClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireCommonTestTypeMappings());
+      _client = await CurrentTestsTypermediaClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireCommonTestTypeMappings());
    }
 
    protected override async Task DisposeAsyncInternal()

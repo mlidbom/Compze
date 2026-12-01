@@ -8,7 +8,7 @@ namespace Compze.Sql.PostgreSql._internal;
 
 interface IPgSqlConnectionPool : IDbConnectionPool<ICompzeNpgsqlConnection, NpgsqlCommand>
 {
-   public static IPgSqlConnectionPool CreateInstance1(Func<string> getConnectionString) => new PgSqlConnectionPool(getConnectionString);
+   public static IPgSqlConnectionPool CreateInstance(Func<string> getConnectionString) => new PgSqlConnectionPool(getConnectionString);
    public static IPgSqlConnectionPool CreateInstance(string connectionString) => new PgSqlConnectionPool(connectionString);
 
    ///<summary>The connection string identifying the database this pool serves — what a caller needs to open a dedicated,<br/>
@@ -21,7 +21,7 @@ interface IPgSqlConnectionPool : IDbConnectionPool<ICompzeNpgsqlConnection, Npgs
    /// <paramref name="applicationName"/>'s: for operations that commit on their own and may run inside a unit of work, which no connection<br/>
    /// held by a unit of work may keep waiting. See <see cref="PoolsOfTheirOwn"/>.</summary>
    IPgSqlConnectionPool APoolOfItsOwn(string applicationName, int maxPoolSize) =>
-      CreateInstance1(() => PoolsOfTheirOwn.Record(ConnectionString,
+      CreateInstance(() => PoolsOfTheirOwn.Record(ConnectionString,
                                                     new NpgsqlConnectionStringBuilder(ConnectionString) { ApplicationName = applicationName, MinPoolSize = 0, MaxPoolSize = maxPoolSize }.ConnectionString));
 
    public class PgSqlConnectionPool : IPgSqlConnectionPool

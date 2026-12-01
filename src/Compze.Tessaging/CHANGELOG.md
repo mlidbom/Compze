@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.18.0-alpha
 
+- Pure clients can select `NamedPipeEndpointTransportClient()`.
 - **Fixed: disposing an exactly-once endpoint's inbox a second time could throw `ObjectDisposedException`.** Repeated disposal now leaves the stopped inbox alone.
 - **Fixed: a pure Typermedia client can connect to an endpoint when it declares only its own type mappings.** With only its Typermedia serializer configured, `TypermediaClient.ConnectAsync` failed because the discovery transport had not registered the type mapping for `EndpointInformationQuery`.
 - **The fatal failure of an endpoint that receives a tevent of a type it doesn't map names the type, and the name and version of each assembly its parts are declared in, as the publisher has them,** where it gave only the type's id. Every tessage an endpoint sends carries them, over both transports, so an endpoint of this version and one of an earlier version can't converse.

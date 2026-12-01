@@ -1,5 +1,6 @@
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Abstractions;
-using Compze.Hosting.Testing.Wiring;
+using static Compze.Hosting.Testing.Wiring.ContainerCloner;
 using Compze.Tests.Common;
 using Compze.Tests.Common.Sql.DocumentDb;
 using Compze.DependencyInjection;

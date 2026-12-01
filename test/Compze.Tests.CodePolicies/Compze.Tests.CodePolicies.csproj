@@ -7,6 +7,10 @@
     <CompzeTestsReadOutsideTheOutputFolder>true</CompzeTestsReadOutsideTheOutputFolder>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Judge the actual NuGet dependency graph, including framework references omitted from the runtime deps file. -->
+    <None Include="$(MSBuildProjectExtensionsPath)/project.assets.json" Link="CodePolicyRestoreGraph.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Compze.Abstractions.Specifications\Compze.Abstractions.Specifications.csproj" />
     <ProjectReference Include="..\Compze.Contracts.Specifications\Compze.Contracts.Specifications.csproj" />
     <ProjectReference Include="..\Compze.DbPool.InternalSpecifications\Compze.DbPool.InternalSpecifications.csproj" />

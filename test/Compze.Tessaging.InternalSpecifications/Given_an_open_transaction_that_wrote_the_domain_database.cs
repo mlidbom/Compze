@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.TransactionsCE;
@@ -39,7 +40,7 @@ public class Given_an_open_transaction_that_wrote_the_domain_database : Universa
 
    public Given_an_open_transaction_that_wrote_the_domain_database()
    {
-      _host = TestingEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create();
       _endpoint = _host.RegisterEndpoint(new RecordingEndpointDeclaration());
    }
 

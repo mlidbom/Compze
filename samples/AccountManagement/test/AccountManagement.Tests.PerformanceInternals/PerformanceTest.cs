@@ -1,12 +1,12 @@
+using Compze.Tessaging.Typermedia.Client;
 using AccountManagement.API;
 using AccountManagement.Domain.Registration;
 using AccountManagement.UserStories.Scenarios;
 using Compze.xUnitMatrix;
-using Compze.Hosting.Testing;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Internals.Testing.Performance;
 using Compze.Tessaging.Hosting.Testing;
-using Compze.Tessaging.Hosting.Testing.Typermedia;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.SystemCE.CollectionsCE.ConcurrentCE;
 using Compze.Tests.Infrastructure.XUnit;
@@ -22,16 +22,16 @@ namespace AccountManagement;
 public class PerformanceTest : UniversalTestBase
 {
    TestingEndpointHost? _host;
-   TypermediaTestClient? _client;
+   TypermediaClient? _client;
    AccountScenarioApi? _scenarioApi;
 
    protected override async Task InitializeAsyncInternal()
    {
-      _host = TestingEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create();
       var endpoint = _host.RegisterEndpoint(new AccountManagementDomainEndpointDeclaration());
       _host.RegisterEndpoint(new AccountManagementStatisticsEndpointDeclaration());
       await _host.StartAsync().caf();
-      _client = await TypermediaTestClient.ConnectToAsync(endpoint.Address!, registrar => registrar.RequireAccountManagementTypeMappings()).caf();
+      _client = await CurrentTestsTypermediaClient.ConnectToAsync(endpoint.Address!, registrar => registrar.RequireAccountManagementTypeMappings()).caf();
       _scenarioApi = new AccountScenarioApi(_client.Navigator);
       //Warmup
       StopwatchCE.TimeExecution(() => _scenarioApi.Register.Execute(), iterations: 10);

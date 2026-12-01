@@ -1,4 +1,4 @@
-namespace Compze.Hosting.Testing;
+namespace Compze.Tests.Infrastructure.Matrix;
 
 /// <summary>
 /// Extension methods for DIContainer to provide convenient access to layer-specific values in tests.

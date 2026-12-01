@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
@@ -29,7 +30,7 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_complete_the
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
    static readonly TimeSpan HowLongTheBlockingWorkTakes = TimeSpan.FromMilliseconds(100);
 
-   readonly TestingEndpointHost _host = TestingEndpointHost.Create();
+   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
    readonly ExactlyOnceEndpoint _endpoint;
    readonly ExactlyOnceEndpoint _otherEndpoint;
 

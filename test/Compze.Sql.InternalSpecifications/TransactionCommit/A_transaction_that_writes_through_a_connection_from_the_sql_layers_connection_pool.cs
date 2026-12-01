@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Transactions;
 using Compze.DependencyInjection;
-using Compze.Hosting.Testing;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Internals.Testing;
 using Compze.Must;

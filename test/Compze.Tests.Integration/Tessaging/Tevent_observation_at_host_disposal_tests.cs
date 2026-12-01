@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Endpoints;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -33,7 +34,7 @@ public class Tevent_observation_at_host_disposal_tests : UniversalTestBase
 
    void CreateHostWithAnEndpointObserving(Action<IMyGreetingRequestedTevent> observer)
    {
-      _host = TestingEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create();
       _endpoint = _host.RegisterEndpoint(new ObservingEndpointDeclaration(observer));
    }
 

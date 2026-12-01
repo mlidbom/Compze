@@ -1,4 +1,4 @@
-using Compze.Hosting.Testing;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Tests.Common.Wiring;
 using Compze.Tests.Infrastructure;

@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Hosting.Testing;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Endpoints;
@@ -26,7 +26,7 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_give_up_thei
 {
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
 
-   readonly TestingEndpointHost _host = TestingEndpointHost.Create();
+   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
    readonly ExactlyOnceEndpoint _endpoint;
    readonly ExactlyOnceEndpoint _otherEndpoint;
    readonly ConcurrentQueue<int> _handled = new();

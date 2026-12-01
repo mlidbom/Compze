@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using Compze.Contracts;
-using Compze.Hosting.Testing;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using NCrunch.Framework;
 using Compze.Tests.SameMachine.EndpointHostProcess;

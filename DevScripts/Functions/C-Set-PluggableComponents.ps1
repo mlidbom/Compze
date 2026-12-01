@@ -121,7 +121,7 @@ function C-Set-PluggableComponents {
         [switch]$EnsureValid
     )
 
-    # The names the tests read, Compze.Hosting.Testing's SqlLayer and DIContainer enums, for each switch.
+    # The names the tests read, the suite's SqlLayer and DIContainer enums, for each switch.
     $sqlLayerNames = [ordered]@{ MicrosoftSqlServer = 'MsSql'; MySql = 'MySql'; PostgreSql = 'PgSql'; Sqlite = 'Sqlite'; SqliteMemory = 'SqliteMemory' }
     $containerNames = [ordered]@{ Microsoft = 'Microsoft'; Autofac = 'Autofac'; DryIoc = 'DryIoc'; LightInject = 'LightInject' }
 

@@ -1,8 +1,7 @@
 using System.Collections.Concurrent;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Endpoints;
@@ -78,7 +77,7 @@ public abstract class Given_an_exactly_once_endpoint_with_a_deferred_tommand_han
    ///<summary>Builds a host of the endpoint over its database, without starting it.</summary>
    protected void BuildHost()
    {
-      _host = TestingEndpointHost.Create(_rootContainer);
+      _host = CurrentTestsEndpointHost.Create(_rootContainer);
       _endpoint = _host.RegisterEndpoint(new TheEndpoint(this));
       if(AnotherEndpointRuns) _otherEndpoint = _host.RegisterEndpoint(new TheOtherEndpoint());
    }

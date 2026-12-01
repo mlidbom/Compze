@@ -277,41 +277,6 @@ addresses and discover each other with zero configuration; the whole story lives
 
 ## Testing hosting
 
-Compze tests are black-box integration tests: they host real endpoints with the real pipelines against real
-(throwaway, pooled) databases — no mocks. The testing side therefore needs everything production hosting has,
-plus test concerns: a database pool, the pluggable-component matrix, and guarantees that a test cannot pass
-while work is still in flight. The testing host (`TestingEndpointHost` in `Compze.Tessaging.Hosting.Testing`)
-provides this as concrete per-tier wiring:
+`TestingEndpointHost` in `Compze.Tessaging.Hosting.Testing` builds each production endpoint declaration on a clone of the test root. Select the DI container, serializers and transport when composing the host. Exactly-once endpoints also receive an explicit database binding. The test can supply a built root and retain its pooled databases across restarts, or give the host a builder and let it own the root.
 
-```csharp
-using var host = TestingEndpointHost.Create();
-var backend = host.RegisterEndpoint(new BackendEndpointDeclaration());
-```
-
-The declaration class is the same one production hosts — production and tests host the same endpoint by
-construction — and the testing host's environment hands each registered declaration its test concerns at
-build — the host's one tessages-in-flight tracker, the current test's transport protocol, the pooled
-test database keyed by the endpoint's id (exactly-once tier, so an endpoint keeps its database across host
-rebuilds and specs can script restarts), and participation in the host's endpoint registry: a real
-`InterprocessEndpointRegistry` of the host's own (in a per-host temp directory deleted with the host), so
-every test runs the production announce/discover pipeline, not a test-only registry. All endpoints are built
-from clones of one root container, so they share the test database pool and serializers. On dispose the host
-waits until no tessages are in flight — transport deliveries and queued tevent observations alike, since the
-engines' observation dispatch reports to the tracker — and rethrows background exceptions no assertion
-observed: a test cannot pass while silently dropping in-flight work or a throwing observer's failure
-(`DisposeWithoutWaitingForEndpointsToBeAtRestAsync` opts out, for tests that deliberately leave work
-scheduled). A specification whose very next act rides the host's endpoints having discovered each other —
-tevent fan-out membership, peer-memory assertions — awaits `AwaitEndpointsHaveMetEachOtherAsync()` after
-starting, instead of racing the reconciliation.
-
-**`TypermediaTestClient`** (in `Compze.Tessaging.Hosting.Testing`) is the pure client composed for tests: it
-runs in its own container and connects to an endpoint's `Address` over the current test's transport exactly
-as an external application would.
-
-Test containers are built through `TestEnv.DIContainer.CreateTestingContainerBuilder()`, whose registrar is a
-`TestingComponentRegistrar`: when production wiring like `MsSqlConnectionPool(name)` asks it for a testing
-override, it supplies one that resolves connection strings through the test database pool. This is how
-production registrars run unmodified against throwaway pooled databases, across every SQL backend, DI
-container, and serializer in the current test's `PluggableComponents` configuration. The transport itself is
-an axis of that same matrix (`TestEnv.Transport`): the same specifications run over HTTP (ASP.NET Core) and
-over named pipes (see [same-machine hosting](wip/same-machine-hosting.md)).
+Tests host the same declaration as production and assert its observable behavior. The root's explicit pool registration redirects the declaration's named database lookup. `TestingEndpointHost.DatabaseByEndpointId` keys the reservation by endpoint id, so an endpoint restarted on the same live root opens its previous database. The host provides a private interprocess registry. Its disposal waits for tessages in flight and surfaces unobserved background exceptions. A test that deliberately leaves work in flight can use `DisposeWithoutWaitingForEndpointsToBeAtRestAsync()`. A test that depends on peer discovery can await `AwaitEndpointsHaveMetEachOtherAsync()` after starting the host. A pure client uses the production `TypermediaClient` in its own container. [Testing host examples](../../Compze.Tessaging.Hosting.Testing/README.md)

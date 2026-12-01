@@ -1,7 +1,6 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Internals.Testing;
 using Compze.Must;
@@ -79,7 +78,7 @@ public class Given_a_tommand_its_receiver_handled_that_its_sender_has_not_marked
 
    void BuildTheHost()
    {
-      _host = TestingEndpointHost.Create(_rootContainer);
+      _host = CurrentTestsEndpointHost.Create(_rootContainer);
       _sender = _host.RegisterEndpoint(new SenderDeclaration());
       _receiver = _host.RegisterEndpoint(new ReceiverDeclaration(this));
    }

@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Matrix;
 using System.Collections.Concurrent;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -32,7 +33,7 @@ public class Given_a_peer_advertising_types_the_endpoint_does_not_map : Universa
 
    public Given_a_peer_advertising_types_the_endpoint_does_not_map()
    {
-      _host = TestingEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create();
       _endpoint = _host.RegisterEndpoint(new EndpointMappingOnlyTheCommonTestTypes());
       _host.RegisterEndpoint(new PeerSubscribingAlsoToATeventOfTheIntegrationTests(this));
    }

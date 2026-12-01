@@ -1,6 +1,7 @@
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Abstractions;
 using Compze.Abstractions.Time;
-using Compze.Hosting.Testing.Wiring;
+using static Compze.Hosting.Testing.Wiring.ContainerCloner;
 using Compze.Tests.Common;
 using Compze.Tests.Common.CQRS.TeventRefactoring.Migrations;
 using Compze.DependencyInjection;

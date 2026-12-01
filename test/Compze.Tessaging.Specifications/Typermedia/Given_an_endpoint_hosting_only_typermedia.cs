@@ -1,7 +1,6 @@
 using Compze.Tessaging.Endpoints;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Internals.Testing;
 using Compze.Must;
@@ -12,7 +11,6 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.Hosting.Testing;
-using Compze.Tessaging.Hosting.Testing.Typermedia.Wiring;
 using Compze.Tessaging.Typermedia.Client;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
@@ -27,7 +25,7 @@ public class Given_an_endpoint_hosting_only_typermedia : UniversalTestBase
 
    public Given_an_endpoint_hosting_only_typermedia()
    {
-      _host = TestingEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create();
       _endpoint = _host.RegisterEndpoint(new TypermediaOnlyEndpointDeclaration());
       _client = TypermediaClient.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), builder =>
       {

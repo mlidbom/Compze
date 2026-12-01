@@ -4,8 +4,7 @@ using Compze.Must;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.TessageTypes;
@@ -86,7 +85,7 @@ public class Given_an_exactly_once_tommand_send_racing_discovery : UniversalTest
       _rootContainer ??= TestEnv.DIContainer.CreateTestingContainerBuilder()
                                 ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer())
                                 .Build();
-      _host = TestingEndpointHost.Create(_rootContainer);
+      _host = CurrentTestsEndpointHost.Create(_rootContainer);
       _senderEndpoint = _host.RegisterEndpoint(new SenderEndpointDeclaration());
    }
 

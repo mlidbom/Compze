@@ -2,6 +2,7 @@ using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Sql.Sqlite._internal;
+using Compze.Sql.Sqlite._private;
 
 namespace Compze.Sql.Sqlite.Wiring._internal;
 

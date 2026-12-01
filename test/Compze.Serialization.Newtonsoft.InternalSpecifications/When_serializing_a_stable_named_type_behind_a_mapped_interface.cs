@@ -1,8 +1,7 @@
 using Compze.Abstractions.Serialization._internal;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Common.Serialization;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;

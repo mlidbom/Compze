@@ -2,8 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Tessaging.Administration;
 using Compze.Tessaging.Endpoints;
@@ -110,7 +109,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
    /// meeting, so that a tommand the Sender sends binds to the Receiver at once.</summary>
    protected async Task StartHostAsync()
    {
-      _host = TestingEndpointHost.Create(_rootContainer);
+      _host = CurrentTestsEndpointHost.Create(_rootContainer);
       Sender = _host.RegisterEndpoint(new SenderDeclaration());
       Receiver = _host.RegisterEndpoint(new ReceiverDeclaration(this));
       await _host.StartAsync();

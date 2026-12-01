@@ -1,5 +1,9 @@
 using Compze.DependencyInjection.Abstractions;
-using Compze.Sql.MySql.Wiring._internal;
+using Compze.Abstractions.Configuration;
+using Compze.DependencyInjection;
+using Compze.Sql.Common._internal;
+using Compze.Sql.MySql._internal;
+using MySqlConnector;
 
 namespace Compze.Sql.MySql.Wiring;
 
@@ -22,5 +26,8 @@ public static class MySqlDomainDatabaseRegistrar
    /// its own database calls for seconds, on Linux only: Windows blocks such a read for real. There, run such work asynchronously, as<br/>
    /// with <c>ExecuteUnitOfWorkAsync</c>.</remarks>
    public static IComponentRegistrar MySqlDomainDatabase(this IComponentRegistrar registrar, string connectionStringName) =>
-      registrar.MySqlConnectionPool(connectionStringName);
+      PooledDatabaseConnectionStrings.RegisterNamedDatabase<IMySqlConnectionPool, IConfigurationParameterProvider>(
+         registrar,
+         pooled => IMySqlConnectionPool.CreateInstance(() => pooled.For<MySqlConnection>(connectionStringName)),
+         configuration => IMySqlConnectionPool.CreateInstance(configuration.GetString(connectionStringName)));
 }

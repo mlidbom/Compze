@@ -1,5 +1,9 @@
 using Compze.DependencyInjection.Abstractions;
-using Compze.Sql.MicrosoftSql.Wiring._internal;
+using Compze.Abstractions.Configuration;
+using Compze.DependencyInjection;
+using Compze.Sql.Common._internal;
+using Compze.Sql.MicrosoftSql._internal;
+using Microsoft.Data.SqlClient;
 
 namespace Compze.Sql.MicrosoftSql.Wiring;
 
@@ -17,5 +21,8 @@ public static class MsSqlDomainDatabaseRegistrar
    /// With distributed transactions enabled, which needs Windows' coordinator, MSDTC, SQL Server's connection can take part in one.<br/>
    /// Keep each database, and each other durable resource, in transactions of its own.</remarks>
    public static IComponentRegistrar MsSqlDomainDatabase(this IComponentRegistrar registrar, string connectionStringName) =>
-      registrar.MsSqlConnectionPool(connectionStringName);
+      PooledDatabaseConnectionStrings.RegisterNamedDatabase<IMsSqlConnectionPool, IConfigurationParameterProvider>(
+         registrar,
+         pooled => IMsSqlConnectionPool.CreateInstance(() => pooled.For<SqlConnection>(connectionStringName)),
+         configuration => IMsSqlConnectionPool.CreateInstance(configuration.GetString(connectionStringName)));
 }

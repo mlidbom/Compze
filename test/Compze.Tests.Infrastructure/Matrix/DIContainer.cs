@@ -1,4 +1,4 @@
-namespace Compze.Hosting.Testing;
+namespace Compze.Tests.Infrastructure.Matrix;
 
 public enum DIContainer
 {

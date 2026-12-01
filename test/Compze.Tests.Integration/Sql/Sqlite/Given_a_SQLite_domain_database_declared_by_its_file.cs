@@ -1,8 +1,8 @@
+using Compze.DbPool.Sqlite;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Sql.Sqlite.Wiring;
@@ -33,7 +33,7 @@ public class Given_a_SQLite_domain_database_declared_by_its_file : UniversalTest
    IDependencyInjectionContainer AContainerOnIt()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.SqliteDomainDatabase(DatabaseFile).SqliteMemoryImageStateStoreSqlLayer();
+      builder.Registrar.SqliteDomainDatabase(DatabaseFile).SqliteMemoryTestDatabases().SqliteMemoryImageStateStoreSqlLayer();
       builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
                                                            .StoredInTheDomainDatabase(rows => rows.ClassNamed<StoredVocab>("vocab")));
       builder.Registrar.LocalTessagingEngine(_ => {});

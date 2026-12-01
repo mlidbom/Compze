@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Endpoints;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
@@ -27,7 +28,7 @@ public class Given_an_endpoint_navigating_the_typermedia_it_serves_itself : Univ
 
    public Given_an_endpoint_navigating_the_typermedia_it_serves_itself()
    {
-      _host = TestingEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create();
       _navigatingEndpoint = _host.RegisterEndpoint(new NavigatingEndpointDeclaration(_theAnswerItsTueryHandlerKeeps));
       _host.RegisterEndpoint(new OtherEndpointDeclaration());
    }
