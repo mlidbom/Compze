@@ -25,7 +25,8 @@ class RenamingSupportingJsonSerializer : IJsonSerializer
    {
       try
       {
-         return JsonConvert.DeserializeObject(json, type, _jsonSettings)!;
+         using var reader = new StoredJsonReader(json);
+         return JsonSerializer.CreateDefault(_jsonSettings).Deserialize(reader, type)!;
       }
       catch(JsonSerializationException wrapper) when(wrapper.InnerException is RefuseMembersTheTypeDoesntHave.StoredMemberRefused refused)
       {

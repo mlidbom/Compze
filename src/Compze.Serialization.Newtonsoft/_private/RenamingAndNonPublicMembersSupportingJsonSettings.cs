@@ -21,12 +21,14 @@ static class RenamingAndNonPublicMembersSupportingJsonSettings
       new ReadCollectionInterfacesAsListsSetsAndDictionaries(),
       new WriteEveryCollectionBehindAnInterfaceWithItsTypeId(),
       new WriteCollectionExpressionListsAsLists(),
-      new WriteIdsAsTheirGuids()
+      new WriteIdsAsTheirGuids(),
+      new WriteJsonObjectsInline()
    ];
 
    static readonly JsonSerializerSettings Default =
       new()
       {
+         CheckAdditionalContent = true,
          TypeNameHandling = TypeNameHandling.Auto,
          ConstructorHandling = ConstructorHandling.AllowNonPublicDefaultConstructor,
          ContractResolver = new CompositeContractResolver(ForEveryConsumersType)
