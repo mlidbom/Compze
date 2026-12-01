@@ -48,9 +48,10 @@ public abstract class Endpoint : IEndpoint
    readonly FatalFailures _fatalFailures;
 
    //One gate for starting, stopping and stopping on a fatal failure, so that a fatal failure reported while the endpoint starts
-   //or stops waits for that to finish rather than racing it. The gate stays usable during and after disposal so callers
-   //can still observe the endpoint's state. It owns no OS handle since nothing requests its AvailableWaitHandle.
+   //or stops waits for that to finish rather than racing it.
+#pragma warning disable CA2213 // The endpoint never requests AvailableWaitHandle, so the semaphore owns no OS handle. Disposing it would break concurrent and later starts and stops.
    readonly SemaphoreSlim _lifecycleGate = new(1, 1);
+#pragma warning restore CA2213
    readonly TaskCompletionSource _stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource _disposed = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly Task _stoppingOnTheFirstFatalFailure;
