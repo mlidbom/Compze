@@ -1,3 +1,4 @@
+using System.Transactions;
 using Compze.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Threading.ResourceAccess;
@@ -12,26 +13,40 @@ sealed class TaggregateUpdateLocks
 {
    //todo: (Magnus, 2026-11-17) replace the SemaphoreSlim with a Compze.Threading lock owned by a transaction, whose timeout
    //   names the transaction holding it and where it took the lock, as the other Compze.Threading locks' timeouts do. An effort
-   //   of its own after the spike; until then the 30-second wait and its TimeoutException naming the taggregate stay as they are.
-
-   static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
+   //   of its own after the spike. The waiting transaction's completion ends the wait.
 
    readonly IThreadShared<Dictionary<EntityId, UpdateLock>> _locksHeldOrWaitedFor = IThreadShared.New(new Dictionary<EntityId, UpdateLock>());
 
    ///<summary>Takes the lock of the taggregate <paramref name="id"/>, waiting while another unit of work holds it.</summary>
-   internal UpdateLock Take(EntityId id)
+   internal void Take(EntityId id, CancellationToken transactionEnded)
    {
       var updateLock = Use(id);
-      if(!updateLock.Semaphore.Wait(Timeout)) LeaveAndThrowTheTimeout(updateLock);
-      return updateLock;
+      try
+      {
+         updateLock.Semaphore.Wait(transactionEnded);
+      }
+      catch(OperationCanceledException canceled)
+      {
+         Leave(updateLock);
+         throw updateLock.TransactionEndedWhileWaiting(canceled);
+      }
+      updateLock.ReleaseWhenTheTransactionEnds(transactionEnded);
    }
 
    ///<summary>As <see cref="Take"/>, holding no thread while another unit of work holds the lock.</summary>
-   internal async Task<UpdateLock> TakeAsync(EntityId id)
+   internal async Task TakeAsync(EntityId id, CancellationToken transactionEnded)
    {
       var updateLock = Use(id);
-      if(!await updateLock.Semaphore.WaitAsync(Timeout).caf()) LeaveAndThrowTheTimeout(updateLock);
-      return updateLock;
+      try
+      {
+         await updateLock.Semaphore.WaitAsync(transactionEnded).caf();
+      }
+      catch(OperationCanceledException canceled)
+      {
+         Leave(updateLock);
+         throw updateLock.TransactionEndedWhileWaiting(canceled);
+      }
+      updateLock.ReleaseWhenTheTransactionEnds(transactionEnded);
    }
 
    ///<summary>The lock of the taggregate <paramref name="id"/>, counting the caller among its users, who holds it or waits for it.</summary>
@@ -42,12 +57,6 @@ sealed class TaggregateUpdateLocks
       return existing;
    });
 
-   void LeaveAndThrowTheTimeout(UpdateLock updateLock)
-   {
-      Leave(updateLock);
-      throw new TimeoutException($"Waited {Timeout} for another unit of work to finish changing taggregate {updateLock.Id}.");
-   }
-
    void Leave(UpdateLock updateLock) => _locksHeldOrWaitedFor.Locked(locks =>
    {
       if(--updateLock.Users > 0) return;
@@ -56,7 +65,7 @@ sealed class TaggregateUpdateLocks
    });
 
    ///<summary>The lock of one taggregate, kept while a unit of work holds it or waits for it.</summary>
-   internal sealed class UpdateLock(TaggregateUpdateLocks locks, EntityId id)
+   sealed class UpdateLock(TaggregateUpdateLocks locks, EntityId id)
    {
       readonly TaggregateUpdateLocks _locks = locks;
       internal EntityId Id { get; } = id;
@@ -65,7 +74,17 @@ sealed class TaggregateUpdateLocks
       ///<summary>The units of work holding or waiting for this lock. Read and written only under the lock of the table of locks.</summary>
       internal int Users { get; set; }
 
-      internal void Release()
+      internal TransactionException TransactionEndedWhileWaiting(Exception? cause = null) =>
+         new($"The waiting transaction ended before it could get taggregate {Id} for update.", cause);
+
+      internal void ReleaseWhenTheTransactionEnds(CancellationToken transactionEnded)
+      {
+         //Register also releases the lock if the transaction completed just as the semaphore admitted this waiter.
+         transactionEnded.Register(Release);
+         if(transactionEnded.IsCancellationRequested) throw TransactionEndedWhileWaiting();
+      }
+
+      void Release()
       {
          Semaphore.Release();
          _locks.Leave(this);

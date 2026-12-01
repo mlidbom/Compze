@@ -467,24 +467,33 @@ public class Given_a_memory_image_state_store : UniversalTestBase
          Compose();
          InUnitOfWork(taggregates => taggregates.Add(StoredVocab.Create(VocabId, "taberu")));
 
+         using var letTheFirstCommit = new ManualResetEventSlim();
          var first = TaskCE.RunOnDedicatedThreadAsync(() => InUnitOfWork(taggregates =>
          {
             var vocab = taggregates.GetForUpdate<StoredVocab>(VocabId);
             _theFirstUnitOfWorkHasTheVocab.Set();
-            Thread.Sleep(200); //Gives the second unit of work time to reach GetForUpdate while the first holds the vocab.
             vocab.ChangeMeaning("first");
+            if(!letTheFirstCommit.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException("The second unit of work did not begin its get for update.");
          }));
          await _theFirstUnitOfWorkHasTheVocab.AwaitUnlessItsSetterFails(first);
 
-         var meaningTheSecondGot = "";
-         InUnitOfWork(taggregates =>
+         try
          {
-            var vocab = taggregates.GetForUpdate<StoredVocab>(VocabId);
-            meaningTheSecondGot = vocab.Meaning;
-            vocab.ChangeMeaning($"{vocab.Meaning}, second");
-         });
-         _meaningTheSecondUnitOfWorkGot = meaningTheSecondGot;
-         await first;
+            await Container.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
+            {
+               var waiting = unitOfWork.Resolve<ITaggregateStoreUpdater>().GetForUpdateAsync<StoredVocab>(VocabId);
+               waiting.IsCompleted.Must().BeFalse();
+               letTheFirstCommit.Set();
+               var vocab = await waiting.WaitAsync(TimeSpan.FromSeconds(10));
+               _meaningTheSecondUnitOfWorkGot = vocab.Meaning;
+               vocab.ChangeMeaning($"{vocab.Meaning}, second");
+            });
+         }
+         finally
+         {
+            letTheFirstCommit.Set();
+            await first;
+         }
       }
 
       [PCT] public void the_second_waited_for_the_first_to_commit() => _meaningTheSecondUnitOfWorkGot.Must().Be("first");
