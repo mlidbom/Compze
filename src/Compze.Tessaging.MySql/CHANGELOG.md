@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging.MySql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.7.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.17.0-alpha (was 0.16.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.7.0-alpha
 
 - **The inbox table's `ExceptionTessage` column is named `ExceptionMessage`:** it holds the message of the exception the last failed try of a tessage's handling failed with. An existing database's inbox table, `<endpoint name>_InboxTessages`, has the column under its old name: rename it, or recreate the database.

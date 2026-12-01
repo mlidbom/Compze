@@ -4,12 +4,17 @@ All notable changes to Compze.Teventive will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.10.0-alpha
+## 0.11.0-alpha
 
 - **An entity nested in a taggregate or a tomponent is identified by an `EntityId`, as every entity is, where its id was a type parameter of a struct of the consumer's choice, such as a `Guid`:** the id type argument is gone from `Taggregate<…>.Entity<…>` and `.RemovableEntity<…>`, `TeventiveComponent<…>.Entity<…>` and `.RemovableEntity<…>`, `Tentity<…>`, `TeventiveRemovableEntity<…>`, `IReadOnlyEntityCollection<TEntity>` and `IEntityCollectionManager<…>`. Remove it from the type arguments, declare the tentity's id on its tevents as an `EntityId`, and make new ones with `EntityId.New()`. A tevent store that holds tevents in which a nested entity's id was a `Guid` can't read them back as `EntityId`s.
 - **`IGetSetTaggregateEntityTeventEntityId<TTeventImplementation, TTevent>` and `IGetTaggregateEntityTeventEntityId<TTevent>` get and set an `EntityId`, and lose their id type parameter.** `GetId` returns null for a tevent its entity hasn't yet published: the class of the tentity's tevents initializes the id property with `null!`, and the entity sets it when it publishes the tevent.
 - **`SharedTentity<TTentity, TTentityTevent, TTentityCreatedTevent>` and `SharedTentityCollection<…>` lose their id type parameter, and `ISharedTentityTevent`, no longer generic, declares `EntityId EntityId`.**
 - **`TaggregateId` is gone: a taggregate's id, `ITaggregate.Id`, and a tevent's `ITaggregateTevent.TaggregateId` are `EntityId`s,** as is every id the taggregate stores take and return. Replace `TaggregateId` with `EntityId`, and `TaggregateId.New()` with `EntityId.New()`.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.6.0-alpha (was 0.5.2-alpha), Compze.TypeIdentifiers 0.4.0-alpha (was 0.3.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.13.0-alpha (was 0.12.0-alpha), Compze.Tessaging.Abstractions 0.11.0-alpha (was 0.10.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.10.0-alpha
+
 - **A taggregate class that the tevent store keeps needs no type mapping of its own,** only its tevent types do: the store keeps a taggregate as its tevents, and never stored the class's identity. Until now the store refused, at its first use, a class whose own type wasn't mapped.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.17.0-internal (was 0.16.0-internal), Compze.Threading 0.15.0-alpha (was 0.14.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.12.0-alpha (was 0.11.1-alpha), Compze.Tessaging.Abstractions 0.10.0-alpha (was 0.9.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

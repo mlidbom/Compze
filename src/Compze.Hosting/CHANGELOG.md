@@ -4,6 +4,12 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.6.1-alpha
+
+- **Built against Compze.Abstractions' sealed `EndpointId`,** which no longer derives from `ValueWrapper<Guid>`. The
+  previous version fails at runtime against it. Nothing else changed.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.6.0-alpha (was 0.5.2-alpha), Compze.DependencyInjection 0.13.0-alpha (was 0.12.0-alpha), Compze.Tessaging 0.17.0-alpha (was 0.16.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.6.0-alpha
 
 - **When one of an `EndpointHost`'s endpoints stops on a failure, the host stops its other endpoints, and its `Stopped` faults with the failure.** `IEndpointHost.Stopped`, new in Compze.Tessaging, completes when every endpoint the host started has stopped. An endpoint stops on its own on a fatal failure in its own machinery (see `IEndpoint.Stopped`): the host then stops the others rather than run on with a part missing. What happens to the process is the application's to decide: await `Stopped` to learn of it.

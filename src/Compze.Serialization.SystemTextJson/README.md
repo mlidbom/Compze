@@ -1,0 +1,37 @@
+# Compze.Serialization.SystemTextJson
+
+System.Text.Json serialization support for the [Compze](https://github.com/mlidbom/Compze) framework.
+
+## What is Compze?
+
+Compze is a .NET framework for building expressive domains through **Teventive programming** and **Typermedia APIs**. [Learn more](https://compze.net/)
+
+## What's in this package?
+
+This package provides Compze's serializer on System.Text.Json. It writes and reads the same JSON as
+[Compze.Serialization.Newtonsoft](https://www.nuget.org/packages/Compze.Serialization.Newtonsoft/), under the same rules:
+
+- **Type renaming without broken data** — a value's type is stored as its type map identity, never its .NET name
+- **Strict reading** — a stored member the type no longer has fails the read, unless `[RemovedMembers("…")]` names it
+- **The registrars** — `SystemTextJsonSerializer()` fills the one serializer parameter an endpoint takes and the pure
+  client's; the per-component registrars fill Tessaging's, Typermedia's, the tevent store's, the document db's and the
+  taggregate snapshots' serializers
+
+## Installation
+
+```shell
+dotnet add package Compze.Serialization.SystemTextJson
+```
+
+## Related packages
+
+| Package | Description |
+|---------|-------------|
+| [Compze.Serialization.Newtonsoft](https://www.nuget.org/packages/Compze.Serialization.Newtonsoft/) | The same serializer on Newtonsoft.Json |
+| [Compze.Tessaging](https://www.nuget.org/packages/Compze.Tessaging/) | The endpoints whose serializer parameter this package fills |
+| [Compze.Teventive.TeventStore](https://www.nuget.org/packages/Compze.Teventive.TeventStore/) | The tevent store whose serializer this package provides |
+| [Compze.DocumentDb](https://www.nuget.org/packages/Compze.DocumentDb/) | The document db whose serializer this package provides |
+
+## License
+
+Apache-2.0
