@@ -15,6 +15,7 @@ static class RenamingAndNonPublicMembersSupportingJsonSettings
       new IncludeGetOnlyAutoProperties(),
       new LeaveComputedPropertiesUnread(),
       new HonourSystemTextJsonIgnore(),
+      new HonourSystemTextJsonStringEnums(),
       new HonourRemovedMembers(),
       new RefuseMembersTheTypeDoesntHave(),
       new RefuseSingleValuesBehindADeclaredType(),
