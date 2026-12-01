@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Compze.TypeIdentifiers._private;
 
 namespace Compze.TypeIdentifiers._private;
@@ -29,8 +30,34 @@ abstract class TypeIdentifier : IEquatable<TypeIdentifier>
 
    public override string ToString() => StringRepresentation;
 
-   /// <summary>Resolves this type identifier to a .NET <see cref="Type"/> using the provided mapping lookup.</summary>
-   internal abstract Type ResolveToType(ITypeMappingLookup lookup);
+   /// <summary>Resolves this type identifier to a .NET <see cref="Type"/> using the provided mapping lookup: false when a<br/>
+   /// component of it doesn't resolve, being a GUID the lookup has no mapping for, or a named type that isn't loaded.</summary>
+   internal abstract bool TryResolveToType(ITypeMappingLookup lookup, [NotNullWhen(true)] out Type? type);
+
+   /// <summary>Resolves this type identifier to a .NET <see cref="Type"/> as <see cref="TryResolveToType"/> does, throwing<br/>
+   /// where that returns false.</summary>
+   internal Type ResolveToType(ITypeMappingLookup lookup) =>
+      TryResolveToType(lookup, out var type)
+         ? type
+         : throw new InvalidOperationException($"No type mapping found for {StringRepresentation}: a GUID in it has no mapping, or a type it names isn't loaded.");
+
+   /// <summary>Resolves each of <paramref name="typeIdentifiers"/>, as a generic type's arguments are: false when any of them doesn't resolve.</summary>
+   protected static bool TryResolveEach(IReadOnlyList<TypeIdentifier> typeIdentifiers, ITypeMappingLookup lookup, [NotNullWhen(true)] out Type[]? types)
+   {
+      types = new Type[typeIdentifiers.Count];
+      for(var index = 0; index < typeIdentifiers.Count; index++)
+      {
+         if(!typeIdentifiers[index].TryResolveToType(lookup, out var type))
+         {
+            types = null;
+            return false;
+         }
+
+         types[index] = type;
+      }
+
+      return true;
+   }
 
    /// <summary>Transforms this type identifier into persisted form, replacing mapped components with GUIDs.</summary>
    internal abstract TypeIdentifier TransformToPersisted(ITypeMappingLookup lookup);

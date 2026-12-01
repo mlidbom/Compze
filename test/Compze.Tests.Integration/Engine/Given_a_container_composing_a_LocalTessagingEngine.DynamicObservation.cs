@@ -8,6 +8,8 @@ using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.InProcess;
+using Compze.Threading;
+using Compze.Threading.Testing;
 using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
@@ -129,6 +131,53 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
       [PCT] public void disposing_from_its_own_call_returns() => _disposingFromItsOwnCallReturned.Must().BeTrue();
       [PCT] public void it_observes_nothing_after_it_disposed_itself() => _observedSequenceNumbers.Must().SequenceEqual([1]);
+   }
+
+   public class with_a_dynamic_observer_that_disposes_its_own_observation_and_then_waits_at_a_closed_gate_when_it_observes_a_tevent : Given_a_container_composing_a_LocalTessagingEngine
+   {
+      readonly IThreadGate _gateAfterDisposing = IThreadGate.NewClosed(WaitTimeout.Seconds(10), nameof(_gateAfterDisposing));
+      readonly IDisposable? _observation;
+
+      protected with_a_dynamic_observer_that_disposes_its_own_observation_and_then_waits_at_a_closed_gate_when_it_observes_a_tevent()
+      {
+         ComposeContainerWithEngine(_ => {});
+         _observation = DynamicTeventObservers.ObserveTevents(observe => observe.ForTevent(async (IMyNumberedTevent _) =>
+         {
+            _observation!.Dispose(); //Assigned before the tevent it observes is published.
+            await _gateAfterDisposing.AwaitPassThroughAsync();
+         }));
+         PublishInAUnitOfWork(new MyNumberedTevent(1));
+      }
+
+      ///<summary>Starts <paramref name="wait"/> once the observer's call has disposed its observation and waits at the gate, then opens the<br/>
+      /// gate and awaits <paramref name="wait"/>. Returns whether <paramref name="wait"/> had completed before the gate opened.</summary>
+      protected async Task<bool> CompletedBeforeTheCallReturnedAsync(Func<Task> wait)
+      {
+         await _gateAfterDisposing.AwaitQueueLengthEqualToAsync(1);
+         var waiting = wait();
+         var completedBeforeTheCallReturned = waiting.IsCompleted;
+         _gateAfterDisposing.Open();
+         await waiting;
+         return completedBeforeTheCallReturned;
+      }
+
+      public class awaiting_no_tessages_in_flight : with_a_dynamic_observer_that_disposes_its_own_observation_and_then_waits_at_a_closed_gate_when_it_observes_a_tevent
+      {
+         bool _completedBeforeTheCallReturned;
+
+         protected override async Task InitializeAsyncInternal() => _completedBeforeTheCallReturned = await CompletedBeforeTheCallReturnedAsync(Engine.AwaitNoTessagesInFlightAsync);
+
+         [PCT] public void waits_for_the_call_to_return() => _completedBeforeTheCallReturned.Must().BeFalse();
+      }
+
+      public class stopping_the_engine : with_a_dynamic_observer_that_disposes_its_own_observation_and_then_waits_at_a_closed_gate_when_it_observes_a_tevent
+      {
+         bool _completedBeforeTheCallReturned;
+
+         protected override async Task InitializeAsyncInternal() => _completedBeforeTheCallReturned = await CompletedBeforeTheCallReturnedAsync(Engine.StopAsync);
+
+         [PCT] public void waits_for_the_call_to_return() => _completedBeforeTheCallReturned.Must().BeFalse();
+      }
    }
 
    public class with_dynamic_observers_of_a_tevents_base_interface_and_of_an_unrelated_interface : Given_a_container_composing_a_LocalTessagingEngine
