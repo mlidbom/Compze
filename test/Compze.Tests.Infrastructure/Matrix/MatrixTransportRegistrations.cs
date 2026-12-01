@@ -9,23 +9,31 @@ namespace Compze.Tests.Infrastructure.Matrix;
 public static class MatrixTransportRegistrations
 {
    //review-naming: MatrixTransportRegistrations in the suite's matrix composition.
-   public static IComponentRegistrar CurrentTestsEndpointTransport(this IComponentRegistrar registrar) =>
-      TestEnv.Transport.RegisterEndpointTransport(registrar);
-
-   public static IComponentRegistrar CurrentTestsEndpointTransportClient(this IComponentRegistrar registrar) =>
-      TestEnv.Transport.RegisterClientTransport(registrar);
-
-   internal static IComponentRegistrar RegisterEndpointTransport(this Transport transport, IComponentRegistrar registrar) => transport switch
+   extension(IComponentRegistrar @this)
    {
-      Transport.AspNetCore => registrar.AspNetCoreEndpointTransport(),
-      Transport.NamedPipes => registrar.NamedPipeEndpointTransport(),
-      _ => throw new ArgumentOutOfRangeException(nameof(transport))
-   };
+      ///<summary>Composes the active row's endpoint client and server.</summary>
+      public IComponentRegistrar CurrentTestsEndpointTransport() =>
+         TestEnv.Transport.RegisterEndpointTransport(@this);
 
-   internal static IComponentRegistrar RegisterClientTransport(this Transport transport, IComponentRegistrar registrar) => transport switch
+      ///<summary>Composes only the active row's client transport.</summary>
+      public IComponentRegistrar CurrentTestsEndpointTransportClient() =>
+         TestEnv.Transport.RegisterClientTransport(@this);
+   }
+
+   extension(Transport @this)
    {
-      Transport.AspNetCore => registrar.AspNetCoreEndpointTransportClient(),
-      Transport.NamedPipes => registrar.NamedPipeEndpointTransportClient(),
-      _ => throw new ArgumentOutOfRangeException(nameof(transport))
-   };
+      internal IComponentRegistrar RegisterEndpointTransport(IComponentRegistrar registrar) => @this switch
+      {
+         Transport.AspNetCore => registrar.AspNetCoreEndpointTransport(),
+         Transport.NamedPipes => registrar.NamedPipeEndpointTransport(),
+         _ => throw new ArgumentOutOfRangeException(nameof(@this))
+      };
+
+      internal IComponentRegistrar RegisterClientTransport(IComponentRegistrar registrar) => @this switch
+      {
+         Transport.AspNetCore => registrar.AspNetCoreEndpointTransportClient(),
+         Transport.NamedPipes => registrar.NamedPipeEndpointTransportClient(),
+         _ => throw new ArgumentOutOfRangeException(nameof(@this))
+      };
+   }
 }

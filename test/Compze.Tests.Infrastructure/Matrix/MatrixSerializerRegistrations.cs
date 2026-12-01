@@ -13,40 +13,47 @@ public static class MatrixSerializerRegistrations
    //review-naming: MatrixSerializerRegistrations in the suite's matrix composition.
    sealed class SuiteSerializers;
 
-   public static IComponentRegistrar CurrentTestsSerializersIfNotClonedContainer(this IComponentRegistrar registrar) =>
-      TestEnv.Serializer.RegisterSerializers(registrar);
-
-   internal static void ConfigureClient(this Serializer serializer, TypermediaClientBuilder builder)
+   extension(IComponentRegistrar @this)
    {
-      switch(serializer)
-      {
-         case Serializer.Newtonsoft: builder.NewtonsoftSerializer(); break;
-         case Serializer.SystemTextJson: builder.SystemTextJsonSerializer(); break;
-         default: throw new ArgumentOutOfRangeException(nameof(serializer));
-      }
+      ///<summary>Installs the five selected feature serializers once on the current root.</summary>
+      public IComponentRegistrar CurrentTestsSerializersIfNotClonedContainer() =>
+         TestEnv.Serializer.RegisterSerializers(@this);
    }
 
-   internal static IComponentRegistrar RegisterSerializers(this Serializer serializer, IComponentRegistrar registrar)
+   extension(Serializer @this)
    {
-      if(registrar.IsClone || registrar.IsRegistered<SuiteSerializers>()) return registrar;
-      registrar.Register(Singleton.For<SuiteSerializers>().Instance(new SuiteSerializers()));
-      switch(serializer)
+      internal void ConfigureClient(TypermediaClientBuilder builder)
       {
-         case Serializer.Newtonsoft:
-            //The testing host may host endpoints speaking anything, so it registers every feature's serializer; each feature resolves only its own.
-            return registrar.NewtonsoftTessagingSerializer()
-                        .NewtonsoftTypermediaSerializer()
-                        .NewtonsoftDocumentDbSerializer()
-                        .NewtonsoftTeventStoreSerializer()
-                        .NewtonsoftTaggregateSnapshotSerializer();
-         case Serializer.SystemTextJson:
-            return registrar.SystemTextJsonTessagingSerializer()
-                        .SystemTextJsonTypermediaSerializer()
-                        .SystemTextJsonDocumentDbSerializer()
-                        .SystemTextJsonTeventStoreSerializer()
-                        .SystemTextJsonTaggregateSnapshotSerializer();
-         default:
-            throw new ArgumentOutOfRangeException();
+         switch(@this)
+         {
+            case Serializer.Newtonsoft: builder.NewtonsoftSerializer(); break;
+            case Serializer.SystemTextJson: builder.SystemTextJsonSerializer(); break;
+            default: throw new ArgumentOutOfRangeException(nameof(@this));
+         }
+      }
+
+      internal IComponentRegistrar RegisterSerializers(IComponentRegistrar registrar)
+      {
+         if(registrar.IsClone || registrar.IsRegistered<SuiteSerializers>()) return registrar;
+         registrar.Register(Singleton.For<SuiteSerializers>().Instance(new SuiteSerializers()));
+         switch(@this)
+         {
+            case Serializer.Newtonsoft:
+               //The testing host may host endpoints speaking anything, so it registers every feature's @this; each feature resolves only its own.
+               return registrar.NewtonsoftTessagingSerializer()
+                           .NewtonsoftTypermediaSerializer()
+                           .NewtonsoftDocumentDbSerializer()
+                           .NewtonsoftTeventStoreSerializer()
+                           .NewtonsoftTaggregateSnapshotSerializer();
+            case Serializer.SystemTextJson:
+               return registrar.SystemTextJsonTessagingSerializer()
+                           .SystemTextJsonTypermediaSerializer()
+                           .SystemTextJsonDocumentDbSerializer()
+                           .SystemTextJsonTeventStoreSerializer()
+                           .SystemTextJsonTaggregateSnapshotSerializer();
+            default:
+               throw new ArgumentOutOfRangeException();
+         }
       }
    }
 }

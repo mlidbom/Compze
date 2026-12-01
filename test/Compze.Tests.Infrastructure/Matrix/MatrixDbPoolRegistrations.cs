@@ -12,21 +12,28 @@ namespace Compze.Tests.Infrastructure.Matrix;
 public static class MatrixDbPoolRegistrations
 {
    //review-naming: MatrixDbPoolRegistrations in the suite's matrix composition.
-   public static IComponentRegistrar CurrentTestsDbPoolIfNotCloneContainer(this IComponentRegistrar registrar)
+   extension(IComponentRegistrar @this)
    {
-      if(registrar.IsRegistered<global::Compze.DbPool.DbPool>()) return registrar;
-      Contract.State.Assert(!registrar.IsClone, () => "Select the pool on the root before cloning.");
-      registrar.CurrentTestsSerializersIfNotClonedContainer();
-      return TestEnv.SqlLayer.RegisterDbPool(registrar);
+      ///<summary>Installs the active row's serializers and database pool the first time a root needs pooled storage. Clones reuse that selection.</summary>
+      public IComponentRegistrar CurrentTestsDbPoolIfNotCloneContainer()
+      {
+         if(@this.IsRegistered<global::Compze.DbPool.DbPool>()) return @this;
+         Contract.State.Assert(!@this.IsClone, () => "Select the pool on the root before cloning.");
+         @this.CurrentTestsSerializersIfNotClonedContainer();
+         return TestEnv.SqlLayer.RegisterDbPool(@this);
+      }
    }
 
-   internal static IComponentRegistrar RegisterDbPool(this SqlLayer layer, IComponentRegistrar registrar) => layer switch
+   extension(SqlLayer @this)
    {
-      SqlLayer.MsSql => registrar.MsSqlTestDatabases(),
-      SqlLayer.MySql => registrar.MySqlTestDatabases(),
-      SqlLayer.PgSql => registrar.PgSqlTestDatabases(),
-      SqlLayer.Sqlite => registrar.SqliteTestDatabases(),
-      SqlLayer.SqliteMemory => registrar.SqliteMemoryTestDatabases(),
-      _ => throw new ArgumentOutOfRangeException(nameof(layer))
-   };
+      internal IComponentRegistrar RegisterDbPool(IComponentRegistrar registrar) => @this switch
+      {
+         SqlLayer.MsSql => registrar.MsSqlTestDatabases(),
+         SqlLayer.MySql => registrar.MySqlTestDatabases(),
+         SqlLayer.PgSql => registrar.PgSqlTestDatabases(),
+         SqlLayer.Sqlite => registrar.SqliteTestDatabases(),
+         SqlLayer.SqliteMemory => registrar.SqliteMemoryTestDatabases(),
+         _ => throw new ArgumentOutOfRangeException(nameof(@this))
+      };
+   }
 }

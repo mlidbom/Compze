@@ -24,28 +24,35 @@ namespace Compze.Tests.Infrastructure.Matrix;
 public static class MatrixPersistenceRegistrations
 {
    //review-naming: MatrixPersistenceRegistrations in the suite's matrix composition.
-   public static IComponentRegistrar CurrentTestsConfiguredSqlLayer(this IComponentRegistrar registrar, string connectionStringName) =>
-      TestEnv.SqlLayer.RegisterPersistence(registrar.CurrentTestsDbPoolIfNotCloneContainer().TestingEndpointTables(), connectionStringName);
+   extension(IComponentRegistrar @this)
+   {
+      ///<summary>Installs the combined suite's storage stack on the current database, supplying a table set for a standalone container.</summary>
+      public IComponentRegistrar CurrentTestsConfiguredSqlLayer(string connectionStringName) =>
+         TestEnv.SqlLayer.RegisterPersistence(@this.CurrentTestsDbPoolIfNotCloneContainer().TestingEndpointTables(), connectionStringName);
+   }
 
-   internal static IComponentRegistrar RegisterPersistence(this SqlLayer layer, IComponentRegistrar registrar, string connectionStringName) =>
-      layer switch
-      {
-         SqlLayer.MsSql => registrar.MsSqlDomainDatabase(connectionStringName)
-                                .MsSqlDocumentDbSqlLayer()
-                                .MsSqlTessagingSqlLayer()
-                                .MsSqlTeventStoreSqlLayer(),
-         SqlLayer.MySql => registrar.MySqlDomainDatabase(connectionStringName)
-                                .MySqlDocumentDbSqlLayer()
-                                .MySqlTessagingSqlLayer()
-                                .MySqlTeventStoreSqlLayer(),
-         SqlLayer.PgSql => registrar.PgSqlDomainDatabase(connectionStringName)
-                                .PgSqlDocumentDbSqlLayer()
-                                .PgSqlTessagingSqlLayer()
-                                .PgSqlTeventStoreSqlLayer(),
-         SqlLayer.Sqlite or SqlLayer.SqliteMemory => registrar.SqliteDomainDatabase(connectionStringName)
-                                                          .SqliteDocumentDbSqlLayer()
-                                                          .SqliteTessagingSqlLayer()
-                                                          .SqliteTeventStoreSqlLayer(),
-         _ => throw new ArgumentOutOfRangeException(nameof(layer))
-      };
+   extension(SqlLayer @this)
+   {
+      internal IComponentRegistrar RegisterPersistence(IComponentRegistrar registrar, string connectionStringName) =>
+         @this switch
+         {
+            SqlLayer.MsSql => registrar.MsSqlDomainDatabase(connectionStringName)
+                                   .MsSqlDocumentDbSqlLayer()
+                                   .MsSqlTessagingSqlLayer()
+                                   .MsSqlTeventStoreSqlLayer(),
+            SqlLayer.MySql => registrar.MySqlDomainDatabase(connectionStringName)
+                                   .MySqlDocumentDbSqlLayer()
+                                   .MySqlTessagingSqlLayer()
+                                   .MySqlTeventStoreSqlLayer(),
+            SqlLayer.PgSql => registrar.PgSqlDomainDatabase(connectionStringName)
+                                   .PgSqlDocumentDbSqlLayer()
+                                   .PgSqlTessagingSqlLayer()
+                                   .PgSqlTeventStoreSqlLayer(),
+            SqlLayer.Sqlite or SqlLayer.SqliteMemory => registrar.SqliteDomainDatabase(connectionStringName)
+                                                             .SqliteDocumentDbSqlLayer()
+                                                             .SqliteTessagingSqlLayer()
+                                                             .SqliteTeventStoreSqlLayer(),
+            _ => throw new ArgumentOutOfRangeException(nameof(@this))
+         };
+   }
 }

@@ -19,7 +19,7 @@ public static class CurrentTestsTypermediaClient
       var client = TypermediaClient.Build(builder, configure =>
       {
          components.Serializer.ConfigureClient(configure);
-         configure.ConfigureTransport(r => components.Transport.RegisterClientTransport(r)).DeclareRequiredTypeMappings(declareRequiredTypeMappings);
+         configure.ConfigureTransport(registrar => components.Transport.RegisterClientTransport(registrar)).DeclareRequiredTypeMappings(declareRequiredTypeMappings);
       });
       try
       {

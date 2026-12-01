@@ -81,9 +81,9 @@ builder.Registrar.PgSqlTestDatabases()
                  .SystemTextJsonTypermediaSerializer();
 await using var host = TestingEndpointHost.Create(
    builder,
-   registerTransport: r => r.NamedPipeEndpointTransport(),
-   configureDomainDatabase: endpoint => endpoint.ConfigurePersistence(r =>
-      r.PgSqlDomainDatabase(endpoint.Configuration.Id.ToString()).PgSqlTessagingSqlLayer()));
+   registerTransport: registrar => registrar.NamedPipeEndpointTransport(),
+   configureDomainDatabase: endpoint => endpoint.ConfigurePersistence(registrar =>
+      registrar.PgSqlDomainDatabase(endpoint.Configuration.Id.ToString()).PgSqlTessagingSqlLayer()));
 ```
 
 A declaration using DocumentDb, TeventStore or snapshots also supplies those features' serializers and SQL layers as appropriate. For HTTP, use `AspNetCoreEndpointTransport()` and call the chosen DI adapter's child-container host integration, e.g. `MicrosoftChildContainerHostIntegration.RegisterWith(builder.Registrar)`. A standalone test running the Tessaging SQL layer today receives a synthetic `EndpointTableSet`; an exactly-once endpoint supplies its own. Preserve the standalone capability as **review-naming: `TestingEndpointTablesRegistrar.TestingEndpointTables(this IComponentRegistrar registrar)`**, returning the registrar and installing the current testing table set only when absent. The raw table type remains internal.
@@ -91,11 +91,11 @@ A declaration using DocumentDb, TeventStore or snapshots also supplies those fea
 For a pure client use the existing `TypermediaClient.Build`, `ConnectAsync`, `Navigator` and `DisposeAsync`. Multiple addresses are multiple calls to `ConnectAsync`. The current test wrapper's extra behavior is choosing a matrix cell. Move that convenience into the suite. The discovery query transport itself requires the type mappings for its wire query, so a client registering only its Typermedia serializer can connect. Add **review-naming: `NamedPipeEndpointTransportRegistrar.NamedPipeEndpointTransportClient(this IComponentRegistrar registrar)`** in `Compze.Tessaging`, returning `IComponentRegistrar`, parallel to the existing public `AspNetCoreEndpointTransportClient`. Today the client-only named-pipe registration is on an internal type. A client can now be composed without server registration, host integration or SQL:
 
 ```csharp
-await using var client = TypermediaClient.Build(new MicrosoftContainerBuilder(), b =>
+await using var client = TypermediaClient.Build(new MicrosoftContainerBuilder(), builder =>
 {
-   b.ConfigureTransport(r => r.NamedPipeEndpointTransportClient());
-   b.SystemTextJsonSerializer();
-   b.DeclareRequiredTypeMappings(r => r.RequireMappedTypesFromAssemblyContaining<MyTessage>());
+   builder.ConfigureTransport(registrar => registrar.NamedPipeEndpointTransportClient());
+   builder.SystemTextJsonSerializer();
+   builder.DeclareRequiredTypeMappings(registrar => registrar.RequireMappedTypesFromAssemblyContaining<MyTessage>());
 });
 await client.ConnectAsync(endpoint.Address!);
 ```
@@ -156,6 +156,10 @@ Each numbered increment ends with a build and **`C-Test -All`**. Keep the old pu
 2. **Make endpoint composition explicit.** Add both host overloads beside the old factories, the standalone table registration and the client-only pipe registration. Exercise actual sends, pure-client navigation, best-effort startup without SQL, durable delivery across a host restart on a borrowed root, and owned-root cleanup. Keep the registry and background-failure specifications. Exercise both transports and serializers. No new specification needs an internals grant.
 3. **Move suite composition.** Add fixture-local switches over the existing PCT dimensions, referencing the implementations they choose. Move Compze and AccountManagement call sites over while the old APIs still compile. Migrate the serializer-only cases, standalone storage and performance fixtures as well as endpoint and client fixtures. Run the full suite and the existing CI matrix. Check that the selected row still appears in discovery and failures.
 4. **Cut the old edges and pack.** Move the matrix types fully to the test side, remove the old selectors, overrides and test client wrapper, shrink the two published testing sprojs, remove the old SQL friend grants and sync. Update package READMEs and changelogs. Run the suite again. Pack, then restore and run a minimal external-style fixture using **PackageReference** with an isolated package cache and the candidate feed. Inspect the nuspecs, `project.assets.json` and framework references. Exercise the PostgreSQL example without any ambient test configuration. It must restore Npgsql and the selected DI adapter, and omit SqlClient, MySqlConnector, Microsoft.Data.Sqlite, the other three DI adapters, both Compze serializers, Tessaging transports and the ASP.NET Core framework. Repeat for each engine and both SQLite modes; an HTTP host should acquire its chosen host integration, and a named-pipe-only host should work without ASP.NET Core. This proves the published boundary that the all-sprojs solution cannot prove.
+
+## Observed package boundary
+
+On threadripper, a fresh NuGet cache and the candidate feed supplied eight external `PackageReference` consumers. The utilities package, each of the five pool selections and both host transports restored, built and ran. The PostgreSQL consumer restored Npgsql and Microsoft DI. Its assets excluded SqlClient, Pkcs, MySqlConnector, SQLite, the other DI adapters and both Compze serializers. The named-pipe host and pure client connected with no ASP.NET Core framework reference. The HTTP pair connected with that framework and the Microsoft child-container host integration.
 
 ## Alternatives and scope
 

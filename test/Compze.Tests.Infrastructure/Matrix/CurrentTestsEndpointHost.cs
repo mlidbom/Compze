@@ -9,21 +9,23 @@ namespace Compze.Tests.Infrastructure.Matrix;
 public static class CurrentTestsEndpointHost
 {
    //review-naming: CurrentTestsEndpointHost composes the testing host for one matrix case.
+   ///<summary>Builds and owns a root configured for every endpoint of this matrix case.</summary>
    public static TestingEndpointHost Create()
    {
       var components = TestCasePluggableComponentsExtractor.ToPluggableComponents();
       var builder = components.DiContainer.CreateTestingContainerBuilder();
       components.Serializer.RegisterSerializers(builder.Registrar);
       components.SqlLayer.RegisterDbPool(builder.Registrar);
-      return TestingEndpointHost.Create(builder, r => components.Transport.RegisterEndpointTransport(r), PersistenceFor(components.SqlLayer));
+      return TestingEndpointHost.Create(builder, registrar => components.Transport.RegisterEndpointTransport(registrar), PersistenceFor(components.SqlLayer));
    }
 
+   ///<summary>Reuses a caller-owned root across hosts with the active row's transport and persistence.</summary>
    public static TestingEndpointHost Create(IDependencyInjectionContainer rootContainer)
    {
       var components = TestCasePluggableComponentsExtractor.ToPluggableComponents();
-      return TestingEndpointHost.Create(rootContainer, r => components.Transport.RegisterEndpointTransport(r), PersistenceFor(components.SqlLayer));
+      return TestingEndpointHost.Create(rootContainer, registrar => components.Transport.RegisterEndpointTransport(registrar), PersistenceFor(components.SqlLayer));
    }
 
    static Action<ExactlyOnceEndpointBuilder> PersistenceFor(SqlLayer layer) =>
-      endpoint => endpoint.ConfigurePersistence(r => layer.RegisterPersistence(r, endpoint.Configuration.Id.ToString()));
+      endpoint => endpoint.ConfigurePersistence(registrar => layer.RegisterPersistence(registrar, endpoint.Configuration.Id.ToString()));
 }

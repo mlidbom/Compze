@@ -20,13 +20,16 @@ public static class NamedPipeEndpointTransportRegistrar
                   .EndpointInformationQueryTransportIfNotRegistered()
                   .NamedPipeEndpointTransportServerIfNotRegistered();
 
-   ///<summary>Registers the client side of the named-pipe transport for a pure Typermedia client that connects to endpoints.</summary>
-   public static IComponentRegistrar NamedPipeEndpointTransportClient(this IComponentRegistrar registrar)
+   extension(IComponentRegistrar @this)
    {
-      //review-naming: NamedPipeEndpointTransportClient parallels AspNetCoreEndpointTransportClient.
-      return registrar.IsRegistered<IEndpointTransportClient>()
-                ? registrar
-                : registrar.Register(Singleton.For<IEndpointTransportClient>().CreatedBy(() => new NamedPipeEndpointTransportClient()));
+      ///<summary>Registers the client side of the named-pipe transport for a pure Typermedia client that connects to endpoints.</summary>
+      public IComponentRegistrar NamedPipeEndpointTransportClient()
+      {
+         //review-naming: NamedPipeEndpointTransportClient parallels AspNetCoreEndpointTransportClient.
+         return @this.IsRegistered<IEndpointTransportClient>()
+                   ? @this
+                   : @this.Register(Singleton.For<IEndpointTransportClient>().CreatedBy(() => new NamedPipeEndpointTransportClient()));
+      }
    }
 
    extension(Endpoints.EndpointBuilder @this)
