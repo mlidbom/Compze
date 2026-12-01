@@ -31,6 +31,7 @@ static class CompzesJsonSerializerOptions
       var polymorphismOfInterfacesAndAbstractClasses = new PolymorphismOfInterfacesAndAbstractClasses(typeMap, types);
       resolver.Modifiers.Add(new PolymorphismThroughTheTypeMap(types).Modify);
       resolver.Modifiers.Add(polymorphismOfInterfacesAndAbstractClasses.ReadPastTheTypeIdItWrites);
+      resolver.Modifiers.Add(new RefuseValuesOfDerivedTypesWrittenAsTheirBase(typeMap).Modify);
 
       var options = new JsonSerializerOptions
                     {
