@@ -4,6 +4,11 @@ All notable changes to Compze.DocumentDb will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.4.1-alpha
+
+- **Requires newer minor versions of other Compze packages:** Compze.Tessaging 0.18.0-alpha (was 0.17.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Abstractions 0.7.0-alpha (was 0.6.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.4.0-alpha
 
 - **A document is an `IEntity`, where it was an `IEntity<Guid>`, and `IDocumentDbReader.GetAll` takes `EntityId`s, where it took `EntityId<Guid>`s:** both generic forms are gone from Compze.Abstractions.

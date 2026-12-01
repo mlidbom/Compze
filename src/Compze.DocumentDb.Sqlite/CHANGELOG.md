@@ -4,6 +4,10 @@ All notable changes to Compze.DocumentDb.Sqlite will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.5.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DocumentDb 0.4.1-alpha (was 0.4.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.5.0-alpha
 
 - **`SqliteDocumentDbSqlLayer()` registers the type-id interner it uses,** in an auxiliary database of the SQLite domain database the container declares: a composition no longer registers it.

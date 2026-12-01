@@ -4,9 +4,13 @@ All notable changes to Compze.Serialization.Newtonsoft will be documented in thi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.8.0-alpha
+## 0.9.0-alpha
 
 - **Breaking: a value written as a single value, behind a member declared as `object`, an interface or an abstract class, or as a collection or a dictionary of them, fails when written, saying why:** a number, a text, a `Guid`, one of Compze's ids, or a value its own converter writes so, has no room for the `$type` it needs there. Until now only a value its own converter writes was refused, and only behind an interface or an abstract class. The others were written without a `$type`, and read back as another type, such as an `int` behind `object` as a `long`, or failed when read. So a `Dictionary<string, object>` holding numbers or texts now fails when written.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Abstractions 0.7.0-alpha (was 0.6.0-alpha), Compze.Tessaging 0.18.0-alpha (was 0.17.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.8.0-alpha
+
 - **A value that a converter of its own writes, behind a member declared as an interface or an abstract class, or as a collection or a dictionary of them, fails when written, saying why:** it has no room for the `$type` it needs there. Until now it was written without one, stored, and failed only when read.
 - **Breaking: a stored member that the type doesn't have fails the read, naming it,** where it was skipped without a word, losing what it held: a member the type has dropped, or one it spells otherwise. Name a member removed on purpose with Compze.Abstractions' `[RemovedMembers]` on the type, and it is skipped.
 - **Breaking: an id, an `EntityId`, a `TessageId` or an `EndpointId`, is written as the text of its `Guid`, `"Id": "1f0c…"`, as Compze's System.Text.Json serializer writes it, and read only from that text.** Until now it was written as an object holding its `Value`, which no longer reads: what one of Compze's serializers stores, the other reads. Tessages waiting in an exactly-once endpoint's inbox or outbox when it upgrades were stored the old way, so let them be handled first.
