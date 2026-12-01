@@ -4,36 +4,43 @@ using static Compze.Contracts.Contract;
 
 namespace Compze.Tests.CodePolicies.Infrastructure;
 
-///<summary>What each project and package this test project ends up with references directly, as this test project's
-/// <c>.deps.json</c> records it.</summary>
-///<remarks>The <c>.deps.json</c> is compiled output: it lies beside the test assembly wherever the tests run, NCrunch's workspaces
-/// included, where no project file can be read (see <see cref="CompzeRepository"/>). It lists, for each project and package, the
-/// projects and packages it references directly, whichever of the two a run builds a Compze library as.</remarks>
+///<summary>The dependency edges NuGet restored for the policy assembly's target frameworks. Its restore graph travels
+/// with the compiled tests, including into an NCrunch workspace. Project and package references appear under the same ids.</summary>
 static class DirectDependencies
 {
-   static readonly IReadOnlyDictionary<string, IReadOnlySet<string>> ByProjectOrPackage = ReadFromThisTestProjectsDepsJson();
+   static readonly IReadOnlyDictionary<string, HashSet<string>> ByProjectOrPackage = ReadRestoreGraph();
 
    ///<summary>The names of the projects and packages that <paramref name="projectOrPackageName"/> references directly.</summary>
    public static IReadOnlySet<string> Of(string projectOrPackageName)
    {
       State.Assert(ByProjectOrPackage.ContainsKey(projectOrPackageName),
-                   () => $"This test project's .deps.json doesn't list {projectOrPackageName}: make the test project depend on it, directly or not, so that the policies can judge it.");
+                   () => $"The code policy restore graph doesn't list {projectOrPackageName}: make the test project depend on it, directly or not, so that the policies can judge it.");
       return ByProjectOrPackage[projectOrPackageName];
    }
 
-   static IReadOnlyDictionary<string, IReadOnlySet<string>> ReadFromThisTestProjectsDepsJson()
+   static IReadOnlyDictionary<string, HashSet<string>> ReadRestoreGraph()
    {
-      var depsJsonPath = Path.ChangeExtension(typeof(DirectDependencies).Assembly.Location, ".deps.json");
-      using var depsJson = JsonDocument.Parse(File.ReadAllText(depsJsonPath));
-      var librariesOfTheTargetFramework = depsJson.RootElement.GetProperty("targets").EnumerateObject().First().Value;
-      return librariesOfTheTargetFramework.EnumerateObject()
-                                          .ToDictionary(library => library.Name.Split('/')[0],
-                                                        library => (IReadOnlySet<string>)NamesOfTheDependencies(library.Value),
-                                                        StringComparer.Ordinal);
-   }
+      var graphPath = Path.Combine(Path.GetDirectoryName(typeof(DirectDependencies).Assembly.Location)!, "CodePolicyRestoreGraph.json");
+      using var graph = JsonDocument.Parse(File.ReadAllText(graphPath));
+      var dependencies = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+      foreach(var target in graph.RootElement.GetProperty("targets").EnumerateObject())
+      foreach(var library in target.Value.EnumerateObject())
+      {
+         var package = library.Name.Split('/')[0];
+         if(!dependencies.TryGetValue(package, out var direct))
+            dependencies.Add(package, direct = new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+         if(library.Value.TryGetProperty("dependencies", out var packages))
+            direct.UnionWith(packages.EnumerateObject().Select(dependency => dependency.Name));
 
-   static HashSet<string> NamesOfTheDependencies(JsonElement library) =>
-      library.TryGetProperty("dependencies", out var dependencies)
-         ? dependencies.EnumerateObject().Select(dependency => dependency.Name).ToHashSet(StringComparer.Ordinal)
-         : new HashSet<string>(StringComparer.Ordinal);
+         if(library.Value.TryGetProperty("frameworkReferences", out var frameworks))
+            foreach(var framework in frameworks.EnumerateArray())
+            {
+               var frameworkName = framework.GetString()!;
+               direct.Add(frameworkName);
+               dependencies.TryAdd(frameworkName, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+            }
+      }
+
+      return dependencies;
+   }
 }
