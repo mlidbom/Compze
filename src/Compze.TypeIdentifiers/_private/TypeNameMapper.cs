@@ -78,6 +78,8 @@ sealed class TypeNameMapper : ITypeMappingLookup
 
    TypeIdentifier ComputeId(Type type)
    {
+      if(TypesNoReaderCanBuild.WhyNothingCouldBuild(type) is {} whyNot) throw new InvalidOperationException(whyNot);
+
       if(_leafTypeToGuid.TryGetValue(type, out var guid))
          return new MappedTypeIdentifier(guid);
 

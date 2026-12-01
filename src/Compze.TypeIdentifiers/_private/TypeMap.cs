@@ -65,6 +65,9 @@ sealed class TypeMap(TypeNameMapper typeNameMapper, IReadOnlyCollection<Assembly
 
    bool CanResolve(Type type)
    {
+      if(TypesNoReaderCanBuild.WhyNothingCouldBuild(type) != null)
+         return false;
+
       if(_typeNameMapper.HasLeafMapping(type))
          return true;
 

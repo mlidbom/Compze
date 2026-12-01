@@ -27,7 +27,7 @@ sealed class TypesTheTypeMapLists
       var listing = typeMap as ITypeMapListingItsMappedTypes;
       State.Assert(listing != null, () => $"The type map, a {typeMap.GetType().FullName}, can't list the types it maps, which System.Text.Json's polymorphism needs.");
       _listing = listing;
-      var identifiedTypes = _listing.TypesMappedToAGuidOfTheirOwn.Concat(_listing.TypesOfTheAssembliesDeclaredStableNamed).ToArray();
+      var identifiedTypes = _listing.TypesMappedToAGuidOfTheirOwn.Concat(_listing.TypesOfTheAssembliesDeclaredStableNamed).Where(it => typeMap.TryGetId(it, out _)).ToArray();
       _typesThatCanBeWrittenWithTheirTypeId = [..identifiedTypes.Where(CanBeWrittenWithItsTypeId)];
       _listed = [.._typesThatCanBeWrittenWithTheirTypeId];
       _typesWrittenAsNoObject = [..identifiedTypes.Where(IsWrittenAsNoObject)];

@@ -24,7 +24,7 @@ public sealed class TypeMapBuilder
    /// <summary>Well-known Microsoft public key tokens. All assemblies signed with these are stable by default.
    /// <c>adb9793829ddae60</c> signs the out-of-band framework packages: <c>Microsoft.Extensions.*</c>,
    /// <c>Microsoft.AspNetCore.*</c>, and most NuGet-delivered framework assemblies.</summary>
-   static readonly string[] MicrosoftPublicKeyTokens = ["7cec85d7bea7798e", "b03f5f7f11d50a3a", "b77a5c561934e089", "cc7b13ffcd2ddd51", "31bf3856ad364e35", "adb9793829ddae60"];
+   internal static readonly string[] MicrosoftPublicKeyTokens = ["7cec85d7bea7798e", "b03f5f7f11d50a3a", "b77a5c561934e089", "cc7b13ffcd2ddd51", "31bf3856ad364e35", "adb9793829ddae60"];
 
    readonly Dictionary<Assembly, AssemblyTypeIdentityStrategy> _declaredStrategies = [];
    readonly Dictionary<Guid, Type> _guidToLeafType = [];
