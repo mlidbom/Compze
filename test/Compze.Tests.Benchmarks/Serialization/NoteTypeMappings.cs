@@ -18,5 +18,7 @@ class NoteTypeMappings : IAssemblyTypeMapper
       .Map<ContainsWord>("c4d6e8fa-7a9b-4c3d-8e1f-5a6b7c8d9e77")
       .Map<StartsWith>("d5e7f9ab-8bac-4d4e-9f2a-6b7c8d9eaf88")
       .Map<KeptInPrivateMembers.ContainsWord>("60874902-5a92-4387-869c-182b5fd2e9ae")
-      .Map<KeptInPrivateMembers.StartsWith>("51773887-df1c-4e3a-abe4-05f8910c087c");
+      .Map<KeptInPrivateMembers.StartsWith>("51773887-df1c-4e3a-abe4-05f8910c087c")
+      .Map<Sentence>("6c146024-7895-4fb0-8b47-77fa8fc64edd")
+      .Map<KeptInPrivateMembers.Sentence>("7d5e5cca-d271-4910-abf0-c6c58d2da94f");
 }

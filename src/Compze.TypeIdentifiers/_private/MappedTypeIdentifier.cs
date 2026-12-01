@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Compze.TypeIdentifiers._private;
 
 namespace Compze.TypeIdentifiers._private;
@@ -13,7 +14,7 @@ sealed class MappedTypeIdentifier(Guid guidValue) : TypeIdentifier
    internal override string TypePart => GuidValue.ToString();
    internal override string AssemblyPart => "0";
 
-   internal override Type ResolveToType(ITypeMappingLookup lookup) => lookup.GetLeafType(GuidValue);
+   internal override bool TryResolveToType(ITypeMappingLookup lookup, [NotNullWhen(true)] out Type? type) => lookup.TryGetLeafType(GuidValue, out type);
    internal override TypeIdentifier TransformToPersisted(ITypeMappingLookup lookup) => this;
 
    // Override equality to use GUID directly — faster than string comparison

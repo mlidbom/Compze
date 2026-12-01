@@ -19,9 +19,9 @@ static class RenamingAndNonPublicMembersSupportingJsonSettings
       new RefuseMembersTheTypeDoesntHave(),
       new RefuseSingleValuesBehindADeclaredType(),
       new ReadCollectionInterfacesAsListsSetsAndDictionaries(),
-      new WriteCollectionExpressionListsAsPlainArrays(),
-      new WriteIdsAsTheirGuids(),
-      new ReadDictionariesKeyedByIdsBack()
+      new WriteEveryCollectionBehindAnInterfaceWithItsTypeId(),
+      new WriteCollectionExpressionListsAsLists(),
+      new WriteIdsAsTheirGuids()
    ];
 
    static readonly JsonSerializerSettings Default =

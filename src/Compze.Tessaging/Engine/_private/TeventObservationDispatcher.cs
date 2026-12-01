@@ -30,7 +30,8 @@ namespace Compze.Tessaging.Engine._private;
 ///<remarks>Two kinds of observer have queues here: composed observers, declared at composition, from the<br/>
 /// <see cref="TessageHandlerRoster"/>, whose list never changes, and dynamic observers, created through <see cref="ObserveTevents"/>,<br/>
 /// whose list changes as they are created and disposed. The dynamic list is replaced whole under <see cref="_dynamicObserversMonitor"/>, and read without it, so<br/>
-/// queueing a tevent never waits for an observer being created or disposed.</remarks>
+/// queueing a tevent never waits for an observer being created or disposed. A disposed observer's queue leaves the list once no<br/>
+/// call of the observer is running, so that a drain waits for a call that was running when it was disposed.</remarks>
 sealed partial class TeventObservationDispatcher : IDisposable, IAsyncDisposable
 {
    static readonly WaitTimeout DrainAtDisposalTimeout = WaitTimeout.Seconds(30);
@@ -127,11 +128,11 @@ sealed partial class TeventObservationDispatcher : IDisposable, IAsyncDisposable
                    () => $"{observer.SubscribedTeventType.FullName} isn't subscribed to for dynamic observers in this endpoint, so a dynamic observer of it is refused, even if only this endpoint's own process publishes it. An endpoint asks its peers for the tevent types it subscribes to only when it starts, and nothing can tell that no peer publishes this one: the observer would observe the tevents published in its own process and, silently, none of those other endpoints publish. Subscribe to it, or to a tevent type it is compatible with, where the endpoint is composed: endpoint.{nameof(Endpoints.EndpointBuilder.SubscribeForDynamicObservers)}<{observer.SubscribedTeventType.Name}>().");
 
    ///<summary>Ends the dynamic observers of <paramref name="queues"/>: no tevent is queued for them any more, and what was queued and<br/>
-   /// not yet taken is dropped. Doesn't wait for a call already running.</summary>
+   /// not yet taken is dropped. Doesn't wait for a call already running: a queue with one stays in <see cref="_dynamicObserverQueues"/>,<br/>
+   /// dropping what is queued on it, until that call has returned, so that <see cref="DrainAsync"/> waits for it.</summary>
    void EndDynamicObservation(IReadOnlyList<ObserverDispatchQueue> queues)
    {
-      _dynamicObserversMonitor.Locked(() => _dynamicObserverQueues = [.._dynamicObserverQueues.Except(queues)]);
-      foreach(var queue in queues) queue.End();
+      foreach(var queue in queues) queue.End(whenNoCallIsRunning: () => _dynamicObserversMonitor.Locked(() => _dynamicObserverQueues = [.._dynamicObserverQueues.Where(it => it != queue)]));
    }
 
    ObserverDispatchQueue NewQueueFor(TeventObserverRegistration observer) =>

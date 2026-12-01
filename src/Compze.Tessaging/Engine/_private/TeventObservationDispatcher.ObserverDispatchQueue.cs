@@ -68,18 +68,23 @@ sealed partial class TeventObservationDispatcher
       }
 
       ///<summary>Ends this queue, for a dynamic observer that was disposed: nothing is queued from now on, and what is queued and<br/>
-      /// not yet taken is dropped, no longer counting as in flight. A call already taken from the queue isn't waited for. Ending an<br/>
-      /// ended queue does nothing more.</summary>
-      internal void End()
+      /// not yet taken is dropped, no longer counting as in flight. A call already taken from the queue isn't waited for:<br/>
+      /// <paramref name="whenNoCallIsRunning"/> runs once it has returned, on the pump's thread, or here when no call is running.<br/>
+      /// Ending an ended queue does nothing more.</summary>
+      internal void End(Action whenNoCallIsRunning)
       {
-         var dropped = _state.Update(it =>
+         var (dropped, toRunNow) = _state.Update((IReadOnlyList<IReadOnlyList<IPublisherTevent<ITevent>>> Dropped, Action? ToRunNow) (it) =>
          {
+            if(it.HasEnded) return ([], null);
             it.HasEnded = true;
             IReadOnlyList<IReadOnlyList<IPublisherTevent<ITevent>>> pending = [..it.PendingObservations];
             it.PendingObservations.Clear();
-            return pending;
+            if(!it.Pumping) return (pending, whenNoCallIsRunning);
+            it.WhenThePumpStopsAfterEnding = whenNoCallIsRunning;
+            return (pending, null);
          });
          foreach(var observation in dropped) ReportDispatched(observation);
+         toRunNow?.Invoke();
       }
 
       ///<summary>True if the queue had work to wait for; on return the queue is empty and its pump stopped (until new work arrives).</summary>
@@ -116,13 +121,17 @@ sealed partial class TeventObservationDispatcher
                       () => $"The observation dispatch pump runs context-free — it is started with {nameof(ExecutionContext)} flow suppressed — yet an ambient transaction is present. An observer must never enlist in any caller's transaction.");
          while(true)
          {
-            var nextObservation = _state.Update(IReadOnlyList<IPublisherTevent<ITevent>>? (it) =>
+            var (nextObservation, whenThePumpStopsAfterEnding) = _state.Update((IReadOnlyList<IPublisherTevent<ITevent>>? Next, Action? WhenThePumpStops) (it) =>
             {
-               if(it.PendingObservations.Count > 0) return it.PendingObservations.Dequeue();
+               if(it.PendingObservations.Count > 0) return (it.PendingObservations.Dequeue(), null);
                it.Pumping = false;
-               return null;
+               return (null, it.WhenThePumpStopsAfterEnding);
             });
-            if(nextObservation == null) return;
+            if(nextObservation == null)
+            {
+               whenThePumpStopsAfterEnding?.Invoke();
+               return;
+            }
 
             await DispatchToTheObserverAsync(nextObservation).caf();
             ReportDispatched(nextObservation);
@@ -167,6 +176,8 @@ sealed partial class TeventObservationDispatcher
          internal readonly Queue<IReadOnlyList<IPublisherTevent<ITevent>>> PendingObservations = new();
          internal bool Pumping;
          internal bool HasEnded;
+         ///<summary>What <see cref="End"/> was given, when it ended the queue with a call running: the pump runs it once it stops.</summary>
+         internal Action? WhenThePumpStopsAfterEnding;
       }
    }
 }

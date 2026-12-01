@@ -19,9 +19,10 @@ namespace Compze.Serialization.SystemTextJson._private;
 /// needs every derived type listed in advance, and the type map composes the ids of constructed generic types only when asked. A value<br/>
 /// declared as an interface or an abstract class is never of the declared type itself, so this converter can write each as its own type,<br/>
 /// with its <c>$type</c> first. It writes through a <see cref="JsonNode"/>, which costs: hence System.Text.Json's polymorphism wherever it can do.</remarks>
-///<remarks>A collection behind one of the BCL's collection interfaces is written with no <c>$type</c> when it is of the type the interface is<br/>
-/// read back as, or a list the compiler made for a collection expression: see <see cref="CollectionInterfaces"/> and<br/>
-/// <see cref="CollectionExpressionLists"/>. Any other collection is written with its <c>$type</c>, and its items beside it.</remarks>
+///<remarks>A collection behind an interface is written with its <c>$type</c>, and its items beside it: Magnus, "Compze will NEVER write a<br/>
+/// collection declared as an interface without <c>$type</c>". A list the compiler made for a collection expression is written as the<br/>
+/// <see cref="List{T}"/> of its items: see <see cref="CollectionExpressionLists"/>. A collection stored with no <c>$type</c>, as Compze's<br/>
+/// serializer once wrote one, is read back as the list, set or dictionary <see cref="CollectionInterfaces"/> says.</remarks>
 ///<remarks>System.Text.Json's own <see cref="JsonNode"/> and types that name a converter of their own are left to System.Text.Json.</remarks>
 sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
 {
@@ -83,14 +84,11 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
 
       public override void Write(Utf8JsonWriter writer, TDeclared value, JsonSerializerOptions options)
       {
-         var type = value!.GetType();
-         if(IsWrittenWithNoTypeId(type))
-         {
-            JsonSerializer.Serialize(writer, value, type, options);
-            return;
-         }
+         object valueWritten = value!;
+         if(CollectionExpressionLists.Include(valueWritten.GetType())) valueWritten = CollectionExpressionLists.TheListOfItsItems(valueWritten);
 
-         var written = JsonSerializer.SerializeToNode(value, type, options);
+         var type = valueWritten.GetType();
+         var written = JsonSerializer.SerializeToNode(valueWritten, type, options);
          var withItsTypeId = new JsonObject { [TypeIdPropertyName] = _typeMap.GetId(type).CanonicalString };
          if(written is JsonObject properties)
          {
@@ -125,10 +123,6 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
          properties.Remove(TypeIdPropertyName);
          return (TDeclared?)properties.Deserialize(type, options);
       }
-
-      ///<summary>Whether a value of <paramref name="type"/> is written with no <c>$type</c>: a collection of the type it is read back as, or a<br/>
-      /// list the compiler made for a collection expression, which is read back as that type too.</summary>
-      static bool IsWrittenWithNoTypeId(Type type) => TheTypeReadBackAs != null && (type == TheTypeReadBackAs || CollectionExpressionLists.Include(type));
 
       ///<summary>Whether the collection ahead of the reader was written with no <c>$type</c>: as an array, or as an object whose first member<br/>
       /// isn't a <c>$type</c>, as a dictionary is.</summary>

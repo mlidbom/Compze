@@ -44,7 +44,8 @@ creates them, and disposing what it returns ends them:
 
 A dynamic observer observes the tevents committed after `ObserveTevents` returns. Disposing it drops what is queued
 for it and not yet started, and doesn't wait for a call that is already running, so a view disposed on its UI thread
-can't deadlock with an observer that waits for that thread.
+can't deadlock with an observer that waits for that thread. Waiting for the observers, below, and stopping the engine or
+the endpoint still wait for that call.
 
 ## Waiting for the observers
 

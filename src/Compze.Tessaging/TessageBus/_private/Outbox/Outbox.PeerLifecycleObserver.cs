@@ -9,6 +9,7 @@ using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.TessageTypes;
 using Compze.TypeIdentifiers;
 using Compze.Tessaging.Peers._private;
+using Compze.Tessaging._private.Routing;
 
 namespace Compze.Tessaging.TessageBus._private.Outbox;
 
@@ -35,8 +36,13 @@ partial class Outbox
    internal class PeerLifecycleObserver : IPeerLifecycleObserver
    {
       readonly ITessageStorage _storage;
+      readonly TeventTypeClosures _teventTypeClosures;
 
-      internal PeerLifecycleObserver(ITessageStorage storage) => _storage = storage;
+      internal PeerLifecycleObserver(ITessageStorage storage, TeventTypeClosures teventTypeClosures)
+      {
+         _storage = storage;
+         _teventTypeClosures = teventTypeClosures;
+      }
 
       public async Task PeerMetForTheFirstTimeAsync(RememberedPeer peer)
       {
@@ -64,6 +70,10 @@ partial class Outbox
             var tessageType = tessage.TypeId.Type;
             if(tessageType.Is<ITevent>())
             {
+               //The peer's advertisement leaves out the subscriptions this endpoint doesn't map. The row may have been published
+               //by an earlier run of this endpoint, which mapped more, so it is asserted again that whatever subscription matches
+               //it resolves here: otherwise a subscription left out could strand the tevent.
+               _teventTypeClosures.AssertThisEndpointMapsTheTypeClosureOf(tessageType);
                if(!current.SubscribesToTeventsOf(tessageType)) renouncedTevents.Add(tessage);
             } else if(!current.Handles(tessageType))
             {

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Text.Json.Serialization;
 using Compze.Abstractions._private;
 using Compze.Contracts;
@@ -10,6 +11,7 @@ namespace Compze.Abstractions;
 /// passed, compared or stored as one of another.</remarks>
 ///<remarks>System.Text.Json writes it as its <see cref="Guid"/>'s string, as a value and as the key of a dictionary.</remarks>
 [JsonConverter(typeof(EntityIdJsonConverter))]
+[TypeConverter(typeof(EntityIdTypeConverter))]
 public sealed class EntityId : IEquatable<EntityId>
 {
    ///<summary>The id of <paramref name="value"/>, which must not be <see cref="Guid.Empty"/>.</summary>
