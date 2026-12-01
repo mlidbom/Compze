@@ -69,6 +69,11 @@ class SerializationRules
          //   expected message change with each .NET version. WriteOnlySerializationBinder could override BindToName to write the
          //   names without versions, or in the form the header uses.
          SerializationBinder = new WriteOnlySerializationBinder(),
+         //bug: ReferenceLoopHandling.Ignore silently leaves out each reference that closes a cycle, whichever object it points back
+         //   to, so DeepEqual compares cycles that point to different objects as equal: two nodes that point to each other compare
+         //   equal to a node pointing to a second that points to itself: both are written as a node whose next node has no next.
+         //   A failure message shows no sign of the cycle either. Such a reference should be written as a marker that says which
+         //   object it points back to, such as that object's path.
          ReferenceLoopHandling = ReferenceLoopHandling.Ignore,
          Converters =
          {

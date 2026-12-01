@@ -109,10 +109,12 @@ environments.
 
 The domain database is the domain's, not the endpoint's: any number of exactly-once endpoints join one, each with tables
 of its own, and the database holds the domain's own data too, so that an endpoint's handlers change the domain and
-record their tessages in one transaction. The domain database is reached through connection strings, by name, from the
-container's `IConfigurationParameterProvider`. On SQLite, an endpoint whose domain database is named `Accounts` uses
-three databases: `Accounts`, `Accounts.PeerRegistry` and `Accounts.TypeIdInterner`. The environment above gives each a
-file of its own in a data directory.
+record their tessages in one transaction. The environment above declares it by its file, `Accounts.sqlite` in a data
+directory. On SQLite, the domain database keeps two databases of Compze's beside its file, `Accounts.PeerRegistry.sqlite`
+and `Accounts.TypeIdInterner.sqlite`. They belong to it, so back up, move and delete the three files together. A
+domain database can also be declared by the name of a connection string, which the container's
+`IConfigurationParameterProvider` gives: `SqliteDomainDatabase("Accounts")` then reaches the other two through the
+connection strings named `Accounts.PeerRegistry` and `Accounts.TypeIdInterner`.
 
 ## Hosting
 

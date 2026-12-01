@@ -60,9 +60,11 @@ endpoint prefix: they are the domain's data, shared by every endpoint that joins
 tevent-store tables in one domain database is the design, not a collision — the database is the domain's.
 
 One interner per domain database means co-located endpoints agree on interned type-ids by construction. On
-SQLite the interner is its own database file whose name derives from the domain database's connection
-string name (`«name».TypeIdInterner`), so endpoints joining one domain database share one interner file
-with no declaration; on the heavier backends the interner table simply lives in the domain database.
+SQLite the interner is an auxiliary database of the domain database, which the domain database locates: a file
+beside its own (`Accounts.TypeIdInterner.sqlite` beside `Accounts.sqlite`), or the connection string name derived
+from its own (`«name».TypeIdInterner`). So endpoints joining one domain database share one interner database with
+no declaration; on the heavier backends the interner table simply lives in the domain database. See
+[the domain database owns its auxiliary databases](../../Compze.Sql.Sqlite/dev_docs/the-domain-database-owns-its-auxiliary-databases.md).
 
 ## The endpoint catalog
 
