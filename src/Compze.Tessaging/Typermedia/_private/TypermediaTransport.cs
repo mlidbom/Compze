@@ -51,5 +51,14 @@ class TypermediaTransport : ITypermediaTransport
       => await SendAsync(TransportRequestKind.TypermediaVoidTommand, command, address).caf();
 
    async Task<string> SendAsync(TransportRequestKind kind, ITypermediaTessage tessage, EndpointAddress address)
-      => await _transportClient.SendAsync(_requests.RequestFor(kind, tessage), address).caf();
+   {
+      try
+      {
+         return await _transportClient.SendAsync(_requests.RequestFor(kind, tessage), address).caf();
+      }
+      catch(PeerExchangeFailedException failure)
+      {
+         throw failure.CallerException;
+      }
+   }
 }

@@ -1,0 +1,17 @@
+using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tessaging.Typermedia;
+
+namespace Compze.Tessaging._private.Transport;
+
+///<summary>A failed exchange with a peer. Delivery and discovery recognize this at the transport boundary so a new<br/>
+/// caller-visible outcome cannot accidentally escape their retry policies and stop the endpoint.</summary>
+sealed class PeerExchangeFailedException : Exception
+{
+   internal Exception CallerException { get; }
+
+   PeerExchangeFailedException(Exception callerException) : base(callerException.Message, callerException) => CallerException = callerException;
+
+   internal static PeerExchangeFailedException Refused(string details) => new(new TessageDispatchingFailedException(details));
+
+   internal static PeerExchangeFailedException Unanswered(EndpointAddress address, Exception cause) => new(new PeerUnreachableException(address, cause));
+}

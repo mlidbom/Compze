@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- **Fixed:** stopping an endpoint interrupts a pending discovery exchange with an unresponsive peer.
+
 ## 0.18.0-alpha
 
 - Pure clients can select `NamedPipeEndpointTransportClient()`.

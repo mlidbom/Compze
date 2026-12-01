@@ -4,7 +4,6 @@ using Compze.Tessaging._private.SystemCE.ThreadingCE;
 using Compze.Tessaging.TessageBus._private.Outbox;
 using Compze.Threading.ResourceAccess;
 using Compze.Tessaging._private.Transport;
-using Compze.Tessaging.Typermedia;
 
 
 namespace Compze.Tessaging._private.Routing;
@@ -161,7 +160,7 @@ partial class TessagingConnection
          //The peer isn't there, or answered with a failure of its own, such as refusing the tessage until its predecessor has
          //arrived. Both are the peer's to resolve, and the next attempt delivers the tessage once it has: the receiver drops a
          //copy it already has.
-         catch(Exception exception) when(exception is PeerUnreachableException or TessageDispatchingFailedException)
+         catch(PeerExchangeFailedException exception)
          {
             //The stop broke the in-flight send: not a delivery failure. The tessage stays undelivered in the outbox and is
             //delivered at the next start.

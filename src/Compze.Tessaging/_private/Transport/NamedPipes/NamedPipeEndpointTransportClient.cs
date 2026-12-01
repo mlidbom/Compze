@@ -27,7 +27,7 @@ class NamedPipeEndpointTransportClient : IEndpointTransportClient, IDisposable
 
       if(!response.Succeeded)
       {
-         throw new TessageDispatchingFailedException($"""
+         throw PeerExchangeFailedException.Refused($"""
                                                       Address:    {address.Uri}
                                                       Kind:       {request.Kind}
                                                       Type:       {request.PayloadTypeIdString}

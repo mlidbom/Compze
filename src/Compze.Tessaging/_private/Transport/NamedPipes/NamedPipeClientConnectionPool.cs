@@ -70,7 +70,7 @@ class NamedPipeClientConnectionPool : IDisposable
    {
       if(!await _exchangeSlots.WaitAsync(WaitForAFreeConnectionTimeout, cancellationToken).caf())
       {
-         throw new TessageDispatchingFailedException($"""
+         throw PeerExchangeFailedException.Refused($"""
                                                       All {MaximumConcurrentExchanges} pooled connections to the named-pipe transport server stayed busy for {WaitForAFreeConnectionTimeout}.
                                                       Address:    {_address.Uri}
                                                       Kind:       {request.Kind}
@@ -97,7 +97,7 @@ class NamedPipeClientConnectionPool : IDisposable
          catch(IOException wireFailure)
          {
             await connection.DisposeAsync().caf();
-            throw new PeerUnreachableException(_address, wireFailure);
+            throw PeerExchangeFailedException.Unanswered(_address, wireFailure);
          }
          catch //Resource cleanup, not handling: the failure mid-exchange leaves the connection's lockstep state unknown, so it is discarded rather than returned - see the class remarks. The pool replaces it on demand.
          {
@@ -130,7 +130,7 @@ class NamedPipeClientConnectionPool : IDisposable
       catch(TimeoutException wireFailure)
       {
          await connection.DisposeAsync().caf();
-         throw new PeerUnreachableException(_address, wireFailure);
+         throw PeerExchangeFailedException.Unanswered(_address, wireFailure);
       }
       catch //Resource cleanup, not handling: the connection never joined the pool, so nothing else will dispose it.
       {

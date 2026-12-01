@@ -32,12 +32,12 @@ class HttpEndpointTransportClient : IEndpointTransportClient
          content.Headers.Add(HttpConstants.Headers.DeliveryStreamPredecessorSequenceNumber, position.PredecessorSequenceNumber.ToString(System.Globalization.CultureInfo.InvariantCulture));
       }
 
-      var response = await PostAsync(httpClient, requestUri, content, address, cancellationToken).caf();
+      using var response = await PostAsync(httpClient, requestUri, content, address, cancellationToken).caf();
       if(response.IsSuccessStatusCode) return await response.Content.ReadAsStringAsync(cancellationToken).caf();
 
       var problemDetails = await ProblemDetails.FromResponseAsync(response).caf();
 
-      throw new TessageDispatchingFailedException($"""
+      throw PeerExchangeFailedException.Refused($"""
                                                    Uri:        {requestUri}
                                                    StatusCode: {response.StatusCode}
                                                    Kind:       {request.Kind}
@@ -61,11 +61,11 @@ class HttpEndpointTransportClient : IEndpointTransportClient
       }
       catch(HttpRequestException wireFailure)
       {
-         throw new PeerUnreachableException(address, wireFailure);
+         throw PeerExchangeFailedException.Unanswered(address, wireFailure);
       }
       catch(TaskCanceledException timeout) when(!cancellationToken.IsCancellationRequested)
       {
-         throw new PeerUnreachableException(address, timeout);
+         throw PeerExchangeFailedException.Unanswered(address, timeout);
       }
    }
 

@@ -56,8 +56,8 @@ partial class TessagingConnection : ITessagingInboxConnection, IDisposable, IAsy
       _exactlyOnceStream = exactlyOnceStreamFactory?.CreateFor(this);
    }
 
-   public async Task InitAsync() =>
-      EndpointInformation = await _endpointDiscoveryQueryTransport.GetAsync(new EndpointInformationQuery(), RemoteAddress).caf();
+   public async Task InitAsync(CancellationToken cancellationToken) =>
+      EndpointInformation = await _endpointDiscoveryQueryTransport.GetAsync(new EndpointInformationQuery(), RemoteAddress, cancellationToken).caf();
 
    public void EnqueueForExactlyOnceDelivery(ITessage tessage, TessageId dedupId, long deliveryStreamSequenceNumber)
    {

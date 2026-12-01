@@ -2,7 +2,6 @@ using Compze.Internals.Logging;
 using Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging._private.Transport.Advertisement;
-using Compze.Tessaging.Typermedia;
 
 namespace Compze.Tessaging._private.Routing;
 
@@ -106,7 +105,7 @@ partial class TessagingConnection
                }
                //The peer isn't there, or answered with a failure of its own: the failure policies below are the best-effort tier's
                //handling of both. Any other failure is this endpoint's own, and fatal: it propagates out of the send loop.
-               catch(Exception exception) when(exception is PeerUnreachableException or TessageDispatchingFailedException)
+               catch(PeerExchangeFailedException exception)
                {
                   //Shutdown cancelled the in-flight send: exit the loop rather than treating it as a delivery failure to drop or pause on.
                   _connection._cancellationSource.Token.ThrowIfCancellationRequested();
@@ -164,7 +163,7 @@ partial class TessagingConnection
                return;
             }
             //The peer is still not there, or still failing: exactly what is being waited out. Any other failure is fatal.
-            catch(Exception probeException) when(probeException is PeerUnreachableException or TessageDispatchingFailedException)
+            catch(PeerExchangeFailedException probeException)
             {
                //Shutdown cancelled the probe: exit rather than counting it as the peer still being unreachable.
                _connection._cancellationSource.Token.ThrowIfCancellationRequested();

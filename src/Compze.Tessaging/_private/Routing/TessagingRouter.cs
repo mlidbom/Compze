@@ -12,7 +12,6 @@ using Compze.Tessaging.Peers._internal;
 using Compze.Tessaging._private.SystemCE.ThreadingCE;
 using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging.TessageTypes;
-using Compze.Tessaging.Typermedia;
 using Compze.Threading;
 using Compze.TypeIdentifiers;
 using Compze.Tessaging._private.Transport;
@@ -164,7 +163,7 @@ class TessagingRouter : ITessagingRouter, IDisposable
          //Topology churn, not a bug: a listed address may have just crashed (the liveness filter has not pruned it yet) or not
          //be listening yet, or the endpoint there failed answering, which is that endpoint's to handle. The next pass retries;
          //a persistent failure keeps being logged. Any other failure is this endpoint's own, and fatal.
-         catch(Exception exception) when(exception is PeerUnreachableException or TessageDispatchingFailedException)
+         catch(PeerExchangeFailedException exception)
          {
             this.Log().Warning(exception, $"Connecting to registered endpoint address {address.Uri} failed; will retry on the next reconciliation pass.");
          }
@@ -191,12 +190,12 @@ class TessagingRouter : ITessagingRouter, IDisposable
       var connection = new TessagingConnection(_tessagesInFlightTracker, remoteEndpointAddress, _typeMap, _serializer, _transportMessagePoster, _endpointDiscoveryQueryTransport, _bestEffortStreamFactory, _exactlyOnceStreamFactory, _taskRunner);
 #pragma warning restore CA2000
 
-      await connection.InitAsync().caf();
-
       //Peer memory is recorded on every advertisement fetch: first contact creates the peer, a re-fetch replaces its stored
       //advertisement (see src/Compze.Tessaging/dev_docs/peers.md).
       try
       {
+         await connection.InitAsync(_reconcileLoopCancellation.Token).caf();
+
          //A peer is another endpoint, and our own address never enters a reconciliation pass - so an answer claiming our
          //identity means another process is running under this endpoint's EndpointId: a misconfiguration that must fail loud,
          //never be remembered as a peer.
