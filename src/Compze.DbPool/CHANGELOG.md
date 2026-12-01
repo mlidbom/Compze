@@ -4,11 +4,15 @@ All notable changes to Compze.DbPool will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.4.0-alpha
+## 0.5.0-alpha
 
 - **Fixed: `DbPool.SetLogLevel` sets only that pool's log level.** It set every pool's in the process: the logger was a static field that each call replaced.
 - **`registrar.DbPool(reservationLength)` registers a pool whose reservations last as long as its consumer says,** beside `registrar.DbPool()`, whose reservations last 65 seconds, or 10 minutes under a debugger. A reservation is how long, from a pool's first call for a reservation name, no other pool takes the database it reserved for that name: once it has passed, another pool may reserve the database and reset it, and the pool that held it throws when disposed.
 - **Each pool keeps its own reservation length:** the length was kept in a field that every pool in the process shared, and that each pool set when it was created, so the pool created last decided the length of every pool's reservations.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.12.0-alpha (was 0.11.0-alpha), Compze.Internals.Logging 0.9.0-alpha (was 0.7.0-alpha), Compze.Internals.SystemCE 0.17.0-internal (was 0.14.0-internal), Compze.Threading 0.15.0-alpha (was 0.14.1-alpha), Compze.Threading.Interprocess 0.12.0-alpha (was 0.11.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.4.0-alpha
+
 - **A pool's calls for different reservation names no longer wait for each other's reservation and reset:** `DbPool.ConnectionStringFor` held the pool's lock while it reserved a database, which can wait 45 seconds for a free one, and while it reset it, which can take seconds on a busy server or wait for a lock someone holds on the database. The lock gave up after 30 seconds, so a call for another name, such as another endpoint of the same host starting at the same time, threw a lock timeout. Now the lock is held only to record the reservation; calls for the same name wait until its database is ready, and `Dispose` waits for the reservations still in progress. A database whose reset failed is reset again by the next call for its name, instead of being handed out as it was.
 - **A pool that held a database past the end of its reservation throws when disposed,** naming each such database and how long it held it. A reservation lasts 65 seconds; once it has ended, another pool may reserve the database and reset it while it is still in use. That failed the database's users in ways that pointed elsewhere, such as an unknown database or a missing table, and only when another pool happened to take it. Now the overrun fails every time, at its source.
 - **The reservations of a process that has exited are released at the next reservation, by any pool on the machine:** each reservation records the process it was made in, so a database a killed or crashed process held is free at once, not 65 seconds later.

@@ -38,12 +38,12 @@ public interface ITaggregateStoreUpdater : ITaggregateStoreReader
    /// work holds the taggregate, and throws an <see cref="ArgumentOutOfRangeException"/> if no store holds it.</summary>
    ///<remarks>As <see cref="ITaggregateStoreReader.Get{TTaggregate}"/> does, it throws for an id the store holds as a taggregate of<br/>
    /// another class. How long it waits, and what it costs, is the store's: see the store's registrar method.</remarks>
-   TTaggregate GetForUpdate<TTaggregate>(TaggregateId id) where TTaggregate : class, ITaggregate;
+   TTaggregate GetForUpdate<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;
 
    ///<summary>As <see cref="GetForUpdate{TTaggregate}"/>, or false if the store that keeps <typeparamref name="TTaggregate"/> holds no<br/>
    /// taggregate <paramref name="id"/>. The unit of work holds its lock either way, so no other unit of work can add it before this one<br/>
    /// completes.</summary>
-   bool TryGetForUpdate<TTaggregate>(TaggregateId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate;
+   bool TryGetForUpdate<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate;
 
    ///<summary>As <see cref="GetForUpdate{TTaggregate}"/>, waiting while another unit of work holds the taggregate holding no thread: for<br/>
    /// a unit of work that awaits while it holds taggregates, such as an asynchronous handler's. Their waits for one another through<br/>
@@ -51,11 +51,11 @@ public interface ITaggregateStoreUpdater : ITaggregateStoreReader
    /// needs a free thread to resume on: with enough of them waiting, the thread pool has none to give it.</summary>
    ///<remarks>The tevent store waits for the taggregate's lock in its database, and reads its history, asynchronously. The memory image<br/>
    /// state store waits for its lock of the taggregate asynchronously, and reads nothing.</remarks>
-   Task<TTaggregate> GetForUpdateAsync<TTaggregate>(TaggregateId id) where TTaggregate : class, ITaggregate;
+   Task<TTaggregate> GetForUpdateAsync<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;
 
    ///<summary>As <see cref="TryGetForUpdate{TTaggregate}"/>, waiting as <see cref="GetForUpdateAsync{TTaggregate}"/> does: null if the store<br/>
    /// that keeps <typeparamref name="TTaggregate"/> holds no taggregate <paramref name="id"/>. The unit of work holds its lock either way.</summary>
-   Task<TTaggregate?> TryGetForUpdateAsync<TTaggregate>(TaggregateId id) where TTaggregate : class, ITaggregate;
+   Task<TTaggregate?> TryGetForUpdateAsync<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;
 
    ///<summary>Adds <paramref name="taggregate"/>, new and not yet in any store, to the store that keeps its class when this unit<br/>
    /// of work commits. The tevents it has published are dispatched now, in the order published.</summary>

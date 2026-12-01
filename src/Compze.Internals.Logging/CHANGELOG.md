@@ -4,11 +4,15 @@ All notable changes to Compze.Internals.Logging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.9.0-alpha
+
+- **Breaking: `ExceptionLogger.ExceptionsAndRethrow` is removed,** which logged an exception with an empty message and threw it on. An exception that goes on up is reported where it is caught, so logging it on the way logs it twice; where it must be logged on its way, `try { … } catch(Exception exception) { log.Error(exception, "what failed"); throw; }` says what failed as well.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.17.0-internal (was 0.16.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.8.1-alpha
 
 - **Internal: built against Compze.Internals.SystemCE 0.16.0-internal, whose `caf()` resumes on the thread pool,** which this version requires. The version before fails at runtime against that SystemCE, whose `caf()` returns an awaitable of Compze's own.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.16.0-internal (was 0.15.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
-- **Breaking: `ExceptionLogger.ExceptionsAndRethrow` is removed,** which logged an exception with an empty message and threw it on. An exception that goes on up is reported where it is caught, so logging it on the way logs it twice; where it must be logged on its way, `try { … } catch(Exception exception) { log.Error(exception, "what failed"); throw; }` says what failed as well.
 
 ## 0.8.0-alpha
 

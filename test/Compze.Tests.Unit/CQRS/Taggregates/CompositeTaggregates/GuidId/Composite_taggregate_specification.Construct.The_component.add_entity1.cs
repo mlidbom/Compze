@@ -1,3 +1,4 @@
+using Compze.Abstractions;
 using Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.GuidId.Domain;
 using Compze.Must;
 
@@ -13,13 +14,13 @@ public static partial class Composite_taggregate_specification
       {
          public partial class After_calling_AddEntity_with_name_entity1_and_a_newGuid : The_component
          {
-            readonly Guid _entity1Id;
+            readonly EntityId _entity1Id;
             readonly Component.Entity _entity1;
             readonly QueryModels.Component.Entity _qmEntity1;
 
             public After_calling_AddEntity_with_name_entity1_and_a_newGuid()
             {
-               _entity1Id = Guid.NewGuid();
+               _entity1Id = EntityId.New();
                _entity1 = _component.AddEntity("entity1", _entity1Id);
                _qmEntity1 = _qmComponent.Entities.InCreationOrder[0];
             }

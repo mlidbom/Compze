@@ -24,6 +24,11 @@ $script:ArgumentsThatKeepABuildToItsShareOfTheMachine = @("-maxCpuCount:$script:
 # 8, or one for each logical processor on a machine with fewer. A run takes no longer than with 16 or 32 at once, since the
 # slowest test assembly takes most of it, for less processor time: measured in the same document.
 $script:DefaultMaxParallelTestAssemblies = [Math]::Min(8, [Environment]::ProcessorCount)
+# How many test collections C-Test and C-Run-TestRun have xUnit run at once within each test assembly unless told otherwise
+# (xUnit's MaxParallelThreads): 8, or one for each logical processor, xUnit's own default, on a machine with fewer. With 8
+# test assemblies at once, it cut a run's processor time by 18% at the same wall time: measured in the same document. And
+# MySQL's DDL throughput stops rising at about 8 statements at once: src/Compze.DbPool.MySql/dev_docs/why-resets-take-seconds-on-mysql.md.
+$script:DefaultMaxParallelTestThreads = [Math]::Min(8, [Environment]::ProcessorCount)
 
 # Import all function files from the Functions directory and collect function names
 $functionFiles = @()

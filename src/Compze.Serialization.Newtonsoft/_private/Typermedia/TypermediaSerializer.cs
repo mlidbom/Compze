@@ -15,7 +15,7 @@ class NewtonsoftTypermediaSerializer : ITypermediaSerializer
 
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar
-        .RequireMappedTypesFromAssemblyContaining<TentityId>()
+        .RequireMappedTypesFromAssemblyContaining<EntityId>()
         .RequireMappedTypesFromAssemblyContaining<IExactlyOnceTevent>()
         .RequireMappedTypesFromAssemblyContaining<ITaggregateTevent>()
         .Register(Singleton.For<ITypermediaSerializer>()

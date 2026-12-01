@@ -1,3 +1,4 @@
+using Compze.Abstractions;
 using System.Collections;
 using Compze.Tessaging.TessageTypes;
 using Compze.Teventive.Taggregates.BaseClasses._private;
@@ -7,18 +8,17 @@ namespace Compze.Teventive.Taggregates.BaseClasses._internal;
 ///<summary>What every collection of entities that a <see cref="TeventRouting"/> routes to does with a tevent of its entities: a created tevent adds a<br/>
 /// new entity, every tevent reaches the entity whose id it carries, and a removed tevent then takes the entity out, once it has reached the<br/>
 /// entity's appliers. The order is load-bearing: an entity's appliers find it in its collection, and a removed entity has applied its removal.</summary>
-abstract class RoutedEntityCollection<TEntity, TEntityId, TEntityTevent> : ITeventRoutedPart<TEntityTevent>, IEntityCollectionState
+abstract class RoutedEntityCollection<TEntity, TEntityTevent> : ITeventRoutedPart<TEntityTevent>, IEntityCollectionState
    where TEntity : class, ITeventRoutedPart<TEntityTevent>
-   where TEntityId : struct
    where TEntityTevent : class, ITevent
 {
    ///<summary>The entities, by id and in the order they were created.</summary>
-   internal EntityCollection<TEntity, TEntityId> ManagedEntities { get; } = [];
+   internal EntityCollection<TEntity> ManagedEntities { get; } = [];
 
    IEnumerable IEntityCollectionState.EntitiesWithTheirIdsInCreationOrder => ManagedEntities.InCreationOrderWithTheirIds;
 
    ///<summary>The id of the entity <paramref name="tevent"/> belongs to.</summary>
-   protected abstract TEntityId IdOf(TEntityTevent tevent);
+   protected abstract EntityId IdOf(TEntityTevent tevent);
 
    ///<summary>Whether <paramref name="tevent"/> creates an entity.</summary>
    protected abstract bool Creates(TEntityTevent tevent);

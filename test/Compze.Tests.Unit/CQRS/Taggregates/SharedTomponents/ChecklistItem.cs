@@ -1,3 +1,4 @@
+using Compze.Abstractions;
 using Compze.Teventive;
 using Compze.Teventive.Taggregates.BaseClasses.Shared;
 
@@ -6,21 +7,9 @@ using Compze.Teventive.Taggregates.BaseClasses.Shared;
 
 namespace Compze.Tests.Unit.CQRS.Taggregates.SharedTomponents;
 
-readonly struct ChecklistItemId(Guid value) : IEquatable<ChecklistItemId>
-{
-   readonly Guid _value = value;
-
-   public static ChecklistItemId New() => new(Guid.NewGuid());
-
-   public bool Equals(ChecklistItemId other) => _value == other._value;
-   public override bool Equals(object? obj) => obj is ChecklistItemId other && Equals(other);
-   public override int GetHashCode() => _value.GetHashCode();
-   public override string ToString() => _value.ToString();
-}
-
 ///<summary>The reusable-library side of the shared tentity fixture: a checklist item any taggregate can keep a checklist of.<br/>
-/// Every tevent states the <see cref="ISharedTentityTevent{TTentityId}.EntityId"/> of the item it belongs to as ordinary domain data.</summary>
-interface IChecklistItemTevent : ISharedTentityTevent<ChecklistItemId>
+/// Every tevent states the <see cref="ISharedTentityTevent.EntityId"/> of the item it belongs to as ordinary domain data.</summary>
+interface IChecklistItemTevent : ISharedTentityTevent
 {
 #pragma warning disable CA1715 // Nested tevent interface follows semantic events naming convention (compze.net/Compze/Teventive/Taggregates/_docs/tevent-naming.html)
    interface Added : IChecklistItemTevent
@@ -32,19 +21,19 @@ interface IChecklistItemTevent : ISharedTentityTevent<ChecklistItemId>
 #pragma warning restore CA1715
 }
 
-class ChecklistItemTevent(ChecklistItemId entityId) : IChecklistItemTevent
+class ChecklistItemTevent(EntityId entityId) : IChecklistItemTevent
 {
-   public ChecklistItemId EntityId { get; } = entityId;
+   public EntityId EntityId { get; } = entityId;
 
-   internal class Added(ChecklistItemId entityId, string title) : ChecklistItemTevent(entityId), IChecklistItemTevent.Added
+   internal class Added(EntityId entityId, string title) : ChecklistItemTevent(entityId), IChecklistItemTevent.Added
    {
       public string Title { get; } = title;
    }
 
-   internal class Completed(ChecklistItemId entityId) : ChecklistItemTevent(entityId), IChecklistItemTevent.Completed;
+   internal class Completed(EntityId entityId) : ChecklistItemTevent(entityId), IChecklistItemTevent.Completed;
 }
 
-class ChecklistItem : SharedTentity<ChecklistItem, ChecklistItemId, IChecklistItemTevent, IChecklistItemTevent.Added>
+class ChecklistItem : SharedTentity<ChecklistItem, IChecklistItemTevent, IChecklistItemTevent.Added>
 {
    static readonly TeventRouting<ChecklistItem, IChecklistItemTevent> Appliers = DeclareAppliers(it => it
      .For<IChecklistItemTevent.Added>(static (item, tevent) => item.Title = tevent.Title)
@@ -52,7 +41,7 @@ class ChecklistItem : SharedTentity<ChecklistItem, ChecklistItemId, IChecklistIt
 
    protected override TeventRouting TeventAppliers => Appliers;
 
-   public ChecklistItem(SharedTentityCollection<ChecklistItem, ChecklistItemId, IChecklistItemTevent, IChecklistItemTevent.Added> checklist) : base(checklist) {}
+   public ChecklistItem(SharedTentityCollection<ChecklistItem, IChecklistItemTevent, IChecklistItemTevent.Added> checklist) : base(checklist) {}
 
    public string? Title { get; private set; }
    public bool IsCompleted { get; private set; }

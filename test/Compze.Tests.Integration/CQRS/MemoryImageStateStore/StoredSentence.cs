@@ -20,7 +20,7 @@ class StoredSentence : Taggregate<StoredSentence, IStoredSentenceTevent, StoredS
    string Text { get; set; } = "";
 
 
-   public static StoredSentence Create(TaggregateId id, string text)
+   public static StoredSentence Create(EntityId id, string text)
    {
       var sentence = new StoredSentence();
       sentence.Publish(new StoredSentenceCreated(id, text));
@@ -36,9 +36,9 @@ class StoredSentence : Taggregate<StoredSentence, IStoredSentenceTevent, StoredS
    }
 }
 
-class StoredSentenceSnapshot(TaggregateId id, string text)
+class StoredSentenceSnapshot(EntityId id, string text)
 {
-   public TaggregateId Id { get; } = id;
+   public EntityId Id { get; } = id;
    public string Text { get; } = text;
 }
 
@@ -49,7 +49,7 @@ interface IStoredSentenceTevent : ITaggregateTevent;
 class StoredSentenceTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IStoredSentenceTevent<T> where T : IStoredSentenceTevent;
 abstract class StoredSentenceTevent : TaggregateTevent, IStoredSentenceTevent
 {
-   protected StoredSentenceTevent(TaggregateId taggregateId) : base(taggregateId) {}
+   protected StoredSentenceTevent(EntityId taggregateId) : base(taggregateId) {}
 }
 
 interface IStoredSentenceCreated : IStoredSentenceTevent, ITaggregateCreatedTevent
@@ -57,7 +57,7 @@ interface IStoredSentenceCreated : IStoredSentenceTevent, ITaggregateCreatedTeve
    string Text { get; }
 }
 
-class StoredSentenceCreated(TaggregateId id, string text) : StoredSentenceTevent(id), IStoredSentenceCreated
+class StoredSentenceCreated(EntityId id, string text) : StoredSentenceTevent(id), IStoredSentenceCreated
 {
    public string Text { get; private set; } = text;
 }

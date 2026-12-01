@@ -36,7 +36,6 @@ public abstract class ComponentRegistration
 
    internal bool AllowSingletonDependent { get; }
    internal bool AllowScopedDependent { get; }
-   internal bool ProvidesService(Type service) => ServiceTypes.Contains(service);
 
    protected ComponentRegistration(Lifestyle lifestyle,
                                   IEnumerable<Type> serviceTypes,

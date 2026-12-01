@@ -4,9 +4,13 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.5.2-alpha
+## 0.6.0-alpha
 
 - **When one of an `EndpointHost`'s endpoints stops on a failure, the host stops its other endpoints, and its `Stopped` faults with the failure.** `IEndpointHost.Stopped`, new in Compze.Tessaging, completes when every endpoint the host started has stopped. An endpoint stops on its own on a fatal failure in its own machinery (see `IEndpoint.Stopped`): the host then stops the others rather than run on with a part missing. What happens to the process is the application's to decide: await `Stopped` to learn of it.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.12.0-alpha (was 0.11.1-alpha), Compze.Internals.Logging 0.9.0-alpha (was 0.8.1-alpha), Compze.Internals.SystemCE 0.17.0-internal (was 0.16.0-internal), Compze.Tessaging 0.16.0-alpha (was 0.15.2-alpha), Compze.Threading 0.15.0-alpha (was 0.14.1-alpha), Compze.Threading.Interprocess 0.12.0-alpha (was 0.11.3-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.5.2-alpha
+
 - **Internal: built against Compze.Internals.SystemCE 0.16.0-internal, whose `caf()` resumes on the thread pool,** which this version requires. The version before fails at runtime against that SystemCE, whose `caf()` returns an awaitable of Compze's own.
 - **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.11.1-alpha (was 0.10.0-alpha), Compze.Internals.Logging 0.8.1-alpha (was 0.7.0-alpha), Compze.Internals.SystemCE 0.16.0-internal (was 0.12.0-internal), Compze.Tessaging 0.15.2-alpha (was 0.12.0-alpha), Compze.Threading.Interprocess 0.11.3-alpha (was 0.9.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 

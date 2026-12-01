@@ -1,3 +1,4 @@
+using Compze.Abstractions;
 using Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.GuidId.Domain.Tevents;
 using Compze.Teventive;
 using Compze.Teventive.Taggregates.BaseClasses;
@@ -9,7 +10,6 @@ partial class RemovableEntity :
 #pragma warning restore CA1812
     CompositeTaggregate.RemovableEntity<
         RemovableEntity,
-        Guid,
         ICompositeTaggregateTevent.Entity,
         CompositeTaggregateTevent.Entity,
         ICompositeTaggregateTevent.Entity.Created,
@@ -27,7 +27,7 @@ partial class RemovableEntity :
     public RemovableEntity(CompositeTaggregate compositeTaggregate) : base(compositeTaggregate) =>
         _entities = RemovableNestedEntity.CreateSelfManagingCollection(this);
 
-    public IReadOnlyEntityCollection<RemovableNestedEntity, Guid> Entities => _entities.Entities;
+    public IReadOnlyEntityCollection<RemovableNestedEntity> Entities => _entities.Entities;
     readonly RemovableNestedEntity.ICollectionManager _entities;
 
     public void Rename(string name) => Publish(new CompositeTaggregateTevent.Entity.Renamed(name));
@@ -41,6 +41,6 @@ partial class RemovableEntity :
         foreach(var entity in snapshot.NestedEntities) _entities.AddWhileRestoring(entity.Id).RestoreFrom(entity);
     }
 
-    public RemovableNestedEntity AddEntity(string name, Guid id)
+    public RemovableNestedEntity AddEntity(string name, EntityId id)
         => _entities.AddByPublishing(new CompositeTaggregateTevent.Entity.NestedEntity.Created(id: id, name: name));
 }
