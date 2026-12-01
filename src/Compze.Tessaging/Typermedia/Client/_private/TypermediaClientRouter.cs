@@ -3,7 +3,6 @@ using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Contracts;
 using Compze.Internals.SystemCE.CollectionsCE.GenericCE;
-using Compze.Internals.SystemCE.ReflectionCE;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
@@ -69,7 +68,8 @@ class TypermediaClientRouter : ITypermediaClientRouter, IDisposable
    /// connection must not survive. Several connections advertising one type build a multi-entry route: a duplicate is a<br/>
    /// diagnosable send-time condition (<see cref="MultipleHandlersForTypermediaTypeException"/>), never a rebuild failure.<br/>
    /// The endpoint's one advertisement carries every tessage kind; a client routes only the typermedia kinds and the rest are<br/>
-   /// simply not its business. Must be called under the monitor.</summary>
+   /// simply not its business, and a type the client doesn't map is left out (<see cref="ResolvedAdvertisement"/>): it can be<br/>
+   /// nothing the client sends. Must be called under the monitor.</summary>
    void RebuildRouteTables()
    {
       var tommandHandlerRoutes = new Dictionary<Type, List<TypermediaConnection>>();
@@ -77,18 +77,9 @@ class TypermediaClientRouter : ITypermediaClientRouter, IDisposable
 
       foreach(var connection in _connections.Values)
       {
-         foreach(var typeIdString in connection.EndpointInformation.HandledTessageTypes)
-         {
-            var tessageType = _typeMap.GetId(typeIdString).Type;
-
-            if(tessageType.Is<IAtMostOnceTypermediaTommand>())
-            {
-               tommandHandlerRoutes.GetOrAdd(tessageType, () => []).Add(connection);
-            } else if(tessageType.Is<IRemotableTuery<object>>())
-            {
-               tueryHandlerRoutes.GetOrAdd(tessageType, () => []).Add(connection);
-            }
-         }
+         var advertisement = new ResolvedAdvertisement(connection.EndpointInformation, _typeMap);
+         advertisement.TypermediaTommands.ForEach(tommandType => tommandHandlerRoutes.GetOrAdd(tommandType, () => []).Add(connection));
+         advertisement.Tueries.ForEach(tueryType => tueryHandlerRoutes.GetOrAdd(tueryType, () => []).Add(connection));
       }
 
       Interlocked.Exchange(ref _tommandHandlerRoutes, tommandHandlerRoutes.ToDictionary(route => route.Key, route => (IReadOnlyList<TypermediaConnection>)route.Value));

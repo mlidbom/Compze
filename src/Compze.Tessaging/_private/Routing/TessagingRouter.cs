@@ -3,7 +3,6 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemCE.CollectionsCE.GenericCE;
-using Compze.Internals.SystemCE.ReflectionCE;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
@@ -24,7 +23,8 @@ namespace Compze.Tessaging._private.Routing;
 static class TessagingTransportRegistrar
 {
    internal static IComponentRegistrar TessagingTransport(this IComponentRegistrar registrar)
-      => registrar.Register(TessagingRouter.RegisterWith);
+      => registrar.Register(TessagingRouter.RegisterWith)
+                  .Register(ReceivedTessageTypes.RegisterWith);
 }
 
 class TessagingRouter : ITessagingRouter, IDisposable
@@ -238,7 +238,7 @@ class TessagingRouter : ITessagingRouter, IDisposable
          else
          {
             _connections.Add(endpointId, connection);
-            RegisterRoutes(connection, connection.EndpointInformation.HandledTessageTypes);
+            RegisterRoutes(connection);
          }
 
          //Load-bearing: registering the routes and loading the connection's recovery backlog (StartDelivery) happen under
@@ -286,36 +286,20 @@ class TessagingRouter : ITessagingRouter, IDisposable
       _teventSubscriberRoutes.Clear();
       _teventSubscriberRouteCache.Clear();
       foreach(var connection in _connections.Values)
-         RegisterRoutes(connection, connection.EndpointInformation.HandledTessageTypes);
+         RegisterRoutes(connection);
    }
 
-   ///<summary>Builds a route for <em>every</em> type <paramref name="connection"/>'s endpoint advertises — an advertised type no<br/>
-   /// route serves would be a silently dead subscription, so anything unroutable is asserted against instead of skipped.<br/>
-   /// The advertising endpoint's <see cref="TessageHandlerRoster"/> asserts the same soundness when its advertisement is<br/>
-   /// first computed, where a violation fails loudest.</summary>
-   void RegisterRoutes(TessagingConnection connection, ISet<string> handledTypeIdStrings)
+   ///<summary>Builds a route for every type of <paramref name="connection"/>'s advertisement that this endpoint maps — an<br/>
+   /// advertised type no route serves would be a silently dead subscription, so anything unroutable is asserted against<br/>
+   /// (<see cref="ResolvedAdvertisement"/>), and what this endpoint doesn't map can match nothing it sends or publishes. The<br/>
+   /// advertising endpoint's <see cref="TessageHandlerRoster"/> asserts the same soundness when its advertisement is first<br/>
+   /// computed, where a violation fails loudest.</summary>
+   void RegisterRoutes(TessagingConnection connection)
    {
-      foreach(var typeIdString in handledTypeIdStrings)
-      {
-         var tessageType = _typeMap.GetId(typeIdString).Type;
-
-         if(tessageType.Is<ITevent>())
-         {
-            //An advertised tevent subscription is a wrapper type; covariance answers whether the tevents it matches may travel remotely at all.
-            //Which delivery leg a matching tevent travels is not routing's concern - the published tevent's own type decides that (see IUnitOfWorkTeventPublisher).
-            State.Assert(tessageType.Is<IPublisherTevent<IRemotableTevent>>(),
-                         () => $"Endpoint {connection.EndpointInformation.Id} advertises the tevent subscription {tessageType.FullName}, which no route can serve: an advertised tevent subscription is the wrapper type matching every wrapping of a remotable tevent type ({nameof(IPublisherTevent<>)}<{nameof(IRemotableTevent)}>). Every advertised type must get a route — a subscription must never be silently dropped.");
-            _teventSubscriberRoutes.Add((tessageType, connection));
-         } else if(tessageType.Is<IAtMostOnceTypermediaTommand>() || tessageType.Is<IRemotableTuery<object>>())
-         {
-            _typermediaHandlerRoutes.GetOrAdd(tessageType, () => []).Add(connection);
-         } else
-         {
-            State.Assert(tessageType.Is<IExactlyOnceTommand>(),
-                         () => $"Endpoint {connection.EndpointInformation.Id} advertises the tessage type {tessageType.FullName}, which no route can serve: TessageBus tommands route exactly-once only ({nameof(IExactlyOnceTommand)} — see src/Compze.Tessaging/dev_docs/tevent-delivery-model.md). Every advertised type must get a route — a subscription must never be silently dropped.");
-            _tommandHandlerRoutes.Add(tessageType, connection);
-         }
-      }
+      var advertisement = new ResolvedAdvertisement(connection.EndpointInformation, _typeMap);
+      advertisement.TeventSubscriptions.ForEach(subscription => _teventSubscriberRoutes.Add((subscription, connection)));
+      advertisement.TypermediaTommands.Concat(advertisement.Tueries).ForEach(typermediaType => _typermediaHandlerRoutes.GetOrAdd(typermediaType, () => []).Add(connection));
+      advertisement.ExactlyOnceTommands.ForEach(tommandType => _tommandHandlerRoutes.Add(tommandType, connection));
 
       _teventSubscriberRouteCache.Clear();
    }

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Compze.TypeIdentifiers._private;
 
 namespace Compze.TypeIdentifiers._private;
@@ -19,11 +20,12 @@ sealed class MappedGenericTypeIdentifier(Guid guidValue, TypeIdentifier[] typeAr
 
    internal override string AssemblyPart => "0";
 
-   internal override Type ResolveToType(ITypeMappingLookup lookup)
+   internal override bool TryResolveToType(ITypeMappingLookup lookup, [NotNullWhen(true)] out Type? type)
    {
-      var openGenericType = lookup.GetOpenGenericType(GuidValue);
-      var typeArgs = TypeArguments.Select(arg => arg.ResolveToType(lookup)).ToArray();
-      return openGenericType.MakeGenericType(typeArgs);
+      type = lookup.TryGetOpenGenericType(GuidValue, out var openGenericType) && TryResolveEach(TypeArguments, lookup, out var typeArguments)
+                ? openGenericType.MakeGenericType(typeArguments)
+                : null;
+      return type != null;
    }
 
    internal override TypeIdentifier TransformToPersisted(ITypeMappingLookup lookup) => this;
