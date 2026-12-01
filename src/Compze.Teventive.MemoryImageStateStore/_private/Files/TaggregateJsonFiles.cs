@@ -33,6 +33,7 @@ sealed class TaggregateJsonFiles : ITaggregateJsonFiles
    ///<summary>The full path of the store's own folder, <see cref="OwnFolderName"/> under its folder.</summary>
    internal string OwnFolder { get; }
 
+   ///<summary>The snapshot format shared by the file storage and the text operations on <see cref="ITaggregateJsonFiles"/>.</summary>
    internal SnapshotJson Snapshots { get; }
 
    internal IReadOnlyCollection<FilesOfAClass> Classes => [.._classes.Values];
