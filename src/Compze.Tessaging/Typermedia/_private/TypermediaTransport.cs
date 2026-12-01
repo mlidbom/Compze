@@ -52,13 +52,24 @@ class TypermediaTransport : ITypermediaTransport
 
    async Task<string> SendAsync(TransportRequestKind kind, ITypermediaTessage tessage, EndpointAddress address)
    {
+      var request = _requests.RequestFor(kind, tessage);
+      var lifetime = new RemoteCallLifetime(request.Deadline!.Value, CancellationToken.None);
       try
       {
-         return await _transportClient.SendAsync(_requests.RequestFor(kind, tessage), address).caf();
+         return await _transportClient.SendAsync(request, address, lifetime.Token).caf();
+      }
+      catch(RemoteCallCanceledException failure) when(failure.MayHaveExecuted)
+      {
+         throw new TessageOutcomeUnknownException("The call deadline expired after sending may have begun.", new TimeoutException());
+      }
+      catch(OperationCanceledException) when(lifetime.Token.IsCancellationRequested)
+      {
+         throw new TessageNotExecutedException("The call deadline expired before sending.", new TimeoutException());
       }
       catch(PeerExchangeFailedException failure)
       {
          throw failure.CallerException;
       }
+      finally { await lifetime.DisposeAsync().caf(); }
    }
 }

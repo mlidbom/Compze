@@ -9,7 +9,7 @@ namespace Compze.Tessaging.Typermedia.Client;
 /// from never-seen: nothing this endpoint has ever met serves it, almost certainly a deployment or configuration error. An<br/>
 /// external client application's router throws it immediately instead: the client connects explicitly to every endpoint it<br/>
 /// navigates, so there is no discovery to wait for. Public because it reaches client code, which must be able to catch it.</summary>
-public class NoHandlerForTypermediaTypeException : Exception
+public class NoHandlerForTypermediaTypeException : TessageNotExecutedException
 {
    NoHandlerForTypermediaTypeException(string message) : base(message) {}
 

@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.18.0-alpha
 
+- **Breaking:** named pipes and HTTP use version 2 of the transport protocol. Upgrade the endpoints and clients together.
+  A named-pipe client now shares one connection for concurrent calls to a peer, and waits for capacity under load.
+- **Breaking:** catch `TessageNotExecutedException` when repeating an attempt is safe, `EndpointStoppingBeforeExecutionException`
+  for a stopping refusal, `TessageHandlerFailedException` for a confirmed handler failure, or `TessageOutcomeUnknownException`
+  when the call may have executed. These replace `PeerUnreachableException` and `TessageDispatchingFailedException`.
 - **Fixed:** stopping an endpoint interrupts a pending discovery exchange with an unresponsive peer.
 - **Fixed stopping a disposed endpoint.** `IEndpoint.StopAsync` now returns the original stopping outcome after disposal. Calling `StartAsync` or `AwaitReadinessAsync` on a disposed endpoint throws `ObjectDisposedException` identifying the endpoint.
 - Pure clients can select `NamedPipeEndpointTransportClient()`.

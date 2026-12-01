@@ -29,7 +29,7 @@ class NamedPipeEndpointTransportServer : IEndpointTransportServer
    readonly NamedPipeTransportServer _server;
    volatile EndpointAddress? _address;
 
-   internal NamedPipeEndpointTransportServer(TransportRequestHandlerMap handlerMap) => _server = new NamedPipeTransportServer(handlerMap.HandleAsync);
+   internal NamedPipeEndpointTransportServer(TransportRequestHandlerMap handlerMap) => _server = new NamedPipeTransportServer(handlerMap);
 
    ///<summary>Null until the server is listening and again once it stops - honoring the endpoint transport server contract (see<br/>
    /// <see cref="IEndpointTransportServer.Address"/>), even though the underlying pipe address is known from construction.</summary>

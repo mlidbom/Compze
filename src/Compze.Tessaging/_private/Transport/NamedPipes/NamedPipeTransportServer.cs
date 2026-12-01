@@ -8,21 +8,14 @@ using Compze.Tessaging._internal.Transport;
 
 namespace Compze.Tessaging._private.Transport.NamedPipes;
 
-///<summary>The server side of the named-pipe transport: listens on a freshly named pipe, reads<br/>
-/// <see cref="TransportRequest"/>s, dispatches each through the dispatch function it is given, and answers with the<br/>
-/// handler's payload — or, if the handler threw, with an error response the client rethrows. The same-machine, no-web-stack<br/>
-/// counterpart of the endpoint transport's ASP.NET Core server.</summary>
-///<remarks>A handler returns the serialized response payload; transport-level concerns (framing, connection lifecycle,<br/>
-/// routing exceptions back to the client) all live here, so handlers contain only "deserialize, execute, serialize".</remarks>
-///<remarks>A fixed set of listening instances stays ready to accept: each accepts a connection, hands it off to be served on<br/>
-/// its own task, and immediately re-arms to accept the next. A connection is served for as long as the client keeps it open —<br/>
-/// <see cref="ServeConnectionAsync"/> answers request after request until the client closes its end — so clients may hold<br/>
-/// connections open and converse over them indefinitely without reconnecting.</remarks>
+///<summary>Accepts duplex pipes and groups their connections by client instance. A reconnect shares the same execution<br/>
+/// window as work on the old connection until that work actually ends.</summary>
 sealed class NamedPipeTransportServer : IAsyncDisposable
 {
    static readonly int ListeningInstanceCount = Math.Max(Environment.ProcessorCount * 2, 8);
 
-   readonly Func<TransportRequest, Task<string>> _dispatchRequest;
+   readonly TransportRequestHandlerMap _handlers;
+   readonly Dictionary<Guid, NamedPipeServerPeer> _peers = new();
    readonly string _pipeName = NamedPipeAddress.NewUniquePipeName();
    readonly CancellationTokenSource _cancellationSource = new();
    readonly IMonitor _monitor = IMonitor.New();
@@ -30,7 +23,7 @@ sealed class NamedPipeTransportServer : IAsyncDisposable
    readonly HashSet<Task> _connectionsBeingServed = [];
    Task[]? _listenerLoops;
 
-   public NamedPipeTransportServer(Func<TransportRequest, Task<string>> dispatchRequest) => _dispatchRequest = dispatchRequest;
+   public NamedPipeTransportServer(TransportRequestHandlerMap handlers) => _handlers = handlers;
 
    ///<summary>The address clients connect to; fixed at construction, listening starts at <see cref="StartAsync"/>.</summary>
    public EndpointAddress Address => NamedPipeAddress.CreateLocalAddressForPipe(_pipeName);
@@ -38,7 +31,7 @@ sealed class NamedPipeTransportServer : IAsyncDisposable
    public Task StartAsync()
    {
       State.Assert(_listenerLoops is null);
-      _listenerLoops = Enumerable.Range(0, ListeningInstanceCount).Select(_ => TaskCE.RunAsync(ListenerLoopAsync)).ToArray();
+      _listenerLoops = Enumerable.Range(0, ListeningInstanceCount).Select(_ => ListenerLoopAsync(CreateAndTrackListeningInstance())).ToArray();
       this.Log().Info($"Named-pipe transport server listening at {Address.Uri}");
       return Task.CompletedTask;
    }
@@ -70,11 +63,10 @@ sealed class NamedPipeTransportServer : IAsyncDisposable
       _cancellationSource.Dispose();
    }
 
-   async Task ListenerLoopAsync()
+   async Task ListenerLoopAsync(NamedPipeServerStream stream)
    {
       while(!_cancellationSource.IsCancellationRequested)
       {
-         var stream = CreateAndTrackListeningInstance();
          try
          {
             await stream.WaitForConnectionAsync(_cancellationSource.Token).caf();
@@ -89,8 +81,11 @@ sealed class NamedPipeTransportServer : IAsyncDisposable
 
          //Hand the accepted connection off to be served on its own task and loop back at once to accept the next: this
          //instance never blocks on a handler, so every listening instance stays ready to accept even under a burst of clients.
-         ServeUntilDoneThenDispose(stream);
+         var accepted = stream;
+         stream = CreateAndTrackListeningInstance();
+         ServeUntilDoneThenDispose(accepted);
       }
+      DisposeAndUntrack(stream);
    }
 
    NamedPipeServerStream CreateAndTrackListeningInstance()
@@ -133,34 +128,31 @@ sealed class NamedPipeTransportServer : IAsyncDisposable
    {
       try
       {
-         while(!_cancellationSource.IsCancellationRequested)
+         var token = _cancellationSource.Token;
+         var identity = await NamedPipeFraming.ReadClientIdentityAsync(connection, token).caf();
+         var peer = _monitor.Locked(() =>
          {
-            TransportRequest request;
-            try
-            {
-               request = await NamedPipeFraming.ReadRequestAsync(connection, _cancellationSource.Token).caf();
-            }
-            catch(EndOfStreamException) //The client closed the connection: the normal end of every conversation, signaled by the pipe itself.
-            {
-               return;
-            }
-
-            string responsePayload;
-            try
-            {
-               responsePayload = await _dispatchRequest(request).caf();
-            }
-#pragma warning disable CA1031 //We catch all exceptions here to route them back to the client, exactly as the HTTP transport's controllers do.
-            catch(Exception exception)
-#pragma warning restore CA1031
-            {
-               this.Log().Warning(exception, $"Exception handling {request.Kind}");
-               await NamedPipeFraming.WriteErrorResponseAsync(connection, exception.GetType().FullName!, exception.ToString(), _cancellationSource.Token).caf();
-               continue;
-            }
-
-            await NamedPipeFraming.WriteSuccessResponseAsync(connection, responsePayload, _cancellationSource.Token).caf();
+            if(!_peers.TryGetValue(identity, out var known)) _peers.Add(identity, known = new NamedPipeServerPeer());
+            known.Connections++;
+            return known;
+         });
+         try
+         {
+            await NamedPipeServerConnection.ServeAsync(connection, peer, _handlers, token).caf();
          }
+         finally
+         {
+            _monitor.Locked(() =>
+            {
+               if(--peer.Connections != 0) return;
+               _peers.Remove(identity);
+               peer.Dispose();
+            });
+         }
+      }
+      catch(Exception malformed) when(malformed is InvalidDataException or FormatException or ArgumentOutOfRangeException or System.Text.DecoderFallbackException)
+      {
+         this.Log().Warning(malformed, "Closed a pipe with an invalid protocol frame.");
       }
       catch(OperationCanceledException) {} //Stopping: in-flight conversations are interrupted by our own cancellation token.
       catch(ObjectDisposedException) {} //Stopping: StopAsync disposes open streams to interrupt whatever the token has not yet reached.

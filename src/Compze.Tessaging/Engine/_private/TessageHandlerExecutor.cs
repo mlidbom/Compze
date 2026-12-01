@@ -74,11 +74,4 @@ class TessageHandlerExecutor
    public async Task<TResult> ExecuteTueryHandlerAsync<TResult>(ITuery<TResult> tuery, IScopeResolver scope) =>
       (TResult)await _roster.GetTueryHandler(tuery.GetType())(tuery, scope).caf();
 
-   ///<summary>Executes the single handler for <paramref name="tuery"/> in a fresh transactionless scope of its own: the<br/>
-   /// remote-arrival form. Untyped because it serves the wire — see <see cref="ExecuteTommandHandlerWithResultAsync"/>.</summary>
-   public async Task<object> ExecuteTueryHandlerInIsolatedScopeAsync(ITuery tuery)
-   {
-      var handler = _roster.GetTueryHandler(tuery.GetType());
-      return await _scopeFactory.ExecuteInIsolatedScopeAsync(async scope => await handler(tuery, scope).caf()).caf();
-   }
 }

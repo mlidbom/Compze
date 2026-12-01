@@ -86,8 +86,8 @@ window makes the next request wait at its sender. The reader always remains able
 A duplicate request id, unsupported frame, over-window request, or response to an unknown id breaks that
 connection. A late cancellation of an already finished id is harmless.
 
-At the server, keep each client instance's running-request count across reconnects. A replacement pipe retires
-its predecessor's admission under the same synchronization that registers work. Drop queued, unstarted requests
+At the server, keep each client instance's running-request count across reconnects. A replacement pipe acquires the peer's reader slot after the previous reader stops admitting requests. The slot is
+released before waiting for its handlers. This also keeps a late handshake from displacing a live reader. Drop queued, unstarted requests
 on the retired pipe and signal its running typermedia calls. Occupied execution slots return only when their
 work actually exits. A new pipe may queue up to its negotiated window while old work winds down. Only free
 execution slots may start that work. The reader never waits for a slot. Discard the per-client state once its
@@ -147,7 +147,8 @@ across reconnects. Version 2 ships with multiplexing from its first release.
 
 Magnus also approved checking a fresh GUID address before waiting for a connection (topic 45). Publish the
 server address only after creating its listening pipe. On Windows, a missing named pipe fails immediately.
-A busy instance still exists and the client waits to connect. [Win32 WaitNamedPipe](https://learn.microsoft.com/en-us/windows/win32/api/namedpipeapi/nf-namedpipeapi-waitnamedpipew)
+Enumerating the local named-pipe directory by its exact instance sname also sees a busy pipe. This check opens no
+connection. The client waits to connect when the instance is present. [Win32 WaitNamedPipe](https://learn.microsoft.com/en-us/windows/win32/api/namedpipeapi/nf-namedpipeapi-waitnamedpipew)
 
 On Unix, .NET uses a filesystem socket. A relative pipe sname resolves in the temporary directory with the
 `CoreFxPipe_` prefix. A missing socket path proves there is currently no server at this instance address.

@@ -58,12 +58,16 @@ more steps.
   another endpoint serves the type too. It is executed as another endpoint would execute it: serialized, in a scope or
   unit of work of its own, with the same guarantees, and the caller gets copies of what the handler returned. Only the
   wire is skipped. So an API that moves to another endpoint changes nothing for the code that navigates it.
-- **A handler's failure reaches the caller.** When a handler throws, the navigation fails with
-  `TessageDispatchingFailedException`, whose message holds the handler's exception, as text: its type doesn't cross.
+- **A refusal can be repeated safely.** A `TessageNotExecutedException` means the request was never sent or was
+  refused before execution. Its subtype `EndpointStoppingBeforeExecutionException` lets the caller recognize
+  handover and post to the successor.
+- **A handler's failure reaches the caller.** `TessageHandlerFailedException` includes the handler's exception
+  type and diagnostic detail. `TessageOutcomeUnknownException` means execution may have taken effect, for example
+  when a reply is lost. Consult application state before repeating an uncertain post.
 - **A tommand's transactional effects commit at most once for each post.** A tommand handler that throws is run again at
   once, in a new unit of work, up to five times in all. Its effects outside the transaction happen again with each try,
   such as an email sent. A failure once the handler has returned, such as a commit that fails, is not retried: the
   commit may have gone through, so the navigation fails, and the caller can't tell whether the tommand's effects
   committed. A tuery handler that throws is not run again.
 - **Nothing deduplicates posts.** Posting the same tommand twice executes it twice. The navigator never posts again by
-  itself, so when a post fails on its way, the caller can't tell whether the tommand was executed.
+  itself. Each attempt has its own outcome.

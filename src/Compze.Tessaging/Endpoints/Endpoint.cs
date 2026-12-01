@@ -38,6 +38,7 @@ public abstract class Endpoint : IEndpoint
    readonly IDependencyInjectionContainer _container;
    readonly EndpointConfiguration _configuration;
    readonly IEndpointTransportServer _transportServer;
+   TransportRequestHandlerMap RequestHandlers => ServiceLocator.Resolve<TransportRequestHandlerMap>();
    readonly IReadOnlyList<IEndpointAddressAnnouncer> _addressAnnouncers;
    //Null when the endpoint declares no discovery registry: it serves whatever reaches it, and its own roster serves its sends inline, but it connects to no other endpoint.
    readonly IEndpointRegistry? _endpointRegistry;
@@ -277,6 +278,7 @@ public abstract class Endpoint : IEndpoint
    {
       //Set before the first phase, so a stop that throws part-way is never re-run - not by a second call, and not by disposal,
       //which goes straight on to releasing resources.
+      RequestHandlers.CloseAdmission();
       _hasStopped = true;
       this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) stopping");
 
@@ -310,10 +312,12 @@ public abstract class Endpoint : IEndpoint
       //The token lets go of what the inbox runs at once, whichever phase the stop is in: stopping the listening waits for the
       //requests in flight, and a running handler can hold one up, as by holding SQLite's one write lock that the request's
       //admission waits for.
+      using var cancelCalls = cancellationToken.Register(() => _ = RequestHandlers.CancelAdmittedCallsAsync());
       var stopHandlingInTheInboxWhenCancelled = StopHandlingInTheInboxWhenCancelled(cancellationToken);
       try
       {
          await RetractAddressAsync().caf();
+         await RequestHandlers.AwaitAdmittedRequestsAsync().caf();
          await StopSendingAsync().caf();
          await StopListeningAsync().caf();
          //After listening stops nothing new arrives, so the inbox drains to empty here - while the container still serves its

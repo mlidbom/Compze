@@ -1,4 +1,8 @@
 using Compze.Contracts;
+using Compze.Internals.Logging;
+using Compze.Threading;
+using Compze.Tessaging.TessageBus._private.Inbox;
+using Compze.Tessaging.Typermedia._private;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
@@ -12,7 +16,7 @@ namespace Compze.Tessaging._internal.Transport;
 /// handlers (<see cref="ITransportRequestHandlerContribution"/>), plus the <see cref="TransportRequestKind.EndpointDiscoveryQuery"/><br/>
 /// handler — which the map supplies itself, because every endpoint answers discovery no matter what it speaks. One handler per<br/>
 /// <see cref="TransportRequestKind"/>; the named-pipe and ASP.NET Core transport servers both dispatch through this one map.</summary>
-sealed class TransportRequestHandlerMap
+sealed class TransportRequestHandlerMap : IDisposable
 {
    public static void RegisterWith(IComponentRegistrar registrar) =>
       registrar.Register(
@@ -20,11 +24,11 @@ sealed class TransportRequestHandlerMap
                   .CreatedBy((EndpointInformationQueryExecutor endpointDiscoveryQueryExecutor, ITypeMap typeMap, IComponentSet<ITransportRequestHandlerContribution> contributions)
                                 => new TransportRequestHandlerMap(endpointDiscoveryQueryExecutor, typeMap, contributions)));
 
-   readonly IReadOnlyDictionary<TransportRequestKind, Func<TransportRequest, Task<string>>> _handlers;
+   readonly IReadOnlyDictionary<TransportRequestKind, Func<TransportRequest, CancellationToken, Task<string>>> _handlers;
 
    TransportRequestHandlerMap(EndpointInformationQueryExecutor endpointDiscoveryQueryExecutor, ITypeMap typeMap, IEnumerable<ITransportRequestHandlerContribution> contributions)
    {
-      var handlers = new Dictionary<TransportRequestKind, Func<TransportRequest, Task<string>>>
+      var handlers = new Dictionary<TransportRequestKind, Func<TransportRequest, CancellationToken, Task<string>>>
       {
          [TransportRequestKind.EndpointDiscoveryQuery] = EndpointDiscoveryQueryHandler(endpointDiscoveryQueryExecutor, typeMap)
       };
@@ -41,25 +45,93 @@ sealed class TransportRequestHandlerMap
       _handlers = handlers;
    }
 
-   ///<summary>Dispatches <paramref name="request"/> to the handler registered for its <see cref="TransportRequest.Kind"/> and<br/>
-   /// returns the handler's response payload. A kind no contribution handles fails loud, naming the gap: it means a peer sent this<br/>
-   /// endpoint a request its composition does not wire the capability to serve — the request must fail on the sender, never be<br/>
-   /// silently dropped here.</summary>
-   public async Task<string> HandleAsync(TransportRequest request)
+   readonly IAwaitableMonitor _admission = IAwaitableMonitor.New();
+   readonly CancellationTokenSource _admissionClosed = new();
+   readonly CancellationTokenSource _stopCalls = new();
+   internal CancellationToken AdmissionClosed => _admissionClosed.Token;
+   internal Task CancelAdmittedCallsAsync() => _stopCalls.CancelAsync();
+   bool _closed;
+   int _active;
+
+   internal void CloseAdmission()
    {
+      _admission.Update(() => _closed = true);
+      _admissionClosed.Cancel();
+   }
+
+   internal Task AwaitAdmittedRequestsAsync() => _admission.TryAwaitAsync(() => _active == 0);
+
+   ///<summary>Admits and tracks the request through its reply. A refusal at shutdown is possible only before dispatch.</summary>
+   internal async Task DispatchAsync(TransportRequest request, Func<TransportResponse, Task> reply, CancellationToken abandoned = default)
+   {
+      if(!_admission.Update(TryAdmit))
+      {
+         await reply(TransportResponse.Stopping).caf();
+         return;
+      }
+
+      try
+      {
+         var response = await ExecuteAsync(request, abandoned).caf();
+         await reply(response).caf();
+      }
+      finally
+      {
+         _admission.Update(() => _active--);
+      }
+   }
+
+   bool TryAdmit()
+   {
+      if(_closed) return false;
+      _active++;
+      return true;
+   }
+
+   async Task<TransportResponse> ExecuteAsync(TransportRequest request, CancellationToken abandoned)
+   {
+      if(request.Deadline <= DateTimeOffset.UtcNow) return TransportResponse.Expired;
       if(!_handlers.TryGetValue(request.Kind, out var handler))
-         throw new InvalidOperationException($"This endpoint's transport server has no handler for {request.Kind} requests: the endpoint's composition does not wire the capability that serves them. The kinds it serves: {string.Join(", ", _handlers.Keys)}.");
-      return await handler(request).caf();
+         return TransportResponse.Failure(TransportOutcome.RefusedBeforeExecution, "UnsupportedRequestKind", $"This endpoint does not serve {request.Kind}.");
+
+      try
+      {
+         if(request.Deadline is not {} deadline) return TransportResponse.Success(await handler(request, CancellationToken.None).caf());
+         if(abandoned.IsCancellationRequested) return TransportResponse.Failure(TransportOutcome.RefusedBeforeExecution, "Cancelled", "Call abandoned before execution.");
+         var lifetime = new RemoteCallLifetime(deadline, abandoned, _stopCalls.Token);
+         try { return TransportResponse.Success(await handler(request, lifetime.Token).caf()); }
+         finally { await lifetime.DisposeAsync().caf(); }
+      }
+      catch(TypermediaHandlerFailure failure)
+      {
+         return TransportResponse.Failure(TransportOutcome.HandlerFailed, failure.InnerException!);
+      }
+      catch(TessageRefusedAwaitingItsPredecessorException refusal)
+      {
+         return TransportResponse.Failure(TransportOutcome.RefusedBeforeExecution, refusal);
+      }
+#pragma warning disable CA1031 // An admitted request failed without proof of a handler outcome. Report that uncertainty to its caller.
+      catch(Exception exception)
+#pragma warning restore CA1031
+      {
+         this.Log().Warning(exception, $"Exception serving {request.Kind}");
+         return TransportResponse.Failure(TransportOutcome.OutcomeUnknown, exception);
+      }
    }
 
    ///<summary>The server side of endpoint-discovery queries: deserializes the query from the fixed discovery format<br/>
    /// (<see cref="EndpointInformationQuerySerializer"/>), executes it, and serializes the result back.</summary>
-   static Func<TransportRequest, Task<string>> EndpointDiscoveryQueryHandler(EndpointInformationQueryExecutor executor, ITypeMap typeMap) =>
-      request =>
+   static Func<TransportRequest, CancellationToken, Task<string>> EndpointDiscoveryQueryHandler(EndpointInformationQueryExecutor executor, ITypeMap typeMap) =>
+      (request, _) =>
       {
          var queryType = typeMap.GetId(request.PayloadTypeIdString).Type;
          var query = EndpointInformationQuerySerializer.DeserializeQuery(queryType, request.Body);
          var result = executor.ExecuteQuery(query);
          return Task.FromResult(EndpointInformationQuerySerializer.SerializeResult(result));
       };
+   public void Dispose()
+   {
+      _admissionClosed.Dispose();
+      _stopCalls.Dispose();
+   }
 }

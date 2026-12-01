@@ -24,7 +24,7 @@ public class Tevent_observation_tests : EndpointHostTestBase
       MyCreateTaggregateTommandHandlerThreadGate.FailTransactionOnPreparePostPassThrough(new Exception("50A21F9C-8E0E-4E36-83AF-C2A6DE7B0980"));
 
       Invoking(() => Navigator.Post(MyCreateTaggregateTommand.Create()))
-                    .Must().Throw<TessageDispatchingFailedException>();
+                    .Must().Throw<TessageOutcomeUnknownException>();
 
       //Deterministic without any waiting: a tevent is queued for its observers only when its publishing unit of work commits,
       //and every server-side retry of the tommand's transaction rolled back - no attempt's publish was ever a committed fact.

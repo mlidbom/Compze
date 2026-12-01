@@ -1,0 +1,65 @@
+using Compze.Tessaging.Typermedia;
+using Compze.Tessaging._private.Transport;
+
+namespace Compze.Tessaging._internal.Transport;
+
+enum TransportOutcome : byte
+{
+   Success = 1,
+   HandlerFailed = 2,
+   StoppingBeforeExecution = 3,
+   ExpiredBeforeExecution = 4,
+   RefusedBeforeExecution = 5,
+   OutcomeUnknown = 6
+}
+
+///<summary>The receiver's answer to one attempt. Only the admission decision can answer that stopping prevented execution.</summary>
+sealed class TransportResponse
+{
+   internal TransportOutcome Outcome { get; }
+   internal string Payload { get; }
+   internal string FailureType { get; }
+   internal string Detail { get; }
+
+   TransportResponse(TransportOutcome outcome, string payload = "", string failureType = "", string detail = "")
+   {
+      Outcome = outcome;
+      Payload = payload;
+      FailureType = failureType;
+      Detail = detail;
+   }
+
+   internal static TransportResponse Success(string payload) => new(TransportOutcome.Success, payload);
+   internal static TransportResponse Stopping { get; } = new(TransportOutcome.StoppingBeforeExecution);
+   internal static TransportResponse Expired { get; } = new(TransportOutcome.ExpiredBeforeExecution);
+
+   internal static TransportResponse Failure(TransportOutcome outcome, Exception exception) =>
+      Failure(outcome, exception.GetType().FullName!, exception.ToString());
+
+   internal static TransportResponse Failure(TransportOutcome outcome, string failureType, string detail) =>
+      new(outcome, failureType: failureType, detail: detail);
+
+   internal string ResultFor(TransportRequest request, string address)
+   {
+      if(Outcome == TransportOutcome.Success) return Payload;
+
+      var details = $"""
+                     Address: {address}
+                     Kind: {request.Kind}
+                     Type: {request.PayloadTypeIdString}
+                     Outcome: {Outcome}
+                     Exception Type: {FailureType}
+                     Exception: {Detail}
+                     """;
+      Exception failure = Outcome switch
+      {
+         TransportOutcome.HandlerFailed => new TessageHandlerFailedException(details),
+         TransportOutcome.StoppingBeforeExecution => new EndpointStoppingBeforeExecutionException(details),
+         TransportOutcome.ExpiredBeforeExecution => new TessageNotExecutedException(details, new TimeoutException("The deadline expired before execution.")),
+         TransportOutcome.RefusedBeforeExecution => new TessageNotExecutedException(details),
+         TransportOutcome.OutcomeUnknown => new TessageOutcomeUnknownException(details),
+         _ => throw new InvalidDataException($"Unsupported transport outcome {Outcome}.")
+      };
+      throw new PeerExchangeFailedException(failure);
+   }
+}

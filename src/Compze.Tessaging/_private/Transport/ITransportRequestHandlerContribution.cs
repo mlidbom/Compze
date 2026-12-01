@@ -11,5 +11,5 @@ namespace Compze.Tessaging._private.Transport;
 interface ITransportRequestHandlerContribution
 {
    ///<summary>The handler for each request kind this communication style serves.</summary>
-   IReadOnlyDictionary<TransportRequestKind, Func<TransportRequest, Task<string>>> RequestHandlers { get; }
+   IReadOnlyDictionary<TransportRequestKind, Func<TransportRequest, CancellationToken, Task<string>>> RequestHandlers { get; }
 }

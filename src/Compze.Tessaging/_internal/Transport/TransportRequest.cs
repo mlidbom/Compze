@@ -12,7 +12,12 @@ class TransportRequest
    ///<summary>Which kind of conversation this request opens; the server dispatches to the handler registered for it.</summary>
    internal TransportRequestKind Kind { get; }
 
-   ///<summary>The envelope identity infrastructure dedups on, when the kind participates in deduplication (the exactly-once kinds and typermedia tommands).<br/>
+   internal DateTimeOffset? Deadline { get; }
+
+   internal static bool IsTypermedia(TransportRequestKind kind) =>
+      kind is TransportRequestKind.TypermediaTuery or TransportRequestKind.TypermediaTommandWithResult or TransportRequestKind.TypermediaVoidTommand;
+
+   ///<summary>The envelope identity infrastructure dedups on, when the kind participates in deduplication (the exactly-once kinds).<br/>
    /// Kinds that carry no dedup identity (tueries, endpoint-discovery queries) send a fresh id, which the receiver ignores.</summary>
    internal TessageId TessageId { get; }
 
@@ -32,12 +37,14 @@ class TransportRequest
    internal DeliveryStreamPosition? DeliveryStreamPosition { get; }
 
    ///<summary>A request to send, of a payload of the type <paramref name="payloadType"/>.</summary>
-   internal TransportRequest(TransportRequestKind kind, TessageId tessageId, TypeId payloadType, string body, DeliveryStreamPosition? deliveryStreamPosition = null)
-      : this(kind, tessageId, payloadType.CanonicalString, NameOf(payloadType.Type), body, deliveryStreamPosition) {}
+   internal TransportRequest(TransportRequestKind kind, TessageId tessageId, TypeId payloadType, string body, DeliveryStreamPosition? deliveryStreamPosition = null, DateTimeOffset? deadline = null)
+      : this(kind, tessageId, payloadType.CanonicalString, NameOf(payloadType.Type), body, deliveryStreamPosition, deadline ?? (IsTypermedia(kind) ? DateTimeOffset.UtcNow.AddMinutes(5) : null)) {}
 
    ///<summary>A request as it was read from the wire.</summary>
-   internal TransportRequest(TransportRequestKind kind, TessageId tessageId, string payloadTypeIdString, string payloadTypeName, string body, DeliveryStreamPosition? deliveryStreamPosition = null)
+   internal TransportRequest(TransportRequestKind kind, TessageId tessageId, string payloadTypeIdString, string payloadTypeName, string body, DeliveryStreamPosition? deliveryStreamPosition = null, DateTimeOffset? deadline = null)
    {
+      if(IsTypermedia(kind) != deadline.HasValue) throw new InvalidDataException($"Invalid deadline for {kind}.");
+      Deadline = deadline;
       Kind = kind;
       TessageId = tessageId;
       PayloadTypeIdString = payloadTypeIdString;

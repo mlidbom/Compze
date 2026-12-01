@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.6.0-alpha
 
+- **Breaking:** version 2 HTTP routes return typed remote-call outcomes. A legacy request receives HTTP 426 before dispatch.
+  Upgrade both endpoints and clients for the new protocol.
 - **Reads the name of each tessage's type, which Compze.Tessaging now sends with it,** for an endpoint's fatal failure on a tevent of a type it doesn't map: a request from an endpoint of an earlier version fails.
 - **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.7.0-alpha (was 0.6.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.18.0-alpha (was 0.17.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

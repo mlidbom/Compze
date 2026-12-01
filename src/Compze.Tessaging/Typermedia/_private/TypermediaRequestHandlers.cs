@@ -27,17 +27,17 @@ class TypermediaRequestHandlers : ITransportRequestHandlerContribution
                   .CreatedBy((TypermediaHandlerExecutor executor, ITypermediaSerializer serializer, ITypeMap typeMap)
                                 => new TypermediaRequestHandlers(executor, serializer, typeMap)));
 
-   public IReadOnlyDictionary<TransportRequestKind, Func<TransportRequest, Task<string>>> RequestHandlers { get; }
+   public IReadOnlyDictionary<TransportRequestKind, Func<TransportRequest, CancellationToken, Task<string>>> RequestHandlers { get; }
 
    TypermediaRequestHandlers(TypermediaHandlerExecutor executor, ITypermediaSerializer serializer, ITypeMap typeMap)
    {
-      RequestHandlers = new Dictionary<TransportRequestKind, Func<TransportRequest, Task<string>>>
+      RequestHandlers = new Dictionary<TransportRequestKind, Func<TransportRequest, CancellationToken, Task<string>>>
       {
-         [TransportRequestKind.TypermediaTuery] = async request => serializer.SerializeResult(await executor.ExecuteTueryAsync(DeserializeTessage(request)).caf()),
-         [TransportRequestKind.TypermediaTommandWithResult] = async request => serializer.SerializeResult(await executor.ExecuteTommandWithResultAsync(DeserializeTessage(request)).caf()),
-         [TransportRequestKind.TypermediaVoidTommand] = async request =>
+         [TransportRequestKind.TypermediaTuery] = async (request, token) => serializer.SerializeResult(await executor.ExecuteTueryAsync(DeserializeTessage(request), token).caf()),
+         [TransportRequestKind.TypermediaTommandWithResult] = async (request, token) => serializer.SerializeResult(await executor.ExecuteTommandWithResultAsync(DeserializeTessage(request), token).caf()),
+         [TransportRequestKind.TypermediaVoidTommand] = async (request, token) =>
          {
-            await executor.ExecuteVoidTommandAsync((IAtMostOnceTypermediaTommand)DeserializeTessage(request)).caf();
+            await executor.ExecuteVoidTommandAsync((IAtMostOnceTypermediaTommand)DeserializeTessage(request), token).caf();
             return "";
          }
       };

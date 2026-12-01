@@ -9,9 +9,11 @@ sealed class PeerExchangeFailedException : Exception
 {
    internal Exception CallerException { get; }
 
-   PeerExchangeFailedException(Exception callerException) : base(callerException.Message, callerException) => CallerException = callerException;
+   internal PeerExchangeFailedException(Exception callerException) : base(callerException.Message, callerException) => CallerException = callerException;
 
-   internal static PeerExchangeFailedException Refused(string details) => new(new TessageDispatchingFailedException(details));
+   internal static PeerExchangeFailedException BeforeSending(string details, Exception? cause = null) =>
+      new(new TessageNotExecutedException(details, cause));
 
-   internal static PeerExchangeFailedException Unanswered(EndpointAddress address, Exception cause) => new(new PeerUnreachableException(address, cause));
+   internal static PeerExchangeFailedException Unanswered(EndpointAddress address, Exception cause) =>
+      new(new TessageOutcomeUnknownException($"The exchange with {address.Uri} ended without a definitive reply.", cause));
 }

@@ -15,7 +15,7 @@ public class Retry_policies_AtMostOnceTommand_when_tommand_handler_throws : Endp
       MyCreateTaggregateTommandHandlerThreadGate.ThrowPostPassThrough(new Exception("82369B6E-80D4-4E64-92B6-A564A7195CC5"));
 
       Invoking(() => Navigator.Post(MyCreateTaggregateTommand.Create()))
-                                    .Must().Throw<TessageDispatchingFailedException>();
+                                    .Must().Throw<TessageHandlerFailedException>();
    }
 
    [PCT] public void Tommand_handler_is_tried_5_times() => MyCreateTaggregateTommandHandlerThreadGate.Passed.Must().Be(expected: 5);
@@ -29,7 +29,7 @@ public class Retry_policies_AtMostOnceTommand_when_tommand_transaction_fails_to_
       MyCreateTaggregateTommandHandlerThreadGate.FailTransactionOnPreparePostPassThrough(new Exception("D1C2E7A0-5B4F-4C0E-9A57-6E2B1F3C8D94"));
 
       Invoking(() => Navigator.Post(MyCreateTaggregateTommand.Create()))
-                                    .Must().Throw<TessageDispatchingFailedException>();
+                                    .Must().Throw<TessageOutcomeUnknownException>();
    }
 
    [PCT] public void Tommand_handler_is_tried_once_since_a_failed_commit_may_have_committed() => MyCreateTaggregateTommandHandlerThreadGate.Passed.Must().Be(expected: 1);
