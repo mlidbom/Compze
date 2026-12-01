@@ -27,6 +27,7 @@ public interface IEndpoint : IAsyncDisposable
    /// whether the endpoints it converses with have been <em>discovered</em> is topology convergence, continuing at signal<br/>
    /// latency after the start — an application that wants that wait paid up front awaits <see cref="AwaitReadinessAsync"/><br/>
    /// before opening traffic.</summary>
+   ///<exception cref="ObjectDisposedException"><see cref="IAsyncDisposable.DisposeAsync"/> has been called on this endpoint.</exception>
    Task StartAsync();
 
    ///<summary>Completes when the endpoint has stopped: through <see cref="StopAsync"/>, through disposal, or on its own, on a<br/>
@@ -44,8 +45,8 @@ public interface IEndpoint : IAsyncDisposable
    /// (the address is withdrawn from every declared announcer), stop sending, stop listening — then drains: every tessage<br/>
    /// already received finishes handling and every queued tevent observation runs, and an exactly-once endpoint releases its<br/>
    /// process lock, so the endpoint's next process can claim it. The container keeps serving until the endpoint is disposed.<br/>
-   /// A stopped endpoint never starts again. Stopping it again does nothing more, and throws again what stopping threw, such<br/>
-   /// as the fatal failure that stopped it (see <see cref="Stopped"/>).</summary>
+   /// A stopped endpoint never starts again. Calling <see cref="StopAsync"/> again, even after <see cref="IAsyncDisposable.DisposeAsync"/>,<br/>
+   /// does nothing more. It returns the outcome of <see cref="Stopped"/>, including any failure that stopped the endpoint.</summary>
    ///<remarks>Disposal stops an endpoint that has not stopped yet, so most callers never call this.<br/>
    /// It exists for a caller whose components are bound to one thread — a UI thread owning windows, say. Stopping awaits work<br/>
    /// that resumes on thread-pool threads, so a disposal that has to stop first disposes the container on whichever thread<br/>
@@ -74,5 +75,6 @@ public interface IEndpoint : IAsyncDisposable
    /// <paramref name="patience"/> — null means the endpoint's declared handler-availability patience — then throws<br/>
    /// <see cref="EndpointNotReadyWithinPatienceException"/> naming every type still unavailable and what the endpoint's<br/>
    /// peer memory remembers about it.</remarks>
+   ///<exception cref="ObjectDisposedException"><see cref="IAsyncDisposable.DisposeAsync"/> has been called on this endpoint.</exception>
    Task AwaitReadinessAsync(ReadinessTypes readinessTypes, TimeSpan? patience = null);
 }
