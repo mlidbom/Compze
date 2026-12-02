@@ -72,11 +72,10 @@ release notes on nuget.org.
   list and serve every released version before removing those versions from the shared feed. A failed check leaves them
   restorable there. On a partial failure, rerun the failed jobs of the same workflow run so they reuse its packed artifact.
 - `website` builds DocFX on Windows from the released commit and publishes compze.net. Watch the run to completion.
-- The shared-feed job summary gives the first public listing observation and the verified restore time with fresh HTTP
-  results. The prune job gives the nuget.org listing observation. For the first release of new versions, record the
-  main push UTC, all three UTC observations and elapsed times here with the run link. A consumer that already cached an
-  older version list can pass `dotnet restore --no-http-cache`. A smoke test with an already-public version measures no
-  new-version validation by nuget.org.
+- The shared-feed job summary records when the feed lists the versions and when NuGet restores their original bytes.
+  The prune job records when nuget.org lists and serves them. The first 29-package release restored from the shared feed
+  6 minutes 47 seconds after merge. Nuget.org listed all versions after 1 hour 1 minute 36 seconds, including a workflow
+  retry. [First release timings and cache checks](../../../dev_docs/first-shared-feed-release.md)
 
 The local pending-release feed is for trial and migration builds. Consumers of released versions use the shared feed.
 

@@ -18,10 +18,12 @@ it. An endpoint declares it in its environment with `NamedPipeEndpointTransport(
 ## The interprocess registry
 
 Endpoints announce their addresses to an `InterprocessEndpointRegistry`, and find each other's there. Its state is a
-memory-mapped file, so it needs no server, and what one process announces is visible at once to the others:
+file on the machine. Each complete announcement is visible at once to the other processes.
 
 - **Its name and directory make the application.** The processes that open the registry of the same name, in the same
-  directory, in the same login session, find each other's endpoints. Another application opens a registry of its own.
+  directory, in the same login session, find each other's endpoints when they use the same discovery format. During a
+  format-changing upgrade, discovery resumes as endpoints reach the same format. Exactly-once delivery continues
+  from the positions in their durable outboxes and inboxes. Another application opens a registry of its own.
 - **`ParticipateIn(registry)` declares both sides,** finding the others through it and announcing the endpoint to it.
   `DiscoverEndpointsThrough` and `AnnounceAddressTo` declare one side each.
 - **A crashed process's addresses disappear.** Each announcement records the process that made it, and an address

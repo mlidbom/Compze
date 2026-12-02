@@ -4,6 +4,12 @@ All notable changes to Compze.DbPool will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.7.0-alpha
+
+- A failed reservation read preserves every pool's reservations and fails before a database is reset. The v4 state and database names keep these pools separate from older running pools.
+- Disposing a pool reports an unreadable reservation file and releases its handles even when it cannot release the reservations.
+- **Requires newer minor versions of other Compze packages:** Compze.Threading.Interprocess 0.14.0-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.6.0-alpha
 
 - **Breaking:** `DbPool.ConnectionStringFor` accepts an optional cancellation token. `IDbPoolSqlLayer.ResetDatabase` and `EnsureDatabaseExistsAndIsEmpty` take that token. Cancelling a wait leaves other reservations alone. A pool that already owns a database keeps it for a later reset or disposal.

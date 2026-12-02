@@ -4,7 +4,7 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.7.0-alpha
+## 0.8.0-alpha
 
 - **A registry that reaches across machines** (`Compze.Hosting.AcrossMachines`): what `InterprocessEndpointRegistry` is on one machine, for endpoints that no shared file can reach.
   - `EndpointRegistryServer.StartListeningAt(listenAt)` starts a server that keeps registries for processes on any number of machines. It listens at an IP address and a port; port 0 has the operating system pick one, which `ListensAt` tells.
@@ -14,6 +14,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - **The server need not be up first.** A registry opened while the server is not there lists nothing, keeps trying to reach it every second, and announces what was announced to it once it does. The same goes for a server that goes away and comes back.
   - **The server authenticates nobody and encrypts nothing**, as the TCP transport: whatever can connect to it can announce an address in any registry it names, and read what the others announced.
   - The endpoints converse over whatever transport they declare, such as the TCP transport of Compze.Tessaging (`TcpEndpointTransport(listenOn)`). The server is reached over TCP, and needs no ASP.NET Core.
+- Same-machine endpoint discovery now keeps a separate registry for each discovery format. An upgrade leaves the old registry intact. Endpoints using different formats discover one another again once they share the same format.
+- An unreadable current-format registry stops reconciliation and reports the file and repair procedure. Reading it preserves every announcement. An interrupted write leaves a complete registry for the other processes.
+- **Requires newer minor versions of other Compze packages:** Compze.Threading.Interprocess 0.14.0-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.7.0-alpha
+
 - InterprocessEndpointRegistry.AwaitPossibleMembershipChange honours cancellation while waiting to read the initial membership. Reconciliation can also interrupt its membership snapshot.
 - `IEndpointHost.Stopped` immediately reports a hosted endpoint's fatal timeout while stopping the other endpoints.
   Disposal still follows each endpoint's actual cleanup.

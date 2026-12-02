@@ -144,7 +144,7 @@ machines.
   the base runtime. Its server (`AspNetCoreEndpointTransportServer`, in `Compze.Tessaging.Transport.AspNetCore`)
   needs the `Microsoft.AspNetCore.App` shared framework, listens on `http://127.0.0.1:0` and announces that
   address.
-- **`InterprocessEndpointRegistry`** is the only `IEndpointRegistry`. It is a memory-mapped file, and it lists
+- **`InterprocessEndpointRegistry`** is the only `IEndpointRegistry`. It uses a versioned file, and it lists
   only the addresses whose announcing process still runs (`ProcessIdentity.IsCurrentlyRunning`): a check that
   works on one machine only.
 - **A transport is one seam.** It is an `IEndpointTransportClient` (send one `TransportRequest` to an
@@ -402,7 +402,7 @@ gets no new features from Microsoft. It also brings none of ASP.NET Core's pipel
 | A registry server, where an announcement lives as long as the announcer's connection to it | Only the registry server's address | The same | 4–5 types, 400–600 lines | The registry server's process must be up for anyone to find anyone |
 | Broadcast beacons that expire | Nothing | It lags by the expiry time | 3 types, 250–350 lines | A second protocol, UDP firewall rules, uncertain on CI runners |
 
-Sharing `InterprocessEndpointRegistry`'s memory-mapped file is not a form: its liveness check and its
+Sharing `InterprocessEndpointRegistry`'s state file is not a form: its liveness check and its
 synchronization are per machine.
 
 **The fixed address list is the simple version, and it fails the sign-out case.** After the guest signs out,
