@@ -13,6 +13,7 @@ public class NumberedExactlyOnceTommand : Remotable.ExactlyOnce.Tommand
    public NumberedExactlyOnceTommand(int number) => Number = number;
 
    public int Number { get; set; }
+   public string? Note { get; set; }
 }
 
 ///<summary>What the receiver's handler throws on a try the specification scripts to fail.</summary>

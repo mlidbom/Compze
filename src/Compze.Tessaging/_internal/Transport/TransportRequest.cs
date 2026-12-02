@@ -54,7 +54,7 @@ class TransportRequest
       DeliveryStreamPosition = deliveryStreamPosition;
    }
 
-   static string NameOf(Type payloadType) =>
+   internal static string NameOf(Type payloadType) =>
       $"{payloadType.GetFullNameCompilable()} ({string.Join(", ", AssembliesOf(payloadType).Distinct().Select(assembly => $"{assembly.GetName().Name} {assembly.GetName().Version}"))})";
 
    static IEnumerable<System.Reflection.Assembly> AssembliesOf(Type type) =>

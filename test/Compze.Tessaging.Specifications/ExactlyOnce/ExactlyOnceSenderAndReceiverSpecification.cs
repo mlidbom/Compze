@@ -91,7 +91,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
    ///<summary>The numbers of the tommands whose tries' handlers gave up when the token they were handed was cancelled.</summary>
    protected IReadOnlyList<int> NumbersOfTheTommandsWhoseTriesWereCancelled => [.. _cancelledTries.Select(it => it.TommandNumber)];
 
-   ExactlyOnceEndpoint Sender { get; set; } = null!;
+   protected ExactlyOnceEndpoint Sender { get; private set; } = null!;
    ExactlyOnceEndpoint Receiver { get; set; } = null!;
 
    protected static EndpointId SendersId => SenderDeclaration.Id;

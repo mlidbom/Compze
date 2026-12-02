@@ -3,6 +3,11 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.Endpoints;
+using Compze.Tessaging._private.Transport;
+using Compze.Tessaging._internal.Transport;
+using Compze.Tessaging.Typermedia;
+using System.Text;
+using System.Transactions;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.TessageTypes;
 using Compze.TypeIdentifiers;
@@ -32,14 +37,25 @@ partial class Outbox
          _serializer = serializer;
       }
 
-      public async Task<IReadOnlyDictionary<EndpointId, long>> SaveTessageAsync(ITessage tessage, TessageId dedupId, params EndpointId[] receiverEndpointIds)
+      public async Task<(TransportTessage.OutGoing Saved, IReadOnlyDictionary<EndpointId, long> Sequences)> SaveTessageAsync(ITessage tessage, TessageId dedupId, params EndpointId[] receiverEndpointIds)
       {
-         var outboxTessageWithReceivers = new ITessagingSqlLayer.OutboxTessageWithReceivers(_serializer.SerializeTessage(tessage),
-                                                                                             _typeMap.GetId(tessage.GetType()),
-                                                                                             dedupId,
-                                                                                             receiverEndpointIds);
+         TransportTessage.OutGoing saved;
+         try
+         {
+            saved = TransportTessage.OutGoing.Create(tessage, dedupId, _typeMap, _serializer);
+            TransportText.Utf8.GetByteCount(saved.Body);
+            TransportText.Utf8.GetByteCount(saved.Type.CanonicalString);
+            TransportText.Utf8.GetByteCount(TransportRequest.NameOf(saved.Type.Type));
+         }
+         catch(EncoderFallbackException cause)
+         {
+            var failure = new TessageNotExecutedException($"Cannot save tessage {dedupId} ({tessage.GetType().FullName}) to the outbox because its wire representation cannot be encoded as UTF-8.", cause);
+            Transaction.Current?.Rollback(failure);
+            throw failure;
+         }
 
-         return await _sqlLayer.SaveTessageAsync(outboxTessageWithReceivers).caf();
+         var row = new ITessagingSqlLayer.OutboxTessageWithReceivers(saved.Body, saved.Type, dedupId, receiverEndpointIds);
+         return (saved, await _sqlLayer.SaveTessageAsync(row).caf());
       }
 
       public async Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId receiverId, long sequenceNumber) =>

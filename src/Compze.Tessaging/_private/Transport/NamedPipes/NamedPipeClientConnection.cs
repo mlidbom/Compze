@@ -1,5 +1,4 @@
 using System.IO.Pipes;
-using System.Threading.Channels;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging._internal.Transport;
@@ -20,8 +19,10 @@ sealed class NamedPipeClientConnection : IAsyncDisposable
    readonly NamedPipeClientStream _stream;
    readonly string _pipeName;
    readonly TaskCompletionSource _closeSignaled = new(TaskCreationOptions.RunContinuationsAsynchronously);
-   readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
-   readonly Channel<byte> _slots = Channel.CreateBounded<byte>(NamedPipeFraming.Window);
+   readonly TaskCompletionSource<bool> _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   SemaphoreSlim? _slots;
+   //A retired pipe wakes its waiters. The last caller to leave owns disposal of the negotiated semaphore.
+   int _windowUsers;
    readonly LinkedList<Exchange> _waitingToWrite = [];
    readonly Dictionary<ulong, Exchange> _inFlight = [];
    readonly Queue<ulong> _cancellations = [];
@@ -58,8 +59,12 @@ sealed class NamedPipeClientConnection : IAsyncDisposable
          opening.CancelAfter(TimeSpan.FromSeconds(10));
          await _stream.ConnectAsync(opening.Token).caf();
          var window = await NamedPipeFraming.NegotiateAsClientAsync(_stream, _clientInstanceId, opening.Token).caf();
-         for(var slot = 0; slot < window; slot++) _slots.Writer.TryWrite(0);
-         _ready.TrySetResult();
+         _state.Update(() =>
+         {
+            if(_closed != null) return;
+            _slots = new SemaphoreSlim(window, window);
+            _ready.TrySetResult(true);
+         });
       }
       var reading = ReadRepliesAsync();
       var writing = WriteFramesAsync();
@@ -68,23 +73,57 @@ sealed class NamedPipeClientConnection : IAsyncDisposable
       await Task.WhenAll(reading, writing).caf(ConfigureAwaitOptions.SuppressThrowing);
    }
 
-   internal async Task<TransportResponse> ExchangeAsync(TransportRequest request, CancellationToken token)
+   ///<summary>Null hands a definitely unwritten request back to the peer for a replacement connection.</summary>
+   internal async Task<TransportResponse?> ExchangeAsync(TransportRequest request, CancellationToken token)
    {
-      await _ready.Task.WaitAsync(token).caf();
-      await _slots.Reader.ReadAsync(token).caf();
-      var exchange = new Exchange(request);
-      using var cancellation = _state.Update(() =>
+      if(!await _ready.Task.WaitAsync(token).caf()) return null;
+      var window = _state.Update(() =>
       {
-         if(_closed != null)
-         {
-            _slots.Writer.TryWrite(0);
-            throw FailureFor(_closed, mayHaveExecuted: false);
-         }
-         exchange.WaitingNode = _waitingToWrite.AddLast(exchange);
-         return token.Register(() => Abandon(exchange, token));
+         if(_closed != null) return null;
+         _windowUsers++;
+         return _slots!;
       });
-      return await exchange.Answer.Task.caf();
+      if(window == null) return null;
+
+      try
+      {
+         await window.WaitAsync(token).caf();
+         var transferred = false;
+         try
+         {
+            var exchange = new Exchange(NamedPipeFraming.EncodeRequest(request), TransportRequest.IsTypermedia(request.Kind));
+            using var cancellation = _state.Update(() =>
+            {
+               if(_closed != null) return default;
+               exchange.WaitingNode = _waitingToWrite.AddLast(exchange);
+               transferred = true;
+               return token.Register(() => Abandon(exchange, token));
+            });
+            return transferred ? await exchange.Answer.Task.caf() : null;
+         }
+         finally { if(!transferred) window.Release(); }
+      }
+      finally
+      {
+         _state.Update(() =>
+         {
+            _windowUsers--;
+            DisposeRetiredWindowIfUnused();
+         });
+      }
    }
+
+   void DisposeRetiredWindowIfUnused()
+   {
+      if(_closed == null || _windowUsers != 0) return;
+      _slots?.Dispose();
+      _slots = null;
+   }
+
+   internal PeerExchangeFailedException BeforeSendingFailure() => _state.Read(() =>
+      PeerExchangeFailedException.BeforeSending($"Could not send to {_address}: {_closed!.Message}", _closed));
+
+   internal bool CanReconnect => _state.Read(() => _closed is not (FileNotFoundException or UnauthorizedAccessException or InvalidDataException or ObjectDisposedException));
 
    void Abandon(Exchange exchange, CancellationToken token) => _state.Update(() =>
    {
@@ -93,9 +132,9 @@ sealed class NamedPipeClientConnection : IAsyncDisposable
       if(!claimed)
       {
          _waitingToWrite.Remove(exchange.WaitingNode!);
-         _slots.Writer.TryWrite(0);
+         _slots!.Release();
       }
-      else if(TransportRequest.IsTypermedia(exchange.Request.Kind))
+      else if(exchange.IsTypermedia)
       {
          _cancellations.Enqueue(exchange.Id);
       }
@@ -108,14 +147,14 @@ sealed class NamedPipeClientConnection : IAsyncDisposable
       while(true)
       {
          var frame = await _state.UpdateWhenAsync(() => _cancellations.Count != 0 || (_waitingToWrite.Count != 0 && (_lastId < ulong.MaxValue || _inFlight.Count == 0)), ClaimNextFrame, token).caf();
-         if(frame.Request is null)
+         if(frame.Encoded is null)
             await NamedPipeFraming.WriteCancellationAsync(_stream, frame.Id, token).caf();
          else
-            await NamedPipeFraming.WriteRequestAsync(_stream, frame.Id, frame.Request, token).caf();
+            await frame.Encoded.WriteAsync(_stream, frame.Id, token).caf();
       }
    }
 
-   (ulong Id, TransportRequest? Request) ClaimNextFrame()
+   (ulong Id, NamedPipeFraming.EncodedFrame? Encoded) ClaimNextFrame()
    {
       if(_cancellations.TryDequeue(out var cancellation)) return (cancellation, null);
       if(_lastId == ulong.MaxValue) throw new IOException("The pipe exhausted its exchange ids and drained its outstanding replies.");
@@ -124,7 +163,7 @@ sealed class NamedPipeClientConnection : IAsyncDisposable
       next.WaitingNode = null;
       next.Id = checked(++_lastId);
       _inFlight.Add(next.Id, next);
-      return (next.Id, next.Request);
+      return (next.Id, next.Frame);
    }
 
    async Task ReadRepliesAsync()
@@ -136,7 +175,7 @@ sealed class NamedPipeClientConnection : IAsyncDisposable
          {
             if(!_inFlight.Remove(id, out var exchange)) throw new InvalidDataException($"No outstanding pipe request has exchange id {id}.");
             exchange.Answer.TrySetResult(reply);
-            _slots.Writer.TryWrite(0);
+            _slots!.Release();
          });
       }
    }
@@ -154,12 +193,13 @@ sealed class NamedPipeClientConnection : IAsyncDisposable
       {
          if(_closed != null) return false;
          _closed = cause;
-         _ready.TrySetException(FailureFor(cause, mayHaveExecuted: false));
+         _ready.TrySetResult(false);
          foreach(var exchange in _waitingToWrite) End(exchange, mayHaveExecuted: false);
          foreach(var exchange in _inFlight.Values) End(exchange, mayHaveExecuted: true);
          _waitingToWrite.Clear();
          _inFlight.Clear();
          _cancellations.Clear();
+         DisposeRetiredWindowIfUnused();
          return true;
       })) return;
 
@@ -170,21 +210,17 @@ sealed class NamedPipeClientConnection : IAsyncDisposable
 
       void End(Exchange exchange, bool mayHaveExecuted)
       {
-         exchange.Answer.TrySetException(FailureFor(cause, mayHaveExecuted));
-         _slots.Writer.TryWrite(0);
+         if(mayHaveExecuted) exchange.Answer.TrySetException(PeerExchangeFailedException.Unanswered(_address, cause));
+         else exchange.Answer.TrySetResult(null);
+         _slots!.Release();
       }
    }
 
-   Exception FailureFor(Exception cause, bool mayHaveExecuted) =>
-      cause is IOException or InvalidDataException or TimeoutException or OperationCanceledException or ObjectDisposedException or UnauthorizedAccessException or System.Text.DecoderFallbackException
-         ? mayHaveExecuted ? PeerExchangeFailedException.Unanswered(_address, cause)
-                          : PeerExchangeFailedException.BeforeSending($"Could not send to {_address}: {cause.Message}", cause)
-         : cause;
-
-   sealed class Exchange(TransportRequest request)
+   sealed class Exchange(NamedPipeFraming.EncodedFrame frame, bool isTypermedia)
    {
-      internal TransportRequest Request { get; } = request;
-      internal TaskCompletionSource<TransportResponse> Answer { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+      internal NamedPipeFraming.EncodedFrame Frame { get; } = frame;
+      internal bool IsTypermedia { get; } = isTypermedia;
+      internal TaskCompletionSource<TransportResponse?> Answer { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
       internal LinkedListNode<Exchange>? WaitingNode { get; set; }
       internal ulong Id { get; set; }
    }

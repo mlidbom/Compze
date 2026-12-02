@@ -60,11 +60,11 @@ class TypermediaLoopback
       async Task<string> ServeAsync()
       {
          TransportResponse response = null!;
-         await _requestHandlers.DispatchAsync(request, received =>
+         await _requestHandlers.DispatchLoopbackAsync(request, received =>
          {
             response = received;
             return Task.CompletedTask;
-         }, onThreadPool: true, abandoned: call.Token).caf();
+         }, call.Token).caf();
          try { return response.ResultFor(request, "this endpoint, through its loopback"); }
          catch(PeerExchangeFailedException failure) { throw failure.CallerException; }
       }

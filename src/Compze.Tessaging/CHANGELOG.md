@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.18.0-alpha
 
+- **Fixed:** the outbox checks that a serialized tessage can be encoded in UTF-8 before committing it and delivers
+  the saved representation. An encoding failure in a pipe request or reply is reported to its caller.
+- **Fixed:** a graceful stop keeps loopback available while inbox handlers and tevent observers drain, and
+  releases pending transport writes without depending on the peer to read them.
 - **Breaking:** the six remotable navigator methods and their navigation entry points take optional caller
   cancellation and an absolute deadline. Rebuild consumers and update navigator implementations. The default is
   five minutes for the whole navigation. Handlers can resolve `IRemoteTypermediaCall` to observe both.

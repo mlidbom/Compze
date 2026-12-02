@@ -65,21 +65,36 @@ class TransportRequestController : Controller
 
    async Task DispatchAsync(TransportRequestKind kind)
    {
+      using var stop = _handlers.TransportStopping.Register(HttpContext.Abort);
       var request = await ReadRequestAsync(kind).caf();
       var abandoned = HttpContext.RequestAborted;
-      await RunOutsideRequestContextAsync(() => _handlers.DispatchAsync(request, WriteResponseAsync, abandoned: abandoned)).caf();
+      await RunOutsideRequestContextAsync(() => _handlers.DispatchRemoteAsync(request, WriteResponseAsync, abandoned)).caf();
    }
 
    async Task WriteResponseAsync(TransportResponse response)
    {
-      Response.StatusCode = HttpConstants.StatusCode(response.Outcome);
+      var (outcome, bytes) = response.Encode(EncodeResponse);
+      Response.StatusCode = HttpConstants.StatusCode(outcome);
       Response.Headers[HttpConstants.Headers.Protocol] = HttpConstants.ProtocolVersion;
-      Response.Headers[HttpConstants.Headers.Outcome] = ((byte)response.Outcome).ToString(CultureInfo.InvariantCulture);
-      if(response.Outcome == TransportOutcome.Success)
-         await Response.WriteAsync(response.Payload, HttpContext.RequestAborted).caf();
-      else if(response.Outcome is not (TransportOutcome.StoppingBeforeExecution or TransportOutcome.ExpiredBeforeExecution))
-         await Response.WriteAsJsonAsync(new Microsoft.AspNetCore.Mvc.ProblemDetails { Status = Response.StatusCode, Type = response.FailureType, Detail = response.Detail }, HttpContext.RequestAborted).caf();
+      Response.Headers[HttpConstants.Headers.Outcome] = ((byte)outcome).ToString(CultureInfo.InvariantCulture);
+      Response.ContentLength = bytes.Length;
+      if(bytes.Length != 0)
+      {
+         Response.ContentType = outcome == TransportOutcome.Success ? "text/plain; charset=utf-8" : "application/problem+json";
+         await Response.Body.WriteAsync(bytes, HttpContext.RequestAborted).caf();
+      }
       await Response.CompleteAsync().caf();
+   }
+
+   static (TransportOutcome Outcome, byte[] Bytes) EncodeResponse(TransportResponse response)
+   {
+      if(response.Outcome == TransportOutcome.Success) return (response.Outcome, TransportText.Utf8.GetBytes(response.Payload));
+      if(response.Outcome is TransportOutcome.StoppingBeforeExecution or TransportOutcome.ExpiredBeforeExecution) return (response.Outcome, []);
+      //JSON escaping could replace invalid diagnostic text. Apply the same strict encoding policy on both transports.
+      TransportText.Utf8.GetByteCount(response.FailureType);
+      TransportText.Utf8.GetByteCount(response.Detail);
+      var problem = new Microsoft.AspNetCore.Mvc.ProblemDetails { Status = HttpConstants.StatusCode(response.Outcome), Type = response.FailureType, Detail = response.Detail };
+      return (response.Outcome, System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(problem, System.Text.Json.JsonSerializerOptions.Web));
    }
 
    async Task<TransportRequest> ReadRequestAsync(TransportRequestKind kind)

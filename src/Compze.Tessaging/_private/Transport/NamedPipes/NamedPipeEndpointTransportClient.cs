@@ -21,18 +21,29 @@ class NamedPipeEndpointTransportClient : IEndpointTransportClient, IAsyncDisposa
       cancellationToken.ThrowIfCancellationRequested();
       var connection = _monitor.Locked(() => ConnectionFor(address));
       var response = await connection.ExchangeAsync(request, cancellationToken).caf();
+      if(response == null && connection.CanReconnect)
+      {
+         cancellationToken.ThrowIfCancellationRequested();
+         connection = _monitor.Locked(() => ConnectionFor(address, connection));
+         response = await connection.ExchangeAsync(request, cancellationToken).caf();
+      }
+      if(response == null)
+      {
+         cancellationToken.ThrowIfCancellationRequested();
+         throw connection.BeforeSendingFailure();
+      }
       return response.ResultFor(request, address.ToString());
    }
 
-   NamedPipeClientConnection ConnectionFor(EndpointAddress address)
+   NamedPipeClientConnection ConnectionFor(EndpointAddress address, NamedPipeClientConnection? retiredConnection = null)
    {
-      Contract.State.Assert(!_disposed, () => "The named-pipe transport client has been disposed.");
-      if(_connections.TryGetValue(address, out var existing)) return existing;
+      if(_disposed) throw PeerExchangeFailedException.BeforeSending($"Cannot send to {address} after the transport client was disposed.");
+      if(_connections.TryGetValue(address, out var existing) && existing != retiredConnection) return existing;
       var connection = new NamedPipeClientConnection(address, _clientInstanceId, retired => _monitor.Locked(() =>
       {
          if(_connections.GetValueOrDefault(address) == retired) _connections.Remove(address);
       }));
-      _connections.Add(address, connection);
+      _connections[address] = connection;
       connection.Start();
       return connection;
    }

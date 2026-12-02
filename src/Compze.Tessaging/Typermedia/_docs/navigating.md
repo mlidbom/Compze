@@ -73,7 +73,8 @@ more steps.
   refused before execution. Its subtype `EndpointStoppingBeforeExecutionException` lets the caller recognize
   handover and post to the successor.
 - **A handler's failure reaches the caller.** `TessageHandlerFailedException` includes the handler's exception
-  type and diagnostic detail. `TessageOutcomeUnknownException` means execution may have taken effect, for example
+  type and diagnostic detail. It also reports a result that could not be encoded after the handler returned. A
+  tommand's changes may already have committed in that case. `TessageOutcomeUnknownException` means execution may have taken effect, for example
   when a reply is lost. Consult application state before repeating an uncertain post.
 - **A tommand's transactional effects commit at most once for each post.** A tommand handler that throws is run again at
   once, in a new unit of work, up to five times in all. Its effects outside the transaction happen again with each try,

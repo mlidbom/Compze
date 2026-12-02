@@ -6,7 +6,6 @@ using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging._private.SystemCE.ThreadingCE;
 using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging.TessageTypes;
-using Compze.TypeIdentifiers;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging._private.Transport.Advertisement;
 
@@ -20,7 +19,6 @@ partial class TessagingConnection : ITessagingInboxConnection, IDisposable, IAsy
    internal EndpointAddress RemoteAddress { get; }
 
    readonly ITessagesInFlightTracker _tessagesInFlightTracker;
-   readonly ITypeMap _typeMap;
    readonly ITessagingSerializer _serializer;
    readonly ITransportMessagePoster _transportMessagePoster;
    readonly IEndpointInformationQueryTransport _endpointDiscoveryQueryTransport;
@@ -33,7 +31,6 @@ partial class TessagingConnection : ITessagingInboxConnection, IDisposable, IAsy
 
    internal TessagingConnection(ITessagesInFlightTracker tessagesInFlightTracker,
                                 EndpointAddress remoteAddress,
-                                ITypeMap typeMap,
                                 ITessagingSerializer serializer,
                                 ITransportMessagePoster transportMessagePoster,
                                 IEndpointInformationQueryTransport endpointDiscoveryQueryTransport,
@@ -43,7 +40,6 @@ partial class TessagingConnection : ITessagingInboxConnection, IDisposable, IAsy
    {
       _tessagesInFlightTracker = tessagesInFlightTracker;
       RemoteAddress = remoteAddress;
-      _typeMap = typeMap;
       _serializer = serializer;
       _transportMessagePoster = transportMessagePoster;
       _endpointDiscoveryQueryTransport = endpointDiscoveryQueryTransport;
@@ -59,11 +55,11 @@ partial class TessagingConnection : ITessagingInboxConnection, IDisposable, IAsy
    public async Task InitAsync(CancellationToken cancellationToken) =>
       EndpointInformation = await _endpointDiscoveryQueryTransport.GetAsync(new EndpointInformationQuery(), RemoteAddress, cancellationToken).caf();
 
-   public void EnqueueForExactlyOnceDelivery(ITessage tessage, TessageId dedupId, long deliveryStreamSequenceNumber)
+   public void EnqueueForExactlyOnceDelivery(TransportTessage.OutGoing tessage)
    {
       State.Assert(_exactlyOnceStream is not null, () => "An exactly-once delivery reached a connection that carries no exactly-once stream. Only the outbox sends exactly-once, and the wiring that registers the outbox is the wiring that grants every connection its exactly-once stream — this endpoint wires neither.");
 
-      _exactlyOnceStream!.Enqueue(TransportTessage.OutGoing.Create(tessage, dedupId, _typeMap, _serializer, deliveryStreamSequenceNumber));
+      _exactlyOnceStream!.Enqueue(tessage);
    }
 
    public void StartDelivery()

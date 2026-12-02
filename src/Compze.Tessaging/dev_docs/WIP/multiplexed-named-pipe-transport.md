@@ -48,7 +48,7 @@ Keep one lazily opened, duplex connection per peer address. All callers share th
 cancel its own wait for the connection without cancelling another caller's open. Give each connection one reader
 and one writer. Neither runs consumer continuations inline.
 
-1. **Wait for capacity.** Queue callers in arrival order at the peer. Keep each caller's own cancellation and
+1. **Wait for capacity.** Wait asynchronously on the peer's counting semaphore. Keep each caller's own cancellation and
    deadline active while it waits. Replace the ten-second busy-pool exception with an asynchronous wait. Prepare
    the serialized frame only once capacity has been acquired. A queued call whose budget expires has never been
    sent. The transport also accepts an ordinary stopping token for delivery and discovery.
@@ -69,8 +69,8 @@ and one writer. Neither runs consumer continuations inline.
    without sending a typermedia cancellation into the receiver's work.
 
 A writer or reader failure retires that connection exactly once. Complete writer-claimed requests still pending
-as unknown. Work proven unsent can fail as not executed. A settled caller keeps its original outcome. Wake the
-capacity waiters and let future sends open one replacement. No active post is replayed. A late read or close from
+as unknown. Work proven unsent can fail as not executed. A settled caller keeps its original outcome. Move definitely unwritten waiters to one shared replacement under the original call budget. A failure to open
+that replacement is reported before execution. No active post is replayed. A late read or close from
 the retired connection can touch only its own pending table.
 
 ## Receiver, capacity and stop
@@ -103,8 +103,8 @@ admitted best-effort work continue under their own ownership.
 
 Endpoint stop closes the shared admission gate before retracting the address. It refuses newly decoded requests
 and waiting, unstarted requests it withdraws with `StoppingBeforeExecution`. It drains admitted executions
-through their response writes while the reader still accepts cancels. Slow readers use up only their own window.
-The stop deadline bounds the wait for their writes. A partially transmitted refusal gives the caller an unknown
+through handing their replies to the writer while the reader still accepts cancels. Stopping listening ends
+unfinished writes independently of the peer's reads. A partially transmitted refusal gives the caller an unknown
 outcome. Endpoint resource release still waits for live writers to domain state under the approved stop policy.
 
 ## Why delivery order still holds

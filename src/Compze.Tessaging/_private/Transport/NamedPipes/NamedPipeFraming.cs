@@ -17,7 +17,7 @@ static class NamedPipeFraming
    const byte CancellationFrame = 3;
    internal const ushort Window = 64;
    static readonly byte[] Preface = [(byte)'C', (byte)'P', (byte)'Z', (byte)'E', 2];
-   static readonly UTF8Encoding Utf8 = new(false, true);
+   static Encoding Utf8 => TransportText.Utf8;
 
    internal static async Task<int> NegotiateAsClientAsync(Stream stream, Guid clientInstanceId, CancellationToken token)
    {
@@ -57,8 +57,17 @@ static class NamedPipeFraming
       }
    }
 
-   internal static Task WriteRequestAsync(Stream stream, ulong id, TransportRequest request, CancellationToken token) =>
-      WriteFrameAsync(stream, RequestFrame, (byte)request.Kind, id, writer =>
+   internal static EncodedFrame EncodeRequest(TransportRequest request)
+   {
+      try { return EncodeRequestFields(request); }
+      catch(Exception cause) when(cause is EncoderFallbackException or OverflowException or IOException)
+      {
+         throw PeerExchangeFailedException.BeforeSending($"Could not encode {request.Kind} {request.TessageId} ({request.PayloadTypeIdString}) as a pipe request.", cause);
+      }
+   }
+
+   static EncodedFrame EncodeRequestFields(TransportRequest request) =>
+      EncodeFrame(RequestFrame, (byte)request.Kind, writer =>
       {
          writer.Write((ushort)(request.Deadline.HasValue ? sizeof(long) : 0));
          if(request.Deadline is {} deadline) writer.Write(deadline.Instant.ToUnixTimeMilliseconds());
@@ -72,10 +81,10 @@ static class NamedPipeFraming
             writer.Write(position.SequenceNumber);
             writer.Write(position.PredecessorSequenceNumber);
          }
-      }, token);
+      });
 
    internal static Task WriteCancellationAsync(Stream stream, ulong id, CancellationToken token) =>
-      WriteFrameAsync(stream, CancellationFrame, 0, id, writer => writer.Write((ushort)0), token);
+      EncodeFrame(CancellationFrame, 0, writer => writer.Write((ushort)0)).WriteAsync(stream, id, token);
 
    internal static async Task<(ulong Id, TransportRequest? Request)> ReadRequestOrCancellationAsync(Stream stream, CancellationToken token)
    {
@@ -105,8 +114,10 @@ static class NamedPipeFraming
       return (id, new TransportRequest(kind, tessageId, typeId, typeName, body, position, deadline));
    }
 
-   internal static Task WriteResponseAsync(Stream stream, ulong id, TransportResponse response, CancellationToken token) =>
-      WriteFrameAsync(stream, ResponseFrame, (byte)response.Outcome, id, writer =>
+   internal static EncodedFrame EncodeResponse(TransportResponse response) => response.Encode(EncodeResponseFields);
+
+   static EncodedFrame EncodeResponseFields(TransportResponse response) =>
+      EncodeFrame(ResponseFrame, (byte)response.Outcome, writer =>
       {
          writer.Write((ushort)0);
          if(response.Outcome == TransportOutcome.Success) WriteString(writer, response.Payload);
@@ -115,7 +126,7 @@ static class NamedPipeFraming
             WriteString(writer, response.FailureType);
             WriteString(writer, response.Detail);
          }
-      }, token);
+      });
 
    internal static async Task<(ulong Id, TransportResponse Response)> ReadResponseAsync(Stream stream, CancellationToken token)
    {
@@ -137,18 +148,29 @@ static class NamedPipeFraming
       return (id, response);
    }
 
-   static async Task WriteFrameAsync(Stream stream, byte direction, byte code, ulong id, Action<BinaryWriter> payload, CancellationToken token)
+   static EncodedFrame EncodeFrame(byte direction, byte code, Action<BinaryWriter> payload)
    {
       using var frame = new MemoryStream();
       using var writer = new BinaryWriter(frame, Utf8, leaveOpen: true);
       writer.Write(0);
       writer.Write(direction);
       writer.Write(code);
-      writer.Write(id);
+      writer.Write(0UL);
       payload(writer);
       var length = checked((int)frame.Length);
       BinaryPrimitives.WriteInt32LittleEndian(frame.GetBuffer(), length - sizeof(int));
-      await stream.WriteAsync(frame.GetBuffer().AsMemory(0, length), token).caf();
+      return new EncodedFrame(frame.GetBuffer().AsMemory(0, length));
+   }
+
+   ///<summary>All fallible encoding is complete before the writer claims an id. The writer fills only that fixed-width field.</summary>
+   internal sealed class EncodedFrame(Memory<byte> bytes)
+   {
+      readonly Memory<byte> _bytes = bytes;
+      internal Task WriteAsync(Stream stream, ulong id, CancellationToken token)
+      {
+         BinaryPrimitives.WriteUInt64LittleEndian(_bytes.Span[(sizeof(int) + 2)..], id);
+         return stream.WriteAsync(_bytes, token).AsTask();
+      }
    }
 
    static BinaryReader ReaderFor(ArraySegment<byte> bytes) =>

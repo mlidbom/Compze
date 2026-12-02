@@ -98,7 +98,7 @@ partial class TessagingConnection
          {
             var tessageType = undeliveredTessage.TypeId.Type;
             var tessage = _connection._serializer.DeserializeTessage(tessageType, undeliveredTessage.SerializedTessage);
-            _connection.EnqueueForExactlyOnceDelivery(tessage, undeliveredTessage.TessageId, undeliveredTessage.DeliveryStreamSequenceNumber);
+            _connection.EnqueueForExactlyOnceDelivery(new TransportTessage.OutGoing(undeliveredTessage.TypeId, undeliveredTessage.SerializedTessage, tessage, undeliveredTessage.TessageId, undeliveredTessage.DeliveryStreamSequenceNumber));
          }
       }
 

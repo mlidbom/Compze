@@ -195,6 +195,7 @@ public abstract class Endpoint : IEndpoint
       this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) stopping listening");
       _isListening = false;
       _router.Stop();
+      await RequestHandlers.EndTransportRepliesAsync().caf();
       await _transportServer.StopAsync().caf();
    }
 
@@ -278,7 +279,7 @@ public abstract class Endpoint : IEndpoint
    {
       //Set before the first phase, so a stop that throws part-way is never re-run - not by a second call, and not by disposal,
       //which goes straight on to releasing resources.
-      RequestHandlers.CloseAdmission();
+      RequestHandlers.CloseRemoteAdmission();
       _hasStopped = true;
       this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) stopping");
 
@@ -293,6 +294,7 @@ public abstract class Endpoint : IEndpoint
          //observers. Nothing enqueues new observation work after listening stopped - except observers themselves, which the
          //drain's passes cover.
          await ServiceLocator.Resolve<TeventObservationDispatcher>().DrainAsync().caf();
+         await RequestHandlers.CloseLoopbackAndDrainAsync().caf();
          //After the drain: nothing in this process writes to the domain database anymore, so the process lock can be freed for
          //the endpoint's next process.
          await ReleaseTheProcessLockAsync().caf();
@@ -317,7 +319,7 @@ public abstract class Endpoint : IEndpoint
       try
       {
          await RetractAddressAsync().caf();
-         await RequestHandlers.AwaitAdmittedRequestsAsync().caf();
+         await RequestHandlers.AwaitRemoteExecutionsAsync().caf();
          await StopSendingAsync().caf();
          await StopListeningAsync().caf();
          //After listening stops nothing new arrives, so the inbox drains to empty here - while the container still serves its

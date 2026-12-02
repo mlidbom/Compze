@@ -1,4 +1,5 @@
 using Compze.Tessaging.Typermedia;
+using System.Text;
 using Compze.Tessaging._private.Transport;
 
 namespace Compze.Tessaging._internal.Transport;
@@ -42,6 +43,19 @@ sealed class TransportResponse
 
    internal static TransportResponse Failure(TransportOutcome outcome, string failureType, string detail) =>
       new(outcome, failureType: failureType, detail: detail);
+
+   internal TFrame Encode<TFrame>(Func<TransportResponse, TFrame> encode)
+   {
+      try { return encode(this); }
+      catch(EncoderFallbackException)
+      {
+         //The handler can have committed. Return a diagnostic made of known encodable text. If the original
+         //reply already reported a failure, keep its execution outcome even if its diagnostic could not be encoded.
+         var outcome = Outcome == TransportOutcome.Success ? TransportOutcome.HandlerFailed : Outcome;
+         return encode(Failure(outcome, typeof(EncoderFallbackException).FullName!,
+            "The receiver could not encode its result or failure details as UTF-8 (EncoderFallbackException)."));
+      }
+   }
 
    internal string ResultFor(TransportRequest request, string address)
    {

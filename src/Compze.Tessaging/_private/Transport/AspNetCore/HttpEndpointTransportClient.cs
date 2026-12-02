@@ -27,7 +27,7 @@ class HttpEndpointTransportClient : IEndpointTransportClient
 
       using var httpClient = _httpClientFactory.CreateClient();
       if(request.Deadline.HasValue) httpClient.Timeout = Timeout.InfiniteTimeSpan;
-      using var content = new RequestContent(request.Body);
+      using var content = new RequestContent(request);
       content.Headers.Add(HttpConstants.Headers.TessageId, request.TessageId.ToString());
       content.Headers.Add(HttpConstants.Headers.PayLoadTypeId, request.PayloadTypeIdString);
       content.Headers.Add(HttpConstants.Headers.PayloadTypeName, Uri.EscapeDataString(request.PayloadTypeName));
@@ -97,10 +97,14 @@ class HttpEndpointTransportClient : IEndpointTransportClient
       readonly byte[] _body;
       internal volatile bool BodyOffered;
 
-      internal RequestContent(string body)
+      internal RequestContent(TransportRequest request)
       {
-         ArgumentException.ThrowIfNullOrEmpty(body);
-         _body = Encoding.UTF8.GetBytes(body);
+         ArgumentException.ThrowIfNullOrEmpty(request.Body);
+         try { _body = TransportText.Utf8.GetBytes(request.Body); }
+         catch(EncoderFallbackException cause)
+         {
+            throw PeerExchangeFailedException.BeforeSending($"Could not encode {request.Kind} {request.TessageId} ({request.PayloadTypeIdString}) as an HTTP request.", cause);
+         }
       }
 
       protected override bool TryComputeLength(out long length)

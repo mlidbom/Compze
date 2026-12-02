@@ -26,7 +26,7 @@ class TypermediaHandlerExecutor
    public async Task<object> ExecuteTueryAsync(ITessage tuery, RemoteCallLifetime call)
    {
       this.Log().Debug($"Executing tuery {tuery.GetType().Name}");
-      var handler = _roster.GetTueryHandler(tuery.GetType());
+      var handler = TypermediaHandlerNotRegistered.Lookup(tuery.GetType(), _roster.GetTueryHandler);
       return await _scopeFactory.ExecuteInIsolatedScopeAsync(scope =>
       {
          scope.Resolve<RemoteTypermediaCall>().Initialize(call);
@@ -37,14 +37,14 @@ class TypermediaHandlerExecutor
    public async Task<object> ExecuteTommandWithResultAsync(ITessage tommand, RemoteCallLifetime call)
    {
       this.Log().Debug($"Executing tommand with result {tommand.GetType().Name}");
-      var handler = _roster.GetTommandHandlerWithResult(tommand.GetType());
+      var handler = TypermediaHandlerNotRegistered.Lookup(tommand.GetType(), _roster.GetTommandHandlerWithResult);
       return await ExecuteInOwnUnitOfWorkRetryingTheHandlerAsync(unitOfWork => handler((ITommand)tommand, unitOfWork), call).caf();
    }
 
    public async Task ExecuteVoidTommandAsync(IAtMostOnceTypermediaTommand tommand, RemoteCallLifetime call)
    {
       this.Log().Debug($"Executing void tommand {tommand.GetType().Name}");
-      var handler = _roster.GetVoidTommandHandler(tommand.GetType());
+      var handler = TypermediaHandlerNotRegistered.Lookup(tommand.GetType(), _roster.GetVoidTommandHandler);
       await ExecuteInOwnUnitOfWorkRetryingTheHandlerAsync<object?>(async unitOfWork =>
       {
          await handler(tommand, unitOfWork, call.Token).caf();
@@ -73,6 +73,7 @@ class TypermediaHandlerExecutor
                return RunHandlerAsync(() => handler(unitOfWork), call.Token);
             }).caf();
          }
+         //An invoked handler can itself fail to find a nested handler. Repeating that application work cannot fix its missing registration.
          catch(TypermediaHandlerFailure exception) when(!call.Token.IsCancellationRequested && exception.InnerException is not NoHandlerException && --remainingAttempts > 0)
          {
             this.Log().Warning(exception, "Tommand handler failed. Retrying.");

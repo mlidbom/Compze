@@ -1,6 +1,5 @@
 using Compze.Contracts;
 using Compze.Internals.Logging;
-using Compze.Threading;
 using Compze.Tessaging.TessageBus._private.Inbox;
 using Compze.Tessaging.Typermedia._private;
 using Compze.DependencyInjection;
@@ -45,49 +44,56 @@ sealed class TransportRequestHandlerMap : IDisposable
       _handlers = handlers;
    }
 
-   readonly IAwaitableMonitor _admission = IAwaitableMonitor.New();
+   readonly RequestAdmission _remote = new();
+   readonly RequestAdmission _loopback = new();
    readonly CancellationTokenSource _admissionClosed = new();
+   readonly CancellationTokenSource _transportStopping = new();
    readonly CancellationTokenSource _stopCalls = new();
    internal CancellationToken AdmissionClosed => _admissionClosed.Token;
+   internal CancellationToken TransportStopping => _transportStopping.Token;
    internal Task CancelAdmittedCallsAsync() => _stopCalls.CancelAsync();
-   bool _closed;
-   int _active;
+   internal Task EndTransportRepliesAsync() => _transportStopping.CancelAsync();
 
-   internal void CloseAdmission()
+   internal void CloseRemoteAdmission()
    {
-      _admission.Update(() => _closed = true);
+      _remote.Close();
       _admissionClosed.Cancel();
    }
 
-   internal Task AwaitAdmittedRequestsAsync() => _admission.TryAwaitAsync(() => _active == 0);
+   internal Task AwaitRemoteExecutionsAsync() => _remote.AwaitDrainedAsync();
 
-   ///<summary>Admits and tracks the request through its reply. A refusal at shutdown is possible only before dispatch.</summary>
-   internal async Task DispatchAsync(TransportRequest request, Func<TransportResponse, Task> reply, bool onThreadPool = false, CancellationToken abandoned = default)
+   internal Task CloseLoopbackAndDrainAsync()
    {
-      if(!_admission.Update(TryAdmit))
+      _loopback.Close();
+      return _loopback.AwaitDrainedAsync();
+   }
+
+   internal Task DispatchRemoteAsync(TransportRequest request, Func<TransportResponse, Task> reply, CancellationToken abandoned) =>
+      DispatchAsync(_remote, request, reply, abandoned);
+
+   internal Task DispatchLoopbackAsync(TransportRequest request, Func<TransportResponse, Task> reply, CancellationToken abandoned) =>
+      DispatchAsync(_loopback, request, reply, abandoned);
+
+   async Task DispatchAsync(RequestAdmission admission, TransportRequest request, Func<TransportResponse, Task> reply, CancellationToken abandoned)
+   {
+      if(!admission.TryAdmit())
       {
          await reply(TransportResponse.Stopping).caf();
          return;
       }
 
+      Task writing;
       try
       {
-         var response = onThreadPool
+         var response = admission == _loopback
                            ? await Task.Run(() => ExecuteAsync(request, abandoned), CancellationToken.None).caf()
                            : await ExecuteAsync(request, abandoned).caf();
-         await reply(response).caf();
+         writing = reply(response);
       }
-      finally
-      {
-         _admission.Update(() => _active--);
-      }
-   }
+      finally { admission.FinishedExecution(); }
 
-   bool TryAdmit()
-   {
-      if(_closed) return false;
-      _active++;
-      return true;
+      //The transport owns the write to completion or disconnect. A suspended reader cannot hold the endpoint drain.
+      await writing.caf();
    }
 
    async Task<TransportResponse> ExecuteAsync(TransportRequest request, CancellationToken abandoned)
@@ -107,6 +113,10 @@ sealed class TransportRequestHandlerMap : IDisposable
             return TransportResponse.DeadlineExpiredDuringExecution();
          }
          finally { await lifetime.DisposeAsync().caf(); }
+      }
+      catch(TypermediaHandlerNotRegistered missing)
+      {
+         return TransportResponse.Failure(TransportOutcome.RefusedBeforeExecution, missing.InnerException!);
       }
       catch(TypermediaHandlerFailure failure)
       {
@@ -137,6 +147,7 @@ sealed class TransportRequestHandlerMap : IDisposable
       };
    public void Dispose()
    {
+      _transportStopping.Dispose();
       _admissionClosed.Dispose();
       _stopCalls.Dispose();
    }

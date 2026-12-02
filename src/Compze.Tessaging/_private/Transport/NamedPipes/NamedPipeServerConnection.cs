@@ -1,5 +1,6 @@
 using System.IO.Pipes;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Internals.Logging;
 using Compze.Tessaging._internal.Transport;
 using Compze.Threading;
 
@@ -87,16 +88,20 @@ sealed class NamedPipeServerConnection
       {
          using var admission = CancellationTokenSource.CreateLinkedTokenSource(execution.Token, _handlers.AdmissionClosed);
          var dispatched = await _peer.TryExecuteAsync(request.Kind == TransportRequestKind.BestEffortTevent,
-            () => _handlers.DispatchAsync(request, ReplyAsync, abandoned: execution.Token), admission.Token).caf();
+            () => _handlers.DispatchRemoteAsync(request, ReplyAsync, execution.Token), admission.Token).caf();
          if(!dispatched && !disconnected.IsCancellationRequested)
          {
             await ReplyAsync(_handlers.AdmissionClosed.IsCancellationRequested ? TransportResponse.Stopping
                                 : TransportResponse.Failure(TransportOutcome.RefusedBeforeExecution, "Cancelled", "The caller cancelled before dispatch.")).caf();
          }
       }
-      catch(Exception failure) when(failure is IOException or ObjectDisposedException || failure is OperationCanceledException && disconnected.IsCancellationRequested)
+#pragma warning disable CA1031 // An unfinished exchange has no second reply path. Closing the pipe settles every still-pending id.
+      catch(Exception failure)
+#pragma warning restore CA1031
       {
          await _stream.DisposeAsync().caf();
+         if(failure is not (IOException or ObjectDisposedException) && !disconnected.IsCancellationRequested)
+            this.Log().Error(failure, $"The server could not finish pipe exchange {id}.");
       }
       finally
       {
@@ -107,12 +112,13 @@ sealed class NamedPipeServerConnection
 
       async Task ReplyAsync(TransportResponse response)
       {
+         var frame = NamedPipeFraming.EncodeResponse(response);
          await _writer.WaitAsync(disconnected).caf();
          try
          {
             //A client may send its next request the instant it receives this reply, even before WriteAsync resumes.
             _state.Update(() => _requests.Remove(id));
-            await NamedPipeFraming.WriteResponseAsync(_stream, id, response, disconnected).caf();
+            await frame.WriteAsync(_stream, id, disconnected).caf();
          }
          finally { _writer.Release(); }
       }

@@ -7,19 +7,9 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Engine._private;
 
-///<summary>The one implementation of handler execution: one choreography executes the <see cref="TessageHandlerRoster"/>'s full<br/>
-/// response to a tessage in one execution context. A tevent's response is every compatible handler, all within the one unit of<br/>
-/// work — the tessage is the unit of handling, so its handlers commit or retry as a whole and partial handling is<br/>
-/// unrepresentable; a tommand's is its single handler in a unit of work; a tuery's is its single handler in a scope. Every<br/>
-/// arrival path calls this one executor — the application-facing interfaces, an endpoint's inbox, an endpoint's transport server — and therefore<br/>
-/// there is exactly one policy for a missing handler: the <see cref="NoHandlerException"/> the roster's lookups raise.</summary>
-///<remarks>Each kind executes within the context the caller already has (the resolver parameter says which). Tevents and tueries<br/>
-/// also come in a form running the response in a context of its own (<c>InOwnUnitOfWork</c>/<c>InIsolatedScope</c>), mirroring<br/>
-/// the unit-of-work model's UnitOfWork/Independent axis; a remote tommand's own unit of work is opened by<br/>
-/// <see cref="Typermedia._private.TypermediaHandlerExecutor"/>, whose retry must know whether the handler returned. Every form is async end to end — handlers are async-capable from birth,<br/>
-/// and the own-context forms run the async unit-of-work envelope, whose ambient transaction flows across the handlers'<br/>
-/// awaits. Tevent observation is not executed here: it is the deliberately transaction-ignoring watch surface, dispatched<br/>
-/// off-thread by the engine's <see cref="TeventObservationDispatcher"/>.</remarks>
+///<summary>Executes in-process navigation and the tessage bus's handlers in their supplied scope or unit of work.
+/// Tevent handlers share one transaction. Remotable navigation, including loopback, uses <see cref="Typermedia._private.TypermediaHandlerExecutor"/>
+/// to distinguish a missing registration from a failure during execution or commit.</summary>
 class TessageHandlerExecutor
 {
    readonly TessageHandlerRoster _roster;

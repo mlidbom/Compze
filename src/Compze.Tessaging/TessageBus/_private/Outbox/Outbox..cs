@@ -63,7 +63,7 @@ partial class Outbox : IOutbox
       //down at publish time still gets its receiver row, and the recovery backlog its next connection loads delivers the tevent
       //on its return. (A peer is another endpoint, so the registry never lists us: tevents to ourselves dispatch synchronously in-process.)
       var subscriberIds = _peerRegistry.SubscriberIdsFor(wrappedTevent);
-      var assignedSequenceNumbers = await _storage.SaveTessageAsync(wrappedTevent, dedupId, [..subscriberIds]).caf();
+      var (saved, assignedSequenceNumbers) = await _storage.SaveTessageAsync(wrappedTevent, dedupId, [..subscriberIds]).caf();
 
       transaction.OnCommittedSuccessfully(() =>
       {
@@ -78,7 +78,7 @@ partial class Outbox : IOutbox
                          .ForEach(connection =>
                           {
                              this.Log().Debug($"OnCommittedSuccessfully: Delivering tevent {dedupId} to endpoint {connection.EndpointInformation.Id}");
-                             connection.EnqueueForExactlyOnceDelivery(wrappedTevent, dedupId, assignedSequenceNumbers[connection.EndpointInformation.Id]);
+                             connection.EnqueueForExactlyOnceDelivery(saved.AtSequence(assignedSequenceNumbers[connection.EndpointInformation.Id]));
                           });
       });
    }
@@ -103,7 +103,7 @@ partial class Outbox : IOutbox
       //recording that can queue behind this caller's open transaction is a replacement that both adds the awaited type and
       //renounces another - it lands when the blocking transaction completes, worst case this wait's own patience.
       var receiverId = await _handlerAvailability.AwaitBindableReceiverOfAsync(exactlyOnceTommand.GetType(), cancellationToken).caf();
-      var assignedSequenceNumbers = await _storage.SaveTessageAsync(exactlyOnceTommand, exactlyOnceTommand.Id, receiverId).caf();
+      var (saved, assignedSequenceNumbers) = await _storage.SaveTessageAsync(exactlyOnceTommand, exactlyOnceTommand.Id, receiverId).caf();
 
       transaction.OnCommittedSuccessfully(() =>
       {
@@ -113,7 +113,7 @@ partial class Outbox : IOutbox
          var liveConnection = _tessagingRouter.LiveConnectionToHandlerFor(exactlyOnceTommand.GetType());
          if(liveConnection == null || !liveConnection.EndpointInformation.Id.Equals(receiverId)) return;
          this.Log().Debug($"OnCommittedSuccessfully: Delivering tommand {exactlyOnceTommand.Id} to endpoint {receiverId}");
-         liveConnection.EnqueueForExactlyOnceDelivery(exactlyOnceTommand, exactlyOnceTommand.Id, assignedSequenceNumbers[receiverId]);
+         liveConnection.EnqueueForExactlyOnceDelivery(saved.AtSequence(assignedSequenceNumbers[receiverId]));
       });
    }
 

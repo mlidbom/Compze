@@ -91,6 +91,14 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
       finally { _server.ReleaseAll(); }
    }
 
+   [PCT] public async Task a_handler_that_itself_reports_a_missing_handler_ran_once_and_reports_a_handler_failure()
+   {
+      _server.PostFailure = new Compze.Tessaging.Engine.Exceptions.NoHandlerException(typeof(GreetingTuery));
+      await InvokingAsync(() => _client.Navigator.PostAsync(RegisterGreeterTommand.Create("nested lookup")))
+           .Must().ThrowAsync<TessageHandlerFailedException>();
+      _server.Posts.Must().Be(1);
+   }
+
    [PCT] public async Task connecting_to_the_retired_instance_fails_before_sending_without_waiting_out_the_connect_timeout()
    {
       var address = _endpoint.Address!;
@@ -110,6 +118,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
       readonly ConcurrentDictionary<string, HeldCall> _calls = new();
       readonly InterprocessEndpointRegistry? _announcements = announcements;
       internal int Posts;
+      internal Exception? PostFailure { get; set; }
       internal TaskCompletionSource<RemoteCallDeadline> ResultPostDeadline { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
       internal TaskCompletionSource<RemoteCallDeadline> VoidPostDeadline { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
       internal HeldCall Call(string name) => _calls.GetOrAdd(name, _ => new HeldCall());
@@ -136,6 +145,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
          {
             ResultPostDeadline.TrySetResult(unitOfWork.Resolve<IRemoteTypermediaCall>().Deadline);
             Interlocked.Increment(ref Posts);
+            if(PostFailure != null) throw PostFailure;
             return Task.FromResult(new GreeterRegistered { Name = tommand.Name });
          }).ForTommand<RecordCallDeadlineTommand>((_, unitOfWork) =>
          {

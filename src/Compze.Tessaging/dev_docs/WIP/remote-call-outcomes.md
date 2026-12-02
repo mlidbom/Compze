@@ -8,7 +8,7 @@ receiver admits the call, a deadline, cancellation, broken connection or lost an
 uncertain. The navigator sends each post once. The application decides whether and where to make another post.
 
 Give each call one absolute deadline and one cancellation token. Let the handler observe both. Put the decision to
-admit or refuse in the one place shared by named pipes, HTTP and loopback. Keep the exactly-once sender's
+admit or refuse in the shared dispatcher, with separate lifetimes for remote calls and loopback. Keep the exactly-once sender's
 obligation alive until the inbox acknowledges durable admission.
 
 ## What goes wrong today
@@ -33,7 +33,7 @@ machines have designs of their own.
 |---|---|---|
 | No route, deadline expired waiting for capacity, connect failed before any request could be sent, deadline elapsed before send, or explicit refusal before execution | `TessageNotExecutedException`, including its more specific forms below | No. Choose a viable route and a still-valid budget. |
 | The receiver closed admission before this request acquired it and returned the complete stopping reply | `EndpointStoppingBeforeExecutionException`, a `TessageNotExecutedException` | No. Wait for the successor or reconnect the explicit client, then post again. |
-| A tuery handler threw, or a tommand handler threw and its unit of work rolled back. The receiver finished its permitted tries and returned that failure | `TessageHandlerFailedException` with the receiver's exception type and detail as diagnostic text | The handler ran. Its transactional work rolled back. External effects may already have happened. |
+| A tuery handler threw, or a tommand handler threw and its unit of work rolled back. The receiver finished its permitted tries and returned that failure, or the handler returned a result that could not be encoded | `TessageHandlerFailedException` with the receiver's exception type and detail as diagnostic text | The handler ran. A handler exception can roll back its unit of work. Effects can already have committed if producing the wire reply failed. |
 | A send might have reached the receiver and no definitive answer arrived, or the receiver cannot certify its outcome | `TessageOutcomeUnknownException` | Yes. Reconcile with application state before considering another post. |
 | The caller's own cancellation wins before a definitive reply | `RemoteCallCanceledException`, an `OperationCanceledException` carrying the original token and `MayHaveExecuted` | Safe to repeat only when `MayHaveExecuted` is false. |
 | Complete success reply | Return the result or complete the void post | The call succeeded. A local failure decoding a confirmed result surfaces as a serialization failure. Repeating the post would repeat completed work. |
@@ -85,10 +85,10 @@ serialization errors retain their own diagnostics.
   units of work. Check cancellation before starting each try and before authorizing commit. Once any try started,
   cancellation cannot yield a pre-execution refusal, even if a later try never starts. Stop retrying when the call
   token fires. Preserve the existing exclusion of `NoHandlerException`. A confirmed handler exception and rollback
-  can be reported as handler failure. An ambiguous rollback, commit acknowledgement loss, or a failure producing
-  the answer after commit yields an unconfirmed outcome. Once the handler has returned, no failure retries it. A
+  can be reported as handler failure. Ambiguous rollback or commit acknowledgement loss yields an unknown outcome.
+  A result that fails UTF-8 encoding yields a handler failure naming the encoding cause. Its commit may have succeeded. Once the handler has returned, no failure retries it. A
   commit already under way can win a race with cancellation.
-- **Loopback.** Use the same admission decision, execution context, reply classification and result copying in
+- **Loopback.** Use the same execution context, reply classification and result copying with a separate admission gate in
   `TypermediaLoopback`. Give the caller a cancellable wait on endpoint-owned execution, including a handler that
   blocks before returning its task. Keep that execution and its scope tracked to actual completion after
   abandonment. `ICreateMyOwnResultTuery.CreateResult()` checks the budget before its caller-local fast path. It
@@ -97,20 +97,20 @@ serialization errors retain their own diagnostics.
 
 ## Stopping an endpoint
 
-The endpoint owns a single admission decision shared by the two server implementations and loopback. Under one
-short synchronized update, either admit a fully read request and register its execution, or observe the closed
-admission and refuse it. Close admission as the **first** step of stopping, before retracting the address. It
-covers discovery, best-effort dispatch and exactly-once inbox receipt as well as typermedia. A discovery probe
-reaching the closed gate receives a refusal. A probe admitted earlier can still finish.
+Remote admission closes first, before retraction. The gate covers discovery, best-effort dispatch, exactly-once
+inbox receipt and remote typermedia. Each request either acquires admission or gets the stopping refusal.
+Loopback stays available through the inbox, administration-tevent and observation drains, so the endpoint can
+complete the work it already owns. Then close loopback admission, join its remaining executions and release the
+process lock. A later loopback call gets the same stopping refusal.
 
 1. Retract the address. Keep the transport serving refusals while admitted work drains. Requests already read on
    open connections, and new arrivals that reach the gate, can get the typed reply. A refusal creates no scope,
    inbox row, observer notification or handler execution. Once listeners close, a failed connect is evidence of no
    send. Losing a connection while sending or reading a refusal remains ambiguous.
-2. Track admitted work through its handler or inbox receipt **and** the attempt to finish its reply. Retain the
-   router, outbox, observers, container and any process lock the admitted work can use. Close idle streams and
-   incomplete reads during teardown. Give refusal writes a bounded lifetime and exclude them from the count of
-   admitted work, so clients sending more requests cannot prolong the drain.
+2. Track admitted remote work through the handler or durable inbox receipt and the handoff of its terminal reply
+   to the transport. Each transport owns its writes. Stopping listening interrupts outstanding writes, so a peer
+   that no longer reads its pipe or HTTP response cannot hold the drain. A partial reply leaves the caller uncertain.
+
 3. Use the existing 30-second inbox drain patience as a shared grace period from the start of stop. The stop token,
    including an already cancelled token on a fatal stop, cuts that grace period short in any phase. Signal the
    typermedia calls and the inbox's own stopping machinery. Abort remaining wire waits. Finish or resolve durable
@@ -331,3 +331,13 @@ Magnus approved implementation on topic 40. Compze's raigent forwarded these dec
 5. The accepted public snames are `TessageNotExecutedException`, `EndpointStoppingBeforeExecutionException`,
    `TessageHandlerFailedException`, `TessageOutcomeUnknownException` and `IRemoteTypermediaCall`.
    `RemoteCallDeadline` and `RemoteCallCanceledException` carry `review-naming:` for Magnus's pass.
+
+## Independent review decisions, 2026-12-02
+
+Validate the outbox's serialized representation before saving it and reuse it for live delivery and recovery.
+Prepare each pipe request before claiming its id. A result that cannot be encoded gets a handler-failure reply
+naming the encoding cause. Preserve an existing failure's outcome if only its diagnostic is unencodable.
+A missing roster registration is a pre-execution refusal. An invoked handler that reports a missing nested
+handler has executed and fails without a receiver-side retry. A definitely unwritten call can move to one shared
+replacement connection under its original budget. The per-peer capacity gate is a semaphore. The delivery streams
+continue to own the order of their tessages.

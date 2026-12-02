@@ -108,6 +108,78 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
          }, token);
    }
 
+   [PCT] public async Task a_call_waiting_for_capacity_moves_to_the_replacement_while_the_written_call_stays_unknown()
+   {
+      if(TestEnv.Transport != Compze.Tests.Infrastructure.Matrix.Transport.NamedPipes) return;
+      var name = $"Compze.v2.{Guid.NewGuid():N}";
+      await using var peer = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+      var address = new EndpointAddress(new Uri($"compze.pipe://localhost/{name}"));
+      using var patience = new CancellationTokenSource(Patience);
+      var token = patience.Token;
+
+      var written = _client.ConnectAsync(address);
+      await AcceptExchangesAsync(peer, window: 1, token);
+      await ReadRequestIdAsync(peer, token);
+      var waiting = _client.ConnectAsync(address);
+      waiting.IsCompleted.Must().BeFalse();
+      peer.Disconnect();
+      await InvokingAsync(() => written.WaitAsync(token)).Must().ThrowAsync<TessageOutcomeUnknownException>();
+
+      await AcceptExchangesAsync(peer, window: 1, token);
+      var replacementId = await ReadRequestIdAsync(peer, token);
+      await WriteFrameAsync(peer, 2, 3, replacementId, writer => writer.Write((ushort)0), token);
+      await InvokingAsync(() => waiting.WaitAsync(token)).Must().ThrowAsync<EndpointStoppingBeforeExecutionException>();
+
+   }
+
+   [PCT] public async Task callers_waiting_for_a_retired_handshake_share_one_replacement_connection()
+   {
+      if(TestEnv.Transport != Compze.Tests.Infrastructure.Matrix.Transport.NamedPipes) return;
+      var name = $"Compze.v2.{Guid.NewGuid():N}";
+      await using var peer = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+      var address = new EndpointAddress(new Uri($"compze.pipe://localhost/{name}"));
+      using var patience = new CancellationTokenSource(Patience);
+      var token = patience.Token;
+
+      var first = _client.ConnectAsync(address);
+      await ReadIntroductionAsync(peer, token);
+      var second = _client.ConnectAsync(address);
+      peer.Disconnect();
+      await AcceptExchangesAsync(peer, window: 2, token);
+
+      var firstId = await ReadRequestIdAsync(peer, token);
+      var secondId = await ReadRequestIdAsync(peer, token);
+      (firstId != secondId).Must().BeTrue();
+      await WriteFrameAsync(peer, 2, 3, secondId, writer => writer.Write((ushort)0), token);
+      await WriteFrameAsync(peer, 2, 3, firstId, writer => writer.Write((ushort)0), token);
+      await InvokingAsync(() => first.WaitAsync(token)).Must().ThrowAsync<EndpointStoppingBeforeExecutionException>();
+      await InvokingAsync(() => second.WaitAsync(token)).Must().ThrowAsync<EndpointStoppingBeforeExecutionException>();
+   }
+
+   static async Task ReadIntroductionAsync(NamedPipeServerStream peer, CancellationToken token)
+   {
+      await peer.WaitForConnectionAsync(token);
+      await peer.ReadExactlyAsync(new byte[21], token);
+   }
+
+   static async Task AcceptExchangesAsync(NamedPipeServerStream peer, ushort window, CancellationToken token)
+   {
+      await ReadIntroductionAsync(peer, token);
+      var accepted = new byte[] { 67, 80, 90, 69, 2, 0, 0 };
+      BinaryPrimitives.WriteUInt16LittleEndian(accepted.AsSpan(5), window);
+      await peer.WriteAsync(accepted, token);
+   }
+
+   static async Task<ulong> ReadRequestIdAsync(Stream peer, CancellationToken token)
+   {
+      var size = new byte[4];
+      await peer.ReadExactlyAsync(size, token);
+      var frame = new byte[BinaryPrimitives.ReadInt32LittleEndian(size)];
+      await peer.ReadExactlyAsync(frame, token);
+      frame[0].Must().Be((byte)1);
+      return BinaryPrimitives.ReadUInt64LittleEndian(frame.AsSpan(2));
+   }
+
    async Task<NamedPipeClientStream> ConnectPipeAsync(CancellationToken token)
    {
       var stream = new NamedPipeClientStream(".", _endpoint.Address!.Uri.AbsolutePath.Trim('/'), PipeDirection.InOut, PipeOptions.Asynchronous);

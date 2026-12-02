@@ -71,19 +71,21 @@ static class TransportTessage
       /// carries to the receiver's inbox. Null on the best-effort tier, which has no delivery stream sequence.</summary>
       internal readonly long? DeliveryStreamSequenceNumber;
 
-      internal static OutGoing Create(ITessage tessage, TessageId dedupId, ITypeMap typeMap, ITessagingSerializer serializer, long? deliveryStreamSequenceNumber = null)
+      internal static OutGoing Create(ITessage tessage, TessageId dedupId, ITypeMap typeMap, ITessagingSerializer serializer)
       {
          var body = serializer.SerializeTessage(tessage);
-         return new OutGoing(typeMap.GetId(tessage.GetType()), tessage.GetType(), body, tessage, dedupId, deliveryStreamSequenceNumber);
+         return new OutGoing(typeMap.GetId(tessage.GetType()), body, tessage, dedupId);
       }
 
-      OutGoing(TypeId typeId, Type type, string body, ITessage tessage, TessageId tessageId, long? deliveryStreamSequenceNumber)
+      internal OutGoing AtSequence(long sequence) => new(Type, Body, Tessage, TessageId, sequence);
+
+      internal OutGoing(TypeId typeId, string body, ITessage tessage, TessageId tessageId, long? deliveryStreamSequenceNumber = null)
       {
          Tessage = tessage;
          Type = typeId;
          TessageId = tessageId;
          Body = body;
-         TessageTypeEnum = type.TransportTessageType();
+         TessageTypeEnum = typeId.Type.TransportTessageType();
          DeliveryStreamSequenceNumber = deliveryStreamSequenceNumber;
       }
    }

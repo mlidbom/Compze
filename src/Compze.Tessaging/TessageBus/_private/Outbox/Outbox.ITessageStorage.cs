@@ -1,4 +1,5 @@
 using Compze.Tessaging.Endpoints;
+using Compze.Tessaging._private.Transport;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.TessageTypes;
 
@@ -10,9 +11,9 @@ partial class Outbox
    public interface ITessageStorage
    {
       ///<summary>Persists the tessage with one dispatching row per receiver, in the caller's save transaction — see<br/>
-      /// <see cref="ITessagingSqlLayer.IOutboxSqlLayer.SaveTessageAsync"/>. Returns each receiver's assigned delivery stream<br/>
-      /// sequence number, which the commit hook hands the connection's exactly-once stream.</summary>
-      Task<IReadOnlyDictionary<EndpointId, long>> SaveTessageAsync(ITessage tessage, TessageId dedupId, params EndpointId[] receiverEndpointIds);
+      /// <see cref="ITessagingSqlLayer.IOutboxSqlLayer.SaveTessageAsync"/>. Returns the saved representation and each receiver's assigned sequence<br/>
+      /// number. The commit hook delivers those same contents on the connection's exactly-once stream.</summary>
+      Task<(TransportTessage.OutGoing Saved, IReadOnlyDictionary<EndpointId, long> Sequences)> SaveTessageAsync(ITessage tessage, TessageId dedupId, params EndpointId[] receiverEndpointIds);
 
       ///<summary>The delivery attempt's declared predecessor — see<br/>
       /// <see cref="ITessagingSqlLayer.IOutboxSqlLayer.GetDeliveryStreamPredecessorSequenceNumberAsync"/>.</summary>
