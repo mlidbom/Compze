@@ -4,6 +4,10 @@ All notable changes to Compze.DbPool.MicrosoftSql will be documented in this fil
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.5.2-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.1-alpha (was 0.11.0-alpha), Compze.Sql.MicrosoftSql 0.10.1-alpha (was 0.10.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.5.1-alpha
 
 - Returning a database closes this process's idle connections opened with its DbPool connection string or by Compze. A connection still in use closes when its borrower returns it.
