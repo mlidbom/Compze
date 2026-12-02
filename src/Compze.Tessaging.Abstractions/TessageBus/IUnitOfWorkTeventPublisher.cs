@@ -34,7 +34,8 @@ public interface IUnitOfWorkTeventPublisher
    ///<summary>Publishes <paramref name="tevent"/> per the delivery contract its type declares, awaiting participation and the<br/>
    /// durable outbox write an <see cref="IExactlyOnceTevent"/>'s contract demands. The one form serving every tevent kind.</summary>
    ///<param name="tevent">The tevent to publish.</param>
-   ///<param name="cancellationToken">Gives up the publish: the handlers participating in it receive it. Cancelled, the<br/>
-   /// publish throws an <see cref="OperationCanceledException"/>, and the caller's unit of work fails with it.</param>
+   ///<param name="cancellationToken">The participating handlers and an exactly-once tevent's outbox write honour this token. Cancellation<br/>
+   /// during persistence throws an <see cref="OperationCanceledException"/> and rolls back the publisher's unit of work.<br/>
+   /// Once the publish returns, delivery follows the outcome of that unit of work independently of this token.</param>
    Task PublishAsync(ITevent tevent, CancellationToken cancellationToken = default);
 }

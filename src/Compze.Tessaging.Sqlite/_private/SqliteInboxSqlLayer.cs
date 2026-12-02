@@ -58,7 +58,7 @@ partial class SqliteInboxSqlLayer(ISqliteConnectionPool connectionFactory, Sqlit
                    .AddMediumTextParameter(Admissions.SenderEndpointId, endpointId.ToString())
                    .ExecuteNonQueryAsync().caf()).caf();
 
-   public async Task SaveTessageSentToItselfAsync(TessageId tessageId, TypeId typeId, string serializedTessage, EndpointId endpointId)
+   public async Task SaveTessageSentToItselfAsync(TessageId tessageId, TypeId typeId, string serializedTessage, EndpointId endpointId, CancellationToken cancellationToken)
    {
       // Intern before opening a connection: interning may hit the database, and nesting a second connection
       // inside a held one deadlocks the pool.
@@ -78,11 +78,12 @@ partial class SqliteInboxSqlLayer(ISqliteConnectionPool connectionFactory, Sqlit
 
                            """)
                       .AddMediumTextParameter(Admissions.SenderEndpointId, endpointId.ToString())
-                      .ExecuteNonQueryAsync().caf()).caf();
+                      .ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
          Contract.State.Assert(advanced == 1, () => $"The endpoint's stream to itself has no row in {_tables.InboxDeliveryStreamAdmissions}: the inbox opens it at its start, before it admits anything the endpoint sends itself.");
 
-         var sequenceNumber = await GetLastAdmittedSequenceNumberAsync(endpointId).caf();
-         await InsertTheTessagesRowAsync(tessageId, internedTypeId, endpointId, sequenceNumber, serializedTessage).caf();
+         var sequenceNumber = await GetLastAdmittedSequenceNumberAsync(endpointId, cancellationToken).caf();
+         await InsertTheTessagesRowAsync(tessageId, internedTypeId, endpointId, sequenceNumber, serializedTessage, cancellationToken).caf();
+         cancellationToken.ThrowIfCancellationRequested();
       }).caf();
    }
 
@@ -128,7 +129,7 @@ partial class SqliteInboxSqlLayer(ISqliteConnectionPool connectionFactory, Sqlit
       return admittedAsFirstContact == 1;
    }
 
-   async Task InsertTheTessagesRowAsync(TessageId tessageId, int internedTypeId, EndpointId senderEndpointId, long sequenceNumber, string serializedTessage) =>
+   async Task InsertTheTessagesRowAsync(TessageId tessageId, int internedTypeId, EndpointId senderEndpointId, long sequenceNumber, string serializedTessage, CancellationToken cancellationToken = default) =>
       await _connectionFactory.UseCommandAsync(
          async command => await command
                    .SetCommandText(
@@ -144,9 +145,9 @@ partial class SqliteInboxSqlLayer(ISqliteConnectionPool connectionFactory, Sqlit
                    .AddMediumTextParameter(TessageTable.SenderEndpointId, senderEndpointId.ToString())
                    .AddParameter(TessageTable.DeliveryStreamSequenceNumber, sequenceNumber)
                    .AddMediumTextParameter(TessageTable.Body, serializedTessage)
-                   .ExecuteNonQueryAsync().caf()).caf();
+                   .ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
 
-   async Task<long> GetLastAdmittedSequenceNumberAsync(EndpointId senderEndpointId) =>
+   async Task<long> GetLastAdmittedSequenceNumberAsync(EndpointId senderEndpointId, CancellationToken cancellationToken = default) =>
       await _connectionFactory.UseCommandAsync(
          async command => (long)(await command
                    .SetCommandText(
@@ -158,7 +159,7 @@ partial class SqliteInboxSqlLayer(ISqliteConnectionPool connectionFactory, Sqlit
 
                         """)
                    .AddMediumTextParameter(Admissions.SenderEndpointId, senderEndpointId.ToString())
-                   .ExecuteScalarAsync().caf())!).caf();
+                   .ExecuteScalarAsync(cancellationToken).caf())!, cancellationToken).caf();
 
    //SQLite has no row locks: the claim is a same-value write, whose enlistment takes the per-database write lock the
    //caller's ambient handling transaction then holds to its end - a racing claimant waits there and finds the status

@@ -79,7 +79,7 @@ static class UnitOfWorkTeventPublisherRegistrar
       State.Assert(!_observationDispatcher.HasStopped,
                    () => $"The LocalTessagingEngine has stopped ({nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)}), so it publishes no more tevents: no observer would observe {wrappedTevent.Tevent.GetType().FullName}. Publish before stopping the engine.");
       var unitOfWork = UnitOfWorkResolver.From(_scopeResolver);
-      var remoteDelivery = RemoteDeliveryFor(wrappedTevent);
+      var remoteDelivery = RemoteDeliveryFor(wrappedTevent, cancellationToken);
       TessageInspector.AssertValidToExecuteLocally(wrappedTevent);
       //Observation observes committed facts only: the tevent is queued for its observers, with the rest of this unit of work's
       //tevents, when it commits - a rolled-back publish is never observed - and dispatched off-thread. It is collected before
@@ -93,7 +93,7 @@ static class UnitOfWorkTeventPublisherRegistrar
    ///<summary>The remote delivery the tevent's declared contract selects — resolved and validated before participation dispatches,<br/>
    /// so an invalid or unroutable publish fails before any handler runs. Null when the tevent travels by participation alone:<br/>
    /// its type declares no remotability, or the endpoint wires no remote delivery at all.</summary>
-   Func<Task>? RemoteDeliveryFor(IPublisherTevent<ITevent> wrappedTevent)
+   Func<Task>? RemoteDeliveryFor(IPublisherTevent<ITevent> wrappedTevent, CancellationToken cancellationToken)
    {
       switch(wrappedTevent)
       {
@@ -101,7 +101,7 @@ static class UnitOfWorkTeventPublisherRegistrar
             if(_exactlyOnceDeliveryLeg is not {} exactlyOnceDeliveryLeg)
                return NoRemoteDeliveryOnThisDeliberatelyInProcessEndpoint(exactlyOnceTevent.Tevent, unwiredLeg: "the exactly-once delivery leg (the outbox, wired by exactly-once Tessaging on a database-backed foundation)");
             AssertValidToPublishToOtherEndpoints(exactlyOnceTevent);
-            return async () => await exactlyOnceDeliveryLeg.PublishTransactionallyAsync(exactlyOnceTevent).caf();
+            return async () => await exactlyOnceDeliveryLeg.PublishTransactionallyAsync(exactlyOnceTevent, cancellationToken).caf();
          case IPublisherTevent<IRemotableTevent> bestEffortTevent:
             if(_bestEffortDeliveryLeg is not {} bestEffortDeliveryLeg)
                return NoRemoteDeliveryOnThisDeliberatelyInProcessEndpoint(bestEffortTevent.Tevent, unwiredLeg: "the best-effort delivery leg (wired by distributed and exactly-once Tessaging alike)");

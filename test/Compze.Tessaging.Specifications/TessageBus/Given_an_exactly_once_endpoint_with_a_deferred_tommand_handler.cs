@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Transactions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure.Matrix;
@@ -217,6 +218,26 @@ public abstract class Given_an_exactly_once_endpoint_with_a_deferred_tommand_han
 
       //Step 1 would be handled before step 2, which its sender sent after it, had it been admitted.
       [PCT] public void the_handler_handles_only_the_step_whose_sender_committed() => HandledStepNumbers.Must().SequenceEqual([2]);
+   }
+
+   public class when_an_uncommitted_send_holds_its_stream_to_itself : Given_an_exactly_once_endpoint_with_a_deferred_tommand_handler
+   {
+      [PCT] public async Task cancelling_the_next_admission_withdraws_it_and_later_steps_are_handled_in_order()
+      {
+         await InAUnitOfWorkOfTheEndpointAsync(async first =>
+         {
+            await SendAsync(new DeferredStep(1), first, CancellationToken.None);
+            using var separateTransaction = new TransactionScope(TransactionScopeOption.Suppress, TransactionScopeAsyncFlowOption.Enabled);
+            using var cancellation = new CancellationTokenSource();
+            var blocked = _endpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new DeferredStep(2), cancellation.Token);
+            cancellation.CancelAfter(TimeSpan.FromMilliseconds(250));
+            var cancelled = await InvokingAsync(() => blocked.WaitAsync(TimeSpan.FromSeconds(10))).Must().ThrowAsync<OperationCanceledException>();
+            cancelled.Which.CancellationToken.Must().Be(cancellation.Token);
+         });
+         await SendInOneUnitOfWorkAsync(3);
+         await HandledGate.AwaitPassedThroughCountEqualToAsync(2, HandlingTimeout);
+         HandledStepNumbers.Must().SequenceEqual([1, 3]);
+      }
    }
 
    public class when_five_units_of_work_send_it_a_step_each_one_after_another : Given_an_exactly_once_endpoint_with_a_deferred_tommand_handler

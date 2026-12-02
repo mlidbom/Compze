@@ -37,10 +37,10 @@ sealed class SqliteWriteGate
    }
 
    ///<summary>As <see cref="Take"/>, holding no thread while another transaction holds the gate.</summary>
-   internal async Task TakeAsync()
+   internal async Task TakeAsync(CancellationToken cancellationToken)
    {
       //urgent: as Take's: no timeout, and nothing records who holds the gate.
-      await _semaphore.WaitAsync().caf();
+      await _semaphore.WaitAsync(cancellationToken).caf();
    }
 
    internal void Release() => _semaphore.Release();

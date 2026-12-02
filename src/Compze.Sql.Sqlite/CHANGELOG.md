@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.10.0-alpha
 
+- The connection pool honours cancellation during connection open, write-gate acquisition and autocommit lock retries.
+
 - Named domain database declarations use the root's pooled connection strings when its DbPool provider has been selected with `SqliteTestDatabases()` or `SqliteMemoryTestDatabases()`.
 - **`SqliteMemoryDomainDatabase(databaseName)` is gone,** with its class `SqliteMemoryDomainDatabaseRegistrar`: in a testing container it declared exactly what `SqliteDomainDatabase(connectionStringName)` declares, a database of the test database pool, which the pool keeps in memory or in a file as the test's combination of pluggable components says, and outside one it threw.
 - **The public class `SqliteDomainDatabase` is gone:** no public member takes it any more. Each SQLite component finds the domain database the container declares, with `SqliteDomainDatabase(connectionStringName)` or `SqliteDomainDatabase(databaseFile)`, and asks it where its own database is.

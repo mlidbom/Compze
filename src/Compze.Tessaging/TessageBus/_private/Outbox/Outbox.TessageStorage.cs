@@ -35,7 +35,7 @@ partial class Outbox
          _serializer = serializer;
       }
 
-      public async Task<(TransportTessage.OutGoing Saved, IReadOnlyDictionary<EndpointId, long> Sequences)> SaveTessageAsync(ITessage tessage, TessageId dedupId, params EndpointId[] receiverEndpointIds)
+      public async Task<(TransportTessage.OutGoing Saved, IReadOnlyDictionary<EndpointId, long> Sequences)> SaveTessageAsync(ITessage tessage, TessageId dedupId, EndpointId[] receiverEndpointIds, CancellationToken cancellationToken)
       {
          TransportTessage.OutGoing saved;
          try
@@ -50,7 +50,11 @@ partial class Outbox
          }
 
          var row = new ITessagingSqlLayer.OutboxTessageWithReceivers(saved.Body, saved.Type, dedupId, receiverEndpointIds);
-         return (saved, await _sqlLayer.SaveTessageAsync(row).caf());
+         using var save = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled);
+         var sequences = await _sqlLayer.SaveTessageAsync(row, cancellationToken).caf();
+         cancellationToken.ThrowIfCancellationRequested();
+         save.Complete();
+         return (saved, sequences);
       }
 
       public async Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId receiverId, long sequenceNumber) =>

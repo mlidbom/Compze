@@ -172,7 +172,7 @@ public class When_an_inbox_write_acknowledgement_is_lost
       }
       public Task StartAsync() => inner.StartAsync();
       public Task<ITessagingSqlLayer.SaveTessageResult> SaveIncomingTessageAsync(TransportTessage.InComing tessage) => inner.SaveIncomingTessageAsync(tessage);
-      public Task SaveTessageSentToItselfAsync(TransportTessage.InComing tessage) => inner.SaveTessageSentToItselfAsync(tessage);
+      public Task SaveTessageSentToItselfAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken) => inner.SaveTessageSentToItselfAsync(tessage, cancellationToken);
       public Task MarkAsSucceededAsync(TransportTessage.InComing tessage) => inner.MarkAsSucceededAsync(tessage);
       public Task<IReadOnlyList<ITessagingSqlLayer.UnHandledTessage>> GetUnHandledTessagesAsync() => inner.GetUnHandledTessagesAsync();
       public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(long afterGeneratedId, int pageSize)

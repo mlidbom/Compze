@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.10.0-alpha
 
+- The internal asynchronous connection pool accepts cancellation while waiting for the transaction’s connection, opening it and creating commands.
+
 - Shares connection-pool clearing between server database disposal and DbPool resets, including pools dedicated to the type-id interner.
 - Shares the source of named database connection strings between a test root's selected pool and its SQL registrar.
 - **Internal: a process lock's wait for its release, or for its keepalive interval, goes through `caf(ConfigureAwaitOptions.SuppressThrowing)`.** What it awaits completes on thread-pool threads already, so nothing behaves differently.

@@ -12,7 +12,7 @@ partial class Inbox
 
       ///<summary>Admits a tessage the endpoint sends itself, in the sender's ambient transaction — see<br/>
       /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.SaveTessageSentToItselfAsync"/>.</summary>
-      Task SaveTessageSentToItselfAsync(TransportTessage.InComing tessage);
+      Task SaveTessageSentToItselfAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken);
 
       ///<summary>Claims the tessage for the caller's handling execution, exclusively, riding its ambient handling<br/>
       /// transaction — see <see cref="ITessagingSqlLayer.IInboxSqlLayer.TryClaimForHandlingAsync"/>. False means the tessage<br/>

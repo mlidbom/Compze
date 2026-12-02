@@ -25,8 +25,8 @@ sealed class MySqlTransactionAsTheDecision : DatabaseTransactionAsTheDecision
       connection.BeginTransaction(IsolationLevelOf(ambientTransaction));
 
    ///<summary>As <see cref="BeginDatabaseTransaction"/>, asynchronously.</summary>
-   internal static async Task<MySqlTransaction> BeginDatabaseTransactionAsync(MySqlConnection connection, Transaction ambientTransaction) =>
-      await connection.BeginTransactionAsync(IsolationLevelOf(ambientTransaction)).caf();
+   internal static async Task<MySqlTransaction> BeginDatabaseTransactionAsync(MySqlConnection connection, Transaction ambientTransaction, CancellationToken cancellationToken) =>
+      await connection.BeginTransactionAsync(IsolationLevelOf(ambientTransaction), cancellationToken).caf();
 
    ///<summary>An error the server answered the commit with carries a SQL state, and means that it didn't commit. Any other failure, such<br/>
    /// as a connection that broke, which MySqlConnector reports with no SQL state, leaves unknown whether the commit reached the server.</summary>

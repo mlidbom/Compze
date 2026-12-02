@@ -51,7 +51,7 @@ partial class Outbox : IOutbox
       _handlerAvailability = handlerAvailability;
    }
 
-   public async Task PublishTransactionallyAsync(IPublisherTevent<IExactlyOnceTevent> wrappedTevent)
+   public async Task PublishTransactionallyAsync(IPublisherTevent<IExactlyOnceTevent> wrappedTevent, CancellationToken cancellationToken)
    {
       State.NotNull(Transaction.Current);
       //Captured before the first await: the commit hook must bind to the caller's unit of work even if the ambient has drifted in a continuation.
@@ -63,7 +63,7 @@ partial class Outbox : IOutbox
       //down at publish time still gets its receiver row, and the recovery backlog its next connection loads delivers the tevent
       //on its return. (A peer is another endpoint, so the registry never lists us: tevents to ourselves dispatch synchronously in-process.)
       var subscriberIds = _peerRegistry.SubscriberIdsFor(wrappedTevent);
-      var (saved, assignedSequenceNumbers) = await _storage.SaveTessageAsync(wrappedTevent, dedupId, [..subscriberIds]).caf();
+      var (saved, assignedSequenceNumbers) = await _storage.SaveTessageAsync(wrappedTevent, dedupId, [..subscriberIds], cancellationToken).caf();
 
       transaction.OnCommittedSuccessfully(() =>
       {
@@ -103,7 +103,7 @@ partial class Outbox : IOutbox
       //recording that can queue behind this caller's open transaction is a replacement that both adds the awaited type and
       //renounces another - it lands when the blocking transaction completes, worst case this wait's own patience.
       var receiverId = await _handlerAvailability.AwaitBindableReceiverOfAsync(exactlyOnceTommand.GetType(), cancellationToken).caf();
-      var (saved, assignedSequenceNumbers) = await _storage.SaveTessageAsync(exactlyOnceTommand, exactlyOnceTommand.Id, receiverId).caf();
+      var (saved, assignedSequenceNumbers) = await _storage.SaveTessageAsync(exactlyOnceTommand, exactlyOnceTommand.Id, [receiverId], cancellationToken).caf();
 
       transaction.OnCommittedSuccessfully(() =>
       {

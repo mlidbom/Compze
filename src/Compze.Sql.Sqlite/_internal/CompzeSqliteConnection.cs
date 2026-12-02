@@ -17,7 +17,7 @@ interface ICompzeSqliteConnection : IPoolableConnection, ICompzeDbConnection<Sql
       /// Turns transient writer contention into a short wait that almost always resolves.</summary>
       ///<remarks>Has no effect on shared-cache in-memory table locks: SQLite does not invoke the busy handler for those. The connection<br/>
       /// pool retries those.</remarks>
-      const int BusyTimeoutMilliseconds = 5000;
+      internal const int BusyTimeoutMilliseconds = 5000;
 
       SqliteConnection Connection { get; }
       SqliteTransactionAsTheDecision? _transaction;
@@ -44,15 +44,15 @@ interface ICompzeSqliteConnection : IPoolableConnection, ICompzeDbConnection<Sql
       }
 
       ///<summary>As <see cref="TakePartInAnyAmbientTransaction"/>, holding no thread while another transaction holds the write gate.</summary>
-      async Task TakePartInAnyAmbientTransactionAsync()
+      async Task TakePartInAnyAmbientTransactionAsync(CancellationToken cancellationToken)
       {
          var ambientTransaction = Transaction.Current;
          if(ambientTransaction == null) return;
 
          if(_transaction == null)
          {
-            await _writeGate.TakeAsync().caf();
-            _transaction = SqliteTransactionAsTheDecision.BeginWithTheGateTaken(Connection, _writeGate, ambientTransaction);
+            await _writeGate.TakeAsync(cancellationToken).caf();
+            _transaction = SqliteTransactionAsTheDecision.BeginWithTheGateTaken(Connection, _writeGate, ambientTransaction, cancellationToken);
          }
          AssertTakesPartIn(ambientTransaction);
       }
@@ -72,11 +72,11 @@ interface ICompzeSqliteConnection : IPoolableConnection, ICompzeDbConnection<Sql
          ConfigureConnection();
       }
 
-      public async Task OpenAsync()
+      public async Task OpenAsync(CancellationToken cancellationToken)
       {
          Contract.State.NotDisposed(_disposed, this);
-         await Connection.OpenAsync().caf();
-         await ConfigureConnectionAsync().caf();
+         await Connection.OpenAsync(cancellationToken).caf();
+         await ConfigureConnectionAsync(cancellationToken).caf();
       }
 
       ///<remarks>Runs before the connection takes part in any transaction: journal_mode cannot be changed inside a transaction.</remarks>
@@ -87,12 +87,12 @@ interface ICompzeSqliteConnection : IPoolableConnection, ICompzeDbConnection<Sql
          command.ExecuteNonQuery();
       }
 
-      async Task ConfigureConnectionAsync()
+      async Task ConfigureConnectionAsync(CancellationToken cancellationToken)
       {
          var command = Connection.CreateCommand();
          await using var _ = command.caf();
          command.CommandText = ConfigurationPragmas;
-         await command.ExecuteNonQueryAsync().caf();
+         await command.ExecuteNonQueryAsync(cancellationToken).caf();
       }
 
       ///<remarks>WAL lets readers run concurrently with the single writer, so a read-then-write transaction never deadlocks a committing<br/>
@@ -113,10 +113,10 @@ interface ICompzeSqliteConnection : IPoolableConnection, ICompzeDbConnection<Sql
          return CreateCommandInAnyTransaction();
       }
 
-      public async Task<SqliteCommand> CreateCommandAsync()
+      public async Task<SqliteCommand> CreateCommandAsync(CancellationToken cancellationToken)
       {
          Contract.State.NotDisposed(_disposed, this);
-         await TakePartInAnyAmbientTransactionAsync().caf();
+         await TakePartInAnyAmbientTransactionAsync(cancellationToken).caf();
          return CreateCommandInAnyTransaction();
       }
 

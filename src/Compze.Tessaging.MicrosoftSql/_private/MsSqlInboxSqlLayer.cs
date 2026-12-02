@@ -58,7 +58,7 @@ partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSq
                    .AddParameter(Admissions.SenderEndpointId, endpointId.Value)
                    .ExecuteNonQueryAsync().caf()).caf();
 
-   public async Task SaveTessageSentToItselfAsync(TessageId tessageId, TypeId typeId, string serializedTessage, EndpointId endpointId)
+   public async Task SaveTessageSentToItselfAsync(TessageId tessageId, TypeId typeId, string serializedTessage, EndpointId endpointId, CancellationToken cancellationToken)
    {
       // Intern before opening a connection: interning may hit the database, and nesting a second connection
       // inside a held one deadlocks the pool.
@@ -78,11 +78,12 @@ partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSq
 
                            """)
                       .AddParameter(Admissions.SenderEndpointId, endpointId.Value)
-                      .ExecuteNonQueryAsync().caf()).caf();
+                      .ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
          Contract.State.Assert(advanced == 1, () => $"The endpoint's stream to itself has no row in {_tables.InboxDeliveryStreamAdmissions}: the inbox opens it at its start, before it admits anything the endpoint sends itself.");
 
-         var sequenceNumber = await GetLastAdmittedSequenceNumberAsync(endpointId).caf();
-         await InsertTheTessagesRowAsync(tessageId, internedTypeId, endpointId, sequenceNumber, serializedTessage).caf();
+         var sequenceNumber = await GetLastAdmittedSequenceNumberAsync(endpointId, cancellationToken).caf();
+         await InsertTheTessagesRowAsync(tessageId, internedTypeId, endpointId, sequenceNumber, serializedTessage, cancellationToken).caf();
+         cancellationToken.ThrowIfCancellationRequested();
       }).caf();
    }
 
@@ -128,7 +129,7 @@ partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSq
       return admittedAsFirstContact == 1;
    }
 
-   async Task InsertTheTessagesRowAsync(TessageId tessageId, int internedTypeId, EndpointId senderEndpointId, long sequenceNumber, string serializedTessage) =>
+   async Task InsertTheTessagesRowAsync(TessageId tessageId, int internedTypeId, EndpointId senderEndpointId, long sequenceNumber, string serializedTessage, CancellationToken cancellationToken = default) =>
       await _connectionFactory.UseCommandAsync(
          async command => await command
                    .SetCommandText(
@@ -145,9 +146,9 @@ partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSq
                    .AddParameter(TessageTable.DeliveryStreamSequenceNumber, sequenceNumber)
                     //performance: Like with the tevent store, keep all framework properties out of the JSON and put it into separate columns instead. For tevents. Reuse a pre-serialized instance from the persisting to the tevent store.
                    .AddNVarcharMaxParameter(TessageTable.Body, serializedTessage)
-                   .ExecuteNonQueryAsync().caf()).caf();
+                   .ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
 
-   async Task<long> GetLastAdmittedSequenceNumberAsync(EndpointId senderEndpointId) =>
+   async Task<long> GetLastAdmittedSequenceNumberAsync(EndpointId senderEndpointId, CancellationToken cancellationToken = default) =>
       await _connectionFactory.UseCommandAsync(
          async command => (long)(await command
                    .SetCommandText(
@@ -159,7 +160,7 @@ partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSq
 
                         """)
                    .AddParameter(Admissions.SenderEndpointId, senderEndpointId.Value)
-                   .ExecuteScalarAsync().caf())!).caf();
+                   .ExecuteScalarAsync(cancellationToken).caf())!, cancellationToken).caf();
 
    //UPDLOCK+ROWLOCK take the row lock the claim IS - held to the end of the caller's ambient handling transaction - and
    //READPAST makes a row another live handling transaction has claimed report unclaimable instead of blocking on it.

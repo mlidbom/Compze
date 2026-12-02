@@ -15,8 +15,8 @@ public interface IUnitOfWorkTommandSender
    /// row written inside the caller's transaction, which is why the send is async: exactly-once kinds are async end to end —<br/>
    /// and its receiver executes its handler in a unit of work of its own.</summary>
    ///<param name="tommand">The tommand to send.</param>
-   ///<param name="cancellationToken">Gives up the send: the inline handler receives it, and so does the wait for a receiver<br/>
-   /// to bind a tommand whose handler lives elsewhere to. Cancelled, the send throws an <see cref="OperationCanceledException"/>,<br/>
-   /// and the caller's unit of work fails with it.</param>
+   ///<param name="cancellationToken">The inline handler, the wait for a receiver, and the outbox write or deferred inbox admission honour<br/>
+   /// this token. Cancellation during persistence throws an <see cref="OperationCanceledException"/> and rolls back the sender's<br/>
+   /// unit of work. Once the send returns, delivery follows the outcome of that unit of work independently of this token.</param>
    Task SendAsync(IExactlyOnceTommand tommand, CancellationToken cancellationToken = default);
 }

@@ -18,12 +18,13 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
    readonly ITypeIdInterner _typeIdInterner = typeIdInterner;
    readonly EndpointTableSet _tables = tables;
 
-   public async Task<IReadOnlyDictionary<EndpointId, long>> SaveTessageAsync(ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers)
+   public async Task<IReadOnlyDictionary<EndpointId, long>> SaveTessageAsync(ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers, CancellationToken cancellationToken)
    {
       // Intern before opening a connection: interning may hit the database, and nesting a second connection
       // inside a held one deadlocks the pool.
+      cancellationToken.ThrowIfCancellationRequested();
       var internedTypeId = _typeIdInterner.GetOrInternId(tessageWithReceivers.TypeId);
-      var assignedSequenceNumbers = await AssignDeliveryStreamSequenceNumbersAsync(tessageWithReceivers.ReceiverEndpointIds).caf();
+      var assignedSequenceNumbers = await AssignDeliveryStreamSequenceNumbersAsync(tessageWithReceivers.ReceiverEndpointIds, cancellationToken).caf();
       await _connectionFactory.UseCommandAsync(
          async command =>
          {
@@ -54,15 +55,15 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
                             .AddParameter($"{DispatchingTable.EndpointId}_{index}", endpointId.Value)
                             .AddParameter($"{DispatchingTable.DeliveryStreamSequenceNumber}_{index}", assignedSequenceNumbers[endpointId]));
 
-            return await command.ExecuteNonQueryAsync().caf();
-         }).caf();
+            return await command.ExecuteNonQueryAsync(cancellationToken).caf();
+         }, cancellationToken).caf();
       return assignedSequenceNumbers;
    }
 
    //The counter row's lock, taken by this upsert inside the caller's save transaction and held to its commit, serializes the
    //pair's commits: sequence order is commit order. One receiver at a time, in OutboxTessageWithReceivers' deterministic
    //order - the lock order that keeps concurrent saves to overlapping receiver sets deadlock-free.
-   async Task<IReadOnlyDictionary<EndpointId, long>> AssignDeliveryStreamSequenceNumbersAsync(IReadOnlyList<EndpointId> receiverEndpointIds)
+   async Task<IReadOnlyDictionary<EndpointId, long>> AssignDeliveryStreamSequenceNumbersAsync(IReadOnlyList<EndpointId> receiverEndpointIds, CancellationToken cancellationToken)
    {
       var assigned = new Dictionary<EndpointId, long>();
       foreach(var endpointId in receiverEndpointIds)
@@ -79,7 +80,7 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
 
                            """)
                       .AddParameter(CounterTable.EndpointId, endpointId.Value)
-                      .ExecuteNonQueryAsync().caf()).caf();
+                      .ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
 
          //Read back on the same transaction-affine connection: the row is ours until commit - the upsert's lock guarantees
          //the value read is the one just assigned.
@@ -94,7 +95,7 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
 
                            """)
                       .AddParameter(CounterTable.EndpointId, endpointId.Value)
-                      .ExecuteScalarAsync().caf())!).caf();
+                      .ExecuteScalarAsync(cancellationToken).caf())!, cancellationToken).caf();
       }
       return assigned;
    }
