@@ -22,8 +22,10 @@ interface ITessagesInFlightTracker
     ///<summary>Completes when nothing is in flight, holding no thread while it waits; throws when <paramref name="timeoutOverride"/>, or 10 seconds, passes first.</summary>
     Task AwaitNoTessagesInFlightAsync(WaitTimeout? timeoutOverride);
 
-    ///<summary>Delivery has started loading a receiver's backlog. Rest includes discovering the rows still due for delivery.</summary>
+    ///<summary>Counts a receiver's backlog as in flight until every row read from it is queued for delivery.</summary>
     void BeganLoadingExactlyOnceBacklog();
+
+    ///<summary>Ends the count for a backlog whose rows were queued, or whose load stopped early.</summary>
     void FinishedLoadingExactlyOnceBacklog();
 
     ///<summary>The best-effort tier queued <paramref name="transportTessage"/> for <paramref name="remoteEndpointId"/>: in flight<br/>
