@@ -4,21 +4,22 @@
 `.claude-shared/rules/universal/code-standards/051-defensive-coding.md`. Scope: every project under `src/`, and the test
 infrastructure that consumers use. Research only: no production code was changed.
 
-## Status, 2026-11-29: most of the Tessaging findings are fixed on unmappable-advertised-types
+## Status, 2026-12-02: most of the Tessaging findings are fixed, on main
 
-The branch unmappable-advertised-types (266d43bd5, pushed, not yet merged) builds the fatal path. Its design and what
-remains are in `src/Compze.Tessaging/dev_docs/WIP/fatal-failures-stop-the-endpoint.md` there. What follows is from that
-document and from what the session told me; I haven't read its code.
+The fatal path was built on the branch unmappable-advertised-types, which is merged into main. Its design and what
+remains are in `src/Compze.Tessaging/dev_docs/WIP/fatal-failures-stop-the-endpoint.md`. What follows is from that
+document and from what its aigent told me; I haven't read its code. On 2026-12-02 I checked on main that T7, T11, H1 and
+I1 are still as this report describes them.
 
 - **Fixed there:** T1, T2, T3, T4, T5 and T6 (except the probe's log level), T8, T9, and T13 for the delivery loops.
   Only `PeerUnreachableException` and failures the peer answers with are retried. `BackgroundExceptionReporter` keeps
   only handler and observer failures, and everything else goes to `FatalFailures`, which stops the endpoint.
 - **One deliberate difference from T5:** the sender retries every failure the peer answers with, not only
   `TessageRefusedAwaitingItsPredecessorException`. Otherwise one receiver's bug would stop every endpoint that sends to
-  it. I agree: the bug is the receiver's, so the receiver is what should stop. Until it does, though, T5's scenario is
-  still open for failures on the receiving side. A receiver that can't register a tessage answers with a failure and
-  runs on, and the sender's in-order stream to it waits forever. Their document lists that as open, waiting on Magnus's
-  answer about peers that run different versions of a contract assembly.
+  it. I agree: the bug is the receiver's, so the receiver is what should stop. Since 2026-12-01 a receiver stops on a
+  tevent of a type it doesn't map (`ReceivedTessageTypes`). T5's scenario is still open for the receiver's other
+  failures: one that can't register a tessage, as when its storage fails, answers with a failure and runs on, and the
+  sender's in-order stream to it waits forever.
 - **Still open in Tessaging:** T6's probe log level, T7, T10, T11, T12, T13 for the inbox's dispatch loop, and the
   `LocalTessagingEngine` alone, which has no lifecycle to stop.
 - **Untouched, outside Tessaging:** H1, H2, H3, I1, D1, D2, E1, and X1 to X3.
