@@ -184,6 +184,16 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
       [PCT] public void even_one_tick_later_excludes_the_mark() => _afterTheMark.FailedTessages.Must().BeEmpty();
    }
 
+   public class when_the_host_is_rebuilt_before_it_starts : Given_an_exactly_once_tommand_the_receiver_marked_failed
+   {
+      [PCT] public async Task the_typed_first_page_finds_the_persisted_tommand()
+      {
+         BuildHost();
+         var page = await ReceiversAdministration.ThisEndpoint.GetAsync(EndpointAdministration.FailedTessagesOf<NumberedExactlyOnceTommand>());
+         page.FailedTessages.Select(it => it.Tessage.Number).Must().SequenceEqual([1]);
+      }
+   }
+
    public class when_the_host_is_started_again : Given_an_exactly_once_tommand_the_receiver_marked_failed
    {
       AggregateException? _restartedHostDisposalException;

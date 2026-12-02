@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.7.2-alpha
 
+- **Breaking:** the inbox table gains the nullable integer column `FailedWrappedTeventTypeId`. Recreate existing inbox tables or add the column before running this version.
+
 - Index the inbox's failed tessages by mark time and inbox row ID for ordered administration pages.
 
 - The inbox can resolve an uncertain failed-try or terminal-mark write by reading that row after its writer's transaction ends.

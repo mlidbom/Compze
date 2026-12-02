@@ -109,11 +109,16 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
    /// meeting, so that a tommand the Sender sends binds to the Receiver at once.</summary>
    protected async Task StartHostAsync()
    {
+      BuildHost();
+      await _host!.StartAsync();
+      await _host.AwaitEndpointsHaveMetEachOtherAsync();
+   }
+
+   protected void BuildHost()
+   {
       _host = CurrentTestsEndpointHost.Create(_rootContainer);
       Sender = _host.RegisterEndpoint(new SenderDeclaration());
       Receiver = _host.RegisterEndpoint(new ReceiverDeclaration(this));
-      await _host.StartAsync();
-      await _host.AwaitEndpointsHaveMetEachOtherAsync();
    }
 
    ///<summary>Completes once the Receiver has begun stopping: its <see cref="Endpoint.IsRunning"/> turns false as its stop<br/>

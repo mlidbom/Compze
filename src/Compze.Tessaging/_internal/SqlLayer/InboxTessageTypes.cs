@@ -9,34 +9,62 @@ using Tessage = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.InboxTess
 
 namespace Compze.Tessaging._internal.SqlLayer;
 
-///<summary>The database-local type IDs that can occur in failed rows of this inbox. Its endpoint alone marks rows.<br/>
-/// At startup only unhandled and failed rows can still be marked failed. Each later mark contributes its type before the mark commits.</summary>
+///<summary>The database-local type IDs of failed tessages. A failed publisher wrapper may carry a more specific tevent than its<br/>
+/// declared type. Its mark records that tevent's type when known. All other marks use the type declared in the stored tessage.</summary>
 sealed class InboxTessageTypes
 {
-   readonly IThreadShared<HashSet<int>> _internedIds = IThreadShared.New(new HashSet<int>());
+   sealed class KnownTypes
+   {
+      internal HashSet<int> Stored { get; } = [];
+      internal HashSet<int> Wrapped { get; } = [];
+      internal bool Loaded { get; set; }
+   }
 
-   internal void Include(int internedId) => _internedIds.Locked(it => it.Add(internedId));
+   readonly IThreadShared<KnownTypes> _known = IThreadShared.New(new KnownTypes());
+   internal bool Loaded => _known.Locked(it => it.Loaded);
+
+   internal void Include(int storedType, int? wrappedType) => _known.Locked(it =>
+   {
+      if(wrappedType is {} wrapped) it.Wrapped.Add(wrapped);
+      else it.Stored.Add(storedType);
+   });
 
    internal async Task<Unit> ReadExistingAsync(DbCommand command, EndpointTableSet tables)
    {
-      command.CommandText = $"SELECT DISTINCT {Tessage.TypeId} FROM {tables.InboxTessages} WHERE {Tessage.Status} IN ({(int)InboxTessageStatus.UnHandled}, {(int)InboxTessageStatus.Failed})";
+      command.CommandText = $"SELECT DISTINCT {Tessage.TypeId}, {Tessage.FailedWrappedTeventTypeId} FROM {tables.InboxTessages} WHERE {Tessage.Status} = {(int)InboxTessageStatus.Failed}";
       var reader = await command.ExecuteReaderAsync().caf();
       await using var _ = reader.caf();
-      while(await reader.ReadAsync().caf()) Include(reader.GetInt32(0));
+      var stored = new HashSet<int>();
+      var wrapped = new HashSet<int>();
+      while(await reader.ReadAsync().caf())
+      {
+         if(await reader.IsDBNullAsync(1).caf()) stored.Add(reader.GetInt32(0));
+         else wrapped.Add(reader.GetInt32(1));
+      }
+      _known.Locked(it =>
+      {
+         it.Stored.UnionWith(stored);
+         it.Wrapped.UnionWith(wrapped);
+         it.Loaded = true;
+      });
       return unit;
    }
 
-   ///<summary>The SQL predicate for the stored types whose application tessage is assignable to <paramref name="tessageType"/>.<br/>
-   /// A publisher wrapper carries its tevent's runtime type as its type argument.</summary>
    internal string SqlCondition(Type? tessageType, Func<int, TypeId> resolve)
    {
       if(tessageType == null) return "";
-      var ids = _internedIds.Locked(it => it.ToArray());
-      var matchingIds = ids.Where(id => tessageType.IsAssignableFrom(ApplicationTessageType(resolve(id).Type)))
-                           .Select(id => id.ToString(CultureInfo.InvariantCulture)).ToArray();
-      return matchingIds.Length == 0 ? "AND 1 = 0" : $"AND {Tessage.TypeId} IN ({string.Join(", ", matchingIds)})";
+      var ids = _known.Locked(it => (Stored: it.Stored.ToArray(), Wrapped: it.Wrapped.ToArray()));
+      var conditions = new List<string>(2);
+      var stored = MatchingIds(ids.Stored, id => DeclaredApplicationType(resolve(id).Type));
+      if(stored.Length > 0) conditions.Add($"({Tessage.FailedWrappedTeventTypeId} IS NULL AND {Tessage.TypeId} IN ({stored}))");
+      var wrapped = MatchingIds(ids.Wrapped, id => resolve(id).Type);
+      if(wrapped.Length > 0) conditions.Add($"{Tessage.FailedWrappedTeventTypeId} IN ({wrapped})");
+      return conditions.Count == 0 ? "AND 1 = 0" : $"AND ({string.Join(" OR ", conditions)})";
+
+      string MatchingIds(int[] candidates, Func<int, Type> applicationType) =>
+         string.Join(", ", candidates.Where(id => tessageType.IsAssignableFrom(applicationType(id))).Select(id => id.ToString(CultureInfo.InvariantCulture)));
    }
 
-   internal static Type ApplicationTessageType(Type storedType) =>
+   internal static Type DeclaredApplicationType(Type storedType) =>
       storedType.GetInterfaces().FirstOrDefault(it => it.IsGenericType && it.GetGenericTypeDefinition() == typeof(IPublisherTevent<>))?.GenericTypeArguments[0] ?? storedType;
 }

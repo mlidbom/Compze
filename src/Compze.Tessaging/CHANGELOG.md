@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.18.0-alpha
 
+- **Breaking:** the inbox table gains the nullable integer column `FailedWrappedTeventTypeId`. Recreate existing inbox tables or add the column before running this version. Marks retained in place use the publisher wrapper's declared tevent type until a retry marks them again. For MySQL, also add the index on `(Status, MarkedFailedUtc, GeneratedId)`.
+
 - `IAdministrationTeventsMayHaveBeenMissed.ReadFailedTessagesFromUtc` gives the inclusive recovery time, including the original mark time when a mark republished on restart is dropped.
 
 - `EndpointAdministration.FailedTessageWithId(id)` and `FailedTessageWithId<TTessage>(id)` look up one current failure by ID. They answer `Option.None` if no failure matches.

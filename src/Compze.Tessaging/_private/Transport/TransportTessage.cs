@@ -15,6 +15,8 @@ static class TransportTessage
       internal readonly string Body;
       internal readonly TypeId TessageTypeId;
       readonly Type _tessageType;
+      readonly ITypeMap _typeMap;
+      Type? _wrappedTeventType;
       internal readonly TransportTessageType TessageTypeEnum;
 
       ///<summary>The tessage's coordinates in its pair's delivery stream — what inbox admission is decided on. Carried by every<br/>
@@ -28,6 +30,10 @@ static class TransportTessage
       /// and for good when its body can't be deserialized.</summary>
       internal ITessage? DeserializedTessage => _tessage;
 
+      ///<summary>The actual type inside a publisher wrapper when handling read it successfully. Without one the inbox can<br/>
+      /// still use the type the wrapper declares, even when the body itself could not be read.</summary>
+      internal TypeId? WrappedTeventTypeId => _wrappedTeventType is {} type && _typeMap.TryGetId(type, out var id) ? id : null;
+
       internal ITessage DeserializeTessageAndCacheForNextCall()
       {
          if(_tessage == null)
@@ -36,7 +42,7 @@ static class TransportTessage
 
             State.Assert(_tessage switch
                          {
-                            IPublisherTevent<IExactlyOnceTevent> wrapper => TessageId == wrapper.Tevent.Id,
+                            IPublisherTevent<IExactlyOnceTevent> wrapper => HasExpectedTeventId(wrapper.Tevent),
                             IAtMostOnceTessage atMostOnce => TessageId == atMostOnce.Id,
                             _ => true
                          });
@@ -45,9 +51,16 @@ static class TransportTessage
          return _tessage;
       }
 
+      bool HasExpectedTeventId(IExactlyOnceTevent tevent)
+      {
+         _wrappedTeventType = tevent.GetType();
+         return TessageId == tevent.Id;
+      }
+
       internal InComing(string body, string persistedTypeString, TessageId tessageId, ITypeMap typeMap, ITessagingSerializer serializer, DeliveryStreamPosition? deliveryStreamPosition = null)
       {
          _serializer = serializer;
+         _typeMap = typeMap;
          Body = body;
          TessageTypeId = typeMap.GetId(persistedTypeString);
          _tessageType = TessageTypeId.Type;

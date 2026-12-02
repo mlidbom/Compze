@@ -37,7 +37,7 @@ public partial class When_forced_stop_races_an_inbox_failure
       (await sql.MarkAsSucceededAsync(tommand.Id)).Must().Be(1);
 
       (await sql.RecordFailedTryAsync(tommand.Id, "", "Commit acknowledgement lost", nameof(IOException), TimeSpan.Zero)).Must().Be(0);
-      (await sql.MarkAsFailedAsync(tommand.Id, endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(tommand.GetType()), DateTime.UtcNow)).Must().Be(0);
+      (await sql.MarkAsFailedAsync(tommand.Id, endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(tommand.GetType()), null, DateTime.UtcNow)).Must().Be(0);
       (await endpoint.ServiceLocator.Resolve<Inbox.ITessageStorage>().ReadFailureStateAsync(tommand.Id)).Must().Be((0, (DateTime?)null));
       (await sql.GetUnHandledTessagesAsync()).Must().BeEmpty();
    }
@@ -64,7 +64,7 @@ public partial class When_forced_stop_races_an_inbox_failure
             using var transaction = new TransactionScope(TransactionScopeOption.RequiresNew,
                new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted }, TransactionScopeAsyncFlowOption.Enabled);
             (await sql.RecordFailedTryAsync(tommand.Id, "", "Failed try", nameof(InvalidOperationException), TimeSpan.Zero)).Must().Be(1);
-            (await sql.MarkAsFailedAsync(tommand.Id, endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(tommand.GetType()), mark)).Must().Be(1);
+            (await sql.MarkAsFailedAsync(tommand.Id, endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(tommand.GetType()), null, mark)).Must().Be(1);
             written.SetResult();
             await decide.Task.WaitAsync(Patience);
             if(commit) transaction.Complete();

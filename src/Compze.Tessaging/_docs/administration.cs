@@ -1,5 +1,6 @@
 // ReSharper disable All
 
+using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Administration;
 using Compze.Tessaging.Endpoints;
@@ -48,10 +49,16 @@ class OrdersEndpoint : ExactlyOnceEndpointDeclaration<OrdersEndpoint>, IEndpoint
           Console.WriteLine($"Gave up on the tommand {marked.Tessage.GetType().Name} {marked.TessageId} at {marked.MarkedFailedUtc}");
           return Task.CompletedTask;
        })
-      .ForTevent((IAdministrationTeventsMayHaveBeenMissed _, IScopeResolver _) =>
+      .ForTevent(async (IAdministrationTeventsMayHaveBeenMissed missed, IScopeResolver scope) =>
        {
-          Console.WriteLine("Some administration tevents were dropped: reading the failed tessages again");
-          return Task.CompletedTask;
+          var navigator = scope.Resolve<ITessagingAdministration>().ThisEndpoint;
+          var tuery = EndpointAdministration.FailedTessagesOf<IExactlyOnceTommand>(missed.ReadFailedTessagesFromUtc);
+          while(tuery != null)
+          {
+             var page = await navigator.GetAsync(tuery);
+             foreach(var failed in page.FailedTessages) Console.WriteLine($"Failed tommand {failed.Tessage.Id}");
+             tuery = page.Next;
+          }
        });
 }
 #endregion

@@ -11,6 +11,8 @@ using Compze.Tessaging.Specifications.TessageBus;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tests.Infrastructure;
+using Compze.Internals.Testing;
+using Compze.Underscore;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
@@ -29,13 +31,18 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
    readonly IThreadGate _marks = IThreadGate.NewOpen(Patience);
    readonly IThreadGate _observer = IThreadGate.NewOpen(Patience);
    readonly TaskCompletionSource<DateTime> _readFrom = new(TaskCreationOptions.RunContinuationsAsynchronously);
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
+   readonly TaskCompletionSource<DateTime> _noticeForAnyObserver = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly IDependencyInjectionContainer _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
+                                                                 ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer())
+                                                                 .Build();
+   TestingEndpointHost? _host;
    ExactlyOnceEndpoint _endpoint = null!;
 
    IAdministrationNavigator Administration => _endpoint.ServiceLocator.Resolve<ITessagingAdministration>().ThisEndpoint;
 
    async Task StartAsync(int? queueCapacity = null)
    {
+      _host = CurrentTestsEndpointHost.Create(_rootContainer);
       _endpoint = _host.RegisterEndpoint(new Declaration(this, queueCapacity));
       await _host.StartAsync();
    }
@@ -99,6 +106,29 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
       missed.FailedTessages.Select(it => it.Tessage.Number).Must().SequenceEqual([4, 3]);
    }
 
+   [PCT] public async Task a_dropped_mark_republished_on_restart_retains_the_original_mark_time()
+   {
+      await StartAsync();
+      await SendTogetherAsync([new DeferredStep(1), new DeferredStep(2), new DeferredStep(3), new DeferredStep(4)]);
+      await _marks.AwaitPassedThroughCountEqualToAsync(4, Patience);
+      await DisposeHostWithFailedTriesAsync();
+
+      _clock.UtcNow = FirstMark.AddYears(1);
+      _observer.Close();
+      await using var restarted = CurrentTestsEndpointHost.Create(_rootContainer);
+      restarted.RegisterEndpoint(new Declaration(this, queueCapacity: 1));
+      try
+      {
+         await restarted.StartAsync();
+         var recoveryTime = await _noticeForAnyObserver.Task.WaitAsync(TimeSpan.FromSeconds(30));
+         recoveryTime.Must().Be(FirstMark);
+      }
+      finally
+      {
+         _observer.Open();
+      }
+   }
+
    Task SendTogetherAsync(IReadOnlyList<IExactlyOnceTommand> tommands) =>
       _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async unitOfWork =>
       {
@@ -115,7 +145,21 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
    protected override async Task DisposeAsyncInternal()
    {
       _observer.Open();
-      var failure = (await InvokingAsync(() => _host.DisposeAsync().AsTask()).Must().ThrowAsync<AggregateException>()).Which;
+      try
+      {
+         if(_host != null) await DisposeHostWithFailedTriesAsync();
+      }
+      finally
+      {
+         await _rootContainer.DisposeAsync();
+      }
+   }
+
+   async Task DisposeHostWithFailedTriesAsync()
+   {
+      var host = _host!;
+      _host = null;
+      var failure = (await InvokingAsync(() => host.DisposeAsync().AsTask()).Must().ThrowAsync<AggregateException>()).Which;
       failure.Flatten().InnerExceptions.Select(it => it.GetType()).Distinct().Must().SequenceEqual([typeof(IntentionalHandlerFailureException)]);
    }
 
@@ -147,6 +191,11 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
 
       protected override void ObserveAdministrationTevents(IAdministrationTeventObservationRegistrar observe) => observe
          .ForTevent((IAdministrationTevent tevent, IScopeResolver _) => _specification.ObserveAsync(tevent))
+         .ForTevent((IAdministrationTeventsMayHaveBeenMissed missed, IScopeResolver _) =>
+         {
+            _specification._noticeForAnyObserver.TrySetResult(missed.ReadFailedTessagesFromUtc);
+            return Task.CompletedTask;
+         })
          .ForTevent((ITessageMarkedFailed<IExactlyOnceTommand> _, IScopeResolver _) => _specification._marks.AwaitPassThroughAsync());
    }
 }

@@ -265,9 +265,10 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
                    .ExecutePreparedNonQueryAsync().caf()).caf();
    }
 
-   public async Task<int> MarkAsFailedAsync(TessageId tessageId, TypeId typeId, DateTime markedFailedUtc)
+   public async Task<int> MarkAsFailedAsync(TessageId tessageId, TypeId storedType, TypeId? wrappedTeventType, DateTime markedFailedUtc)
    {
-      _tessageTypes.Include(_typeIdInterner.GetOrInternId(typeId));
+      int? wrappedId = wrappedTeventType == null ? null : _typeIdInterner.GetOrInternId(wrappedTeventType);
+      _tessageTypes.Include(_typeIdInterner.GetOrInternId(storedType), wrappedId);
       return await _connectionFactory.UseCommandAsync(
          async command => await command
                    .SetCommandText(
@@ -275,10 +276,12 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
 
                         UPDATE {_tables.InboxTessages}
                             SET {TessageTable.Status} = {(int)InboxTessageStatus.Failed},
+                                {TessageTable.FailedWrappedTeventTypeId} = @{TessageTable.FailedWrappedTeventTypeId},
                                 {TessageTable.MarkedFailedUtc} = @{TessageTable.MarkedFailedUtc}
                         WHERE {TessageTable.TessageId} = @{TessageTable.TessageId}
                             AND {TessageTable.Status} = {(int)InboxTessageStatus.UnHandled};
                         """)
+                   .AddNullableParameter(TessageTable.FailedWrappedTeventTypeId, NpgsqlTypes.NpgsqlDbType.Integer, wrappedId)
                    .AddParameter(TessageTable.TessageId, tessageId.Value)
                    .AddTimestampWithTimeZone(TessageTable.MarkedFailedUtc, markedFailedUtc)
                    .ExecutePreparedNonQueryAsync().caf()).caf();
@@ -304,18 +307,19 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
    {
       // The TypeId column holds an interned int. Resolve it to the canonical type string AFTER the reader has
       // closed — resolving during the read could open a second connection on a cache miss while the reader is held.
+      if(query.TessageType != null && !_tessageTypes.Loaded) await InitAsync().caf();
       var typeCondition = _tessageTypes.SqlCondition(query.TessageType, _typeIdInterner.GetTypeId);
       var raw = await _connectionFactory.UseCommandAsync(
          async command =>
          {
-            var rows = new List<(long GeneratedId, TessageId TessageId, EndpointId SenderEndpointId, int TypeId, string Body, int ExceptionCount, long FailingTimeMilliseconds, DateTime MarkedFailedUtc, string ExceptionType, string ExceptionMessage, string ExceptionStackTrace)>();
+            var rows = new List<(long GeneratedId, TessageId TessageId, EndpointId SenderEndpointId, int TypeId, string Body, int ExceptionCount, long FailingTimeMilliseconds, DateTime MarkedFailedUtc, string ExceptionType, string ExceptionMessage, string ExceptionStackTrace, int? WrappedTypeId)>();
 
             command.SetCommandText(
                       $"""
 
                        SELECT {TessageTable.GeneratedId}, {TessageTable.TessageId}, {TessageTable.SenderEndpointId}, {TessageTable.TypeId}, {TessageTable.Body},
                               {TessageTable.ExceptionCount}, {TessageTable.FailingTimeMilliseconds}, {TessageTable.MarkedFailedUtc},
-                              {TessageTable.ExceptionType}, {TessageTable.ExceptionMessage}, {TessageTable.ExceptionStackTrace}
+                              {TessageTable.ExceptionType}, {TessageTable.ExceptionMessage}, {TessageTable.ExceptionStackTrace}, {TessageTable.FailedWrappedTeventTypeId}
                        FROM {_tables.InboxTessages}
                        WHERE {TessageTable.Status} = {(int)InboxTessageStatus.Failed}
                            {query.SqlCondition}
@@ -344,7 +348,8 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
                          DateTime.SpecifyKind(reader.GetDateTime(7), DateTimeKind.Utc),
                          reader.GetString(8),
                          reader.GetString(9),
-                         reader.GetString(10)));
+                         reader.GetString(10),
+                         await reader.IsDBNullAsync(11).caf() ? null : reader.GetInt32(11)));
             }
 
             return rows;
@@ -355,6 +360,7 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
                               tessageId: row.TessageId,
                               senderEndpointId: row.SenderEndpointId,
                               typeId: _typeIdInterner.GetTypeId(row.TypeId),
+                              wrappedTeventType: row.WrappedTypeId is {} wrappedId ? _typeIdInterner.GetTypeId(wrappedId).Type : null,
                               serializedTessage: row.Body,
                               failedTries: row.ExceptionCount,
                               failingTime: TimeSpan.FromMilliseconds(row.FailingTimeMilliseconds),
@@ -402,6 +408,7 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
 
                         UPDATE {_tables.InboxTessages}
                             SET {TessageTable.Status} = {(int)InboxTessageStatus.UnHandled},
+                                {TessageTable.FailedWrappedTeventTypeId} = NULL,
                                 {TessageTable.MarkedFailedUtc} = NULL,
                                 {TessageTable.FailingTimeMilliseconds} = 0
                         WHERE {TessageTable.TessageId} = @{TessageTable.TessageId}

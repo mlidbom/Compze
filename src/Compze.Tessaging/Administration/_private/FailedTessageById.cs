@@ -20,7 +20,7 @@ sealed class FailedTessageById<TTessage>(TessageId id) : Remotable.NonTransactio
    async Task<Option<FailedTessage<TTessage>>> IAdministrationTuery<Option<FailedTessage<TTessage>>>.AnswerAsync(EndpointUnderAdministration endpoint)
    {
       var failed = (await endpoint.Inbox.GetFailedTessagesAsync(_query).caf()).SingleOrDefault();
-      if(failed == null || !typeof(TTessage).IsAssignableFrom(InboxTessageTypes.ApplicationTessageType(failed.TypeId.Type))) return Option.None;
+      if(failed == null || !typeof(TTessage).IsAssignableFrom(failed.ApplicationType)) return Option.None;
       return new FailedTessage<TTessage>(failed, endpoint.Id, endpoint.Deserialize<TTessage>(failed));
    }
 }

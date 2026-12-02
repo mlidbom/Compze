@@ -125,7 +125,7 @@ interface ITessagingSqlLayer
       ///<summary>Marks the tessage failed: its retry policy gave up on it, and it isn't handled again until it is retried<br/>
       /// (<see cref="TryMarkForRetryAsync"/>). Records <paramref name="markedFailedUtc"/>, when it was marked, for administration<br/>
       /// to show.</summary>
-      Task<int> MarkAsFailedAsync(TessageId tessageId, TypeId typeId, DateTime markedFailedUtc);
+      Task<int> MarkAsFailedAsync(TessageId tessageId, TypeId storedType, TypeId? wrappedTeventType, DateTime markedFailedUtc);
 
       ///<summary>Reads the durable failure state after a failed write, waiting for the writer of this row to finish.</summary>
       Task<(int FailedTries, DateTime? MarkedFailedUtc)> ReadFailureStateAsync(TessageId tessageId);
@@ -217,7 +217,7 @@ interface ITessagingSqlLayer
    ///<summary>One tessage the inbox marked failed, as administration lists it (see<br/>
    /// <see cref="IInboxSqlLayer.GetFailedTessagesAsync"/>): what it is, who sent it, how its handling failed, and when it was<br/>
    /// marked.</summary>
-   public class FailedTessage(long generatedId, TessageId tessageId, EndpointId senderEndpointId, TypeId typeId, string serializedTessage, int failedTries, TimeSpan failingTime, DateTime markedFailedUtc, string exceptionType, string exceptionMessage, string exceptionStackTrace)
+   public class FailedTessage(long generatedId, TessageId tessageId, EndpointId senderEndpointId, TypeId typeId, Type? wrappedTeventType, string serializedTessage, int failedTries, TimeSpan failingTime, DateTime markedFailedUtc, string exceptionType, string exceptionMessage, string exceptionStackTrace)
    {
       ///<summary>The tessage's place in the inbox table (<see cref="InboxTessageDatabaseSchemaStrings.GeneratedId"/>): where the<br/>
       /// next page of tessages marked failed starts after.</summary>
@@ -229,6 +229,7 @@ interface ITessagingSqlLayer
       internal EndpointId SenderEndpointId { get; } = senderEndpointId;
 
       internal TypeId TypeId { get; } = typeId;
+      internal Type ApplicationType { get; } = wrappedTeventType ?? InboxTessageTypes.DeclaredApplicationType(typeId.Type);
       internal string SerializedTessage { get; } = serializedTessage;
 
       ///<summary>How many tries of the tessage's handling failed, those of the endpoint's earlier processes included.</summary>
@@ -317,6 +318,7 @@ interface ITessagingSqlLayer
       public const string ExceptionStackTrace = nameof(ExceptionStackTrace);
       public const string FailingTimeMilliseconds = nameof(FailingTimeMilliseconds);
       public const string MarkedFailedUtc = nameof(MarkedFailedUtc);
+      public const string FailedWrappedTeventTypeId = nameof(FailedWrappedTeventTypeId);
    }
 
    ///<summary>The inbox's per-sender admission high-water marks: one row per sender peer, holding the sequence number of the<br/>

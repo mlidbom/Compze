@@ -23,6 +23,7 @@ partial class SqliteInboxSqlLayer
            {Tessage.ExceptionStackTrace}          TEXT                              NULL,
            {Tessage.ExceptionMessage}             TEXT                              NULL,
            {Tessage.FailingTimeMilliseconds}      INTEGER                           NOT NULL DEFAULT 0,
+           {Tessage.FailedWrappedTeventTypeId}    INTEGER                           NULL,
            {Tessage.MarkedFailedUtc}              INTEGER                           NULL, --UTC ticks, as sqlite datetimes are stored (see AddDateTime2Parameter).
 
            --One position in a pair's delivery stream is one admitted tessage: the loud backstop for the admission gate.

@@ -25,6 +25,7 @@ partial class MsSqlInboxSqlLayer
                {Tessage.ExceptionStackTrace}          nvarchar(MAX)        NULL,
                {Tessage.ExceptionMessage}             nvarchar(MAX)        NULL,
                {Tessage.FailingTimeMilliseconds}      bigint               NOT NULL  DEFAULT 0,
+               {Tessage.FailedWrappedTeventTypeId}    int                  NULL,
                {Tessage.MarkedFailedUtc}              datetime2            NULL,
 
 

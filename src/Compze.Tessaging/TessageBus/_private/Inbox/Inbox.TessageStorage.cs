@@ -41,7 +41,7 @@ class InboxTessageStorage(ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointId
    {
       //Whole microseconds are the finest resolution every SQL layer can persist and read back.
       var markedFailedUtc = _administration.UtcNow;
-      (await TransactionScopeCe.ExecuteAsync(() => _sqlLayer.MarkAsFailedAsync(tessage.TessageId, tessage.TessageTypeId, markedFailedUtc)).caf())
+      (await TransactionScopeCe.ExecuteAsync(() => _sqlLayer.MarkAsFailedAsync(tessage.TessageId, tessage.TessageTypeId, tessage.WrappedTeventTypeId, markedFailedUtc)).caf())
          ._assert(affectedRows => affectedRows == 1);
       return markedFailedUtc;
    }
