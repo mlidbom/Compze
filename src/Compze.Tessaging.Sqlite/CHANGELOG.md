@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.9.1-alpha
 
+- Inbox claims, success and failure writes, failed-tessage paging and retries honour the receiver's stopping token.
+
 - Exactly-once outbox writes and inbox admission of deferred tommands sent to the endpoint itself honour the sender's cancellation.
 
 - **Breaking:** the inbox table gains the nullable integer column `FailedWrappedTeventTypeId`. Recreate existing inbox tables or add the column before running this version.

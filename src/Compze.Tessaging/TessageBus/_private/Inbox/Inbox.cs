@@ -98,15 +98,15 @@ static class InboxRegistrar
    }
 
    public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query) =>
-      await _storage.GetFailedTessagesAsync(query).caf();
+      await _storage.GetFailedTessagesAsync(query, CancellationToken.None).caf();
 
    //The row and the line change in one turn, so that the tessage is never marked failed while the line holds it. Only the
    //retry that made the row unhandled again enqueues it: a second one finds the line holding it, or the row not marked failed,
    //and does nothing.
    public async Task RetryAsync(TessageId tessageId) =>
-      await _handlerExecutionEngine.RetryInTurnAsync(tessageId, async () =>
+      await _handlerExecutionEngine.RetryInTurnAsync(tessageId, async stopping =>
       {
-         if(await _storage.TryMarkForRetryAsync(tessageId).caf() is not {} retried) return;
+         if(await _storage.TryMarkForRetryAsync(tessageId, stopping).caf() is not {} retried) return;
 
          this.Log().Info($"Retrying tessage {tessageId}, which was marked failed.");
          _handlerExecutionEngine.EnqueueRetried(AsTransportTessage(retried), retried.SenderEndpointId, HandlingFailuresSoFar.RecordedFor(retried));

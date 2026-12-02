@@ -11,6 +11,9 @@ namespace Compze.Sql.Sqlite._internal;
 
 interface ISqliteConnectionPool : IDbConnectionPool<ICompzeSqliteConnection, SqliteCommand>
 {
+   Task<TResult> UseReadOnlyCommandAsync<TResult>(Func<SqliteCommand, Task<TResult>> read, CancellationToken cancellationToken) =>
+      UseConnectionAsync(connection => connection.UseReadOnlyCommandAsync(read, cancellationToken), cancellationToken);
+
    static ISqliteConnectionPool CreateInstance(string connectionString) => CreateInstance(() => connectionString);
    static SqliteConnectionPool CreateInstance(Func<string> getConnectionString) => new(getConnectionString);
 

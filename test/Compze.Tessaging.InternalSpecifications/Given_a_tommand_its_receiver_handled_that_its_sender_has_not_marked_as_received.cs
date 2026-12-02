@@ -67,7 +67,7 @@ public class Given_a_tommand_its_receiver_handled_that_its_sender_has_not_marked
       (await receiversInbox.SaveTessageAsync(tommand.Id, tommandTypeId, serializedTommand,
                                              new DeliveryStreamPosition(SenderDeclaration.Id, sequenceNumber: 1, predecessorSequenceNumber: 0)))
         .Must().Be(ITessagingSqlLayer.SaveTessageResult.NewTessage);
-      (await receiversInbox.MarkAsSucceededAsync(tommand.Id)).Must().Be(1);
+      (await receiversInbox.MarkAsSucceededAsync(tommand.Id, CancellationToken.None)).Must().Be(1);
    }
 
    protected override async Task DisposeAsyncInternal()

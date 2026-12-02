@@ -34,10 +34,10 @@ public partial class When_forced_stop_races_an_inbox_failure
       await sql.InitAsync();
       var tommand = new MyExactlyOnceTommandWhoseHandlerKeepsFailing();
       await AdmitAsync(endpoint, sql, tommand, new EndpointId(Guid.NewGuid()), 1);
-      (await sql.MarkAsSucceededAsync(tommand.Id)).Must().Be(1);
+      (await sql.MarkAsSucceededAsync(tommand.Id, CancellationToken.None)).Must().Be(1);
 
-      (await sql.RecordFailedTryAsync(tommand.Id, "", "Commit acknowledgement lost", nameof(IOException), TimeSpan.Zero)).Must().Be(0);
-      (await sql.MarkAsFailedAsync(tommand.Id, endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(tommand.GetType()), null, DateTime.UtcNow)).Must().Be(0);
+      (await sql.RecordFailedTryAsync(tommand.Id, "", "Commit acknowledgement lost", nameof(IOException), TimeSpan.Zero, CancellationToken.None)).Must().Be(0);
+      (await sql.MarkAsFailedAsync(tommand.Id, endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(tommand.GetType()), null, DateTime.UtcNow, CancellationToken.None)).Must().Be(0);
       (await endpoint.ServiceLocator.Resolve<Inbox.ITessageStorage>().ReadFailureStateAsync(tommand.Id)).Must().Be((0, (DateTime?)null));
       (await sql.GetUnHandledTessagesAsync()).Must().BeEmpty();
    }
@@ -63,8 +63,8 @@ public partial class When_forced_stop_races_an_inbox_failure
          {
             using var transaction = new TransactionScope(TransactionScopeOption.RequiresNew,
                new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted }, TransactionScopeAsyncFlowOption.Enabled);
-            (await sql.RecordFailedTryAsync(tommand.Id, "", "Failed try", nameof(InvalidOperationException), TimeSpan.Zero)).Must().Be(1);
-            (await sql.MarkAsFailedAsync(tommand.Id, endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(tommand.GetType()), null, mark)).Must().Be(1);
+            (await sql.RecordFailedTryAsync(tommand.Id, "", "Failed try", nameof(InvalidOperationException), TimeSpan.Zero, CancellationToken.None)).Must().Be(1);
+            (await sql.MarkAsFailedAsync(tommand.Id, endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(tommand.GetType()), null, mark, CancellationToken.None)).Must().Be(1);
             written.SetResult();
             await decide.Task.WaitAsync(Patience);
             if(commit) transaction.Complete();
@@ -122,7 +122,7 @@ public partial class When_forced_stop_races_an_inbox_failure
             //An administrative retry owns the turn. Use the real engine here to keep it throughout the
             //failed try, without depending on which database or observer thread gets scheduled first.
             var enteredRetry = NewSignal();
-            retry = endpoint.ServiceLocator.Resolve<Inbox.HandlerExecutionEngine>().RetryInTurnAsync(TessageId.New(), () =>
+            retry = endpoint.ServiceLocator.Resolve<Inbox.HandlerExecutionEngine>().RetryInTurnAsync(TessageId.New(), _ =>
             {
                enteredRetry.SetResult();
                return endRetry.Task;
@@ -149,7 +149,7 @@ public partial class When_forced_stop_races_an_inbox_failure
       rows.Select(row => row.TessageId).Must().SequenceEqual([first.Id, second.Id]);
       rows[0].FailedTries.Must().Be(stopBeforeRecording ? 0 : 1);
       (await endpoint.ServiceLocator.Resolve<Inbox.ITessageStorage>().ReadFailureStateAsync(first.Id)).Must().Be((rows[0].FailedTries, (DateTime?)null));
-      (await sql.GetFailedTessagesAsync(FailedTessagesQuery.Page(FailedTessagesCursor.First, 10))).Must().BeEmpty();
+      (await sql.GetFailedTessagesAsync(FailedTessagesQuery.Page(FailedTessagesCursor.First, 10), CancellationToken.None)).Must().BeEmpty();
       await host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync();
 
       await using var successor = CurrentTestsEndpointHost.Create(root);
