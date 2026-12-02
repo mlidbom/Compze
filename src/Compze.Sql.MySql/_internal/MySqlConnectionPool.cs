@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Sql.Common._internal;
 using Compze.Sql.Common._internal.Abstractions;
 using Compze.Sql.MySql._private;
@@ -8,7 +9,7 @@ namespace Compze.Sql.MySql._internal;
 interface IMySqlConnectionPool : IDbConnectionPool<ICompzeMySqlConnection, MySqlCommand>
 {
    bool IDbConnectionPool<ICompzeMySqlConnection, MySqlCommand>.IsCommandCancellation(System.Data.Common.DbException failure) =>
-      failure is MySqlException { ErrorCode: MySqlErrorCode.QueryInterrupted };
+      failure is MySqlException mysql && SqlExceptions.MySql.IsCommandCancellation(mysql);
 
    static IMySqlConnectionPool CreateInstance(string connectionString) => CreateInstance(() => connectionString);
    static MySqlConnectionPool CreateInstance(Func<string> getConnectionString) => new(getConnectionString);
@@ -32,6 +33,18 @@ interface IMySqlConnectionPool : IDbConnectionPool<ICompzeMySqlConnection, MySql
    public sealed class MySqlConnectionPool(Func<string> getConfiguredConnectionString)
       : DatabaseServerConnectionPool<ICompzeMySqlConnection, MySqlCommand>(() => CompzeMySqlConnectionString.From(getConfiguredConnectionString()), ICompzeMySqlConnection.Create), IMySqlConnectionPool
    {
+      public override async Task<TResult> UseConnectionAsync<TResult>(Func<ICompzeMySqlConnection, Task<TResult>> func, CancellationToken cancellationToken)
+      {
+         try
+         {
+            return await base.UseConnectionAsync(func, cancellationToken).caf();
+         }
+         catch(MySqlException failure) when(cancellationToken.IsCancellationRequested && SqlExceptions.MySql.IsCommandCancellation(failure))
+         {
+            throw new OperationCanceledException(failure.Message, failure, cancellationToken);
+         }
+      }
+
       protected override void ClearDriverPool(string connectionString)
       {
          using var connection = new MySqlConnection(connectionString);

@@ -27,7 +27,7 @@ public class When_discovery_or_delivery_is_blocked_on_the_database_server() : Ex
    {
       BuildHost();
       await Sender.StartAsync();
-      await using(var blocked = await ServerDatabaseCommandBlocker.HoldAsync(SenderConnectionString, sql => sql.ContainsOrdinal("DELETE FROM") && sql.ContainsOrdinal("PeerHandledTessageTypes")))
+      await using(var blocked = await ServerDatabaseCommandBlocker.HoldAsync(SenderConnectionString, sql => sql.ContainsOrdinal("DELETE FROM") && sql.ContainsOrdinal("PeerHandledTessageTypes"), afterMatchedSql: true))
       {
          await Receiver.StartAsync();
          await blocked.AwaitBlockedAsync(Patience);
