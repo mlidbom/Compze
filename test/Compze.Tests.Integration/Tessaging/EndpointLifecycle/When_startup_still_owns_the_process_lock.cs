@@ -3,6 +3,9 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Endpoints;
+using Compze.Hosting.SameMachine;
+using Compze.Internals.Testing.Utilities.Awaiting;
+using Compze.Threading.Interprocess;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Endpoints.Exceptions;
@@ -21,45 +24,42 @@ public class When_startup_still_owns_the_process_lock
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
       await using var root = builder.Build();
-      var registry = new HeldMembership();
+      var registryName = Guid.NewGuid().ToString("N");
+      var directory = new DirectoryInfo(Path.GetTempPath());
+      using var registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(registryName, directory);
+      using var mutex = IAwaitableMutex.Local(registryName, directory);
       var environment = new EnvironmentWithRegistry(registry);
       var endpoint = new Discoverer().Build(root.CreateCloneContainerBuilder(), environment);
       await using var successor = new Discoverer().Build(root.CreateCloneContainerBuilder(), environment);
+      var holding = IThreadGate.NewClosed(WaitTimeout.Seconds(30));
+      var hold = Task.Run(() => mutex.Update(() => holding.AwaitPassThrough()));
+      await holding.AwaitQueueLengthEqualToAsync(1);
       var startup = Task.Run(endpoint.StartAsync);
-      await registry.Reading.AwaitQueueLengthEqualToAsync(1);
       try
       {
+         await endpoint.PollAwaitAsync(it => it.Address != null);
          var timedOut = await InvokingAsync(() => endpoint.StopAsync(new CancellationToken(canceled: true)).WaitAsync(TimeSpan.FromSeconds(15))).Must().ThrowAsync<TimeoutException>();
          timedOut.Which.Message.Must().Contain("waiting for startup");
          await InvokingAsync(successor.StartAsync).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();
          endpoint.Stopped.IsCompleted.Must().BeFalse();
       }
-      finally { registry.Reading.Open(); }
+      finally
+      {
+         holding.Open();
+         await hold;
+      }
       await InvokingAsync(() => startup).Must().ThrowAsync<OperationCanceledException>();
       await InvokingAsync(() => endpoint.Stopped.WaitAsync(TimeSpan.FromSeconds(15))).Must().ThrowAsync<TimeoutException>();
       await InvokingAsync(() => endpoint.DisposeAsync().AsTask()).Must().ThrowAsync<TimeoutException>();
       await successor.StartAsync();
    }
 
-   sealed class HeldMembership : IEndpointRegistry
+   sealed class EnvironmentWithRegistry(IEndpointAddressAnnouncer registry) : IEndpointEnvironment
    {
-      internal IThreadGate Reading { get; } = IThreadGate.NewClosed(WaitTimeout.Seconds(30));
-      public IEnumerable<EndpointAddress> ServerEndpointAddresses
-      {
-         get
-         {
-            Reading.AwaitPassThrough();
-            return [];
-         }
-      }
-   }
-
-   sealed class EnvironmentWithRegistry(IEndpointRegistry registry) : IEndpointEnvironment
-   {
-      readonly IEndpointRegistry _registry = registry;
+      readonly IEndpointAddressAnnouncer _registry = registry;
       public void Configure(EndpointBuilder builder)
       {
-         builder.DiscoverEndpointsThrough(_registry);
+         builder.AnnounceAddressTo(_registry);
          builder.TransportProtocol(registrar => registrar.CurrentTestsEndpointTransport());
          builder.Serializer(registrar => registrar.CurrentTestsSerializersIfNotClonedContainer());
       }
