@@ -299,10 +299,8 @@ public abstract class EndpointBuilder
 
    private protected virtual void AssertTheFoundationIsDeclared()
    {
-      //bug: The message tells the reader to call endpointBuilder.AspNetCoreEndpointTransport(), which doesn't exist: the ASP.NET Core
-      //   transport is declared with endpointBuilder.TransportProtocol(registrar => registrar.AspNetCoreEndpointTransport()). (website-and-docs, 2026-11-24)
       State.Assert(_registerTransportProtocol is not null,
-                   () => "The endpoint declares no transport protocol. Declare it in the environment — e.g. endpointBuilder.NamedPipeEndpointTransport(), endpointBuilder.TcpEndpointTransport(listenOn) or endpointBuilder.AspNetCoreEndpointTransport().");
+                   () => "The endpoint declares no transport protocol. Declare it in the environment — e.g. endpointBuilder.NamedPipeEndpointTransport(), endpointBuilder.TcpEndpointTransport(listenOn), or endpointBuilder.AspNetCoreEndpointTransport() from the package Compze.Tessaging.Transport.AspNetCore.");
       State.Assert(_registerSerializer is not null || (Registrar.IsRegistered<ITessagingSerializer>() && Registrar.IsRegistered<ITypermediaSerializer>()),
                    () => "The endpoint declares no serializer. Declare it in the environment — e.g. endpointBuilder.NewtonsoftSerializer() — the endpoint's one serializer parameter. (A testing container cloned from a suite root already carries the suite's serializers; only such an environment declares none.)");
    }
