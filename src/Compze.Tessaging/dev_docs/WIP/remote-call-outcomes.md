@@ -224,7 +224,8 @@ prevents the write from starting. Inbox handlers still have the ordinary gracefu
 ### Best-effort delivery and discovery
 
 Before reserving queue slots, the publisher validates the best-effort tevent's serialized representation. If UTF-8
-encoding fails, it logs the local drop once. Each subscriber's stream continues in order. For a queued tevent,
+encoding fails, it aborts the publishing transaction and throws `InvalidDataException` with the encoding cause.
+Each subscriber's stream continues in order. For a queued tevent,
 keep the existing best-effort policy. `BestEffortDeliveryStream` dequeues once and never resends that tevent,
 including a proven refusal. A queueing peer drops the one in-flight tevent, records the loss and retains the tail
 in publish order. It waits for a successful, tessage-free discovery probe or a replacement connection. A

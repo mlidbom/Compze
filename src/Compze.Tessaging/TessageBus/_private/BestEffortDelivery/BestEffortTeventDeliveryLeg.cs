@@ -82,8 +82,9 @@ class BestEffortTeventDeliveryLeg : IBestEffortTeventDeliveryLeg
       try { transportTessage = TransportTessage.OutGoing.Create(wrappedTevent, envelopeId, _typeMap, _serializer); }
       catch(EncoderFallbackException cause)
       {
-         this.Log().Warning(cause, $"Dropping best-effort tevent {envelopeId} ({wrappedTevent.Tevent.GetType().Name}): the publisher could not encode it as UTF-8. No subscriber delivery was queued.");
-         return;
+         var failure = new InvalidDataException($"Cannot publish best-effort tevent {envelopeId} ({wrappedTevent.Tevent.GetType().FullName}) because its wire representation cannot be encoded as UTF-8.", cause);
+         Transaction.Current?.Rollback(failure);
+         throw failure;
       }
       this.Log().Debug($"Publishing best-effort tevent {envelopeId} ({wrappedTevent.GetType().Name}) to {subscriberIds.Count} subscriber peer(s)");
 

@@ -1,4 +1,7 @@
 using System.Collections.Concurrent;
+using System.Text;
+using System.Transactions;
+using static Compze.Must.MustActions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting;
@@ -108,13 +111,21 @@ public class Given_a_distributed_tessaging_endpoint_requiring_a_peer_it_has_neve
       var queue = _publisherEndpoint.ServiceLocator.Resolve<BestEffortTeventQueues>().For(SubscriberEndpointDeclaration.Id);
       PublishOnThePublisherEndpointInATransaction(1);
       queue.EnqueuedSignal.WaitOne(0).Must().BeTrue();
-      _publisherEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
-         unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new SequencedBestEffortTevent { SequenceNumber = 2, Note = char.ConvertFromUtf32(0x1F642)[..1] }));
+      using(var transaction = new TransactionScope(TransactionScopeOption.RequiresNew, new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted }))
+      {
+         var failed = Invoking(() => _publisherEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
+            unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new SequencedBestEffortTevent { SequenceNumber = 2, Note = char.ConvertFromUtf32(0x1F642)[..1] })))
+            .Must().Throw<InvalidDataException>().Which;
+         (failed.InnerException is EncoderFallbackException).Must().BeTrue();
+         failed.Message.Must().Contain(nameof(SequencedBestEffortTevent));
+         Transaction.Current!.TransactionInformation.Status.Must().Be(TransactionStatus.Aborted);
+      }
       queue.EnqueuedSignal.WaitOne(0).Must().BeFalse();
-      PublishOnThePublisherEndpointInATransaction(3);
 
       _subscriberHost = CreateSubscriberHost();
       await _subscriberHost.StartAsync();
+      await _subscriberTeventHandlerGate.AwaitPassedThroughCountEqualToAsync(1);
+      PublishOnThePublisherEndpointInATransaction(3);
       await _subscriberTeventHandlerGate.AwaitPassedThroughCountEqualToAsync(2);
       _teventsHandledOnTheSubscriber.Select(tevent => tevent.SequenceNumber).Must().SequenceEqual([1, 3]);
    }
