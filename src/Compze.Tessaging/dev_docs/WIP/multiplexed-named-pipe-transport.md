@@ -156,3 +156,65 @@ A socket file can survive a crashed process, so its presence alone proves nothin
 bounded connect for a present path. A failure during connect or handshake proves that no request was sent.
 [.NET pipe paths](https://github.com/dotnet/runtime/blob/release/11.0/src/libraries/System.IO.Pipes/src/System/IO/Pipes/PipeStream.Unix.cs) ·
 [.NET Unix client](https://github.com/dotnet/runtime/blob/release/11.0/src/libraries/System.IO.Pipes/src/System/IO/Pipes/NamedPipeClientStream.Unix.cs)
+
+## Version 3: a client numbers its connections
+
+Decided 2026-12-02 by compze-owner-rep, on the tcp-protocol aigent's proposal, with Magnus's go on the topic "TCP:
+the first call after a machine comes back waits ten seconds". **Not built yet: this section is what to build.**
+
+### The fault
+
+Over a pipe both ends of a connection end together. Over TCP one end can outlive the other: whenever the server
+could not receive the client's close, because its machine was paused, cut off, or behind a firewall that dropped
+it. Measured in the across-machines lab 2026-12-02: a guest was paused for 22 s, and the client's keepalive ended
+its connection meanwhile. After the resume the client's new connection reached the guest at once, but the first
+tuery took 10.7 s: the server still held the client instance's old connection, and only its own keepalive ended
+it. `ServerConnection.ReadRequestsAsync` awaits the instance's reader slot (`ServerPeer.Reader`) before it writes
+the handshake's acceptance, and the client waits for that acceptance under its 10-second budget for opening and
+negotiating, so the run was a second from failing. ([The lab runs](../TODO/tcp-transport-and-discovery-across-machines.md))
+
+### What the reader slot protects, all of which stays
+
+The server can't tell a replacement from a straggler by the order they arrive in: a client can give a connection
+up while opening it and open another, and the first one's handshake can reach the server last. Only the client
+knows which is newer. So "the newest arrival ends the older connection" is unsafe. The slot protects:
+
+- **(a) Never two readers admitting for one client instance at once.** What the old connection's reader admits, it
+  admits before anything the new connection carries.
+- **(b) Best-effort dispatch waits for admitted best-effort work** (`ServerPeer._bestEffortExecuting`).
+- **(c) A straggler never displaces a live reader.**
+
+### The wire
+
+Version 3. The client's preface is `CPZE`, byte 3, the 16-byte client instance id, then **the connection number**:
+uint64 little-endian, nonzero, higher for each connection the client instance opens. The server's acceptance is as
+in version 2 but for the version byte. A pipe's name is `Compze.v3.<guid>`. A version 2 peer is refused as any
+version mismatch is: 0.19.0-alpha shipped version 2, and a changed version 2 would meet those peers as garbage.
+
+### The server
+
+For each client instance the server keeps the highest connection number it has seen.
+
+- **A connection with a higher number supersedes.** The server stops the instance's current reader from admitting,
+  awaits that the reader has actually stopped, not just been told to, and only then gives the new connection the
+  slot. (a) and (b) hold as they do today.
+- **A connection with a lower number is a straggler.** It is closed, without touching the live connection or the
+  slot. (c).
+
+### Exactly-once in order, walked through
+
+- **Sequence N is read on connection A and admitted, and its acknowledgement is lost. A is superseded, and B sends
+  N again, then N+1.** The inbox must drop the second N as a copy and accept N+1 in order.
+- **A is superseded in the middle of a frame, so N is never admitted.** B's N is the first, and N+1 follows it.
+
+Both are specified on one machine, with a client played by hand that keeps its old connection open.
+
+### What to change with it
+
+The pipe name prefix, and the specifications that write a preface by hand. A changelog line in Compze.Tessaging's
+top section for the wire version.
+
+### Looked at afterwards, not changed with this
+
+The client's 10-second budget for opening and negotiating was within a second of failing in the lab. It deserves a
+look once this is built, not a bigger number now.
