@@ -96,7 +96,7 @@ jobs:
   shared-feed:
     needs: pack
     if: ${{ needs.pack.outputs.artifact && !inputs.dry-run }}
-    uses: mlidbom/nuget-feed/.github/workflows/publish.yml@e3b5ef78939c984c56cc9e3985721cd8b8cd54de
+    uses: mlidbom/nuget-feed/.github/workflows/publish.yml@d2f07fde860b4e190990a461f18a49cd6a59a177
     with:
       artifact: ${{ needs.pack.outputs.artifact }}
     secrets:
@@ -131,7 +131,7 @@ jobs:
 
   prune:
     needs: [pack, shared-feed, nuget-org]
-    uses: mlidbom/nuget-feed/.github/workflows/prune.yml@e3b5ef78939c984c56cc9e3985721cd8b8cd54de
+    uses: mlidbom/nuget-feed/.github/workflows/prune.yml@d2f07fde860b4e190990a461f18a49cd6a59a177
     with:
       artifact: ${{ needs.pack.outputs.artifact }}
     secrets:

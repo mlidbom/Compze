@@ -63,15 +63,17 @@ release notes on nuget.org.
 
 - The workflow builds Release, runs `C-Pack -CI -NoBuild`, selects the releasable packages and validates their changelogs,
   dependency floors, exact versions and runtime binding. One artifact supplies the same nupkg bytes to both publishing jobs.
-- `shared-feed` succeeds when the public feed lists and serves every released version. Tell `compze-owner-rep` immediately
+- `shared-feed` succeeds after an isolated NuGet restore from the public feed returns the original bytes of every version. Tell `compze-owner-rep` immediately
   so it can notify consumers. Their machines and CI can restore at this point. [Consumer configuration](../../../dev_docs/consumer-nuget-sources.md)
 - `nuget-org` uses Trusted Publishing and creates the GitHub releases at the built commit. `prune` waits for nuget.org to
   list and serve every released version before removing those versions from the shared feed. A failed check leaves them
   restorable there. On a partial failure, rerun the failed jobs of the same workflow run so they reuse its packed artifact.
 - `website` builds DocFX on Windows from the released commit and publishes compze.net. Watch the run to completion.
-- The publish and prune job summaries record the UTC time they first observed all the versions on their respective feeds.
-  For the first release of new versions through this workflow, record the main push UTC, both observations and elapsed
-  times here, with the run link. A feed smoke test with a version already on nuget.org cannot measure new-version validation.
+- The shared-feed job summary gives the first public listing observation and the verified restore time with fresh HTTP
+  results. The prune job gives the nuget.org listing observation. For the first release of new versions, record the
+  main push UTC, all three UTC observations and elapsed times here with the run link. A consumer that already cached an
+  older version list can pass `dotnet restore --no-http-cache`. A smoke test with an already-public version measures no
+  new-version validation by nuget.org.
 
 The local pending-release feed is for trial and migration builds. Consumers of released versions use the shared feed.
 

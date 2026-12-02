@@ -5,7 +5,7 @@ A machine-wide or user-level source also works for local checkouts that inherit 
 `<clear />` needs the line in its own configuration.
 
 ```xml
-<add key="lidbom-releases" value="https://nuget.lidbomsolutions.com/index.json" />
+<add key="lidbom-releases" value="https://nuget.lidbom.com/index.json" />
 ```
 
 With package source mapping, add the same pattern to both sources. A more specific pattern wins over a wildcard
@@ -24,6 +24,8 @@ Preserve existing patterns and substitute the actual source keys. For another pu
 </packageSourceMapping>
 ```
 
-Once Create Releases reports the versions available from the shared feed, local builds and CI can restore and push
-those references. Nuget.org takes over after validation. If a restore tried a new version before it was available,
-`dotnet restore --no-http-cache` refreshes the HTTP results. Trial and migration builds retain their local feed.
+For an immediate upgrade, run `dotnet restore --no-http-cache` on the machine or CI runner after Create Releases
+reports a successful shared-feed restore. NuGet normally caches version lists for about 30 minutes. This switch
+bypasses that local HTTP cache. GitHub Pages also serves cached responses, so the workflow checks the public version
+index and runs an isolated restore before announcing availability. Nuget.org takes over after validation.
+Trial and migration builds retain their local feed. [NuGet HTTP cache](https://learn.microsoft.com/en-us/nuget/consume-packages/managing-the-global-packages-and-cache-folders#http-cache)
