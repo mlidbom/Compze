@@ -75,7 +75,7 @@ partial class TessagingConnection
             _connection._tessagesInFlightTracker.DroppedBeforeDelivery(dropped, _connection.EndpointInformation.Id);
       }
 
-      ///<summary>Completes when the send loop, told to stop, has ended; throws a <see cref="TimeoutException"/> if that takes longer than 5 seconds.</summary>
+      ///<summary>Joins the actual send loop. The router bounds a connection drop and the endpoint bounds a stop attempt.</summary>
       internal Task AwaitSendLoopTerminationAsync() => _sendLoop ?? Task.CompletedTask;
 
       void SendLoop()

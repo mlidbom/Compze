@@ -36,8 +36,8 @@ public interface IEndpoint : IAsyncDisposable
    ///<remarks>A fatal failure is a failure in the endpoint's own machinery that it can't go on from, such as its process lock<br/>
    /// lost under it, or a peer answering discovery with this endpoint's own identity. On one, the endpoint stops at once, as<br/>
    /// <see cref="StopAsync"/> with a token already cancelled does: it retracts its address and stops sending and listening,<br/>
-   /// it cancels active calls and inbox tries. An exactly-once endpoint releases its process lock once its work has ended. What it has received and not handled waits in its storage for its next start. What happens<br/>
-   /// to the process is the application's to decide.</remarks>
+   /// it cancels active calls and inbox tries. An exactly-once endpoint releases its process lock after joining its writers.<br/>
+   /// Unhandled tessages wait in storage for its next start. The application decides what happens to the process.</remarks>
    Task Stopped { get; }
 
    ///<summary>Stops the endpoint for good, driving its lifecycle phases in the reverse order of <see cref="StartAsync"/>: retract<br/>

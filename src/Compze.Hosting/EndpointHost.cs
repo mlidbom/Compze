@@ -127,6 +127,7 @@ public class EndpointHost : IEndpointHost
    }
 
    bool _disposed;
+   internal bool DisposalDeferred { get; private set; }
 #pragma warning disable CA2213 // No OS wait handle is requested. Repeated disposal can still enter the gate.
    readonly SemaphoreSlim _disposalGate = new(1, 1);
 #pragma warning restore CA2213
@@ -143,7 +144,8 @@ public class EndpointHost : IEndpointHost
          try { await Task.WhenAll(Endpoints.Select(DisposeEndpointAsync)).WithAggregateExceptionsAsync().caf(); }
          finally
          {
-            if(deferred == 0)
+            DisposalDeferred = deferred != 0;
+            if(!DisposalDeferred)
             {
                _disposed = true;
                if(_stoppingTheOtherEndpointsOnAFatalFailure == null) _stopped.TrySetResult();

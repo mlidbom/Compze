@@ -47,8 +47,8 @@ partial class Inbox
             return handlerExecutionTask._assert().NotNull();
          }
 
-         ///<summary>Drains dispatchable work and joins every try. Stop abandons the wait for new work, and keeps
-         /// the process lock until every running try has actually ended.</summary>
+         ///<summary>Drains dispatchable work and joins every try. Cancellation ends the wait for new work.<br/>
+         /// The endpoint awaits this join before releasing its process lock.</summary>
          internal async Task DrainAndStopAsync(CancellationToken cancellationToken)
          {
             _implementation.Update(implementation => implementation.StopTakingTessagesSentToItselfIntoTheLine());
@@ -64,12 +64,14 @@ partial class Inbox
             return _notifyingHandlers ??= _stopping.CancelAsync();
          });
 
+         ///<summary>Stops dispatch, cancels handlers and joins the running tries and any change of a failed mark.</summary>
          internal async Task StopAsync()
          {
             try { await StopDispatchingAsync().caf(); }
             finally { await _implementation.AwaitAsync(implementation => implementation.ExecutingCount == 0 && !implementation.AFailedMarkIsChanging).caf(); }
          }
 
+         ///<summary>Stops dispatch when the endpoint forces its stop. StopAsync subsequently joins the work.</summary>
          internal CancellationTokenRegistration StopHandlingWhenCancelled(CancellationToken token) =>
             token.Register(() => _ = StopDispatchingAsync());
 

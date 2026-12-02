@@ -26,12 +26,13 @@ partial class Inbox
       Task MarkAsSucceededAsync(TransportTessage.InComing tessage);
 
       ///<summary>Records a failed try of the tessage's handling, with how long its handling has now been failing — see<br/>
-      /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.RecordFailedTryAsync"/>.</summary>
-      Task RecordFailedTryAsync(TransportTessage.InComing tessage, HandlingFailure failure, TimeSpan failingTime);
+      /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.RecordFailedTryAsync"/>. False if handling already committed.</summary>
+      Task<bool> TryRecordFailedTryAsync(TransportTessage.InComing tessage, HandlingFailure failure, TimeSpan failingTime);
 
       ///<summary>Marks the tessage failed, recording when, and answers that time as recorded — see<br/>
       /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.MarkAsFailedAsync"/>.</summary>
       Task<DateTime> MarkAsFailedAsync(TransportTessage.InComing tessage);
+      ///<summary>Waits for the row's writer and reads the durable outcome of an uncertain failure write.</summary>
       Task<(int FailedTries, DateTime? MarkedFailedUtc)> ReadFailureStateAsync(TessageId tessageId);
 
       ///<summary>A page of the tessages marked failed, those after <paramref name="afterGeneratedId"/> — see<br/>

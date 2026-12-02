@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Transactions;
 using Compze.Abstractions.Time;
 using Compze.Contracts;
@@ -64,7 +65,12 @@ class EndpointProcessLock
          //refused here reads this holder's identity, never a blank left by a gap between taking the lock and recording it.
          _hold = await _catalog.TryTakeProcessLockAsync(LockName, $"running the endpoint {_endpoint.Name}", ReportTheLockLostWhileHeld).caf();
          if(_hold == null) await ThrowRefusedBecauseALiveProcessHoldsTheLockAsync().caf();
+         else HeldByThisProcess.TryAdd(_hold, 0);
       }, TransactionScopeOption.Suppress).caf();
+
+   //Ownership belongs to the process until explicit release. If a stopping phase cannot join its writers,
+   //collecting a disposed endpoint must not finalize its lock file or database connection under those writers.
+   static readonly ConcurrentDictionary<IAsyncDisposable, byte> HeldByThisProcess = new(ReferenceEqualityComparer.Instance);
 
    public async Task ReleaseAsync()
    {
@@ -76,6 +82,7 @@ class EndpointProcessLock
       //overwritten by the next process's claim. A reader only reads the holder after being refused the lock - so it reads
       //it while the lock is held, never beside this freed one - which is why there is nothing to clear here.
       await hold.DisposeAsync().caf();
+      HeldByThisProcess.TryRemove(hold, out _);
    }
 
    async Task RegisterTheEndpointInTheCatalogAsync()

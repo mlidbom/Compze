@@ -136,6 +136,8 @@ partial class Outbox : IOutbox
    public async Task StopAsync()
    {
       State.Assert(_running);
+      //bug: An application-owned unit of work can save and commit an outbox row after the successor loaded its
+      //   backlog. Close admission to new saves and join transactions already admitted before giving up ownership.
       _running = false;
       this.Log().Info("Stopped");
       await Task.CompletedTask.caf();

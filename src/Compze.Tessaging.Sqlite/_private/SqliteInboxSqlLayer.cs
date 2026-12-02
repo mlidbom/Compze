@@ -285,6 +285,7 @@ partial class SqliteInboxSqlLayer(ISqliteConnectionPool connectionFactory, Sqlit
    public async Task<(int FailedTries, DateTime? MarkedFailedUtc)> ReadFailureStateAsync(TessageId tessageId) =>
       await _connectionFactory.UseCommandAsync(async command =>
       {
+         //SQLite takes the write lock with a no-op update so this read waits for the previous writer to commit or roll back.
          command.SetCommandText(
                    $"""
                     UPDATE {_tables.InboxTessages} SET {TessageTable.Status} = {TessageTable.Status} WHERE {TessageTable.TessageId} = @{TessageTable.TessageId};

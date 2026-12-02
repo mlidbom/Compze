@@ -38,7 +38,7 @@ public abstract partial class Endpoint : IEndpoint
    readonly IDependencyInjectionContainer _container;
    readonly EndpointConfiguration _configuration;
    readonly IEndpointTransportServer _transportServer;
-#pragma warning disable CA2213 // The endpoint container owns the map; the watchdog needs its gate without resolving during a timeout.
+#pragma warning disable CA2213 // The endpoint container owns the map; the stopping attempt needs its gate without resolving during a timeout.
    readonly TransportRequestHandlerMap _requestHandlers;
 #pragma warning restore CA2213
    readonly IReadOnlyList<IEndpointAddressAnnouncer> _addressAnnouncers;
@@ -225,7 +225,7 @@ public abstract partial class Endpoint : IEndpoint
    ///<summary>The exactly-once tier releases its process lock as the last act of stopping — after the observation drain,<br/>
    /// once nothing in this process writes to the domain database anymore. The best-effort endpoint has no database, so the<br/>
    /// base does nothing.</summary>
-   private protected virtual Task ReleaseTheProcessLockAsync() => Task.CompletedTask;
+   private protected virtual Task FinishProcessOwnershipAsync(bool writersJoined) => Task.CompletedTask;
 
    ///<summary>Starts the exactly-once tier's durable vertical in the listening phase — the best-effort endpoint has none, so the base does nothing.</summary>
    private protected virtual Task StartTheDurableVerticalAsync() => Task.CompletedTask;
@@ -329,7 +329,7 @@ public abstract partial class Endpoint : IEndpoint
       }
    }
 
-   internal bool DisposalDeferred => _stopping?.TimedOut == true && !_disposed.Task.IsCompleted;
+   internal bool WaitingAfterStopTimeout => _stopping?.WaitingAfterTimeout == true;
 
    void ThrowIfDisposed()
    {

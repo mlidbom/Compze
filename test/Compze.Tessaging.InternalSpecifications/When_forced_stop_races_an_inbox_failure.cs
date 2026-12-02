@@ -19,7 +19,7 @@ using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging.InternalSpecifications;
 
-public class When_forced_stop_races_an_inbox_failure
+public partial class When_forced_stop_races_an_inbox_failure
 {
    static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
 

@@ -12,10 +12,11 @@ public class When_an_inbox_handler_outlives_forced_stop() : ExactlyOnceSenderAnd
       await StartHostAsync();
       TriesGate.Close();
       await SendAsync(1);
+      TimeoutException failure;
       try
       {
          await TriesGate.AwaitQueueLengthEqualToAsync(1);
-         var failure = (await InvokingAsync(() => StopTheReceiverAsync(new CancellationToken(canceled: true)).WaitAsync(TimeSpan.FromSeconds(15)))
+         failure = (await InvokingAsync(() => StopTheReceiverAsync(new CancellationToken(canceled: true)).WaitAsync(TimeSpan.FromSeconds(15)))
                              .Must().ThrowAsync<TimeoutException>()).Which;
          failure.Message.Must().Contain("Receiver").Contain("forced stop");
          Receiver.Stopped.IsCompleted.Must().BeFalse();
@@ -23,7 +24,7 @@ public class When_an_inbox_handler_outlives_forced_stop() : ExactlyOnceSenderAnd
       finally { TriesGate.Open(); }
 
       await HandledGate.AwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(15));
-      await InvokingAsync(() => Receiver.Stopped.WaitAsync(TimeSpan.FromSeconds(15))).Must().ThrowAsync<TimeoutException>();
+      (await InvokingAsync(() => Receiver.Stopped.WaitAsync(TimeSpan.FromSeconds(15))).Must().ThrowAsync<TimeoutException>()).Which.Must().Be(failure);
       (await DisposeHostWithoutWaitingForItsEndpointsToBeAtRestAsync()).Must().NotBeNull();
       await StartHostAsync();
       await SendAsync(2);

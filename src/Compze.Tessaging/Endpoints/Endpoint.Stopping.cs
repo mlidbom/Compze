@@ -1,3 +1,4 @@
+using Compze.Internals.Logging;
 using System.Runtime.ExceptionServices;
 using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.DependencyInjection;
@@ -27,7 +28,7 @@ public abstract partial class Endpoint
       bool _finished;
       volatile string _phase = "retracting its address";
       internal Task Attempt => _endpoint.Stopped.IsCompleted ? _endpoint.Stopped : _attempt.Task;
-      internal bool TimedOut => _attempt.Task.IsFaulted && _attempt.Task.Exception!.InnerException is TimeoutException;
+      internal bool WaitingAfterTimeout => _attempt.Task.IsCompleted && !_endpoint.Stopped.IsCompleted;
 
       internal void Force() => _signals.Locked(() =>
       {
@@ -52,6 +53,7 @@ public abstract partial class Endpoint
             {
                _endpoint._requestHandlers.CloseLoopbackAdmission();
                timeout = new TimeoutException($"Endpoint '{_endpoint._configuration.Name}' is still {_phase}, {FinalJoin} after forced stop. It retains its resources until that work ends.");
+               _endpoint.Log().Critical(timeout, timeout.Message);
                _attempt.TrySetException(timeout);
             }
          }
@@ -82,9 +84,11 @@ public abstract partial class Endpoint
          Task signallingCalls = Task.CompletedTask;
          var calls = _abortDrain.Token.Register(() => signallingCalls = handlers.CancelAdmittedCallsAsync());
          var inbox = _endpoint.StopHandlingInTheInboxWhenCancelled(_abortDrain.Token);
+         await PhaseAsync("retracting its address", _endpoint.RetractAddressAsync).caf();
+         //An announcement failure is reported but says nothing about the lifetime of a writer.
+         var failuresBeforeJoining = failures.Count;
          try
          {
-            await PhaseAsync("retracting its address", _endpoint.RetractAddressAsync).caf();
             await PhaseAsync("draining admitted remote executions", handlers.AwaitRemoteExecutionsAsync).caf();
             await PhaseAsync("stopping outgoing delivery streams", _endpoint.StopSendingAsync).caf();
             await PhaseAsync("stopping its transport", _endpoint.StopListeningAsync).caf();
@@ -99,7 +103,7 @@ public abstract partial class Endpoint
             await inbox.DisposeAsync().caf();
             await PhaseAsync("joining cancellation callbacks", () => signallingCalls).caf();
          }
-         await PhaseAsync("waiting for durable admissions and releasing its process lock", _endpoint.ReleaseTheProcessLockAsync).caf();
+         await PhaseAsync("joining durable admissions and settling process ownership", () => _endpoint.FinishProcessOwnershipAsync(failures.Count == failuresBeforeJoining)).caf();
          if(failures.Count == 1) ExceptionDispatchInfo.Throw(failures[0]);
          if(failures.Count != 0) throw new AggregateException(failures);
 

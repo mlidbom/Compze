@@ -141,7 +141,7 @@ sealed partial class TeventObservationDispatcher : IDisposable, IAsyncDisposable
    ///<summary>Drains every observer queue — no observation is discarded at disposal — holding no thread while it waits. An<br/>
    /// observer can itself publish (through an Independent* publisher), queueing further observation work on another queue, so<br/>
    /// draining runs in passes until one full pass finds every queue already empty. A queue that will not drain — a hanging<br/>
-   /// observer — fails the drain loud on <see cref="DrainAtDisposalTimeout"/>.</summary>
+   /// observer — throws on the supplied patience, which defaults to <see cref="DrainAtDisposalTimeout"/>.</summary>
    public async Task DrainAsync(WaitTimeout? patience = null)
    {
       bool anyQueueHadWork;

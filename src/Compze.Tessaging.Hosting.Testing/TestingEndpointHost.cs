@@ -148,7 +148,7 @@ public class TestingEndpointHost : EndpointHost
       _disposed = true;
 
       List<Exception> unobservedExceptions = [];
-      if(waitForEndpointsToBeAtRest && !HasDeferredDisposal())
+      if(waitForEndpointsToBeAtRest && !DisposalDeferred && !Endpoints.OfType<Endpoint>().Any(endpoint => endpoint.WaitingAfterStopTimeout))
       {
          try
          {
@@ -173,7 +173,7 @@ public class TestingEndpointHost : EndpointHost
          unobservedExceptions.Add(e);
       }
 
-      if(HasDeferredDisposal())
+      if(DisposalDeferred)
       {
          _disposed = false;
          throw new AggregateException("Endpoint disposal is waiting for its stopping work to finish.", unobservedExceptions);
@@ -217,8 +217,6 @@ public class TestingEndpointHost : EndpointHost
       }
    }
 #pragma warning restore CA1031
-
-   bool HasDeferredDisposal() => Endpoints.OfType<Endpoint>().Any(endpoint => endpoint.DisposalDeferred);
 
    ///<summary>Disposes without first waiting for the endpoints to come to rest — for tests that deliberately leave work in flight, such as queued tessages that must never be delivered.</summary>
    public async Task DisposeWithoutWaitingForEndpointsToBeAtRestAsync() => await DisposeAsync(true, waitForEndpointsToBeAtRest: false).caf();

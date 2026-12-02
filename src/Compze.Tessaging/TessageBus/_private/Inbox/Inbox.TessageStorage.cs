@@ -33,12 +33,12 @@ class InboxTessageStorage(ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointId
 
    //A commit is attempted only after the database acknowledges the update that holds the row lock. After an
    //uncertain acknowledgement, a locking read on a new transaction can therefore settle this particular write.
-   public async Task RecordFailedTryAsync(TransportTessage.InComing tessage, HandlingFailure failure, TimeSpan failingTime) =>
-      (await TransactionScopeCe.ExecuteAsync(() => _sqlLayer.RecordFailedTryAsync(tessage.TessageId, failure.StackTrace, failure.Message, failure.ExceptionType, failingTime)).caf())
-         ._assert(affectedRows => affectedRows == 1);
+   public async Task<bool> TryRecordFailedTryAsync(TransportTessage.InComing tessage, HandlingFailure failure, TimeSpan failingTime) =>
+      (await TransactionScopeCe.ExecuteAsync(() => _sqlLayer.RecordFailedTryAsync(tessage.TessageId, failure.StackTrace, failure.Message, failure.ExceptionType, failingTime)).caf()) == 1;
 
    public async Task<DateTime> MarkAsFailedAsync(TransportTessage.InComing tessage)
    {
+      //Whole microseconds are the finest resolution every SQL layer can persist and read back.
       var markedFailedUtc = UtcTimeSource.UtcNow.TruncateToMicroseconds();
       (await TransactionScopeCe.ExecuteAsync(() => _sqlLayer.MarkAsFailedAsync(tessage.TessageId, markedFailedUtc)).caf())
          ._assert(affectedRows => affectedRows == 1);

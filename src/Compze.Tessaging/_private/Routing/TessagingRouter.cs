@@ -174,14 +174,14 @@ class TessagingRouter : ITessagingRouter, IDisposable
    {
       _monitor.Update(() =>
       {
+         connection.BeginStoppingDelivery();
          _connections.Remove(connection.EndpointInformation.Id);
          RebuildRoutes();
-         connection.BeginStoppingDelivery();
       });
       //Awaited outside the monitor, so the router's lookups don't wait for the send loops to wind down, and no thread is held
       //while they do. Awaited before the reconciliation pass connects anyone, so a connection to the same endpoint made by a
       //later pass never delivers while this one's loops still run.
-      await connection.DisposeAsync().caf();
+      await connection.RetireAsync(_fatalFailures).caf();
    }
 
    async Task ConnectAsync(EndpointAddress remoteEndpointAddress)

@@ -93,6 +93,20 @@ partial class TessagingConnection : ITessagingInboxConnection, IDisposable, IAsy
       await Task.WhenAll(_exactlyOnceStream?.AwaitSendLoopTerminationAsync() ?? Task.CompletedTask, _bestEffortStream.AwaitSendLoopTerminationAsync()).caf();
    }
 
+   ///<summary>Dropping a connection during reconciliation has a five-second bound before reporting a fatal failure.<br/>
+   /// The pass still owns the actual join so shutdown cannot release the retired writer's process lock early.</summary>
+   internal async Task RetireAsync(FatalFailures fatalFailures)
+   {
+      var retiring = DisposeAsync().AsTask();
+      try { await retiring.WaitAsync(TimeSpan.FromSeconds(5)).caf(); }
+      catch(TimeoutException) when(!retiring.IsCompleted)
+      {
+         fatalFailures.Report(new TimeoutException($"Delivery to retired endpoint {EndpointInformation.Id} is still running after five seconds."));
+         //StopDeliveryAsync joins this reconciliation pass. A fatal timeout must not orphan the retired writer.
+         await retiring.caf();
+      }
+   }
+
    public async ValueTask DisposeAsync()
    {
       BeginStoppingDelivery();

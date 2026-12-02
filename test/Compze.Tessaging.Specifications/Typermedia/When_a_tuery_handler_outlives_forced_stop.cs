@@ -27,13 +27,14 @@ public class When_a_tuery_handler_outlives_forced_stop
       var call = client.Navigator.GetAsync(new TheAnswerTuery());
       var patience = TimeSpan.FromSeconds(15);
       await declaration.Entered.Task.WaitAsync(patience);
+      TimeoutException failure;
       try
       {
          var graceful = endpoint.StopAsync();
          var stopping = endpoint.StopAsync(new CancellationToken(canceled: true));
          await declaration.Cancelled.Task.WaitAsync(patience);
          await InvokingAsync(() => call.WaitAsync(patience)).Must().ThrowAsync<TessageOutcomeUnknownException>();
-         var failure = (await InvokingAsync(() => stopping.WaitAsync(patience)).Must().ThrowAsync<TimeoutException>()).Which;
+         failure = (await InvokingAsync(() => stopping.WaitAsync(patience)).Must().ThrowAsync<TimeoutException>()).Which;
          failure.Message.Must().Contain(Receiver.Name).Contain("remote executions");
          endpoint.Stopped.IsCompleted.Must().BeFalse();
          (await InvokingAsync(() => graceful).Must().ThrowAsync<TimeoutException>()).Which.Must().Be(failure);
@@ -49,7 +50,7 @@ public class When_a_tuery_handler_outlives_forced_stop
       finally { declaration.Release.TrySetResult(); }
 
       await declaration.ScopeSurvived.Task.WaitAsync(patience);
-      await InvokingAsync(() => endpoint.Stopped.WaitAsync(patience)).Must().ThrowAsync<TimeoutException>();
+      (await InvokingAsync(() => endpoint.Stopped.WaitAsync(patience)).Must().ThrowAsync<TimeoutException>()).Which.Must().Be(failure);
       //The handler finished and the lock was released even though nobody called stop again.
       await using var successor = CurrentTestsEndpointHost.Create(root);
       successor.RegisterEndpoint(new Receiver());

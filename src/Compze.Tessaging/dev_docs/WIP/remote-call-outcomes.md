@@ -321,7 +321,7 @@ classification and transport context are internal.
    history and notifications through the bus and administration API. Exercise queueing and opted-out best-effort
    peers and failed probes on the same transport.
    Kestrel now gives final replies a two-second graceful drain. The shared admission specification also verifies that
-   a forced stop can finish while a handed-off reply remains unread.
+   a forced stop can finish while the transport reply delegate is pending.
 
 Use black-box specifications on named pipes and ASP.NET Core for the shared behavior. Coordinate through handlers,
 transactions, observed tevents and process lifetime. Where a lost reply must be forced, control bytes at the public
@@ -365,6 +365,30 @@ published when dispatch stops. A failed acknowledgement triggers a locking read 
 mark time in a fresh transaction. The original write transaction held that row before requesting its commit.
 The endpoint retains the execution, and the marking turn when applicable, until the read settles the outcome.
 
-The shutdown specifications hold each write boundary in turn, stop, and restart on the same storage. A separate
-specification holds a handler through the final join and attempts to start a second endpoint against the same
-database. The first endpoint's stopping task completes and releases its lock once the handler exits.
+The shutdown specifications stop before the failed-try write and while the terminal mark waits for its turn.
+Both cases restart the two unhandled rows on the same storage and check their prior history and admission order.
+The SQL specifications hold real transactions open and verify the locking read after commit and rollback.
+
+The inbox engine specifications cover the other two boundaries with real storage. One throws from scope disposal
+after the handling transaction commits. The failed-try update returns zero, and the engine advances to the next
+row without another claim or a locking read. Another withholds the acknowledgements of a committed failed try
+and a committed terminal mark. While the mark is durable and its execution still owns the line, an administrative
+retry waits. Both locking reads resolve the committed state, one mark notification is published, and the retried
+tessage runs after its successor.
+
+The exactly-once delivery stream is stopped before posting its head, after durable receipt with the reply
+withheld, and on either side of the sender's durable receipt mark. These specifications restart the stream from
+the same two outbox rows and compare its attempts with the receiver's committed ids. A queueing best-effort
+stream is held through a failed probe and resumes on a successful one. A peer declared not-queued-for drops its
+queued remainder and sends the next publish without probing.
+
+A held handler verifies both an explicit forced stop and a fatal stop. A competing endpoint tests the process
+lock during a final-join timeout and after a writer-joining phase failed. A timeout alone lets stopping continue
+toward a clean release. A failed writer join leaves the process lock held until process exit. Expiry of the
+final join is logged at Critical, with the phase. The host's observer of a fatal stop sees the terminal failure
+when `Stopped` completes.
+
+Kestrel's graceful handoff is exercised with concurrent real HTTP calls, and a forced stop with a held HTTP
+handler aborts the caller's exchange. The exact two-second reply-drain cutoff has no timing-independent
+specification. Kestrel and the operating system can buffer the complete response before the client reads it.
+The dispatcher-level pending-delegate specification establishes the application drain boundary only.

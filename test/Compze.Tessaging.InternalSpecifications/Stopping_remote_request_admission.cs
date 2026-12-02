@@ -21,7 +21,7 @@ public class Stopping_remote_request_admission
    }
 
    [PCT] public Task stop_waits_for_execution_but_a_pending_reply_does_not_hold_it() => StopWithPendingReplyAsync(CancellationToken.None);
-   [PCT] public Task a_forced_stop_also_finishes_while_a_handed_off_reply_remains_unread() => StopWithPendingReplyAsync(new CancellationToken(canceled: true));
+   [PCT] public Task a_forced_stop_finishes_while_the_transport_reply_delegate_is_still_pending() => StopWithPendingReplyAsync(new CancellationToken(canceled: true));
 
    static async Task StopWithPendingReplyAsync(CancellationToken stop)
    {
