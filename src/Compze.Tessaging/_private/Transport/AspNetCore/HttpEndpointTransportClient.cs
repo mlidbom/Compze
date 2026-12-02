@@ -5,6 +5,7 @@ using Compze.Tessaging._internal.Transport.AspNetCore;
 using System.Globalization;
 using Compze.Tessaging.Typermedia;
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 
@@ -47,11 +48,14 @@ class HttpEndpointTransportClient : IEndpointTransportClient
          var answer = await ReadResponseAsync(response, cancellationToken).caf();
          return answer.ResultFor(request, requestUri.ToString());
       }
-      catch(HttpRequestException failure) when(!content.BodyOffered)
+      // HttpConnectionPool reads Socket.RemoteEndPoint after connecting. A peer lost there can escape PostAsync as a raw NotConnected.
+      catch(Exception failure) when(failure is HttpRequestException or SocketException { SocketErrorCode: SocketError.NotConnected })
       {
-         throw PeerExchangeFailedException.BeforeSending($"Could not send the request to {address}.", failure);
+         throw content.BodyOffered
+                  ? PeerExchangeFailedException.Unanswered(address, failure)
+                  : PeerExchangeFailedException.BeforeSending($"Could not send the request to {address}.", failure);
       }
-      catch(Exception failure) when(failure is HttpRequestException or IOException or InvalidDataException or JsonException)
+      catch(Exception failure) when(failure is IOException or InvalidDataException or JsonException)
       {
          throw PeerExchangeFailedException.Unanswered(address, failure);
       }
