@@ -1,7 +1,7 @@
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Hosting.Testing;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.TessageBus;
@@ -21,7 +21,7 @@ namespace Compze.Tests.Integration.CQRS.TeventStore;
 public class Given_a_tevent_store_whose_participation_handler_changes_a_new_user_while_it_is_added : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _container;
-   readonly TaggregateId _userId = TaggregateId.New();
+   readonly EntityId _userId = EntityId.New();
    readonly List<string> _receivedByTheHandlers = [];
    readonly User _userAdded = new();
    User? _userTheHandlerGot;
@@ -29,7 +29,7 @@ public class Given_a_tevent_store_whose_participation_handler_changes_a_new_user
    public Given_a_tevent_store_whose_participation_handler_changes_a_new_user_while_it_is_added()
    {
       _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings(),
-                                                             composeEngine: engine => engine.RegisterTessageBusHandlers(handle => handle
+                                                             composeEngine: engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
                                                                 .ForTevent((IUserRegistered it, ITaggregateStoreUpdater taggregates) =>
                                                                  {
                                                                     _userTheHandlerGot = taggregates.GetForUpdate<User>(it.TaggregateId);

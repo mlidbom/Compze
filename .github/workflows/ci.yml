@@ -86,12 +86,17 @@ jobs:
     #   multiplies the work.
     #   A place to start (Claude's suggestion, not decided): every pair of components together at least once, and the
     #   full matrix only before a release. That is 26 combinations where three transports make 84.
+    # System.Text.Json, the default serializer, runs with every combination. Newtonsoft runs with SqliteMemory alone: the
+    # specifications of the serializers themselves, [PCTSerializer], run on both serializers in every job anyway.
     strategy:
       fail-fast: false
       matrix:
         persistence: [SqliteMemory, Sqlite, PgSql, MySql, MsSql]
-        serializer: [Newtonsoft]
+        serializer: [SystemTextJson]
         transport: [AspNetCore, NamedPipes]
+        include:
+          - { persistence: SqliteMemory, serializer: Newtonsoft, transport: AspNetCore }
+          - { persistence: SqliteMemory, serializer: Newtonsoft, transport: NamedPipes }
 
     name: "Test (${{ matrix.persistence }}:every DI container:${{ matrix.serializer }}:${{ matrix.transport }})"
 
@@ -175,7 +180,7 @@ jobs:
       fail-fast: false
       matrix:
         persistence: [SqliteMemory, Sqlite]
-        serializer: [Newtonsoft]
+        serializer: [SystemTextJson]
         transport: [AspNetCore, NamedPipes]
 
     name: "Windows Test (${{ matrix.persistence }}:every DI container:${{ matrix.serializer }}:${{ matrix.transport }})"

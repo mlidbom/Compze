@@ -4,6 +4,23 @@ All notable changes to Compze.Sql.Common will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.11.0-alpha
+
+- Drivers can identify a synchronous command's InvalidOperationException as cancellation. When the caller's token is cancelled, the connection pool reports an OperationCanceledException carrying that token.
+- Cancellable DbPool reservations can interrupt a synchronous server command and retain the caller's token in the cancellation exception.
+- Releasing a server database process lock interrupts an outstanding keepalive before issuing the release command. Losing a connection while the lock is held still reports the loss.
+- The internal asynchronous connection pool accepts cancellation while waiting for the transaction’s connection, opening it and creating commands.
+- Shares connection-pool clearing between server database disposal and DbPool resets, including pools dedicated to the type-id interner.
+- Shares the source of named database connection strings between a test root's selected pool and its SQL registrar.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.13.0-alpha (was 0.12.0-alpha), Compze.Threading 0.16.0-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Internals.SystemCE 0.18.0-internal (was 0.17.0-internal). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.10.0-alpha
+
+- **Internal: a process lock's wait for its release, or for its keepalive interval, goes through `caf(ConfigureAwaitOptions.SuppressThrowing)`.** What it awaits completes on thread-pool threads already, so nothing behaves differently.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.12.0-alpha (was 0.11.1-alpha), Compze.Internals.Logging 0.9.0-alpha (was 0.8.1-alpha), Compze.Threading 0.15.0-alpha (was 0.14.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Internals.SystemCE 0.17.0-internal (was 0.16.0-internal). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.9.3-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Internals.SystemCE 0.16.0-internal (was 0.15.0-internal). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

@@ -5,29 +5,35 @@ using Compze.Tessaging._internal.TessagesInFlight;
 
 namespace Compze.Tessaging._private.TessagesInFlight;
 
-class AwaitNoTessagesInFlightTimeoutException(AwaitingConditionTimeoutException innerException, IReadOnlyList<TessagesInFlightTracker.InFlightTessage> undeliveredTessages, IReadOnlyDictionary<string, int> pendingObservations)
-   : Exception(FormatMessage(undeliveredTessages, pendingObservations), innerException)
+class AwaitNoTessagesInFlightTimeoutException(AwaitingConditionTimeoutException innerException, IReadOnlyList<TessagesInFlightTracker.InFlightTessage> tessagesInFlight, IReadOnlyDictionary<string, int> pendingObservations, int backlogsBeingLoaded)
+   : Exception(FormatMessage(tessagesInFlight, pendingObservations, backlogsBeingLoaded), innerException)
 {
-   static string FormatMessage(IReadOnlyList<TessagesInFlightTracker.InFlightTessage> undeliveredTessages, IReadOnlyDictionary<string, int> pendingObservations)
+   static string FormatMessage(IReadOnlyList<TessagesInFlightTracker.InFlightTessage> tessagesInFlight, IReadOnlyDictionary<string, int> pendingObservations, int backlogsBeingLoaded)
    {
       var sb = new StringBuilder();
       sb.AppendLine("AwaitNoTessagesInFlightAsync timed out.");
+      if(backlogsBeingLoaded != 0) sb.AppendLine(CultureInfo.InvariantCulture, $"Exactly-once backlogs still being loaded: {backlogsBeingLoaded}");
 
       sb.Append(CultureInfo.InvariantCulture,
                 $"""
 
-                 ========== UNDELIVERED TESSAGES ({undeliveredTessages.Count}) ==========
+                 ========== TESSAGES IN FLIGHT ({tessagesInFlight.Count}) ==========
                  """);
 
-      foreach(var tessage in undeliveredTessages)
+      foreach(var tessage in tessagesInFlight)
       {
-         var pendingEndpoints = string.Join(", ", tessage.EndpointDeliveryStatus.Where(kvp => !kvp.Value).Select(kvp => kvp.Key));
          sb.AppendLine(CultureInfo.InvariantCulture,
                        $"""
 
                         --- TessageId: {tessage.TessageId} ---
                         Type: {tessage.TypeName}
-                        Pending endpoints: {pendingEndpoints}
+                        """);
+         if(tessage.ReceiversItIsBeingDeliveredTo.Count > 0)
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Still held by its sender's exactly-once delivery stream to: {string.Join(", ", tessage.ReceiversItIsBeingDeliveredTo)}");
+         if(tessage.EndpointsThatAreToHandleIt.Count > 0)
+            sb.AppendLine(CultureInfo.InvariantCulture, $"To be handled by: {string.Join(", ", tessage.EndpointsThatAreToHandleIt)}");
+         sb.AppendLine(CultureInfo.InvariantCulture,
+                       $"""
                         Body:
                         {tessage.Body}
                         """);

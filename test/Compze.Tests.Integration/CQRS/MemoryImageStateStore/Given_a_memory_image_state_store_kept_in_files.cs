@@ -4,8 +4,7 @@ using System.Transactions;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Engine.Wiring;
@@ -24,14 +23,12 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 /// container of its own on the same folder, as each start of an application is.</summary>
 public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
 {
-   static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
-   static readonly JsonSerializerOptions OptionsOfAnotherProgram = new() { WriteIndented = false };
    readonly List<IDependencyInjectionContainer> _containers = [];
    readonly DirectoryInfo _folder = new(Path.Combine(Path.GetTempPath(), "compze-state-store-in-files", Guid.NewGuid().ToString("N")));
    bool _folderGivenByAService;
    IDependencyInjectionContainer? _store;
 
-   TaggregateId VocabId { get; } = new(Guid.NewGuid());
+   EntityId VocabId { get; } = new(Guid.NewGuid());
 
    DirectoryInfo VocabFolder => new(Path.Combine(_folder.FullName, "vocab"));
 
@@ -57,12 +54,12 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
 
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.Register(Singleton.For<TheStoresFolder>().CreatedBy(() => new TheStoresFolder(_folder)));
-      builder.Registrar.MemoryImageStateStore(store =>
+      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store =>
       {
          store.Taggregate(() => new StoredVocab())
               .Taggregate(() => new StoredSentence());
-         if(_folderGivenByAService) store.StoredInJsonFiles((TheStoresFolder it) => it.Folder, Options, DeclareFiles);
-         else store.StoredInJsonFiles(_folder, Options, DeclareFiles);
+         if(_folderGivenByAService) store.StoredInJsonFiles((TheStoresFolder it) => it.Folder, DeclareFiles);
+         else store.StoredInJsonFiles(_folder, DeclareFiles);
       });
       builder.Registrar.LocalTessagingEngine(_ => {});
       var container = builder.Build();
@@ -94,7 +91,7 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
 
    const string OnlyUnixLetsAProgramReplaceTheFolderOfAHeldLock = "Only on Unix can a program replace the store's own folder while the store holds the lock in it.";
 
-   static string SerializedVocab(TaggregateId id, string question, string meaning) => JsonSerializer.Serialize(new StoredVocabSnapshot(id, question, meaning), Options);
+   static string SerializedVocab(EntityId id, string question, string meaning) => SnapshotTexts.AsCompzesSerializerWritesIt(new StoredVocabSnapshot(id, question, meaning));
 
    protected override async Task DisposeAsyncInternal()
    {
@@ -109,7 +106,7 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
       [PCT] public void the_vocab_folder_holds_one_file_named_by_the_vocabs_id_in_a_folder_named_by_its_first_two_hex_digits() =>
          VocabFiles.Must().SequenceEqual([Path.GetRelativePath(VocabFolder.FullName, VocabFileByDefault)]);
 
-      [PCT] public void the_file_holds_exactly_what_the_consumers_serializer_options_make_of_the_vocabs_snapshot_in_utf8_without_a_byte_order_mark() =>
+      [PCT] public void the_file_holds_exactly_what_compzes_serializer_makes_of_the_vocabs_snapshot_in_utf8_without_a_byte_order_mark() =>
          File.ReadAllBytes(VocabFileByDefault).Must().SequenceEqual(Encoding.UTF8.GetBytes(SerializedVocab(VocabId, "taberu", "")));
 
       [PCT] public void the_stores_own_folder_holds_no_temporary_file_or_journal() => FilesInTheStoresOwnFolder.Must().BeEmpty();
@@ -155,11 +152,11 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
       {
          public and_another_program_writes_its_file_otherwise_and_the_store_writes_every_taggregate_anew()
          {
-            File.WriteAllText(VocabFileByDefault, JsonSerializer.Serialize(new StoredVocabSnapshot(VocabId, "taberu", ""), OptionsOfAnotherProgram));
+            File.WriteAllText(VocabFileByDefault, SnapshotTexts.AsAnotherProgramWritesIt(new StoredVocabSnapshot(VocabId, "taberu", "")));
             Store.RootResolver.Resolve<IMemoryImageStateStore>().WriteAllToStorage();
          }
 
-         [PCT] public void the_file_again_holds_exactly_what_the_consumers_serializer_options_make_of_the_vocabs_snapshot_in_utf8_without_a_byte_order_mark() =>
+         [PCT] public void the_file_again_holds_exactly_what_compzes_serializer_makes_of_the_vocabs_snapshot_in_utf8_without_a_byte_order_mark() =>
             File.ReadAllBytes(VocabFileByDefault).Must().SequenceEqual(Encoding.UTF8.GetBytes(SerializedVocab(VocabId, "taberu", "")));
 
          [PCT] public void the_stores_own_folder_again_holds_no_temporary_file_or_journal() => FilesInTheStoresOwnFolder.Must().BeEmpty();
@@ -368,6 +365,17 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
          Invoking(() => Reader.TryGet(VocabId, out StoredVocab? _)).Must().Throw<InvalidOperationException>().Which.Message.Must().Contain(VocabFileByDefault);
    }
 
+   public class when_a_program_wrote_a_vocabs_file_with_a_byte_order_mark_before_its_json : Given_a_memory_image_state_store_kept_in_files
+   {
+      public when_a_program_wrote_a_vocabs_file_with_a_byte_order_mark_before_its_json()
+      {
+         Directory.CreateDirectory(Path.GetDirectoryName(VocabFileByDefault)!);
+         File.WriteAllText(VocabFileByDefault, SerializedVocab(VocabId, "taberu", "to eat"), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+      }
+
+      [PCT] public void a_store_started_on_the_folder_has_the_vocab() => Reader.Get<StoredVocab>(VocabId).Meaning.Must().Be("to eat");
+   }
+
    public class when_two_files_hold_one_vocab : Given_a_memory_image_state_store_kept_in_files
    {
       readonly string _otherFile;
@@ -386,29 +394,29 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
 
    public class when_composed : Given_a_memory_image_state_store_kept_in_files
    {
-      static void Compose(Action<MemoryImageStateStoreBuilder> declare) => TestEnv.DIContainer.CreateTestingContainerBuilder().Registrar.MemoryImageStateStore(declare);
+      static void Compose(Action<MemoryImageStateStoreBuilder> declare) => TestEnv.DIContainer.CreateTestingContainerBuilder().Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(declare);
 
       [PCT] public void without_the_files_of_a_class_it_keeps_fails_naming_the_class() =>
          Invoking(() => Compose(store => store.Taggregate(() => new StoredVocab())
                                               .Taggregate(() => new StoredSentence())
-                                              .StoredInJsonFiles(_folder, Options, files => files.FolderOf<StoredVocab>("vocab"))))
+                                              .StoredInJsonFiles(_folder, files => files.FolderOf<StoredVocab>("vocab"))))
            .Must().Throw<InvalidOperationException>().Which.Message.Must().Contain(nameof(StoredSentence));
 
       [PCT] public void with_two_classes_in_one_folder_fails() =>
          Invoking(() => Compose(store => store.Taggregate(() => new StoredVocab())
                                               .Taggregate(() => new StoredSentence())
-                                              .StoredInJsonFiles(_folder, Options, files => files.FolderOf<StoredVocab>("notes").FolderOf<StoredSentence>("notes"))))
+                                              .StoredInJsonFiles(_folder, files => files.FolderOf<StoredVocab>("notes").FolderOf<StoredSentence>("notes"))))
            .Must().Throw<InvalidOperationException>();
 
       [PCT] public void with_a_classs_folder_inside_another_classs_fails() =>
          Invoking(() => Compose(store => store.Taggregate(() => new StoredVocab())
                                               .Taggregate(() => new StoredSentence())
-                                              .StoredInJsonFiles(_folder, Options, files => files.FolderOf<StoredVocab>("notes").FolderOf<StoredSentence>("notes/sentences"))))
+                                              .StoredInJsonFiles(_folder, files => files.FolderOf<StoredVocab>("notes").FolderOf<StoredSentence>("notes/sentences"))))
            .Must().Throw<InvalidOperationException>();
 
       [PCT] public void with_the_stores_own_folder_as_a_classs_folder_fails() =>
          Invoking(() => Compose(store => store.Taggregate(() => new StoredVocab())
-                                              .StoredInJsonFiles(_folder, Options, files => files.FolderOf<StoredVocab>(".state-store"))))
+                                              .StoredInJsonFiles(_folder, files => files.FolderOf<StoredVocab>(".state-store"))))
            .Must().Throw<ArgumentException>();
    }
 

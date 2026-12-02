@@ -1,6 +1,5 @@
 using Compze.DbPool._private.MachineWideState;
 using Compze.Threading.Interprocess.ResourceAccess;
-using Compze.Internals.SystemCE;
 using Compze.Internals.SystemCE.IOCE;
 using Compze.Threading;
 
@@ -35,19 +34,20 @@ class DbPoolMachineWideState : IDisposable
    /// state that grows past its room throws at the reservation that makes it do so.</summary>
    internal const int LongestReservationNameTheStateHasRoomFor = 300;
 
-   ///<summary>How long <see cref="ReserveDatabase"/> waits for a free database before it gives up.</summary>
-   internal static readonly TimeSpan PatienceWithNoFreeDatabase = 45.Seconds();
-
    readonly IInterprocessObject<DbPoolState> _shared;
    readonly int _maximumNumberOfDatabases;
 
-   internal DbPoolMachineWideState(string uniqueName, int maximumNumberOfDatabases)
-      : this(uniqueName, maximumNumberOfDatabases, DataDirectory.Value.GetDirectoryInfo()) {}
+   ///<summary>How long <see cref="ReserveDatabase"/> waits for a free database before it gives up.</summary>
+   readonly TimeSpan _patienceWithNoFreeDatabase;
+
+   internal DbPoolMachineWideState(string uniqueName, int maximumNumberOfDatabases, TimeSpan patienceWithNoFreeDatabase)
+      : this(uniqueName, maximumNumberOfDatabases, patienceWithNoFreeDatabase, DataDirectory.Value.GetDirectoryInfo()) {}
 
    ///<summary>A state kept in <paramref name="directory"/> instead of the folder that every process on this machine shares its states in.</summary>
-   internal DbPoolMachineWideState(string uniqueName, int maximumNumberOfDatabases, DirectoryInfo directory)
+   internal DbPoolMachineWideState(string uniqueName, int maximumNumberOfDatabases, TimeSpan patienceWithNoFreeDatabase, DirectoryInfo directory)
    {
       _maximumNumberOfDatabases = maximumNumberOfDatabases;
+      _patienceWithNoFreeDatabase = patienceWithNoFreeDatabase;
       _shared = IInterprocessObject.NewGlobal(
          $"{uniqueName}_{FormatVersion}",
          MemoryPackDbPoolStateSerializer.Instance,
@@ -57,31 +57,33 @@ class DbPoolMachineWideState : IDisposable
          directory);
    }
 
-   internal DbPoolDatabase ReserveDatabase(string reservationName, Guid poolId, TimeSpan reservationLength)
+   ///<summary>Reserves a free database for <paramref name="reservationName"/>, waiting for one to be released, or for a reservation to end, for<br/>
+   /// as long as <see cref="_patienceWithNoFreeDatabase"/>.</summary>
+   ///<remarks>It tries before it checks the deadline, so a reservation that finds a database free never gives up, however long its thread was<br/>
+   /// held up before it tried.</remarks>
+   internal DbPoolDatabase ReserveDatabase(string reservationName, Guid poolId, TimeSpan reservationLength, CancellationToken cancellationToken = default)
    {
       DbPoolDatabase? reserved = null;
+      var deadline = DateTime.UtcNow + _patienceWithNoFreeDatabase;
 
-      var overallDeadline = DateTime.UtcNow + PatienceWithNoFreeDatabase;
-      while(true)
+      while(!_shared.TryUpdateWhen(state => state.TryReserve(reservationName, poolId, reservationLength, _maximumNumberOfDatabases, out reserved), _ => {}, cancellationToken, TimeToWaitForAFreeDatabase(deadline, cancellationToken)))
       {
-         var timeUntilNextLeaseExpiration = _shared.Read(state =>
-         {
-            var expiration = state.EarliestReservationExpiration;
-            return expiration > DateTime.UtcNow ? expiration - DateTime.UtcNow : TimeSpan.Zero;
-         });
-
-         var remainingTime = overallDeadline - DateTime.UtcNow;
-         if(remainingTime <= TimeSpan.Zero)
-            throw _shared.Read(state => new TimedOutWaitingForAFreeDatabaseException(state, _maximumNumberOfDatabases, PatienceWithNoFreeDatabase));
-
-         var waitTimeout = new WaitTimeout(remainingTime < timeUntilNextLeaseExpiration ? remainingTime : timeUntilNextLeaseExpiration);
-
-         if(_shared.TryUpdateWhen(state => state.TryReserve(reservationName, poolId, reservationLength, _maximumNumberOfDatabases, out reserved),_ => {}, timeout: waitTimeout))
-         {
-            return reserved!;
-         }
+         cancellationToken.ThrowIfCancellationRequested();
+         if(DateTime.UtcNow >= deadline)
+            throw _shared.Read(state => new TimedOutWaitingForAFreeDatabaseException(state, _maximumNumberOfDatabases, _patienceWithNoFreeDatabase), cancellationToken);
       }
+
+      return reserved!;
    }
+
+   ///<summary>How long to wait for a database to be released before trying to reserve one again: until the earliest reservation ends, when its<br/>
+   /// database may be reserved again, or until <paramref name="deadline"/>, whichever comes first.</summary>
+   WaitTimeout TimeToWaitForAFreeDatabase(DateTime deadline, CancellationToken cancellationToken) => _shared.Read(state =>
+   {
+      var waitUntil = state.EarliestReservationExpiration < deadline ? state.EarliestReservationExpiration : deadline;
+      var timeLeft = waitUntil - DateTime.UtcNow;
+      return new WaitTimeout(timeLeft > TimeSpan.Zero ? timeLeft : TimeSpan.Zero);
+   }, cancellationToken);
 
    internal void ReleaseReservationsFor(Guid poolId) => _shared.Update(state => state.ReleaseReservationsFor(poolId));
 

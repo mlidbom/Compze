@@ -30,7 +30,7 @@
     <Project Path="test/Compze.Tests.Unit/Compze.Tests.Unit.csproj" />
   </Folder>
   <Project Path="src/Compze.Abstractions/Compze.Abstractions.csproj" />
-  <Project Path="src/Compze.Core/Compze.Core.csproj" />
   <Project Path="src/Compze.DocumentDb/Compze.DocumentDb.csproj" />
   <Project Path="src/Compze.Serialization.Newtonsoft/Compze.Serialization.Newtonsoft.csproj" />
+  <Project Path="src/Compze.Serialization.SystemTextJson/Compze.Serialization.SystemTextJson.csproj" />
 </Solution>

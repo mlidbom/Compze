@@ -72,7 +72,7 @@ public class Exactly_once_guarantee_tests : EndpointHostTestBase
       MyCreateTaggregateTommandHandlerThreadGate.FailTransactionOnPreparePostPassThrough(new Exception(exceptionMessage));
 
       var frontEndException = Invoking(() => Navigator.Post(MyCreateTaggregateTommand.Create()))
-                                    .Must().Throw<TessageDispatchingFailedException>().Which;
+                                    .Must().Throw<TessageOutcomeUnknownException>().Which;
 
       frontEndException.Message.Must().Contain(exceptionMessage);
 

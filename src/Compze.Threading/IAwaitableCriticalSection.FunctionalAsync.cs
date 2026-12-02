@@ -1,4 +1,5 @@
 using Compze.Threading.Exceptions;
+using Compze.Threading.Tasks._private;
 
 namespace Compze.Threading;
 
@@ -12,7 +13,7 @@ public partial interface IAwaitableCriticalSection
    async Task<TReturn> ReadWhenAsync<TReturn>(Func<bool> condition, Func<TReturn> func, CancellationToken cancellationToken = default, WaitTimeout? waitTimeout = null, LockTimeout? lockTimeout = null)
    {
       TReturn result = default!;
-      return await TryAwaitAsync(ReadOnceTheConditionHolds, cancellationToken, waitTimeout, lockTimeout).ConfigureAwait(false)
+      return await TryAwaitAsync(ReadOnceTheConditionHolds, cancellationToken, waitTimeout, lockTimeout).caf()
                 ? result
                 : throw new AwaitingConditionTimeoutException();
 
@@ -30,7 +31,7 @@ public partial interface IAwaitableCriticalSection
    /// The async counterpart of <see cref="UpdateWhen(Func{bool},Action,CancellationToken,Compze.Threading.WaitTimeout?,Compze.Threading.LockTimeout?)"/>: see <see cref="IAwaitableCriticalSection"/> for how async condition waits work.</summary>
    async Task UpdateWhenAsync(Func<bool> condition, Action action, CancellationToken cancellationToken = default, WaitTimeout? waitTimeout = null, LockTimeout? lockTimeout = null)
    {
-      if(!await TryUpdateWhenAsync(condition, action, cancellationToken, waitTimeout, lockTimeout).ConfigureAwait(false))
+      if(!await TryUpdateWhenAsync(condition, action, cancellationToken, waitTimeout, lockTimeout).caf())
          throw new AwaitingConditionTimeoutException();
    }
 
@@ -40,7 +41,7 @@ public partial interface IAwaitableCriticalSection
    async Task<TReturn> UpdateWhenAsync<TReturn>(Func<bool> condition, Func<TReturn> func, CancellationToken cancellationToken = default, WaitTimeout? waitTimeout = null, LockTimeout? lockTimeout = null)
    {
       TReturn result = default!;
-      return await TryUpdateWhenAsync(condition, () => result = func(), cancellationToken, waitTimeout, lockTimeout).ConfigureAwait(false)
+      return await TryUpdateWhenAsync(condition, () => result = func(), cancellationToken, waitTimeout, lockTimeout).caf()
                 ? result
                 : throw new AwaitingConditionTimeoutException();
    }

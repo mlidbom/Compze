@@ -16,6 +16,33 @@ namespace Compze.Threading.Specifications.Async;
 [Collection(nameof(NonParallelCollection))]
 public class AsyncLockCE_specification : UniversalTestBase
 {
+   public class When_a_waiter_cancels : AsyncLockCE_specification
+   {
+      [XF] public async Task cancelling_a_waiter_leaves_the_holder_and_the_next_contender_their_turns()
+      {
+         var asyncLock = IAsyncLockCE.WithDefaultTimeout();
+         var release = IThreadGate.NewClosed(WaitTimeout.Seconds(10));
+         var holder = asyncLock.LockedAsync(release.AwaitPassThroughAsync);
+         await release.AwaitQueueLengthEqualToAsync(1);
+         using var cancellation = new CancellationTokenSource();
+         var waiter = asyncLock.LockedAsync(() => Task.FromResult(1), cancellation.Token);
+         var next = asyncLock.LockedAsync(() => Task.FromResult(2));
+
+         try
+         {
+            await cancellation.CancelAsync();
+            await InvokingAsync(async () => await waiter).Must().ThrowAsync<OperationCanceledException>();
+            next.IsCompleted.Must().BeFalse();
+         }
+         finally
+         {
+            release.Open();
+            await holder;
+         }
+         (await next).Must().Be(2);
+      }
+   }
+
    public class When_calling_LockedAsync_with_Func_Task : AsyncLockCE_specification
    {
       [XF] public async Task it_executes_the_action()
@@ -184,7 +211,7 @@ public class AsyncLockCE_specification : UniversalTestBase
          (await secondTaskGotLockGate.TryAwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Milliseconds(20))).Must().BeFalse();
          firstTaskTookLockGate.Open();
          await firstTaskNestedTaskTookLockGate.AwaitPassedThroughCountEqualToAsync(1);
-         await secondTaskGotLockGate.AwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(5));
+         await secondTaskGotLockGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(5));
 
          await Task.WhenAll(firstTask, secondTask);
          await nestedTask;

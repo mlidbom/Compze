@@ -4,11 +4,23 @@ All notable changes to Compze.Threading.Interprocess will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.13.0-alpha
+
+- **Breaking for code that shares a value type.** `IProcessShared<TShared>`, `IAwaitableProcessShared<TShared>` and their `Global` and `Local` factories now require `where TShared : class` so callbacks can mutate the shared object.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.18.0-internal (was 0.17.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Threading 0.16.0-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.12.0-alpha
+
+- **A pause between polls that a thread outside the thread pool cancels goes on on the thread pool,** in `IAwaitableMutex`'s async condition waits and `IProcessLock`'s async takes. Cancelling runs the token's callbacks inside `CancellationTokenSource.Cancel()`, and until now the code after the pause ran there, on the cancelling thread, up to the next await, which went on on the thread pool.
+- **Breaking: `ISignalPollingPolicy` is internal, and the factories no longer take one:** `IAwaitableMutex.Global` and `.Local`, `IAwaitableProcessShared.Global` and `.Local`, and `IInterprocessObject.NewGlobal` and `.NewLocal` lose their `signalPollingPolicy` parameter, which no caller passed. Every wait polls as the default policy did: eagerly as it starts, then ever less often, until its polls are 50 milliseconds apart. A call that passed `signalPollingPolicy: null` drops it; one that passed `onAbandonedMutex` by position passes it one place earlier.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.17.0-internal (was 0.16.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Threading 0.15.0-alpha (was 0.14.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.11.3-alpha
 
 - **Internal: its awaits go through `caf()`,** which resumes on the thread pool in Compze.Internals.SystemCE 0.16.0-internal, which this version requires. What they await completes on thread-pool threads already, so nothing behaves differently.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.16.0-internal (was 0.15.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
-- **Breaking: `ISignalPollingPolicy` is internal, and the factories no longer take one:** `IAwaitableMutex.Global` and `.Local`, `IAwaitableProcessShared.Global` and `.Local`, and `IInterprocessObject.NewGlobal` and `.NewLocal` lose their `signalPollingPolicy` parameter, which no caller passed. Every wait polls as the default policy did: eagerly as it starts, then ever less often, until its polls are 50 milliseconds apart. A call that passed `signalPollingPolicy: null` drops it; one that passed `onAbandonedMutex` by position passes it one place earlier.
 
 ## 0.11.2-alpha
 

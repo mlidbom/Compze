@@ -4,6 +4,21 @@ All notable changes to Compze.Teventive.TeventStore.Typermedia will be documente
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.9.0-alpha
+
+- **Breaking:** `TeventStoreApi.RegisterHandlersForTaggregate` takes `ITypermediaHandlerRegistrar`. It can still be passed directly to `RegisterTypermediaHandlers`.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.8.0-alpha (was 0.6.0-alpha), Compze.Tessaging 0.19.0-alpha (was 0.17.0-alpha), Compze.Teventive 0.12.0-alpha (was 0.11.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.8.0-alpha
+
+- **The ids its tueries and tommands take and return are `EntityId`s,** as `TaggregateId` is gone from Compze.Abstractions.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.6.0-alpha (was 0.5.2-alpha), Compze.DependencyInjection 0.13.0-alpha (was 0.12.0-alpha), Compze.Tessaging 0.17.0-alpha (was 0.16.0-alpha), Compze.Teventive 0.11.0-alpha (was 0.10.0-alpha), Compze.Teventive.TeventStore 0.11.0-alpha (was 0.10.0-alpha), Compze.Teventive.TeventStore.Abstractions 0.10.0-alpha (was 0.9.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.7.0-alpha
+
+- **Internal: `RegisterTeventStore` no longer passes the endpoint's connection string name to `TeventStore`,** which no longer takes one.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.5.2-alpha (was 0.4.0-alpha), Compze.DependencyInjection 0.12.0-alpha (was 0.10.0-alpha), Compze.Tessaging 0.16.0-alpha (was 0.10.0-alpha), Compze.Teventive 0.10.0-alpha (was 0.7.0-alpha), Compze.Teventive.TeventStore 0.10.0-alpha (was 0.7.0-alpha), Compze.Teventive.TeventStore.Abstractions 0.9.0-alpha (was 0.7.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.6.0-alpha
 
 - **Changed without a signature changing:** the `GetForUpdate` tuery and the `Add` tommand change taggregates through Compze.Teventive's `ITaggregateStoreUpdater`, so they need a unit of work that `ExecuteUnitOfWork` began, as Compze.Teventive.TeventStore's changelog says.

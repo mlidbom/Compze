@@ -13,8 +13,12 @@ This page composes it for the `User` of [Taggregate stores](taggregate-stores.md
 - **The whole state in the snapshot.** The store copies a taggregate through its snapshot each time a unit of work gets
   it for update, so what the snapshot misses is lost at the next change.
 - **A function that builds an empty instance,** declared where the store is composed: `User.Empty`.
-- **A snapshot that JSON can hold,** when the store keeps it in files or tables. It is serialized with
-  `System.Text.Json`, with options of the consumer's own.
+- **A snapshot that Compze's serializer can hold,** when the store keeps it in files or tables. A snapshot is a type of
+  the user's own, so it is serialized as Compze serializes every type of a consumer's it keeps, by the serializer of
+  snapshots the container registers: `NewtonsoftTaggregateSnapshotSerializer()`. A polymorphic value in it is written
+  with the `TypeId` the type map gives its type, so that the type can be renamed freely, at the cost of one line mapping
+  it. The snapshot type itself needs none. A stored member that the snapshot type doesn't have fails the load, naming
+  it. A member removed from the type on purpose is named on it, with `[RemovedMembers("Discount")]`, and then skipped.
 
 ## Kept in JSON files
 [!code-csharp[](taggregate-stores.cs#composing-the-memory-image-state-store)]
@@ -22,7 +26,7 @@ This page composes it for the `User` of [Taggregate stores](taggregate-stores.md
 - **`Taggregate(User.Empty)`** declares a class the store keeps, by the function that builds empty instances of it.
 - **`StoredInJsonFiles`** keeps a file for each taggregate, in a folder of its class's own, which
   `files => files.FolderOf<User>("users")` declares: a user's file is
-  `users/<the first two hex digits of its id>/<its id>.json`. It holds the snapshot as the options write it:
+  `users/<the first two hex digits of its id>/<its id>.json`. It holds the snapshot as Compze's serializer writes it:
 
   ```json
   {

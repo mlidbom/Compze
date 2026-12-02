@@ -1,7 +1,6 @@
 // ReSharper disable All
 
 #region usings
-using Compze.Abstractions.Configuration;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
@@ -118,21 +117,8 @@ class SameMachineEnvironment : IEndpointEnvironment
       .NewtonsoftSerializer()
       .ParticipateIn(_registry);
 
-   public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder)
-   {
-      endpointBuilder.Registrar.Register(Singleton.For<IConfigurationParameterProvider>()
-                                                  .CreatedBy(() => new SqliteFilesIn(_dataDirectory)));
-      endpointBuilder.SqliteDomainDatabase("Accounts");
-   }
-}
-
-//Gives every connection string name a sqlite database file of its own in the data directory.
-class SqliteFilesIn(DirectoryInfo dataDirectory) : IConfigurationParameterProvider
-{
-   readonly DirectoryInfo _dataDirectory = dataDirectory;
-
-   public string GetString(string parameterName, string? valueIfMissing = null) =>
-      $"Data Source={Path.Combine(_dataDirectory.FullName, parameterName + ".sqlite")}";
+   public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
+      endpointBuilder.SqliteDomainDatabase(new FileInfo(Path.Combine(_dataDirectory.FullName, "Accounts.sqlite")));
 }
 #endregion
 

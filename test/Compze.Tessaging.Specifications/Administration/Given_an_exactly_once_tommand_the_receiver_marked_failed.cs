@@ -1,6 +1,8 @@
+using Compze.Abstractions;
 using Compze.Internals.SystemCE.ReflectionCE;
 using Compze.Must;
 using Compze.Tessaging.Administration;
+using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Specifications.ExactlyOnce;
 using Compze.Tests.Infrastructure.XUnit;
@@ -32,7 +34,7 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
       await SendAsync(1);
       await SendAsync(2);
       //The first tommand keeps its place in the order, so the second is handled once the first is marked failed.
-      await HandledGate.AwaitPassedThroughCountEqualToAsync(1, HandlingTimeout);
+      await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: HandlingTimeout);
       _receiversFailedTessages = await FailedTessagesOfAsync(ReceiversAdministration);
       _listedUtc = DateTime.UtcNow;
       _sendersFailedTessages = await FailedTessagesOfAsync(SendersAdministration);
@@ -93,7 +95,7 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
       {
          await base.ActWhileTheHostRunsAsync();
          await RetryTheFailedTommandAsync();
-         await HandledGate.AwaitPassedThroughCountEqualToAsync(2, HandlingTimeout);
+         await HandledGate.AwaitPassedThroughCountEqualToAsync(2, timeout: HandlingTimeout);
          _receiversFailedTessagesAfterTheRetry = await FailedTessagesOfAsync(ReceiversAdministration);
       }
 
@@ -115,6 +117,83 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
       }
    }
 
+   public class when_looking_up_one_tessage : Given_an_exactly_once_tommand_the_receiver_marked_failed
+   {
+      Option<FailedTessage> _failed = null!, _handled = null!, _afterRetry = null!;
+      Option<FailedTessage<IExactlyOnceTommand>> _typed = null!, _typedAfterRetry = null!;
+      Option<FailedTessage<IExactlyOnceTevent>> _wrongType = null!;
+
+      protected override async Task ActWhileTheHostRunsAsync()
+      {
+         var administration = ReceiversAdministration.ThisEndpoint;
+         var byId = EndpointAdministration.FailedTessageWithId(TheFailedTommand.Id);
+         var typedById = EndpointAdministration.FailedTessageWithId<IExactlyOnceTommand>(TheFailedTommand.Id);
+         _failed = await administration.GetAsync(byId);
+         _handled = await administration.GetAsync(EndpointAdministration.FailedTessageWithId(IdOfTheTommand(2)));
+         _typed = await administration.GetAsync(typedById);
+         _wrongType = await administration.GetAsync(EndpointAdministration.FailedTessageWithId<IExactlyOnceTevent>(TheFailedTommand.Id));
+         await RetryTheFailedTommandAsync();
+         await HandledGate.AwaitPassedThroughCountEqualToAsync(2, timeout: HandlingTimeout);
+         _afterRetry = await administration.GetAsync(byId);
+         _typedAfterRetry = await administration.GetAsync(typedById);
+      }
+
+      [PCT] public void the_failed_tessage_is_found_by_id() => ((Option<FailedTessage>.Some)_failed).Value.Id.Must().Be(TheFailedTommand.Id);
+      [PCT] public void the_typed_lookup_deserializes_an_assignable_tommand() =>
+         ((NumberedExactlyOnceTommand)((Option<FailedTessage<IExactlyOnceTommand>>.Some)_typed).Value.Tessage).Number.Must().Be(1);
+      [PCT] public void a_tessage_that_succeeded_has_no_failure() => _handled.Must().BeExactType<Option<FailedTessage>.None>();
+      [PCT] public void the_wrong_tessage_type_has_no_match() => _wrongType.Must().BeExactType<Option<FailedTessage<IExactlyOnceTevent>>.None>();
+      [PCT] public void a_successful_retry_removes_the_failure() => _afterRetry.Must().BeExactType<Option<FailedTessage>.None>();
+      [PCT] public void a_successful_retry_removes_the_typed_failure() => _typedAfterRetry.Must().BeExactType<Option<FailedTessage<IExactlyOnceTommand>>.None>();
+   }
+
+   public class when_reading_by_tessage_type : Given_an_exactly_once_tommand_the_receiver_marked_failed
+   {
+      [PCT] public void an_assignable_tommand_includes_its_deserialized_body() => ((NumberedExactlyOnceTommand)_matching.FailedTessages.Single().Tessage).Number.Must().Be(1);
+      [PCT] public void a_different_tessage_type_has_an_empty_last_page() => _other.FailedTessages.Must().BeEmpty();
+      [PCT] public void a_later_lower_bound_excludes_an_assignable_tommand() => _later.FailedTessages.Must().BeEmpty();
+
+      FailedTessagesPage<IExactlyOnceTommand> _matching = null!;
+      FailedTessagesPage<IExactlyOnceTevent> _other = null!;
+      FailedTessagesPage<IExactlyOnceTommand> _later = null!;
+
+      protected override async Task ActWhileTheHostRunsAsync()
+      {
+         var administration = ReceiversAdministration.ThisEndpoint;
+         var mark = TheFailedTommand.MarkedFailedUtc;
+         _matching = await administration.GetAsync(EndpointAdministration.FailedTessagesOf<IExactlyOnceTommand>(mark));
+         _other = await administration.GetAsync(EndpointAdministration.FailedTessagesOf<IExactlyOnceTevent>());
+         _later = await administration.GetAsync(EndpointAdministration.FailedTessagesOf<IExactlyOnceTommand>(mark.AddTicks(1)));
+      }
+   }
+
+   public class when_reading_from_its_mark_time : Given_an_exactly_once_tommand_the_receiver_marked_failed
+   {
+      FailedTessagesPage _atTheMark = null!;
+      FailedTessagesPage _afterTheMark = null!;
+
+      protected override async Task ActWhileTheHostRunsAsync()
+      {
+         var administration = ReceiversAdministration.ThisEndpoint;
+         var mark = TheFailedTommand.MarkedFailedUtc;
+         _atTheMark = await administration.GetAsync(EndpointAdministration.FailedTessagesMarkedSince(mark));
+         _afterTheMark = await administration.GetAsync(EndpointAdministration.FailedTessagesMarkedSince(mark.AddTicks(1)));
+      }
+
+      [PCT] public void the_mark_time_is_inclusive() => _atTheMark.FailedTessages.Select(it => it.Id).Must().SequenceEqual([TheFailedTommand.Id]);
+      [PCT] public void even_one_tick_later_excludes_the_mark() => _afterTheMark.FailedTessages.Must().BeEmpty();
+   }
+
+   public class when_the_host_is_rebuilt_before_it_starts : Given_an_exactly_once_tommand_the_receiver_marked_failed
+   {
+      [PCT] public async Task the_typed_first_page_finds_the_persisted_tommand()
+      {
+         BuildHost();
+         var page = await ReceiversAdministration.ThisEndpoint.GetAsync(EndpointAdministration.FailedTessagesOf<NumberedExactlyOnceTommand>());
+         page.FailedTessages.Select(it => it.Tessage.Number).Must().SequenceEqual([1]);
+      }
+   }
+
    public class when_the_host_is_started_again : Given_an_exactly_once_tommand_the_receiver_marked_failed
    {
       AggregateException? _restartedHostDisposalException;
@@ -124,7 +203,7 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
          await base.InitializeAsyncInternal();
          await StartHostAsync();
          //The mark, republished after the Receiver's start.
-         await AdministrationTeventsGate.AwaitPassedThroughCountEqualToAsync(3, HandlingTimeout);
+         await AdministrationTeventsGate.AwaitPassedThroughCountEqualToAsync(3, timeout: HandlingTimeout);
          _restartedHostDisposalException = await DisposeHostAsync();
       }
 
@@ -159,10 +238,10 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
          await base.ActWhileTheHostRunsAsync();
          TriesGate.Close();
          await RetryTheFailedTommandAsync();
-         await TriesGate.AwaitQueueLengthEqualToAsync(1, HandlingTimeout);
+         await TriesGate.AwaitQueueLengthEqualToAsync(1, timeout: HandlingTimeout);
          await RetryTheFailedTommandAsync();
          TriesGate.Open();
-         await HandledGate.AwaitPassedThroughCountEqualToAsync(2, HandlingTimeout);
+         await HandledGate.AwaitPassedThroughCountEqualToAsync(2, timeout: HandlingTimeout);
       }
 
       [PCT] public void the_receiver_handles_it_once() => HandledTommandNumbers.Must().SequenceEqual([2, 1]);

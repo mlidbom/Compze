@@ -15,7 +15,7 @@ class NewtonsoftTypermediaSerializer : ITypermediaSerializer
 
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar
-        .RequireMappedTypesFromAssemblyContaining<TentityId>()
+        .RequireMappedTypesFromAssemblyContaining<EntityId>()
         .RequireMappedTypesFromAssemblyContaining<IExactlyOnceTevent>()
         .RequireMappedTypesFromAssemblyContaining<ITaggregateTevent>()
         .Register(Singleton.For<ITypermediaSerializer>()
@@ -26,6 +26,6 @@ class NewtonsoftTypermediaSerializer : ITypermediaSerializer
    public string SerializeTessage(ITypermediaTessage tessage) => _serializer.Serialize(tessage);
    public ITypermediaTessage DeserializeTessage(Type tessageType, string json) => (ITypermediaTessage)_serializer.Deserialize(tessageType, json);
 
-   public string SerializeResult(object result) => _serializer.Serialize(result);
-   public TResult DeserializeResult<TResult>(string json) => (TResult)_serializer.Deserialize(typeof(TResult), json);
+   public string SerializeResult(object result, Type resultType) => _serializer.Serialize(result, resultType);
+   public TResult DeserializeResult<TResult>(string json) where TResult : class => (TResult)_serializer.Deserialize(typeof(TResult), json);
 }

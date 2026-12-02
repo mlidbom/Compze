@@ -40,17 +40,19 @@ public class ExactlyOnceEndpoint : Endpoint
       _processLock = ServiceLocator.Resolve<EndpointProcessLock>();
    }
 
+   private protected override string DescribeProcessLock(IReadOnlyList<Exception> reportedFailures) => _processLock.DescribeHold(reportedFailures);
+
    ///<summary>Registers the endpoint in the domain database's endpoint catalog and claims its process lock — see<br/>
    /// <see cref="EndpointProcessLock"/>: an endpoint runs in exactly one process at a time, asserted here, before anything<br/>
    /// else touches the database.</summary>
    private protected override async Task ClaimTheProcessLockAsync() => await _processLock.AcquireAsync().caf();
 
-   ///<summary>Releases the process lock once the inbox no longer admits the tommands the endpoint sends itself — see<br/>
+   ///<summary>Joins self-sent admissions and releases the process lock only when all writer joins succeeded. See<br/>
    /// <see cref="IInbox.StopAdmittingTessagesSentToItselfAsync"/>.</summary>
-   private protected override async Task ReleaseTheProcessLockAsync()
+   private protected override async Task FinishProcessOwnershipAsync(bool writersJoined)
    {
       await _inbox.StopAdmittingTessagesSentToItselfAsync().caf();
-      await _processLock.ReleaseAsync().caf();
+      if(writersJoined) await _processLock.ReleaseAsync().caf();
    }
 
    ///<summary>The inbox listens and the outbox's durable storage initializes in the listening phase — before any endpoint in<br/>

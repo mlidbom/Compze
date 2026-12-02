@@ -24,9 +24,9 @@ class NoteTevent<T>(T tevent) : TaggregateTevent<T>(tevent), INoteTevent<T> wher
 class NoteTevent : TaggregateTevent, INoteTevent
 {
    protected NoteTevent() {}
-   NoteTevent(TaggregateId taggregateId) : base(taggregateId) {}
+   NoteTevent(EntityId taggregateId) : base(taggregateId) {}
 
-   internal class Created(TaggregateId taggregateId) : NoteTevent(taggregateId), INoteTevent.Created;
+   internal class Created(EntityId taggregateId) : NoteTevent(taggregateId), INoteTevent.Created;
    internal class Renamed(string name) : NoteTevent, INoteTevent.Renamed { public string Name { get; } = name; }
    internal class Archived : NoteTevent, INoteTevent.Archived;
 }
@@ -42,7 +42,7 @@ interface IVocabTevent : INoteTevent
 
    interface Sense : IVocabTevent
    {
-      Guid SenseId { get; }
+      EntityId SenseId { get; }
       interface Defined : Sense { string Gloss { get; } }
       interface Added : Defined;
       interface Redefined : Defined;
@@ -51,7 +51,7 @@ interface IVocabTevent : INoteTevent
    ///<summary>The tevents of a vocab's examples: removable entities. Adding one carries nothing but its id.</summary>
    interface Example : IVocabTevent
    {
-      Guid ExampleId { get; }
+      EntityId ExampleId { get; }
       interface Added : Example;
       interface Edited : Example { string Text { get; } }
       interface Removed : Example;
@@ -72,17 +72,17 @@ class VocabTevent : NoteTevent, IVocabTevent
 
    internal abstract class Sense : VocabTevent, IVocabTevent.Sense
    {
-      public Guid SenseId { get; private set; }
+      public EntityId SenseId { get; private set; } = null!;
 
-      internal class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<Guid, Sense, IVocabTevent.Sense>
+      internal class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<Sense, IVocabTevent.Sense>
       {
-         public void SetEntityId(Sense tevent, Guid id) => tevent.SenseId = id;
-         public Guid GetId(IVocabTevent.Sense tevent) => tevent.SenseId;
+         public void SetEntityId(Sense tevent, EntityId id) => tevent.SenseId = id;
+         public EntityId GetId(IVocabTevent.Sense tevent) => tevent.SenseId;
       }
 
       internal class Added : Sense, IVocabTevent.Sense.Added
       {
-         public Added(Guid senseId, string gloss)
+         public Added(EntityId senseId, string gloss)
          {
             SenseId = senseId;
             Gloss = gloss;
@@ -96,17 +96,17 @@ class VocabTevent : NoteTevent, IVocabTevent
 
    internal abstract class Example : VocabTevent, IVocabTevent.Example
    {
-      public Guid ExampleId { get; private set; }
+      public EntityId ExampleId { get; private set; } = null!;
 
-      internal class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<Guid, Example, IVocabTevent.Example>
+      internal class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<Example, IVocabTevent.Example>
       {
-         public void SetEntityId(Example tevent, Guid id) => tevent.ExampleId = id;
-         public Guid GetId(IVocabTevent.Example tevent) => tevent.ExampleId;
+         public void SetEntityId(Example tevent, EntityId id) => tevent.ExampleId = id;
+         public EntityId GetId(IVocabTevent.Example tevent) => tevent.ExampleId;
       }
 
       internal class Added : Example, IVocabTevent.Example.Added
       {
-         public Added(Guid exampleId) => ExampleId = exampleId;
+         public Added(EntityId exampleId) => ExampleId = exampleId;
       }
 
       internal class Edited(string text) : Example, IVocabTevent.Example.Edited { public string Text { get; } = text; }
@@ -155,7 +155,7 @@ class Note : Taggregate<Note, INoteTevent, NoteTevent, INoteTevent<INoteTevent>,
 
    public void Archive() => Publish(new NoteTevent.Archived());
 
-   protected void PublishCreated() => Publish(new NoteTevent.Created(TaggregateId.New()));
+   protected void PublishCreated() => Publish(new NoteTevent.Created(EntityId.New()));
 }
 
 ///<summary>A subclass with a component of its own, as JAStudio's VocabNote is.</summary>
@@ -194,11 +194,11 @@ class VocabNote : Note
 
    public FormsComponent Forms { get; }
    public AudioList Audio { get; }
-   public IReadOnlyEntityCollection<VocabSense, Guid> Senses => _senses.Entities;
-   public IReadOnlyEntityCollection<VocabExample, Guid> Examples => _examples.Entities;
+   public IReadOnlyEntityCollection<VocabSense> Senses => _senses.Entities;
+   public IReadOnlyEntityCollection<VocabExample> Examples => _examples.Entities;
 
-   public VocabSense AddSense(Guid senseId, string gloss) => _senses.AddByPublishing(new VocabTevent.Sense.Added(senseId, gloss));
-   public VocabExample AddExample(Guid exampleId) => _examples.AddByPublishing(new VocabTevent.Example.Added(exampleId));
+   public VocabSense AddSense(EntityId senseId, string gloss) => _senses.AddByPublishing(new VocabTevent.Sense.Added(senseId, gloss));
+   public VocabExample AddExample(EntityId exampleId) => _examples.AddByPublishing(new VocabTevent.Example.Added(exampleId));
 
    ///<summary>A member only a vocab has, for the component to read through its typed parent.</summary>
    public string Question => $"{Name}?";
@@ -249,7 +249,7 @@ class FormsComponent : TeventiveComponent<VocabNote, INoteTevent, NoteTevent, Fo
 }
 
 ///<summary>An entity of a vocab, in a collection the vocab's routing routes to, with a routing of its own.</summary>
-class VocabSense : Tentity<VocabNote, INoteTevent, NoteTevent, VocabSense, Guid, VocabTevent.Sense, IVocabTevent.Sense, IVocabTevent.Sense.Added, VocabTevent.Sense.IdGetterSetter>
+class VocabSense : Tentity<VocabNote, INoteTevent, NoteTevent, VocabSense, VocabTevent.Sense, IVocabTevent.Sense, IVocabTevent.Sense.Added, VocabTevent.Sense.IdGetterSetter>
 {
    static readonly TeventRouting<VocabSense, IVocabTevent.Sense> SenseAppliers = DeclareAppliers(it => it
      .For<IVocabTevent.Sense.Defined>(static (sense, tevent) => sense.Gloss = tevent.Gloss));
@@ -265,7 +265,7 @@ class VocabSense : Tentity<VocabNote, INoteTevent, NoteTevent, VocabSense, Guid,
 
 ///<summary>A removable entity of a vocab. Its routing has no applier of its created tevent, which gives it its id all the same, and one of its<br/>
 /// removal, which records whether it was still in the vocab's collection then.</summary>
-class VocabExample : TeventiveRemovableEntity<VocabNote, INoteTevent, NoteTevent, VocabExample, Guid, IVocabTevent.Example, VocabTevent.Example, IVocabTevent.Example.Added, IVocabTevent.Example.Removed, VocabTevent.Example.IdGetterSetter>
+class VocabExample : TeventiveRemovableEntity<VocabNote, INoteTevent, NoteTevent, VocabExample, IVocabTevent.Example, VocabTevent.Example, IVocabTevent.Example.Added, IVocabTevent.Example.Removed, VocabTevent.Example.IdGetterSetter>
 {
    static readonly TeventRouting<VocabExample, IVocabTevent.Example> ExampleAppliers = DeclareAppliers(it => it
      .For<IVocabTevent.Example.Edited>(static (example, tevent) => example.Text = tevent.Text)

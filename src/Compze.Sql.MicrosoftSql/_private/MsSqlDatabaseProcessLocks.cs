@@ -10,6 +10,9 @@ namespace Compze.Sql.MicrosoftSql._private;
 /// application lock's resource is scoped to the database it is taken in, so the lock's name alone names it.</summary>
 sealed class MsSqlDatabaseProcessLocks : DatabaseServerProcessLocks
 {
+   protected override bool IsCommandCancellation(DbException failure) =>
+      failure is SqlException sql && SqlExceptions.MsSql.IsCommandCancellation(sql);
+
    readonly IMsSqlConnectionPool _connectionPool;
    readonly MsSqlSqlLayerSchemaManager _schemaManager;
 

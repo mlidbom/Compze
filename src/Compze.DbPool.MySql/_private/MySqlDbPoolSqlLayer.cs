@@ -39,11 +39,24 @@ sealed class MySqlDbPoolSqlLayer : IDbPoolSqlLayer
          me.ConnectionLifeTime = 10;
       }).ConnectionString);
 
-   public void EnsureDatabaseExistsAndIsEmpty(DbPoolDatabase db) => ResetDatabase(db);
+   public void EnsureDatabaseExistsAndIsEmpty(DbPoolDatabase db, CancellationToken cancellationToken) => ResetDatabase(db, cancellationToken);
 
-   public void ResetDatabase(DbPoolDatabase db)
+   ///<summary>Clears the driver pools for the returned connection strings and the pools Compze opens with automatic enlistment disabled,<br/>
+   /// including pools Compze registered for operations that commit on their own.</summary>
+   public void Dispose(IReadOnlyList<DbPoolDatabase> reservedDatabases)
    {
-      ResetConnectionPool(db);
+      foreach(var database in reservedDatabases)
+      {
+         var connectionString = ConnectionStringFor(database);
+         using var connection = new MySqlConnection(connectionString);
+         MySqlConnection.ClearPool(connection);
+         IMySqlConnectionPool.CreateInstance(connectionString).ClearPools();
+      }
+   }
+
+   public void ResetDatabase(DbPoolDatabase db, CancellationToken cancellationToken)
+   {
+      IMySqlConnectionPool.CreateInstance(ConnectionStringFor(db)).ClearPools();
       //performance: with a test class per logical processor, this waits seconds for the server, which the suite then
       //   saturates with DDL: with InnoDB's defaults, a pool database's use, a test's CREATE TABLE statements and this
       //   drop, is about 440 syncs to disk. C-Test runs at most 8 classes at once per assembly in a run with MySql, and
@@ -54,16 +67,6 @@ sealed class MySqlDbPoolSqlLayer : IDbPoolSqlLayer
       _masterConnectionPool.ExecuteNonQuery($"""
                                              DROP DATABASE IF EXISTS {db.Name};
                                              CREATE DATABASE {db.Name};
-                                             """);
-   }
-
-   ///<summary>Clears every pool Compze keeps in this process on <paramref name="db"/>: the database's own, and the pools of their own on it.</summary>
-   void ResetConnectionPool(DbPoolDatabase db)
-   {
-      foreach(var connectionString in PoolsOfTheirOwn.ConnectionStringsOfEveryPoolOn(CompzeMySqlConnectionString.From(ConnectionStringFor(db))))
-      {
-         using var connection = new MySqlConnection(connectionString);
-         MySqlConnection.ClearPool(connection);
-      }
+                                             """, cancellationToken);
    }
 }

@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Endpoints;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
@@ -5,7 +6,6 @@ using Compze.Must;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.Hosting.Testing;
-using Compze.Tessaging.Hosting.Testing.Typermedia;
 using Compze.Tessaging.Typermedia.Client;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
@@ -24,11 +24,11 @@ public class Given_two_endpoints_advertising_the_same_typermedia_tuery_type : Un
    readonly TestingEndpointHost _host;
    readonly BestEffortEndpoint _firstEndpoint;
    readonly BestEffortEndpoint _secondEndpoint;
-   TypermediaTestClient _client = null!;
+   TypermediaClient _client = null!;
 
    public Given_two_endpoints_advertising_the_same_typermedia_tuery_type()
    {
-      _host = TestingEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create();
       _firstEndpoint = _host.RegisterEndpoint(new FirstHandlerEndpointDeclaration());
       _secondEndpoint = _host.RegisterEndpoint(new SecondHandlerEndpointDeclaration());
    }
@@ -59,8 +59,8 @@ public class Given_two_endpoints_advertising_the_same_typermedia_tuery_type : Un
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync().caf();
-      _client = await TypermediaTestClient.ConnectToAsync(_firstEndpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings()).caf();
-      await _client.AlsoConnectToAsync(_secondEndpoint.Address!).caf();
+      _client = await CurrentTestsTypermediaClient.ConnectToAsync(_firstEndpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings()).caf();
+      await _client.ConnectAsync(_secondEndpoint.Address!).caf();
    }
 
    protected override async Task DisposeAsyncInternal()

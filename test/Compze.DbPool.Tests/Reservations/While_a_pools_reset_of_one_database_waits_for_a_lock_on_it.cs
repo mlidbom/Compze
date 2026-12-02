@@ -1,10 +1,12 @@
 using System.Data.Common;
+using System.Globalization;
 using Compze.DependencyInjection;
-using Compze.Hosting.Testing;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tests.Infrastructure.XUnit;
 using Xunit;
+using static Compze.Must.MustActions;
 
 namespace Compze.DbPool.Tests.Reservations;
 
@@ -42,6 +44,14 @@ public class While_a_pools_reset_of_one_database_waits_for_a_lock_on_it : DbPool
       if(waitingReservation.IsCompleted)
          Assert.Skip("Another test process reserved the released database first, so this pool's reset had no lock to wait for.");
 
+      using var waitingForTheSameName = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+      var sameName = Task.Run(() => Pool.ConnectionStringFor("waits for the lock", waitingForTheSameName.Token), TestContext.Current.CancellationToken);
+      await Task.WhenAny(sameName, waitingReservation).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+      if(waitingReservation.IsCompletedSuccessfully && DatabaseNamedBy(await waitingReservation) != heldConnection.Database)
+         Assert.Skip("Another test process reserved the locked database first.");
+      (await InvokingAsync(() => sameName.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken))
+         .Must().ThrowAsync<OperationCanceledException>()).Which.CancellationToken.Must().Be(waitingForTheSameName.Token);
+
       var otherReservation = Task.Run(() => Pool.ConnectionStringFor("another reservation name"), TestContext.Current.CancellationToken);
       await Task.WhenAny(otherReservation, waitingReservation, Task.Delay(LongEnoughForAnotherReservationAndReset, TestContext.Current.CancellationToken));
       var otherReservationStatus = otherReservation.Status;
@@ -51,6 +61,37 @@ public class While_a_pools_reset_of_one_database_waits_for_a_lock_on_it : DbPool
          Assert.Skip("Another test process reserved the released database first: this pool's reset waited for a busy server, not for the lock.");
 
       otherReservationStatus.Must().Be(TaskStatus.RanToCompletion);
+   }
+
+   [PCT] public async Task the_sql_layer_interrupts_its_reset_before_the_transaction_releases_its_lock()
+   {
+      if(TestEnv.SqlLayer is SqlLayer.Sqlite or SqlLayer.SqliteMemory)
+         Assert.Skip("SQLite resets a private file or in-memory database.");
+
+      await using var container = CreateContainer();
+      var sqlLayer = container.Resolve<IDbPoolSqlLayer>();
+      var connectionString = container.Resolve<DbPool>().ConnectionStringFor("held throughout the reset");
+      await using var heldConnection = CreateConnection(connectionString);
+      await heldConnection.OpenAsync(TestContext.Current.CancellationToken);
+      await ExecuteAsync(heldConnection, transaction: null, "CREATE TABLE blocker (id int)");
+      var database = new DbPoolDatabase(int.Parse(heldConnection.Database.Split('_')[^1], CultureInfo.InvariantCulture));
+      sqlLayer.ConnectionStringFor(database).Must().Be(connectionString);
+
+      using var cancellation = new CancellationTokenSource();
+      await using(var transaction = await heldConnection.BeginTransactionAsync(TestContext.Current.CancellationToken))
+      {
+         await ExecuteAsync(heldConnection, transaction, "INSERT INTO blocker VALUES (1)");
+         var resetting = Task.Run(() => sqlLayer.ResetDatabase(database, cancellation.Token), TestContext.Current.CancellationToken);
+         await Task.Delay(LongEnoughForTheResetToBeWaiting, TestContext.Current.CancellationToken);
+         resetting.IsCompleted.Must().BeFalse();
+         await cancellation.CancelAsync();
+         (await InvokingAsync(() => resetting.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken))
+            .Must().ThrowAsync<OperationCanceledException>()).Which.CancellationToken.Must().Be(cancellation.Token);
+         await transaction.RollbackAsync(TestContext.Current.CancellationToken);
+      }
+
+      await heldConnection.CloseAsync();
+      sqlLayer.ResetDatabase(database, TestContext.Current.CancellationToken);
    }
 
    static string DatabaseNamedBy(string connectionString)

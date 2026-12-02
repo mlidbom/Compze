@@ -1,3 +1,4 @@
+using Compze.Contracts;
 using Compze.Internals.SystemCE.ReflectionCE;
 using Compze.Tessaging.TessageTypes;
 
@@ -9,10 +10,13 @@ public static class PublisherTevent
 {
    ///<summary>Wraps <paramref name="tevent"/> in a <see cref="PublisherTevent{TTevent}"/> closed over its runtime type,<br/>
    /// so that the wrapper is assignable to <see cref="IPublisherTevent{TTevent}"/> of every tevent type the wrapped tevent itself is assignable to.</summary>
-   public static IPublisherTevent<TTevent> WrapTevent<TTevent>(TTevent tevent) where TTevent : class, ITevent =>
-      (IPublisherTevent<TTevent>)Constructor.ForGenericType(typeof(PublisherTevent<>))
-                                            .WithArgument(tevent.GetType())
-                                            .Invoke(tevent);
+   public static IPublisherTevent<TTevent> WrapTevent<TTevent>(TTevent tevent) where TTevent : class, ITevent
+   {
+      Argument.NotNull(tevent);
+      return (IPublisherTevent<TTevent>)Constructor.ForGenericType(typeof(PublisherTevent<>))
+                                                   .WithArgument(tevent.GetType())
+                                                   .Invoke(tevent);
+   }
 
    ///<summary>The tevent in its wrapped form: an already-wrapped tevent passes through as it stands; anything else is wrapped by <see cref="WrapTevent{TTevent}"/>.<br/>
    /// Every tevent is wrapped before routing - a boundary that receives a tevent that may or may not already be wrapped normalizes here.</summary>

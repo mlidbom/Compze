@@ -220,8 +220,8 @@ declaration would re-create the per-site drift the declaration exists to end.
 
 **Why minimal registrars per kind.** An override receiving a registrar that exposes only its kind's
 registrations cannot register the wrong kind — guarantee-fit becomes structure where the type system reaches,
-and one targeted assert where it does not. The concrete registrars (`TessageBusHandlerRegistrar`,
-`TypermediaHandlerRegistrar`, `TeventObservationRegistrar`) implement the minimal interfaces as facets.
+and one targeted assert where it does not. The builders expose those same interfaces through
+`ITessageBusHandlerRegistrar`, `ITypermediaHandlerRegistrar`, or directly for deferred handlers and observers.
 
 **Why the general `Declare` override exists.** The stores (tevent store, document db) are orthogonal
 packages: no endpoint is obliged to use them, and the declaration bases must not reference them. Their

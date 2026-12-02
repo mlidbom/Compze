@@ -59,7 +59,7 @@ public class When_asserting_the_tessage_type_design_rules
 
 ///<summary>A concrete tommand of the result-bearing strictly local kind — the kind the rules once refused wholesale, now the
 /// exemption's pin: strictly local, so requiring a transactional sender contradicts nothing.</summary>
-class ResultBearingStrictlyLocalTommand : StrictlyLocal.Tommands.StrictlyLocalTommand<int>;
+class ResultBearingStrictlyLocalTommand : StrictlyLocal.Tommands.StrictlyLocalTommand<string>;
 
 ///<summary>Deliberately ill-designed: a tessage cannot be both an instruction to act and a statement that something happened.</summary>
 interface ITessageThatIsBothATommandAndATevent : ITommand, ITevent;

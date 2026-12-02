@@ -53,6 +53,8 @@ public sealed class ExplicitTestInAChildProcess : IAsyncDisposable
    ///<summary>True once the process has exited.</summary>
    public bool HasExited => _process.HasExited;
 
+   public Task WaitForExitAsync() => _process.WaitForExitAsync();
+
    ///<summary>Everything the process wrote, once it has exited: the runner's summary when the process survived, and what ended it when it<br/>
    /// didn't. A process still running after <paramref name="timeout"/> is killed, and the output says so.</summary>
    public async Task<string> OutputOnceItExitsAsync(TimeSpan timeout)

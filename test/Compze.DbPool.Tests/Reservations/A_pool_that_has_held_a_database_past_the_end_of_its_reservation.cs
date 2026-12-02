@@ -1,8 +1,7 @@
 using Compze.DbPool.Sqlite;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Must;
 using Compze.Tests.Infrastructure;
 using Compze.xUnitBDD;
@@ -15,13 +14,11 @@ namespace Compze.DbPool.Tests.Reservations;
 /// wait past its end would otherwise come once for each combination.</remarks>
 public class A_pool_that_has_held_a_database_past_the_end_of_its_reservation : UniversalTestBase
 {
-   //The reservation length of the pool DbPoolRegistrar.DbPool registers when no debugger is attached. Under a debugger it is 10 minutes, and this
-   //specification fails.
-   static readonly TimeSpan ReservationLength = TimeSpan.FromSeconds(65);
+   static readonly TimeSpan ReservationLength = TimeSpan.FromSeconds(2);
    const string ReservationName = "held past the end of its reservation";
 
    readonly IDependencyInjectionContainer _container = DIContainer.Microsoft.CreateTestingContainerBuilder()
-                                                                  ._mutate(it => it.Registrar.DbPool().SqliteMemoryDbPoolSqlLayer())
+                                                                  ._mutate(it => it.Registrar.DbPool(ReservationLength).SqliteMemoryDbPoolSqlLayer())
                                                                   .Build();
    readonly DbPool _pool;
 

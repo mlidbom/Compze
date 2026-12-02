@@ -162,17 +162,39 @@
     <Project Path=".github/scripts/PostReleaseBindingCheck.Specifications/PostReleaseBindingCheck.Specifications.csproj" />
   </Folder>
   <Folder Name="/~Solution Structure/">
-    <Project Path="src/msbuild/Solution.Build.csproj" />
-    <Project Path="src/SolutionStructure/Solution.Agents.csproj" />
-    <Project Path="src/SolutionStructure/Solution.Misc.csproj" />
-    <Project Path="src/SolutionStructure/Solution.UserDocs.csproj" />
-    <Project Path="src/SolutionStructure/Solution.docs.csproj" />
-    <Project Path="src/SolutionStructure/Solution.EditorConfigs.csproj" />
-    <Project Path="src/SolutionStructure/Solution.Markdown.csproj" />
-    <Project Path="src/SolutionStructure/Solution.TestConfig.csproj" />
-    <Project Path="src/SolutionStructure/Solution.TODO.Current.csproj" />
-    <Project Path="src/SolutionStructure/Solution.TODO.WIP.csproj" />
-    <Project Path="src/SolutionStructure/Solution.TODO.Done.csproj" />
+    <Project Path="src/msbuild/Solution.Build.csproj">
+      <Build Project="false" />
+    </Project>
+    <Project Path="src/SolutionStructure/Solution.Agents.csproj">
+      <Build Project="false" />
+    </Project>
+    <Project Path="src/SolutionStructure/Solution.Misc.csproj">
+      <Build Project="false" />
+    </Project>
+    <Project Path="src/SolutionStructure/Solution.UserDocs.csproj">
+      <Build Project="false" />
+    </Project>
+    <Project Path="src/SolutionStructure/Solution.docs.csproj">
+      <Build Project="false" />
+    </Project>
+    <Project Path="src/SolutionStructure/Solution.EditorConfigs.csproj">
+      <Build Project="false" />
+    </Project>
+    <Project Path="src/SolutionStructure/Solution.Markdown.csproj">
+      <Build Project="false" />
+    </Project>
+    <Project Path="src/SolutionStructure/Solution.TestConfig.csproj">
+      <Build Project="false" />
+    </Project>
+    <Project Path="src/SolutionStructure/Solution.TODO.Current.csproj">
+      <Build Project="false" />
+    </Project>
+    <Project Path="src/SolutionStructure/Solution.TODO.WIP.csproj">
+      <Build Project="false" />
+    </Project>
+    <Project Path="src/SolutionStructure/Solution.TODO.Done.csproj">
+      <Build Project="false" />
+    </Project>
   </Folder>
   <Folder Name="/Compze.DependencyInjection/">
     <Project Path="src/Compze.DependencyInjection.Extensions.Hosting/Compze.DependencyInjection.Extensions.Hosting.csproj" />
@@ -216,6 +238,7 @@
   </Folder>
   <Folder Name="/Compze.Internals/Serialization/">
     <Project Path="src/Compze.Serialization.Newtonsoft/Compze.Serialization.Newtonsoft.csproj" />
+    <Project Path="src/Compze.Serialization.SystemTextJson/Compze.Serialization.SystemTextJson.csproj" />
   </Folder>
   <Folder Name="/Compze.Internals/Serialization/Specifications/">
     <Project Path="test/Compze.Serialization.Newtonsoft.InternalSpecifications/Compze.Serialization.Newtonsoft.InternalSpecifications.csproj" />
@@ -259,6 +282,8 @@
   <Folder Name="/Compze.DocumentDb/">
     <Project Path="src/Compze.DocumentDb/Compze.DocumentDb.csproj" />
   </Folder>
-  <Project Path="DevScripts/Scripts.csproj" />
+  <Project Path="DevScripts/Scripts.csproj">
+    <Build Project="false" />
+  </Project>
   <Project Path="test/Compze.Internals.Testing.Specifications/Compze.Internals.Testing.Specifications.csproj" />
 </Solution>

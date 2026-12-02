@@ -28,22 +28,22 @@ public sealed class MicrosoftContainerBuilder(IComponentRegistrar? registrar = n
 
       foreach(var registration in registrations)
       {
+         if(registration.InstantiationSpec.SingletonInstance is {} instance)
+         {
+            // A factory would make Microsoft DI capture the caller's instance for disposal.
+            registration.ServiceTypes.ForEach(serviceType => _services.AddSingleton(serviceType, instance));
+            continue;
+         }
+
          var firstServiceType = registration.ServiceTypes.First();
          var lifetime = registration.Lifestyle.AsServiceLifetime();
 
          switch(registration.Lifestyle)
          {
             case Lifestyle.Singleton:
-               if(registration.InstantiationSpec.SingletonInstance is {} instance)
-               {
-                  registration.ServiceTypes.ForEach(it => _services.AddSingleton(it, instance));
-               } else
-               {
-                  _services.Add(new ServiceDescriptor(firstServiceType,
-                                                      serviceProvider => registration.InstantiationSpec.RunFactoryMethod(GuardedServiceResolver(serviceProvider)),
-                                                      lifetime));
-               }
-
+               _services.Add(new ServiceDescriptor(firstServiceType,
+                                                   serviceProvider => registration.InstantiationSpec.RunFactoryMethod(GuardedServiceResolver(serviceProvider)),
+                                                   lifetime));
                break;
             case Lifestyle.Scoped:
                _services.Add(new ServiceDescriptor(firstServiceType,
@@ -59,11 +59,10 @@ public sealed class MicrosoftContainerBuilder(IComponentRegistrar? registrar = n
                throw new ArgumentOutOfRangeException(nameof(registration.Lifestyle), registration.Lifestyle, $"Unsupported lifestyle: {registration.Lifestyle}");
          }
 
-         // Component set members register under exactly one service type (ForSet<TService>() takes a single type), so this loop
-         // never runs for them — the forwarding it sets up is only meaningful for a singular multi-service-type registration.
+         // Microsoft DI 11 disposes a shared factory result once, even when several service types resolve it.
          foreach(var serviceType in registration.ServiceTypes.Skip(1))
          {
-            _services.Add(new ServiceDescriptor(serviceType, serviceProvider => serviceProvider.GetService(firstServiceType)!, lifetime));
+            _services.Add(new ServiceDescriptor(serviceType, serviceProvider => serviceProvider.GetRequiredService(firstServiceType), lifetime));
          }
       }
    }

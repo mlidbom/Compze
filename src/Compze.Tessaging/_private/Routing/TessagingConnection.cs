@@ -6,7 +6,6 @@ using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging._private.SystemCE.ThreadingCE;
 using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging.TessageTypes;
-using Compze.TypeIdentifiers;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging._private.Transport.Advertisement;
 
@@ -20,12 +19,10 @@ partial class TessagingConnection : ITessagingInboxConnection, IDisposable, IAsy
    internal EndpointAddress RemoteAddress { get; }
 
    readonly ITessagesInFlightTracker _tessagesInFlightTracker;
-   readonly ITypeMap _typeMap;
    readonly ITessagingSerializer _serializer;
    readonly ITransportMessagePoster _transportMessagePoster;
    readonly IEndpointInformationQueryTransport _endpointDiscoveryQueryTransport;
    readonly ITaskRunner _taskRunner;
-   readonly IBackgroundExceptionReporter _exceptionReporter;
 
    readonly ExactlyOnceDeliveryStream? _exactlyOnceStream;
    readonly BestEffortDeliveryStream _bestEffortStream;
@@ -34,23 +31,19 @@ partial class TessagingConnection : ITessagingInboxConnection, IDisposable, IAsy
 
    internal TessagingConnection(ITessagesInFlightTracker tessagesInFlightTracker,
                                 EndpointAddress remoteAddress,
-                                ITypeMap typeMap,
                                 ITessagingSerializer serializer,
                                 ITransportMessagePoster transportMessagePoster,
                                 IEndpointInformationQueryTransport endpointDiscoveryQueryTransport,
                                 BestEffortDeliveryStream.Factory bestEffortStreamFactory,
                                 ExactlyOnceDeliveryStream.Factory? exactlyOnceStreamFactory,
-                                ITaskRunner taskRunner,
-                                IBackgroundExceptionReporter exceptionReporter)
+                                ITaskRunner taskRunner)
    {
       _tessagesInFlightTracker = tessagesInFlightTracker;
       RemoteAddress = remoteAddress;
-      _typeMap = typeMap;
       _serializer = serializer;
       _transportMessagePoster = transportMessagePoster;
       _endpointDiscoveryQueryTransport = endpointDiscoveryQueryTransport;
       _taskRunner = taskRunner;
-      _exceptionReporter = exceptionReporter;
 
       //Which delivery streams a connection carries mirrors which delivery machinery the endpoint wires: the best-effort stream -
       //draining the peer's queue in the endpoint's best-effort delivery wiring - is intrinsic to every connection, while the
@@ -59,26 +52,21 @@ partial class TessagingConnection : ITessagingInboxConnection, IDisposable, IAsy
       _exactlyOnceStream = exactlyOnceStreamFactory?.CreateFor(this);
    }
 
-   public async Task InitAsync() =>
-      EndpointInformation = await _endpointDiscoveryQueryTransport.GetAsync(new EndpointInformationQuery(), RemoteAddress).caf();
+   public async Task InitAsync(CancellationToken cancellationToken) =>
+      EndpointInformation = await _endpointDiscoveryQueryTransport.GetAsync(new EndpointInformationQuery(), RemoteAddress, cancellationToken).caf();
 
-   public void EnqueueForExactlyOnceDelivery(ITessage tessage, TessageId dedupId, long deliveryStreamSequenceNumber)
+   public void EnqueueForExactlyOnceDelivery(TransportTessage.OutGoing tessage)
    {
       State.Assert(_exactlyOnceStream is not null, () => "An exactly-once delivery reached a connection that carries no exactly-once stream. Only the outbox sends exactly-once, and the wiring that registers the outbox is the wiring that grants every connection its exactly-once stream — this endpoint wires neither.");
 
-      var transportTessage = TransportTessage.OutGoing.Create(tessage, dedupId, _typeMap, _serializer, deliveryStreamSequenceNumber);
-      //Idempotent per (tessage, endpoint), so when the stream's sequence-keyed queue collapses the one legitimate
-      //double-enqueue — a commit hook and the recovery backlog load both offering the same tessage — the tracker needs no
-      //correction: the surviving entry is delivered and marked done exactly once.
-      _tessagesInFlightTracker.SendingTessageOnTransport(transportTessage, EndpointInformation.Id);
-      _exactlyOnceStream!.Enqueue(transportTessage);
+      _exactlyOnceStream!.Enqueue(tessage);
    }
 
    public void StartDelivery()
    {
       _deliveryRunning = true;
-      _exactlyOnceStream?.Start();
       _bestEffortStream.Start();
+      _exactlyOnceStream?.Start();
    }
 
    ///<summary>Stops this connection being the peer's delivery path and tells its send loops to stop, without waiting for them to<br/>
@@ -96,11 +84,24 @@ partial class TessagingConnection : ITessagingInboxConnection, IDisposable, IAsy
    }
 
    ///<summary>Completes once the send loops <see cref="BeginStoppingDelivery"/> told to stop have ended, holding no thread while<br/>
-   /// they wind down. Throws a <see cref="TimeoutException"/> if a loop takes longer than 5 seconds to end.</summary>
+   /// they wind down. Endpoint shutdown owns the bounded wait.</summary>
    public async Task AwaitDeliveryStoppedAsync()
    {
-      if(_exactlyOnceStream is not null) await _exactlyOnceStream.AwaitSendLoopTerminationAsync().caf();
-      await _bestEffortStream.AwaitSendLoopTerminationAsync().caf();
+      await Task.WhenAll(_exactlyOnceStream?.AwaitSendLoopTerminationAsync() ?? Task.CompletedTask, _bestEffortStream.AwaitSendLoopTerminationAsync()).caf();
+   }
+
+   ///<summary>Dropping a connection during reconciliation has a five-second bound before reporting a fatal failure.<br/>
+   /// The pass still owns the actual join so shutdown cannot release the retired writer's process lock early.</summary>
+   internal async Task RetireAsync(FatalFailures fatalFailures)
+   {
+      var retiring = DisposeAsync().AsTask();
+      try { await retiring.WaitAsync(TimeSpan.FromSeconds(5)).caf(); }
+      catch(TimeoutException) when(!retiring.IsCompleted)
+      {
+         fatalFailures.Report(new TimeoutException($"Delivery to retired endpoint {EndpointInformation.Id} is still running after five seconds."));
+         //StopDeliveryAsync joins this reconciliation pass. A fatal timeout must not orphan the retired writer.
+         await retiring.caf();
+      }
    }
 
    public async ValueTask DisposeAsync()
@@ -118,7 +119,7 @@ partial class TessagingConnection : ITessagingInboxConnection, IDisposable, IAsy
       //todo:urgent: a synchronous wait on asynchronous work, through WaitUnwrappingException, which VSTHRD002 can't see: it
       //   holds this thread, and stalls while the thread pool is busy. See
       //   dev_docs/TODO/synchronous-paths-that-need-a-free-thread-pool-thread.md (Magnus, 2026-11-24).
-      AwaitDeliveryStoppedAsync().WaitUnwrappingException();
+      AwaitDeliveryStoppedAsync().WaitAsync(5.Seconds()).WaitUnwrappingException();
       ReleaseResources();
    }
 

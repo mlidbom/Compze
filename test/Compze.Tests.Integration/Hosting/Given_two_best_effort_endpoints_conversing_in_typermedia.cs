@@ -5,8 +5,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting;
 using Compze.Hosting.SameMachine;
 using Compze.Underscore;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Must;
@@ -60,7 +59,7 @@ public class Given_two_best_effort_endpoints_conversing_in_typermedia : Universa
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
    }
 
-   class AnsweringEndpointDeclaration : BestEffortEndpointDeclaration<AnsweringEndpointDeclaration>, IEndpointIdentity
+   internal class AnsweringEndpointDeclaration : BestEffortEndpointDeclaration<AnsweringEndpointDeclaration>, IEndpointIdentity
    {
       public static string Name => "TypermediaAnsweringEndpoint";
       public static EndpointId Id { get; } = new(Guid.Parse("B93D40E7-2C58-4F1B-A6D9-04E8C6A25F17"));

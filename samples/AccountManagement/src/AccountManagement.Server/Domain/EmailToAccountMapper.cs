@@ -1,4 +1,5 @@
 using AccountManagement.Domain.Tevents;
+using Compze.Abstractions;
 using Compze.DocumentDb;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.TessageBus;
@@ -27,8 +28,8 @@ namespace AccountManagement.Domain;
       });
 
    internal static void TryGetAccountByEmail(ITueryHandlerRegistrar registrar) => registrar.ForTuery(
-      (InternalApi.Tuery.TryGetByEmailTuery tuery, ILocalTypermediaNavigatorSession navigator) =>
-         navigator.Execute(DocumentDb.Tueries.TryGet<AccountLink>(tuery.Email.StringValue)) is { } accountLink
-            ? navigator.Execute(accountLink)
-            : null);
+      AccountLookup (InternalApi.Tuery.TryGetByEmailTuery tuery, ILocalTypermediaNavigatorSession navigator) =>
+         navigator.Execute(DocumentDb.Tueries.TryGet<AccountLink>(tuery.Email.StringValue)) is Option<AccountLink>.Some accountLink
+            ? new AccountLookup.Found(navigator.Execute(accountLink.Value))
+            : new AccountLookup.Missing());
 }

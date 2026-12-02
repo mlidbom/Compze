@@ -15,7 +15,7 @@ partial class MsSqlPeerRegistrySqlLayer(IMsSqlConnectionPool connectionFactory, 
    readonly MsSqlSqlLayerSchemaManager _schemaManager = schemaManager;
    readonly EndpointTableSet _tables = tables;
 
-   public async Task SaveAdvertisementAsync(EndpointId peerId, IReadOnlySet<string> handledTessageTypes)
+   public async Task SaveAdvertisementAsync(EndpointId peerId, IReadOnlySet<string> handledTessageTypes, CancellationToken cancellationToken)
    {
       await _connectionFactory.UseCommandAsync(
          async command =>
@@ -42,8 +42,8 @@ partial class MsSqlPeerRegistrySqlLayer(IMsSqlConnectionPool connectionFactory, 
 
                                                 """).AddNVarcharMaxParameter($"{Types.HandledTessageType}_{index}", handledTessageType));
 
-            return await command.ExecuteNonQueryAsync().caf();
-         }).caf();
+            return await command.ExecuteNonQueryAsync(cancellationToken).caf();
+         }, cancellationToken).caf();
    }
 
    public async Task<IReadOnlyList<ITessagingSqlLayer.PersistedPeer>> GetPeersAsync()

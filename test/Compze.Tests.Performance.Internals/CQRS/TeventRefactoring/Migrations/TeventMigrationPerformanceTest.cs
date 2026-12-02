@@ -1,8 +1,8 @@
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Abstractions;
 using Compze.Abstractions.Time;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
+using static Compze.Hosting.Testing.Wiring.ContainerCloner;
 using Compze.Internals.Testing;
 using Compze.Internals.Testing.Performance;
 using Compze.Tests.Common;
@@ -38,7 +38,7 @@ public class TeventMigrationPerformanceTest : TeventMigrationTestBase
 
 
       _taggregate = UtcTimeSource.Test.FrozenAtUtcNow()
-                                     .Run(() => TestTaggregate.FromTevents(TaggregateId.New(), historyTypes));
+                                     .Run(() => TestTaggregate.FromTevents(EntityId.New(), historyTypes));
 
       _currentMigrations = Enumerable.Empty<ITeventMigration>().ToList();
       _container = CreateContainerForTeventStoreType(migrationsFactory: () => _currentMigrations);

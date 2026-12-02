@@ -1,5 +1,3 @@
-using Compze.Hosting.Testing;
-using Compze.Internals.Testing;
 using Compze.Tests.Infrastructure.XUnit.Logging;
 using System.Runtime.CompilerServices;
 
@@ -11,7 +9,5 @@ public static class XUnitInfrastructureModuleInitializer
    public static void Initialize()
    {
       TestFixtureHelper.SetupSerilog(new XUnitTestSerilogEnricher(), new XUnitTestOutputHelperSink());
-
-      TestEnv.XunitDiscoverer = TestCasePluggableComponentsExtractor.TryExtractPluggableComponents;
    }
 }

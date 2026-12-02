@@ -32,17 +32,17 @@ public interface IMemoryImageStateStore
    /// <see cref="ITaggregateReference{TTaggregate}"/> is kept, and gives the reloaded state; the indexes file the reloaded state.<br/>
    /// During a load again, readers don't wait: they read what was committed until the load replaces it.<br/>
    /// Throws for a store composed with no storage, which keeps its taggregates in memory only.</remarks>
-   ///<remarks><b>Its waits are fixed at 30 seconds.</b> It waits at most 30 seconds for the open units of work to complete, then throws,<br/>
-   /// having run nothing: units of work that keep overlapping, each beginning before the last has completed, keep it from starting.<br/>
-   /// A unit of work that begins during a load again waits at most 30 seconds for it to end, then throws, so a load again that takes<br/>
-   /// longer fails the units of work that wait for it. During the store's first load, a unit of work waits as every use of the store<br/>
-   /// waits for that load: for at most Compze.Threading's <see cref="LockTimeout.Default"/>.</remarks>
+   ///<remarks>A reload has no transaction of its own to bound its wait. It waits at most 30 seconds for open units of work, another<br/>
+   /// reload or a <see cref="WriteAllToStorage"/> to finish, then throws before changing anything. New units of work may enter while<br/>
+   /// it waits for open units of work, so overlapping units of work can keep it from starting.<br/>
+   /// A unit of work that begins during a reload waits until the reload finishes or its own transaction ends. During the store's<br/>
+   /// first load, a unit of work waits as every use of the store waits for that load, for at most <see cref="LockTimeout.Default"/>.</remarks>
    ///<remarks>In a store kept in tables, a taggregate counts as changed when the state its row holds isn't the state the store held, as the<br/>
-   /// store's serializer and the consumer's options write state, so snapshot types need no equality: the row's text is compared with what<br/>
+   /// store's serializer writes state, so snapshot types need no equality: the row's text is compared with what<br/>
    /// the store would write for the taggregate it held, and where the text differs, the snapshot loaded from it is serialized too. So a<br/>
    /// reload costs one or two serializations for each taggregate the store held. It reads the rows outside any transaction.</remarks>
    ///<remarks>In a store kept in files, a taggregate counts as changed when the state its file holds now isn't the state the store held, as the store's<br/>
-   /// serializer and the consumer's options write state, so snapshot types need no equality. A file unchanged since the store last read<br/>
+   /// serializer writes state, so snapshot types need no equality. A file unchanged since the store last read<br/>
    /// or wrote it, by its length and last write time, holds what the store holds, and is compared with nothing. A changed file is<br/>
    /// compared with what the store would write for the taggregate it held, and where the text differs, the snapshot loaded from it is<br/>
    /// serialized too: the same text is the same state, written otherwise, such as indented differently. So a reload costs nothing for<br/>
@@ -55,16 +55,17 @@ public interface IMemoryImageStateStore
    ///<returns>Which taggregates the storage held that the store didn't, which it held with another state, and which it no longer holds.</returns>
    ChangesFoundInStorage LoadFromStorage(Action? changeTheStorageFirst = null);
 
-   ///<summary>Writes every taggregate's file anew, as the store's serializer and the consumer's options write its snapshot now, whether<br/>
-   /// it changed or not: after a change to the snapshot types or to the serializer's options, so that the files don't stay a mix of the<br/>
-   /// old form and the new until each taggregate next changes.</summary>
+   ///<summary>Writes every taggregate's file anew, as the store's serializer writes its snapshot now, whether it changed or not: after a<br/>
+   /// change to the snapshot types or to the serializer, so that the files don't stay a mix of the old form and the new until each<br/>
+   /// taggregate next changes.</summary>
    ///<remarks>In a store kept in tables: one database transaction, which writes every row. A failure rolls it all back.</remarks>
    ///<remarks>In a store kept in files: one commit, through the journal, as a unit of work's: every file is written under a temporary name, then the journal,<br/>
    /// then the renames. A failure before the journal is written, such as a snapshot that can't be serialized, writes nothing, and comes<br/>
    /// out of this call. A failure after it stops the process (<see cref="Environment.FailFast(string)"/>), as a commit's does: the next<br/>
    /// start finishes it from the journal.<br/>
    /// Waits for the units of work open in the store to complete, and keeps new ones from starting until it is done, as<br/>
-   /// <see cref="LoadFromStorage"/> does, with the same 30-second waits.<br/>
+   /// <see cref="LoadFromStorage"/> does. The rewrite has the same 30-second wait to start, and a unit of work that begins during<br/>
+   /// the rewrite waits until it finishes or the waiting transaction ends.<br/>
    /// Changes no taggregate, nor any version, and dispatches no tevent: a reload afterwards reports nothing changed. Every file has<br/>
    /// then changed, so the next start reads every file, and writes a load cache anew.<br/>
    /// Throws for a store composed with no storage, and inside a unit of work that has changed the store's taggregates.</remarks>
@@ -74,7 +75,7 @@ public interface IMemoryImageStateStore
 ///<summary>How what the store's storage, such as its files, held differed from what the memory image state store held, as <see cref="IMemoryImageStateStore.LoadFromStorage"/> found it.</summary>
 public sealed class ChangesFoundInStorage
 {
-   internal ChangesFoundInStorage(IReadOnlyCollection<TaggregateId> added, IReadOnlyCollection<TaggregateId> changed, IReadOnlyCollection<TaggregateId> removed)
+   internal ChangesFoundInStorage(IReadOnlyCollection<EntityId> added, IReadOnlyCollection<EntityId> changed, IReadOnlyCollection<EntityId> removed)
    {
       Added = added;
       Changed = changed;
@@ -82,12 +83,12 @@ public sealed class ChangesFoundInStorage
    }
 
    ///<summary>The taggregates the storage held that the store didn't, in no particular order.</summary>
-   public IReadOnlyCollection<TaggregateId> Added { get; }
+   public IReadOnlyCollection<EntityId> Added { get; }
 
    ///<summary>The taggregates the storage held with another state than the store did: see <see cref="IMemoryImageStateStore.LoadFromStorage"/>.<br/>
    /// In no particular order.</summary>
-   public IReadOnlyCollection<TaggregateId> Changed { get; }
+   public IReadOnlyCollection<EntityId> Changed { get; }
 
    ///<summary>The taggregates the store held that the storage no longer did, in no particular order.</summary>
-   public IReadOnlyCollection<TaggregateId> Removed { get; }
+   public IReadOnlyCollection<EntityId> Removed { get; }
 }

@@ -1,7 +1,6 @@
 using Compze.Abstractions;
 
 using Compze.Tests.Infrastructure.XUnit;
-using Compze.Teventive;
 using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Teventive.Taggregates.Tevents;
 using JetBrains.Annotations;
@@ -18,7 +17,7 @@ public class NewtonSoftTeventStoreTeventSerializerTests : SerializerTest
       var teventWithAllValuesSet = new TestTevent(
          test1: "Test1",
          test2: "Test2",
-         taggregateId: TaggregateId.New(),
+         taggregateId: EntityId.New(),
          taggregateVersion: 2,
          utcTimeStamp: DateTime.UtcNow + 1.Minutes());
 
@@ -46,7 +45,7 @@ public class NewtonSoftTeventStoreTeventSerializerTests : SerializerTest
 
    public class TestTevent : TaggregateTeventWithIdentity
    {
-      [JsonConstructor] public TestTevent(string test1, string test2)
+      [JsonConstructor, System.Text.Json.Serialization.JsonConstructor] public TestTevent(string test1, string test2)
       {
          Test1 = test1;
          Test2 = test2;
@@ -56,7 +55,7 @@ public class NewtonSoftTeventStoreTeventSerializerTests : SerializerTest
          string test1,
          string test2,
          int taggregateVersion,
-         TaggregateId taggregateId,
+         EntityId taggregateId,
          DateTime utcTimeStamp) : base(taggregateId)
       {
          Test1 = test1;

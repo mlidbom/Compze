@@ -18,6 +18,10 @@ public class After_a_process_holding_a_reservation_is_killed : UniversalTestBase
 
    internal static readonly TimeSpan ReservationLength = TimeSpan.FromSeconds(65);
    internal const int MaximumNumberOfDatabases = 100;
+
+   ///<summary>As long as a pool waits for a free database. Only this specification and the other process reserve in the state, so every<br/>
+   /// reservation finds a database free and none waits.</summary>
+   internal static readonly TimeSpan PatienceWithNoFreeDatabase = TimeSpan.FromSeconds(45);
    static readonly TimeSpan PatienceWithTheOtherProcess = TimeSpan.FromSeconds(60);
 
    string _databaseTheKilledProcessHeld = null!;
@@ -28,7 +32,7 @@ public class After_a_process_holding_a_reservation_is_killed : UniversalTestBase
       _databaseTheKilledProcessHeld = await TheDatabaseAnotherProcessHeldWhenItWasKilledAsync();
 
       var poolId = Guid.NewGuid();
-      using var state = new DbPoolMachineWideState(StateName, MaximumNumberOfDatabases);
+      using var state = new DbPoolMachineWideState(StateName, MaximumNumberOfDatabases, PatienceWithNoFreeDatabase);
       _databaseTheNextReservationGot = state.ReserveDatabase("the next reservation", poolId, ReservationLength).Name;
       state.ReleaseReservationsFor(poolId);
    }

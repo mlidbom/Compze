@@ -39,7 +39,7 @@ partial class MsSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
                                  """);
          using var reader = command.ExecuteReader();
          var rows = new List<TaggregateRow>();
-         while(reader.Read()) rows.Add(new TaggregateRow(new TaggregateId(reader.GetGuid(0)), reader.GetString(1), reader.GetString(2)));
+         while(reader.Read()) rows.Add(new TaggregateRow(new EntityId(reader.GetGuid(0)), reader.GetString(1), reader.GetString(2)));
          return rows;
       });
    }
@@ -55,7 +55,7 @@ partial class MsSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
 
    ///<summary>Updates each row, and inserts one that isn't there: safe without a range lock, since the memory image writing the rows holds<br/>
    /// each taggregate's lock in memory, and is the only one that writes the tables, so no other transaction writes the same row meanwhile.</summary>
-   public void Write(IReadOnlyList<TaggregateRowToSave> saved, IReadOnlyList<TaggregateId> deleted) =>
+   public void Write(IReadOnlyList<TaggregateRowToSave> saved, IReadOnlyList<EntityId> deleted) =>
       _connectionPool.UseConnection(connection =>
       {
          foreach(var row in saved)

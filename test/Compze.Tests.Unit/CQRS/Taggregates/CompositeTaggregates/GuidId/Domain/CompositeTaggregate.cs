@@ -31,12 +31,12 @@ class CompositeTaggregate : Taggregate<CompositeTaggregate, ICompositeTaggregate
       _entities = RemovableEntity.CreateSelfManagingCollection(this);
    }
 
-   public CompositeTaggregate(string name, TaggregateId id) : this() => Publish(new CompositeTaggregateTevent.Created(id, name));
+   public CompositeTaggregate(string name, EntityId id) : this() => Publish(new CompositeTaggregateTevent.Created(id, name));
 
    ///<summary>A new, empty instance, to restore from a snapshot.</summary>
    internal static CompositeTaggregate Empty() => new();
 
-   internal static CompositeTaggregate CreateWhoseRestoreLeavesOutItsEntities(string name, TaggregateId id)
+   internal static CompositeTaggregate CreateWhoseRestoreLeavesOutItsEntities(string name, EntityId id)
    {
       var taggregate = new CompositeTaggregate(restoreLeavesOutTheEntities: true);
       taggregate.Publish(new CompositeTaggregateTevent.Created(id, name));
@@ -57,8 +57,8 @@ class CompositeTaggregate : Taggregate<CompositeTaggregate, ICompositeTaggregate
    }
 
    ///<summary>Adds an entity as a restore does, though this taggregate isn't being restored: for the specification that it is refused.</summary>
-   internal RemovableEntity AddARestoredEntityOutsideARestore() => _entities.AddWhileRestoring(Guid.NewGuid());
+   internal RemovableEntity AddARestoredEntityOutsideARestore() => _entities.AddWhileRestoring(EntityId.New());
 
-   public IReadOnlyEntityCollection<RemovableEntity, Guid> Entities => _entities.Entities;
-   public RemovableEntity AddEntity(string name) => _entities.AddByPublishing(new CompositeTaggregateTevent.Entity.Created(Guid.NewGuid(), name));
+   public IReadOnlyEntityCollection<RemovableEntity> Entities => _entities.Entities;
+   public RemovableEntity AddEntity(string name) => _entities.AddByPublishing(new CompositeTaggregateTevent.Entity.Created(EntityId.New(), name));
 }

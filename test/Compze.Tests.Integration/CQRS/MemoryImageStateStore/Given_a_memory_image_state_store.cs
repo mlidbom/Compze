@@ -2,13 +2,11 @@ using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
-using System.Text.Json;
 using System.Transactions;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Engine;
@@ -33,19 +31,20 @@ public class Given_a_memory_image_state_store : UniversalTestBase
    IDependencyInjectionContainer? _container;
    IComponentRegistrar? _registrar;
    IDependencyInjectionContainer Container => _container!;
-   TaggregateId VocabId { get; } = new(Guid.NewGuid());
+   EntityId VocabId { get; } = new(Guid.NewGuid());
    ConcurrentQueue<string> ParticipationLog { get; } = new();
    ConcurrentQueue<string> ObservationLog { get; } = new();
 
-   void Compose(Action<TessageBusHandlerRegistrar>? participation = null, Action<TeventObservationRegistrar>? observation = null, Action<MemoryImageStateStoreBuilder>? declare = null, Action<IComponentRegistrar>? register = null)
+   void Compose(Action<IBestEffortTeventHandlerRegistrar>? participation = null, Action<ITeventObservationRegistrar>? observation = null, Action<MemoryImageStateStoreBuilder>? declare = null, Action<IComponentRegistrar>? register = null)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       _registrar = builder.Registrar;
+      builder.Registrar.RequireIntegrationTestTypeMappings();
       register?.Invoke(builder.Registrar);
-      builder.Registrar.MemoryImageStateStore(declare ?? (store => store.Taggregate(() => new StoredVocab()).Taggregate(() => new StoredSentence())));
+      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(declare ?? (store => store.Taggregate(() => new StoredVocab()).Taggregate(() => new StoredSentence())));
       builder.Registrar.LocalTessagingEngine(engine =>
       {
-         if(participation != null) engine.RegisterTessageBusHandlers(participation);
+         if(participation != null) engine.RegisterTessageBusHandlers(handle => participation(handle.BestEffortTevents));
          if(observation != null) engine.ObserveTevents(observation);
       });
       _container = builder.Build();
@@ -56,7 +55,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
 
    ITaggregateStoreReader Reader => Container.RootResolver.Resolve<ITaggregateStoreReader>();
 
-   StoredVocab CommittedVocab(TaggregateId id) => Reader.Get<StoredVocab>(id);
+   StoredVocab CommittedVocab(EntityId id) => Reader.Get<StoredVocab>(id);
 
    async Task WaitForTheObserversAsync() => await Container.RootResolver.Resolve<ILocalTessagingEngine>().AwaitNoTessagesInFlightAsync();
 
@@ -196,7 +195,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
 
    public class after_a_participation_handler_changes_another_vocab : Given_a_memory_image_state_store
    {
-      readonly TaggregateId _followingVocabId = new(Guid.NewGuid());
+      readonly EntityId _followingVocabId = new(Guid.NewGuid());
 
       protected override async Task InitializeAsyncInternal()
       {
@@ -288,7 +287,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
 
    public class after_two_participation_handlers_cause_each_others_tevents_without_end : Given_a_memory_image_state_store
    {
-      readonly TaggregateId _otherVocabId = new(Guid.NewGuid());
+      readonly EntityId _otherVocabId = new(Guid.NewGuid());
       readonly Exception _exception;
       int _changes;
 
@@ -445,7 +444,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       public when_the_store_is_stored_in_json_files_in_the_folder_a_scoped_service_gives() =>
          _thrown = Invoking(() => Compose(register: registrar => registrar.Register(Scoped.For<TheFilesFolder>().CreatedBy(() => new TheFilesFolder())),
                                           declare: store => store.Taggregate(() => new StoredVocab())
-                                                                 .StoredInJsonFiles((TheFilesFolder it) => it.Folder, new JsonSerializerOptions(), files => files.FolderOf<StoredVocab>("vocab"))))
+                                                                 .StoredInJsonFiles((TheFilesFolder it) => it.Folder, files => files.FolderOf<StoredVocab>("vocab"))))
                   .Must().Throw<Exception>().Which;
 
       [PCT] public void building_the_container_fails_naming_the_scoped_service() =>
@@ -468,24 +467,33 @@ public class Given_a_memory_image_state_store : UniversalTestBase
          Compose();
          InUnitOfWork(taggregates => taggregates.Add(StoredVocab.Create(VocabId, "taberu")));
 
+         using var letTheFirstCommit = new ManualResetEventSlim();
          var first = TaskCE.RunOnDedicatedThreadAsync(() => InUnitOfWork(taggregates =>
          {
             var vocab = taggregates.GetForUpdate<StoredVocab>(VocabId);
             _theFirstUnitOfWorkHasTheVocab.Set();
-            Thread.Sleep(200); //Gives the second unit of work time to reach GetForUpdate while the first holds the vocab.
             vocab.ChangeMeaning("first");
+            if(!letTheFirstCommit.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException("The second unit of work did not begin its get for update.");
          }));
-         _theFirstUnitOfWorkHasTheVocab.Wait();
+         await _theFirstUnitOfWorkHasTheVocab.AwaitUnlessItsSetterFails(first);
 
-         var meaningTheSecondGot = "";
-         InUnitOfWork(taggregates =>
+         try
          {
-            var vocab = taggregates.GetForUpdate<StoredVocab>(VocabId);
-            meaningTheSecondGot = vocab.Meaning;
-            vocab.ChangeMeaning($"{vocab.Meaning}, second");
-         });
-         _meaningTheSecondUnitOfWorkGot = meaningTheSecondGot;
-         await first;
+            await Container.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
+            {
+               var waiting = unitOfWork.Resolve<ITaggregateStoreUpdater>().GetForUpdateAsync<StoredVocab>(VocabId);
+               waiting.IsCompleted.Must().BeFalse();
+               letTheFirstCommit.Set();
+               var vocab = await waiting.WaitAsync(TimeSpan.FromSeconds(10));
+               _meaningTheSecondUnitOfWorkGot = vocab.Meaning;
+               vocab.ChangeMeaning($"{vocab.Meaning}, second");
+            });
+         }
+         finally
+         {
+            letTheFirstCommit.Set();
+            await first;
+         }
       }
 
       [PCT] public void the_second_waited_for_the_first_to_commit() => _meaningTheSecondUnitOfWorkGot.Must().Be("first");
@@ -510,14 +518,14 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       [PCT] public void the_reference_as_a_vocab_equals_the_reference_as_a_taggregate() => _asAVocab.Equals(_asATaggregate).Must().BeTrue();
       [PCT] public void their_hash_codes_are_equal() => _asATaggregate.GetHashCode().Must().Be(_asAVocab.GetHashCode());
       [PCT] public void a_set_of_references_holds_the_vocab_once() => new HashSet<ITaggregateReference<ITaggregate>> { _asATaggregate, _asAVocab }.Count.Must().Be(1);
-      [PCT] public void a_reference_to_another_vocab_is_not_equal() => _asAVocab.Equals(Reader.Reference<StoredVocab>(new TaggregateId(Guid.NewGuid()))).Must().BeFalse();
+      [PCT] public void a_reference_to_another_vocab_is_not_equal() => _asAVocab.Equals(Reader.Reference<StoredVocab>(new EntityId(Guid.NewGuid()))).Must().BeFalse();
    }
 
    ///<summary>A restore adds entities without their tevents, and only a restore: once the store has restored the copy a unit of work<br/>
    /// gets for update, the copy adds an entity only by publishing its created tevent.</summary>
    public class when_a_unit_of_work_adds_a_card_without_its_tevent_to_a_deck_it_got_for_update : Given_a_memory_image_state_store
    {
-      readonly TaggregateId _deckId = new(Guid.NewGuid());
+      readonly EntityId _deckId = new(Guid.NewGuid());
       readonly int _cardsTheCopyHeld;
       readonly Exception _thrown;
 
@@ -686,7 +694,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
             Measure("an empty unit of work", _ => Container.ScopeFactory.ExecuteUnitOfWork(_ => {})),
             Measure("a unit of work that gets one vocab for update and changes it", iteration => InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning(iteration.ToString(CultureInfo.InvariantCulture)))),
             Measure("copying a vocab through its snapshot", _ => new StoredVocab().RestoreFrom(committed.TakeSnapshot())),
-            Measure("a new vocab, created by its creation tevent", _ => StoredVocab.Create(new TaggregateId(Guid.NewGuid()), "taberu"))
+            Measure("a new vocab, created by its creation tevent", _ => StoredVocab.Create(new EntityId(Guid.NewGuid()), "taberu"))
          };
          File.AppendAllLines(reportFile, report);
       }

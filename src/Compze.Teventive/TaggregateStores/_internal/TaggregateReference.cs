@@ -7,7 +7,8 @@ namespace Compze.Teventive.TaggregateStores._internal;
 /// Equal to every reference to the same taggregate of the same store, whatever class that one was asked for as.</summary>
 sealed class TaggregateReference<TTaggregate> : TaggregateReferenceOfAStore, ITaggregateReference<TTaggregate> where TTaggregate : class, ITaggregate
 {
-   internal TaggregateReference(ITaggregateStore store, TaggregateId id) : base(store, id) {}
+   internal TaggregateReference(ITaggregateStore store, EntityId id) : base(store, id) {}
 
-   public TTaggregate Current => Store.TryGet(Id, out TTaggregate? taggregate) ? taggregate : throw new TaggregateNotFoundException(Id);
+   public TTaggregate? CurrentOrNull => Store.TryGet(Id, out TTaggregate? taggregate) ? taggregate : null;
+   public TTaggregate Current => CurrentOrNull ?? throw new TaggregateNotFoundException(Id);
 }

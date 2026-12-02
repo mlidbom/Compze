@@ -67,7 +67,7 @@ class TestingComponentRegistrar : ComponentRegistrar
    readonly IDictionary<Type, object> _testingRegistrars = new Dictionary<Type, object>()
    {
       { typeof(MsSqlSqlConnectionPoolRegistrar.ITestingRegistrar), new MsSqlDbPoolRegistrar(this) },
-      { typeof(SqliteMemoryConnectionPoolRegistrar.ITestingRegistrar), new SqliteMemoryDbPoolRegistrar(this) },
+      { typeof(DeclaredSqliteDomainDatabaseRegistrar.ITestingRegistrar), new SqliteDomainDatabaseDbPoolRegistrar(this) },
       // ...
    };
 
@@ -78,12 +78,14 @@ class TestingComponentRegistrar : ComponentRegistrar
 
 Wiring code branches on the registrar type without referencing test frameworks:
 ```csharp
-public static IComponentRegistrar SqliteMemoryConnectionPool(this IComponentRegistrar registrar, string name)
+public static IComponentRegistrar MsSqlConnectionPool(this IComponentRegistrar registrar, string connectionStringName)
 {
    if(registrar.TryGetTestingRegistrar<ITestingRegistrar>() is {} testingRegistrar)
-      return testingRegistrar.Register(name);
+      return testingRegistrar.Register(connectionStringName);
    else
-      throw new InvalidOperationException("An in-memory sqlite domain database is composable only under the testing hosts for now.");
+      return registrar.Register(
+         Singleton.For<IMsSqlConnectionPool>()
+                  .CreatedBy((IConfigurationParameterProvider configurationParameterProvider) => IMsSqlConnectionPool.CreateInstance(configurationParameterProvider.GetString(connectionStringName))));
 }
 ```
 

@@ -22,7 +22,7 @@ public class Given_an_exactly_once_tommand_being_handled_when_its_receiver_stops
       TheFirstTommandsFirstTryWaitsForItsCancellation = true;
       await StartHostAsync();
       await SendAsync(1);
-      await TriesGate.AwaitPassedThroughCountEqualToAsync(1, HandlingTimeout);
+      await TriesGate.AwaitPassedThroughCountEqualToAsync(1, timeout: HandlingTimeout);
 
       var stopStartedAt = Stopwatch.GetTimestamp();
       await StopTheReceiverAsync(new CancellationToken(canceled: true));
@@ -30,7 +30,7 @@ public class Given_an_exactly_once_tommand_being_handled_when_its_receiver_stops
       _hostDisposalException = await DisposeHostWithoutWaitingForItsEndpointsToBeAtRestAsync();
 
       await StartHostAsync();
-      await HandledGate.AwaitPassedThroughCountEqualToAsync(1, HandlingTimeout);
+      await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: HandlingTimeout);
    }
 
    //A drain would wait its whole 30 second patience, since the try would wait a minute for its token.

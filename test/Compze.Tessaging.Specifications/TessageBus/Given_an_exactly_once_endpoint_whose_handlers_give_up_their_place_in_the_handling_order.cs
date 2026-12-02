@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Hosting.Testing;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Endpoints;
@@ -26,7 +26,7 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_give_up_thei
 {
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
 
-   readonly TestingEndpointHost _host = TestingEndpointHost.Create();
+   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
    readonly ExactlyOnceEndpoint _endpoint;
    readonly ExactlyOnceEndpoint _otherEndpoint;
    readonly ConcurrentQueue<int> _handled = new();
@@ -87,12 +87,12 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_give_up_thei
          await _otherEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(tevent);
    }
 
-   protected async Task AwaitHandledCountAsync(int count) => await HandledGate.AwaitPassedThroughCountEqualToAsync(count, HandlingTimeout);
+   protected async Task AwaitHandledCountAsync(int count) => await HandledGate.AwaitPassedThroughCountEqualToAsync(count, timeout: HandlingTimeout);
 
    //Several tries fail at once, so the count may have passed 1 by the time the wait looks.
-   protected async Task AwaitTheFirstsFirstTryFailingAsync() => await TheFirstsFailedTriesGate.AwaitAsync(it => it.Passed >= 1, HandlingTimeout);
+   protected async Task AwaitTheFirstsFirstTryFailingAsync() => await TheFirstsFailedTriesGate.AwaitAsync(it => it.Passed >= 1, timeout: HandlingTimeout);
 
-   protected async Task AwaitTheFirstsHandlerWaitingAsync() => await TheFirstsHandlerWaitsGate.AwaitAsync(it => it.Passed >= 1, HandlingTimeout);
+   protected async Task AwaitTheFirstsHandlerWaitingAsync() => await TheFirstsHandlerWaitsGate.AwaitAsync(it => it.Passed >= 1, timeout: HandlingTimeout);
 
    async Task HandleAsync(INumberedTessage tessage)
    {
@@ -243,9 +243,11 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_give_up_thei
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
          .ForTommand((TommandGivingUpItsPlace tommand, IUnitOfWorkResolver _) => _specification.HandleAsync(tommand), HandlingOrder.None);
 
+      protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle
+         .ForTevent((IRemotableTevent _, IUnitOfWorkResolver _, CancellationToken _) => Task.CompletedTask, HandlingOrder.None);
+
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
          .ForTevent((ITeventWhoseHandlersAllGiveUpTheirPlace tevent, IUnitOfWorkResolver _) => _specification.HandleAsync(tevent), HandlingOrder.None)
-         .ForTevent((ITeventWhoseHandlersAllGiveUpTheirPlace _, IUnitOfWorkResolver _) => Task.CompletedTask, HandlingOrder.None)
          .ForTevent((ITeventOneOfWhoseHandlersKeepsItsPlace tevent, IUnitOfWorkResolver _) => _specification.HandleAsync(tevent), HandlingOrder.None)
          .ForTevent((ITeventOneOfWhoseHandlersKeepsItsPlace _, IUnitOfWorkResolver _) => Task.CompletedTask);
    }

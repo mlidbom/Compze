@@ -5,5 +5,5 @@ namespace Compze.Tessaging._private.Transport.Advertisement;
 
 interface IEndpointInformationQueryTransport
 {
-   Task<TResult> GetAsync<TResult>(ITuery<TResult> query, EndpointAddress address, CancellationToken cancellationToken = default);
+   Task<TResult> GetAsync<TResult>(ITuery<TResult> query, EndpointAddress address, CancellationToken cancellationToken = default) where TResult : class;
 }

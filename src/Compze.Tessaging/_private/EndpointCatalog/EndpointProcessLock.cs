@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Transactions;
 using Compze.Abstractions.Time;
 using Compze.Contracts;
@@ -18,8 +19,8 @@ static class EndpointProcessLockRegistrar
       @this.Register(Singleton.For<EndpointProcessLock>()
                               .CreatedBy((ITessagingSqlLayer.IEndpointCatalogSqlLayer catalog,
                                           EndpointConfiguration endpoint,
-                                          IBackgroundExceptionReporter backgroundExceptionReporter)
-                                            => new EndpointProcessLock(catalog, endpoint, backgroundExceptionReporter)));
+                                          FatalFailures fatalFailures)
+                                            => new EndpointProcessLock(catalog, endpoint, fatalFailures)));
 }
 
 ///<summary>The endpoint's process lock: the enforcement of "an endpoint runs in exactly one process at a time", a process lock of the<br/>
@@ -37,17 +38,26 @@ class EndpointProcessLock
 {
    readonly ITessagingSqlLayer.IEndpointCatalogSqlLayer _catalog;
    readonly EndpointConfiguration _endpoint;
-   readonly IBackgroundExceptionReporter _backgroundExceptionReporter;
+   readonly FatalFailures _fatalFailures;
 
    IAsyncDisposable? _hold;
+   internal bool IsHeld => Volatile.Read(ref _hold) != null &&
+                           (!_fatalFailures.FirstReported.IsCompleted || !_fatalFailures.Reported.Any(it => it is EndpointProcessLockSessionLostException));
+
+   internal string DescribeHold(IReadOnlyList<Exception> reportedFailures)
+   {
+      if(reportedFailures.Any(failure => failure is EndpointProcessLockSessionLostException)) return "Loss of the endpoint's process lock has been reported.";
+      return IsHeld ? "The endpoint's process lock is still held according to its last confirmed state."
+                    : "The endpoint cannot confirm that its process lock is held.";
+   }
 
    internal EndpointProcessLock(ITessagingSqlLayer.IEndpointCatalogSqlLayer catalog,
                                 EndpointConfiguration endpoint,
-                                IBackgroundExceptionReporter backgroundExceptionReporter)
+                                FatalFailures fatalFailures)
    {
       _catalog = catalog;
       _endpoint = endpoint;
-      _backgroundExceptionReporter = backgroundExceptionReporter;
+      _fatalFailures = fatalFailures;
    }
 
    ///<summary>The name of the process lock in the domain database of the endpoint named <paramref name="endpointName"/>.</summary>
@@ -64,7 +74,12 @@ class EndpointProcessLock
          //refused here reads this holder's identity, never a blank left by a gap between taking the lock and recording it.
          _hold = await _catalog.TryTakeProcessLockAsync(LockName, $"running the endpoint {_endpoint.Name}", ReportTheLockLostWhileHeld).caf();
          if(_hold == null) await ThrowRefusedBecauseALiveProcessHoldsTheLockAsync().caf();
+         else HeldByThisProcess.TryAdd(_hold, 0);
       }, TransactionScopeOption.Suppress).caf();
+
+   //Ownership belongs to the process until explicit release. If a stopping phase cannot join its writers,
+   //collecting a disposed endpoint must not finalize its lock file or database connection under those writers.
+   static readonly ConcurrentDictionary<IAsyncDisposable, byte> HeldByThisProcess = new(ReferenceEqualityComparer.Instance);
 
    public async Task ReleaseAsync()
    {
@@ -76,6 +91,7 @@ class EndpointProcessLock
       //overwritten by the next process's claim. A reader only reads the holder after being refused the lock - so it reads
       //it while the lock is held, never beside this freed one - which is why there is nothing to clear here.
       await hold.DisposeAsync().caf();
+      HeldByThisProcess.TryRemove(hold, out _);
    }
 
    async Task RegisterTheEndpointInTheCatalogAsync()
@@ -112,5 +128,5 @@ class EndpointProcessLock
    }
 
    void ReportTheLockLostWhileHeld(Exception sessionDeath) =>
-      _backgroundExceptionReporter.ReportException(new EndpointProcessLockSessionLostException(_endpoint, sessionDeath));
+      _fatalFailures.Report(new EndpointProcessLockSessionLostException(_endpoint, sessionDeath));
 }

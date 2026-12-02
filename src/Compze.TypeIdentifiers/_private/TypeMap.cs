@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
-using Compze.TypeIdentifiers._private;
+using System.Reflection;
+using Compze.TypeIdentifiers._internal;
 
 namespace Compze.TypeIdentifiers._private;
 
@@ -10,9 +11,22 @@ namespace Compze.TypeIdentifiers._private;
 /// constructed and stable types resolve structurally through <see cref="TypeNameMapper"/>. The produced
 /// <see cref="TypeId"/> is always canonical for its type.
 /// </summary>
-sealed class TypeMap(TypeNameMapper typeNameMapper) : ITypeMap
+sealed class TypeMap(TypeNameMapper typeNameMapper, IReadOnlyCollection<Assembly> assembliesDeclaredStableNamed) : ITypeMapListingItsMappedTypes
 {
    readonly TypeNameMapper _typeNameMapper = typeNameMapper;
+   readonly IReadOnlyCollection<Assembly> _assembliesDeclaredStableNamed = assembliesDeclaredStableNamed;
+
+   /// <inheritdoc />
+   public IReadOnlyCollection<Type> TypesMappedToAGuidOfTheirOwn => _typeNameMapper.LeafTypes;
+
+   /// <inheritdoc />
+   public IReadOnlyCollection<Type> TypesOfTheAssembliesDeclaredStableNamed => [.._assembliesDeclaredStableNamed.SelectMany(it => it.GetTypes())];
+
+   /// <inheritdoc />
+   public IReadOnlyCollection<Type> OpenGenericTypesMappedToAGuidOfTheirOwn => _typeNameMapper.OpenGenericTypes;
+
+   /// <inheritdoc />
+   public bool KeepsTheNameOf(Type type) => _typeNameMapper.IsStableType(type);
 
    // Never invalidated: the mappings are fixed for this map's whole life, so a cached id can never go stale.
    readonly ConcurrentDictionary<Type, TypeId> _idCache = new();
@@ -41,6 +55,16 @@ sealed class TypeMap(TypeNameMapper typeNameMapper) : ITypeMap
    }
 
    /// <inheritdoc />
+   public bool TryGetId(string persistedTypeString, [NotNullWhen(true)] out TypeId? id)
+   {
+      if(_typeNameMapper.TryGetTypeFromPersistedString(persistedTypeString, out var type))
+         return TryGetId(type, out id);
+
+      id = null;
+      return false;
+   }
+
+   /// <inheritdoc />
    public void AssertMappingsExistFor(IEnumerable<Type> types)
    {
       var missing = types.Where(type => !CanResolve(type)).ToList();
@@ -51,11 +75,14 @@ sealed class TypeMap(TypeNameMapper typeNameMapper) : ITypeMap
 
    bool CanResolve(Type type)
    {
+      if(TypesNoReaderCanBuild.WhyNothingCouldBuild(type) != null)
+         return false;
+
       if(_typeNameMapper.HasLeafMapping(type))
          return true;
 
       if(type.IsConstructedGenericType)
-         return _typeNameMapper.HasMappingForOpenGeneric(type.GetGenericTypeDefinition())
+         return (_typeNameMapper.HasMappingForOpenGeneric(type.GetGenericTypeDefinition()) || _typeNameMapper.IsStableType(type))
              && type.GetGenericArguments().All(CanResolve);
 
       if(type.IsArray)

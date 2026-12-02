@@ -1,4 +1,5 @@
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Sql.Common._internal;
 using Compze.Sql.Common._internal.ProcessLocks;
 
 namespace Compze.Sql.Common._private.ProcessLocks;
@@ -23,17 +24,19 @@ sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
    readonly DbConnection _session;
    readonly Action<DbCommand> _setUpTheRelease;
    readonly Action<Exception> _onLostWhileHeld;
-   readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly Func<DbException, bool> _isCommandCancellation;
+   readonly CancellationTokenSource _release = new();
    readonly Task _keepaliveLoop;
    bool _sessionDiedUnderALiveHolder;
    int _disposed;
 
    ///<summary>The hold of a lock that <paramref name="session"/> holds: <paramref name="setUpTheRelease"/> sets up the command that releases it.</summary>
-   internal DatabaseProcessLockSession(DbConnection session, Action<DbCommand> setUpTheRelease, Action<Exception> onLostWhileHeld)
+   internal DatabaseProcessLockSession(DbConnection session, Action<DbCommand> setUpTheRelease, Func<DbException, bool> isCommandCancellation, Action<Exception> onLostWhileHeld)
    {
       _session = session;
       _setUpTheRelease = setUpTheRelease;
       _onLostWhileHeld = onLostWhileHeld;
+      _isCommandCancellation = isCommandCancellation;
       _keepaliveLoop = TaskCE.RunAsync(KeepTheSessionAliveUntilReleasedAsync);
    }
 
@@ -41,16 +44,19 @@ sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
    {
       while(true)
       {
-         if(await IsReleasedWithinTheKeepaliveIntervalAsync().caf())
+         await Task.Delay(KeepaliveInterval, _release.Token).caf(ConfigureAwaitOptions.SuppressThrowing);
+         if(_release.IsCancellationRequested)
             return;
 
          try
          {
             var ping = _session.CreateCommand();
             await using var _ = ping.caf();
-            ping.CommandText = "SELECT 1";
-            await ping.ExecuteScalarAsync().caf();
+            ping.SetCommandText("SELECT 1");
+            await ping.ExecuteScalarAsync(_release.Token).caf();
          }
+         catch(OperationCanceledException) when(_release.IsCancellationRequested) { return; }
+         catch(DbException failure) when(_release.IsCancellationRequested && _isCommandCancellation(failure)) { return; }
 #pragma warning disable CA1031 // Any failure means the session's health is unknown, so the lock must be presumed lost; the report is loud, never swallowed.
          catch(Exception sessionDeath)
 #pragma warning restore CA1031
@@ -60,20 +66,14 @@ sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
             return;
          }
       }
-
-      //WaitAsync's timeout, unlike a Task.Delay raced with Task.WhenAny, stops its timer when the release comes first. Its TimeoutException is
-      //suppressed: the interval passing is the normal case, which the loop answers with a ping.
-      async Task<bool> IsReleasedWithinTheKeepaliveIntervalAsync()
-      {
-         await _released.Task.WaitAsync(KeepaliveInterval).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-         return _released.Task.IsCompleted;
-      }
    }
 
    public void Dispose()
    {
       if(!IsTheFirstDisposal()) return;
-      _released.TrySetResult();
+      using var releaseSignal = _release;
+      using var session = _session;
+      _release.Cancel();
       //todo:urgent: blocks until a thread-pool task ends, so the disposal stalls while the pool is busy. The memory image state store, which
       //   disposes its lock's hold synchronously, becomes IAsyncDisposable with dev_docs/TODO/container-disposal-of-async-only-components.md
       //   (Magnus, 2026-11-24).
@@ -87,14 +87,14 @@ sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
          _setUpTheRelease(release);
          release.ExecuteNonQuery();
       }
-
-      _session.Dispose();
    }
 
    public async ValueTask DisposeAsync()
    {
       if(!IsTheFirstDisposal()) return;
-      _released.TrySetResult();
+      using var releaseSignal = _release;
+      await using var session = _session.caf();
+      await _release.CancelAsync().caf();
       await _keepaliveLoop.caf();
       //After the keepalive loop has stopped, so that the release has the session to itself.
       if(!_sessionDiedUnderALiveHolder)
@@ -106,8 +106,6 @@ sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
             await release.ExecuteNonQueryAsync().caf();
          }
       }
-
-      await _session.DisposeAsync().caf();
    }
 
    bool IsTheFirstDisposal() => Interlocked.Exchange(ref _disposed, 1) == 0;

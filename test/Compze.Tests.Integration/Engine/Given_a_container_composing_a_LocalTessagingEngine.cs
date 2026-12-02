@@ -4,10 +4,10 @@ using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.TransactionsCE.Testing;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;
+using Compze.Tessaging;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Engine;
 using Compze.Tessaging.Engine.Wiring;
@@ -72,7 +72,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
 
       public after_publishing_an_unwrapped_tevent_through_the_unit_of_work_tevent_publisher()
       {
-         ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => handle
+         ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
             .ForTevent((IMyGreetingRequestedTevent tevent) =>
              {
                 _receivedBySubscriberToTheTeventsBaseInterface.Add(tevent);
@@ -97,7 +97,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
 
       public after_publishing_a_tevent_that_handlers_of_its_type_its_base_type_and_that_base_types_wrapper_were_registered_for_in_alternation()
       {
-         ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => handle
+         ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
             .ForTevent((IMyGreetingRequestedTevent _) => _handlersInTheOrderTheyRan.Add("first, for the base type"))
             .ForTevent((IMySpecialGreetingRequestedTevent _) => _handlersInTheOrderTheyRan.Add("second, for the tevent's type"))
             .ForTevent((IPublisherTevent<IMyGreetingRequestedTevent> _) => _handlersInTheOrderTheyRan.Add("third, for the base type's wrapper"))
@@ -110,6 +110,34 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
          _handlersInTheOrderTheyRan.Must().SequenceEqual(["first, for the base type", "second, for the tevent's type", "third, for the base type's wrapper", "fourth, for the base type again"]);
    }
 
+   public class when_best_effort_and_exactly_once_subscriptions_are_registered_in_alternation : Given_a_container_composing_a_LocalTessagingEngine
+   {
+      readonly List<string> _handled = [];
+
+      public when_best_effort_and_exactly_once_subscriptions_are_registered_in_alternation() =>
+         ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle =>
+         {
+            handle.BestEffortTevents.ForTevent((IRemotableTevent _) => _handled.Add("first broad subscription"));
+            handle.ExactlyOnceTevents.ForTevent((IExactlyOnceTevent _) =>
+            {
+               _handled.Add("exactly-once subscription");
+               return Task.CompletedTask;
+            });
+            handle.BestEffortTevents.ForTevent((IRemotableTevent _) => _handled.Add("last broad subscription"));
+         }));
+
+      [PCT] public async Task publishing_an_exactly_once_tevent_runs_all_matching_handlers_in_registration_order()
+      {
+         await Container.RootResolver.Resolve<IIndependentTeventPublisher>().PublishAsync(new ExactlyOnceTevent());
+         _handled.Must().SequenceEqual(["first broad subscription", "exactly-once subscription", "last broad subscription"]);
+      }
+
+      sealed class ExactlyOnceTevent : IExactlyOnceTevent
+      {
+         public TessageId Id { get; } = TessageId.New();
+      }
+   }
+
    public class after_publishing_a_wrapped_taggregate_tevent_through_the_unit_of_work_tevent_publisher : Given_a_container_composing_a_LocalTessagingEngine
    {
       readonly List<ITaggregateTevent> _receivedBySubscriberToTheInnerTeventType = [];
@@ -119,7 +147,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
       public after_publishing_a_wrapped_taggregate_tevent_through_the_unit_of_work_tevent_publisher()
       {
          //A taggregate tevent declares no delivery guarantee of its own, so synchronous handlers subscribe to it and the synchronous Publish publishes it.
-         ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => handle
+         ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
             .ForTevent((ITaggregateTevent tevent) => _receivedBySubscriberToTheInnerTeventType.Add(tevent))
             .ForTevent((ITaggregateTevent<ITaggregateTevent> wrappedTevent) => _receivedBySubscriberToTheWrapperType.Add(wrappedTevent))));
 
@@ -139,7 +167,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
       public after_publishing_a_tevent_inside_a_transaction_that_rolls_back()
       {
          ComposeContainerWithEngine(engine => engine
-            .RegisterTessageBusHandlers(handle => handle.ForTevent((IMyGreetingRequestedTevent tevent) => _receivedBySubscriber.Add(tevent)))
+            .RegisterTessageBusHandlers(handle => handle.BestEffortTevents.ForTevent((IMyGreetingRequestedTevent tevent) => _receivedBySubscriber.Add(tevent)))
             .ObserveTevents(observe => observe.ForTevent((IMyGreetingRequestedTevent tevent) => _observedByObserver.Add(tevent))));
 
          Invoking(() => Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
@@ -373,7 +401,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
       public after_publishing_a_tevent_when_the_first_of_two_observers_throws()
       {
          ComposeContainerWithEngine(engine => engine
-            .RegisterTessageBusHandlers(handle => handle.ForTevent((IMyGreetingRequestedTevent tevent) => _receivedBySubscriber.Add(tevent)))
+            .RegisterTessageBusHandlers(handle => handle.BestEffortTevents.ForTevent((IMyGreetingRequestedTevent tevent) => _receivedBySubscriber.Add(tevent)))
             .ObserveTevents(observe => observe
                .ForTevent((IMyGreetingRequestedTevent _) => throw new Exception("thrown by the first observer"))
                .ForTevent((IMyGreetingRequestedTevent tevent) =>
@@ -398,7 +426,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
 
       public after_publishing_a_tevent_through_the_independent_tevent_publisher_resolved_from_the_root()
       {
-         ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => handle.ForTevent((IMyGreetingRequestedTevent tevent) => _receivedBySubscriber.Add(tevent))));
+         ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents.ForTevent((IMyGreetingRequestedTevent tevent) => _receivedBySubscriber.Add(tevent))));
          Container.RootResolver.Resolve<IIndependentTeventPublisher>().Publish(_publishedTevent);
       }
 
@@ -413,7 +441,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
       public after_publishing_a_wrapped_taggregate_tevent_through_the_independent_tevent_publishers_synchronous_door()
       {
          //A taggregate tevent declares no delivery guarantee of its own, so a synchronous handler subscribes to it and the synchronous Publish publishes it.
-         ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => handle
+         ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
             .ForTevent((ITaggregateTevent tevent) => _receivedBySubscriber.Add(tevent))));
 
          Container.RootResolver.Resolve<IIndependentTeventPublisher>().Publish(_publishedWrappedTevent);
@@ -459,12 +487,29 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
       }
    }
 
+   public class when_a_registration_callback_throws : Given_a_container_composing_a_LocalTessagingEngine
+   {
+      [PCT] public void its_registrar_refuses_further_registration_even_before_the_engine_is_built() =>
+         ComposeContainerWithEngine(engine =>
+         {
+            IBestEffortTeventHandlerRegistrar escaped = null!;
+            Invoking(() => engine.RegisterTessageBusHandlers(handle =>
+            {
+               escaped = handle.BestEffortTevents;
+               throw new InvalidOperationException("Registration failed.");
+            })).Must().Throw<InvalidOperationException>().Which.Message.Must().Be("Registration failed.");
+
+            Invoking(() => escaped.ForTevent((IMyGreetingRequestedTevent _) => {}))
+               .Must().Throw<InvalidOperationException>().Which.Message.Must().Contain("the registrar exists only inside it");
+         });
+   }
+
    public class a_registrar_held_beyond_its_declaration_callback : Given_a_container_composing_a_LocalTessagingEngine
    {
-      TessageBusHandlerRegistrar _escapedRegistrar = null!;
+      IBestEffortTeventHandlerRegistrar _escapedRegistrar = null!;
 
       public a_registrar_held_beyond_its_declaration_callback() =>
-         ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => _escapedRegistrar = handle));
+         ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => _escapedRegistrar = handle.BestEffortTevents));
 
       [PCT] public void explodes_when_used_stating_that_the_registrar_exists_only_inside_its_callback() =>
          Invoking(() => _escapedRegistrar.ForTevent((IMyGreetingRequestedTevent _) => {}))

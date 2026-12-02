@@ -1,9 +1,7 @@
-using System.Text.Json;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Engine.Wiring;
@@ -24,23 +22,23 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 /// on, and commits there.</summary>
 public class Given_a_memory_image_state_store_whose_deck_tommands_are_navigated_asynchronously : UniversalTestBase
 {
-   static readonly JsonSerializerOptions Options = new();
    const string DomainDatabase = "memory-image-state-store-navigated-asynchronously";
 
    readonly IDependencyInjectionContainer _container;
-   protected TaggregateId DeckId { get; } = new(Guid.NewGuid());
+   protected EntityId DeckId { get; } = new(Guid.NewGuid());
 
    public Given_a_memory_image_state_store_whose_deck_tommands_are_navigated_asynchronously()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
+      builder.Registrar.RequireIntegrationTestTypeMappings();
       builder.Registrar.CurrentTestsDomainDatabaseWithTheMemoryImageStateStoresSqlLayer(DomainDatabase);
-      builder.Registrar.MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
+      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
                                                            .Taggregate(() => new StoredSentence())
                                                            .Taggregate(StoredDeck.Empty)
-                                                           .StoredInTheDomainDatabase(Options, rows => rows.ClassNamed<StoredVocab>("vocab")
+                                                           .StoredInTheDomainDatabase(rows => rows.ClassNamed<StoredVocab>("vocab")
                                                                                                            .ClassNamed<StoredSentence>("sentence")
                                                                                                            .ClassNamed<StoredDeck>("deck")));
-      builder.Registrar.LocalTessagingEngine(engine => engine.RegisterTypermediaHandlers(handle => handle
+      builder.Registrar.LocalTessagingEngine(engine => engine.RegisterTypermediaHandlers(handle => handle.Tommands
          .ForTommand(async (AddACardToTheDeckAfterAnAwait tommand, ITaggregateStoreUpdater taggregates) =>
           {
              var deck = await taggregates.GetForUpdateAsync<StoredDeck>(tommand.DeckId);
@@ -71,13 +69,13 @@ public class Given_a_memory_image_state_store_whose_deck_tommands_are_navigated_
    ///<summary>Adds a card to the deck <see cref="DeckId"/>, after its handler has got the deck for update and awaited.</summary>
    protected class AddACardToTheDeckAfterAnAwait : StrictlyLocal.Tommands.StrictlyLocalTommand
    {
-      internal AddACardToTheDeckAfterAnAwait(TaggregateId deckId, string text)
+      internal AddACardToTheDeckAfterAnAwait(EntityId deckId, string text)
       {
          DeckId = deckId;
          Text = text;
       }
 
-      internal TaggregateId DeckId { get; }
+      internal EntityId DeckId { get; }
       internal string Text { get; }
    }
 }

@@ -3,6 +3,7 @@ using AccountManagement.Domain.Passwords;
 using AccountManagement.Domain.Registration;
 using AccountManagement.Domain.Tevents;
 using CommunityToolkit.Diagnostics;
+using Compze.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Teventive;
 using Compze.Teventive.Taggregates.BaseClasses;
@@ -27,8 +28,6 @@ class Account : Taggregate<Account, IAccountTevent, AccountTevent, IAccountTeven
    public Email Email { get; private set; } = null!;       //Never public setters on an taggregate. AssertInvariantsAreMet guarantees not null status.
    public Password Password { get; private set; } = null!; //Never public setters on an taggregate. AssertInvariantsAreMet guarantees not null status.
 
-   public override AccountId Id => new(base.Id.Value);
-
    //No public constructors please. Taggregates are created through domain verbs.
    //Expose named factory methods that ensure the instance is valid instead. See register method below.
    Account() {}
@@ -50,7 +49,7 @@ class Account : Taggregate<Account, IAccountTevent, AccountTevent, IAccountTeven
    /// <para> * makes it impossible to use the class incorrectly, such as forgetting to check for duplicates or save the new instance in the repository.</para>
    /// <para> * reduces code duplication since multiple callers are not burdened with saving the instance, checking for duplicates etc.</para>
    /// </summary>
-   internal static (RegistrationAttemptStatus Status, Account? Registered) Register(AccountId accountId, Email email ,Password password, ILocalTypermediaNavigatorSession navigator)
+   internal static (RegistrationAttemptStatus Status, Account? Registered) Register(EntityId accountId, Email email ,Password password, ILocalTypermediaNavigatorSession navigator)
    {
       //Ensure that it is impossible to call with invalid arguments.
       //Since all domain types should ensure that it is impossible to create a non-default value that is invalid we only have to disallow default values.
@@ -58,7 +57,7 @@ class Account : Taggregate<Account, IAccountTevent, AccountTevent, IAccountTeven
 
       //The email is the unique identifier for logging into the account so duplicates are forbidden.
       var existingAccount = navigator.Execute(InternalApi.Tueries.TryGetByEmail(email));
-      if(existingAccount is not null)
+      if(existingAccount is AccountLookup.Found)
       {
          Log.Warning($"Registration Failed. Email {email} is already registered.");
          return (RegistrationAttemptStatus.EmailAlreadyRegistered, null);

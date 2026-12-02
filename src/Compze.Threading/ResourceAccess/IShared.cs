@@ -4,7 +4,7 @@ using JetBrains.Annotations;
 namespace Compze.Threading.ResourceAccess;
 
 ///<summary>Provides lock-protected access to a shared object of type <typeparamref name="TShared"/>.</summary>
-public interface IShared<out TShared>
+public interface IShared<out TShared> where TShared : class
 {
    ///<summary>The underlying critical section used to protect access.</summary>
    ICriticalSection CriticalSection { get; }

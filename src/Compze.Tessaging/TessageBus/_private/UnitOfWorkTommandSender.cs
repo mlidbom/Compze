@@ -1,4 +1,5 @@
 using Compze.Tessaging.Validation._internal;
+using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
@@ -51,6 +52,7 @@ static class UnitOfWorkTommandSenderRegistrar
 
    public async Task SendAsync(IExactlyOnceTommand tommand, CancellationToken cancellationToken = default)
    {
+      Argument.NotNull(tommand);
       _contextGuard.EnsureAccessValid();
       //The consistency law: in-boundary is immediate and transactional, unless the handler's registration defers it. Because
       //the roster is fixed per endpoint instance, a given tommand type is always-inline or never-inline for this endpoint -
@@ -58,7 +60,7 @@ static class UnitOfWorkTommandSenderRegistrar
       if(_roster.DefersTheHandlingOf(tommand.GetType()))
       {
          TessageInspector.AssertValidToExecuteLocally(tommand);
-         await _inbox.AdmitTommandSentToItselfAsync(tommand).caf();
+         await _inbox.AdmitTommandSentToItselfAsync(tommand, cancellationToken).caf();
       }
       else if(_roster.HandlesTommand(tommand.GetType()))
       {

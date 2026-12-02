@@ -1,7 +1,7 @@
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Hosting.Testing;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Teventive;
@@ -20,7 +20,7 @@ namespace Compze.Tests.Integration.CQRS.TeventStore;
 public class Given_a_tevent_store_keeping_a_taggregate_class_with_no_type_mapping : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _container;
-   readonly TaggregateId _userId = TaggregateId.New();
+   readonly EntityId _userId = EntityId.New();
 
    protected Given_a_tevent_store_keeping_a_taggregate_class_with_no_type_mapping() =>
       _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings(),

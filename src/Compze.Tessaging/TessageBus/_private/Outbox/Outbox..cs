@@ -34,7 +34,7 @@ partial class Outbox : IOutbox
       //...and what grants the router's connections their exactly-once delivery streams, backed by the outbox's storage: on an endpoint without the outbox this set is empty and connections carry no such stream (see TessagingConnection).
       registrar.Register(Singleton.ForSet<TessagingConnection.ExactlyOnceDeliveryStream.Factory>().CreatedBy((ITessageStorage tessageStorage) => new TessagingConnection.ExactlyOnceDeliveryStream.Factory(tessageStorage)));
       //...and the outbox's side of the peer lifecycle: the peer registry notifies the observer set on every recorded advertisement, and this member keeps the undelivered rows consistent with what each peer's advertisement declares. An endpoint without the outbox contributes nothing.
-      registrar.Register(Singleton.ForSet<IPeerLifecycleObserver>().CreatedBy((ITessageStorage tessageStorage) => new PeerLifecycleObserver(tessageStorage)));
+      registrar.Register(Singleton.ForSet<IPeerLifecycleObserver>().CreatedBy((ITessageStorage tessageStorage, TeventTypeClosures teventTypeClosures) => new PeerLifecycleObserver(tessageStorage, teventTypeClosures)));
       registrar.Register(TessageStorage.RegisterWith);
    }
 
@@ -51,7 +51,7 @@ partial class Outbox : IOutbox
       _handlerAvailability = handlerAvailability;
    }
 
-   public async Task PublishTransactionallyAsync(IPublisherTevent<IExactlyOnceTevent> wrappedTevent)
+   public async Task PublishTransactionallyAsync(IPublisherTevent<IExactlyOnceTevent> wrappedTevent, CancellationToken cancellationToken)
    {
       State.NotNull(Transaction.Current);
       //Captured before the first await: the commit hook must bind to the caller's unit of work even if the ambient has drifted in a continuation.
@@ -63,22 +63,19 @@ partial class Outbox : IOutbox
       //down at publish time still gets its receiver row, and the recovery backlog its next connection loads delivers the tevent
       //on its return. (A peer is another endpoint, so the registry never lists us: tevents to ourselves dispatch synchronously in-process.)
       var subscriberIds = _peerRegistry.SubscriberIdsFor(wrappedTevent);
-      var assignedSequenceNumbers = await _storage.SaveTessageAsync(wrappedTevent, dedupId, [..subscriberIds]).caf();
+      var (saved, assignedSequenceNumbers) = await _storage.SaveTessageAsync(wrappedTevent, dedupId, [..subscriberIds], cancellationToken).caf();
 
       transaction.OnCommittedSuccessfully(() =>
       {
-         //Delivery starts now toward the listed peers' live connections, looked up at commit rather than at publish: a
-         //subscriber connection that appeared in between loaded its recovery backlog before this row committed, so only a
-         //commit-time lookup sees it. Intersecting keeps enqueue ⊆ persist (the registry is written before routes are built
-         //from an advertisement — see TessagingRouter.ConnectAsync); a listed peer with no live connection here is exactly
-         //what the backlog load covers when its next connection's delivery starts - and should both paths offer the tessage,
-         //the stream's sequence-keyed queue collapses them.
+         //A connection registers its routes before starting delivery. Its stream reads the backlog before sending its
+         //first head. A commit that missed the route is in that read; one that sees the route can enqueue now.
+         //If both offer the row, the stream collapses them by sequence. Deliver only to the subscribers saved above.
          _tessagingRouter.SubscriberConnectionsFor(wrappedTevent)
                          .Where(connection => subscriberIds.Contains(connection.EndpointInformation.Id))
                          .ForEach(connection =>
                           {
                              this.Log().Debug($"OnCommittedSuccessfully: Delivering tevent {dedupId} to endpoint {connection.EndpointInformation.Id}");
-                             connection.EnqueueForExactlyOnceDelivery(wrappedTevent, dedupId, assignedSequenceNumbers[connection.EndpointInformation.Id]);
+                             connection.EnqueueForExactlyOnceDelivery(saved.AtSequence(assignedSequenceNumbers[connection.EndpointInformation.Id]));
                           });
       });
    }
@@ -103,17 +100,16 @@ partial class Outbox : IOutbox
       //recording that can queue behind this caller's open transaction is a replacement that both adds the awaited type and
       //renounces another - it lands when the blocking transaction completes, worst case this wait's own patience.
       var receiverId = await _handlerAvailability.AwaitBindableReceiverOfAsync(exactlyOnceTommand.GetType(), cancellationToken).caf();
-      var assignedSequenceNumbers = await _storage.SaveTessageAsync(exactlyOnceTommand, exactlyOnceTommand.Id, receiverId).caf();
+      var (saved, assignedSequenceNumbers) = await _storage.SaveTessageAsync(exactlyOnceTommand, exactlyOnceTommand.Id, [receiverId], cancellationToken).caf();
 
       transaction.OnCommittedSuccessfully(() =>
       {
-         //Looked up at commit rather than at send: a connection that appeared in between loaded its recovery backlog before
-         //this row committed, so only a commit-time lookup sees it. The row is bound: it must enter no other endpoint's
-         //stream, so a live handler that is not the bound receiver leaves the row waiting for its endpoint's return.
+         //Registration precedes delivery start and the stream's backlog read. A commit that missed the route is
+         //in that read; a commit that sees it enqueues now. Both offers collapse by sequence on the bound receiver.
          var liveConnection = _tessagingRouter.LiveConnectionToHandlerFor(exactlyOnceTommand.GetType());
          if(liveConnection == null || !liveConnection.EndpointInformation.Id.Equals(receiverId)) return;
          this.Log().Debug($"OnCommittedSuccessfully: Delivering tommand {exactlyOnceTommand.Id} to endpoint {receiverId}");
-         liveConnection.EnqueueForExactlyOnceDelivery(exactlyOnceTommand, exactlyOnceTommand.Id, assignedSequenceNumbers[receiverId]);
+         liveConnection.EnqueueForExactlyOnceDelivery(saved.AtSequence(assignedSequenceNumbers[receiverId]));
       });
    }
 
@@ -136,6 +132,8 @@ partial class Outbox : IOutbox
    public async Task StopAsync()
    {
       State.Assert(_running);
+      //bug: An application-owned unit of work can save and commit an outbox row after the successor loaded its
+      //   backlog. Close admission to new saves and join transactions already admitted before giving up ownership.
       _running = false;
       this.Log().Info("Stopped");
       await Task.CompletedTask.caf();

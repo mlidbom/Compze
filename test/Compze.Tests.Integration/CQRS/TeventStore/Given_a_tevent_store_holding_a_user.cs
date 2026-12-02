@@ -1,7 +1,7 @@
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Hosting.Testing;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Internals.Testing;
 using Compze.Must;
@@ -28,7 +28,7 @@ public class Given_a_tevent_store_holding_a_user : UniversalTestBase
    const int UnitsOfWork = 20;
 
    readonly IDependencyInjectionContainer _container;
-   readonly TaggregateId _userId = TaggregateId.New();
+   readonly EntityId _userId = EntityId.New();
 
    protected Given_a_tevent_store_holding_a_user()
    {

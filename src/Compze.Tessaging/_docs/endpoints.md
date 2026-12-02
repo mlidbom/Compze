@@ -83,14 +83,22 @@ moving the type. So every type that crosses is mapped to a `Guid`, in a class it
 
 Map the tommands sent, the tevent interfaces subscribed to, and the tevent classes published. Each endpoint then
 declares, in `RegisterComponents`, the assemblies whose types it needs, with
-`RequireMappedTypesFromAssemblyContaining<T>()`: those of the types it sends, publishes, handles and subscribes to, and
-those of every type that the endpoints it converses with handle or subscribe to. An endpoint that handles or subscribes
-to a type it can't map fails when it is built, naming the type.
+`RequireMappedTypesFromAssemblyContaining<T>()`: those of the types it sends, handles and subscribes to, and those in
+the type-closure of each tevent it publishes: every type in the tevent's type hierarchy, its interfaces' type arguments
+included, since another endpoint may subscribe through any of them. An endpoint that handles or subscribes to a type it
+can't map fails when it is built, naming the type, and publishing a tevent with a type in its type-closure that the
+endpoint can't map throws, naming the type and its assembly. The other types that the endpoints it converses with
+handle or subscribe to, it needn't map: none of them can match what it sends or publishes.
+
+A tevent type whose interfaces have a contravariant (`in`) type parameter can't be published to other endpoints:
+a subscription could then replace the type argument with any type derived from it, in any assembly.
 
 > [!WARNING]
-> An endpoint connects to another only if it can map every type the other handles and subscribes to. When it can't, it
-> logs a warning at each attempt to connect, and its sends to that endpoint wait, then fail as if nothing handled their
-> tessages.
+> Only the endpoint that owns a contract assembly, the one that publishes its tevents, may run a newer version of it
+> than the endpoints it converses with, and a newer version only adds types and supertypes. Upgrade the endpoints that
+> subscribe to its tevents through a supertype before the owner publishes a new tevent type. An endpoint that receives a
+> tevent of a type it doesn't map stops, and `IEndpoint.Stopped` faults with the reason. An exactly-once tevent waits in
+> its publisher's outbox until the endpoint runs a version that has the type.
 
 ## The environment
 
@@ -109,10 +117,12 @@ environments.
 
 The domain database is the domain's, not the endpoint's: any number of exactly-once endpoints join one, each with tables
 of its own, and the database holds the domain's own data too, so that an endpoint's handlers change the domain and
-record their tessages in one transaction. The domain database is reached through connection strings, by name, from the
-container's `IConfigurationParameterProvider`. On SQLite, an endpoint whose domain database is named `Accounts` uses
-three databases: `Accounts`, `Accounts.PeerRegistry` and `Accounts.TypeIdInterner`. The environment above gives each a
-file of its own in a data directory.
+record their tessages in one transaction. The environment above declares it by its file, `Accounts.sqlite` in a data
+directory. On SQLite, the domain database keeps two databases of Compze's beside its file, `Accounts.PeerRegistry.sqlite`
+and `Accounts.TypeIdInterner.sqlite`. They belong to it, so back up, move and delete the three files together. A
+domain database can also be declared by the name of a connection string, which the container's
+`IConfigurationParameterProvider` gives: `SqliteDomainDatabase("Accounts")` then reaches the other two through the
+connection strings named `Accounts.PeerRegistry` and `Accounts.TypeIdInterner`.
 
 ## Hosting
 
@@ -136,13 +146,18 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
   *sending*. An announced address is therefore always one that is listening. When `StartAsync` completes the endpoint
   has started; finding the other endpoints goes on from there, and
   [readiness](readiness-and-waiting-sends.md) awaits it.
-- **Stopping** runs the phases in reverse: it retracts the address, stops sending and stops listening, then lets what
-  was already received finish, for up to 30 seconds. Disposing an endpoint stops it first. A stopped endpoint never
-  starts again.
-- **Letting go at once.** Cancelling the token given to `StopAsync` ends that wait, as for a process handing the
-  endpoint over to its next one: the inbox handles nothing more, and the handlers still running are cancelled through
-  the token they were handed, and roll back. What wasn't handled is neither lost nor marked failed: the endpoint's next
-  start handles it, in its order.
+- **Stopping.** Disposing an endpoint stops it first. A stopped endpoint never starts again. The endpoint closes remote admission, retracts its address and drains the work it accepted.
+  Its inbox handlers and tevent observers can still use loopback as they finish. The whole stop has a 30-second
+  grace period. Cancelling the token passed to `IEndpoint.StopAsync` ends that grace period early and signals
+  active calls and inbox tries.
+- **A handler can outlive the stop attempt.** Five seconds after forced stop, `StopAsync` throws a
+  `TimeoutException` if work still holds endpoint resources. The exception names the outstanding phase.
+  On an ordinary timeout, `IEndpoint.Stopped` stays pending until cleanup finishes. If the endpoint has a fatal
+  failure, both `IEndpoint.Stopped` and `IEndpointHost.Stopped` fault at the end of the five-second join. If a fatal
+  failure arrives after that join expires, both report it immediately. The exception includes the failure, the
+  phase still running, and whether the endpoint still holds its process lock. Other hosted endpoints begin stopping.
+  Active work keeps its scopes. An exactly-once endpoint retains any process lock it still owns until its writers finish. If disposal times out,
+  retry it after the outstanding work ends. A failed writer join retains the process lock until exit.
 - **One process at a time.** An exactly-once endpoint runs in one process at a time: starting it in a second process
   fails with `EndpointAlreadyRunningInAnotherProcessException`. The lock that ensures it dies with its process, so after
   a crash the endpoint can start again at once.

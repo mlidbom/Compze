@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Matrix;
 using System.Collections.Concurrent;
 using System.Transactions;
 using Compze.DependencyInjection;
@@ -29,7 +30,7 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_choose_a_tra
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
    static readonly WaitTimeout HowLongTheFirstTryWaitsForItsTransactionToEnd = WaitTimeout.Seconds(10);
 
-   readonly TestingEndpointHost _host = TestingEndpointHost.Create();
+   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
    readonly ExactlyOnceEndpoint _endpoint;
    readonly ExactlyOnceEndpoint _otherEndpoint;
    readonly ConcurrentQueue<string> _tries = new();
@@ -63,7 +64,7 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_choose_a_tra
    protected async Task PublishFromTheOtherEndpointAsync(IExactlyOnceTevent tevent) =>
       await _otherEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(tevent);
 
-   protected async Task AwaitHandledAsync() => await HandledGate.AwaitPassedThroughCountEqualToAsync(1, HandlingTimeout);
+   protected async Task AwaitHandledAsync() => await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: HandlingTimeout);
 
    async Task HandleAsync(INamedTessage tessage, IUnitOfWorkResolver unitOfWork)
    {
@@ -172,9 +173,11 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_choose_a_tra
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
          .ForTommand((TommandWithATransactionTimeoutOfASecond tommand, IUnitOfWorkResolver unitOfWork) => _specification.HandleAsync(tommand, unitOfWork), transactionTimeout: ASecond);
 
+      protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle
+         .ForTevent((IRemotableTevent _, IUnitOfWorkResolver _, CancellationToken _) => Task.CompletedTask, transactionTimeout: ASecond);
+
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
          .ForTevent((ITeventWhoseHandlersAllHaveATransactionTimeoutOfASecond tevent, IUnitOfWorkResolver unitOfWork) => _specification.HandleAsync(tevent, unitOfWork), transactionTimeout: ASecond)
-         .ForTevent((ITeventWhoseHandlersAllHaveATransactionTimeoutOfASecond _, IUnitOfWorkResolver _) => Task.CompletedTask, transactionTimeout: ASecond)
          .ForTevent((ITeventOneOfWhoseHandlersHasATransactionTimeoutOfASecond tevent, IUnitOfWorkResolver unitOfWork) => _specification.HandleAsync(tevent, unitOfWork), transactionTimeout: ASecond)
          .ForTevent((ITeventOneOfWhoseHandlersHasATransactionTimeoutOfASecond _, IUnitOfWorkResolver _) => Task.CompletedTask);
    }

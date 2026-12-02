@@ -2,7 +2,7 @@ namespace Compze.DbPool;
 
 public interface IDbPoolSqlLayer
 {
-   void ResetDatabase(DbPoolDatabase db);
+   void ResetDatabase(DbPoolDatabase db, CancellationToken cancellationToken);
 
    string ConnectionStringFor(DbPoolDatabase db);
 
@@ -10,7 +10,7 @@ public interface IDbPoolSqlLayer
    {
    }
 
-   void EnsureDatabaseExistsAndIsEmpty(DbPoolDatabase db);
+   void EnsureDatabaseExistsAndIsEmpty(DbPoolDatabase db, CancellationToken cancellationToken);
 
    ///<summary>How many databases the pools on a machine may create with this SQL layer, 100 unless the layer says otherwise. Once that many<br/>
    /// exist and all are reserved, a reservation waits for one to be released.</summary>

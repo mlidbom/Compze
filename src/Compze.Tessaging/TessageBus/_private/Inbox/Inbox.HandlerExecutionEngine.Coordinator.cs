@@ -47,69 +47,38 @@ partial class Inbox
             return handlerExecutionTask._assert().NotNull();
          }
 
-         ///<summary>The shutdown drain, then the stop. Waits until nothing more will be handled before stopping<br/>
-         /// (<see cref="NonThreadsafeImplementation.IsDrained"/>), or until <paramref name="cancellationToken"/> is cancelled, then<br/>
-         /// stops handling (<see cref="StopAsync"/>), which cancels the token the running tries' handlers were handed, and waits<br/>
-         /// for those tries to end, so that this endpoint's process handles nothing after it returns. A tessage that waits to be<br/>
-         /// tried again, one whose try ended as handling stopped, and those behind them, are left unhandled, for the recovery scan<br/>
-         /// at the endpoint's next start. Best-effort: if the drain lasts longer than <paramref name="patience"/> (a handler is<br/>
-         /// likely hung), or the running tries do once cancelled, it logs loudly and returns, leaving teardown to proceed rather<br/>
-         /// than hang. Called after the transport has stopped, so nothing new arrives.</summary>
-         internal async Task DrainAndStopAsync(WaitTimeout patience, CancellationToken cancellationToken)
+         ///<summary>Drains dispatchable work and joins every try. Cancellation ends the wait for new work.<br/>
+         /// The endpoint awaits this join before releasing its process lock.</summary>
+         internal async Task DrainAndStopAsync(CancellationToken cancellationToken)
          {
-            //What the endpoint sends itself from here on waits for its next start, so that the drain ends: a handler the drain
-            //runs may send the next step of a flow, and that step's handler the next.
             _implementation.Update(implementation => implementation.StopTakingTessagesSentToItselfIntoTheLine());
-            var aHandlerIsLikelyHung = !await TryDrainAsync(patience, cancellationToken).caf();
-
+            try { await _implementation.AwaitAsync(implementation => implementation.IsDrained, cancellationToken).caf(); }
+            catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {}
             await StopAsync().caf();
-
-            if(!aHandlerIsLikelyHung && !await _implementation.TryAwaitAsync(implementation => implementation.ExecutingCount == 0, timeout: patience).caf())
-               this.Log().Warning($"Shutdown drain: a try of a tessage's handling was still running {patience} after handling stopped. Proceeding with teardown - a handler is likely hung.");
          }
 
-         ///<summary>Waits until nothing more will be handled before stopping, until <paramref name="cancellationToken"/> is cancelled,<br/>
-         /// or for <paramref name="patience"/>.</summary>
-         ///<returns>False when <paramref name="patience"/> ran out first: a handler is then likely hung.</returns>
-         async Task<bool> TryDrainAsync(WaitTimeout patience, CancellationToken cancellationToken)
+         Task? _notifyingHandlers;
+         Task StopDispatchingAsync() => _implementation.Update(implementation =>
          {
-            try
-            {
-               if(await _implementation.TryAwaitAsync(implementation => implementation.IsDrained, cancellationToken, patience).caf()) return true;
-            }
-            catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested)
-            {
-               this.Log().Info(_implementation.Read(implementation =>
-                  $"Shutdown drain: the stop's token ended the drain (waiting to execute: {implementation.WaitingCount}, executing: {implementation.ExecutingCount}). The tries still running are cancelled, and what they and the tessages behind them didn't finish waits for the endpoint's next start."));
-               return true;
-            }
+            implementation.StopDispatching();
+            return _notifyingHandlers ??= _stopping.CancelAsync();
+         });
 
-            this.Log().Warning(_implementation.Read(implementation =>
-               $"Shutdown drain: the inbox did not finish processing every received tessage within {patience} (waiting to execute: {implementation.WaitingCount}, executing: {implementation.ExecutingCount}). Proceeding with teardown - a handler is likely hung."));
-            return false;
-         }
-
-         ///<summary>Stops handling: nothing more is dispatched, and every wait of a tessage to be tried again ends, leaving the<br/>
-         /// tessage unhandled for the recovery scan at the endpoint's next start. Calling it again does nothing more.</summary>
+         ///<summary>Stops dispatch, cancels handlers and joins the running tries and any change of a failed mark.</summary>
          internal async Task StopAsync()
          {
-            _implementation.Update(implementation => implementation.StopDispatching());
-            await _stopping.CancelAsync().caf();
+            try { await StopDispatchingAsync().caf(); }
+            finally { await _implementation.AwaitAsync(implementation => implementation.ExecutingCount == 0 && !implementation.AFailedMarkIsChanging).caf(); }
          }
 
-         ///<summary>Stops handling (see <see cref="StopAsync"/>) the moment <paramref name="cancellationToken"/> is cancelled, or at<br/>
-         /// once if it already is. Dispose the registration before disposing this coordinator.</summary>
-         internal CancellationTokenRegistration StopHandlingWhenCancelled(CancellationToken cancellationToken) =>
-            cancellationToken.Register(() =>
-            {
-               _implementation.Update(implementation => implementation.StopDispatching());
-               _stopping.Cancel();
-            });
+         ///<summary>Stops dispatch when the endpoint forces its stop. StopAsync subsequently joins the work.</summary>
+         internal CancellationTokenRegistration StopHandlingWhenCancelled(CancellationToken token) =>
+            token.Register(() => _ = StopDispatchingAsync());
 
          internal void EnqueueTessageTask(TransportTessage.InComing tessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar) => _implementation.Update(implementation =>
          {
             this.Log().Debug($"Enqueueing {tessage.TessageTypeEnum} tessage {tessage.TessageId}");
-            implementation.EnqueueTessageTask(NewHandlerExecutionTask(tessage, sender, failuresSoFar, sentByTheEndpointToItself: false));
+            implementation.EnqueueForHandling(NewHandlerExecutionTask(tessage, sender, failuresSoFar, sentByTheEndpointToItself: false));
          });
 
          ///<summary>Opens the admission of the tessages the endpoint sends itself: once the recovery scan has enqueued what the<br/>
@@ -125,23 +94,22 @@ partial class Inbox
             return new AdmissionOfATessageSentToItself(this);
          }
 
-         ///<summary>Refuses the tessages the endpoint sends itself from now on, and waits, for at most <paramref name="patience"/>,<br/>
-         /// for the senders' transactions of those being admitted to end.</summary>
-         internal async Task StopAdmittingTessagesSentToItselfAsync(WaitTimeout patience)
+         ///<summary>Refuses new admissions and waits for every admitted sender transaction and administrative retry.</summary>
+         internal async Task StopAdmittingTessagesSentToItselfAsync()
          {
             _implementation.Update(implementation => implementation.StopAdmittingTessagesSentToItself());
-            //A retry begun before the admission closed ends here; one begun after is refused.
-            await _implementation.AwaitAsync(implementation => !implementation.AFailedMarkIsChanging).caf();
-            if(!await _implementation.TryAwaitAsync(implementation => implementation.AdmissionsOfTessagesSentToItselfInProgress == 0, timeout: patience).caf())
-               this.Log().Warning(_implementation.Read(implementation =>
-                  $"Stopping: {implementation.AdmissionsOfTessagesSentToItselfInProgress} transaction(s) sending a tessage to the endpoint itself had still not ended {patience} after the endpoint stopped admitting them. Proceeding with the stop: such a tessage that commits now may wait in the inbox until a later start of the endpoint, behind tessages sent after it."));
+            await _implementation.AwaitAsync(implementation => !implementation.AFailedMarkIsChanging && implementation.AdmissionsOfTessagesSentToItselfInProgress == 0).caf();
          }
 
          ///<summary>Runs <paramref name="markFailed"/>, which marks a tessage failed and releases it from the line, once no other<br/>
          /// change of a failed mark is under way (see <see cref="NonThreadsafeImplementation.AFailedMarkIsChanging"/>).</summary>
          internal async Task<TResult> MarkFailedInTurnAsync<TResult>(Func<Task<TResult>> markFailed)
          {
-            await _implementation.UpdateWhenAsync(implementation => !implementation.AFailedMarkIsChanging, implementation => implementation.BeginChangingAFailedMark()).caf();
+            await _implementation.UpdateWhenAsync(implementation => !implementation.AFailedMarkIsChanging, implementation =>
+            {
+               _stopping.Token.ThrowIfCancellationRequested();
+               implementation.BeginChangingAFailedMark();
+            }, _stopping.Token).caf();
             try
             {
                return await markFailed().caf();
@@ -158,14 +126,14 @@ partial class Inbox
          /// which is then not marked failed: so a retry never waits for a try of the tessage to end. Refused over the span in<br/>
          /// which the inbox refuses the tessages the endpoint sends itself: before its recovery scan, and once the endpoint's stop<br/>
          /// has ended (see <see cref="StartAdmittingTessagesSentToItself"/> and <see cref="StopAdmittingTessagesSentToItselfAsync"/>).</summary>
-         internal async Task RetryInTurnAsync(TessageId tessageId, Func<Task> retry)
+         internal async Task RetryInTurnAsync(TessageId tessageId, Func<CancellationToken, Task> retry)
          {
-            if(!await _implementation.UpdateWhenAsync(implementation => !implementation.AFailedMarkIsChanging, implementation => implementation.TryBeginRetrying(tessageId)).caf())
+            if(!await _implementation.UpdateWhenAsync(implementation => !implementation.AFailedMarkIsChanging, implementation => implementation.TryBeginRetrying(tessageId), _stopping.Token).caf())
                return;
 
             try
             {
-               await retry().caf();
+               await retry(_stopping.Token).caf();
             }
             finally
             {
@@ -179,7 +147,7 @@ partial class Inbox
          {
             this.Log().Debug($"Enqueueing retried {tessage.TessageTypeEnum} tessage {tessage.TessageId}");
             State.Assert(failuresSoFar.FailingTime == TimeSpan.Zero, () => $"Retried tessage {tessage.TessageId} was enqueued with the failing time {failuresSoFar.FailingTime}: a retry starts its retry policy over.");
-            implementation.EnqueueRetriedTessageTask(NewHandlerExecutionTask(tessage, sender, failuresSoFar, sentByTheEndpointToItself: false));
+            implementation.EnqueueForHandling(NewHandlerExecutionTask(tessage, sender, failuresSoFar, sentByTheEndpointToItself: false));
          });
 
          HandlerExecutionTask NewHandlerExecutionTask(TransportTessage.InComing tessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar, bool sentByTheEndpointToItself) =>
@@ -289,7 +257,18 @@ partial class Inbox
 
             bool IsHeldUpByTheExecutingTessageKeepingItsPlace(HandlerExecutionTask waiting) => waiting.KeepsItsPlaceInTheOrder && _aTessageKeepingItsPlaceExecutes;
 
-            internal void EnqueueTessageTask(HandlerExecutionTask tessage) => _tessagesWaitingToExecute.Add(tessage);
+            ///<summary>Takes <paramref name="tessage"/> into the line, to be handled: in flight, for the tessages-in-flight tracker,<br/>
+            /// until the endpoint is done with it.</summary>
+            internal void EnqueueForHandling(HandlerExecutionTask tessage)
+            {
+               _globalStateTracker.EnqueuedForHandling(tessage.TransportTessage, _endpointId);
+               _tessagesWaitingToExecute.Add(tessage);
+            }
+
+            ///<summary>Takes a tessage the endpoint sent itself into the line, where it may not be dispatched before its sender<br/>
+            /// commits (<see cref="AdmissionOfATessageSentToItselfCommitted"/>), and is withdrawn if its sender doesn't<br/>
+            /// (<see cref="AdmissionOfATessageSentToItselfWithdrawn"/>).</summary>
+            internal void EnqueueAwaitingItsSendersCommit(HandlerExecutionTask placeInTheLine) => _tessagesWaitingToExecute.Add(placeInTheLine);
 
             internal void StopDispatching() => _dispatchingStopped = true;
 
@@ -340,19 +319,13 @@ partial class Inbox
 
             internal void EndChangingAFailedMark() => AFailedMarkIsChanging = false;
 
-            internal void EnqueueRetriedTessageTask(HandlerExecutionTask retried)
-            {
-               _globalStateTracker.Retried(retried.TransportTessage, _endpointId);
-               EnqueueTessageTask(retried);
-            }
-
             ///<summary>The sender of a tessage the endpoint sent itself committed: the tessage, if it took a place in the line, may<br/>
             /// be handled, and is in flight until it is.</summary>
             internal void AdmissionOfATessageSentToItselfCommitted(HandlerExecutionTask? placeInTheLine)
             {
                AdmissionsOfTessagesSentToItselfInProgress--;
                if(placeInTheLine == null) return;
-               _globalStateTracker.AdmittedTessageSentToItself(placeInTheLine.TransportTessage, _endpointId);
+               _globalStateTracker.EnqueuedForHandling(placeInTheLine.TransportTessage, _endpointId);
                placeInTheLine.ItsSenderCommitted();
             }
 

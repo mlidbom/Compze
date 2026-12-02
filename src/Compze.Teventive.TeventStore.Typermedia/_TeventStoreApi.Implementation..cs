@@ -21,10 +21,10 @@ public partial class TeventStoreApi
          public TaggregateLink() {}
 #pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.
 
-         internal TaggregateLink(TaggregateId id) => Id = id;
-         public TaggregateId Id { get; private set; }
+         internal TaggregateLink(EntityId id) => Id = id;
+         public EntityId Id { get; private set; }
 
-         internal static void RegisterHandler(TypermediaHandlerRegistrar registrar) => registrar.ForTuery((TaggregateLink<TTaggregate> tuery, ITaggregateStoreUpdater updater) => updater.GetForUpdate<TTaggregate>(tuery.Id));
+         internal static void RegisterHandler(ITueryHandlerRegistrar registrar) => registrar.ForTuery((TaggregateLink<TTaggregate> tuery, ITaggregateStoreUpdater updater) => updater.GetForUpdate<TTaggregate>(tuery.Id));
       }
 
       public class GetTaggregateHistory<TTevent> : StrictlyLocal.Tueries.StrictlyLocalTuery<GetTaggregateHistory<TTevent>, IEnumerable<ITaggregateTevent<TTevent>>> where TTevent : class, ITaggregateTeventWithIdentity
@@ -33,10 +33,10 @@ public partial class TeventStoreApi
          // ReSharper disable once UnusedMember.Global
          public GetTaggregateHistory() => Id = null!;
 
-         internal GetTaggregateHistory(TaggregateId id) => Id = id;
-         public TaggregateId Id { get; private set; }
+         internal GetTaggregateHistory(EntityId id) => Id = id;
+         public EntityId Id { get; private set; }
 
-         internal static void RegisterHandler(TypermediaHandlerRegistrar registrar) => registrar.ForTuery((GetTaggregateHistory<TTevent> tuery, ITeventStoreReader reader) => reader.GetHistory(tuery.Id).Cast<ITaggregateTevent<TTevent>>());
+         internal static void RegisterHandler(ITueryHandlerRegistrar registrar) => registrar.ForTuery((GetTaggregateHistory<TTevent> tuery, ITeventStoreReader reader) => reader.GetHistory(tuery.Id).Cast<ITaggregateTevent<TTevent>>());
       }
 
       ///<summary>Gets the taggregate as <see cref="ITaggregateStoreReader"/> gets it.</summary>
@@ -48,10 +48,10 @@ public partial class TeventStoreApi
          public GetTaggregate() {}
 #pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.
 
-         internal GetTaggregate(TaggregateId id) => Id = id;
-         public TaggregateId Id { get; private set; }
+         internal GetTaggregate(EntityId id) => Id = id;
+         public EntityId Id { get; private set; }
 
-         internal static void RegisterHandler(TypermediaHandlerRegistrar registrar) => registrar.ForTuery((GetTaggregate<TTaggregate> tuery, ITaggregateStoreReader reader) => reader.Get<TTaggregate>(tuery.Id));
+         internal static void RegisterHandler(ITueryHandlerRegistrar registrar) => registrar.ForTuery((GetTaggregate<TTaggregate> tuery, ITaggregateStoreReader reader) => reader.Get<TTaggregate>(tuery.Id));
       }
 
       public class GetReadonlyCopyOfTaggregateVersion<TTaggregate> : StrictlyLocal.Tueries.StrictlyLocalTuery<GetReadonlyCopyOfTaggregateVersion<TTaggregate>, TTaggregate> where TTaggregate : class, ITaggregate<ITaggregateTeventWithIdentity>
@@ -62,16 +62,16 @@ public partial class TeventStoreApi
          public GetReadonlyCopyOfTaggregateVersion() {}
 #pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.
 
-         internal GetReadonlyCopyOfTaggregateVersion(TaggregateId id, int version)
+         internal GetReadonlyCopyOfTaggregateVersion(EntityId id, int version)
          {
             Id = id;
             Version = version;
          }
 
-         public TaggregateId Id { get; private set; }
+         public EntityId Id { get; private set; }
          public int Version { get; private set; }
 
-         internal static void RegisterHandler(TypermediaHandlerRegistrar registrar) => registrar.ForTuery((GetReadonlyCopyOfTaggregateVersion<TTaggregate> tuery, ITeventStoreReader reader) => reader.GetReadonlyCopyOfVersion<TTaggregate>(tuery.Id, tuery.Version));
+         internal static void RegisterHandler(ITueryHandlerRegistrar registrar) => registrar.ForTuery((GetReadonlyCopyOfTaggregateVersion<TTaggregate> tuery, ITeventStoreReader reader) => reader.GetReadonlyCopyOfVersion<TTaggregate>(tuery.Id, tuery.Version));
       }
    }
 
@@ -83,18 +83,18 @@ public partial class TeventStoreApi
          internal AddTaggregate(TTaggregate entity) => Entity = entity;
          public TTaggregate Entity { get; private set; }
 
-         internal static void RegisterHandler(TypermediaHandlerRegistrar registrar) => registrar.ForTommand((AddTaggregate<TTaggregate> tommand, ITaggregateStoreUpdater updater) => updater.Add(tommand.Entity));
+         internal static void RegisterHandler(ITypermediaTommandHandlerRegistrar registrar) => registrar.ForTommand((AddTaggregate<TTaggregate> tommand, ITaggregateStoreUpdater updater) => updater.Add(tommand.Entity));
       }
    }
 
-   public static void RegisterHandlersForTaggregate<TTaggregate, TTevent>(TypermediaHandlerRegistrar registrar)
+   public static void RegisterHandlersForTaggregate<TTaggregate, TTevent>(ITypermediaHandlerRegistrar registrar)
       where TTaggregate : class, ITaggregate<TTevent>
       where TTevent : class, ITaggregateTeventWithIdentity
    {
-      TommandApi.AddTaggregate<TTaggregate>.RegisterHandler(registrar);
-      TueryApi.TaggregateLink<TTaggregate>.RegisterHandler(registrar);
-      TueryApi.GetTaggregate<TTaggregate>.RegisterHandler(registrar);
-      TueryApi.GetReadonlyCopyOfTaggregateVersion<TTaggregate>.RegisterHandler(registrar);
-      TueryApi.GetTaggregateHistory<TTevent>.RegisterHandler(registrar);
+      TommandApi.AddTaggregate<TTaggregate>.RegisterHandler(registrar.Tommands);
+      TueryApi.TaggregateLink<TTaggregate>.RegisterHandler(registrar.Tueries);
+      TueryApi.GetTaggregate<TTaggregate>.RegisterHandler(registrar.Tueries);
+      TueryApi.GetReadonlyCopyOfTaggregateVersion<TTaggregate>.RegisterHandler(registrar.Tueries);
+      TueryApi.GetTaggregateHistory<TTevent>.RegisterHandler(registrar.Tueries);
    }
 }

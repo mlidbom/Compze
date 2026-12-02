@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Endpoints;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
@@ -27,7 +28,7 @@ public class Given_an_endpoint_navigating_the_typermedia_it_serves_itself : Univ
 
    public Given_an_endpoint_navigating_the_typermedia_it_serves_itself()
    {
-      _host = TestingEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create();
       _navigatingEndpoint = _host.RegisterEndpoint(new NavigatingEndpointDeclaration(_theAnswerItsTueryHandlerKeeps));
       _host.RegisterEndpoint(new OtherEndpointDeclaration());
    }
@@ -83,8 +84,8 @@ public class Given_an_endpoint_navigating_the_typermedia_it_serves_itself : Univ
    [PCT] public async Task posting_a_tommand_it_serves_answers_with_its_own_handlers_result() =>
       (await _navigator.PostAsync(TommandTheNavigatingEndpointServes.Create(21))).Value.Must().Be(42);
 
-   [PCT] public async Task a_handler_that_throws_fails_the_navigation_with_TessageDispatchingFailedException_holding_the_handlers_exception() =>
-      (await InvokingAsync(() => _navigator.PostAsync(new ThrowingTommandTheNavigatingEndpointServes())).Must().ThrowAsync<TessageDispatchingFailedException>())
+   [PCT] public async Task a_handler_that_throws_fails_the_navigation_with_TessageHandlerFailedException_holding_the_handlers_exception() =>
+      (await InvokingAsync(() => _navigator.PostAsync(new ThrowingTommandTheNavigatingEndpointServes())).Must().ThrowAsync<TessageHandlerFailedException>())
       .Which.Message.Must().Contain(TheThrowingHandlersMessage);
 
    [PCT] public async Task a_type_the_other_endpoint_serves_too_is_executed_by_the_navigating_endpoint() =>

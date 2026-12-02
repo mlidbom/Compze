@@ -75,8 +75,8 @@ partial class TessagingConnection
             _connection._tessagesInFlightTracker.DroppedBeforeDelivery(dropped, _connection.EndpointInformation.Id);
       }
 
-      ///<summary>Completes when the send loop, told to stop, has ended; throws a <see cref="TimeoutException"/> if that takes longer than 5 seconds.</summary>
-      internal Task AwaitSendLoopTerminationAsync() => _sendLoop?.WaitAsync(5.Seconds()) ?? Task.CompletedTask;
+      ///<summary>Joins the actual send loop. The router bounds a connection drop and the endpoint bounds a stop attempt.</summary>
+      internal Task AwaitSendLoopTerminationAsync() => _sendLoop ?? Task.CompletedTask;
 
       void SendLoop()
       {
@@ -103,10 +103,10 @@ partial class TessagingConnection
 #pragma warning restore VSTHRD002
                   this.Log().Debug($"Delivered best-effort tessage {pending.TessageId} to endpoint {_connection.EndpointInformation.Id}");
                }
-#pragma warning disable CA1031 // Background thread, and the failure policies below ARE the best-effort tier's handling of every delivery failure.
-               catch(Exception exception)
+               //The peer isn't there, or answered with a failure of its own: the failure policies below are the best-effort tier's
+               //handling of both. Any other failure is this endpoint's own, and fatal: it propagates out of the send loop.
+               catch(PeerExchangeFailedException exception)
                {
-#pragma warning restore CA1031
                   //Shutdown cancelled the in-flight send: exit the loop rather than treating it as a delivery failure to drop or pause on.
                   _connection._cancellationSource.Token.ThrowIfCancellationRequested();
                   if(_peerQueue.QueueingDeclined)
@@ -116,8 +116,9 @@ partial class TessagingConnection
                }
             }
          }
-         catch(OperationCanceledException) {} // Expected during shutdown: cancellation aborted an in-flight send or probe.
-         catch(ObjectDisposedException) {} // Expected during shutdown
+         //The stop cancelled an in-flight send or probe, or disposed what it used. Any other such exception is a failure, and fatal.
+         catch(OperationCanceledException) when(_connection._cancellationSource.IsCancellationRequested) {}
+         catch(ObjectDisposedException) when(_connection._cancellationSource.IsCancellationRequested) {}
 
          this.Log().Info($"Stopped best-effort delivery loop for endpoint {_connection.EndpointInformation.Id}");
       }
@@ -161,10 +162,9 @@ partial class TessagingConnection
                this.Log().Info($"Endpoint {_connection.EndpointInformation.Id} answered the probe; best-effort delivery resumes with the queued remainder.");
                return;
             }
-#pragma warning disable CA1031 // The probe failing means the peer is still unreachable - exactly what is being waited out.
-            catch(Exception probeException)
+            //The peer is still not there, or still failing: exactly what is being waited out. Any other failure is fatal.
+            catch(PeerExchangeFailedException probeException)
             {
-#pragma warning restore CA1031
                //Shutdown cancelled the probe: exit rather than counting it as the peer still being unreachable.
                _connection._cancellationSource.Token.ThrowIfCancellationRequested();
                _consecutiveProbeFailures++;

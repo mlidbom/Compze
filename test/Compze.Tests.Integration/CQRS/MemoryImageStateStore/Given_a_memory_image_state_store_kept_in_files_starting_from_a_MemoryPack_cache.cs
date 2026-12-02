@@ -1,9 +1,7 @@
-using System.Text.Json;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Engine.Wiring;
@@ -22,13 +20,12 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 /// started is a container of its own on the same folder, as each start of an application is.</summary>
 public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_MemoryPack_cache : UniversalTestBase
 {
-   static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
    readonly List<IDependencyInjectionContainer> _containers = [];
    readonly DirectoryInfo _folder = new(Path.Combine(Path.GetTempPath(), "compze-state-store-memorypack-cache", Guid.NewGuid().ToString("N")));
    bool _keepsVocabsWithTags;
    IDependencyInjectionContainer? _store;
 
-   TaggregateId VocabId { get; } = new(Guid.NewGuid());
+   EntityId VocabId { get; } = new(Guid.NewGuid());
 
    string VocabFile => Path.Combine(_folder.FullName, "vocab", VocabId.Value.ToString("N")[..2], $"{VocabId.Value}.json");
 
@@ -59,14 +56,14 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
       }
 
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.MemoryImageStateStore(store =>
+      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store =>
       {
          if(_keepsVocabsWithTags)
             store.Taggregate(() => new CachedVocabWithTags())
-                 .StoredInJsonFiles(_folder, Options, files => files.StartingFromAMemoryPackCache().FolderOf<CachedVocabWithTags>("vocab"));
+                 .StoredInJsonFiles(_folder, files => files.StartingFromAMemoryPackCache().FolderOf<CachedVocabWithTags>("vocab"));
          else
             store.Taggregate(() => new CachedVocab())
-                 .StoredInJsonFiles(_folder, Options, files => files.StartingFromAMemoryPackCache().FolderOf<CachedVocab>("vocab"));
+                 .StoredInJsonFiles(_folder, files => files.StartingFromAMemoryPackCache().FolderOf<CachedVocab>("vocab"));
       });
       builder.Registrar.LocalTessagingEngine(_ => {});
       _store = builder.Build();
@@ -135,7 +132,7 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
 
       public class and_the_second_store_adds_another_vocab : after_a_store_adds_a_vocab_and_a_second_store_starts_on_the_folder
       {
-         readonly TaggregateId _otherVocabId = new(Guid.NewGuid());
+         readonly EntityId _otherVocabId = new(Guid.NewGuid());
 
          public and_the_second_store_adds_another_vocab()
          {
@@ -177,8 +174,8 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
    {
       [PCT] public void fails_naming_the_snapshot_type() =>
          Invoking(() => TestEnv.DIContainer.CreateTestingContainerBuilder()
-                               .Registrar.MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
-                                                                   .StoredInJsonFiles(_folder, Options, files => files.StartingFromAMemoryPackCache().FolderOf<StoredVocab>("vocab"))))
+                               .Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
+                                                                   .StoredInJsonFiles(_folder, files => files.StartingFromAMemoryPackCache().FolderOf<StoredVocab>("vocab"))))
            .Must().Throw<InvalidOperationException>()
            .Which.Message.Must().Contain(nameof(StoredVocabSnapshot));
    }

@@ -1,9 +1,13 @@
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Endpoints;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Must;
 using Compze.Tessaging.TessageBus;
+using Compze.Tessaging.Typermedia;
+using Compze.Tests.Common.Tessaging.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
+using static Compze.Must.MustActions;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tests.Infrastructure;
@@ -31,7 +35,7 @@ public class An_async_tevent_observer_at_host_disposal : UniversalTestBase
 
    private protected async Task StartAHostWithAnEndpointObservingAsync(Func<IMyGreetingRequestedTevent, Task> observer)
    {
-      Host = TestingEndpointHost.Create();
+      Host = CurrentTestsEndpointHost.Create();
       _endpoint = Host.RegisterEndpoint(new AsyncObservingEndpointDeclaration(observer));
       await Host.StartAsync();
    }
@@ -50,8 +54,38 @@ public class An_async_tevent_observer_at_host_disposal : UniversalTestBase
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
+      protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) =>
+         handle.ForTuery((MyTuery _) => new MyTueryResult());
+
       protected override void ObserveTevents(ITeventObservationRegistrar observe) =>
          observe.ForTevent<IMyGreetingRequestedTevent>((tevent, _) => _observer(tevent));
+   }
+
+   public class that_navigates_loopback_during_the_drain : An_async_tevent_observer_at_host_disposal
+   {
+      [PCT] public async Task an_observer_can_navigate_loopback_after_listening_stops_and_loopback_closes_after_the_observer_drains()
+      {
+         var observing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+         var navigate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+         await StartAHostWithAnEndpointObservingAsync(async _ =>
+         {
+            observing.TrySetResult();
+            await navigate.Task;
+            await _endpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new MyTuery());
+         });
+         PublishAnObservedTevent();
+         using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+         await observing.Task.WaitAsync(patience.Token);
+         var stopping = _endpoint.StopAsync();
+         try
+         {
+            while(_endpoint.Address != null) await Task.Delay(TimeSpan.FromMilliseconds(10), patience.Token);
+         }
+         finally { navigate.TrySetResult(); }
+         await stopping.WaitAsync(patience.Token);
+         var navigator = _endpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
+         await InvokingAsync(() => navigator.GetAsync(new MyTuery())).Must().ThrowAsync<EndpointStoppingBeforeExecutionException>();
+      }
    }
 
    public class that_awaits_a_closed_gate_when_the_host_disposes : An_async_tevent_observer_at_host_disposal

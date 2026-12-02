@@ -1,19 +1,21 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Nullable>enable</Nullable>
-    <Version>0.15.2-alpha</Version>
+    <Version>0.19.0-alpha</Version>
     <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
     <NoWarn>CS1591</NoWarn>
     <Description>Messaging infrastructure for the Compze framework including command, query, and event handling.</Description>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Compze.Tessaging.Transport.AspNetCore" />
+    <InternalsVisibleTo Include="Compze.Hosting" />
     <InternalsVisibleTo Include="Compze.Tessaging.Hosting.Testing" />
     <InternalsVisibleTo Include="Compze.Tessaging.MicrosoftSql" />
     <InternalsVisibleTo Include="Compze.Tessaging.MySql" />
     <InternalsVisibleTo Include="Compze.Tessaging.PostgreSql" />
     <InternalsVisibleTo Include="Compze.Tessaging.Sqlite" />
     <InternalsVisibleTo Include="Compze.Serialization.Newtonsoft" />
+    <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson" />
     <InternalsVisibleTo Include="Compze.Tessaging.InternalSpecifications" />
   </ItemGroup>
   <ItemGroup>

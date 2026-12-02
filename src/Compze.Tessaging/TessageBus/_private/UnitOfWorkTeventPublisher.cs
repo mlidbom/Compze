@@ -9,6 +9,7 @@ using Compze.Tessaging.Engine._private;
 using Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 using Compze.Tessaging.TessageBus._private.Outbox;
 using Compze.Tessaging.TessageTypes;
+using Compze.Tessaging._private.Routing;
 using JetBrains.Annotations;
 
 namespace Compze.Tessaging.TessageBus._private;
@@ -31,21 +32,24 @@ static class UnitOfWorkTeventPublisherRegistrar
 {
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(Scoped.For<IUnitOfWorkTeventPublisher>()
-                                  .CreatedBy((TessageHandlerExecutor executor, TeventObservationDispatcher observationDispatcher, IComponentSet<IExactlyOnceTeventDeliveryLeg> exactlyOnceDeliveryLegs, IComponentSet<IBestEffortTeventDeliveryLeg> bestEffortDeliveryLegs, IScopeResolver scopeResolver)
-                                                => new UnitOfWorkTeventPublisher(executor, observationDispatcher, exactlyOnceDeliveryLegs, bestEffortDeliveryLegs, scopeResolver)));
+                                  .CreatedBy((TessageHandlerExecutor executor, TeventObservationDispatcher observationDispatcher, IComponentSet<IExactlyOnceTeventDeliveryLeg> exactlyOnceDeliveryLegs, IComponentSet<IBestEffortTeventDeliveryLeg> bestEffortDeliveryLegs, TeventTypeClosures teventTypeClosures, IScopeResolver scopeResolver)
+                                                => new UnitOfWorkTeventPublisher(executor, observationDispatcher, exactlyOnceDeliveryLegs, bestEffortDeliveryLegs, teventTypeClosures, scopeResolver)))
+                  .Register(TeventTypeClosures.RegisterWith);
 
    readonly TessageHandlerExecutor _executor;
    readonly TeventObservationDispatcher _observationDispatcher;
    readonly IExactlyOnceTeventDeliveryLeg? _exactlyOnceDeliveryLeg;
    readonly IBestEffortTeventDeliveryLeg? _bestEffortDeliveryLeg;
+   readonly TeventTypeClosures _teventTypeClosures;
    readonly IScopeResolver _scopeResolver;
 
-   UnitOfWorkTeventPublisher(TessageHandlerExecutor executor, TeventObservationDispatcher observationDispatcher, IEnumerable<IExactlyOnceTeventDeliveryLeg> exactlyOnceDeliveryLegs, IEnumerable<IBestEffortTeventDeliveryLeg> bestEffortDeliveryLegs, IScopeResolver scopeResolver)
+   UnitOfWorkTeventPublisher(TessageHandlerExecutor executor, TeventObservationDispatcher observationDispatcher, IEnumerable<IExactlyOnceTeventDeliveryLeg> exactlyOnceDeliveryLegs, IEnumerable<IBestEffortTeventDeliveryLeg> bestEffortDeliveryLegs, TeventTypeClosures teventTypeClosures, IScopeResolver scopeResolver)
    {
       _executor = executor;
       _observationDispatcher = observationDispatcher;
       _exactlyOnceDeliveryLeg = exactlyOnceDeliveryLegs.SingleOrDefault();
       _bestEffortDeliveryLeg = bestEffortDeliveryLegs.SingleOrDefault();
+      _teventTypeClosures = teventTypeClosures;
       _scopeResolver = scopeResolver;
    }
 
@@ -75,7 +79,7 @@ static class UnitOfWorkTeventPublisherRegistrar
       State.Assert(!_observationDispatcher.HasStopped,
                    () => $"The LocalTessagingEngine has stopped ({nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)}), so it publishes no more tevents: no observer would observe {wrappedTevent.Tevent.GetType().FullName}. Publish before stopping the engine.");
       var unitOfWork = UnitOfWorkResolver.From(_scopeResolver);
-      var remoteDelivery = RemoteDeliveryFor(wrappedTevent);
+      var remoteDelivery = RemoteDeliveryFor(wrappedTevent, cancellationToken);
       TessageInspector.AssertValidToExecuteLocally(wrappedTevent);
       //Observation observes committed facts only: the tevent is queued for its observers, with the rest of this unit of work's
       //tevents, when it commits - a rolled-back publish is never observed - and dispatched off-thread. It is collected before
@@ -89,19 +93,19 @@ static class UnitOfWorkTeventPublisherRegistrar
    ///<summary>The remote delivery the tevent's declared contract selects — resolved and validated before participation dispatches,<br/>
    /// so an invalid or unroutable publish fails before any handler runs. Null when the tevent travels by participation alone:<br/>
    /// its type declares no remotability, or the endpoint wires no remote delivery at all.</summary>
-   Func<Task>? RemoteDeliveryFor(IPublisherTevent<ITevent> wrappedTevent)
+   Func<Task>? RemoteDeliveryFor(IPublisherTevent<ITevent> wrappedTevent, CancellationToken cancellationToken)
    {
       switch(wrappedTevent)
       {
          case IPublisherTevent<IExactlyOnceTevent> exactlyOnceTevent:
             if(_exactlyOnceDeliveryLeg is not {} exactlyOnceDeliveryLeg)
                return NoRemoteDeliveryOnThisDeliberatelyInProcessEndpoint(exactlyOnceTevent.Tevent, unwiredLeg: "the exactly-once delivery leg (the outbox, wired by exactly-once Tessaging on a database-backed foundation)");
-            TessageInspector.AssertValidToSendRemote(exactlyOnceTevent.Tevent);
-            return async () => await exactlyOnceDeliveryLeg.PublishTransactionallyAsync(exactlyOnceTevent).caf();
+            AssertValidToPublishToOtherEndpoints(exactlyOnceTevent);
+            return async () => await exactlyOnceDeliveryLeg.PublishTransactionallyAsync(exactlyOnceTevent, cancellationToken).caf();
          case IPublisherTevent<IRemotableTevent> bestEffortTevent:
             if(_bestEffortDeliveryLeg is not {} bestEffortDeliveryLeg)
                return NoRemoteDeliveryOnThisDeliberatelyInProcessEndpoint(bestEffortTevent.Tevent, unwiredLeg: "the best-effort delivery leg (wired by distributed and exactly-once Tessaging alike)");
-            TessageInspector.AssertValidToSendRemote(bestEffortTevent.Tevent);
+            AssertValidToPublishToOtherEndpoints(bestEffortTevent);
             return () =>
             {
                bestEffortDeliveryLeg.PublishBestEffort(bestEffortTevent);
@@ -110,6 +114,14 @@ static class UnitOfWorkTeventPublisherRegistrar
          default:
             return null; //The tevent's type declares no remotability: participation is all the delivery there is.
       }
+   }
+
+   ///<summary>Asserts that the tevent may travel to other endpoints: that it is valid to send remote, and that this endpoint<br/>
+   /// maps its whole type-closure, so that it resolves every subscription the tevent matches (<see cref="TeventTypeClosures"/>).</summary>
+   void AssertValidToPublishToOtherEndpoints(IPublisherTevent<IRemotableTevent> wrappedTevent)
+   {
+      TessageInspector.AssertValidToSendRemote(wrappedTevent.Tevent);
+      _teventTypeClosures.AssertThisEndpointMapsTheTypeClosureOf(wrappedTevent.GetType());
    }
 
    ///<summary>Zero wired legs is the deliberately in-process composition — no subscriber outside this process can exist, so<br/>

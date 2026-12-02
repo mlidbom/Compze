@@ -4,9 +4,27 @@ All notable changes to Compze.Tessaging.Abstractions will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.9.0-alpha
+## 0.12.0-alpha
+
+- Documents when cancellation rolls back an exactly-once send or publication and when delivery becomes independent of the token.
+- **Breaking:** the result type of a typermedia tuery or tommand must satisfy `where TResult : class`. Value types are refused at compile time. Nullable analysis warns on nullable reference types.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.8.0-alpha (was 0.6.0-alpha), Compze.Internals.SystemCE 0.18.0-internal (was 0.17.0-internal), Compze.Threading 0.16.0-alpha (was 0.15.0-alpha), Compze.TypeIdentifiers 0.5.0-alpha (was 0.4.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.11.0-alpha
+
+- **`TessageId` carries a `TypeConverter`, to and from the text of its `Guid`,** so what reads types through `TypeDescriptor` reads one from that text, such as Newtonsoft reading a dictionary keyed by ids, or ASP.NET Core binding a route value.
+- **`TessageId` is sealed, and no longer an `EntityId`:** Compze's three id types are unrelated, so a `TessageId` equals only another `TessageId` of the same value. It carries a System.Text.Json converter of its own, which writes it as its `Guid`'s string, as before.
+- **`StrictlyLocal.Tueries.EntityLink<TResult>` requires an `IEntity`,** as `IEntity<Guid>` is gone.
+- **`TaggregateLink.TaggregateId` is an `EntityId`,** as `TaggregateId` is gone from Compze.Abstractions.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.6.0-alpha (was 0.5.2-alpha), Compze.TypeIdentifiers 0.4.0-alpha (was 0.3.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.10.0-alpha
 
 - **`IAtMostOnceTessage` and `IExactlyOnceTessage` say that what commits at most once, or exactly once, is the handler's transactional effects.** `IAtMostOnceTessage` said the tessage was handled at most once, through deduplication, which only exactly-once tessages have. A handler that throws is run again, in a new transaction, so what it does outside its transaction can happen more than once.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.17.0-internal (was 0.14.0-internal), Compze.Threading 0.15.0-alpha (was 0.14.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.9.0-alpha
+
 - **The TessageBus senders and publishers take a `CancellationToken`, last and defaulted:** `SendAsync` on `IUnitOfWorkTommandSender` and `IIndependentTommandSender`, and `PublishAsync` on `IUnitOfWorkTeventPublisher` and `IIndependentTeventPublisher`. The handlers a send or a publish runs in the caller's execution are handed it, and cancelling it fails the send or publish with an `OperationCanceledException`, rolling back its unit of work. A class of a consumer's own that implements one of them must take the token.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.14.0-internal (was 0.13.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 

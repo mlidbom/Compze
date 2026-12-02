@@ -1,9 +1,8 @@
-using System.Text.Json;
+using Compze.DbPool.Sqlite;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Sql.Sqlite.Wiring;
@@ -24,20 +23,19 @@ namespace Compze.Tests.Integration.Sql.Sqlite;
 /// an application is.</summary>
 public class Given_a_SQLite_domain_database_declared_by_its_file : UniversalTestBase
 {
-   static readonly JsonSerializerOptions Options = new();
    readonly DirectoryInfo _folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "compze-sqlite-domain-database-file", Guid.NewGuid().ToString("N")));
    readonly List<IDependencyInjectionContainer> _containers = [];
 
    FileInfo DatabaseFile => new(Path.Combine(_folder.FullName, "domain.sqlite"));
 
-   TaggregateId VocabId { get; } = new(Guid.NewGuid());
+   EntityId VocabId { get; } = new(Guid.NewGuid());
 
    IDependencyInjectionContainer AContainerOnIt()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.SqliteDomainDatabase(DatabaseFile).SqliteMemoryImageStateStoreSqlLayer();
-      builder.Registrar.MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
-                                                           .StoredInTheDomainDatabase(Options, rows => rows.ClassNamed<StoredVocab>("vocab")));
+      builder.Registrar.SqliteDomainDatabase(DatabaseFile).SqliteMemoryTestDatabases().SqliteMemoryImageStateStoreSqlLayer();
+      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
+                                                           .StoredInTheDomainDatabase(rows => rows.ClassNamed<StoredVocab>("vocab")));
       builder.Registrar.LocalTessagingEngine(_ => {});
       var container = builder.Build();
       _containers.Add(container);

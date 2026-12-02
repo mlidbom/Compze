@@ -2,8 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Tessaging.Administration;
 using Compze.Tessaging.Endpoints;
@@ -92,8 +91,8 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
    ///<summary>The numbers of the tommands whose tries' handlers gave up when the token they were handed was cancelled.</summary>
    protected IReadOnlyList<int> NumbersOfTheTommandsWhoseTriesWereCancelled => [.. _cancelledTries.Select(it => it.TommandNumber)];
 
-   ExactlyOnceEndpoint Sender { get; set; } = null!;
-   ExactlyOnceEndpoint Receiver { get; set; } = null!;
+   protected ExactlyOnceEndpoint Sender { get; private set; } = null!;
+   protected ExactlyOnceEndpoint Receiver { get; set; } = null!;
 
    protected static EndpointId SendersId => SenderDeclaration.Id;
    protected static EndpointId ReceiversId => ReceiverDeclaration.Id;
@@ -110,11 +109,17 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
    /// meeting, so that a tommand the Sender sends binds to the Receiver at once.</summary>
    protected async Task StartHostAsync()
    {
-      _host = TestingEndpointHost.Create(_rootContainer);
+      var host = BuildHost();
+      await host.StartAsync();
+      await host.AwaitEndpointsHaveMetEachOtherAsync();
+   }
+
+   protected TestingEndpointHost BuildHost()
+   {
+      _host = CurrentTestsEndpointHost.Create(_rootContainer);
       Sender = _host.RegisterEndpoint(new SenderDeclaration());
       Receiver = _host.RegisterEndpoint(new ReceiverDeclaration(this));
-      await _host.StartAsync();
-      await _host.AwaitEndpointsHaveMetEachOtherAsync();
+      return _host;
    }
 
    ///<summary>Completes once the Receiver has begun stopping: its <see cref="Endpoint.IsRunning"/> turns false as its stop<br/>
@@ -184,7 +189,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
       var tryNumber = _tries.Count(it => it.TommandNumber == tommand.Number) + 1;
       var handlerTry = new HandlerTry(tommand.Number, tryNumber);
       _tries.Enqueue(handlerTry);
-      await TriesGate.AwaitPassThroughAsync();
+      await TriesGate.AwaitPassThroughAsync(CancellationToken.None);
 
       if(tommand.Number == 1 && tryNumber == 1 && TheFirstTommandsFirstTryWaitsForItsCancellation)
          await WaitForTheCancellationOfAsync(handlerTry, cancellationToken);
@@ -192,7 +197,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
       if(tommand.Number == 1 && tryNumber <= TriesOfTheFirstTommandThatFail) throw new IntentionalHandlerFailureException(tommand.Number, tryNumber);
 
       _handled.Enqueue(new HandledTommand(tommand.Number));
-      await HandledGate.AwaitPassThroughAsync();
+      await HandledGate.AwaitPassThroughAsync(CancellationToken.None);
    }
 
    async Task ObserveAdministrationTeventAsync(IAdministrationTevent tevent)

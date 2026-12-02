@@ -26,7 +26,7 @@ namespace Website.Teventive.Taggregates
          public interface ITaggregateTevent : ITevent
          {
             int TaggregateVersion { get; }
-            TaggregateId TaggregateId { get; }
+            EntityId TaggregateId { get; }
             DateTime UtcTimeStamp { get; }
          }
          #endregion
@@ -46,7 +46,7 @@ namespace Website.Teventive.Taggregates
       {
          public void IllustrateTeventListening()
          {
-            TessageBusHandlerRegistrar registrar = null!;
+            IBestEffortTeventHandlerRegistrar registrar = null!;
 
             #region UserTeventRegistration
             registrar

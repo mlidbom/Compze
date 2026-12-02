@@ -18,6 +18,12 @@ inputs:
 runs:
   using: composite
   steps:
+    # A solution file that names a project file that doesn't exist fails to restore, and nothing else in CI would notice:
+    # the build reads only Compze.AllProjects.slnx. The script also checks the flat layout of the projects.
+    - name: Validate the solution structure
+      shell: pwsh
+      run: .github/scripts/Assert-SolutionStructure.ps1
+
     - name: Setup .NET
       uses: actions/setup-dotnet@v5
       with:

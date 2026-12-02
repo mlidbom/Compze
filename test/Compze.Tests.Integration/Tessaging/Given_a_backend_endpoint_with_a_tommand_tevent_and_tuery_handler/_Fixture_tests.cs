@@ -17,11 +17,11 @@ public class EndpointHostTest_Tests : EndpointHostTestBase
       await AssertDisposingHostThrowsAggregateExceptionHierarchyContainingThrownExceptionAsANonAggregateException();
    }
 
-   [PCT]  public async Task If_tommand_handler_with_result_throws_disposing_host_throws_AggregateException_containing_the_thrown_exception_and_SendAsync_throws_TessageDispatchingFailedException()
+   [PCT]  public async Task If_tommand_handler_with_result_throws_disposing_host_throws_AggregateException_containing_the_thrown_exception_and_SendAsync_throws_TessageHandlerFailedException()
    {
       TommandHandlerWithResultThreadGate.ThrowPostPassThrough(_thrownException);
       await InvokingAsync(async () => await Navigator.PostAsync(MyAtMostOnceTypermediaTommandWithResult.Create()))
-                         .Must().ThrowAsync<TessageDispatchingFailedException>();
+                         .Must().ThrowAsync<TessageHandlerFailedException>();
    }
 
    [PCT]  public async Task If_tevent_handler_throws_disposing_host_throws_AggregateException_containing_the_thrown_exception()
@@ -31,12 +31,12 @@ public class EndpointHostTest_Tests : EndpointHostTestBase
       await AssertDisposingHostThrowsAggregateExceptionHierarchyContainingThrownExceptionAsANonAggregateException();
    }
 
-   [PCT]  public async Task If_tuery_handler_throws_disposing_host_throws_AggregateException_containing_the_thrown_exception_and_SendAsync_throws_TessageDispatchingFailedException()
+   [PCT]  public async Task If_tuery_handler_throws_disposing_host_throws_AggregateException_containing_the_thrown_exception_and_SendAsync_throws_TessageHandlerFailedException()
    {
       TueryHandlerThreadGate.ThrowPostPassThrough(_thrownException);
       //urgent: this seems to do some pretty strange async related things
       await InvokingAsync(() => Navigator.GetAsync(new MyTuery()))
-                         .Must().ThrowAsync<TessageDispatchingFailedException>();
+                         .Must().ThrowAsync<TessageHandlerFailedException>();
    }
 
    async Task AssertDisposingHostThrowsAggregateExceptionHierarchyContainingThrownExceptionAsANonAggregateException()

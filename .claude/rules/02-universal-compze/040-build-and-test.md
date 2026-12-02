@@ -21,7 +21,8 @@ A change to a published page (`_docs/`) is checked with `C-Build-Website`, and, 
 
 ```powershell
 # DevScripts (preferred) — C-Test BUILDS BY DEFAULT
-C-Test                         # Build + run all tests
+C-Test                         # Build + run the tests, skipping each test assembly unchanged since it passed
+C-Test -All                    # Build + run all tests
 C-Test -NoBuild                # Skip building, just run tests
 C-Test -SingleThreadedTesting  # Sequential execution (for debugging)
 C-Test -Iterations 5           # Run suite 5 times, show summary
@@ -33,6 +34,15 @@ C-Test -Filter "FullyQualifiedName~MyTestClass"
 C-Test -Combinations 'PgSql:Microsoft:Newtonsoft:AspNetCore', 'MySql:Microsoft:Newtonsoft:AspNetCore'
 C-Test -Combinations 'MsSql:Microsoft:Newtonsoft:AspNetCore' -Filter "FullyQualifiedName~CQRS.TaggregateStores"
 ```
+
+C-Test skips each test assembly whose inputs, what it loads when it runs, are the same as in a run in this checkout in
+which it passed: the files in its output folder, the environment variables whose names start with `COMPOSABLE_`, and the
+.NET runtimes installed. A changed comment changes no input. It lists what it skipped; `-Verbose` says why each of the
+others runs. A test project whose tests read outside its output folder says so in its project file: see C-Test's help.
+
+`-Filter` starts the test hosts of only the test projects whose built assemblies hold a class and method whose names, as
+`<class>.<method>`, the filter can match, and lists them. A test's fully qualified name has a `+` between a nested class
+and the class it is nested in: `FullyQualifiedName~Given_a_thing+when_it_moves`.
 
 `-Combinations` runs the tests on those combinations, and leaves the configuration file and its copies (below) as they
 were, also when the run fails or is interrupted. Use it rather than editing the file, which needs a rebuild, and whose
@@ -51,13 +61,15 @@ there rather than a throwaway project. A size that must not grow is specified as
   copies it into each test project's output, which is what the tests read: after editing it, build again. A run with
   `-NoBuild` or `--no-build` silently uses the combinations of the last build.
 - Format: `PersistenceLayer:DIContainer:Serializer:Transport` (one combination per line, `#` to comment out)
-- Default active combinations: `SqliteMemory:Microsoft:Newtonsoft:AspNetCore` and
-  `SqliteMemory:Microsoft:Newtonsoft:NamedPipes`. CI runs every combination.
+- Default active combinations: `SqliteMemory:Microsoft:SystemTextJson:AspNetCore` and
+  `SqliteMemory:Microsoft:SystemTextJson:NamedPipes`. CI runs every combination with System.Text.Json, and Newtonsoft
+  with SqliteMemory; the `[PCTSerializer]` specifications run on both serializers in every run.
 
 ## Testing policy
 
-- **Test thoroughly**: a change to code, or to anything the build or the tests read, isn't done until the full test
-  suite has passed. A change to documents alone, or to comments alone, needs none of it.
+- **Test thoroughly**: a change to code, or to anything the build or the tests read, isn't done until C-Test has
+  passed. A test assembly that C-Test skips counts as passed: what it loads is the same as in a run in which it passed.
+  A change to documents alone, or to comments alone, needs none of it.
 - **Performance tests**: If they fail, rerun. Repeated failures are NOT acceptable — do not report success.
 - **`COMPOSABLE_PERFORMANCE_TESTS_STRESS_TEST_ONLY`**: Set to `true` (the default in CI and `C-Test`) to run
   performance tests as stress tests only, disabling timing assertions. Set to `false` to re-enable timing checks.

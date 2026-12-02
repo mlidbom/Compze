@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Matrix;
 using System.Collections.Concurrent;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -33,7 +34,7 @@ public class Given_an_exactly_once_endpoint_with_a_dynamic_observer : UniversalT
 
    public Given_an_exactly_once_endpoint_with_a_dynamic_observer()
    {
-      _host = TestingEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create();
       _endpoint = _host.RegisterEndpoint(new EndpointSubscribingToGreetingsForDynamicObservers());
    }
 
@@ -68,7 +69,7 @@ public class Given_an_exactly_once_endpoint_with_a_dynamic_observer : UniversalT
          .Must().Throw<Exception>()
          .Which.Message.Must().Contain(nameof(IMyNumberedTevent));
 
-   IDisposable CreateDynamicObservers(Action<TeventObservationRegistrar> observe) => _endpoint.ServiceLocator.Resolve<IDynamicTeventObservers>().ObserveTevents(observe);
+   IDisposable CreateDynamicObservers(Action<ITeventObservationRegistrar> observe) => _endpoint.ServiceLocator.Resolve<IDynamicTeventObservers>().ObserveTevents(observe);
 
    class EndpointSubscribingToGreetingsForDynamicObservers : ExactlyOnceEndpointDeclaration<EndpointSubscribingToGreetingsForDynamicObservers>, IEndpointIdentity
    {

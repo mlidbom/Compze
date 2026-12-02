@@ -1,7 +1,7 @@
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Hosting.Testing;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tests.Common;
@@ -22,14 +22,14 @@ namespace Compze.Tests.Integration.CQRS.TeventStore;
 public class Given_a_tevent_store_that_more_units_of_work_than_the_thread_pool_has_threads_add_users_to_at_once : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _container;
-   readonly TaggregateId[] _userIds;
+   readonly EntityId[] _userIds;
 
    public Given_a_tevent_store_that_more_units_of_work_than_the_thread_pool_has_threads_add_users_to_at_once()
    {
       _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings(),
                                                              declareTeventStoreTaggregates: store => store.Taggregate<User>());
       ThreadPool.GetMinThreads(out var threadsThePoolStartsWith, out _);
-      _userIds = [..Enumerable.Range(0, Math.Max(4 * threadsThePoolStartsWith, 128)).Select(_ => TaggregateId.New())];
+      _userIds = [..Enumerable.Range(0, Math.Max(4 * threadsThePoolStartsWith, 128)).Select(_ => EntityId.New())];
    }
 
    protected override async Task InitializeAsyncInternal()
@@ -40,14 +40,14 @@ public class Given_a_tevent_store_that_more_units_of_work_than_the_thread_pool_h
 
    protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync().AsTask();
 
-   void AddAUser(TaggregateId userId)
+   void AddAUser(EntityId userId)
    {
       var user = new User();
       user.Register(EmailOf(userId), "password", userId);
       _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().Add(user));
    }
 
-   static string EmailOf(TaggregateId userId) => $"{userId}@example.com";
+   static string EmailOf(EntityId userId) => $"{userId}@example.com";
 
    [PCT] public void every_user_is_stored() =>
       _container.ExecuteUnitOfWork(unitOfWork => _userIds.Where(userId => unitOfWork.TaggregateStoreUpdater().GetForUpdate<User>(userId).Email != EmailOf(userId)).ToArray())

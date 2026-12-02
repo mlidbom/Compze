@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Endpoints;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
@@ -27,7 +28,7 @@ public class Given_an_endpoint_navigating_a_typermedia_type_two_live_endpoints_a
 
    public Given_an_endpoint_navigating_a_typermedia_type_two_live_endpoints_advertise()
    {
-      _host = TestingEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create();
       _navigatorEndpoint = _host.RegisterEndpoint(new NavigatorEndpointDeclaration());
       _host.RegisterEndpoint(new FirstHandlerEndpointDeclaration());
       _host.RegisterEndpoint(new SecondHandlerEndpointDeclaration());

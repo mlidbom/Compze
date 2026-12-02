@@ -5,9 +5,8 @@ namespace Compze.Tessaging.Administration._private;
 ///<summary>What the administration API asks of an endpoint's inbox.</summary>
 interface IInboxAdministration
 {
-   ///<summary>At most <paramref name="pageSize"/> of the tessages the inbox marked failed, those after<br/>
-   /// <paramref name="afterGeneratedId"/> — see <see cref="ITessagingSqlLayer.IInboxSqlLayer.GetFailedTessagesAsync"/>.</summary>
-   Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> FailedTessagesAfterAsync(long afterGeneratedId, int pageSize);
+   ///<summary>The failed rows selected by <paramref name="query"/>, oldest mark first and ties in admission order.</summary>
+   Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query);
 
    ///<summary>Retries the tessage if it is still marked failed: the inbox makes it unhandled again, its failing time zero, and<br/>
    /// enqueues it. Does nothing when the tessage isn't marked failed, as once it has been retried. Refused before the inbox's<br/>

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Nullable>enable</Nullable>
-    <Version>0.9.3-alpha</Version>
+    <Version>0.11.0-alpha</Version>
     <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
     <NoWarn>CS1591</NoWarn>
     <Description>For Compze internal use only. Do not take a direct dependency on this package</Description>
@@ -14,6 +14,7 @@
     <InternalsVisibleTo Include="Compze.Sql.InternalSpecifications" />
     <InternalsVisibleTo Include="Compze.DbPool.MicrosoftSql" />
     <InternalsVisibleTo Include="Compze.DbPool.MySql" />
+    <InternalsVisibleTo Include="Compze.DbPool.Sqlite" />
     <InternalsVisibleTo Include="Compze.DbPool.PostgreSql" />
     <InternalsVisibleTo Include="Compze.DocumentDb.MicrosoftSql" />
     <InternalsVisibleTo Include="Compze.DocumentDb.MySql" />

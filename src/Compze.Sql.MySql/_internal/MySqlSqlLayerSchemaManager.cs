@@ -48,6 +48,7 @@ class MySqlSqlLayerSchemaManager
          {
             //GET_LOCK returns 1 on success, 0 on timeout, NULL on error - anything but 1 must fail loud, or the batch
             //would run unserialized. DATABASE() scopes the lock to the connection's current database (see the prefix's remark).
+            //bug: MySQL limits a lock name to 64 characters. A legal database name longer than 42 makes this lock fail.
             var lockResult = connection.ExecuteScalar($"SELECT GET_LOCK(CONCAT('{SchemaCreationLockNamePrefix}:', DATABASE()), 60)");
             if(Convert.ToInt64(lockResult ?? 0L, CultureInfo.InvariantCulture) != 1)
                throw new InvalidOperationException($"Failed to acquire the schema-creation lock ('{SchemaCreationLockNamePrefix}:<database>') within 60 seconds.");

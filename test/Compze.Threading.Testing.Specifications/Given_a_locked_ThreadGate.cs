@@ -28,7 +28,7 @@ public class Given_a_locked_ThreadGate : UniversalTestBase
          using(ThreadGateTestFixture.StartEntrantsOnThreads(10).WaitForAllThreadsToQueueUpAtPassThrough()) {} //warmup
 
          using var fixture = ThreadGateTestFixture.StartEntrantsOnThreads(10);
-         fixture.Gate.AwaitQueueLengthEqualTo(fixture.NumberOfThreads, WaitTimeout.Seconds(10));
+         fixture.Gate.AwaitQueueLengthEqualTo(fixture.NumberOfThreads, timeout: WaitTimeout.Seconds(10));
          fixture.ThreadsPassedTheGate(0.Milliseconds()).Must().Be(0);
       }
 

@@ -4,6 +4,27 @@ All notable changes to Compze.Sql.Sqlite will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.11.0-alpha
+
+- Cancellable reads check their token between native lock waits, within the original timeout.
+- The connection pool honours cancellation during connection open, write-gate acquisition and autocommit lock retries.
+- Named domain database declarations use the root's pooled connection strings when its DbPool provider has been selected with `SqliteTestDatabases()` or `SqliteMemoryTestDatabases()`.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.8.0-alpha (was 0.6.0-alpha), Compze.Threading.Interprocess 0.13.0-alpha (was 0.12.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.0-alpha (was 0.10.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.10.0-alpha
+
+- **`SqliteMemoryDomainDatabase(databaseName)` is gone,** with its class `SqliteMemoryDomainDatabaseRegistrar`: in a testing container it declared exactly what `SqliteDomainDatabase(connectionStringName)` declares, a database of the test database pool, which the pool keeps in memory or in a file as the test's combination of pluggable components says, and outside one it threw.
+- **The public class `SqliteDomainDatabase` is gone:** no public member takes it any more. Each SQLite component finds the domain database the container declares, with `SqliteDomainDatabase(connectionStringName)` or `SqliteDomainDatabase(databaseFile)`, and asks it where its own database is.
+- **A domain database declared by its file keeps its auxiliary databases beside it,** the type-id interner's and the peer registry's, named with the auxiliary database's name before the extension: `Accounts.TypeIdInterner.sqlite` and `Accounts.PeerRegistry.sqlite` beside `Accounts.sqlite`. They were reached through connection string names that configuration had to give. They belong to the database: back them up, move them and delete them together with its file.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.6.0-alpha (was 0.5.2-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.9.0-alpha
+
+- **Brings SQLitePCLRaw 2.1.13, which has no known vulnerabilities, instead of 2.1.10:** depends on Microsoft.Data.Sqlite 9.0.23 (was 9.0.1), which brings it. SQLitePCLRaw 2.1.10 has a high-severity vulnerability (GHSA-2m69-gcr7-jv3q).
+- **Requires newer minor versions of other Compze packages:** Compze.Threading.Interprocess 0.12.0-alpha (was 0.11.3-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.10.0-alpha (was 0.9.3-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.8.3-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.9.3-alpha (was 0.9.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

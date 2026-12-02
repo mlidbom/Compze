@@ -12,13 +12,13 @@ sealed class TaggregateStoreReader : ITaggregateStoreBulkReader
 
    internal TaggregateStoreReader(TaggregateStoreRouting routing) => _routing = routing;
 
-   public TTaggregate Get<TTaggregate>(TaggregateId id) where TTaggregate : class, ITaggregate =>
+   public TTaggregate Get<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate =>
       TryGet(id, out TTaggregate? taggregate) ? taggregate : throw new TaggregateNotFoundException(id);
 
-   public bool TryGet<TTaggregate>(TaggregateId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate =>
+   public bool TryGet<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate =>
       _routing.StoreKeeping(typeof(TTaggregate)).TryGet(id, out taggregate);
 
-   public ITaggregateReference<TTaggregate> Reference<TTaggregate>(TaggregateId id) where TTaggregate : class, ITaggregate =>
+   public ITaggregateReference<TTaggregate> Reference<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate =>
       _routing.StoreKeeping(typeof(TTaggregate)).Reference<TTaggregate>(id);
 
    public IReadOnlyCollection<ITaggregateReference<TTaggregate>> ReferencesToAll<TTaggregate>() where TTaggregate : class, ITaggregate =>

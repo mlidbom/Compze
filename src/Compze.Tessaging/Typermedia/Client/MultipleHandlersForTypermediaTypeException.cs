@@ -10,7 +10,7 @@ namespace Compze.Tessaging.Typermedia.Client;
 /// bounded, for the ambiguity to resolve — a rolling replacement resolves it the moment the retiring endpoint retracts. An<br/>
 /// external client application's router throws it immediately instead: the client's connections change only by its own<br/>
 /// explicit connects, so there is nothing to wait for.</summary>
-public class MultipleHandlersForTypermediaTypeException : Exception
+public class MultipleHandlersForTypermediaTypeException : TessageNotExecutedException
 {
    //review: This exception is public, while its TessageBus counterpart,
    //   Dispatching.MultipleHandlersForTessageTypeException, is

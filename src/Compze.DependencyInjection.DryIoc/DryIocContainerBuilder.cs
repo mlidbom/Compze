@@ -1,7 +1,7 @@
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.LinqCE;
 using DryIoc;
-using Compze.DependencyInjection.DryIoc._private;
+using Compze.DependencyInjection._internal;
 
 namespace Compze.DependencyInjection.DryIoc;
 
@@ -45,32 +45,27 @@ public sealed class DryIocContainerBuilder(IComponentRegistrar? registrar = null
          var firstServiceType = serviceTypes.First();
          var ifAlreadyRegistered = registration.IsComponentSetMember ? IfAlreadyRegistered.AppendNotKeyed : IfAlreadyRegistered.Throw;
 
+         if(registration.InstantiationSpec.SingletonInstance is {} instance)
+         {
+            serviceTypes.ForEach(serviceType => _container.RegisterInstance(serviceType, instance,
+               ifAlreadyRegistered: ifAlreadyRegistered,
+               setup: Setup.With(preventDisposal: true)));
+            continue;
+         }
+
          switch(registration.Lifestyle)
          {
             case Lifestyle.Singleton:
-               if(registration.InstantiationSpec.SingletonInstance is {} instance)
-               {
-                  serviceTypes.ForEach(serviceType => _container.RegisterInstance(serviceType, instance,
-                     ifAlreadyRegistered: ifAlreadyRegistered,
-                     setup: Setup.With(preventDisposal: true)));
-               } else
-               {
-                  _container.RegisterDelegate(firstServiceType,
-                     resolver => registration.InstantiationSpec.RunFactoryMethod(GuardedServiceResolver(resolver, componentSetServiceTypes, singularServiceTypes)),
-                     Reuse.Singleton,
-                     ifAlreadyRegistered: ifAlreadyRegistered);
-
-                  RegisterForwardingTypes(serviceTypes, firstServiceType, Reuse.Singleton);
-               }
-
+               _container.RegisterDelegate(firstServiceType,
+                  resolver => registration.InstantiationSpec.RunFactoryMethod(GuardedServiceResolver(resolver, componentSetServiceTypes, singularServiceTypes)),
+                  Reuse.Singleton,
+                  ifAlreadyRegistered: ifAlreadyRegistered);
                break;
             case Lifestyle.Scoped:
                _container.RegisterDelegate(firstServiceType,
                   resolver => registration.InstantiationSpec.RunFactoryMethod(resolver.Resolve<ScopeResolver>()),
                   scopedReuse,
                   ifAlreadyRegistered: ifAlreadyRegistered);
-
-               RegisterForwardingTypes(serviceTypes, firstServiceType, scopedReuse);
                break;
             case Lifestyle.TrackedTransient:
                _container.RegisterDelegate(firstServiceType,
@@ -82,12 +77,13 @@ public sealed class DryIocContainerBuilder(IComponentRegistrar? registrar = null
                   },
                   Reuse.Transient,
                   ifAlreadyRegistered: ifAlreadyRegistered);
-
-               RegisterForwardingTypes(serviceTypes, firstServiceType, Reuse.Transient);
                break;
             default:
                throw new ArgumentOutOfRangeException(nameof(registration.Lifestyle), registration.Lifestyle, $"Unsupported lifestyle: {registration.Lifestyle}");
          }
+
+         foreach(var serviceType in serviceTypes.Skip(1))
+            _container.RegisterMapping(serviceType, firstServiceType, IfAlreadyRegistered.Throw);
       }
    }
 
@@ -97,19 +93,6 @@ public sealed class DryIocContainerBuilder(IComponentRegistrar? registrar = null
 
    static IEnumerable<object> ResolveAll(IResolverContext resolver, Type serviceType) =>
       (IEnumerable<object>)resolver.Resolve(typeof(IEnumerable<>).MakeGenericType(serviceType));
-
-   void RegisterForwardingTypes(Type[] serviceTypes, Type firstServiceType, IReuse reuse)
-   {
-      // Component set members register under exactly one service type (ForSet<TService>() takes a single type), so this loop
-      // never runs for them — the forwarding it sets up is only meaningful for a singular multi-service-type registration.
-      foreach(var serviceType in serviceTypes.Skip(1))
-      {
-         _container.RegisterDelegate(serviceType,
-            resolver => resolver.Resolve(firstServiceType),
-            reuse,
-            ifAlreadyRegistered: IfAlreadyRegistered.Throw);
-      }
-   }
 
    protected override DependencyInjectionContainer BuildInternal()
    {

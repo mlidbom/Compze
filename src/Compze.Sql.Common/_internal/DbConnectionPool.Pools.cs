@@ -43,10 +43,20 @@ partial class DbConnectionPool<TConnection, TCommand> : IDbConnectionPool<TConne
          ? ConnectionOf(transaction).Locked(func)
          : UseOwnFreshConnection(func);
 
-   public async Task<TResult> UseConnectionAsync<TResult>(Func<TConnection, Task<TResult>> func) =>
-      Transaction.Current is {} transaction
-         ? await ConnectionOf(transaction).LockedAsync(func).caf()
-         : await UseOwnFreshConnectionAsync(func).caf();
+   public async Task<TResult> UseConnectionAsync<TResult>(Func<TConnection, Task<TResult>> func, CancellationToken cancellationToken)
+   {
+      try
+      {
+         return Transaction.Current is {} transaction
+                   ? await ConnectionOf(transaction).LockedAsync(func, cancellationToken).caf()
+                   : await UseOwnFreshConnectionAsync(func, cancellationToken).caf();
+      }
+      catch(OperationCanceledException cancelled) when(cancellationToken.IsCancellationRequested && cancelled.CancellationToken != cancellationToken)
+      {
+         //SqlClient and Npgsql can report cancellation during open or execution with a token of their own.
+         throw new OperationCanceledException(cancelled.Message, cancelled, cancellationToken);
+      }
+   }
 
    TResult UseOwnFreshConnection<TResult>(Func<TConnection, TResult> func)
    {
@@ -54,9 +64,9 @@ partial class DbConnectionPool<TConnection, TCommand> : IDbConnectionPool<TConne
       return func(connection);
    }
 
-   async Task<TResult> UseOwnFreshConnectionAsync<TResult>(Func<TConnection, Task<TResult>> func)
+   async Task<TResult> UseOwnFreshConnectionAsync<TResult>(Func<TConnection, Task<TResult>> func, CancellationToken cancellationToken)
    {
-      var connection = await OpenConnectionAsync().caf();
+      var connection = await OpenConnectionAsync(cancellationToken).caf();
       //makes sure DisposeAsync is called without capturing sync context. We can't do it inline because then connection would be ConfiguredAsyncDisposable, not TConnection
       await using var _ = connection.caf();
       return await func(connection).caf();
@@ -88,7 +98,7 @@ partial class DbConnectionPool<TConnection, TCommand> : IDbConnectionPool<TConne
       return connection;
    }
 
-   async Task<TConnection> OpenConnectionAsync()
+   async Task<TConnection> OpenConnectionAsync(CancellationToken cancellationToken)
    {
       using var escalationForbidden = TransactionCE.NoTransactionEscalationScope($"Opening {typeof(TConnection)}");
       var connection = _createConnection(_connectionString);
@@ -98,10 +108,10 @@ partial class DbConnectionPool<TConnection, TCommand> : IDbConnectionPool<TConne
          //first opening of a connection that takes very long and thus trying our own pooling will not help.
          if(RunOnce.IsFirstCall())
          {
-            await connection.OpenAsync().caf(); //Currently 120 passing tests total of 60 seconds runtime, average per test 500ms.
+            await connection.OpenAsync(cancellationToken).caf(); //Currently 120 passing tests total of 60 seconds runtime, average per test 500ms.
          } else
          {
-            await connection.OpenAsync().caf();
+            await connection.OpenAsync(cancellationToken).caf();
          }
       }
       catch

@@ -30,6 +30,7 @@ class HttpClientFactoryCE : IHttpClientFactoryCE
 
    static readonly SocketsHttpHandler Handler = new()
                                                 {
+                                                   AllowAutoRedirect = false,
                                                    PooledConnectionLifetime = TimeSpan.FromMinutes(2)
                                                 };
 }

@@ -3,10 +3,10 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemCE.CollectionsCE.GenericCE;
-using Compze.Internals.SystemCE.ReflectionCE;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tessaging.Endpoints.Discovery._internal;
 using Compze.Tessaging.Engine.HandlerRegistration;
 using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging.Peers._internal;
@@ -23,15 +23,16 @@ namespace Compze.Tessaging._private.Routing;
 static class TessagingTransportRegistrar
 {
    internal static IComponentRegistrar TessagingTransport(this IComponentRegistrar registrar)
-      => registrar.Register(TessagingRouter.RegisterWith);
+      => registrar.Register(TessagingRouter.RegisterWith)
+                  .Register(ReceivedTessageTypes.RegisterWith);
 }
 
 class TessagingRouter : ITessagingRouter, IDisposable
 {
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(Singleton.For<ITessagingRouter>().CreatedBy(
-            (ITessagesInFlightTracker tessagesInFlightTracker, ITypeMap typeMap, ITessagingSerializer serializer, ITransportMessagePoster transportMessagePoster, IEndpointInformationQueryTransport endpointDiscoveryQueryTransport, TessagingConnection.BestEffortDeliveryStream.Factory bestEffortStreamFactory, IComponentSet<TessagingConnection.ExactlyOnceDeliveryStream.Factory> exactlyOnceStreamFactory, IPeerRegistry peerRegistry, EndpointConfiguration configuration, ITaskRunner taskRunner, IBackgroundExceptionReporter exceptionReporter)
-               => new TessagingRouter(tessagesInFlightTracker, typeMap, serializer, transportMessagePoster, endpointDiscoveryQueryTransport, bestEffortStreamFactory, exactlyOnceStreamFactory, peerRegistry, configuration, taskRunner, exceptionReporter)));
+            (ITessagesInFlightTracker tessagesInFlightTracker, ITypeMap typeMap, ITessagingSerializer serializer, ITransportMessagePoster transportMessagePoster, IEndpointInformationQueryTransport endpointDiscoveryQueryTransport, TessagingConnection.BestEffortDeliveryStream.Factory bestEffortStreamFactory, IComponentSet<TessagingConnection.ExactlyOnceDeliveryStream.Factory> exactlyOnceStreamFactory, IPeerRegistry peerRegistry, EndpointConfiguration configuration, ITaskRunner taskRunner, FatalFailures fatalFailures)
+               => new TessagingRouter(tessagesInFlightTracker, typeMap, serializer, transportMessagePoster, endpointDiscoveryQueryTransport, bestEffortStreamFactory, exactlyOnceStreamFactory, peerRegistry, configuration, taskRunner, fatalFailures)));
 
    ///<summary>How long a reconciliation pass waits for a registry change signal before running anyway. The signal makes announced<br/>
    /// and retracted endpoints propagate at signal latency; this periodic pass exists for what no signal can carry — a crashed<br/>
@@ -52,7 +53,7 @@ class TessagingRouter : ITessagingRouter, IDisposable
    readonly IPeerRegistry _peerRegistry;
    readonly EndpointConfiguration _configuration;
    readonly ITaskRunner _taskRunner;
-   readonly IBackgroundExceptionReporter _exceptionReporter;
+   readonly FatalFailures _fatalFailures;
 
    readonly CancellationTokenSource _reconcileLoopCancellation = new();
    Task? _reconcileLoop;
@@ -71,7 +72,7 @@ class TessagingRouter : ITessagingRouter, IDisposable
    readonly List<(Type TeventType, TessagingConnection Connection)> _teventSubscriberRoutes = [];
    readonly Dictionary<Type, IReadOnlyList<TessagingConnection>> _teventSubscriberRouteCache = new();
 
-   TessagingRouter(ITessagesInFlightTracker tessagesInFlightTracker, ITypeMap typeMap, ITessagingSerializer serializer, ITransportMessagePoster transportMessagePoster, IEndpointInformationQueryTransport endpointDiscoveryQueryTransport, TessagingConnection.BestEffortDeliveryStream.Factory bestEffortStreamFactory, IEnumerable<TessagingConnection.ExactlyOnceDeliveryStream.Factory> exactlyOnceStreamFactory, IPeerRegistry peerRegistry, EndpointConfiguration configuration, ITaskRunner taskRunner, IBackgroundExceptionReporter exceptionReporter)
+   TessagingRouter(ITessagesInFlightTracker tessagesInFlightTracker, ITypeMap typeMap, ITessagingSerializer serializer, ITransportMessagePoster transportMessagePoster, IEndpointInformationQueryTransport endpointDiscoveryQueryTransport, TessagingConnection.BestEffortDeliveryStream.Factory bestEffortStreamFactory, IEnumerable<TessagingConnection.ExactlyOnceDeliveryStream.Factory> exactlyOnceStreamFactory, IPeerRegistry peerRegistry, EndpointConfiguration configuration, ITaskRunner taskRunner, FatalFailures fatalFailures)
    {
       _tessagesInFlightTracker = tessagesInFlightTracker;
       _typeMap = typeMap;
@@ -83,14 +84,15 @@ class TessagingRouter : ITessagingRouter, IDisposable
       _peerRegistry = peerRegistry;
       _configuration = configuration;
       _taskRunner = taskRunner;
-      _exceptionReporter = exceptionReporter;
+      _fatalFailures = fatalFailures;
    }
 
-   public async Task StartMaintainingConnectionsAsync(IEndpointRegistry? endpointRegistry, EndpointAddress ownAddress)
+   public async Task StartMaintainingConnectionsAsync(IEndpointRegistry? endpointRegistry, EndpointAddress ownAddress, CancellationToken stopStarting)
    {
       _endpointRegistry = endpointRegistry;
       _ownAddress = ownAddress;
-      await ReconcileConnectionsAsync().caf();
+      await ReconcileConnectionsAsync(stopStarting).caf();
+      stopStarting.ThrowIfCancellationRequested();
       //With no registry declared there is no membership to converge on - the endpoint connects to no other endpoint - so there is nothing to keep reconciling.
       if(endpointRegistry is not null)
          _reconcileLoop = TaskCE.RunAsync(ReconcileLoopAsync);
@@ -110,18 +112,22 @@ class TessagingRouter : ITessagingRouter, IDisposable
    {
       while(!_reconcileLoopCancellation.IsCancellationRequested)
       {
-         await TaskCE.RunOnDedicatedThreadAsync(() => _endpointRegistry!.AwaitPossibleMembershipChange(ReconcileLivenessInterval, _reconcileLoopCancellation.Token)).caf();
-         if(_reconcileLoopCancellation.IsCancellationRequested) return;
-
          try
          {
-            await ReconcileConnectionsAsync().caf();
+            await TaskCE.RunOnDedicatedThreadAsync(() => _endpointRegistry!.AwaitPossibleMembershipChange(ReconcileLivenessInterval, _reconcileLoopCancellation.Token)).caf();
+            if(_reconcileLoopCancellation.IsCancellationRequested) return;
+            await ReconcileConnectionsAsync(_reconcileLoopCancellation.Token).caf();
          }
-#pragma warning disable CA1031 //A reconciliation pass must never kill the loop; an unexpected failure is reported and surfaces the way every background exception does.
+         catch(OperationCanceledException) when(_reconcileLoopCancellation.IsCancellationRequested)
+         {
+            return;
+         }
+#pragma warning disable CA1031 //The boundary where the loop's failure is surfaced: as a fatal failure, which stops the endpoint, and with it this loop.
          catch(Exception exception)
 #pragma warning restore CA1031
          {
-            _exceptionReporter.ReportException(exception);
+            _fatalFailures.Report(exception);
+            return;
          }
       }
    }
@@ -131,9 +137,13 @@ class TessagingRouter : ITessagingRouter, IDisposable
    /// crosses the wire, because the roster serves in-roster tommands inline, the endpoint's own tevent subscriptions by<br/>
    /// in-boundary participation (the consistency law), and the typermedia it serves itself through the typermedia loopback, so<br/>
    /// the router maintains no connection to self.</summary>
-   async Task ReconcileConnectionsAsync()
+   async Task ReconcileConnectionsAsync(CancellationToken cancellationToken)
    {
-      var desiredAddresses = (_endpointRegistry?.ServerEndpointAddresses ?? []).ToHashSet();
+      cancellationToken.ThrowIfCancellationRequested();
+      var membership = _endpointRegistry is ICancellableEndpointRegistry registry
+                          ? registry.ReadServerEndpointAddresses(cancellationToken)
+                          : _endpointRegistry?.ServerEndpointAddresses ?? [];
+      var desiredAddresses = membership.ToHashSet();
       desiredAddresses.Remove(_ownAddress!);
 
       var (addressesToConnect, connectionsToDrop) = _monitor.Read<(List<EndpointAddress>, List<TessagingConnection>)>(() =>
@@ -154,11 +164,12 @@ class TessagingRouter : ITessagingRouter, IDisposable
       {
          try
          {
-            await ConnectAsync(address).caf();
+            await ConnectAsync(address, cancellationToken).caf();
          }
-#pragma warning disable CA1031 //A listed address may have just crashed (the liveness filter has not pruned it yet) or not be reachable yet - topology churn, not a bug. The next pass retries; a persistent failure keeps being logged.
-         catch(Exception exception)
-#pragma warning restore CA1031
+         //Topology churn, not a bug: a listed address may have just crashed (the liveness filter has not pruned it yet) or not
+         //be listening yet, or the endpoint there failed answering, which is that endpoint's to handle. The next pass retries;
+         //a persistent failure keeps being logged. Any other failure is this endpoint's own, and fatal.
+         catch(PeerExchangeFailedException exception)
          {
             this.Log().Warning(exception, $"Connecting to registered endpoint address {address.Uri} failed; will retry on the next reconciliation pass.");
          }
@@ -169,34 +180,34 @@ class TessagingRouter : ITessagingRouter, IDisposable
    {
       _monitor.Update(() =>
       {
+         connection.BeginStoppingDelivery();
          _connections.Remove(connection.EndpointInformation.Id);
          RebuildRoutes();
-         connection.BeginStoppingDelivery();
       });
       //Awaited outside the monitor, so the router's lookups don't wait for the send loops to wind down, and no thread is held
       //while they do. Awaited before the reconciliation pass connects anyone, so a connection to the same endpoint made by a
       //later pass never delivers while this one's loops still run.
-      await connection.DisposeAsync().caf();
+      await connection.RetireAsync(_fatalFailures).caf();
    }
 
-   async Task ConnectAsync(EndpointAddress remoteEndpointAddress)
+   async Task ConnectAsync(EndpointAddress remoteEndpointAddress, CancellationToken cancellationToken)
    {
 #pragma warning disable CA2000//We are passing this disposable into a collection that we track disposal for
-      var connection = new TessagingConnection(_tessagesInFlightTracker, remoteEndpointAddress, _typeMap, _serializer, _transportMessagePoster, _endpointDiscoveryQueryTransport, _bestEffortStreamFactory, _exactlyOnceStreamFactory, _taskRunner, _exceptionReporter);
+      var connection = new TessagingConnection(_tessagesInFlightTracker, remoteEndpointAddress, _serializer, _transportMessagePoster, _endpointDiscoveryQueryTransport, _bestEffortStreamFactory, _exactlyOnceStreamFactory, _taskRunner);
 #pragma warning restore CA2000
-
-      await connection.InitAsync().caf();
 
       //Peer memory is recorded on every advertisement fetch: first contact creates the peer, a re-fetch replaces its stored
       //advertisement (see src/Compze.Tessaging/dev_docs/peers.md).
       try
       {
+         await connection.InitAsync(cancellationToken).caf();
+
          //A peer is another endpoint, and our own address never enters a reconciliation pass - so an answer claiming our
          //identity means another process is running under this endpoint's EndpointId: a misconfiguration that must fail loud,
          //never be remembered as a peer.
          State.Assert(connection.EndpointInformation.Id != _configuration.Id,
                       () => $"The endpoint at {remoteEndpointAddress.Uri} answered discovery with this endpoint's own identity ({_configuration.Id}): another process is running under this endpoint's EndpointId, and an endpoint runs in exactly one process at a time.");
-         await _peerRegistry.RecordAdvertisementAsync(connection.EndpointInformation).caf();
+         await _peerRegistry.RecordAdvertisementAsync(connection.EndpointInformation, cancellationToken).caf();
       }
       catch
       {
@@ -220,8 +231,8 @@ class TessagingRouter : ITessagingRouter, IDisposable
             //connection. The new connection loads the endpoint's undelivered backlog when its delivery starts, so the
             //backlog follows the endpoint to its new address.
             //performance: disposing the replaced connection joins its send loops here, blocking this thread - a thread-pool thread
-            //   - inside the monitor, for up to 5 seconds per loop. Deliberately, unlike the drop and the stop: the old loops end
-            //   before the new connection loads its backlog under this same hold (see below). Waiting outside the monitor would
+            //   - inside the monitor, for up to 5 seconds. Deliberately, unlike the drop and the stop: the old loops end
+            //   before the new connection starts loading its backlog. Waiting outside the monitor would
             //   either leave the endpoint with no connection for the wait, and best-effort tevents for a peer they are not queued
             //   for would be dropped, or let the old and the new connection's loops deliver to the endpoint at once, which the
             //   delivery-stream ordering has not been walked through for. Only an endpoint restarting at a new address gets here.
@@ -232,14 +243,12 @@ class TessagingRouter : ITessagingRouter, IDisposable
          else
          {
             _connections.Add(endpointId, connection);
-            RegisterRoutes(connection, connection.EndpointInformation.HandledTessageTypes);
+            RegisterRoutes(connection);
          }
 
-         //Load-bearing: registering the routes and loading the connection's recovery backlog (StartDelivery) happen under
-         //one hold of this monitor, which route lookups also take. The outbox's commit-time lookups rely on exactly this: a
-         //lookup that sees the connection can safely enqueue on it, and a row whose lookup missed the connection committed
-         //before the backlog query ran - OnCommittedSuccessfully runs after commit - so the backlog is what delivers it.
-         //Move the backlog load out of the monitor and tessages start silently slipping between the two.
+         //Install the route before starting the backlog read. A commit-time lookup that missed the route committed
+         //before this point, so the read sees its row. A lookup that finds the route enqueues directly. The send
+         //loop loads the whole backlog before sending its first head, and collapses both offers of one sequence.
          if(_deliveryStarted) connection.StartDelivery();
       });
    }
@@ -280,36 +289,20 @@ class TessagingRouter : ITessagingRouter, IDisposable
       _teventSubscriberRoutes.Clear();
       _teventSubscriberRouteCache.Clear();
       foreach(var connection in _connections.Values)
-         RegisterRoutes(connection, connection.EndpointInformation.HandledTessageTypes);
+         RegisterRoutes(connection);
    }
 
-   ///<summary>Builds a route for <em>every</em> type <paramref name="connection"/>'s endpoint advertises — an advertised type no<br/>
-   /// route serves would be a silently dead subscription, so anything unroutable is asserted against instead of skipped.<br/>
-   /// The advertising endpoint's <see cref="TessageHandlerRoster"/> asserts the same soundness when its advertisement is<br/>
-   /// first computed, where a violation fails loudest.</summary>
-   void RegisterRoutes(TessagingConnection connection, ISet<string> handledTypeIdStrings)
+   ///<summary>Builds a route for every type of <paramref name="connection"/>'s advertisement that this endpoint maps — an<br/>
+   /// advertised type no route serves would be a silently dead subscription, so anything unroutable is asserted against<br/>
+   /// (<see cref="ResolvedAdvertisement"/>), and what this endpoint doesn't map can match nothing it sends or publishes. The<br/>
+   /// advertising endpoint's <see cref="TessageHandlerRoster"/> asserts the same soundness when its advertisement is first<br/>
+   /// computed, where a violation fails loudest.</summary>
+   void RegisterRoutes(TessagingConnection connection)
    {
-      foreach(var typeIdString in handledTypeIdStrings)
-      {
-         var tessageType = _typeMap.GetId(typeIdString).Type;
-
-         if(tessageType.Is<ITevent>())
-         {
-            //An advertised tevent subscription is a wrapper type; covariance answers whether the tevents it matches may travel remotely at all.
-            //Which delivery leg a matching tevent travels is not routing's concern - the published tevent's own type decides that (see IUnitOfWorkTeventPublisher).
-            State.Assert(tessageType.Is<IPublisherTevent<IRemotableTevent>>(),
-                         () => $"Endpoint {connection.EndpointInformation.Id} advertises the tevent subscription {tessageType.FullName}, which no route can serve: an advertised tevent subscription is the wrapper type matching every wrapping of a remotable tevent type ({nameof(IPublisherTevent<>)}<{nameof(IRemotableTevent)}>). Every advertised type must get a route — a subscription must never be silently dropped.");
-            _teventSubscriberRoutes.Add((tessageType, connection));
-         } else if(tessageType.Is<IAtMostOnceTypermediaTommand>() || tessageType.Is<IRemotableTuery<object>>())
-         {
-            _typermediaHandlerRoutes.GetOrAdd(tessageType, () => []).Add(connection);
-         } else
-         {
-            State.Assert(tessageType.Is<IExactlyOnceTommand>(),
-                         () => $"Endpoint {connection.EndpointInformation.Id} advertises the tessage type {tessageType.FullName}, which no route can serve: TessageBus tommands route exactly-once only ({nameof(IExactlyOnceTommand)} — see src/Compze.Tessaging/dev_docs/tevent-delivery-model.md). Every advertised type must get a route — a subscription must never be silently dropped.");
-            _tommandHandlerRoutes.Add(tessageType, connection);
-         }
-      }
+      var advertisement = new ResolvedAdvertisement(connection.EndpointInformation, _typeMap);
+      advertisement.TeventSubscriptions.ForEach(subscription => _teventSubscriberRoutes.Add((subscription, connection)));
+      advertisement.TypermediaTommands.Concat(advertisement.Tueries).ForEach(typermediaType => _typermediaHandlerRoutes.GetOrAdd(typermediaType, () => []).Add(connection));
+      advertisement.ExactlyOnceTommands.ForEach(tommandType => _tommandHandlerRoutes.Add(tommandType, connection));
 
       _teventSubscriberRouteCache.Clear();
    }

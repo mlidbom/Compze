@@ -22,7 +22,7 @@ interface IPeerRegistry
 {
    ///<summary>Records <paramref name="advertisement"/> as the advertising peer's current one, replacing what was stored —<br/>
    /// creating the peer on first contact.</summary>
-   Task RecordAdvertisementAsync(EndpointInformation advertisement);
+   Task RecordAdvertisementAsync(EndpointInformation advertisement, CancellationToken cancellationToken);
 
    ///<summary>Every remembered peer, with its last-known advertisement. Served from memory: the registry mirrors its backing<br/>
    /// store, loaded at start and updated on every <see cref="RecordAdvertisementAsync"/>.</summary>

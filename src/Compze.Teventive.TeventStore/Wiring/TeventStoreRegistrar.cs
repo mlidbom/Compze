@@ -33,17 +33,15 @@ public static class TeventStoreRegistrar
    ///<remarks>A history doesn't say which class it is the history of, so the store builds a taggregate as the class it is asked for as,<br/>
    /// or as the one declared class derived from it: asked for as a base class from which several declared classes derive, it throws.<br/>
    /// Get a taggregate as its own class.</remarks>
-   public static IComponentRegistrar TeventStore(this IComponentRegistrar registrar, string connectionName, Action<TeventStoreBuilder>? declare = null) =>
-      registrar.TeventStoreForFlexibleTesting(connectionName, () => EmptyMigrationsArray, declare);
+   public static IComponentRegistrar TeventStore(this IComponentRegistrar registrar, Action<TeventStoreBuilder>? declare = null) =>
+      registrar.TeventStoreForFlexibleTesting(() => EmptyMigrationsArray, declare);
 
    ///<summary>As <see cref="TeventStore"/>, with the migrations <paramref name="migrations"/> gives, which it calls at each use, so<br/>
    /// that a specification may change them while the container lives.</summary>
    public static IComponentRegistrar TeventStoreForFlexibleTesting(this IComponentRegistrar registrar,
-                                                                   string connectionName,
                                                                    Func<IReadOnlyList<ITeventMigration>> migrations,
                                                                    Action<TeventStoreBuilder>? declare = null)
    {
-      Contract.Argument.NotNullEmptyOrWhitespace(connectionName);
       var builder = new TeventStoreBuilder();
       declare?.Invoke(builder);
 

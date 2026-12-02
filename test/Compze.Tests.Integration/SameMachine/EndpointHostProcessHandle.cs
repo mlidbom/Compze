@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Text;
 using Compze.Contracts;
+using Compze.Tests.Infrastructure.Matrix;
+using Compze.Internals.Testing;
 using NCrunch.Framework;
 using Compze.Tests.SameMachine.EndpointHostProcess;
 //The unqualified name Program silently resolves to the entry point xUnit v3 generates into THIS test assembly, not to the endpoint host process's class.
@@ -25,7 +27,8 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
 
    EndpointHostProcessHandle(string registryName, DirectoryInfo workDirectory, string composition)
    {
-      var startInfo = new ProcessStartInfo("dotnet", $"\"{EndpointHostProcessDll()}\" {registryName} \"{workDirectory.FullName}\" {Environment.ProcessId} {composition}")
+      //The serializer argument is the testing Serializer's name: the process speaks what this specification runs on.
+      var startInfo = new ProcessStartInfo("dotnet", $"\"{EndpointHostProcessDll()}\" {registryName} \"{workDirectory.FullName}\" {Environment.ProcessId} {composition} {TestEnv.Serializer}")
                       {
                          UseShellExecute = false,
                          CreateNoWindow = true,

@@ -38,15 +38,15 @@ public class TeventCache : IDisposable, ITeventCache
       readonly TeventCache _parent = teventCache;
       readonly IMonitor _monitor = IMonitor.New();
 
-      readonly IThreadShared<Dictionary<string, Dictionary<TaggregateId, Entry>>> _overlays = IThreadShared.New(new Dictionary<string, Dictionary<TaggregateId, Entry>>());
+      readonly IThreadShared<Dictionary<string, Dictionary<EntityId, Entry>>> _overlays = IThreadShared.New(new Dictionary<string, Dictionary<EntityId, Entry>>());
 
-      Dictionary<TaggregateId, Entry> CurrentOverlay
+      Dictionary<EntityId, Entry> CurrentOverlay
       {
          get
          {
             Contract.State.NotNull(Transaction.Current);
             var transactionId = Transaction.Current.TransactionInformation.LocalIdentifier;
-            Dictionary<TaggregateId, Entry>? overlay = null;
+            Dictionary<EntityId, Entry>? overlay = null;
 
             if(_overlays.Locked(it => it.TryGetValue(transactionId, out overlay)))
             {
@@ -64,10 +64,10 @@ public class TeventCache : IDisposable, ITeventCache
          }
       }
 
-      internal void Add(TaggregateId taggregateId, Entry entry) => _monitor.Locked(
+      internal void Add(EntityId taggregateId, Entry entry) => _monitor.Locked(
          () => CurrentOverlay[taggregateId] = entry);
 
-      internal bool TryGet(TaggregateId taggregateId, [NotNullWhen(true)]out Entry? entry)
+      internal bool TryGet(EntityId taggregateId, [NotNullWhen(true)]out Entry? entry)
       {
          entry = null;
          if(Transaction.Current == null) return false;
@@ -114,7 +114,7 @@ public class TeventCache : IDisposable, ITeventCache
 
    readonly TransactionalOverlay _transactionalOverlay;
 
-   void AcceptTransactionResult(Dictionary<TaggregateId, Entry> overlay)
+   void AcceptTransactionResult(Dictionary<EntityId, Entry> overlay)
    {
       foreach(var (key, value) in overlay)
       {
@@ -122,7 +122,7 @@ public class TeventCache : IDisposable, ITeventCache
       }
    }
 
-   public Entry Get(TaggregateId id)
+   public Entry Get(EntityId id)
    {
       if(_transactionalOverlay.TryGet(id, out var entry))
       {
@@ -132,7 +132,7 @@ public class TeventCache : IDisposable, ITeventCache
       return GetInternal(id) ?? Entry.Empty;
    }
 
-   public void Store(TaggregateId id, Entry entry)
+   public void Store(EntityId id, Entry entry)
    {
       if(Transaction.Current != null)
       {
@@ -143,7 +143,7 @@ public class TeventCache : IDisposable, ITeventCache
       }
    }
 
-   public void Remove(TaggregateId id) => RemoveInternal(id);
+   public void Remove(EntityId id) => RemoveInternal(id);
 
    MemoryCache _internalCache;
 
@@ -152,9 +152,9 @@ public class TeventCache : IDisposable, ITeventCache
                                                        SlidingExpiration = 20.Minutes()
                                                     };
 
-   void StoreInternal(TaggregateId id, Entry entry) => _internalCache.Set(key: id.ToString(), value: entry, options: Policy);
-   Entry? GetInternal(TaggregateId id) => (Entry?)_internalCache.Get(id.ToString());
-   void RemoveInternal(TaggregateId id) => _internalCache.Remove(key: id.ToString());
+   void StoreInternal(EntityId id, Entry entry) => _internalCache.Set(key: id.ToString(), value: entry, options: Policy);
+   Entry? GetInternal(EntityId id) => (Entry?)_internalCache.Get(id.ToString());
+   void RemoveInternal(EntityId id) => _internalCache.Remove(key: id.ToString());
 
    public void Clear()
    {

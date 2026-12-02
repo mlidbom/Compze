@@ -2,7 +2,6 @@ using Compze.Internals.SystemCE.ThreadingCE.Async._private;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.SystemCE;
 using Compze.Threading;
-using Compze.Internals.SystemCE._private;
 
 namespace Compze.Internals.SystemCE.ThreadingCE.Async;
 
@@ -13,21 +12,22 @@ namespace Compze.Internals.SystemCE.ThreadingCE.Async;
 /// its holder's release of it and its waiters.</remarks>
 ///<remarks>Work started while the lock is held, such as a task, inherits the holder's flow. It may enter while the hold lasts,<br/>
 /// and the lock stays held until it leaves too. Once the hold has ended, that work is an independent flow, and takes its turn.</remarks>
+///<remarks>The cancellation token cancels acquisition. Once admitted, the action runs to completion.</remarks>
 public interface IAsyncLockCE
 {
    static IAsyncLockCE WithDefaultTimeout() => new AsyncLockCE(LockTimeout.Default);
    static IAsyncLockCE New(LockTimeout timeout) => new AsyncLockCE(timeout);
 
-   Task<Unit> LockedAsync(Func<Task> lockedAction);
-   Task<TReturn> LockedAsync<TReturn>(Func<Task<TReturn>> lockedAction);
-   Unit Locked(Action lockedAction);
-   TReturn Locked<TReturn>(Func<TReturn> lockedAction);
+   Task<Unit> LockedAsync(Func<Task> lockedAction, CancellationToken cancellationToken = default);
+   Task<TReturn> LockedAsync<TReturn>(Func<Task<TReturn>> lockedAction, CancellationToken cancellationToken = default);
+   Unit Locked(Action lockedAction, CancellationToken cancellationToken = default);
+   TReturn Locked<TReturn>(Func<TReturn> lockedAction, CancellationToken cancellationToken = default);
 
    void SetTimeToWaitForStackTrace(WaitTimeout timeToWaitForStackTrace);
 
 
 #pragma warning disable CA1001 // The semaphore holds nothing to dispose: SemaphoreSlim allocates only its AvailableWaitHandle, which this never asks for. See IAsyncLockCE's remarks.
-   public class AsyncLockCE : IAsyncLockCE
+   internal sealed class AsyncLockCE : IAsyncLockCE
 #pragma warning restore CA1001
    {
       readonly SemaphoreSlim _semaphore = new(1, 1);
@@ -40,14 +40,15 @@ public interface IAsyncLockCE
 
       public void SetTimeToWaitForStackTrace(WaitTimeout timeToWaitForStackTrace) => _timeouts.SetTimeToWaitForStackTrace(timeToWaitForStackTrace);
 
-      public async Task<Unit> LockedAsync(Func<Task> lockedAction) => await LockedAsync(lockedAction.ToAsyncFunc()).caf();
+      public async Task<Unit> LockedAsync(Func<Task> lockedAction, CancellationToken cancellationToken = default) => await LockedAsync(lockedAction.ToAsyncFunc(), cancellationToken).caf();
 
-      public async Task<TReturn> LockedAsync<TReturn>(Func<Task<TReturn>> lockedAction)
+      public async Task<TReturn> LockedAsync<TReturn>(Func<Task<TReturn>> lockedAction, CancellationToken cancellationToken = default)
       {
+         cancellationToken.ThrowIfCancellationRequested();
          var hold = _holdOfThisFlow.Value;
          if(hold?.TryEnterAgain() != true)
          {
-            if(!await _semaphore.WaitAsync(_timeouts.Timeout).caf())
+            if(!await _semaphore.WaitAsync(_timeouts.Timeout, cancellationToken).caf())
             {
                throw _timeouts.TimedOut();
             }
@@ -56,19 +57,26 @@ public interface IAsyncLockCE
             _holdOfThisFlow.Value = hold; //An async method's changes to its flow don't reach its caller's.
          }
 
-         await using var exit = new AsyncDisposable(() => Exit(hold)).ConfigureAwait(false);//Analyzer does not understand caf() here for some reason and emits a warning.
-         return await lockedAction().caf();
+         try
+         {
+            return await lockedAction().caf();
+         }
+         finally
+         {
+            Exit(hold);
+         }
       }
 
-      public Unit Locked(Action lockedAction) => Locked(lockedAction.ToFunc());
+      public Unit Locked(Action lockedAction, CancellationToken cancellationToken = default) => Locked(lockedAction.ToFunc(), cancellationToken);
 
-      public TReturn Locked<TReturn>(Func<TReturn> lockedAction)
+      public TReturn Locked<TReturn>(Func<TReturn> lockedAction, CancellationToken cancellationToken = default)
       {
+         cancellationToken.ThrowIfCancellationRequested();
          var holdBefore = _holdOfThisFlow.Value;
          var hold = holdBefore;
          if(hold?.TryEnterAgain() != true)
          {
-            if(!_semaphore.Wait(_timeouts.Timeout))
+            if(!_semaphore.Wait(_timeouts.Timeout, cancellationToken))
             {
                throw _timeouts.TimedOut();
             }

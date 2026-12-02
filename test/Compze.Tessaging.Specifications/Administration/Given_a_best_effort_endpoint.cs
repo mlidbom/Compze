@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Matrix;
 using System.Transactions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -23,7 +24,7 @@ public class Given_a_best_effort_endpoint : UniversalTestBase
 
    public Given_a_best_effort_endpoint()
    {
-      _host = TestingEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create();
       _endpoint = _host.RegisterEndpoint(new Declaration());
    }
 
@@ -46,6 +47,12 @@ public class Given_a_best_effort_endpoint : UniversalTestBase
          using var transaction = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled);
          await Administration.ThisEndpoint.GetAsync(EndpointAdministration.FailedTessages);
       }).Must().ThrowAsync<TransactionPolicyViolationException>();
+
+   [PCT] public async Task its_administration_navigator_refuses_null_tueries_and_tommands()
+   {
+      await InvokingAsync(() => Administration.ThisEndpoint.GetAsync<FailedTessagesPage>(null!)).Must().ThrowAsync<ArgumentNullException>();
+      await InvokingAsync(() => Administration.ThisEndpoint.PostAsync(null!)).Must().ThrowAsync<ArgumentNullException>();
+   }
 
    class Declaration : BestEffortEndpointDeclaration<Declaration>, IEndpointIdentity
    {

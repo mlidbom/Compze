@@ -4,6 +4,27 @@ All notable changes to Compze.Must will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.12.0-alpha
+
+- **Fixed: failure messages now show a value's members in ordinal order in every culture.** Previously the current culture determined their order. In expected messages that show both properties starting with `A`–`Z` and fields starting with `_`, those properties now come before those fields.
+
+## 0.11.0-alpha
+
+- **Fixed: `DeepEqual` passed on two values that differ only in a private field of a base class.** Must read the fields .NET's `Type.GetFields` gives, which leaves those out. It now reads every field of a value, those each base class declares included, so `DeepEqual` compares them and failure messages show them; `DeepEqualInternal` and `DeepEqualPublic` still leave private fields out. The field that holds the value of a base class's private auto-property is written under the auto-property's name.
+- **Fixed: Must could serialize no value of a type with a field that hides a base class's field of the same name,** such as `System.Text.OSEncoding`, whose own `_codePage` hides `Encoding`'s: Newtonsoft threw "An item with the same key has already been added". The hidden field is now written qualified with the name of the class that declares it, such as `"Encoding._codePage"`, and so is a field that a property of a subclass hides.
+- **Fixed: `DeepEqual` on a value whose JSON is immense could run for hours, or never finish.** It compared all of both values, however long their JSON, and Must writes an object by every path that leads to it, so the JSON of a graph whose objects are shared by many others can be immense without the graph being large. `DeepEqual` now stops at 10,000,000 characters, as failure messages do, and fails, saying it could not compare the values because a value's JSON grows longer than Must serializes, and where it stopped. So values whose JSON is longer than that, which `DeepEqual` compared before, however slowly, now fail it. What it compares, and the JSON it compares, are unchanged.
+  - The message that says JSON grows too long, in any assertion's failure, now reads "The value's JSON grows longer than Must serializes", without "for a failure message".
+
+## 0.10.0-alpha
+
+- **`Be` passes on two `double.NaN`s, or two `float.NaN`s,** as `Equals` and `CompareTo` find them equal. It failed on them, as their `==` operator says no, as IEEE 754 has it: so a value computed as NaN couldn't be specified with `Be`. A NaN and a number, or a `double.NaN` and a `float.NaN`, still fail.
+- **Fixed: a failing assertion on a value that held a `Thread` could run for over ten minutes before it failed,** serializing all the thread leads to: its execution context holds whatever any code put in an `AsyncLocal<T>`, the test framework's machinery included. A failing assertion now always fails promptly:
+  - A thread is written as its id, its name and its state, such as `(thread 17 named 'Worker': Background, WaitSleepJoin)`.
+  - An execution context is written as the marker `(execution context)`. Many objects capture one, such as each callback registered with a `CancellationTokenSource`: a value holding one with a single callback wrote over ten million characters of the test framework's test cases.
+  - JSON for a failure message stops at 10,000,000 characters, and the message says the value's JSON grows longer than that, and where Must stopped, in place of the JSON. Must writes an object by every path that leads to it, so a graph whose objects are shared by many others could take forever. `DeepEqual` still compares all of both values, however long their JSON.
+- **Fixed: `Be` on two values that print the same but differ in type said "Expected 1 but got 1".** `someLong.Must().Be(1)` now leads with the types that tell them apart: `Expected 1 (System.Int32) but got 1 (System.Int64)`.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.17.0-internal (was 0.16.0-internal), Compze.Threading 0.15.0-alpha (was 0.14.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.9.3-alpha
 
 - **Internal: built against Compze.Internals.SystemCE 0.16.0-internal, whose `caf()` resumes on the thread pool,** which this version requires. The version before fails at runtime against that SystemCE, whose `caf()` returns an awaitable of Compze's own.

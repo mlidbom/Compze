@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Matrix;
 using System.Transactions;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Must;
@@ -18,7 +19,7 @@ namespace Compze.Tessaging.Specifications.TessageBus;
 /// to build.</summary>
 public abstract class Given_an_exactly_once_endpoint_declaring_a_handler_with_a_transaction_timeout_it_cannot_have : UniversalTestBase
 {
-   readonly TestingEndpointHost _host = TestingEndpointHost.Create();
+   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
 
    protected abstract TimeSpan TheTransactionTimeout { get; }
 

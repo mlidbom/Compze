@@ -2,7 +2,14 @@
   <PropertyGroup>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
+    <!-- Its tests read the repository's solution, project and source files: C-Test, which skips a test assembly when its
+         inputs are unchanged since it passed, always runs it. -->
+    <CompzeTestsReadOutsideTheOutputFolder>true</CompzeTestsReadOutsideTheOutputFolder>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Judge the actual NuGet dependency graph, including framework references omitted from the runtime deps file. -->
+    <None Include="$(MSBuildProjectExtensionsPath)/project.assets.json" Link="CodePolicyRestoreGraph.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Compze.Abstractions.Specifications\Compze.Abstractions.Specifications.csproj" />
     <ProjectReference Include="..\Compze.Contracts.Specifications\Compze.Contracts.Specifications.csproj" />
@@ -135,6 +142,13 @@
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_Newtonsoft)' != 'true'">
     <ProjectReference Include="..\..\src\Compze.Serialization.Newtonsoft\Compze.Serialization.Newtonsoft.csproj" />
+  </ItemGroup>
+  <!-- Compze.Serialization.SystemTextJson — flex reference -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson)' == 'true'">
+    <PackageReference Include="Compze.Serialization.SystemTextJson" Version="*-*" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson)' != 'true'">
+    <ProjectReference Include="..\..\src\Compze.Serialization.SystemTextJson\Compze.Serialization.SystemTextJson.csproj" />
   </ItemGroup>
   <!-- Compze.Sql.Common — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' == 'true'">

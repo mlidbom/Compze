@@ -1,5 +1,5 @@
 using Compze.DependencyInjection.Abstractions;
-using Compze.Hosting.Testing;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Sql.MicrosoftSql.Wiring;
 using Compze.Sql.MySql.Wiring;
 using Compze.Sql.PostgreSql.Wiring;
@@ -16,14 +16,16 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 /// consumer declares them: the database's public registrar extension, then the store's SQL layer for it.</summary>
 static class MemoryImageStateStoreInTablesTestingRegistrar
 {
-   internal static IComponentRegistrar CurrentTestsDomainDatabaseWithTheMemoryImageStateStoresSqlLayer(this IComponentRegistrar registrar, string connectionStringName) =>
-      TestEnv.SqlLayer switch
+   internal static IComponentRegistrar CurrentTestsDomainDatabaseWithTheMemoryImageStateStoresSqlLayer(this IComponentRegistrar registrar, string connectionStringName)
+   {
+      registrar.CurrentTestsDbPoolIfNotCloneContainer();
+      return TestEnv.SqlLayer switch
       {
-         SqlLayer.MsSql        => registrar.MsSqlDomainDatabase(connectionStringName).MsSqlMemoryImageStateStoreSqlLayer(),
-         SqlLayer.MySql        => registrar.MySqlDomainDatabase(connectionStringName).MySqlMemoryImageStateStoreSqlLayer(),
-         SqlLayer.PgSql        => registrar.PgSqlDomainDatabase(connectionStringName).PgSqlMemoryImageStateStoreSqlLayer(),
-         SqlLayer.Sqlite       => registrar.SqliteDomainDatabase(connectionStringName).SqliteMemoryImageStateStoreSqlLayer(),
-         SqlLayer.SqliteMemory => registrar.SqliteMemoryDomainDatabase(connectionStringName).SqliteMemoryImageStateStoreSqlLayer(),
-         _                     => throw new ArgumentOutOfRangeException()
+         SqlLayer.MsSql                           => registrar.MsSqlDomainDatabase(connectionStringName).MsSqlMemoryImageStateStoreSqlLayer(),
+         SqlLayer.MySql                           => registrar.MySqlDomainDatabase(connectionStringName).MySqlMemoryImageStateStoreSqlLayer(),
+         SqlLayer.PgSql                           => registrar.PgSqlDomainDatabase(connectionStringName).PgSqlMemoryImageStateStoreSqlLayer(),
+         SqlLayer.Sqlite or SqlLayer.SqliteMemory => registrar.SqliteDomainDatabase(connectionStringName).SqliteMemoryImageStateStoreSqlLayer(),
+         _                                        => throw new ArgumentOutOfRangeException()
       };
+   }
 }

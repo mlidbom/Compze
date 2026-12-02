@@ -75,7 +75,7 @@ sealed class TessageHandlerRegistrations
 
    ///<summary>Registers the deferred handler for <typeparamref name="TTommand"/>: one that never runs in its sender's unit of<br/>
    /// work, since the endpoint's inbox runs it in one of its own once the sender has committed — see<br/>
-   /// <see cref="TessageBus.DeferredTessageBusHandlerRegistrar"/>. A tommand type has one handler, deferred or not.</summary>
+   /// <see cref="TessageBus.IDeferredTommandHandlerRegistrar"/>. A tommand type has one handler, deferred or not.</summary>
    internal void AddDeferredTommandHandler<TTommand>(Func<TTommand, IUnitOfWorkResolver, CancellationToken, Task> handler, HandlingOrder order, TimeSpan? transactionTimeout) where TTommand : IExactlyOnceTommand =>
       _monitor.Locked(() => AddTheVoidTommandHandler(handler, isDeferred: true, InboxHandlingChoices.Chosen(order, transactionTimeout)));
 
@@ -92,26 +92,37 @@ sealed class TessageHandlerRegistrations
    }
 
    ///<summary>Registers the handler for <typeparamref name="TTommand"/>, whose result answers the caller — see <see cref="AddVoidTommandHandler{TTommand}"/>.</summary>
-   internal void AddTommandHandlerWithResult<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, Task<TResult>> handler) where TTommand : ITommand<TResult> => _monitor.Locked(() =>
+   internal void AddTommandHandlerWithResult<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, Task<TResult>> handler) where TTommand : ITommand<TResult> where TResult : class => _monitor.Locked(() =>
    {
       AssertRosterIsNotYetBuilt();
       TessageInspector.AssertValid<TTommand>();
       AssertSingleHandlerKindIsUnregistered(_tommandHandlersWithResults, typeof(TTommand));
 
-      _tommandHandlersWithResults.Add(typeof(TTommand),
-                                      new TessageHandlerRoster.TommandHandlerWithResult(typeof(TResult), async (tommand, unitOfWork) => (await handler((TTommand)tommand, unitOfWork).caf())!));
+      _tommandHandlersWithResults.Add(typeof(TTommand), new TessageHandlerRoster.TommandHandlerWithResult(typeof(TResult), HandleAsync));
+
+      async Task<object> HandleAsync(ITommand tommand, IUnitOfWorkResolver unitOfWork)
+      {
+         var typedTommand = (TTommand)tommand;
+         return TessageValidator.RequireResult(typedTommand, await handler(typedTommand, unitOfWork).caf());
+      }
    });
 
    ///<summary>Registers the handler for <typeparamref name="TTuery"/>. Tuery handlers receive a plain <see cref="IScopeResolver"/>,<br/>
    /// deliberately: a tuery changes nothing, so its execution is a scope, not a unit of work — no transaction is demanded, and<br/>
    /// when the caller has one the reads simply join its consistency.</summary>
-   internal void AddTueryHandler<TTuery, TResult>(Func<TTuery, IScopeResolver, Task<TResult>> handler) where TTuery : ITuery<TResult> => _monitor.Locked(() =>
+   internal void AddTueryHandler<TTuery, TResult>(Func<TTuery, IScopeResolver, Task<TResult>> handler) where TTuery : ITuery<TResult> where TResult : class => _monitor.Locked(() =>
    {
       AssertRosterIsNotYetBuilt();
       TessageInspector.AssertValid<TTuery>();
       AssertSingleHandlerKindIsUnregistered(_tueryHandlers, typeof(TTuery));
 
-      _tueryHandlers.Add(typeof(TTuery), async (tuery, scope) => (await handler((TTuery)tuery, scope).caf())!);
+      _tueryHandlers.Add(typeof(TTuery), HandleAsync);
+
+      async Task<object> HandleAsync(ITuery tuery, IScopeResolver scope)
+      {
+         var typedTuery = (TTuery)tuery;
+         return TessageValidator.RequireResult(typedTuery, await handler(typedTuery, scope).caf());
+      }
    });
 
    ///<summary>Builds the immutable <see cref="TessageHandlerRoster"/> from everything registered so far and closes registration:<br/>

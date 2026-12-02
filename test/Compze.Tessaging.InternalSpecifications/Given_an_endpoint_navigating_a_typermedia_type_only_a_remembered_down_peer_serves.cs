@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Endpoints;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
@@ -37,7 +38,7 @@ public class Given_an_endpoint_navigating_a_typermedia_type_only_a_remembered_do
 
    public Given_an_endpoint_navigating_a_typermedia_type_only_a_remembered_down_peer_serves()
    {
-      _host = TestingEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create();
       _navigatorEndpoint = _host.RegisterEndpoint(new NavigatorEndpointDeclaration());
    }
 
@@ -63,7 +64,7 @@ public class Given_an_endpoint_navigating_a_typermedia_type_only_a_remembered_do
    [PCT] public async Task the_navigation_fails_after_patience_naming_the_peer_as_known_and_down()
    {
       var tueryTypeIdString = _navigatorEndpoint.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(TueryOnlyADownPeerServes)).CanonicalString;
-      await _navigatorEndpoint.ServiceLocator.Resolve<IPeerRegistry>().RecordAdvertisementAsync(new EndpointInformation("DownPeer", DownPeerId, [tueryTypeIdString]));
+      await _navigatorEndpoint.ServiceLocator.Resolve<IPeerRegistry>().RecordAdvertisementAsync(new EndpointInformation("DownPeer", DownPeerId, [tueryTypeIdString]), CancellationToken.None);
 
       (await InvokingAsync(() => _navigator.GetAsync(new TueryOnlyADownPeerServes())).Must().ThrowAsync<NoHandlerForTypermediaTypeException>())
       .Which.Message.Must().Contain(DownPeerId.ToString())

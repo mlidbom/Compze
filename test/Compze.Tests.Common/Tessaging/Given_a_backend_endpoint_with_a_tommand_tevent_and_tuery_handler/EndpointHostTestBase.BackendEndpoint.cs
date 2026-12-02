@@ -62,7 +62,7 @@ public abstract partial class EndpointHostTestBase
 
       //Async, so that the specifications that keep tueries waiting at the closed gate hold no thread for each of them.
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-         .ForTuery(async (MyTuery _, IScopeResolver _) =>
+         .ForTuery(async (MyTuery _) =>
           {
              await _fixture.TueryHandlerThreadGate.AwaitPassThroughAsync();
              return new MyTueryResult();

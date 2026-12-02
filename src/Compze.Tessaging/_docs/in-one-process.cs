@@ -24,7 +24,7 @@ static class InOneProcessExample
                       .Register(Singleton.For<AccountStatistics>().CreatedBy(() => new AccountStatistics()),
                                 Singleton.For<AccountRegistration>().CreatedBy((IIndependentTeventPublisher publisher) => new AccountRegistration(publisher)))
                       .LocalTessagingEngine(engine => engine
-                         .RegisterTessageBusHandlers(handle => handle
+                         .RegisterTessageBusHandlers(handle => handle.BestEffortTevents
                             .ForTevent((IAccountRegistered registered) => Console.WriteLine($"Welcome, {registered.Email}!"))
                             .ForTevent((IAccountTevent tevent, AccountStatistics statistics) => statistics.Record(tevent))));
 

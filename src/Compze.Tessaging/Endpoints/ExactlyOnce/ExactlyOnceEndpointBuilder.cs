@@ -1,3 +1,4 @@
+using Compze.Tessaging.Engine.HandlerRegistration._private;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -34,17 +35,15 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
       return this;
    }
 
-   ///<summary>Declares deferred tommand handlers through the <see cref="DeferredTessageBusHandlerRegistrar"/>: handlers that never<br/>
+   ///<summary>Declares deferred tommand handlers through the <see cref="IDeferredTommandHandlerRegistrar"/>: handlers that never<br/>
    /// run in their sender's unit of work. The endpoint's inbox handles each tommand sent to one in a unit of work of its own,<br/>
    /// once the sender has committed, whether this endpoint sent it or another did. Only an exactly-once endpoint has them,<br/>
    /// since only it has an inbox.</summary>
-   public ExactlyOnceEndpointBuilder RegisterDeferredTessageBusHandlers(Action<DeferredTessageBusHandlerRegistrar> register)
+   public ExactlyOnceEndpointBuilder RegisterDeferredTessageBusHandlers(Action<IDeferredTommandHandlerRegistrar> register)
    {
       //review-naming: RegisterDeferredTessageBusHandlers, after Magnus's choice of Deferred (2026-11-27).
       AssertStillComposing();
-      var registrar = new DeferredTessageBusHandlerRegistrar(HandlerRegistrations);
-      register(registrar);
-      registrar.EndCallback();
+      HandlerRegistrar.RunCallback<DeferredTessageBusHandlerRegistrar>(new(HandlerRegistrations), register);
       return this;
    }
 

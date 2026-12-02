@@ -1,3 +1,4 @@
+using Compze.Tessaging.TessageBus._private;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Contracts;
 using Compze.DependencyInjection.Abstractions;
@@ -30,7 +31,8 @@ namespace Compze.Tessaging.Engine._private;
 ///<remarks>Two kinds of observer have queues here: composed observers, declared at composition, from the<br/>
 /// <see cref="TessageHandlerRoster"/>, whose list never changes, and dynamic observers, created through <see cref="ObserveTevents"/>,<br/>
 /// whose list changes as they are created and disposed. The dynamic list is replaced whole under <see cref="_dynamicObserversMonitor"/>, and read without it, so<br/>
-/// queueing a tevent never waits for an observer being created or disposed.</remarks>
+/// queueing a tevent never waits for an observer being created or disposed. A disposed observer's queue leaves the list once no<br/>
+/// call of the observer is running, so that a drain waits for a call that was running when it was disposed.</remarks>
 sealed partial class TeventObservationDispatcher : IDisposable, IAsyncDisposable
 {
    static readonly WaitTimeout DrainAtDisposalTimeout = WaitTimeout.Seconds(30);
@@ -104,13 +106,11 @@ sealed partial class TeventObservationDispatcher : IDisposable, IAsyncDisposable
 
    ///<summary>Creates the observers <paramref name="observe"/> declares, observing from now on, until the returned object is<br/>
    /// disposed: <see cref="IDynamicTeventObservers.ObserveTevents"/>.</summary>
-   public IDisposable ObserveTevents(Action<TeventObservationRegistrar> observe)
+   public IDisposable ObserveTevents(Action<ITeventObservationRegistrar> observe)
    {
       State.Assert(!_hasStopped, () => $"The LocalTessagingEngine has stopped ({nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)}), so it publishes no more tevents: an observer created now would observe nothing. Create observers before stopping the engine.");
       List<TeventObserverRegistration> observers = [];
-      var registrar = new TeventObservationRegistrar(observers.Add);
-      observe(registrar);
-      registrar.EndCallback();
+      HandlerRegistrar.RunCallback<TeventObservationRegistrar>(new(observers.Add), observe);
       if(_isTheEngineOfAnEndpoint) observers.ForEach(AssertSubscribedForDynamicObservers);
 
       IReadOnlyList<ObserverDispatchQueue> queues = [..observers.Select(NewQueueFor)];
@@ -127,11 +127,11 @@ sealed partial class TeventObservationDispatcher : IDisposable, IAsyncDisposable
                    () => $"{observer.SubscribedTeventType.FullName} isn't subscribed to for dynamic observers in this endpoint, so a dynamic observer of it is refused, even if only this endpoint's own process publishes it. An endpoint asks its peers for the tevent types it subscribes to only when it starts, and nothing can tell that no peer publishes this one: the observer would observe the tevents published in its own process and, silently, none of those other endpoints publish. Subscribe to it, or to a tevent type it is compatible with, where the endpoint is composed: endpoint.{nameof(Endpoints.EndpointBuilder.SubscribeForDynamicObservers)}<{observer.SubscribedTeventType.Name}>().");
 
    ///<summary>Ends the dynamic observers of <paramref name="queues"/>: no tevent is queued for them any more, and what was queued and<br/>
-   /// not yet taken is dropped. Doesn't wait for a call already running.</summary>
+   /// not yet taken is dropped. Doesn't wait for a call already running: a queue with one stays in <see cref="_dynamicObserverQueues"/>,<br/>
+   /// dropping what is queued on it, until that call has returned, so that <see cref="DrainAsync"/> waits for it.</summary>
    void EndDynamicObservation(IReadOnlyList<ObserverDispatchQueue> queues)
    {
-      _dynamicObserversMonitor.Locked(() => _dynamicObserverQueues = [.._dynamicObserverQueues.Except(queues)]);
-      foreach(var queue in queues) queue.End();
+      foreach(var queue in queues) queue.End(whenNoCallIsRunning: () => _dynamicObserversMonitor.Locked(() => _dynamicObserverQueues = [.._dynamicObserverQueues.Where(it => it != queue)]));
    }
 
    ObserverDispatchQueue NewQueueFor(TeventObserverRegistration observer) =>
@@ -140,15 +140,15 @@ sealed partial class TeventObservationDispatcher : IDisposable, IAsyncDisposable
    ///<summary>Drains every observer queue — no observation is discarded at disposal — holding no thread while it waits. An<br/>
    /// observer can itself publish (through an Independent* publisher), queueing further observation work on another queue, so<br/>
    /// draining runs in passes until one full pass finds every queue already empty. A queue that will not drain — a hanging<br/>
-   /// observer — fails the drain loud on <see cref="DrainAtDisposalTimeout"/>.</summary>
-   public async Task DrainAsync()
+   /// observer — throws on the supplied patience, which defaults to <see cref="DrainAtDisposalTimeout"/>.</summary>
+   public async Task DrainAsync(WaitTimeout? patience = null)
    {
       bool anyQueueHadWork;
       do
       {
          anyQueueHadWork = false;
          foreach(var queue in (IEnumerable<ObserverDispatchQueue>)[.._composedObserverQueues, .._dynamicObserverQueues])
-            anyQueueHadWork |= await queue.AwaitDrainedAsync(DrainAtDisposalTimeout).caf();
+            anyQueueHadWork |= await queue.AwaitDrainedAsync(patience ?? DrainAtDisposalTimeout).caf();
       } while(anyQueueHadWork);
    }
 

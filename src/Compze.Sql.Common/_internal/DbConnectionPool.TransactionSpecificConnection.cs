@@ -1,4 +1,5 @@
 using System.Transactions;
+using Compze.Threading;
 using Compze.Internals.SystemCE.ThreadingCE.Async;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Internals.SystemCE.TransactionsCE;
@@ -58,18 +59,18 @@ partial class DbConnectionPool<TConnection, TCommand>
          });
 
       ///<summary>Awaits the lock, opens the connection if none has opened, and passes it to <paramref name="func"/>.</summary>
-      internal async Task<TResult> LockedAsync<TResult>(Func<TConnection, Task<TResult>> func) =>
+      internal async Task<TResult> LockedAsync<TResult>(Func<TConnection, Task<TResult>> func, CancellationToken cancellationToken) =>
          await _serializedAccess.LockedAsync(async () =>
          {
             try
             {
-               return await func(_connection ?? TheTransactionsConnection(await _pool.OpenConnectionAsync().caf())).caf();
+               return await func(_connection ?? TheTransactionsConnection(await _pool.OpenConnectionAsync(cancellationToken).caf())).caf();
             }
             finally
             {
                DisposeTheConnectionIfTheTransactionCompletedDuringTheUse();
             }
-         }).caf();
+         }, cancellationToken).caf();
 
       ///<summary>Keeps <paramref name="opened"/>, which has opened and taken part in the transaction, as the transaction's connection,<br/>
       /// and disposes it as the transaction completes.</summary>

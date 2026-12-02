@@ -4,6 +4,10 @@ using Compze.Tessaging._internal.Transport;
 using Compze.TypeIdentifiers;
 
 using Compze.Tessaging._private.Transport.Advertisement;
+using Compze.Tessaging._private.Transport;
+using Compze.Tessaging.TessageTypes;
+using Compze.Tessaging.TessageBus._internal;
+using Compze.Contracts;
 
 namespace Compze.Tessaging._internal.SqlLayer;
 
@@ -18,7 +22,7 @@ interface ITessagingSqlLayer
       /// transaction, from the pair's counter row (<see cref="OutboxDeliveryStreamCountersSchemaStrings"/>) — whose lock<br/>
       /// serializes the pair's commits, so sequence order is commit order. Returns each receiver's assigned sequence number,<br/>
       /// which the commit hook hands the connection's delivery stream and the wire envelope carries to the receiver's inbox.</summary>
-      Task<IReadOnlyDictionary<EndpointId, long>> SaveTessageAsync(OutboxTessageWithReceivers tessageWithReceivers);
+      Task<IReadOnlyDictionary<EndpointId, long>> SaveTessageAsync(OutboxTessageWithReceivers tessageWithReceivers, CancellationToken cancellationToken);
 
       ///<summary>The declared predecessor for a delivery attempt of the dispatching row at <paramref name="sequenceNumber"/><br/>
       /// bound to <paramref name="receiverId"/>: the pair's largest lower sequence number that is still deliverable or already<br/>
@@ -27,23 +31,23 @@ interface ITessagingSqlLayer
       /// which admits a tessage exactly when its admission high-water mark equals this declared predecessor<br/>
       /// (see <see cref="DeliveryStreamPosition"/>). Computed fresh per delivery attempt, because stranding between attempts<br/>
       /// moves it.</summary>
-      Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId receiverId, long sequenceNumber);
+      Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken);
 
       Task<MarkAsReceivedResult> MarkAsReceivedAsync(TessageId tessageId, EndpointId endpointId);
 
-      Task RecordDeliveryFailureAsync(TessageId tessageId, EndpointId endpointId, string failureReason);
+      Task RecordDeliveryFailureAsync(TessageId tessageId, EndpointId endpointId, string failureReason, CancellationToken cancellationToken);
 
       ///<summary>The endpoint's recovery backlog: every tessage bound to <paramref name="endpointId"/> and not yet received,<br/>
       /// in the pair's delivery stream sequence order — which is commit order, so recovery re-establishes in-order delivery.<br/>
       /// Stranded tessages are excluded — a stranded tommand waits for explicit resolution<br/>
       /// (see <c>src/Compze.Tessaging/dev_docs/WIP/peer-administration.md</c>), never for delivery.</summary>
-      Task<IReadOnlyList<UndeliveredTessage>> GetUndeliveredTessagesForEndpointAsync(EndpointId endpointId);
+      Task<IReadOnlyList<UndeliveredTessage>> GetUndeliveredTessagesForEndpointAsync(EndpointId endpointId, CancellationToken cancellationToken);
 
       ///<summary>Marks these undelivered tessages bound to <paramref name="endpointId"/> stranded: kept and visible, but<br/>
       /// excluded from the recovery backlog — the fate of every undelivered tessage whose bound receiver's shrunk advertisement<br/>
       /// no longer serves its type. A stranded tessage awaits explicit resolution<br/>
       /// (see <c>src/Compze.Tessaging/dev_docs/WIP/peer-administration.md</c>). Runs in the caller's ambient transaction.</summary>
-      Task StrandUndeliveredTessagesAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds);
+      Task StrandUndeliveredTessagesAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken);
 
       Task InitAsync();
    }
@@ -98,14 +102,14 @@ interface ITessagingSqlLayer
       /// row, held to the end of the sender's transaction, so the transactions that send to the endpoint itself commit one<br/>
       /// after another: sequence order, and the order of the inbox table's <see cref="InboxTessageDatabaseSchemaStrings.GeneratedId"/><br/>
       /// that the recovery scan reads, are commit order.</summary>
-      Task SaveTessageSentToItselfAsync(TessageId tessageId, TypeId typeId, string serializedTessage, EndpointId endpointId);
+      Task SaveTessageSentToItselfAsync(TessageId tessageId, TypeId typeId, string serializedTessage, EndpointId endpointId, CancellationToken cancellationToken);
 
       ///<summary>Claims the tessage's row for the caller's handling execution, exclusively: rides the caller's ambient<br/>
       /// handling transaction, taking a row-level claim held to its end, so the claim and the handler's work commit or roll<br/>
       /// back as one. False means the tessage is not this execution's to handle — its handling already finished<br/>
       /// (<see cref="InboxTessageDatabaseSchemaStrings.Status"/> is no longer UnHandled), or another live handling<br/>
       /// transaction holds the claim — and the caller skips without touching it.</summary>
-      Task<bool> TryClaimForHandlingAsync(TessageId tessageId);
+      Task<bool> TryClaimForHandlingAsync(TessageId tessageId, CancellationToken cancellationToken);
 
       ///<summary>The inbox's recovery backlog: every admitted tessage whose handling has not finished — status still<br/>
       /// UnHandled — in admission order (the inbox table's monotonic <see cref="InboxTessageDatabaseSchemaStrings.GeneratedId"/>;<br/>
@@ -114,34 +118,33 @@ interface ITessagingSqlLayer
       /// acknowledged at admission — so the recovery scan at endpoint start re-enqueues them for handling.</summary>
       Task<IReadOnlyList<UnHandledTessage>> GetUnHandledTessagesAsync();
 
-      Task<int> MarkAsSucceededAsync(TessageId tessageId);
+      Task<int> MarkAsSucceededAsync(TessageId tessageId, CancellationToken cancellationToken);
 
       ///<summary>Records a failed try of the tessage's handling: one more failure counted, the exception it failed with, and<br/>
       /// <paramref name="failingTime"/>, how long its handling has now been failing, which the recovery scan hands back after a<br/>
-      /// restart (<see cref="UnHandledTessage.FailingTime"/>). Runs in no transaction: the handling transaction it records<br/>
-      /// the failure of has rolled back.</summary>
-      Task<int> RecordFailedTryAsync(TessageId tessageId, string exceptionStackTrace, string exceptionMessage, string exceptionType, TimeSpan failingTime);
+      /// restart (<see cref="UnHandledTessage.FailingTime"/>). Runs in its own transaction: the handling transaction it records<br/>
+      /// the failure of has ended. Returns zero if handling already committed and its acknowledgement was lost.</summary>
+      Task<int> RecordFailedTryAsync(TessageId tessageId, string exceptionStackTrace, string exceptionMessage, string exceptionType, TimeSpan failingTime, CancellationToken cancellationToken);
 
       ///<summary>Marks the tessage failed: its retry policy gave up on it, and it isn't handled again until it is retried<br/>
       /// (<see cref="TryMarkForRetryAsync"/>). Records <paramref name="markedFailedUtc"/>, when it was marked, for administration<br/>
       /// to show.</summary>
-      Task<int> MarkAsFailedAsync(TessageId tessageId, DateTime markedFailedUtc);
+      Task<int> MarkAsFailedAsync(TessageId tessageId, TypeId storedType, TypeId? wrappedTeventType, DateTime markedFailedUtc, CancellationToken cancellationToken);
 
-      ///<summary>A page of the tessages marked failed (<see cref="MarkAsFailedAsync"/>): at most <paramref name="pageSize"/> of<br/>
-      /// them, those whose <see cref="InboxTessageDatabaseSchemaStrings.GeneratedId"/> is greater than<br/>
-      /// <paramref name="afterGeneratedId"/>, in that order. Administration asks for the next page with the last<br/>
-      /// <see cref="FailedTessage.GeneratedId"/> of the page before: keyset paging, which lists a tessage marked failed all the<br/>
-      /// while exactly once, however many others are marked failed or retried meanwhile.</summary>
-      Task<IReadOnlyList<FailedTessage>> GetFailedTessagesAsync(long afterGeneratedId, int pageSize);
+      ///<summary>Reads the durable failure state after a failed write, waiting for the writer of this row to finish.</summary>
+      Task<(int FailedTries, DateTime? MarkedFailedUtc)> ReadFailureStateAsync(TessageId tessageId);
+
+      ///<summary>The failed rows selected by <paramref name="query"/>, oldest mark first and ties in admission order.</summary>
+      Task<IReadOnlyList<FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query, CancellationToken cancellationToken);
 
       ///<summary>Makes a tessage marked failed unhandled again, for a retry: its status UnHandled, its mark time cleared, and its<br/>
       /// failing time back to zero, so that its retry policy starts over. Its count of failed tries and its last exception<br/>
       /// stay, for administration to show, until its next failed try replaces them. Answers the tessage, for the inbox to<br/>
       /// enqueue, only to the call that changed the row: null for a tessage that isn't marked failed, such as one retried<br/>
       /// already.</summary>
-      Task<UnHandledTessage?> TryMarkForRetryAsync(TessageId tessageId);
+      Task<UnHandledTessage?> TryMarkForRetryAsync(TessageId tessageId, CancellationToken cancellationToken);
 
-      Task InitAsync();
+      Task InitAsync(bool includeUnhandledTypes = true);
    }
 
    ///<summary>The peer registry's persistence: the endpoint's durable memory of its peers and their last-known advertisements<br/>
@@ -150,7 +153,7 @@ interface ITessagingSqlLayer
    {
       ///<summary>Replaces <paramref name="peerId"/>'s stored advertisement wholesale — creating the peer on first contact.<br/>
       /// The caller runs it inside its own transaction, so a reader never sees a half-replaced advertisement.</summary>
-      Task SaveAdvertisementAsync(EndpointId peerId, IReadOnlySet<string> handledTessageTypes);
+      Task SaveAdvertisementAsync(EndpointId peerId, IReadOnlySet<string> handledTessageTypes, CancellationToken cancellationToken);
 
       ///<summary>Every remembered peer, with its stored advertisement.</summary>
       Task<IReadOnlyList<PersistedPeer>> GetPeersAsync();
@@ -218,7 +221,7 @@ interface ITessagingSqlLayer
    ///<summary>One tessage the inbox marked failed, as administration lists it (see<br/>
    /// <see cref="IInboxSqlLayer.GetFailedTessagesAsync"/>): what it is, who sent it, how its handling failed, and when it was<br/>
    /// marked.</summary>
-   public class FailedTessage(long generatedId, TessageId tessageId, EndpointId senderEndpointId, TypeId typeId, string serializedTessage, int failedTries, TimeSpan failingTime, DateTime markedFailedUtc, string exceptionType, string exceptionMessage, string exceptionStackTrace)
+   public class FailedTessage(long generatedId, TessageId tessageId, EndpointId senderEndpointId, InboxTessageTypes types, int storedTypeId, int? wrappedTypeId, string serializedTessage, int failedTries, TimeSpan failingTime, DateTime markedFailedUtc, string exceptionType, string exceptionMessage, string exceptionStackTrace)
    {
       ///<summary>The tessage's place in the inbox table (<see cref="InboxTessageDatabaseSchemaStrings.GeneratedId"/>): where the<br/>
       /// next page of tessages marked failed starts after.</summary>
@@ -229,7 +232,22 @@ interface ITessagingSqlLayer
       ///<summary>The endpoint that sent the tessage: the endpoint itself, for a tessage it sent itself.</summary>
       internal EndpointId SenderEndpointId { get; } = senderEndpointId;
 
-      internal TypeId TypeId { get; } = typeId;
+      readonly InboxTessageTypes _types = types;
+      readonly int _storedTypeId = storedTypeId;
+      readonly int? _wrappedTypeId = wrappedTypeId;
+
+      internal TypeId TypeId => _types.StoredType(_storedTypeId);
+      internal Type? ApplicationType => _types.ApplicationType(_storedTypeId, _wrappedTypeId);
+
+      ///<summary>Reads the stored body with the endpoint's serializer and the same identity check as inbox handling.<br/>
+      /// Returns the validated inner tevent when the body is a publisher wrapper.</summary>
+      internal ITessage DeserializeApplicationTessage(ITypeMap typeMap, ITessagingSerializer serializer)
+      {
+         var incoming = new TransportTessage.InComing(SerializedTessage, TypeId.CanonicalString, TessageId, typeMap, serializer);
+         incoming.DeserializeTessageAndCacheForNextCall();
+         return incoming.DeserializedApplicationTessage._assert().NotNull();
+      }
+
       internal string SerializedTessage { get; } = serializedTessage;
 
       ///<summary>How many tries of the tessage's handling failed, those of the endpoint's earlier processes included.</summary>
@@ -318,6 +336,7 @@ interface ITessagingSqlLayer
       public const string ExceptionStackTrace = nameof(ExceptionStackTrace);
       public const string FailingTimeMilliseconds = nameof(FailingTimeMilliseconds);
       public const string MarkedFailedUtc = nameof(MarkedFailedUtc);
+      public const string FailedWrappedTeventTypeId = nameof(FailedWrappedTeventTypeId);
    }
 
    ///<summary>The inbox's per-sender admission high-water marks: one row per sender peer, holding the sequence number of the<br/>

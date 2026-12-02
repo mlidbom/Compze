@@ -1,7 +1,7 @@
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Hosting.Testing;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Teventive;
@@ -22,7 +22,7 @@ namespace Compze.Tests.Integration.CQRS.TeventStore;
 public class When_a_users_email_change_is_read_back_from_the_tevent_stores_database : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _container;
-   readonly TaggregateId _userId = TaggregateId.New();
+   readonly EntityId _userId = EntityId.New();
 
    protected When_a_users_email_change_is_read_back_from_the_tevent_stores_database()
    {

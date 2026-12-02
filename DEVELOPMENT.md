@@ -47,7 +47,7 @@ If you need to use different connection strings, set these environment variables
 
 #### SQL Server
 ```
-COMPOSABLE_SQL_SERVER_DATABASE_POOL_MASTER_CONNECTIONSTRING
+COMPOSABLE_MSSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING
 ```
 
 #### PostgreSQL

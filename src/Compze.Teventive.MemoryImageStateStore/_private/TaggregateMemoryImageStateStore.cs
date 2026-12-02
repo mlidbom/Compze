@@ -18,7 +18,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
 {
    readonly TaggregateUnitsOfWork _unitsOfWork;
    readonly IReadOnlyDictionary<Type, SnapshotableTaggregateClass> _declaredClasses;
-   readonly ConcurrentDictionary<TaggregateId, object> _references = new();
+   readonly ConcurrentDictionary<EntityId, object> _references = new();
    readonly IMonitor _loadingMonitor = IMonitor.New(); //Taken by every load, and by writing everything anew, so that none installs what it read over what another did.
    readonly UnitsOfWorkAndReloadsGate _gate = new();
    volatile bool _hasLoaded;
@@ -70,7 +70,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
       Indexes.OfType<TaggregateIndex<TTaggregate, TKey>>().Single();
 
    ///<summary>Inside a unit of work, the taggregate as it left it: its copy, or none when it deleted it. Otherwise the committed instance.</summary>
-   public bool TryGet<TTaggregate>(TaggregateId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate
+   public bool TryGet<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate
    {
       EnsureLoaded();
       var found = AmbientSession is {} session && session.TryGetHeld(id, out var held) ? held : Committed.InstanceOf(id);
@@ -87,7 +87,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
 
    ///<summary>One reference for each taggregate, made at the first request, so that index lookups allocate none. A request for it as<br/>
    /// a class the first reference can't be cast to gets a new one, which is equal to it.</summary>
-   public ITaggregateReference<TTaggregate> Reference<TTaggregate>(TaggregateId id) where TTaggregate : class, ITaggregate =>
+   public ITaggregateReference<TTaggregate> Reference<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate =>
       _references.GetOrAdd(id, static (theId, store) => new TaggregateReference<TTaggregate>(store, theId), this) as ITaggregateReference<TTaggregate>
    ?? new TaggregateReference<TTaggregate>(this, id);
 
@@ -95,8 +95,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
    public ITaggregateStoreSession NewSession(TaggregateUnitOfWork unitOfWork)
    {
       EnsureLoaded();
-      _gate.EnterUnitOfWork();
-      return new MemoryImageStateStoreSession(this, unitOfWork, leaveTheGate: _gate.LeaveUnitOfWork);
+      return new MemoryImageStateStoreSession(this, unitOfWork, _gate);
    }
 
    public ChangesFoundInStorage LoadFromStorage(Action? changeTheStorageFirst = null)
@@ -110,7 +109,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
          changeTheStorageFirst?.Invoke();
          return _loadingMonitor.Locked(() =>
          {
-            var before = _hasLoaded ? Committed.Instances : new Dictionary<TaggregateId, ITaggregate>();
+            var before = _hasLoaded ? Committed.Instances : new Dictionary<EntityId, ITaggregate>();
             var stored = Storage.LoadAll();
             var changed = stored.Where(it => before.TryGetValue(it.Id, out var held) && HoldsAnotherState(it, held)).Select(it => it.Id).ToList();
             var loadedIds = stored.Select(it => it.Id).ToHashSet();

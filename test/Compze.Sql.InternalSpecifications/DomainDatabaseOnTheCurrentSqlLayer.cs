@@ -1,7 +1,6 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Sql.MicrosoftSql._internal;
 using Compze.Sql.MicrosoftSql.Wiring;
@@ -25,14 +24,14 @@ sealed class DomainDatabaseOnTheCurrentSqlLayer : IAsyncDisposable
    internal static DomainDatabaseOnTheCurrentSqlLayer Named(string databaseName)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
+      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
       _ = TestEnv.SqlLayer switch
       {
-         SqlLayer.MsSql        => builder.Registrar.MsSqlDomainDatabase(databaseName),
-         SqlLayer.MySql        => builder.Registrar.MySqlDomainDatabase(databaseName),
-         SqlLayer.PgSql        => builder.Registrar.PgSqlDomainDatabase(databaseName),
-         SqlLayer.Sqlite       => builder.Registrar.SqliteDomainDatabase(databaseName),
-         SqlLayer.SqliteMemory => builder.Registrar.SqliteMemoryDomainDatabase(databaseName),
-         _                     => throw new ArgumentOutOfRangeException(nameof(SqlLayer), TestEnv.SqlLayer, null)
+         SqlLayer.MsSql                           => builder.Registrar.MsSqlDomainDatabase(databaseName),
+         SqlLayer.MySql                           => builder.Registrar.MySqlDomainDatabase(databaseName),
+         SqlLayer.PgSql                           => builder.Registrar.PgSqlDomainDatabase(databaseName),
+         SqlLayer.Sqlite or SqlLayer.SqliteMemory => builder.Registrar.SqliteDomainDatabase(databaseName),
+         _                                        => throw new ArgumentOutOfRangeException(nameof(SqlLayer), TestEnv.SqlLayer, null)
       };
       return new DomainDatabaseOnTheCurrentSqlLayer(builder.Build());
    }
@@ -48,7 +47,7 @@ sealed class DomainDatabaseOnTheCurrentSqlLayer : IAsyncDisposable
          SqlLayer.MySql                             => Container.Resolve<IMySqlConnectionPool>().ExecuteNonQuery(commandText),
          SqlLayer.PgSql                             => Container.Resolve<IPgSqlConnectionPool>().ExecuteNonQuery(commandText),
          SqlLayer.Sqlite or SqlLayer.SqliteMemory => Container.Resolve<ISqliteConnectionPool>().ExecuteNonQuery(commandText),
-         _                                          => throw new ArgumentOutOfRangeException(nameof(SqlLayer), TestEnv.SqlLayer, null)
+         _                                        => throw new ArgumentOutOfRangeException(nameof(SqlLayer), TestEnv.SqlLayer, null)
       };
 
    ///<summary>As <see cref="ExecuteNonQuery"/>, returning the first column of the first row.</summary>
@@ -59,7 +58,7 @@ sealed class DomainDatabaseOnTheCurrentSqlLayer : IAsyncDisposable
          SqlLayer.MySql                             => Container.Resolve<IMySqlConnectionPool>().ExecuteScalar(commandText),
          SqlLayer.PgSql                             => Container.Resolve<IPgSqlConnectionPool>().ExecuteScalar(commandText),
          SqlLayer.Sqlite or SqlLayer.SqliteMemory => Container.Resolve<ISqliteConnectionPool>().ExecuteScalar(commandText),
-         _                                          => throw new ArgumentOutOfRangeException(nameof(SqlLayer), TestEnv.SqlLayer, null)
+         _                                        => throw new ArgumentOutOfRangeException(nameof(SqlLayer), TestEnv.SqlLayer, null)
       };
 
    public ValueTask DisposeAsync() => Container.DisposeAsync();

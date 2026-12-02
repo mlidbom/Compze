@@ -2,8 +2,7 @@ using System.Transactions;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Engine.Wiring;
@@ -22,13 +21,13 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 public class Given_a_memory_image_state_store_whose_index_key_function_reads_more_than_the_vocabs_state : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _container;
-   readonly TaggregateId _vocabId = new(Guid.NewGuid());
+   readonly EntityId _vocabId = new(Guid.NewGuid());
    string _prefixOutsideTheVocab = "first:";
 
    protected Given_a_memory_image_state_store_whose_index_key_function_reads_more_than_the_vocabs_state()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
+      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
                                                  .Index<StoredVocab, string>(vocab => [_prefixOutsideTheVocab + vocab.Question]));
       builder.Registrar.LocalTessagingEngine(_ => {});
       _container = builder.Build();
@@ -40,7 +39,7 @@ public class Given_a_memory_image_state_store_whose_index_key_function_reads_mor
 
    ITaggregateStoreReader Reader => _container.RootResolver.Resolve<ITaggregateStoreReader>();
 
-   IReadOnlyList<TaggregateId> IdsFiledUnder(string key) => [.._container.RootResolver.Resolve<ITaggregateIndex<StoredVocab, string>>().Lookup(key).Select(it => it.Id)];
+   IReadOnlyList<EntityId> IdsFiledUnder(string key) => [.._container.RootResolver.Resolve<ITaggregateIndex<StoredVocab, string>>().Lookup(key).Select(it => it.Id)];
 
    protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();
 

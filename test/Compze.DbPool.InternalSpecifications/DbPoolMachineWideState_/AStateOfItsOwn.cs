@@ -8,8 +8,8 @@ sealed class AStateOfItsOwn : IDisposable
 {
    readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("compze-dbpool-specification-");
 
-   internal AStateOfItsOwn(int maximumNumberOfDatabases) =>
-      State = new DbPoolMachineWideState($"{nameof(AStateOfItsOwn)}_{Guid.NewGuid():N}", maximumNumberOfDatabases, _directory);
+   internal AStateOfItsOwn(int maximumNumberOfDatabases, TimeSpan patienceWithNoFreeDatabase) =>
+      State = new DbPoolMachineWideState($"{nameof(AStateOfItsOwn)}_{Guid.NewGuid():N}", maximumNumberOfDatabases, patienceWithNoFreeDatabase, _directory);
 
    internal DbPoolMachineWideState State { get; }
 

@@ -1,3 +1,4 @@
+using Compze.Abstractions.Time;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Administration;
 using Compze.Tessaging.Administration._private;
@@ -66,8 +67,9 @@ public abstract class EndpointBuilder
    readonly List<IEndpointAddressAnnouncer> _addressAnnouncers = [];
    readonly List<EndpointId> _requiredPeers = [];
    readonly List<EndpointId> _peersNotQueuedFor = [];
+   readonly AdministrationSettings _administration = new();
    readonly List<AdministrationTeventObserver> _administrationTeventObservers = [];
-   HandlerAvailabilityPatience _handlerAvailabilityPatience = _private.HandlerAvailability.HandlerAvailabilityPatience.Default;
+   HandlerAvailabilityPatience _handlerAvailabilityPatience = Compze.Tessaging._private.HandlerAvailability.HandlerAvailabilityPatience.Default;
    bool _handlerAvailabilityPatienceDeclared;
    Action<IComponentRegistrar>? _registerTransportProtocol;
    Action<IComponentRegistrar>? _registerSerializer;
@@ -97,20 +99,20 @@ public abstract class EndpointBuilder
    ///<summary>The endpoint's identity and naming; also registered in the container so the endpoint's services can know which endpoint they serve.</summary>
    public EndpointConfiguration Configuration { get; }
 
-   ///<summary>Declares handlers for the TessageBus kinds — tevents and tommands whose type declares no result — through the<br/>
-   /// <see cref="TessageBusHandlerRegistrar"/>; see <see cref="LocalTessagingEngineBuilder.RegisterTessageBusHandlers"/>, whose<br/>
+   ///<summary>Declares handlers for the TessageBus kinds — tevents and exactly-once tommands — through the<br/>
+   /// <see cref="ITessageBusHandlerRegistrar"/>; see <see cref="LocalTessagingEngineBuilder.RegisterTessageBusHandlers"/>, whose<br/>
    /// declaration idiom this is.</summary>
-   public EndpointBuilder RegisterTessageBusHandlers(Action<TessageBusHandlerRegistrar> register)
+   public EndpointBuilder RegisterTessageBusHandlers(Action<ITessageBusHandlerRegistrar> register)
    {
       AssertStillComposing();
       _engine.RegisterTessageBusHandlers(register);
       return this;
    }
 
-   ///<summary>Declares handlers for the Typermedia kinds — tommands whose type declares a result, and tueries — through the<br/>
-   /// <see cref="TypermediaHandlerRegistrar"/>; see <see cref="LocalTessagingEngineBuilder.RegisterTypermediaHandlers"/>, whose<br/>
+   ///<summary>Declares handlers for the Typermedia kinds — tueries and navigated tommands, with or without a result — through the<br/>
+   /// <see cref="ITypermediaHandlerRegistrar"/>; see <see cref="LocalTessagingEngineBuilder.RegisterTypermediaHandlers"/>, whose<br/>
    /// declaration idiom this is.</summary>
-   public EndpointBuilder RegisterTypermediaHandlers(Action<TypermediaHandlerRegistrar> register)
+   public EndpointBuilder RegisterTypermediaHandlers(Action<ITypermediaHandlerRegistrar> register)
    {
       AssertStillComposing();
       _engine.RegisterTypermediaHandlers(register);
@@ -119,7 +121,7 @@ public abstract class EndpointBuilder
 
    ///<summary>Declares composed tevent observers — observation, the deliberately transaction-ignoring watch surface, under its own verb<br/>
    /// so the distinct semantics are visible at the declaration site — see <see cref="LocalTessagingEngineBuilder.ObserveTevents"/>.</summary>
-   public EndpointBuilder ObserveTevents(Action<TeventObservationRegistrar> registerObservations)
+   public EndpointBuilder ObserveTevents(Action<ITeventObservationRegistrar> registerObservations)
    {
       AssertStillComposing();
       _engine.ObserveTevents(registerObservations);
@@ -268,6 +270,20 @@ public abstract class EndpointBuilder
       return this;
    }
 
+   internal void UseFailureMarkTimeSource(IUtcTimeTimeSource timeSource)
+   {
+      AssertStillComposing();
+      Argument.NotNull(timeSource);
+      _administration.TimeSource = timeSource;
+   }
+
+   internal void LimitAdministrationTeventQueuesTo(int capacity)
+   {
+      AssertStillComposing();
+      Argument.Assert(capacity > 0);
+      _administration.TeventQueueCapacity = capacity;
+   }
+
    ///<summary>Hands the endpoint the tessages-in-flight tracker its testing composition awaits quiescence through — the<br/>
    /// testing device behind "a test cannot pass with work silently in flight". Production compositions declare none and get<br/>
    /// the do-nothing tracker.</summary>
@@ -299,6 +315,7 @@ public abstract class EndpointBuilder
    {
       Registrar.Register(Singleton.For<EndpointId>().Instance(Configuration.Id),
                          Singleton.For<EndpointConfiguration>().Instance(Configuration),
+                         Singleton.For<AdministrationSettings>().Instance(_administration),
                          Singleton.For<HandlerAvailabilityPatience>().Instance(_handlerAvailabilityPatience),
                          Singleton.For<ITessagesInFlightTracker>().Instance(_tessagesInFlightTracker ?? new NullOpTessagesInFlightTracker()));
 

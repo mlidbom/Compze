@@ -50,10 +50,10 @@ class HandlerAvailability : IHandlerAvailability
    //missed and nothing polls. A shutdown mid-wait needs no handling of its own: the router's lookups assert the router is not
    //stopped, and that failure propagates out of the wait immediately.
 
-   public async Task<EndpointAddress> AwaitAddressOfTypermediaHandlerForAsync(Type tessageType)
+   public async Task<EndpointAddress> AwaitAddressOfTypermediaHandlerForAsync(Type tessageType, CancellationToken cancellationToken)
    {
       IReadOnlyList<TypermediaRoute> liveRoutes = [];
-      if(await _router.TryAwaitConnectionsOrPeerMemorySatisfyingAsync(() => (liveRoutes = _router.TypermediaRoutesFor(tessageType)).Count == 1, new WaitTimeout(_patience.Duration)).caf())
+      if(await _router.TryAwaitConnectionsOrPeerMemorySatisfyingAsync(() => (liveRoutes = _router.TypermediaRoutesFor(tessageType)).Count == 1, new WaitTimeout(_patience.Duration), cancellationToken).caf())
          return liveRoutes[0].Address;
 
       throw liveRoutes.Count == 0

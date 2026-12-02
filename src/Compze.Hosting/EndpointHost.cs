@@ -22,7 +22,7 @@ namespace Compze.Hosting;
 public class EndpointHost : IEndpointHost
 {
    readonly Func<IContainerBuilder> _containerFactory;
-   readonly List<IEndpoint> _endpoints = [];
+   readonly List<Endpoint> _endpoints = [];
    public IReadOnlyList<IEndpoint> Endpoints => _endpoints;
 
    protected EndpointHost(Func<IContainerBuilder> containerFactory) => _containerFactory = containerFactory;
@@ -51,7 +51,7 @@ public class EndpointHost : IEndpointHost
          new EndpointHost(containerFactory) { Environment = environment };
    }
 
-   TEndpoint RegisterEndpoint<TEndpoint>(Func<IContainerBuilder, TEndpoint> composeEndpoint) where TEndpoint : IEndpoint
+   TEndpoint RegisterEndpoint<TEndpoint>(Func<IContainerBuilder, TEndpoint> composeEndpoint) where TEndpoint : Endpoint
    {
       var endpoint = composeEndpoint(_containerFactory());
       _endpoints.Add(endpoint);
@@ -69,6 +69,17 @@ public class EndpointHost : IEndpointHost
       RegisterEndpoint(containerBuilder => declaration.Build(containerBuilder, environment));
 
    bool _isStarted;
+   readonly TaskCompletionSource _stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   Task? _stoppingTheOtherEndpointsOnAFatalFailure;
+
+   public Task Stopped
+   {
+      get
+      {
+         //review-naming: IEndpointHost.Stopped, named as IEndpoint.Stopped is. (unmappable-advertised-types, 2026-11-28)
+         return _stopped.Task;
+      }
+   }
 
    public async Task StartAsync()
    {
@@ -77,6 +88,34 @@ public class EndpointHost : IEndpointHost
 
       await Task.WhenAll(Endpoints.Select(endpointToStart => endpointToStart.StartAsync())).WithAggregateExceptionsAsync().caf();
       _isStarted = true;
+      _stoppingTheOtherEndpointsOnAFatalFailure = StopTheOtherEndpointsWhenOneFailsAsync([.._endpoints]);
+   }
+
+   ///<summary>Requests a stop of the other endpoints on the first failure. A fatal failure with work still running<br/>
+   /// faults the host immediately. The watcher continues through the remaining endpoints' stop outcomes.</summary>
+   async Task StopTheOtherEndpointsWhenOneFailsAsync(IReadOnlyList<Endpoint> endpoints)
+   {
+      var pending = endpoints.ToDictionary(endpoint => endpoint.Stopped);
+      Task? stoppingOthers = null;
+      while(pending.Count > 0)
+      {
+         var stopped = await Task.WhenAny(pending.Keys).caf();
+         var endpoint = pending[stopped];
+         pending.Remove(stopped);
+         if(!stopped.IsFaulted) continue;
+
+         if(endpoint.ReportedFatalFailureWithWorkStillRunning) _stopped.TrySetException(stopped.Exception!.InnerExceptions);
+         if(stoppingOthers != null) continue;
+         //todo:review: whether a host should stop its other endpoints when one stops on a failure is to be considered. They may
+         //   well go on alone, as endpoints in processes of their own would. Accepted for now (Magnus, 2026-11-29).
+         this.Log().Critical("An endpoint stopped on a failure: stopping the host's other endpoints.");
+         stoppingOthers = Task.WhenAll(endpoints.Where(other => !other.Stopped.IsCompleted).Select(other => other.StopAsync()));
+      }
+
+      if(stoppingOthers != null) await stoppingOthers.caf(ConfigureAwaitOptions.SuppressThrowing);
+      var failures = endpoints.SelectMany(endpoint => endpoint.Stopped.Exception?.InnerExceptions.AsEnumerable() ?? []).ToArray();
+      if(failures.Length > 0) _stopped.TrySetException(failures);
+      else _stopped.TrySetResult();
    }
 
    public void Start()
@@ -88,17 +127,46 @@ public class EndpointHost : IEndpointHost
    }
 
    bool _disposed;
+   internal bool DisposalDeferred { get; private set; }
+#pragma warning disable CA2213 // No OS wait handle is requested. Repeated disposal can still enter the gate.
+   readonly SemaphoreSlim _disposalGate = new(1, 1);
+#pragma warning restore CA2213
 
    protected virtual async ValueTask DisposeAsync(bool disposing)
    {
-      if(!_disposed)
+      await _disposalGate.WaitAsync().caf();
+      try
       {
-         _disposed = true;
+         if(_disposed) return;
          this.Log().Info("Disposing");
          _isStarted = false;
-         //Each endpoint's disposal stops it - retract, stop sending, stop listening, drain - before tearing down its container.
-         await Task.WhenAll(Endpoints.Select(endpoint => endpoint.DisposeAsync().AsTask())).WithAggregateExceptionsAsync().caf();
+         var deferred = 0;
+         try { await Task.WhenAll(_endpoints.Select(DisposeEndpointAsync)).WithAggregateExceptionsAsync().caf(); }
+         finally
+         {
+            DisposalDeferred = deferred != 0;
+            if(!DisposalDeferred)
+            {
+               _disposed = true;
+               if(_stoppingTheOtherEndpointsOnAFatalFailure == null) _stopped.TrySetResult();
+               else await _stoppingTheOtherEndpointsOnAFatalFailure.caf();
+            }
+         }
+
+         async Task DisposeEndpointAsync(Endpoint endpoint)
+         {
+            var stop = endpoint.StopAsync();
+            await stop.caf(ConfigureAwaitOptions.SuppressThrowing);
+            if(!endpoint.StoppingFinished.IsCompleted)
+            {
+               //This endpoint still owns its resources. Dispose the other endpoints and let the caller retry.
+               Interlocked.Exchange(ref deferred, 1);
+               await stop.caf();
+            }
+            await endpoint.DisposeAsync().caf();
+         }
       }
+      finally { _disposalGate.Release(); }
    }
 
    public async ValueTask DisposeAsync() => await DisposeAsync(true).WithAggregateExceptionsAsync().caf();

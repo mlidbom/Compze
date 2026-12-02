@@ -1,8 +1,9 @@
 using Compze.TypeIdentifiers;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.Logging;
+using Compze.Tessaging._private.Transport;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using System.Text;
 using Compze.Tessaging._internal.Transport;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Typermedia._internal;
@@ -14,7 +15,7 @@ namespace Compze.Tessaging.Typermedia._private;
 /// <see cref="TransportRequest"/>, dispatched through the endpoint's own <see cref="TransportRequestHandlerMap"/>, as its<br/>
 /// transport server dispatches a request that arrived over the wire, and the result is deserialized from the response.</summary>
 ///<remarks>So a remotable API behaves the same wherever it is served: its caller gets copies of what the handler returned,<br/>
-/// a handler's exception reaches the caller as the <see cref="TessageDispatchingFailedException"/> a remote caller gets, and<br/>
+/// a handler's exception reaches the caller as the <see cref="TessageHandlerFailedException"/> a remote caller gets, and<br/>
 /// a resource that can't be serialized fails here too, not first when the API moves to another endpoint.</remarks>
 class TypermediaLoopback
 {
@@ -31,37 +32,68 @@ class TypermediaLoopback
       _requests = requests;
    }
 
-   public async Task<TResult> GetAsync<TResult>(IRemotableTuery<TResult> tuery)
-      => _requests.ResultFrom<TResult>(await ExecuteAsync(TransportRequestKind.TypermediaTuery, tuery).caf());
+   public async Task<TResult> GetAsync<TResult>(IRemotableTuery<TResult> tuery, RemoteCallLifetime call) where TResult : class
+      => _requests.ResultFrom<TResult>(await ExecuteAsync(TransportRequestKind.TypermediaTuery, tuery, call).caf());
 
-   public async Task<TResult> PostAsync<TResult>(IAtMostOnceTypermediaTommand<TResult> tommand)
-      => _requests.ResultFrom<TResult>(await ExecuteAsync(TransportRequestKind.TypermediaTommandWithResult, tommand).caf());
+   public async Task<TResult> PostAsync<TResult>(IAtMostOnceTypermediaTommand<TResult> tommand, RemoteCallLifetime call) where TResult : class
+      => _requests.ResultFrom<TResult>(await ExecuteAsync(TransportRequestKind.TypermediaTommandWithResult, tommand, call).caf());
 
-   public async Task PostAsync(IAtMostOnceTypermediaTommand tommand)
-      => await ExecuteAsync(TransportRequestKind.TypermediaVoidTommand, tommand).caf();
+   public async Task PostAsync(IAtMostOnceTypermediaTommand tommand, RemoteCallLifetime call)
+      => await ExecuteAsync(TransportRequestKind.TypermediaVoidTommand, tommand, call).caf();
 
-#pragma warning disable CA1031 //We catch all exceptions here to route them back to the caller, exactly as the transport servers do.
-   async Task<string> ExecuteAsync(TransportRequestKind kind, ITypermediaTessage tessage)
+   async Task<string> ExecuteAsync(TransportRequestKind kind, ITypermediaTessage tessage, RemoteCallLifetime call)
    {
-      var request = _requests.RequestFor(kind, tessage);
+      var request = _requests.RequestFor(kind, tessage, call.Deadline);
+      call.Token.ThrowIfCancellationRequested();
+      try { TransportText.ValidateRequest(request.Body, request.PayloadTypeIdString, request.PayloadTypeName); }
+      catch(EncoderFallbackException cause)
+      {
+         throw new TessageNotExecutedException($"Could not encode loopback request {request.TessageId} ({request.PayloadTypeIdString}).", cause);
+      }
+      var caller = call.Token;
+      var forcedStop = _requestHandlers.ForcedStop;
+      var answer = ServeAsync();
       try
       {
-         return await _requestHandlers.HandleAsync(request).caf();
+         return await AwaitAnswerAsync(answer, caller, forcedStop).caf();
       }
-      catch(Exception exception)
+      catch(OperationCanceledException) when(caller.IsCancellationRequested)
       {
-         this.Log().Warning(exception, $"Exception handling {kind}");
-         throw new TessageDispatchingFailedException($"""
-                                                      Address:    this endpoint, through its loopback
-                                                      Kind:       {request.Kind}
-                                                      Type:       {request.PayloadTypeIdString}
-                                                      Body:
-                                                      {request.Body}
+         //The call was submitted to the same admission gate as a wire call. Keep observing the endpoint-owned
+         //execution if the caller abandons it while the handler is still running.
+         _ = ObserveCompletionAsync(answer);
+         throw new RemoteCallCanceledException(true, caller);
+      }
+      catch(OperationCanceledException) when(forcedStop.IsCancellationRequested)
+      {
+         _ = ObserveCompletionAsync(answer);
+         throw new TessageOutcomeUnknownException("The endpoint forced stop after the loopback call was submitted.");
+      }
 
-                                                      Exception Type: {exception.GetType().FullName}
-                                                      Exception: {exception}
-                                                      """);
+      async Task<string> ServeAsync()
+      {
+         TransportResponse response = null!;
+         await _requestHandlers.DispatchLoopbackAsync(request, received =>
+         {
+            response = received.Encode(reply =>
+            {
+               TransportText.Utf8.GetByteCount(reply.Payload);
+               TransportText.Utf8.GetByteCount(reply.FailureType);
+               TransportText.Utf8.GetByteCount(reply.Detail);
+               return reply;
+            });
+            return Task.CompletedTask;
+         }, caller).caf();
+         try { return response.ResultFor(request, "this endpoint, through its loopback"); }
+         catch(PeerExchangeFailedException failure) { throw failure.CallerException; }
       }
    }
-#pragma warning restore CA1031
+
+   static async Task<string> AwaitAnswerAsync(Task<string> answer, CancellationToken caller, CancellationToken forcedStop)
+   {
+      using var wait = CancellationTokenSource.CreateLinkedTokenSource(caller, forcedStop);
+      return await answer.WaitAsync(wait.Token).caf();
+   }
+
+   static async Task ObserveCompletionAsync(Task completed) => await completed.caf(ConfigureAwaitOptions.SuppressThrowing);
 }

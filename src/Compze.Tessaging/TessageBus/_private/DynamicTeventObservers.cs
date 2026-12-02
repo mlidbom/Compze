@@ -10,5 +10,5 @@ sealed class DynamicTeventObservers : IDynamicTeventObservers
 
    internal DynamicTeventObservers(TeventObservationDispatcher dispatcher) => _dispatcher = dispatcher;
 
-   public IDisposable ObserveTevents(Action<TeventObservationRegistrar> observe) => _dispatcher.ObserveTevents(observe);
+   public IDisposable ObserveTevents(Action<ITeventObservationRegistrar> observe) => _dispatcher.ObserveTevents(observe);
 }

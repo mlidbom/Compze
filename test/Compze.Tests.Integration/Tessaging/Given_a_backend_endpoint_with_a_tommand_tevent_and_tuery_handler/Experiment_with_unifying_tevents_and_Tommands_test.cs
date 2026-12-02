@@ -1,6 +1,7 @@
+using Compze.Tests.Infrastructure.Matrix;
+using Compze.Tessaging.Typermedia.Client;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Hosting.Testing;
-using Compze.Tessaging.Hosting.Testing.Typermedia;
 using Compze.Tests.Common;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
@@ -33,12 +34,12 @@ public class Experiment_with_unifying_tevents_and_tommands_test : UniversalTestB
    readonly TestingEndpointHost _host;
 
    IScopeFactory _userDomainScopeFactory = null!;
-   TypermediaTestClient _client = null!;
+   TypermediaClient _client = null!;
    readonly ExactlyOnceEndpoint _userManagementDomainEndpoint;
 
    public Experiment_with_unifying_tevents_and_tommands_test()
    {
-      _host = TestingEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create();
       _userManagementDomainEndpoint = _host.RegisterEndpoint(new UserManagementDomainEndpointDeclaration());
    }
 
@@ -69,14 +70,14 @@ public class Experiment_with_unifying_tevents_and_tommands_test : UniversalTestB
       //The tevent store's components without its typermedia surface: this experiment reads and saves through the store
       //abstractions directly, so only the store registration itself is declared - the general Declare override's job.
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint) =>
-         endpoint.Registrar.TeventStore(endpoint.Configuration.ConnectionStringName, store => store.Taggregate<UserTaggregate>().Taggregate<UserRegistrarTaggregate>());
+         endpoint.Registrar.TeventStore(store => store.Taggregate<UserTaggregate>().Taggregate<UserRegistrarTaggregate>());
    }
 
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync();
 
-      _client = await TypermediaTestClient.ConnectToAsync(_userManagementDomainEndpoint.Address!,
+      _client = await CurrentTestsTypermediaClient.ConnectToAsync(_userManagementDomainEndpoint.Address!,
                                                      registrar => registrar.RequireIntegrationTestTypeMappings());
 
       _userDomainScopeFactory = _userManagementDomainEndpoint.ServiceLocator.Resolve<IScopeFactory>();
@@ -109,16 +110,16 @@ public class Experiment_with_unifying_tevents_and_tommands_test : UniversalTestB
    public class UserTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IUserTevent<T> where T : IUserTevent;
    public class UserTevent : TaggregateTeventWithIdentity, IUserTevent
    {
-      UserTevent(TaggregateId taggregateId) : base(taggregateId) {}
+      UserTevent(EntityId taggregateId) : base(taggregateId) {}
 
-      public class UserRegisteredTevent(TaggregateId userId) : UserTevent(userId), IUserTevent.UserRegistered;
+      public class UserRegisteredTevent(EntityId userId) : UserTevent(userId), IUserTevent.UserRegistered;
    }
 
    public static class UserRegistrarTommand
    {
       public class RegisterUserTypermediaTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand<RegisterUserResult>
       {
-         public TaggregateId UserId { get; private set; } = TaggregateId.New();
+         public EntityId UserId { get; private set; } = EntityId.New();
 
          RegisterUserTypermediaTommand() {}
 
@@ -133,7 +134,7 @@ public class Experiment_with_unifying_tevents_and_tommands_test : UniversalTestB
 
    public class UserRegistrarTevent : TaggregateTeventWithIdentity, IUserRegistrarTevent
    {
-      UserRegistrarTevent(TaggregateId taggregateId) : base(taggregateId) {}
+      UserRegistrarTevent(EntityId taggregateId) : base(taggregateId) {}
 
       public class Created() : UserRegistrarTevent(UserRegistrarTaggregate.SingletonId), ITaggregateCreatedTevent;
    }
@@ -145,7 +146,7 @@ public class Experiment_with_unifying_tevents_and_tommands_test : UniversalTestB
 
       protected override TeventRouting TeventAppliers => Appliers;
 
-      internal static readonly TaggregateId SingletonId = new(Guid.Parse("5C400DD9-50FB-40C7-8A13-265005588AED"));
+      internal static readonly EntityId SingletonId = new(Guid.Parse("5C400DD9-50FB-40C7-8A13-265005588AED"));
 
       internal static UserRegistrarTaggregate Create()
       {
@@ -176,9 +177,9 @@ public class Experiment_with_unifying_tevents_and_tommands_test : UniversalTestB
       }
    }
 
-   public class GetUserTuery(TaggregateId userId) : Remotable.NonTransactional.Tueries.Tuery<UserResource>
+   public class GetUserTuery(EntityId userId) : Remotable.NonTransactional.Tueries.Tuery<UserResource>
    {
-      public TaggregateId UserId { get; private set; } = userId;
+      public EntityId UserId { get; private set; } = userId;
    }
 
    public class UserResource(IEnumerable<ITaggregateTevent<ITaggregateTevent>> history)
@@ -186,7 +187,7 @@ public class Experiment_with_unifying_tevents_and_tommands_test : UniversalTestB
       public IEnumerable<ITaggregateTevent<ITaggregateTevent>> History { get; } = history;
    }
 
-   public class RegisterUserResult(TaggregateId userId)
+   public class RegisterUserResult(EntityId userId)
    {
       public GetUserTuery UserLink { get; private set; } = new(userId);
    }

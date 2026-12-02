@@ -2,6 +2,7 @@ using System.Reflection;
 using Compze.DependencyInjection.Abstractions;
 using LightInject;
 using ContainerOptions = Compze.DependencyInjection.Abstractions.ContainerOptions;
+using Compze.DependencyInjection._internal;
 using Compze.DependencyInjection.LightInject._private;
 
 namespace Compze.DependencyInjection.LightInject;
@@ -50,31 +51,26 @@ public sealed class LightInjectContainerBuilder(IComponentRegistrar? registrar =
          var firstServiceType = serviceTypes.First();
          var serviceName = registration.IsComponentSetMember ? LightInjectComponentSetNaming.NameFor(index) : string.Empty;
 
+         if(registration.InstantiationSpec.SingletonInstance is {} instance)
+         {
+            foreach(var serviceType in serviceTypes)
+               _container.RegisterInstance(serviceType, instance, serviceName);
+            continue;
+         }
+
          switch(registration.Lifestyle)
          {
             case Lifestyle.Singleton:
-               if(registration.InstantiationSpec.SingletonInstance is {} instance)
-               {
-                  foreach(var serviceType in serviceTypes)
-                     _container.RegisterInstance(serviceType, instance, serviceName);
-               } else
-               {
-                  RegisterFactory(firstServiceType,
-                     factory => registration.InstantiationSpec.RunFactoryMethod(GuardedServiceResolver(factory, componentSetServiceTypes, singularServiceTypes, memberNamesByServiceType)),
-                     serviceName,
-                     new PerContainerLifetime());
-
-                  RegisterForwardingTypes(serviceTypes, firstServiceType, new PerContainerLifetime());
-               }
-
+               RegisterFactory(firstServiceType,
+                  factory => registration.InstantiationSpec.RunFactoryMethod(GuardedServiceResolver(factory, componentSetServiceTypes, singularServiceTypes, memberNamesByServiceType)),
+                  serviceName,
+                  new PerContainerLifetime());
                break;
             case Lifestyle.Scoped:
                RegisterFactory(firstServiceType,
                   factory => registration.InstantiationSpec.RunFactoryMethod(factory.GetInstance<ScopeResolver>()),
                   serviceName,
                   scopedLifetime);
-
-               RegisterForwardingTypes(serviceTypes, firstServiceType, scopedLifetime);
                break;
             case Lifestyle.TrackedTransient:
                RegisterFactory(firstServiceType,
@@ -85,12 +81,14 @@ public sealed class LightInjectContainerBuilder(IComponentRegistrar? registrar =
                      return inst;
                   },
                   serviceName);
-
-               RegisterForwardingTypes(serviceTypes, firstServiceType);
                break;
             default:
                throw new ArgumentOutOfRangeException(nameof(registration.Lifestyle), registration.Lifestyle, $"Unsupported lifestyle: {registration.Lifestyle}");
          }
+
+         // Only the first registration owns the lifetime. Forwarding through another lifetime would track disposal twice.
+         foreach(var serviceType in serviceTypes.Skip(1))
+            RegisterFactory(serviceType, factory => factory.GetInstance(firstServiceType));
       }
    }
 
@@ -115,14 +113,6 @@ public sealed class LightInjectContainerBuilder(IComponentRegistrar? registrar =
          FactoryExpression = CreateTypedFactory(serviceType, factory),
          Lifetime = lifetime
       });
-
-   void RegisterForwardingTypes(Type[] serviceTypes, Type firstServiceType, ILifetime? lifetime = null)
-   {
-      // Component set members register under exactly one service type (ForSet<TService>() takes a single type), so this loop
-      // never runs for them — the forwarding it sets up is only meaningful for a singular multi-service-type registration.
-      foreach(var serviceType in serviceTypes.Skip(1))
-         RegisterFactory(serviceType, factory => factory.GetInstance(firstServiceType), lifetime: lifetime);
-   }
 
    static readonly MethodInfo CreateTypedFactoryHelperMethod =
       typeof(LightInjectContainerBuilder).GetMethod(nameof(CreateTypedFactoryHelper), BindingFlags.NonPublic | BindingFlags.Static)!;

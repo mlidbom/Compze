@@ -54,12 +54,12 @@ namespace Compze.Teventive.TeventStore;
       _sqlLayer = sqlLayer;
    }
 
-   public IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> GetTaggregateHistoryForUpdate(TaggregateId id) => GetTaggregateHistoryInternal(taggregateId: id, takeWriteLock: true);
+   public IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> GetTaggregateHistoryForUpdate(EntityId id) => GetTaggregateHistoryInternal(taggregateId: id, takeWriteLock: true);
 
-   public IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> GetTaggregateHistory(TaggregateId id) => GetTaggregateHistoryInternal(id, takeWriteLock: false);
+   public IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> GetTaggregateHistory(EntityId id) => GetTaggregateHistoryInternal(id, takeWriteLock: false);
 
    ///<summary>As <see cref="GetTaggregateHistoryForUpdate"/>, waiting for the taggregate's lock in the database, and reading, holding no thread.</summary>
-   internal async Task<IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>>> GetTaggregateHistoryForUpdateAsync(TaggregateId id)
+   internal async Task<IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>>> GetTaggregateHistoryForUpdateAsync(EntityId id)
    {
       _sqlLayer.SetupSchemaIfDatabaseUnInitialized();
       while(true)
@@ -70,7 +70,7 @@ namespace Compze.Teventive.TeventStore;
       }
    }
 
-   IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> GetTaggregateHistoryInternal(TaggregateId taggregateId, bool takeWriteLock)
+   IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> GetTaggregateHistoryInternal(EntityId taggregateId, bool takeWriteLock)
    {
       _sqlLayer.SetupSchemaIfDatabaseUnInitialized();
       while(true)
@@ -84,7 +84,7 @@ namespace Compze.Teventive.TeventStore;
    ///<summary>The history of the taggregate <paramref name="taggregateId"/>: what the cache held, <paramref name="cachedTaggregateHistory"/>,<br/>
    /// and what the SQL layer has newer, <paramref name="newHistoryFromSqlLayer"/>, migrated and cached. Null when migrations were persisted<br/>
    /// while the cache held the history: the cache no longer holds it, and the whole history is to be read again.</summary>
-   IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>>? TheHistoryOf(TaggregateId taggregateId, TeventCache.Entry cachedTaggregateHistory, TaggregateTeventWithRefactoringInformation[] newHistoryFromSqlLayer)
+   IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>>? TheHistoryOf(EntityId taggregateId, TeventCache.Entry cachedTaggregateHistory, TaggregateTeventWithRefactoringInformation[] newHistoryFromSqlLayer)
    {
       if(newHistoryFromSqlLayer.Length == 0)
       {
@@ -134,7 +134,7 @@ namespace Compze.Teventive.TeventStore;
       return wrappedTevent;
    }
 
-   TaggregateTeventWithRefactoringInformation[] GetTaggregateTeventsFromSqlLayer(TaggregateId taggregateId, bool takeWriteLock, int startAfterInsertedVersion = 0)
+   TaggregateTeventWithRefactoringInformation[] GetTaggregateTeventsFromSqlLayer(EntityId taggregateId, bool takeWriteLock, int startAfterInsertedVersion = 0)
       =>
       [
          .. _sqlLayer.GetTaggregateHistory(taggregateId: taggregateId,
@@ -143,7 +143,7 @@ namespace Compze.Teventive.TeventStore;
                      .Select(it => new TaggregateTeventWithRefactoringInformation(HydrateTevent(it), it.StorageInformation))
       ];
 
-   async Task<TaggregateTeventWithRefactoringInformation[]> GetTaggregateTeventsForUpdateFromSqlLayerAsync(TaggregateId taggregateId, int startAfterInsertedVersion) =>
+   async Task<TaggregateTeventWithRefactoringInformation[]> GetTaggregateTeventsForUpdateFromSqlLayerAsync(EntityId taggregateId, int startAfterInsertedVersion) =>
    [
       .. (await _sqlLayer.GetTaggregateHistoryForUpdateAsync(taggregateId, startAfterInsertedVersion).caf())
         .Select(it => new TaggregateTeventWithRefactoringInformation(HydrateTevent(it), it.StorageInformation))
@@ -202,20 +202,7 @@ namespace Compze.Teventive.TeventStore;
                                         maxSeenInsertedVersion: specifications.Max(specification => specification.InsertedVersion)));
    }
 
-   public void DeleteTaggregate(TaggregateId taggregateId)
-   {
-      //bug: this removes the history from this container's cache of histories alone. Another container's tevent store on the same
-      //   database, in another process or in this one, keeps the history cached for 20 minutes after its last read of it: a read asks the
-      //   database only for the tevents newer than the cache holds, finds none, and builds the deleted taggregate from the cache. A unit
-      //   of work there that gets it for update then writes its tevents after a history that is gone, and every read of the taggregate
-      //   from then on throws an InvalidHistoryException. A read that also asks for the newest tevent the cache holds, and drops the
-      //   cached history when that is gone, would fix it, provided no migration can leave a history's newest tevent replaced by none.
-      _sqlLayer.SetupSchemaIfDatabaseUnInitialized();
-      _cache.Remove(taggregateId);
-      _sqlLayer.DeleteTaggregate(taggregateId);
-   }
-
-   public IEnumerable<TaggregateId> StreamTaggregateIdsInCreationOrder(Type? teventType = null)
+   public IEnumerable<EntityId> StreamTaggregateIdsInCreationOrder(Type? teventType = null)
    {
       Argument.Assert(teventType == null || teventType.IsInterface && (typeof(ITaggregateTeventWithIdentity).IsAssignableFrom(teventType) || typeof(IPublisherTevent<ITaggregateTeventWithIdentity>).IsAssignableFrom(teventType)));
 
@@ -230,7 +217,7 @@ namespace Compze.Teventive.TeventStore;
    ///<summary>The ids of the deleted taggregates: those whose history ends with an <see cref="ITaggregateDeletedTevent"/>. The store keeps<br/>
    /// their histories. Read through the ambient transaction, so it includes a deletion the transaction has written.</summary>
    ///<remarks>One row a taggregate is read, the type of its last effective tevent: a scan, as <see cref="StreamTaggregateIdsInCreationOrder"/> is.</remarks>
-   internal IReadOnlySet<TaggregateId> IdsOfDeletedTaggregates()
+   internal IReadOnlySet<EntityId> IdsOfDeletedTaggregates()
    {
       _sqlLayer.SetupSchemaIfDatabaseUnInitialized();
       var deletingTevents = PublisherTevent.WrapperTypeMatchingAllWrappingsOf(typeof(ITaggregateDeletedTevent));

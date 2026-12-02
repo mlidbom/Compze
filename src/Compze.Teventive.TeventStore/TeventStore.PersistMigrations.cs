@@ -34,7 +34,7 @@ public partial class TeventStore
       var lastLogTime = DateTime.UtcNow;
 
       const int recoverableErrorRetriesToMake = 5;
-      var exceptions = new List<(TaggregateId TaggregateId,Exception Exception)>();
+      var exceptions = new List<(EntityId TaggregateId,Exception Exception)>();
 
       var taggregateIdsInCreationOrder = StreamTaggregateIdsInCreationOrder().ToList();
 

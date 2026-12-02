@@ -1,3 +1,4 @@
+using Compze.Abstractions;
 using Compze.Tessaging.TessageTypes;
 using Compze.TypeIdentifiers;
 // ReSharper disable PropertyCanBeMadeInitOnly.Global serialization...
@@ -55,6 +56,8 @@ public class TommandTheNavigatingEndpointServes : Remotable.AtMostOnce.AtMostOnc
    public int Number { get; set; }
 }
 
+public class RecordCallDeadlineTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand;
+
 public class ThrowingTommandTheNavigatingEndpointServes : Remotable.AtMostOnce.AtMostOnceTypermediaTommand;
 
 ///<summary>A number carried back from a navigation step, so that a chain composing steps has something to pass along.</summary>
@@ -85,4 +88,31 @@ public class RememberNumberTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTo
    public static RememberNumberTommand Create(int number) => new() { Id = TessageId.New(), Number = number };
 
    public int Number { get; set; }
+}
+
+public closed class Lookup
+{
+   public sealed class Found(string label) : Lookup
+   {
+      public string Label { get; } = label;
+   }
+
+   public sealed class Missing : Lookup;
+
+   internal static Lookup Answer(bool exists) => exists ? new Found("Ada") : new Missing();
+}
+
+public class LookupTuery : Remotable.NonTransactional.Tueries.Tuery<Lookup>
+{
+   public bool Exists { get; init; }
+}
+
+public class LookupTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand<Lookup>
+{
+   public bool Exists { get; init; }
+}
+
+public class OptionalGreetingTuery : Remotable.NonTransactional.Tueries.Tuery<Option<Greeting>>
+{
+   public bool Exists { get; init; }
 }

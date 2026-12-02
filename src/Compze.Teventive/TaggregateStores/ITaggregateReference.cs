@@ -12,7 +12,7 @@ namespace Compze.Teventive.TaggregateStores;
 public interface ITaggregateReference<out TTaggregate> where TTaggregate : class, ITaggregate
 {
    ///<summary>The id of the taggregate this reference stands for.</summary>
-   TaggregateId Id { get; }
+   EntityId Id { get; }
 
    ///<summary>The taggregate now, as <see cref="ITaggregateStoreReader.Get{TTaggregate}"/> gets it: inside a unit of work that holds it,<br/>
    /// the unit of work's own instance; otherwise the taggregate as last committed, read only.</summary>
@@ -22,7 +22,10 @@ public interface ITaggregateReference<out TTaggregate> where TTaggregate : class
    ///<remarks>Throws an <see cref="ArgumentOutOfRangeException"/> while no store holds the taggregate: before it is added, and after it is<br/>
    /// deleted. Inside the unit of work that deletes it, that is from its <see cref="Taggregates.Tevents.ITaggregateDeletedTevent"/> on;<br/>
    /// everywhere else, once that unit of work has committed, and until then the taggregate as last committed is read.<br/>
-   /// So a view that may outlive a deletion, such as a row a UI reads between the commit and the notification that reaches it, keeps the<br/>
+   /// Read <see cref="ITaggregateReferenceCE.get_CurrentIfPresent{TTaggregate}">CurrentIfPresent</see> when the taggregate may already be gone.<br/>
+   /// A view that may outlive a deletion, such as a row a UI reads between the commit and the notification that reaches it, keeps the<br/>
    /// last instance it got, and refreshes it when notified.</remarks>
    TTaggregate Current { get; }
+
+   internal TTaggregate? CurrentOrNull { get; }
 }

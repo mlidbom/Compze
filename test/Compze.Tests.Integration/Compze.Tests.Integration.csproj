@@ -2,6 +2,9 @@
   <PropertyGroup>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
+    <!-- Its tests start Compze.Tests.SameMachine.EndpointHostProcess from that project's own output folder: C-Test, which
+         skips a test assembly when its inputs are unchanged since it passed, counts that folder's files among its inputs. -->
+    <CompzeTestsReadTheOutputFolderOf>Compze.Tests.SameMachine.EndpointHostProcess</CompzeTestsReadTheOutputFolderOf>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Compze.Tests.Common\Compze.Tests.Common.csproj" />
@@ -48,6 +51,13 @@
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting)' != 'true'">
     <ProjectReference Include="..\..\src\Compze.Hosting\Compze.Hosting.csproj" />
+  </ItemGroup>
+  <!-- Compze.Hosting.Testing — flex reference -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting_Testing)' == 'true'">
+    <PackageReference Include="Compze.Hosting.Testing" Version="*-*" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting_Testing)' != 'true'">
+    <ProjectReference Include="..\..\src\Compze.Hosting.Testing\Compze.Hosting.Testing.csproj" />
   </ItemGroup>
   <!-- Compze.Internals.Logging — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' == 'true'">

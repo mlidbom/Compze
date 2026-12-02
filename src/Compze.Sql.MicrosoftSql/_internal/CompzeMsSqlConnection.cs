@@ -31,11 +31,11 @@ interface ICompzeMsSqlConnection : IPoolableConnection, ICompzeDbConnection<SqlC
          }
       }
 
-      public async Task OpenAsync()
+      public async Task OpenAsync(CancellationToken cancellationToken)
       {
          try
          {
-            await Connection.OpenAsync().caf();
+            await Connection.OpenAsync(cancellationToken).caf();
          }
          catch(NotSupportedException refusal) //.NET's refusal to make the transaction distributed, which a second durable resource requires.
          {

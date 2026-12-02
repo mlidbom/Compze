@@ -28,9 +28,9 @@ interface IDogTevent<out T> : IAnimalTevent<T> where T : IAnimalTevent;
 abstract class AnimalTevent : TaggregateTevent, IAnimalTevent
 {
    protected AnimalTevent() {}
-   AnimalTevent(TaggregateId taggregateId) : base(taggregateId) {}
+   AnimalTevent(EntityId taggregateId) : base(taggregateId) {}
 
-   internal class Born(TaggregateId taggregateId) : AnimalTevent(taggregateId), IAnimalTevent.IBorn;
+   internal class Born(EntityId taggregateId) : AnimalTevent(taggregateId), IAnimalTevent.IBorn;
 }
 
 class AnimalTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IAnimalTevent<T> where T : IAnimalTevent;
@@ -47,7 +47,7 @@ abstract class Animal :
 
    public DateTime TimeOfBirth { get; private set; }
 
-   protected void PublishBirth() => Publish(new AnimalTevent.Born(TaggregateId.New()));
+   protected void PublishBirth() => Publish(new AnimalTevent.Born(EntityId.New()));
 }
 #endregion
 
@@ -100,7 +100,7 @@ class Examples
 
    public void Listeners()
    {
-      TessageBusHandlerRegistrar registrar = null!;
+      IBestEffortTeventHandlerRegistrar registrar = null!;
 
       #region doglistener
       registrar

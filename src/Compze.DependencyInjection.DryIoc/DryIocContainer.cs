@@ -1,8 +1,9 @@
 using Compze.Contracts;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using DryIoc;
 using IScope = Compze.DependencyInjection.Abstractions.IScope;
-using Compze.DependencyInjection.DryIoc._private;
+using Compze.DependencyInjection._internal;
 
 namespace Compze.DependencyInjection.DryIoc;
 
@@ -59,7 +60,7 @@ public sealed class DryIocContainer : DependencyInjectionContainer, IRootResolve
       if(!_isDisposed)
       {
          _isDisposed = true;
-         await _container.Resolve<DisposableTracker>().DisposeAllAsync().ConfigureAwait(false);
+         await _container.Resolve<DisposableTracker>().DisposeAllAsync().caf();
          _container.Dispose();
       }
    }

@@ -12,7 +12,7 @@ Discover all commands: `C-Get-Commands` or `C-<Tab>` in PowerShell.
 
 | Command | Purpose |
 |---------|---------|
-| `C-Test` | Build + run full test suite; `-Filter` for a subset, `-Combinations` for chosen pluggable components |
+| `C-Test` | Build + run the tests, skipping each test assembly unchanged since it passed (`-All` runs all); `-Filter` for a subset, `-Combinations` for chosen pluggable components |
 | `C-Build` | Build the solution |
 | `C-Build-Website` | Build the website with DocFX; fails, listing them, on any DocFX warning |
 | `C-Clean` | Deep clean the solution |
@@ -25,6 +25,9 @@ Discover all commands: `C-Get-Commands` or `C-<Tab>` in PowerShell.
 | `C-Validate-SolutionStructure` | Validate solution structure |
 | `C-Acknowledge-UnreleasedChanges` | Record that packages' changes since their release ship nothing a consumer sees, so a release may leave them behind |
 | `C-Prepare-Release` | Bump versions, split changelogs and add dependency floors lines for the next release |
+| `C-Publish-TrialBuild -Label <label>` | Publish a numbered build of the branch's changed packages and required dependents to the local pending-release feed |
+| `C-Remove-TrialBuild -Label <label>` | Remove every build of the label from the pending-release feed and NuGet global packages folder |
 | `C-SimulateRelease` | Check a prepared release as the release workflow will, publishing nothing |
 | `C-Measure-Command` | Time a command line, with the processor time the rest of the machine used meanwhile |
+| `C-Compare-Commands` | Compare how long command lines take, counting only the runs the rest of the machine left undisturbed |
 | `C-Watch-DbPool` | Watch how full the DbPool gets during a test run, who holds its databases, and for how long |

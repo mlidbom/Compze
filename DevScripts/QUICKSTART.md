@@ -13,11 +13,15 @@ To edit your profile, run: `notepad $PROFILE`
 ## Available Commands
 
 ### C-Test
-Runs the full test suite. Builds by default before running tests.
+Runs the test suite, skipping each test assembly that is unchanged since it passed in this checkout. Builds by default
+before running tests.
 
 ```powershell
 # Build + run tests (default)
 C-Test
+
+# Build + run every test assembly, unchanged or not
+C-Test -All
 
 # Skip building, just run tests
 C-Test -NoBuild
@@ -46,7 +50,8 @@ C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders
 ```
 
 ### C-Validate-SolutionStructure
-Validates the Compze solution structure.
+Validates the Compze solution structure: every root `.slnx` names only project files that exist, and every
+project has the flat layout. Silent when it is sound; C-Build runs it before building, and CI runs the same checks.
 
 ```powershell
 C-Validate-SolutionStructure

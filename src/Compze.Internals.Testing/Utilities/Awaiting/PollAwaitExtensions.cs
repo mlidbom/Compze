@@ -25,15 +25,17 @@ public static class PollAwaitExtensions
 
    extension<TThis>(TThis @this)
    {
+#pragma warning disable CA1068 // Magnus, topic 70 (2026-12-02): callers pass the optional polling interval and timeout more rarely than the cancellation token.
       ///<summary>Blocks until <paramref name="condition"/> is true of this object, evaluating it every
       /// <paramref name="pollInterval"/>. Throws <see cref="PollAwaitTimeoutException"/> if it has not become true within
       /// <paramref name="timeout"/>.</summary>
       public void PollAwait(Func<TThis, bool> condition,
+                            CancellationToken cancellationToken = default,
                             PollingInterval? pollInterval = null,
                             WaitTimeout? timeout = null,
                             [CallerArgumentExpression(nameof(condition))] string? conditionExpression = null)
       {
-         if(!@this.TryPollAwait(condition, pollInterval, timeout))
+         if(!@this.TryPollAwait(condition, cancellationToken, pollInterval, timeout))
             throw new PollAwaitTimeoutException(@this, conditionExpression, timeout ?? DefaultPollAwaitTimeout);
       }
 
@@ -43,7 +45,7 @@ public static class PollAwaitExtensions
       ///<remarks>For the wait whose expiry is the specified outcome — "no second tessage arrives" — where a timeout is the
       /// expected result rather than a failure. A wait that expects to succeed uses <see cref="PollAwait"/>, whose throw carries
       /// the diagnosis.</remarks>
-      public bool TryPollAwait(Func<TThis, bool> condition, PollingInterval? pollInterval = null, WaitTimeout? timeout = null)
+      public bool TryPollAwait(Func<TThis, bool> condition, CancellationToken cancellationToken = default, PollingInterval? pollInterval = null, WaitTimeout? timeout = null)
       {
          var interval = pollInterval ?? PollingInterval.Default;
          var waitTimeout = timeout ?? DefaultPollAwaitTimeout;
@@ -51,9 +53,10 @@ public static class PollAwaitExtensions
 
          while(true)
          {
+            cancellationToken.ThrowIfCancellationRequested();
             if(condition(@this)) return true;                                        // always evaluated before giving up, so false means observed-false
             if(HasExpired(waitTimeout, waitStarted)) return false;
-            Thread.Sleep(interval);
+            cancellationToken.WaitHandle.WaitOne(interval);
          }
       }
 
@@ -62,17 +65,18 @@ public static class PollAwaitExtensions
       /// within <paramref name="timeout"/>.</summary>
       ///<remarks>A synchronous poll in an async specification sleeps a thread-pool thread between evaluations, a thread the code under specification may need to run on.</remarks>
       public async Task PollAwaitAsync(Func<TThis, bool> condition,
+                                       CancellationToken cancellationToken = default,
                                        PollingInterval? pollInterval = null,
                                        WaitTimeout? timeout = null,
                                        [CallerArgumentExpression(nameof(condition))] string? conditionExpression = null)
       {
-         if(!await @this.TryPollAwaitAsync(condition, pollInterval, timeout).caf())
+         if(!await @this.TryPollAwaitAsync(condition, cancellationToken, pollInterval, timeout).caf())
             throw new PollAwaitTimeoutException(@this, conditionExpression, timeout ?? DefaultPollAwaitTimeout);
       }
 
       ///<summary>The async counterpart of <see cref="TryPollAwait{TThis}"/>: awaits until <paramref name="condition"/> is true of this object, evaluating it every<br/>
       /// <paramref name="pollInterval"/> and holding no thread between evaluations. Returns true as soon as it holds, or false if <paramref name="timeout"/> expires first.</summary>
-      public async Task<bool> TryPollAwaitAsync(Func<TThis, bool> condition, PollingInterval? pollInterval = null, WaitTimeout? timeout = null)
+      public async Task<bool> TryPollAwaitAsync(Func<TThis, bool> condition, CancellationToken cancellationToken = default, PollingInterval? pollInterval = null, WaitTimeout? timeout = null)
       {
          var interval = pollInterval ?? PollingInterval.Default;
          var waitTimeout = timeout ?? DefaultPollAwaitTimeout;
@@ -80,11 +84,13 @@ public static class PollAwaitExtensions
 
          while(true)
          {
+            cancellationToken.ThrowIfCancellationRequested();
             if(condition(@this)) return true;                                        // always evaluated before giving up, so false means observed-false
             if(HasExpired(waitTimeout, waitStarted)) return false;
-            await Task.Delay(interval).caf();
+            await Task.Delay(interval, cancellationToken).caf();
          }
       }
+#pragma warning restore CA1068
    }
 
    static bool HasExpired(WaitTimeout waitTimeout, DateTime waitStarted) => !waitTimeout.IsInfinite && DateTime.UtcNow - waitStarted >= waitTimeout.Value;

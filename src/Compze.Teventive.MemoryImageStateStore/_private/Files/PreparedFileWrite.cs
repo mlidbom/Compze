@@ -38,13 +38,13 @@ sealed class PreparedFileWrite : IPreparedWrite
 
    ///<summary>Writes <paramref name="content"/> under a temporary name, to become <paramref name="file"/>, the file of the taggregate<br/>
    /// <paramref name="id"/>, at the commit.</summary>
-   internal void Save(Guid id, string file, string content)
+   internal void Save(Guid id, string file, byte[] content)
    {
       _files.CreateFolder(_ownFolder);
       _files.CreateFolder(Path.GetDirectoryName(file)!);
       var saved = new SavedFile(id, Path.Combine(_ownFolder, $"{Guid.NewGuid():N}{CommitJournal.TemporaryFileExtension}"), file);
       _saved.Add(saved);
-      _files.WriteAllText(saved.TemporaryFile, content);
+      _files.WriteAllBytes(saved.TemporaryFile, content);
       saved.Stamp = _files.StampOf(saved.TemporaryFile);
    }
 

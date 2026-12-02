@@ -18,6 +18,10 @@ public abstract class Given_two_exactly_once_tommands_sent_in_order_whose_first_
    readonly int _tommandsTheReceiverHandles;
    AggregateException? _hostDisposalException;
 
+   ///<summary>When the first tommand was sent: before its handling began, and so before the endpoint began counting how long
+   /// its handling has failed.</summary>
+   long _firstTommandSentAt;
+
    protected Given_two_exactly_once_tommands_sent_in_order_whose_first_tommands_handler_fails(RetryPolicy? receiversRetryPolicy, int triesThatFail, bool theFirstTommandIsHandled) : base(receiversRetryPolicy)
    {
       TriesOfTheFirstTommandThatFail = triesThatFail;
@@ -27,13 +31,16 @@ public abstract class Given_two_exactly_once_tommands_sent_in_order_whose_first_
    protected override async Task InitializeAsyncInternal()
    {
       await StartHostAsync();
+      _firstTommandSentAt = Stopwatch.GetTimestamp();
       await SendAsync(1);
       await SendAsync(2);
-      await HandledGate.AwaitPassedThroughCountEqualToAsync(_tommandsTheReceiverHandles, HandlingTimeout);
+      await HandledGate.AwaitPassedThroughCountEqualToAsync(_tommandsTheReceiverHandles, timeout: HandlingTimeout);
       _hostDisposalException = await DisposeHostAsync();
    }
 
    protected AggregateException? HostDisposalException => _hostDisposalException;
+
+   protected TimeSpan FromTheFirstTommandsSendUntilTheSecondWasHandled => Stopwatch.GetElapsedTime(_firstTommandSentAt, HandlingOf(2).HandledAt);
 
    public class that_fails_its_first_three_tries_with_the_default_retry_policy()
       : Given_two_exactly_once_tommands_sent_in_order_whose_first_tommands_handler_fails(receiversRetryPolicy: null, triesThatFail: 3, theFirstTommandIsHandled: true)
@@ -55,10 +62,11 @@ public abstract class Given_two_exactly_once_tommands_sent_in_order_whose_first_
    {
       [PCT] public void only_the_second_tommand_is_handled() => HandledTommandNumbers.Must().SequenceEqual([2]);
 
-      //The first try begins as the first tommand's handling starts failing, so a little less than the second can pass between
-      //it and the end of the last try: the margin is that little.
+      //Measured from the first tommand's send, which comes before the endpoint begins counting its handling's failing time. The
+      //first try's own start comes later, after the try has claimed the tommand in the database, which took over 50 milliseconds
+      //on MySql in CI. The margin is for the last try, which is decided, not measured, and may end a little early by the stopwatch.
       [PCT] public void the_second_tommand_waits_until_the_first_tommands_handling_has_failed_for_a_second() =>
-         Stopwatch.GetElapsedTime(TriesOf(1)[0].StartedAt, HandlingOf(2).HandledAt).Must().BeGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(950));
+         FromTheFirstTommandsSendUntilTheSecondWasHandled.Must().BeGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(950));
 
       [PCT] public void the_first_tommand_is_tried_three_times_at_once_and_once_more_as_its_handling_has_failed_for_a_second() =>
          TriesOf(1).Count.Must().Be(4);

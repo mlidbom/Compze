@@ -1,6 +1,6 @@
 <Solution>
   <Folder Name="/Solution Items/">
-    <File Path="src/Compze.Samples.v3.ncrunchsolution" />
+    <File Path="Compze.Samples.v3.ncrunchsolution" />
   </Folder>
   <Folder Name="/Tests/">
     <Project Path="samples/AccountManagement/test/AccountManagement.Tests.PerformanceInternals/AccountManagement.Tests.PerformanceInternals.csproj" />

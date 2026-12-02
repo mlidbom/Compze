@@ -29,13 +29,13 @@ static class IndependentLocalTypermediaNavigatorRegistrar
 
    IndependentLocalTypermediaNavigator(IScopeFactory scopeFactory) => _scopeFactory = scopeFactory;
 
-   public TResult Execute<TTuery, TResult>(IStrictlyLocalTuery<TTuery, TResult> tuery) where TTuery : IStrictlyLocalTuery<TTuery, TResult>
+   public TResult Execute<TTuery, TResult>(IStrictlyLocalTuery<TTuery, TResult> tuery) where TTuery : IStrictlyLocalTuery<TTuery, TResult> where TResult : class
    {
       AssertNoAmbientTransaction();
       return _scopeFactory.ExecuteInIsolatedScope(scope => scope.Resolve<ILocalTypermediaNavigatorSession>().Execute(tuery));
    }
 
-   public TResult Execute<TResult>(IStrictlyLocalTommand<TResult> tommand)
+   public TResult Execute<TResult>(IStrictlyLocalTommand<TResult> tommand) where TResult : class
    {
       AssertNoAmbientTransaction();
       return _scopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<ILocalTypermediaNavigatorSession>().Execute(tommand));
@@ -47,13 +47,13 @@ static class IndependentLocalTypermediaNavigatorRegistrar
       _scopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<ILocalTypermediaNavigatorSession>().Execute(tommand));
    }
 
-   public async Task<TResult> ExecuteAsync<TTuery, TResult>(IStrictlyLocalTuery<TTuery, TResult> tuery) where TTuery : IStrictlyLocalTuery<TTuery, TResult>
+   public async Task<TResult> ExecuteAsync<TTuery, TResult>(IStrictlyLocalTuery<TTuery, TResult> tuery) where TTuery : IStrictlyLocalTuery<TTuery, TResult> where TResult : class
    {
       AssertNoAmbientTransaction();
       return await _scopeFactory.ExecuteInIsolatedScopeAsync(async scope => await scope.Resolve<ILocalTypermediaNavigatorSession>().ExecuteAsync(tuery).caf()).caf();
    }
 
-   public async Task<TResult> ExecuteAsync<TResult>(IStrictlyLocalTommand<TResult> tommand)
+   public async Task<TResult> ExecuteAsync<TResult>(IStrictlyLocalTommand<TResult> tommand) where TResult : class
    {
       AssertNoAmbientTransaction();
       return await _scopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork => await unitOfWork.Resolve<ILocalTypermediaNavigatorSession>().ExecuteAsync(tommand).caf()).caf();

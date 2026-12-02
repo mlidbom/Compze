@@ -35,16 +35,17 @@ class SqliteMemoryDbPoolSqlLayer : IDbPoolSqlLayer
              }.ConnectionString;
    }
 
-   public void EnsureDatabaseExistsAndIsEmpty(DbPoolDatabase db) => ResetDatabase(db);
-   public void ResetDatabase(DbPoolDatabase db) => _keepInMemoryDatabaseAliveConnections.Locked(cons =>
+   public void EnsureDatabaseExistsAndIsEmpty(DbPoolDatabase db, CancellationToken cancellationToken) => ResetDatabase(db, cancellationToken);
+   public void ResetDatabase(DbPoolDatabase db, CancellationToken cancellationToken) => _keepInMemoryDatabaseAliveConnections.Locked(cons =>
    {
       if(cons.TryGetValue(db.Name, out var oldConnection))
       {
          SqliteConnection.ClearPool(oldConnection);
          oldConnection.Dispose();
+         cons.Remove(db.Name);
       }
       cons[db.Name] = CreateOpenConnectionThusCreatingANewInMemoryDatabase(db);
-   });
+   }, cancellationToken);
 
    public void Dispose(IReadOnlyList<DbPoolDatabase> reservedDatabases)
    {

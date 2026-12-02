@@ -23,6 +23,37 @@ public class ScenariosThatOnceKilledTheTestProcess
    [XF(Explicit = true)] public void a_value_holding_a_task_that_never_completes() =>
       MessageOf(() => new HoldsATaskThatNeverCompletes().Must().Satisfy(_ => false)).Must().Contain("\"Status\": \"WaitingForActivation\"");
 
+   ///<summary>A thread's members lead into its execution context, and from there into whatever code put in an AsyncLocal,<br/>
+   /// such as the test framework's machinery: serializing one ran for over ten minutes.</summary>
+   [XF(Explicit = true)] public void a_value_holding_a_thread()
+   {
+      var holdsAThread = new HoldsAThread();
+      MessageOf(() => holdsAThread.Must().Satisfy(_ => false)).Must().Contain($"\"Thread\": \"(thread {holdsAThread.Thread.ManagedThreadId} named 'A thread a value holds': ");
+   }
+
+   ///<summary>Must writes an object each time it reaches it, by every path that leads to it, so the JSON of a graph whose objects<br/>
+   /// are shared doubles with each level that shares them: 60 levels would never be written.</summary>
+   [XF(Explicit = true)] public void a_value_whose_shared_objects_make_its_JSON_immense() =>
+      MessageOf(() => SharedNode.TwiceSharedChainOfLength(60).Must().Satisfy(_ => false)).Must().Contain("The value's JSON grows longer than Must serializes");
+
+   ///<summary>DeepEqual compared all of both values, however long their JSON: on such a graph it would never have finished.</summary>
+   [XF(Explicit = true)] public void DeepEqual_on_two_values_whose_shared_objects_make_their_JSON_immense()
+   {
+      var actual = SharedNode.TwiceSharedChainOfLength(60);
+      var expected = SharedNode.TwiceSharedChainOfLength(60);
+      MessageOf(() => actual.Must().DeepEqual(expected))
+        .Must().Contain("DeepEqual could not compare the values, because Must could not serialize them both.")
+        .Contain($"actual could not be serialized:{Environment.NewLine}")
+        .Contain($"expected could not be serialized:{Environment.NewLine}")
+        .Contain("The value's JSON grows longer than Must serializes");
+   }
+
+   ///<summary>Once the JSON was too long, Must refused each object after it, and Newtonsoft went on to the next: that took<br/>
+   /// over seven minutes for a million.</summary>
+   [XF(Explicit = true)] public void a_list_of_a_million_objects() =>
+      MessageOf(() => 1.Through(1_000_000).Select(it => new Numbered(it)).ToList().Must().Satisfy(_ => false))
+        .Must().Contain("The value's JSON grows longer than Must serializes");
+
    [XF(Explicit = true)] public void a_value_nested_deeper_than_Must_serializes() =>
       MessageOf(() => Link.ChainOfLength(100_000).Must().Satisfy(_ => false)).Must().Contain("The object graph nests deeper than Must serializes");
 
@@ -55,6 +86,46 @@ public class ScenariosThatOnceKilledTheTestProcess
    class HoldsATaskThatNeverCompletes
    {
       public Task<int> Task { get; } = new TaskCompletionSource<int>().Task;
+   }
+
+   class HoldsAThread
+   {
+      public Thread Thread { get; } = AStartedThreadThatNeverEnds();
+
+      static Thread AStartedThreadThatNeverEnds()
+      {
+         var thread = new Thread(() => Thread.Sleep(Timeout.Infinite)) { Name = "A thread a value holds", IsBackground = true };
+         thread.Start();
+         return thread;
+      }
+   }
+
+   class Numbered(int number)
+   {
+      public int Number { get; } = number;
+   }
+
+   class SharedNode
+   {
+      SharedNode(SharedNode? next)
+      {
+         Left = next;
+         Right = next;
+      }
+
+      public SharedNode? Left { get; }
+      public SharedNode? Right { get; }
+
+      public static SharedNode TwiceSharedChainOfLength(int length)
+      {
+         var first = new SharedNode(null);
+         for(var position = 2; position <= length; position++)
+         {
+            first = new SharedNode(first);
+         }
+
+         return first;
+      }
    }
 
    class Link

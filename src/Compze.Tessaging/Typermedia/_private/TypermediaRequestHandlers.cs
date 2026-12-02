@@ -27,24 +27,52 @@ class TypermediaRequestHandlers : ITransportRequestHandlerContribution
                   .CreatedBy((TypermediaHandlerExecutor executor, ITypermediaSerializer serializer, ITypeMap typeMap)
                                 => new TypermediaRequestHandlers(executor, serializer, typeMap)));
 
-   public IReadOnlyDictionary<TransportRequestKind, Func<TransportRequest, Task<string>>> RequestHandlers { get; }
+   public IReadOnlyDictionary<TransportRequestKind, TransportRequestHandler> RequestHandlers { get; }
 
    TypermediaRequestHandlers(TypermediaHandlerExecutor executor, ITypermediaSerializer serializer, ITypeMap typeMap)
    {
-      RequestHandlers = new Dictionary<TransportRequestKind, Func<TransportRequest, Task<string>>>
+      RequestHandlers = new Dictionary<TransportRequestKind, TransportRequestHandler>
       {
-         [TransportRequestKind.TypermediaTuery] = async request => serializer.SerializeResult(await executor.ExecuteTueryAsync(DeserializeTessage(request)).caf()),
-         [TransportRequestKind.TypermediaTommandWithResult] = async request => serializer.SerializeResult(await executor.ExecuteTommandWithResultAsync(DeserializeTessage(request)).caf()),
-         [TransportRequestKind.TypermediaVoidTommand] = async request =>
+         [TransportRequestKind.TypermediaTuery] = async (request, call, _) =>
          {
-            await executor.ExecuteVoidTommandAsync((IAtMostOnceTypermediaTommand)DeserializeTessage(request)).caf();
+            var tuery = Deserialize<ITuery<object>>(request);
+            return PrepareResult(await executor.ExecuteTueryAsync(tuery, call!).caf(), tuery.ResultType);
+         },
+         [TransportRequestKind.TypermediaTommandWithResult] = (request, call, _) =>
+         {
+            var tommand = Deserialize<IAtMostOnceTypermediaTommand<object>>(request);
+            return executor.ExecuteTommandWithResultAsync(tommand, call!, result => PrepareResult(result, tommand.ResultType));
+         },
+         [TransportRequestKind.TypermediaVoidTommand] = async (request, call, _) =>
+         {
+            await executor.ExecuteVoidTommandAsync(Deserialize<IAtMostOnceTypermediaTommand>(request), call!).caf();
             return "";
          }
       };
 
       return;
 
-      ITypermediaTessage DeserializeTessage(TransportRequest request) =>
-         serializer.DeserializeTessage(typeMap.GetId(request.PayloadTypeIdString).Type, request.Body);
+#pragma warning disable CA1031 // These two boundaries classify failures from consumer serializers and type maps by when they occurred.
+      T Deserialize<T>(TransportRequest request) where T : ITypermediaTessage
+      {
+         try
+         {
+            var tessage = serializer.DeserializeTessage(typeMap.GetId(request.PayloadTypeIdString).Type, request.Body);
+            return tessage is T expected ? expected : throw new InvalidDataException($"The payload of {request.Kind} must implement {typeof(T).Name}.");
+         }
+         catch(Exception failure) { throw new TypermediaRequestRefused(failure); }
+      }
+
+      string PrepareResult(object result, Type resultType)
+      {
+         try
+         {
+            var payload = serializer.SerializeResult(result, resultType);
+            TransportText.Utf8.GetByteCount(payload);
+            return payload;
+         }
+         catch(Exception failure) { throw new TypermediaHandlerFailure(failure, retryHandler: false); }
+      }
+#pragma warning restore CA1031
    }
 }

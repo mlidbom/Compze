@@ -23,15 +23,19 @@ public class Given_an_exactly_once_tommand_waiting_to_be_tried_again_when_its_re
       await SendAsync(1);
       await SendAsync(2);
       //Three tries at once and one after a second: the first tommand now waits two seconds to be tried again.
-      await TriesGate.AwaitPassedThroughCountEqualToAsync(4, HandlingTimeout);
+      await TriesGate.AwaitPassedThroughCountEqualToAsync(4, timeout: HandlingTimeout);
 
+      //review: The tries assertion below failed once, with 6 tries, in a full local C-Test run on 2026-12-01 (SqliteMemory:Microsoft:
+      //   Newtonsoft:AspNetCore), and passed 80 of 80 runs in isolation. The log showed the 5th try two seconds after the 4th: the stop below
+      //   hadn't ended the first tommand's two-second wait within it, under the load of the whole suite. Unknown whether the stop is slow
+      //   under load for a reason of its own, or whether only this spec's two-second window is too tight.
       var stopStartedAt = Stopwatch.GetTimestamp();
       _hostDisposalException = await DisposeHostWithoutWaitingForItsEndpointsToBeAtRestAsync();
       _timeTheStopTook = Stopwatch.GetElapsedTime(stopStartedAt);
 
       TriesOfTheFirstTommandThatFail = 0;
       await StartHostAsync();
-      await HandledGate.AwaitPassedThroughCountEqualToAsync(2, HandlingTimeout);
+      await HandledGate.AwaitPassedThroughCountEqualToAsync(2, timeout: HandlingTimeout);
    }
 
    //An inbox drain that waited for the retries would take its whole 30 second patience, since the first tommand would never be handled.

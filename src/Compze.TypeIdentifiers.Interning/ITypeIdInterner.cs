@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Compze.TypeIdentifiers.Interning;
 
 /// <summary>
@@ -23,4 +25,8 @@ public interface ITypeIdInterner
 
    /// <summary>Resolves an interned id back to its canonical <see cref="TypeId"/>.</summary>
    TypeId GetTypeId(int internedId);
+
+   /// <summary>Resolves an interned id when one of its stored spellings maps to a type in this deployment.
+   /// Returns false for an unknown id or when none of its spellings resolve.</summary>
+   bool TryGetTypeId(int internedId, [NotNullWhen(true)] out TypeId? typeId);
 }

@@ -1,5 +1,5 @@
 using System.Transactions;
-using Compze.Hosting.Testing;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.DependencyInjection;
 using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Must;

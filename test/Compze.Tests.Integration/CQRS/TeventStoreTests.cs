@@ -1,5 +1,5 @@
 using Compze.Abstractions;
-using Compze.Hosting.Testing;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Tests.Common;
 using Compze.Tests.Common.Wiring;
@@ -66,25 +66,6 @@ public class TeventStoreTests : UniversalTestBase
    });
 
    [PCT]
-   public void DeleteTeventsDeletesTheTeventsForOnlyTheSpecifiedTaggregate() => _container.ExecuteInIsolatedScope(scope =>
-   {
-      var taggregates = 1.Through(10).ToDictionary(i => i, _ => ATaggregateThatPublished(10));
-
-      TransactionScopeCe.Execute(() => taggregates.Values.ForEach(it => SaveTheTeventsOf(it, scope.TeventStore())));
-      var toRemove = taggregates[2].Id;
-      taggregates.Remove(2);
-
-      TransactionScopeCe.Execute(() => scope.TeventStore().DeleteTaggregate(toRemove));
-
-      taggregates.Values.Select(it => scope.TeventStore().GetTaggregateHistory(it.Id))
-                 .ForEach(stream => stream.Must().HaveCount(10));
-
-      scope.TeventStore().GetTaggregateHistory(toRemove)
-                 .Must()
-                 .BeEmpty();
-   });
-
-   [PCT]
    public void GetListOfTaggregateIds() => _container.ExecuteInIsolatedScope(scope =>
    {
       var taggregates = 1.Through(10).Select(_ => ATaggregateThatPublished(10)).ToList();
@@ -118,7 +99,7 @@ public class TeventStoreTests : UniversalTestBase
       var teventStore = scope.TeventStore();
 
       var user = new User();
-      user.Register("email@email.se", "password", TaggregateId.New());
+      user.Register("email@email.se", "password", EntityId.New());
 
       using(new TransactionScope())
       {
@@ -140,7 +121,7 @@ public class TeventStoreTests : UniversalTestBase
          using var scope = container.BeginScope();
          var teventStore = scope.Resolver.TeventStore();
 
-         user.Register("email@email.se", "password", TaggregateId.New());
+         user.Register("email@email.se", "password", EntityId.New());
 
          TransactionScopeCe.Execute(() =>
          {

@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Matrix;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using Compze.DependencyInjection;
@@ -31,7 +32,7 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_wait_for_the
 
    protected Given_an_exactly_once_endpoint_whose_handlers_wait_for_their_token_to_be_cancelled()
    {
-      _host = TestingEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create();
       _endpoint = _host.RegisterEndpoint(new TheEndpoint(this));
    }
 
@@ -51,7 +52,7 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_wait_for_the
    {
       using var token = new CancellationTokenSource();
       var running = sendOrPublish(token.Token);
-      await _handlersStarted.AwaitPassedThroughCountEqualToAsync(1, HandlingTimeout);
+      await _handlersStarted.AwaitPassedThroughCountEqualToAsync(1, timeout: HandlingTimeout);
       await token.CancelAsync();
       try
       {
@@ -70,7 +71,7 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_wait_for_the
 
    async Task WaitForTheCancellationAsync(object tessage, CancellationToken cancellationToken)
    {
-      await _handlersStarted.AwaitPassThroughAsync();
+      await _handlersStarted.AwaitPassThroughAsync(CancellationToken.None);
       try
       {
          await Task.Delay(TimeSpan.FromMinutes(1), cancellationToken);

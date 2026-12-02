@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Transactions;
 using Compze.Abstractions;
 using Compze.Contracts;
@@ -11,7 +10,7 @@ using Compze.Threading;
 namespace Compze.Teventive.MemoryImageStateStore._private.Tables;
 
 ///<summary>Compze's storage of a memory image state store in tables of the domain database: a row for each taggregate, holding its class's<br/>
-/// declared name and its snapshot as the consumer's JSON options write it. See the tables' design,<br/>
+/// declared name and its snapshot as Compze's serializer of snapshots writes it. See the tables' design,<br/>
 /// the-memory-image-state-store-in-tables.md in Compze's dev_docs.</summary>
 ///<remarks>Composed with <see cref="MemoryImageStateStoreBuilder.StoredInTheDomainDatabase"/>. The SQL is the domain database's<br/>
 /// <see cref="IMemoryImageStateStoreSqlLayer"/>, which a package of its own registers, such as Compze.Teventive.MemoryImageStateStore.Sqlite's.</remarks>
@@ -89,7 +88,7 @@ sealed class TaggregateTableStorage : ITaggregateStorage
    /// image holding the tables' lock is the only one that writes them, so no other transaction writes the same rows meanwhile. The write is<br/>
    /// under way until the unit of work has completed, its transaction committing the rows or rolling them back, so the tables' lock is held<br/>
    /// until then.</remarks>
-   public IPreparedWrite Prepare(IReadOnlyList<TaggregateSnapshot> toSave, IReadOnlyList<TaggregateId> toDelete)
+   public IPreparedWrite Prepare(IReadOnlyList<TaggregateSnapshot> toSave, IReadOnlyList<EntityId> toDelete)
    {
       if(toSave.Count == 0 && toDelete.Count == 0) return NothingToWrite.Instance;
       return _theTablesLock.PreparingAWrite(underWay =>
@@ -119,7 +118,7 @@ sealed class TaggregateTableStorage : ITaggregateStorage
       var taggregateClass = _classNames.ClassNamed(row.ClassName);
       try
       {
-         var snapshot = _snapshotJson.SnapshotIn(row.Snapshot, taggregateClass) ?? throw new JsonException("The row holds null.");
+         var snapshot = _snapshotJson.SnapshotIn(row.Snapshot, taggregateClass) ?? throw new InvalidDataException("The row holds null.");
          return new TaggregateSnapshot(taggregateClass.Class, row.Id, snapshot)
                 {
                    RestoredTaggregate = taggregateClass.Restore(row.Id, snapshot),

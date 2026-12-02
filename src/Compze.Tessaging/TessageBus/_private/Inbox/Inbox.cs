@@ -1,3 +1,4 @@
+using Compze.Tessaging._private.EndpointCatalog;
 using Compze.Contracts;
 using Compze.Internals.SystemCE.TransactionsCE;
 using System.Transactions;
@@ -14,6 +15,7 @@ using Compze.Tessaging._private.SystemCE.ThreadingCE;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging.TessageTypes;
+using Compze.Threading;
 using Compze.TypeIdentifiers;
 using JetBrains.Annotations;
 using Compze.Tessaging._private.Transport;
@@ -34,8 +36,8 @@ static class InboxRegistrar
    internal static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(
          Singleton.For<ITessageStorage>()
-                  .CreatedBy((ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointConfiguration configuration)
-                                => new InboxTessageStorage(sqlLayer, configuration.Id)),
+                  .CreatedBy((ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointConfiguration configuration, AdministrationSettings administration, EndpointProcessLock processLock)
+                                => new InboxTessageStorage(sqlLayer, configuration.Id, administration, processLock)),
          Singleton.For<HandlerExecutionEngine>()
                   .CreatedBy((ITessagesInFlightTracker globalStateTracker, TessageHandlerExecutor executor, TessageHandlerRoster roster, IScopeFactory scopeFactory, ITessageStorage storage, ITaskRunner taskRunner, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, EndpointConfiguration configuration)
                                 => new HandlerExecutionEngine(globalStateTracker, executor, roster, scopeFactory, storage, taskRunner, retryPolicy, administrationTevents, configuration.Id)),
@@ -54,6 +56,7 @@ static class InboxRegistrar
    readonly ITypeMap _typeMap;
    readonly ITessagingSerializer _serializer;
    readonly RepublishingOfTheTessagesMarkedFailed _republishingOfTheTessagesMarkedFailed;
+   readonly RunOnce _disposal = new();
 
    internal Inbox(HandlerExecutionEngine handlerExecutionEngine, ITessageStorage tessageStorage, TeventObservationDispatcher observationDispatcher, AdministrationTeventDispatcher administrationTevents, ITaskRunner taskRunner, ITypeMap typeMap, ITessagingSerializer serializer)
    {
@@ -94,16 +97,16 @@ static class InboxRegistrar
          _handlerExecutionEngine.Enqueue(AsTransportTessage(tessage), tessage.SenderEndpointId, HandlingFailuresSoFar.RecordedFor(tessage));
    }
 
-   public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> FailedTessagesAfterAsync(long afterGeneratedId, int pageSize) =>
-      await _storage.GetFailedTessagesAsync(afterGeneratedId, pageSize).caf();
+   public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query) =>
+      await _storage.GetFailedTessagesAsync(query, CancellationToken.None).caf();
 
    //The row and the line change in one turn, so that the tessage is never marked failed while the line holds it. Only the
    //retry that made the row unhandled again enqueues it: a second one finds the line holding it, or the row not marked failed,
    //and does nothing.
    public async Task RetryAsync(TessageId tessageId) =>
-      await _handlerExecutionEngine.RetryInTurnAsync(tessageId, async () =>
+      await _handlerExecutionEngine.RetryInTurnAsync(tessageId, async stopping =>
       {
-         if(await _storage.TryMarkForRetryAsync(tessageId).caf() is not {} retried) return;
+         if(await _storage.TryMarkForRetryAsync(tessageId, stopping).caf() is not {} retried) return;
 
          this.Log().Info($"Retrying tessage {tessageId}, which was marked failed.");
          _handlerExecutionEngine.EnqueueRetried(AsTransportTessage(retried), retried.SenderEndpointId, HandlingFailuresSoFar.RecordedFor(retried));
@@ -139,7 +142,7 @@ static class InboxRegistrar
       _handlerExecutionEngine.Enqueue(tessage, tessage.DeliveryStreamPosition._assert().NotNull().SenderEndpointId, HandlingFailuresSoFar.None);
    }
 
-   public async Task AdmitTommandSentToItselfAsync(IExactlyOnceTommand tommand)
+   public async Task AdmitTommandSentToItselfAsync(IExactlyOnceTommand tommand, CancellationToken cancellationToken)
    {
       State.NotNull(Transaction.Current);
       //Captured before the first await: the hooks must bind to the sender's unit of work even if the ambient has drifted in a continuation.
@@ -153,7 +156,7 @@ static class InboxRegistrar
 
       //The handler gets the tommand as its row holds it, as it would after a restart, never the instance the sender holds.
       var tessage = new TransportTessage.InComing(_serializer.SerializeTessage(tommand), _typeMap.GetId(tommand.GetType()).CanonicalString, tommand.Id, _typeMap, _serializer);
-      await _storage.SaveTessageSentToItselfAsync(tessage).caf();
+      await _storage.SaveTessageSentToItselfAsync(tessage, cancellationToken).caf();
       admission.TakeAPlaceInTheLine(tessage);
    }
 
@@ -169,6 +172,8 @@ static class InboxRegistrar
 
    public async ValueTask DisposeAsync()
    {
+      if(!_disposal.IsFirstCall()) return;
+
       this.Log().Debug("Disposing");
       await _republishingOfTheTessagesMarkedFailed.StopAsync().caf();
       _republishingOfTheTessagesMarkedFailed.Dispose();

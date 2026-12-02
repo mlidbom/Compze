@@ -49,6 +49,19 @@ more steps.
 
 ## What a navigation guarantees
 
+- **One deadline covers the call.** Pass the cancellation token first, then a deadline. For example,
+  `navigator.GetAsync(tuery, cancellationToken, RemoteCallDeadline.Seconds(30))` includes the wait for a route,
+  transport capacity, and the reply. A duration fixes its instant when the deadline is created. Omitting the
+  deadline gives the whole navigation five minutes, including every step in a composed navigation.
+- **The handler can cooperate.** Resolve `IRemoteTypermediaCall` from the handler's scope or unit of work.
+  Its `CancellationToken` signals caller abandonment, expiry or forced stop. Its `Deadline` can be passed
+  unchanged to an onward call where remote navigation is permitted. Forced stop can end a submitted call with
+  `TessageOutcomeUnknownException` while its handler is still running. The endpoint keeps the handler's scope
+  alive until it finishes.
+- **Caller cancellation follows .NET conventions.** `RemoteCallCanceledException` derives from
+  `OperationCanceledException` and carries the original token. `MayHaveExecuted` tells whether a repeated post
+  could duplicate work. Deadline expiry gives the corresponding execution outcome with a `TimeoutException`
+  cause. A handler can still finish after its caller gives up waiting.
 - **It waits for a server.** A navigation to a type that no connected endpoint serves waits for one, within the
   navigating endpoint's handler-availability patience, and a navigation to a type that two connected endpoints serve
   waits for that to resolve: see [Readiness and waiting sends](~/Compze/Tessaging/_docs/readiness-and-waiting-sends.md).
@@ -58,12 +71,17 @@ more steps.
   another endpoint serves the type too. It is executed as another endpoint would execute it: serialized, in a scope or
   unit of work of its own, with the same guarantees, and the caller gets copies of what the handler returned. Only the
   wire is skipped. So an API that moves to another endpoint changes nothing for the code that navigates it.
-- **A handler's failure reaches the caller.** When a handler throws, the navigation fails with
-  `TessageDispatchingFailedException`, whose message holds the handler's exception, as text: its type doesn't cross.
+- **A refusal can be repeated safely.** A `TessageNotExecutedException` means the request was never sent or was
+  refused before execution, for example when the receiver cannot resolve the payload type or deserialize its body.
+  Its subtype `EndpointStoppingBeforeExecutionException` lets the caller recognize
+  handover and post to the successor.
+- **A handler's failure reaches the caller.** `TessageHandlerFailedException` includes the handler's exception
+  type and diagnostic detail. A tommand's unit of work rolls back if the handler throws or if its result cannot
+  be serialized and encoded in UTF-8. A result failure ends the attempt without repeating the handler.
+  `TessageOutcomeUnknownException` means execution may have taken effect, for example when a commit acknowledgement
+  or a reply is lost. Consult application state before repeating an uncertain post.
 - **A tommand's transactional effects commit at most once for each post.** A tommand handler that throws is run again at
   once, in a new unit of work, up to five times in all. Its effects outside the transaction happen again with each try,
-  such as an email sent. A failure once the handler has returned, such as a commit that fails, is not retried: the
-  commit may have gone through, so the navigation fails, and the caller can't tell whether the tommand's effects
-  committed. A tuery handler that throws is not run again.
+  such as an email sent. A failure during commit ends the attempt. The caller cannot tell whether the commit took effect. A tuery handler that throws is not run again.
 - **Nothing deduplicates posts.** Posting the same tommand twice executes it twice. The navigator never posts again by
-  itself, so when a post fails on its way, the caller can't tell whether the tommand was executed.
+  itself. Each attempt has its own outcome.

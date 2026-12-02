@@ -1,6 +1,7 @@
+using Compze.Tests.Infrastructure.Matrix;
+using Compze.Tessaging.Typermedia.Client;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Hosting.Testing;
-using Compze.Tessaging.Hosting.Testing.Typermedia;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.DependencyInjection.Abstractions;
@@ -21,11 +22,11 @@ public class Navigator_specification : UniversalTestBase
 {
    readonly TestingEndpointHost _host;
    readonly ExactlyOnceEndpoint _endpoint;
-   TypermediaTestClient _client = null!;
+   TypermediaClient _client = null!;
 
    public Navigator_specification()
    {
-      _host = TestingEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create();
       _endpoint = _host.RegisterEndpoint(new BackendEndpointDeclaration(new List<UserResource>()));
    }
 
@@ -54,7 +55,7 @@ public class Navigator_specification : UniversalTestBase
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync().caf();
-      _client = await TypermediaTestClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireIntegrationTestTypeMappings()).caf();
+      _client = await CurrentTestsTypermediaClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireIntegrationTestTypeMappings()).caf();
    }
 
    protected override async Task DisposeAsyncInternal()

@@ -25,10 +25,13 @@ partial class MySqlInboxSqlLayer
                {T.ExceptionStackTrace}          mediumtext      NULL,
                {T.ExceptionMessage}             mediumtext      NULL,
                {T.FailingTimeMilliseconds}      bigint          NOT NULL  DEFAULT 0,
+               {T.FailedWrappedTeventTypeId}    int             NULL,
                {T.MarkedFailedUtc}              datetime(6)     NULL,
 
 
                PRIMARY KEY ( {T.GeneratedId} ),
+
+               INDEX IX_{tables.Prefix}_InboxFailedMarks ({T.Status}, {T.MarkedFailedUtc}, {T.GeneratedId}),
 
                UNIQUE INDEX IX_{tables.InboxTessages}_Unique_{T.TessageId} ( {T.TessageId} ),
 

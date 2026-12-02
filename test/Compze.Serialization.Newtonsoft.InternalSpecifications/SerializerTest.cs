@@ -1,9 +1,9 @@
 using Compze.Abstractions.Serialization._internal;
-using Compze.Hosting.Testing;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Serialization.Newtonsoft.Wiring;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Teventive.TeventStore.Abstractions._internal;
@@ -30,13 +30,17 @@ public class SerializerTest : UniversalTestBase
 #pragma warning restore CA2000
    }
 
-   static IComponentRegistrar RegisterSerializers(IComponentRegistrar register, Serializer serializer) =>
+   internal static IComponentRegistrar RegisterSerializers(IComponentRegistrar register, Serializer serializer) =>
       serializer switch
       {
          Serializer.Newtonsoft => register.NewtonsoftTessagingSerializer()
                                           .NewtonsoftTypermediaSerializer()
                                           .NewtonsoftDocumentDbSerializer()
                                           .NewtonsoftTeventStoreSerializer(),
+         Serializer.SystemTextJson => register.SystemTextJsonTessagingSerializer()
+                                              .SystemTextJsonTypermediaSerializer()
+                                              .SystemTextJsonDocumentDbSerializer()
+                                              .SystemTextJsonTeventStoreSerializer(),
          _ => throw new ArgumentOutOfRangeException(nameof(serializer))
       };
 

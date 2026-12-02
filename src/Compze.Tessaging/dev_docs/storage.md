@@ -60,9 +60,11 @@ endpoint prefix: they are the domain's data, shared by every endpoint that joins
 tevent-store tables in one domain database is the design, not a collision — the database is the domain's.
 
 One interner per domain database means co-located endpoints agree on interned type-ids by construction. On
-SQLite the interner is its own database file whose name derives from the domain database's connection
-string name (`«name».TypeIdInterner`), so endpoints joining one domain database share one interner file
-with no declaration; on the heavier backends the interner table simply lives in the domain database.
+SQLite the interner is an auxiliary database of the domain database, which the domain database locates: a file
+beside its own (`Accounts.TypeIdInterner.sqlite` beside `Accounts.sqlite`), or the connection string name derived
+from its own (`«name».TypeIdInterner`). So endpoints joining one domain database share one interner database with
+no declaration; on the heavier backends the interner table simply lives in the domain database. See
+[the domain database owns its auxiliary databases](../../Compze.Sql.Sqlite/dev_docs/the-domain-database-owns-its-auxiliary-databases.md).
 
 ## The endpoint catalog
 
@@ -108,8 +110,9 @@ live holder's lease went stale and a claimant legitimately split the endpoint ac
   itself proof of a live holder, so there is nothing to wait out.
 - **The held session is kept alive by a periodic ping** (`DatabaseProcessLockSession`), defeating infrastructure
   that reaps idle database sessions. The ping failing means the domain database is unreachable from the
-  holding process — the one way a live holder can lose the lock — and is reported loud through the
-  background-exception machinery (`EndpointProcessLockSessionLostException`).
+  holding process — the one way a live holder can lose the lock — and is a fatal failure
+  (`EndpointProcessLockSessionLostException`), which stops the endpoint at once: see
+  [fatal failures stop the endpoint](WIP/fatal-failures-stop-the-endpoint.md).
 - **Taking the lock records its holder** in the database's `DatabaseProcessLockHolder` table: what it holds the lock
   for, which process, on which machine, and since when. Advisory bookkeeping for the refusal message and
   administration; the lock itself is the enforcement, so a crashed process's lingering record blocks
