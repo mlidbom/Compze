@@ -65,10 +65,10 @@ jobs:
           tar -xf previous-cache.tar
           export NUGET_HTTP_CACHE_PATH="$PWD/previous-cache"
           if dotnet restore Consumer.csproj --source https://nuget.deskmancer.com/index.json --packages "$RUNNER_TEMP/warm-probe" > warm.log 2>&1; then
-            echo "Normal restore after the pre-publication miss succeeded at $(date -u +%FT%TZ)." >> "$GITHUB_STEP_SUMMARY"
+            echo "Normal restore after the pre-publication miss succeeded at $(date -u +%FT%TZ)." | tee -a "$GITHUB_STEP_SUMMARY"
           else
             grep -E 'error NU110[12]:' warm.log
-            echo 'The warm HTTP cache still reported the version missing.' >> "$GITHUB_STEP_SUMMARY"
+            echo 'The warm HTTP cache still reported the version missing.' | tee -a "$GITHUB_STEP_SUMMARY"
           fi
       - name: Restore using only the shared feed and compare the bytes
         run: |
