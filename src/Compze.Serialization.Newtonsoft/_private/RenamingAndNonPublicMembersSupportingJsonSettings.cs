@@ -24,8 +24,8 @@ static class RenamingAndNonPublicMembersSupportingJsonSettings
       new WriteEveryCollectionBehindAnInterfaceWithItsTypeId(),
       new WriteCollectionExpressionListsAsLists(),
       new WriteIdsAsTheirGuids(),
-      new WriteSystemTextJsonInline(),
       new RefuseUnsupportedSystemTextJsonConverters(),
+      new WriteSystemTextJsonInline(),
       new ReadTypeConvertedValuesFromText()
    ];
 

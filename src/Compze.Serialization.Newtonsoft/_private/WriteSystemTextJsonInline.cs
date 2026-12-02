@@ -1,8 +1,10 @@
+using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Newtonsoft.Json.Serialization;
+using JsonProperty = Newtonsoft.Json.Serialization.JsonProperty;
 using JsonSerializer = Newtonsoft.Json.JsonSerializer;
 using SystemTextJsonSerializer = System.Text.Json.JsonSerializer;
 
@@ -10,15 +12,26 @@ namespace Compze.Serialization.Newtonsoft._private;
 
 ///<summary>A <see cref="JsonElement"/>, <see cref="JsonDocument"/> or <see cref="JsonNode"/> holds the JSON to store.
 /// Even a key spelled <c>$type</c> is part of that JSON.</summary>
-sealed class WriteSystemTextJsonInline : JsonConverter, IJsonContractModifier
+sealed class WriteSystemTextJsonInline(bool mustReadBackAsJsonValue = false) : JsonConverter, IJsonContractModifier
 {
+   static readonly WriteSystemTextJsonInline ForJsonValue = new(mustReadBackAsJsonValue: true);
+   readonly bool _mustReadBackAsJsonValue = mustReadBackAsJsonValue;
+
    public override bool CanConvert(Type objectType) =>
       objectType == typeof(JsonElement) || objectType == typeof(JsonElement?) || objectType == typeof(JsonDocument) || typeof(JsonNode).IsAssignableFrom(objectType);
 
    public void ModifyContract(JsonContract contract)
    {
-      if(CanConvert(contract.UnderlyingType)) contract.Converter = this;
+      if(CanConvert(contract.UnderlyingType))
+         contract.Converter = typeof(JsonValue).IsAssignableFrom(contract.UnderlyingType) ? ForJsonValue : this;
+      if(contract is JsonArrayContract array) array.ItemConverter ??= ForDeclaredNodeType(array.CollectionItemType);
+      if(contract is JsonDictionaryContract dictionary) dictionary.ItemConverter ??= ForDeclaredNodeType(dictionary.DictionaryValueType);
    }
+
+   public void ModifyProperty(JsonProperty property, MemberInfo memberInfo, MemberSerialization memberSerialization) =>
+      property.Converter ??= ForDeclaredNodeType(property.PropertyType);
+
+   JsonConverter? ForDeclaredNodeType(Type? type) => type == typeof(JsonValue) ? ForJsonValue : type == typeof(JsonNode) ? this : null;
 
    public override void WriteJson(JsonWriter writer, object? value, JsonSerializer serializer)
    {
@@ -26,7 +39,12 @@ sealed class WriteSystemTextJsonInline : JsonConverter, IJsonContractModifier
       {
          case JsonElement element: Write(writer, element); break;
          case JsonDocument document: Write(writer, document.RootElement); break;
-         case JsonNode node: Write(writer, SystemTextJsonSerializer.SerializeToElement(node)); break;
+         case JsonNode node:
+            var json = JsonNodesHoldingClrValues.AsJson(node, serializer);
+            if(_mustReadBackAsJsonValue && json.ValueKind is JsonValueKind.Object or JsonValueKind.Array)
+               throw new JsonSerializationException($"Cannot store {json.ValueKind} at '{writer.Path}' as a JsonValue. Declare it as JsonNode to read it back.");
+            Write(writer, json);
+            break;
          default: writer.WriteNull(); break;
       }
    }
