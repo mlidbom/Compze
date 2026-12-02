@@ -5,7 +5,7 @@ A machine-wide or user-level source also works for local checkouts that inherit 
 `<clear />` needs the line in its own configuration.
 
 ```xml
-<add key="lidbom-releases" value="https://nuget.lidbom.com/index.json" />
+<add key="lidbom-releases" value="https://nuget.deskmancer.com/index.json" />
 ```
 
 With package source mapping, add the same pattern to both sources. A more specific pattern wins over a wildcard
