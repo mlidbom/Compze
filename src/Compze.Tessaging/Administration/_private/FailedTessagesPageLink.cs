@@ -13,7 +13,7 @@ abstract class FailedTessagesPageTuery<TPage>(FailedTessagesCursor cursor) : Rem
 
    async Task<TPage> IAdministrationTuery<TPage>.AnswerAsync(EndpointUnderAdministration endpoint)
    {
-      var rows = await endpoint.Inbox.GetFailedTessagesAsync(_cursor, PageSize + 1, TessageType).caf();
+      var rows = await endpoint.Inbox.GetFailedTessagesAsync(FailedTessagesQuery.Page(_cursor, PageSize + 1, TessageType)).caf();
       var next = rows.Count > PageSize ? FailedTessagesCursor.After(rows[PageSize - 1]) : null;
       return Page(endpoint, rows.Take(PageSize), next);
    }

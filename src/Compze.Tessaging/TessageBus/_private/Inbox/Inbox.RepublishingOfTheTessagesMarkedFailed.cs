@@ -79,7 +79,7 @@ partial class Inbox
          var cursor = FailedTessagesCursor.First;
          while(true)
          {
-            var page = await _storage.GetFailedTessagesAsync(cursor, PageSize).caf();
+            var page = await _storage.GetFailedTessagesAsync(FailedTessagesQuery.Page(cursor, PageSize)).caf();
             foreach(var failed in page)
             {
                _stopping.Token.ThrowIfCancellationRequested();

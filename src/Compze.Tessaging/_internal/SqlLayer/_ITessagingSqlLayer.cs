@@ -130,9 +130,8 @@ interface ITessagingSqlLayer
       ///<summary>Reads the durable failure state after a failed write, waiting for the writer of this row to finish.</summary>
       Task<(int FailedTries, DateTime? MarkedFailedUtc)> ReadFailureStateAsync(TessageId tessageId);
 
-      ///<summary>A page of the tessages marked failed (<see cref="MarkAsFailedAsync"/>): at most <paramref name="pageSize"/> of<br/>
-      /// them, starting at <paramref name="cursor"/>, oldest mark first and ties in admission order.</summary>
-      Task<IReadOnlyList<FailedTessage>> GetFailedTessagesAsync(FailedTessagesCursor cursor, int pageSize, Type? tessageType = null);
+      ///<summary>The failed rows selected by <paramref name="query"/>, oldest mark first and ties in admission order.</summary>
+      Task<IReadOnlyList<FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query);
 
       ///<summary>Makes a tessage marked failed unhandled again, for a retry: its status UnHandled, its mark time cleared, and its<br/>
       /// failing time back to zero, so that its retry policy starts over. Its count of failed tries and its last exception<br/>

@@ -1,3 +1,4 @@
+using Compze.Abstractions;
 using Compze.Internals.SystemCE.ReflectionCE;
 using Compze.Must;
 using Compze.Tessaging.Administration;
@@ -114,6 +115,36 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
          [PCT] public void the_receiver_handles_it_once() => HandledTommandNumbers.Must().SequenceEqual([2, 1]);
          [PCT] public void the_receiver_tries_it_no_more() => TriesOf(1).Count.Must().Be(2);
       }
+   }
+
+   public class when_looking_up_one_tessage : Given_an_exactly_once_tommand_the_receiver_marked_failed
+   {
+      Option<FailedTessage> _failed = null!, _handled = null!, _afterRetry = null!;
+      Option<FailedTessage<IExactlyOnceTommand>> _typed = null!, _typedAfterRetry = null!;
+      Option<FailedTessage<IExactlyOnceTevent>> _wrongType = null!;
+
+      protected override async Task ActWhileTheHostRunsAsync()
+      {
+         var administration = ReceiversAdministration.ThisEndpoint;
+         var byId = EndpointAdministration.FailedTessageWithId(TheFailedTommand.Id);
+         var typedById = EndpointAdministration.FailedTessageWithId<IExactlyOnceTommand>(TheFailedTommand.Id);
+         _failed = await administration.GetAsync(byId);
+         _handled = await administration.GetAsync(EndpointAdministration.FailedTessageWithId(IdOfTheTommand(2)));
+         _typed = await administration.GetAsync(typedById);
+         _wrongType = await administration.GetAsync(EndpointAdministration.FailedTessageWithId<IExactlyOnceTevent>(TheFailedTommand.Id));
+         await RetryTheFailedTommandAsync();
+         await HandledGate.AwaitPassedThroughCountEqualToAsync(2, HandlingTimeout);
+         _afterRetry = await administration.GetAsync(byId);
+         _typedAfterRetry = await administration.GetAsync(typedById);
+      }
+
+      [PCT] public void the_failed_tessage_is_found_by_id() => ((Option<FailedTessage>.Some)_failed).Value.Id.Must().Be(TheFailedTommand.Id);
+      [PCT] public void the_typed_lookup_deserializes_an_assignable_tommand() =>
+         ((NumberedExactlyOnceTommand)((Option<FailedTessage<IExactlyOnceTommand>>.Some)_typed).Value.Tessage).Number.Must().Be(1);
+      [PCT] public void a_tessage_that_succeeded_has_no_failure() => _handled.Must().BeExactType<Option<FailedTessage>.None>();
+      [PCT] public void the_wrong_tessage_type_has_no_match() => _wrongType.Must().BeExactType<Option<FailedTessage<IExactlyOnceTevent>>.None>();
+      [PCT] public void a_successful_retry_removes_the_failure() => _afterRetry.Must().BeExactType<Option<FailedTessage>.None>();
+      [PCT] public void a_successful_retry_removes_the_typed_failure() => _typedAfterRetry.Must().BeExactType<Option<FailedTessage<IExactlyOnceTommand>>.None>();
    }
 
    public class when_reading_by_tessage_type : Given_an_exactly_once_tommand_the_receiver_marked_failed

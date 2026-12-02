@@ -37,6 +37,6 @@ sealed class InboxTessageTypes
       return matchingIds.Length == 0 ? "AND 1 = 0" : $"AND {Tessage.TypeId} IN ({string.Join(", ", matchingIds)})";
    }
 
-   static Type ApplicationTessageType(Type storedType) =>
+   internal static Type ApplicationTessageType(Type storedType) =>
       storedType.GetInterfaces().FirstOrDefault(it => it.IsGenericType && it.GetGenericTypeDefinition() == typeof(IPublisherTevent<>))?.GenericTypeArguments[0] ?? storedType;
 }

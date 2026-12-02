@@ -302,11 +302,11 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
          return (reader.GetInt32(0), await reader.IsDBNullAsync(1).caf() ? (DateTime?)null : DateTime.SpecifyKind(reader.GetDateTime(1), DateTimeKind.Utc));
       }).caf();
 
-   public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesCursor cursor, int pageSize, Type? tessageType = null)
+   public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query)
    {
       // The TypeId column holds an interned int. Resolve it to the canonical type string AFTER the reader has
       // closed — resolving during the read could open a second connection on a cache miss while the reader is held.
-      var typeCondition = _tessageTypes.SqlCondition(tessageType, _typeIdInterner.GetTypeId);
+      var typeCondition = _tessageTypes.SqlCondition(query.TessageType, _typeIdInterner.GetTypeId);
       var raw = await _connectionFactory.UseCommandAsync(
          async command =>
          {
@@ -320,16 +320,17 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
                               {TessageTable.ExceptionType}, {TessageTable.ExceptionMessage}, {TessageTable.ExceptionStackTrace}
                        FROM {_tables.InboxTessages}
                        WHERE {TessageTable.Status} = {(int)InboxTessageStatus.Failed}
-                           {cursor.SqlCondition}
+                           {query.SqlCondition}
                            {typeCondition}
                        ORDER BY {TessageTable.MarkedFailedUtc}, {TessageTable.GeneratedId}
                        LIMIT @PageSize
 
                        """)
-                   .AddParameter("PageSize", pageSize);
-            if(cursor.MarkedFromUtc is {} markedFromUtc)
+                   .AddParameter("PageSize", query.PageSize);
+            if(query.Cursor.MarkedFromUtc is {} markedFromUtc)
                command.AddDateTime2Parameter("MarkedFromUtc", markedFromUtc)
-                      .AddParameter("AfterGeneratedId", cursor.AfterGeneratedId);
+                      .AddParameter("AfterGeneratedId", query.Cursor.AfterGeneratedId);
+            if(query.Id is {} id) command.AddParameter(TessageTable.TessageId, id.Value);
 
             var reader = await command.ExecuteReaderAsync().caf();
             await using var _ = reader.caf();

@@ -1,3 +1,4 @@
+using Compze.Abstractions;
 using Compze.Tessaging.Administration._private;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.TessageTypes;
@@ -23,4 +24,12 @@ public static class EndpointAdministration
    ///<remarks>If a matching tessage cannot be deserialized, reading its page fails. <see cref="FailedTessages"/> still provides its stored body and retry tommand.</remarks>
    public static IAdministrationTuery<FailedTessagesPage<TTessage>> FailedTessagesOf<TTessage>(DateTime? markedSinceUtc = null) where TTessage : ITessage =>
       new FailedTessagesPageLink<TTessage>(markedSinceUtc is {} utc ? FailedTessagesCursor.MarkedSince(utc) : FailedTessagesCursor.First);
+
+   ///<summary>The tessage with <paramref name="id"/> if it is currently marked failed.</summary>
+   public static IAdministrationTuery<Option<FailedTessage>> FailedTessageWithId(TessageId id) => new FailedTessageById(id);
+
+   ///<summary>The tessage with <paramref name="id"/>, deserialized, if it is currently marked failed and is assignable to<br/>
+   /// <typeparamref name="TTessage"/>. As with <see cref="FailedTessagesOf{TTessage}"/>, a publisher's tevent is unwrapped.</summary>
+   public static IAdministrationTuery<Option<FailedTessage<TTessage>>> FailedTessageWithId<TTessage>(TessageId id) where TTessage : ITessage =>
+      new FailedTessageById<TTessage>(id);
 }
