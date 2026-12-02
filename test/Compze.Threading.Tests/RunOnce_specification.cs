@@ -55,7 +55,19 @@ public static class RunOnce_specification
             events.Enqueue("second_returned");
          });
 
-         allowActionToComplete.Set();
+         using var cancellation = new CancellationTokenSource();
+         var cancellableWaiter = Task.Run(() => runOnce.RunIfFirstCall(() => throw new InvalidOperationException("Should not execute"), cancellation.Token));
+         try
+         {
+            await cancellation.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancellableWaiter);
+            firstCall.IsCompleted.Must().BeFalse();
+            secondCall.IsCompleted.Must().BeFalse();
+         }
+         finally
+         {
+            allowActionToComplete.Set();
+         }
          await firstCall;
          await secondCall;
 
