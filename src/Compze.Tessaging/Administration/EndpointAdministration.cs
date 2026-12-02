@@ -1,5 +1,6 @@
 using Compze.Tessaging.Administration._private;
 using Compze.Tessaging._internal.SqlLayer;
+using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Administration;
 
@@ -16,4 +17,10 @@ public static class EndpointAdministration
    ///<summary>The first page of tessages marked failed at or after <paramref name="utc"/>, oldest mark first.</summary>
    public static IAdministrationTuery<FailedTessagesPage> FailedTessagesMarkedSince(DateTime utc) =>
       new FailedTessagesPageLink(FailedTessagesCursor.MarkedSince(utc));
+
+   ///<summary>The first page of failed tessages assignable to <typeparamref name="TTessage"/>, marked at or after<br/>
+   /// <paramref name="markedSinceUtc"/> when supplied. Each is deserialized by the endpoint. For a tevent the filter applies to the wrapped tevent.</summary>
+   ///<remarks>If a matching tessage cannot be deserialized, reading its page fails. <see cref="FailedTessages"/> still provides its stored body and retry tommand.</remarks>
+   public static IAdministrationTuery<FailedTessagesPage<TTessage>> FailedTessagesOf<TTessage>(DateTime? markedSinceUtc = null) where TTessage : ITessage =>
+      new FailedTessagesPageLink<TTessage>(markedSinceUtc is {} utc ? FailedTessagesCursor.MarkedSince(utc) : FailedTessagesCursor.First);
 }

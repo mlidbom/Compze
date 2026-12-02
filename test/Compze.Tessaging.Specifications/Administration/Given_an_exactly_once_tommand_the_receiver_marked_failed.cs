@@ -1,6 +1,7 @@
 using Compze.Internals.SystemCE.ReflectionCE;
 using Compze.Must;
 using Compze.Tessaging.Administration;
+using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Specifications.ExactlyOnce;
 using Compze.Tests.Infrastructure.XUnit;
@@ -112,6 +113,26 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
 
          [PCT] public void the_receiver_handles_it_once() => HandledTommandNumbers.Must().SequenceEqual([2, 1]);
          [PCT] public void the_receiver_tries_it_no_more() => TriesOf(1).Count.Must().Be(2);
+      }
+   }
+
+   public class when_reading_by_tessage_type : Given_an_exactly_once_tommand_the_receiver_marked_failed
+   {
+      [PCT] public void an_assignable_tommand_includes_its_deserialized_body() => ((NumberedExactlyOnceTommand)_matching.FailedTessages.Single().Tessage).Number.Must().Be(1);
+      [PCT] public void a_different_tessage_type_has_an_empty_last_page() => _other.FailedTessages.Must().BeEmpty();
+      [PCT] public void a_later_lower_bound_excludes_an_assignable_tommand() => _later.FailedTessages.Must().BeEmpty();
+
+      FailedTessagesPage<IExactlyOnceTommand> _matching = null!;
+      FailedTessagesPage<IExactlyOnceTevent> _other = null!;
+      FailedTessagesPage<IExactlyOnceTommand> _later = null!;
+
+      protected override async Task ActWhileTheHostRunsAsync()
+      {
+         var administration = ReceiversAdministration.ThisEndpoint;
+         var mark = TheFailedTommand.MarkedFailedUtc;
+         _matching = await administration.GetAsync(EndpointAdministration.FailedTessagesOf<IExactlyOnceTommand>(mark));
+         _other = await administration.GetAsync(EndpointAdministration.FailedTessagesOf<IExactlyOnceTevent>());
+         _later = await administration.GetAsync(EndpointAdministration.FailedTessagesOf<IExactlyOnceTommand>(mark.AddTicks(1)));
       }
    }
 

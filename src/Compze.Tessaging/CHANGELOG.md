@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.18.0-alpha
 
+- `EndpointAdministration.FailedTessagesOf<TTessage>(markedSinceUtc)` pages over matching failed tessages, including derived types. Each `FailedTessage<TTessage>.Tessage` is deserialized by the endpoint.
+
 - Failed tessage pages now return an ordered list, oldest mark first, and `EndpointAdministration.FailedTessagesMarkedSince(utc)` starts at an inclusive UTC mark time. A retry that fails again moves to its new mark time and may be seen twice.
 
 - **Breaking:** the result type of a typermedia tuery or tommand must satisfy `where TResult : class`. Value types are refused at compile time. Nullable analysis warns on nullable reference types.

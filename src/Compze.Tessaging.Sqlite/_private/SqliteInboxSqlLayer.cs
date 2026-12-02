@@ -20,6 +20,7 @@ partial class SqliteInboxSqlLayer(ISqliteConnectionPool connectionFactory, Sqlit
    readonly SqliteSqlLayerSchemaManager _schemaManager = schemaManager;
    readonly ITypeIdInterner _typeIdInterner = typeIdInterner;
    readonly EndpointTableSet _tables = tables;
+   readonly InboxTessageTypes _tessageTypes = new();
 
    public async Task<ITessagingSqlLayer.SaveTessageResult> SaveTessageAsync(TessageId tessageId, TypeId typeId, string serializedTessage, DeliveryStreamPosition deliveryStreamPosition)
    {
@@ -264,8 +265,9 @@ partial class SqliteInboxSqlLayer(ISqliteConnectionPool connectionFactory, Sqlit
                    .ExecuteNonQueryAsync().caf()).caf();
    }
 
-   public async Task<int> MarkAsFailedAsync(TessageId tessageId, DateTime markedFailedUtc)
+   public async Task<int> MarkAsFailedAsync(TessageId tessageId, TypeId typeId, DateTime markedFailedUtc)
    {
+      _tessageTypes.Include(_typeIdInterner.GetOrInternId(typeId));
       return await _connectionFactory.UseCommandAsync(
          async command => await command
                    .SetCommandText(
@@ -300,10 +302,11 @@ partial class SqliteInboxSqlLayer(ISqliteConnectionPool connectionFactory, Sqlit
          return (reader.GetInt32(0), await reader.IsDBNullAsync(1).caf() ? (DateTime?)null : new DateTime(reader.GetInt64(1), DateTimeKind.Utc));
       }).caf();
 
-   public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesCursor cursor, int pageSize)
+   public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesCursor cursor, int pageSize, Type? tessageType = null)
    {
       // The TypeId column holds an interned int. Resolve it to the canonical type string AFTER the reader has
       // closed — resolving during the read could open a second connection on a cache miss while the reader is held.
+      var typeCondition = _tessageTypes.SqlCondition(tessageType, _typeIdInterner.GetTypeId);
       var raw = await _connectionFactory.UseCommandAsync(
          async command =>
          {
@@ -318,6 +321,7 @@ partial class SqliteInboxSqlLayer(ISqliteConnectionPool connectionFactory, Sqlit
                        FROM {_tables.InboxTessages}
                        WHERE {TessageTable.Status} = {(int)InboxTessageStatus.Failed}
                            {cursor.SqlCondition}
+                           {typeCondition}
                        ORDER BY {TessageTable.MarkedFailedUtc}, {TessageTable.GeneratedId}
                        LIMIT @PageSize
 
@@ -407,9 +411,9 @@ partial class SqliteInboxSqlLayer(ISqliteConnectionPool connectionFactory, Sqlit
                    .AddMediumTextParameter(TessageTable.TessageId, tessageId.ToString())
                    .ExecuteNonQueryAsync().caf()).caf();
 
-   public Task InitAsync()
+   public async Task InitAsync()
    {
       _schemaManager.EnsureSchemaInitialized();
-      return Task.CompletedTask;
+      await _connectionFactory.UseCommandAsync(command => _tessageTypes.ReadExistingAsync(command, _tables)).caf();
    }
 }

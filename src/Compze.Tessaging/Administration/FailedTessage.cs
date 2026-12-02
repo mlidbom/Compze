@@ -1,3 +1,6 @@
+using Compze.Internals.SystemCE.ReflectionCE;
+using Compze.Tessaging.Administration._private;
+using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.TessageTypes;
 
@@ -5,19 +8,19 @@ namespace Compze.Tessaging.Administration;
 
 ///<summary>A tessage an endpoint's inbox marked failed: its handling kept failing until the endpoint's retry policy gave up on<br/>
 /// it, and the inbox doesn't handle it again until it is retried.</summary>
-public sealed class FailedTessage
+public class FailedTessage
 {
-   internal FailedTessage(TessageId id, EndpointId sender, string tessageTypeName, string body, int failedTries, TimeSpan failingTime, DateTime markedFailedUtc, HandlingFailure lastFailure, IAdministrationTommand retry)
+   internal FailedTessage(ITessagingSqlLayer.FailedTessage failed, EndpointId endpoint)
    {
-      Id = id;
-      Sender = sender;
-      TessageTypeName = tessageTypeName;
-      Body = body;
-      FailedTries = failedTries;
-      FailingTime = failingTime;
-      MarkedFailedUtc = markedFailedUtc;
-      LastFailure = lastFailure;
-      Retry = retry;
+      Id = failed.TessageId;
+      Sender = failed.SenderEndpointId;
+      TessageTypeName = failed.TypeId.Type.GetFullNameCompilable();
+      Body = failed.SerializedTessage;
+      FailedTries = failed.FailedTries;
+      FailingTime = failed.FailingTime;
+      MarkedFailedUtc = failed.MarkedFailedUtc;
+      LastFailure = new HandlingFailure(failed.ExceptionType, failed.ExceptionMessage, failed.ExceptionStackTrace);
+      Retry = new RetryFailedTessage(endpoint, Id);
    }
 
    public TessageId Id { get; }

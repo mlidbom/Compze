@@ -1,37 +1,38 @@
-using Compze.Internals.SystemCE.ReflectionCE;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._internal.SqlLayer;
 
 namespace Compze.Tessaging.Administration._private;
 
-///<summary>The link to a page of the tessages an endpoint's inbox marked failed: those after a place in the inbox's table, as<br/>
-/// keyset paging asks for them (see <see cref="ITessagingSqlLayer.IInboxSqlLayer.GetFailedTessagesAsync"/>).</summary>
-class FailedTessagesPageLink : Remotable.NonTransactional.Tueries.Tuery<FailedTessagesPage>, IAdministrationTuery<FailedTessagesPage>, IAdministrationTessage
+///<summary>Reads one more row than the page holds to determine whether there is a continuation.</summary>
+abstract class FailedTessagesPageTuery<TPage>(FailedTessagesCursor cursor) : Remotable.NonTransactional.Tueries.Tuery<TPage>, IAdministrationTuery<TPage>, IAdministrationTessage where TPage : class
 {
    const int PageSize = 100;
+   readonly FailedTessagesCursor _cursor = cursor;
+   protected abstract Type? TessageType { get; }
 
-   readonly FailedTessagesCursor _cursor;
-
-   internal FailedTessagesPageLink(FailedTessagesCursor cursor) => _cursor = cursor;
-
-   async Task<FailedTessagesPage> IAdministrationTuery<FailedTessagesPage>.AnswerAsync(EndpointUnderAdministration endpoint)
+   async Task<TPage> IAdministrationTuery<TPage>.AnswerAsync(EndpointUnderAdministration endpoint)
    {
-      //One more than a page, to tell whether there is a next one.
-      var failed = await endpoint.Inbox.GetFailedTessagesAsync(_cursor, PageSize + 1).caf();
-      var page = failed.Take(PageSize).ToList();
-      return new FailedTessagesPage([..page.Select(it => AsResource(it, endpoint))],
-                                    next: failed.Count > PageSize ? new FailedTessagesPageLink(FailedTessagesCursor.After(page[^1])) : null);
+      var rows = await endpoint.Inbox.GetFailedTessagesAsync(_cursor, PageSize + 1, TessageType).caf();
+      var next = rows.Count > PageSize ? FailedTessagesCursor.After(rows[PageSize - 1]) : null;
+      return Page(endpoint, rows.Take(PageSize), next);
    }
 
-   static FailedTessage AsResource(ITessagingSqlLayer.FailedTessage failed, EndpointUnderAdministration endpoint) =>
-      new(id: failed.TessageId,
-          sender: failed.SenderEndpointId,
-          tessageTypeName: failed.TypeId.Type.GetFullNameCompilable(),
-          body: failed.SerializedTessage,
-          failedTries: failed.FailedTries,
-          failingTime: failed.FailingTime,
-          markedFailedUtc: failed.MarkedFailedUtc,
-          lastFailure: new HandlingFailure(failed.ExceptionType, failed.ExceptionMessage, failed.ExceptionStackTrace),
-          retry: new RetryFailedTessage(endpoint.Id, failed.TessageId));
+   protected abstract TPage Page(EndpointUnderAdministration endpoint, IEnumerable<ITessagingSqlLayer.FailedTessage> rows, FailedTessagesCursor? next);
+}
+
+sealed class FailedTessagesPageLink(FailedTessagesCursor cursor) : FailedTessagesPageTuery<FailedTessagesPage>(cursor)
+{
+   protected override Type? TessageType => null;
+
+   protected override FailedTessagesPage Page(EndpointUnderAdministration endpoint, IEnumerable<ITessagingSqlLayer.FailedTessage> rows, FailedTessagesCursor? next) =>
+      new([..rows.Select(it => new FailedTessage(it, endpoint.Id))], next == null ? null : new FailedTessagesPageLink(next));
+}
+
+sealed class FailedTessagesPageLink<TTessage>(FailedTessagesCursor cursor) : FailedTessagesPageTuery<FailedTessagesPage<TTessage>>(cursor) where TTessage : ITessage
+{
+   protected override Type TessageType => typeof(TTessage);
+
+   protected override FailedTessagesPage<TTessage> Page(EndpointUnderAdministration endpoint, IEnumerable<ITessagingSqlLayer.FailedTessage> rows, FailedTessagesCursor? next) =>
+      new([..rows.Select(it => new FailedTessage<TTessage>(it, endpoint.Id, endpoint.Deserialize<TTessage>(it)))], next == null ? null : new FailedTessagesPageLink<TTessage>(next));
 }

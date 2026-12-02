@@ -37,7 +37,7 @@ partial class Inbox
 
       ///<summary>A page of the tessages marked failed, starting at <paramref name="cursor"/> — see<br/>
       /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.GetFailedTessagesAsync"/>.</summary>
-      Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesCursor cursor, int pageSize);
+      Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesCursor cursor, int pageSize, Type? tessageType = null);
 
       ///<summary>Makes a tessage marked failed unhandled again, for a retry, answering it only to the call that changed it — see<br/>
       /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.TryMarkForRetryAsync"/>.</summary>

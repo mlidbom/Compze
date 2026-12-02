@@ -96,8 +96,8 @@ static class InboxRegistrar
          _handlerExecutionEngine.Enqueue(AsTransportTessage(tessage), tessage.SenderEndpointId, HandlingFailuresSoFar.RecordedFor(tessage));
    }
 
-   public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesCursor cursor, int pageSize) =>
-      await _storage.GetFailedTessagesAsync(cursor, pageSize).caf();
+   public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesCursor cursor, int pageSize, Type? tessageType = null) =>
+      await _storage.GetFailedTessagesAsync(cursor, pageSize, tessageType).caf();
 
    //The row and the line change in one turn, so that the tessage is never marked failed while the line holds it. Only the
    //retry that made the row unhandled again enqueues it: a second one finds the line holding it, or the row not marked failed,
