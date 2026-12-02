@@ -10,6 +10,7 @@ namespace Compze.Tests.Infrastructure.Sql;
 public sealed class SqlServerCommandBlocker : IAsyncDisposable, IObserver<DiagnosticListener>, IObserver<KeyValuePair<string, object?>>
 {
    readonly SqlConnection _holder;
+   readonly string _connectionString;
    readonly Func<string, bool> _matches;
    readonly string _table = "##CompzeWait" + Guid.NewGuid().ToString("N");
    readonly TaskCompletionSource<int> _waiter = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -19,6 +20,7 @@ public sealed class SqlServerCommandBlocker : IAsyncDisposable, IObserver<Diagno
    SqlServerCommandBlocker(SqlConnection holder, Func<string, bool> matches)
    {
       _holder = holder;
+      _connectionString = holder.ConnectionString;
       _matches = matches;
    }
 
@@ -42,15 +44,33 @@ public sealed class SqlServerCommandBlocker : IAsyncDisposable, IObserver<Diagno
       }
    }
 
-   public async Task AwaitBlockedAsync(TimeSpan patience)
+   public Task AwaitBlockedAsync(TimeSpan patience) => AwaitLockWaitAsync(blocked: true, patience);
+
+   public Task AwaitNoLongerBlockedAsync(TimeSpan patience) => AwaitLockWaitAsync(blocked: false, patience);
+
+   async Task AwaitLockWaitAsync(bool blocked, TimeSpan patience)
    {
       using var deadline = new CancellationTokenSource(patience);
       var waiter = await _waiter.Task.WaitAsync(deadline.Token).ConfigureAwait(false);
       await using var read = _holder.CreateCommand();
       read.CommandText = "SELECT COUNT(*) FROM sys.dm_exec_requests WHERE session_id = @waiter AND blocking_session_id = @@SPID";
       read.Parameters.AddWithValue("@waiter", waiter);
-      while((int)(await read.ExecuteScalarAsync(deadline.Token).ConfigureAwait(false))! == 0)
+      while(((int)(await read.ExecuteScalarAsync(deadline.Token).ConfigureAwait(false))! != 0) != blocked)
          await Task.Delay(TimeSpan.FromMilliseconds(20), deadline.Token).ConfigureAwait(false);
+   }
+
+   ///<summary>Ends only the SQL Server session currently blocked by this fixture's transaction. Used to exercise
+   /// detection of a lost connection independently of orderly endpoint shutdown.</summary>
+   public async Task DisconnectBlockedSessionAsync()
+   {
+      var waiter = await _waiter.Task.ConfigureAwait(false);
+      await using var control = new SqlConnection(_connectionString);
+      await control.OpenAsync().ConfigureAwait(false);
+      await using var disconnect = control.CreateCommand();
+      disconnect.CommandText = $"IF EXISTS (SELECT 1 FROM sys.dm_exec_requests WHERE session_id = @waiter AND blocking_session_id = @holder) KILL {waiter}; ELSE THROW 50000, 'The fixture no longer blocks this session.', 1;";
+      disconnect.Parameters.AddWithValue("@waiter", waiter);
+      disconnect.Parameters.AddWithValue("@holder", _holder.ServerProcessId);
+      await disconnect.ExecuteNonQueryAsync().ConfigureAwait(false);
    }
 
    void IObserver<DiagnosticListener>.OnNext(DiagnosticListener listener)
