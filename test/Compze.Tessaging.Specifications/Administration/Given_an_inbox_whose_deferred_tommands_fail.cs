@@ -143,6 +143,21 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
       marked.Must().Satisfy(it => it is not ITessageMarkedFailed<TommandWhoseDeserializedIdentityCannotBeRead>);
    }
 
+   [PCT] public async Task an_unstarted_reader_finds_a_new_type_marked_by_the_running_owner_after_its_first_read()
+   {
+      await StartAsync();
+      await using var otherHost = CurrentTestsEndpointHost.Create(_rootContainer);
+      var otherEndpoint = otherHost.RegisterEndpoint(new Declaration(this, queueCapacity: null));
+      var reader = otherEndpoint.ServiceLocator.Resolve<ITessagingAdministration>().ThisEndpoint;
+      var tuery = EndpointAdministration.FailedTessagesOf<IExactlyOnceTommand>();
+      (await reader.GetAsync(tuery)).FailedTessages.Must().BeEmpty();
+
+      var step = new DeferredStep(1);
+      await SendTogetherAsync([step]);
+      await _marks.AwaitPassedThroughCountEqualToAsync(1, Patience);
+      (await reader.GetAsync(tuery)).FailedTessages.Select(it => it.Id).Must().SequenceEqual([step.Id]);
+   }
+
    Task SendTogetherAsync(IReadOnlyList<IExactlyOnceTommand> tommands) =>
       _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async unitOfWork =>
       {

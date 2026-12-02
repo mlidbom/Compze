@@ -1,3 +1,4 @@
+using Compze.Tessaging._private.EndpointCatalog;
 using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Tessaging.Administration._private;
 using Compze.Contracts;
@@ -10,11 +11,13 @@ using Compze.Tessaging._private.Transport;
 
 namespace Compze.Tessaging.TessageBus._private.Inbox;
 
-class InboxTessageStorage(ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointId endpointId, AdministrationSettings administration) : Inbox.ITessageStorage
+class InboxTessageStorage(ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointId endpointId, AdministrationSettings administration, EndpointProcessLock processLock) : Inbox.ITessageStorage
 {
    readonly ITessagingSqlLayer.IInboxSqlLayer _sqlLayer = sqlLayer;
+   readonly EndpointProcessLock _processLock = processLock;
    readonly AdministrationSettings _administration = administration;
    readonly EndpointId _endpointId = endpointId;
+   volatile bool _catalogInitializedWhileOwningTheInbox;
 
    public async Task<ITessagingSqlLayer.SaveTessageResult> SaveIncomingTessageAsync(TransportTessage.InComing tessage)
       => await _sqlLayer.SaveTessageAsync(tessage.TessageId, tessage.TessageTypeId, tessage.Body, tessage.DeliveryStreamPosition._assert().NotNull()).caf();
@@ -50,7 +53,10 @@ class InboxTessageStorage(ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointId
       TransactionScopeCe.ExecuteAsync(() => _sqlLayer.ReadFailureStateAsync(tessageId));
 
    public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query)
-      => await _sqlLayer.GetFailedTessagesAsync(query).caf();
+   {
+      if(query.TessageType != null && (!_catalogInitializedWhileOwningTheInbox || !_processLock.IsHeld)) await _sqlLayer.InitAsync().caf();
+      return await _sqlLayer.GetFailedTessagesAsync(query).caf();
+   }
 
    public async Task<ITessagingSqlLayer.UnHandledTessage?> TryMarkForRetryAsync(TessageId tessageId)
       => await _sqlLayer.TryMarkForRetryAsync(tessageId).caf();
@@ -59,5 +65,6 @@ class InboxTessageStorage(ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointId
    {
       await _sqlLayer.InitAsync().caf();
       await _sqlLayer.OpenTheStreamToItselfAsync(_endpointId).caf();
+      _catalogInitializedWhileOwningTheInbox = true;
    }
 }

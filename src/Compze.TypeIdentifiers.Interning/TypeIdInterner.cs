@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Collections.Concurrent;
 using Compze.TypeIdentifiers.Interning._private;
 
@@ -77,24 +78,27 @@ public sealed class TypeIdInterner : ITypeIdInterner
    }
 
    /// <inheritdoc />
-   public TypeId GetTypeId(int internedId)
+   public TypeId GetTypeId(int internedId) =>
+      TryGetTypeId(internedId, out var typeId) ? typeId : throw UnresolvableId(internedId);
+
+   /// <inheritdoc />
+   public bool TryGetTypeId(int internedId, [NotNullWhen(true)] out TypeId? typeId)
    {
+      //review-naming: TryGetTypeId is the read-side counterpart of TryGetInternedId.
       EnsureLoaded();
-      return _typeMap.GetId(ResolveType(internedId));
-   }
+      if(!_idToType.TryGetValue(internedId, out var type))
+      {
+         //Another process may have interned the type or linked a spelling this deployment knows since our last load.
+         MergeSnapshot(_persistence.LoadAll());
+         if(!_idToType.TryGetValue(internedId, out type))
+         {
+            typeId = null;
+            return false;
+         }
+      }
 
-   Type ResolveType(int internedId)
-   {
-      if(_idToType.TryGetValue(internedId, out var type))
-         return type;
-
-      // An id we have never seen: another process may have interned it since we loaded. Re-load and re-check;
-      // if it still does not resolve, the spelling it was stored under no longer maps to a .NET type.
-      MergeSnapshot(_persistence.LoadAll());
-      if(_idToType.TryGetValue(internedId, out var reloaded))
-         return reloaded;
-
-      throw UnresolvableId(internedId);
+      typeId = _typeMap.GetId(type);
+      return true;
    }
 
    int Mint(TypeId typeId)

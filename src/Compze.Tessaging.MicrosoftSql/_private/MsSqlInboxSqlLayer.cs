@@ -20,7 +20,7 @@ partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSq
    readonly MsSqlSqlLayerSchemaManager _schemaManager = schemaManager;
    readonly ITypeIdInterner _typeIdInterner = typeIdInterner;
    readonly EndpointTableSet _tables = tables;
-   readonly InboxTessageTypes _tessageTypes = new();
+   readonly InboxTessageTypes _tessageTypes = new(typeIdInterner.GetTypeId, typeIdInterner.TryGetTypeId);
 
    public async Task<ITessagingSqlLayer.SaveTessageResult> SaveTessageAsync(TessageId tessageId, TypeId typeId, string serializedTessage, DeliveryStreamPosition deliveryStreamPosition)
    {
@@ -267,7 +267,7 @@ partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSq
    public async Task<int> MarkAsFailedAsync(TessageId tessageId, TypeId storedType, TypeId? wrappedTeventType, DateTime markedFailedUtc)
    {
       int? wrappedId = wrappedTeventType == null ? null : _typeIdInterner.GetOrInternId(wrappedTeventType);
-      _tessageTypes.Include(_typeIdInterner.GetOrInternId(storedType), wrappedId);
+      _tessageTypes.Include(_typeIdInterner.GetOrInternId(storedType), storedType.Type, wrappedId, wrappedTeventType?.Type);
       return await _connectionFactory.UseCommandAsync(
          async command => await command
                    .SetCommandText(
@@ -304,14 +304,11 @@ partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSq
 
    public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query)
    {
-      // The TypeId column holds an interned int. Resolve it to the canonical type string AFTER the reader has
-      // closed — resolving during the read could open a second connection on a cache miss while the reader is held.
-      if(query.TessageType != null && !_tessageTypes.Loaded) await InitAsync().caf();
-      var typeCondition = _tessageTypes.SqlCondition(query.TessageType, _typeIdInterner.GetTypeId);
-      var raw = await _connectionFactory.UseCommandAsync(
+      var typeCondition = _tessageTypes.SqlCondition(query.TessageType);
+      return await _connectionFactory.UseCommandAsync(
          async command =>
          {
-            var rows = new List<(long GeneratedId, TessageId TessageId, EndpointId SenderEndpointId, int TypeId, string Body, int ExceptionCount, long FailingTimeMilliseconds, DateTime MarkedFailedUtc, string ExceptionType, string ExceptionMessage, string ExceptionStackTrace, int? WrappedTypeId)>();
+            var rows = new List<ITessagingSqlLayer.FailedTessage>();
 
             command.SetCommandText(
                       $"""
@@ -337,36 +334,23 @@ partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSq
             await using var _ = reader.caf();
             while(await reader.ReadAsync().caf())
             {
-               rows.Add((reader.GetInt64(0),
-                         new TessageId(reader.GetGuid(1)),
-                         new EndpointId(reader.GetGuid(2)),
-                         reader.GetInt32(3),
-                         reader.GetString(4),
-                         reader.GetInt32(5),
-                         reader.GetInt64(6),
-                         DateTime.SpecifyKind(reader.GetDateTime(7), DateTimeKind.Utc),
-                         reader.GetString(8),
-                         reader.GetString(9),
-                         reader.GetString(10),
-                         await reader.IsDBNullAsync(11).caf() ? null : reader.GetInt32(11)));
+               rows.Add(new(generatedId: reader.GetInt64(0),
+                            tessageId: new TessageId(reader.GetGuid(1)),
+                            senderEndpointId: new EndpointId(reader.GetGuid(2)),
+                            types: _tessageTypes,
+                            storedTypeId: reader.GetInt32(3),
+                            wrappedTypeId: await reader.IsDBNullAsync(11).caf() ? null : reader.GetInt32(11),
+                            serializedTessage: reader.GetString(4),
+                            failedTries: reader.GetInt32(5),
+                            failingTime: TimeSpan.FromMilliseconds(reader.GetInt64(6)),
+                            markedFailedUtc: DateTime.SpecifyKind(reader.GetDateTime(7), DateTimeKind.Utc),
+                            exceptionType: reader.GetString(8),
+                            exceptionMessage: reader.GetString(9),
+                            exceptionStackTrace: reader.GetString(10)));
             }
 
             return rows;
          }).caf();
-
-      return [..raw.Select(row => new ITessagingSqlLayer.FailedTessage(
-                              generatedId: row.GeneratedId,
-                              tessageId: row.TessageId,
-                              senderEndpointId: row.SenderEndpointId,
-                              typeId: _typeIdInterner.GetTypeId(row.TypeId),
-                              wrappedTeventType: row.WrappedTypeId is {} wrappedId ? _typeIdInterner.GetTypeId(wrappedId).Type : null,
-                              serializedTessage: row.Body,
-                              failedTries: row.ExceptionCount,
-                              failingTime: TimeSpan.FromMilliseconds(row.FailingTimeMilliseconds),
-                              markedFailedUtc: row.MarkedFailedUtc,
-                              exceptionType: row.ExceptionType,
-                              exceptionMessage: row.ExceptionMessage,
-                              exceptionStackTrace: row.ExceptionStackTrace))];
    }
 
    public async Task<ITessagingSqlLayer.UnHandledTessage?> TryMarkForRetryAsync(TessageId tessageId)
@@ -419,6 +403,7 @@ partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSq
    public async Task InitAsync()
    {
       _schemaManager.EnsureSchemaInitialized();
-      await _connectionFactory.UseCommandAsync(command => _tessageTypes.ReadExistingAsync(command, _tables)).caf();
+      var ids = await _connectionFactory.UseCommandAsync(command => InboxTessageTypes.ReadInternedIdsAsync(command, _tables)).caf();
+      _tessageTypes.IncludeExisting(ids);
    }
 }

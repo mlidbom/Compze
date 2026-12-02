@@ -1,3 +1,4 @@
+using Compze.Tessaging._private.EndpointCatalog;
 using Compze.Contracts;
 using Compze.Internals.SystemCE.TransactionsCE;
 using System.Transactions;
@@ -35,8 +36,8 @@ static class InboxRegistrar
    internal static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(
          Singleton.For<ITessageStorage>()
-                  .CreatedBy((ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointConfiguration configuration, AdministrationSettings administration)
-                                => new InboxTessageStorage(sqlLayer, configuration.Id, administration)),
+                  .CreatedBy((ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointConfiguration configuration, AdministrationSettings administration, EndpointProcessLock processLock)
+                                => new InboxTessageStorage(sqlLayer, configuration.Id, administration, processLock)),
          Singleton.For<HandlerExecutionEngine>()
                   .CreatedBy((ITessagesInFlightTracker globalStateTracker, TessageHandlerExecutor executor, TessageHandlerRoster roster, IScopeFactory scopeFactory, ITessageStorage storage, ITaskRunner taskRunner, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, EndpointConfiguration configuration)
                                 => new HandlerExecutionEngine(globalStateTracker, executor, roster, scopeFactory, storage, taskRunner, retryPolicy, administrationTevents, configuration.Id)),

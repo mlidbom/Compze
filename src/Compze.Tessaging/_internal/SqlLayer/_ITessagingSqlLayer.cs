@@ -217,7 +217,7 @@ interface ITessagingSqlLayer
    ///<summary>One tessage the inbox marked failed, as administration lists it (see<br/>
    /// <see cref="IInboxSqlLayer.GetFailedTessagesAsync"/>): what it is, who sent it, how its handling failed, and when it was<br/>
    /// marked.</summary>
-   public class FailedTessage(long generatedId, TessageId tessageId, EndpointId senderEndpointId, TypeId typeId, Type? wrappedTeventType, string serializedTessage, int failedTries, TimeSpan failingTime, DateTime markedFailedUtc, string exceptionType, string exceptionMessage, string exceptionStackTrace)
+   public class FailedTessage(long generatedId, TessageId tessageId, EndpointId senderEndpointId, InboxTessageTypes types, int storedTypeId, int? wrappedTypeId, string serializedTessage, int failedTries, TimeSpan failingTime, DateTime markedFailedUtc, string exceptionType, string exceptionMessage, string exceptionStackTrace)
    {
       ///<summary>The tessage's place in the inbox table (<see cref="InboxTessageDatabaseSchemaStrings.GeneratedId"/>): where the<br/>
       /// next page of tessages marked failed starts after.</summary>
@@ -228,8 +228,12 @@ interface ITessagingSqlLayer
       ///<summary>The endpoint that sent the tessage: the endpoint itself, for a tessage it sent itself.</summary>
       internal EndpointId SenderEndpointId { get; } = senderEndpointId;
 
-      internal TypeId TypeId { get; } = typeId;
-      internal Type ApplicationType { get; } = wrappedTeventType ?? InboxTessageTypes.DeclaredApplicationType(typeId.Type);
+      readonly InboxTessageTypes _types = types;
+      readonly int _storedTypeId = storedTypeId;
+      readonly int? _wrappedTypeId = wrappedTypeId;
+
+      internal TypeId TypeId => _types.StoredType(_storedTypeId);
+      internal Type? ApplicationType => _types.ApplicationType(_storedTypeId, _wrappedTypeId);
       internal string SerializedTessage { get; } = serializedTessage;
 
       ///<summary>How many tries of the tessage's handling failed, those of the endpoint's earlier processes included.</summary>

@@ -21,7 +21,8 @@ public static class EndpointAdministration
 
    ///<summary>The first page of failed tessages assignable to <typeparamref name="TTessage"/>, marked at or after<br/>
    /// <paramref name="markedSinceUtc"/> when supplied. Each is deserialized by the endpoint. For a tevent the filter applies to the wrapped tevent.</summary>
-   ///<remarks>If a matching tessage cannot be deserialized, reading its page fails. <see cref="FailedTessages"/> still provides its stored body and retry tommand.</remarks>
+   ///<remarks>While this endpoint does not own its inbox, each typed page refreshes its type catalog to include failures marked by the running owner.<br/>
+   /// If a matching tessage cannot be deserialized, reading its page fails. <see cref="FailedTessages"/> still provides its stored body and retry tommand.</remarks>
    public static IAdministrationTuery<FailedTessagesPage<TTessage>> FailedTessagesOf<TTessage>(DateTime? markedSinceUtc = null) where TTessage : ITessage =>
       new FailedTessagesPageLink<TTessage>(markedSinceUtc is {} utc ? FailedTessagesCursor.MarkedSince(utc) : FailedTessagesCursor.First);
 
