@@ -4,53 +4,31 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.18.0-alpha
+## 0.19.0-alpha
 
 - **Breaking:** `Endpoint.StopListeningAsync()` is internal. Tests can simulate downtime through `SimulateDowntimeAsync()` in Compze.Tessaging.Hosting.Testing.
-
 - Stopping discovery cancels peer-recording reads and writes until a durable consequence commits. Retiring a delivery stream cancels its backlog and predecessor reads; a confirmed receipt settles before handover. Testing-host disposal waits for backlog loading and the deliveries it discovers.
-
 - Stopping the inbox interrupts its failed-tessage page read, handling claim and cancellable writes. Rolled-back attempts retain their place and retry count. A handler that completes successfully despite forced stop can still commit once. A committed mark or retry finishes its change to the handling line.
-
 - Stopping during initial discovery interrupts the outstanding exchange. The stop attempt is bounded even while startup owns the lifecycle gate, and teardown waits for startup before releasing the process lock.
-
 - Admitted best-effort tevent handlers receive the endpoint's forced-stop token. A sender disconnect lets them finish, and a forced receiver stop can withdraw them without reporting a handler failure.
-
 - **Fixed:** If an HTTP peer disconnects just after TCP connect, endpoint discovery retries and the discovering endpoint keeps running.
-
 - Cancelling an exactly-once send or publication while its outbox write is blocked rolls back the sender's unit of work. Deferred tommands sent to the endpoint itself honour cancellation during inbox admission too.
-
 - Typed reads skip recorded inner tevent types that no longer resolve in this deployment. Untyped reads and restart notifications continue to use the stored wrapper type. A typed page read outside the owning endpoint refreshes its type catalog.
-
 - **Fixed:** the inbox caches a deserialized tessage only after validating its identity. A failed validation leaves later tries to deserialize and validate it again. Typed administration reads apply the same check before returning an application tessage.
-
 - **Breaking:** the inbox table gains the nullable integer column `FailedWrappedTeventTypeId`. Recreate existing inbox tables or add the column before running this version. Marks retained in place use the publisher wrapper's declared tevent type until a retry marks them again. For MySQL, also add the index on `(Status, MarkedFailedUtc, GeneratedId)`.
-
 - `IAdministrationTeventsMayHaveBeenMissed.ReadFailedTessagesFromUtc` gives the inclusive recovery time, including the original mark time when a mark republished on restart is dropped.
-
 - `EndpointAdministration.FailedTessageWithId(id)` and `FailedTessageWithId<TTessage>(id)` look up one current failure by ID. They answer `Option.None` if no failure matches.
-
 - `EndpointAdministration.FailedTessagesOf<TTessage>(markedSinceUtc)` pages over matching failed tessages, including derived types. Each `FailedTessage<TTessage>.Tessage` is deserialized by the endpoint.
-
 - Failed tessage pages now return an ordered list, oldest mark first, and `EndpointAdministration.FailedTessagesMarkedSince(utc)` starts at an inclusive UTC mark time. A retry that fails again moves to its new mark time and may be seen twice.
 - A handler or tevent observation registrar captured by a callback that throws now closes as soon as the callback exits, before the engine is built.
-
 - **Breaking:** `RegisterTessageBusHandlers` now passes `ITessageBusHandlerRegistrar`. Select `ExactlyOnceTommands`, `ExactlyOnceTevents`, or `BestEffortTevents` according to the subscribed type. Chain registrations of the same kind and start a new statement on the callback parameter to switch kinds. A broad tevent subscription can set the order and timeout for arrivals handled by the inbox. Implementations of the token-taking `IBestEffortTeventHandlerRegistrar.ForTevent` must accept the new `order` and `transactionTimeout` parameters.
-
 - **Breaking:** `RegisterTypermediaHandlers` now passes `ITypermediaHandlerRegistrar`. Replace concrete registrar parameters with the interface. Use `handle.Tommands.ForTommand(…)` and `handle.Tueries.ForTuery(…)`. Start a new statement on `handle` when switching between them.
-
 - **Breaking:** Deferred tommand registration takes `IDeferredTommandHandlerRegistrar`. Composed and dynamic tevent observation take `ITeventObservationRegistrar`, including for observers with two dependencies. Use these interfaces wherever a callback previously named a concrete registrar.
-
-
 - When a fatal failure outlives the final join, `IEndpoint.Stopped` faults immediately with the outstanding phase
   and process-lock status. Stopping continues until the work ends.
-
 - **Breaking:** the result type of a typermedia tuery or tommand must satisfy `where TResult : class`. Value types are refused at compile time. Nullable analysis warns on nullable reference types.
-
 - **Breaking:** tueries and result-bearing tommands must return a non-null result. A remote handler returning null fails with `TessageHandlerFailedException` and its tommand rolls back. Navigators and the tessage bus reject a null tessage with `ArgumentNullException`.
-
 - A typermedia tuery or tommand that declares a base class as its result writes the concrete case's mapped `$type`, so callers receive that case with its data.
-
 - A failed writer join retains the process lock until exit. A stop that exceeds its final join logs the phase
   at Critical. A retired delivery connection that takes over five seconds reports a fatal failure while its join continues.
 - The inbox recognizes an already-committed handling from the failed-try update and advances immediately.
@@ -79,6 +57,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Fixed:** stopping an endpoint interrupts a pending discovery exchange with an unresponsive peer.
 - **Fixed stopping a disposed endpoint.** `IEndpoint.StopAsync` now returns the original stopping outcome after disposal. Calling `StartAsync` or `AwaitReadinessAsync` on a disposed endpoint throws `ObjectDisposedException` identifying the endpoint.
 - Pure clients can select `NamedPipeEndpointTransportClient()`.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.8.0-alpha (was 0.7.0-alpha), Compze.Internals.SystemCE 0.18.0-internal (was 0.17.0-internal), Compze.Threading 0.16.0-alpha (was 0.15.0-alpha), Compze.TypeIdentifiers 0.5.0-alpha (was 0.4.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging.Abstractions 0.12.0-alpha (was 0.11.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.18.0-alpha
+
 - **Fixed: disposing an exactly-once endpoint's inbox a second time could throw `ObjectDisposedException`.** Repeated disposal now leaves the stopped inbox alone.
 - **Fixed: a pure Typermedia client can connect to an endpoint when it declares only its own type mappings.** With only its Typermedia serializer configured, `TypermediaClient.ConnectAsync` failed because the discovery transport had not registered the type mapping for `EndpointInformationQuery`.
 - **The fatal failure of an endpoint that receives a tevent of a type it doesn't map names the type, and the name and version of each assembly its parts are declared in, as the publisher has them,** where it gave only the type's id. Every tessage an endpoint sends carries them, over both transports, so an endpoint of this version and one of an earlier version can't converse.

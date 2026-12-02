@@ -4,11 +4,14 @@ All notable changes to Compze.DocumentDb will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.4.1-alpha
+## 0.5.0-alpha
 
 - **Breaking:** `DocumentDbApi.HandleDocumentType` takes `ITypermediaHandlerRegistrar`. It can still be passed directly to `RegisterTypermediaHandlers`.
-
 - **Breaking:** `TryGetDocument<TDocument>` now answers `Option<TDocument>`. Match `Some` to read its `Value`, or `None` when the key is absent. Both `DocumentDbApi.TueryApi.TryGet` overloads use this result.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.18.0-internal (was 0.17.0-internal), Compze.Tessaging 0.19.0-alpha (was 0.18.0-alpha), Compze.Threading 0.16.0-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Abstractions 0.8.0-alpha (was 0.7.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.4.1-alpha
 
 - **Requires newer minor versions of other Compze packages:** Compze.Tessaging 0.18.0-alpha (was 0.17.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Abstractions 0.7.0-alpha (was 0.6.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

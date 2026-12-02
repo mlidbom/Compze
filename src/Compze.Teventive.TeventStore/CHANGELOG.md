@@ -4,6 +4,11 @@ All notable changes to Compze.Teventive.TeventStore will be documented in this f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.11.1-alpha
+
+- **Requires newer minor versions of other Compze packages:** Compze.DocumentDb 0.5.0-alpha (was 0.4.0-alpha), Compze.Internals.SystemCE 0.18.0-internal (was 0.17.0-internal), Compze.Tessaging 0.19.0-alpha (was 0.17.0-alpha), Compze.Threading 0.16.0-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.12.0-alpha (was 0.11.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.11.0-alpha
 
 - **`SelfGeneratingQueryModel<…>.Entity<…>` and its removable form lose their id type parameter: a query model's entity is identified by an `EntityId`,** as the taggregate's entity it mirrors is.

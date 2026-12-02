@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging.Transport.AspNetCore will be documented 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.6.0-alpha
+## 0.7.0-alpha
 
 - Graceful shutdown gives Kestrel up to two seconds to finish handed-off replies. Forced stop aborts active HTTP requests.
 - HTTP reports a pre-execution refusal for an unreadable typermedia request. A tommand whose result cannot be
@@ -12,6 +12,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   response writes after admitted work has finished.
 - **Breaking:** version 2 HTTP routes return typed remote-call outcomes. A legacy request receives HTTP 426 before dispatch.
   Upgrade both endpoints and clients for the new protocol.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.8.0-alpha (was 0.7.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.19.0-alpha (was 0.18.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.6.0-alpha
+
 - **Reads the name of each tessage's type, which Compze.Tessaging now sends with it,** for an endpoint's fatal failure on a tevent of a type it doesn't map: a request from an endpoint of an earlier version fails.
 - **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.7.0-alpha (was 0.6.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.18.0-alpha (was 0.17.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

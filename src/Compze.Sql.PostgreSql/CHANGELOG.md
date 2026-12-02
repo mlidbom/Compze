@@ -4,14 +4,17 @@ All notable changes to Compze.Sql.PostgreSql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.8.4-alpha
+## 0.9.0-alpha
 
 - When Npgsql interrupts a synchronous DbPool reset command, the cancellation exception carries the reservation caller's token.
-
 - The connection pool honours cancellation during pool admission, connection open and transaction start.
-
-- Disposing the container clears idle PostgreSQL connections for its domain database, including the type-id interner’s pool. Connections in use finish normally.
+- Disposing the container clears idle PostgreSQL connections for its domain database, including the type-id internerï¿½s pool. Connections in use finish normally.
 - Named domain database declarations use the root's pooled connection strings when its DbPool provider has been selected with `PgSqlTestDatabases()`.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.8.0-alpha (was 0.5.2-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.0-alpha (was 0.10.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.8.4-alpha
+
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.10.0-alpha (was 0.9.3-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.8.3-alpha

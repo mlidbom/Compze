@@ -4,15 +4,18 @@ All notable changes to Compze.Tessaging.Hosting.Testing will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.10.1-alpha
+## 0.11.0-alpha
 
 - **Breaking:** `TestingEndpointHost.AwaitEndpointsHaveMetEachOtherAsync` accepts an optional cancellation token. Use the new `Endpoint.SimulateDowntimeAsync()` extension to stop a peer listening while it remains advertised.
-
 - `UseFailureMarkTimeSource` controls an endpoint's clock for failure marks. `LimitAdministrationTeventQueuesTo` sets the capacity of its administration tevent queues so tests can exercise a drop.
-
 - The testing host follows the endpoint host's disposal decision. A timed-out stop keeps the testing root and
   endpoint registry alive until the endpoint finishes and disposal is retried.
 - **Breaking change.** Pass a configured builder or caller-owned root, the transport, and an optional exactly-once database binding to `TestingEndpointHost.Create`. Use `DatabaseByEndpointId` to reopen each endpoint's database by its durable id across restarts. A pure client uses `TypermediaClient.Build` and `ConnectAsync`. The package no longer installs every SQL driver and DI adapter.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.18.0-internal (was 0.17.0-internal), Compze.Threading 0.16.0-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.7.0-alpha (not required directly before), Compze.Tessaging 0.19.0-alpha (was 0.18.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.10.1-alpha
+
 - **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.7.0-alpha (was 0.6.0-alpha), Compze.Tessaging.Transport.AspNetCore 0.6.0-alpha (was 0.5.4-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.18.0-alpha (was 0.17.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 

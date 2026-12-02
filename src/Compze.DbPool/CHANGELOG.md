@@ -4,9 +4,12 @@ All notable changes to Compze.DbPool will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.5.0-alpha
+## 0.6.0-alpha
 
 - **Breaking:** `DbPool.ConnectionStringFor` accepts an optional cancellation token. `IDbPoolSqlLayer.ResetDatabase` and `EnsureDatabaseExistsAndIsEmpty` take that token. Cancelling a wait leaves other reservations alone. A pool that already owns a database keeps it for a later reset or disposal.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.13.0-alpha (was 0.12.0-alpha), Compze.Internals.SystemCE 0.18.0-internal (was 0.17.0-internal), Compze.Threading 0.16.0-alpha (was 0.15.0-alpha), Compze.Threading.Interprocess 0.13.0-alpha (was 0.12.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.5.0-alpha
 
 - **Fixed: `DbPool.SetLogLevel` sets only that pool's log level.** It set every pool's in the process: the logger was a static field that each call replaced.
 - **`registrar.DbPool(reservationLength)` registers a pool whose reservations last as long as its consumer says,** beside `registrar.DbPool()`, whose reservations last 65 seconds, or 10 minutes under a debugger. A reservation is how long, from a pool's first call for a reservation name, no other pool takes the database it reserved for that name: once it has passed, another pool may reserve the database and reset it, and the pool that held it throws when disposed.

@@ -4,11 +4,13 @@ All notable changes to Compze.Threading will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.15.0-alpha
+## 0.16.0-alpha
 
 - **Breaking:** `RunOnce.RunIfFirstCall` takes an optional cancellation token. A subsequent caller can abandon its wait while the first caller retains responsibility for the action.
-
 - **Breaking for code that shares a value type.** `IShared<TShared>`, `IThreadShared<TShared>`, `IAwaitableShared<TShared>`, `IAwaitableThreadShared<TShared>` and their `New` factories now require `where TShared : class`. The same constraint applies to `IProcessShared<TShared>` and `IAwaitableProcessShared<TShared>` in Compze.Threading.Interprocess. To share a counter, put it on a class and update its field or property under the lock.
+
+## 0.15.0-alpha
+
 - **`TaskAwaitableResumingOnTheThreadPool` and its siblings move here from Compze.Internals.SystemCE, in the new namespace `Compze.Threading.Tasks`:** the awaitables that Compze.Internals.SystemCE's `caf()` returns for a `Task`, a `Task<TResult>`, a `ValueTask`, a `ValueTask<TResult>` and an `IAsyncDisposable`, so that the code after an await resumes on the thread pool. A task already completed goes on synchronously, and otherwise the code after the await runs inline if a thread-pool thread completes the task, and is queued to the thread pool if another thread does.
 - **An async condition wait that a thread outside the thread pool cancels goes on on the thread pool,** in `IAwaitableMonitor`'s `TryAwaitAsync` and `TryUpdateWhenAsync`, and so in `ReadWhenAsync` and `UpdateWhenAsync`. Cancelling runs the token's callbacks inside `CancellationTokenSource.Cancel()`, and until now the wait went on there: before `Cancel()` returned, the cancelling thread took the lock, evaluated the condition once more, and ran the code of a caller that awaited the wait through `ConfigureAwait(false)`. Compze.Threading's own awaits now all resume on the thread pool, through these awaitables.
 - **Breaking: `RunOnceAsync` is removed,** which no code used. Its public `IsFirstCall()` took the first call without running the action, so a `RunIfFirstCallAsync` after it waited for good. To run an async action once and have every caller await that one run, keep the task its first call starts: `new LazyCE<Task>(() => RunAsync())`, whose `Value` each caller awaits.

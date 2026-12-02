@@ -4,6 +4,11 @@ All notable changes to Compze.TypeIdentifiers.Interning.Sqlite will be documente
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.6.1-alpha
+
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.8.0-alpha (was 0.6.0-alpha), Compze.TypeIdentifiers.Interning 0.3.0-alpha (was 0.2.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.0-alpha (was 0.10.0-alpha), Compze.Sql.Sqlite 0.11.0-alpha (was 0.10.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.6.0-alpha
 
 - **`SqliteTypeIdInterner()` takes no arguments, and replaces `SqliteTypeIdInterner(SqliteDomainDatabase)` and `SqliteTypeIdInterner(string)`:** the interner's database is an auxiliary database of the SQLite domain database the container declares, beside its file or reached through the connection string name derived from its own, such as `Accounts.TypeIdInterner`. So it can no longer be pointed at a database other than the one belonging to the domain database whose rows store its ids. Each SQLite SQL layer that stores type ids registers it: a composition doesn't need to.

@@ -4,10 +4,15 @@ All notable changes to Compze.Teventive.MemoryImageStateStore will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.6.0-alpha
+## 0.7.0-alpha
 
 - `index.Lookup(key).StillPresent()` skips taggregates deleted before their references are read. Check the returned taggregates' current keys when a change of key matters.
 - A unit of work waiting for another to release a taggregate, or for a reload or rewrite to finish, can now wait for as long as its transaction lives. If the transaction ends while waiting for a taggregate, the exception identifies it.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.8.0-alpha (was 0.7.0-alpha), Compze.Tessaging.Abstractions 0.12.0-alpha (was 0.11.0-alpha), Compze.Threading 0.16.0-alpha (was 0.15.0-alpha), Compze.Threading.Interprocess 0.13.0-alpha (was 0.12.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Internals.SystemCE 0.18.0-internal (was 0.17.0-internal), Compze.Teventive 0.12.0-alpha (was 0.11.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.6.0-alpha
+
 - **`ITaggregateJsonFiles` gives a taggregate's file text and restores a taggregate from it.** `FileTextOf(taggregate)` gives the exact text the store would write for the supplied instance. `TaggregateFromFileText(taggregateClass, text)` restores a new instance from that text, including an earlier version from source control, with the same strict reading as loading a file. Both use the store's registered snapshot serializer.
 - **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.7.0-alpha (was 0.6.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 

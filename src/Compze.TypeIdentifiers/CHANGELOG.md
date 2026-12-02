@@ -4,9 +4,12 @@ All notable changes to Compze.TypeIdentifiers will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.4.0-alpha
+## 0.5.0-alpha
 
 - Both `ITypeMap.TryGetId` overloads now recognize constructed stable generic types such as `List<int>` when all type arguments have identities, as `GetId` does.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.18.0-internal (was 0.17.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.4.0-alpha
 
 - **`ITypeMap.TryGetId(string, out TypeId)` resolves a type-id string without throwing:** it returns false where `GetId(string)` throws because the string names a type the map can't resolve, such as a GUID it has no mapping for. A string that isn't a type-id string at all still throws a `FormatException`.
 - **A type that nothing reading stored data could build back is refused an identity:** `GetId` throws, saying why, and `TryGetId` returns false. That is a type the compiler makes, such as an anonymous type, a closure, the sequence of a `yield` method or the list a collection expression builds, and a non-public type of .NET's own, such as the sequence of a LINQ query: its `$type` would have been stored, and failed only when read.

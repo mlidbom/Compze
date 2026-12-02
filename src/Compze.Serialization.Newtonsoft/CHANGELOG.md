@@ -4,15 +4,17 @@ All notable changes to Compze.Serialization.Newtonsoft will be documented in thi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.9.0-alpha
+## 0.10.0-alpha
 
 - A typermedia tuery or tommand that declares a base class as its result writes the concrete case's mapped `$type`, so callers receive that case with its data.
-
 - C# union members now store the concrete case's mapped `$type` and its `$value` in the same envelope as Compze.Serialization.SystemTextJson. Writing an uninitialized, unmapped, ambiguous or boxed union fails at the member.
-
 - Store System.Text.Json's `JsonElement`, `JsonDocument`, `JsonNode`, `JsonObject`, `JsonArray` and `JsonValue` inline with their original string values and number precision. Writing an object or array where only a `JsonValue` can be restored fails with the member path. A bidirectional `TypeConverter` reads date-looking text exactly as stored, and writing its value behind `object` fails at the writer.
 - **String enums and inline JSON use the same stored format as Compze.Serialization.SystemTextJson.** A member marked with System.Text.Json's `[JsonConverter(typeof(JsonStringEnumConverter<TEnum>))]` stores the enum's name and reads it back. A nullable member can hold JSON null. Mark the enum type itself to apply the converter to list items and dictionary values. A `JsonObject` member stores its keys and values inline, including nested objects and arrays, and reads back from that JSON or null.
 - **Breaking change for unsupported System.Text.Json converters.** Writing a member or type whose `[JsonConverter]` Newtonsoft cannot honour now fails and identifies the declaration and converter. Previously Newtonsoft could silently write a different format. A dictionary keyed by a string-converted enum with custom member names also fails when written because Newtonsoft handles keys separately. A consumer can choose the System.Text.Json serializer or supply a matching Newtonsoft converter for the value being stored. A custom converter owns the JSON it handles directly, including any type identifiers for renaming and any checks for unknown members. Nested values it delegates to Compze's configured serializer still follow Compze's rules.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Abstractions 0.8.0-alpha (was 0.7.0-alpha), Compze.Tessaging 0.19.0-alpha (was 0.18.0-alpha), Compze.Teventive 0.12.0-alpha (was 0.11.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.9.0-alpha
+
 - **Breaking: a value written as a single value, behind a member declared as `object`, an interface or an abstract class, or as a collection or a dictionary of them, fails when written, saying why:** a number, a text, a `Guid`, one of Compze's ids, or a value its own converter writes so, has no room for the `$type` it needs there. Until now only a value its own converter writes was refused, and only behind an interface or an abstract class. The others were written without a `$type`, and read back as another type, such as an `int` behind `object` as a `long`, or failed when read. So a `Dictionary<string, object>` holding numbers or texts now fails when written.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Abstractions 0.7.0-alpha (was 0.6.0-alpha), Compze.Tessaging 0.18.0-alpha (was 0.17.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 

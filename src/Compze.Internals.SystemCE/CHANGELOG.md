@@ -4,11 +4,13 @@ All notable changes to Compze.Internals.SystemCE will be documented in this file
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.17.0-internal
+## 0.18.0-internal
 
 - **Breaking:** All four `Locked` and `LockedAsync` overloads on both `IAsyncLockCE` and `IThrowOnReentrancyAsyncLock` now accept an optional cancellation token for acquisition. `IAsyncLockCE.AsyncLockCE` is internal. Create locks through the interface factories.
-
 - A SQL operation can cancel its wait for exclusive use of its transaction's connection.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Threading 0.16.0-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.17.0-internal
 
 - **`TaskCE.RunOnDedicatedThreadAsync` refuses async work at compile time:** an async lambda, with a result or without, is a compile error saying to pass the blocking, synchronous part. Before, it bound as a function returning a `Task`, compiled without complaint, ran only the part before its first await on the dedicated thread, and returned a task that completed when that part did.
 - **A transaction that a participant refuses to commit says why:** `TransactionScopeCe`'s `Execute` and `ExecuteAsync`, which Compze.DependencyInjection's `ExecuteUnitOfWork` and `ExecuteUnitOfWorkAsync` run a unit of work in, throw a `TransactionAbortedException` whose message gives the participant's reason, which stays its inner exception, where .NET's said only "The transaction has aborted.". And joining an ambient transaction at another isolation level than the unit of work's `ReadCommitted`, such as the `Serializable` that a `TransactionScope` begins by default, throws an `InvalidOperationException` that names both levels and says what to do, where .NET threw an `ArgumentException` that named neither.
