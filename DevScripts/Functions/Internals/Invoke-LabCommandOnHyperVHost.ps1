@@ -5,7 +5,7 @@ function Invoke-LabCommandOnHyperVHost {
 
     .DESCRIPTION
     For a lab machine that runs on another machine's Hyper-V (Get-ConfiguredHyperVHost). PowerShell Direct, the Hyper-V
-    cmdlets and the Default Switch's network reach a virtual machine only from the machine it runs on, so the whole
+    cmdlets and the lab's network reach a virtual machine only from the machine it runs on, so the whole
     command runs there as it would run here, the host's side of a conversation with the guest included:
 
       - What the C-VM-* commands read from the repository is copied to the host first, laid out as it is here, in

@@ -21,7 +21,7 @@ function C-VM-StartLabEndpoint {
     The guest must be up (C-VM-StartLabMachineFromBaseline) and the lab program built (C-Build).
 
     .PARAMETER RegistryServerListensAt
-    The address and port of the lab's registry server, such as 192.168.32.1:50505. With it the lab endpoint participates
+    The address and port of the lab's registry server, such as 10.77.42.1:51000. With it the lab endpoint participates
     in the lab registry there, where a conversing endpoint finds it without being told its address. The server need not
     be up yet: the lab endpoint keeps trying to reach it.
 
@@ -34,7 +34,7 @@ function C-VM-StartLabEndpoint {
     compze.tcp://192.168.39.230:49712/
 
     .EXAMPLE
-    C-VM-StartLabEndpoint -RegistryServerListensAt 192.168.32.1:50505
+    C-VM-StartLabEndpoint -RegistryServerListensAt 10.77.42.1:51000
     The lab endpoint announces itself to the registry server the host will have at that address
     #>
     [CmdletBinding()]
@@ -69,7 +69,7 @@ function C-VM-StartLabEndpoint {
     }
     Copy-FolderIntoLabGuest -Folder $builtLabProgram -GuestFolder $guestLabProgram
 
-    $labEndpointAddress = Invoke-InLabGuest -ArgumentList $guestLabFolder, $guestLabProgram, $labProgram, (Get-LabGuestAddress), $RegistryServerListensAt -ScriptBlock {
+    $labEndpointAddress = Invoke-InLabGuest -ArgumentList $guestLabFolder, $guestLabProgram, $labProgram, (Get-LabMachine).GuestAddress, $RegistryServerListensAt -ScriptBlock {
         param($labFolder, $labProgramFolder, $labProgram, $listenOn, $registryServerListensAt)
         $ErrorActionPreference = 'Stop'
         $addressFile = Join-Path $labFolder 'lab-endpoint-address.txt'

@@ -12,6 +12,8 @@ function C-VM-CreateLabMachine {
       - no automatic Windows updates, which would load it and restart it in the middle of a run
       - a boot that always reaches Windows: the account's password never expires, and a boot after a power-off goes on
         into Windows instead of into automatic repair
+      - the address reserved for it on the network it shares with the host, where nothing hands addresses out
+        (Get-LabMachine), with the host as its gateway and the DNS servers the host asks
       - a firewall that lets in TCP from the network the guest shares with the host: an endpoint listens at a port
         Windows picks as it starts, so no rule can name the port
       - the host's own .NET runtime, and nothing more of .NET: no ASP.NET Core runtime, so whatever runs in the guest
@@ -90,12 +92,25 @@ function C-VM-CreateLabMachine {
         Connect-VMNetworkAdapter -VMName $machine.Name -SwitchName $machine.Switch
     }
 
+    # The DNS servers of the network adapter that the host's own way out goes through.
+    function Get-DnsServersTheHostAsks {
+        $wayOut = Get-NetRoute -DestinationPrefix '0.0.0.0/0' | Sort-Object { $_.RouteMetric + $_.InterfaceMetric } | Select-Object -First 1
+        (Get-DnsClientServerAddress -InterfaceIndex $wayOut.InterfaceIndex -AddressFamily IPv4).ServerAddresses
+    }
+
     function Initialize-GuestForCompze {
-        Invoke-InLabGuest -ArgumentList $machine.GuestComputerName -ScriptBlock {
-            param($computerName)
+        Invoke-InLabGuest -ArgumentList $machine.GuestComputerName, $machine.GuestAddress, $machine.SubnetPrefixLength, (Get-LabHostAddress), (Get-DnsServersTheHostAsks) -ScriptBlock {
+            param($computerName, $address, $subnetPrefixLength, $gateway, $dnsServers)
             $ErrorActionPreference = 'Stop'
 
             Rename-Computer -NewName $computerName -Force -WarningAction SilentlyContinue
+
+            $networkAdapters = @(Get-NetAdapter)
+            if ($networkAdapters.Count -ne 1) { throw "Expected the guest to have one network adapter. It has $($networkAdapters.Count): $($networkAdapters.Name -join ', ')" }
+            $networkAdapter = $networkAdapters[0].ifIndex
+            Set-NetIPInterface -InterfaceIndex $networkAdapter -AddressFamily IPv4 -Dhcp Disabled
+            New-NetIPAddress -InterfaceIndex $networkAdapter -IPAddress $address -PrefixLength $subnetPrefixLength -DefaultGateway $gateway | Out-Null
+            Set-DnsClientServerAddress -InterfaceIndex $networkAdapter -ServerAddresses $dnsServers
 
             $automaticUpdatesPolicy = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
             New-Item -Path $automaticUpdatesPolicy -Force | Out-Null
@@ -169,10 +184,10 @@ function C-VM-CreateLabMachine {
     Copy-Item $SourceGuestCredentialPath $machine.GuestCredentialPath -Force
 
     Start-VM -Name $machine.Name
-    Wait-LabGuestIsUp -Timeout ([timespan]::FromMinutes(5))
+    Wait-LabGuestIsUp -Timeout ([timespan]::FromMinutes(5)) -BeforeItHasItsAddress
     Initialize-GuestForCompze
     Copy-HostDotNetRuntimeIntoGuest
-    Restart-GuestCleanly # The computer name takes effect, and what the baseline holds is a guest that has booted as it will boot from then on.
+    Restart-GuestCleanly # The computer name takes effect, and what the baseline holds is a guest that has booted as it will boot from then on: with its address.
     Assert-GuestIsPrepared
 
     Stop-GuestCleanly
