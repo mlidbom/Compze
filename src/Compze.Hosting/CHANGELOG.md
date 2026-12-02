@@ -4,10 +4,14 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.7.0-alpha
+## 0.8.0-alpha
 
 - Same-machine endpoint discovery now keeps a separate registry for each discovery format. An upgrade leaves the old registry intact. Endpoints using different formats discover one another again once they share the same format.
 - An unreadable current-format registry stops reconciliation and reports the file and repair procedure. Reading it preserves every announcement. An interrupted write leaves a complete registry for the other processes.
+- **Requires newer minor versions of other Compze packages:** Compze.Threading.Interprocess 0.14.0-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.7.0-alpha
+
 - InterprocessEndpointRegistry.AwaitPossibleMembershipChange honours cancellation while waiting to read the initial membership. Reconciliation can also interrupt its membership snapshot.
 - `IEndpointHost.Stopped` immediately reports a hosted endpoint's fatal timeout while stopping the other endpoints.
   Disposal still follows each endpoint's actual cleanup.

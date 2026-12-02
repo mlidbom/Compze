@@ -4,11 +4,14 @@ All notable changes to Compze.Threading.Interprocess will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.13.0-alpha
+## 0.14.0-alpha
 
 - **Breaking.** Remove the `CorruptionAction` argument from `IInterprocessObject.NewGlobal` and `NewLocal`. A failed read preserves the committed bytes and throws `InterprocessObjectDeserializationException` with the file path and original error.
 - Updates publish a complete file even if a writer is killed. Close all instances using the previous memory-mapped implementation before upgrading processes that share an object. `Delete()` now takes the object's mutex and reports any deletion failure.
 - Put access restrictions on the directory holding the object. Staging and replacement files inherit the directory's access policy. Every writer needs permission to create and replace files there.
+
+## 0.13.0-alpha
+
 - **Breaking for code that shares a value type.** `IProcessShared<TShared>`, `IAwaitableProcessShared<TShared>` and their `Global` and `Local` factories now require `where TShared : class` so callbacks can mutate the shared object.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.18.0-internal (was 0.17.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Threading 0.16.0-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
