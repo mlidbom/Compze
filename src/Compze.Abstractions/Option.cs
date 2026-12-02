@@ -36,6 +36,7 @@ public closed class Option<T> where T : notnull
       internal static readonly None Instance = new();
    }
 
+#pragma warning disable CA2225 // The named forms are new Option<T>.Some(value) and Option.None.
    /// <summary>Wraps <paramref name="value"/> in <see cref="Some"/>.</summary>
    public static implicit operator Option<T>(T value) => new Some(value);
 
@@ -45,4 +46,5 @@ public closed class Option<T> where T : notnull
       Argument.NotNull(none);
       return None.Instance;
    }
+#pragma warning restore CA2225
 }
