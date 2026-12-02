@@ -1,3 +1,4 @@
+using Compze.Abstractions.Time;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Administration;
 using Compze.Tessaging.Administration._private;
@@ -66,6 +67,7 @@ public abstract class EndpointBuilder
    readonly List<IEndpointAddressAnnouncer> _addressAnnouncers = [];
    readonly List<EndpointId> _requiredPeers = [];
    readonly List<EndpointId> _peersNotQueuedFor = [];
+   readonly AdministrationSettings _administration = new();
    readonly List<AdministrationTeventObserver> _administrationTeventObservers = [];
    HandlerAvailabilityPatience _handlerAvailabilityPatience = Compze.Tessaging._private.HandlerAvailability.HandlerAvailabilityPatience.Default;
    bool _handlerAvailabilityPatienceDeclared;
@@ -268,6 +270,20 @@ public abstract class EndpointBuilder
       return this;
    }
 
+   internal void UseFailureMarkTimeSource(IUtcTimeTimeSource timeSource)
+   {
+      AssertStillComposing();
+      Argument.NotNull(timeSource);
+      _administration.TimeSource = timeSource;
+   }
+
+   internal void LimitAdministrationTeventQueuesTo(int capacity)
+   {
+      AssertStillComposing();
+      Argument.Assert(capacity > 0);
+      _administration.TeventQueueCapacity = capacity;
+   }
+
    ///<summary>Hands the endpoint the tessages-in-flight tracker its testing composition awaits quiescence through — the<br/>
    /// testing device behind "a test cannot pass with work silently in flight". Production compositions declare none and get<br/>
    /// the do-nothing tracker.</summary>
@@ -299,6 +315,7 @@ public abstract class EndpointBuilder
    {
       Registrar.Register(Singleton.For<EndpointId>().Instance(Configuration.Id),
                          Singleton.For<EndpointConfiguration>().Instance(Configuration),
+                         Singleton.For<AdministrationSettings>().Instance(_administration),
                          Singleton.For<HandlerAvailabilityPatience>().Instance(_handlerAvailabilityPatience),
                          Singleton.For<ITessagesInFlightTracker>().Instance(_tessagesInFlightTracker ?? new NullOpTessagesInFlightTracker()));
 

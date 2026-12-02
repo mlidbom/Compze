@@ -18,7 +18,7 @@ namespace Compze.Tessaging.Administration._private.Tevents;
 /// serves the observers their scopes (<see cref="StopAsync"/>).</remarks>
 sealed partial class AdministrationTeventDispatcher
 {
-   const int QueueCapacity = 1000;
+   readonly AdministrationSettings _settings;
 
    readonly EndpointId _endpointId;
    readonly IReadOnlyList<ObserverQueue> _observerQueues;
@@ -27,17 +27,18 @@ sealed partial class AdministrationTeventDispatcher
 
    internal static void RegisterWith(IComponentRegistrar registrar, IReadOnlyList<AdministrationTeventObserver> observers) =>
       registrar.Register(Singleton.For<AdministrationTeventDispatcher>()
-                                  .CreatedBy((EndpointId endpointId, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITaskRunner taskRunner)
-                                                => new AdministrationTeventDispatcher(endpointId, observers, scopeFactory, backgroundExceptionReporter, taskRunner)));
+                                  .CreatedBy((EndpointId endpointId, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITaskRunner taskRunner, AdministrationSettings settings)
+                                                => new AdministrationTeventDispatcher(endpointId, observers, scopeFactory, backgroundExceptionReporter, taskRunner, settings)));
 
-   AdministrationTeventDispatcher(EndpointId endpointId, IReadOnlyList<AdministrationTeventObserver> observers, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITaskRunner taskRunner)
+   AdministrationTeventDispatcher(EndpointId endpointId, IReadOnlyList<AdministrationTeventObserver> observers, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITaskRunner taskRunner, AdministrationSettings settings)
    {
       _endpointId = endpointId;
-      _observerQueues = [..observers.Select(observer => new ObserverQueue(observer, endpointId, scopeFactory, backgroundExceptionReporter, taskRunner))];
-      _published = new DroppingDispatchQueue<Func<IAdministrationTevent>>("Administration tevent publishing", QueueCapacity, HandToItsObserversAsync,
-                                                                          tellOfWhatWasDropped: () =>
+      _settings = settings;
+      _observerQueues = [..observers.Select(observer => new ObserverQueue(observer, endpointId, scopeFactory, backgroundExceptionReporter, taskRunner, settings.TeventQueueCapacity))];
+      _published = new DroppingDispatchQueue<Func<IAdministrationTevent>>("Administration tevent publishing", settings.TeventQueueCapacity, HandToItsObserversAsync,
+                                                                          tellOfWhatWasDropped: readFromUtc =>
                                                                           {
-                                                                             TellThatTeventsMayHaveBeenMissed();
+                                                                             TellThatTeventsMayHaveBeenMissed(readFromUtc);
                                                                              return Task.CompletedTask;
                                                                           },
                                                                           backgroundExceptionReporter, taskRunner);
@@ -45,12 +46,12 @@ sealed partial class AdministrationTeventDispatcher
 
    ///<summary>Publishes that a try of <paramref name="tessage"/> failed with <paramref name="failure"/>: <see cref="ITessageTryFailed"/>.</summary>
    internal void PublishTessageTryFailed(FailingTessage tessage, Exception failure) =>
-      Publish(() => TessageTryFailed.Of(_endpointId, tessage, failure));
+      Publish(_settings.UtcNow, () => TessageTryFailed.Of(_endpointId, tessage, failure));
 
    ///<summary>Publishes that <paramref name="tessage"/> was marked failed at <paramref name="markedFailedUtc"/>, its last try having<br/>
    /// failed with <paramref name="lastFailure"/>: <see cref="ITessageMarkedFailed"/>.</summary>
    internal void PublishTessageMarkedFailed(FailingTessage tessage, DateTime markedFailedUtc, Exception lastFailure) =>
-      Publish(() => TessageMarkedFailed.Of(_endpointId, tessage, markedFailedUtc, lastFailure));
+      Publish(markedFailedUtc, () => TessageMarkedFailed.Of(_endpointId, tessage, markedFailedUtc, lastFailure));
 
    ///<summary>Whether anything observes the endpoint's administration tevents: when nothing does, nothing is worth reading to<br/>
    /// publish one.</summary>
@@ -62,32 +63,32 @@ sealed partial class AdministrationTeventDispatcher
    internal async Task RepublishTessageMarkedFailedAsync(FailingTessage tessage, DateTime markedFailedUtc, HandlingFailure lastFailure, CancellationToken cancellationToken)
    {
       if(!HasObservers || _hasStopped) return;
-      await _published.EnqueueWhenThereIsRoomAsync(() => TessageMarkedFailed.Of(_endpointId, tessage, markedFailedUtc, lastFailure), cancellationToken).caf();
+      await _published.EnqueueWhenThereIsRoomAsync(() => TessageMarkedFailed.Of(_endpointId, tessage, markedFailedUtc, lastFailure), markedFailedUtc, cancellationToken).caf();
    }
 
-   void Publish(Func<IAdministrationTevent> makeTheTevent)
+   void Publish(DateTime readFromUtc, Func<IAdministrationTevent> makeTheTevent)
    {
       if(!HasObservers || _hasStopped) return;
-      _published.TryEnqueue(makeTheTevent);
+      _published.TryEnqueue(makeTheTevent, readFromUtc);
    }
 
-   Task HandToItsObserversAsync(Func<IAdministrationTevent> makeTheTevent)
+   Task HandToItsObserversAsync(Func<IAdministrationTevent> makeTheTevent, DateTime readFromUtc)
    {
       var tevent = makeTheTevent();
       var droppedForAnObserver = false;
       foreach(var observerQueue in _observerQueues.Where(it => it.Observes(tevent)))
-         droppedForAnObserver |= !observerQueue.TryEnqueue(tevent);
+         droppedForAnObserver |= !observerQueue.TryEnqueue(tevent, readFromUtc);
 
-      if(droppedForAnObserver) TellThatTeventsMayHaveBeenMissed();
+      if(droppedForAnObserver) TellThatTeventsMayHaveBeenMissed(readFromUtc);
       return Task.CompletedTask;
    }
 
    //An observer queue too full to take this either tells its own observer once it has room: see ObserverQueue.
-   void TellThatTeventsMayHaveBeenMissed()
+   void TellThatTeventsMayHaveBeenMissed(DateTime readFromUtc)
    {
-      var mayHaveBeenMissed = new AdministrationTeventsMayHaveBeenMissed(_endpointId);
+      var mayHaveBeenMissed = new AdministrationTeventsMayHaveBeenMissed(_endpointId, readFromUtc);
       foreach(var observerQueue in _observerQueues.Where(it => it.Observes(mayHaveBeenMissed)))
-         observerQueue.TryEnqueue(mayHaveBeenMissed);
+         observerQueue.TryEnqueue(mayHaveBeenMissed, readFromUtc);
    }
 
    ///<summary>Stops the dispatch and drains its queues: no tevent published from now on is dispatched, and every one published<br/>

@@ -312,7 +312,7 @@ partial class Inbox
             ///<summary>The tessage as an administration tevent tells of it now: a snapshot, which the tevent is made from later, off<br/>
             /// the handling's path.</summary>
             FailingTessage AsFailingTessage() =>
-               new(TessageId, Sender, TransportTessage.TessageTypeId.Type, TransportTessage.DeserializedTessage, _failuresSoFar.FailedTries, _failuresSoFar.FailingTime);
+               new(TessageId, Sender, TransportTessage.TessageTypeId.Type, TransportTessage.DeserializedApplicationTessage, _failuresSoFar.FailedTries, _failuresSoFar.FailingTime);
 
             internal HandlerExecutionTask(TransportTessage.InComing transportTessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar, InboxHandlingChoices inboxHandling, bool sentByTheEndpointToItself, Coordinator coordinator, ITaskRunner taskRunner, ITessageStorage tessageStorage, IScopeFactory scopeFactory, TessageHandlerExecutor executor, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, CancellationToken stopping)
             {

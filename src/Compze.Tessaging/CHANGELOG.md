@@ -8,6 +8,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 - Cancelling an exactly-once send or publication while its outbox write is blocked rolls back the sender's unit of work. Deferred tommands sent to the endpoint itself honour cancellation during inbox admission too.
 
+- Typed reads skip recorded inner tevent types that no longer resolve in this deployment. Untyped reads and restart notifications continue to use the stored wrapper type. A typed page read outside the owning endpoint refreshes its type catalog.
+
+- **Fixed:** the inbox caches a deserialized tessage only after validating its identity. A failed validation leaves later tries to deserialize and validate it again. Typed administration reads apply the same check before returning an application tessage.
+
+- **Breaking:** the inbox table gains the nullable integer column `FailedWrappedTeventTypeId`. Recreate existing inbox tables or add the column before running this version. Marks retained in place use the publisher wrapper's declared tevent type until a retry marks them again. For MySQL, also add the index on `(Status, MarkedFailedUtc, GeneratedId)`.
+
+- `IAdministrationTeventsMayHaveBeenMissed.ReadFailedTessagesFromUtc` gives the inclusive recovery time, including the original mark time when a mark republished on restart is dropped.
+
+- `EndpointAdministration.FailedTessageWithId(id)` and `FailedTessageWithId<TTessage>(id)` look up one current failure by ID. They answer `Option.None` if no failure matches.
+
+- `EndpointAdministration.FailedTessagesOf<TTessage>(markedSinceUtc)` pages over matching failed tessages, including derived types. Each `FailedTessage<TTessage>.Tessage` is deserialized by the endpoint.
+
+- Failed tessage pages now return an ordered list, oldest mark first, and `EndpointAdministration.FailedTessagesMarkedSince(utc)` starts at an inclusive UTC mark time. A retry that fails again moves to its new mark time and may be seen twice.
 - A handler or tevent observation registrar captured by a callback that throws now closes as soon as the callback exits, before the engine is built.
 
 - **Breaking:** `RegisterTessageBusHandlers` now passes `ITessageBusHandlerRegistrar`. Select `ExactlyOnceTommands`, `ExactlyOnceTevents`, or `BestEffortTevents` according to the subscribed type. Chain registrations of the same kind and start a new statement on the callback parameter to switch kinds. A broad tevent subscription can set the order and timeout for arrivals handled by the inbox. Implementations of the token-taking `IBestEffortTeventHandlerRegistrar.ForTevent` must accept the new `order` and `transactionTimeout` parameters.
@@ -16,8 +29,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 - **Breaking:** Deferred tommand registration takes `IDeferredTommandHandlerRegistrar`. Composed and dynamic tevent observation take `ITeventObservationRegistrar`, including for observers with two dependencies. Use these interfaces wherever a callback previously named a concrete registrar.
 
+
 - When a fatal failure outlives the final join, `IEndpoint.Stopped` faults immediately with the outstanding phase
   and process-lock status. Stopping continues until the work ends.
+
 - **Breaking:** the result type of a typermedia tuery or tommand must satisfy `where TResult : class`. Value types are refused at compile time. Nullable analysis warns on nullable reference types.
 
 - **Breaking:** tueries and result-bearing tommands must return a non-null result. A remote handler returning null fails with `TessageHandlerFailedException` and its tommand rolls back. Navigators and the tessage bus reject a null tessage with `ArgumentNullException`.

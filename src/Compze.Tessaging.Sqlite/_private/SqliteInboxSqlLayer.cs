@@ -20,6 +20,7 @@ partial class SqliteInboxSqlLayer(ISqliteConnectionPool connectionFactory, Sqlit
    readonly SqliteSqlLayerSchemaManager _schemaManager = schemaManager;
    readonly ITypeIdInterner _typeIdInterner = typeIdInterner;
    readonly EndpointTableSet _tables = tables;
+   readonly InboxTessageTypes _tessageTypes = new(typeIdInterner.GetTypeId, typeIdInterner.TryGetTypeId);
 
    public async Task<ITessagingSqlLayer.SaveTessageResult> SaveTessageAsync(TessageId tessageId, TypeId typeId, string serializedTessage, DeliveryStreamPosition deliveryStreamPosition)
    {
@@ -265,8 +266,10 @@ partial class SqliteInboxSqlLayer(ISqliteConnectionPool connectionFactory, Sqlit
                    .ExecuteNonQueryAsync().caf()).caf();
    }
 
-   public async Task<int> MarkAsFailedAsync(TessageId tessageId, DateTime markedFailedUtc)
+   public async Task<int> MarkAsFailedAsync(TessageId tessageId, TypeId storedType, TypeId? wrappedTeventType, DateTime markedFailedUtc)
    {
+      int? wrappedId = wrappedTeventType == null ? null : _typeIdInterner.GetOrInternId(wrappedTeventType);
+      _tessageTypes.Include(_typeIdInterner.GetOrInternId(storedType), storedType.Type, wrappedId, wrappedTeventType?.Type);
       return await _connectionFactory.UseCommandAsync(
          async command => await command
                    .SetCommandText(
@@ -274,10 +277,12 @@ partial class SqliteInboxSqlLayer(ISqliteConnectionPool connectionFactory, Sqlit
 
                         UPDATE {_tables.InboxTessages}
                             SET {TessageTable.Status} = {(int)InboxTessageStatus.Failed},
+                                {TessageTable.FailedWrappedTeventTypeId} = @{TessageTable.FailedWrappedTeventTypeId},
                                 {TessageTable.MarkedFailedUtc} = @{TessageTable.MarkedFailedUtc}
                         WHERE {TessageTable.TessageId} = @{TessageTable.TessageId}
                             AND {TessageTable.Status} = {(int)InboxTessageStatus.UnHandled}
                         """)
+                   .AddNullableParameter(TessageTable.FailedWrappedTeventTypeId, Microsoft.Data.Sqlite.SqliteType.Integer, wrappedId)
                    .AddMediumTextParameter(TessageTable.TessageId, tessageId.ToString())
                    .AddDateTime2Parameter(TessageTable.MarkedFailedUtc, markedFailedUtc)
                    .ExecuteNonQueryAsync().caf()).caf();
@@ -301,63 +306,55 @@ partial class SqliteInboxSqlLayer(ISqliteConnectionPool connectionFactory, Sqlit
          return (reader.GetInt32(0), await reader.IsDBNullAsync(1).caf() ? (DateTime?)null : new DateTime(reader.GetInt64(1), DateTimeKind.Utc));
       }).caf();
 
-   public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(long afterGeneratedId, int pageSize)
+   public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query)
    {
-      // The TypeId column holds an interned int. Resolve it to the canonical type string AFTER the reader has
-      // closed — resolving during the read could open a second connection on a cache miss while the reader is held.
-      var raw = await _connectionFactory.UseCommandAsync(
+      var typeCondition = _tessageTypes.SqlCondition(query.TessageType);
+      return await _connectionFactory.UseCommandAsync(
          async command =>
          {
-            var rows = new List<(long GeneratedId, TessageId TessageId, EndpointId SenderEndpointId, int TypeId, string Body, int ExceptionCount, long FailingTimeMilliseconds, DateTime MarkedFailedUtc, string ExceptionType, string ExceptionMessage, string ExceptionStackTrace)>();
+            var rows = new List<ITessagingSqlLayer.FailedTessage>();
 
             command.SetCommandText(
                       $"""
 
                        SELECT {TessageTable.GeneratedId}, {TessageTable.TessageId}, {TessageTable.SenderEndpointId}, {TessageTable.TypeId}, {TessageTable.Body},
                               {TessageTable.ExceptionCount}, {TessageTable.FailingTimeMilliseconds}, {TessageTable.MarkedFailedUtc},
-                              {TessageTable.ExceptionType}, {TessageTable.ExceptionMessage}, {TessageTable.ExceptionStackTrace}
+                              {TessageTable.ExceptionType}, {TessageTable.ExceptionMessage}, {TessageTable.ExceptionStackTrace}, {TessageTable.FailedWrappedTeventTypeId}
                        FROM {_tables.InboxTessages}
                        WHERE {TessageTable.Status} = {(int)InboxTessageStatus.Failed}
-                           AND {TessageTable.GeneratedId} > @AfterGeneratedId
-                       ORDER BY {TessageTable.GeneratedId}
+                           {query.SqlCondition}
+                           {typeCondition}
+                       ORDER BY {TessageTable.MarkedFailedUtc}, {TessageTable.GeneratedId}
                        LIMIT @PageSize
 
                        """)
-                   .AddParameter("AfterGeneratedId", afterGeneratedId)
-                   .AddParameter("PageSize", pageSize);
+                   .AddParameter("PageSize", query.PageSize);
+            if(query.Cursor.MarkedFromUtc is {} markedFromUtc)
+               command.AddDateTime2Parameter("MarkedFromUtc", markedFromUtc)
+                      .AddParameter("AfterGeneratedId", query.Cursor.AfterGeneratedId);
+            if(query.Id is {} id) command.AddMediumTextParameter(TessageTable.TessageId, id.ToString());
 
             var reader = await command.ExecuteReaderAsync().caf();
             await using var _ = reader.caf();
             while(await reader.ReadAsync().caf())
             {
-               rows.Add((reader.GetInt64(0),
-                         new TessageId(reader.GetGuidFromString(1)),
-                         new EndpointId(reader.GetGuidFromString(2)),
-                         reader.GetInt32(3),
-                         reader.GetString(4),
-                         reader.GetInt32(5),
-                         reader.GetInt64(6),
-                         new DateTime(reader.GetInt64(7), DateTimeKind.Utc),
-                         reader.GetString(8),
-                         reader.GetString(9),
-                         reader.GetString(10)));
+               rows.Add(new(generatedId: reader.GetInt64(0),
+                            tessageId: new TessageId(reader.GetGuidFromString(1)),
+                            senderEndpointId: new EndpointId(reader.GetGuidFromString(2)),
+                            types: _tessageTypes,
+                            storedTypeId: reader.GetInt32(3),
+                            wrappedTypeId: await reader.IsDBNullAsync(11).caf() ? null : reader.GetInt32(11),
+                            serializedTessage: reader.GetString(4),
+                            failedTries: reader.GetInt32(5),
+                            failingTime: TimeSpan.FromMilliseconds(reader.GetInt64(6)),
+                            markedFailedUtc: new DateTime(reader.GetInt64(7), DateTimeKind.Utc),
+                            exceptionType: reader.GetString(8),
+                            exceptionMessage: reader.GetString(9),
+                            exceptionStackTrace: reader.GetString(10)));
             }
 
             return rows;
          }).caf();
-
-      return [..raw.Select(row => new ITessagingSqlLayer.FailedTessage(
-                              generatedId: row.GeneratedId,
-                              tessageId: row.TessageId,
-                              senderEndpointId: row.SenderEndpointId,
-                              typeId: _typeIdInterner.GetTypeId(row.TypeId),
-                              serializedTessage: row.Body,
-                              failedTries: row.ExceptionCount,
-                              failingTime: TimeSpan.FromMilliseconds(row.FailingTimeMilliseconds),
-                              markedFailedUtc: row.MarkedFailedUtc,
-                              exceptionType: row.ExceptionType,
-                              exceptionMessage: row.ExceptionMessage,
-                              exceptionStackTrace: row.ExceptionStackTrace))];
    }
 
    public async Task<ITessagingSqlLayer.UnHandledTessage?> TryMarkForRetryAsync(TessageId tessageId)
@@ -398,6 +395,7 @@ partial class SqliteInboxSqlLayer(ISqliteConnectionPool connectionFactory, Sqlit
 
                         UPDATE {_tables.InboxTessages}
                             SET {TessageTable.Status} = {(int)InboxTessageStatus.UnHandled},
+                                {TessageTable.FailedWrappedTeventTypeId} = NULL,
                                 {TessageTable.MarkedFailedUtc} = NULL,
                                 {TessageTable.FailingTimeMilliseconds} = 0
                         WHERE {TessageTable.TessageId} = @{TessageTable.TessageId}
@@ -406,9 +404,10 @@ partial class SqliteInboxSqlLayer(ISqliteConnectionPool connectionFactory, Sqlit
                    .AddMediumTextParameter(TessageTable.TessageId, tessageId.ToString())
                    .ExecuteNonQueryAsync().caf()).caf();
 
-   public Task InitAsync()
+   public async Task InitAsync(bool includeUnhandledTypes = true)
    {
       _schemaManager.EnsureSchemaInitialized();
-      return Task.CompletedTask;
+      var ids = await _connectionFactory.UseCommandAsync(command => InboxTessageTypes.ReadInternedIdsAsync(command, _tables, includeUnhandledTypes)).caf();
+      _tessageTypes.IncludeExisting(ids);
    }
 }

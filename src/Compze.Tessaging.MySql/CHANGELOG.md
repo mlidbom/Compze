@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 - Exactly-once outbox writes and inbox admission of deferred tommands sent to the endpoint itself honour the sender's cancellation.
 
+- **Breaking:** the inbox table gains the nullable integer column `FailedWrappedTeventTypeId`. Recreate existing inbox tables or add the column before running this version. For an existing MySQL inbox retained in place, also add the index on `(Status, MarkedFailedUtc, GeneratedId)`.
+
+- Index the inbox's failed tessages by mark time and inbox row ID for ordered administration pages.
+
 - The inbox can resolve an uncertain failed-try or terminal-mark write by reading that row after its writer's transaction ends.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.18.0-alpha (was 0.17.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 

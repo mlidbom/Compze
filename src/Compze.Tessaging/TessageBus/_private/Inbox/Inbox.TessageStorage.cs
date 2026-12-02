@@ -1,5 +1,6 @@
+using Compze.Tessaging._private.EndpointCatalog;
 using Compze.Internals.SystemCE.TransactionsCE;
-using Compze.Abstractions.Time;
+using Compze.Tessaging.Administration._private;
 using Compze.Contracts;
 using Compze.Internals.SystemCE;
 using Compze.Tessaging.Administration;
@@ -10,10 +11,13 @@ using Compze.Tessaging._private.Transport;
 
 namespace Compze.Tessaging.TessageBus._private.Inbox;
 
-class InboxTessageStorage(ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointId endpointId) : Inbox.ITessageStorage
+class InboxTessageStorage(ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointId endpointId, AdministrationSettings administration, EndpointProcessLock processLock) : Inbox.ITessageStorage
 {
    readonly ITessagingSqlLayer.IInboxSqlLayer _sqlLayer = sqlLayer;
+   readonly EndpointProcessLock _processLock = processLock;
+   readonly AdministrationSettings _administration = administration;
    readonly EndpointId _endpointId = endpointId;
+   volatile bool _catalogInitializedWhileOwningTheInbox;
 
    public async Task<ITessagingSqlLayer.SaveTessageResult> SaveIncomingTessageAsync(TransportTessage.InComing tessage)
       => await _sqlLayer.SaveTessageAsync(tessage.TessageId, tessage.TessageTypeId, tessage.Body, tessage.DeliveryStreamPosition._assert().NotNull()).caf();
@@ -39,8 +43,8 @@ class InboxTessageStorage(ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointId
    public async Task<DateTime> MarkAsFailedAsync(TransportTessage.InComing tessage)
    {
       //Whole microseconds are the finest resolution every SQL layer can persist and read back.
-      var markedFailedUtc = UtcTimeSource.UtcNow.TruncateToMicroseconds();
-      (await TransactionScopeCe.ExecuteAsync(() => _sqlLayer.MarkAsFailedAsync(tessage.TessageId, markedFailedUtc)).caf())
+      var markedFailedUtc = _administration.UtcNow;
+      (await TransactionScopeCe.ExecuteAsync(() => _sqlLayer.MarkAsFailedAsync(tessage.TessageId, tessage.TessageTypeId, tessage.WrappedTeventTypeId, markedFailedUtc)).caf())
          ._assert(affectedRows => affectedRows == 1);
       return markedFailedUtc;
    }
@@ -48,8 +52,11 @@ class InboxTessageStorage(ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointId
    public Task<(int FailedTries, DateTime? MarkedFailedUtc)> ReadFailureStateAsync(TessageId tessageId) =>
       TransactionScopeCe.ExecuteAsync(() => _sqlLayer.ReadFailureStateAsync(tessageId));
 
-   public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(long afterGeneratedId, int pageSize)
-      => await _sqlLayer.GetFailedTessagesAsync(afterGeneratedId, pageSize).caf();
+   public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query)
+   {
+      if(query.TessageType != null && (!_catalogInitializedWhileOwningTheInbox || !_processLock.IsHeld)) await _sqlLayer.InitAsync(includeUnhandledTypes: false).caf();
+      return await _sqlLayer.GetFailedTessagesAsync(query).caf();
+   }
 
    public async Task<ITessagingSqlLayer.UnHandledTessage?> TryMarkForRetryAsync(TessageId tessageId)
       => await _sqlLayer.TryMarkForRetryAsync(tessageId).caf();
@@ -58,5 +65,6 @@ class InboxTessageStorage(ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointId
    {
       await _sqlLayer.InitAsync().caf();
       await _sqlLayer.OpenTheStreamToItselfAsync(_endpointId).caf();
+      _catalogInitializedWhileOwningTheInbox = true;
    }
 }

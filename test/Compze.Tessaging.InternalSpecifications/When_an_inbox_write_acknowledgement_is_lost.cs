@@ -61,7 +61,7 @@ public class When_an_inbox_write_acknowledgement_is_lost
          try
          {
             var markedAt = await storage.MarkCommitted.Task.WaitAsync(Patience);
-            var durable = (await inbox.FailedTessagesAfterAsync(0, 10)).Single();
+            var durable = (await inbox.GetFailedTessagesAsync(FailedTessagesQuery.Page(FailedTessagesCursor.First, 10))).Single();
             durable.TessageId.Must().Be(head.Id);
             durable.FailedTries.Must().Be(1);
             durable.MarkedFailedUtc.Must().Be(markedAt);
@@ -92,7 +92,7 @@ public class When_an_inbox_write_acknowledgement_is_lost
          storage.LockingReads.Must().Be(2);
          declaration.Marks.Must().SequenceEqual([head.Id]);
       }
-      (await storage.GetFailedTessagesAsync(0, 10)).Must().BeEmpty();
+      (await storage.GetFailedTessagesAsync(FailedTessagesQuery.Page(FailedTessagesCursor.First, 10))).Must().BeEmpty();
       (await storage.GetUnHandledTessagesAsync()).Must().BeEmpty();
 
       Task ReceiveAsync(MyExactlyOnceTommandWhoseHandlerKeepsFailing tommand, long sequence) =>
@@ -175,9 +175,9 @@ public class When_an_inbox_write_acknowledgement_is_lost
       public Task SaveTessageSentToItselfAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken) => inner.SaveTessageSentToItselfAsync(tessage, cancellationToken);
       public Task MarkAsSucceededAsync(TransportTessage.InComing tessage) => inner.MarkAsSucceededAsync(tessage);
       public Task<IReadOnlyList<ITessagingSqlLayer.UnHandledTessage>> GetUnHandledTessagesAsync() => inner.GetUnHandledTessagesAsync();
-      public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(long afterGeneratedId, int pageSize)
+      public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query)
       {
-         var page = await inner.GetFailedTessagesAsync(afterGeneratedId, pageSize);
+         var page = await inner.GetFailedTessagesAsync(query);
          StartupPageSize.TrySetResult(page.Count);
          return page;
       }

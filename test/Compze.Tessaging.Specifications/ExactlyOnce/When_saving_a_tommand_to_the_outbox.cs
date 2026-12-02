@@ -53,7 +53,7 @@ public class When_saving_a_tommand_to_the_outbox() : ExactlyOnceSenderAndReceive
       var pool = Sender.ServiceLocator.Resolve<DbPool.DbPool>();
       await using var writer = new SqliteConnection(pool.ConnectionStringFor(SendersId.ToString()));
       await writer.OpenAsync();
-      using(var writerTransaction = writer.BeginTransaction())
+      await using(var writerTransaction = await writer.BeginTransactionAsync())
       {
          using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));
          var send = Sender.ServiceLocator.Resolve<IIndependentTommandSender>();

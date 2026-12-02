@@ -1,3 +1,4 @@
+using Compze.Tessaging._private.EndpointCatalog;
 using Compze.Contracts;
 using Compze.Internals.SystemCE.TransactionsCE;
 using System.Transactions;
@@ -35,8 +36,8 @@ static class InboxRegistrar
    internal static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(
          Singleton.For<ITessageStorage>()
-                  .CreatedBy((ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointConfiguration configuration)
-                                => new InboxTessageStorage(sqlLayer, configuration.Id)),
+                  .CreatedBy((ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointConfiguration configuration, AdministrationSettings administration, EndpointProcessLock processLock)
+                                => new InboxTessageStorage(sqlLayer, configuration.Id, administration, processLock)),
          Singleton.For<HandlerExecutionEngine>()
                   .CreatedBy((ITessagesInFlightTracker globalStateTracker, TessageHandlerExecutor executor, TessageHandlerRoster roster, IScopeFactory scopeFactory, ITessageStorage storage, ITaskRunner taskRunner, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, EndpointConfiguration configuration)
                                 => new HandlerExecutionEngine(globalStateTracker, executor, roster, scopeFactory, storage, taskRunner, retryPolicy, administrationTevents, configuration.Id)),
@@ -96,8 +97,8 @@ static class InboxRegistrar
          _handlerExecutionEngine.Enqueue(AsTransportTessage(tessage), tessage.SenderEndpointId, HandlingFailuresSoFar.RecordedFor(tessage));
    }
 
-   public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> FailedTessagesAfterAsync(long afterGeneratedId, int pageSize) =>
-      await _storage.GetFailedTessagesAsync(afterGeneratedId, pageSize).caf();
+   public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query) =>
+      await _storage.GetFailedTessagesAsync(query).caf();
 
    //The row and the line change in one turn, so that the tessage is never marked failed while the line holds it. Only the
    //retry that made the row unhandled again enqueues it: a second one finds the line holding it, or the row not marked failed,

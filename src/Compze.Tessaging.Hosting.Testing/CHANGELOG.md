@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.10.1-alpha
 
+- `UseFailureMarkTimeSource` controls an endpoint's clock for failure marks. `LimitAdministrationTeventQueuesTo` sets the capacity of its administration tevent queues so tests can exercise a drop.
+
 - The testing host follows the endpoint host's disposal decision. A timed-out stop keeps the testing root and
   endpoint registry alive until the endpoint finishes and disposal is retried.
 - **Breaking change.** Pass a configured builder or caller-owned root, the transport, and an optional exactly-once database binding to `TestingEndpointHost.Create`. Use `DatabaseByEndpointId` to reopen each endpoint's database by its durable id across restarts. A pure client uses `TypermediaClient.Build` and `ConnectAsync`. The package no longer installs every SQL driver and DI adapter.

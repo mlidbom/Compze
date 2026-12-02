@@ -18,13 +18,13 @@ sealed class DroppingDispatchQueue<TItem>
 {
    readonly string _pumpTaskName;
    readonly int _capacity;
-   readonly Func<TItem, Task> _dispatch;
-   readonly Func<Task> _tellOfWhatWasDropped;
+   readonly Func<TItem, DateTime, Task> _dispatch;
+   readonly Func<DateTime, Task> _tellOfWhatWasDropped;
    readonly IBackgroundExceptionReporter _backgroundExceptionReporter;
    readonly ITaskRunner _taskRunner;
    readonly IAwaitableThreadShared<NonThreadsafeState> _state = IAwaitableThreadShared.New(new NonThreadsafeState());
 
-   internal DroppingDispatchQueue(string pumpTaskName, int capacity, Func<TItem, Task> dispatch, Func<Task> tellOfWhatWasDropped, IBackgroundExceptionReporter backgroundExceptionReporter, ITaskRunner taskRunner)
+   internal DroppingDispatchQueue(string pumpTaskName, int capacity, Func<TItem, DateTime, Task> dispatch, Func<DateTime, Task> tellOfWhatWasDropped, IBackgroundExceptionReporter backgroundExceptionReporter, ITaskRunner taskRunner)
    {
       _pumpTaskName = pumpTaskName;
       _capacity = capacity;
@@ -35,18 +35,18 @@ sealed class DroppingDispatchQueue<TItem>
    }
 
    ///<summary>Queues <paramref name="item"/>, in constant time. False when the queue was full, and the item dropped.</summary>
-   internal bool TryEnqueue(TItem item)
+   internal bool TryEnqueue(TItem item, DateTime readFromUtc)
    {
-      var outcome = _state.Update(it => it.TryEnqueue(item, _capacity));
+      var outcome = _state.Update(it => it.TryEnqueue(item, readFromUtc, _capacity));
       if(outcome == EnqueueOutcome.QueuedAndThePumpMustStart) StartThePumpWithNoFlowingExecutionContext();
       return outcome != EnqueueOutcome.Dropped;
    }
 
    ///<summary>Queues <paramref name="item"/> once the queue has room for it, dropping nothing: for a caller that may wait, off<br/>
    /// every path that must not.</summary>
-   internal async Task EnqueueWhenThereIsRoomAsync(TItem item, CancellationToken cancellationToken)
+   internal async Task EnqueueWhenThereIsRoomAsync(TItem item, DateTime readFromUtc, CancellationToken cancellationToken)
    {
-      var outcome = await _state.UpdateWhenAsync(it => it.HasRoom(_capacity), it => it.Enqueue(item), cancellationToken).caf();
+      var outcome = await _state.UpdateWhenAsync(it => it.HasRoom(_capacity), it => it.Enqueue(item, readFromUtc), cancellationToken).caf();
       if(outcome == EnqueueOutcome.QueuedAndThePumpMustStart) StartThePumpWithNoFlowingExecutionContext();
    }
 
@@ -93,26 +93,26 @@ sealed class DroppingDispatchQueue<TItem>
 
    class NonThreadsafeState
    {
-      readonly Queue<TItem> _pending = new();
-      bool _droppedSinceLastTold;
+      readonly Queue<(TItem Item, DateTime ReadFromUtc)> _pending = new();
+      DateTime? _readFromUtc;
 
       ///<summary>True while the queue holds an item or an untold drop, or the pump's last call hasn't returned.</summary>
       internal bool Pumping { get; private set; }
 
       internal bool HasRoom(int capacity) => _pending.Count < capacity;
 
-      internal EnqueueOutcome TryEnqueue(TItem item, int capacity)
+      internal EnqueueOutcome TryEnqueue(TItem item, DateTime readFromUtc, int capacity)
       {
-         if(HasRoom(capacity)) return Enqueue(item);
+         if(HasRoom(capacity)) return Enqueue(item, readFromUtc);
 
          //A full queue has its pump running, which tells of the drop before it takes the next item.
-         _droppedSinceLastTold = true;
+         if(_readFromUtc == null || readFromUtc < _readFromUtc) _readFromUtc = readFromUtc;
          return EnqueueOutcome.Dropped;
       }
 
-      internal EnqueueOutcome Enqueue(TItem item)
+      internal EnqueueOutcome Enqueue(TItem item, DateTime readFromUtc)
       {
-         _pending.Enqueue(item);
+         _pending.Enqueue((item, readFromUtc));
          if(Pumping) return EnqueueOutcome.Queued;
          Pumping = true;
          return EnqueueOutcome.QueuedAndThePumpMustStart;
@@ -120,18 +120,18 @@ sealed class DroppingDispatchQueue<TItem>
 
       ///<summary>The pump's next call: telling of what was dropped, if anything was since it was last told, or else dispatching the<br/>
       /// next item. Null, and the pump stopped, when there is neither.</summary>
-      internal Func<Task>? TakeNext(Func<TItem, Task> dispatch, Func<Task> tellOfWhatWasDropped)
+      internal Func<Task>? TakeNext(Func<TItem, DateTime, Task> dispatch, Func<DateTime, Task> tellOfWhatWasDropped)
       {
-         if(_droppedSinceLastTold)
+         if(_readFromUtc is {} readFromUtc)
          {
-            _droppedSinceLastTold = false;
-            return tellOfWhatWasDropped;
+            _readFromUtc = null;
+            return () => tellOfWhatWasDropped(readFromUtc);
          }
 
          if(_pending.Count > 0)
          {
-            var item = _pending.Dequeue();
-            return () => dispatch(item);
+            var next = _pending.Dequeue();
+            return () => dispatch(next.Item, next.ReadFromUtc);
          }
 
          Pumping = false;
