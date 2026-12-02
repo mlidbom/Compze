@@ -23,7 +23,7 @@ static class RenamingAndNonPublicMembersSupportingJsonSettings
       new WriteEveryCollectionBehindAnInterfaceWithItsTypeId(),
       new WriteCollectionExpressionListsAsLists(),
       new WriteIdsAsTheirGuids(),
-      new WriteJsonObjectsInline(),
+      new WriteSystemTextJsonInline(),
       new RefuseUnsupportedSystemTextJsonConverters()
    ];
 

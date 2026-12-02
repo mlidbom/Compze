@@ -66,7 +66,7 @@ sealed class HonourSystemTextJsonStringEnums : IJsonContractModifier
          {
             JsonToken.Null when Nullable.GetUnderlyingType(objectType) != null => null,
             JsonToken.String => SystemTextJsonSerializer.SerializeToElement((string)reader.Value!).Deserialize(objectType, Options),
-            JsonToken.Date when reader is StoredJsonReader stored => SystemTextJsonSerializer.Deserialize(stored.DateTokenAsJsonString(), objectType, Options),
+            JsonToken.Date when reader is StoredJsonReader stored => SystemTextJsonSerializer.Deserialize(stored.ReadStoredValue(), objectType, Options),
             JsonToken.Integer => SystemTextJsonSerializer.Deserialize(Convert.ToString(reader.Value, CultureInfo.InvariantCulture)!, objectType, Options),
             _ => throw new JsonSerializationException($"Expected an enum name or integer at '{reader.Path}', found {reader.TokenType}.")
          };
