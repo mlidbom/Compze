@@ -12,27 +12,27 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-public class When_stopping_with_an_inbox_command_blocked_in_SQL_Server() : ExactlyOnceSenderAndReceiverSpecification(RetryPolicy.GiveUpAfter(TimeSpan.Zero))
+public class When_stopping_with_an_inbox_command_blocked_on_the_database_server() : ExactlyOnceSenderAndReceiverSpecification(RetryPolicy.GiveUpAfter(TimeSpan.Zero))
 {
    static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
 
    protected override async Task InitializeAsyncInternal()
    {
-      Xunit.Assert.SkipUnless(TestEnv.SqlLayer == SqlLayer.MsSql, "The fixture observes lock waits through SQL Server.");
+      Xunit.Assert.SkipUnless(TestEnv.SqlLayer is SqlLayer.MsSql or SqlLayer.PgSql or SqlLayer.MySql, "This specification holds a command on a database server.");
       await StartHostAsync();
    }
 
    string ReceiverConnectionString => Receiver.ServiceLocator.Resolve<DbPool.DbPool>().ConnectionStringFor(ReceiversId.ToString());
 
    [PCT] public Task a_cancelled_claim_consumes_no_try_and_the_successor_handles_both_tommands_in_order() =>
-      StopBeforeHandlingAsync(sql => sql.ContainsOrdinal("READPAST"));
+      StopBeforeHandlingAsync(sql => sql.ContainsOrdinal("READPAST") || sql.ContainsOrdinal("FOR UPDATE SKIP LOCKED"));
 
    [PCT] public Task cancelling_the_provisional_success_write_leaves_the_handler_unentered_and_both_tommands_recover_in_order() =>
       StopBeforeHandlingAsync(sql => sql.ContainsOrdinal("UPDATE") && sql.ContainsOrdinal("SET Status ="));
 
    async Task StopBeforeHandlingAsync(Func<string, bool> holdsTheCommand)
    {
-      await using(var blocked = await SqlServerCommandBlocker.HoldAsync(ReceiverConnectionString, holdsTheCommand))
+      await using(var blocked = await ServerDatabaseCommandBlocker.HoldAsync(ReceiverConnectionString, holdsTheCommand))
       {
          await SendAsync(1);
          await blocked.AwaitBlockedAsync(Patience);
@@ -52,7 +52,7 @@ public class When_stopping_with_an_inbox_command_blocked_in_SQL_Server() : Exact
       var mark = await FailTheFirstTommandAsync();
       var connectionString = ReceiverConnectionString;
       await DisposeHostWithoutWaitingForItsEndpointsToBeAtRestAsync();
-      await using(var blocked = await SqlServerCommandBlocker.HoldAsync(connectionString, sql => sql.ContainsOrdinal("SELECT TOP (@PageSize)")))
+      await using(var blocked = await ServerDatabaseCommandBlocker.HoldAsync(connectionString, sql => sql.ContainsOrdinal("@PageSize") && sql.ContainsOrdinal("MarkedFailedUtc")))
       {
          await StartHostAsync();
          await blocked.AwaitBlockedAsync(Patience);
@@ -71,7 +71,7 @@ public class When_stopping_with_an_inbox_command_blocked_in_SQL_Server() : Exact
    [PCT] public async Task stopping_a_blocked_retry_leaves_the_original_mark_for_the_successor_to_retry_once()
    {
       var mark = await FailTheFirstTommandAsync();
-      await using(var blocked = await SqlServerCommandBlocker.HoldAsync(ReceiverConnectionString, sql => sql.ContainsOrdinal("FailedWrappedTeventTypeId = NULL")))
+      await using(var blocked = await ServerDatabaseCommandBlocker.HoldAsync(ReceiverConnectionString, sql => sql.ContainsOrdinal("FailedWrappedTeventTypeId = NULL")))
       {
          var retry = ReceiversAdministration.ThisEndpoint.PostAsync(mark.Retry);
          await blocked.AwaitBlockedAsync(Patience);

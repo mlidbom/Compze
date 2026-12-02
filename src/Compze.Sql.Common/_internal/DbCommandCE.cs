@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Compze.Contracts;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
@@ -6,6 +7,11 @@ namespace Compze.Sql.Common._internal;
 
 static class DbCommandCE
 {
+   ///<summary>Lets specifications hold a selected SQL statement on the database server. The listener name, event name
+   /// and <see cref="DbCommand"/> payload are internal to Compze's specifications and carry no compatibility guarantee.</summary>
+   static readonly DiagnosticListener SpecificationCommands = new("Compze.Sql.Specifications");
+   const string CommandTextAssigned = "CommandTextAssigned";
+
    static readonly ILogger Log = CompzeLogger.For(typeof(DbCommandCE));
 
    internal static object? ExecuteScalar(this DbCommand @this, string commandText) =>
@@ -20,8 +26,12 @@ static class DbCommandCE
    public static TCommand AppendCommandText<TCommand>(this TCommand @this, string append) where TCommand : DbCommand =>
       @this._mutate(me => me.CommandText += append);
 
-   public static TCommand SetCommandText<TCommand>(this TCommand @this, string commandText) where TCommand : DbCommand =>
-      @this._mutate(me => me.CommandText = commandText);
+   public static TCommand SetCommandText<TCommand>(this TCommand @this, string commandText) where TCommand : DbCommand
+   {
+      @this.CommandText = commandText;
+      if(SpecificationCommands.IsEnabled(CommandTextAssigned)) SpecificationCommands.Write(CommandTextAssigned, @this);
+      return @this;
+   }
 
    ///<summary>Prepares the statement on the server, synchronously: for synchronous code only. Async code uses<br/>
    /// <see cref="ExecutePreparedNonQueryAsync{TCommand}"/> and its siblings, which prepare without blocking a thread.</summary>

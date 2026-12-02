@@ -1,4 +1,5 @@
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Sql.Common._internal;
 using Compze.Sql.Common._internal.ProcessLocks;
 
 namespace Compze.Sql.Common._private.ProcessLocks;
@@ -51,7 +52,7 @@ sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
          {
             var ping = _session.CreateCommand();
             await using var _ = ping.caf();
-            ping.CommandText = "SELECT 1";
+            ping.SetCommandText("SELECT 1");
             await ping.ExecuteScalarAsync(_release.Token).caf();
          }
          catch(OperationCanceledException) when(_release.IsCancellationRequested) { return; }

@@ -11,13 +11,13 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-public class When_discovery_or_delivery_is_blocked_in_SQL_Server() : ExactlyOnceSenderAndReceiverSpecification(null)
+public class When_discovery_or_delivery_is_blocked_on_the_database_server() : ExactlyOnceSenderAndReceiverSpecification(null)
 {
    static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
 
    protected override Task InitializeAsyncInternal()
    {
-      Xunit.Assert.SkipUnless(TestEnv.SqlLayer == SqlLayer.MsSql, "The fixture observes lock waits through SQL Server.");
+      Xunit.Assert.SkipUnless(TestEnv.SqlLayer is SqlLayer.MsSql or SqlLayer.PgSql or SqlLayer.MySql, "This specification holds a command on a database server.");
       return Task.CompletedTask;
    }
 
@@ -27,7 +27,7 @@ public class When_discovery_or_delivery_is_blocked_in_SQL_Server() : ExactlyOnce
    {
       BuildHost();
       await Sender.StartAsync();
-      await using(var blocked = await SqlServerCommandBlocker.HoldAsync(SenderConnectionString, sql => sql.ContainsOrdinal("DELETE FROM") && sql.ContainsOrdinal("PeerHandledTessageTypes")))
+      await using(var blocked = await ServerDatabaseCommandBlocker.HoldAsync(SenderConnectionString, sql => sql.ContainsOrdinal("DELETE FROM") && sql.ContainsOrdinal("PeerHandledTessageTypes")))
       {
          await Receiver.StartAsync();
          await blocked.AwaitBlockedAsync(Patience);
@@ -47,7 +47,7 @@ public class When_discovery_or_delivery_is_blocked_in_SQL_Server() : ExactlyOnce
    [PCT] public async Task removing_the_peer_interrupts_the_head_predecessor_read_and_both_tommands_recover_in_order()
    {
       await StartHostAsync();
-      await using(var blocked = await SqlServerCommandBlocker.HoldAsync(SenderConnectionString, sql => sql.ContainsOrdinal("SELECT COALESCE(MAX(DeliveryStreamSequenceNumber)")))
+      await using(var blocked = await ServerDatabaseCommandBlocker.HoldAsync(SenderConnectionString, sql => sql.ContainsOrdinal("SELECT COALESCE(MAX(DeliveryStreamSequenceNumber)")))
       {
          await SendAsync(1);
          await blocked.AwaitBlockedAsync(Patience);
@@ -69,7 +69,7 @@ public class When_discovery_or_delivery_is_blocked_in_SQL_Server() : ExactlyOnce
       BuildHost();
       var backlogReads = 0;
       //The advertisement observer reads the bound rows first. Hold the delivery stream's subsequent backlog read.
-      await using(var blocked = await SqlServerCommandBlocker.HoldAsync(SenderConnectionString, sql =>
+      await using(var blocked = await ServerDatabaseCommandBlocker.HoldAsync(SenderConnectionString, sql =>
                  sql.ContainsOrdinal("ORDER BY d.DeliveryStreamSequenceNumber") && Interlocked.Increment(ref backlogReads) == 2))
       {
          await Sender.StartAsync();
@@ -91,7 +91,7 @@ public class When_discovery_or_delivery_is_blocked_in_SQL_Server() : ExactlyOnce
       var restarted = BuildHost();
       var backlogReads = 0;
       Task<AggregateException?> disposal;
-      await using(var blocked = await SqlServerCommandBlocker.HoldAsync(SenderConnectionString, sql =>
+      await using(var blocked = await ServerDatabaseCommandBlocker.HoldAsync(SenderConnectionString, sql =>
                  sql.ContainsOrdinal("ORDER BY d.DeliveryStreamSequenceNumber") && Interlocked.Increment(ref backlogReads) == 2))
       {
          await restarted.StartAsync();

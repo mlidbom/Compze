@@ -12,11 +12,11 @@ public class When_a_database_process_lock_keepalive_is_blocked() : ExactlyOnceSe
 {
    [PCT] public async Task an_orderly_stop_interrupts_its_ping_and_a_lost_connection_under_a_live_endpoint_still_stops_it_fatally()
    {
-      Xunit.Assert.SkipUnless(TestEnv.SqlLayer == SqlLayer.MsSql, "The fixture observes and disconnects a blocked SQL Server session.");
+      Xunit.Assert.SkipUnless(TestEnv.SqlLayer is SqlLayer.MsSql or SqlLayer.PgSql or SqlLayer.MySql, "SQLite holds process ownership without a database server session.");
       await StartHostAsync();
       var pool = Sender.ServiceLocator.Resolve<DbPool.DbPool>();
-      await using var releasing = await SqlServerCommandBlocker.HoldAsync(pool.ConnectionStringFor(SendersId.ToString()), sql => sql == "SELECT 1");
-      await using var losing = await SqlServerCommandBlocker.HoldAsync(pool.ConnectionStringFor(ReceiversId.ToString()), sql => sql == "SELECT 1");
+      await using var releasing = await ServerDatabaseCommandBlocker.HoldAsync(pool.ConnectionStringFor(SendersId.ToString()), sql => sql == "SELECT 1");
+      await using var losing = await ServerDatabaseCommandBlocker.HoldAsync(pool.ConnectionStringFor(ReceiversId.ToString()), sql => sql == "SELECT 1");
       var firstPing = TimeSpan.FromSeconds(45);
       await Task.WhenAll(releasing.AwaitBlockedAsync(firstPing), losing.AwaitBlockedAsync(firstPing));
 
