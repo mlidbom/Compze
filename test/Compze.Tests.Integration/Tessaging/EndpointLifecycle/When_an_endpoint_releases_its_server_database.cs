@@ -3,12 +3,14 @@ using Compze.Abstractions.Configuration;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
+using Compze.Internals.Testing.Utilities.Awaiting;
 using Compze.Must;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
+using Compze.Threading;
 using Compze.TypeIdentifiers;
 using Compze.TypeIdentifiers.Interning;
 using Microsoft.Data.SqlClient;
@@ -39,7 +41,7 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
             await firstHost.StartAsync();
             InternTypeAndReadItBack(firstEndpoint);
             await firstEndpoint.DisposeAsync();
-            database.Drop();
+            await database.DropAsync();
          }
 
          database.Create();
@@ -118,13 +120,17 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
          if(TestEnv.SqlLayer == SqlLayer.MsSql) Execute($"ALTER DATABASE {_name} SET READ_COMMITTED_SNAPSHOT ON");
       }
 
-      internal void Drop()
+      internal async Task DropAsync()
       {
-         //MySQL accepts DROP DATABASE while connections still have it selected.
+         //MySQL accepts DROP DATABASE with connections still present. MySqlConnector closes its socket after sending
+         //COM_QUIT, so the server can still list that connection when endpoint disposal returns.
          if(TestEnv.SqlLayer == SqlLayer.MySql)
-            Execute($"SELECT COUNT(*) FROM information_schema.processlist WHERE db = '{_name}'").Must().Be(0L);
+            await _name.PollAwaitAsync(name => CountMySqlConnectionsTo(name) == 0, PollingInterval.Milliseconds(10), WaitTimeout.Seconds(5));
          Execute($"DROP DATABASE {_name}");
       }
+
+      long CountMySqlConnectionsTo(string databaseName) =>
+         (long)Execute($"SELECT COUNT(*) FROM information_schema.processlist WHERE db = '{databaseName}'")!;
 
       internal void DropIfItExists() => Execute($"DROP DATABASE IF EXISTS {_name}");
 
