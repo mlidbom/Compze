@@ -45,12 +45,12 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, IDisp
    /// A crashed process raises no signal — its addresses just stop being listed — which is one reason the caller's periodic pass exists.</summary>
    public void AwaitPossibleMembershipChange(TimeSpan timeout, CancellationToken cancellationToken)
    {
-      var membershipAtStart = _sharedState.Read(LiveAddressUris);
       try
       {
+         var membershipAtStart = _sharedState.Read(LiveAddressUris, cancellationToken);
          _sharedState.TryAwait(state => !LiveAddressUris(state).SetEquals(membershipAtStart), cancellationToken, new WaitTimeout(timeout));
       }
-      catch(OperationCanceledException) //Cancellation is the caller stopping its reconciliation — one of this method's three return conditions, not a failure.
+      catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) //Cancellation is the caller stopping its reconciliation — one of this method's three return conditions, not a failure.
       {
       }
    }
