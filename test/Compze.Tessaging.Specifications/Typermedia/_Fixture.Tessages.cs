@@ -88,3 +88,25 @@ public class RememberNumberTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTo
 
    public int Number { get; set; }
 }
+
+public closed class Lookup
+{
+   public sealed class Found(string label) : Lookup
+   {
+      public string Label { get; } = label;
+   }
+
+   public sealed class Missing : Lookup;
+
+   internal static Lookup Answer(bool exists) => exists ? new Found("Ada") : new Missing();
+}
+
+public class LookupTuery : Remotable.NonTransactional.Tueries.Tuery<Lookup>
+{
+   public bool Exists { get; init; }
+}
+
+public class LookupTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand<Lookup>
+{
+   public bool Exists { get; init; }
+}

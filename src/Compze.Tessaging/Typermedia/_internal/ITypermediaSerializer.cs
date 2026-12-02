@@ -12,6 +12,6 @@ interface ITypermediaSerializer
    string SerializeTessage(ITypermediaTessage tessage);
    ITypermediaTessage DeserializeTessage(Type tessageType, string json);
 
-   string SerializeResult(object result);
+   string SerializeResult(object result, Type resultType);
    TResult DeserializeResult<TResult>(string json);
 }

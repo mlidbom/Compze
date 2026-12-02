@@ -1,3 +1,4 @@
+using Compze.DependencyInjection;
 using Compze.Tessaging.Endpoints;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure.Matrix;
@@ -10,6 +11,7 @@ using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tessaging.Typermedia;
+using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.Typermedia.Client;
 
@@ -40,6 +42,16 @@ public class Given_an_endpoint_hosting_only_typermedia : UniversalTestBase
       });
    }
 
+   sealed class LocalLookupTuery(bool exists) : StrictlyLocal.Tueries.StrictlyLocalTuery<LocalLookupTuery, Lookup>
+   {
+      internal bool Exists { get; } = exists;
+   }
+
+   sealed class LocalLookupTommand(bool exists) : StrictlyLocal.Tommands.StrictlyLocalTommand<Lookup>
+   {
+      internal bool Exists { get; } = exists;
+   }
+
    class TypermediaOnlyEndpointDeclaration : BestEffortEndpointDeclaration<TypermediaOnlyEndpointDeclaration>, IEndpointIdentity
    {
       public static string Name => "TypermediaOnly";
@@ -48,9 +60,13 @@ public class Given_an_endpoint_hosting_only_typermedia : UniversalTestBase
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
+         .ForTuery((LocalLookupTuery tuery) => Lookup.Answer(tuery.Exists))
+         .ForTuery((LookupTuery tuery) => Lookup.Answer(tuery.Exists))
          .ForTuery((GreetingTuery tuery) => new Greeting { Message = $"Hello {tuery.Name}!" });
 
       protected override void RegisterTypermediaTommandHandlers(ITypermediaTommandHandlerRegistrar handle) => handle
+         .ForTommand((LocalLookupTommand tommand) => Lookup.Answer(tommand.Exists))
+         .ForTommand((LookupTommand tommand) => Lookup.Answer(tommand.Exists))
          .ForTommand((RegisterGreeterTommand tommand) => new GreeterRegistered { Name = tommand.Name });
    }
 
@@ -71,6 +87,29 @@ public class Given_an_endpoint_hosting_only_typermedia : UniversalTestBase
 
    [PCT] public void a_remote_client_posting_a_tommand_receives_the_handlers_result() =>
       _client.Navigator.Post(RegisterGreeterTommand.Create("Greta")).Name.Must().Be("Greta");
+
+   [PCT] public void a_remote_client_receives_each_concrete_case_of_a_tuerys_or_tommands_declared_result_type() =>
+      AssertLookupCases(_client.Navigator);
+
+   [PCT] public void the_endpoint_receives_each_concrete_case_when_navigating_its_own_tuery_or_tommand() =>
+      AssertLookupCases(_endpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>());
+
+   [PCT] public void strictly_local_tueries_and_tommands_return_each_concrete_case_of_their_declared_result_type()
+   {
+      var navigator = _endpoint.ServiceLocator.Resolve<IIndependentLocalTypermediaNavigator>();
+      navigator.Execute(new LocalLookupTuery(true)).Must().Satisfy(it => it is Lookup.Found { Label: "Ada" });
+      navigator.Execute(new LocalLookupTuery(false)).Must().Satisfy(it => it is Lookup.Missing);
+      navigator.Execute(new LocalLookupTommand(true)).Must().Satisfy(it => it is Lookup.Found { Label: "Ada" });
+      navigator.Execute(new LocalLookupTommand(false)).Must().Satisfy(it => it is Lookup.Missing);
+   }
+
+   static void AssertLookupCases(IRemotableTypermediaNavigator navigator)
+   {
+      navigator.Get(new LookupTuery { Exists = true }).Must().Satisfy(it => it is Lookup.Found { Label: "Ada" });
+      navigator.Get(new LookupTuery { Exists = false }).Must().Satisfy(it => it is Lookup.Missing);
+      navigator.Post(new LookupTommand { Exists = true }).Must().Satisfy(it => it is Lookup.Found { Label: "Ada" });
+      navigator.Post(new LookupTommand { Exists = false }).Must().Satisfy(it => it is Lookup.Missing);
+   }
 
    [PCT] public void a_remote_client_can_navigate_a_chain_of_steps() =>
       _client.Navigator.Navigate(NavigationSpecification.Get(new GreetingTuery { Name = "World" })

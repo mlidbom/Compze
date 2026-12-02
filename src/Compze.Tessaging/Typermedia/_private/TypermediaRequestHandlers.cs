@@ -33,8 +33,16 @@ class TypermediaRequestHandlers : ITransportRequestHandlerContribution
    {
       RequestHandlers = new Dictionary<TransportRequestKind, Func<TransportRequest, RemoteCallLifetime?, Task<string>>>
       {
-         [TransportRequestKind.TypermediaTuery] = async (request, call) => PrepareResult(await executor.ExecuteTueryAsync(Deserialize<ITuery>(request), call!).caf()),
-         [TransportRequestKind.TypermediaTommandWithResult] = (request, call) => executor.ExecuteTommandWithResultAsync(Deserialize<IAtMostOnceTypermediaTommand>(request), call!, PrepareResult),
+         [TransportRequestKind.TypermediaTuery] = async (request, call) =>
+         {
+            var tuery = Deserialize<ITuery<object>>(request);
+            return PrepareResult(await executor.ExecuteTueryAsync(tuery, call!).caf(), tuery.ResultType);
+         },
+         [TransportRequestKind.TypermediaTommandWithResult] = (request, call) =>
+         {
+            var tommand = Deserialize<IAtMostOnceTypermediaTommand<object>>(request);
+            return executor.ExecuteTommandWithResultAsync(tommand, call!, result => PrepareResult(result, tommand.ResultType));
+         },
          [TransportRequestKind.TypermediaVoidTommand] = async (request, call) =>
          {
             await executor.ExecuteVoidTommandAsync(Deserialize<IAtMostOnceTypermediaTommand>(request), call!).caf();
@@ -55,11 +63,11 @@ class TypermediaRequestHandlers : ITransportRequestHandlerContribution
          catch(Exception failure) { throw new TypermediaRequestRefused(failure); }
       }
 
-      string PrepareResult(object result)
+      string PrepareResult(object result, Type resultType)
       {
          try
          {
-            var payload = serializer.SerializeResult(result);
+            var payload = serializer.SerializeResult(result, resultType);
             TransportText.Utf8.GetByteCount(payload);
             return payload;
          }

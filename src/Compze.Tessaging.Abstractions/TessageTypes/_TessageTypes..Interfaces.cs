@@ -30,7 +30,11 @@ public interface ICannotBeSentRemotelyFromWithinTransaction : ITessage;
 //Typermedia
 //todo:review: should the version without a type parameter remain? Could ITypermediaTessage<object> replace what it does today?
 public interface ITypermediaTessage : ICannotBeSentRemotelyFromWithinTransaction, IExactlyOneReceiverTessage;
-public interface ITypermediaTessage<out TResult> : ITypermediaTessage;
+public interface ITypermediaTessage<out TResult> : ITypermediaTessage
+{
+   //review-naming: ResultType is the type the tessage declares, even when read through a covariant interface.
+   internal Type ResultType => typeof(TResult);
+}
 public interface ITommand<out TResult> : ITommand, ITypermediaTessage<TResult>;
 
 //todo:review: should the version without a type parameter remain? Could ITuery<object> replace what it does today?

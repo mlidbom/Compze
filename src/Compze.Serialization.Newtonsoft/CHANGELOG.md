@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.9.0-alpha
 
+- A typermedia tuery or tommand that declares a base class as its result writes the concrete case's mapped `$type`, so callers receive that case with its data.
+
 - C# union members now store the concrete case's mapped `$type` and its `$value` in the same envelope as Compze.Serialization.SystemTextJson. Writing an uninitialized, unmapped, ambiguous or boxed union fails at the member.
 
 - Store System.Text.Json's `JsonElement`, `JsonDocument`, `JsonNode`, `JsonObject`, `JsonArray` and `JsonValue` inline with their original string values and number precision. Writing an object or array where only a `JsonValue` can be restored fails with the member path. A bidirectional `TypeConverter` reads date-looking text exactly as stored, and writing its value behind `object` fails at the writer.

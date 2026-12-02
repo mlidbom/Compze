@@ -14,6 +14,11 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
 {
    public void Map(IAssemblyTypeMappingRegistrar map)
       => map.Map<GreetingTuery>("7e8158a9-4972-4bd3-a0a5-9b261e7e5e64")
+            .Map<Lookup>("04c1d1a5-15e7-4905-8945-e9ad68e14690")
+            .Map<Lookup.Found>("ded44080-68fe-4138-ac06-bfcc7c491fd1")
+            .Map<Lookup.Missing>("2a8c5af9-a7a5-4104-a9dd-a45b889054b5")
+            .Map<LookupTuery>("a1c9020b-58b2-4e4c-a466-d00324a45878")
+            .Map<LookupTommand>("c963ef02-0379-45fd-82d5-16d77e413a58")
             .Map<RegisterGreeterTommand>("8b7a82f3-9c2e-4f24-9a96-2f0d2af56a01")
             .Map<TueryBothEndpointsHandle>("c93a55b7-30a1-4a35-b7c8-01c9d61d31e6")
             .Map<TueryOnlyTheSecondEndpointHandles>("5f2f0f68-8a4e-4a2e-b7a2-38d8bd7fca10")

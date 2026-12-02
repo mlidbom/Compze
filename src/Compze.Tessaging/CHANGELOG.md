@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.18.0-alpha
 
+- A typermedia tuery or tommand that declares a base class as its result writes the concrete case's mapped `$type`, so callers receive that case with its data.
+
 - **Fixed:** a typermedia tommand prepares its result before commit. A result that cannot be serialized or
   encoded rolls back and reports a handler failure. An unmapped or unreadable request reports a pre-execution refusal.
 - **Fixed:** an unencodable best-effort tevent fails the publish with `InvalidDataException` and aborts its transaction
