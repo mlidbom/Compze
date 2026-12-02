@@ -43,7 +43,7 @@ sealed class MySqlDbPoolSqlLayer : IDbPoolSqlLayer
 
    public void ResetDatabase(DbPoolDatabase db)
    {
-      ResetConnectionPool(db);
+      IMySqlConnectionPool.CreateInstance(ConnectionStringFor(db)).ClearPools();
       //performance: with a test class per logical processor, this waits seconds for the server, which the suite then
       //   saturates with DDL: with InnoDB's defaults, a pool database's use, a test's CREATE TABLE statements and this
       //   drop, is about 440 syncs to disk. C-Test runs at most 8 classes at once per assembly in a run with MySql, and
@@ -55,15 +55,5 @@ sealed class MySqlDbPoolSqlLayer : IDbPoolSqlLayer
                                              DROP DATABASE IF EXISTS {db.Name};
                                              CREATE DATABASE {db.Name};
                                              """);
-   }
-
-   ///<summary>Clears every pool Compze keeps in this process on <paramref name="db"/>: the database's own, and the pools of their own on it.</summary>
-   void ResetConnectionPool(DbPoolDatabase db)
-   {
-      foreach(var connectionString in PoolsOfTheirOwn.ConnectionStringsOfEveryPoolOn(CompzeMySqlConnectionString.From(ConnectionStringFor(db))))
-      {
-         using var connection = new MySqlConnection(connectionString);
-         MySqlConnection.ClearPool(connection);
-      }
    }
 }

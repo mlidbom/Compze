@@ -1,7 +1,6 @@
 using System.Transactions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Sql.Common._internal;
-using Compze.Sql.PostgreSql._internal;
 using Npgsql;
 
 namespace Compze.Sql.PostgreSql._private;

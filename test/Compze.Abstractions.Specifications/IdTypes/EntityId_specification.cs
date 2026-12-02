@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Compze.Contracts.Exceptions;
 using Compze.Must;
 using Compze.Tessaging;
@@ -17,9 +18,41 @@ public class EntityId_specification
 
    [XF] public void can_not_be_of_the_empty_Guid() => Invoking(() => new EntityId(Guid.Empty)).Must().Throw<ArgumentAssertionFailedException>();
 
+   [XF] public void Parse_throws_ArgumentNullException_for_null() =>
+      Invoking(() => EntityId.Parse(null!)).Must().Throw<ArgumentNullException>();
+
+   [XF] public void Parse_reports_non_Guid_text_in_a_FormatException() =>
+      Invoking(() => EntityId.Parse("hello")).Must().Throw<FormatException>().Which.Message.Must().Contain("not a valid Guid");
+
+   [XF] public void Parse_reports_the_empty_Guid_in_a_FormatException() =>
+      Invoking(() => EntityId.Parse(Guid.Empty.ToString())).Must().Throw<FormatException>().Which.Message.Must().Contain("empty Guid");
+
+   [XF] public void the_TypeConverter_reports_the_empty_Guid_in_a_FormatException() =>
+      Invoking(() => TypeDescriptor.GetConverter(typeof(EntityId)).ConvertFromInvariantString(Guid.Empty.ToString()))
+        .Must().Throw<FormatException>().Which.Message.Must().Contain("empty Guid");
+
+   [XF] public void TryParse_returns_false_for_null() => EntityId.TryParse(null, out _).Must().BeFalse();
+   [XF] public void TryParse_returns_false_for_non_Guid_text() => EntityId.TryParse("hello", out _).Must().BeFalse();
+   [XF] public void TryParse_returns_false_for_the_empty_Guid() => EntityId.TryParse(Guid.Empty.ToString(), out _).Must().BeFalse();
+
    public class an_EntityId : EntityId_specification
    {
       readonly EntityId _entityId = new(TheValue);
+
+      [XF] public void Parse_round_trips_ToString() => EntityId.Parse(_entityId.ToString()).Must().Be(_entityId);
+
+      [XF] public void TryParse_round_trips_ToString()
+      {
+         EntityId.TryParse(_entityId.ToString(), out var parsed).Must().BeTrue();
+         parsed.Must().Be(_entityId);
+      }
+
+      [XF] public void IParsable_Parse_round_trips_ToString()
+      {
+         Parse<EntityId>(_entityId.ToString()).Must().Be(_entityId);
+
+         static T Parse<T>(string text) where T : IParsable<T> => T.Parse(text, null);
+      }
 
       public class and_another_EntityId_of_the_same_value : an_EntityId
       {

@@ -1,6 +1,6 @@
 using Npgsql;
 
-namespace Compze.Sql.PostgreSql._internal;
+namespace Compze.Sql.PostgreSql._private;
 
 ///<summary>The connection string every Compze connection to PostgreSQL opens with: the configured one, with the settings Compze<br/>
 /// relies on applied.</summary>

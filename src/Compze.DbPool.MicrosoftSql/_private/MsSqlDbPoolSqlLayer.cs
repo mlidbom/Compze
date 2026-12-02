@@ -50,26 +50,16 @@ class MsSqlDbPoolSqlLayer : IDbPoolSqlLayer
 
    public void ResetDatabase(DbPoolDatabase db)
    {
-      ResetConnectionPool(db); // Clear stale connections before DDL
+      var pool = IMsSqlConnectionPool.CreateInstance(ConnectionStringFor(db));
+      pool.ClearPools();
       try
       {
-         IMsSqlConnectionPool.CreateInstance(ConnectionStringFor(db))
-                             .UseConnection(action: connection => connection.DropAllObjectsAndSetReadCommittedSnapshotIsolationLevel());
+         pool.UseConnection(action: connection => connection.DropAllObjectsAndSetReadCommittedSnapshotIsolationLevel());
       }
       catch
       {
-         ResetConnectionPool(db); //The connection pool has cached the belief that this database does not exist. We must clear that.
+         pool.ClearPools(); //The connection pool has cached the belief that this database does not exist. We must clear that.
          throw;
-      }
-   }
-
-   ///<summary>Clears every pool Compze keeps in this process on <paramref name="db"/>: the database's own, and the pools of their own on it.</summary>
-   void ResetConnectionPool(DbPoolDatabase db)
-   {
-      foreach(var connectionString in PoolsOfTheirOwn.ConnectionStringsOfEveryPoolOn(ConnectionStringFor(db)))
-      {
-         using var connection = new SqlConnection(connectionString);
-         SqlConnection.ClearPool(connection);
       }
    }
 }

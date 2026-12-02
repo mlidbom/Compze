@@ -11,7 +11,7 @@ sealed class EntityIdTypeConverter : TypeConverter
    public override bool CanConvertFrom(ITypeDescriptorContext? context, Type sourceType) => sourceType == typeof(string) || base.CanConvertFrom(context, sourceType);
 
    public override object? ConvertFrom(ITypeDescriptorContext? context, CultureInfo? culture, object value) =>
-      value is string text ? new EntityId(Guid.Parse(text)) : base.ConvertFrom(context, culture, value);
+      value is string text ? EntityId.Parse(text) : base.ConvertFrom(context, culture, value);
 
    public override bool CanConvertTo(ITypeDescriptorContext? context, Type? destinationType) => destinationType == typeof(string) || base.CanConvertTo(context, destinationType);
 
