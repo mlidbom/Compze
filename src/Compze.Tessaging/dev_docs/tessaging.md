@@ -201,7 +201,7 @@ only way anything gets into the engine.
 registrar and returns the builder —
 
 ```csharp
-LocalTessagingEngineBuilder RegisterTessageBusHandlers(Action<TessageBusHandlerRegistrar> register);
+LocalTessagingEngineBuilder RegisterTessageBusHandlers(Action<ITessageBusHandlerRegistrar> register);
 LocalTessagingEngineBuilder RegisterTypermediaHandlers(Action<ITypermediaHandlerRegistrar> register);
 LocalTessagingEngineBuilder ObserveTevents(Action<ITeventObservationRegistrar> observe);
 ```
@@ -216,9 +216,11 @@ kind, guarantee, and synchrony, so the verbs differ only by handler shape:
 
 ```csharp
 container.Registrar.LocalTessagingEngine(engine => engine
-   .RegisterTessageBusHandlers(handle => handle
-      .ForTevent(async (IAccountTevent tevent, IUnitOfWorkResolver unitOfWork) => ...)   //exactly-once kind: async handler
-      .ForTommand(async (DeactivateAccount tommand, IUnitOfWorkResolver unitOfWork) => ...))
+   .RegisterTessageBusHandlers(handle =>
+   {
+      handle.ExactlyOnceTevents.ForTevent(async (IAccountTevent tevent, IUnitOfWorkResolver unitOfWork) => ...);
+      handle.ExactlyOnceTommands.ForTommand(async (DeactivateAccount tommand, IUnitOfWorkResolver unitOfWork) => ...);
+   })
    .RegisterTypermediaHandlers(handle =>
    {
       handle.Tueries.ForTuery((AccountTuery tuery, IScopeResolver scope) => ...);

@@ -126,7 +126,7 @@ class UserTypeMappings : IAssemblyTypeMapper
 static class UserHandlers
 {
    internal static void Declare(LocalTessagingEngineBuilder engine) => engine
-      .RegisterTessageBusHandlers(handle => handle
+      .RegisterTessageBusHandlers(handle => handle.BestEffortTevents
          .ForTevent((IUserTevent.IRegistered registered) => Console.WriteLine($"Welcome, {registered.Email}!"))
          .ForTevent((IUserTevent.IChangedEmail changed) => Console.WriteLine($"Your email is now {changed.Email}.")));
 }

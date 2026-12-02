@@ -155,7 +155,7 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
       protected override void Declare(BestEffortEndpointBuilder endpoint) =>
-         endpoint.RegisterTessageBusHandlers(handle => handle.ForTevent((ITeventDeclaringTheExactlyOnceContract _) => Task.CompletedTask));
+         endpoint.RegisterTessageBusHandlers(handle => handle.ExactlyOnceTevents.ForTevent((ITeventDeclaringTheExactlyOnceContract _) => Task.CompletedTask));
    }
 
    ///<summary>The <c>ObserveTevents</c> override is shared across the tiers, so this exactly-once demand is expressible at<br/>
@@ -181,7 +181,7 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
       protected override void Declare(BestEffortEndpointBuilder endpoint) =>
-         endpoint.RegisterTessageBusHandlers(handle => handle.ForTommand((TommandDeclaringTheExactlyOnceContract _) => Task.CompletedTask));
+         endpoint.RegisterTessageBusHandlers(handle => handle.ExactlyOnceTommands.ForTommand((TommandDeclaringTheExactlyOnceContract _) => Task.CompletedTask));
    }
 
    class EndpointDeclarationWithoutASerializer : BestEffortEndpointDeclaration<EndpointDeclarationWithoutASerializer>, IEndpointIdentity

@@ -8,7 +8,7 @@ namespace Compze.Tessaging.TessageBus;
 /// work. The endpoint's inbox handles each tommand sent to one in a unit of work of its own, once the sender has committed,<br/>
 /// whether this endpoint sent it or another did. Handed to the<br/>
 /// <see cref="ExactlyOnceEndpointBuilder.RegisterDeferredTessageBusHandlers"/> callback and existing only inside it, exactly like<br/>
-/// <see cref="TessageBusHandlerRegistrar"/>.</summary>
+/// <see cref="ITessageBusHandlerRegistrar"/>.</summary>
 ///<remarks>What it is for: work of several steps, each of which must be durable, such as a step that waits on something<br/>
 /// outside the database. Each step's handler sends the next step to the endpoint itself, and each commits on its own: once a<br/>
 /// step's sender has committed, the step is sure to be handled, across crashes and restarts, and the sender never waits for it<br/>

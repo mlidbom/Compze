@@ -101,7 +101,7 @@ public class TessageHandlerRoster_specification : UniversalTestBase
    public class declaring_a_synchronous_handler_for_an_exactly_once_kind_explodes_at_declaration : TessageHandlerRoster_specification
    {
       [PCT] public void for_a_subscription_demanding_exactly_once_delivery_stating_that_exactly_once_kinds_are_async_end_to_end() =>
-         Invoking(() => ComposeContainerWithEngineAndGetItsRoster(engine => engine.RegisterTessageBusHandlers(handle => handle
+         Invoking(() => ComposeContainerWithEngineAndGetItsRoster(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
                           .ForTevent((IHandledExactlyOnceTevent _) => {}))))
             .Must().Throw<Exception>()
             .Which.Message.Must().Contain(typeof(IHandledExactlyOnceTevent).FullName!).Contain("async end to end");

@@ -25,9 +25,9 @@ public sealed class LocalTessagingEngineBuilder
    ///<summary>The builder of a plain container's engine, or, if <paramref name="isTheEngineOfAnEndpoint"/>, of an endpoint's.</summary>
    internal LocalTessagingEngineBuilder(bool isTheEngineOfAnEndpoint = false) => HandlerRegistrations = new TessageHandlerRegistrations(isTheEngineOfAnEndpoint);
 
-   ///<summary>Declares handlers for the TessageBus kinds — tevents and tommands whose type declares no result — through the<br/>
-   /// <see cref="TessageBusHandlerRegistrar"/>; the tessage's own type carries its guarantee, locality, and synchrony.</summary>
-   public LocalTessagingEngineBuilder RegisterTessageBusHandlers(Action<TessageBusHandlerRegistrar> register)
+   ///<summary>Declares handlers for the TessageBus kinds — tevents and exactly-once tommands — through the<br/>
+   /// <see cref="ITessageBusHandlerRegistrar"/>; the tessage's own type carries its guarantee, locality, and synchrony.</summary>
+   public LocalTessagingEngineBuilder RegisterTessageBusHandlers(Action<ITessageBusHandlerRegistrar> register)
    {
       var registrar = new TessageBusHandlerRegistrar(HandlerRegistrations);
       register(registrar);
@@ -35,8 +35,7 @@ public sealed class LocalTessagingEngineBuilder
       return this;
    }
 
-   ///<summary>Declares handlers for the Typermedia kinds — the conversational tessages whose handler answers a caller: tommands<br/>
-   /// whose type declares a result, and tueries — through the <see cref="ITypermediaHandlerRegistrar"/>.</summary>
+   ///<summary>Declares handlers for the Typermedia kinds — tueries and navigated tommands, with or without a result — through the <see cref="ITypermediaHandlerRegistrar"/>.</summary>
    public LocalTessagingEngineBuilder RegisterTypermediaHandlers(Action<ITypermediaHandlerRegistrar> register)
    {
       var registrar = new TypermediaHandlerRegistrar(HandlerRegistrations);

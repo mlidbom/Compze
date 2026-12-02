@@ -135,7 +135,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       readonly List<object> _dependenciesResolvedIntoTeventHandlers = [];
 
       public with_tessage_bus_handlers_declared_through_every_ForTevent_overload() =>
-         ComposeContainerWithEngine(RegisterServicesResolvedIntoHandlers, engine => engine.RegisterTessageBusHandlers(handle => handle
+         ComposeContainerWithEngine(RegisterServicesResolvedIntoHandlers, engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
             .ForTevent((IMyGreetingRequestedTevent _) => _receivingOverloads.Add("action"))
             .ForTevent((IMyGreetingRequestedTevent _) =>
              {

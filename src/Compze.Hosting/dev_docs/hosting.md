@@ -231,7 +231,7 @@ there is exactly one definition of what the engine is:
 ```csharp
 var builder = /* any Compze container builder */;
 builder.Registrar.LocalTessagingEngine(engine => engine
-   .RegisterTessageBusHandlers(handle => handle
+   .RegisterTessageBusHandlers(handle => handle.BestEffortTevents
       .ForTevent((ISomethingHappenedTevent tevent) => ...))
    .RegisterTypermediaHandlers(handle => handle.Tueries
       .ForTuery((SomeTuery tuery) => ...)));

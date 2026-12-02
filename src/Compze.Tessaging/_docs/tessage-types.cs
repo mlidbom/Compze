@@ -18,7 +18,7 @@ static class RoutingByTypeExample
    internal static async Task RunAsync()
    {
       IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
-      containerBuilder.Registrar.LocalTessagingEngine(engine => engine.RegisterTessageBusHandlers(handle => handle
+      containerBuilder.Registrar.LocalTessagingEngine(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
          #region routing_by_type
          .ForTevent((IAccountTevent tevent) => Console.WriteLine($"Every account tevent: {tevent.GetType().Name}"))
          .ForTevent((IAccountRegistered registered) => Console.WriteLine($"Registrations, imports included: {registered.GetType().Name}"))

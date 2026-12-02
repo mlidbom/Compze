@@ -151,7 +151,7 @@ class Examples
 
    public void Subscribe()
    {
-      TessageBusHandlerRegistrar registrar = null!;
+      IBestEffortTeventHandlerRegistrar registrar = null!;
 
       #region SubscribeToTheListPrice
       registrar.ForTevent<IProductTevent<IProductListPriceTevent<IPriceTevent.IChanged>>>(

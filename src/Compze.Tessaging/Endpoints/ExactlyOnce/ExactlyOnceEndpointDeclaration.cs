@@ -45,8 +45,8 @@ public abstract class ExactlyOnceEndpointDeclaration<TIdentity> : EndpointDeclar
       if(RetryPolicy is {} retryPolicy) builder.RetryPolicy(retryPolicy);
       builder.RegisterTessageBusHandlers(handle =>
       {
-         RegisterExactlyOnceTommandHandlers(handle);
-         RegisterExactlyOnceTeventHandlers(handle);
+         RegisterExactlyOnceTommandHandlers(handle.ExactlyOnceTommands);
+         RegisterExactlyOnceTeventHandlers(handle.ExactlyOnceTevents);
       });
       builder.RegisterDeferredTessageBusHandlers(RegisterDeferredTommandHandlers);
       Declare(builder);
