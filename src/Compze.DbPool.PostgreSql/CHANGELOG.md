@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.4.4-alpha
 
+- A test can cancel a database reservation while the SQL command that resets or creates its database is running. A synchronous connection open is bounded by the driver's connect timeout.
+
 - Database resets use the same PostgreSQL connection-pool clearing as domain database disposal.
 - `PgSqlTestDatabases()` on the root registrar supplies pooled databases to named domain database declarations. Pass a reservation length or use the pool's default. Clones reuse the root's reservations.
 - **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.5.0-alpha (was 0.4.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.

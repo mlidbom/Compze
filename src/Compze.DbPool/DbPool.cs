@@ -58,8 +58,9 @@ public partial class DbPool : StrictlyManagedResourceBase<DbPool>
    /// by the first call for the name, the same database on every later call.</summary>
    ///<remarks>The first call for a name reserves and resets its database without holding the pool's lock, so calls for other names<br/>
    /// don't wait for it: a reset can take seconds on a busy server. Calls for the same name wait until its database is ready.</remarks>
-   public string ConnectionStringFor(string reservationName)
+   public string ConnectionStringFor(string reservationName, CancellationToken cancellationToken = default)
    {
+      cancellationToken.ThrowIfCancellationRequested();
       var (reservation, thisCallPreparesIt) = _reservations.UpdateWhen(
          reservations => !reservations.IsBeingPrepared(reservationName),
          reservations =>
@@ -68,22 +69,23 @@ public partial class DbPool : StrictlyManagedResourceBase<DbPool>
             var reservation = reservations.For(reservationName);
             return (reservation, reservation.TryBeginPreparation());
          },
-         timeout: WaitForAnotherCallsPreparation);
+         cancellationToken, timeout: WaitForAnotherCallsPreparation);
 
-      if(thisCallPreparesIt) Prepare(reservation, reservationName);
+      if(thisCallPreparesIt) Prepare(reservation, reservationName, cancellationToken);
       return _sqlLayer.ConnectionStringFor(reservation.ReservedDatabase._assert().NotNull());
    }
 
    ///<summary>Reserves a database for <paramref name="reservation"/>, unless an earlier call did and only its reset failed, and resets it,<br/>
    /// outside the pool's lock. Whether it succeeds or throws, it ends the preparation, so that the calls waiting for it go on.</summary>
-   void Prepare(Reservation reservation, string reservationName)
+   void Prepare(Reservation reservation, string reservationName, CancellationToken cancellationToken)
    {
       var database = reservation.ReservedDatabase;
       var isReset = false;
       try
       {
-         database ??= ReserveDatabase(reservationName);
-         Reset(database);
+         database ??= ReserveDatabase(reservationName, cancellationToken);
+         cancellationToken.ThrowIfCancellationRequested();
+         Reset(database, cancellationToken);
          isReset = true;
       }
       finally
@@ -92,26 +94,27 @@ public partial class DbPool : StrictlyManagedResourceBase<DbPool>
       }
    }
 
-   DbPoolDatabase ReserveDatabase(string reservationName)
+   DbPoolDatabase ReserveDatabase(string reservationName, CancellationToken cancellationToken)
    {
-      var reservedDatabase = _machineWideState.ReserveDatabase(reservationName, _poolId, _reservationLength);
+      var reservedDatabase = _machineWideState.ReserveDatabase(reservationName, _poolId, _reservationLength, cancellationToken);
       _log.Info($"Reserved pool database: {reservedDatabase.Name}");
       return reservedDatabase;
    }
 
-   void Reset(DbPoolDatabase database)
+   void Reset(DbPoolDatabase database, CancellationToken cancellationToken)
    {
       try
       {
          _log.Debug($"Resetting database {database.Name}");
-         TransactionScopeCe.SuppressAmbient(() => _sqlLayer.ResetDatabase(database));
+         TransactionScopeCe.SuppressAmbient(() => _sqlLayer.ResetDatabase(database, cancellationToken));
       }
 #pragma warning disable CA1031 //It's hard to know what kind of exception a sql layer may end up throwing, and it's likewise hard to see any other action to take than nuking the database and starting over
-      catch(Exception exception)
+      catch(Exception exception) when(exception is not OperationCanceledException && !cancellationToken.IsCancellationRequested)
       {
 #pragma warning restore CA1031
+         cancellationToken.ThrowIfCancellationRequested();
          _log.Warning(exception, $"Resetting database {database.Name} failed. Calling {nameof(IDbPoolSqlLayer.EnsureDatabaseExistsAndIsEmpty)}");
-         TransactionScopeCe.SuppressAmbient(() => _sqlLayer.EnsureDatabaseExistsAndIsEmpty(database));
+         TransactionScopeCe.SuppressAmbient(() => _sqlLayer.EnsureDatabaseExistsAndIsEmpty(database, cancellationToken));
       }
    }
 

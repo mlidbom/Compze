@@ -7,6 +7,9 @@ namespace Compze.Sql.MicrosoftSql._internal;
 
 interface IMsSqlConnectionPool : IDbConnectionPool<ICompzeMsSqlConnection, SqlCommand>
 {
+   bool IDbConnectionPool<ICompzeMsSqlConnection, SqlCommand>.IsCommandCancellation(System.Data.Common.DbException failure) =>
+      failure is SqlException sql && (SqlExceptions.MsSql.IsCommandCancellation(sql) || sql.Number == 3980);
+
    static IMsSqlConnectionPool CreateInstance(string connectionString) => CreateInstance(() => connectionString);
    static MsSqlConnectionPool CreateInstance(Func<string> getConnectionString) => new(getConnectionString);
 

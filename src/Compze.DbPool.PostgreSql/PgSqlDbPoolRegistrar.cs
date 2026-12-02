@@ -29,6 +29,6 @@ public static class PgSqlDbPoolRegistrar
    }
 
    static IComponentRegistrar RegisterTestDatabases(IComponentRegistrar registrar, Action<IComponentRegistrar> registerPool) =>
-      PooledDatabaseConnectionStrings.Register<NpgsqlConnection, DbPool>(registrar, registerPool, pool => pool.ConnectionStringFor)
+      PooledDatabaseConnectionStrings.Register<NpgsqlConnection, DbPool>(registrar, registerPool, pool => reservationName => pool.ConnectionStringFor(reservationName))
                                      .PgSqlDbPoolSqlLayer();
 }

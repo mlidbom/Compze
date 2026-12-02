@@ -7,6 +7,9 @@ namespace Compze.Sql.PostgreSql._internal;
 
 interface IPgSqlConnectionPool : IDbConnectionPool<ICompzeNpgsqlConnection, NpgsqlCommand>
 {
+   bool IDbConnectionPool<ICompzeNpgsqlConnection, NpgsqlCommand>.IsCommandCancellation(System.Data.Common.DbException failure) =>
+      failure is PostgresException { SqlState: PostgresErrorCodes.QueryCanceled };
+
    public static IPgSqlConnectionPool CreateInstance(Func<string> getConnectionString) => new PgSqlConnectionPool(getConnectionString);
    public static IPgSqlConnectionPool CreateInstance(string connectionString) => CreateInstance(() => connectionString);
 

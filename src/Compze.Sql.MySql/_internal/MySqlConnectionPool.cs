@@ -7,6 +7,9 @@ namespace Compze.Sql.MySql._internal;
 
 interface IMySqlConnectionPool : IDbConnectionPool<ICompzeMySqlConnection, MySqlCommand>
 {
+   bool IDbConnectionPool<ICompzeMySqlConnection, MySqlCommand>.IsCommandCancellation(System.Data.Common.DbException failure) =>
+      failure is MySqlException { ErrorCode: MySqlErrorCode.QueryInterrupted };
+
    static IMySqlConnectionPool CreateInstance(string connectionString) => CreateInstance(() => connectionString);
    static MySqlConnectionPool CreateInstance(Func<string> getConnectionString) => new(getConnectionString);
 

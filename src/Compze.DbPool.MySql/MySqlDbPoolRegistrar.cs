@@ -29,6 +29,6 @@ public static class MySqlDbPoolRegistrar
    }
 
    static IComponentRegistrar RegisterTestDatabases(IComponentRegistrar registrar, Action<IComponentRegistrar> registerPool) =>
-      PooledDatabaseConnectionStrings.Register<MySqlConnection, DbPool>(registrar, registerPool, pool => pool.ConnectionStringFor)
+      PooledDatabaseConnectionStrings.Register<MySqlConnection, DbPool>(registrar, registerPool, pool => reservationName => pool.ConnectionStringFor(reservationName))
                                      .MySqlDbPoolSqlLayer();
 }

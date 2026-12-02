@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.10.0-alpha
 
+- Cancellable DbPool reservations can interrupt a synchronous server command and retain the caller's token in the cancellation exception.
+
 - The internal asynchronous connection pool accepts cancellation while waiting for the transaction’s connection, opening it and creating commands.
 
 - Shares connection-pool clearing between server database disposal and DbPool resets, including pools dedicated to the type-id interner.

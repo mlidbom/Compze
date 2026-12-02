@@ -39,9 +39,9 @@ sealed class MySqlDbPoolSqlLayer : IDbPoolSqlLayer
          me.ConnectionLifeTime = 10;
       }).ConnectionString);
 
-   public void EnsureDatabaseExistsAndIsEmpty(DbPoolDatabase db) => ResetDatabase(db);
+   public void EnsureDatabaseExistsAndIsEmpty(DbPoolDatabase db, CancellationToken cancellationToken) => ResetDatabase(db, cancellationToken);
 
-   public void ResetDatabase(DbPoolDatabase db)
+   public void ResetDatabase(DbPoolDatabase db, CancellationToken cancellationToken)
    {
       IMySqlConnectionPool.CreateInstance(ConnectionStringFor(db)).ClearPools();
       //performance: with a test class per logical processor, this waits seconds for the server, which the suite then
@@ -54,6 +54,6 @@ sealed class MySqlDbPoolSqlLayer : IDbPoolSqlLayer
       _masterConnectionPool.ExecuteNonQuery($"""
                                              DROP DATABASE IF EXISTS {db.Name};
                                              CREATE DATABASE {db.Name};
-                                             """);
+                                             """, cancellationToken);
    }
 }

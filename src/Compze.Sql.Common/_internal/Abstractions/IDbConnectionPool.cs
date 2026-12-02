@@ -19,6 +19,39 @@ interface IDbConnectionPool<out TConnection, out TCommand>
    object? ExecuteScalar(string commandText) =>
       UseConnection(connection => connection.ExecuteScalar(commandText));
 
+   int ExecuteNonQuery(string commandText, CancellationToken cancellationToken) =>
+      ExecuteCommand(commandText, command => command.ExecuteNonQuery(), cancellationToken);
+
+   object? ExecuteScalar(string commandText, CancellationToken cancellationToken) =>
+      ExecuteCommand(commandText, command => command.ExecuteScalar(), cancellationToken);
+
+   ///<summary>Whether the driver reports that its executing command was interrupted by <see cref="DbCommand.Cancel"/>.</summary>
+   protected bool IsCommandCancellation(DbException failure) => false;
+
+   private TResult ExecuteCommand<TResult>(string commandText, Func<TCommand, TResult> execute, CancellationToken cancellationToken)
+   {
+      cancellationToken.ThrowIfCancellationRequested();
+      return UseCommand(command =>
+      {
+         //The driver's synchronous open is bounded by its connect timeout. Check again once it has returned.
+         command.CommandText = commandText;
+         using var registration = cancellationToken.Register(command.Cancel);
+         cancellationToken.ThrowIfCancellationRequested();
+         try
+         {
+            return execute(command);
+         }
+         catch(DbException failure) when(cancellationToken.IsCancellationRequested && IsCommandCancellation(failure))
+         {
+            throw new OperationCanceledException(failure.Message, failure, cancellationToken);
+         }
+         catch(OperationCanceledException failure) when(cancellationToken.IsCancellationRequested && failure.CancellationToken != cancellationToken)
+         {
+            throw new OperationCanceledException(failure.Message, failure, cancellationToken);
+         }
+      });
+   }
+
    async Task<int> ExecuteNonQueryAsync(string commandText) =>
       await UseConnectionAsync(async connection => await connection.ExecuteNonQueryAsync(commandText).caf()).caf();
 

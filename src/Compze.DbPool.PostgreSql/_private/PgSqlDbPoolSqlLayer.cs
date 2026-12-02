@@ -40,26 +40,26 @@ sealed class PgSqlDbPoolSqlLayer : IDbPoolSqlLayer
          me.ConnectionIdleLifetime = 10;
       }).ConnectionString);
 
-   public void EnsureDatabaseExistsAndIsEmpty(DbPoolDatabase db)
+   public void EnsureDatabaseExistsAndIsEmpty(DbPoolDatabase db, CancellationToken cancellationToken)
    {
       var databaseName = db.Name.ToLowerInvariant();
-      var exists = (string?)_masterConnectionPool.ExecuteScalar($"SELECT datname FROM pg_database WHERE datname = '{databaseName.ToLowerInvariant()}'");
+      var exists = (string?)_masterConnectionPool.ExecuteScalar($"SELECT datname FROM pg_database WHERE datname = '{databaseName.ToLowerInvariant()}'", cancellationToken);
       if(!string.IsNullOrEmpty(exists))
       {
-         ResetDatabase(db);
+         ResetDatabase(db, cancellationToken);
       } else
       {
-         _masterConnectionPool.ExecuteNonQuery($"CREATE DATABASE {databaseName};");
+         _masterConnectionPool.ExecuteNonQuery($"CREATE DATABASE {databaseName};", cancellationToken);
       }
    }
 
-   public void ResetDatabase(DbPoolDatabase db)
+   public void ResetDatabase(DbPoolDatabase db, CancellationToken cancellationToken)
    {
       var pool = IPgSqlConnectionPool.CreateInstance(ConnectionStringFor(db));
       pool.ClearPools();
       try
       {
-         pool.UseCommand(command => command.SetCommandText("""
+         pool.ExecuteNonQuery("""
             DO $$
             DECLARE
                dbRecord RECORD;
@@ -76,7 +76,7 @@ sealed class PgSqlDbPoolSqlLayer : IDbPoolSqlLayer
                GRANT ALL ON SCHEMA public TO PUBLIC;
                GRANT ALL ON SCHEMA public TO postgres;
             END; $$;
-            """).PrepareStatement().ExecuteNonQuery());
+            """, cancellationToken);
       }
       catch
       {

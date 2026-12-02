@@ -31,30 +31,30 @@ class MsSqlDbPoolSqlLayer : IDbPoolSqlLayer
    public string ConnectionStringFor(DbPoolDatabase db)
       => new SqlConnectionStringBuilder(_masterConnectionString) { InitialCatalog = db.Name, MaxPoolSize = 10 }.ConnectionString;
 
-   public void EnsureDatabaseExistsAndIsEmpty(DbPoolDatabase db)
+   public void EnsureDatabaseExistsAndIsEmpty(DbPoolDatabase db, CancellationToken cancellationToken)
    {
       var databaseName = db.Name;
-      var exists = (string?)_masterConnectionPool.ExecuteScalar($"select name from sysdatabases where name = '{databaseName}'") == databaseName;
+      var exists = (string?)_masterConnectionPool.ExecuteScalar($"select name from sysdatabases where name = '{databaseName}'", cancellationToken) == databaseName;
       if(exists)
       {
-         ResetDatabase(db);
+         ResetDatabase(db, cancellationToken);
       } else
       {
          _masterConnectionPool.ExecuteNonQuery($"""
                                                 CREATE DATABASE [{databaseName}]
                                                 ALTER DATABASE [{databaseName}] SET RECOVERY SIMPLE;
                                                 ALTER DATABASE[{databaseName}] SET READ_COMMITTED_SNAPSHOT ON
-                                                """);
+                                                """, cancellationToken);
       }
    }
 
-   public void ResetDatabase(DbPoolDatabase db)
+   public void ResetDatabase(DbPoolDatabase db, CancellationToken cancellationToken)
    {
       var pool = IMsSqlConnectionPool.CreateInstance(ConnectionStringFor(db));
       pool.ClearPools();
       try
       {
-         pool.UseConnection(action: connection => connection.DropAllObjectsAndSetReadCommittedSnapshotIsolationLevel());
+         pool.ExecuteNonQuery(MsSqlDatabaseHelpers.DropAllObjectsAndSetReadCommittedSnapshotIsolationLevel, cancellationToken);
       }
       catch
       {

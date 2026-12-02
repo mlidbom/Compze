@@ -29,6 +29,6 @@ public static class SqliteDbPoolRegistrar
    }
 
    static IComponentRegistrar RegisterTestDatabases(IComponentRegistrar registrar, Action<IComponentRegistrar> registerPool) =>
-      PooledDatabaseConnectionStrings.Register<SqliteConnection, DbPool>(registrar, registerPool, pool => pool.ConnectionStringFor)
+      PooledDatabaseConnectionStrings.Register<SqliteConnection, DbPool>(registrar, registerPool, pool => reservationName => pool.ConnectionStringFor(reservationName))
                                      .SqliteDbPoolSqlLayer();
 }
