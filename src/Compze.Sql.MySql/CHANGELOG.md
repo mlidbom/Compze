@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.9.4-alpha
 
+- When MySqlConnector interrupts a synchronous DbPool reset command, the cancellation exception carries the reservation caller's token.
+
 - The connection pool honours cancellation during database open and transaction start.
 
 - Disposing the container clears idle MySQL connections for its domain database, including the type-id interner’s pool. Connections in use finish normally.

@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.9.0-alpha
 
+- When SqlClient interrupts a synchronous DbPool reset command, the cancellation exception carries the reservation caller's token.
+
 - Database opens honour cancellation. SqlClient command cancellation reaches the caller as an OperationCanceledException carrying the caller's token.
 
 - Disposing the container clears idle SQL Server connections for its domain database, including the type-id interner’s pool. Connections in use finish normally.
