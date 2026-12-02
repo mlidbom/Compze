@@ -35,10 +35,10 @@ abstract class DatabaseServerConnectionPool<TConnection, TCommand> : IDbConnecti
       return _pool.Value.UseConnection(func);
    }
 
-   public async Task<TResult> UseConnectionAsync<TResult>(Func<TConnection, Task<TResult>> func)
+   public virtual async Task<TResult> UseConnectionAsync<TResult>(Func<TConnection, Task<TResult>> func, CancellationToken cancellationToken)
    {
       State.NotDisposed(_disposed, this);
-      return await _pool.Value.UseConnectionAsync(func).caf();
+      return await _pool.Value.UseConnectionAsync(func, cancellationToken).caf();
    }
 
    ///<summary>Closes idle connections in the database's pool and its <see cref="PoolsOfTheirOwn"/>. Each driver discards

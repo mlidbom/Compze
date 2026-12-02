@@ -22,7 +22,7 @@ interface ITessagingSqlLayer
       /// transaction, from the pair's counter row (<see cref="OutboxDeliveryStreamCountersSchemaStrings"/>) — whose lock<br/>
       /// serializes the pair's commits, so sequence order is commit order. Returns each receiver's assigned sequence number,<br/>
       /// which the commit hook hands the connection's delivery stream and the wire envelope carries to the receiver's inbox.</summary>
-      Task<IReadOnlyDictionary<EndpointId, long>> SaveTessageAsync(OutboxTessageWithReceivers tessageWithReceivers);
+      Task<IReadOnlyDictionary<EndpointId, long>> SaveTessageAsync(OutboxTessageWithReceivers tessageWithReceivers, CancellationToken cancellationToken);
 
       ///<summary>The declared predecessor for a delivery attempt of the dispatching row at <paramref name="sequenceNumber"/><br/>
       /// bound to <paramref name="receiverId"/>: the pair's largest lower sequence number that is still deliverable or already<br/>
@@ -102,7 +102,7 @@ interface ITessagingSqlLayer
       /// row, held to the end of the sender's transaction, so the transactions that send to the endpoint itself commit one<br/>
       /// after another: sequence order, and the order of the inbox table's <see cref="InboxTessageDatabaseSchemaStrings.GeneratedId"/><br/>
       /// that the recovery scan reads, are commit order.</summary>
-      Task SaveTessageSentToItselfAsync(TessageId tessageId, TypeId typeId, string serializedTessage, EndpointId endpointId);
+      Task SaveTessageSentToItselfAsync(TessageId tessageId, TypeId typeId, string serializedTessage, EndpointId endpointId, CancellationToken cancellationToken);
 
       ///<summary>Claims the tessage's row for the caller's handling execution, exclusively: rides the caller's ambient<br/>
       /// handling transaction, taking a row-level claim held to its end, so the claim and the handler's work commit or roll<br/>

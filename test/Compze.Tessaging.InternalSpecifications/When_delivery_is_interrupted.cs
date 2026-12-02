@@ -49,7 +49,7 @@ public partial class When_delivery_is_interrupted
       var head = new MyExactlyOnceTommandWhoseHandlerKeepsFailing();
       var tail = new MyExactlyOnceTommandWhoseHandlerKeepsFailing();
       foreach(var tommand in new[] { head, tail })
-         await TransactionScopeCe.ExecuteAsync(() => storage.SaveTessageAsync(tommand, tommand.Id, Receiver.Id));
+         await TransactionScopeCe.ExecuteAsync(() => storage.SaveTessageAsync(tommand, tommand.Id, [Receiver.Id], CancellationToken.None));
 
       var reached = Signal();
       var finishMark = Signal();
@@ -137,7 +137,7 @@ public partial class When_delivery_is_interrupted
    {
       public Task MarkAsReceivedAsync(TessageId id, EndpointId peer) => mark(id, peer);
       public Task StartAsync() => inner.StartAsync();
-      public Task<(TransportTessage.OutGoing Saved, IReadOnlyDictionary<EndpointId, long> Sequences)> SaveTessageAsync(ITessage tessage, TessageId id, params EndpointId[] peers) => inner.SaveTessageAsync(tessage, id, peers);
+      public Task<(TransportTessage.OutGoing Saved, IReadOnlyDictionary<EndpointId, long> Sequences)> SaveTessageAsync(ITessage tessage, TessageId id, EndpointId[] peers, CancellationToken cancellationToken) => inner.SaveTessageAsync(tessage, id, peers, cancellationToken);
       public Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId peer, long sequence) => inner.GetDeliveryStreamPredecessorSequenceNumberAsync(peer, sequence);
       public Task RecordDeliveryFailureAsync(TessageId id, EndpointId peer, Exception? failure) => inner.RecordDeliveryFailureAsync(id, peer, failure);
       public Task<IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage>> GetUndeliveredTessagesForEndpointAsync(EndpointId peer) => inner.GetUndeliveredTessagesForEndpointAsync(peer);

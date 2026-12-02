@@ -40,13 +40,13 @@ interface ICompzeNpgsqlConnection : IPoolableConnection, ICompzeDbConnection<Npg
          if(ambientTransaction != null) _transaction = new PgSqlTransactionAsTheDecision(PgSqlTransactionAsTheDecision.BeginDatabaseTransaction(_connection, ambientTransaction), ambientTransaction);
       }
 
-      public async Task OpenAsync()
+      public async Task OpenAsync(CancellationToken cancellationToken)
       {
          var ambientTransaction = Transaction.Current;
-         await _poolGate.TakeAsync().caf();
+         await _poolGate.TakeAsync(cancellationToken).caf();
          _holdsAPlaceInThePool = true;
-         await _connection.OpenAsync().caf();
-         if(ambientTransaction != null) _transaction = new PgSqlTransactionAsTheDecision(await PgSqlTransactionAsTheDecision.BeginDatabaseTransactionAsync(_connection, ambientTransaction).caf(), ambientTransaction);
+         await _connection.OpenAsync(cancellationToken).caf();
+         if(ambientTransaction != null) _transaction = new PgSqlTransactionAsTheDecision(await PgSqlTransactionAsTheDecision.BeginDatabaseTransactionAsync(_connection, ambientTransaction, cancellationToken).caf(), ambientTransaction);
       }
 
       public NpgsqlCommand CreateCommand()

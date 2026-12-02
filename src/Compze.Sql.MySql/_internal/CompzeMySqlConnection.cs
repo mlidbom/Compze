@@ -27,11 +27,11 @@ interface ICompzeMySqlConnection : IPoolableConnection, ICompzeDbConnection<MySq
          if(ambientTransaction != null) _transaction = new MySqlTransactionAsTheDecision(MySqlTransactionAsTheDecision.BeginDatabaseTransaction(Connection, ambientTransaction), ambientTransaction);
       }
 
-      public async Task OpenAsync()
+      public async Task OpenAsync(CancellationToken cancellationToken)
       {
          var ambientTransaction = Transaction.Current;
-         await Connection.OpenAsync().caf();
-         if(ambientTransaction != null) _transaction = new MySqlTransactionAsTheDecision(await MySqlTransactionAsTheDecision.BeginDatabaseTransactionAsync(Connection, ambientTransaction).caf(), ambientTransaction);
+         await Connection.OpenAsync(cancellationToken).caf();
+         if(ambientTransaction != null) _transaction = new MySqlTransactionAsTheDecision(await MySqlTransactionAsTheDecision.BeginDatabaseTransactionAsync(Connection, ambientTransaction, cancellationToken).caf(), ambientTransaction);
       }
 
       public MySqlCommand CreateCommand()

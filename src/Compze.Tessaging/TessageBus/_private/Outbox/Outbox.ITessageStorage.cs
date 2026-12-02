@@ -13,7 +13,7 @@ partial class Outbox
       ///<summary>Persists the tessage with one dispatching row per receiver, in the caller's save transaction — see<br/>
       /// <see cref="ITessagingSqlLayer.IOutboxSqlLayer.SaveTessageAsync"/>. Returns the saved representation and each receiver's assigned sequence<br/>
       /// number. The commit hook delivers those same contents on the connection's exactly-once stream.</summary>
-      Task<(TransportTessage.OutGoing Saved, IReadOnlyDictionary<EndpointId, long> Sequences)> SaveTessageAsync(ITessage tessage, TessageId dedupId, params EndpointId[] receiverEndpointIds);
+      Task<(TransportTessage.OutGoing Saved, IReadOnlyDictionary<EndpointId, long> Sequences)> SaveTessageAsync(ITessage tessage, TessageId dedupId, EndpointId[] receiverEndpointIds, CancellationToken cancellationToken);
 
       ///<summary>The delivery attempt's declared predecessor — see<br/>
       /// <see cref="ITessagingSqlLayer.IOutboxSqlLayer.GetDeliveryStreamPredecessorSequenceNumberAsync"/>.</summary>

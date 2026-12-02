@@ -18,12 +18,13 @@ partial class SqliteOutboxSqlLayer(ISqliteConnectionPool connectionFactory, Sqli
    readonly ITypeIdInterner _typeIdInterner = typeIdInterner;
    readonly EndpointTableSet _tables = tables;
 
-   public async Task<IReadOnlyDictionary<EndpointId, long>> SaveTessageAsync(ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers)
+   public async Task<IReadOnlyDictionary<EndpointId, long>> SaveTessageAsync(ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers, CancellationToken cancellationToken)
    {
       // Intern before opening a connection: interning may hit the database, and nesting a second connection
       // inside a held one deadlocks the pool.
+      cancellationToken.ThrowIfCancellationRequested();
       var internedTypeId = _typeIdInterner.GetOrInternId(tessageWithReceivers.TypeId);
-      var assignedSequenceNumbers = await AssignDeliveryStreamSequenceNumbersAsync(tessageWithReceivers.ReceiverEndpointIds).caf();
+      var assignedSequenceNumbers = await AssignDeliveryStreamSequenceNumbersAsync(tessageWithReceivers.ReceiverEndpointIds, cancellationToken).caf();
       await _connectionFactory.UseCommandAsync(
          async command =>
          {
@@ -53,15 +54,15 @@ partial class SqliteOutboxSqlLayer(ISqliteConnectionPool connectionFactory, Sqli
                             .AddMediumTextParameter($"{DispatchingTable.EndpointId}_{index}", endpointId.ToString())
                             .AddParameter($"{DispatchingTable.DeliveryStreamSequenceNumber}_{index}", assignedSequenceNumbers[endpointId]));
 
-            return await command.ExecuteNonQueryAsync().caf();
-         }).caf();
+            return await command.ExecuteNonQueryAsync(cancellationToken).caf();
+         }, cancellationToken).caf();
       return assignedSequenceNumbers;
    }
 
    //The pair's commits serialize on SQLite's per-database write lock rather than on the counter row, but the effect is the
    //same: sequence order is commit order. One receiver at a time, in OutboxTessageWithReceivers' deterministic order,
    //matching the server engines' counter-row lock order.
-   async Task<IReadOnlyDictionary<EndpointId, long>> AssignDeliveryStreamSequenceNumbersAsync(IReadOnlyList<EndpointId> receiverEndpointIds)
+   async Task<IReadOnlyDictionary<EndpointId, long>> AssignDeliveryStreamSequenceNumbersAsync(IReadOnlyList<EndpointId> receiverEndpointIds, CancellationToken cancellationToken)
    {
       var assigned = new Dictionary<EndpointId, long>();
       foreach(var endpointId in receiverEndpointIds)
@@ -80,7 +81,7 @@ partial class SqliteOutboxSqlLayer(ISqliteConnectionPool connectionFactory, Sqli
 
                            """)
                       .AddMediumTextParameter(CounterTable.EndpointId, endpointId.ToString())
-                      .ExecuteScalarAsync().caf()).caf())!;
+                      .ExecuteScalarAsync(cancellationToken).caf(), cancellationToken).caf())!;
       }
       return assigned;
    }

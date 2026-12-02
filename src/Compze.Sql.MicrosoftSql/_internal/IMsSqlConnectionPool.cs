@@ -1,6 +1,7 @@
 using Compze.Sql.Common._internal;
 using Compze.Sql.Common._internal.Abstractions;
 using Microsoft.Data.SqlClient;
+using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 
 namespace Compze.Sql.MicrosoftSql._internal;
 
@@ -27,6 +28,18 @@ interface IMsSqlConnectionPool : IDbConnectionPool<ICompzeMsSqlConnection, SqlCo
    public sealed class MsSqlConnectionPool(Func<string> getConfiguredConnectionString)
       : DatabaseServerConnectionPool<ICompzeMsSqlConnection, SqlCommand>(getConfiguredConnectionString, ICompzeMsSqlConnection.Create), IMsSqlConnectionPool
    {
+      public override async Task<TResult> UseConnectionAsync<TResult>(Func<ICompzeMsSqlConnection, Task<TResult>> func, CancellationToken cancellationToken)
+      {
+         try
+         {
+            return await base.UseConnectionAsync(func, cancellationToken).caf();
+         }
+         catch(SqlException failure) when(cancellationToken.IsCancellationRequested && SqlExceptions.MsSql.IsCommandCancellation(failure))
+         {
+            throw new OperationCanceledException(failure.Message, failure, cancellationToken);
+         }
+      }
+
       protected override void ClearDriverPool(string connectionString)
       {
          using var connection = new SqlConnection(connectionString);

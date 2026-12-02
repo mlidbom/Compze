@@ -66,10 +66,10 @@ interface ISqliteConnectionPool : IDbConnectionPool<ICompzeSqliteConnection, Sql
          return AutocommitTransientLockRetry.Execute(() => _pool.Value.UseConnection(func));
       }
 
-      public async Task<TResult> UseConnectionAsync<TResult>(Func<ICompzeSqliteConnection, Task<TResult>> func)
+      public async Task<TResult> UseConnectionAsync<TResult>(Func<ICompzeSqliteConnection, Task<TResult>> func, CancellationToken cancellationToken)
       {
          Contract.State.NotDisposed(_disposed, this);
-         return await AutocommitTransientLockRetry.ExecuteAsync(() => _pool.Value.UseConnectionAsync(func)).caf();
+         return await AutocommitTransientLockRetry.ExecuteAsync(() => _pool.Value.UseConnectionAsync(func, cancellationToken), cancellationToken).caf();
       }
    }
 
@@ -107,7 +107,7 @@ interface ISqliteConnectionPool : IDbConnectionPool<ICompzeSqliteConnection, Sql
          }
       }
 
-      public static async Task<TResult> ExecuteAsync<TResult>(Func<Task<TResult>> operation)
+      public static async Task<TResult> ExecuteAsync<TResult>(Func<Task<TResult>> operation, CancellationToken cancellationToken)
       {
          if(Transaction.Current != null) return await operation().caf();
 
@@ -121,7 +121,7 @@ interface ISqliteConnectionPool : IDbConnectionPool<ICompzeSqliteConnection, Sql
             }
             catch(SqliteException e) when(SqlExceptions.Sqlite.IsTransientLockConflict(e) && elapsed.Elapsed < RetryTimeout)
             {
-               await Task.Delay(backoff).caf();
+               await Task.Delay(backoff, cancellationToken).caf();
                backoff = NextBackoff(backoff);
             }
          }

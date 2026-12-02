@@ -142,7 +142,7 @@ static class InboxRegistrar
       _handlerExecutionEngine.Enqueue(tessage, tessage.DeliveryStreamPosition._assert().NotNull().SenderEndpointId, HandlingFailuresSoFar.None);
    }
 
-   public async Task AdmitTommandSentToItselfAsync(IExactlyOnceTommand tommand)
+   public async Task AdmitTommandSentToItselfAsync(IExactlyOnceTommand tommand, CancellationToken cancellationToken)
    {
       State.NotNull(Transaction.Current);
       //Captured before the first await: the hooks must bind to the sender's unit of work even if the ambient has drifted in a continuation.
@@ -156,7 +156,7 @@ static class InboxRegistrar
 
       //The handler gets the tommand as its row holds it, as it would after a restart, never the instance the sender holds.
       var tessage = new TransportTessage.InComing(_serializer.SerializeTessage(tommand), _typeMap.GetId(tommand.GetType()).CanonicalString, tommand.Id, _typeMap, _serializer);
-      await _storage.SaveTessageSentToItselfAsync(tessage).caf();
+      await _storage.SaveTessageSentToItselfAsync(tessage, cancellationToken).caf();
       admission.TakeAPlaceInTheLine(tessage);
    }
 

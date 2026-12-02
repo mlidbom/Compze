@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.8.4-alpha
 
+- The connection pool honours cancellation during pool admission, connection open and transaction start.
+
 - Disposing the container clears idle PostgreSQL connections for its domain database, including the type-id interner’s pool. Connections in use finish normally.
 - Named domain database declarations use the root's pooled connection strings when its DbPool provider has been selected with `PgSqlTestDatabases()`.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.10.0-alpha (was 0.9.3-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

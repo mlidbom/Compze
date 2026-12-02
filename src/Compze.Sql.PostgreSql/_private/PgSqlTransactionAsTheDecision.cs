@@ -24,8 +24,8 @@ sealed class PgSqlTransactionAsTheDecision : DatabaseTransactionAsTheDecision
       connection.BeginTransaction(IsolationLevelOf(ambientTransaction));
 
    ///<summary>As <see cref="BeginDatabaseTransaction"/>, asynchronously.</summary>
-   internal static async Task<NpgsqlTransaction> BeginDatabaseTransactionAsync(NpgsqlConnection connection, Transaction ambientTransaction) =>
-      await connection.BeginTransactionAsync(IsolationLevelOf(ambientTransaction)).caf();
+   internal static async Task<NpgsqlTransaction> BeginDatabaseTransactionAsync(NpgsqlConnection connection, Transaction ambientTransaction, CancellationToken cancellationToken) =>
+      await connection.BeginTransactionAsync(IsolationLevelOf(ambientTransaction), cancellationToken).caf();
 
    ///<summary>An error the server answered the commit with, a <see cref="PostgresException"/>, such as a deferred constraint that the<br/>
    /// commit violated, means that it didn't commit. Any other failure, such as a connection that broke, leaves unknown whether the commit<br/>

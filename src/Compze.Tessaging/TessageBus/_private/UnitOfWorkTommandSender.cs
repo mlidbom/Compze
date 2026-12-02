@@ -60,7 +60,7 @@ static class UnitOfWorkTommandSenderRegistrar
       if(_roster.DefersTheHandlingOf(tommand.GetType()))
       {
          TessageInspector.AssertValidToExecuteLocally(tommand);
-         await _inbox.AdmitTommandSentToItselfAsync(tommand).caf();
+         await _inbox.AdmitTommandSentToItselfAsync(tommand, cancellationToken).caf();
       }
       else if(_roster.HandlesTommand(tommand.GetType()))
       {

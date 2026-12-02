@@ -11,7 +11,7 @@ interface IDbConnectionPool<out TConnection, out TCommand>
 
    void UseConnection(Action<TConnection> action) => UseConnection(action.ToFunc());
 
-   Task<TResult> UseConnectionAsync<TResult>(Func<TConnection, Task<TResult>> func);
+   Task<TResult> UseConnectionAsync<TResult>(Func<TConnection, Task<TResult>> func, CancellationToken cancellationToken = default);
 
    int ExecuteNonQuery(string commandText) =>
       UseConnection(connection => connection.ExecuteNonQuery(commandText));
@@ -28,6 +28,6 @@ interface IDbConnectionPool<out TConnection, out TCommand>
    TResult UseCommand<TResult>(Func<TCommand, TResult> action) =>
       UseConnection(connection => connection.UseCommand(action));
 
-   async Task<TResult> UseCommandAsync<TResult>(Func<TCommand, Task<TResult>> action) =>
-      await UseConnectionAsync(async connection => await connection.UseCommandAsync(action).caf()).caf();
+   async Task<TResult> UseCommandAsync<TResult>(Func<TCommand, Task<TResult>> action, CancellationToken cancellationToken = default) =>
+      await UseConnectionAsync(async connection => await connection.UseCommandAsync(action, cancellationToken).caf(), cancellationToken).caf();
 }

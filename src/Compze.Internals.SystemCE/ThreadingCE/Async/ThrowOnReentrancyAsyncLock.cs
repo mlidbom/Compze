@@ -33,7 +33,7 @@ public interface IThrowOnReentrancyAsyncLock
    bool IsHeldOnThisFlow { get; }
 
 #pragma warning disable CA1001 // The semaphore holds nothing to dispose: SemaphoreSlim allocates only its AvailableWaitHandle, which this never asks for. See IThrowOnReentrancyAsyncLock's remarks.
-   private sealed class ThrowOnReentrancyAsyncLock : IThrowOnReentrancyAsyncLock
+   internal sealed class ThrowOnReentrancyAsyncLock : IThrowOnReentrancyAsyncLock
 #pragma warning restore CA1001
    {
       readonly SemaphoreSlim _semaphore = new(1, 1);
@@ -47,10 +47,12 @@ public interface IThrowOnReentrancyAsyncLock
 
       public async Task<Unit> LockedAsync(Func<Task> lockedAction) => await LockedAsync(lockedAction.ToAsyncFunc()).caf();
 
-      public async Task<TReturn> LockedAsync<TReturn>(Func<Task<TReturn>> lockedAction)
+      public Task<TReturn> LockedAsync<TReturn>(Func<Task<TReturn>> lockedAction) => LockedAsync(lockedAction, CancellationToken.None);
+
+      internal async Task<TReturn> LockedAsync<TReturn>(Func<Task<TReturn>> lockedAction, CancellationToken cancellationToken)
       {
          RefuseEntryFromInsideTheHold();
-         if(!await _semaphore.WaitAsync(_timeouts.Timeout).caf())
+         if(!await _semaphore.WaitAsync(_timeouts.Timeout, cancellationToken).caf())
          {
             throw _timeouts.TimedOut();
          }

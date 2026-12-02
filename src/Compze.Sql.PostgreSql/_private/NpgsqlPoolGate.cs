@@ -42,9 +42,9 @@ sealed class NpgsqlPoolGate
    }
 
    ///<summary>Awaits a place in the pool, at most the connection string's <c>Timeout</c>, and takes it.</summary>
-   internal async Task TakeAsync()
+   internal async Task TakeAsync(CancellationToken cancellationToken)
    {
-      if(_placesInThePool != null && !await _placesInThePool.WaitAsync(_timeout).caf()) throw new TimeoutException(_exhaustedMessage);
+      if(_placesInThePool != null && !await _placesInThePool.WaitAsync(_timeout, cancellationToken).caf()) throw new TimeoutException(_exhaustedMessage);
    }
 
    ///<summary>Gives back a place taken, once its connection is back in Npgsql's pool.</summary>

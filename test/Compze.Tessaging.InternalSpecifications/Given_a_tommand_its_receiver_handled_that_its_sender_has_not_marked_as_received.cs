@@ -59,7 +59,7 @@ public class Given_a_tommand_its_receiver_handled_that_its_sender_has_not_marked
 
       var sendersOutbox = _sender.ServiceLocator.Resolve<ITessagingSqlLayer.IOutboxSqlLayer>();
       await sendersOutbox.InitAsync();
-      var sequenceNumbersTheOutboxAssigned = await TransactionScopeCe.ExecuteAsync(() => sendersOutbox.SaveTessageAsync(new ITessagingSqlLayer.OutboxTessageWithReceivers(serializedTommand, tommandTypeId, tommand.Id, [ReceiverDeclaration.Id])));
+      var sequenceNumbersTheOutboxAssigned = await TransactionScopeCe.ExecuteAsync(() => sendersOutbox.SaveTessageAsync(new ITessagingSqlLayer.OutboxTessageWithReceivers(serializedTommand, tommandTypeId, tommand.Id, [ReceiverDeclaration.Id]), CancellationToken.None));
       sequenceNumbersTheOutboxAssigned[ReceiverDeclaration.Id].Must().Be(1L);
 
       var receiversInbox = _receiver.ServiceLocator.Resolve<ITessagingSqlLayer.IInboxSqlLayer>();

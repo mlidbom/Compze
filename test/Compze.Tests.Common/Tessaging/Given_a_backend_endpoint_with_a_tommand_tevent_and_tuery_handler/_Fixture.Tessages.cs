@@ -113,7 +113,7 @@ public class MyTaggregateTevent : TaggregateTeventWithIdentity, IMyTaggregateTev
    MyTaggregateTevent() {}
    MyTaggregateTevent(EntityId accountId) : base(accountId) {}
 
-   internal class Created(EntityId accountId) : MyTaggregateTevent(accountId), IMyTaggregateTevent.Created;
+   public class Created(EntityId accountId) : MyTaggregateTevent(accountId), IMyTaggregateTevent.Created;
 
    internal class Updated : MyTaggregateTevent, IMyTaggregateTevent.Updated;
 }

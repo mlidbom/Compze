@@ -19,12 +19,13 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
    readonly ITypeIdInterner _typeIdInterner = typeIdInterner;
    readonly EndpointTableSet _tables = tables;
 
-   public async Task<IReadOnlyDictionary<EndpointId, long>> SaveTessageAsync(ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers)
+   public async Task<IReadOnlyDictionary<EndpointId, long>> SaveTessageAsync(ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers, CancellationToken cancellationToken)
    {
       // Intern before opening a connection: interning may hit the database, and nesting a second connection
       // inside a held one deadlocks the pool.
+      cancellationToken.ThrowIfCancellationRequested();
       var internedTypeId = _typeIdInterner.GetOrInternId(tessageWithReceivers.TypeId);
-      var assignedSequenceNumbers = await AssignDeliveryStreamSequenceNumbersAsync(tessageWithReceivers.ReceiverEndpointIds).caf();
+      var assignedSequenceNumbers = await AssignDeliveryStreamSequenceNumbersAsync(tessageWithReceivers.ReceiverEndpointIds, cancellationToken).caf();
       await _connectionFactory.UseCommandAsync(
          async command =>
          {
@@ -56,15 +57,15 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
                             .AddParameter($"{DispatchingTable.DeliveryStreamSequenceNumber}_{index}", assignedSequenceNumbers[endpointId]));
 
             //Even though the count above will differ it will probably not have too many variations for preparing the statement to be quite beneficial.
-            return await command.ExecutePreparedNonQueryAsync().caf();
-         }).caf();
+            return await command.ExecutePreparedNonQueryAsync(cancellationToken).caf();
+         }, cancellationToken).caf();
       return assignedSequenceNumbers;
    }
 
    //The counter row's lock, taken by this upsert inside the caller's save transaction and held to its commit, serializes the
    //pair's commits: sequence order is commit order. One receiver at a time, in OutboxTessageWithReceivers' deterministic
    //order - the lock order that keeps concurrent saves to overlapping receiver sets deadlock-free.
-   async Task<IReadOnlyDictionary<EndpointId, long>> AssignDeliveryStreamSequenceNumbersAsync(IReadOnlyList<EndpointId> receiverEndpointIds)
+   async Task<IReadOnlyDictionary<EndpointId, long>> AssignDeliveryStreamSequenceNumbersAsync(IReadOnlyList<EndpointId> receiverEndpointIds, CancellationToken cancellationToken)
    {
       var assigned = new Dictionary<EndpointId, long>();
       foreach(var endpointId in receiverEndpointIds)
@@ -83,7 +84,7 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
 
                            """)
                       .AddParameter(CounterTable.EndpointId, endpointId.Value)
-                      .ExecutePreparedScalarAsync().caf())!).caf();
+                      .ExecutePreparedScalarAsync(cancellationToken).caf())!, cancellationToken).caf();
       }
       return assigned;
    }
