@@ -55,46 +55,33 @@ sealed class PgSqlDbPoolSqlLayer : IDbPoolSqlLayer
 
    public void ResetDatabase(DbPoolDatabase db)
    {
-      ResetConnectionPool(db); // Clear stale connections before DDL
+      var pool = IPgSqlConnectionPool.CreateInstance(ConnectionStringFor(db));
+      pool.ClearPools();
       try
       {
-         IPgSqlConnectionPool.CreateInstance(ConnectionStringFor(db)).UseCommand(command => command.SetCommandText("""
+         pool.UseCommand(command => command.SetCommandText("""
+            DO $$
+            DECLARE
+               dbRecord RECORD;
+            BEGIN
+               FOR dbRecord IN (SELECT nspname
+                                FROM pg_catalog.pg_namespace
+                                WHERE nspname NOT IN ('information_schema', 'pg_catalog', 'pg_toast'))
+               LOOP
+                  EXECUTE format('DROP SCHEMA %I CASCADE;', dbRecord.nspname);
+               END LOOP;
 
-                                                                                                                   DO $$
-                                                                                                                   DECLARE
-                                                                                                                           dbRecord RECORD;
-                                                                                                                   BEGIN
-                                                                                                                   	FOR dbRecord IN (SELECT nspname
-                                                                                                                   			FROM pg_catalog.pg_namespace
-                                                                                                                   			WHERE nspname NOT IN ('information_schema', 'pg_catalog', 'pg_toast')) 
-                                                                                                                   	LOOP
-                                                                                                                   			EXECUTE format('DROP SCHEMA %I CASCADE;', dbRecord.nspname);
-                                                                                                                   	END LOOP;
-
-                                                                                                                   	CREATE SCHEMA public AUTHORIZATION postgres;
-                                                                                                                   	COMMENT ON SCHEMA public IS 'standard public schema';
-                                                                                                                   	GRANT ALL ON SCHEMA public TO PUBLIC;
-                                                                                                                   	GRANT ALL ON SCHEMA public TO postgres;
-
-                                                                                                                   END; $$;
-                                                                                                                   """)
-                                                                                                   .PrepareStatement()
-                                                                                                   .ExecuteNonQuery());
+               CREATE SCHEMA public AUTHORIZATION postgres;
+               COMMENT ON SCHEMA public IS 'standard public schema';
+               GRANT ALL ON SCHEMA public TO PUBLIC;
+               GRANT ALL ON SCHEMA public TO postgres;
+            END; $$;
+            """).PrepareStatement().ExecuteNonQuery());
       }
       catch
       {
-         ResetConnectionPool(db); //The connection pool has cached the belief that this database does not exist. We must clear that.
+         pool.ClearPools(); //The connection pool has cached the belief that this database does not exist. We must clear that.
          throw;
-      }
-   }
-
-   ///<summary>Clears every pool Compze keeps in this process on <paramref name="db"/>: the database's own, and the pools of their own on it.</summary>
-   void ResetConnectionPool(DbPoolDatabase db)
-   {
-      foreach(var connectionString in PoolsOfTheirOwn.ConnectionStringsOfEveryPoolOn(CompzePgSqlConnectionString.From(ConnectionStringFor(db))))
-      {
-         using var connection = new NpgsqlConnection(connectionString);
-         NpgsqlConnection.ClearPool(connection);
       }
    }
 }

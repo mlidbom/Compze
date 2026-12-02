@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.10.0-alpha
 
+- Shares connection-pool clearing between server database disposal and DbPool resets, including pools dedicated to the type-id interner.
 - Shares the source of named database connection strings between a test root's selected pool and its SQL registrar.
 - **Internal: a process lock's wait for its release, or for its keepalive interval, goes through `caf(ConfigureAwaitOptions.SuppressThrowing)`.** What it awaits completes on thread-pool threads already, so nothing behaves differently.
 - **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.12.0-alpha (was 0.11.1-alpha), Compze.Internals.Logging 0.9.0-alpha (was 0.8.1-alpha), Compze.Threading 0.15.0-alpha (was 0.14.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.

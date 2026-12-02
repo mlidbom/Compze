@@ -1,7 +1,5 @@
 using Compze.Sql.Common._internal;
 using Compze.Sql.Common._internal.Abstractions;
-using Compze.Threading;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Microsoft.Data.SqlClient;
 
 namespace Compze.Sql.MicrosoftSql._internal;
@@ -16,6 +14,9 @@ interface IMsSqlConnectionPool : IDbConnectionPool<ICompzeMsSqlConnection, SqlCo
    /// catalog's process lock is such a session).</summary>
    string ConnectionString { get; }
 
+   ///<inheritdoc cref="DatabaseServerConnectionPool{TConnection,TCommand}.ClearPools"/>
+   void ClearPools();
+
    ///<summary>A pool of its own on this pool's database, of at most <paramref name="maxPoolSize"/> connections, which the server shows as<br/>
    /// <paramref name="applicationName"/>'s: for operations that commit on their own and may run inside a unit of work, which no connection<br/>
    /// held by a unit of work may keep waiting. See <see cref="PoolsOfTheirOwn"/>.</summary>
@@ -23,28 +24,13 @@ interface IMsSqlConnectionPool : IDbConnectionPool<ICompzeMsSqlConnection, SqlCo
       CreateInstance(() => PoolsOfTheirOwn.Record(ConnectionString,
                                                    new SqlConnectionStringBuilder(ConnectionString) { ApplicationName = applicationName, MinPoolSize = 0, MaxPoolSize = maxPoolSize }.ConnectionString));
 
-   public class MsSqlConnectionPool : IMsSqlConnectionPool
+   public sealed class MsSqlConnectionPool(Func<string> getConfiguredConnectionString)
+      : DatabaseServerConnectionPool<ICompzeMsSqlConnection, SqlCommand>(getConfiguredConnectionString, ICompzeMsSqlConnection.Create), IMsSqlConnectionPool
    {
-      readonly LazyCE<IDbConnectionPool<ICompzeMsSqlConnection, SqlCommand>> _pool;
-      readonly Func<string> _getConnectionString;
-
-      internal MsSqlConnectionPool(Func<string> getConnectionString)
+      protected override void ClearDriverPool(string connectionString)
       {
-         _getConnectionString = getConnectionString;
-         _pool = new LazyCE<IDbConnectionPool<ICompzeMsSqlConnection, SqlCommand>>(
-            () =>
-            {
-               var connectionString = getConnectionString();
-               return DbConnectionPool<ICompzeMsSqlConnection, SqlCommand>.ForConnectionString(
-                  connectionString,
-                  ICompzeMsSqlConnection.Create);
-            });
+         using var connection = new SqlConnection(connectionString);
+         SqlConnection.ClearPool(connection);
       }
-
-      public string ConnectionString => _getConnectionString();
-
-      public override string ToString() => _pool.ValueIfInitialized()?.ToString() ?? "Not initialized";
-      public TResult UseConnection<TResult>(Func<ICompzeMsSqlConnection, TResult> func) => _pool.Value.UseConnection(func);
-      public async Task<TResult> UseConnectionAsync<TResult>(Func<ICompzeMsSqlConnection, Task<TResult>> func) => await _pool.Value.UseConnectionAsync(func).caf();
    }
 }
