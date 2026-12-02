@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.18.0-alpha
 
+- **Fixed:** If an HTTP peer disconnects just after TCP connect, endpoint discovery retries and the discovering endpoint keeps running.
+
 - Cancelling an exactly-once send or publication while its outbox write is blocked rolls back the sender's unit of work. Deferred tommands sent to the endpoint itself honour cancellation during inbox admission too.
 
 - Typed reads skip recorded inner tevent types that no longer resolve in this deployment. Untyped reads and restart notifications continue to use the stored wrapper type. A typed page read outside the owning endpoint refreshes its type catalog.
