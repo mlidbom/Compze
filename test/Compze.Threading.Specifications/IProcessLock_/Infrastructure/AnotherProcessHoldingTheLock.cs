@@ -1,3 +1,4 @@
+using System.IO.Pipes;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading.Interprocess;
 
@@ -14,26 +15,27 @@ sealed class AnotherProcessHoldingTheLock : IAsyncDisposable
    ///<summary>Starts the process, and returns once it holds the lock named <paramref name="lockName"/> in <paramref name="lockDirectory"/>.</summary>
    internal static async Task<AnotherProcessHoldingTheLock> StartAsync(string lockName, DirectoryInfo lockDirectory, TimeSpan patience)
    {
-      var holdingFile = Path.Combine(lockDirectory.FullName, $"{lockName}.held-by-another-process");
+      var pipeName = Guid.NewGuid().ToString("N");
       var process = ExplicitTestInAChildProcess.Start(typeof(ProcessLockScenariosForAChildProcess),
                                                       nameof(ProcessLockScenariosForAChildProcess.take_the_lock_and_hold_it_until_killed),
                                                       new Dictionary<string, string>
                                                       {
                                                          [ProcessLockScenariosForAChildProcess.LockNameVariable] = lockName,
                                                          [ProcessLockScenariosForAChildProcess.LockDirectoryVariable] = lockDirectory.FullName,
-                                                         [ProcessLockScenariosForAChildProcess.HoldingFileVariable] = holdingFile
+                                                         [ProcessLockScenariosForAChildProcess.HoldingPipeVariable] = pipeName
                                                       });
       var otherProcess = new AnotherProcessHoldingTheLock(process);
       try
       {
-         await otherProcess.AwaitItHoldingTheLockAsync(holdingFile, patience);
-         return otherProcess;
+         await using var holdingPipe = new NamedPipeServerStream(pipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+         await otherProcess.AwaitItHoldingTheLockAsync(holdingPipe, patience);
       }
       catch //Cleanup, not handling: a process that never came to hold the lock must not outlive the specification.
       {
          await otherProcess.DisposeAsync();
          throw;
       }
+      return otherProcess;
    }
 
    internal int ProcessId => _process.ProcessId;
@@ -41,14 +43,19 @@ sealed class AnotherProcessHoldingTheLock : IAsyncDisposable
    ///<summary>Kills the process, and returns once it has exited.</summary>
    internal Task KillAsync() => _process.KillAsync();
 
-   async Task AwaitItHoldingTheLockAsync(string holdingFile, TimeSpan patience)
+   async Task AwaitItHoldingTheLockAsync(NamedPipeServerStream holdingPipe, TimeSpan patience)
    {
-      var waitEndsAt = DateTime.UtcNow + patience;
-      while(!File.Exists(holdingFile))
+      using var timeout = new CancellationTokenSource(patience);
+      var connected = holdingPipe.WaitForConnectionAsync(timeout.Token);
+      if(await Task.WhenAny(connected, _process.WaitForExitAsync()) != connected)
+         throw new InvalidOperationException($"The process that was to hold the lock exited:{Environment.NewLine}{await _process.OutputOnceItExitsAsync(patience)}");
+      try
       {
-         if(_process.HasExited) throw new InvalidOperationException($"The process that was to hold the lock exited:{Environment.NewLine}{await _process.OutputOnceItExitsAsync(patience)}");
-         if(DateTime.UtcNow > waitEndsAt) throw new TimeoutException($"The process that was to hold the lock didn't take it within {patience}:{Environment.NewLine}{await _process.KillAndReadTheOutputAsync()}");
-         await Task.Delay(20);
+         await connected;
+      }
+      catch(OperationCanceledException) when(timeout.IsCancellationRequested)
+      {
+         throw new TimeoutException($"The process that was to hold the lock didn't take it within {patience}:{Environment.NewLine}{await _process.KillAndReadTheOutputAsync()}");
       }
    }
 

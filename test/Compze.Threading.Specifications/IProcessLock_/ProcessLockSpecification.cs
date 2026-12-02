@@ -4,7 +4,7 @@ using Compze.Threading.Interprocess;
 namespace Compze.Threading.Specifications.IProcessLock_;
 
 ///<summary>What the specifications of <see cref="IProcessLock"/> start from: a lock of a name no other specification, nor another run of this one,<br/>
-/// uses, in a directory for the specifications' locks. The holds a specification takes through <see cref="Holding"/> are released as it ends.</summary>
+/// uses, in a temporary directory of its own. Teardown releases the holds taken through <see cref="Holding"/> and deletes the directory.</summary>
 public abstract class ProcessLockSpecification : UniversalTestBase
 {
    ///<summary>How long a specification waits for something that should happen: only a broken implementation takes this long.</summary>
@@ -13,18 +13,13 @@ public abstract class ProcessLockSpecification : UniversalTestBase
    ///<summary>What the specifications take the lock for, which those who wait for it are told.</summary>
    protected const string Purpose = "specifying IProcessLock";
 
-   protected static readonly DirectoryInfo LockDirectory = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "ProcessLocks"));
+   protected DirectoryInfo LockDirectory { get; } = Directory.CreateTempSubdirectory("compze-process-lock-");
 
-   static long _locksMade;
    readonly List<IProcessLockHold> _holds = [];
 
-   protected ProcessLockSpecification()
-   {
-      LockName = $"{GetType().Name}.P{Environment.ProcessId}.{Interlocked.Increment(ref _locksMade)}";
-      Lock = AnotherInstanceOfTheLock();
-   }
+   protected ProcessLockSpecification() => Lock = AnotherInstanceOfTheLock();
 
-   protected string LockName { get; }
+   protected string LockName => LockDirectory.Name;
 
    protected IProcessLock Lock { get; }
 
@@ -41,6 +36,7 @@ public abstract class ProcessLockSpecification : UniversalTestBase
    protected override async Task DisposeAsyncInternal()
    {
       _holds.ForEach(it => it.Dispose());
+      LockDirectory.Delete(recursive: true);
       await base.DisposeAsyncInternal();
    }
 }
