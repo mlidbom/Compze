@@ -18,6 +18,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 - Failed tessage pages now return an ordered list, oldest mark first, and `EndpointAdministration.FailedTessagesMarkedSince(utc)` starts at an inclusive UTC mark time. A retry that fails again moves to its new mark time and may be seen twice.
 
+- When a fatal failure outlives the final join, `IEndpoint.Stopped` faults immediately with the outstanding phase
+  and process-lock status. Stopping continues until the work ends.
+
 - **Breaking:** the result type of a typermedia tuery or tommand must satisfy `where TResult : class`. Value types are refused at compile time. Nullable analysis warns on nullable reference types.
 
 - **Breaking:** tueries and result-bearing tommands must return a non-null result. A remote handler returning null fails with `TessageHandlerFailedException` and its tommand rolls back. Navigators and the tessage bus reject a null tessage with `ArgumentNullException`.
@@ -28,8 +31,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   at Critical. A retired delivery connection that takes over five seconds reports a fatal failure while its join continues.
 - The inbox recognizes an already-committed handling from the failed-try update and advances immediately.
 - **Changed:** `IEndpoint.StopAsync` gives the whole endpoint 30 seconds to drain. Forced stop cancels handlers
-  and allows five more seconds before reporting a timeout. `Stopped`, the endpoint container and the process lock
-  follow actual completion. The inbox preserves failed-try history and handling order across a forced stop.
+  and allows five more seconds before reporting a timeout. The endpoint container and a held process lock follow
+  actual completion. The inbox preserves failed-try history and handling order across a forced stop.
 - **Fixed:** a typermedia tommand prepares its result before commit. A result that cannot be serialized or
   encoded rolls back and reports a handler failure. An unmapped or unreadable request reports a pre-execution refusal.
 - **Fixed:** an unencodable best-effort tevent fails the publish with `InvalidDataException` and aborts its transaction

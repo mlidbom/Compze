@@ -27,8 +27,9 @@ public abstract partial class Endpoint
       Task _notifying = Task.CompletedTask;
       bool _finished;
       volatile string _phase = "retracting its address";
-      internal Task Attempt => _endpoint.Stopped.IsCompleted ? _endpoint.Stopped : _attempt.Task;
-      internal bool WaitingAfterTimeout => _attempt.Task.IsCompleted && !_endpoint.Stopped.IsCompleted;
+      //A retry gets the final outcome once both the public report and the independent writer joins are complete.
+      internal Task Attempt => _endpoint.Stopped.IsCompleted && _endpoint.StoppingFinished.IsCompleted ? _endpoint.StoppingFinished : _attempt.Task;
+      internal bool WaitingAfterTimeout => _attempt.Task.IsCompleted && !_endpoint.StoppingFinished.IsCompleted;
 
       internal void Force() => _signals.Locked(() =>
       {
@@ -55,6 +56,9 @@ public abstract partial class Endpoint
                timeout = new TimeoutException($"Endpoint '{_endpoint._configuration.Name}' is still {_phase}, {FinalJoin} after forced stop. It retains its resources until that work ends.");
                _endpoint.Log().Critical(timeout, timeout.Message);
                _attempt.TrySetException(timeout);
+               //A fatal failure can also arrive after an ordinary stop has already timed out.
+               await Task.WhenAny(work, _endpoint._fatalFailures.FirstReported).caf();
+               if(!work.IsCompleted) _endpoint.ReportFatalFailureWithWorkStillRunning(_phase, timeout);
             }
          }
 
@@ -73,7 +77,7 @@ public abstract partial class Endpoint
          if(work.IsCanceled) failures.Add(new TaskCanceledException(work));
          if(notifying.Exception != null) failures.AddRange(notifying.Exception.InnerExceptions);
          _endpoint.CompleteStopped(failures.Count switch { 0 => null, 1 => failures[0], _ => new AggregateException(failures) });
-         if(_endpoint.Stopped.Exception is {} failure) _attempt.TrySetException(failure.InnerExceptions);
+         if(_endpoint.StoppingFinished.Exception is {} failure) _attempt.TrySetException(failure.InnerExceptions);
          else _attempt.TrySetResult();
       }
 

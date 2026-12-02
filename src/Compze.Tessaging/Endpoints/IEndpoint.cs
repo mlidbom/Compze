@@ -30,14 +30,12 @@ public interface IEndpoint : IAsyncDisposable
    ///<exception cref="ObjectDisposedException"><see cref="IAsyncDisposable.DisposeAsync"/> has been called on this endpoint.</exception>
    Task StartAsync();
 
-   ///<summary>Completes when the endpoint has stopped: through <see cref="StopAsync"/>, through disposal, or on its own, on a<br/>
-   /// fatal failure. Faults when a fatal failure stopped it, or stopping it failed, with what <see cref="StopAsync"/> and<br/>
-   /// disposal throw. Await it to learn when the endpoint stops on its own.</summary>
-   ///<remarks>A fatal failure is a failure in the endpoint's own machinery that it can't go on from, such as its process lock<br/>
-   /// lost under it, or a peer answering discovery with this endpoint's own identity. On one, the endpoint stops at once, as<br/>
-   /// <see cref="StopAsync"/> with a token already cancelled does: it retracts its address and stops sending and listening,<br/>
-   /// it cancels active calls and inbox tries. An exactly-once endpoint releases its process lock after joining its writers.<br/>
-   /// Unhandled tessages wait in storage for its next start. The application decides what happens to the process.</remarks>
+   ///<summary>Reports the endpoint's stop. On an ordinary stop it completes after cleanup. If a fatal failure occurs<br/>
+   /// and work outlives the five-second final join, it faults immediately with the fatal failure, the timeout, and<br/>
+   /// the phase still running. A fatal failure arriving after the join expires is reported at once too.</summary>
+   ///<remarks>The exception describes process ownership at the time of the report. An exactly-once endpoint with live<br/>
+   /// writers retains its process lock and their scopes while they finish. Loss of the database connection holding<br/>
+   /// the lock is itself a possible fatal failure. Unhandled tessages stay in storage for the next start.</remarks>
    Task Stopped { get; }
 
    ///<summary>Stops the endpoint for good, driving its lifecycle phases in the reverse order of <see cref="StartAsync"/>: retract<br/>
@@ -45,7 +43,7 @@ public interface IEndpoint : IAsyncDisposable
    /// already received finishes handling and every queued tevent observation runs, and an exactly-once endpoint releases its<br/>
    /// process lock, so the endpoint's next process can claim it. The container keeps serving until the endpoint is disposed.<br/>
    /// A stopped endpoint never starts again. Calling <see cref="StopAsync"/> again, even after <see cref="IAsyncDisposable.DisposeAsync"/>,<br/>
-   /// joins the same stop. Once it ends, the call returns the outcome of <see cref="Stopped"/>.</summary>
+   /// joins the same stop. After cleanup the call reports its final outcome, including any later failures.</summary>
    ///<remarks>Disposal stops an endpoint that has not stopped yet, so most callers never call this.<br/>
    /// It exists for a caller whose components are bound to one thread — a UI thread owning windows, say. Stopping awaits work<br/>
    /// that resumes on thread-pool threads, so a disposal that has to stop first disposes the container on whichever thread<br/>
@@ -54,8 +52,8 @@ public interface IEndpoint : IAsyncDisposable
    ///<remarks>The whole endpoint has 30 seconds to drain. Cancelling <paramref name="cancellationToken"/> or a fatal<br/>
    /// failure ends the grace period early, signals active calls and inbox tries, and stops new inbox dispatch. If the work<br/>
    /// still owns resources five seconds later, the attempt throws <see cref="TimeoutException"/> naming the phase.<br/>
-   /// <see cref="Stopped"/> stays pending until that work finishes. An exactly-once endpoint keeps its process lock<br/>
-   /// throughout. Dispose again after <see cref="Stopped"/> finishes if an earlier disposal timed out.</remarks>
+   /// A fatal failure faults <see cref="Stopped"/> at that point. Stopping continues while the work holds its scopes.<br/>
+   /// Disposal can be retried after that work ends if an earlier disposal timed out.</remarks>
    ///<param name="cancellationToken">Ends the graceful drain and requests cancellation of handlers.</param>
    Task StopAsync(CancellationToken cancellationToken = default);
 

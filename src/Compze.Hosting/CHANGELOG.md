@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.6.1-alpha
 
+- `IEndpointHost.Stopped` immediately reports a hosted endpoint's fatal timeout while stopping the other endpoints.
+  Disposal still follows each endpoint's actual cleanup.
 - A host whose endpoint outlives a stop attempt reports the timeout and can be disposed again after the endpoint finishes.
 - **Built against Compze.Abstractions' sealed `EndpointId`,** which no longer derives from `ValueWrapper<Guid>`. The
   previous version fails at runtime against it. Nothing else changed.

@@ -127,8 +127,9 @@ loopback call gets the same stopping refusal.
    ownership while that handler can still write. Give outstanding work a final bounded join (five seconds), including pending durable writes and cancellation callbacks. Run callbacks outside the admission lock.
    On expiry, fault the stop attempt with a `TimeoutException` identifying the outstanding work. Keep admission
    closed and keep the container and process lock alive. One endpoint-owned continuation completes the stopping
-   phases when the work actually exits. `Stopped` reaches its terminal state after that cleanup and reports the
-   failure. A repeated stop or disposal while still held reports the outstanding stop failure promptly. Disposal
+   phases when the work actually exits. On an ordinary timeout, `Stopped` reports the failure after cleanup. On a
+   fatal timeout, `Stopped` reports the failure and outstanding phase as soon as the final join expires. A repeated
+   stop or disposal while still held reports the outstanding stop failure promptly. Disposal
    after quiescence can dispose the container on its caller's thread. Process termination is the host's available
    hard boundary. This requires changing today's disposal-on-stop-failure path.
    [Endpoint lifecycle](../../Endpoints/Endpoint.cs)
@@ -385,8 +386,11 @@ queued remainder and sends the next publish without probing.
 A held handler verifies both an explicit forced stop and a fatal stop. A competing endpoint tests the process
 lock during a final-join timeout and after a writer-joining phase failed. A timeout alone lets stopping continue
 toward a clean release. A failed writer join leaves the process lock held until process exit. Expiry of the
-final join is logged at Critical, with the phase. The host's observer of a fatal stop sees the terminal failure
-when `Stopped` completes.
+final join is logged at Critical, with the phase. Magnus agreed on topic 40, forwarded by compze-owner-rep, that a fatal failure
+must be visible while work is still running. After the final join expires the endpoint and host fault their
+public `Stopped` tasks, including when a fatal failure arrives during a previously timed-out stop. An independent
+completion signal governs resource release. The exactly-once inbox and the process lock retain their existing
+write, ordering and handover boundaries. A later stop or disposal can report additional cleanup failures.
 
 Kestrel's graceful handoff is exercised with concurrent real HTTP calls, and a forced stop with a held HTTP
 handler aborts the caller's exchange. The exact two-second reply-drain cutoff has no timing-independent

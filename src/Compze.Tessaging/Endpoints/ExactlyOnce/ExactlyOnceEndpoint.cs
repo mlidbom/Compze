@@ -40,6 +40,8 @@ public class ExactlyOnceEndpoint : Endpoint
       _processLock = ServiceLocator.Resolve<EndpointProcessLock>();
    }
 
+   private protected override string DescribeProcessLock(IReadOnlyList<Exception> reportedFailures) => _processLock.DescribeHold(reportedFailures);
+
    ///<summary>Registers the endpoint in the domain database's endpoint catalog and claims its process lock — see<br/>
    /// <see cref="EndpointProcessLock"/>: an endpoint runs in exactly one process at a time, asserted here, before anything<br/>
    /// else touches the database.</summary>
