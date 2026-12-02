@@ -6,8 +6,7 @@ namespace Compze.Tessaging.Typermedia;
 ///<summary>The minimal registrar for Typermedia tommand handlers — what an endpoint-declaration's<br/>
 /// <c>RegisterTypermediaTommandHandlers</c> override receives: the navigated tommand kinds, with and without a declared<br/>
 /// result. The one tommand kind that is sent rather than navigated — the exactly-once tommand — explodes here at<br/>
-/// registration, pointing at <c>RegisterExactlyOnceTommandHandlers</c>.<br/>
-/// Implemented by <see cref="TypermediaHandlerRegistrar"/>, whose docs carry the full handler semantics.</summary>
+/// registration, pointing at <c>RegisterExactlyOnceTommandHandlers</c>.</summary>
 public interface ITypermediaTommandHandlerRegistrar
 {
    ///<summary>Registers the handler for <typeparamref name="TTommand"/> — a navigated tommand whose type declares no result.<br/>

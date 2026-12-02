@@ -98,7 +98,7 @@ public class TessageHandlerRoster
 
    ///<summary>Whether the handler of the tommand type <paramref name="tommandType"/> is deferred: it never runs in its sender's<br/>
    /// unit of work, since the endpoint's inbox runs it in one of its own once the sender has committed — see<br/>
-   /// <see cref="DeferredTessageBusHandlerRegistrar"/>.</summary>
+   /// <see cref="IDeferredTommandHandlerRegistrar"/>.</summary>
    internal bool DefersTheHandlingOf(Type tommandType) => _voidTommandHandlers.TryGetValue(tommandType, out var registration) && registration.IsDeferred;
 
    ///<summary>How the endpoint's inbox handles the tommands of the type <paramref name="tommandType"/>, as their handler's<br/>

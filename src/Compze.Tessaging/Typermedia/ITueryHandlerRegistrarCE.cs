@@ -3,9 +3,7 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Typermedia;
 
-///<summary>Convenience overloads for <see cref="ITueryHandlerRegistrar"/> — the same shapes<br/>
-/// <see cref="TypermediaHandlerRegistrarCE"/> gives the full registrar: extra lambda parameters are resolved from the<br/>
-/// tuery's scope, or the handler takes just the tuery.</summary>
+///<summary>Registers tuery handlers whose parameters are resolved from the scope.</summary>
 public static class ITueryHandlerRegistrarCE
 {
    extension(ITueryHandlerRegistrar @this)

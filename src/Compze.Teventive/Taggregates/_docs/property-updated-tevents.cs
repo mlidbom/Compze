@@ -48,7 +48,7 @@ namespace Website.Teventive.Taggregates
       {
          public void IllustrateTeventListening()
          {
-            TessageBusHandlerRegistrar registrar = null!;
+            IBestEffortTeventHandlerRegistrar registrar = null!;
 
             #region EmailPropertyUpdatedListener
             registrar

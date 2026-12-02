@@ -5,7 +5,7 @@ namespace Compze.Tessaging.TessageBus;
 ///<summary>Creates dynamic observers: tevent observers that come and go while the application runs, such as one for a view that<br/>
 /// shows what the tevents change. Each observes until what creating it returned is disposed. Resolved from the container, in a<br/>
 /// plain container's composition and in an endpoint's alike.</summary>
-///<remarks>A dynamic observer is declared through the same <see cref="TeventObservationRegistrar"/> as a composed observer, one<br/>
+///<remarks>A dynamic observer is declared through the same <see cref="ITeventObservationRegistrar"/> as a composed observer, one<br/>
 /// declared at composition with <see cref="LocalTessagingEngineBuilder.ObserveTevents"/>, which lives as long as the container. It<br/>
 /// observes in the same way: committed tevents only, off the publishing thread, in commit order in a queue of its own, each call<br/>
 /// in a fresh scope with no transaction. A throwing observer is reported to the background-exception reporter, and its queue<br/>
@@ -30,5 +30,5 @@ public interface IDynamicTeventObservers
    /// observer waiting for that thread; such a call may still finish after disposing returns. <see cref="ILocalTessagingEngine.AwaitNoTessagesInFlightAsync"/>,<br/>
    /// <see cref="ILocalTessagingEngine.StopAsync"/> and an endpoint's stop still wait for it. Disposing is safe from inside the<br/>
    /// observer's own call, and disposing twice does nothing more.</returns>
-   IDisposable ObserveTevents(Action<TeventObservationRegistrar> observe);
+   IDisposable ObserveTevents(Action<ITeventObservationRegistrar> observe);
 }

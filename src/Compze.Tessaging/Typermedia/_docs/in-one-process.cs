@@ -44,10 +44,12 @@ static class InOneProcessExample
       containerBuilder.Registrar
                       .Register(Singleton.For<SettingsStore>().CreatedBy(() => new SettingsStore()))
                       .LocalTessagingEngine(engine => engine
-                         .RegisterTypermediaHandlers(handle => handle
-                            .ForTuery((AccountSettingsLink _, SettingsStore store) => store.Current)
-                            .ForTommand((ChangeDisplayName tommand, SettingsStore store) => store.ChangeDisplayName(tommand.DisplayName))
-                            .ForTommand((ToggleNewsletter _, SettingsStore store) => store.ToggleNewsletter())));
+                         .RegisterTypermediaHandlers(handle =>
+                         {
+                            handle.Tueries.ForTuery((AccountSettingsLink _, SettingsStore store) => store.Current);
+                            handle.Tommands.ForTommand((ChangeDisplayName tommand, SettingsStore store) => store.ChangeDisplayName(tommand.DisplayName))
+                               .ForTommand((ToggleNewsletter _, SettingsStore store) => store.ToggleNewsletter());
+                         }));
 
       await using var container = containerBuilder.Build();
       #endregion

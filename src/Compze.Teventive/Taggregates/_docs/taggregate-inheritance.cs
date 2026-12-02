@@ -100,7 +100,7 @@ class Examples
 
    public void Listeners()
    {
-      TessageBusHandlerRegistrar registrar = null!;
+      IBestEffortTeventHandlerRegistrar registrar = null!;
 
       #region doglistener
       registrar

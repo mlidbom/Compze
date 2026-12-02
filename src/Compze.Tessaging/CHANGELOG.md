@@ -19,6 +19,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - `EndpointAdministration.FailedTessagesOf<TTessage>(markedSinceUtc)` pages over matching failed tessages, including derived types. Each `FailedTessage<TTessage>.Tessage` is deserialized by the endpoint.
 
 - Failed tessage pages now return an ordered list, oldest mark first, and `EndpointAdministration.FailedTessagesMarkedSince(utc)` starts at an inclusive UTC mark time. A retry that fails again moves to its new mark time and may be seen twice.
+- A handler or tevent observation registrar captured by a callback that throws now closes as soon as the callback exits, before the engine is built.
+
+- **Breaking:** `RegisterTessageBusHandlers` now passes `ITessageBusHandlerRegistrar`. Select `ExactlyOnceTommands`, `ExactlyOnceTevents`, or `BestEffortTevents` according to the subscribed type. Chain registrations of the same kind and start a new statement on the callback parameter to switch kinds. A broad tevent subscription can set the order and timeout for arrivals handled by the inbox. Implementations of the token-taking `IBestEffortTeventHandlerRegistrar.ForTevent` must accept the new `order` and `transactionTimeout` parameters.
+
+- **Breaking:** `RegisterTypermediaHandlers` now passes `ITypermediaHandlerRegistrar`. Replace concrete registrar parameters with the interface. Use `handle.Tommands.ForTommand(…)` and `handle.Tueries.ForTuery(…)`. Start a new statement on `handle` when switching between them.
+
+- **Breaking:** Deferred tommand registration takes `IDeferredTommandHandlerRegistrar`. Composed and dynamic tevent observation take `ITeventObservationRegistrar`, including for observers with two dependencies. Use these interfaces wherever a callback previously named a concrete registrar.
+
 
 - When a fatal failure outlives the final join, `IEndpoint.Stopped` faults immediately with the outstanding phase
   and process-lock status. Stopping continues until the work ends.

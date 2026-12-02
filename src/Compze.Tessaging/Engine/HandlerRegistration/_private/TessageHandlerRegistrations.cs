@@ -75,7 +75,7 @@ sealed class TessageHandlerRegistrations
 
    ///<summary>Registers the deferred handler for <typeparamref name="TTommand"/>: one that never runs in its sender's unit of<br/>
    /// work, since the endpoint's inbox runs it in one of its own once the sender has committed — see<br/>
-   /// <see cref="TessageBus.DeferredTessageBusHandlerRegistrar"/>. A tommand type has one handler, deferred or not.</summary>
+   /// <see cref="TessageBus.IDeferredTommandHandlerRegistrar"/>. A tommand type has one handler, deferred or not.</summary>
    internal void AddDeferredTommandHandler<TTommand>(Func<TTommand, IUnitOfWorkResolver, CancellationToken, Task> handler, HandlingOrder order, TimeSpan? transactionTimeout) where TTommand : IExactlyOnceTommand =>
       _monitor.Locked(() => AddTheVoidTommandHandler(handler, isDeferred: true, InboxHandlingChoices.Chosen(order, transactionTimeout)));
 

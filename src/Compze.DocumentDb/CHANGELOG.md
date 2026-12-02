@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.4.1-alpha
 
+- **Breaking:** `DocumentDbApi.HandleDocumentType` takes `ITypermediaHandlerRegistrar`. It can still be passed directly to `RegisterTypermediaHandlers`.
+
 - **Breaking:** `TryGetDocument<TDocument>` now answers `Option<TDocument>`. Match `Some` to read its `Value`, or `None` when the key is absent. Both `DocumentDbApi.TueryApi.TryGet` overloads use this result.
 
 - **Requires newer minor versions of other Compze packages:** Compze.Tessaging 0.18.0-alpha (was 0.17.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.

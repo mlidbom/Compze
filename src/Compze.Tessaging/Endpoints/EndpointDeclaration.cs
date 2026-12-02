@@ -81,11 +81,11 @@ public abstract class EndpointDeclaration<TIdentity> where TIdentity : IEndpoint
       builder.RequirePeers([.. RequiredPeers])
              .DoNotQueueTeventsFor([.. PeersNotQueuedFor])
              .RegisterComponents(RegisterComponents)
-             .RegisterTessageBusHandlers(RegisterBestEffortTeventHandlers)
+             .RegisterTessageBusHandlers(handle => RegisterBestEffortTeventHandlers(handle.BestEffortTevents))
              .RegisterTypermediaHandlers(handle =>
               {
-                 RegisterTypermediaTommandHandlers(handle);
-                 RegisterTueryHandlers(handle);
+                 RegisterTypermediaTommandHandlers(handle.Tommands);
+                 RegisterTueryHandlers(handle.Tueries);
               })
              .ObserveTevents(ObserveTevents)
              .ObserveAdministrationTevents(ObserveAdministrationTevents);

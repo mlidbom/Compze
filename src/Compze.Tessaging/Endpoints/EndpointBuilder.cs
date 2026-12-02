@@ -99,20 +99,20 @@ public abstract class EndpointBuilder
    ///<summary>The endpoint's identity and naming; also registered in the container so the endpoint's services can know which endpoint they serve.</summary>
    public EndpointConfiguration Configuration { get; }
 
-   ///<summary>Declares handlers for the TessageBus kinds — tevents and tommands whose type declares no result — through the<br/>
-   /// <see cref="TessageBusHandlerRegistrar"/>; see <see cref="LocalTessagingEngineBuilder.RegisterTessageBusHandlers"/>, whose<br/>
+   ///<summary>Declares handlers for the TessageBus kinds — tevents and exactly-once tommands — through the<br/>
+   /// <see cref="ITessageBusHandlerRegistrar"/>; see <see cref="LocalTessagingEngineBuilder.RegisterTessageBusHandlers"/>, whose<br/>
    /// declaration idiom this is.</summary>
-   public EndpointBuilder RegisterTessageBusHandlers(Action<TessageBusHandlerRegistrar> register)
+   public EndpointBuilder RegisterTessageBusHandlers(Action<ITessageBusHandlerRegistrar> register)
    {
       AssertStillComposing();
       _engine.RegisterTessageBusHandlers(register);
       return this;
    }
 
-   ///<summary>Declares handlers for the Typermedia kinds — tommands whose type declares a result, and tueries — through the<br/>
-   /// <see cref="TypermediaHandlerRegistrar"/>; see <see cref="LocalTessagingEngineBuilder.RegisterTypermediaHandlers"/>, whose<br/>
+   ///<summary>Declares handlers for the Typermedia kinds — tueries and navigated tommands, with or without a result — through the<br/>
+   /// <see cref="ITypermediaHandlerRegistrar"/>; see <see cref="LocalTessagingEngineBuilder.RegisterTypermediaHandlers"/>, whose<br/>
    /// declaration idiom this is.</summary>
-   public EndpointBuilder RegisterTypermediaHandlers(Action<TypermediaHandlerRegistrar> register)
+   public EndpointBuilder RegisterTypermediaHandlers(Action<ITypermediaHandlerRegistrar> register)
    {
       AssertStillComposing();
       _engine.RegisterTypermediaHandlers(register);
@@ -121,7 +121,7 @@ public abstract class EndpointBuilder
 
    ///<summary>Declares composed tevent observers — observation, the deliberately transaction-ignoring watch surface, under its own verb<br/>
    /// so the distinct semantics are visible at the declaration site — see <see cref="LocalTessagingEngineBuilder.ObserveTevents"/>.</summary>
-   public EndpointBuilder ObserveTevents(Action<TeventObservationRegistrar> registerObservations)
+   public EndpointBuilder ObserveTevents(Action<ITeventObservationRegistrar> registerObservations)
    {
       AssertStillComposing();
       _engine.ObserveTevents(registerObservations);

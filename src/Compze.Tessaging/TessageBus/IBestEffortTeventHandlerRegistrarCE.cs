@@ -3,9 +3,7 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.TessageBus;
 
-///<summary>Convenience overloads for <see cref="IBestEffortTeventHandlerRegistrar"/> — the same shapes<br/>
-/// <see cref="TessageBusHandlerRegistrarCE"/> gives the full registrar, synchronous forms included: no subscription<br/>
-/// registered here is exactly-once.</summary>
+///<summary>Registers tevent handlers with dependencies resolved from the handling unit of work.</summary>
 public static class IBestEffortTeventHandlerRegistrarCE
 {
    extension(IBestEffortTeventHandlerRegistrar @this)

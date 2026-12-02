@@ -3,10 +3,12 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.TessageBus;
 
-///<summary>The minimal registrar for tevent observation — what an endpoint-declaration's <c>ObserveTevents</c> override<br/>
-/// receives. Observation is the deliberately transaction-ignoring watch surface: an observer watches committed facts and never<br/>
-/// participates in the delivering transaction.<br/>
-/// Implemented by <see cref="TeventObservationRegistrar"/>, whose docs carry the full observation semantics.</summary>
+///<summary>Registers observers of committed tevents. A composed observer lives for the lifetime of the engine.
+/// A dynamic observer lives until the caller disposes the registration returned by <see cref="IDynamicTeventObservers.ObserveTevents"/>.
+/// Both registrars can be used only inside their callback.</summary>
+///<remarks>Each observer receives its tevents off the publishing thread, in commit order, in a fresh <see cref="IScopeResolver"/>
+/// outside the publishing transaction. Its queue waits for each invocation to finish. A throwing observer is reported
+/// through the background-exception reporter and its queue continues with the next tevent.</remarks>
 public interface ITeventObservationRegistrar
 {
    ///<summary>Registers an observer for tevents compatible with <typeparamref name="TTevent"/>. The observer receives a plain<br/>
@@ -18,7 +20,12 @@ public interface ITeventObservationRegistrar
    ITeventObservationRegistrar ForTevent<TTevent>(Action<TTevent, IScopeResolver> observer) where TTevent : ITevent;
 
    ///<summary>Registers an observer of each committed unit of work's tevents compatible with <typeparamref name="TTevent"/>, as one<br/>
-   /// list in the order they were published. See <see cref="TeventObservationRegistrar.ForTeventsOfEachUnitOfWork{TTevent}(Func{IReadOnlyList{TTevent},IScopeResolver,Task})"/>.</summary>
+   /// list in the order they were published: for a reaction that is costly for each call, such as a view refreshing, or a read<br/>
+   /// model writing to a database. It is called once for each committed unit of work that published any such tevent, never with<br/>
+   /// an empty list.</summary>
+   ///<remarks>A tevent with no unit of work known to this process comes as a list of its own: one published through<br/>
+   /// <see cref="IIndependentTeventPublisher"/>, which is its own unit of work, and one that arrives from another endpoint, since<br/>
+   /// nothing on it marks its sender's unit of work.</remarks>
    ITeventObservationRegistrar ForTeventsOfEachUnitOfWork<TTevent>(Func<IReadOnlyList<TTevent>, IScopeResolver, Task> observer) where TTevent : ITevent;
 
    ///<summary>The synchronous form of <see cref="ForTeventsOfEachUnitOfWork{TTevent}(Func{IReadOnlyList{TTevent},IScopeResolver,Task})"/>.</summary>

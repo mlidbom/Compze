@@ -48,7 +48,7 @@ public class TeventStoreUpdaterTest : UniversalTestBase
 
       //The user's tevents declare no delivery guarantee, so the spy subscribes synchronously to every taggregate tevent.
       _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings(),
-                                                             composeEngine: engine => engine.RegisterTessageBusHandlers(handle => handle.ForTevent((ITaggregateTevent tevent) => _teventSpy.Receive(tevent))),
+                                                             composeEngine: engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents.ForTevent((ITaggregateTevent tevent) => _teventSpy.Receive(tevent))),
                                                              declareTeventStoreTaggregates: store => store.Taggregate<User>());
    }
 

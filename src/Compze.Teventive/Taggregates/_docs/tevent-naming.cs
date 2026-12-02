@@ -25,7 +25,7 @@ namespace Website.Teventive.Taggregates
 
          public void IllustrateTeventListening()
          {
-            TessageBusHandlerRegistrar registrar = null!;
+            IBestEffortTeventHandlerRegistrar registrar = null!;
 
             #region Unhelpful
             registrar.ForTevent<IName>(updated => WriteLine($"The name of something is now {updated}"));

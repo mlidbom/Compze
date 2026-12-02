@@ -35,7 +35,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
    ConcurrentQueue<string> ParticipationLog { get; } = new();
    ConcurrentQueue<string> ObservationLog { get; } = new();
 
-   void Compose(Action<TessageBusHandlerRegistrar>? participation = null, Action<TeventObservationRegistrar>? observation = null, Action<MemoryImageStateStoreBuilder>? declare = null, Action<IComponentRegistrar>? register = null)
+   void Compose(Action<IBestEffortTeventHandlerRegistrar>? participation = null, Action<ITeventObservationRegistrar>? observation = null, Action<MemoryImageStateStoreBuilder>? declare = null, Action<IComponentRegistrar>? register = null)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       _registrar = builder.Registrar;
@@ -44,7 +44,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(declare ?? (store => store.Taggregate(() => new StoredVocab()).Taggregate(() => new StoredSentence())));
       builder.Registrar.LocalTessagingEngine(engine =>
       {
-         if(participation != null) engine.RegisterTessageBusHandlers(participation);
+         if(participation != null) engine.RegisterTessageBusHandlers(handle => participation(handle.BestEffortTevents));
          if(observation != null) engine.ObserveTevents(observation);
       });
       _container = builder.Build();

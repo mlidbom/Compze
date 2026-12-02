@@ -3,9 +3,7 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.TessageBus;
 
-///<summary>Convenience overloads for <see cref="IExactlyOnceTommandHandlerRegistrar"/> — the same shapes<br/>
-/// <see cref="TessageBusHandlerRegistrarCE"/> gives the full registrar: extra lambda parameters are resolved from the unit of<br/>
-/// work executing the tommand, or the handler takes just the tommand.</summary>
+///<summary>Registers tommand handlers with dependencies resolved from the handling unit of work.</summary>
 public static class IExactlyOnceTommandHandlerRegistrarCE
 {
    extension(IExactlyOnceTommandHandlerRegistrar @this)

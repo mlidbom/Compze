@@ -1,3 +1,4 @@
+using Compze.Tessaging.TessageBus._private;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Contracts;
 using Compze.DependencyInjection.Abstractions;
@@ -105,13 +106,11 @@ sealed partial class TeventObservationDispatcher : IDisposable, IAsyncDisposable
 
    ///<summary>Creates the observers <paramref name="observe"/> declares, observing from now on, until the returned object is<br/>
    /// disposed: <see cref="IDynamicTeventObservers.ObserveTevents"/>.</summary>
-   public IDisposable ObserveTevents(Action<TeventObservationRegistrar> observe)
+   public IDisposable ObserveTevents(Action<ITeventObservationRegistrar> observe)
    {
       State.Assert(!_hasStopped, () => $"The LocalTessagingEngine has stopped ({nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)}), so it publishes no more tevents: an observer created now would observe nothing. Create observers before stopping the engine.");
       List<TeventObserverRegistration> observers = [];
-      var registrar = new TeventObservationRegistrar(observers.Add);
-      observe(registrar);
-      registrar.EndCallback();
+      HandlerRegistrar.RunCallback<TeventObservationRegistrar>(new(observers.Add), observe);
       if(_isTheEngineOfAnEndpoint) observers.ForEach(AssertSubscribedForDynamicObservers);
 
       IReadOnlyList<ObserverDispatchQueue> queues = [..observers.Select(NewQueueFor)];
