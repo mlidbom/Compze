@@ -88,7 +88,10 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
          if(CollectionExpressionLists.Include(valueWritten.GetType())) valueWritten = CollectionExpressionLists.TheListOfItsItems(valueWritten);
 
          var type = valueWritten.GetType();
-         var written = JsonSerializer.SerializeToNode(valueWritten, type, options);
+         if(UnionJsonContract.IsUnion(type)) throw new InvalidUnion(UnionJsonContract.WhyItNeedsItsDeclaration(type));
+         JsonNode? written;
+         try { written = JsonSerializer.SerializeToNode(valueWritten, type, options); }
+         catch(InvalidUnion nested) { throw nested.Within(""); }
          var withItsTypeId = new JsonObject { [TypeIdPropertyName] = _typeMap.GetId(type).CanonicalString };
          if(written is JsonObject properties)
          {
@@ -111,6 +114,12 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
       /// as the property <see cref="ReadPastTheTypeIdItWrites"/> gives the type's contract, where <see cref="IsReadStraightPastItsTypeId"/>,<br/>
       /// and otherwise from the object without its <c>$type</c>.</summary>
       public override TDeclared? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+      {
+         try { return ReadValue(ref reader, typeToConvert, options); }
+         catch(InvalidUnion nested) { throw nested.Within(""); }
+      }
+
+      TDeclared? ReadValue(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
       {
          if(reader.TokenType == JsonTokenType.Null) return default;
          if(TheTypeReadBackAs != null && HasNoTypeId(reader)) return (TDeclared?)JsonSerializer.Deserialize(ref reader, TheTypeReadBackAs, options);

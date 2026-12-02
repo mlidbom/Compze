@@ -37,14 +37,14 @@ static class DocumentStoredByEitherSerializer
       check(reader.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<T>(key)));
    }
 
-   static IDependencyInjectionContainer Root()
+   internal static IDependencyInjectionContainer Root()
    {
       var builder = new MicrosoftContainerBuilder();
       builder.Registrar.SqliteMemoryTestDatabases().RequireIntegrationTestTypeMappings();
       return builder.Build();
    }
 
-   static IDependencyInjectionContainer Documents(IDependencyInjectionContainer root, Serializer serializer)
+   internal static IDependencyInjectionContainer Documents(IDependencyInjectionContainer root, Serializer serializer)
    {
       var builder = root.CreateCloneContainerBuilder();
       var registrar = builder.Registrar.SqliteDomainDatabase("documents").SqliteDocumentDbSqlLayer().DocumentDb();

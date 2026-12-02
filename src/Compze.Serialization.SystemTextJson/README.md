@@ -20,6 +20,22 @@ This package provides Compze's serializer on System.Text.Json. It writes and rea
   client's; the per-component registrars fill Tessaging's, Typermedia's, the tevent store's, the document db's and the
   taggregate snapshots' serializers
 
+## C# union members
+
+Declare a member or collection item as its C# union type. Both Compze serializers write the active value's canonical `TypeId` in `$type` and serialize the value itself in `$value`. For example, a `Destination(StreetAddress, CollectAtDepot)` has these representations.
+
+```json
+{"$type":"61757900-fd80-45c1-8c31-e33e1db5ab01, 0","$value":{"Street":"High Street"}}
+```
+
+```json
+{"$type":"61757900-fd80-45c1-8c31-e33e1db5ab02, 0","$value":{}}
+```
+
+Map the concrete case type as usual. Keeping its mapping preserves stored data across a rename. A statically declared union needs no mapping of its own unless it is itself another union's active value or part of a mapped generic identity. The same envelope holds primitive, collection and nested union cases. Consumer types need no JSON attributes.
+
+The write fails at the member if the union is uninitialized, its active type has no identity, two cases accept that type, or the member holds the union behind `object` or an interface. Reading requires the envelope and a payload that matches its identified case.
+
 ## Installation
 
 ```shell
