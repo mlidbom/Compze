@@ -1,3 +1,4 @@
+using Compze.Abstractions;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.TessageTypes;
 
@@ -16,13 +17,14 @@ public partial class DocumentDbApi
             (GetDocumentForUpdate<TDocument> tuery, IDocumentDbUpdater updater) => updater.GetForUpdate<TDocument>(tuery.Id));
       }
 
-      public class TryGetDocument<TDocument> : StrictlyLocal.Tueries.StrictlyLocalTuery<TryGetDocument<TDocument>, TDocument?> where TDocument : class
+      ///<summary>Answers <see cref="Option{T}.Some"/> with the requested document, or <see cref="Option{T}.None"/> when its key is absent.</summary>
+      public class TryGetDocument<TDocument> : StrictlyLocal.Tueries.StrictlyLocalTuery<TryGetDocument<TDocument>, Option<TDocument>> where TDocument : class
       {
          internal TryGetDocument(string id) => Id = id;
          string Id { get; set; }
 
          internal static void RegisterHandler(TypermediaHandlerRegistrar registrar) => registrar.ForTuery(
-            (TryGetDocument<TDocument> tuery, IDocumentDbReader updater) => updater.TryGet<TDocument>(tuery.Id, out var document) ? document : null);
+            Option<TDocument> (TryGetDocument<TDocument> tuery, IDocumentDbReader reader) => reader.TryGet<TDocument>(tuery.Id, out var document) ? document : Option.None);
       }
 
       public class GetReadonlyCopyOfDocument<TDocument> : StrictlyLocal.Tueries.StrictlyLocalTuery<GetReadonlyCopyOfDocument<TDocument>, TDocument> where TDocument : class

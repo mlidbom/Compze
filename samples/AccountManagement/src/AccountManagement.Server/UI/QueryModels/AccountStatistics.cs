@@ -63,7 +63,7 @@ static class AccountStatistics
       /// run in parallel with each other, so the check-then-save cannot race itself.</summary>
       public async Task EnsureInitializedAsync(ILocalTypermediaNavigatorSession navigator)
       {
-         if(await navigator.ExecuteAsync(_documentDbApi.Tueries.TryGet<SingletonStatisticsQueryModel>(SingletonStatisticsQueryModel.StaticId)).caf() is null)
+         if(await navigator.ExecuteAsync(_documentDbApi.Tueries.TryGet<SingletonStatisticsQueryModel>(SingletonStatisticsQueryModel.StaticId)).caf() is Option<SingletonStatisticsQueryModel>.None)
          {
             await navigator.ExecuteAsync(_documentDbApi.Tommands.Save(new SingletonStatisticsQueryModel())).caf();
          }
