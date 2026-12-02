@@ -12,6 +12,26 @@ jobs:
     steps:
       - name: Fetch the signed public package
         run: curl --fail --location --output Compze.Contracts.0.7.2.nupkg https://api.nuget.org/v3-flatcontainer/compze.contracts/0.7.2/compze.contracts.0.7.2.nupkg
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Prime a consumer's HTTP cache before the package is published
+        run: |
+          mkdir -p consumer/previous-cache
+          cd consumer
+          echo '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><NuGetAudit>false</NuGetAudit></PropertyGroup><ItemGroup><PackageDownload Include="Compze.Contracts" Version="[0.7.2]" /></ItemGroup></Project>' > Consumer.csproj
+          export NUGET_HTTP_CACHE_PATH="$PWD/previous-cache"
+          if dotnet restore --source https://nuget.lidbom.com/index.json --packages "$RUNNER_TEMP/empty-cache" > before.log 2>&1; then
+            echo 'The package was already on the feed before the probe.'; exit 1
+          fi
+          grep -E 'error NU110[12]:' before.log
+          tar -cf previous-cache.tar previous-cache
+      - uses: actions/upload-artifact@v7
+        with:
+          name: consumer-before-publish
+          path: |
+            consumer/Consumer.csproj
+            consumer/previous-cache.tar
       - uses: actions/upload-artifact@v7
         with:
           name: signed-package
@@ -20,7 +40,7 @@ jobs:
 
   publish:
     needs: package
-    uses: mlidbom/nuget-feed/.github/workflows/publish.yml@e3b5ef78939c984c56cc9e3985721cd8b8cd54de
+    uses: mlidbom/nuget-feed/.github/workflows/publish.yml@d2f07fde860b4e190990a461f18a49cd6a59a177
     with:
       artifact: signed-package
     secrets:
@@ -37,16 +57,28 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
+      - uses: actions/download-artifact@v8
+        with:
+          name: consumer-before-publish
+      - name: Try a normal restore with the HTTP cache primed before publication
+        run: |
+          tar -xf previous-cache.tar
+          export NUGET_HTTP_CACHE_PATH="$PWD/previous-cache"
+          if dotnet restore Consumer.csproj --source https://nuget.lidbom.com/index.json --packages "$RUNNER_TEMP/warm-probe" > warm.log 2>&1; then
+            echo "Normal restore after the pre-publication miss succeeded at $(date -u +%FT%TZ)." >> "$GITHUB_STEP_SUMMARY"
+          else
+            grep -E 'error NU110[12]:' warm.log
+            echo 'The warm HTTP cache still reported the version missing.' >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Restore using only the shared feed and compare the bytes
         run: |
-          echo '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><NuGetAudit>false</NuGetAudit></PropertyGroup><ItemGroup><PackageDownload Include="Compze.Contracts" Version="[0.7.2]" /></ItemGroup></Project>' > Consumer.csproj
-          dotnet restore Consumer.csproj --packages "$RUNNER_TEMP/empty-cache" --source https://nuget.lidbomsolutions.com/index.json --no-http-cache
+          dotnet restore Consumer.csproj --force --packages "$RUNNER_TEMP/empty-cache" --source https://nuget.lidbom.com/index.json --no-http-cache
           cmp expected/Compze.Contracts.0.7.2.nupkg "$RUNNER_TEMP/empty-cache/compze.contracts/0.7.2/compze.contracts.0.7.2.nupkg"
 
   prune:
     needs: [package, publish, restore]
     if: ${{ !cancelled() && needs.package.result == 'success' }}
-    uses: mlidbom/nuget-feed/.github/workflows/prune.yml@e3b5ef78939c984c56cc9e3985721cd8b8cd54de
+    uses: mlidbom/nuget-feed/.github/workflows/prune.yml@d2f07fde860b4e190990a461f18a49cd6a59a177
     with:
       artifact: signed-package
     secrets:
