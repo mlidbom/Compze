@@ -20,7 +20,7 @@ class EndpointInformationQueryTransport : IEndpointInformationQueryTransport
       _typeMap = typeMap;
    }
 
-   public async Task<TResult> GetAsync<TResult>(ITuery<TResult> query, EndpointAddress address, CancellationToken cancellationToken = default)
+   public async Task<TResult> GetAsync<TResult>(ITuery<TResult> query, EndpointAddress address, CancellationToken cancellationToken = default) where TResult : class
    {
       var request = new TransportRequest(TransportRequestKind.EndpointDiscoveryQuery,
                                          TessageId.New(),

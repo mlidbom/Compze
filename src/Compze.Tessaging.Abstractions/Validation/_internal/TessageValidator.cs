@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Transactions;
 using Compze.Contracts;
 using Compze.Tessaging.TessageTypes;
@@ -41,8 +40,7 @@ static class TessageValidator
       if(tessage is ITommand tommand) TommandValidator.AssertTommandIsValid(tommand);
    }
 
-   [return: NotNull]
-   internal static TResult RequireResult<TResult>(ITypermediaTessage<TResult> tessage, TResult result)
+   internal static TResult RequireResult<TResult>(ITypermediaTessage<TResult> tessage, TResult result) where TResult : class
    {
       //review-naming: RequireResult and NullTessageResultException identify a handler that failed its result contract.
       return result ?? throw new NullTessageResultException(tessage.GetType(), tessage.ResultType);

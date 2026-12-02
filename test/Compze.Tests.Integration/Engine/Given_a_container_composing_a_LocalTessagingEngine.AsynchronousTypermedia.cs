@@ -27,7 +27,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
             .ForTommand((MyStrictlyLocalRegisterGreeterReturningTotalCountTommand tommand) =>
              {
                 _registeredGreeters.Add(tommand.Name);
-                return _registeredGreeters.Count;
+                return new RegisteredGreeterCount(_registeredGreeters.Count);
              })));
 
       IIndependentLocalTypermediaNavigator Navigator => Container.RootResolver.Resolve<IIndependentLocalTypermediaNavigator>();
@@ -42,7 +42,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       }
 
       [PCT] public async Task the_independent_navigator_returns_the_tommand_handlers_result() =>
-         (await Navigator.ExecuteAsync(new MyStrictlyLocalRegisterGreeterReturningTotalCountTommand { Name = "Greta" })).Must().Be(1);
+         (await Navigator.ExecuteAsync(new MyStrictlyLocalRegisterGreeterReturningTotalCountTommand { Name = "Greta" })).Value.Must().Be(1);
 
       [PCT] public async Task the_independent_navigator_fails_from_within_an_ambient_transaction() =>
          (await InvokingAsync(async () =>
@@ -65,7 +65,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
       [PCT] public async Task the_navigator_session_returns_the_tommand_handlers_result_within_the_callers_unit_of_work() =>
          (await Container.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork => await unitOfWork.Resolve<ILocalTypermediaNavigatorSession>().ExecuteAsync(new MyStrictlyLocalRegisterGreeterReturningTotalCountTommand { Name = "Greta" })))
-        .Must().Be(1);
+        .Value.Must().Be(1);
 
       [PCT] public async Task the_navigator_session_fails_the_tommand_without_a_transaction() =>
          (await InvokingAsync(async () => await Container.ScopeFactory.ExecuteInIsolatedScopeAsync(async scope => await scope.Resolve<ILocalTypermediaNavigatorSession>().ExecuteAsync(new MyStrictlyLocalRegisterGreeterTommand { Name = "Greta" })))

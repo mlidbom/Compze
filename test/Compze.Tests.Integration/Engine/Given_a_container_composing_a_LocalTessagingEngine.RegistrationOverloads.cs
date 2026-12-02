@@ -70,7 +70,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       void ExecuteInUnitOfWork(IStrictlyLocalTommand tommand) =>
          Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<ILocalTypermediaNavigatorSession>().Execute(tommand));
 
-      TResult Execute<TTuery, TResult>(IStrictlyLocalTuery<TTuery, TResult> tuery) where TTuery : IStrictlyLocalTuery<TTuery, TResult> =>
+      TResult Execute<TTuery, TResult>(IStrictlyLocalTuery<TTuery, TResult> tuery) where TTuery : IStrictlyLocalTuery<TTuery, TResult> where TResult : class =>
          Container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.Resolve<ILocalTypermediaNavigatorSession>().Execute(tuery));
 
       [PCT] public void the_tommand_declared_through_the_plain_action_overload_is_handled()

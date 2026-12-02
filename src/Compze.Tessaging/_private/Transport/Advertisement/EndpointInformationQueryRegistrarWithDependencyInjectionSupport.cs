@@ -8,7 +8,7 @@ class EndpointInformationQueryRegistrarWithDependencyInjectionSupport(EndpointIn
    readonly EndpointInformationQueryExecutor _executor = executor;
 
    public EndpointInformationQueryRegistrarWithDependencyInjectionSupport ForQuery<TQuery, TDependency1, TDependency2, TResult>(
-      Func<TQuery, TDependency1, TDependency2, TResult> handler) where TQuery : ITuery<TResult>
+      Func<TQuery, TDependency1, TDependency2, TResult> handler) where TQuery : ITuery<TResult> where TResult : class
                                                                  where TDependency1 : class
                                                                  where TDependency2 : class
    {

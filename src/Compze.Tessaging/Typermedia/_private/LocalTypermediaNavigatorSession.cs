@@ -21,7 +21,7 @@ class LocalTypermediaNavigatorSession : ILocalTypermediaNavigatorSession
       _contextGuard = new CombinationUsageGuard(new SingleTransactionUsageGuard(this));
    }
 
-   public TResult Execute<TResult>(IStrictlyLocalTommand<TResult> tommand)
+   public TResult Execute<TResult>(IStrictlyLocalTommand<TResult> tommand) where TResult : class
    {
       CommonAssertion(tommand);
 
@@ -44,7 +44,7 @@ class LocalTypermediaNavigatorSession : ILocalTypermediaNavigatorSession
 #pragma warning restore VSTHRD002
    }
 
-   public TResult Execute<TTuery, TResult>(IStrictlyLocalTuery<TTuery, TResult> tuery) where TTuery : IStrictlyLocalTuery<TTuery, TResult>
+   public TResult Execute<TTuery, TResult>(IStrictlyLocalTuery<TTuery, TResult> tuery) where TTuery : IStrictlyLocalTuery<TTuery, TResult> where TResult : class
    {
       CommonAssertion(tuery);
 
@@ -60,7 +60,7 @@ class LocalTypermediaNavigatorSession : ILocalTypermediaNavigatorSession
 #pragma warning restore VSTHRD002
    }
 
-   public async Task<TResult> ExecuteAsync<TResult>(IStrictlyLocalTommand<TResult> tommand)
+   public async Task<TResult> ExecuteAsync<TResult>(IStrictlyLocalTommand<TResult> tommand) where TResult : class
    {
       CommonAssertion(tommand);
       return await _executor.ExecuteTommandHandlerAsync(tommand, UnitOfWorkResolver.From(_scopeResolver)).caf();
@@ -72,7 +72,7 @@ class LocalTypermediaNavigatorSession : ILocalTypermediaNavigatorSession
       await _executor.ExecuteTommandHandlerAsync(tommand, UnitOfWorkResolver.From(_scopeResolver), CancellationToken.None).caf();
    }
 
-   public async Task<TResult> ExecuteAsync<TTuery, TResult>(IStrictlyLocalTuery<TTuery, TResult> tuery) where TTuery : IStrictlyLocalTuery<TTuery, TResult>
+   public async Task<TResult> ExecuteAsync<TTuery, TResult>(IStrictlyLocalTuery<TTuery, TResult> tuery) where TTuery : IStrictlyLocalTuery<TTuery, TResult> where TResult : class
    {
       CommonAssertion(tuery);
 

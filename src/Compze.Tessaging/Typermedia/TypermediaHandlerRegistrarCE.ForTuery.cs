@@ -10,28 +10,33 @@ public static partial class TypermediaHandlerRegistrarCE
       public TypermediaHandlerRegistrar ForTuery<TTuery, TResult>(
          Func<TTuery, TResult> handler)
          where TTuery : ITuery<TResult>
+         where TResult : class
          => @this.ForTuery<TTuery, TResult>((tuery, _) => handler(tuery));
 
       public TypermediaHandlerRegistrar ForTuery<TTuery, TResult>(
          Func<TTuery, Task<TResult>> handler)
          where TTuery : ITuery<TResult>
+         where TResult : class
          => @this.ForTuery<TTuery, TResult>((tuery, _) => handler(tuery));
 
       public TypermediaHandlerRegistrar ForTuery<TTuery, TDependency1, TResult>(
          Func<TTuery, TDependency1, TResult> handler)
          where TTuery : ITuery<TResult>
+         where TResult : class
          where TDependency1 : class
          => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>()));
 
       public TypermediaHandlerRegistrar ForTuery<TTuery, TDependency1, TResult>(
          Func<TTuery, TDependency1, Task<TResult>> handler)
          where TTuery : ITuery<TResult>
+         where TResult : class
          where TDependency1 : class
          => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>()));
 
       public TypermediaHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TResult>(
          Func<TTuery, TDependency1, TDependency2, TResult> handler)
          where TTuery : ITuery<TResult>
+         where TResult : class
          where TDependency1 : class
          where TDependency2 : class
          => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>(), scope.Resolve<TDependency2>()));
@@ -39,6 +44,7 @@ public static partial class TypermediaHandlerRegistrarCE
       public TypermediaHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TResult>(
          Func<TTuery, TDependency1, TDependency2, Task<TResult>> handler)
          where TTuery : ITuery<TResult>
+         where TResult : class
          where TDependency1 : class
          where TDependency2 : class
          => @this.ForTuery<TTuery, TResult>((tuery, scope) => handler(tuery, scope.Resolve<TDependency1>(), scope.Resolve<TDependency2>()));
@@ -46,6 +52,7 @@ public static partial class TypermediaHandlerRegistrarCE
       public TypermediaHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TResult> handler)
          where TTuery : ITuery<TResult>
+         where TResult : class
          where TDependency1 : class
          where TDependency2 : class
          where TDependency3 : class
@@ -54,6 +61,7 @@ public static partial class TypermediaHandlerRegistrarCE
       public TypermediaHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, Task<TResult>> handler)
          where TTuery : ITuery<TResult>
+         where TResult : class
          where TDependency1 : class
          where TDependency2 : class
          where TDependency3 : class
@@ -62,6 +70,7 @@ public static partial class TypermediaHandlerRegistrarCE
       public TypermediaHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TResult> handler)
          where TTuery : ITuery<TResult>
+         where TResult : class
          where TDependency1 : class
          where TDependency2 : class
          where TDependency3 : class
@@ -71,6 +80,7 @@ public static partial class TypermediaHandlerRegistrarCE
       public TypermediaHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, Task<TResult>> handler)
          where TTuery : ITuery<TResult>
+         where TResult : class
          where TDependency1 : class
          where TDependency2 : class
          where TDependency3 : class
@@ -80,6 +90,7 @@ public static partial class TypermediaHandlerRegistrarCE
       public TypermediaHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TResult> handler)
          where TTuery : ITuery<TResult>
+         where TResult : class
          where TDependency1 : class
          where TDependency2 : class
          where TDependency3 : class
@@ -90,6 +101,7 @@ public static partial class TypermediaHandlerRegistrarCE
       public TypermediaHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, Task<TResult>> handler)
          where TTuery : ITuery<TResult>
+         where TResult : class
          where TDependency1 : class
          where TDependency2 : class
          where TDependency3 : class
@@ -100,6 +112,7 @@ public static partial class TypermediaHandlerRegistrarCE
       public TypermediaHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TResult> handler)
          where TTuery : ITuery<TResult>
+         where TResult : class
          where TDependency1 : class
          where TDependency2 : class
          where TDependency3 : class
@@ -111,6 +124,7 @@ public static partial class TypermediaHandlerRegistrarCE
       public TypermediaHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, Task<TResult>> handler)
          where TTuery : ITuery<TResult>
+         where TResult : class
          where TDependency1 : class
          where TDependency2 : class
          where TDependency3 : class
@@ -122,6 +136,7 @@ public static partial class TypermediaHandlerRegistrarCE
       public TypermediaHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TResult> handler)
          where TTuery : ITuery<TResult>
+         where TResult : class
          where TDependency1 : class
          where TDependency2 : class
          where TDependency3 : class
@@ -134,6 +149,7 @@ public static partial class TypermediaHandlerRegistrarCE
       public TypermediaHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, Task<TResult>> handler)
          where TTuery : ITuery<TResult>
+         where TResult : class
          where TDependency1 : class
          where TDependency2 : class
          where TDependency3 : class
@@ -146,6 +162,7 @@ public static partial class TypermediaHandlerRegistrarCE
       public TypermediaHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TResult> handler)
          where TTuery : ITuery<TResult>
+         where TResult : class
          where TDependency1 : class
          where TDependency2 : class
          where TDependency3 : class
@@ -159,6 +176,7 @@ public static partial class TypermediaHandlerRegistrarCE
       public TypermediaHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, Task<TResult>> handler)
          where TTuery : ITuery<TResult>
+         where TResult : class
          where TDependency1 : class
          where TDependency2 : class
          where TDependency3 : class
@@ -172,6 +190,7 @@ public static partial class TypermediaHandlerRegistrarCE
       public TypermediaHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TResult> handler)
          where TTuery : ITuery<TResult>
+         where TResult : class
          where TDependency1 : class
          where TDependency2 : class
          where TDependency3 : class
@@ -186,6 +205,7 @@ public static partial class TypermediaHandlerRegistrarCE
       public TypermediaHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, Task<TResult>> handler)
          where TTuery : ITuery<TResult>
+         where TResult : class
          where TDependency1 : class
          where TDependency2 : class
          where TDependency3 : class
@@ -200,6 +220,7 @@ public static partial class TypermediaHandlerRegistrarCE
       public TypermediaHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TResult> handler)
          where TTuery : ITuery<TResult>
+         where TResult : class
          where TDependency1 : class
          where TDependency2 : class
          where TDependency3 : class
@@ -215,6 +236,7 @@ public static partial class TypermediaHandlerRegistrarCE
       public TypermediaHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, Task<TResult>> handler)
          where TTuery : ITuery<TResult>
+         where TResult : class
          where TDependency1 : class
          where TDependency2 : class
          where TDependency3 : class
@@ -230,6 +252,7 @@ public static partial class TypermediaHandlerRegistrarCE
       public TypermediaHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TResult> handler)
          where TTuery : ITuery<TResult>
+         where TResult : class
          where TDependency1 : class
          where TDependency2 : class
          where TDependency3 : class
@@ -246,6 +269,7 @@ public static partial class TypermediaHandlerRegistrarCE
       public TypermediaHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, Task<TResult>> handler)
          where TTuery : ITuery<TResult>
+         where TResult : class
          where TDependency1 : class
          where TDependency2 : class
          where TDependency3 : class
@@ -262,6 +286,7 @@ public static partial class TypermediaHandlerRegistrarCE
       public TypermediaHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TResult> handler)
          where TTuery : ITuery<TResult>
+         where TResult : class
          where TDependency1 : class
          where TDependency2 : class
          where TDependency3 : class
@@ -279,6 +304,7 @@ public static partial class TypermediaHandlerRegistrarCE
       public TypermediaHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, Task<TResult>> handler)
          where TTuery : ITuery<TResult>
+         where TResult : class
          where TDependency1 : class
          where TDependency2 : class
          where TDependency3 : class
@@ -296,6 +322,7 @@ public static partial class TypermediaHandlerRegistrarCE
       public TypermediaHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TResult> handler)
          where TTuery : ITuery<TResult>
+         where TResult : class
          where TDependency1 : class
          where TDependency2 : class
          where TDependency3 : class
@@ -314,6 +341,7 @@ public static partial class TypermediaHandlerRegistrarCE
       public TypermediaHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, Task<TResult>> handler)
          where TTuery : ITuery<TResult>
+         where TResult : class
          where TDependency1 : class
          where TDependency2 : class
          where TDependency3 : class
@@ -332,6 +360,7 @@ public static partial class TypermediaHandlerRegistrarCE
       public TypermediaHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TDependency14, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TDependency14, TResult> handler)
          where TTuery : ITuery<TResult>
+         where TResult : class
          where TDependency1 : class
          where TDependency2 : class
          where TDependency3 : class
@@ -351,6 +380,7 @@ public static partial class TypermediaHandlerRegistrarCE
       public TypermediaHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TDependency14, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TDependency14, Task<TResult>> handler)
          where TTuery : ITuery<TResult>
+         where TResult : class
          where TDependency1 : class
          where TDependency2 : class
          where TDependency3 : class
@@ -370,6 +400,7 @@ public static partial class TypermediaHandlerRegistrarCE
       public TypermediaHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TDependency14, TDependency15, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TDependency14, TDependency15, TResult> handler)
          where TTuery : ITuery<TResult>
+         where TResult : class
          where TDependency1 : class
          where TDependency2 : class
          where TDependency3 : class
@@ -390,6 +421,7 @@ public static partial class TypermediaHandlerRegistrarCE
       public TypermediaHandlerRegistrar ForTuery<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TDependency14, TDependency15, TResult>(
          Func<TTuery, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TDependency10, TDependency11, TDependency12, TDependency13, TDependency14, TDependency15, Task<TResult>> handler)
          where TTuery : ITuery<TResult>
+         where TResult : class
          where TDependency1 : class
          where TDependency2 : class
          where TDependency3 : class

@@ -44,7 +44,12 @@ public class MyStrictlyLocalRegisterGreeterTommand : StrictlyLocal.Tommands.Stri
 }
 
 ///<summary>The result-bearing strictly local tommand kind: registering the greeter returns the total number of greeters registered so far.</summary>
-class MyStrictlyLocalRegisterGreeterReturningTotalCountTommand : StrictlyLocal.Tommands.StrictlyLocalTommand<int>
+sealed class RegisteredGreeterCount(int value)
+{
+   internal int Value { get; } = value;
+}
+
+class MyStrictlyLocalRegisterGreeterReturningTotalCountTommand : StrictlyLocal.Tommands.StrictlyLocalTommand<RegisteredGreeterCount>
 {
    public string Name { get; init; } = "";
 }

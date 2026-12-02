@@ -41,10 +41,10 @@ class TypermediaTransport : ITypermediaTransport
       _requests = requests;
    }
 
-   public async Task<TResult> GetAsync<TResult>(IRemotableTuery<TResult> tuery, EndpointAddress address, RemoteCallLifetime call)
+   public async Task<TResult> GetAsync<TResult>(IRemotableTuery<TResult> tuery, EndpointAddress address, RemoteCallLifetime call) where TResult : class
       => _requests.ResultFrom<TResult>(await SendAsync(TransportRequestKind.TypermediaTuery, tuery, address, call).caf());
 
-   public async Task<TResult> PostAsync<TResult>(IAtMostOnceTypermediaTommand<TResult> command, EndpointAddress address, RemoteCallLifetime call)
+   public async Task<TResult> PostAsync<TResult>(IAtMostOnceTypermediaTommand<TResult> command, EndpointAddress address, RemoteCallLifetime call) where TResult : class
       => _requests.ResultFrom<TResult>(await SendAsync(TransportRequestKind.TypermediaTommandWithResult, command, address, call).caf());
 
    public async Task PostAsync(IAtMostOnceTypermediaTommand command, EndpointAddress address, RemoteCallLifetime call)

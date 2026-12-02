@@ -15,9 +15,9 @@ static class AccountUIAdapter
       {
          var email = Email.Parse(logIn.Email);
 
-         if(navigator.Execute(InternalApi.Tueries.TryGetByEmail(email)) is { } account)
+         if(navigator.Execute(InternalApi.Tueries.TryGetByEmail(email)) is AccountLookup.Found found)
          {
-            return account.Login(logIn.Password) switch
+            return found.Account.Login(logIn.Password) switch
             {
                IAccountTevent.LoggedIn loggedIn => AccountResource.Tommand.LogIn.LoginAttemptResult.Success(loggedIn.AuthenticationToken),
                IAccountTevent.LoginFailed       => AccountResource.Tommand.LogIn.LoginAttemptResult.Failure(),

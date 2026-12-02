@@ -25,5 +25,5 @@ class TypermediaRequests
           _typeMap.GetId(tessage.GetType()),
           _serializer.SerializeTessage(tessage), deadline: deadline);
 
-   internal TResult ResultFrom<TResult>(string response) => _serializer.DeserializeResult<TResult>(response);
+   internal TResult ResultFrom<TResult>(string response) where TResult : class => _serializer.DeserializeResult<TResult>(response);
 }

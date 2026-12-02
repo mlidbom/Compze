@@ -57,7 +57,7 @@ class Account : Taggregate<Account, IAccountTevent, AccountTevent, IAccountTeven
 
       //The email is the unique identifier for logging into the account so duplicates are forbidden.
       var existingAccount = navigator.Execute(InternalApi.Tueries.TryGetByEmail(email));
-      if(existingAccount is not null)
+      if(existingAccount is AccountLookup.Found)
       {
          Log.Warning($"Registration Failed. Email {email} is already registered.");
          return (RegistrationAttemptStatus.EmailAlreadyRegistered, null);

@@ -27,8 +27,8 @@ namespace AccountManagement.Domain;
       });
 
    internal static void TryGetAccountByEmail(ITueryHandlerRegistrar registrar) => registrar.ForTuery(
-      (InternalApi.Tuery.TryGetByEmailTuery tuery, ILocalTypermediaNavigatorSession navigator) =>
+      AccountLookup (InternalApi.Tuery.TryGetByEmailTuery tuery, ILocalTypermediaNavigatorSession navigator) =>
          navigator.Execute(DocumentDb.Tueries.TryGet<AccountLink>(tuery.Email.StringValue)) is { } accountLink
-            ? navigator.Execute(accountLink)
-            : null);
+            ? new AccountLookup.Found(navigator.Execute(accountLink))
+            : new AccountLookup.Missing());
 }

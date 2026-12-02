@@ -1,6 +1,7 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Validation._internal;
 
 namespace Compze.Tessaging.Administration._private;
@@ -16,10 +17,11 @@ class ThisEndpointAdministrationNavigator(EndpointUnderAdministration endpoint) 
 
    readonly EndpointUnderAdministration _endpoint = endpoint;
 
-   public async Task<TResult> GetAsync<TResult>(IAdministrationTuery<TResult> tuery)
+   public async Task<TResult> GetAsync<TResult>(IAdministrationTuery<TResult> tuery) where TResult : class
    {
-      TessageValidator.AssertValidToSendRemote((IAdministrationTessage)tuery);
-      return await tuery.AnswerAsync(_endpoint).caf();
+      var tessage = (ITuery<TResult>)tuery;
+      TessageValidator.AssertValidToSendRemote(tessage);
+      return TessageValidator.RequireResult(tessage, await tuery.AnswerAsync(_endpoint).caf());
    }
 
    public async Task PostAsync(IAdministrationTommand tommand)

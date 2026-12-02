@@ -92,15 +92,15 @@ sealed class TessageHandlerRegistrations
    }
 
    ///<summary>Registers the handler for <typeparamref name="TTommand"/>, whose result answers the caller — see <see cref="AddVoidTommandHandler{TTommand}"/>.</summary>
-   internal void AddTommandHandlerWithResult<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, Task<TResult>> handler) where TTommand : ITommand<TResult> => _monitor.Locked(() =>
+   internal void AddTommandHandlerWithResult<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, Task<TResult>> handler) where TTommand : ITommand<TResult> where TResult : class => _monitor.Locked(() =>
    {
       AssertRosterIsNotYetBuilt();
       TessageInspector.AssertValid<TTommand>();
       AssertSingleHandlerKindIsUnregistered(_tommandHandlersWithResults, typeof(TTommand));
 
-      _tommandHandlersWithResults.Add(typeof(TTommand), new TessageHandlerRoster.TommandHandlerWithResult(typeof(TResult), Handle));
+      _tommandHandlersWithResults.Add(typeof(TTommand), new TessageHandlerRoster.TommandHandlerWithResult(typeof(TResult), HandleAsync));
 
-      async Task<object> Handle(ITommand tommand, IUnitOfWorkResolver unitOfWork)
+      async Task<object> HandleAsync(ITommand tommand, IUnitOfWorkResolver unitOfWork)
       {
          var typedTommand = (TTommand)tommand;
          return TessageValidator.RequireResult(typedTommand, await handler(typedTommand, unitOfWork).caf());
@@ -110,15 +110,15 @@ sealed class TessageHandlerRegistrations
    ///<summary>Registers the handler for <typeparamref name="TTuery"/>. Tuery handlers receive a plain <see cref="IScopeResolver"/>,<br/>
    /// deliberately: a tuery changes nothing, so its execution is a scope, not a unit of work — no transaction is demanded, and<br/>
    /// when the caller has one the reads simply join its consistency.</summary>
-   internal void AddTueryHandler<TTuery, TResult>(Func<TTuery, IScopeResolver, Task<TResult>> handler) where TTuery : ITuery<TResult> => _monitor.Locked(() =>
+   internal void AddTueryHandler<TTuery, TResult>(Func<TTuery, IScopeResolver, Task<TResult>> handler) where TTuery : ITuery<TResult> where TResult : class => _monitor.Locked(() =>
    {
       AssertRosterIsNotYetBuilt();
       TessageInspector.AssertValid<TTuery>();
       AssertSingleHandlerKindIsUnregistered(_tueryHandlers, typeof(TTuery));
 
-      _tueryHandlers.Add(typeof(TTuery), Handle);
+      _tueryHandlers.Add(typeof(TTuery), HandleAsync);
 
-      async Task<object> Handle(ITuery tuery, IScopeResolver scope)
+      async Task<object> HandleAsync(ITuery tuery, IScopeResolver scope)
       {
          var typedTuery = (TTuery)tuery;
          return TessageValidator.RequireResult(typedTuery, await handler(typedTuery, scope).caf());

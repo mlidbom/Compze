@@ -49,7 +49,7 @@ public sealed class TypermediaHandlerRegistrar : ITypermediaTommandHandlerRegist
    ///<summary>Registers the handler for <typeparamref name="TTommand"/>, whose result answers the caller. The handler receives<br/>
    /// the <see cref="IUnitOfWorkResolver"/> of the unit of work its execution IS: a tommand mutates state, so every path that<br/>
    /// executes one runs it inside a unit of work, and its effects commit or roll back as a whole.</summary>
-   public TypermediaHandlerRegistrar ForTommand<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, Task<TResult>> handler) where TTommand : ITommand<TResult>
+   public TypermediaHandlerRegistrar ForTommand<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, Task<TResult>> handler) where TTommand : ITommand<TResult> where TResult : class
    {
       AssertUsedOnlyInsideItsCallback();
       _registrations.AddTommandHandlerWithResult(handler);
@@ -58,13 +58,13 @@ public sealed class TypermediaHandlerRegistrar : ITypermediaTommandHandlerRegist
 
    ///<summary>The synchronous form of <see cref="ForTommand{TTommand,TResult}(Func{TTommand,IUnitOfWorkResolver,Task{TResult}})"/> —<br/>
    /// first-class: today's result-bearing tommand kinds (strictly-local and at-most-once typermedia) are not exactly-once.</summary>
-   public TypermediaHandlerRegistrar ForTommand<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, TResult> handler) where TTommand : ITommand<TResult>
+   public TypermediaHandlerRegistrar ForTommand<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, TResult> handler) where TTommand : ITommand<TResult> where TResult : class
       => ForTommand<TTommand, TResult>((tommand, unitOfWork) => Task.FromResult(handler(tommand, unitOfWork)));
 
    ///<summary>Registers the handler for <typeparamref name="TTuery"/>. Tuery handlers receive a plain <see cref="IScopeResolver"/>,<br/>
    /// deliberately: a tuery changes nothing, so its execution is a scope, not a unit of work — no transaction is demanded, and<br/>
    /// when the caller has one the reads simply join its consistency.</summary>
-   public TypermediaHandlerRegistrar ForTuery<TTuery, TResult>(Func<TTuery, IScopeResolver, Task<TResult>> handler) where TTuery : ITuery<TResult>
+   public TypermediaHandlerRegistrar ForTuery<TTuery, TResult>(Func<TTuery, IScopeResolver, Task<TResult>> handler) where TTuery : ITuery<TResult> where TResult : class
    {
       AssertUsedOnlyInsideItsCallback();
       _registrations.AddTueryHandler(handler);
@@ -73,7 +73,7 @@ public sealed class TypermediaHandlerRegistrar : ITypermediaTommandHandlerRegist
 
    ///<summary>The synchronous form of <see cref="ForTuery{TTuery,TResult}(Func{TTuery,IScopeResolver,Task{TResult}})"/> —<br/>
    /// first-class: a tuery's synchrony is the caller's business, not a delivery guarantee's.</summary>
-   public TypermediaHandlerRegistrar ForTuery<TTuery, TResult>(Func<TTuery, IScopeResolver, TResult> handler) where TTuery : ITuery<TResult>
+   public TypermediaHandlerRegistrar ForTuery<TTuery, TResult>(Func<TTuery, IScopeResolver, TResult> handler) where TTuery : ITuery<TResult> where TResult : class
       => ForTuery<TTuery, TResult>((tuery, scope) => Task.FromResult(handler(tuery, scope)));
 
    //The minimal registrars an endpoint-declaration's overrides receive - each showing only its facet of this registrar.

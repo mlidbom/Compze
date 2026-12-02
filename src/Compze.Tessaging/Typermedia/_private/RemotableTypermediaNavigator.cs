@@ -41,13 +41,13 @@ static class RemotableTypermediaNavigatorRegistrar
          return unit;
       });
 
-   public TResult Post<TResult>(IAtMostOnceTypermediaTommand<TResult> tommand, CancellationToken cancellationToken, RemoteCallDeadline? deadline) =>
+   public TResult Post<TResult>(IAtMostOnceTypermediaTommand<TResult> tommand, CancellationToken cancellationToken, RemoteCallDeadline? deadline) where TResult : class =>
       PostAsync(tommand, cancellationToken, deadline).ResultUnwrappingException();
 
-   public Task<TResult> PostAsync<TResult>(IAtMostOnceTypermediaTommand<TResult> tommand, CancellationToken cancellationToken, RemoteCallDeadline? deadline) =>
+   public Task<TResult> PostAsync<TResult>(IAtMostOnceTypermediaTommand<TResult> tommand, CancellationToken cancellationToken, RemoteCallDeadline? deadline) where TResult : class =>
       NavigateAsync(tommand, deadline, cancellationToken, call => _typermediaRouting.PostAsync(tommand, call));
 
-   public Task<TResult> GetAsync<TResult>(IRemotableTuery<TResult> tuery, CancellationToken cancellationToken, RemoteCallDeadline? deadline) =>
+   public Task<TResult> GetAsync<TResult>(IRemotableTuery<TResult> tuery, CancellationToken cancellationToken, RemoteCallDeadline? deadline) where TResult : class =>
       NavigateAsync(tuery, deadline, cancellationToken, call => tuery is ICreateMyOwnResultTuery<TResult> selfCreating
                                                                   ? Task.FromResult(TessageValidator.RequireResult(selfCreating, selfCreating.CreateResult()))
                                                                   : _typermediaRouting.GetAsync(tuery, call));
@@ -79,6 +79,6 @@ static class RemotableTypermediaNavigatorRegistrar
       TessageValidator.AssertValidToSendRemote(tessage);
    }
 
-   public TResult Get<TResult>(IRemotableTuery<TResult> tuery, CancellationToken cancellationToken, RemoteCallDeadline? deadline) =>
+   public TResult Get<TResult>(IRemotableTuery<TResult> tuery, CancellationToken cancellationToken, RemoteCallDeadline? deadline) where TResult : class =>
       GetAsync(tuery, cancellationToken, deadline).ResultUnwrappingException();
 }

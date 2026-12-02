@@ -27,5 +27,5 @@ class NewtonsoftTypermediaSerializer : ITypermediaSerializer
    public ITypermediaTessage DeserializeTessage(Type tessageType, string json) => (ITypermediaTessage)_serializer.Deserialize(tessageType, json);
 
    public string SerializeResult(object result, Type resultType) => _serializer.Serialize(result, resultType);
-   public TResult DeserializeResult<TResult>(string json) => (TResult)_serializer.Deserialize(typeof(TResult), json);
+   public TResult DeserializeResult<TResult>(string json) where TResult : class => (TResult)_serializer.Deserialize(typeof(TResult), json);
 }

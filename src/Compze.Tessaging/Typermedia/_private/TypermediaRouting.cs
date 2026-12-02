@@ -51,12 +51,12 @@ class TypermediaRouting : ITypermediaRouting
          await _transport.PostAsync(tommand, await AddressOfTheOneEndpointServingAsync(tommand, call.Token).caf(), call).caf();
    }
 
-   public async Task<TTommandResult> PostAsync<TTommandResult>(IAtMostOnceTypermediaTommand<TTommandResult> typermediaTommand, RemoteCallLifetime call) =>
+   public async Task<TTommandResult> PostAsync<TTommandResult>(IAtMostOnceTypermediaTommand<TTommandResult> typermediaTommand, RemoteCallLifetime call) where TTommandResult : class =>
       ThisEndpointServes(typermediaTommand)
          ? await _loopback.PostAsync(typermediaTommand, call).caf()
          : await _transport.PostAsync(typermediaTommand, await AddressOfTheOneEndpointServingAsync(typermediaTommand, call.Token).caf(), call).caf();
 
-   public async Task<TTueryResult> GetAsync<TTueryResult>(IRemotableTuery<TTueryResult> tuery, RemoteCallLifetime call) =>
+   public async Task<TTueryResult> GetAsync<TTueryResult>(IRemotableTuery<TTueryResult> tuery, RemoteCallLifetime call) where TTueryResult : class =>
       ThisEndpointServes(tuery)
          ? await _loopback.GetAsync(tuery, call).caf()
          : await _transport.GetAsync(tuery, await AddressOfTheOneEndpointServingAsync(tuery, call.Token).caf(), call).caf();

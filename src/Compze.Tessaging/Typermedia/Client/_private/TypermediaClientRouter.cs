@@ -90,7 +90,7 @@ class TypermediaClientRouter : ITypermediaClientRouter, IDisposable
 
    TypermediaConnection ConnectionToHandlerFor(IAtMostOnceTypermediaTommand tommand) => SingleRoutedConnectionFor(tommand.GetType(), _tommandHandlerRoutes);
 
-   TypermediaConnection ConnectionToHandlerFor<TTuery>(IRemotableTuery<TTuery> tuery) => SingleRoutedConnectionFor(tuery.GetType(), _tueryHandlerRoutes);
+   TypermediaConnection ConnectionToHandlerFor(IRemotableTuery<object> tuery) => SingleRoutedConnectionFor(tuery.GetType(), _tueryHandlerRoutes);
 
    ///<summary>The one connection a typermedia tessage executes on: no route throws <see cref="NoHandlerForTypermediaTypeException"/>;<br/>
    /// several routes throw <see cref="MultipleHandlersForTypermediaTypeException"/> naming the endpoints — never a silent pick.<br/>
@@ -110,14 +110,14 @@ class TypermediaClientRouter : ITypermediaClientRouter, IDisposable
       await _transport.PostAsync(tommand, connection.Address, call).caf();
    }
 
-   public async Task<TTommandResult> PostAsync<TTommandResult>(IAtMostOnceTypermediaTommand<TTommandResult> typermediaTommand, RemoteCallLifetime call)
+   public async Task<TTommandResult> PostAsync<TTommandResult>(IAtMostOnceTypermediaTommand<TTommandResult> typermediaTommand, RemoteCallLifetime call) where TTommandResult : class
    {
       AssertRunning();
       var connection = ConnectionToHandlerFor(typermediaTommand);
       return await _transport.PostAsync(typermediaTommand, connection.Address, call).caf();
    }
 
-   public async Task<TTueryResult> GetAsync<TTueryResult>(IRemotableTuery<TTueryResult> tuery, RemoteCallLifetime call)
+   public async Task<TTueryResult> GetAsync<TTueryResult>(IRemotableTuery<TTueryResult> tuery, RemoteCallLifetime call) where TTueryResult : class
    {
       AssertRunning();
       var connection = ConnectionToHandlerFor(tuery);

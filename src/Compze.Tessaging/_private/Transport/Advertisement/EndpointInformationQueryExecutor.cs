@@ -3,6 +3,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemCE.CollectionsCE.GenericCE;
 using Compze.Tessaging.TessageTypes;
+using Compze.Tessaging.Validation._internal;
 using Compze.Threading;
 
 namespace Compze.Tessaging._private.Transport.Advertisement;
@@ -15,9 +16,13 @@ class EndpointInformationQueryExecutor
 
    EndpointInformationQueryExecutor(IScopeFactory scopeFactory) => _scopeFactory = scopeFactory;
 
-   internal void RegisterQueryHandler<TQuery, TResult>(Func<TQuery, IScopeResolver, TResult> handler) where TQuery : ITuery<TResult> => _monitor.Locked(() =>
+   internal void RegisterQueryHandler<TQuery, TResult>(Func<TQuery, IScopeResolver, TResult> handler) where TQuery : ITuery<TResult> where TResult : class => _monitor.Locked(() =>
    {
-      object Value(object query, IScopeResolver scopeResolver) => handler((TQuery)query, scopeResolver)!;
+      object Value(object query, IScopeResolver scopeResolver)
+      {
+         var typedQuery = (TQuery)query;
+         return TessageValidator.RequireResult(typedQuery, handler(typedQuery, scopeResolver));
+      }
       Interlocked.Exchange(ref _queryHandlers, _queryHandlers.AddToCopy(typeof(TQuery), Value));
    });
 

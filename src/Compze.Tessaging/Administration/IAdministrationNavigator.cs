@@ -11,7 +11,7 @@ public interface IAdministrationNavigator
    //review-naming:administration: IAdministrationNavigator, as Magnus approved on topic 6 of the administration bus's helper.
 
    ///<summary>Gets what <paramref name="tuery"/> answers.</summary>
-   Task<TResult> GetAsync<TResult>(IAdministrationTuery<TResult> tuery);
+   Task<TResult> GetAsync<TResult>(IAdministrationTuery<TResult> tuery) where TResult : class;
 
    ///<summary>Posts <paramref name="tommand"/>, and completes once the endpoint has acted on it.</summary>
    Task PostAsync(IAdministrationTommand tommand);

@@ -24,12 +24,12 @@ public interface IRemotableTypermediaNavigator
    Task PostAsync(IAtMostOnceTypermediaTommand tommand, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null);
    void Post(IAtMostOnceTypermediaTommand tommand, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null);
 
-   Task<TResult> PostAsync<TResult>(IAtMostOnceTypermediaTommand<TResult> typermediaTommand, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null);
-   TResult Post<TResult>(IAtMostOnceTypermediaTommand<TResult> typermediaTommand, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null);
+   Task<TResult> PostAsync<TResult>(IAtMostOnceTypermediaTommand<TResult> typermediaTommand, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null) where TResult : class;
+   TResult Post<TResult>(IAtMostOnceTypermediaTommand<TResult> typermediaTommand, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null) where TResult : class;
 
    ///<summary>Gets the result of a handler somewhere on the bus handling the <paramref name="tuery"/></summary>
-   Task<TResult> GetAsync<TResult>(IRemotableTuery<TResult> tuery, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null);
+   Task<TResult> GetAsync<TResult>(IRemotableTuery<TResult> tuery, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null) where TResult : class;
 
    ///<summary>Synchronous wrapper for: <see cref="GetAsync{TResult}"/>.</summary>
-   TResult Get<TResult>(IRemotableTuery<TResult> tuery, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null);
+   TResult Get<TResult>(IRemotableTuery<TResult> tuery, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null) where TResult : class;
 }

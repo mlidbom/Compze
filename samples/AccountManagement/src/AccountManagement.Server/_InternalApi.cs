@@ -24,7 +24,7 @@ static class InternalApi
 
       internal TeventStoreApi.TueryApi.GetReadonlyCopyOfTaggregateVersion<Account> GetReadOnlyCopyOfVersion(EntityId id, int version) => TeventStore.Tueries.GetReadOnlyCopyOfVersion<Account>(id, version);
 
-      internal class TryGetByEmailTuery : IStrictlyLocalTuery<TryGetByEmailTuery, Account?>
+      internal class TryGetByEmailTuery : IStrictlyLocalTuery<TryGetByEmailTuery, AccountLookup>
       {
          public TryGetByEmailTuery(Email email)
          {

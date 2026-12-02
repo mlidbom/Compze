@@ -50,7 +50,7 @@ class TessageHandlerExecutor
       _roster.GetVoidTommandHandler(tommand.GetType())(tommand, unitOfWork, cancellationToken);
 
    ///<summary>Executes the single handler for <paramref name="tommand"/>, whose result answers the caller, within <paramref name="unitOfWork"/>.</summary>
-   public async Task<TResult> ExecuteTommandHandlerAsync<TResult>(ITommand<TResult> tommand, IUnitOfWorkResolver unitOfWork) =>
+   public async Task<TResult> ExecuteTommandHandlerAsync<TResult>(ITommand<TResult> tommand, IUnitOfWorkResolver unitOfWork) where TResult : class =>
       (TResult)await ExecuteTommandHandlerWithResultAsync(tommand, unitOfWork).caf();
 
    ///<summary>Executes the single handler for <paramref name="tommand"/>, whose result answers the caller, within <paramref name="unitOfWork"/>.<br/>
@@ -61,7 +61,7 @@ class TessageHandlerExecutor
    ///<summary>Executes the single handler for <paramref name="tuery"/> within <paramref name="scope"/> — the caller's session:<br/>
    /// a tuery changes nothing, so its execution needs a scope, not a unit of work, and reads join whatever consistency the<br/>
    /// caller's context has.</summary>
-   public async Task<TResult> ExecuteTueryHandlerAsync<TResult>(ITuery<TResult> tuery, IScopeResolver scope) =>
+   public async Task<TResult> ExecuteTueryHandlerAsync<TResult>(ITuery<TResult> tuery, IScopeResolver scope) where TResult : class =>
       (TResult)await _roster.GetTueryHandler(tuery.GetType())(tuery, scope).caf();
 
 }
