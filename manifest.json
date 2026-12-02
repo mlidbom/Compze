@@ -1,6 +1,6 @@
 {
   "docfx_version": "2.81.0+ba844df625370a6bd7c1ecab0d0ec4d1d9128ac4",
-  "source_base_path": "C:/Dev/Compze.worktrees/release-2026-12-02/src/Websites/Website",
+  "source_base_path": "C:/Dev/Compze.worktrees/release-dbpool-connections/src/Websites/Website",
   "xrefmap": "xrefmap.yml",
   "files": [
     {
