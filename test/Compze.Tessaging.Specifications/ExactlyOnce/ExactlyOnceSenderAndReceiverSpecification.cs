@@ -188,7 +188,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
       var tryNumber = _tries.Count(it => it.TommandNumber == tommand.Number) + 1;
       var handlerTry = new HandlerTry(tommand.Number, tryNumber);
       _tries.Enqueue(handlerTry);
-      await TriesGate.AwaitPassThroughAsync();
+      await TriesGate.AwaitPassThroughAsync(CancellationToken.None);
 
       if(tommand.Number == 1 && tryNumber == 1 && TheFirstTommandsFirstTryWaitsForItsCancellation)
          await WaitForTheCancellationOfAsync(handlerTry, cancellationToken);
@@ -196,7 +196,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
       if(tommand.Number == 1 && tryNumber <= TriesOfTheFirstTommandThatFail) throw new IntentionalHandlerFailureException(tommand.Number, tryNumber);
 
       _handled.Enqueue(new HandledTommand(tommand.Number));
-      await HandledGate.AwaitPassThroughAsync();
+      await HandledGate.AwaitPassThroughAsync(CancellationToken.None);
    }
 
    async Task ObserveAdministrationTeventAsync(IAdministrationTevent tevent)

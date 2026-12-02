@@ -86,7 +86,7 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
       await StartAsync(queueCapacity: 3);
       _observer.Close();
       await SendTogetherAsync([new DeferredStep(1)]);
-      await _observer.AwaitQueueLengthEqualToAsync(1, Patience);
+      await _observer.AwaitQueueLengthEqualToAsync(1, timeout: Patience);
       await _marks.AwaitPassedThroughCountEqualToAsync(1, Patience);
 
       //The first try is in the observer. The first mark and both tevents of the second step fill its three slots.

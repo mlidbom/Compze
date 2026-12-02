@@ -18,29 +18,29 @@ public partial interface IGatedCodeSection
          ExitGate = IThreadGate.NewClosed(timeout, _sharedLock, $"{name}.Exit");
       }
 
-      public TReturn Execute<TReturn>(Func<TReturn> func)
+      public TReturn Execute<TReturn>(Func<TReturn> func, CancellationToken cancellationToken = default)
       {
-         EntranceGate.AwaitPassThrough();
+         EntranceGate.AwaitPassThrough(cancellationToken);
          try
          {
             return func();
          }
          finally
          {
-            ExitGate.AwaitPassThrough();
+            ExitGate.AwaitPassThrough(cancellationToken);
          }
       }
 
-      public async Task<TReturn> ExecuteAsync<TReturn>(Func<Task<TReturn>> func)
+      public async Task<TReturn> ExecuteAsync<TReturn>(Func<Task<TReturn>> func, CancellationToken cancellationToken = default)
       {
-         await EntranceGate.AwaitPassThroughAsync().caf();
+         await EntranceGate.AwaitPassThroughAsync(cancellationToken).caf();
          try
          {
             return await func().caf();
          }
          finally
          {
-            await ExitGate.AwaitPassThroughAsync().caf();
+            await ExitGate.AwaitPassThroughAsync(cancellationToken).caf();
          }
       }
 

@@ -24,7 +24,7 @@ public partial interface IThreadGate
       public IThreadGate Open() => _monitor.Update(() => LogMethodEntryExit(() =>
       {
          IsOpen = true;
-         _lockOnNextPass = false;
+         _singlePass = null;
       })).__(this);
 
       public IThreadGate Close() => _monitor.Update(() => LogMethodEntryExit(() =>
@@ -37,34 +37,48 @@ public partial interface IThreadGate
          _postPassThroughAction = action;
       })).__(this);
 
-      public ThreadSnapshot AwaitLetOneThreadPassThrough() => _monitor.Update(() => LogMethodEntryExit(() =>
+      public ThreadSnapshot AwaitLetOneThreadPassThrough(CancellationToken cancellationToken = default) => LogMethodEntryExit(() =>
       {
-         var passedBefore = _monitor.Update(OpenForOnePass);
-         return _monitor.UpdateWhen(() => !IsOpen, () => _passedThreads[passedBefore]);
-      }));
-
-      public Task<ThreadSnapshot> AwaitLetOneThreadPassThroughAsync() => LogMethodEntryExitAsync(async () =>
-      {
-         var passedBefore = _monitor.Update(OpenForOnePass);
-         return await _monitor.ReadWhenAsync(() => !IsOpen, () => _passedThreads[passedBefore]).caf();
+         var pass = _monitor.Update(OpenForOnePass, cancellationToken);
+         try
+         {
+            return _monitor.ReadWhen(() => _passedThreads.Count > pass.Index, () => _passedThreads[pass.Index], cancellationToken);
+         }
+         finally
+         {
+            WithdrawIfStillOpen(pass);
+         }
       });
 
-      public bool TryAwait(Func<IThreadGate, bool> condition, WaitTimeout? timeout, [CallerArgumentExpression(nameof(condition))] string? conditionExpression = null!) =>
-         _monitor.Read(() => LogMethodEntryExit(() => _monitor.TryAwait(() => condition(this), waitTimeout: timeout),
+      public Task<ThreadSnapshot> AwaitLetOneThreadPassThroughAsync(CancellationToken cancellationToken = default) => LogMethodEntryExitAsync(async () =>
+      {
+         var pass = _monitor.Update(OpenForOnePass, cancellationToken);
+         try
+         {
+            return await _monitor.ReadWhenAsync(() => _passedThreads.Count > pass.Index, () => _passedThreads[pass.Index], cancellationToken).caf();
+         }
+         finally
+         {
+            WithdrawIfStillOpen(pass);
+         }
+      });
+
+      public bool TryAwait(Func<IThreadGate, bool> condition, WaitTimeout? timeout, CancellationToken cancellationToken, [CallerArgumentExpression(nameof(condition))] string? conditionExpression = null!) =>
+         _monitor.Read(() => LogMethodEntryExit(() => _monitor.TryAwait(() => condition(this), cancellationToken, waitTimeout: timeout),
                                                 message: $"condition: '{conditionExpression}'",
                                                 logResult: true));
 
-      public Task<bool> TryAwaitAsync(Func<IThreadGate, bool> condition, WaitTimeout? timeout, [CallerArgumentExpression(nameof(condition))] string? conditionExpression = null!) =>
-         LogMethodEntryExitAsync(() => _monitor.TryAwaitAsync(() => condition(this), waitTimeout: timeout),
+      public Task<bool> TryAwaitAsync(Func<IThreadGate, bool> condition, WaitTimeout? timeout, CancellationToken cancellationToken, [CallerArgumentExpression(nameof(condition))] string? conditionExpression = null!) =>
+         LogMethodEntryExitAsync(() => _monitor.TryAwaitAsync(() => condition(this), cancellationToken, waitTimeout: timeout),
                                  message: $"condition: '{conditionExpression}'",
                                  logResult: true);
 
-      public TResult ExecuteWithExclusiveLockWhen<TResult>(Func<IThreadGate, bool> condition, Func<TResult> func, WaitTimeout? timeout = null, [CallerArgumentExpression(nameof(condition))] string? conditionExpression = null!)
+      public TResult ExecuteWithExclusiveLockWhen<TResult>(Func<IThreadGate, bool> condition, Func<TResult> func, CancellationToken cancellationToken = default, WaitTimeout? timeout = null, [CallerArgumentExpression(nameof(condition))] string? conditionExpression = null!)
          => _monitor.Update(() => LogMethodEntryExit(() =>
                                                      {
                                                         try
                                                         {
-                                                           using(_monitor.TakeUpdateLockWhen(() => condition(this), waitTimeout: timeout))
+                                                           using(_monitor.TakeUpdateLockWhen(() => condition(this), cancellationToken, waitTimeout: timeout))
                                                            {
                                                               return func();
                                                            }
@@ -76,12 +90,12 @@ public partial interface IThreadGate
                                                      },
                                                      message: $"condition: '{conditionExpression}'"));
 
-      public Task<TResult> ExecuteWithExclusiveLockWhenAsync<TResult>(Func<IThreadGate, bool> condition, Func<TResult> func, WaitTimeout? timeout = null, [CallerArgumentExpression(nameof(condition))] string? conditionExpression = null!)
+      public Task<TResult> ExecuteWithExclusiveLockWhenAsync<TResult>(Func<IThreadGate, bool> condition, Func<TResult> func, CancellationToken cancellationToken = default, WaitTimeout? timeout = null, [CallerArgumentExpression(nameof(condition))] string? conditionExpression = null!)
          => LogMethodEntryExitAsync(async () =>
                                     {
                                        try
                                        {
-                                          return await _monitor.UpdateWhenAsync(() => condition(this), func, waitTimeout: timeout).caf();
+                                          return await _monitor.UpdateWhenAsync(() => condition(this), func, cancellationToken, waitTimeout: timeout).caf();
                                        }
                                        catch(AwaitingConditionTimeoutException parentException)
                                        {
@@ -90,34 +104,56 @@ public partial interface IThreadGate
                                     },
                                     message: $"condition: '{conditionExpression}'");
 
-      public Unit AwaitPassThrough() => _monitor.Update(() => LogMethodEntryExit(() =>
+      public Unit AwaitPassThrough(CancellationToken cancellationToken) => _monitor.Update(() => LogMethodEntryExit(() =>
       {
          var passingThread = new ThreadSnapshot();
          _monitor.Update(() => Enqueue(passingThread));
-         using(_monitor.TakeUpdateLockWhen(() => IsOpen)) PassThrough(passingThread);
+         try
+         {
+            using(_monitor.TakeUpdateLockWhen(() => IsOpen, cancellationToken)) PassThrough(passingThread);
+         }
+         catch
+         {
+            _queuedThreads.Remove(passingThread);
+            throw;
+         }
       }));
 
-      public async Task AwaitPassThroughAsync()
+      public async Task AwaitPassThroughAsync(CancellationToken cancellationToken)
       {
          //Taken before the first await, so it records the caller's state, such as its ambient transaction.
          var passingThread = new ThreadSnapshot();
          await LogMethodEntryExitAsync(async () =>
          {
             _monitor.Update(() => Enqueue(passingThread));
-            await _monitor.UpdateWhenAsync(() => IsOpen, () => PassThrough(passingThread)).caf();
+            try
+            {
+               await _monitor.UpdateWhenAsync(() => IsOpen, () => PassThrough(passingThread), cancellationToken).caf();
+            }
+            catch
+            {
+               _monitor.Update(() => _queuedThreads.Remove(passingThread));
+               throw;
+            }
             return unit;
          }).caf();
       }
 
-      ///<summary>Opens the gate for exactly one pass: the passing thread closes it again. Returns how many threads had passed before, the index in<br/>
+      ///<summary>Opens the gate for exactly one pass: the passing thread closes it again. The pass records how many threads had passed before, the index in<br/>
       /// <see cref="_passedThreads"/> the one let through will have. Called holding the lock.</summary>
-      int OpenForOnePass()
+      SinglePass OpenForOnePass()
       {
          State.Assert(!IsOpen);
          IsOpen = true;
-         _lockOnNextPass = true;
-         return _passedThreads.Count;
+         return _singlePass = new SinglePass(_passedThreads.Count);
       }
+
+      void WithdrawIfStillOpen(SinglePass pass) => _monitor.Update(() =>
+      {
+         if(_singlePass != pass) return;
+         IsOpen = false;
+         _singlePass = null;
+      });
 
       ///<summary>Registers <paramref name="passingThread"/> as requesting to pass and queued at the gate. Called holding the lock.</summary>
       void Enqueue(ThreadSnapshot passingThread)
@@ -130,9 +166,9 @@ public partial interface IThreadGate
       /// and runs the post-pass-through action. Called holding the update lock, with the gate open.</summary>
       void PassThrough(ThreadSnapshot passingThread)
       {
-         if(_lockOnNextPass)
+         if(_singlePass != null)
          {
-            _lockOnNextPass = false;
+            _singlePass = null;
             IsOpen = false;
          }
 
@@ -211,7 +247,8 @@ public partial interface IThreadGate
 
       string Name { get; }
       readonly IAwaitableMonitor _monitor;
-      bool _lockOnNextPass;
+      sealed class SinglePass(int index) { internal int Index { get; } = index; }
+      SinglePass? _singlePass;
       Action<ThreadSnapshot> _postPassThroughAction = _ => {};
       readonly List<ThreadSnapshot> _requestsThreads = [];
       readonly LinkedList<ThreadSnapshot> _queuedThreads = [];

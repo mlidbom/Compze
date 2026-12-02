@@ -71,7 +71,7 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_wait_for_the
 
    async Task WaitForTheCancellationAsync(object tessage, CancellationToken cancellationToken)
    {
-      await _handlersStarted.AwaitPassThroughAsync();
+      await _handlersStarted.AwaitPassThroughAsync(CancellationToken.None);
       try
       {
          await Task.Delay(TimeSpan.FromMinutes(1), cancellationToken);

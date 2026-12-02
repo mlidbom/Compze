@@ -161,7 +161,7 @@ public abstract class Given_an_exactly_once_endpoint_with_a_deferred_tommand_han
       var tryNumber = _tries.Count(it => it.StepNumber == step.Number) + 1;
       var stepTry = new StepTry(step.Number, tryNumber);
       _tries.Enqueue(stepTry);
-      await TriesGate.AwaitPassThroughAsync();
+      await TriesGate.AwaitPassThroughAsync(CancellationToken.None);
 
       if(step.Number == 1 && tryNumber == 1)
       {
@@ -173,7 +173,7 @@ public abstract class Given_an_exactly_once_endpoint_with_a_deferred_tommand_han
       if(step.StepsAfterIt > 0) await SendAsync(new DeferredStep(step.Number + 1, step.StepsAfterIt - 1), unitOfWork, cancellationToken);
 
       _handled.Enqueue(new HandledStep(step.Number, unitOfWork.Id, itsSenderHadCommitted));
-      await HandledGate.AwaitPassThroughAsync();
+      await HandledGate.AwaitPassThroughAsync(CancellationToken.None);
    }
 
    async Task WaitForTheCancellationOfAsync(StepTry stepTry, CancellationToken cancellationToken)

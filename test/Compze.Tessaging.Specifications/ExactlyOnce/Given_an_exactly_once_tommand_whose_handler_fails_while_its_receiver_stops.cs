@@ -23,7 +23,7 @@ public class Given_an_exactly_once_tommand_whose_handler_fails_while_its_receive
       await StartHostAsync();
       TriesGate.Close();
       await SendAsync(1);
-      await TriesGate.AwaitQueueLengthEqualToAsync(1, HandlingTimeout);
+      await TriesGate.AwaitQueueLengthEqualToAsync(1, timeout: HandlingTimeout);
 
       var disposal = DisposeHostWithoutWaitingForItsEndpointsToBeAtRestAsync();
       //The try fails only once the Receiver has begun stopping, so only after the host has begun disposing its endpoints.

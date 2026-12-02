@@ -238,7 +238,7 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
          await base.ActWhileTheHostRunsAsync();
          TriesGate.Close();
          await RetryTheFailedTommandAsync();
-         await TriesGate.AwaitQueueLengthEqualToAsync(1, HandlingTimeout);
+         await TriesGate.AwaitQueueLengthEqualToAsync(1, timeout: HandlingTimeout);
          await RetryTheFailedTommandAsync();
          TriesGate.Open();
          await HandledGate.AwaitPassedThroughCountEqualToAsync(2, HandlingTimeout);
