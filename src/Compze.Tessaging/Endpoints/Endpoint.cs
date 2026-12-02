@@ -56,10 +56,16 @@ public abstract partial class Endpoint : IEndpoint
    readonly SemaphoreSlim _lifecycleGate = new(1, 1);
 #pragma warning restore CA2213
    readonly TaskCompletionSource _stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   //Stopped can report a fatal timeout while stopping still owns live scopes and the process lock.
+   readonly TaskCompletionSource _stoppingFinished = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   ///<summary>Completes after the stopping phases have ended, including when <see cref="Stopped"/> already reported<br/>
+   /// a fatal failure. Its final exception also carries any failure from subsequent cleanup.</summary>
+   internal Task StoppingFinished => _stoppingFinished.Task;
+   internal bool ReportedFatalFailureWithWorkStillRunning { get; private set; }
    readonly TaskCompletionSource _disposed = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly Task _stoppingOnTheFirstFatalFailure;
    int _disposalStarted;
-   //How many of the fatal failures Stopped faulted with: those reported later, during disposal, disposal throws.
+   //Final stop accounting includes failures during cleanup, even after an early public report. Disposal surfaces later failures.
    int _fatalFailuresSurfacedByStopping;
 
    bool _isListening;
@@ -273,16 +279,33 @@ public abstract partial class Endpoint : IEndpoint
       await StopAsync(new CancellationToken(canceled: true)).caf(ConfigureAwaitOptions.SuppressThrowing);
    }
 
+   private protected virtual string DescribeProcessLock(IReadOnlyList<Exception> reportedFailures) => "This endpoint has no process lock.";
+
+   void ReportFatalFailureWithWorkStillRunning(string phase, TimeoutException timeout)
+   {
+      var failures = _fatalFailures.Reported;
+      ReportedFatalFailureWithWorkStillRunning = true;
+      _stopped.SetException(new EndpointStoppedOnFatalFailureException(
+         $"Endpoint '{_configuration.Name}' ({Id}) has a fatal failure. Work is still running ({phase}). {DescribeProcessLock(failures)}",
+         [..failures, timeout]));
+   }
+
    void CompleteStopped(Exception? stoppingFailure)
    {
       var fatalFailures = _fatalFailures.Reported;
       _fatalFailuresSurfacedByStopping = fatalFailures.Count;
-      if(fatalFailures.Count > 0)
-         _stopped.SetException(new EndpointStoppedOnFatalFailureException(_configuration, stoppingFailure is null ? fatalFailures : [..fatalFailures, stoppingFailure]));
-      else if(stoppingFailure is not null)
-         _stopped.SetException(stoppingFailure);
+      var failure = fatalFailures.Count == 0 ? stoppingFailure : new EndpointStoppedOnFatalFailureException(
+         _configuration, stoppingFailure is null ? fatalFailures : [..fatalFailures, stoppingFailure]);
+      if(failure != null)
+      {
+         _stoppingFinished.SetException(failure);
+         _stopped.TrySetException(failure);
+      }
       else
+      {
+         _stoppingFinished.SetResult();
          _stopped.SetResult();
+      }
    }
 
    public async ValueTask DisposeAsync()
@@ -303,7 +326,7 @@ public abstract partial class Endpoint : IEndpoint
       {
          //A bounded stop attempt can finish before its work. A later disposal can release the container on
          //the caller's owning thread once the endpoint really stopped.
-         if(Stopped.IsCompleted) await ReleaseResourcesOnceAsync().caf();
+         if(_stoppingFinished.Task.IsCompleted) await ReleaseResourcesOnceAsync().caf();
       }
 
       ThrowWhatOnlyDisposalSurfaces();
@@ -337,7 +360,7 @@ public abstract partial class Endpoint : IEndpoint
          throw new ObjectDisposedException(_configuration.Name, $"Endpoint '{_configuration.Name}' ({Id}) has been disposed.");
    }
 
-   ///<summary>Throws the failures that <see cref="Stopped"/> doesn't carry: the background failures of the application's own<br/>
+   ///<summary>Throws the failures that <see cref="StoppingFinished"/> does not carry: the background failures of the application's own<br/>
    /// code (<see cref="IBackgroundExceptionReporter"/>), and the fatal failures reported after the endpoint stopped.</summary>
    void ThrowWhatOnlyDisposalSurfaces()
    {

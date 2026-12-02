@@ -152,10 +152,12 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
   active calls and inbox tries.
 - **A handler can outlive the stop attempt.** Five seconds after forced stop, `StopAsync` throws a
   `TimeoutException` if work still holds endpoint resources. The exception names the outstanding phase.
-  `IEndpoint.Stopped` completes after cleanup and carries the timeout. The endpoint keeps its container and
-  process lock until the work ends. The timeout is logged at Critical with the outstanding phase.
-  If disposal timed out, dispose again after `Stopped` completes. If a stopping phase fails to join a writer,
-  the process retains its lock until exit.
+  On an ordinary timeout, `IEndpoint.Stopped` stays pending until cleanup finishes. If the endpoint has a fatal
+  failure, both `IEndpoint.Stopped` and `IEndpointHost.Stopped` fault at the end of the five-second join. If a fatal
+  failure arrives after that join expires, both report it immediately. The exception includes the failure, the
+  phase still running, and whether the endpoint still holds its process lock. Other hosted endpoints begin stopping.
+  Active work keeps its scopes. An exactly-once endpoint retains any process lock it still owns until its writers finish. If disposal times out,
+  retry it after the outstanding work ends. A failed writer join retains the process lock until exit.
 - **One process at a time.** An exactly-once endpoint runs in one process at a time: starting it in a second process
   fails with `EndpointAlreadyRunningInAnotherProcessException`. The lock that ensures it dies with its process, so after
   a crash the endpoint can start again at once.

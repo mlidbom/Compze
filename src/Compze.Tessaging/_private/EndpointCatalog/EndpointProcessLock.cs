@@ -42,6 +42,13 @@ class EndpointProcessLock
 
    IAsyncDisposable? _hold;
 
+   internal string DescribeHold(IReadOnlyList<Exception> reportedFailures)
+   {
+      if(reportedFailures.Any(failure => failure is EndpointProcessLockSessionLostException)) return "Loss of the endpoint's process lock has been reported.";
+      return Volatile.Read(ref _hold) == null ? "The endpoint cannot confirm that its process lock is held."
+                                             : "The endpoint's process lock is still held according to its last confirmed state.";
+   }
+
    internal EndpointProcessLock(ITessagingSqlLayer.IEndpointCatalogSqlLayer catalog,
                                 EndpointConfiguration endpoint,
                                 FatalFailures fatalFailures)
