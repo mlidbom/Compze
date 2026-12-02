@@ -17,6 +17,8 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
             .Map<Lookup>("04c1d1a5-15e7-4905-8945-e9ad68e14690")
             .Map<Lookup.Found>("ded44080-68fe-4138-ac06-bfcc7c491fd1")
             .Map<Lookup.Missing>("2a8c5af9-a7a5-4104-a9dd-a45b889054b5")
+            .Map<Greeting>("f69caf37-e216-4567-b9f1-c02a9078fde2")
+            .Map<OptionalGreetingTuery>("4f80e044-7629-4f9b-a62a-e38b8fd99865")
             .Map<LookupTuery>("a1c9020b-58b2-4e4c-a466-d00324a45878")
             .Map<LookupTommand>("c963ef02-0379-45fd-82d5-16d77e413a58")
             .Map<RegisterGreeterTommand>("8b7a82f3-9c2e-4f24-9a96-2f0d2af56a01")

@@ -1,3 +1,4 @@
+using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.Tessaging.Endpoints;
 using Compze.DependencyInjection.Abstractions;
@@ -60,6 +61,7 @@ public class Given_an_endpoint_hosting_only_typermedia : UniversalTestBase
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
+         .ForTuery(Option<Greeting> (OptionalGreetingTuery tuery) => tuery.Exists ? new Greeting { Message = "Hello Ada!" } : Option.None)
          .ForTuery((LocalLookupTuery tuery) => Lookup.Answer(tuery.Exists))
          .ForTuery((LookupTuery tuery) => Lookup.Answer(tuery.Exists))
          .ForTuery((GreetingTuery tuery) => new Greeting { Message = $"Hello {tuery.Name}!" });
@@ -87,6 +89,12 @@ public class Given_an_endpoint_hosting_only_typermedia : UniversalTestBase
 
    [PCT] public void a_remote_client_posting_a_tommand_receives_the_handlers_result() =>
       _client.Navigator.Post(RegisterGreeterTommand.Create("Greta")).Name.Must().Be("Greta");
+
+   [PCT] public void a_remote_tuery_answering_an_option_restores_Some_with_its_value_and_None()
+   {
+      _client.Navigator.Get(new OptionalGreetingTuery { Exists = true }).Must().Satisfy(it => it is Option<Greeting>.Some { Value.Message: "Hello Ada!" });
+      _client.Navigator.Get(new OptionalGreetingTuery { Exists = false }).Must().Satisfy(it => it is Option<Greeting>.None);
+   }
 
    [PCT] public void a_remote_client_receives_each_concrete_case_of_a_tuerys_or_tommands_declared_result_type() =>
       AssertLookupCases(_client.Navigator);

@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.7.0-alpha
 
+- `Option<T>` represents a value with `Some.Value` and absence with `None`. Return a value or `Option.None`, and match both cases in an exhaustive switch. Both serializers use the built-in type mappings for the cases.
+
 - **`EntityId.Parse` and `EntityId.TryParse` read a non-empty `Guid` from text.** `EntityId` implements `IParsable<EntityId>`, so ASP.NET Core minimal APIs can bind it from route and query strings.
 - **Internal: the reason Compze's serializers give when they refuse to write a single value, such as a number, a text or an id, behind a member declared as `object`, an interface or an abstract class,** which Compze.Serialization.Newtonsoft and Compze.Serialization.SystemTextJson of this release require. Nothing public changes.
 

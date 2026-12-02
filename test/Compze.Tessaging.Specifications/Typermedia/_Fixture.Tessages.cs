@@ -1,3 +1,4 @@
+using Compze.Abstractions;
 using Compze.Tessaging.TessageTypes;
 using Compze.TypeIdentifiers;
 // ReSharper disable PropertyCanBeMadeInitOnly.Global serialization...
@@ -107,6 +108,11 @@ public class LookupTuery : Remotable.NonTransactional.Tueries.Tuery<Lookup>
 }
 
 public class LookupTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand<Lookup>
+{
+   public bool Exists { get; init; }
+}
+
+public class OptionalGreetingTuery : Remotable.NonTransactional.Tueries.Tuery<Option<Greeting>>
 {
    public bool Exists { get; init; }
 }
