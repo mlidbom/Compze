@@ -10,12 +10,13 @@ function GetOrCreateGitHubRelease($Package, [string]$Commit) {
     $exists = gh api graphql -f query=$lookup -F 'owner={owner}' -F 'repo={repo}' -f "tag=$($Package.Tag)" --jq '.data.repository.release != null'
     if ($LASTEXITCODE -ne 0) { throw "Failed to look up release $($Package.Tag)" }
     if ($exists -eq 'false') {
-        $prereleaseFlag = if ($Package.Version -match '-') { @('--prerelease') } else { @() }
+        $isPrerelease = $Package.Version.Contains('-')
         $notes = [IO.Path]::GetTempFileName()
         try {
             [IO.File]::WriteAllText($notes, $Package.ChangelogContent)
-            gh release create $Package.Tag --draft --target $Commit --title "$($Package.PackageName) v$($Package.Version)" --notes-file $notes @prereleaseFlag
+            $draftUrl = gh release create $Package.Tag --draft --target $Commit --title "$($Package.PackageName) v$($Package.Version)" --notes-file $notes "--prerelease=$isPrerelease"
             if ($LASTEXITCODE -ne 0) { throw "Failed to create draft $($Package.Tag)" }
+            Write-Host "Created draft $($Package.Tag) at $draftUrl"
         } finally {
             Remove-Item -LiteralPath $notes
         }
