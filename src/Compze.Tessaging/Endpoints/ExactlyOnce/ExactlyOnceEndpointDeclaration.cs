@@ -21,7 +21,7 @@ public abstract class ExactlyOnceEndpointDeclaration<TIdentity> : EndpointDeclar
    protected virtual void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) {}
 
    ///<summary>Override to register deferred tommand handlers, which never run in their sender's unit of work: the endpoint's<br/>
-   /// inbox runs each in one of its own, once the sender has committed — see <see cref="DeferredTessageBusHandlerRegistrar"/>.</summary>
+   /// inbox runs each in one of its own, once the sender has committed — see <see cref="IDeferredTommandHandlerRegistrar"/>.</summary>
    protected virtual void RegisterDeferredTommandHandlers(IDeferredTommandHandlerRegistrar handle)
    {
       //review-naming: RegisterDeferredTommandHandlers, after Magnus's choice of Deferred (2026-11-27).
@@ -48,7 +48,7 @@ public abstract class ExactlyOnceEndpointDeclaration<TIdentity> : EndpointDeclar
          RegisterExactlyOnceTommandHandlers(handle);
          RegisterExactlyOnceTeventHandlers(handle);
       });
-      builder.RegisterDeferredTessageBusHandlers(handle => RegisterDeferredTommandHandlers(handle));
+      builder.RegisterDeferredTessageBusHandlers(RegisterDeferredTommandHandlers);
       Declare(builder);
       return builder.Build();
    }

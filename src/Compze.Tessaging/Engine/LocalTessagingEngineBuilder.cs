@@ -1,3 +1,4 @@
+using Compze.Tessaging.TessageBus._private;
 using Compze.Tessaging.Engine.HandlerRegistration._private;
 using Compze.Tessaging.Engine.Wiring;
 using Compze.Tessaging.TessageBus;
@@ -44,10 +45,10 @@ public sealed class LocalTessagingEngineBuilder
    }
 
    ///<summary>Declares composed tevent observers, which observe for as long as the container lives, through the<br/>
-   /// <see cref="TeventObservationRegistrar"/> — observation, the deliberately transaction-ignoring watch surface, under its own<br/>
+   /// <see cref="ITeventObservationRegistrar"/> — observation, the deliberately transaction-ignoring watch surface, under its own<br/>
    /// verb so the distinct semantics are visible at the declaration site. Dynamic observers, which come and go while the engine<br/>
    /// runs, are created through <see cref="IDynamicTeventObservers"/>.</summary>
-   public LocalTessagingEngineBuilder ObserveTevents(Action<TeventObservationRegistrar> observe)
+   public LocalTessagingEngineBuilder ObserveTevents(Action<ITeventObservationRegistrar> observe)
    {
       var registrar = new TeventObservationRegistrar(HandlerRegistrations.AddTeventObserver);
       observe(registrar);

@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.18.0-alpha
 
+- **Breaking:** Deferred tommand registration takes `IDeferredTommandHandlerRegistrar`. Composed and dynamic tevent observation take `ITeventObservationRegistrar`, including for observers with two dependencies. Use these interfaces wherever a callback previously named a concrete registrar.
+
 - When a fatal failure outlives the final join, `IEndpoint.Stopped` faults immediately with the outstanding phase
   and process-lock status. Stopping continues until the work ends.
 - **Breaking:** the result type of a typermedia tuery or tommand must satisfy `where TResult : class`. Value types are refused at compile time. Nullable analysis warns on nullable reference types.

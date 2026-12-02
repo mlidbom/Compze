@@ -203,7 +203,7 @@ registrar and returns the builder —
 ```csharp
 LocalTessagingEngineBuilder RegisterTessageBusHandlers(Action<TessageBusHandlerRegistrar> register);
 LocalTessagingEngineBuilder RegisterTypermediaHandlers(Action<TypermediaHandlerRegistrar> register);
-LocalTessagingEngineBuilder ObserveTevents(Action<TeventObservationRegistrar> observe);
+LocalTessagingEngineBuilder ObserveTevents(Action<ITeventObservationRegistrar> observe);
 ```
 
 The registrar exists only inside the callback. Nothing can hold a registrar and mutate the engine later:

@@ -18,7 +18,7 @@ sealed class VoidTommandHandlerRegistration
    internal Func<ITommand, IUnitOfWorkResolver, CancellationToken, Task> Handle { get; }
 
    ///<summary>Whether the handler never runs in its sender's unit of work, since the endpoint's inbox runs it in one of its own<br/>
-   /// once the sender has committed: see <see cref="DeferredTessageBusHandlerRegistrar"/>.</summary>
+   /// once the sender has committed: see <see cref="IDeferredTommandHandlerRegistrar"/>.</summary>
    internal bool IsDeferred { get; }
 
    ///<summary>How the endpoint's inbox handles the tommands, where it handles them.</summary>

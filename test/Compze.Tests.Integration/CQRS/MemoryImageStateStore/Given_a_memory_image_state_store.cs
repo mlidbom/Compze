@@ -35,7 +35,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
    ConcurrentQueue<string> ParticipationLog { get; } = new();
    ConcurrentQueue<string> ObservationLog { get; } = new();
 
-   void Compose(Action<TessageBusHandlerRegistrar>? participation = null, Action<TeventObservationRegistrar>? observation = null, Action<MemoryImageStateStoreBuilder>? declare = null, Action<IComponentRegistrar>? register = null)
+   void Compose(Action<TessageBusHandlerRegistrar>? participation = null, Action<ITeventObservationRegistrar>? observation = null, Action<MemoryImageStateStoreBuilder>? declare = null, Action<IComponentRegistrar>? register = null)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       _registrar = builder.Registrar;

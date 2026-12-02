@@ -119,7 +119,7 @@ public abstract class EndpointBuilder
 
    ///<summary>Declares composed tevent observers — observation, the deliberately transaction-ignoring watch surface, under its own verb<br/>
    /// so the distinct semantics are visible at the declaration site — see <see cref="LocalTessagingEngineBuilder.ObserveTevents"/>.</summary>
-   public EndpointBuilder ObserveTevents(Action<TeventObservationRegistrar> registerObservations)
+   public EndpointBuilder ObserveTevents(Action<ITeventObservationRegistrar> registerObservations)
    {
       AssertStillComposing();
       _engine.ObserveTevents(registerObservations);
