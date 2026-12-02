@@ -17,6 +17,7 @@ using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using Compze.Threading.Testing;
+using Compze.Threading.ResourceAccess;
 using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
@@ -27,6 +28,7 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
 {
    static readonly WaitTimeout Patience = WaitTimeout.Seconds(60);
    static readonly DateTime FirstMark = new(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+   readonly IAwaitableThreadShared<HashSet<(TessageId, DateTime)>> _observedMarks = IAwaitableThreadShared.New(new HashSet<(TessageId, DateTime)>());
    readonly ManualUtcTimeSource _clock = new(FirstMark);
    readonly IThreadGate _marks = IThreadGate.NewOpen(Patience);
    readonly IThreadGate _observer = IThreadGate.NewOpen(Patience);
@@ -55,13 +57,13 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
       var steps = Enumerable.Range(1, 101).Select(it => new DeferredStep(it)).ToArray();
       var other = new NumberedExactlyOnceTommand(44);
       await SendTogetherAsync([other, ..steps]);
-      await _marks.AwaitPassedThroughCountEqualToAsync(102, Patience);
+      await _observedMarks.AwaitAsync(it => it.Contains((steps[^1].Id, FirstMark)), timeout: Patience);
 
       //Admit the oldest mark last, so ordering by inbox row alone gives a different answer.
       _clock.UtcNow = FirstMark.AddMinutes(-1);
       var oldest = new DeferredStep(0);
       await SendTogetherAsync([oldest]);
-      await _marks.AwaitPassedThroughCountEqualToAsync(103, Patience);
+      await _observedMarks.AwaitAsync(it => it.Contains((oldest.Id, _clock.UtcNow)), timeout: Patience);
 
       var all = await Administration.GetAsync(EndpointAdministration.FailedTessages);
       all.FailedTessages.Select(it => it.Id).Must().SequenceEqual([oldest.Id, other.Id, ..steps.Take(98).Select(it => it.Id)]);
@@ -74,7 +76,7 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
 
       _clock.UtcNow = FirstMark.AddMinutes(1);
       await Administration.PostAsync(typed.FailedTessages[0].Retry);
-      await _marks.AwaitPassedThroughCountEqualToAsync(104, Patience);
+      await _observedMarks.AwaitAsync(it => it.Contains((oldest.Id, _clock.UtcNow)), timeout: Patience);
       var next = await Administration.GetAsync(typed.Next!);
       next.FailedTessages.Select(it => it.Tessage.Number).Must().SequenceEqual([100, 101, 0]);
       next.FailedTessages[^1].MarkedFailedUtc.Must().Be(_clock.UtcNow);
@@ -173,7 +175,11 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
    async Task ObserveAsync(IAdministrationTevent tevent)
    {
       await _observer.AwaitPassThroughAsync();
-      if(tevent is ITessageMarkedFailed marked) _firstMark.TrySetResult(marked);
+      if(tevent is ITessageMarkedFailed marked)
+      {
+         _observedMarks.Update(it => it.Add((marked.TessageId, marked.MarkedFailedUtc)));
+         _firstMark.TrySetResult(marked);
+      }
       if(tevent is IAdministrationTeventsMayHaveBeenMissed missed) _readFrom.TrySetResult(missed.ReadFailedTessagesFromUtc);
    }
 
