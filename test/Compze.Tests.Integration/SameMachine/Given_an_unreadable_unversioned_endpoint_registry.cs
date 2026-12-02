@@ -13,10 +13,12 @@ public class Given_an_unreadable_unversioned_endpoint_registry
       var directory = Directory.CreateTempSubdirectory();
       const string registryName = "EndpointRegistry";
       var unversionedRegistry = Path.Combine(directory.FullName, registryName + ".mmf");
+      var unversionedRegistryWithANameEndingInTheVersion = Path.Combine(directory.FullName, registryName + "_v1.mmf");
       byte[] originalBytes = [1, 0, 0, 0, 0xff]; // The unversioned file holds a length followed by that many bytes.
       try
       {
          File.WriteAllBytes(unversionedRegistry, originalBytes);
+         File.WriteAllBytes(unversionedRegistryWithANameEndingInTheVersion, originalBytes);
          using var first = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(registryName, directory);
          using var second = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(registryName, directory);
          var firstAddress = new EndpointAddress(new Uri("compze.pipe://localhost/first"));
@@ -27,6 +29,7 @@ public class Given_an_unreadable_unversioned_endpoint_registry
          first.ServerEndpointAddresses.Must().Contain(secondAddress);
          second.ServerEndpointAddresses.Must().Contain(firstAddress);
          File.ReadAllBytes(unversionedRegistry).Must().SequenceEqual(originalBytes);
+         File.ReadAllBytes(unversionedRegistryWithANameEndingInTheVersion).Must().SequenceEqual(originalBytes);
       }
       finally { directory.Delete(recursive: true); }
    }

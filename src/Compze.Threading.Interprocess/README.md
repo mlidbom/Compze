@@ -65,20 +65,22 @@ a database — across processes. Each process has its own object: for an object 
 
 ### `IInterprocessObject<T>` — an object shared between processes, in a single line of code
 
-An `IAwaitableProcessShared<T>` whose object every process shares: kept in a memory-mapped file, so a change one
+An `IAwaitableProcessShared<T>` whose object every process shares: kept in a file, so a change one
 process makes is visible to all the others at once, and the object survives the processes and reboots.
 
-- **Atomic updates:** every read and update holds the object's cross-process mutex, so a read-modify-write is safe.
+- **Atomic updates:** every read and update holds the object's cross-process mutex. The writer stages the new value beside the file and renames it into place. A killed writer leaves either complete value available to readers.
+- **Directory access:** grant the participating processes permission to create and replace files in the chosen directory.
+  Set data access restrictions on that directory so they also cover staged values and replacement files. During an
+  update there are two files, each reserving the configured capacity plus its four-byte header.
 - **Waits for conditions:** the same condition waits as `IAwaitableMutex`, with the object loaded for each evaluation
   of the condition and saved after an update.
-- **Recovery from corruption:** `CorruptionAction` says whether an object that can't be read is replaced with its
-  default or left as it is for you to look at. Either way the access that found it throws, saying what happened.
+- **Unreadable state:** `InterprocessObjectDeserializationException` reports the file and the cause. The bytes remain available to a compatible reader. When deleting the state is appropriate, stop every process using it, delete the file, and restart.
 - **Pluggable serialization:** JSON with `IInterprocessObjectSerializer.Json<T>()`, or a serializer of your own, such as
   one in MemoryPack's binary form.
 
 ```csharp
 using var visits = IInterprocessObject.NewGlobal("visits", IInterprocessObjectSerializer.Json<Visits>(), () => new Visits(),
-                                                 CorruptionAction.ReplaceContentWithDefaultAndThrow, maxBytes: 4 * 1024, directory);
+                                                 maxBytes: 4 * 1024, directory);
 visits.Update(it => it.Count++);
 ```
 

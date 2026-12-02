@@ -8,6 +8,7 @@ public interface IInterprocessObject<out T> : IAwaitableProcessShared<T> where T
    //review-naming: Compze.Threading.Interprocess.ResourceAccess, the namespace IInterprocessObject and its serializers came to from
    //   Compze.InterprocessObject: beside IAwaitableProcessShared<T>, which it extends, as Compze.Threading.ResourceAccess holds IShared<T>.
 
-   ///<summary>Deletes the backing file from disk, destroying the shared state.</summary>
+   ///<summary>Deletes the backing file under the object's mutex. Every instance sees a new default once the object is created again.<br/>
+   /// A file the operating system cannot delete remains in place and the deletion error propagates.</summary>
    void Delete();
 }

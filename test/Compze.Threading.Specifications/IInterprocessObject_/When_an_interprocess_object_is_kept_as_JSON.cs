@@ -19,7 +19,7 @@ public class When_an_interprocess_object_is_kept_as_JSON : UniversalTestBase
    /// <summary>An instance of the interprocess object, as each process that shares it creates one of its own.</summary>
    IInterprocessObject<T> AnInstance<T>(JsonSerializerOptions? options = null) where T : class, new()
    {
-      var created = IInterprocessObject.NewGlobal(_name, IInterprocessObjectSerializer.Json<T>(options), () => new T(), CorruptionAction.ThrowException, maxBytes: 4 * 1024, TestDirectory);
+      var created = IInterprocessObject.NewGlobal(_name, IInterprocessObjectSerializer.Json<T>(options), () => new T(), maxBytes: 4 * 1024, TestDirectory);
       _deletions.Add(created.Delete);
       return created;
    }
