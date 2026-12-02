@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.10.1-alpha
 
+- **Breaking:** `TestingEndpointHost.AwaitEndpointsHaveMetEachOtherAsync` accepts an optional cancellation token. Use the new `Endpoint.SimulateDowntimeAsync()` extension to stop a peer listening while it remains advertised.
+
 - `UseFailureMarkTimeSource` controls an endpoint's clock for failure marks. `LimitAdministrationTeventQueuesTo` sets the capacity of its administration tevent queues so tests can exercise a drop.
 
 - The testing host follows the endpoint host's disposal decision. A timed-out stop keeps the testing root and

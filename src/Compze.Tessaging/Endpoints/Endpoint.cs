@@ -202,7 +202,7 @@ public abstract partial class Endpoint : IEndpoint
    ///<summary>Stops the listening phase alone — the router stops and the transport server stops accepting — while the address<br/>
    /// stays announced, so to its peers the endpoint is down. For a specification observing delivery waiting out a peer's<br/>
    /// downtime; an application stops the whole endpoint with <see cref="StopAsync"/>.</summary>
-   public async Task StopListeningAsync()
+   internal async Task StopListeningAsync()
    {
       if(!_isListening) return;
       this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) stopping listening");

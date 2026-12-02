@@ -109,8 +109,9 @@ public class TestingEndpointHost : EndpointHost
    /// over peer memory, an ambiguity pin needing every advertising handler visible — awaits this after starting, instead of<br/>
    /// racing the reconciliation. A production composition awaits what it needs through the production surfaces instead:<br/>
    /// readiness for the types it will send to, <c>RequirePeers</c> for best-effort tevents, waiting sends for the rest.</summary>
-   public async Task AwaitEndpointsHaveMetEachOtherAsync()
+   public async Task AwaitEndpointsHaveMetEachOtherAsync(CancellationToken cancellationToken = default)
    {
+      cancellationToken.ThrowIfCancellationRequested();
       var endpoints = Endpoints.OfType<Endpoint>().ToList();
       var deadline = DateTime.UtcNow + EndpointsMeetingTimeout;
       foreach(var endpoint in endpoints)
@@ -121,7 +122,7 @@ public class TestingEndpointHost : EndpointHost
             while(!peerRegistry.Peers.Any(peer => peer.Id.Equals(other.Id)))
             {
                if(DateTime.UtcNow > deadline) throw new TimeoutException($"Endpoint '{endpoint.Id}' has not met endpoint '{other.Id}' within {EndpointsMeetingTimeout}.");
-               await Task.Delay(TimeSpan.FromMilliseconds(10)).caf();
+               await Task.Delay(TimeSpan.FromMilliseconds(10), cancellationToken).caf();
             }
          }
       }

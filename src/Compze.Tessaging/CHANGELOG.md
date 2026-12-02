@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.18.0-alpha
 
+- **Breaking:** `Endpoint.StopListeningAsync()` is internal. Tests can simulate downtime through `SimulateDowntimeAsync()` in Compze.Tessaging.Hosting.Testing.
+
 - **Fixed:** If an HTTP peer disconnects just after TCP connect, endpoint discovery retries and the discovering endpoint keeps running.
 
 - Cancelling an exactly-once send or publication while its outbox write is blocked rolls back the sender's unit of work. Deferred tommands sent to the endpoint itself honour cancellation during inbox admission too.
