@@ -1,7 +1,6 @@
 using System.Transactions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Sql.Common._internal;
-using Compze.Sql.MySql._internal;
 using MySqlConnector;
 
 namespace Compze.Sql.MySql._private;

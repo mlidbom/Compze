@@ -1,5 +1,6 @@
 using Compze.Sql.Common._internal;
 using Compze.Sql.Common._internal.Abstractions;
+using Compze.Sql.PostgreSql._private;
 using Npgsql;
 
 namespace Compze.Sql.PostgreSql._internal;

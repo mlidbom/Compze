@@ -1,5 +1,6 @@
 using Compze.Sql.Common._internal;
 using Compze.Sql.Common._internal.Abstractions;
+using Compze.Sql.MySql._private;
 using MySqlConnector;
 
 namespace Compze.Sql.MySql._internal;
