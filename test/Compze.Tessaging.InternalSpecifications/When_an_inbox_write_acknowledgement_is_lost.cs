@@ -49,6 +49,9 @@ public class When_an_inbox_write_acknowledgement_is_lost
          RetryPolicy.GiveUpAfter(TimeSpan.Zero), administration, Receiver.Id);
       await using var inbox = new Inbox(engine, storage, resolver.Resolve<TeventObservationDispatcher>(), administration, runner, map, serializer);
       await inbox.StartAsync();
+      //The startup walk republishes any mark its query sees. Count the live marking turn only after
+      //that real query has read the empty inbox, before either tessage can be admitted.
+      (await storage.StartupPageSize.Task.WaitAsync(Patience)).Must().Be(0);
       var sender = new EndpointId(Guid.NewGuid());
       await ReceiveAsync(head, 1);
       await ReceiveAsync(tail, 2);
@@ -139,6 +142,7 @@ public class When_an_inbox_write_acknowledgement_is_lost
       internal ConcurrentQueue<TessageId> Claims { get; } = new();
       internal ConcurrentQueue<bool> FailedTryResults { get; } = new();
       internal int LockingReads;
+      internal TaskCompletionSource<int> StartupPageSize { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
       internal TaskCompletionSource<DateTime> MarkCommitted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
       internal TaskCompletionSource ReturnLostMarkAcknowledgement { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
       public Task<bool> TryClaimForHandlingAsync(TransportTessage.InComing tessage)
@@ -171,7 +175,12 @@ public class When_an_inbox_write_acknowledgement_is_lost
       public Task SaveTessageSentToItselfAsync(TransportTessage.InComing tessage) => inner.SaveTessageSentToItselfAsync(tessage);
       public Task MarkAsSucceededAsync(TransportTessage.InComing tessage) => inner.MarkAsSucceededAsync(tessage);
       public Task<IReadOnlyList<ITessagingSqlLayer.UnHandledTessage>> GetUnHandledTessagesAsync() => inner.GetUnHandledTessagesAsync();
-      public Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(long afterGeneratedId, int pageSize) => inner.GetFailedTessagesAsync(afterGeneratedId, pageSize);
+      public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(long afterGeneratedId, int pageSize)
+      {
+         var page = await inner.GetFailedTessagesAsync(afterGeneratedId, pageSize);
+         StartupPageSize.TrySetResult(page.Count);
+         return page;
+      }
       public Task<ITessagingSqlLayer.UnHandledTessage?> TryMarkForRetryAsync(TessageId id) => inner.TryMarkForRetryAsync(id);
    }
 }
