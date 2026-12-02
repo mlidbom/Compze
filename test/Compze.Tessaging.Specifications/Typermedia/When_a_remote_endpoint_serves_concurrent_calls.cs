@@ -152,9 +152,11 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
          (refused.InnerException is EncoderFallbackException).Must().BeTrue();
          _server.Posts.Must().Be(0);
 
-         _server.PostResultName = IncompleteCharacter;
-         await InvokingAsync(() => _client.Navigator.PostAsync(RegisterGreeterTommand.Create("unencodable result")).WaitAsync(Patience))
-              .Must().ThrowAsync<TessageHandlerFailedException>();
+         //The handler's failure detail reaches the pipe reply encoder even when result preparation already validated UTF-8.
+         _server.PostFailure = new InvalidOperationException(IncompleteCharacter);
+         var failure = (await InvokingAsync(() => _client.Navigator.PostAsync(RegisterGreeterTommand.Create("failure detail")).WaitAsync(Patience))
+                              .Must().ThrowAsync<TessageHandlerFailedException>()).Which;
+         failure.Message.Must().Contain(nameof(EncoderFallbackException));
 
          //The held call owns one slot. Every other slot must still admit a healthy call at the same time.
          var names = Enumerable.Range(1, 63).Select(index => $"healthy-{index}").ToArray();
