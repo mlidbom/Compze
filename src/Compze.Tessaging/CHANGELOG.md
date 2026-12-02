@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - It speaks the named-pipe transport's version 2 wire, and shares everything with that transport but how a connection is listened for and opened: many calls on one connection, the deadline and cancellation of a remote call, and the same outcomes.
   - A call to an address where nothing listens, or where nothing answers a connect within five seconds, throws `TessageNotExecutedException`: nothing was sent.
   - A connection whose peer disappeared without closing it, such as a machine that was turned off, is ended by TCP keepalive after about ten seconds of silence. A call that was sent on it and not yet answered then throws `TessageOutcomeUnknownException`.
+  - Discovery across machines is not part of this package: `InterprocessEndpointRegistry` serves one machine. Compze.Hosting has a registry that reaches across machines, `NetworkEndpointRegistry` with its `EndpointRegistryServer`.
 - **A pure client can declare the TCP transport:** `TcpEndpointTransportClient()`, for `TypermediaClientBuilder.ConfigureTransport`.
 - An endpoint that declares no transport protocol is told of the three declarations there are, `TcpEndpointTransport(listenOn)` among them.
 - **Breaking:** `Endpoint.StopListeningAsync()` is internal. Tests can simulate downtime through `SimulateDowntimeAsync()` in Compze.Tessaging.Hosting.Testing.
