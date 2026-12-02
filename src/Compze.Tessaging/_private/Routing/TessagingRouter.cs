@@ -86,11 +86,12 @@ class TessagingRouter : ITessagingRouter, IDisposable
       _fatalFailures = fatalFailures;
    }
 
-   public async Task StartMaintainingConnectionsAsync(IEndpointRegistry? endpointRegistry, EndpointAddress ownAddress)
+   public async Task StartMaintainingConnectionsAsync(IEndpointRegistry? endpointRegistry, EndpointAddress ownAddress, CancellationToken stopStarting)
    {
       _endpointRegistry = endpointRegistry;
       _ownAddress = ownAddress;
-      await ReconcileConnectionsAsync().caf();
+      await ReconcileConnectionsAsync(stopStarting).caf();
+      stopStarting.ThrowIfCancellationRequested();
       //With no registry declared there is no membership to converge on - the endpoint connects to no other endpoint - so there is nothing to keep reconciling.
       if(endpointRegistry is not null)
          _reconcileLoop = TaskCE.RunAsync(ReconcileLoopAsync);
@@ -114,7 +115,7 @@ class TessagingRouter : ITessagingRouter, IDisposable
          {
             await TaskCE.RunOnDedicatedThreadAsync(() => _endpointRegistry!.AwaitPossibleMembershipChange(ReconcileLivenessInterval, _reconcileLoopCancellation.Token)).caf();
             if(_reconcileLoopCancellation.IsCancellationRequested) return;
-            await ReconcileConnectionsAsync().caf();
+            await ReconcileConnectionsAsync(_reconcileLoopCancellation.Token).caf();
          }
          catch(OperationCanceledException) when(_reconcileLoopCancellation.IsCancellationRequested)
          {
@@ -135,7 +136,7 @@ class TessagingRouter : ITessagingRouter, IDisposable
    /// crosses the wire, because the roster serves in-roster tommands inline, the endpoint's own tevent subscriptions by<br/>
    /// in-boundary participation (the consistency law), and the typermedia it serves itself through the typermedia loopback, so<br/>
    /// the router maintains no connection to self.</summary>
-   async Task ReconcileConnectionsAsync()
+   async Task ReconcileConnectionsAsync(CancellationToken cancellationToken)
    {
       var desiredAddresses = (_endpointRegistry?.ServerEndpointAddresses ?? []).ToHashSet();
       desiredAddresses.Remove(_ownAddress!);
@@ -158,7 +159,7 @@ class TessagingRouter : ITessagingRouter, IDisposable
       {
          try
          {
-            await ConnectAsync(address).caf();
+            await ConnectAsync(address, cancellationToken).caf();
          }
          //Topology churn, not a bug: a listed address may have just crashed (the liveness filter has not pruned it yet) or not
          //be listening yet, or the endpoint there failed answering, which is that endpoint's to handle. The next pass retries;
@@ -184,7 +185,7 @@ class TessagingRouter : ITessagingRouter, IDisposable
       await connection.RetireAsync(_fatalFailures).caf();
    }
 
-   async Task ConnectAsync(EndpointAddress remoteEndpointAddress)
+   async Task ConnectAsync(EndpointAddress remoteEndpointAddress, CancellationToken cancellationToken)
    {
 #pragma warning disable CA2000//We are passing this disposable into a collection that we track disposal for
       var connection = new TessagingConnection(_tessagesInFlightTracker, remoteEndpointAddress, _serializer, _transportMessagePoster, _endpointDiscoveryQueryTransport, _bestEffortStreamFactory, _exactlyOnceStreamFactory, _taskRunner);
@@ -194,7 +195,7 @@ class TessagingRouter : ITessagingRouter, IDisposable
       //advertisement (see src/Compze.Tessaging/dev_docs/peers.md).
       try
       {
-         await connection.InitAsync(_reconcileLoopCancellation.Token).caf();
+         await connection.InitAsync(cancellationToken).caf();
 
          //A peer is another endpoint, and our own address never enters a reconciliation pass - so an answer claiming our
          //identity means another process is running under this endpoint's EndpointId: a misconfiguration that must fail loud,

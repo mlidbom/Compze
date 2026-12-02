@@ -28,6 +28,7 @@ public interface IEndpoint : IAsyncDisposable
    /// latency after the start — an application that wants that wait paid up front awaits <see cref="AwaitReadinessAsync"/><br/>
    /// before opening traffic.</summary>
    ///<exception cref="ObjectDisposedException"><see cref="IAsyncDisposable.DisposeAsync"/> has been called on this endpoint.</exception>
+   ///<exception cref="OperationCanceledException">A concurrent stop interrupted initial discovery.</exception>
    Task StartAsync();
 
    ///<summary>Reports the endpoint's stop. On an ordinary stop it completes after cleanup. If a fatal failure occurs<br/>

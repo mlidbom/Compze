@@ -22,7 +22,7 @@ interface ITessagingRouter
     /// first reconciliation completes before this method returns, so startup sees the registry's current membership connected.<br/>
     /// A null <paramref name="endpointRegistry"/> means the endpoint declared no discovery: it serves whatever reaches it, and<br/>
     /// its own roster serves its sends inline, but it connects to no other endpoint.</summary>
-    Task StartMaintainingConnectionsAsync(IEndpointRegistry? endpointRegistry, EndpointAddress ownAddress);
+    Task StartMaintainingConnectionsAsync(IEndpointRegistry? endpointRegistry, EndpointAddress ownAddress, CancellationToken stopStarting);
     void Stop();
     void StartDelivery();
     Task StopDeliveryAsync();

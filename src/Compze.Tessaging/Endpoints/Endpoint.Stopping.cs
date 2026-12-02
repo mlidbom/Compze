@@ -26,7 +26,7 @@ public abstract partial class Endpoint
       readonly TaskCompletionSource _attempt = new(TaskCreationOptions.RunContinuationsAsynchronously);
       Task _notifying = Task.CompletedTask;
       bool _finished;
-      volatile string _phase = "retracting its address";
+      volatile string _phase = "waiting for startup";
       //A retry gets the final outcome once both the public report and the independent writer joins are complete.
       internal Task Attempt => _endpoint.Stopped.IsCompleted && _endpoint.StoppingFinished.IsCompleted ? _endpoint.StoppingFinished : _attempt.Task;
       internal bool WaitingAfterTimeout => _attempt.Task.IsCompleted && !_endpoint.StoppingFinished.IsCompleted;
@@ -88,6 +88,12 @@ public abstract partial class Endpoint
          Task signallingCalls = Task.CompletedTask;
          var calls = _abortDrain.Token.Register(() => signallingCalls = handlers.CancelAdmittedCallsAsync());
          var inbox = _endpoint.StopHandlingInTheInboxWhenCancelled(_abortDrain.Token);
+         await PhaseAsync("interrupting initial discovery", _endpoint._stopStarting.CancelAsync).caf();
+         //An earlier start still owns every resource it acquired. Even if the bounded attempt times out,
+         //only that start leaving the gate permits teardown to touch those resources.
+         _phase = "waiting for startup";
+         await _endpoint._lifecycleGate.WaitAsync().caf();
+         _endpoint._lifecycleGate.Release();
          await PhaseAsync("retracting its address", _endpoint.RetractAddressAsync).caf();
          //An announcement failure is reported but says nothing about the lifetime of a writer.
          var failuresBeforeJoining = failures.Count;
