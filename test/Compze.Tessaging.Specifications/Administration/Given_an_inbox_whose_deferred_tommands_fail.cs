@@ -30,10 +30,9 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
    static readonly DateTime FirstMark = new(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
    readonly IAwaitableThreadShared<HashSet<(TessageId, DateTime)>> _observedMarks = IAwaitableThreadShared.New(new HashSet<(TessageId, DateTime)>());
    readonly ManualUtcTimeSource _clock = new(FirstMark);
-   readonly IThreadGate _marks = IThreadGate.NewOpen(Patience);
    readonly IThreadGate _observer = IThreadGate.NewOpen(Patience);
    readonly TaskCompletionSource<DateTime> _readFrom = new(TaskCreationOptions.RunContinuationsAsynchronously);
-   readonly TaskCompletionSource<ITessageMarkedFailed> _firstMark = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   TaskCompletionSource<ITessageMarkedFailed> _firstMark = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource<DateTime> _noticeForAnyObserver = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly IDependencyInjectionContainer _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
                                                                  ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer())
@@ -46,6 +45,8 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
 
    async Task StartAsync(int? queueCapacity = null)
    {
+      _firstMark = new(TaskCreationOptions.RunContinuationsAsynchronously);
+      _observedMarks.Update(it => it.Clear());
       _host = CurrentTestsEndpointHost.Create(_rootContainer);
       _endpoint = _host.RegisterEndpoint(new Declaration(this, queueCapacity));
       await _host.StartAsync();
@@ -57,13 +58,13 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
       var steps = Enumerable.Range(1, 101).Select(it => new DeferredStep(it)).ToArray();
       var other = new NumberedExactlyOnceTommand(44);
       await SendTogetherAsync([other, ..steps]);
-      await _observedMarks.AwaitAsync(it => it.Contains((steps[^1].Id, FirstMark)), timeout: Patience);
+      await AwaitMarkAsync(steps[^1].Id);
 
       //Admit the oldest mark last, so ordering by inbox row alone gives a different answer.
       _clock.UtcNow = FirstMark.AddMinutes(-1);
       var oldest = new DeferredStep(0);
       await SendTogetherAsync([oldest]);
-      await _observedMarks.AwaitAsync(it => it.Contains((oldest.Id, _clock.UtcNow)), timeout: Patience);
+      await AwaitMarkAsync(oldest.Id);
 
       var all = await Administration.GetAsync(EndpointAdministration.FailedTessages);
       all.FailedTessages.Select(it => it.Id).Must().SequenceEqual([oldest.Id, other.Id, ..steps.Take(98).Select(it => it.Id)]);
@@ -76,7 +77,7 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
 
       _clock.UtcNow = FirstMark.AddMinutes(1);
       await Administration.PostAsync(typed.FailedTessages[0].Retry);
-      await _observedMarks.AwaitAsync(it => it.Contains((oldest.Id, _clock.UtcNow)), timeout: Patience);
+      await AwaitMarkAsync(oldest.Id);
       var next = await Administration.GetAsync(typed.Next!);
       next.FailedTessages.Select(it => it.Tessage.Number).Must().SequenceEqual([100, 101, 0]);
       next.FailedTessages[^1].MarkedFailedUtc.Must().Be(_clock.UtcNow);
@@ -85,22 +86,27 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
 
    [PCT] public async Task an_observer_whose_queue_also_dropped_the_notices_can_read_from_its_earliest_missed_mark()
    {
+      //Wait for the restart to republish its one previous mark before filling the queue with live marks.
+      //Otherwise the startup scan can republish one of the new marks and occupy a slot this scenario needs.
+      await StartAsync();
+      var previous = new NumberedExactlyOnceTommand(0);
+      await SendTogetherAsync([previous]);
+      await AwaitMarkAsync(previous.Id);
+      await DisposeHostWithFailedTriesAsync();
       await StartAsync(queueCapacity: 3);
+      (await _firstMark.Task.WaitAsync(TimeSpan.FromSeconds(30))).TessageId.Must().Be(previous.Id);
+      await AwaitMarkAsync(previous.Id);
       _observer.Close();
-      await SendTogetherAsync([new DeferredStep(1)]);
+      await SendAndObserveFailedStepAsync(1);
       await _observer.AwaitQueueLengthEqualToAsync(1, Patience);
-      await _marks.AwaitPassedThroughCountEqualToAsync(1, Patience);
 
       //The first try is in the observer. The first mark and both tevents of the second step fill its three slots.
-      await SendTogetherAsync([new DeferredStep(2)]);
-      await _marks.AwaitPassedThroughCountEqualToAsync(2, Patience);
+      await SendAndObserveFailedStepAsync(2);
       _clock.UtcNow = FirstMark.AddMinutes(2);
-      await SendTogetherAsync([new DeferredStep(3)]);
-      await _marks.AwaitPassedThroughCountEqualToAsync(3, Patience);
+      await SendAndObserveFailedStepAsync(3);
       //The later drop represents an earlier mark, as can happen when a restart republishes old marks.
       _clock.UtcNow = FirstMark.AddMinutes(1);
-      await SendTogetherAsync([new DeferredStep(4)]);
-      await _marks.AwaitPassedThroughCountEqualToAsync(4, Patience);
+      await SendAndObserveFailedStepAsync(4);
       _clock.UtcNow = FirstMark.AddDays(1);
       _observer.Open();
 
@@ -113,8 +119,9 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
    [PCT] public async Task a_dropped_mark_republished_on_restart_retains_the_original_mark_time()
    {
       await StartAsync();
-      await SendTogetherAsync([new DeferredStep(1), new DeferredStep(2), new DeferredStep(3), new DeferredStep(4)]);
-      await _marks.AwaitPassedThroughCountEqualToAsync(4, Patience);
+      var steps = Enumerable.Range(1, 4).Select(it => new DeferredStep(it)).ToArray();
+      await SendTogetherAsync(steps);
+      await AwaitMarkAsync(steps[^1].Id);
       await DisposeHostWithFailedTriesAsync();
 
       _clock.UtcNow = FirstMark.AddYears(1);
@@ -161,9 +168,18 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
 
       var step = new DeferredStep(1);
       await SendTogetherAsync([step]);
-      await _marks.AwaitPassedThroughCountEqualToAsync(1, Patience);
+      await AwaitMarkAsync(step.Id);
       (await reader.GetAsync(tuery)).FailedTessages.Select(it => it.Id).Must().SequenceEqual([step.Id]);
    }
+
+   async Task SendAndObserveFailedStepAsync(int number)
+   {
+      var step = new DeferredStep(number);
+      await SendTogetherAsync([step]);
+      await AwaitMarkAsync(step.Id);
+   }
+
+   Task AwaitMarkAsync(TessageId id) => _observedMarks.AwaitAsync(it => it.Contains((id, _clock.UtcNow)), timeout: Patience);
 
    Task SendTogetherAsync(IReadOnlyList<IExactlyOnceTommand> tommands) =>
       _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async unitOfWork =>
@@ -177,7 +193,6 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
       await _observer.AwaitPassThroughAsync();
       if(tevent is ITessageMarkedFailed marked)
       {
-         _observedMarks.Update(it => it.Add((marked.TessageId, marked.MarkedFailedUtc)));
          _firstMark.TrySetResult(marked);
       }
       if(tevent is IAdministrationTeventsMayHaveBeenMissed missed) _readFrom.TrySetResult(missed.ReadFailedTessagesFromUtc);
@@ -233,6 +248,10 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
             _specification._noticeForAnyObserver.TrySetResult(missed.ReadFailedTessagesFromUtc);
             return Task.CompletedTask;
          })
-         .ForTevent((ITessageMarkedFailed<IExactlyOnceTommand> _, IScopeResolver _) => _specification._marks.AwaitPassThroughAsync());
+         .ForTevent((ITessageMarkedFailed<IExactlyOnceTommand> mark, IScopeResolver _) =>
+         {
+            _specification._observedMarks.Update(it => it.Add((mark.TessageId, mark.MarkedFailedUtc)));
+            return Task.CompletedTask;
+         });
    }
 }
