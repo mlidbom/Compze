@@ -44,6 +44,14 @@ public class While_a_pools_reset_of_one_database_waits_for_a_lock_on_it : DbPool
       if(waitingReservation.IsCompleted)
          Assert.Skip("Another test process reserved the released database first, so this pool's reset had no lock to wait for.");
 
+      using var waitingForTheSameName = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+      var sameName = Task.Run(() => Pool.ConnectionStringFor("waits for the lock", waitingForTheSameName.Token), TestContext.Current.CancellationToken);
+      await Task.WhenAny(sameName, waitingReservation).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+      if(waitingReservation.IsCompletedSuccessfully && DatabaseNamedBy(await waitingReservation) != heldConnection.Database)
+         Assert.Skip("Another test process reserved the locked database first.");
+      (await InvokingAsync(() => sameName.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken))
+         .Must().ThrowAsync<OperationCanceledException>()).Which.CancellationToken.Must().Be(waitingForTheSameName.Token);
+
       var otherReservation = Task.Run(() => Pool.ConnectionStringFor("another reservation name"), TestContext.Current.CancellationToken);
       await Task.WhenAny(otherReservation, waitingReservation, Task.Delay(LongEnoughForAnotherReservationAndReset, TestContext.Current.CancellationToken));
       var otherReservationStatus = otherReservation.Status;
