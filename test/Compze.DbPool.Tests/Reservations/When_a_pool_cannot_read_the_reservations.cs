@@ -16,13 +16,17 @@ public class When_a_pool_cannot_read_the_reservations
       var contenderSqlLayer = new SqlLayerForThisSpecification();
       await using var holder = PoolUsing(new SqlLayerForThisSpecification());
       await using var contender = PoolUsing(contenderSqlLayer);
+      await using var releasing = PoolUsing(new SqlLayerForThisSpecification());
       var heldDatabase = holder.Resolve<DbPool>().ConnectionStringFor("already held");
       var otherPool = contender.Resolve<DbPool>();
+      var poolReleasingItsReservation = releasing.Resolve<DbPool>();
+      poolReleasingItsReservation.ConnectionStringFor("to be released");
 
       WhileTheReservationsAreUnreadable(heldDatabase, () =>
       {
          MustActions.Invoking(() => otherPool.ConnectionStringFor("new reservation")).Must().Throw<InterprocessObjectDeserializationException>();
          contenderSqlLayer.DatabasesReset.Must().BeEmpty();
+         MustActions.Invoking(poolReleasingItsReservation.Dispose).Must().Throw<InterprocessObjectDeserializationException>();
       });
 
       otherPool.ConnectionStringFor("new reservation").Must().NotBe(heldDatabase);
