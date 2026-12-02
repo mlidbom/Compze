@@ -31,5 +31,7 @@ public interface ITaggregateIndex<out TTaggregate, in TKey> where TTaggregate : 
    ///<remarks>No order, because a key may file a great many taggregates, and putting them in one would cost every lookup more than<br/>
    /// many callers spend on what they find. A caller that needs an order, or one of several by a rule of its own, sorts or chooses<br/>
    /// itself, after it has filtered.</remarks>
+   ///<remarks>Use <see cref="ITaggregateReferenceCE.StillPresent"/> on the result to skip deleted taggregates.
+   /// If <paramref name="key"/> must still match, check it against the state of each taggregate you read.</remarks>
    IReadOnlyCollection<ITaggregateReference<TTaggregate>> Lookup(TKey key);
 }

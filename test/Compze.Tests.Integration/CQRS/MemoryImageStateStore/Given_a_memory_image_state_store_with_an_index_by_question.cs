@@ -180,6 +180,38 @@ public class Given_a_memory_image_state_store_with_an_index_by_question : Univer
       [PCT] public void its_reference_throws() => Invoking(() => ReferenceTo(VocabId).Current).Must().Throw<Exception>();
    }
 
+   public class after_looking_up_two_vocab_with_the_same_question : Given_a_memory_image_state_store_with_an_index_by_question
+   {
+      readonly EntityId _survivingId = EntityId.New();
+      readonly IReadOnlyCollection<ITaggregateReference<StoredVocab>> _lookup;
+
+      public after_looking_up_two_vocab_with_the_same_question()
+      {
+         InUnitOfWorkWithItsUpdater(taggregates => taggregates.Add(StoredVocab.Create(_survivingId, "taberu")));
+         _lookup = ByQuestion.Lookup("taberu");
+      }
+
+      [PCT] public void CurrentIfPresent_and_StillPresent_observe_the_deletion_inside_its_unit_of_work_and_after_commit()
+      {
+         var reference = _lookup.Single(it => it.Id == VocabId);
+         var stillPresent = _lookup.StillPresent();
+
+         InUnitOfWorkWithItsUpdater(taggregates =>
+         {
+            taggregates.GetForUpdate<StoredVocab>(VocabId).Delete();
+            OnlyTheSurvivingVocabIsPresent();
+            OnAThreadOutsideTheUnitOfWork(() => reference.CurrentIfPresent).Must().Satisfy(it => it is Option<StoredVocab>.Some);
+         });
+         OnlyTheSurvivingVocabIsPresent();
+
+         void OnlyTheSurvivingVocabIsPresent()
+         {
+            reference.CurrentIfPresent.Must().Satisfy(it => it is Option<StoredVocab>.None);
+            stillPresent.Select(it => it.Id).Must().SequenceEqual([_survivingId]);
+         }
+      }
+   }
+
    public class outside_any_unit_of_work : Given_a_memory_image_state_store_with_an_index_by_question
    {
       [PCT] public void getting_the_vocab_for_update_through_an_updater_resolved_in_a_scope_throws() =>

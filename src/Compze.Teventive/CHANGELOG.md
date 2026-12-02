@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.11.0-alpha
 
+- `reference.CurrentIfPresent` reads the same taggregate as `Current` and returns `Option<TTaggregate>.None` if it is gone.
+- `references.StillPresent()` reads each reference during enumeration and skips taggregates that have been deleted. It works on the references returned by `ReferencesToAll<TTaggregate>()` and by an index lookup.
+- **Breaking:** Only Compze's stores can implement `ITaggregateReference<TTaggregate>` now. Obtain references from a store reader or an index.
 - **An entity nested in a taggregate or a tomponent is identified by an `EntityId`, as every entity is, where its id was a type parameter of a struct of the consumer's choice, such as a `Guid`:** the id type argument is gone from `Taggregate<…>.Entity<…>` and `.RemovableEntity<…>`, `TeventiveComponent<…>.Entity<…>` and `.RemovableEntity<…>`, `Tentity<…>`, `TeventiveRemovableEntity<…>`, `IReadOnlyEntityCollection<TEntity>` and `IEntityCollectionManager<…>`. Remove it from the type arguments, declare the tentity's id on its tevents as an `EntityId`, and make new ones with `EntityId.New()`. A tevent store that holds tevents in which a nested entity's id was a `Guid` can't read them back as `EntityId`s.
 - **`IGetSetTaggregateEntityTeventEntityId<TTeventImplementation, TTevent>` and `IGetTaggregateEntityTeventEntityId<TTevent>` get and set an `EntityId`, and lose their id type parameter.** `GetId` returns null for a tevent its entity hasn't yet published: the class of the tentity's tevents initializes the id property with `null!`, and the entity sets it when it publishes the tevent.
 - **`SharedTentity<TTentity, TTentityTevent, TTentityCreatedTevent>` and `SharedTentityCollection<…>` lose their id type parameter, and `ISharedTentityTevent`, no longer generic, declares `EntityId EntityId`.**
