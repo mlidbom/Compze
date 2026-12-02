@@ -76,8 +76,19 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
       readonly string _connectionString;
       readonly DbConnection _administrator;
 
+      readonly System.Collections.Concurrent.ConcurrentDictionary<int, (string owner, System.Net.Sockets.SafeSocketHandle socket, object physical)> _physical = new();
+
+      void RememberPhysicalConnection(MySqlConnection connection)
+      {
+         var settings = new MySqlConnectionStringBuilder(connection.ConnectionString);
+         var physical = typeof(MySqlConnection).GetProperty("Session", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(connection)!;
+         var socket = (System.Net.Sockets.Socket)physical.GetType().GetField("m_socket", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(physical)!;
+         _physical[connection.ServerThread] = (settings.Pooling ? string.IsNullOrEmpty(settings.ApplicationName) ? "main pool" : settings.ApplicationName : "unpooled process lock", socket.SafeHandle, physical);
+      }
+
       internal ServerDatabase(string reservedDatabase)
       {
+         if(TestEnv.SqlLayer == SqlLayer.MySql) AppContext.SetData("Physical connections of " + _name, (Action<MySqlConnection>)RememberPhysicalConnection);
          DbProviderFactory driver = TestEnv.SqlLayer switch
          {
             SqlLayer.MsSql => SqlClientFactory.Instance,
@@ -122,7 +133,25 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
       {
          //MySQL accepts DROP DATABASE while connections still have it selected.
          if(TestEnv.SqlLayer == SqlLayer.MySql)
-            Execute($"SELECT COUNT(*) FROM information_schema.processlist WHERE db = '{_name}'").Must().Be(0L);
+         {
+            var closedBeforeQuery = _physical.Where(entry => entry.Value.socket.IsClosed).Select(entry => entry.Key).ToArray();
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            var query = $"SELECT GROUP_CONCAT(CONCAT_WS('/',ID,COMMAND,STATE) ORDER BY ID) FROM information_schema.processlist WHERE db = '{_name}'";
+            var rows = Execute(query);
+            if(rows != DBNull.Value)
+            {
+               var observations = new List<string> { $"{timer.Elapsed.TotalMilliseconds:F3} ms rows={rows}" };
+               while(timer.Elapsed < TimeSpan.FromSeconds(2))
+               {
+                  var again = Execute(query);
+                  if(!Equals(again, rows)) observations.Add($"{timer.Elapsed.TotalMilliseconds:F3} ms rows={again}");
+                  rows = again;
+                  if(rows == DBNull.Value) break;
+               }
+               string State(object physical) => physical.GetType().GetField("m_state", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(physical)!.ToString()!;
+               throw new Exception($"Database {_name} had {string.Join(", ", observations)}. Client handles closed BEFORE first query: {string.Join(", ", closedBeforeQuery)}. Physical connections: {string.Join(", ", _physical.Select(p => $"{p.Key}/{p.Value.owner}/{State(p.Value.physical)}"))}");
+            }
+         }
          Execute($"DROP DATABASE {_name}");
       }
 

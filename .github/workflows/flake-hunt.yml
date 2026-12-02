@@ -38,16 +38,27 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [1, 2, 3, 4, 5, 6, 7, 8]
+        runner: [1, 2]
         os: [ubuntu-latest]
-        persistence: [PgSql]
-        di: [LightInject]
+        persistence: [MySql]
+        di: [every]
         serializer: [SystemTextJson]
-        transport: [AspNetCore]
+        transport: [AspNetCore, NamedPipes]
 
     name: "Hunt ${{ matrix.runner }} on ${{ matrix.os }} (${{ matrix.persistence }}:${{ matrix.di }}:${{ matrix.serializer }}:${{ matrix.transport }})"
 
     services:
+      mysql:
+        image: ${{ matrix.persistence == 'MySql' && 'mysql:8' || '' }}
+        env:
+          MYSQL_ROOT_PASSWORD: "Development!1"
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h localhost"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
       postgres:
         image: ${{ matrix.os == 'ubuntu-latest' && matrix.persistence == 'PgSql' && 'postgres:17' || '' }}
         env:
@@ -73,8 +84,8 @@ jobs:
           --health-retries 10
 
     env:
-      HUNTED_TEST_PROJECT: test/Compze.Tessaging.InternalSpecifications/Compze.Tessaging.InternalSpecifications.csproj
-      RUNS_PER_RUNNER: "20"
+      HUNTED_TEST_PROJECT: test/Compze.Tests.Integration/Compze.Tests.Integration.csproj
+      RUNS_PER_RUNNER: "8"
       SLOWEST_TESTS_PER_RUN: "3"
       RUNTIME_ASYNC: "true"
       COMPOSABLE_MACHINE_SLOWNESS: "5.0"
@@ -108,7 +119,7 @@ jobs:
           echo "COMPOSABLE_SQLITE_DATABASE_POOL_BASE_DIRECTORY=$RUNNER_TEMP/CompzeDbPool/Sqlite" >> "$GITHUB_ENV"
 
       - name: Build the hunted test project
-        run: dotnet build "$HUNTED_TEST_PROJECT" --configuration Debug -p:CompzeRuntimeAsync=$RUNTIME_ASYNC
+        run: dotnet build -maxCpuCount:8 -lowPriority "$HUNTED_TEST_PROJECT" --configuration Debug -p:CompzeRuntimeAsync=$RUNTIME_ASYNC
 
       - name: Hunt
         env:
@@ -133,7 +144,7 @@ jobs:
               until docker exec "$POSTGRES_CONTAINER" pg_isready -U postgres -q; do sleep 1; done
             fi
 
-            dotnet test "$HUNTED_TEST_PROJECT" --configuration Debug --no-build --results-directory "TestResults/run-$run" --logger trx \
+            dotnet test -maxCpuCount:8 "$HUNTED_TEST_PROJECT" --filter "FullyQualifiedName~EndpointLifecycle" --configuration Debug --no-build --results-directory "TestResults/run-$run" --logger trx \
                         --blame-hang --blame-hang-timeout 10min --blame-hang-dump-type full > "run-$run.log" 2>&1
             if [ $? -eq 0 ]; then
               echo "Run $run passed: $(grep -E 'Passed!' "run-$run.log")"

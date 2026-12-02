@@ -18,7 +18,7 @@ interface ICompzeMySqlConnection : IPoolableConnection, ICompzeDbConnection<MySq
       MySqlConnection Connection { get; }
       MySqlTransactionAsTheDecision? _transaction;
 
-      internal CompzeMySqlConnection(string connectionString) => Connection = new MySqlConnection(connectionString);
+      internal CompzeMySqlConnection(string connectionString) => Connection = CompzeMySqlConnectionString.Probe(new MySqlConnection(connectionString));
 
       public void Open()
       {

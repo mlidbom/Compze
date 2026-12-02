@@ -35,7 +35,7 @@ sealed class MySqlDatabaseProcessLocks : DatabaseServerProcessLocks
    }
 
    protected override DbConnection NewSessionOfItsOwn() =>
-      new MySqlConnection(new MySqlConnectionStringBuilder(_connectionPool.ConnectionString) { Pooling = false, AutoEnlist = false }.ConnectionString);
+      CompzeMySqlConnectionString.Probe(new MySqlConnection(new MySqlConnectionStringBuilder(_connectionPool.ConnectionString) { Pooling = false, AutoEnlist = false }.ConnectionString));
 
    protected override void EnsureTheHolderTableExists() => _schemaManager.EnsureSchemaInitialized();
 
