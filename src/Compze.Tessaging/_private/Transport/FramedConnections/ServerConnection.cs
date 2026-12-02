@@ -30,11 +30,21 @@ sealed class ServerConnection
       _writer = writer;
    }
 
-   internal static async Task ServeAsync(Stream stream, ServerPeer peer, TransportRequestHandlerMap handlers, TaskCompletionSource readToEnd, CancellationToken stopping)
+   ///<summary>Serves connection <paramref name="connectionNumber"/> of the client instance <paramref name="peer"/> stands<br/>
+   /// for, until it ends. A straggler is not served at all: see <see cref="ServerPeer.TrySupersedeWith"/>.</summary>
+   internal static async Task ServeAsync(Stream stream, ServerPeer peer, ulong connectionNumber, TransportRequestHandlerMap handlers, TaskCompletionSource readToEnd, CancellationToken stopping)
    {
       using var writer = new SemaphoreSlim(1, 1);
-      await new ServerConnection(stream, peer, handlers, writer).ReadRequestsAsync(readToEnd, stopping).caf();
+      var connection = new ServerConnection(stream, peer, handlers, writer);
+      if(peer.TrySupersedeWith(connection, connectionNumber))
+         await connection.ReadRequestsAsync(readToEnd, stopping).caf();
+      else
+         connection.Log().Info($"Did not serve connection {connectionNumber} of a client instance: the instance has opened a newer one.");
    }
+
+   ///<summary>Closes the connection under its reader, which then stops as it does when its client is gone: it signals<br/>
+   /// the connection's running typermedia calls, and releases the peer's reader slot.</summary>
+   internal void Close() => _stream.Dispose();
 
    async Task ReadRequestsAsync(TaskCompletionSource readToEnd, CancellationToken stopping)
    {

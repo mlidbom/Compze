@@ -3,16 +3,49 @@ using Compze.Threading;
 
 namespace Compze.Tessaging._private.Transport.FramedConnections;
 
-///<summary>The execution slots of one client instance survive reconnects until all of its connections have finished.</summary>
+///<summary>What a server keeps of one client instance across its connections: the instance's execution slots, which<br/>
+/// survive reconnects until all of its connections have finished, the slot of its one reader, and which of its<br/>
+/// connections is the newest.</summary>
 sealed class ServerPeer : IDisposable
 {
    public void Dispose() => Reader.Dispose();
 
    internal int Connections { get; set; }
+
+   ///<summary>Held by the one connection of the client instance whose requests the server reads. A connection takes it<br/>
+   /// only once the reader before it has stopped, so what that reader admitted, it admitted before anything the next<br/>
+   /// connection carries.</summary>
    internal SemaphoreSlim Reader { get; } = new(1, 1);
    readonly IAwaitableMonitor _state = IAwaitableMonitor.New();
    int _executing;
    bool _bestEffortExecuting;
+   ulong _newestConnectionNumber;
+   ServerConnection? _newestConnection;
+
+   ///<summary>Makes <paramref name="connection"/> the client instance's newest connection, and closes the one it<br/>
+   /// supersedes, when <paramref name="connectionNumber"/> is higher than that of every connection the instance has<br/>
+   /// had here. False for a straggler, a connection the instance opened before its newest one, which changes nothing<br/>
+   /// here: the caller closes it.</summary>
+   ///<remarks>A client instance keeps one connection to a server, so a higher number says that the client has given the<br/>
+   /// older connection up. The server may not have heard: over TCP its end outlives the client's whenever the client's<br/>
+   /// close could not reach it. The superseded connection's reader stops as when its client is gone, and only then<br/>
+   /// releases <see cref="Reader"/> to the new one.<br/>
+   /// Arrival order can not tell the two cases apart: a client can give a connection up while opening it and open<br/>
+   /// another, and the first one's introduction can reach the server last.</remarks>
+   internal bool TrySupersedeWith(ServerConnection connection, ulong connectionNumber)
+   {
+      ServerConnection? superseded = null;
+      var isTheNewest = _state.Update(() =>
+      {
+         if(connectionNumber <= _newestConnectionNumber) return false;
+         _newestConnectionNumber = connectionNumber;
+         superseded = _newestConnection;
+         _newestConnection = connection;
+         return true;
+      });
+      superseded?.Close();
+      return isTheNewest;
+   }
 
    internal async Task<bool> TryExecuteAsync(bool bestEffort, Func<Task> dispatch, CancellationToken admissionToken)
    {

@@ -9,7 +9,7 @@ namespace Compze.Tessaging._private.Transport.FramedConnections;
 
 ///<summary>Serves the duplex connections the transport's <see cref="IConnectionListener"/> accepts, and groups them by<br/>
 /// client instance. A reconnect shares the same execution window as work on the old connection until that work<br/>
-/// actually ends.</summary>
+/// actually ends, and supersedes the old connection when the server still holds it.</summary>
 sealed class FramedConnectionServer : IAsyncDisposable
 {
    readonly IConnectionListener _listener;
@@ -101,7 +101,7 @@ sealed class FramedConnectionServer : IAsyncDisposable
          });
          try
          {
-            await ServerConnection.ServeAsync(connection, peer, _handlers, readToEnd, token).caf();
+            await ServerConnection.ServeAsync(connection, peer, introduction.ConnectionNumber, _handlers, readToEnd, token).caf();
          }
          finally
          {
@@ -118,7 +118,7 @@ sealed class FramedConnectionServer : IAsyncDisposable
          this.Log().Warning(malformed, "Closed a connection with an invalid protocol frame.");
       }
       catch(OperationCanceledException) {} //Stopping: in-flight conversations are interrupted by our own cancellation token.
-      catch(ObjectDisposedException) {} //A failed reply closes its connection.
+      catch(ObjectDisposedException) {} //A failed reply closes its connection, and so does a newer connection of its client instance.
       catch(IOException) {} //The client vanished mid-conversation: its process ended, or over TCP its machine or the network between them went away. A peer disappearing is a real runtime condition no server can prevent; the client side is the one that observes and handles the failure.
    }
 }
