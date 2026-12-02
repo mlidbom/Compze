@@ -10,6 +10,7 @@ public partial interface IInterprocessObject
    {
       readonly InterprocessObjectFile _file;
       readonly IInterprocessObjectSerializer<TObject> _serializer;
+      readonly Func<IAwaitableMutex> _openMutex;
 
       public Implementation(string name, bool isGlobal, DirectoryInfo directory, int maxBytes, IInterprocessObjectSerializer<TObject> serializer, Func<TObject> createDefault, LockTimeout? lockTimeout = null, WaitTimeout? waitTimeout = null)
       {
@@ -20,9 +21,10 @@ public partial interface IInterprocessObject
          //   different directories, such as a sandbox's endpoint registry beside the real one, are separate files but share one lock,
          //   so each waits on the other's updates. Name the mutex by the directory too? Found by reading, for the Claude tooling's Cloyd
          //   (Claude, 2026-11-20).
-         Mutex = isGlobal
-            ? IAwaitableMutex.Global(fileName, directory, lockTimeout, waitTimeout)
-            : IAwaitableMutex.Local(fileName, directory, lockTimeout, waitTimeout);
+         _openMutex = isGlobal
+            ? () => IAwaitableMutex.Global(fileName, directory, lockTimeout, waitTimeout)
+            : () => IAwaitableMutex.Local(fileName, directory, lockTimeout, waitTimeout);
+         Mutex = _openMutex();
 
          try
          {
@@ -138,7 +140,11 @@ public partial interface IInterprocessObject
       public Task<bool> TryAwaitAsync(Func<TObject, bool> condition, CancellationToken cancellationToken = default, WaitTimeout? timeout = null) =>
          Mutex.TryAwaitAsync(() => condition(Load()), cancellationToken, waitTimeout: timeout);
 
-      public void Delete() => Mutex.Update(_file.Delete);
+      public void Delete()
+      {
+         using var mutex = _openMutex();
+         mutex.Update(_file.Delete);
+      }
 
       public void Dispose() => Mutex.Dispose();
 

@@ -15,6 +15,7 @@ public class When_deleting_a_shared_object
          using var first = Open(directory);
          using var second = Open(directory);
          first.Update(it => it.Name = "Previous");
+         first.Dispose();
          first.Delete();
          using var recreated = Open(directory);
          second.Read(it => it.Name).Must().Be("Default");
