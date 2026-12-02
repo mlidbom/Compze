@@ -41,6 +41,19 @@ sealed class MySqlDbPoolSqlLayer : IDbPoolSqlLayer
 
    public void EnsureDatabaseExistsAndIsEmpty(DbPoolDatabase db, CancellationToken cancellationToken) => ResetDatabase(db, cancellationToken);
 
+   ///<summary>Clears the driver pools for the returned connection strings and the pools Compze opens with automatic enlistment disabled,<br/>
+   /// including pools Compze registered for operations that commit on their own.</summary>
+   public void Dispose(IReadOnlyList<DbPoolDatabase> reservedDatabases)
+   {
+      foreach(var database in reservedDatabases)
+      {
+         var connectionString = ConnectionStringFor(database);
+         using var connection = new MySqlConnection(connectionString);
+         MySqlConnection.ClearPool(connection);
+         IMySqlConnectionPool.CreateInstance(connectionString).ClearPools();
+      }
+   }
+
    public void ResetDatabase(DbPoolDatabase db, CancellationToken cancellationToken)
    {
       IMySqlConnectionPool.CreateInstance(ConnectionStringFor(db)).ClearPools();
