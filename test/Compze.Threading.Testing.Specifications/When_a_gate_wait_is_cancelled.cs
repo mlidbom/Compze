@@ -35,6 +35,25 @@ public class When_a_gate_wait_is_cancelled
       (await next).Must().Be(42);
    }
 
+   [XF] public async Task a_waiter_can_cancel_while_another_caller_holds_the_sections_exclusive_lock()
+   {
+      var release = IThreadGate.NewClosed(WaitTimeout.Seconds(10));
+      var holder = TaskCE.RunOnDedicatedThreadAsync(() => _section.ExecuteWithExclusiveLock(_ => release.AwaitPassThrough()));
+      await release.AwaitQueueLengthEqualToAsync(1, TestContext.Current.CancellationToken);
+      using var cancellation = new CancellationTokenSource();
+      var wait = TaskCE.RunOnDedicatedThreadAsync(() => _section.ExecuteWithExclusiveLock(_ => 42, cancellation.Token));
+      try
+      {
+         await cancellation.CancelAsync();
+         await InvokingAsync(() => wait.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)).Must().ThrowAsync<OperationCanceledException>();
+      }
+      finally
+      {
+         release.Open();
+         await holder;
+      }
+   }
+
    [XF] public async Task a_cancelled_single_pass_is_withdrawn_before_the_next_visitor_arrives()
    {
       using var cancellation = new CancellationTokenSource();

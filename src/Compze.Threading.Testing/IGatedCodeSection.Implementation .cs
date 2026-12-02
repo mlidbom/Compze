@@ -44,6 +44,6 @@ public partial interface IGatedCodeSection
          }
       }
 
-      public TReturn ExecuteWithExclusiveLock<TReturn>(Func<IGatedCodeSection, TReturn> action) => _sharedLock.Update(() => action(this));
+      public TReturn ExecuteWithExclusiveLock<TReturn>(Func<IGatedCodeSection, TReturn> action, CancellationToken cancellationToken = default) => _sharedLock.Update(() => action(this), cancellationToken);
    }
 }

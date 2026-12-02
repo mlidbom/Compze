@@ -14,28 +14,31 @@ namespace Compze.Threading.Specifications.Async;
 [Collection(nameof(NonParallelCollection))]
 public class ThrowOnReentrancyAsyncLock_specification : UniversalTestBase
 {
-   [XF] public async Task cancelling_a_waiter_leaves_the_holder_and_the_next_contender_their_turns()
+   public class When_a_waiter_cancels : ThrowOnReentrancyAsyncLock_specification
    {
-      var asyncLock = IThrowOnReentrancyAsyncLock.WithDefaultTimeout();
-      var release = IThreadGate.NewClosed(WaitTimeout.Seconds(10));
-      var holder = asyncLock.LockedAsync(release.AwaitPassThroughAsync);
-      await release.AwaitQueueLengthEqualToAsync(1);
-      using var cancellation = new CancellationTokenSource();
-      var waiter = asyncLock.LockedAsync(() => Task.FromResult(1), cancellation.Token);
-      var next = asyncLock.LockedAsync(() => Task.FromResult(2));
+      [XF] public async Task cancelling_a_waiter_leaves_the_holder_and_the_next_contender_their_turns()
+      {
+         var asyncLock = IThrowOnReentrancyAsyncLock.WithDefaultTimeout();
+         var release = IThreadGate.NewClosed(WaitTimeout.Seconds(10));
+         var holder = asyncLock.LockedAsync(release.AwaitPassThroughAsync);
+         await release.AwaitQueueLengthEqualToAsync(1);
+         using var cancellation = new CancellationTokenSource();
+         var waiter = asyncLock.LockedAsync(() => Task.FromResult(1), cancellation.Token);
+         var next = asyncLock.LockedAsync(() => Task.FromResult(2));
 
-      try
-      {
-         await cancellation.CancelAsync();
-         await InvokingAsync(async () => await waiter).Must().ThrowAsync<OperationCanceledException>();
-         next.IsCompleted.Must().BeFalse();
+         try
+         {
+            await cancellation.CancelAsync();
+            await InvokingAsync(async () => await waiter).Must().ThrowAsync<OperationCanceledException>();
+            next.IsCompleted.Must().BeFalse();
+         }
+         finally
+         {
+            release.Open();
+            await holder;
+         }
+         (await next).Must().Be(2);
       }
-      finally
-      {
-         release.Open();
-         await holder;
-      }
-      (await next).Must().Be(2);
    }
 
    readonly IThrowOnReentrancyAsyncLock _lock = IThrowOnReentrancyAsyncLock.WithDefaultTimeout();

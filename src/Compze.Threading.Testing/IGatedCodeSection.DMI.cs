@@ -16,7 +16,7 @@ public partial interface IGatedCodeSection
    ///<summary>Lets one thread pass through <see cref="EntranceGate"/> and blocks it at <see cref="ExitGate"/>. The section must be empty when called.</summary>
    IGatedCodeSection LetOneThreadEnterAndReachExit(CancellationToken cancellationToken = default)
    {
-      AssertSectionIsEmpty();
+      AssertSectionIsEmpty(cancellationToken);
       EntranceGate.AwaitLetOneThreadPassThrough(cancellationToken);
       ExitGate.AwaitQueueLengthEqualTo(1, cancellationToken);
       return this;
@@ -34,7 +34,7 @@ public partial interface IGatedCodeSection
    /// its arrival at <see cref="ExitGate"/>, where it is held. The section must be empty when called.</summary>
    async Task LetOneThreadEnterAndReachExitAsync(CancellationToken cancellationToken = default)
    {
-      AssertSectionIsEmpty();
+      AssertSectionIsEmpty(cancellationToken);
       await EntranceGate.AwaitLetOneThreadPassThroughAsync(cancellationToken).caf();
       await ExitGate.AwaitQueueLengthEqualToAsync(1, cancellationToken).caf();
    }
@@ -47,14 +47,14 @@ public partial interface IGatedCodeSection
       await ExitGate.AwaitLetOneThreadPassThroughAsync(cancellationToken).caf();
    }
 
-   private void AssertSectionIsEmpty() => ExecuteWithExclusiveLock(it =>
+   private void AssertSectionIsEmpty(CancellationToken cancellationToken) => ExecuteWithExclusiveLock(it =>
    {
       var visitorsThatLeft = it.ExitGate.Requested - it.ExitGate.Queued;
       State.Assert(it.EntranceGate.Passed == visitorsThatLeft, () => $"{nameof(IGatedCodeSection)} must be empty when calling this method");
-   });
+   }, cancellationToken);
 
    ///<summary>Executes <paramref name="action"/> while holding the shared lock that guards both gates.</summary>
-   void ExecuteWithExclusiveLock(Action<IGatedCodeSection> action) => ExecuteWithExclusiveLock(action.ToFunc());
+   void ExecuteWithExclusiveLock(Action<IGatedCodeSection> action, CancellationToken cancellationToken = default) => ExecuteWithExclusiveLock(action.ToFunc(), cancellationToken);
 
    ///<summary>Passes through <see cref="EntranceGate"/>, executes <paramref name="action"/>, then passes through <see cref="ExitGate"/>.</summary>
    Unit Execute(Action action, CancellationToken cancellationToken = default) => Execute(action.ToFunc(), cancellationToken);

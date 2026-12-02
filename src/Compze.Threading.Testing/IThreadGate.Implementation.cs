@@ -17,7 +17,7 @@ public partial interface IThreadGate
 
       public int Queued => _monitor.Read(() => _queuedThreads.Count);
       public int Passed => _monitor.Read(() => _passedThreads.Count);
-      public int Requested => _monitor.Read(() => _requestsThreads.Count);
+      public int Requested => Volatile.Read(ref _requested);
 
       public IReadOnlyList<ThreadSnapshot> PassedThrough => _monitor.Read(() => _passedThreads.ToList());
 
@@ -66,7 +66,7 @@ public partial interface IThreadGate
       public bool TryAwait(Func<IThreadGate, bool> condition, WaitTimeout? timeout, CancellationToken cancellationToken, [CallerArgumentExpression(nameof(condition))] string? conditionExpression = null!) =>
          _monitor.Read(() => LogMethodEntryExit(() => _monitor.TryAwait(() => condition(this), cancellationToken, waitTimeout: timeout),
                                                 message: $"condition: '{conditionExpression}'",
-                                                logResult: true));
+                                                logResult: true), cancellationToken);
 
       public Task<bool> TryAwaitAsync(Func<IThreadGate, bool> condition, WaitTimeout? timeout, CancellationToken cancellationToken, [CallerArgumentExpression(nameof(condition))] string? conditionExpression = null!) =>
          LogMethodEntryExitAsync(() => _monitor.TryAwaitAsync(() => condition(this), cancellationToken, waitTimeout: timeout),
@@ -88,7 +88,7 @@ public partial interface IThreadGate
                                                            throw TimedOutAwaiting(conditionExpression, parentException);
                                                         }
                                                      },
-                                                     message: $"condition: '{conditionExpression}'"));
+                                                     message: $"condition: '{conditionExpression}'"), cancellationToken);
 
       public Task<TResult> ExecuteWithExclusiveLockWhenAsync<TResult>(Func<IThreadGate, bool> condition, Func<TResult> func, CancellationToken cancellationToken = default, WaitTimeout? timeout = null, [CallerArgumentExpression(nameof(condition))] string? conditionExpression = null!)
          => LogMethodEntryExitAsync(async () =>
@@ -104,20 +104,24 @@ public partial interface IThreadGate
                                     },
                                     message: $"condition: '{conditionExpression}'");
 
-      public Unit AwaitPassThrough(CancellationToken cancellationToken) => _monitor.Update(() => LogMethodEntryExit(() =>
+      public Unit AwaitPassThrough(CancellationToken cancellationToken)
       {
-         var passingThread = new ThreadSnapshot();
-         _monitor.Update(() => Enqueue(passingThread));
-         try
+         using var gate = BeginVisit(cancellationToken);
+         return LogMethodEntryExit(() =>
          {
-            using(_monitor.TakeUpdateLockWhen(() => IsOpen, cancellationToken)) PassThrough(passingThread);
-         }
-         catch
-         {
-            _queuedThreads.Remove(passingThread);
-            throw;
-         }
-      }));
+            var passingThread = new ThreadSnapshot();
+            _monitor.Update(() => _queuedThreads.AddLast(passingThread));
+            try
+            {
+               using(_monitor.TakeUpdateLockWhen(() => IsOpen, cancellationToken)) PassThrough(passingThread);
+            }
+            catch
+            {
+               _queuedThreads.Remove(passingThread);
+               throw;
+            }
+         });
+      }
 
       public async Task AwaitPassThroughAsync(CancellationToken cancellationToken)
       {
@@ -125,7 +129,7 @@ public partial interface IThreadGate
          var passingThread = new ThreadSnapshot();
          await LogMethodEntryExitAsync(async () =>
          {
-            _monitor.Update(() => Enqueue(passingThread));
+            using(BeginVisit(cancellationToken)) _queuedThreads.AddLast(passingThread);
             try
             {
                await _monitor.UpdateWhenAsync(() => IsOpen, () => PassThrough(passingThread), cancellationToken).caf();
@@ -155,11 +159,12 @@ public partial interface IThreadGate
          _singlePass = null;
       });
 
-      ///<summary>Registers <paramref name="passingThread"/> as requesting to pass and queued at the gate. Called holding the lock.</summary>
-      void Enqueue(ThreadSnapshot passingThread)
+      ///<summary>Counts every request, including a visitor cancelled while waiting to register at the gate. When the lock is acquired,<br/>
+      /// the visitor joins the queue before any other caller can observe the gate.</summary>
+      IUpdateLock BeginVisit(CancellationToken cancellationToken)
       {
-         _requestsThreads.Add(passingThread);
-         _queuedThreads.AddLast(passingThread);
+         try { return _monitor.TakeUpdateLock(cancellationToken); }
+         finally { Interlocked.Increment(ref _requested); }
       }
 
       ///<summary>Lets <paramref name="passingThread"/>, queued at the open gate, pass through it, closing the gate behind it if it was opened for one pass,<br/>
@@ -201,7 +206,7 @@ public partial interface IThreadGate
       void LogMethodEntry(string message = "", [CallerMemberName] string method = null!)
       {
          var messageSection = string.IsNullOrEmpty(message) ? "" : $" {message}";
-         _monitor.Read(() => this.Log().Info($"Thread:{Thread.CurrentThread.GetHashCode()} Entering gate method:{Name}.{method}{messageSection} {this}"));
+         this.Log().Info($"Thread:{Thread.CurrentThread.GetHashCode()} Entering gate method:{Name}.{method}{messageSection}");
       }
 
       void LogMethodExit(string message = "", string exitInfo = "", [CallerMemberName] string method = null!)
@@ -224,7 +229,7 @@ public partial interface IThreadGate
          }
          catch(Exception exception)
          {
-            LogMethodExit(message, $"Exception: {exception.GetType().Name}", method);
+            this.Log().Info($"Thread:{Thread.CurrentThread.GetHashCode()} Exiting gate method:{Name}.{method} {message} Exception: {exception.GetType().Name}");
             throw;
          }
       }
@@ -240,7 +245,7 @@ public partial interface IThreadGate
          }
          catch(Exception exception)
          {
-            LogMethodExit(message, $"Exception: {exception.GetType().Name}", method);
+            this.Log().Info($"Thread:{Thread.CurrentThread.GetHashCode()} Exiting gate method:{Name}.{method} {message} Exception: {exception.GetType().Name}");
             throw;
          }
       }
@@ -250,7 +255,7 @@ public partial interface IThreadGate
       sealed class SinglePass(int index) { internal int Index { get; } = index; }
       SinglePass? _singlePass;
       Action<ThreadSnapshot> _postPassThroughAction = _ => {};
-      readonly List<ThreadSnapshot> _requestsThreads = [];
+      int _requested;
       readonly LinkedList<ThreadSnapshot> _queuedThreads = [];
       readonly List<ThreadSnapshot> _passedThreads = [];
    }

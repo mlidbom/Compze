@@ -21,5 +21,5 @@ public partial interface IGatedCodeSection
    Task<TReturn> ExecuteAsync<TReturn>(Func<Task<TReturn>> func, CancellationToken cancellationToken = default);
 
    ///<summary>Executes <paramref name="action"/> while holding the shared lock that guards both gates.</summary>
-   TReturn ExecuteWithExclusiveLock<TReturn>(Func<IGatedCodeSection, TReturn> action);
+   TReturn ExecuteWithExclusiveLock<TReturn>(Func<IGatedCodeSection, TReturn> action, CancellationToken cancellationToken = default);
 }
