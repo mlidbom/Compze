@@ -13,8 +13,6 @@ they are:
   deleting vms";
 - the specification harness, as distinct from what the specifications claim: `Compze.Tests.Infrastructure`, and the
   endpoint host process of the multi-process specifications (`test/Compze.Tests.SameMachine.EndpointHostProcess`);
-- `C-Test-Combinations`, which runs the built tests against other pluggable-component combinations than those in
-  Magnus's own combinations file;
 - the instruments for hunting flakes that the rule on diagnosing CI flakiness describes: the flake-hunt workflow,
   `WaitAsyncDumpingTheProcessOnTimeout`, and what CI prints about load and dumps;
 - the docs that describe all of the above.

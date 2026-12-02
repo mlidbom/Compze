@@ -48,8 +48,6 @@ C-Build, C-Pack, C-Clean and C-Compare-PublicApi build with 8 MSBuild nodes (`-m
   - `-Filter <filter>` - Run only the tests that match, passed to `dotnet test --filter`, such as `"FullyQualifiedName~CQRS.TaggregateStores"`. A filter that matches no test fails the run. Starts the test hosts of only the test projects whose built assemblies hold a class and method whose names, as `<class>.<method>`, the filter can match, through a solution filter of them alone; a nested class is joined to the class it is nested in with a `+`
   - `-WhatIf` - Preview what would be deleted by git clean (with `-FullGitReset`)
 
-- **C-Test-Combinations** - Runs the built tests against the pluggable-component combinations you name, from temporary copies, leaving your own combinations file and the build outputs alone
-
 - **C-Watch-DbPool** - Watches the DbPool's reservations of one SQL layer's databases on this machine while tests run, to see why tests time out waiting for a pool database: once a second, how many are reserved, by how many pools, how many each pool holds, and the reservations per test project; each reservation and release in a log; and at the end a summary of how full the pool got and how long the reservations were held. Reads the state without its lock, with the Compze.DbPool.dll the checkout built. Start it, then C-Test in another shell
   - `-SqlLayer <layer>` - SqliteMemory (the default), Sqlite, MsSql, MySql or PgSql
   - `-Duration <time>` - Watch this long; until Ctrl+C otherwise
