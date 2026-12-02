@@ -14,7 +14,7 @@ namespace Compze.Tessaging.InternalSpecifications;
 
 public class When_an_HTTP_peer_disconnects_during_discovery
 {
-   [PCT, Skip<MatrixTransport>(MatrixTransport.NamedPipes, "Only the HTTP client reads the remote socket endpoint after connecting.")]
+   [PCT, Skip<MatrixTransport>([MatrixTransport.NamedPipes, MatrixTransport.Tcp], "Only the HTTP client reads the remote socket endpoint after connecting.")]
    public async Task discovery_retries_and_the_endpoints_meet()
    {
       using var http = new DisconnectOnFirstRequest();

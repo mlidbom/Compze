@@ -103,9 +103,9 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       await call.WaitAsync(Patience);
    }
 
-   [PCT] public async Task cancellation_while_waiting_for_named_pipe_capacity_is_proven_before_execution()
+   [PCT] public async Task cancellation_while_waiting_for_capacity_on_a_framed_connection_is_proven_before_execution()
    {
-      if(TestEnv.Transport != Compze.Tests.Infrastructure.Matrix.Transport.NamedPipes) return;
+      if(!TheTransportIsAFramedConnectionTransport) return;
       var names = Enumerable.Range(1, 64).Select(id => $"occupies-{id}").ToArray();
       var holding = names.Select(name => _client.Navigator.GetAsync(new GreetingTuery { Name = name })).ToArray();
       try

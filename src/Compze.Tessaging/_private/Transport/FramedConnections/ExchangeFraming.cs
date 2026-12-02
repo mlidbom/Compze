@@ -8,7 +8,8 @@ using Compze.Tessaging._internal.Transport;
 
 namespace Compze.Tessaging._private.Transport.FramedConnections;
 
-///<summary>Version 2 of the multiplexed protocol every framed-connection transport speaks over its connections.<br/>
+///<summary>Version 2 of the multiplexed protocol the framed-connection transports, named pipes and TCP, speak over their<br/>
+/// connections.<br/>
 /// The length of a frame includes its direction, kind or outcome,<br/>
 /// extension length, extensions and payload. The stream is reusable only after a complete exchange.</summary>
 static class ExchangeFraming

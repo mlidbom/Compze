@@ -21,9 +21,9 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
    [PCT] public async Task a_legacy_client_receives_a_protocol_refusal_before_any_request_can_be_dispatched()
    {
       using var patience = new CancellationTokenSource(Patience);
-      if(TestEnv.Transport == Compze.Tests.Infrastructure.Matrix.Transport.NamedPipes)
+      if(TheTransportIsAFramedConnectionTransport)
       {
-         await using var oldClient = await ConnectPipeAsync(patience.Token);
+         await using var oldClient = await ConnectToTheEndpointAsync(patience.Token);
          await oldClient.WriteAsync(new byte[] { 6 }, patience.Token);
          try { (await oldClient.ReadAsync(new byte[1], patience.Token)).Must().Be(0); }
          catch(IOException) {} //The server closed on the legacy first byte.
@@ -40,6 +40,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
 
    [PCT] public async Task a_legacy_pipe_address_is_declined_before_connect_and_an_unmarked_HTTP_503_is_ambiguous()
    {
+      if(TestEnv.Transport == Compze.Tests.Infrastructure.Matrix.Transport.Tcp) return; //The TCP transport has spoken version 2 from its first release: no address of it is a legacy one.
       using var patience = new CancellationTokenSource(Patience);
       if(TestEnv.Transport == Compze.Tests.Infrastructure.Matrix.Transport.NamedPipes)
       {
@@ -63,9 +64,9 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       }
    }
 
-   [PCT] public async Task a_reconnected_pipe_client_can_cancel_a_queued_request_while_its_old_handlers_still_occupy_the_entire_window()
+   [PCT] public async Task a_reconnected_framed_connection_client_can_cancel_a_queued_request_while_its_old_handlers_still_occupy_the_entire_window()
    {
-      if(TestEnv.Transport != Compze.Tests.Infrastructure.Matrix.Transport.NamedPipes) return;
+      if(!TheTransportIsAFramedConnectionTransport) return;
       var instance = Guid.NewGuid();
       var typeId = _endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(GreetingTuery)).CanonicalString;
       using var patience = new CancellationTokenSource(Patience);
@@ -73,14 +74,14 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       var names = Enumerable.Range(1, 64).Select(id => $"old-{id}").ToArray();
       try
       {
-         await using(var first = await ConnectPipeAsync(token))
+         await using(var first = await ConnectToTheEndpointAsync(token))
          {
             await IntroduceClientAsync(first, instance, token);
             for(var index = 0; index < names.Length; index++) await WriteTueryAsync(first, (ulong)index + 1, names[index]);
             await Task.WhenAll(names.Select(name => _server.Call(name).Entered.Task)).WaitAsync(token);
          }
 
-         await using var next = await ConnectPipeAsync(token);
+         await using var next = await ConnectToTheEndpointAsync(token);
          await IntroduceClientAsync(next, instance, token);
          await WriteTueryAsync(next, 1, "next");
          await WriteTueryAsync(next, 2, "cancel before execution");
@@ -96,8 +97,8 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       }
       finally { _server.ReleaseAll(); }
 
-      Task WriteTueryAsync(Stream pipe, ulong id, string name) =>
-         WriteFrameAsync(pipe, 1, 3, id, writer =>
+      Task WriteTueryAsync(Stream connection, ulong id, string name) =>
+         WriteFrameAsync(connection, 1, 3, id, writer =>
          {
             writer.Write((ushort)8);
             writer.Write(DateTimeOffset.UtcNow.AddMinutes(2).ToUnixTimeMilliseconds());
@@ -180,7 +181,36 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       return BinaryPrimitives.ReadUInt64LittleEndian(frame.AsSpan(2));
    }
 
-   async Task<NamedPipeClientStream> ConnectPipeAsync(CancellationToken token)
+   ///<summary>The transports that speak the version 2 wire over a connection of their own: named pipes and TCP.</summary>
+   static bool TheTransportIsAFramedConnectionTransport =>
+      TestEnv.Transport is Compze.Tests.Infrastructure.Matrix.Transport.NamedPipes or Compze.Tests.Infrastructure.Matrix.Transport.Tcp;
+
+   ///<summary>A connection to the endpoint's address with nothing said on it yet, as its transport's client opens it: a pipe or a TCP socket.</summary>
+   async Task<Stream> ConnectToTheEndpointAsync(CancellationToken token)
+   {
+      if(TestEnv.Transport == Compze.Tests.Infrastructure.Matrix.Transport.NamedPipes) return await ConnectPipeAsync(token);
+      return await ConnectSocketAsync(token);
+   }
+
+   async Task<Stream> ConnectSocketAsync(CancellationToken token)
+   {
+      var address = _endpoint.Address!.Uri;
+#pragma warning disable CA2000 // The stream returned owns the socket and closes it when disposed, and the catch closes a socket that never connected: an ownership the analyzer cannot follow into NetworkStream.
+      var socket = new Socket(SocketType.Stream, ProtocolType.Tcp);
+#pragma warning restore CA2000
+      try
+      {
+         await socket.ConnectAsync(IPAddress.Parse(address.Host), address.Port, token);
+         return new NetworkStream(socket, ownsSocket: true);
+      }
+      catch
+      {
+         socket.Dispose();
+         throw;
+      }
+   }
+
+   async Task<Stream> ConnectPipeAsync(CancellationToken token)
    {
       var stream = new NamedPipeClientStream(".", _endpoint.Address!.Uri.AbsolutePath.Trim('/'), PipeDirection.InOut, PipeOptions.Asynchronous);
       try

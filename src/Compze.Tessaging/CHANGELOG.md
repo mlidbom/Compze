@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.19.0-alpha
 
+- **A TCP transport: `TcpEndpointTransport(listenOn)`** (`Compze.Tessaging.Transport.Tcp`), declared where an endpoint would declare `NamedPipeEndpointTransport()`. It reaches endpoints on other machines and needs no web stack, only the base runtime.
+  - The endpoint listens on the one IP address the declaration names, at a port the operating system picks each time it starts, and that address and port are the address it has and announces. An address that stands for every network interface, such as `IPAddress.Any`, is refused when the endpoint is built: nothing could connect to the address the endpoint would announce.
+  - **It authenticates nobody and encrypts nothing.** Whatever can connect to the address can converse with the endpoint, and whatever sits between two endpoints can read what they say. Listen only on networks where that is acceptable.
+  - It speaks the named-pipe transport's version 2 wire, and shares everything with that transport but how a connection is listened for and opened: many calls on one connection, the deadline and cancellation of a remote call, and the same outcomes.
+  - A call to an address where nothing listens, or where nothing answers a connect within five seconds, throws `TessageNotExecutedException`: nothing was sent.
+  - A connection whose peer disappeared without closing it, such as a machine that was turned off, is ended by TCP keepalive after about ten seconds of silence. A call that was sent on it and not yet answered then throws `TessageOutcomeUnknownException`.
+- **A pure client can declare the TCP transport:** `TcpEndpointTransportClient()`, for `TypermediaClientBuilder.ConfigureTransport`.
+- An endpoint that declares no transport protocol is told of the three declarations there are, `TcpEndpointTransport(listenOn)` among them.
 - **Breaking:** `Endpoint.StopListeningAsync()` is internal. Tests can simulate downtime through `SimulateDowntimeAsync()` in Compze.Tessaging.Hosting.Testing.
 - Stopping discovery cancels peer-recording reads and writes until a durable consequence commits. Retiring a delivery stream cancels its backlog and predecessor reads; a confirmed receipt settles before handover. Testing-host disposal waits for backlog loading and the deliveries it discovers.
 - Stopping the inbox interrupts its failed-tessage page read, handling claim and cancellable writes. Rolled-back attempts retain their place and retry count. A handler that completes successfully despite forced stop can still commit once. A committed mark or retry finishes its change to the handling line.

@@ -3,7 +3,7 @@
 # are acknowledged in .github/scripts/AcknowledgedUnreleasedChanges.txt (.github/scripts/lib/UnreleasedChanges.ps1).
 #
 # Run it by hand, and only after the CI workflow (ci.yml) has passed on what this commit has. The Build and Test step below
-# runs only the combinations in src/TestUsingPluggableComponentCombinations.github-ci - three, all SqliteMemory, on Linux -
+# runs only the combinations in src/TestUsingPluggableComponentCombinations.github-ci - four, all SqliteMemory, on Linux -
 # while CI runs the full pluggable-component matrix on Linux and Windows. The first step enforces it: the release gate
 # (.github/scripts/Assert-CiPassedForCommit.ps1) stops the release unless a CI run that covers this commit ran its test jobs
 # and all its jobs succeeded. A run covers the commit when it is a run of it, or of an earlier commit that differs from it
@@ -40,7 +40,7 @@ jobs:
         with:
           fetch-depth: 0  # Full history needed for tag detection, and for the release gate to compare this commit with its ancestors
 
-      # The release gate: the Build and Test step below tests only three combinations, so nothing is published from a
+      # The release gate: the Build and Test step below tests only four combinations, so nothing is published from a
       # commit unless the CI workflow has fully tested what it has. A dry run reports the gate's verdict and goes on.
       - name: Require that a CI run that covers this commit passed
         continue-on-error: ${{ inputs.dry-run == true }}

@@ -1,7 +1,7 @@
 # Releasing: run the Create Releases workflow only after a CI run that covers the commit has passed
 
 The Create Releases workflow (`.github/workflows/publish-nuget.yml`) publishes to nuget.org, and a published version can
-never be replaced. It tests only three combinations itself: the CI workflow (`ci.yml`) is what tests the full
+never be replaced. It tests only four combinations itself: the CI workflow (`ci.yml`) is what tests the full
 pluggable-component matrix. So a release waits for a CI run that covers its commit to pass, which the workflow's first
 step, the release gate, enforces.
 

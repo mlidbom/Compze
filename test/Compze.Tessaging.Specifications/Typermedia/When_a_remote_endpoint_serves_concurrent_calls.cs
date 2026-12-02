@@ -138,10 +138,10 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
 
    static string IncompleteCharacter => char.ConvertFromUtf32(0x1F642)[..1];
 
-   [PCT] public async Task a_shared_pipe_preserves_other_calls_and_reuses_all_slots_after_an_unencodable_request_and_reply()
+   [PCT] public async Task a_shared_framed_connection_preserves_other_calls_and_reuses_all_slots_after_an_unencodable_request_and_reply()
    {
-      Xunit.Assert.SkipUnless(TestEnv.Transport == Compze.Tests.Infrastructure.Matrix.Transport.NamedPipes && TestEnv.Serializer == Serializer.Newtonsoft,
-                             "Exercises the shared pipe with a serializer that preserves an incomplete character.");
+      Xunit.Assert.SkipUnless(TheTransportIsAFramedConnectionTransport && TestEnv.Serializer == Serializer.Newtonsoft,
+                             "Exercises the shared framed connection with a serializer that preserves an incomplete character.");
 
       var held = _client.Navigator.GetAsync(new GreetingTuery { Name = "held" });
       try
@@ -152,7 +152,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
          (refused.InnerException is EncoderFallbackException).Must().BeTrue();
          _server.Posts.Must().Be(0);
 
-         //The handler's failure detail reaches the pipe reply encoder even when result preparation already validated UTF-8.
+         //The handler's failure detail reaches the reply's frame encoder even when result preparation already validated UTF-8.
          _server.PostFailure = new InvalidOperationException(IncompleteCharacter);
          var failure = (await InvokingAsync(() => _client.Navigator.PostAsync(RegisterGreeterTommand.Create("failure detail")).WaitAsync(Patience))
                               .Must().ThrowAsync<TessageHandlerFailedException>()).Which;

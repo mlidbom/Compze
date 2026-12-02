@@ -168,7 +168,7 @@ public abstract class EndpointBuilder
    //todo: This just taking an IComponentRegistrar feels iffy. Can we make setting up the protocol easier and safer to do?
    ///<summary>Declares the endpoint's transport protocol — the strategy behind the endpoint's one transport server and its<br/>
    /// transport client. Declared exactly once, through a protocol package's named extension<br/>
-   /// (e.g. <c>NamedPipeEndpointTransport()</c>, <c>AspNetCoreEndpointTransport()</c>).</summary>
+   /// (e.g. <c>NamedPipeEndpointTransport()</c>, <c>TcpEndpointTransport(listenOn)</c>, <c>AspNetCoreEndpointTransport()</c>).</summary>
    public EndpointBuilder TransportProtocol(Action<IComponentRegistrar> registerProtocol)
    {
       AssertStillComposing();
@@ -302,7 +302,7 @@ public abstract class EndpointBuilder
       //bug: The message tells the reader to call endpointBuilder.AspNetCoreEndpointTransport(), which doesn't exist: the ASP.NET Core
       //   transport is declared with endpointBuilder.TransportProtocol(registrar => registrar.AspNetCoreEndpointTransport()). (website-and-docs, 2026-11-24)
       State.Assert(_registerTransportProtocol is not null,
-                   () => "The endpoint declares no transport protocol. Declare it in the environment — e.g. endpointBuilder.NamedPipeEndpointTransport() or endpointBuilder.AspNetCoreEndpointTransport().");
+                   () => "The endpoint declares no transport protocol. Declare it in the environment — e.g. endpointBuilder.NamedPipeEndpointTransport(), endpointBuilder.TcpEndpointTransport(listenOn) or endpointBuilder.AspNetCoreEndpointTransport().");
       State.Assert(_registerSerializer is not null || (Registrar.IsRegistered<ITessagingSerializer>() && Registrar.IsRegistered<ITypermediaSerializer>()),
                    () => "The endpoint declares no serializer. Declare it in the environment — e.g. endpointBuilder.NewtonsoftSerializer() — the endpoint's one serializer parameter. (A testing container cloned from a suite root already carries the suite's serializers; only such an environment declares none.)");
    }

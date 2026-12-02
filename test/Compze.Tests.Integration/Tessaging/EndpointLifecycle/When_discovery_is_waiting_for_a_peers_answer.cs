@@ -49,7 +49,7 @@ public class When_discovery_is_waiting_for_a_peers_answer
       {
          using var listener = new TcpListener(IPAddress.Loopback, 0);
          listener.Start();
-         Announce(new Uri($"http://{listener.LocalEndpoint}/"));
+         Announce(new Uri($"{(TestEnv.Transport == Transport.Tcp ? "compze.tcp" : "http")}://{listener.LocalEndpoint}/"));
          using var client = await listener.AcceptTcpClientAsync(patience.Token);
          await StopWhileWaitingForTheAnswer(client.GetStream());
       }
