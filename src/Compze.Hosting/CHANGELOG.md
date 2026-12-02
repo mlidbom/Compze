@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.7.0-alpha
 
+- Same-machine endpoint discovery now keeps a separate registry for each discovery format. An upgrade leaves the old registry intact. Endpoints using different formats discover one another again once they share the same format.
 - InterprocessEndpointRegistry.AwaitPossibleMembershipChange honours cancellation while waiting to read the initial membership. Reconciliation can also interrupt its membership snapshot.
 - `IEndpointHost.Stopped` immediately reports a hosted endpoint's fatal timeout while stopping the other endpoints.
   Disposal still follows each endpoint's actual cleanup.

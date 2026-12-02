@@ -34,7 +34,9 @@ public class When_another_process_holds_the_registry_mutex
       var registryName = Environment.GetEnvironmentVariable(RegistryNameVariable)!;
       using var pipe = new NamedPipeClientStream(".", registryName, PipeDirection.InOut);
       pipe.Connect(15000);
-      using var mutex = IAwaitableMutex.Local(registryName, new DirectoryInfo(Path.GetTempPath()));
+      var directory = new DirectoryInfo(Path.GetTempPath());
+      var backingFile = directory.EnumerateFiles(registryName + "*.mmf").Single();
+      using var mutex = IAwaitableMutex.Local(Path.GetFileNameWithoutExtension(backingFile.Name), directory);
       mutex.Read(() =>
       {
          pipe.WriteByte(1);

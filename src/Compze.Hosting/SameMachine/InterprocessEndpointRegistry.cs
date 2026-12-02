@@ -17,8 +17,11 @@ namespace Compze.Hosting.SameMachine;
 ///<remarks>The backing file outlives crashed processes by design, and a crashed process's addresses must never be routed to — so every<br/>
 /// entry records the <see cref="ProcessIdentity"/> of its announcing process, addresses whose announcing process is no longer running are<br/>
 /// invisible to readers, and each announcement prunes them from the file.</remarks>
+///<remarks>Each discovery format has its own registry. During a format-changing upgrade, endpoints using different formats cannot discover<br/>
+/// one another. Once they share the format again, exactly-once delivery resumes from their durable outbox and inbox positions.</remarks>
 public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICancellableEndpointRegistry, IDisposable
 {
+   const string FormatVersion = "v1";
    const int MaxRegistryBytes = 64 * 1024;
    readonly IInterprocessObject<RegistryState> _sharedState;
 
@@ -28,7 +31,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
    public static InterprocessEndpointRegistry OpenOrCreateSessionLocal(string registryName, DirectoryInfo directory) => new(registryName, directory);
 
    InterprocessEndpointRegistry(string registryName, DirectoryInfo directory) =>
-      _sharedState = IInterprocessObject.NewLocal(registryName,
+      _sharedState = IInterprocessObject.NewLocal($"{registryName}_{FormatVersion}",
                                                   new RegistryState.Serializer(),
                                                   createDefault: () => new RegistryState(),
                                                   CorruptionAction.ReplaceContentWithDefaultAndThrow,
