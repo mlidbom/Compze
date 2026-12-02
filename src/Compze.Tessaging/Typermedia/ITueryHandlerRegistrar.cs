@@ -11,4 +11,8 @@ public interface ITueryHandlerRegistrar
    ///<summary>Registers the handler for <typeparamref name="TTuery"/>. Tuery handlers receive a plain <see cref="IScopeResolver"/>,<br/>
    /// deliberately: a tuery changes nothing, so its execution is a scope, not a unit of work.</summary>
    ITueryHandlerRegistrar ForTuery<TTuery, TResult>(Func<TTuery, IScopeResolver, Task<TResult>> handler) where TTuery : ITuery<TResult>;
+
+   ///<summary>Registers a synchronous tuery handler that resolves its dependencies from the tuery's scope.</summary>
+   ITueryHandlerRegistrar ForTuery<TTuery, TResult>(Func<TTuery, IScopeResolver, TResult> handler) where TTuery : ITuery<TResult>
+      => ForTuery<TTuery, TResult>((tuery, scope) => Task.FromResult(handler(tuery, scope)));
 }

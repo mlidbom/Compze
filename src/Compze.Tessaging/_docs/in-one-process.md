@@ -16,8 +16,9 @@ The engine is composed into a container in one block, which declares every handl
 - **One engine per container.** Composing a second one fails.
 - **The declaration is the only way in.** The engine's handlers are fixed when the container is built: nothing can
   register a handler later.
-- **Handlers take what they need.** A handler takes the tevent, and up to two more parameters, which are resolved from
-  the scope of the unit of work that delivers the tevent. A handler can be synchronous, or return a `Task`.
+- **Handlers take what they need.** After the tevent, a handler can take up to 15 dependencies resolved from the unit
+  of work delivering it. For more dependencies, take an `IUnitOfWorkResolver` as the second parameter and resolve them
+  there. A best-effort handler can be synchronous or return a `Task`. An exactly-once handler returns a `Task`.
 
 The same declaration block is what an endpoint's handlers are declared through, so these handlers run unchanged when
 the application later becomes several [endpoints](endpoints.md).

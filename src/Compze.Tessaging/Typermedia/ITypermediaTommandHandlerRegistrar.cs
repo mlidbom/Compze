@@ -15,6 +15,18 @@ public interface ITypermediaTommandHandlerRegistrar
    /// state, so its effects commit or roll back as a whole.</summary>
    ITypermediaTommandHandlerRegistrar ForTommand<TTommand>(Func<TTommand, IUnitOfWorkResolver, Task> handler) where TTommand : ITommand;
 
+   ///<summary>Registers a synchronous tommand handler that resolves its dependencies from the tommand's unit of work.</summary>
+   ITypermediaTommandHandlerRegistrar ForTommand<TTommand>(Action<TTommand, IUnitOfWorkResolver> handler) where TTommand : ITommand
+      => ForTommand<TTommand>((tommand, unitOfWork) =>
+      {
+         handler(tommand, unitOfWork);
+         return Task.CompletedTask;
+      });
+
    ///<summary>Registers the handler for <typeparamref name="TTommand"/>, whose result answers the caller.</summary>
    ITypermediaTommandHandlerRegistrar ForTommand<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, Task<TResult>> handler) where TTommand : ITommand<TResult>;
+
+   ///<summary>Registers a synchronous handler whose tommand declares a result and whose dependencies come from its unit of work.</summary>
+   ITypermediaTommandHandlerRegistrar ForTommand<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, TResult> handler) where TTommand : ITommand<TResult>
+      => ForTommand<TTommand, TResult>((tommand, unitOfWork) => Task.FromResult(handler(tommand, unitOfWork)));
 }

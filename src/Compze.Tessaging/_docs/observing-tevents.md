@@ -33,7 +33,7 @@ published: for a reaction that is costly for each call, such as refreshing a vie
 database. It is never called with an empty list. A tevent with no unit of work known to its process, one published
 through `IIndependentTeventPublisher` or one that arrives from another endpoint, comes as a list of its own.
 
-Like a handler, an observer takes up to two more parameters, resolved from its scope.
+An observer takes up to two more parameters, resolved from its scope.
 
 ## Dynamic observers
 

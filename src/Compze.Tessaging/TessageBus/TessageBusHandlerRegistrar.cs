@@ -57,13 +57,13 @@ public sealed class TessageBusHandlerRegistrar : IExactlyOnceTommandHandlerRegis
 
    ///<summary>The form of <see cref="ForTevent{TTevent}(Func{TTevent,IUnitOfWorkResolver,CancellationToken,Task},HandlingOrder,Nullable{TimeSpan})"/> for a<br/>
    /// handler that waits on nothing it could give up.</summary>
-   internal TessageBusHandlerRegistrar ForTevent<TTevent>(Func<TTevent, IUnitOfWorkResolver, Task> handler) where TTevent : ITevent
+   public TessageBusHandlerRegistrar ForTevent<TTevent>(Func<TTevent, IUnitOfWorkResolver, Task> handler) where TTevent : ITevent
       => ForTevent<TTevent>((tevent, unitOfWork, _) => handler(tevent, unitOfWork));
 
    ///<summary>The synchronous form of <see cref="ForTevent{TTevent}(Func{TTevent,IUnitOfWorkResolver,Task})"/> — first-class for<br/>
    /// subscriptions whose kind is not exactly-once; a subscription demanding exactly-once delivery explodes here, because<br/>
    /// exactly-once kinds are async end to end.</summary>
-   internal TessageBusHandlerRegistrar ForTevent<TTevent>(Action<TTevent, IUnitOfWorkResolver> handler) where TTevent : ITevent
+   public TessageBusHandlerRegistrar ForTevent<TTevent>(Action<TTevent, IUnitOfWorkResolver> handler) where TTevent : ITevent
    {
       AssertUsedOnlyInsideItsCallback();
       AssertSubscriptionAllowsSynchronousHandlers<TTevent>();
