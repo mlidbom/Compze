@@ -5,8 +5,14 @@ namespace Compze.Tessaging._internal.Transport.AspNetCore;
 #pragma warning disable CA1724 // Nested type names intentionally match namespace concepts
 static class HttpConstants
 {
-   public const string VersionedRoute = "compze/v2";
-   public const string ProtocolVersion = "2";
+   ///<summary>The version of the wire contract that this transport speaks. The framed-connection transports say the same<br/>
+   /// number in their preface (<c>ExchangeFraming.Version</c>): a change to what a request or a response carries changes both.</summary>
+   public const string ProtocolVersion = "3";
+   public const string VersionedRoute = "compze/v" + ProtocolVersion;
+
+   ///<summary>The route prefixes of the versions before this one that had a prefix. A request on one of them is answered<br/>
+   /// with a refusal that names this version, as one on the routes of the first version, which had none.</summary>
+   public const string VersionedRouteOfVersion2 = "compze/v2";
 
    internal static int StatusCode(TransportOutcome outcome) => outcome switch
    {
@@ -42,7 +48,9 @@ static class HttpConstants
 
    public static class Headers
    {
-      public const string Deadline = "Compze-Deadline-Unix-Ms";
+      ///<summary>How many milliseconds remained until a typermedia call's deadline when its caller sent it. The receiver<br/>
+      /// counts them from when the call arrives, by its own clock.</summary>
+      public const string DeadlineMillisecondsRemaining = "Compze-Deadline-Remaining-Ms";
       public const string Protocol = "Compze-Protocol";
       public const string Outcome = "Compze-Outcome";
       public const string TessageId = nameof(TessageId);

@@ -34,6 +34,9 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
          using var body = new StringContent("{}");
          using var response = await http.PostAsync(new Uri(_endpoint.Address!.Uri, "internal/endpoint-discovery/query"), body, patience.Token);
          response.StatusCode.Must().Be(HttpStatusCode.UpgradeRequired);
+         using var bodyOfVersion2 = new StringContent("{}");
+         using var responseToVersion2 = await http.PostAsync(new Uri(_endpoint.Address!.Uri, "compze/v2/internal/endpoint-discovery/query"), bodyOfVersion2, patience.Token);
+         responseToVersion2.StatusCode.Must().Be(HttpStatusCode.UpgradeRequired);
       }
       _server.Posts.Must().Be(0);
    }

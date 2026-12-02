@@ -32,8 +32,8 @@ class HttpEndpointTransportClient : IEndpointTransportClient
       content.Headers.Add(HttpConstants.Headers.TessageId, request.TessageId.ToString());
       content.Headers.Add(HttpConstants.Headers.PayLoadTypeId, request.PayloadTypeIdString);
       content.Headers.Add(HttpConstants.Headers.PayloadTypeName, Uri.EscapeDataString(request.PayloadTypeName));
-      if(request.Deadline is {} instant)
-         content.Headers.Add(HttpConstants.Headers.Deadline, instant.Instant.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture));
+      if(request.Deadline is {} deadline)
+         content.Headers.Add(HttpConstants.Headers.DeadlineMillisecondsRemaining, deadline.MillisecondsRemaining.ToString(CultureInfo.InvariantCulture));
       if(request.DeliveryStreamPosition is { } position)
       {
          content.Headers.Add(HttpConstants.Headers.SenderEndpointId, position.SenderEndpointId.Value.ToString());
@@ -73,7 +73,7 @@ class HttpEndpointTransportClient : IEndpointTransportClient
    {
       if(!response.Headers.TryGetValues(HttpConstants.Headers.Protocol, out var versions) || !versions.SequenceEqual([HttpConstants.ProtocolVersion]) ||
          !response.Headers.TryGetValues(HttpConstants.Headers.Outcome, out var outcomes))
-         throw new InvalidDataException($"HTTP {(int)response.StatusCode} without a Compze version 2 outcome.");
+         throw new InvalidDataException($"HTTP {(int)response.StatusCode} without a Compze version {HttpConstants.ProtocolVersion} outcome.");
 
       var codes = outcomes.ToArray();
       if(codes.Length != 1 || !byte.TryParse(codes[0], NumberStyles.None, CultureInfo.InvariantCulture, out var code) ||

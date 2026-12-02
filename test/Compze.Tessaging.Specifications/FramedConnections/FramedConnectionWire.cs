@@ -62,12 +62,13 @@ static class FramedConnectionWire
       return bytes;
    }
 
-   ///<summary>The request frame of a typermedia tuery whose deadline is two minutes away.</summary>
-   internal static byte[] TueryFrame(ulong exchangeId, string typeId, string typeName, string serializedTuery) =>
+   ///<summary>The request frame of a typermedia tuery whose caller says that <paramref name="millisecondsRemaining"/><br/>
+   /// remain until its deadline: two minutes, unless the specification says otherwise.</summary>
+   internal static byte[] TueryFrame(ulong exchangeId, string typeId, string typeName, string serializedTuery, long millisecondsRemaining = 120_000) =>
       Frame(RequestFrame, TypermediaTuery, exchangeId, writer =>
       {
          writer.Write((ushort)sizeof(long));
-         writer.Write(DateTimeOffset.UtcNow.AddMinutes(2).ToUnixTimeMilliseconds());
+         writer.Write(millisecondsRemaining);
          WriteString(writer, Guid.NewGuid().ToString());
          WriteString(writer, typeId);
          WriteString(writer, typeName);
