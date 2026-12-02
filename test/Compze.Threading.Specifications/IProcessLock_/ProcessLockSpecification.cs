@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Compze.Tests.Infrastructure;
 using Compze.Threading.Interprocess;
 
@@ -36,7 +37,27 @@ public abstract class ProcessLockSpecification : UniversalTestBase
    protected override async Task DisposeAsyncInternal()
    {
       _holds.ForEach(it => it.Dispose());
-      LockDirectory.Delete(recursive: true);
+      await DeleteLockDirectoryAsync();
       await base.DisposeAsyncInternal();
+   }
+
+   ///<summary>Windows can still report a sharing violation deleting the lock file after the child has exited.
+   /// Give the open handle time to close. A persistent sharing violation reaches xUnit with its file path.</summary>
+   async Task DeleteLockDirectoryAsync()
+   {
+      const int sharingViolation = unchecked((int)0x80070020);
+      var waiting = Stopwatch.StartNew();
+      while(true)
+      {
+         try
+         {
+            LockDirectory.Delete(recursive: true);
+            return;
+         }
+         catch(IOException exception) when(exception.HResult == sharingViolation && waiting.Elapsed < Patience)
+         {
+            await Task.Delay(50);
+         }
+      }
    }
 }
