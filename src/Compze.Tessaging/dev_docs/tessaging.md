@@ -202,7 +202,7 @@ registrar and returns the builder —
 
 ```csharp
 LocalTessagingEngineBuilder RegisterTessageBusHandlers(Action<TessageBusHandlerRegistrar> register);
-LocalTessagingEngineBuilder RegisterTypermediaHandlers(Action<TypermediaHandlerRegistrar> register);
+LocalTessagingEngineBuilder RegisterTypermediaHandlers(Action<ITypermediaHandlerRegistrar> register);
 LocalTessagingEngineBuilder ObserveTevents(Action<ITeventObservationRegistrar> observe);
 ```
 
@@ -219,9 +219,11 @@ container.Registrar.LocalTessagingEngine(engine => engine
    .RegisterTessageBusHandlers(handle => handle
       .ForTevent(async (IAccountTevent tevent, IUnitOfWorkResolver unitOfWork) => ...)   //exactly-once kind: async handler
       .ForTommand(async (DeactivateAccount tommand, IUnitOfWorkResolver unitOfWork) => ...))
-   .RegisterTypermediaHandlers(handle => handle
-      .ForTuery((AccountTuery tuery, IScopeResolver scope) => ...)                       //strictly-local kind: sync stays first-class
-      .ForTommand((Register tommand, IUnitOfWorkResolver unitOfWork) => new RegistrationResult(...)))
+   .RegisterTypermediaHandlers(handle =>
+   {
+      handle.Tueries.ForTuery((AccountTuery tuery, IScopeResolver scope) => ...);
+      handle.Tommands.ForTommand((Register tommand, IUnitOfWorkResolver unitOfWork) => new RegistrationResult(...));
+   })
    .ObserveTevents(observe => observe
       .ForTevent((IAccountTevent tevent) => ...)));
 ```

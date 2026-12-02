@@ -71,14 +71,14 @@ public class TessageHandlerRoster_specification : UniversalTestBase
    public class declaring_a_second_handler_for_a_single_handler_tessage_type_explodes_at_declaration_naming_the_type : TessageHandlerRoster_specification
    {
       [PCT] public void for_a_tuery_type() =>
-         Invoking(() => ComposeContainerWithEngineAndGetItsRoster(engine => engine.RegisterTypermediaHandlers(handle => handle
+         Invoking(() => ComposeContainerWithEngineAndGetItsRoster(engine => engine.RegisterTypermediaHandlers(handle => handle.Tueries
                           .ForTuery((HandledTuery _) => new Answer())
                           .ForTuery((HandledTuery _) => new Answer()))))
             .Must().Throw<Exception>()
             .Which.Message.Must().Contain(typeof(HandledTuery).FullName!).Contain("single-handler");
 
       [PCT] public void for_a_typermedia_tommand_type() =>
-         Invoking(() => ComposeContainerWithEngineAndGetItsRoster(engine => engine.RegisterTypermediaHandlers(handle => handle
+         Invoking(() => ComposeContainerWithEngineAndGetItsRoster(engine => engine.RegisterTypermediaHandlers(handle => handle.Tommands
                           .ForTommand((HandledVoidTommand _) => {})
                           .ForTommand((HandledVoidTommand _) => {}))))
             .Must().Throw<Exception>()
@@ -92,7 +92,7 @@ public class TessageHandlerRoster_specification : UniversalTestBase
    public class declaring_an_exactly_once_tommand_handler_through_the_typermedia_registrar : TessageHandlerRoster_specification
    {
       [PCT] public void explodes_at_declaration_pointing_to_the_TessageBus_registration_verb() =>
-         Invoking(() => ComposeContainerWithEngineAndGetItsRoster(engine => engine.RegisterTypermediaHandlers(handle => handle
+         Invoking(() => ComposeContainerWithEngineAndGetItsRoster(engine => engine.RegisterTypermediaHandlers(handle => handle.Tommands
                           .ForTommand((HandledExactlyOnceTommand _) => {}))))
             .Must().Throw<Exception>()
             .Which.Message.Must().Contain(typeof(HandledExactlyOnceTommand).FullName!).Contain(nameof(LocalTessagingEngineBuilder.RegisterTessageBusHandlers));

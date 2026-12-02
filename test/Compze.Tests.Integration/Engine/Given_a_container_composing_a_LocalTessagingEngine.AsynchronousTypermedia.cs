@@ -21,14 +21,16 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       readonly List<string> _registeredGreeters = [];
 
       public with_a_declared_strictly_local_tuery_handler_and_tommand_handler_navigated_asynchronously() =>
-         ComposeContainerWithEngine(engine => engine.RegisterTypermediaHandlers(handle => handle
-            .ForTuery((MyStrictlyLocalGreetingTuery tuery) => new MyGreeting { Message = $"Hello {tuery.Name}!" })
-            .ForTommand((MyStrictlyLocalRegisterGreeterTommand tommand) => _registeredGreeters.Add(tommand.Name))
-            .ForTommand((MyStrictlyLocalRegisterGreeterReturningTotalCountTommand tommand) =>
+         ComposeContainerWithEngine(engine => engine.RegisterTypermediaHandlers(handle =>
+         {
+            handle.Tueries.ForTuery((MyStrictlyLocalGreetingTuery tuery) => new MyGreeting { Message = $"Hello {tuery.Name}!" });
+            handle.Tommands.ForTommand((MyStrictlyLocalRegisterGreeterTommand tommand) => _registeredGreeters.Add(tommand.Name))
+               .ForTommand((MyStrictlyLocalRegisterGreeterReturningTotalCountTommand tommand) =>
              {
                 _registeredGreeters.Add(tommand.Name);
                 return new RegisteredGreeterCount(_registeredGreeters.Count);
-             })));
+             });
+         }));
 
       IIndependentLocalTypermediaNavigator Navigator => Container.RootResolver.Resolve<IIndependentLocalTypermediaNavigator>();
 
@@ -82,7 +84,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       readonly IThreadGate _gate = IThreadGate.NewClosed(WaitTimeout.Seconds(10), nameof(_gate));
 
       public with_a_strictly_local_tommand_handler_that_awaits_a_closed_gate() =>
-         ComposeContainerWithEngine(engine => engine.RegisterTypermediaHandlers(handle => handle
+         ComposeContainerWithEngine(engine => engine.RegisterTypermediaHandlers(handle => handle.Tommands
             .ForTommand(async (MyStrictlyLocalRegisterGreeterTommand _) => await _gate.AwaitPassThroughAsync())));
 
       public class after_ten_tommands_are_navigated_through_the_independent_navigator_from_one_thread : with_a_strictly_local_tommand_handler_that_awaits_a_closed_gate

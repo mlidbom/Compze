@@ -233,7 +233,7 @@ var builder = /* any Compze container builder */;
 builder.Registrar.LocalTessagingEngine(engine => engine
    .RegisterTessageBusHandlers(handle => handle
       .ForTevent((ISomethingHappenedTevent tevent) => ...))
-   .RegisterTypermediaHandlers(handle => handle
+   .RegisterTypermediaHandlers(handle => handle.Tueries
       .ForTuery((SomeTuery tuery) => ...)));
 var container = builder.Build();
 ```

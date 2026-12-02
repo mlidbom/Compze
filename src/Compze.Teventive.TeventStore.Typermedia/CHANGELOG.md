@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.8.0-alpha
 
+- **Breaking:** `TeventStoreApi.RegisterHandlersForTaggregate` takes `ITypermediaHandlerRegistrar`. It can still be passed directly to `RegisterTypermediaHandlers`.
+
 - **The ids its tueries and tommands take and return are `EntityId`s,** as `TaggregateId` is gone from Compze.Abstractions.
 - **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.6.0-alpha (was 0.5.2-alpha), Compze.DependencyInjection 0.13.0-alpha (was 0.12.0-alpha), Compze.Tessaging 0.17.0-alpha (was 0.16.0-alpha), Compze.Teventive 0.11.0-alpha (was 0.10.0-alpha), Compze.Teventive.TeventStore 0.11.0-alpha (was 0.10.0-alpha), Compze.Teventive.TeventStore.Abstractions 0.10.0-alpha (was 0.9.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 

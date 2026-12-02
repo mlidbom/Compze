@@ -19,9 +19,11 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       readonly List<string> _registeredGreeters = [];
 
       public with_a_declared_strictly_local_tuery_handler_and_tommand_handler() =>
-         ComposeContainerWithEngine(engine => engine.RegisterTypermediaHandlers(handle => handle
-            .ForTuery((MyStrictlyLocalGreetingTuery tuery) => new MyGreeting { Message = $"Hello {tuery.Name}!" })
-            .ForTommand((MyStrictlyLocalRegisterGreeterTommand tommand) => _registeredGreeters.Add(tommand.Name))));
+         ComposeContainerWithEngine(engine => engine.RegisterTypermediaHandlers(handle =>
+         {
+            handle.Tueries.ForTuery((MyStrictlyLocalGreetingTuery tuery) => new MyGreeting { Message = $"Hello {tuery.Name}!" });
+            handle.Tommands.ForTommand((MyStrictlyLocalRegisterGreeterTommand tommand) => _registeredGreeters.Add(tommand.Name));
+         }));
 
       [PCT] public void executing_the_tuery_through_the_unit_of_work_local_typermedia_navigator_returns_the_handlers_result() =>
          Container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.Resolve<ILocalTypermediaNavigatorSession>().Execute(new MyStrictlyLocalGreetingTuery { Name = "World" }).Message.Must().Be("Hello World!"));
@@ -61,7 +63,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       readonly List<string> _registeredGreeters = [];
 
       public with_a_declared_result_returning_strictly_local_tommand_handler() =>
-         ComposeContainerWithEngine(engine => engine.RegisterTypermediaHandlers(handle => handle
+         ComposeContainerWithEngine(engine => engine.RegisterTypermediaHandlers(handle => handle.Tommands
             .ForTommand((MyStrictlyLocalRegisterGreeterReturningTotalCountTommand tommand) =>
              {
                 _registeredGreeters.Add(tommand.Name);

@@ -108,9 +108,9 @@ public abstract class EndpointBuilder
    }
 
    ///<summary>Declares handlers for the Typermedia kinds — tommands whose type declares a result, and tueries — through the<br/>
-   /// <see cref="TypermediaHandlerRegistrar"/>; see <see cref="LocalTessagingEngineBuilder.RegisterTypermediaHandlers"/>, whose<br/>
+   /// <see cref="ITypermediaHandlerRegistrar"/>; see <see cref="LocalTessagingEngineBuilder.RegisterTypermediaHandlers"/>, whose<br/>
    /// declaration idiom this is.</summary>
-   public EndpointBuilder RegisterTypermediaHandlers(Action<TypermediaHandlerRegistrar> register)
+   public EndpointBuilder RegisterTypermediaHandlers(Action<ITypermediaHandlerRegistrar> register)
    {
       AssertStillComposing();
       _engine.RegisterTypermediaHandlers(register);

@@ -4,8 +4,7 @@ using Compze.Tessaging.TessageTypes;
 namespace Compze.Tessaging.Typermedia;
 
 ///<summary>The minimal registrar for tuery handlers — what an endpoint-declaration's <c>RegisterTueryHandlers</c><br/>
-/// override receives.<br/>
-/// Implemented by <see cref="TypermediaHandlerRegistrar"/>, whose docs carry the full handler semantics.</summary>
+/// override receives.</summary>
 public interface ITueryHandlerRegistrar
 {
    ///<summary>Registers the handler for <typeparamref name="TTuery"/>. Tuery handlers receive a plain <see cref="IScopeResolver"/>,<br/>

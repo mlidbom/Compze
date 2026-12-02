@@ -1,3 +1,4 @@
+using Compze.Tessaging.Typermedia._private;
 using Compze.Tessaging.TessageBus._private;
 using Compze.Tessaging.Engine.HandlerRegistration._private;
 using Compze.Tessaging.Engine.Wiring;
@@ -35,8 +36,8 @@ public sealed class LocalTessagingEngineBuilder
    }
 
    ///<summary>Declares handlers for the Typermedia kinds — the conversational tessages whose handler answers a caller: tommands<br/>
-   /// whose type declares a result, and tueries — through the <see cref="TypermediaHandlerRegistrar"/>.</summary>
-   public LocalTessagingEngineBuilder RegisterTypermediaHandlers(Action<TypermediaHandlerRegistrar> register)
+   /// whose type declares a result, and tueries — through the <see cref="ITypermediaHandlerRegistrar"/>.</summary>
+   public LocalTessagingEngineBuilder RegisterTypermediaHandlers(Action<ITypermediaHandlerRegistrar> register)
    {
       var registrar = new TypermediaHandlerRegistrar(HandlerRegistrations);
       register(registrar);

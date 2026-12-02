@@ -84,8 +84,8 @@ public abstract class EndpointDeclaration<TIdentity> where TIdentity : IEndpoint
              .RegisterTessageBusHandlers(RegisterBestEffortTeventHandlers)
              .RegisterTypermediaHandlers(handle =>
               {
-                 RegisterTypermediaTommandHandlers(handle);
-                 RegisterTueryHandlers(handle);
+                 RegisterTypermediaTommandHandlers(handle.Tommands);
+                 RegisterTueryHandlers(handle.Tueries);
               })
              .ObserveTevents(ObserveTevents)
              .ObserveAdministrationTevents(ObserveAdministrationTevents);

@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.18.0-alpha
 
+- **Breaking:** `RegisterTypermediaHandlers` now passes `ITypermediaHandlerRegistrar`. Replace concrete registrar parameters with the interface. Use `handle.Tommands.ForTommand(…)` and `handle.Tueries.ForTuery(…)`. Start a new statement on `handle` when switching between them.
+
 - **Breaking:** Deferred tommand registration takes `IDeferredTommandHandlerRegistrar`. Composed and dynamic tevent observation take `ITeventObservationRegistrar`, including for observers with two dependencies. Use these interfaces wherever a callback previously named a concrete registrar.
 
 - When a fatal failure outlives the final join, `IEndpoint.Stopped` faults immediately with the outstanding phase

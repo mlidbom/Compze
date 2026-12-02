@@ -3,9 +3,7 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Typermedia;
 
-///<summary>Convenience overloads for <see cref="ITypermediaTommandHandlerRegistrar"/> — the same shapes<br/>
-/// <see cref="TypermediaHandlerRegistrarCE"/> gives the full registrar: extra lambda parameters are resolved from the unit of<br/>
-/// work executing the tommand, or the handler takes just the tommand.</summary>
+///<summary>Registers tommand handlers whose parameters are resolved from the unit of work.</summary>
 public static class ITypermediaTommandHandlerRegistrarCE
 {
    extension(ITypermediaTommandHandlerRegistrar @this)

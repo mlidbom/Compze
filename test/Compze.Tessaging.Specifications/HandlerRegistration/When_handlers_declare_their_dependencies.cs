@@ -25,10 +25,12 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
       {
          RegisterOnBuilder = endpoint =>
          {
-            endpoint.RegisterTypermediaHandlers(handle => handle
-               .ForTuery(Answer<TheAnswerTuery>())
-               .ForTommand(Answer<RememberNumberTommand>())
-               .ForTommand(Handle<RememberNumberWithoutAnsweringTommand>()));
+            endpoint.RegisterTypermediaHandlers(handle =>
+            {
+               handle.Tueries.ForTuery(Answer<TheAnswerTuery>());
+               handle.Tommands.ForTommand(Answer<RememberNumberTommand>())
+                  .ForTommand(Handle<RememberNumberWithoutAnsweringTommand>());
+            });
             endpoint.RegisterTessageBusHandlers(handle => handle
                .ForTevent(Handle<ITeventWhoseHandlerWaitsForItsCancellation>())
                .ForTevent(HandleAsync<ITeventWhoseHandlersAllGiveUpTheirPlace>())
@@ -61,10 +63,12 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
       {
          RegisterOnBuilder = endpoint =>
          {
-            endpoint.RegisterTypermediaHandlers(handle => handle
-               .ForTuery(AnswerAsync<AddTuery>())
-               .ForTommand(AnswerAsync<TommandTheNavigatingEndpointServes>())
-               .ForTommand(HandleAsync<ThrowingTommandTheNavigatingEndpointServes>()));
+            endpoint.RegisterTypermediaHandlers(handle =>
+            {
+               handle.Tueries.ForTuery(AnswerAsync<AddTuery>());
+               handle.Tommands.ForTommand(AnswerAsync<TommandTheNavigatingEndpointServes>())
+                  .ForTommand(HandleAsync<ThrowingTommandTheNavigatingEndpointServes>());
+            });
             endpoint.RegisterTessageBusHandlers(handle => handle
                .ForTevent(HandleAsync<ITeventWhoseHandlerWaitsForItsCancellation>())
                .ForTevent(HandleAsync<ITeventWhoseHandlersAllGiveUpTheirPlace>())
@@ -97,10 +101,12 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
       {
          RegisterOnBuilder = endpoint =>
          {
-            endpoint.RegisterTypermediaHandlers(handle => handle
-               .ForTuery(Answer<TheAnswerTuery>())
-               .ForTommand(Answer<RememberNumberTommand>())
-               .ForTommand(Handle<RememberNumberWithoutAnsweringTommand>()));
+            endpoint.RegisterTypermediaHandlers(handle =>
+            {
+               handle.Tueries.ForTuery(Answer<TheAnswerTuery>());
+               handle.Tommands.ForTommand(Answer<RememberNumberTommand>())
+                  .ForTommand(Handle<RememberNumberWithoutAnsweringTommand>());
+            });
             endpoint.RegisterTessageBusHandlers(handle => handle
                .ForTevent(Handle<ITeventWhoseHandlerWaitsForItsCancellation>())
                .ForTevent(HandleAsync<ITeventWhoseHandlersAllGiveUpTheirPlace>())
@@ -133,10 +139,12 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
       {
          RegisterOnBuilder = endpoint =>
          {
-            endpoint.RegisterTypermediaHandlers(handle => handle
-               .ForTuery(AnswerAsync<AddTuery>())
-               .ForTommand(AnswerAsync<TommandTheNavigatingEndpointServes>())
-               .ForTommand(HandleAsync<ThrowingTommandTheNavigatingEndpointServes>()));
+            endpoint.RegisterTypermediaHandlers(handle =>
+            {
+               handle.Tueries.ForTuery(AnswerAsync<AddTuery>());
+               handle.Tommands.ForTommand(AnswerAsync<TommandTheNavigatingEndpointServes>())
+                  .ForTommand(HandleAsync<ThrowingTommandTheNavigatingEndpointServes>());
+            });
             endpoint.RegisterTessageBusHandlers(handle => handle
                .ForTevent(HandleAsync<ITeventWhoseHandlerWaitsForItsCancellation>())
                .ForTevent(HandleAsync<ITeventWhoseHandlersAllGiveUpTheirPlace>())

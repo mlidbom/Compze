@@ -14,8 +14,8 @@ public static class EndpointBuilderDocumentDbExtensions
 
 public class EndpointDocumentDbRegistrationBuilder
 {
-   readonly Action<Action<TypermediaHandlerRegistrar>> _registerTypermediaHandlers;
-   internal EndpointDocumentDbRegistrationBuilder(Action<Action<TypermediaHandlerRegistrar>> registerTypermediaHandlers) => _registerTypermediaHandlers = registerTypermediaHandlers;
+   readonly Action<Action<ITypermediaHandlerRegistrar>> _registerTypermediaHandlers;
+   internal EndpointDocumentDbRegistrationBuilder(Action<Action<ITypermediaHandlerRegistrar>> registerTypermediaHandlers) => _registerTypermediaHandlers = registerTypermediaHandlers;
 
    ///<summary>Declares the document db's typermedia handlers for <typeparamref name="TDocument"/> — save, delete, get-for-update,<br/>
    /// and the read tueries — into the endpoint's one engine: a store integration is a handler contributor like any other,<br/>

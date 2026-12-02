@@ -13,7 +13,7 @@ public partial class DocumentDbApi
          internal GetDocumentForUpdate(Guid id) => Id = id;
          Guid Id { get; set; }
 
-         internal static void RegisterHandler(TypermediaHandlerRegistrar registrar) => registrar.ForTuery(
+         internal static void RegisterHandler(ITueryHandlerRegistrar registrar) => registrar.ForTuery(
             (GetDocumentForUpdate<TDocument> tuery, IDocumentDbUpdater updater) => updater.GetForUpdate<TDocument>(tuery.Id));
       }
 
@@ -23,7 +23,7 @@ public partial class DocumentDbApi
          internal TryGetDocument(string id) => Id = id;
          string Id { get; set; }
 
-         internal static void RegisterHandler(TypermediaHandlerRegistrar registrar) => registrar.ForTuery(
+         internal static void RegisterHandler(ITueryHandlerRegistrar registrar) => registrar.ForTuery(
             Option<TDocument> (TryGetDocument<TDocument> tuery, IDocumentDbReader reader) => reader.TryGet<TDocument>(tuery.Id, out var document) ? document : Option.None);
       }
 
@@ -32,7 +32,7 @@ public partial class DocumentDbApi
          internal GetReadonlyCopyOfDocument(Guid id) => Id = id;
          Guid Id { get; set; }
 
-         internal static void RegisterHandler(TypermediaHandlerRegistrar registrar) => registrar.ForTuery(
+         internal static void RegisterHandler(ITueryHandlerRegistrar registrar) => registrar.ForTuery(
             (GetReadonlyCopyOfDocument<TDocument> tuery, IDocumentDbReader reader) => reader.Get<TDocument>(tuery.Id));
       }
    }
@@ -44,7 +44,7 @@ public partial class DocumentDbApi
          internal DeleteDocument(string key) => Key = key;
          string Key { get; }
 
-         internal static void RegisterHandler(TypermediaHandlerRegistrar registrar) => registrar.ForTommand(
+         internal static void RegisterHandler(ITypermediaTommandHandlerRegistrar registrar) => registrar.ForTommand(
             (DeleteDocument<TDocument> command, IDocumentDbUpdater updater) => updater.Delete<TDocument>(command.Key));
       }
 
@@ -59,18 +59,18 @@ public partial class DocumentDbApi
          string Key { get; }
          TDocument Entity { get; }
 
-         internal static void RegisterHandler(TypermediaHandlerRegistrar registrar) => registrar.ForTommand(
+         internal static void RegisterHandler(ITypermediaTommandHandlerRegistrar registrar) => registrar.ForTommand(
             (SaveDocument<TDocument> command, IDocumentDbUpdater updater) => updater.Save(command.Key, command.Entity));
       }
    }
 
-   public static void HandleDocumentType<TDocument>(TypermediaHandlerRegistrar registrar) where TDocument : class
+   public static void HandleDocumentType<TDocument>(ITypermediaHandlerRegistrar registrar) where TDocument : class
    {
-      TueryApi.TryGetDocument<TDocument>.RegisterHandler(registrar);
-      TueryApi.GetReadonlyCopyOfDocument<TDocument>.RegisterHandler(registrar);
-      TueryApi.GetDocumentForUpdate<TDocument>.RegisterHandler(registrar);
-      Tommand.SaveDocument<TDocument>.RegisterHandler(registrar);
-      Tommand.DeleteDocument<TDocument>.RegisterHandler(registrar);
+      TueryApi.TryGetDocument<TDocument>.RegisterHandler(registrar.Tueries);
+      TueryApi.GetReadonlyCopyOfDocument<TDocument>.RegisterHandler(registrar.Tueries);
+      TueryApi.GetDocumentForUpdate<TDocument>.RegisterHandler(registrar.Tueries);
+      Tommand.SaveDocument<TDocument>.RegisterHandler(registrar.Tommands);
+      Tommand.DeleteDocument<TDocument>.RegisterHandler(registrar.Tommands);
    }
 
 }

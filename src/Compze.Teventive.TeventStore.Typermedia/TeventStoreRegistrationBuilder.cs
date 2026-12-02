@@ -20,11 +20,11 @@ public static class TeventStoreTypermediaRegistrar
 
 public class TeventStoreRegistrationBuilder
 {
-   readonly Action<Action<TypermediaHandlerRegistrar>> _registerTypermediaHandlers;
+   readonly Action<Action<ITypermediaHandlerRegistrar>> _registerTypermediaHandlers;
    readonly TeventStoreBuilder _teventStore;
 
    ///<remarks><paramref name="teventStore"/> declares the store's classes until the container is built, when the store is.</remarks>
-   internal TeventStoreRegistrationBuilder(Action<Action<TypermediaHandlerRegistrar>> registerTypermediaHandlers, TeventStoreBuilder teventStore)
+   internal TeventStoreRegistrationBuilder(Action<Action<ITypermediaHandlerRegistrar>> registerTypermediaHandlers, TeventStoreBuilder teventStore)
    {
       _registerTypermediaHandlers = registerTypermediaHandlers;
       _teventStore = teventStore;
