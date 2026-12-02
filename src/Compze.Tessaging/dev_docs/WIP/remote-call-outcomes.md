@@ -108,8 +108,10 @@ process lock. A later loopback call gets the same stopping refusal.
    inbox row, observer notification or handler execution. Once listeners close, a failed connect is evidence of no
    send. Losing a connection while sending or reading a refusal remains ambiguous.
 2. Track admitted remote work through the handler or durable inbox receipt and the handoff of its terminal reply
-   to the transport. Each transport owns its writes. Stopping listening interrupts outstanding writes, so a peer
-   that no longer reads its pipe or HTTP response cannot hold the drain. A partial reply leaves the caller uncertain.
+   to the transport. Each transport owns its writes. A gracefully retiring pipe stops reading new requests and
+   gives its outstanding bytes up to two seconds to finish on the connection's own task. Forced stop cancels
+   those writes immediately. Endpoint stop joins the readers and application executions independently of the
+   writer. HTTP interrupts pending response writes when stopping listening. A partial reply leaves the caller uncertain.
 
 3. Use the existing 30-second inbox drain patience as a shared grace period from the start of stop. The stop token,
    including an already cancelled token on a fatal stop, cuts that grace period short in any phase. Signal the
@@ -334,7 +336,9 @@ Magnus approved implementation on topic 40. Compze's raigent forwarded these dec
 
 ## Independent review decisions, 2026-12-02
 
-Validate the outbox's serialized representation before saving it and reuse it for live delivery and recovery.
+Validate the outbox's serialized representation before saving it and reuse it for live delivery and recovery. An
+unencodable representation aborts the sending transaction with an InvalidDataException naming the tessage and its
+encoding cause.
 Prepare each pipe request before claiming its id. A result that cannot be encoded gets a handler-failure reply
 naming the encoding cause. Preserve an existing failure's outcome if only its diagnostic is unencodable.
 A missing roster registration is a pre-execution refusal. An invoked handler that reports a missing nested

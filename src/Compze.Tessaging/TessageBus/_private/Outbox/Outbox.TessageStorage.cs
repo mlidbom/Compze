@@ -5,7 +5,6 @@ using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging._internal.Transport;
-using Compze.Tessaging.Typermedia;
 using System.Text;
 using System.Transactions;
 using Compze.Tessaging._internal.SqlLayer;
@@ -43,13 +42,11 @@ partial class Outbox
          try
          {
             saved = TransportTessage.OutGoing.Create(tessage, dedupId, _typeMap, _serializer);
-            TransportText.Utf8.GetByteCount(saved.Body);
-            TransportText.Utf8.GetByteCount(saved.Type.CanonicalString);
-            TransportText.Utf8.GetByteCount(TransportRequest.NameOf(saved.Type.Type));
+            TransportText.ValidateRequest(saved.Body, saved.Type.CanonicalString, TransportRequest.NameOf(saved.Type.Type));
          }
          catch(EncoderFallbackException cause)
          {
-            var failure = new TessageNotExecutedException($"Cannot save tessage {dedupId} ({tessage.GetType().FullName}) to the outbox because its wire representation cannot be encoded as UTF-8.", cause);
+            var failure = new InvalidDataException($"Cannot save tessage {dedupId} ({tessage.GetType().FullName}) to the outbox because its wire representation cannot be encoded as UTF-8.", cause);
             Transaction.Current?.Rollback(failure);
             throw failure;
          }

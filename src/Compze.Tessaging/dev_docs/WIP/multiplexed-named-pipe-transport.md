@@ -103,8 +103,8 @@ admitted best-effort work continue under their own ownership.
 
 Endpoint stop closes the shared admission gate before retracting the address. It refuses newly decoded requests
 and waiting, unstarted requests it withdraws with `StoppingBeforeExecution`. It drains admitted executions
-through handing their replies to the writer while the reader still accepts cancels. Stopping listening ends
-unfinished writes independently of the peer's reads. A partially transmitted refusal gives the caller an unknown
+through handing their replies to the writer while the reader still accepts cancels. The retiring connection owns outstanding writes for up to two seconds, with immediate cancellation on forced stop.
+Endpoint stop does not join that write tail. A partially transmitted refusal gives the caller an unknown
 outcome. Endpoint resource release still waits for live writers to domain state under the approved stop policy.
 
 ## Why delivery order still holds

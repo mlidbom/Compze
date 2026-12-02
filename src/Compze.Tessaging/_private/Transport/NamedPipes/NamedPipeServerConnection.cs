@@ -13,6 +13,8 @@ sealed class NamedPipeServerConnection
    readonly NamedPipeServerStream _stream;
    readonly NamedPipeServerPeer _peer;
    readonly TransportRequestHandlerMap _handlers;
+   readonly CancellationToken _remoteAdmissionClosed;
+   readonly CancellationToken _forcedStop;
    readonly IAwaitableMonitor _state = IAwaitableMonitor.New();
    readonly SemaphoreSlim _writer;
    readonly Dictionary<ulong, Request> _requests = [];
@@ -24,18 +26,20 @@ sealed class NamedPipeServerConnection
       _stream = stream;
       _peer = peer;
       _handlers = handlers;
+      _remoteAdmissionClosed = handlers.AdmissionClosed;
+      _forcedStop = handlers.ForcedStop;
       _writer = writer;
    }
 
-   internal static async Task ServeAsync(NamedPipeServerStream stream, NamedPipeServerPeer peer, TransportRequestHandlerMap handlers, CancellationToken stopping)
+   internal static async Task ServeAsync(NamedPipeServerStream stream, NamedPipeServerPeer peer, TransportRequestHandlerMap handlers, TaskCompletionSource readToEnd, CancellationToken stopping)
    {
       using var writer = new SemaphoreSlim(1, 1);
-      await new NamedPipeServerConnection(stream, peer, handlers, writer).ReadRequestsAsync(stopping).caf();
+      await new NamedPipeServerConnection(stream, peer, handlers, writer).ReadRequestsAsync(readToEnd, stopping).caf();
    }
 
-   async Task ReadRequestsAsync(CancellationToken stopping)
+   async Task ReadRequestsAsync(TaskCompletionSource readToEnd, CancellationToken stopping)
    {
-      using var disconnected = CancellationTokenSource.CreateLinkedTokenSource(stopping);
+      using var disconnected = CancellationTokenSource.CreateLinkedTokenSource(_forcedStop);
       await _peer.Reader.WaitAsync(stopping).caf();
       try
       {
@@ -51,13 +55,18 @@ sealed class NamedPipeServerConnection
       {
          //Another connection may begin reading as soon as this reader ends. The retiring connection's admitted
          //work still owns its slots on the same peer until it finishes.
-         var cancelling = disconnected.CancelAsync();
+         var finishingReplies = stopping.IsCancellationRequested && _state.Read(() => _executing != 0);
+         var cancelling = finishingReplies ? Task.CompletedTask : disconnected.CancelAsync();
          _peer.Reader.Release();
-         try { await cancelling.caf(); }
-         finally
+         if(finishingReplies)
          {
-            await _state.TryAwaitAsync(() => _executing == 0).caf();
+            //No new frame enters this connection. The endpoint has joined all admitted application executions.
+            //Give their already handed-off bytes a bounded chance to finish without making stop join the writes.
+            disconnected.CancelAfter(TimeSpan.FromSeconds(2));
+            readToEnd.TrySetResult();
          }
+         await cancelling.caf();
+         await _state.TryAwaitAsync(() => _executing == 0).caf();
       }
    }
 
@@ -86,12 +95,12 @@ sealed class NamedPipeServerConnection
    {
       try
       {
-         using var admission = CancellationTokenSource.CreateLinkedTokenSource(execution.Token, _handlers.AdmissionClosed);
+         using var admission = CancellationTokenSource.CreateLinkedTokenSource(execution.Token, _remoteAdmissionClosed);
          var dispatched = await _peer.TryExecuteAsync(request.Kind == TransportRequestKind.BestEffortTevent,
             () => _handlers.DispatchRemoteAsync(request, ReplyAsync, execution.Token), admission.Token).caf();
          if(!dispatched && !disconnected.IsCancellationRequested)
          {
-            await ReplyAsync(_handlers.AdmissionClosed.IsCancellationRequested ? TransportResponse.Stopping
+            await ReplyAsync(_remoteAdmissionClosed.IsCancellationRequested ? TransportResponse.Stopping
                                 : TransportResponse.Failure(TransportOutcome.RefusedBeforeExecution, "Cancelled", "The caller cancelled before dispatch.")).caf();
          }
       }

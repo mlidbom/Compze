@@ -50,6 +50,7 @@ sealed class TransportRequestHandlerMap : IDisposable
    readonly CancellationTokenSource _transportStopping = new();
    readonly CancellationTokenSource _stopCalls = new();
    internal CancellationToken AdmissionClosed => _admissionClosed.Token;
+   internal CancellationToken ForcedStop => _stopCalls.Token;
    internal CancellationToken TransportStopping => _transportStopping.Token;
    internal Task CancelAdmittedCallsAsync() => _stopCalls.CancelAsync();
    internal Task EndTransportRepliesAsync() => _transportStopping.CancelAsync();

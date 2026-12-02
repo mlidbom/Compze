@@ -3,6 +3,7 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging._private.Transport;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using System.Text;
 using Compze.Tessaging._internal.Transport;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Typermedia._internal;
@@ -44,6 +45,11 @@ class TypermediaLoopback
    {
       var request = _requests.RequestFor(kind, tessage, call.Deadline);
       call.Token.ThrowIfCancellationRequested();
+      try { TransportText.ValidateRequest(request.Body, request.PayloadTypeIdString, request.PayloadTypeName); }
+      catch(EncoderFallbackException cause)
+      {
+         throw new TessageNotExecutedException($"Could not encode loopback request {request.TessageId} ({request.PayloadTypeIdString}).", cause);
+      }
       var answer = ServeAsync();
       try
       {
@@ -62,7 +68,13 @@ class TypermediaLoopback
          TransportResponse response = null!;
          await _requestHandlers.DispatchLoopbackAsync(request, received =>
          {
-            response = received;
+            response = received.Encode(reply =>
+            {
+               TransportText.Utf8.GetByteCount(reply.Payload);
+               TransportText.Utf8.GetByteCount(reply.FailureType);
+               TransportText.Utf8.GetByteCount(reply.Detail);
+               return reply;
+            });
             return Task.CompletedTask;
          }, call.Token).caf();
          try { return response.ResultFor(request, "this endpoint, through its loopback"); }

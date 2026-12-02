@@ -53,11 +53,15 @@ sealed class NamedPipeClientConnection : IAsyncDisposable
 
    async Task OpenAndServeAsync()
    {
-      if(!NamedPipeAddress.Exists(_pipeName)) throw new FileNotFoundException($"No version 2 pipe at {_address}.");
       using(var opening = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token))
       {
          opening.CancelAfter(TimeSpan.FromSeconds(10));
-         await _stream.ConnectAsync(opening.Token).caf();
+         while(true)
+         {
+            if(!NamedPipeAddress.Exists(_pipeName)) throw new FileNotFoundException($"No version 2 pipe at {_address}.");
+            try { await _stream.ConnectAsync(250, opening.Token).caf(); break; }
+            catch(TimeoutException) { opening.Token.ThrowIfCancellationRequested(); }
+         }
          var window = await NamedPipeFraming.NegotiateAsClientAsync(_stream, _clientInstanceId, opening.Token).caf();
          _state.Update(() =>
          {

@@ -6,4 +6,11 @@ namespace Compze.Tessaging._internal.Transport;
 static class TransportText
 {
    internal static readonly UTF8Encoding Utf8 = new(false, true);
+
+   internal static void ValidateRequest(string body, string payloadTypeId, string payloadTypeName)
+   {
+      Utf8.GetByteCount(body);
+      Utf8.GetByteCount(payloadTypeId);
+      Utf8.GetByteCount(payloadTypeName);
+   }
 }

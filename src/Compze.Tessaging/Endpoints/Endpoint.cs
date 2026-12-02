@@ -194,6 +194,8 @@ public abstract class Endpoint : IEndpoint
       if(!_isListening) return;
       this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) stopping listening");
       _isListening = false;
+      RequestHandlers.CloseRemoteAdmission();
+      await RequestHandlers.AwaitRemoteExecutionsAsync().caf();
       _router.Stop();
       await RequestHandlers.EndTransportRepliesAsync().caf();
       await _transportServer.StopAsync().caf();

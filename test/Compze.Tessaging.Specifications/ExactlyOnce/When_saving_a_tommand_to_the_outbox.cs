@@ -5,7 +5,6 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.TessageBus;
-using Compze.Tessaging.Typermedia;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
@@ -36,7 +35,7 @@ public class When_saving_a_tommand_to_the_outbox() : ExactlyOnceSenderAndReceive
       using var rollbackOnly = new TransactionScope(TransactionScopeOption.RequiresNew, new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted }, TransactionScopeAsyncFlowOption.Enabled);
       var transaction = Transaction.Current!;
       var failure = (await InvokingAsync(() => Sender.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(
-         unitOfWork => unitOfWork.Resolve<IUnitOfWorkTommandSender>().SendAsync(tommand))).Must().ThrowAsync<TessageNotExecutedException>()).Which;
+         unitOfWork => unitOfWork.Resolve<IUnitOfWorkTommandSender>().SendAsync(tommand))).Must().ThrowAsync<InvalidDataException>()).Which;
       (failure.InnerException is EncoderFallbackException).Must().BeTrue();
       failure.Message.Must().Contain(tommand.Id.ToString());
       transaction.TransactionInformation.Status.Must().Be(TransactionStatus.Aborted);

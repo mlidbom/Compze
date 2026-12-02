@@ -19,8 +19,7 @@ sealed class NamedPipeTransportServer : IAsyncDisposable
    readonly string _pipeName = NamedPipeAddress.NewUniquePipeName();
    readonly CancellationTokenSource _cancellationSource = new();
    readonly IMonitor _monitor = IMonitor.New();
-   readonly HashSet<NamedPipeServerStream> _openStreams = [];
-   readonly HashSet<Task> _connectionsBeingServed = [];
+   readonly HashSet<Task> _connectionReaders = [];
    Task[]? _listenerLoops;
 
    public NamedPipeTransportServer(TransportRequestHandlerMap handlers) => _handlers = handlers;
@@ -31,7 +30,7 @@ sealed class NamedPipeTransportServer : IAsyncDisposable
    public Task StartAsync()
    {
       State.Assert(_listenerLoops is null);
-      _listenerLoops = Enumerable.Range(0, ListeningInstanceCount).Select(_ => ListenerLoopAsync(CreateAndTrackListeningInstance())).ToArray();
+      _listenerLoops = Enumerable.Range(0, ListeningInstanceCount).Select(_ => ListenerLoopAsync(CreateListeningInstance())).ToArray();
       this.Log().Info($"Named-pipe transport server listening at {Address.Uri}");
       return Task.CompletedTask;
    }
@@ -39,19 +38,17 @@ sealed class NamedPipeTransportServer : IAsyncDisposable
    public async Task StopAsync()
    {
       if(_listenerLoops is null) return;
+      //Disposal can also reach the transport after an earlier endpoint stopping phase failed.
+      _handlers.CloseRemoteAdmission();
+      await _handlers.AwaitRemoteExecutionsAsync().caf();
       await _cancellationSource.CancelAsync().caf();
-
-      //Disposing the open streams interrupts both the listener instances waiting for a connection and the reads of any
-      //connections currently being served, so both the loops and the serve tasks unwind on the cancellation.
-      NamedPipeServerStream[] openStreams = [];
-      _monitor.Locked(() => openStreams = _openStreams.ToArray());
-      foreach(var stream in openStreams) await stream.DisposeAsync().caf();
 
       await Task.WhenAll(_listenerLoops).caf();
 
-      Task[] connectionsBeingServed = [];
-      _monitor.Locked(() => connectionsBeingServed = _connectionsBeingServed.ToArray());
-      await Task.WhenAll(connectionsBeingServed).caf();
+      //Every accept loop has ended, so there can be no new readers. A reader hands outstanding reply bytes to
+      //its connection's bounded write tail before signalling. Neither an endpoint resource nor stop waits on them.
+      var readers = _monitor.Locked(() => _connectionReaders.ToArray());
+      await Task.WhenAll(readers).caf();
 
       _listenerLoops = null;
       this.Log().Info($"Named-pipe transport server at {Address.Uri} stopped");
@@ -75,56 +72,44 @@ sealed class NamedPipeTransportServer : IAsyncDisposable
          catch(Exception) when(_cancellationSource.IsCancellationRequested)
 #pragma warning restore CA1031
          {
-            DisposeAndUntrack(stream);
+            await stream.DisposeAsync().caf();
             return;
          }
 
          //Hand the accepted connection off to be served on its own task and loop back at once to accept the next: this
          //instance never blocks on a handler, so every listening instance stays ready to accept even under a burst of clients.
          var accepted = stream;
-         stream = CreateAndTrackListeningInstance();
+         stream = CreateListeningInstance();
          ServeUntilDoneThenDispose(accepted);
       }
-      DisposeAndUntrack(stream);
+      await stream.DisposeAsync().caf();
    }
 
-   NamedPipeServerStream CreateAndTrackListeningInstance()
-   {
-#pragma warning disable CA2000 //Ownership is tracked: the stream is disposed by ServeUntilDoneThenDispose, or, if we are stopping, by StopAsync / the loop's cancellation catch.
-      var stream = new NamedPipeServerStream(_pipeName, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-#pragma warning restore CA2000
-      _monitor.Locked(() => _openStreams.Add(stream));
-      return stream;
-   }
+   NamedPipeServerStream CreateListeningInstance() =>
+      new(_pipeName, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
 
    void ServeUntilDoneThenDispose(NamedPipeServerStream stream)
    {
-      var serving = ServeConnectionThenDisposeAsync(stream);
-      //Tracked so StopAsync can wait for in-flight serves to unwind; the continuation removes it whether it completed before
-      //or after this add, so the set never leaks a finished serve nor grows without bound under sustained load.
-      _monitor.Locked(() => _connectionsBeingServed.Add(serving));
-      _ = serving.ContinueWithAsync(_ => _monitor.Locked(() => _connectionsBeingServed.Remove(serving)));
+      var readToEnd = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+      _monitor.Locked(() => _connectionReaders.Add(readToEnd.Task));
+      _ = ServeConnectionThenDisposeAsync(stream, readToEnd);
    }
 
-   async Task ServeConnectionThenDisposeAsync(NamedPipeServerStream stream)
+   async Task ServeConnectionThenDisposeAsync(NamedPipeServerStream stream, TaskCompletionSource readToEnd)
    {
-      try
-      {
-         await ServeConnectionAsync(stream).caf();
-      }
+      try { await ServeConnectionAsync(stream, readToEnd).caf(); }
       finally
       {
-         DisposeAndUntrack(stream);
+         try { await stream.DisposeAsync().caf(); }
+         finally
+         {
+            readToEnd.TrySetResult();
+            _monitor.Locked(() => _connectionReaders.Remove(readToEnd.Task));
+         }
       }
    }
 
-   void DisposeAndUntrack(NamedPipeServerStream stream)
-   {
-      _monitor.Locked(() => _openStreams.Remove(stream));
-      stream.Dispose();
-   }
-
-   async Task ServeConnectionAsync(NamedPipeServerStream connection)
+   async Task ServeConnectionAsync(NamedPipeServerStream connection, TaskCompletionSource readToEnd)
    {
       try
       {
@@ -138,7 +123,7 @@ sealed class NamedPipeTransportServer : IAsyncDisposable
          });
          try
          {
-            await NamedPipeServerConnection.ServeAsync(connection, peer, _handlers, token).caf();
+            await NamedPipeServerConnection.ServeAsync(connection, peer, _handlers, readToEnd, token).caf();
          }
          finally
          {
@@ -155,7 +140,7 @@ sealed class NamedPipeTransportServer : IAsyncDisposable
          this.Log().Warning(malformed, "Closed a pipe with an invalid protocol frame.");
       }
       catch(OperationCanceledException) {} //Stopping: in-flight conversations are interrupted by our own cancellation token.
-      catch(ObjectDisposedException) {} //Stopping: StopAsync disposes open streams to interrupt whatever the token has not yet reached.
+      catch(ObjectDisposedException) {} //A failed reply closes its connection.
       catch(IOException) {} //The client process vanished mid-conversation. A pipe peer disappearing is a real runtime condition no server can prevent; the client side is the one that observes and handles the failure.
    }
 }

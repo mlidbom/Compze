@@ -58,6 +58,26 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
       finally { _server.ReleaseAll(); }
    }
 
+   [PCT] public async Task a_graceful_stop_hands_each_admitted_call_its_own_final_answer()
+   {
+      var names = Enumerable.Range(1, 12).Select(index => $"admitted-{index}").ToArray();
+      var calls = names.Select(name => _client.Navigator.GetAsync(new GreetingTuery { Name = name })).ToArray();
+      try
+      {
+         await Task.WhenAll(names.Select(name => _server.Call(name).Entered.Task)).WaitAsync(Patience);
+         var address = _endpoint.Address!;
+         var stopping = _endpoint.StopAsync();
+         using var patience = new CancellationTokenSource(Patience);
+         while(_announcements.ServerEndpointAddresses.Contains(address))
+            await Task.Delay(TimeSpan.FromMilliseconds(10), patience.Token);
+         _server.ReleaseAll();
+         var results = await Task.WhenAll(calls).WaitAsync(patience.Token);
+         results.Select(result => result.Message).Must().SequenceEqual(names);
+         await stopping.WaitAsync(patience.Token);
+      }
+      finally { _server.ReleaseAll(); }
+   }
+
    [PCT] public async Task a_post_refused_by_the_stopping_endpoint_can_execute_once_on_its_successor()
    {
       var running = _client.Navigator.GetAsync(new GreetingTuery { Name = "admitted" });
