@@ -146,13 +146,16 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
   *sending*. An announced address is therefore always one that is listening. When `StartAsync` completes the endpoint
   has started; finding the other endpoints goes on from there, and
   [readiness](readiness-and-waiting-sends.md) awaits it.
-- **Stopping** runs the phases in reverse: it retracts the address, stops sending and stops listening, then lets what
-  was already received finish, for up to 30 seconds. Disposing an endpoint stops it first. A stopped endpoint never
-  starts again.
-- **Letting go at once.** Cancelling the token given to `StopAsync` ends that wait, as for a process handing the
-  endpoint over to its next one: the inbox handles nothing more, and the handlers still running are cancelled through
-  the token they were handed, and roll back. What wasn't handled is neither lost nor marked failed: the endpoint's next
-  start handles it, in its order.
+- **Stopping.** Disposing an endpoint stops it first. A stopped endpoint never starts again. The endpoint closes remote admission, retracts its address and drains the work it accepted.
+  Its inbox handlers and tevent observers can still use loopback as they finish. The whole stop has a 30-second
+  grace period. Cancelling the token passed to `IEndpoint.StopAsync` ends that grace period early and signals
+  active calls and inbox tries.
+- **A handler can outlive the stop attempt.** Five seconds after forced stop, `StopAsync` throws a
+  `TimeoutException` if work still holds endpoint resources. The exception names the outstanding phase.
+  `IEndpoint.Stopped` completes after cleanup and carries the timeout. The endpoint keeps its container and
+  process lock until the work ends. The timeout is logged at Critical with the outstanding phase.
+  If disposal timed out, dispose again after `Stopped` completes. If a stopping phase fails to join a writer,
+  the process retains its lock until exit.
 - **One process at a time.** An exactly-once endpoint runs in one process at a time: starting it in a second process
   fails with `EndpointAlreadyRunningInAnotherProcessException`. The lock that ensures it dies with its process, so after
   a crash the endpoint can start again at once.

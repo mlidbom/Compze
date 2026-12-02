@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.6.0-alpha
 
+- Graceful shutdown gives Kestrel up to two seconds to finish handed-off replies. Forced stop aborts active HTTP requests.
 - HTTP reports a pre-execution refusal for an unreadable typermedia request. A tommand whose result cannot be
   serialized or encoded rolls back and reports a handler failure. Stopping the endpoint interrupts pending
   response writes after admitted work has finished.

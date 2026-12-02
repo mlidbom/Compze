@@ -113,6 +113,7 @@ sealed class NamedPipeTransportServer : IAsyncDisposable
    {
       try
       {
+         using var abort = _handlers.ForcedStop.Register(connection.Dispose);
          var token = _cancellationSource.Token;
          var identity = await NamedPipeFraming.ReadClientIdentityAsync(connection, token).caf();
          var peer = _monitor.Locked(() =>

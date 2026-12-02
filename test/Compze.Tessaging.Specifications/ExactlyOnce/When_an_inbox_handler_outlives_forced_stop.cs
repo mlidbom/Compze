@@ -1,0 +1,35 @@
+using Compze.Must;
+using Compze.Tests.Infrastructure.XUnit;
+using Compze.Threading;
+using static Compze.Must.MustActions;
+
+namespace Compze.Tessaging.Specifications.ExactlyOnce;
+
+public class When_an_inbox_handler_outlives_forced_stop() : ExactlyOnceSenderAndReceiverSpecification(null)
+{
+   [PCT] public async Task the_attempt_times_out_and_only_the_completed_transaction_allows_handover()
+   {
+      await StartHostAsync();
+      TriesGate.Close();
+      await SendAsync(1);
+      TimeoutException failure;
+      try
+      {
+         await TriesGate.AwaitQueueLengthEqualToAsync(1);
+         failure = (await InvokingAsync(() => StopTheReceiverAsync(new CancellationToken(canceled: true)).WaitAsync(TimeSpan.FromSeconds(15)))
+                             .Must().ThrowAsync<TimeoutException>()).Which;
+         failure.Message.Must().Contain("Receiver").Contain("forced stop");
+         Receiver.Stopped.IsCompleted.Must().BeFalse();
+      }
+      finally { TriesGate.Open(); }
+
+      await HandledGate.AwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(15));
+      (await InvokingAsync(() => Receiver.Stopped.WaitAsync(TimeSpan.FromSeconds(15))).Must().ThrowAsync<TimeoutException>()).Which.Must().Be(failure);
+      (await DisposeHostWithoutWaitingForItsEndpointsToBeAtRestAsync()).Must().NotBeNull();
+      await StartHostAsync();
+      await SendAsync(2);
+      await HandledGate.AwaitPassedThroughCountEqualToAsync(2, WaitTimeout.Seconds(15));
+      HandledTommandNumbers.Must().SequenceEqual([1, 2]);
+      TriesOf(1).Count.Must().Be(1);
+   }
+}

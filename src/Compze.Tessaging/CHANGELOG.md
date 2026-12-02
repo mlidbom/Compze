@@ -12,6 +12,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 - A typermedia tuery or tommand that declares a base class as its result writes the concrete case's mapped `$type`, so callers receive that case with its data.
 
+- A failed writer join retains the process lock until exit. A stop that exceeds its final join logs the phase
+  at Critical. A retired delivery connection that takes over five seconds reports a fatal failure while its join continues.
+- The inbox recognizes an already-committed handling from the failed-try update and advances immediately.
+- **Changed:** `IEndpoint.StopAsync` gives the whole endpoint 30 seconds to drain. Forced stop cancels handlers
+  and allows five more seconds before reporting a timeout. `Stopped`, the endpoint container and the process lock
+  follow actual completion. The inbox preserves failed-try history and handling order across a forced stop.
 - **Fixed:** a typermedia tommand prepares its result before commit. A result that cannot be serialized or
   encoded rolls back and reports a handler failure. An unmapped or unreadable request reports a pre-execution refusal.
 - **Fixed:** an unencodable best-effort tevent fails the publish with `InvalidDataException` and aborts its transaction

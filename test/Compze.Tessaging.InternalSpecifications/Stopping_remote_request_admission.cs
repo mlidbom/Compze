@@ -20,7 +20,10 @@ public class Stopping_remote_request_admission
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingInternalSpecificationTypeMappings();
    }
 
-   [PCT] public async Task stop_waits_for_execution_but_a_pending_reply_does_not_hold_it()
+   [PCT] public Task stop_waits_for_execution_but_a_pending_reply_does_not_hold_it() => StopWithPendingReplyAsync(CancellationToken.None);
+   [PCT] public Task a_forced_stop_finishes_while_the_transport_reply_delegate_is_still_pending() => StopWithPendingReplyAsync(new CancellationToken(canceled: true));
+
+   static async Task StopWithPendingReplyAsync(CancellationToken stop)
    {
       await using var host = CurrentTestsEndpointHost.Create();
       var receiver = host.RegisterEndpoint(new Receiver());
@@ -39,8 +42,8 @@ public class Stopping_remote_request_admission
       }, CancellationToken.None);
       try
       {
-         await startedWriting.Task.WaitAsync(TimeSpan.FromSeconds(5));
-         await receiver.StopAsync().WaitAsync(TimeSpan.FromSeconds(5));
+         await startedWriting.Task.WaitAsync(TimeSpan.FromSeconds(5), CancellationToken.None);
+         await receiver.StopAsync(stop).WaitAsync(TimeSpan.FromSeconds(5), CancellationToken.None);
          exchange.IsCompleted.Must().BeFalse();
       }
       finally { finishWriting.TrySetResult(); }

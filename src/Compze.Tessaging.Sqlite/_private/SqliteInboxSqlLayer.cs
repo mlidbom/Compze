@@ -253,7 +253,7 @@ partial class SqliteInboxSqlLayer(ISqliteConnectionPool connectionFactory, Sqlit
                                 {TessageTable.ExceptionMessage} = @{TessageTable.ExceptionMessage},
                                 {TessageTable.FailingTimeMilliseconds} = @{TessageTable.FailingTimeMilliseconds}
 
-                        WHERE {TessageTable.TessageId} = @{TessageTable.TessageId}
+                        WHERE {TessageTable.TessageId} = @{TessageTable.TessageId} AND {TessageTable.Status} = {(int)InboxTessageStatus.UnHandled}
 
                         """)
                    .AddMediumTextParameter(TessageTable.TessageId, tessageId.ToString())
@@ -281,6 +281,24 @@ partial class SqliteInboxSqlLayer(ISqliteConnectionPool connectionFactory, Sqlit
                    .AddDateTime2Parameter(TessageTable.MarkedFailedUtc, markedFailedUtc)
                    .ExecuteNonQueryAsync().caf()).caf();
    }
+
+   public async Task<(int FailedTries, DateTime? MarkedFailedUtc)> ReadFailureStateAsync(TessageId tessageId) =>
+      await _connectionFactory.UseCommandAsync(async command =>
+      {
+         //SQLite takes the write lock with a no-op update so this read waits for the previous writer to commit or roll back.
+         command.SetCommandText(
+                   $"""
+                    UPDATE {_tables.InboxTessages} SET {TessageTable.Status} = {TessageTable.Status} WHERE {TessageTable.TessageId} = @{TessageTable.TessageId};
+                    SELECT {TessageTable.ExceptionCount}, {TessageTable.MarkedFailedUtc}
+                    FROM {_tables.InboxTessages}
+                    WHERE {TessageTable.TessageId} = @{TessageTable.TessageId}
+                    """)
+                .AddMediumTextParameter(TessageTable.TessageId, tessageId.ToString());
+         var reader = await command.ExecuteReaderAsync().caf();
+         await using var _ = reader.caf();
+         Contract.State.Assert(await reader.ReadAsync().caf());
+         return (reader.GetInt32(0), await reader.IsDBNullAsync(1).caf() ? (DateTime?)null : new DateTime(reader.GetInt64(1), DateTimeKind.Utc));
+      }).caf();
 
    public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(long afterGeneratedId, int pageSize)
    {

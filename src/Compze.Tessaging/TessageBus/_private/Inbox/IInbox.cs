@@ -29,12 +29,9 @@ interface IInbox : IInboxAdministration
    /// what that process has already taken into its line.</summary>
    Task StopAdmittingTessagesSentToItselfAsync();
 
-   ///<summary>Waits (best-effort) for every already-received tessage to finish handling, so the endpoint tears down with empty<br/>
-   /// queues, holding no thread while it waits, and then stops handling: this process handles nothing after it returns. A<br/>
-   /// tessage that waits to be tried again, and those behind it, are left for the recovery scan at the endpoint's next start.<br/>
-   /// Called during shutdown after the transport has stopped, so nothing new arrives.</summary>
-   ///<param name="cancellationToken">Ends the wait: the tries still running are cancelled, and left, with the tessages behind<br/>
-   /// them, for the recovery scan at the endpoint's next start.</param>
+   ///<summary>Drains dispatchable work, stops inbox dispatch and joins every running try and failed-mark change.<br/>
+   /// A cancelled drain leaves unhandled rows in admission order for recovery.</summary>
+   ///<param name="cancellationToken">Ends the drain and signals handlers. The join continues until their work ends.</param>
    Task DrainAndStopHandlingAsync(CancellationToken cancellationToken);
 
    ///<summary>Stops handling the moment <paramref name="cancellationToken"/> is cancelled, or at once if it already is: nothing<br/>

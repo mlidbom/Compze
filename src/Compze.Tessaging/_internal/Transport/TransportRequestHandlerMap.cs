@@ -42,18 +42,16 @@ sealed class TransportRequestHandlerMap : IDisposable
       }
 
       _handlers = handlers;
+      ForcedStop = _stopCalls.Token;
    }
 
    readonly RequestAdmission _remote = new();
    readonly RequestAdmission _loopback = new();
    readonly CancellationTokenSource _admissionClosed = new();
-   readonly CancellationTokenSource _transportStopping = new();
    readonly CancellationTokenSource _stopCalls = new();
    internal CancellationToken AdmissionClosed => _admissionClosed.Token;
-   internal CancellationToken ForcedStop => _stopCalls.Token;
-   internal CancellationToken TransportStopping => _transportStopping.Token;
+   internal CancellationToken ForcedStop { get; }
    internal Task CancelAdmittedCallsAsync() => _stopCalls.CancelAsync();
-   internal Task EndTransportRepliesAsync() => _transportStopping.CancelAsync();
 
    internal void CloseRemoteAdmission()
    {
@@ -63,9 +61,11 @@ sealed class TransportRequestHandlerMap : IDisposable
 
    internal Task AwaitRemoteExecutionsAsync() => _remote.AwaitDrainedAsync();
 
+   internal void CloseLoopbackAdmission() => _loopback.Close();
+
    internal Task CloseLoopbackAndDrainAsync()
    {
-      _loopback.Close();
+      CloseLoopbackAdmission();
       return _loopback.AwaitDrainedAsync();
    }
 
@@ -148,7 +148,6 @@ sealed class TransportRequestHandlerMap : IDisposable
       };
    public void Dispose()
    {
-      _transportStopping.Dispose();
       _admissionClosed.Dispose();
       _stopCalls.Dispose();
    }

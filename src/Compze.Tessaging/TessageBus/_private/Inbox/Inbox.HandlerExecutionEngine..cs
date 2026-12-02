@@ -30,12 +30,6 @@ partial class Inbox
       Task? _awaitDispatchableTessageLoop;
       bool _disposed;
 
-      //todo: properly belongs to a per-handler watchdog on the engine, not to shutdown. Until that exists this is the loud, non-hanging backstop.
-      ///<summary>How long <see cref="DrainAndStopHandlingAsync"/> waits for the inbox to drain, and then for a running try to<br/>
-      /// end, before giving up and letting teardown proceed. Generous: a normal shutdown drains in milliseconds, so reaching<br/>
-      /// this means a handler is likely hung</summary>
-      static readonly WaitTimeout ShutdownDrainPatience = WaitTimeout.Seconds(30);
-
       readonly Coordinator _coordinator = new(globalStateTracker, taskRunner, storage, scopeFactory, executor, roster, retryPolicy, administrationTevents, endpointId);
       readonly ITaskRunner _taskRunner = taskRunner;
 
@@ -64,10 +58,10 @@ partial class Inbox
 
       ///<summary>Refuses the tessages the endpoint sends itself from now on, and waits for those being admitted — see<br/>
       /// <see cref="Coordinator.StopAdmittingTessagesSentToItselfAsync"/>.</summary>
-      internal Task StopAdmittingTessagesSentToItselfAsync() => _coordinator.StopAdmittingTessagesSentToItselfAsync(ShutdownDrainPatience);
+      internal Task StopAdmittingTessagesSentToItselfAsync() => _coordinator.StopAdmittingTessagesSentToItselfAsync();
 
       ///<summary>Drains the inbox for shutdown and stops handling — see <see cref="Coordinator.DrainAndStopAsync"/>.</summary>
-      internal Task DrainAndStopHandlingAsync(CancellationToken cancellationToken) => _coordinator.DrainAndStopAsync(ShutdownDrainPatience, cancellationToken);
+      internal Task DrainAndStopHandlingAsync(CancellationToken cancellationToken) => _coordinator.DrainAndStopAsync(cancellationToken);
 
       ///<summary>Stops handling the moment <paramref name="cancellationToken"/> is cancelled — see<br/>
       /// <see cref="Coordinator.StopHandlingWhenCancelled"/>.</summary>
@@ -105,7 +99,7 @@ partial class Inbox
 
          await _coordinator.StopAsync().caf();
          //The endpoint's stop refused them already, unless it failed before it could.
-         await _coordinator.StopAdmittingTessagesSentToItselfAsync(ShutdownDrainPatience).caf();
+         await _coordinator.StopAdmittingTessagesSentToItselfAsync().caf();
          if(_awaitDispatchableTessageLoop != null)
          {
             this.Log().Info("Stopping");

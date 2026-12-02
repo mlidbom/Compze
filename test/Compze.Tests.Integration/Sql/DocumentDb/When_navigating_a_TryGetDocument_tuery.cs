@@ -10,6 +10,7 @@ using Compze.Tests.Common.Sql.DocumentDb;
 using Compze.Tests.Common.Wiring;
 using Compze.Tests.Infrastructure;
 using Compze.Internals.Testing;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tests.Integration.Sql.DocumentDb;

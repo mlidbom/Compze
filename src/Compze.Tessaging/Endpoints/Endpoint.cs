@@ -33,12 +33,14 @@ namespace Compze.Tessaging.Endpoints;
 /// delivery waiting out downtime. An <see cref="IEndpointHost"/> is an optional convenience starting and disposing several
 /// endpoints together; it adds nothing an endpoint cannot do alone.
 ///</summary>
-public abstract class Endpoint : IEndpoint
+public abstract partial class Endpoint : IEndpoint
 {
    readonly IDependencyInjectionContainer _container;
    readonly EndpointConfiguration _configuration;
    readonly IEndpointTransportServer _transportServer;
-   TransportRequestHandlerMap RequestHandlers => ServiceLocator.Resolve<TransportRequestHandlerMap>();
+#pragma warning disable CA2213 // The endpoint container owns the map; the stopping attempt needs its gate without resolving during a timeout.
+   readonly TransportRequestHandlerMap _requestHandlers;
+#pragma warning restore CA2213
    readonly IReadOnlyList<IEndpointAddressAnnouncer> _addressAnnouncers;
    //Null when the endpoint declares no discovery registry: it serves whatever reaches it, and its own roster serves its sends inline, but it connects to no other endpoint.
    readonly IEndpointRegistry? _endpointRegistry;
@@ -63,7 +65,7 @@ public abstract class Endpoint : IEndpoint
    bool _isListening;
    bool _hasAnnounced;
    bool _isSending;
-   bool _hasStopped;
+   Stopping? _stopping;
 
    private protected Endpoint(IDependencyInjectionContainer container,
                               EndpointConfiguration configuration,
@@ -75,6 +77,7 @@ public abstract class Endpoint : IEndpoint
       _addressAnnouncers = addressAnnouncers;
       _endpointRegistry = endpointRegistry;
       ServiceLocator = container.RootResolver;
+      _requestHandlers = ServiceLocator.Resolve<TransportRequestHandlerMap>();
       _transportServer = ServiceLocator.Resolve<IEndpointTransportServer>();
       _router = ServiceLocator.Resolve<ITessagingRouter>();
       _peerRegistry = ServiceLocator.Resolve<IPeerRegistry>();
@@ -108,21 +111,25 @@ public abstract class Endpoint : IEndpoint
 
    public async Task StartAsync()
    {
+      Task? stopping;
       await _lifecycleGate.WaitAsync().caf();
       try
       {
          ThrowIfDisposed();
-         //An endpoint a fatal failure stopped throws that failure: why it stopped is what its caller needs to know.
-         if(_hasStopped) await Stopped.caf();
-         State.Assert(!_hasStopped, () => $"Endpoint '{_configuration.Name}' ({Id}) has stopped, and a stopped endpoint never starts again: build a new endpoint from its declaration instead.");
-         await StartListeningAsync().caf();
-         await AnnounceAddressAsync().caf();
-         await StartSendingAsync().caf();
+         stopping = _stopping?.Attempt;
+         if(stopping == null)
+         {
+            await StartListeningAsync().caf();
+            await AnnounceAddressAsync().caf();
+            await StartSendingAsync().caf();
+            return;
+         }
       }
-      finally
-      {
-         _lifecycleGate.Release();
-      }
+      finally { _lifecycleGate.Release(); }
+
+      //Surface a fatal or timed-out stop without holding the gate another caller needs to force that stop.
+      await stopping.caf();
+      State.Assert(false, () => $"Endpoint '{_configuration.Name}' ({Id}) has stopped, and a stopped endpoint never starts again: build a new endpoint from its declaration instead.");
    }
 
    async Task StartListeningAsync()
@@ -194,10 +201,9 @@ public abstract class Endpoint : IEndpoint
       if(!_isListening) return;
       this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) stopping listening");
       _isListening = false;
-      RequestHandlers.CloseRemoteAdmission();
-      await RequestHandlers.AwaitRemoteExecutionsAsync().caf();
+      _requestHandlers.CloseRemoteAdmission();
+      await _requestHandlers.AwaitRemoteExecutionsAsync().caf();
       _router.Stop();
-      await RequestHandlers.EndTransportRepliesAsync().caf();
       await _transportServer.StopAsync().caf();
    }
 
@@ -219,7 +225,7 @@ public abstract class Endpoint : IEndpoint
    ///<summary>The exactly-once tier releases its process lock as the last act of stopping — after the observation drain,<br/>
    /// once nothing in this process writes to the domain database anymore. The best-effort endpoint has no database, so the<br/>
    /// base does nothing.</summary>
-   private protected virtual Task ReleaseTheProcessLockAsync() => Task.CompletedTask;
+   private protected virtual Task FinishProcessOwnershipAsync(bool writersJoined) => Task.CompletedTask;
 
    ///<summary>Starts the exactly-once tier's durable vertical in the listening phase — the best-effort endpoint has none, so the base does nothing.</summary>
    private protected virtual Task StartTheDurableVerticalAsync() => Task.CompletedTask;
@@ -239,106 +245,32 @@ public abstract class Endpoint : IEndpoint
 
    public async Task StopAsync(CancellationToken cancellationToken = default)
    {
-      //Not the stop's token: cancelling it lets go of what the inbox runs, and never abandons the stop itself.
       await _lifecycleGate.WaitAsync(CancellationToken.None).caf();
+      Stopping stopping;
+      CancellationTokenRegistration force;
       try
       {
-         if(!_hasStopped) await RunTheStoppingPhasesAsync(cancellationToken).caf();
+         if(_stopping == null)
+         {
+            _requestHandlers.CloseRemoteAdmission();
+            _stopping = new Stopping(this);
+            force = cancellationToken.Register(_stopping.Force);
+            _stopping.Start();
+         }
+         else force = cancellationToken.Register(_stopping.Force);
+         stopping = _stopping;
       }
-      finally
-      {
-         _lifecycleGate.Release();
-      }
+      finally { _lifecycleGate.Release(); }
 
-      await Stopped.caf();
+      try { await stopping.Attempt.caf(); }
+      finally { await force.DisposeAsync().caf(); }
    }
 
-   ///<summary>Stops the endpoint at once on the first fatal failure reported (<see cref="FatalFailures"/>): the stopping phases<br/>
-   /// with a token already cancelled, so the inbox handles nothing more and the tries still running are cancelled, after which<br/>
-   /// <see cref="Stopped"/> faults with the failure. Ends without stopping anything when the endpoint is disposed with no<br/>
-   /// fatal failure reported.</summary>
    async Task StopOnTheFirstFatalFailureAsync()
    {
       if(await Task.WhenAny(_fatalFailures.FirstReported, _disposed.Task).caf() == _disposed.Task) return;
-      await _lifecycleGate.WaitAsync().caf();
-      try
-      {
-         //A stop that already ran surfaced the failure in Stopped, or disposal throws it, if it was reported after.
-         if(_hasStopped) return;
-         this.Log().Critical($"Endpoint '{_configuration.Name}' ({Id}) stopping on a fatal failure");
-         await RunTheStoppingPhasesAsync(new CancellationToken(canceled: true)).caf();
-      }
-      finally
-      {
-         _lifecycleGate.Release();
-      }
-   }
-
-   ///<summary>Runs the stopping phases in the reverse order of <see cref="StartAsync"/>, then completes <see cref="Stopped"/>.<br/>
-   /// Called holding the lifecycle gate.</summary>
-   ///<param name="cancellationToken">The stop's token: cancelling it lets go of what the inbox runs, and ends its drain.</param>
-   async Task RunTheStoppingPhasesAsync(CancellationToken cancellationToken)
-   {
-      //Set before the first phase, so a stop that throws part-way is never re-run - not by a second call, and not by disposal,
-      //which goes straight on to releasing resources.
-      RequestHandlers.CloseRemoteAdmission();
-      _hasStopped = true;
-      this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) stopping");
-
-      Exception? stoppingFailure = null;
-      try
-      {
-         try
-         {
-            await StopListeningSendingAndHandlingAsync(cancellationToken).caf();
-            //The administration tevents first: an observer of them may publish application tevents, which the drain below then covers.
-            await ServiceLocator.Resolve<AdministrationTeventDispatcher>().StopAsync().caf();
-            //Drain the observation queues while the container still serves the observers their scopes: once container disposal
-            //begins, scope creation is refused, so a drain left to the container's own singleton teardown could no longer run the
-            //observers. Nothing enqueues new observation work after listening stopped - except observers themselves, which the
-            //drain's passes cover.
-            await ServiceLocator.Resolve<TeventObservationDispatcher>().DrainAsync().caf();
-         }
-         finally
-         {
-            await RequestHandlers.CloseLoopbackAndDrainAsync().caf();
-         }
-         //After the drain: nothing in this process writes to the domain database anymore, so the process lock can be freed for
-         //the endpoint's next process.
-         await ReleaseTheProcessLockAsync().caf();
-      }
-#pragma warning disable CA1031 //Surfaced, not swallowed: Stopped faults with it, and stopping and disposing the endpoint throw it.
-      catch(Exception exception)
-#pragma warning restore CA1031
-      {
-         stoppingFailure = exception;
-      }
-
-      CompleteStopped(stoppingFailure);
-   }
-
-   async Task StopListeningSendingAndHandlingAsync(CancellationToken cancellationToken)
-   {
-      //The token lets go of what the inbox runs at once, whichever phase the stop is in: stopping the listening waits for the
-      //requests in flight, and a running handler can hold one up, as by holding SQLite's one write lock that the request's
-      //admission waits for.
-      using var cancelCalls = cancellationToken.Register(() => _ = RequestHandlers.CancelAdmittedCallsAsync());
-      var stopHandlingInTheInboxWhenCancelled = StopHandlingInTheInboxWhenCancelled(cancellationToken);
-      try
-      {
-         await RetractAddressAsync().caf();
-         await RequestHandlers.AwaitRemoteExecutionsAsync().caf();
-         await StopSendingAsync().caf();
-         await StopListeningAsync().caf();
-         //After listening stops nothing new arrives, so the inbox drains to empty here - while the container still serves its
-         //handlers their scopes - before teardown. Empty queues before teardown is the graceful-shutdown property (nothing
-         //half-processed) that a rolling restart or a serialization-format change wants.
-         await DrainTheInboxAsync(cancellationToken).caf();
-      }
-      finally
-      {
-         await stopHandlingInTheInboxWhenCancelled.DisposeAsync().caf();
-      }
+      this.Log().Critical($"Endpoint '{_configuration.Name}' ({Id}) stopping on a fatal failure");
+      await StopAsync(new CancellationToken(canceled: true)).caf(ConfigureAwaitOptions.SuppressThrowing);
    }
 
    void CompleteStopped(Exception? stoppingFailure)
@@ -355,7 +287,11 @@ public abstract class Endpoint : IEndpoint
 
    public async ValueTask DisposeAsync()
    {
-      if(Interlocked.Exchange(ref _disposalStarted, 1) == 1) return;
+      if(Volatile.Read(ref _disposalStarted) != 0)
+      {
+         await _disposed.Task.caf();
+         return;
+      }
       this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) disposing");
       try
       {
@@ -365,22 +301,35 @@ public abstract class Endpoint : IEndpoint
       }
       finally
       {
-         //Resource release must run even when stopping throws - most easily a delivery thread that will not stop, whose 5s join
-         //throws out of StopSendingAsync. Disposing the container joins the router's reconcile loop, ending the peer-registry
-         //transaction a pass may hold open, and disposes every other singleton. Skipping it abandons that transaction - and its
-         //connection, released only by transaction completion and held by a process-wide static pool - open until the
-         //transaction-timeout backstop fires. The stopping exception still propagates once the finally completes. A caller that
-         //called StopAsync itself and saw it throw still disposes the endpoint, as with any disposable, and the release runs here.
-         await _container.DisposeAsync().caf();
-         //The container also disposes the server it holds; server disposal is idempotent, and disposing what we hold keeps ownership legible.
-         await _transportServer.DisposeAsync().caf();
-         //The fatal-stop watcher ends here at the latest: it either stops nothing, or finds the endpoint stopped already.
-         _disposed.SetResult();
-         await _stoppingOnTheFirstFatalFailure.caf();
+         //A bounded stop attempt can finish before its work. A later disposal can release the container on
+         //the caller's owning thread once the endpoint really stopped.
+         if(Stopped.IsCompleted) await ReleaseResourcesOnceAsync().caf();
       }
 
       ThrowWhatOnlyDisposalSurfaces();
    }
+
+   async ValueTask ReleaseResourcesOnceAsync()
+   {
+      if(Interlocked.Exchange(ref _disposalStarted, 1) != 0)
+      {
+         await _disposed.Task.caf();
+         return;
+      }
+
+      try
+      {
+         try { await _container.DisposeAsync().caf(); }
+         finally { await _transportServer.DisposeAsync().caf(); }
+      }
+      finally
+      {
+         _disposed.TrySetResult();
+         await _stoppingOnTheFirstFatalFailure.caf();
+      }
+   }
+
+   internal bool WaitingAfterStopTimeout => _stopping?.WaitingAfterTimeout == true;
 
    void ThrowIfDisposed()
    {

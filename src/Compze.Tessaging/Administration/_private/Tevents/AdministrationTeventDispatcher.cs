@@ -14,12 +14,11 @@ namespace Compze.Tessaging.Administration._private.Tevents;
 /// typed by the tessage, and hands it to the queue of each observer of it: a bounded queue of its own, so that a slow observer<br/>
 /// fills only its own. A tevent dropped by either queue is told to the observers of<br/>
 /// <see cref="IAdministrationTeventsMayHaveBeenMissed"/>.</remarks>
-///<remarks>The endpoint's stop drains the queues while its container still serves the observers their scopes (<see cref="StopAsync"/>).<br/>
-/// A tevent published after that, by a try that outlived the inbox's drain, is dropped: no observer is called any more.</remarks>
+///<remarks>The endpoint joins inbox tries before stopping this dispatcher. It drains its queues while the container still<br/>
+/// serves the observers their scopes (<see cref="StopAsync"/>).</remarks>
 sealed partial class AdministrationTeventDispatcher
 {
    const int QueueCapacity = 1000;
-   static readonly WaitTimeout DrainTimeout = WaitTimeout.Seconds(30);
 
    readonly EndpointId _endpointId;
    readonly IReadOnlyList<ObserverQueue> _observerQueues;
@@ -92,7 +91,7 @@ sealed partial class AdministrationTeventDispatcher
    }
 
    ///<summary>Stops the dispatch and drains its queues: no tevent published from now on is dispatched, and every one published<br/>
-   /// before has reached its observers once this returns. Throws if an observer's call hangs past the drain's timeout. Called by<br/>
+   /// before has reached its observers once this returns. The endpoint bounds its stop attempt while this join continues. Called by<br/>
    /// the endpoint's stop, once its inbox has drained and stopped republishing, while its container still serves the observers<br/>
    /// their scopes.</summary>
    internal async Task StopAsync()
@@ -100,7 +99,7 @@ sealed partial class AdministrationTeventDispatcher
       _hasStopped = true;
       //Observers publish no administration tevents, so once the published tevents have reached the observers' queues, nothing
       //more enters those queues.
-      await _published.AwaitDrainedAsync(DrainTimeout).caf();
-      foreach(var observerQueue in _observerQueues) await observerQueue.AwaitDrainedAsync(DrainTimeout).caf();
+      await _published.AwaitDrainedAsync(WaitTimeout.Infinite).caf();
+      foreach(var observerQueue in _observerQueues) await observerQueue.AwaitDrainedAsync(WaitTimeout.Infinite).caf();
    }
 }
