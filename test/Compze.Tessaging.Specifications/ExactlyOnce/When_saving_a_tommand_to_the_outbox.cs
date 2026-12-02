@@ -30,7 +30,7 @@ public class When_saving_a_tommand_to_the_outbox() : ExactlyOnceSenderAndReceive
 
    [PCT] public async Task a_serialized_body_that_cannot_be_encoded_in_UTF8_aborts_the_sending_transaction()
    {
-      if(TestEnv.Serializer != Serializer.Newtonsoft) return;
+      Xunit.Assert.SkipWhen(TestEnv.Serializer != Serializer.Newtonsoft, "Newtonsoft preserves the incomplete UTF-16 character in its serialized body.");
       var tommand = new NumberedExactlyOnceTommand(1) { Note = char.ConvertFromUtf32(0x1F642)[..1] };
       using var rollbackOnly = new TransactionScope(TransactionScopeOption.RequiresNew, new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted }, TransactionScopeAsyncFlowOption.Enabled);
       var transaction = Transaction.Current!;

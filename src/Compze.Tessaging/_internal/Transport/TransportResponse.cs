@@ -49,9 +49,9 @@ sealed class TransportResponse
       try { return encode(this); }
       catch(EncoderFallbackException)
       {
-         //The handler can have committed. Return a diagnostic made of known encodable text. If the original
-         //reply already reported a failure, keep its execution outcome even if its diagnostic could not be encoded.
-         var outcome = Outcome == TransportOutcome.Success ? TransportOutcome.HandlerFailed : Outcome;
+         //Typermedia prepares its result before commit. This last transport boundary has no proof of rollback
+         //for an unexpected invalid success payload. Preserve an existing failure outcome when its diagnostic is invalid.
+         var outcome = Outcome == TransportOutcome.Success ? TransportOutcome.OutcomeUnknown : Outcome;
          return encode(Failure(outcome, typeof(EncoderFallbackException).FullName!,
             "The receiver could not encode its result or failure details as UTF-8 (EncoderFallbackException)."));
       }

@@ -288,15 +288,21 @@ public abstract class Endpoint : IEndpoint
       Exception? stoppingFailure = null;
       try
       {
-         await StopListeningSendingAndHandlingAsync(cancellationToken).caf();
-         //The administration tevents first: an observer of them may publish application tevents, which the drain below then covers.
-         await ServiceLocator.Resolve<AdministrationTeventDispatcher>().StopAsync().caf();
-         //Drain the observation queues while the container still serves the observers their scopes: once container disposal
-         //begins, scope creation is refused, so a drain left to the container's own singleton teardown could no longer run the
-         //observers. Nothing enqueues new observation work after listening stopped - except observers themselves, which the
-         //drain's passes cover.
-         await ServiceLocator.Resolve<TeventObservationDispatcher>().DrainAsync().caf();
-         await RequestHandlers.CloseLoopbackAndDrainAsync().caf();
+         try
+         {
+            await StopListeningSendingAndHandlingAsync(cancellationToken).caf();
+            //The administration tevents first: an observer of them may publish application tevents, which the drain below then covers.
+            await ServiceLocator.Resolve<AdministrationTeventDispatcher>().StopAsync().caf();
+            //Drain the observation queues while the container still serves the observers their scopes: once container disposal
+            //begins, scope creation is refused, so a drain left to the container's own singleton teardown could no longer run the
+            //observers. Nothing enqueues new observation work after listening stopped - except observers themselves, which the
+            //drain's passes cover.
+            await ServiceLocator.Resolve<TeventObservationDispatcher>().DrainAsync().caf();
+         }
+         finally
+         {
+            await RequestHandlers.CloseLoopbackAndDrainAsync().caf();
+         }
          //After the drain: nothing in this process writes to the domain database anymore, so the process lock can be freed for
          //the endpoint's next process.
          await ReleaseTheProcessLockAsync().caf();

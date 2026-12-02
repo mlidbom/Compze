@@ -6,7 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.6.0-alpha
 
-- A response that cannot be encoded in UTF-8 reports its typed failure. Stopping the endpoint interrupts pending
+- HTTP reports a pre-execution refusal for an unreadable typermedia request. A tommand whose result cannot be
+  serialized or encoded rolls back and reports a handler failure. Stopping the endpoint interrupts pending
   response writes after admitted work has finished.
 - **Breaking:** version 2 HTTP routes return typed remote-call outcomes. A legacy request receives HTTP 426 before dispatch.
   Upgrade both endpoints and clients for the new protocol.

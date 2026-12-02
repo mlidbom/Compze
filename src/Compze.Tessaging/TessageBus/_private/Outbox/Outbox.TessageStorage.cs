@@ -4,7 +4,6 @@ using Compze.Internals.Logging;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging._private.Transport;
-using Compze.Tessaging._internal.Transport;
 using System.Text;
 using System.Transactions;
 using Compze.Tessaging._internal.SqlLayer;
@@ -42,7 +41,6 @@ partial class Outbox
          try
          {
             saved = TransportTessage.OutGoing.Create(tessage, dedupId, _typeMap, _serializer);
-            TransportText.ValidateRequest(saved.Body, saved.Type.CanonicalString, TransportRequest.NameOf(saved.Type.Type));
          }
          catch(EncoderFallbackException cause)
          {

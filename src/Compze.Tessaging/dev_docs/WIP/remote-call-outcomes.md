@@ -33,7 +33,7 @@ machines have designs of their own.
 |---|---|---|
 | No route, deadline expired waiting for capacity, connect failed before any request could be sent, deadline elapsed before send, or explicit refusal before execution | `TessageNotExecutedException`, including its more specific forms below | No. Choose a viable route and a still-valid budget. |
 | The receiver closed admission before this request acquired it and returned the complete stopping reply | `EndpointStoppingBeforeExecutionException`, a `TessageNotExecutedException` | No. Wait for the successor or reconnect the explicit client, then post again. |
-| A tuery handler threw, or a tommand handler threw and its unit of work rolled back. The receiver finished its permitted tries and returned that failure, or the handler returned a result that could not be encoded | `TessageHandlerFailedException` with the receiver's exception type and detail as diagnostic text | The handler ran. A handler exception can roll back its unit of work. Effects can already have committed if producing the wire reply failed. |
+| A tuery handler threw, or a tommand handler threw and its unit of work rolled back. The receiver finished its permitted tries and returned that failure, or the handler returned a result that could not be encoded | `TessageHandlerFailedException` with the receiver's exception type and detail as diagnostic text | The handler ran. A tommand's unit of work rolled back. Effects outside that transaction can remain. |
 | A send might have reached the receiver and no definitive answer arrived, or the receiver cannot certify its outcome | `TessageOutcomeUnknownException` | Yes. Reconcile with application state before considering another post. |
 | The caller's own cancellation wins before a definitive reply | `RemoteCallCanceledException`, an `OperationCanceledException` carrying the original token and `MayHaveExecuted` | Safe to repeat only when `MayHaveExecuted` is false. |
 | Complete success reply | Return the result or complete the void post | The call succeeded. A local failure decoding a confirmed result surfaces as a serialization failure. Repeating the post would repeat completed work. |
@@ -86,8 +86,9 @@ serialization errors retain their own diagnostics.
   cancellation cannot yield a pre-execution refusal, even if a later try never starts. Stop retrying when the call
   token fires. Preserve the existing exclusion of `NoHandlerException`. A confirmed handler exception and rollback
   can be reported as handler failure. Ambiguous rollback or commit acknowledgement loss yields an unknown outcome.
-  A result that fails UTF-8 encoding yields a handler failure naming the encoding cause. Its commit may have succeeded. Once the handler has returned, no failure retries it. A
-  commit already under way can win a race with cancellation.
+  Serialize the result and validate its UTF-8 inside the tommand's unit of work. A failure at either step rolls back
+  that try and returns a handler failure naming the cause. Preparing the result never retries the handler. A commit
+  already under way can win a race with cancellation.
 - **Loopback.** Use the same execution context, reply classification and result copying with a separate admission gate in
   `TypermediaLoopback`. Give the caller a cancellable wait on endpoint-owned execution, including a handler that
   blocks before returning its task. Keep that execution and its scope tracked to actual completion after
@@ -101,7 +102,8 @@ Remote admission closes first, before retraction. The gate covers discovery, bes
 inbox receipt and remote typermedia. Each request either acquires admission or gets the stopping refusal.
 Loopback stays available through the inbox, administration-tevent and observation drains, so the endpoint can
 complete the work it already owns. Then close loopback admission, join its remaining executions and release the
-process lock. A later loopback call gets the same stopping refusal.
+process lock. If a stopping phase throws, its cleanup still closes and drains loopback before disposal. A later
+loopback call gets the same stopping refusal.
 
 1. Retract the address. Keep the transport serving refusals while admitted work drains. Requests already read on
    open connections, and new arrivals that reach the gate, can get the typed reply. A refusal creates no scope,
@@ -221,7 +223,9 @@ prevents the write from starting. Inbox handlers still have the ordinary gracefu
 
 ### Best-effort delivery and discovery
 
-Keep the existing best-effort policy. `BestEffortDeliveryStream` dequeues once and never resends that tevent,
+Before reserving queue slots, the publisher validates the best-effort tevent's serialized representation. If UTF-8
+encoding fails, it logs the local drop once. Each subscriber's stream continues in order. For a queued tevent,
+keep the existing best-effort policy. `BestEffortDeliveryStream` dequeues once and never resends that tevent,
 including a proven refusal. A queueing peer drops the one in-flight tevent, records the loss and retains the tail
 in publish order. It waits for a successful, tessage-free discovery probe or a replacement connection. A
 `DoNotQueueTeventsFor` peer drops the failed tevent and queued remainder together. A stop that cancels an
@@ -313,6 +317,10 @@ classification and transport context are internal.
    mark and administrative retry, then restart with the same storage. Assert committed tessage ids, order, failed
    history and notifications through the bus and administration API. Exercise queueing and opted-out best-effort
    peers and failed probes on the same transport.
+   The ASP.NET Core listener currently interrupts response writes when it stops. Under thread-pool starvation,
+   `a_graceful_stop_hands_each_admitted_call_its_own_final_answer` can therefore depend on scheduling. In this
+   increment give HTTP handed-off writes a bounded opportunity to finish, as on pipes, or synchronize the
+   specification at the reply boundary. Exercise forced stop with an unread reply on both transports.
 
 Use black-box specifications on named pipes and ASP.NET Core for the shared behavior. Coordinate through handlers,
 transactions, observed tevents and process lifetime. Where a lost reply must be forced, control bytes at the public
@@ -339,9 +347,10 @@ Magnus approved implementation on topic 40. Compze's raigent forwarded these dec
 Validate the outbox's serialized representation before saving it and reuse it for live delivery and recovery. An
 unencodable representation aborts the sending transaction with an InvalidDataException naming the tessage and its
 encoding cause.
-Prepare each pipe request before claiming its id. A result that cannot be encoded gets a handler-failure reply
-naming the encoding cause. Preserve an existing failure's outcome if only its diagnostic is unencodable.
-A missing roster registration is a pre-execution refusal. An invoked handler that reports a missing nested
+Prepare each pipe request before claiming its id. Prepare a typermedia tommand's result before commit. The
+receiver can then certify rollback if preparing the result fails. Preserve an existing failure's outcome if only
+its diagnostic is unencodable. A failure encoding an unexpected success payload after that boundary is unknown.
+An unmapped type id, an unreadable typermedia body or a missing roster registration is a pre-execution refusal. An invoked handler that reports a missing nested
 handler has executed and fails without a receiver-side retry. A definitely unwritten call can move to one shared
 replacement connection under its original budget. The per-peer capacity gate is a semaphore. The delivery streams
 continue to own the order of their tessages.

@@ -22,10 +22,10 @@ public class Preparing_a_named_pipe_frame
       failure.Message.Must().Contain(request.TessageId.ToString());
    }
 
-   [XF] public async Task an_unencodable_result_has_an_encodable_handler_failure_reply_for_the_same_exchange()
+   [XF] public async Task an_unencodable_success_without_proof_of_rollback_preserves_the_exchange_id_and_reports_uncertainty()
    {
       var reply = await RoundTripAsync(TransportResponse.Success(IncompleteCharacter));
-      reply.Outcome.Must().Be(TransportOutcome.HandlerFailed);
+      reply.Outcome.Must().Be(TransportOutcome.OutcomeUnknown);
       reply.FailureType.Must().Be(typeof(EncoderFallbackException).FullName!);
    }
 

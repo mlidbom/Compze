@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.18.0-alpha
 
+- **Fixed:** a typermedia tommand prepares its result before commit. A result that cannot be serialized or
+  encoded rolls back and reports a handler failure. An unmapped or unreadable request reports a pre-execution refusal.
+- **Fixed:** the publisher logs and drops an unencodable best-effort tevent before it enters any subscriber queue.
+  A partial stop closes and drains loopback before container disposal.
 - **Fixed:** the outbox checks that a serialized tessage can be encoded in UTF-8 before committing it and delivers
   the saved representation. An encoding failure in a pipe request or reply is reported to its caller.
 - **Fixed:** a graceful stop keeps loopback available while inbox handlers and tevent observers drain, and

@@ -1,3 +1,4 @@
+using System.Text;
 using System.Transactions;
 using Compze.Contracts;
 using Compze.DependencyInjection;
@@ -77,7 +78,13 @@ class BestEffortTeventDeliveryLeg : IBestEffortTeventDeliveryLeg
       //(nothing is ever re-sent) and exists so in-flight tracking sees one tessage fanning out to many endpoints.
       //Serialized here, at publish: a tevent that cannot be serialized fails the publish inside the caller's transaction.
       var envelopeId = TessageId.New();
-      var transportTessage = TransportTessage.OutGoing.Create(wrappedTevent, envelopeId, _typeMap, _serializer);
+      TransportTessage.OutGoing transportTessage;
+      try { transportTessage = TransportTessage.OutGoing.Create(wrappedTevent, envelopeId, _typeMap, _serializer); }
+      catch(EncoderFallbackException cause)
+      {
+         this.Log().Warning(cause, $"Dropping best-effort tevent {envelopeId} ({wrappedTevent.Tevent.GetType().Name}): the publisher could not encode it as UTF-8. No subscriber delivery was queued.");
+         return;
+      }
       this.Log().Debug($"Publishing best-effort tevent {envelopeId} ({wrappedTevent.GetType().Name}) to {subscriberIds.Count} subscriber peer(s)");
 
       //Queue slots are reserved here, at publish, inside the caller's transaction, so a full queue fails the publish loud

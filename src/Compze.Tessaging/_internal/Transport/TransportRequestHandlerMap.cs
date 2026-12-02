@@ -115,9 +115,9 @@ sealed class TransportRequestHandlerMap : IDisposable
          }
          finally { await lifetime.DisposeAsync().caf(); }
       }
-      catch(TypermediaHandlerNotRegistered missing)
+      catch(TypermediaRequestRefused refusal)
       {
-         return TransportResponse.Failure(TransportOutcome.RefusedBeforeExecution, missing.InnerException!);
+         return TransportResponse.Failure(TransportOutcome.RefusedBeforeExecution, refusal.InnerException!);
       }
       catch(TypermediaHandlerFailure failure)
       {

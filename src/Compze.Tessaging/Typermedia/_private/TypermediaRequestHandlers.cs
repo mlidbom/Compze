@@ -33,18 +33,38 @@ class TypermediaRequestHandlers : ITransportRequestHandlerContribution
    {
       RequestHandlers = new Dictionary<TransportRequestKind, Func<TransportRequest, RemoteCallLifetime?, Task<string>>>
       {
-         [TransportRequestKind.TypermediaTuery] = async (request, call) => serializer.SerializeResult(await executor.ExecuteTueryAsync(DeserializeTessage(request), call!).caf()),
-         [TransportRequestKind.TypermediaTommandWithResult] = async (request, call) => serializer.SerializeResult(await executor.ExecuteTommandWithResultAsync(DeserializeTessage(request), call!).caf()),
+         [TransportRequestKind.TypermediaTuery] = async (request, call) => PrepareResult(await executor.ExecuteTueryAsync(Deserialize<ITuery>(request), call!).caf()),
+         [TransportRequestKind.TypermediaTommandWithResult] = (request, call) => executor.ExecuteTommandWithResultAsync(Deserialize<IAtMostOnceTypermediaTommand>(request), call!, PrepareResult),
          [TransportRequestKind.TypermediaVoidTommand] = async (request, call) =>
          {
-            await executor.ExecuteVoidTommandAsync((IAtMostOnceTypermediaTommand)DeserializeTessage(request), call!).caf();
+            await executor.ExecuteVoidTommandAsync(Deserialize<IAtMostOnceTypermediaTommand>(request), call!).caf();
             return "";
          }
       };
 
       return;
 
-      ITypermediaTessage DeserializeTessage(TransportRequest request) =>
-         serializer.DeserializeTessage(typeMap.GetId(request.PayloadTypeIdString).Type, request.Body);
+#pragma warning disable CA1031 // These two boundaries classify failures from consumer serializers and type maps by when they occurred.
+      T Deserialize<T>(TransportRequest request) where T : ITypermediaTessage
+      {
+         try
+         {
+            var tessage = serializer.DeserializeTessage(typeMap.GetId(request.PayloadTypeIdString).Type, request.Body);
+            return tessage is T expected ? expected : throw new InvalidDataException($"The payload of {request.Kind} must implement {typeof(T).Name}.");
+         }
+         catch(Exception failure) { throw new TypermediaRequestRefused(failure); }
+      }
+
+      string PrepareResult(object result)
+      {
+         try
+         {
+            var payload = serializer.SerializeResult(result);
+            TransportText.Utf8.GetByteCount(payload);
+            return payload;
+         }
+         catch(Exception failure) { throw new TypermediaHandlerFailure(failure, retryHandler: false); }
+      }
+#pragma warning restore CA1031
    }
 }

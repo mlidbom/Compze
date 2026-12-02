@@ -54,13 +54,35 @@ public class Stopping_remote_request_admission
       await host.StartAsync();
       var request = new TransportRequest(TransportRequestKind.TypermediaTuery, TessageId.New(),
          receiver.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(TueryOnlyADownPeerServes)), "{}", deadline: Typermedia.RemoteCallDeadline.Minutes(1));
+      var answer = await DispatchAsync(receiver, request);
+      answer.Outcome.Must().Be(TransportOutcome.RefusedBeforeExecution);
+      answer.FailureType.Must().Be(typeof(Engine.Exceptions.NoHandlerException).FullName!);
+   }
+
+   [PCT] public async Task an_unknown_payload_type_or_an_unreadable_body_is_refused_before_handler_lookup()
+   {
+      await using var host = CurrentTestsEndpointHost.Create();
+      var receiver = host.RegisterEndpoint(new Receiver());
+      await host.StartAsync();
+      var mappedType = receiver.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(TueryOnlyADownPeerServes)).CanonicalString;
+      foreach(var (typeId, body) in new[] { (Guid.NewGuid().ToString(), "{}"), (mappedType, "incomplete JSON") })
+      {
+         var request = new TransportRequest(TransportRequestKind.TypermediaTuery, TessageId.New(), typeId, nameof(TueryOnlyADownPeerServes),
+                                            body, deadline: Typermedia.RemoteCallDeadline.Minutes(1));
+         var answer = await DispatchAsync(receiver, request);
+         answer.Outcome.Must().Be(TransportOutcome.RefusedBeforeExecution);
+         answer.FailureType.Must().NotBe(typeof(Engine.Exceptions.NoHandlerException).FullName!);
+      }
+   }
+
+   static async Task<TransportResponse> DispatchAsync(BestEffortEndpoint receiver, TransportRequest request)
+   {
       TransportResponse? answer = null;
       await receiver.ServiceLocator.Resolve<TransportRequestHandlerMap>().DispatchRemoteAsync(request, reply =>
       {
          answer = reply;
          return Task.CompletedTask;
       }, CancellationToken.None);
-      answer!.Outcome.Must().Be(TransportOutcome.RefusedBeforeExecution);
-      answer.FailureType.Must().Be(typeof(Engine.Exceptions.NoHandlerException).FullName!);
+      return answer!;
    }
 }
