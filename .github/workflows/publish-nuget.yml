@@ -22,6 +22,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: create-releases-${{ github.sha }}-${{ inputs.dry-run || false }}
+  queue: max
+
 jobs:
   pack:
     runs-on: ubuntu-latest
@@ -59,6 +63,9 @@ jobs:
       - name: Build, pack and validate the release
         id: release
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry-run }}
         run: |
           Import-Module ./DevScripts/Compze.psm1 -DisableNameChecking
           C-Set-PluggableComponents -EnsureValid
@@ -69,7 +76,13 @@ jobs:
           .github/scripts/Publish-NuGetWithReleases.ps1 -DryRun -StageDirectory release -Verbose -NoSummary
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (Test-Path release/release.json) {
-            "artifact=release-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT" >> $env:GITHUB_OUTPUT
+            $artifact = "release-$env:GITHUB_SHA"
+            if ($env:DRY_RUN -ne 'true') {
+              $existingRun = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts?name=$artifact" --jq '.artifacts[] | select(.expired == false) | .workflow_run.id'
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+              if ($existingRun) { throw "This release was already packed in run $existingRun. Rerun its failed jobs to use the original bytes." }
+            }
+            "artifact=$artifact" >> $env:GITHUB_OUTPUT
           }
 
       - uses: actions/upload-artifact@v7
