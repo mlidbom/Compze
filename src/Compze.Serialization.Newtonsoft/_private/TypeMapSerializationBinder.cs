@@ -11,13 +11,13 @@ namespace Compze.Serialization.Newtonsoft._private;
 /// that comma when it reads it back.</remarks>
 sealed class TypeMapSerializationBinder(ITypeMap typeMap) : ISerializationBinder
 {
-   readonly ITypeMap _typeMap = typeMap;
+   internal ITypeMap TypeMap { get; } = typeMap;
 
    public void BindToName(Type serializedType, out string? assemblyName, out string? typeName)
    {
       assemblyName = null;
-      typeName = _typeMap.GetId(serializedType).CanonicalString;
+      typeName = TypeMap.GetId(serializedType).CanonicalString;
    }
 
-   public Type BindToType(string? assemblyName, string typeName) => _typeMap.GetId(assemblyName == null ? typeName : $"{typeName}, {assemblyName}").Type;
+   public Type BindToType(string? assemblyName, string typeName) => TypeMap.GetId(assemblyName == null ? typeName : $"{typeName}, {assemblyName}").Type;
 }

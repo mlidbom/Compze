@@ -82,7 +82,7 @@ sealed class TypeMap(TypeNameMapper typeNameMapper, IReadOnlyCollection<Assembly
          return true;
 
       if(type.IsConstructedGenericType)
-         return _typeNameMapper.HasMappingForOpenGeneric(type.GetGenericTypeDefinition())
+         return (_typeNameMapper.HasMappingForOpenGeneric(type.GetGenericTypeDefinition()) || _typeNameMapper.IsStableType(type))
              && type.GetGenericArguments().All(CanResolve);
 
       if(type.IsArray)

@@ -45,4 +45,24 @@ public class TryGetId_specification
          Assert.Null(id);
       }
    }
+
+   [XF] public void both_overloads_find_the_same_id_as_GetId_for_a_constructed_stable_generic()
+   {
+      var map = BuildMapper();
+      var id = map.GetId(typeof(List<int>));
+      map.TryGetId(typeof(List<int>), out var fromType).Must().BeTrue();
+      fromType.Must().Be(id);
+      map.TryGetId(id.CanonicalString, out var fromText).Must().BeTrue();
+      fromText.Must().Be(id);
+   }
+
+   [XF] public void an_unmapped_open_generic_and_its_construction_still_have_no_identity()
+   {
+      var map = BuildMapper();
+      map.TryGetId(typeof(IUnmapped<>), out _).Must().BeFalse();
+      map.TryGetId(typeof(IUnmapped<int>), out _).Must().BeFalse();
+      map.TryGetId(typeof(List<IUnmapped<int>>), out _).Must().BeFalse();
+   }
+
+   interface IUnmapped<T>;
 }

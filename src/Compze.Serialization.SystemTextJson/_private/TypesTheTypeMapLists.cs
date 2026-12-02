@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Text.Json.Serialization;
+using Compze.Abstractions.Serialization._internal;
 using Compze.Abstractions;
 using Compze.Contracts;
 using Compze.TypeIdentifiers;
@@ -68,7 +69,7 @@ sealed class TypesTheTypeMapLists
 
    ///<summary>Whether System.Text.Json writes this concrete type as a collection or through its own converter.</summary>
    static bool IsWrittenAsNoObject(Type type) =>
-      type.IsDefined(typeof(JsonConverterAttribute), inherit: false) || IsACollection(type) || WriteTypeConvertedValuesAsText.AppliesTo(type);
+      UnionJsonContract.IsUnion(type) || type.IsDefined(typeof(JsonConverterAttribute), inherit: false) || IsACollection(type) || WriteTypeConvertedValuesAsText.AppliesTo(type);
 
    static bool IsACollection(Type type) => type != typeof(string) && typeof(IEnumerable).IsAssignableFrom(type);
 }

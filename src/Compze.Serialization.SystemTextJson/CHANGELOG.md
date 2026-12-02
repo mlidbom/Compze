@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.2.0-alpha
 
+- C# union members now store the concrete case's mapped `$type` and its `$value` in the same envelope as Compze.Serialization.Newtonsoft. Writing an uninitialized, unmapped, ambiguous or boxed union fails at the member.
+
 - Store consumer values whose `TypeConverter` converts to and from strings as their invariant text in members, collections and dictionary keys and values. Writing an object or array where only a `JsonValue` can be restored fails with the member path.
 - **String enums and inline JSON are now specified on both Compze serializers.** An enum member marked with `[JsonConverter(typeof(JsonStringEnumConverter<TEnum>))]` reads and writes its name, and a nullable enum can hold JSON null. Mark the enum type itself for list items and dictionary values. A `JsonObject` member reads and writes the JSON it holds inline, or null.
 - **A consumer's own System.Text.Json converter chooses the stored format.** Compze.Serialization.Newtonsoft refuses to write a converter it cannot honour. For JSON the converter handles directly, the converter determines how to identify renamed types and whether to reject unknown members. Compze's type map and strict reading apply to nested values delegated to the serializer with the supplied options.

@@ -26,6 +26,7 @@ static class CompzesJsonSerializerOptions
       foreach(var rule in rulesOfTheSerializer) resolver.Modifiers.Add(rule);
       resolver.Modifiers.Add(DefaultsForConstructorParametersNoPropertyHolds.Modify);
       resolver.Modifiers.Add(HonourRemovedMembers.Modify);
+      resolver.Modifiers.Add(DeclaredUnions.RequireUnionMembers);
       resolver.Modifiers.Add(ExtensionDataOfObjectsHoldsTheStoredJson.Modify);
       resolver.Modifiers.Add(RefuseMembersTheTypeDoesntHave.Modify);
       var types = new TypesTheTypeMapLists(typeMap);
@@ -41,7 +42,7 @@ static class CompzesJsonSerializerOptions
                        NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
                        Encoder = EscapingOnlyWhatNewtonsoftEscapes.Instance,
                        TypeInfoResolver = resolver,
-                       Converters = { new StoreOnlyScalarsAsJsonValue(), new WriteTypeConvertedValuesAsText(), polymorphismOfInterfacesAndAbstractClasses }
+                       Converters = { new DeclaredUnions(typeMap), new StoreOnlyScalarsAsJsonValue(), new WriteTypeConvertedValuesAsText(), polymorphismOfInterfacesAndAbstractClasses }
                     };
       options.MakeReadOnly();
       return options;

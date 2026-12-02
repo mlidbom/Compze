@@ -19,6 +19,8 @@ class RenamingSupportingJsonSerializer : IJsonSerializer
    ///<summary>Writes <paramref name="instance"/> as a <paramref name="declaredType"/>: with a <c>$type</c> when it is of a type derived from it.</summary>
    public string Serialize(object instance, Type declaredType)
    {
+      if(instance != null && (declaredType == typeof(object) || declaredType.IsInterface) && UnionJsonContract.IsUnion(instance.GetType()))
+         throw new JsonSerializationException(UnionJsonContract.WhyItNeedsItsDeclaration(instance.GetType()));
       if(instance?.GetType() != declaredType && _jsonSettings.ContractResolver!.ResolveContract(declaredType).Converter is RefuseUnsupportedSystemTextJsonConverters.RefusedConverter refused)
          throw refused.Exception();
       return JsonConvert.SerializeObject(instance, declaredType, Formatting.Indented, _jsonSettings);
