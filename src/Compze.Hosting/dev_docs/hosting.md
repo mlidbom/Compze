@@ -124,7 +124,7 @@ tevent store's `HandleTaggregate`, a document db's `HandleDocumentType`) plug in
 like any other. The build closes the roster: the builder exists only inside the build, and any attempt to
 declare afterward explodes. The named environment declarations come from the implementation packages, each
 filling the one parameter it names: the transport protocol (`NamedPipeEndpointTransport()` /
-`AspNetCoreEndpointTransport()`), the endpoint's one serializer (`NewtonsoftSerializer()`), and the domain
+`TcpEndpointTransport(listenOn)` / `AspNetCoreEndpointTransport()`), the endpoint's one serializer (`NewtonsoftSerializer()`), and the domain
 database, whose named declaration registers the whole engine pairing (`SqliteDomainDatabase(...)` and kin:
 the connection pool, the type-id interner, and Tessaging's sql layers for that engine).
 

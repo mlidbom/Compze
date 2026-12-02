@@ -57,28 +57,33 @@ application suite is sensitive — an ASP.NET Core/Kestrel server in every proce
 per-process working set, and startup time. The named-pipe transport (declared through
 `Compze.Tessaging.Transport.NamedPipes`, implemented in `Compze.Tessaging._private.Transport.NamedPipes`)
 replaces it with `System.IO.Pipes` from the base runtime: no web stack at all, and cross-platform — on
-Linux/macOS the same API rides Unix domain sockets.
+Linux/macOS the same API rides Unix domain sockets. It is one of the two framed-connection transports: everything
+but how a connection is listened for and opened it shares with the TCP transport
+(`Compze.Tessaging._private.Transport.FramedConnections`).
 
 - **Addressing** (`NamedPipeAddress`): `compze.pipe://localhost/<pipe-name>`. A pipe name is generated fresh
   per server start (`NewUniquePipeName`) — the same-machine analog of the HTTP transport's dynamically
   allocated ports, and the "fresh address per start" the design rule demands.
-- **The shape**: the endpoint runs **one transport server** (`NamedPipeEndpointTransportServer`, on this
-  transport) — listening on one freshly named pipe, dispatching each request to the handler registered for
+- **The shape**: the endpoint runs **one transport server** (on this transport a
+  `FramedConnectionEndpointTransportServer` listening through a `NamedPipeConnectionListener`) — listening on
+  one freshly named pipe, dispatching each request to the handler registered for
   its request kind. Each communication style the endpoint speaks *contributes* its request handlers to that
   server, and the server itself answers endpoint-discovery queries — every
   endpoint serves discovery no matter what it speaks. One server means one address per endpoint, which is
   what lets the registry map an endpoint to a single address. (The ASP.NET Core transport has the same shape:
   one Kestrel server per endpoint, serving the very same contributed request handlers.)
-- **Framing**: length-prefixed UTF-8 strings; each connection is a lockstep request/response conversation.
+- **Framing** (`ExchangeFraming`): the version 2 wire. After a handshake, each frame is a request, a response or
+  a cancellation, and carries the id of its exchange. Since 2026-12-02; see
+  [multiplexed-named-pipe-transport](../../../Compze.Tessaging/dev_docs/WIP/multiplexed-named-pipe-transport.md).
 - **Concurrency**: the server keeps a fixed set of listening instances (`max(2 × processor count, 8)`) ready
   to accept. Each accepts a connection, hands it off to be served on its own task, and at once accepts the
-  next; a connection is served, request after request, for as long as the client keeps it open. The client
-  holds a bounded pool of persistent connections per peer (`NamedPipeClientConnectionPool`): at most 8
-  exchanges are in flight from one endpoint to one peer at a time, and a sender beyond that awaits a free
-  connection without holding a thread, failing loud after 10 seconds — the transport's backpressure.
+  next. The client keeps one connection to each peer (`ClientConnection`), which carries many exchanges at
+  once: at most 64 are outstanding from one client to one peer, and a call beyond that waits, under its own
+  deadline and cancellation, without holding a thread.
 - **Security**: pipes are created `CurrentUserOnly` — only processes running as the same user can connect.
-- **Failures**: a handler exception crosses the pipe as an error response and rethrows in the client, exactly
-  as the HTTP transport's controllers behave.
+- **Failures**: a response carries one of a fixed set of outcomes, which the client turns into the result or
+  into an exception that says whether the handler can have run
+  ([remote-call-outcomes](../../../Compze.Tessaging/dev_docs/WIP/remote-call-outcomes.md)), exactly as over HTTP.
 
 Choosing the transport is composition, per the hosting model's design rule — nothing in the hosting machinery
 knows which transport an endpoint speaks. An endpoint setup declares its protocol exactly once:
@@ -87,7 +92,7 @@ endpoint transport client, the endpoint-discovery query transport that runs on i
 transport server. The communication styles register nothing protocol-specific: each feature registers its own
 request-handler contribution and client, and both work over whichever protocol the endpoint declared. In
 tests the choice is the `Transport` axis of the pluggable-component matrix: the same specifications run over
-ASP.NET Core and over named pipes.
+ASP.NET Core, over named pipes and over TCP.
 
 ## Discovery: announcing into the interprocess registry
 
