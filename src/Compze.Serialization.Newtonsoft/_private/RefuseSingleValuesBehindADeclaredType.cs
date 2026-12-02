@@ -1,7 +1,4 @@
 using System.Collections;
-using System.Collections.Concurrent;
-using System.Numerics;
-using System.Reflection;
 using Compze.Abstractions.Serialization._internal;
 using Compze.Contracts;
 using Newtonsoft.Json.Serialization;
@@ -15,8 +12,10 @@ namespace Compze.Serialization.Newtonsoft._private;
 ///<remarks>Newtonsoft writes such a value with no <c>$type</c>, so it would be stored, and fail when read, or be read back as another type:<br/>
 /// an <see cref="int"/> behind <see cref="object"/> as a <see cref="long"/>. So each such member's <see cref="JsonProperty.ShouldSerialize"/><br/>
 /// first looks at what the member holds. A collection of collections of them isn't looked at.</remarks>
-class RefuseSingleValuesBehindADeclaredType : IJsonContractModifier
+class RefuseSingleValuesBehindADeclaredType(IContractResolver resolver) : IJsonContractModifier
 {
+   readonly IContractResolver _resolver = resolver;
+
    public void ModifyContract(JsonContract contract)
    {
       if(contract is not JsonObjectContract objectContract) return;
@@ -64,23 +63,8 @@ class RefuseSingleValuesBehindADeclaredType : IJsonContractModifier
          ? type
          : type.GetInterfaces().FirstOrDefault(it => it.IsGenericType && it.GetGenericTypeDefinition() == genericDefinition);
 
-   static readonly ConcurrentDictionary<Type, bool> TypesWrittenAsASingleValue = new();
-
    ///<summary>Whether Newtonsoft writes a value of <paramref name="type"/> as a single value: one of the types it writes as a JSON primitive,<br/>
    /// one of Compze's ids, or a type with a converter of its own.</summary>
-   static bool IsWrittenAsASingleValue(Type type) =>
-      TypesWrittenAsASingleValue.GetOrAdd(type,
-                                          it => IsOneNewtonsoftWritesAsAJsonPrimitive(it)
-                                             || CompzesIdType.Of(it) != null
-                                             || it.GetCustomAttribute<JsonConverterAttribute>(inherit: true) != null);
-
-   static bool IsOneNewtonsoftWritesAsAJsonPrimitive(Type type) =>
-      (Nullable.GetUnderlyingType(type) ?? type) is var it
-   && (it.IsPrimitive || it.IsEnum || TheOtherTypesNewtonsoftWritesAsJsonPrimitives.Contains(it));
-
-   static readonly HashSet<Type> TheOtherTypesNewtonsoftWritesAsJsonPrimitives =
-   [
-      typeof(string), typeof(decimal), typeof(DateTime), typeof(DateTimeOffset), typeof(DateOnly), typeof(TimeOnly), typeof(TimeSpan),
-      typeof(Guid), typeof(Uri), typeof(byte[]), typeof(BigInteger)
-   ];
+   bool IsWrittenAsASingleValue(Type type) =>
+      type.IsPrimitive || _resolver.ResolveContract(type) is JsonPrimitiveContract || CompzesIdType.Of(type) != null || type.IsDefined(typeof(JsonConverterAttribute), inherit: true);
 }

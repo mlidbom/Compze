@@ -11,6 +11,7 @@ Compze is a .NET framework for building expressive domains through **Teventive p
 This package provides JSON serialization using [Newtonsoft.Json](https://www.nuget.org/packages/Newtonsoft.Json), configured for Compze's needs:
 
 - **Preconfigured serialization settings** — handles non-public members, and type renaming for tevent versioning
+- **Text representations** — a consumer type whose `TypeConverter` converts to and from strings is stored as its invariant text, including dictionary keys. Declare a member holding it as its own type.
 - **Tessage serialization** — serializes and deserializes tevents, tommands, tueries and their results
 - **The registrars** — `NewtonsoftSerializer()` fills the one serializer parameter an endpoint takes and the pure
   client's; the per-store registrars fill the tevent store's and the document db's

@@ -41,7 +41,7 @@ static class CompzesJsonSerializerOptions
                        NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
                        Encoder = EscapingOnlyWhatNewtonsoftEscapes.Instance,
                        TypeInfoResolver = resolver,
-                       Converters = { polymorphismOfInterfacesAndAbstractClasses }
+                       Converters = { new StoreOnlyScalarsAsJsonValue(), new WriteTypeConvertedValuesAsText(), polymorphismOfInterfacesAndAbstractClasses }
                     };
       options.MakeReadOnly();
       return options;

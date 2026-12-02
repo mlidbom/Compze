@@ -27,10 +27,12 @@ sealed class TypesTheTypeMapLists
       var listing = typeMap as ITypeMapListingItsMappedTypes;
       State.Assert(listing != null, () => $"The type map, a {typeMap.GetType().FullName}, can't list the types it maps, which System.Text.Json's polymorphism needs.");
       _listing = listing;
-      var identifiedTypes = _listing.TypesMappedToAGuidOfTheirOwn.Concat(_listing.TypesOfTheAssembliesDeclaredStableNamed).Where(it => typeMap.TryGetId(it, out _)).ToArray();
-      _typesThatCanBeWrittenWithTheirTypeId = [..identifiedTypes.Where(CanBeWrittenWithItsTypeId)];
+      var valueTypes = _listing.TypesMappedToAGuidOfTheirOwn.Concat(_listing.TypesOfTheAssembliesDeclaredStableNamed)
+                               .Where(it => it is { IsAbstract: false, IsInterface: false, ContainsGenericParameters: false } && typeMap.TryGetId(it, out _))
+                               .ToLookup(IsWrittenAsNoObject);
+      _typesThatCanBeWrittenWithTheirTypeId = [..valueTypes[false]];
       _listed = [.._typesThatCanBeWrittenWithTheirTypeId];
-      _typesWrittenAsNoObject = [..identifiedTypes.Where(IsWrittenAsNoObject)];
+      _typesWrittenAsNoObject = [..valueTypes[true]];
    }
 
    ///<summary>Whether <paramref name="type"/> is one of the types listed, which System.Text.Json's polymorphism may take as a derived type.</summary>
@@ -64,18 +66,9 @@ sealed class TypesTheTypeMapLists
       foreach(var implemented in type.GetInterfaces()) yield return implemented;
    }
 
-   ///<summary>Whether a value of <paramref name="type"/> can be written as an object with a <c>$type</c>: a type that has instances of its<br/>
-   /// own, and that System.Text.Json writes as an object, not as a collection, nor through a converter, as Compze's ids are.</summary>
-   static bool CanBeWrittenWithItsTypeId(Type type) =>
-      type is { IsAbstract: false, IsInterface: false, ContainsGenericParameters: false }
-   && !type.IsDefined(typeof(JsonConverterAttribute), inherit: false)
-   && !IsACollection(type);
-
-   ///<summary>Whether a value of <paramref name="type"/> is written as no object: a type that has instances of its own, and that System.Text.Json<br/>
-   /// writes as a collection, or through a converter of its own.</summary>
+   ///<summary>Whether System.Text.Json writes this concrete type as a collection or through its own converter.</summary>
    static bool IsWrittenAsNoObject(Type type) =>
-      type is { IsAbstract: false, IsInterface: false, ContainsGenericParameters: false }
-   && (type.IsDefined(typeof(JsonConverterAttribute), inherit: false) || IsACollection(type));
+      type.IsDefined(typeof(JsonConverterAttribute), inherit: false) || IsACollection(type) || WriteTypeConvertedValuesAsText.AppliesTo(type);
 
    static bool IsACollection(Type type) => type != typeof(string) && typeof(IEnumerable).IsAssignableFrom(type);
 }

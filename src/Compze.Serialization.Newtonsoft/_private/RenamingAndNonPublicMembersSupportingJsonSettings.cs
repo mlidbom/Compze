@@ -1,5 +1,6 @@
 using Compze.Serialization.Newtonsoft._private.TeventStore;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Serialization;
 
 #pragma warning disable CA2326 // TypeNameHandling is safe here: each serializer copies these settings with a TypeMapSerializationBinder, which resolves a $type only through the type map.
 #pragma warning disable CA2327 // As above: the binder is set on each serializer's copy of these settings, not on these.
@@ -9,7 +10,7 @@ namespace Compze.Serialization.Newtonsoft._private;
 static class RenamingAndNonPublicMembersSupportingJsonSettings
 {
    ///<summary>The rules every one of Compze's serializers writes and reads a consumer's types by.</summary>
-   static readonly IJsonContractModifier[] ForEveryConsumersType =
+   static IJsonContractModifier[] ForEveryConsumersType(IContractResolver resolver) =>
    [
       new IncludeMembersWithPrivateSetters(),
       new IncludeGetOnlyAutoProperties(),
@@ -18,13 +19,14 @@ static class RenamingAndNonPublicMembersSupportingJsonSettings
       new HonourSystemTextJsonStringEnums(),
       new HonourRemovedMembers(),
       new RefuseMembersTheTypeDoesntHave(),
-      new RefuseSingleValuesBehindADeclaredType(),
+      new RefuseSingleValuesBehindADeclaredType(resolver),
       new ReadCollectionInterfacesAsListsSetsAndDictionaries(),
       new WriteEveryCollectionBehindAnInterfaceWithItsTypeId(),
       new WriteCollectionExpressionListsAsLists(),
       new WriteIdsAsTheirGuids(),
-      new WriteJsonObjectsInline(),
-      new RefuseUnsupportedSystemTextJsonConverters()
+      new RefuseUnsupportedSystemTextJsonConverters(),
+      new WriteSystemTextJsonInline(),
+      new ReadTypeConvertedValuesFromText()
    ];
 
    static readonly JsonSerializerSettings Default =
@@ -47,6 +49,6 @@ static class RenamingAndNonPublicMembersSupportingJsonSettings
    public static readonly JsonSerializerSettings TeventStore =
       new(Default)
       {
-         ContractResolver = new CompositeContractResolver([..ForEveryConsumersType, new IgnoreTaggregateTeventDeclaredPropertiesBecauseTheyAreAlreadyStoredInSql()])
+         ContractResolver = new CompositeContractResolver(resolver => [..ForEveryConsumersType(resolver), new IgnoreTaggregateTeventDeclaredPropertiesBecauseTheyAreAlreadyStoredInSql()])
       };
 }

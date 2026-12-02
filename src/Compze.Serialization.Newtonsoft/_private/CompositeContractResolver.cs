@@ -5,11 +5,13 @@ using Newtonsoft.Json.Serialization;
 
 namespace Compze.Serialization.Newtonsoft._private;
 
-///<summary>Newtonsoft's <see cref="DefaultContractResolver"/>, with each of <paramref name="modifiers"/> applied to the contracts and<br/>
+///<summary>Newtonsoft's <see cref="DefaultContractResolver"/>, with each <see cref="IJsonContractModifier"/> applied to the contracts and<br/>
 /// properties it makes.</summary>
-class CompositeContractResolver(params IJsonContractModifier[] modifiers) : DefaultContractResolver
+class CompositeContractResolver : DefaultContractResolver
 {
-   readonly IJsonContractModifier[] _modifiers = modifiers;
+   readonly IJsonContractModifier[] _modifiers;
+
+   internal CompositeContractResolver(Func<IContractResolver, IJsonContractModifier[]> modifiers) => _modifiers = modifiers(this);
 
    protected override JsonContract CreateContract(Type objectType)
    {
