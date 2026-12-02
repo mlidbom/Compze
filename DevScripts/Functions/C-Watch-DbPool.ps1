@@ -17,7 +17,8 @@ function C-Watch-DbPool {
     this machine, whatever the most its SQL layer allows: a pool that the state's history has made larger passes a run
     that a fresh state would fail.
 
-    It reads the state's file without taking its lock, so watching changes nothing in what it watches. It reads the state
+    It takes the v4 pool's mutex while reading each snapshot so the writer can replace its file between snapshots. It reads older
+    formats without locking, taking a sample when two successive reads agree. It reads the state
     with the Compze.DbPool.dll this checkout built, so build first. Start it, then start the test run in another shell.
     It stops at Ctrl+C, after Duration, or once the pool has held no database for StopAfterIdle.
 

@@ -1,12 +1,12 @@
 #:package MemoryPack@1.21.4
+#:package Compze.Threading.Interprocess@0.13.0-alpha
 #:property NuGetAuditMode=direct
 #:property Nullable=enable
 #:property PublishAot=false
 
 // Watches the reservations in one of the DbPool's machine-wide states while tests run: how many of its databases are
-// reserved, by how many pools, in which test processes, and how long each reservation was held. It reads the state's file
-// without taking the state's lock, so that watching changes nothing in what it watches, and takes a sample only when two
-// reads in a row agree. It loads the Compze.DbPool.dll it is given from its bytes, so that a build can replace the file
+// reserved, by how many pools, in which test processes, and how long each reservation was held.
+// It loads the Compze.DbPool.dll it is given from its bytes, so that a build can replace the file
 // while it watches. Run by C-Watch-DbPool, which explains the arguments:
 //   <Compze.DbPool.dll> <SQL layer type's full name> <reservation length in seconds> <milliseconds between samples>
 //   <log path> <seconds to watch, 0 for until Ctrl+C> <seconds without reservations to stop after, 0 for never>
@@ -15,6 +15,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
 using System.Runtime.Loader;
+using Compze.Threading.Interprocess;
 using MemoryPack;
 
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
@@ -28,8 +29,9 @@ var watchFor = TimeSpan.FromSeconds(int.Parse(args[5], CultureInfo.InvariantCult
 var stopAfterIdleFor = TimeSpan.FromSeconds(int.Parse(args[6], CultureInfo.InvariantCulture));
 
 var dbPool = DbPoolAssembly.Load(dbPoolAssemblyPath);
+var stateName = sqlLayerTypeName + dbPool.StateNameSuffix;
 var stateFile = new FileInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                                          "Compze", "SharedFiles", $"{sqlLayerTypeName}{dbPool.StateNameSuffix}.mmf"));
+                                          "Compze", "SharedFiles", stateName + ".mmf"));
 if(!stateFile.Exists)
 {
    Console.Error.WriteLine($"No machine-wide state at {stateFile.FullName}: no pool of this version has used the SQL layer {sqlLayerTypeName} on this machine.");
@@ -49,6 +51,7 @@ log.WriteLine($"Watching {stateFile.FullName}, a sample every {sampleInterval.To
 Console.WriteLine($"Watching {stateFile.Name}; the log: {logPath}");
 
 var startedAt = DateTime.UtcNow;
+using var snapshotMutex = dbPool.ReplacesTheStateFile ? IAwaitableMutex.Global(stateName, stateFile.Directory!) : null;
 var lastReportAt = DateTime.MinValue;
 DateTime? lastReservationSeenAt = null;
 while(!stopRequested)
@@ -57,7 +60,7 @@ while(!stopRequested)
    if(watchFor > TimeSpan.Zero && now - startedAt > watchFor) break;
    if(stopAfterIdleFor > TimeSpan.Zero && lastReservationSeenAt is {} lastSeen && now - lastSeen > stopAfterIdleFor) break;
 
-   if(StateFileContent.TryRead(stateFile) is {} content)
+   if(StateFileContent.TryRead(stateFile, snapshotMutex) is {} content)
    {
       var sample = dbPool.SampleOf(content);
       watch.Take(now, sample);
@@ -139,8 +142,9 @@ sealed class DbPoolAssembly
       _databases = _stateType.GetProperty("Databases")!;
       var formatVersion = assembly.GetType("Compze.DbPool._private.DbPoolMachineWideState", throwOnError: true)!
                                   .GetField("FormatVersion", BindingFlags.NonPublic | BindingFlags.Static)
-                                 ?.GetRawConstantValue();
+                                 ?.GetRawConstantValue() as string;
       StateNameSuffix = formatVersion is null ? "" : $"_{formatVersion}";
+      ReplacesTheStateFile = formatVersion is not (null or "v1" or "v2" or "v3");
    }
 
    ///<summary>Loads the assembly at <paramref name="path"/>, resolving the Compze assemblies it uses from its folder, from their bytes too.</summary>
@@ -158,6 +162,7 @@ sealed class DbPoolAssembly
    ///<summary>What follows the SQL layer's name in the machine-wide state's name: the format version, which DbPool 0.4.0 introduced, nothing<br/>
    /// before it.</summary>
    internal string StateNameSuffix { get; }
+   internal bool ReplacesTheStateFile { get; }
 
    internal Sample SampleOf(byte[] stateFileContent)
    {
@@ -211,9 +216,11 @@ static class StateFileContent
 {
    const int HeaderSize = 4;
 
-   ///<summary>The state's serialized bytes, or null when two reads in a row disagree: a pool was writing it.</summary>
-   internal static byte[]? TryRead(FileInfo stateFile)
+   ///<summary>The state's serialized bytes. A v4 writer replaces the file, which an open reader would prevent on Windows.<br/>
+   /// Older pools write in place. Sample them when two successive reads agree.</summary>
+   internal static byte[]? TryRead(FileInfo stateFile, IAwaitableMutex? snapshotMutex)
    {
+      if(snapshotMutex is not null) return snapshotMutex.Read(() => Read(stateFile));
       var first = Read(stateFile);
       var second = Read(stateFile);
       return first.AsSpan().SequenceEqual(second) ? first : null;
