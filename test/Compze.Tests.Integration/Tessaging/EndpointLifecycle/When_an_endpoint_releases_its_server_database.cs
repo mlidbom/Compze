@@ -22,39 +22,39 @@ namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle;
 
 public class When_an_endpoint_releases_its_server_database : UniversalTestBase
 {
+   ServerDatabase? _database;
+
    [PCT] public async Task the_database_can_be_dropped_and_a_new_endpoint_works_on_its_replacement()
    {
       Assert.SkipWhen(TestEnv.SqlLayer is SqlLayer.Sqlite or SqlLayer.SqliteMemory, "DROP DATABASE applies to database servers.");
 
       var poolBuilder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       poolBuilder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
-      await using var poolContainer = poolBuilder.Build();
-      var reservedDatabase = poolContainer.Resolve<DbPool.DbPool>().ConnectionStringFor("database administration");
-      using var database = new ServerDatabase(reservedDatabase);
-      await using var endpointRoot = database.BuildEndpointRoot();
-      try
+      await using(var poolContainer = poolBuilder.Build())
       {
-         database.Create();
-         await using(var firstHost = CurrentTestsEndpointHost.Create(endpointRoot))
-         {
-            var firstEndpoint = firstHost.RegisterEndpoint(new EndpointDeclaration());
-            await firstHost.StartAsync();
-            InternTypeAndReadItBack(firstEndpoint);
-            await firstEndpoint.DisposeAsync();
-            await database.DropAsync();
-         }
+         var reservedDatabase = poolContainer.Resolve<DbPool.DbPool>().ConnectionStringFor("database administration");
+         _database = new ServerDatabase(reservedDatabase);
+      }
 
-         database.Create();
-         await using var nextHost = CurrentTestsEndpointHost.Create(endpointRoot);
-         var nextEndpoint = nextHost.RegisterEndpoint(new EndpointDeclaration());
-         await nextHost.StartAsync();
-         InternTypeAndReadItBack(nextEndpoint).Must().Be(typeof(CQRS.UserRegistered));
-      }
-      finally
+      await using var endpointRoot = _database.BuildEndpointRoot();
+      _database.Create();
+      await using(var firstHost = CurrentTestsEndpointHost.Create(endpointRoot))
       {
-         database.DropIfItExists();
+         var firstEndpoint = firstHost.RegisterEndpoint(new EndpointDeclaration());
+         await firstHost.StartAsync();
+         InternTypeAndReadItBack(firstEndpoint);
+         await firstEndpoint.DisposeAsync();
+         await _database.DropAsync();
       }
+
+      _database.Create();
+      await using var nextHost = CurrentTestsEndpointHost.Create(endpointRoot);
+      var nextEndpoint = nextHost.RegisterEndpoint(new EndpointDeclaration());
+      await nextHost.StartAsync();
+      InternTypeAndReadItBack(nextEndpoint).Must().Be(typeof(CQRS.UserRegistered));
    }
+
+   protected override void DisposeInternal() => _database?.Dispose();
 
    static Type InternTypeAndReadItBack(ExactlyOnceEndpoint endpoint)
    {
@@ -80,21 +80,24 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
 
       internal ServerDatabase(string reservedDatabase)
       {
-         DbProviderFactory driver = TestEnv.SqlLayer switch
+         (DbProviderFactory Driver, string AdministrationDatabase) server = TestEnv.SqlLayer switch
          {
-            SqlLayer.MsSql => SqlClientFactory.Instance,
-            SqlLayer.PgSql => NpgsqlFactory.Instance,
-            SqlLayer.MySql => MySqlConnectorFactory.Instance,
+            SqlLayer.MsSql => (SqlClientFactory.Instance, "master"),
+            SqlLayer.PgSql => (NpgsqlFactory.Instance, "postgres"),
+            SqlLayer.MySql => (MySqlConnectorFactory.Instance, "mysql"),
             _ => throw new ArgumentOutOfRangeException(nameof(SqlLayer), TestEnv.SqlLayer, null)
          };
-         var settings = driver.CreateConnectionStringBuilder()!;
+         var settings = server.Driver.CreateConnectionStringBuilder()!;
          settings.ConnectionString = reservedDatabase;
          settings["Database"] = _name;
          _connectionString = settings.ConnectionString;
 
-         settings.ConnectionString = reservedDatabase;
+         settings["Database"] = server.AdministrationDatabase;
          settings["Pooling"] = false;
-         _administrator = driver.CreateConnection()!;
+         //PostgreSQL's DROP DATABASE waits for an immediate checkpoint of the whole cluster. In a full test run
+         //one took 64 seconds, 59 of them syncing 8,238 files. Allow that work on both the tested drop and cleanup.
+         if(settings is NpgsqlConnectionStringBuilder postgres) postgres.CommandTimeout = 180;
+         _administrator = server.Driver.CreateConnection()!;
          _administrator.ConnectionString = settings.ConnectionString;
          _administrator.Open();
       }
@@ -132,8 +135,6 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
       long CountMySqlConnectionsTo(string databaseName) =>
          (long)Execute($"SELECT COUNT(*) FROM information_schema.processlist WHERE db = '{databaseName}'")!;
 
-      internal void DropIfItExists() => Execute($"DROP DATABASE IF EXISTS {_name}");
-
       object? Execute(string sql)
       {
          using var command = _administrator.CreateCommand();
@@ -141,6 +142,9 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
          return command.ExecuteScalar();
       }
 
-      public void Dispose() => _administrator.Dispose();
+      public void Dispose()
+      {
+         using(_administrator) Execute($"DROP DATABASE IF EXISTS {_name}");
+      }
    }
 }
