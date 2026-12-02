@@ -15,4 +15,18 @@ public static class ITaggregateReferenceCE
          get => @this.CurrentOrNull is {} taggregate ? taggregate : Option.None;
       }
    }
+
+   extension<TTaggregate>(IEnumerable<ITaggregateReference<TTaggregate>> @this) where TTaggregate : class, ITaggregate
+   {
+      ///<summary>Reads each reference as it is enumerated and yields its taggregate if still present.
+      /// Each read sees the same state as <see cref="ITaggregateReference{TTaggregate}.Current"/>.</summary>
+      public IEnumerable<TTaggregate> StillPresent()
+      {
+         //review-naming: StillPresent reads the taggregates that still exist when their references are reached.
+         foreach(var reference in @this)
+         {
+            if(reference.CurrentOrNull is {} taggregate) yield return taggregate;
+         }
+      }
+   }
 }

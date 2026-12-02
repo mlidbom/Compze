@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.6.0-alpha
 
+- `index.Lookup(key).StillPresent()` skips taggregates deleted before their references are read. Check the returned taggregates' current keys when a change of key matters.
 - A unit of work waiting for another to release a taggregate, or for a reload or rewrite to finish, can now wait for as long as its transaction lives. If the transaction ends while waiting for a taggregate, the exception identifies it.
 - **`ITaggregateJsonFiles` gives a taggregate's file text and restores a taggregate from it.** `FileTextOf(taggregate)` gives the exact text the store would write for the supplied instance. `TaggregateFromFileText(taggregateClass, text)` restores a new instance from that text, including an earlier version from source control, with the same strict reading as loading a file. Both use the store's registered snapshot serializer.
 - **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.7.0-alpha (was 0.6.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
