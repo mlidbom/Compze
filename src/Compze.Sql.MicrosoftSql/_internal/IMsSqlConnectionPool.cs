@@ -10,6 +10,9 @@ interface IMsSqlConnectionPool : IDbConnectionPool<ICompzeMsSqlConnection, SqlCo
    bool IDbConnectionPool<ICompzeMsSqlConnection, SqlCommand>.IsCommandCancellation(System.Data.Common.DbException failure) =>
       failure is SqlException sql && SqlExceptions.MsSql.IsCommandCancellation(sql);
 
+   bool IDbConnectionPool<ICompzeMsSqlConnection, SqlCommand>.IsCommandCancellation(InvalidOperationException failure) =>
+      SqlExceptions.MsSql.IsCommandCancellation(failure);
+
    static IMsSqlConnectionPool CreateInstance(string connectionString) => CreateInstance(() => connectionString);
    static MsSqlConnectionPool CreateInstance(Func<string> getConnectionString) => new(getConnectionString);
 
@@ -41,7 +44,7 @@ interface IMsSqlConnectionPool : IDbConnectionPool<ICompzeMsSqlConnection, SqlCo
          {
             throw new OperationCanceledException(failure.Message, failure, cancellationToken);
          }
-         catch(InvalidOperationException failure) when(cancellationToken.IsCancellationRequested && SqlExceptions.MsSql.IsCancellationBeforeFlushingTheFirstPacket(failure))
+         catch(InvalidOperationException failure) when(cancellationToken.IsCancellationRequested && SqlExceptions.MsSql.IsCommandCancellation(failure))
          {
             throw new OperationCanceledException(failure.Message, failure, cancellationToken);
          }

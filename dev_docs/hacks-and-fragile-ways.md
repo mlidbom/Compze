@@ -29,10 +29,18 @@ every place: `grep -rn "hack:" src Directory.Build.targets`.
 - **Could replace it:** nothing documented, as of the .NET 11 SDK: the SDK hashes the defines and the language version,
   not the features.
 
-### Recognising SqlClient cancellation before the first packet
+### Recognising SqlClient cancellation before a command is sent
 
-`SqlExceptions.MsSql.IsCancellationBeforeFlushingTheFirstPacket` recognises the ordinary
-`InvalidOperationException` SqlClient 6.1.3 throws from its internal `TdsParserStateObject.ExecuteFlush`.
-The exception has no public error code that distinguishes it from a caller's own exception.
-`When_SqlClient_is_writing_a_command_that_has_not_been_sent` cancels a real command at that point and
-checks the caller receives its cancellation token. A driver upgrade that moves the throw breaks that specification.
+SqlClient 6.1.3's `SQL.OperationCancelled()` creates a plain `InvalidOperationException` with no public
+error code. It can throw while acquiring the command's TDS session or flushing the first packet.
+`SqlExceptions.MsSql.IsCommandCancellation` checks the exception's exact type, its originating assembly
+and its message against SqlClient's own `Microsoft.Data.SqlClient.Resources.Strings` resource
+`SQL_OperationCancelled`. The neutral resource and SqlClient's loaded satellite assemblies cover the
+throwing thread's UI culture even when the caller uses another. The pool also requires the caller's token to be cancelled.
+
+The resource base and key are internal to the driver. If an upgrade changes either, cancellation can reach the
+caller as an `InvalidOperationException`. The SQL Server specifications interrupt real commands at reader
+start, at the synchronous start of a DbPool reservation command and during the first packet write.
+`CancelSqlClientCommandAtBeginExecute` relies on the driver's execution trace raising `BeginExecute` on
+the calling thread after cancellation is registered and before it acquires a TDS session. Moving the event
+can change which cancellation path the reader and reservation specifications exercise.

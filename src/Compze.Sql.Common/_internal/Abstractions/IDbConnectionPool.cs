@@ -28,6 +28,9 @@ interface IDbConnectionPool<out TConnection, out TCommand>
    ///<summary>Whether the driver reports that its executing command was interrupted by <see cref="DbCommand.Cancel"/>.</summary>
    protected bool IsCommandCancellation(DbException failure) => false;
 
+   ///<summary>Whether the driver reports an interrupted command as this particular <see cref="InvalidOperationException"/>.</summary>
+   protected bool IsCommandCancellation(InvalidOperationException failure) => false;
+
    private TResult ExecuteCommand<TResult>(string commandText, Func<TCommand, TResult> execute, CancellationToken cancellationToken)
    {
       cancellationToken.ThrowIfCancellationRequested();
@@ -42,6 +45,10 @@ interface IDbConnectionPool<out TConnection, out TCommand>
             return execute(command);
          }
          catch(DbException failure) when(cancellationToken.IsCancellationRequested && IsCommandCancellation(failure))
+         {
+            throw new OperationCanceledException(failure.Message, failure, cancellationToken);
+         }
+         catch(InvalidOperationException failure) when(cancellationToken.IsCancellationRequested && IsCommandCancellation(failure))
          {
             throw new OperationCanceledException(failure.Message, failure, cancellationToken);
          }

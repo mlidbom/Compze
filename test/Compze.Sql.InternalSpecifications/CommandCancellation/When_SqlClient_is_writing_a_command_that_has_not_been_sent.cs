@@ -1,4 +1,5 @@
 using System.Data;
+using System.Globalization;
 using Compze.DependencyInjection;
 using Compze.Internals.Testing;
 using Compze.Tests.Infrastructure.Matrix;
@@ -57,7 +58,8 @@ public class When_SqlClient_is_writing_a_command_that_has_not_been_sent : Univer
       await using var database = DomainDatabaseOnTheCurrentSqlLayer.Named(nameof(When_SqlClient_is_writing_a_command_that_has_not_been_sent));
       var pool = database.Container.Resolve<IMsSqlConnectionPool>();
       using var cancellation = new CancellationTokenSource();
-      var unrelated = new InvalidOperationException("The caller failed while configuring its command.");
+      CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
+      var unrelated = new InvalidOperationException("Operation cancelled by user.");
       var sending = pool.UseCommandAsync<int>(async _ =>
       {
          await cancellation.CancelAsync();

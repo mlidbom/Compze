@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.10.0-alpha
 
+- Cancelling a command as SqlClient starts a reader or begins a synchronous DbPool reservation command raises an OperationCanceledException carrying the caller's token.
 - Cancelling an asynchronous SQL Server command before its first packet is sent now raises an OperationCanceledException carrying the caller's token.
 - When SqlClient interrupts a synchronous DbPool reset command, the cancellation exception carries the reservation caller's token.
 - Releasing a database process lock recognises SqlClient's command cancellation during an outstanding keepalive.
