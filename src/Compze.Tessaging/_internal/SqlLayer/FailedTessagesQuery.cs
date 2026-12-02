@@ -1,4 +1,3 @@
-using Compze.Contracts;
 using Tessage = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.InboxTessageDatabaseSchemaStrings;
 
 namespace Compze.Tessaging._internal.SqlLayer;
@@ -9,11 +8,7 @@ sealed class FailedTessagesQuery
    internal static FailedTessagesQuery Page(FailedTessagesCursor cursor, int pageSize, Type? tessageType = null) =>
       new(cursor, pageSize, tessageType, null);
 
-   internal static FailedTessagesQuery WithId(TessageId id)
-   {
-      Argument.NotNull(id);
-      return new(FailedTessagesCursor.First, 1, null, id);
-   }
+   internal static FailedTessagesQuery WithId(TessageId id) => new(FailedTessagesCursor.First, 1, null, id);
 
    FailedTessagesQuery(FailedTessagesCursor cursor, int pageSize, Type? tessageType, TessageId? id)
    {

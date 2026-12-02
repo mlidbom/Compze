@@ -89,6 +89,8 @@ public sealed class TypeIdInterner : ITypeIdInterner
       if(!_idToType.TryGetValue(internedId, out var type))
       {
          //Another process may have interned the type or linked a spelling this deployment knows since our last load.
+         //performance: Repeated misses rescan all spellings, including for previously unresolvable IDs. Batch resolution
+         //   could refresh once per set while still learning spellings linked by another process.
          MergeSnapshot(_persistence.LoadAll());
          if(!_idToType.TryGetValue(internedId, out type))
          {

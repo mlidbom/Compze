@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 - Typed reads skip recorded inner tevent types that no longer resolve in this deployment. Untyped reads and restart notifications continue to use the stored wrapper type. A typed page read outside the owning endpoint refreshes its type catalog.
 
-- **Fixed:** the inbox caches a deserialized tessage only after validating its identity. A failed validation leaves later tries to deserialize and validate it again.
+- **Fixed:** the inbox caches a deserialized tessage only after validating its identity. A failed validation leaves later tries to deserialize and validate it again. Typed administration reads apply the same check before returning an application tessage.
 
 - **Breaking:** the inbox table gains the nullable integer column `FailedWrappedTeventTypeId`. Recreate existing inbox tables or add the column before running this version. Marks retained in place use the publisher wrapper's declared tevent type until a retry marks them again. For MySQL, also add the index on `(Status, MarkedFailedUtc, GeneratedId)`.
 

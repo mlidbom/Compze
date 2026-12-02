@@ -4,6 +4,10 @@ using Compze.Tessaging._internal.Transport;
 using Compze.TypeIdentifiers;
 
 using Compze.Tessaging._private.Transport.Advertisement;
+using Compze.Tessaging._private.Transport;
+using Compze.Tessaging.TessageTypes;
+using Compze.Tessaging.TessageBus._internal;
+using Compze.Contracts;
 
 namespace Compze.Tessaging._internal.SqlLayer;
 
@@ -140,7 +144,7 @@ interface ITessagingSqlLayer
       /// already.</summary>
       Task<UnHandledTessage?> TryMarkForRetryAsync(TessageId tessageId);
 
-      Task InitAsync();
+      Task InitAsync(bool includeUnhandledTypes = true);
    }
 
    ///<summary>The peer registry's persistence: the endpoint's durable memory of its peers and their last-known advertisements<br/>
@@ -234,6 +238,16 @@ interface ITessagingSqlLayer
 
       internal TypeId TypeId => _types.StoredType(_storedTypeId);
       internal Type? ApplicationType => _types.ApplicationType(_storedTypeId, _wrappedTypeId);
+
+      ///<summary>Reads the stored body with the endpoint's serializer and the same identity check as inbox handling.<br/>
+      /// Returns the validated inner tevent when the body is a publisher wrapper.</summary>
+      internal ITessage DeserializeApplicationTessage(ITypeMap typeMap, ITessagingSerializer serializer)
+      {
+         var incoming = new TransportTessage.InComing(SerializedTessage, TypeId.CanonicalString, TessageId, typeMap, serializer);
+         incoming.DeserializeTessageAndCacheForNextCall();
+         return incoming.DeserializedApplicationTessage._assert().NotNull();
+      }
+
       internal string SerializedTessage { get; } = serializedTessage;
 
       ///<summary>How many tries of the tessage's handling failed, those of the endpoint's earlier processes included.</summary>

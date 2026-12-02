@@ -54,7 +54,7 @@ class InboxTessageStorage(ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointId
 
    public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query)
    {
-      if(query.TessageType != null && (!_catalogInitializedWhileOwningTheInbox || !_processLock.IsHeld)) await _sqlLayer.InitAsync().caf();
+      if(query.TessageType != null && (!_catalogInitializedWhileOwningTheInbox || !_processLock.IsHeld)) await _sqlLayer.InitAsync(includeUnhandledTypes: false).caf();
       return await _sqlLayer.GetFailedTessagesAsync(query).caf();
    }
 

@@ -98,9 +98,12 @@ public interface ITessageMarkedFailed<out TTessage> : ITessageMarkedFailed where
 /// the endpoint's tessages marked failed (<see cref="EndpointAdministration.FailedTessages"/>).</summary>
 public interface IAdministrationTeventsMayHaveBeenMissed : IAdministrationTevent
 {
-   //review-naming: ReadFailedTessagesFromUtc is the inclusive recovery time, which can precede the overflow during restart replay.
    ///<summary>The inclusive start time for <see cref="EndpointAdministration.FailedTessagesMarkedSince"/> or<br/>
    /// <see cref="EndpointAdministration.FailedTessagesOf{TTessage}"/>. It is the earliest time among the dropped tevents this<br/>
    /// notice covers. For a mark, including one republished on restart, it is the original <see cref="ITessageMarkedFailed.MarkedFailedUtc"/>.</summary>
-   DateTime ReadFailedTessagesFromUtc { get; }
+   DateTime ReadFailedTessagesFromUtc
+   {
+      //review-naming: ReadFailedTessagesFromUtc is the inclusive recovery time, which can precede the overflow during restart replay.
+      get;
+   }
 }

@@ -401,10 +401,10 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
                    .AddParameter(TessageTable.TessageId, tessageId.Value)
                    .ExecutePreparedNonQueryAsync().caf()).caf();
 
-   public async Task InitAsync()
+   public async Task InitAsync(bool includeUnhandledTypes = true)
    {
       _schemaManager.EnsureSchemaInitialized();
-      var ids = await _connectionFactory.UseCommandAsync(command => InboxTessageTypes.ReadInternedIdsAsync(command, _tables)).caf();
+      var ids = await _connectionFactory.UseCommandAsync(command => InboxTessageTypes.ReadInternedIdsAsync(command, _tables, includeUnhandledTypes)).caf();
       _tessageTypes.IncludeExisting(ids);
    }
 }

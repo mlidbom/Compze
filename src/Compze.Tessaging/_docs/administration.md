@@ -18,6 +18,9 @@ resource holds the tueries and tommands that go on from it, such as the next pag
   `Next` tuery until it is null. A retry that fails again moves to its new mark time, so it can appear twice during one
   traversal. A best-effort endpoint has no inbox and returns an empty page.
 - **Start at a UTC mark time** with `EndpointAdministration.FailedTessagesMarkedSince(utc)`. The time is inclusive.
+  The inbox takes a mark's time before its transaction commits. A poller starting from its last observed timestamp can
+  skip a mark with an earlier time that commits later. To follow marks as they happen, observe `ITessageMarkedFailed`
+  and recover from `IAdministrationTeventsMayHaveBeenMissed.ReadFailedTessagesFromUtc`.
 - **Read the application tessage** with `EndpointAdministration.FailedTessagesOf<TTessage>(markedSinceUtc)`. The time is
   optional. The endpoint selects matching tessages, including derived types, before it takes a page. Each entry's
   `Tessage` is deserialized by the endpoint. For a publisher tevent it is the wrapped tevent. If a matching stored body

@@ -41,7 +41,8 @@ class EndpointProcessLock
    readonly FatalFailures _fatalFailures;
 
    IAsyncDisposable? _hold;
-   internal bool IsHeld => Volatile.Read(ref _hold) != null;
+   internal bool IsHeld => Volatile.Read(ref _hold) != null &&
+                           (!_fatalFailures.FirstReported.IsCompleted || !_fatalFailures.Reported.Any(it => it is EndpointProcessLockSessionLostException));
 
    internal string DescribeHold(IReadOnlyList<Exception> reportedFailures)
    {

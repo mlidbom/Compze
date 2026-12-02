@@ -52,11 +52,12 @@ class OrdersEndpoint : ExactlyOnceEndpointDeclaration<OrdersEndpoint>, IEndpoint
       .ForTevent(async (IAdministrationTeventsMayHaveBeenMissed missed, IScopeResolver scope) =>
        {
           var navigator = scope.Resolve<ITessagingAdministration>().ThisEndpoint;
-          var tuery = EndpointAdministration.FailedTessagesOf<IExactlyOnceTommand>(missed.ReadFailedTessagesFromUtc);
+          //The stored metadata remains readable even when a failed body cannot be deserialized or validated.
+          var tuery = EndpointAdministration.FailedTessagesMarkedSince(missed.ReadFailedTessagesFromUtc);
           while(tuery != null)
           {
              var page = await navigator.GetAsync(tuery);
-             foreach(var failed in page.FailedTessages) Console.WriteLine($"Failed tommand {failed.Tessage.Id}");
+             foreach(var failed in page.FailedTessages) Console.WriteLine($"Failed {failed.TessageTypeName} {failed.Id}");
              tuery = page.Next;
           }
        });

@@ -16,7 +16,7 @@ static class TransportTessage
       internal readonly TypeId TessageTypeId;
       readonly Type _tessageType;
       readonly ITypeMap _typeMap;
-      Type? _wrappedTeventType;
+      IExactlyOnceTevent? _wrappedTevent;
       internal readonly TransportTessageType TessageTypeEnum;
 
       ///<summary>The tessage's coordinates in its pair's delivery stream — what inbox admission is decided on. Carried by every<br/>
@@ -26,13 +26,13 @@ static class TransportTessage
 
       ITessage? _tessage;
 
-      ///<summary>The tessage, if it has been deserialized (<see cref="DeserializeTessageAndCacheForNextCall"/>): null until then,<br/>
+      ///<summary>The validated application tessage, unwrapped for an exactly-once tevent, if it has been deserialized (<see cref="DeserializeTessageAndCacheForNextCall"/>): null until then,<br/>
       /// and for good when its body can't be deserialized.</summary>
-      internal ITessage? DeserializedTessage => _tessage;
+      internal ITessage? DeserializedApplicationTessage => _wrappedTevent ?? _tessage;
 
       ///<summary>The actual type inside a publisher wrapper when handling read it successfully. Without one the inbox can<br/>
       /// still use the type the wrapper declares, even when the body itself could not be read.</summary>
-      internal TypeId? WrappedTeventTypeId => _wrappedTeventType is {} type && _typeMap.TryGetId(type, out var id) ? id : null;
+      internal TypeId? WrappedTeventTypeId => _wrappedTevent is {} tevent && _typeMap.TryGetId(tevent.GetType(), out var id) ? id : null;
 
       internal ITessage DeserializeTessageAndCacheForNextCall()
       {
@@ -40,22 +40,19 @@ static class TransportTessage
          {
             var deserialized = _serializer.DeserializeTessage(_tessageType, Body);
 
-            State.Assert(deserialized switch
-                         {
-                            IPublisherTevent<IExactlyOnceTevent> wrapper => HasExpectedTeventId(wrapper.Tevent),
-                            IAtMostOnceTessage atMostOnce => TessageId == atMostOnce.Id,
-                            _ => true
-                         });
+            if(deserialized is IPublisherTevent<IExactlyOnceTevent> wrapper)
+            {
+               var tevent = wrapper.Tevent;
+               State.Assert(TessageId == tevent.Id);
+               _wrappedTevent = tevent;
+            } else if(deserialized is IAtMostOnceTessage atMostOnce)
+            {
+               State.Assert(TessageId == atMostOnce.Id);
+            }
             _tessage = deserialized;
          }
 
          return _tessage;
-      }
-
-      bool HasExpectedTeventId(IExactlyOnceTevent tevent)
-      {
-         _wrappedTeventType = tevent.GetType();
-         return TessageId == tevent.Id;
       }
 
       internal InComing(string body, string persistedTypeString, TessageId tessageId, ITypeMap typeMap, ITessagingSerializer serializer, DeliveryStreamPosition? deliveryStreamPosition = null)

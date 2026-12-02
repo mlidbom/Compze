@@ -43,10 +43,11 @@ sealed class InboxTessageTypes(Func<int, TypeId> resolve, InboxTessageTypes.TryR
    internal void Include(int storedId, Type storedType, int? wrappedId, Type? wrappedType) =>
       _known.Locked(it => it.Include(storedId, wrappedId, wrappedType ?? DeclaredApplicationType(storedType)));
 
-   internal static async Task<List<(int Stored, int? Wrapped)>> ReadInternedIdsAsync(DbCommand command, EndpointTableSet tables)
+   internal static async Task<List<(int Stored, int? Wrapped)>> ReadInternedIdsAsync(DbCommand command, EndpointTableSet tables, bool includeUnhandledTypes)
    {
       //A recovered unhandled row may still hold an older interned ID for its type when it is marked failed.
-      command.CommandText = $"SELECT DISTINCT {Tessage.TypeId}, {Tessage.FailedWrappedTeventTypeId} FROM {tables.InboxTessages} WHERE {Tessage.Status} IN ({(int)InboxTessageStatus.Failed}, {(int)InboxTessageStatus.UnHandled})";
+      var statuses = includeUnhandledTypes ? $"{(int)InboxTessageStatus.Failed}, {(int)InboxTessageStatus.UnHandled}" : $"{(int)InboxTessageStatus.Failed}";
+      command.CommandText = $"SELECT DISTINCT {Tessage.TypeId}, {Tessage.FailedWrappedTeventTypeId} FROM {tables.InboxTessages} WHERE {Tessage.Status} IN ({statuses})";
       var reader = await command.ExecuteReaderAsync().caf();
       await using var _ = reader.caf();
       var ids = new List<(int, int?)>();

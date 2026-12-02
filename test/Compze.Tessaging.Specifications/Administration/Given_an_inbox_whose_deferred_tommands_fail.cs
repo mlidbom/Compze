@@ -141,6 +141,11 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
       marked.TessageId.Must().Be(tommand.Id);
       marked.LastFailure.Message.Must().Be(TommandWhoseDeserializedIdentityCannotBeRead.FailureMessage);
       marked.Must().Satisfy(it => it is not ITessageMarkedFailed<TommandWhoseDeserializedIdentityCannotBeRead>);
+      (await InvokingAsync(() => Administration.GetAsync(EndpointAdministration.FailedTessageWithId<TommandWhoseDeserializedIdentityCannotBeRead>(tommand.Id))).Must().ThrowAsync<InvalidOperationException>())
+         .Which.Message.Must().Be(TommandWhoseDeserializedIdentityCannotBeRead.FailureMessage);
+      (await InvokingAsync(() => Administration.GetAsync(EndpointAdministration.FailedTessagesOf<TommandWhoseDeserializedIdentityCannotBeRead>())).Must().ThrowAsync<InvalidOperationException>())
+         .Which.Message.Must().Be(TommandWhoseDeserializedIdentityCannotBeRead.FailureMessage);
+      (await Administration.GetAsync(EndpointAdministration.FailedTessages)).FailedTessages.Single().Id.Must().Be(tommand.Id);
    }
 
    [PCT] public async Task an_unstarted_reader_finds_a_new_type_marked_by_the_running_owner_after_its_first_read()

@@ -12,6 +12,8 @@ public class FailedTessage
 {
    internal FailedTessage(ITessagingSqlLayer.FailedTessage failed, EndpointId endpoint)
    {
+      //todo: Before the administration bus carries this resource between processes, give it a constructor
+      //   that can restore its resource properties without an inbox SQL row.
       Id = failed.TessageId;
       Sender = failed.SenderEndpointId;
       TessageTypeName = failed.TypeId.Type.GetFullNameCompilable();

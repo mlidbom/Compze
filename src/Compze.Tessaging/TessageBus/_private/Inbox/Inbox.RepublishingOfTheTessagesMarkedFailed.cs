@@ -4,7 +4,6 @@ using Compze.Tessaging.Administration;
 using Compze.Tessaging.Administration._private.Tevents;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging._private.SystemCE.ThreadingCE;
-using Compze.Tessaging._private.Transport;
 using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging.TessageTypes;
 using Compze.Threading;
@@ -104,7 +103,7 @@ partial class Inbox
       {
          try
          {
-            return new TransportTessage.InComing(failed.SerializedTessage, failed.TypeId.CanonicalString, failed.TessageId, _typeMap, _serializer).DeserializeTessageAndCacheForNextCall();
+            return failed.DeserializeApplicationTessage(_typeMap, _serializer);
          }
 #pragma warning disable CA1031 //One tessage of the walk: whatever its deserialization fails with, it is republished untyped, the failure logged, and the walk goes on.
          catch(Exception deserializationFailure)

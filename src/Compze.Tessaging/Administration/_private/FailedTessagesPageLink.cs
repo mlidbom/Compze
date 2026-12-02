@@ -13,6 +13,8 @@ abstract class FailedTessagesPageTuery<TPage>(FailedTessagesCursor cursor) : Rem
 
    async Task<TPage> IAdministrationTuery<TPage>.AnswerAsync(EndpointUnderAdministration endpoint)
    {
+      //todo: Before the administration bus carries page links between processes, serialize their mark time and inbox
+      //   row ID so the receiving endpoint can restore the cursor.
       var rows = await endpoint.Inbox.GetFailedTessagesAsync(FailedTessagesQuery.Page(_cursor, PageSize + 1, TessageType)).caf();
       var next = rows.Count > PageSize ? FailedTessagesCursor.After(rows[PageSize - 1]) : null;
       return Page(endpoint, rows.Take(PageSize), next);
