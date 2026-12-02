@@ -61,6 +61,8 @@ Trying Compze's endpoints across machines: the lab machine is a Hyper-V virtual 
 
 For the lab machine to reach the host, the host's firewall must let it in. A rule of its own does: "Hyper-V guests on the Default Switch may reach this computer", which lets in everything that arrives through the Default Switch's network adapter. No command adds it: adding it takes an elevated process, and how far the virtual machines may reach into a computer is its owner's decision. `C-VM-TestLabNetwork` tells whether it holds.
 
+The rule stops holding each time the host restarts: it names the Default Switch's network adapter by the adapter's id, and Windows makes that adapter anew, with another id, at each start. The guest's connects to the host then get no answer, and a conversation through the registry never finds the lab endpoint. `C-VM-TestLabNetwork -RepairHostFirewallRule` points the rule at the adapter there is. Found 2026-12-02 on threadripper, which had restarted 2026-11-26.
+
 #### The lab machine on another machine's Hyper-V
 
 The host is this computer, unless `C:\CompzeVMLab\hyper-v-host.json` names another, such as a workstation nobody works at, so that the lab machine takes its memory from that machine: `{ "ComputerName": "192.168.0.11", "CredentialFile": "<a credential of an administrator there, saved here with Export-Clixml>" }`. Then every `C-VM-*` command runs there: what it reads from the repository is copied there, to `C:\CompzeVMLab\hyper-v-host-scripts\<worktree>`, the command runs there in PowerShell 7 over WinRM, what it writes is shown here, and what it returns is returned here. Both sides of a conversation run there, so an address a command returns is one only that host reaches. `-OnThisMachine`, on any `C-VM-*` command, uses a lab machine on this computer instead, which is left as it is. Deskmancer names its Hyper-V host for its build VMs in a file of the same name and fields.
@@ -78,8 +80,9 @@ What the other machine needs, as threadripper was set up on 2026-11-16 (mostly f
 
 - **C-VM-StartLabMachineFromBaseline** - Restores the `baseline` checkpoint, boots the lab machine and waits until its Windows is up. Whatever ran in it before is discarded
 
-- **C-VM-TestLabNetwork** - Tries the network between the host and the lab machine, each way, and a download from the internet from both; writes how each went. Run it when the two cannot reach each other, such as after the host restarted, or when a download in the lab machine stalls
+- **C-VM-TestLabNetwork** - Tries the network between the host and the lab machine, each way, and a download from the internet from both, and looks at whether the host's firewall rule names the switch's adapter; writes how each went. Run it when the two cannot reach each other, such as after the host restarted, or when a download in the lab machine stalls
   - `-FileToDownload` - The address of the file both sides download
+  - `-RepairHostFirewallRule` - First points the host's firewall rule at the switch's adapter as it is now, if it names another. Needs an elevated process on the host
 
 - **C-VM-StartLabEndpoint** - Copies the built lab program into the lab machine and starts it there serving the lab endpoint; returns the endpoint's address, which the lab program's `converse` command on the host takes
   - `-RegistryServerListensAt` - The address and port of the lab's registry server, such as `192.168.32.1:50505`: the lab endpoint then participates in the lab registry there, whether or not the server is up yet
