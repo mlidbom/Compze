@@ -4,9 +4,12 @@ All notable changes to Compze.DbPool.PostgreSql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.5.0-alpha
+## 0.5.1-alpha
 
 - Returning a database closes this process's idle connections opened with its DbPool connection string or by Compze. A connection still in use closes when its borrower returns it.
+
+## 0.5.0-alpha
+
 - A test can cancel a database reservation while the SQL command that resets or creates its database is running. A synchronous connection open is bounded by the driver's connect timeout.
 - Database resets use the same PostgreSQL connection-pool clearing as domain database disposal.
 - `PgSqlTestDatabases()` on the root registrar supplies pooled databases to named domain database declarations. Pass a reservation length or use the pool's default. Clones reuse the root's reservations.
