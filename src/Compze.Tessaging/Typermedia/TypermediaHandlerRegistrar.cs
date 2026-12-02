@@ -40,16 +40,11 @@ public sealed class TypermediaHandlerRegistrar : ITypermediaTommandHandlerRegist
    ///<summary>The synchronous form of <see cref="ForTommand{TTommand}(Func{TTommand,IUnitOfWorkResolver,Task})"/> — first-class:<br/>
    /// no navigated tommand kind is exactly-once, so the async-only rule for exactly-once kinds cannot apply here.</summary>
    public TypermediaHandlerRegistrar ForTommand<TTommand>(Action<TTommand, IUnitOfWorkResolver> handler) where TTommand : ITommand
-   {
-      AssertUsedOnlyInsideItsCallback();
-      AssertTommandIsANavigatedKind<TTommand>();
-      _registrations.AddVoidTommandHandler<TTommand>((tommand, unitOfWork, _) =>
+      => ForTommand<TTommand>((tommand, unitOfWork) =>
       {
          handler(tommand, unitOfWork);
          return Task.CompletedTask;
       });
-      return this;
-   }
 
    ///<summary>Registers the handler for <typeparamref name="TTommand"/>, whose result answers the caller. The handler receives<br/>
    /// the <see cref="IUnitOfWorkResolver"/> of the unit of work its execution IS: a tommand mutates state, so every path that<br/>
@@ -64,11 +59,7 @@ public sealed class TypermediaHandlerRegistrar : ITypermediaTommandHandlerRegist
    ///<summary>The synchronous form of <see cref="ForTommand{TTommand,TResult}(Func{TTommand,IUnitOfWorkResolver,Task{TResult}})"/> —<br/>
    /// first-class: today's result-bearing tommand kinds (strictly-local and at-most-once typermedia) are not exactly-once.</summary>
    public TypermediaHandlerRegistrar ForTommand<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, TResult> handler) where TTommand : ITommand<TResult>
-   {
-      AssertUsedOnlyInsideItsCallback();
-      _registrations.AddTommandHandlerWithResult<TTommand, TResult>((tommand, unitOfWork) => Task.FromResult(handler(tommand, unitOfWork)));
-      return this;
-   }
+      => ForTommand<TTommand, TResult>((tommand, unitOfWork) => Task.FromResult(handler(tommand, unitOfWork)));
 
    ///<summary>Registers the handler for <typeparamref name="TTuery"/>. Tuery handlers receive a plain <see cref="IScopeResolver"/>,<br/>
    /// deliberately: a tuery changes nothing, so its execution is a scope, not a unit of work — no transaction is demanded, and<br/>
@@ -83,11 +74,7 @@ public sealed class TypermediaHandlerRegistrar : ITypermediaTommandHandlerRegist
    ///<summary>The synchronous form of <see cref="ForTuery{TTuery,TResult}(Func{TTuery,IScopeResolver,Task{TResult}})"/> —<br/>
    /// first-class: a tuery's synchrony is the caller's business, not a delivery guarantee's.</summary>
    public TypermediaHandlerRegistrar ForTuery<TTuery, TResult>(Func<TTuery, IScopeResolver, TResult> handler) where TTuery : ITuery<TResult>
-   {
-      AssertUsedOnlyInsideItsCallback();
-      _registrations.AddTueryHandler<TTuery, TResult>((tuery, scope) => Task.FromResult(handler(tuery, scope)));
-      return this;
-   }
+      => ForTuery<TTuery, TResult>((tuery, scope) => Task.FromResult(handler(tuery, scope)));
 
    //The minimal registrars an endpoint-declaration's overrides receive - each showing only its facet of this registrar.
    ITypermediaTommandHandlerRegistrar ITypermediaTommandHandlerRegistrar.ForTommand<TTommand>(Func<TTommand, IUnitOfWorkResolver, Task> handler)
