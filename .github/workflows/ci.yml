@@ -95,7 +95,7 @@ jobs:
         serializer: [SystemTextJson]
         transport: [AspNetCore, NamedPipes, Tcp]
         include:
-          - { persistence: SqliteMemory, serializer: Newtonsoft, transport: AspNetCore }
+          - { persistence: SqliteMemory, serializer: Newtonsoft, transport: AspNetCore, configuration: Release }
           - { persistence: SqliteMemory, serializer: Newtonsoft, transport: NamedPipes }
           - { persistence: SqliteMemory, serializer: Newtonsoft, transport: Tcp }
 
@@ -155,7 +155,7 @@ jobs:
       - name: Build and Test
         uses: ./.github/actions/build-and-test
         with:
-          configuration: Debug
+          configuration: ${{ matrix.configuration || 'Debug' }}
           dumps-artifact-label: ${{ matrix.persistence }}-${{ matrix.serializer }}-${{ matrix.transport }}
           pluggable-components: |
             ${{ matrix.persistence }}:Microsoft:${{ matrix.serializer }}:${{ matrix.transport }}

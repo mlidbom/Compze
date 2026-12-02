@@ -1,45 +1,61 @@
-# $Commit is the commit the release was built from, which its tag must name. Without --target, GitHub tags the default
-# branch's head as it creates the release, and a push during the release run moved the tags onto a commit it hadn't built.
-function CreateGitHubRelease($Package, [string]$NupkgsPath, [string]$Commit, [switch]$DryRun, [switch]$Verbose) {
-    $releaseName = "$($Package.PackageName) v$($Package.Version)"
-
-    $assets = @("nupkg", "snupkg") |
+function GetReleaseAssets($Package, [string]$NupkgsPath) {
+    @("nupkg", "snupkg") |
         ForEach-Object { Join-Path $NupkgsPath "$($Package.PackageName).$($Package.Version).$_" } |
         Where-Object { Test-Path $_ }
+}
 
-    $prereleaseFlag = @()
-    if ($Package.Version -match '-') {
-        $prereleaseFlag = @("--prerelease")
+function GetOrCreateGitHubRelease($Package, [string]$Commit) {
+    # GitHub's tag lookup in GraphQL includes drafts before their tag exists.
+    $lookup = 'query($owner:String!, $repo:String!, $tag:String!) { repository(owner:$owner, name:$repo) { release(tagName:$tag) { isDraft } } }'
+    $exists = gh api graphql -f query=$lookup -F 'owner={owner}' -F 'repo={repo}' -f "tag=$($Package.Tag)" --jq '.data.repository.release != null'
+    if ($LASTEXITCODE -ne 0) { throw "Failed to look up release $($Package.Tag)" }
+    if ($exists -eq 'false') {
+        $prereleaseFlag = if ($Package.Version -match '-') { @('--prerelease') } else { @() }
+        $notes = [IO.Path]::GetTempFileName()
+        try {
+            [IO.File]::WriteAllText($notes, $Package.ChangelogContent)
+            gh release create $Package.Tag --draft --target $Commit --title "$($Package.PackageName) v$($Package.Version)" --notes-file $notes @prereleaseFlag
+            if ($LASTEXITCODE -ne 0) { throw "Failed to create draft $($Package.Tag)" }
+        } finally {
+            Remove-Item -LiteralPath $notes
+        }
     }
 
+    $details = gh release view $Package.Tag --json assets,targetCommitish,isDraft
+    if ($LASTEXITCODE -ne 0) { throw "Failed to read release $($Package.Tag)" }
+    $release = $details | ConvertFrom-Json
+    if ($release.targetCommitish -ne $Commit) { throw "Release $($Package.Tag) targets $($release.targetCommitish), expected $Commit." }
+    return $release
+}
+
+function UploadGitHubReleaseAsset($Tag, $Release, $Path) {
+    $asset = $Release.assets | Where-Object name -eq (Split-Path $Path -Leaf)
+    $uploadOptions = @()
+    if ($asset) {
+        if ($asset.digest -eq "sha256:$((Get-FileHash $Path).Hash)") { return }
+        if ($asset.state -ne 'starter' -or $asset.size -ne 0) { throw "Release asset differs from $Path" }
+        $uploadOptions = @('--clobber') # GitHub's empty placeholder after an interrupted upload.
+    }
+    gh release upload $Tag $Path @uploadOptions
+    if ($LASTEXITCODE -ne 0) { throw "Failed to upload $Path" }
+}
+
+# Keep the release a draft until every asset is present. A retry resumes the same draft with the same artifact.
+function CreateGitHubRelease($Package, [string]$NupkgsPath, [string]$Commit, [switch]$DryRun, [switch]$Verbose) {
+    $assets = @(GetReleaseAssets $Package $NupkgsPath)
     if ($Verbose) {
-        $assetNames = $assets | ForEach-Object { Split-Path $_ -Leaf }
-        Write-Host "  Create GitHub release (prerelease: $($prereleaseFlag.Count -gt 0)), tagging $Commit"
-        Write-Host "    Assets: $($assetNames -join ', ')"
-        Write-Host "    Changelog:"
+        Write-Host "  Create GitHub release $($Package.Tag) at $Commit"
+        Write-Host "    Assets: $(($assets | Split-Path -Leaf) -join ', ')"
     }
     Write-Host "    ┌──────────────────────────────────"
     $Package.ChangelogContent -split "`n" | ForEach-Object { Write-Host "    │ $_" }
     Write-Host "    └──────────────────────────────────"
-    if (-not $DryRun) {
-        $tempNotesFile = [System.IO.Path]::GetTempFileName()
-        try {
-            [IO.File]::WriteAllText($tempNotesFile, $Package.ChangelogContent)
+    if ($DryRun) { return }
 
-            gh release create $Package.Tag `
-                --target $Commit `
-                --title $releaseName `
-                --notes-file $tempNotesFile `
-                @prereleaseFlag `
-                @assets
-
-            if ($LASTEXITCODE -ne 0) {
-                Write-Error "Failed to create release for $releaseName"
-                exit 1
-            }
-        } finally {
-            Remove-Item $tempNotesFile -ErrorAction SilentlyContinue
-        }
+    $release = GetOrCreateGitHubRelease $Package $Commit
+    foreach ($path in $assets) { UploadGitHubReleaseAsset $Package.Tag $release $path }
+    if ($release.isDraft) {
+        gh release edit $Package.Tag --draft=false
+        if ($LASTEXITCODE -ne 0) { throw "Failed to publish draft $($Package.Tag)" }
     }
 }
-

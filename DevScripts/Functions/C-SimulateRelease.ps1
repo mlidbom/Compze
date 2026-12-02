@@ -83,5 +83,5 @@ function C-SimulateRelease {
     if ($NoSummary) { $extraParams.NoSummary = $true }
     & "$script:CompzeRoot/.github/scripts/Publish-NuGetWithReleases.ps1" -DryRun @extraParams
 
-    $global:LASTEXITCODE = 0
+    if ($LASTEXITCODE -ne 0) { throw "C-SimulateRelease failed validation. See the release check above." }
 }

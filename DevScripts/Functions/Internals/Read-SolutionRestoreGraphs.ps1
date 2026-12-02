@@ -36,7 +36,7 @@ function Read-SolutionRestoreGraphs {
         [string]$SolutionPath
     )
 
-    $restoreOutput = dotnet restore $SolutionPath --verbosity quiet 2>&1
+    $restoreOutput = dotnet restore $SolutionPath --no-http-cache --verbosity quiet 2>&1
     if ($LASTEXITCODE -ne 0) { throw "Restoring $SolutionPath failed:`n$($restoreOutput -join "`n")" }
 
     $projectListing = dotnet sln $SolutionPath list 2>&1

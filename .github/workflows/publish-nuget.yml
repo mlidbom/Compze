@@ -1,85 +1,168 @@
-# Create Releases: publishes every package whose version has no release tag yet to nuget.org, with its GitHub release and tag.
-# It refuses when a package that it doesn't release has shipped files that changed since its release tag, unless the changes
-# are acknowledged in .github/scripts/AcknowledgedUnreleasedChanges.txt (.github/scripts/lib/UnreleasedChanges.ps1).
-#
-# Run it by hand, and only after the CI workflow (ci.yml) has passed on what this commit has. The Build and Test step below
-# runs only the combinations in src/TestUsingPluggableComponentCombinations.github-ci - four, all SqliteMemory, on Linux -
-# while CI runs the full pluggable-component matrix on Linux and Windows. The first step enforces it: the release gate
-# (.github/scripts/Assert-CiPassedForCommit.ps1) stops the release unless a CI run that covers this commit ran its test jobs
-# and all its jobs succeeded. A run covers the commit when it is a run of it, or of an earlier commit that differs from it
-# only in files CI doesn't test, such as documentation. The release procedure: .claude/rules/02-universal-compze/100-releasing.md.
-
 name: Create Releases
 
 on:
   workflow_dispatch:
+    inputs:
+      commit:
+        description: Full commit SHA approved for release on main
+        type: string
+        required: true
   workflow_call:
     inputs:
       dry-run:
         type: boolean
         default: false
+      commit:
+        type: string
+        required: false
+    secrets:
+      NUGET_FEED_DEPLOY_KEY:
+        required: false
 
 permissions:
-  actions: read    # lets the release gate read the CI workflow's runs and their jobs
-  contents: write
-  id-token: write  # lets the nuget.org Trusted Publishing step request the GitHub OIDC token that nuget.org exchanges for a short-lived API key
+  contents: read
+
+concurrency:
+  group: create-releases-${{ github.sha }}-${{ inputs.dry-run || false }}
+  queue: max
 
 jobs:
-  publish:
+  pack:
     runs-on: ubuntu-latest
-    name: ${{ inputs.dry-run && 'Dry Run' || 'Publish' }}
-
-    env:
-      COMPOSABLE_MACHINE_SLOWNESS: "5.0"
-      COMPOSABLE_PERFORMANCE_TESTS_STRESS_TEST_ONLY: "true"
-      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
-      DOTNET_NOLOGO: "true"
-
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      artifact: ${{ steps.release.outputs.artifact }}
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0  # Full history needed for tag detection, and for the release gate to compare this commit with its ancestors
+          fetch-depth: 0
 
-      # The release gate: the Build and Test step below tests only four combinations, so nothing is published from a
-      # commit unless the CI workflow has fully tested what it has. A dry run reports the gate's verdict and goes on.
-      - name: Require that a CI run that covers this commit passed
+      - name: Require the approved main commit
+        if: ${{ !inputs.dry-run }}
+        shell: pwsh
+        env:
+          APPROVED_COMMIT: ${{ inputs.commit }}
+        run: |
+          if ($env:GITHUB_REF -ne 'refs/heads/main' -or $env:GITHUB_SHA -ne $env:APPROVED_COMMIT) {
+            throw "Expected main at $env:APPROVED_COMMIT. Dispatched $env:GITHUB_REF at $env:GITHUB_SHA."
+          }
+
+      - name: Require a passing CI run covering this commit
         continue-on-error: ${{ inputs.dry-run == true }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: .github/scripts/Assert-CiPassedForCommit.ps1 -Repository '${{ github.repository }}' -CommitSha '${{ github.sha }}'
+        run: .github/scripts/Assert-CiPassedForCommit.ps1 -Repository $env:GITHUB_REPOSITORY -CommitSha $env:GITHUB_SHA
 
-      - name: Build and Test
-        uses: ./.github/actions/build-and-test
+      - uses: actions/setup-dotnet@v5
         with:
-          configuration: Release
+          dotnet-version: '11.0.x'
 
-      - name: Pack
-        shell: pwsh
-        run: |
-          Import-Module ./DevScripts/Compze.psm1 -DisableNameChecking
-          C-Pack -CI -NoBuild
-
-      # nuget.org Trusted Publishing: a policy on nuget.org (owner MagnusLidbom) trusts repository
-      # mlidbom/Compze, workflow file publish-nuget.yml. Renaming this file or the repository stops
-      # publishing until that policy is updated. The key expires after one hour, so this step stays
-      # immediately before the push rather than before the build and test run.
-      - name: Get short-lived nuget.org API key (Trusted Publishing)
-        if: ${{ !inputs.dry-run }}
-        id: nuget-login
-        uses: NuGet/login@v1
-        with:
-          user: MagnusLidbom
-
-      - name: Publish packages and create GitHub releases
+      - name: Build, pack and validate the release
+        id: release
         shell: pwsh
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}  # empty on a dry run, where the login step is skipped
+          GH_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ inputs.dry-run }}
         run: |
-          if ($env:DRY_RUN -eq 'true') {
-            .github/scripts/Publish-NuGetWithReleases.ps1 -DryRun -Verbose
-          } else {
-            .github/scripts/Publish-NuGetWithReleases.ps1 -Verbose
+          Import-Module ./DevScripts/Compze.psm1 -DisableNameChecking
+          C-Set-PluggableComponents -EnsureValid
+          dotnet build -maxCpuCount:8 -lowPriority Compze.AllProjects.slnx --configuration Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          C-Pack -CI -NoBuild
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .github/scripts/Publish-NuGetWithReleases.ps1 -DryRun -StageDirectory release -Verbose -NoSummary
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (Test-Path release/release.json) {
+            $artifact = "release-$env:GITHUB_SHA"
+            if ($env:DRY_RUN -ne 'true') {
+              $existingRun = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts?name=$artifact" --jq '.artifacts[] | select(.expired == false) | .workflow_run.id'
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+              if ($existingRun) { throw "This release was already packed in run $existingRun. Rerun its failed jobs to use the original bytes." }
+            }
+            "artifact=$artifact" >> $env:GITHUB_OUTPUT
           }
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ steps.release.outputs.artifact && !inputs.dry-run }}
+        with:
+          name: ${{ steps.release.outputs.artifact }}
+          path: release/
+          if-no-files-found: error
+          compression-level: 0
+
+  shared-feed:
+    needs: pack
+    if: ${{ needs.pack.outputs.artifact && !inputs.dry-run }}
+    uses: mlidbom/nuget-feed/.github/workflows/publish.yml@7f030ef9cdb0cb28e14c2392f334aa8098c42aaf
+    with:
+      artifact: ${{ needs.pack.outputs.artifact }}
+    secrets:
+      deploy-key: ${{ secrets.NUGET_FEED_DEPLOY_KEY }}
+
+  nuget-org:
+    needs: pack
+    if: ${{ needs.pack.outputs.artifact && !inputs.dry-run }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.pack.outputs.artifact }}
+          path: release
+      # The nuget.org Trusted Publishing policy is tied to this repository and workflow filename.
+      - uses: NuGet/login@v1
+        id: nuget-login
+        with:
+          user: MagnusLidbom
+      - name: Publish the packed files and their GitHub releases
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+        run: .github/scripts/Publish-ReleaseArtifact.ps1 -Directory release
+
+  prune:
+    needs: [pack, shared-feed, nuget-org]
+    uses: mlidbom/nuget-feed/.github/workflows/prune.yml@7f030ef9cdb0cb28e14c2392f334aa8098c42aaf
+    with:
+      artifact: ${{ needs.pack.outputs.artifact }}
+    secrets:
+      deploy-key: ${{ secrets.NUGET_FEED_DEPLOY_KEY }}
+
+  website:
+    needs: prune
+    concurrency:
+      group: publish-compze-net
+      queue: max
+    runs-on: windows-latest
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: gh-pages
+          path: published-site
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '11.0.x'
+      - name: Build and publish compze.net from the released commit
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dotnet tool install --global docfx --version 2.81.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .github/scripts/Publish-Website.ps1

@@ -5,11 +5,12 @@ on:
 
 jobs:
   dry-run:
-    # A called workflow cannot hold more permissions than its caller grants; publish-nuget.yml declares these.
+    # GitHub checks the called jobs' declared permissions even when dry-run skips them.
     permissions:
       actions: read
       contents: write
       id-token: write
+      pages: write
     uses: ./.github/workflows/publish-nuget.yml
     with:
       dry-run: true
