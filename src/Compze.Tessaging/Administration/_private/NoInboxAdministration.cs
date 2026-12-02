@@ -10,7 +10,7 @@ class NoInboxAdministration : IInboxAdministration
    internal static void RegisterWith(IComponentRegistrar registrar) =>
       registrar.Register(Singleton.For<IInboxAdministration>().CreatedBy(() => new NoInboxAdministration()));
 
-   public Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> FailedTessagesAfterAsync(long afterGeneratedId, int pageSize) =>
+   public Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesCursor cursor, int pageSize) =>
       Task.FromResult<IReadOnlyList<ITessagingSqlLayer.FailedTessage>>([]);
 
    //Unreachable through the administration API: a retry form is taken from a tessage the endpoint listed as marked failed, and

@@ -115,6 +115,23 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
       }
    }
 
+   public class when_reading_from_its_mark_time : Given_an_exactly_once_tommand_the_receiver_marked_failed
+   {
+      FailedTessagesPage _atTheMark = null!;
+      FailedTessagesPage _afterTheMark = null!;
+
+      protected override async Task ActWhileTheHostRunsAsync()
+      {
+         var administration = ReceiversAdministration.ThisEndpoint;
+         var mark = TheFailedTommand.MarkedFailedUtc;
+         _atTheMark = await administration.GetAsync(EndpointAdministration.FailedTessagesMarkedSince(mark));
+         _afterTheMark = await administration.GetAsync(EndpointAdministration.FailedTessagesMarkedSince(mark.AddTicks(1)));
+      }
+
+      [PCT] public void the_mark_time_is_inclusive() => _atTheMark.FailedTessages.Select(it => it.Id).Must().SequenceEqual([TheFailedTommand.Id]);
+      [PCT] public void even_one_tick_later_excludes_the_mark() => _afterTheMark.FailedTessages.Must().BeEmpty();
+   }
+
    public class when_the_host_is_started_again : Given_an_exactly_once_tommand_the_receiver_marked_failed
    {
       AggregateException? _restartedHostDisposalException;

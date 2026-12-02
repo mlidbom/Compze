@@ -11,20 +11,17 @@ class FailedTessagesPageLink : Remotable.NonTransactional.Tueries.Tuery<FailedTe
 {
    const int PageSize = 100;
 
-   ///<summary>The link to the first page: every place in the inbox's table is after 0.</summary>
-   internal static FailedTessagesPageLink First { get; } = new(afterGeneratedId: 0);
+   readonly FailedTessagesCursor _cursor;
 
-   readonly long _afterGeneratedId;
-
-   FailedTessagesPageLink(long afterGeneratedId) => _afterGeneratedId = afterGeneratedId;
+   internal FailedTessagesPageLink(FailedTessagesCursor cursor) => _cursor = cursor;
 
    async Task<FailedTessagesPage> IAdministrationTuery<FailedTessagesPage>.AnswerAsync(EndpointUnderAdministration endpoint)
    {
       //One more than a page, to tell whether there is a next one.
-      var failed = await endpoint.Inbox.FailedTessagesAfterAsync(_afterGeneratedId, PageSize + 1).caf();
+      var failed = await endpoint.Inbox.GetFailedTessagesAsync(_cursor, PageSize + 1).caf();
       var page = failed.Take(PageSize).ToList();
       return new FailedTessagesPage([..page.Select(it => AsResource(it, endpoint))],
-                                    next: failed.Count > PageSize ? new FailedTessagesPageLink(page[^1].GeneratedId) : null);
+                                    next: failed.Count > PageSize ? new FailedTessagesPageLink(FailedTessagesCursor.After(page[^1])) : null);
    }
 
    static FailedTessage AsResource(ITessagingSqlLayer.FailedTessage failed, EndpointUnderAdministration endpoint) =>

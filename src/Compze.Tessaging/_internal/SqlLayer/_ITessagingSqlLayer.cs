@@ -131,11 +131,8 @@ interface ITessagingSqlLayer
       Task<(int FailedTries, DateTime? MarkedFailedUtc)> ReadFailureStateAsync(TessageId tessageId);
 
       ///<summary>A page of the tessages marked failed (<see cref="MarkAsFailedAsync"/>): at most <paramref name="pageSize"/> of<br/>
-      /// them, those whose <see cref="InboxTessageDatabaseSchemaStrings.GeneratedId"/> is greater than<br/>
-      /// <paramref name="afterGeneratedId"/>, in that order. Administration asks for the next page with the last<br/>
-      /// <see cref="FailedTessage.GeneratedId"/> of the page before: keyset paging, which lists a tessage marked failed all the<br/>
-      /// while exactly once, however many others are marked failed or retried meanwhile.</summary>
-      Task<IReadOnlyList<FailedTessage>> GetFailedTessagesAsync(long afterGeneratedId, int pageSize);
+      /// them, starting at <paramref name="cursor"/>, oldest mark first and ties in admission order.</summary>
+      Task<IReadOnlyList<FailedTessage>> GetFailedTessagesAsync(FailedTessagesCursor cursor, int pageSize);
 
       ///<summary>Makes a tessage marked failed unhandled again, for a retry: its status UnHandled, its mark time cleared, and its<br/>
       /// failing time back to zero, so that its retry policy starts over. Its count of failed tries and its last exception<br/>

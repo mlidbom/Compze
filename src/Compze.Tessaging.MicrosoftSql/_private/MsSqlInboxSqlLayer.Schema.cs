@@ -46,6 +46,8 @@ partial class MsSqlInboxSqlLayer
                CONSTRAINT PK_{tables.InboxDeliveryStreamAdmissions} PRIMARY KEY CLUSTERED ( {Admissions.SenderEndpointId} )
            )
        END
+       IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('{tables.InboxTessages}') AND name = 'IX_{tables.Prefix}_InboxFailedMarks')
+           CREATE INDEX IX_{tables.Prefix}_InboxFailedMarks ON {tables.InboxTessages} ({Tessage.Status}, {Tessage.MarkedFailedUtc}, {Tessage.GeneratedId})
 
        """;
 }

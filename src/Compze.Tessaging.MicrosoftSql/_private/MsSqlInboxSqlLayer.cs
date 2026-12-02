@@ -297,7 +297,7 @@ partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSq
          return (reader.GetInt32(0), await reader.IsDBNullAsync(1).caf() ? (DateTime?)null : DateTime.SpecifyKind(reader.GetDateTime(1), DateTimeKind.Utc));
       }).caf();
 
-   public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(long afterGeneratedId, int pageSize)
+   public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesCursor cursor, int pageSize)
    {
       // The TypeId column holds an interned int. Resolve it to the canonical type string AFTER the reader has
       // closed — resolving during the read could open a second connection on a cache miss while the reader is held.
@@ -315,12 +315,14 @@ partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSq
                               {TessageTable.ExceptionType}, {TessageTable.ExceptionMessage}, {TessageTable.ExceptionStackTrace}
                        FROM {_tables.InboxTessages}
                        WHERE {TessageTable.Status} = {(int)InboxTessageStatus.Failed}
-                           AND {TessageTable.GeneratedId} > @AfterGeneratedId
-                       ORDER BY {TessageTable.GeneratedId}
+                           {cursor.SqlCondition}
+                       ORDER BY {TessageTable.MarkedFailedUtc}, {TessageTable.GeneratedId}
 
                        """)
-                   .AddParameter("AfterGeneratedId", afterGeneratedId)
                    .AddParameter("PageSize", pageSize);
+            if(cursor.MarkedFromUtc is {} markedFromUtc)
+               command.AddDateTime2Parameter("MarkedFromUtc", markedFromUtc)
+                      .AddParameter("AfterGeneratedId", cursor.AfterGeneratedId);
 
             var reader = await command.ExecuteReaderAsync().caf();
             await using var _ = reader.caf();

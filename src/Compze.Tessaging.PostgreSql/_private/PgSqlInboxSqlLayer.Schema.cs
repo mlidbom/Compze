@@ -36,6 +36,7 @@ partial class PgSqlInboxSqlLayer
            CONSTRAINT IX_{tables.Prefix}_InboxStreamPosition UNIQUE ( {Tessage.SenderEndpointId}, {Tessage.DeliveryStreamSequenceNumber} )
        )
        """,
+      $"CREATE INDEX IF NOT EXISTS IX_{tables.Prefix}_InboxFailedMarks ON {tables.InboxTessages} ({Tessage.Status}, {Tessage.MarkedFailedUtc}, {Tessage.GeneratedId})",
       //One row per sender peer: the pair's admission high-water mark. The inbox admits only the next sequence number, first contact
       //starting at 1 - what makes exactly-once in-order admission hold by construction.
       $"""

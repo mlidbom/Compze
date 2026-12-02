@@ -149,7 +149,7 @@ public partial class When_forced_stop_races_an_inbox_failure
       rows.Select(row => row.TessageId).Must().SequenceEqual([first.Id, second.Id]);
       rows[0].FailedTries.Must().Be(stopBeforeRecording ? 0 : 1);
       (await endpoint.ServiceLocator.Resolve<Inbox.ITessageStorage>().ReadFailureStateAsync(first.Id)).Must().Be((rows[0].FailedTries, (DateTime?)null));
-      (await sql.GetFailedTessagesAsync(0, 10)).Must().BeEmpty();
+      (await sql.GetFailedTessagesAsync(FailedTessagesCursor.First, 10)).Must().BeEmpty();
       await host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync();
 
       await using var successor = CurrentTestsEndpointHost.Create(root);

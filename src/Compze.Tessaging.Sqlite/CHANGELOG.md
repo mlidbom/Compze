@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.9.1-alpha
 
+- Index the inbox's failed tessages by mark time and inbox row ID for ordered administration pages.
+
 - The inbox can resolve an uncertain failed-try or terminal-mark write by reading that row after its writer's transaction ends.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.18.0-alpha (was 0.17.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 

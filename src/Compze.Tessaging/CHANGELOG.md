@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.18.0-alpha
 
+- Failed tessage pages now return an ordered list, oldest mark first, and `EndpointAdministration.FailedTessagesMarkedSince(utc)` starts at an inclusive UTC mark time. A retry that fails again moves to its new mark time and may be seen twice.
+
 - **Breaking:** the result type of a typermedia tuery or tommand must satisfy `where TResult : class`. Value types are refused at compile time. Nullable analysis warns on nullable reference types.
 
 - **Breaking:** tueries and result-bearing tommands must return a non-null result. A remote handler returning null fails with `TessageHandlerFailedException` and its tommand rolls back. Navigators and the tessage bus reject a null tessage with `ArgumentNullException`.

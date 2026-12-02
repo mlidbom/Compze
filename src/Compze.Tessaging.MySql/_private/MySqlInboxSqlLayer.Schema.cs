@@ -30,6 +30,8 @@ partial class MySqlInboxSqlLayer
 
                PRIMARY KEY ( {T.GeneratedId} ),
 
+               INDEX IX_{tables.Prefix}_InboxFailedMarks ({T.Status}, {T.MarkedFailedUtc}, {T.GeneratedId}),
+
                UNIQUE INDEX IX_{tables.InboxTessages}_Unique_{T.TessageId} ( {T.TessageId} ),
 
                -- One position in a pair's delivery stream is one admitted tessage: the loud backstop for the admission gate.

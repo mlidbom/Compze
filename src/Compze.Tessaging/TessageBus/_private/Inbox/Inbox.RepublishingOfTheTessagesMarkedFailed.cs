@@ -73,13 +73,13 @@ partial class Inbox
          }
       }
 
-      //Keyset paging by the rows' place in the inbox table, as the administration API's pages.
+      //Read the same order as the administration pages.
       async Task RepublishEachAsync()
       {
-         var afterGeneratedId = 0L;
+         var cursor = FailedTessagesCursor.First;
          while(true)
          {
-            var page = await _storage.GetFailedTessagesAsync(afterGeneratedId, PageSize).caf();
+            var page = await _storage.GetFailedTessagesAsync(cursor, PageSize).caf();
             foreach(var failed in page)
             {
                _stopping.Token.ThrowIfCancellationRequested();
@@ -87,7 +87,7 @@ partial class Inbox
             }
 
             if(page.Count < PageSize) return;
-            afterGeneratedId = page[^1].GeneratedId;
+            cursor = FailedTessagesCursor.After(page[^1]);
          }
       }
 
