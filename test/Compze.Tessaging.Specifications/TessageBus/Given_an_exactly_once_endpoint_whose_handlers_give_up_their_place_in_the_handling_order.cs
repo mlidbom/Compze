@@ -87,7 +87,7 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_give_up_thei
          await _otherEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(tevent);
    }
 
-   protected async Task AwaitHandledCountAsync(int count) => await HandledGate.AwaitPassedThroughCountEqualToAsync(count, HandlingTimeout);
+   protected async Task AwaitHandledCountAsync(int count) => await HandledGate.AwaitPassedThroughCountEqualToAsync(count, timeout: HandlingTimeout);
 
    //Several tries fail at once, so the count may have passed 1 by the time the wait looks.
    protected async Task AwaitTheFirstsFirstTryFailingAsync() => await TheFirstsFailedTriesGate.AwaitAsync(it => it.Passed >= 1, timeout: HandlingTimeout);

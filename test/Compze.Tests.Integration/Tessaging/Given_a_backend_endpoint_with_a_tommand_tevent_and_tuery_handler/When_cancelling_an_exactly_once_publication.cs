@@ -29,7 +29,7 @@ public class When_cancelling_an_exactly_once_publication : EndpointHostTestBase
       });
 
       await publisher.PublishAsync(new MyTaggregateTevent.Created(EntityId.New()));
-      await MyRemoteTaggregateTeventHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(2, WaitTimeout.Seconds(15));
+      await MyRemoteTaggregateTeventHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(15));
       await Host.DisposeAsync();
       MyTaggregateTeventBackendObserverThreadGate.Passed.Must().Be(2);
       MyRemoteTaggregateTeventHandlerThreadGate.Passed.Must().Be(2);

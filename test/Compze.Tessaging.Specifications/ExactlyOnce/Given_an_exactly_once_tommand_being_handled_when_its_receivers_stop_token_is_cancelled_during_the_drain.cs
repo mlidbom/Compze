@@ -22,7 +22,7 @@ public class Given_an_exactly_once_tommand_being_handled_when_its_receivers_stop
       TheFirstTommandsFirstTryWaitsForItsCancellation = true;
       await StartHostAsync();
       await SendAsync(1);
-      await TriesGate.AwaitPassedThroughCountEqualToAsync(1, HandlingTimeout);
+      await TriesGate.AwaitPassedThroughCountEqualToAsync(1, timeout: HandlingTimeout);
 
       using var stopsToken = new CancellationTokenSource();
       var stop = StopTheReceiverAsync(stopsToken.Token);
@@ -38,7 +38,7 @@ public class Given_an_exactly_once_tommand_being_handled_when_its_receivers_stop
       await DisposeHostWithoutWaitingForItsEndpointsToBeAtRestAsync();
 
       await StartHostAsync();
-      await HandledGate.AwaitPassedThroughCountEqualToAsync(1, HandlingTimeout);
+      await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: HandlingTimeout);
    }
 
    [PCT] public void the_stop_waits_for_the_running_try_until_its_token_is_cancelled() => _theStopHadReturnedBeforeItsTokenWasCancelled.Must().BeFalse();

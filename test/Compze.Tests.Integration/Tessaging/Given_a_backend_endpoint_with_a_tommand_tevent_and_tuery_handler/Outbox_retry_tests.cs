@@ -22,6 +22,6 @@ public class Outbox_retry_tests : EndpointHostTestBase
       await Host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync();
       await StartHostAsync();
 
-      await MyExactlyOnceTommandHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(15));
+      await MyExactlyOnceTommandHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
    }
 }

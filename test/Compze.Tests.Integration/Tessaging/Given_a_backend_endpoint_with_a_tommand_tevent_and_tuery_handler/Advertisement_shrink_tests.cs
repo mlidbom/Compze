@@ -32,7 +32,7 @@ public class Advertisement_shrink_tests : EndpointHostTestBase
       await StartHostWithTheRemoteEndpointReturningHavingRenouncedItsTeventSubscriptionsAsync();
 
       //The kept tommand delivers...
-      await MyExactlyOnceTommandHandledByTheRemoteEndpointHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(15));
+      await MyExactlyOnceTommandHandledByTheRemoteEndpointHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
       //...while the tevent, whose subscription the returned advertisement renounced, is not delivered to an endpoint that no
       //longer subscribes.
       (await MyRemoteTaggregateTeventHandlerThreadGate.TryAwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(2))).Must().BeFalse();
@@ -53,7 +53,7 @@ public class Advertisement_shrink_tests : EndpointHostTestBase
       await StartHostWithTheRemoteEndpointReturningNoLongerHandlingItsTommandAsync();
 
       //The kept subscription's tevent delivers...
-      await MyRemoteTaggregateTeventHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(15));
+      await MyRemoteTaggregateTeventHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
       //...while the tommand, whose type the returned advertisement no longer handles, is stranded rather than delivered to an
       //endpoint that would fail it - were it delivered, the failed handling would surface when the host disposes.
       (await MyExactlyOnceTommandHandledByTheRemoteEndpointHandlerThreadGate.TryAwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(2))).Must().BeFalse();

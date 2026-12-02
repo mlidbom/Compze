@@ -22,7 +22,7 @@ public partial interface IThreadGate
    bool TryAwaitQueueLengthEqualTo(int count, WaitTimeout? timeout = null, CancellationToken cancellationToken = default) => TryAwait(@this => @this.Queued == count, timeout, cancellationToken, conditionExpression: $"{nameof(Queued)} == {count}");
 
    ///<summary>Blocks until <see cref="Passed"/> equals <paramref name="count"/> or <paramref name="timeout"/> expires. Throws <exception cref="AwaitingConditionTimeoutException" /> if <paramref name="timeout"/> expires first. Uses <see cref="WaitTimeout"/> if <paramref name="timeout"/> is null.</summary>
-   IThreadGate AwaitPassedThroughCountEqualTo(int count, WaitTimeout? timeout = null, CancellationToken cancellationToken = default) => Await(@this => @this.Passed == count, cancellationToken, timeout, conditionExpression: $"{nameof(Passed)} == {count}");
+   IThreadGate AwaitPassedThroughCountEqualTo(int count, CancellationToken cancellationToken = default, WaitTimeout? timeout = null) => Await(@this => @this.Passed == count, cancellationToken, timeout, conditionExpression: $"{nameof(Passed)} == {count}");
 
    ///<summary>Blocks until <see cref="Passed"/> equals <paramref name="count"/> or <paramref name="timeout"/> expires. Returns false if <paramref name="timeout"/> expires, else true. Uses <see cref="WaitTimeout"/> if <paramref name="timeout"/> is null.</summary>
    bool TryAwaitPassedThroughCountEqualTo(int count, WaitTimeout? timeout = null, CancellationToken cancellationToken = default) => TryAwait(@this => @this.Passed == count, timeout, cancellationToken, conditionExpression: $"{nameof(Passed)} == {count}");
@@ -45,7 +45,7 @@ public partial interface IThreadGate
 
    ///<summary>The async counterpart of <see cref="AwaitPassedThroughCountEqualTo"/>: awaits, holding no thread, until <see cref="Passed"/> equals <paramref name="count"/> or <paramref name="timeout"/> expires.<br/>
    /// Throws <exception cref="AwaitingConditionTimeoutException" /> if <paramref name="timeout"/> expires first. Uses <see cref="WaitTimeout"/> if <paramref name="timeout"/> is null.</summary>
-   Task AwaitPassedThroughCountEqualToAsync(int count, WaitTimeout? timeout = null, CancellationToken cancellationToken = default) => AwaitAsync(it => it.Passed == count, cancellationToken, timeout, conditionExpression: $"{nameof(Passed)} == {count}");
+   Task AwaitPassedThroughCountEqualToAsync(int count, CancellationToken cancellationToken = default, WaitTimeout? timeout = null) => AwaitAsync(it => it.Passed == count, cancellationToken, timeout, conditionExpression: $"{nameof(Passed)} == {count}");
 
    ///<summary>The async counterpart of <see cref="TryAwaitPassedThroughCountEqualTo"/>: awaits, holding no thread, until <see cref="Passed"/> equals <paramref name="count"/> or <paramref name="timeout"/> expires.<br/>
    /// Returns false if <paramref name="timeout"/> expires, else true. Uses <see cref="WaitTimeout"/> if <paramref name="timeout"/> is null.</summary>

@@ -23,12 +23,12 @@ public class When_an_inbox_handler_outlives_forced_stop() : ExactlyOnceSenderAnd
       }
       finally { TriesGate.Open(); }
 
-      await HandledGate.AwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(15));
+      await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
       (await InvokingAsync(() => Receiver.Stopped.WaitAsync(TimeSpan.FromSeconds(15))).Must().ThrowAsync<TimeoutException>()).Which.Must().Be(failure);
       (await DisposeHostWithoutWaitingForItsEndpointsToBeAtRestAsync()).Must().NotBeNull();
       await StartHostAsync();
       await SendAsync(2);
-      await HandledGate.AwaitPassedThroughCountEqualToAsync(2, WaitTimeout.Seconds(15));
+      await HandledGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(15));
       HandledTommandNumbers.Must().SequenceEqual([1, 2]);
       TriesOf(1).Count.Must().Be(1);
    }

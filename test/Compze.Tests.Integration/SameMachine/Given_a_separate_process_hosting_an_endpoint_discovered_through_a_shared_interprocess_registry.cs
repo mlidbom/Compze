@@ -140,7 +140,7 @@ public class Given_a_separate_process_hosting_an_endpoint_discovered_through_a_s
 
       try
       {
-         await _replyTommandGate.AwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(30));
+         await _replyTommandGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(30));
       }
       catch(Exception replyNeverArrived)
       {

@@ -34,7 +34,7 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
       await SendAsync(1);
       await SendAsync(2);
       //The first tommand keeps its place in the order, so the second is handled once the first is marked failed.
-      await HandledGate.AwaitPassedThroughCountEqualToAsync(1, HandlingTimeout);
+      await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: HandlingTimeout);
       _receiversFailedTessages = await FailedTessagesOfAsync(ReceiversAdministration);
       _listedUtc = DateTime.UtcNow;
       _sendersFailedTessages = await FailedTessagesOfAsync(SendersAdministration);
@@ -95,7 +95,7 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
       {
          await base.ActWhileTheHostRunsAsync();
          await RetryTheFailedTommandAsync();
-         await HandledGate.AwaitPassedThroughCountEqualToAsync(2, HandlingTimeout);
+         await HandledGate.AwaitPassedThroughCountEqualToAsync(2, timeout: HandlingTimeout);
          _receiversFailedTessagesAfterTheRetry = await FailedTessagesOfAsync(ReceiversAdministration);
       }
 
@@ -133,7 +133,7 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
          _typed = await administration.GetAsync(typedById);
          _wrongType = await administration.GetAsync(EndpointAdministration.FailedTessageWithId<IExactlyOnceTevent>(TheFailedTommand.Id));
          await RetryTheFailedTommandAsync();
-         await HandledGate.AwaitPassedThroughCountEqualToAsync(2, HandlingTimeout);
+         await HandledGate.AwaitPassedThroughCountEqualToAsync(2, timeout: HandlingTimeout);
          _afterRetry = await administration.GetAsync(byId);
          _typedAfterRetry = await administration.GetAsync(typedById);
       }
@@ -203,7 +203,7 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
          await base.InitializeAsyncInternal();
          await StartHostAsync();
          //The mark, republished after the Receiver's start.
-         await AdministrationTeventsGate.AwaitPassedThroughCountEqualToAsync(3, HandlingTimeout);
+         await AdministrationTeventsGate.AwaitPassedThroughCountEqualToAsync(3, timeout: HandlingTimeout);
          _restartedHostDisposalException = await DisposeHostAsync();
       }
 
@@ -241,7 +241,7 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
          await TriesGate.AwaitQueueLengthEqualToAsync(1, timeout: HandlingTimeout);
          await RetryTheFailedTommandAsync();
          TriesGate.Open();
-         await HandledGate.AwaitPassedThroughCountEqualToAsync(2, HandlingTimeout);
+         await HandledGate.AwaitPassedThroughCountEqualToAsync(2, timeout: HandlingTimeout);
       }
 
       [PCT] public void the_receiver_handles_it_once() => HandledTommandNumbers.Must().SequenceEqual([2, 1]);

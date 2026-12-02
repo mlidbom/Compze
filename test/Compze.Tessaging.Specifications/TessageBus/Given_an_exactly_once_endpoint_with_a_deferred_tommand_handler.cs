@@ -196,7 +196,7 @@ public abstract class Given_an_exactly_once_endpoint_with_a_deferred_tommand_han
       {
          await base.InitializeAsyncInternal();
          await SendInOneUnitOfWorkAsync(1);
-         await HandledGate.AwaitPassedThroughCountEqualToAsync(1, HandlingTimeout);
+         await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: HandlingTimeout);
       }
 
       [PCT] public void the_handler_handles_the_step() => HandledStepNumbers.Must().SequenceEqual([1]);
@@ -213,7 +213,7 @@ public abstract class Given_an_exactly_once_endpoint_with_a_deferred_tommand_han
          await base.InitializeAsyncInternal();
          await SendInAUnitOfWorkThatRollsBackAsync(1);
          await SendInOneUnitOfWorkAsync(2);
-         await HandledGate.AwaitPassedThroughCountEqualToAsync(1, HandlingTimeout);
+         await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: HandlingTimeout);
       }
 
       //Step 1 would be handled before step 2, which its sender sent after it, had it been admitted.
@@ -235,7 +235,7 @@ public abstract class Given_an_exactly_once_endpoint_with_a_deferred_tommand_han
             cancelled.Which.CancellationToken.Must().Be(cancellation.Token);
          });
          await SendInOneUnitOfWorkAsync(3);
-         await HandledGate.AwaitPassedThroughCountEqualToAsync(2, HandlingTimeout);
+         await HandledGate.AwaitPassedThroughCountEqualToAsync(2, timeout: HandlingTimeout);
          HandledStepNumbers.Must().SequenceEqual([1, 3]);
       }
    }
@@ -247,7 +247,7 @@ public abstract class Given_an_exactly_once_endpoint_with_a_deferred_tommand_han
          await base.InitializeAsyncInternal();
          foreach(var stepNumber in Enumerable.Range(1, 5))
             await SendInOneUnitOfWorkAsync(stepNumber);
-         await HandledGate.AwaitPassedThroughCountEqualToAsync(5, HandlingTimeout);
+         await HandledGate.AwaitPassedThroughCountEqualToAsync(5, timeout: HandlingTimeout);
       }
 
       [PCT] public void the_handler_handles_the_steps_in_the_order_their_senders_committed() => HandledStepNumbers.Must().SequenceEqual([1, 2, 3, 4, 5]);
@@ -259,7 +259,7 @@ public abstract class Given_an_exactly_once_endpoint_with_a_deferred_tommand_han
       {
          await base.InitializeAsyncInternal();
          await SendInOneUnitOfWorkAsync(1, 2, 3);
-         await HandledGate.AwaitPassedThroughCountEqualToAsync(3, HandlingTimeout);
+         await HandledGate.AwaitPassedThroughCountEqualToAsync(3, timeout: HandlingTimeout);
       }
 
       [PCT] public void the_handler_handles_the_steps_in_the_order_they_were_sent() => HandledStepNumbers.Must().SequenceEqual([1, 2, 3]);
@@ -274,7 +274,7 @@ public abstract class Given_an_exactly_once_endpoint_with_a_deferred_tommand_han
       {
          await base.InitializeAsyncInternal();
          await SendAFlowAsync(stepsAfterIt: 2);
-         await HandledGate.AwaitPassedThroughCountEqualToAsync(3, HandlingTimeout);
+         await HandledGate.AwaitPassedThroughCountEqualToAsync(3, timeout: HandlingTimeout);
       }
 
       [PCT] public void the_handler_handles_the_three_steps_in_order() => HandledStepNumbers.Must().SequenceEqual([1, 2, 3]);
@@ -293,7 +293,7 @@ public abstract class Given_an_exactly_once_endpoint_with_a_deferred_tommand_han
          AnotherEndpointRuns = true;
          await base.InitializeAsyncInternal();
          await SendFromTheOtherEndpointAsync(1);
-         await HandledGate.AwaitPassedThroughCountEqualToAsync(1, HandlingTimeout);
+         await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: HandlingTimeout);
       }
 
       [PCT] public void the_handler_handles_the_step() => HandledStepNumbers.Must().SequenceEqual([1]);
@@ -320,7 +320,7 @@ public abstract class Given_an_exactly_once_endpoint_with_a_deferred_tommand_han
          TheFirstStepsFirstTryFails = true;
          await base.InitializeAsyncInternal();
          await SendInOneUnitOfWorkAsync(1);
-         await HandledGate.AwaitPassedThroughCountEqualToAsync(1, HandlingTimeout);
+         await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: HandlingTimeout);
       }
 
       //The send above returned without throwing: the sender never sees the handler fail.
@@ -336,13 +336,13 @@ public abstract class Given_an_exactly_once_endpoint_with_a_deferred_tommand_han
          TheFirstStepsFirstTryWaitsForItsCancellation = true;
          await base.InitializeAsyncInternal();
          await SendInOneUnitOfWorkAsync(1);
-         await TriesGate.AwaitPassedThroughCountEqualToAsync(1, HandlingTimeout);
+         await TriesGate.AwaitPassedThroughCountEqualToAsync(1, timeout: HandlingTimeout);
 
          await StopTheEndpointAsync(new CancellationToken(canceled: true));
          await DisposeHostWithoutWaitingForItsEndpointToBeAtRestAsync();
 
          await StartHostAsync();
-         await HandledGate.AwaitPassedThroughCountEqualToAsync(1, HandlingTimeout);
+         await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: HandlingTimeout);
       }
 
       [PCT] public void the_running_try_is_cancelled() => NumbersOfTheStepsWhoseTriesWereCancelled.Must().SequenceEqual([1]);

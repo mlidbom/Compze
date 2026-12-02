@@ -211,7 +211,7 @@ public class AsyncLockCE_specification : UniversalTestBase
          (await secondTaskGotLockGate.TryAwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Milliseconds(20))).Must().BeFalse();
          firstTaskTookLockGate.Open();
          await firstTaskNestedTaskTookLockGate.AwaitPassedThroughCountEqualToAsync(1);
-         await secondTaskGotLockGate.AwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(5));
+         await secondTaskGotLockGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(5));
 
          await Task.WhenAll(firstTask, secondTask);
          await nestedTask;

@@ -117,10 +117,10 @@ public class Given_two_exactly_once_endpoints_joined_to_one_domain_database : Un
    [PCT] public async Task a_tommand_sent_to_the_second_neighbor_is_handled_there_and_its_reply_tommand_comes_back()
    {
       await _firstNeighbor.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new MyTommandHandledByTheSecondNeighbor());
-      await _secondNeighborHandlerGate.AwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(15));
+      await _secondNeighborHandlerGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
 
       await _secondNeighbor.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new MyReplyTommandHandledByTheFirstNeighbor());
-      await _firstNeighborReplyHandlerGate.AwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(15));
+      await _firstNeighborReplyHandlerGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
    }
 
 

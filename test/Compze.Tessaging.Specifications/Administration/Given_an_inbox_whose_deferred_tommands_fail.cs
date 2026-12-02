@@ -55,13 +55,13 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
       var steps = Enumerable.Range(1, 101).Select(it => new DeferredStep(it)).ToArray();
       var other = new NumberedExactlyOnceTommand(44);
       await SendTogetherAsync([other, ..steps]);
-      await _marks.AwaitPassedThroughCountEqualToAsync(102, Patience);
+      await _marks.AwaitPassedThroughCountEqualToAsync(102, timeout: Patience);
 
       //Admit the oldest mark last, so ordering by inbox row alone gives a different answer.
       _clock.UtcNow = FirstMark.AddMinutes(-1);
       var oldest = new DeferredStep(0);
       await SendTogetherAsync([oldest]);
-      await _marks.AwaitPassedThroughCountEqualToAsync(103, Patience);
+      await _marks.AwaitPassedThroughCountEqualToAsync(103, timeout: Patience);
 
       var all = await Administration.GetAsync(EndpointAdministration.FailedTessages);
       all.FailedTessages.Select(it => it.Id).Must().SequenceEqual([oldest.Id, other.Id, ..steps.Take(98).Select(it => it.Id)]);
@@ -74,7 +74,7 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
 
       _clock.UtcNow = FirstMark.AddMinutes(1);
       await Administration.PostAsync(typed.FailedTessages[0].Retry);
-      await _marks.AwaitPassedThroughCountEqualToAsync(104, Patience);
+      await _marks.AwaitPassedThroughCountEqualToAsync(104, timeout: Patience);
       var next = await Administration.GetAsync(typed.Next!);
       next.FailedTessages.Select(it => it.Tessage.Number).Must().SequenceEqual([100, 101, 0]);
       next.FailedTessages[^1].MarkedFailedUtc.Must().Be(_clock.UtcNow);
@@ -87,18 +87,18 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
       _observer.Close();
       await SendTogetherAsync([new DeferredStep(1)]);
       await _observer.AwaitQueueLengthEqualToAsync(1, timeout: Patience);
-      await _marks.AwaitPassedThroughCountEqualToAsync(1, Patience);
+      await _marks.AwaitPassedThroughCountEqualToAsync(1, timeout: Patience);
 
       //The first try is in the observer. The first mark and both tevents of the second step fill its three slots.
       await SendTogetherAsync([new DeferredStep(2)]);
-      await _marks.AwaitPassedThroughCountEqualToAsync(2, Patience);
+      await _marks.AwaitPassedThroughCountEqualToAsync(2, timeout: Patience);
       _clock.UtcNow = FirstMark.AddMinutes(2);
       await SendTogetherAsync([new DeferredStep(3)]);
-      await _marks.AwaitPassedThroughCountEqualToAsync(3, Patience);
+      await _marks.AwaitPassedThroughCountEqualToAsync(3, timeout: Patience);
       //The later drop represents an earlier mark, as can happen when a restart republishes old marks.
       _clock.UtcNow = FirstMark.AddMinutes(1);
       await SendTogetherAsync([new DeferredStep(4)]);
-      await _marks.AwaitPassedThroughCountEqualToAsync(4, Patience);
+      await _marks.AwaitPassedThroughCountEqualToAsync(4, timeout: Patience);
       _clock.UtcNow = FirstMark.AddDays(1);
       _observer.Open();
 
@@ -112,7 +112,7 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
    {
       await StartAsync();
       await SendTogetherAsync([new DeferredStep(1), new DeferredStep(2), new DeferredStep(3), new DeferredStep(4)]);
-      await _marks.AwaitPassedThroughCountEqualToAsync(4, Patience);
+      await _marks.AwaitPassedThroughCountEqualToAsync(4, timeout: Patience);
       await DisposeHostWithFailedTriesAsync();
 
       _clock.UtcNow = FirstMark.AddYears(1);
@@ -159,7 +159,7 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
 
       var step = new DeferredStep(1);
       await SendTogetherAsync([step]);
-      await _marks.AwaitPassedThroughCountEqualToAsync(1, Patience);
+      await _marks.AwaitPassedThroughCountEqualToAsync(1, timeout: Patience);
       (await reader.GetAsync(tuery)).FailedTessages.Select(it => it.Id).Must().SequenceEqual([step.Id]);
    }
 

@@ -47,7 +47,7 @@ public class Given_an_exactly_once_endpoint_on_a_SQLite_domain_database_declared
    {
       await _host.StartAsync();
       await _endpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new RegisterAccount());
-      await _handledGate.AwaitPassedThroughCountEqualToAsync(1, HandlingTimeout);
+      await _handledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: HandlingTimeout);
    }
 
    protected override async Task DisposeAsyncInternal()

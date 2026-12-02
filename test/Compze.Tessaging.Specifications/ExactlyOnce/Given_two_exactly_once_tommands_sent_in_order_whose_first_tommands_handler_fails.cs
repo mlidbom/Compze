@@ -34,7 +34,7 @@ public abstract class Given_two_exactly_once_tommands_sent_in_order_whose_first_
       _firstTommandSentAt = Stopwatch.GetTimestamp();
       await SendAsync(1);
       await SendAsync(2);
-      await HandledGate.AwaitPassedThroughCountEqualToAsync(_tommandsTheReceiverHandles, HandlingTimeout);
+      await HandledGate.AwaitPassedThroughCountEqualToAsync(_tommandsTheReceiverHandles, timeout: HandlingTimeout);
       _hostDisposalException = await DisposeHostAsync();
    }
 

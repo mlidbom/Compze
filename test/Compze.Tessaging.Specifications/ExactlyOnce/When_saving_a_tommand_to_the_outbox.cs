@@ -43,7 +43,7 @@ public class When_saving_a_tommand_to_the_outbox() : ExactlyOnceSenderAndReceive
       });
 
       await SendAsync(3);
-      await HandledGate.AwaitPassedThroughCountEqualToAsync(2, WaitTimeout.Seconds(15));
+      await HandledGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(15));
       HandledTommandNumbers.Must().SequenceEqual([1, 3]);
    }
 
@@ -63,7 +63,7 @@ public class When_saving_a_tommand_to_the_outbox() : ExactlyOnceSenderAndReceive
       }
 
       await SendAsync(2);
-      await HandledGate.AwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(15));
+      await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
       HandledTommandNumbers.Must().SequenceEqual([2]);
    }
 
@@ -75,7 +75,7 @@ public class When_saving_a_tommand_to_the_outbox() : ExactlyOnceSenderAndReceive
          await unitOfWork.Resolve<IUnitOfWorkTommandSender>().SendAsync(tommand);
          tommand.Number = 2;
       });
-      await HandledGate.AwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(15));
+      await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
       HandledTommandNumbers.Must().SequenceEqual([1]);
    }
 

@@ -52,7 +52,7 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_wait_for_the
    {
       using var token = new CancellationTokenSource();
       var running = sendOrPublish(token.Token);
-      await _handlersStarted.AwaitPassedThroughCountEqualToAsync(1, HandlingTimeout);
+      await _handlersStarted.AwaitPassedThroughCountEqualToAsync(1, timeout: HandlingTimeout);
       await token.CancelAsync();
       try
       {

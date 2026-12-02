@@ -26,10 +26,10 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed_again_afte
       await StartHostAsync();
       await SendAsync(1);
       //Its failed try and its mark.
-      await AdministrationTeventsGate.AwaitPassedThroughCountEqualToAsync(2, ObservationTimeout);
+      await AdministrationTeventsGate.AwaitPassedThroughCountEqualToAsync(2, timeout: ObservationTimeout);
       await ReceiversAdministration.ThisEndpoint.PostAsync((await FailedTessagesOfAsync(ReceiversAdministration)).FailedTessages.Single().Retry);
       //The retry's failed try and its mark.
-      await AdministrationTeventsGate.AwaitPassedThroughCountEqualToAsync(4, ObservationTimeout);
+      await AdministrationTeventsGate.AwaitPassedThroughCountEqualToAsync(4, timeout: ObservationTimeout);
       _receiversFailedTessages = await FailedTessagesOfAsync(ReceiversAdministration);
       _hostDisposalException = await DisposeHostAsync();
    }

@@ -61,7 +61,7 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_complete_the
    protected async Task PublishFromTheOtherEndpointAsync(IExactlyOnceTevent tevent) =>
       await _otherEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(tevent);
 
-   protected async Task AwaitHandledAsync() => await HandledGate.AwaitPassedThroughCountEqualToAsync(1, HandlingTimeout);
+   protected async Task AwaitHandledAsync() => await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: HandlingTimeout);
 
    async Task CompleteOnAThreadOfItsOwnAsync(IUnitOfWorkResolver unitOfWork)
    {

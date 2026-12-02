@@ -119,7 +119,7 @@ public class Given_two_hosts_sharing_an_interprocess_registry_where_the_receivin
          }
       }
 
-      await _receivedTommandGate.AwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(15));
+      await _receivedTommandGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
    }
 
    internal class TommandDiscoveredThroughReconciliation : Remotable.ExactlyOnce.Tommand;

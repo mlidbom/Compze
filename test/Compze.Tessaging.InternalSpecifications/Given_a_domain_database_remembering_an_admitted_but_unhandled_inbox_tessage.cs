@@ -74,7 +74,7 @@ public class Given_a_domain_database_remembering_an_admitted_but_unhandled_inbox
    [PCT] public async Task the_endpoints_recovery_scan_runs_the_tessages_handler_on_start()
    {
       await _host.StartAsync();
-      await _tommandHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(15));
+      await _tommandHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
    }
 }
 
