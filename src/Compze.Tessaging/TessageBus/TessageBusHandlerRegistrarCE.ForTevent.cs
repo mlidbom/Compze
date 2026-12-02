@@ -9,7 +9,7 @@ namespace Compze.Tessaging.TessageBus;
 /// resolver and resolving by hand. Each delegates to the core verb of its shape, so the synchrony rules (exactly-once kinds are<br/>
 /// async-only) apply identically here.<br/>
 /// One file per verb: this file holds the <c>ForTevent</c> overloads, <c>TessageBusHandlerRegistrarCE.ForTommand.cs</c> the rest.</summary>
-[SuppressMessage("Naming", "CA1708:Identifiers should differ by more than case", Justification = "The per-verb partial files each declare an extension block for the same receiver; the compiler-generated grouping members share a display name â€” no real member collides.")]
+[SuppressMessage("Naming", "CA1708:Identifiers should differ by more than case", Justification = "The per-verb partial files each declare an extension block for the same receiver; the compiler-generated grouping members share a display name — no real member collides.")]
 public static partial class TessageBusHandlerRegistrarCE
 {
    extension(TessageBusHandlerRegistrar @this)

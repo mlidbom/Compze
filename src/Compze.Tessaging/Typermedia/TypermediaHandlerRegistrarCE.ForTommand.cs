@@ -5,10 +5,10 @@ using Compze.Tessaging.TessageTypes;
 namespace Compze.Tessaging.Typermedia;
 
 ///<summary>Convenience overloads for <see cref="TypermediaHandlerRegistrar"/>: register a handler whose extra lambda parameters<br/>
-/// are resolved from the handling context â€” the unit of work for tommands, the scope for tueries â€” or one that needs no<br/>
+/// are resolved from the handling context — the unit of work for tommands, the scope for tueries — or one that needs no<br/>
 /// resolutions at all, instead of taking the resolver and resolving by hand. Each delegates to the core verb of its shape.<br/>
 /// One file per verb: this file holds the <c>ForTommand</c> overloads, <c>TypermediaHandlerRegistrarCE.ForTuery.cs</c> the rest.</summary>
-[SuppressMessage("Naming", "CA1708:Identifiers should differ by more than case", Justification = "The per-verb partial files each declare an extension block for the same receiver; the compiler-generated grouping members share a display name â€” no real member collides.")]
+[SuppressMessage("Naming", "CA1708:Identifiers should differ by more than case", Justification = "The per-verb partial files each declare an extension block for the same receiver; the compiler-generated grouping members share a display name — no real member collides.")]
 public static partial class TypermediaHandlerRegistrarCE
 {
    extension(TypermediaHandlerRegistrar @this)

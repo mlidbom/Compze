@@ -3,7 +3,7 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.TessageBus;
 
-///<summary>Convenience overloads for <see cref="IExactlyOnceTeventHandlerRegistrar"/> â€” the same shapes<br/>
+///<summary>Convenience overloads for <see cref="IExactlyOnceTeventHandlerRegistrar"/> — the same shapes<br/>
 /// <see cref="TessageBusHandlerRegistrarCE"/> gives the full registrar, async only: exactly-once kinds are async end to end.</summary>
 public static class IExactlyOnceTeventHandlerRegistrarCE
 {
