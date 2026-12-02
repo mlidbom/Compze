@@ -28,7 +28,9 @@
 param(
     [switch]$DryRun,
     [switch]$Verbose,
-    [switch]$NoSummary
+    [switch]$NoSummary,
+    # On a dry run, save the validated packages and their notes for the workflow's publishers.
+    [string]$StageDirectory
 )
 
 Set-StrictMode -Version Latest
@@ -51,6 +53,7 @@ $scriptDir = $PSScriptRoot
 
 # ── Main ──
 
+if ($StageDirectory -and -not $DryRun) { throw "Staging packages requires -DryRun." }
 if (-not $DryRun) {
     if (-not $env:NUGET_API_KEY) {
         Write-Error "NUGET_API_KEY environment variable is not set"
@@ -106,7 +109,16 @@ if ($newPackages.Count -eq 0) {
         Write-Host ""
     }
 
-    Write-Host "Done! Published $($newPackages.Count) package(s)."
+    if ($StageDirectory) {
+        New-Item -ItemType Directory -Path $StageDirectory -ErrorAction Stop | Out-Null
+        foreach ($package in $newPackages) {
+            GetReleaseAssets $package $nupkgsPath | Copy-Item -Destination $StageDirectory
+        }
+        @{ Commit = $builtCommit; Packages = $newPackages } | ConvertTo-Json -Depth 4 |
+            Set-Content -LiteralPath (Join-Path $StageDirectory 'release.json')
+    }
+
+    Write-Host "$($newPackages.Count) package(s) in this release."
 }
 
 if (-not $NoSummary) {
@@ -116,3 +128,4 @@ if (-not $NoSummary) {
     }
     WriteSummaryReport $allPackages $changelogMap
 }
+exit 0

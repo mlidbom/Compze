@@ -1,7 +1,6 @@
 # The release gate: fails unless the CI workflow (ci.yml) has fully tested what the commit about to be released has.
 #
-# The Create Releases workflow tests only the combinations in src/TestUsingPluggableComponentCombinations.github-ci;
-# CI is what runs the full pluggable-component matrix, on Linux and Windows. The gate passes when a CI run that covers
+# CI tests the full pluggable-component matrix on Linux and Windows, including a Release build. The gate passes when a CI run that covers
 # the commit has passed: a run of the commit itself, or of an earlier commit that differs from it only in files CI doesn't
 # test, such as documentation (lib/CiCoverage.ps1 says which). A run has passed only when it ran its test jobs and every
 # one of its jobs succeeded. A run of a commit that an earlier run covers skips its test jobs and still concludes success,
