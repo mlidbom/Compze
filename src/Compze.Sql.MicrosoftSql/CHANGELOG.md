@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.9.0-alpha
 
+- Releasing a database process lock recognises SqlClient's command cancellation during an outstanding keepalive.
+
 - Database opens honour cancellation. SqlClient command cancellation reaches the caller as an OperationCanceledException carrying the caller's token.
 
 - Disposing the container clears idle SQL Server connections for its domain database, including the type-id interner’s pool. Connections in use finish normally.

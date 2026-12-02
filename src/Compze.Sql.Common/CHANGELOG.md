@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.10.0-alpha
 
+- Releasing a server database process lock interrupts an outstanding keepalive before issuing the release command. Losing a connection while the lock is held still reports the loss.
+
 - The internal asynchronous connection pool accepts cancellation while waiting for the transaction’s connection, opening it and creating commands.
 
 - Shares connection-pool clearing between server database disposal and DbPool resets, including pools dedicated to the type-id interner.

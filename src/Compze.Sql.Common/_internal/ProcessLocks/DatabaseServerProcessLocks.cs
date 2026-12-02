@@ -20,6 +20,9 @@ abstract class DatabaseServerProcessLocks : IDatabaseProcessLocks
    /// holding its session-scoped locks until the pool reuses or prunes it, and enlisting in no transaction, since the lock is its own act.</summary>
    protected abstract DbConnection NewSessionOfItsOwn();
 
+   ///<summary>Whether the driver reported an interrupted keepalive as a database error during release.</summary>
+   protected virtual bool IsCommandCancellation(DbException failure) => false;
+
    ///<summary>Creates the holder table, <see cref="Holders.TableName"/>, unless it exists: the engine's schema manager does, once.</summary>
    protected abstract void EnsureTheHolderTableExists();
 
@@ -57,7 +60,7 @@ abstract class DatabaseServerProcessLocks : IDatabaseProcessLocks
          //its recorded holder are one fact.
          using(var record = RecordTheHolderCommand(session, lockName, holder)) record.ExecuteNonQuery();
          isHandedOut = true; //The hold owns the session now: it holds the lock by holding the session.
-         return new DatabaseProcessLockSession(session, release => SetUpTheRelease(release, lockName), onLostWhileHeld);
+         return new DatabaseProcessLockSession(session, release => SetUpTheRelease(release, lockName), IsCommandCancellation, onLostWhileHeld);
       }
       finally
       {
@@ -94,7 +97,7 @@ abstract class DatabaseServerProcessLocks : IDatabaseProcessLocks
          var record = RecordTheHolderCommand(session, lockName, holder);
          await using(record.caf()) await record.ExecuteNonQueryAsync().caf();
          isHandedOut = true; //The hold owns the session now: it holds the lock by holding the session.
-         return new DatabaseProcessLockSession(session, release => SetUpTheRelease(release, lockName), onLostWhileHeld);
+         return new DatabaseProcessLockSession(session, release => SetUpTheRelease(release, lockName), IsCommandCancellation, onLostWhileHeld);
       }
       finally
       {
