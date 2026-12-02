@@ -19,11 +19,11 @@ using var sqlServer = new SqlConnection(Environment.GetEnvironmentVariable("COMP
 var observers = new[]
 {
    new ServerObserver("PostgreSQL", postgres, """
-      SELECT datname, state LIKE 'idle%' FROM pg_stat_activity
+      SELECT datname, CASE WHEN state LIKE 'idle%' THEN 1 ELSE 0 END FROM pg_stat_activity
       WHERE backend_type = 'client backend' AND pid <> pg_backend_pid()
       """),
    new ServerObserver("MySQL", mysql, """
-      SELECT PROCESSLIST_DB, PROCESSLIST_COMMAND = 'Sleep' FROM performance_schema.threads
+      SELECT PROCESSLIST_DB, CASE WHEN PROCESSLIST_COMMAND = 'Sleep' THEN 1 ELSE 0 END FROM performance_schema.threads
       WHERE TYPE = 'FOREGROUND' AND PROCESSLIST_ID IS NOT NULL AND PROCESSLIST_ID <> CONNECTION_ID()
         AND PROCESSLIST_COMMAND <> 'Daemon'
       """),
@@ -46,9 +46,11 @@ try
    while(!workload.WaitForExit(intervalMilliseconds)) TakeSamples();
    TakeSamples();
 }
-finally
+catch(Exception failure)
 {
+   Console.Error.WriteLine(failure);
    workload.WaitForExit();
+   return 1;
 }
 return workload.ExitCode;
 
