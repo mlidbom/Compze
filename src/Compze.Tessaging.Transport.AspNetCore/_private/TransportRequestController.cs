@@ -67,7 +67,7 @@ class TransportRequestController : Controller
    {
       var request = await ReadRequestAsync(kind).caf();
       var abandoned = HttpContext.RequestAborted;
-      await RunOutsideRequestContextAsync(() => _handlers.DispatchAsync(request, WriteResponseAsync, abandoned)).caf();
+      await RunOutsideRequestContextAsync(() => _handlers.DispatchAsync(request, WriteResponseAsync, abandoned: abandoned)).caf();
    }
 
    async Task WriteResponseAsync(TransportResponse response)
@@ -91,8 +91,8 @@ class TransportRequestController : Controller
       using var reader = new StreamReader(HttpContext.Request.Body);
       var body = await reader.ReadToEndAsync(HttpContext.RequestAborted).caf();
       if(body.Length == 0) throw new InvalidDataException("A transport request requires a complete nonempty body.");
-      DateTimeOffset? deadline = TransportRequest.IsTypermedia(kind)
-                                   ? DateTimeOffset.FromUnixTimeMilliseconds(long.Parse(Request.Headers[HttpConstants.Headers.Deadline].Single()!, CultureInfo.InvariantCulture))
+      RemoteCallDeadline? deadline = TransportRequest.IsTypermedia(kind)
+                                   ? new RemoteCallDeadline(DateTimeOffset.FromUnixTimeMilliseconds(long.Parse(Request.Headers[HttpConstants.Headers.Deadline].Single()!, CultureInfo.InvariantCulture)))
                                    : null;
 
       return new TransportRequest(kind, tessageId, payloadTypeIdString, payloadTypeName, body, ReadDeliveryStreamPosition(kind), deadline);

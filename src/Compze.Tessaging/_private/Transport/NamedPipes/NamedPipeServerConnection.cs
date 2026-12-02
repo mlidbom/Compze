@@ -87,7 +87,7 @@ sealed class NamedPipeServerConnection
       {
          using var admission = CancellationTokenSource.CreateLinkedTokenSource(execution.Token, _handlers.AdmissionClosed);
          var dispatched = await _peer.TryExecuteAsync(request.Kind == TransportRequestKind.BestEffortTevent,
-            () => _handlers.DispatchAsync(request, ReplyAsync, execution.Token), admission.Token).caf();
+            () => _handlers.DispatchAsync(request, ReplyAsync, abandoned: execution.Token), admission.Token).caf();
          if(!dispatched && !disconnected.IsCancellationRequested)
          {
             await ReplyAsync(_handlers.AdmissionClosed.IsCancellationRequested ? TransportResponse.Stopping

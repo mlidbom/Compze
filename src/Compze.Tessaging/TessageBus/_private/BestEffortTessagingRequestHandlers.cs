@@ -31,11 +31,11 @@ class BestEffortTessagingRequestHandlers : ITransportRequestHandlerContribution
                   .CreatedBy((BestEffortTeventDirectDispatcher bestEffortTeventDirectDispatcher, ITessagingSerializer serializer, ITypeMap typeMap, ReceivedTessageTypes receivedTessageTypes)
                                 => new BestEffortTessagingRequestHandlers(bestEffortTeventDirectDispatcher, serializer, typeMap, receivedTessageTypes)));
 
-   public IReadOnlyDictionary<TransportRequestKind, Func<TransportRequest, CancellationToken, Task<string>>> RequestHandlers { get; }
+   public IReadOnlyDictionary<TransportRequestKind, Func<TransportRequest, RemoteCallLifetime?, Task<string>>> RequestHandlers { get; }
 
    BestEffortTessagingRequestHandlers(BestEffortTeventDirectDispatcher bestEffortTeventDirectDispatcher, ITessagingSerializer serializer, ITypeMap typeMap, ReceivedTessageTypes receivedTessageTypes)
    {
-      RequestHandlers = new Dictionary<TransportRequestKind, Func<TransportRequest, CancellationToken, Task<string>>>
+      RequestHandlers = new Dictionary<TransportRequestKind, Func<TransportRequest, RemoteCallLifetime?, Task<string>>>
       {
          [TransportRequestKind.BestEffortTevent] = DispatchDirectlyAsync
       };
@@ -43,7 +43,7 @@ class BestEffortTessagingRequestHandlers : ITransportRequestHandlerContribution
       return;
 
       //The acknowledgement is written after the handlers have executed, so one-tessage-in-flight-per-destination keeps handling in send order.
-      async Task<string> DispatchDirectlyAsync(TransportRequest request, CancellationToken _)
+      async Task<string> DispatchDirectlyAsync(TransportRequest request, RemoteCallLifetime? _)
       {
          receivedTessageTypes.AssertThisEndpointMapsTheTypeOf(request);
          await bestEffortTeventDirectDispatcher.DispatchAsync(new TransportTessage.InComing(request.Body, request.PayloadTypeIdString, request.TessageId, typeMap, serializer)).caf();

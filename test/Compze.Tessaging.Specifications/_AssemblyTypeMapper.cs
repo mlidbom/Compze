@@ -21,6 +21,7 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
             .Map<TueryNothingServes>("9d41c2b7-6a35-4a90-8f3e-5b7c1d20ae44")
             .Map<TueryTheNavigatingEndpointServes>("f3cbd981-02a5-4756-8fcc-70dc0f460f16")
             .Map<TommandTheNavigatingEndpointServes>("d990a03c-905c-4d5b-a3bd-38deb1c6d005")
+            .Map<RecordCallDeadlineTommand>("a7d51a8e-ab37-41c5-9381-a6769ec1dd9b")
             .Map<ThrowingTommandTheNavigatingEndpointServes>("5aff0973-25c7-4e77-8159-81533b3f56b1")
             .Map<TheAnswerTuery>("6c15f9a3-2d70-4e81-9b4c-73a0e5182fd6")
             .Map<AddTuery>("0b83d4e6-51c9-4a27-8e60-2f9d71c34b58")

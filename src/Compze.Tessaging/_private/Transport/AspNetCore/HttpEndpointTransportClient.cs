@@ -32,7 +32,7 @@ class HttpEndpointTransportClient : IEndpointTransportClient
       content.Headers.Add(HttpConstants.Headers.PayLoadTypeId, request.PayloadTypeIdString);
       content.Headers.Add(HttpConstants.Headers.PayloadTypeName, Uri.EscapeDataString(request.PayloadTypeName));
       if(request.Deadline is {} instant)
-         content.Headers.Add(HttpConstants.Headers.Deadline, instant.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture));
+         content.Headers.Add(HttpConstants.Headers.Deadline, instant.Instant.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture));
       if(request.DeliveryStreamPosition is { } position)
       {
          content.Headers.Add(HttpConstants.Headers.SenderEndpointId, position.SenderEndpointId.Value.ToString());

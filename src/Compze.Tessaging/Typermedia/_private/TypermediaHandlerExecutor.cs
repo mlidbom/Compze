@@ -1,3 +1,4 @@
+using Compze.Tessaging._private.Transport;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
@@ -5,6 +6,7 @@ using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.Engine.Exceptions;
 using Compze.Tessaging.Engine.HandlerRegistration;
 using Compze.Tessaging.TessageTypes;
+using Compze.Tessaging._internal.Transport;
 
 namespace Compze.Tessaging.Typermedia._private;
 
@@ -21,29 +23,33 @@ class TypermediaHandlerExecutor
       _scopeFactory = scopeFactory;
    }
 
-   public async Task<object> ExecuteTueryAsync(ITessage tuery, CancellationToken token)
+   public async Task<object> ExecuteTueryAsync(ITessage tuery, RemoteCallLifetime call)
    {
       this.Log().Debug($"Executing tuery {tuery.GetType().Name}");
       var handler = _roster.GetTueryHandler(tuery.GetType());
-      return await _scopeFactory.ExecuteInIsolatedScopeAsync(scope => RunHandlerAsync(() => handler((ITuery)tuery, scope), token)).caf();
+      return await _scopeFactory.ExecuteInIsolatedScopeAsync(scope =>
+      {
+         scope.Resolve<RemoteTypermediaCall>().Initialize(call);
+         return RunHandlerAsync(() => handler((ITuery)tuery, scope), call.Token);
+      }).caf();
    }
 
-   public async Task<object> ExecuteTommandWithResultAsync(ITessage tommand, CancellationToken token)
+   public async Task<object> ExecuteTommandWithResultAsync(ITessage tommand, RemoteCallLifetime call)
    {
       this.Log().Debug($"Executing tommand with result {tommand.GetType().Name}");
       var handler = _roster.GetTommandHandlerWithResult(tommand.GetType());
-      return await ExecuteInOwnUnitOfWorkRetryingTheHandlerAsync(unitOfWork => handler((ITommand)tommand, unitOfWork), token).caf();
+      return await ExecuteInOwnUnitOfWorkRetryingTheHandlerAsync(unitOfWork => handler((ITommand)tommand, unitOfWork), call).caf();
    }
 
-   public async Task ExecuteVoidTommandAsync(IAtMostOnceTypermediaTommand tommand, CancellationToken token)
+   public async Task ExecuteVoidTommandAsync(IAtMostOnceTypermediaTommand tommand, RemoteCallLifetime call)
    {
       this.Log().Debug($"Executing void tommand {tommand.GetType().Name}");
       var handler = _roster.GetVoidTommandHandler(tommand.GetType());
       await ExecuteInOwnUnitOfWorkRetryingTheHandlerAsync<object?>(async unitOfWork =>
       {
-         await handler(tommand, unitOfWork, token).caf();
+         await handler(tommand, unitOfWork, call.Token).caf();
          return null;
-      }, token).caf();
+      }, call).caf();
    }
 
    const int MaxAttempts = 5;
@@ -54,16 +60,20 @@ class TypermediaHandlerExecutor
    /// and a commit that the database made can still fail at the caller, such as when the connection drops before the<br/>
    /// acknowledgment arrives. Running the handler again then would commit its effects a second time, and a tommand's<br/>
    /// transactional effects commit at most once for each post.</remarks>
-   async Task<TResult> ExecuteInOwnUnitOfWorkRetryingTheHandlerAsync<TResult>(Func<IUnitOfWorkResolver, Task<TResult>> handler, CancellationToken token)
+   async Task<TResult> ExecuteInOwnUnitOfWorkRetryingTheHandlerAsync<TResult>(Func<IUnitOfWorkResolver, Task<TResult>> handler, RemoteCallLifetime call)
    {
       var remainingAttempts = MaxAttempts;
       while(true)
       {
          try
          {
-            return await _scopeFactory.ExecuteUnitOfWorkAsync(unitOfWork => RunHandlerAsync(() => handler(unitOfWork), token)).caf();
+            return await _scopeFactory.ExecuteUnitOfWorkAsync(unitOfWork =>
+            {
+               unitOfWork.Resolve<RemoteTypermediaCall>().Initialize(call);
+               return RunHandlerAsync(() => handler(unitOfWork), call.Token);
+            }).caf();
          }
-         catch(TypermediaHandlerFailure exception) when(!token.IsCancellationRequested && exception.InnerException is not NoHandlerException && --remainingAttempts > 0)
+         catch(TypermediaHandlerFailure exception) when(!call.Token.IsCancellationRequested && exception.InnerException is not NoHandlerException && --remainingAttempts > 0)
          {
             this.Log().Warning(exception, "Tommand handler failed. Retrying.");
          }
@@ -84,6 +94,7 @@ class TypermediaHandlerExecutor
 
    public static void RegisterWith(IComponentRegistrar registrar) =>
       registrar.Register(
+         Scoped.For<RemoteTypermediaCall, IRemoteTypermediaCall>().CreatedBy(() => new RemoteTypermediaCall()),
          Singleton.For<TypermediaHandlerExecutor>()
                   .CreatedBy((TessageHandlerRoster roster, IScopeFactory scopeFactory) => new TypermediaHandlerExecutor(roster, scopeFactory)));
 }

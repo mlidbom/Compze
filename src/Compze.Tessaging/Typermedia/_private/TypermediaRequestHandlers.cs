@@ -27,17 +27,17 @@ class TypermediaRequestHandlers : ITransportRequestHandlerContribution
                   .CreatedBy((TypermediaHandlerExecutor executor, ITypermediaSerializer serializer, ITypeMap typeMap)
                                 => new TypermediaRequestHandlers(executor, serializer, typeMap)));
 
-   public IReadOnlyDictionary<TransportRequestKind, Func<TransportRequest, CancellationToken, Task<string>>> RequestHandlers { get; }
+   public IReadOnlyDictionary<TransportRequestKind, Func<TransportRequest, RemoteCallLifetime?, Task<string>>> RequestHandlers { get; }
 
    TypermediaRequestHandlers(TypermediaHandlerExecutor executor, ITypermediaSerializer serializer, ITypeMap typeMap)
    {
-      RequestHandlers = new Dictionary<TransportRequestKind, Func<TransportRequest, CancellationToken, Task<string>>>
+      RequestHandlers = new Dictionary<TransportRequestKind, Func<TransportRequest, RemoteCallLifetime?, Task<string>>>
       {
-         [TransportRequestKind.TypermediaTuery] = async (request, token) => serializer.SerializeResult(await executor.ExecuteTueryAsync(DeserializeTessage(request), token).caf()),
-         [TransportRequestKind.TypermediaTommandWithResult] = async (request, token) => serializer.SerializeResult(await executor.ExecuteTommandWithResultAsync(DeserializeTessage(request), token).caf()),
-         [TransportRequestKind.TypermediaVoidTommand] = async (request, token) =>
+         [TransportRequestKind.TypermediaTuery] = async (request, call) => serializer.SerializeResult(await executor.ExecuteTueryAsync(DeserializeTessage(request), call!).caf()),
+         [TransportRequestKind.TypermediaTommandWithResult] = async (request, call) => serializer.SerializeResult(await executor.ExecuteTommandWithResultAsync(DeserializeTessage(request), call!).caf()),
+         [TransportRequestKind.TypermediaVoidTommand] = async (request, call) =>
          {
-            await executor.ExecuteVoidTommandAsync((IAtMostOnceTypermediaTommand)DeserializeTessage(request), token).caf();
+            await executor.ExecuteVoidTommandAsync((IAtMostOnceTypermediaTommand)DeserializeTessage(request), call!).caf();
             return "";
          }
       };

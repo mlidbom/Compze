@@ -1,3 +1,5 @@
+using Compze.Tessaging._private.Transport;
+using Compze.Tessaging._internal.Transport;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
@@ -41,26 +43,26 @@ class TypermediaRouting : ITypermediaRouting
       _roster = roster;
    }
 
-   public async Task PostAsync(IAtMostOnceTypermediaTommand tommand)
+   public async Task PostAsync(IAtMostOnceTypermediaTommand tommand, RemoteCallLifetime call)
    {
       if(ThisEndpointServes(tommand))
-         await _loopback.PostAsync(tommand).caf();
+         await _loopback.PostAsync(tommand, call).caf();
       else
-         await _transport.PostAsync(tommand, await AddressOfTheOneEndpointServingAsync(tommand).caf()).caf();
+         await _transport.PostAsync(tommand, await AddressOfTheOneEndpointServingAsync(tommand, call.Token).caf(), call).caf();
    }
 
-   public async Task<TTommandResult> PostAsync<TTommandResult>(IAtMostOnceTypermediaTommand<TTommandResult> typermediaTommand) =>
+   public async Task<TTommandResult> PostAsync<TTommandResult>(IAtMostOnceTypermediaTommand<TTommandResult> typermediaTommand, RemoteCallLifetime call) =>
       ThisEndpointServes(typermediaTommand)
-         ? await _loopback.PostAsync(typermediaTommand).caf()
-         : await _transport.PostAsync(typermediaTommand, await AddressOfTheOneEndpointServingAsync(typermediaTommand).caf()).caf();
+         ? await _loopback.PostAsync(typermediaTommand, call).caf()
+         : await _transport.PostAsync(typermediaTommand, await AddressOfTheOneEndpointServingAsync(typermediaTommand, call.Token).caf(), call).caf();
 
-   public async Task<TTueryResult> GetAsync<TTueryResult>(IRemotableTuery<TTueryResult> tuery) =>
+   public async Task<TTueryResult> GetAsync<TTueryResult>(IRemotableTuery<TTueryResult> tuery, RemoteCallLifetime call) =>
       ThisEndpointServes(tuery)
-         ? await _loopback.GetAsync(tuery).caf()
-         : await _transport.GetAsync(tuery, await AddressOfTheOneEndpointServingAsync(tuery).caf()).caf();
+         ? await _loopback.GetAsync(tuery, call).caf()
+         : await _transport.GetAsync(tuery, await AddressOfTheOneEndpointServingAsync(tuery, call.Token).caf(), call).caf();
 
    bool ThisEndpointServes(ITypermediaTessage tessage) => _roster.HandlesTheSingleHandlerType(tessage.GetType());
 
-   async Task<EndpointAddress> AddressOfTheOneEndpointServingAsync(ITypermediaTessage tessage) =>
-      await _handlerAvailability.AwaitAddressOfTypermediaHandlerForAsync(tessage.GetType()).caf();
+   async Task<EndpointAddress> AddressOfTheOneEndpointServingAsync(ITypermediaTessage tessage, CancellationToken cancellationToken) =>
+      await _handlerAvailability.AwaitAddressOfTypermediaHandlerForAsync(tessage.GetType(), cancellationToken).caf();
 }

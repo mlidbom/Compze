@@ -1,6 +1,7 @@
 
 using Compze.Internals.SystemCE.ReflectionCE;
 using Compze.TypeIdentifiers;
+using Compze.Tessaging.Typermedia;
 
 namespace Compze.Tessaging._internal.Transport;
 
@@ -12,7 +13,7 @@ class TransportRequest
    ///<summary>Which kind of conversation this request opens; the server dispatches to the handler registered for it.</summary>
    internal TransportRequestKind Kind { get; }
 
-   internal DateTimeOffset? Deadline { get; }
+   internal RemoteCallDeadline? Deadline { get; }
 
    internal static bool IsTypermedia(TransportRequestKind kind) =>
       kind is TransportRequestKind.TypermediaTuery or TransportRequestKind.TypermediaTommandWithResult or TransportRequestKind.TypermediaVoidTommand;
@@ -37,11 +38,11 @@ class TransportRequest
    internal DeliveryStreamPosition? DeliveryStreamPosition { get; }
 
    ///<summary>A request to send, of a payload of the type <paramref name="payloadType"/>.</summary>
-   internal TransportRequest(TransportRequestKind kind, TessageId tessageId, TypeId payloadType, string body, DeliveryStreamPosition? deliveryStreamPosition = null, DateTimeOffset? deadline = null)
-      : this(kind, tessageId, payloadType.CanonicalString, NameOf(payloadType.Type), body, deliveryStreamPosition, deadline ?? (IsTypermedia(kind) ? DateTimeOffset.UtcNow.AddMinutes(5) : null)) {}
+   internal TransportRequest(TransportRequestKind kind, TessageId tessageId, TypeId payloadType, string body, DeliveryStreamPosition? deliveryStreamPosition = null, RemoteCallDeadline? deadline = null)
+      : this(kind, tessageId, payloadType.CanonicalString, NameOf(payloadType.Type), body, deliveryStreamPosition, deadline) {}
 
    ///<summary>A request as it was read from the wire.</summary>
-   internal TransportRequest(TransportRequestKind kind, TessageId tessageId, string payloadTypeIdString, string payloadTypeName, string body, DeliveryStreamPosition? deliveryStreamPosition = null, DateTimeOffset? deadline = null)
+   internal TransportRequest(TransportRequestKind kind, TessageId tessageId, string payloadTypeIdString, string payloadTypeName, string body, DeliveryStreamPosition? deliveryStreamPosition = null, RemoteCallDeadline? deadline = null)
    {
       if(IsTypermedia(kind) != deadline.HasValue) throw new InvalidDataException($"Invalid deadline for {kind}.");
       Deadline = deadline;

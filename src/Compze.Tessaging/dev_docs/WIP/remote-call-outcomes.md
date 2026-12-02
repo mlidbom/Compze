@@ -265,7 +265,7 @@ forwarding lambda.
 | `NavigationSpecificationTessageExtensions.Navigate`, `NavigateAsync`, generic and void forms | Forward both arguments when executing a navigation through the navigator. An outcome describes the failing step. Earlier successful posts stay committed. |
 | `NavigationSpecificationTessageExtensions.PostOn<TResult>`, `GetOn<TResult>` | Forward both arguments on the direct tessage entry points. |
 | `TypermediaClient.ConnectAsync(EndpointAddress)` | Same signature. Use the same typed exchange failures for discovery. A failed discovery attempt installs no route and can be repeated safely. |
-| New `RemoteCallDeadline`, with constructors accepting a `TimeSpan` or `DateTimeOffset`, factories `Seconds` and `Minutes`, and getter `Instant` | Express a deadline as a duration from construction or an absolute instant and pass the same value onwards. Working sname for review. |
+| New `RemoteCallDeadline`, with constructors accepting a `TimeSpan` or `DateTimeOffset`, factories `Seconds` and `Minutes`, getter `Instant`, and value equality | Express a deadline as a duration from construction or an absolute instant and pass the same value onwards. Working sname for review. |
 | New `RemoteCallCanceledException : OperationCanceledException`, with getter `bool MayHaveExecuted` | Preserve .NET cancellation while letting callers determine whether replay can duplicate work. Working sname for review. |
 | New `IRemoteTypermediaCall`, with getters `RemoteCallDeadline Deadline` and `CancellationToken CancellationToken` | A handler can see its effective instant and stop work, using its existing scope. |
 | New `TessageNotExecutedException` | Catch the whole class of safe-to-repeat attempts, including deadline expiry while waiting for capacity. |

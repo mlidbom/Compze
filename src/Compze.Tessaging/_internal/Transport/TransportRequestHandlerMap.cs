@@ -24,11 +24,11 @@ sealed class TransportRequestHandlerMap : IDisposable
                   .CreatedBy((EndpointInformationQueryExecutor endpointDiscoveryQueryExecutor, ITypeMap typeMap, IComponentSet<ITransportRequestHandlerContribution> contributions)
                                 => new TransportRequestHandlerMap(endpointDiscoveryQueryExecutor, typeMap, contributions)));
 
-   readonly IReadOnlyDictionary<TransportRequestKind, Func<TransportRequest, CancellationToken, Task<string>>> _handlers;
+   readonly IReadOnlyDictionary<TransportRequestKind, Func<TransportRequest, RemoteCallLifetime?, Task<string>>> _handlers;
 
    TransportRequestHandlerMap(EndpointInformationQueryExecutor endpointDiscoveryQueryExecutor, ITypeMap typeMap, IEnumerable<ITransportRequestHandlerContribution> contributions)
    {
-      var handlers = new Dictionary<TransportRequestKind, Func<TransportRequest, CancellationToken, Task<string>>>
+      var handlers = new Dictionary<TransportRequestKind, Func<TransportRequest, RemoteCallLifetime?, Task<string>>>
       {
          [TransportRequestKind.EndpointDiscoveryQuery] = EndpointDiscoveryQueryHandler(endpointDiscoveryQueryExecutor, typeMap)
       };
@@ -62,7 +62,7 @@ sealed class TransportRequestHandlerMap : IDisposable
    internal Task AwaitAdmittedRequestsAsync() => _admission.TryAwaitAsync(() => _active == 0);
 
    ///<summary>Admits and tracks the request through its reply. A refusal at shutdown is possible only before dispatch.</summary>
-   internal async Task DispatchAsync(TransportRequest request, Func<TransportResponse, Task> reply, CancellationToken abandoned = default)
+   internal async Task DispatchAsync(TransportRequest request, Func<TransportResponse, Task> reply, bool onThreadPool = false, CancellationToken abandoned = default)
    {
       if(!_admission.Update(TryAdmit))
       {
@@ -72,7 +72,9 @@ sealed class TransportRequestHandlerMap : IDisposable
 
       try
       {
-         var response = await ExecuteAsync(request, abandoned).caf();
+         var response = onThreadPool
+                           ? await Task.Run(() => ExecuteAsync(request, abandoned), CancellationToken.None).caf()
+                           : await ExecuteAsync(request, abandoned).caf();
          await reply(response).caf();
       }
       finally
@@ -90,16 +92,20 @@ sealed class TransportRequestHandlerMap : IDisposable
 
    async Task<TransportResponse> ExecuteAsync(TransportRequest request, CancellationToken abandoned)
    {
-      if(request.Deadline <= DateTimeOffset.UtcNow) return TransportResponse.Expired;
+      if(request.Deadline?.Instant <= DateTimeOffset.UtcNow) return TransportResponse.Expired;
       if(!_handlers.TryGetValue(request.Kind, out var handler))
          return TransportResponse.Failure(TransportOutcome.RefusedBeforeExecution, "UnsupportedRequestKind", $"This endpoint does not serve {request.Kind}.");
 
       try
       {
-         if(request.Deadline is not {} deadline) return TransportResponse.Success(await handler(request, CancellationToken.None).caf());
+         if(request.Deadline is not {} deadline) return TransportResponse.Success(await handler(request, null).caf());
          if(abandoned.IsCancellationRequested) return TransportResponse.Failure(TransportOutcome.RefusedBeforeExecution, "Cancelled", "Call abandoned before execution.");
          var lifetime = new RemoteCallLifetime(deadline, abandoned, _stopCalls.Token);
-         try { return TransportResponse.Success(await handler(request, lifetime.Token).caf()); }
+         try { return TransportResponse.Success(await handler(request, lifetime).caf()); }
+         catch(OperationCanceledException) when(lifetime.DeadlineExpired)
+         {
+            return TransportResponse.DeadlineExpiredDuringExecution();
+         }
          finally { await lifetime.DisposeAsync().caf(); }
       }
       catch(TypermediaHandlerFailure failure)
@@ -121,7 +127,7 @@ sealed class TransportRequestHandlerMap : IDisposable
 
    ///<summary>The server side of endpoint-discovery queries: deserializes the query from the fixed discovery format<br/>
    /// (<see cref="EndpointInformationQuerySerializer"/>), executes it, and serializes the result back.</summary>
-   static Func<TransportRequest, CancellationToken, Task<string>> EndpointDiscoveryQueryHandler(EndpointInformationQueryExecutor executor, ITypeMap typeMap) =>
+   static Func<TransportRequest, RemoteCallLifetime?, Task<string>> EndpointDiscoveryQueryHandler(EndpointInformationQueryExecutor executor, ITypeMap typeMap) =>
       (request, _) =>
       {
          var queryType = typeMap.GetId(request.PayloadTypeIdString).Type;

@@ -49,6 +49,17 @@ more steps.
 
 ## What a navigation guarantees
 
+- **One deadline covers the call.** Pass the cancellation token first, then a deadline. For example,
+  `navigator.GetAsync(tuery, cancellationToken, RemoteCallDeadline.Seconds(30))` includes the wait for a route,
+  transport capacity, and the reply. A duration fixes its instant when the deadline is created. Omitting the
+  deadline gives the whole navigation five minutes, including every step in a composed navigation.
+- **The handler can cooperate.** Resolve `IRemoteTypermediaCall` from the handler's scope or unit of work.
+  Its `CancellationToken` signals caller abandonment, expiry or forced stop. Its `Deadline` can be passed
+  unchanged to an onward call where remote navigation is permitted.
+- **Caller cancellation follows .NET conventions.** `RemoteCallCanceledException` derives from
+  `OperationCanceledException` and carries the original token. `MayHaveExecuted` tells whether a repeated post
+  could duplicate work. Deadline expiry gives the corresponding execution outcome with a `TimeoutException`
+  cause. A handler can still finish after its caller gives up waiting.
 - **It waits for a server.** A navigation to a type that no connected endpoint serves waits for one, within the
   navigating endpoint's handler-availability patience, and a navigation to a type that two connected endpoints serve
   waits for that to resolve: see [Readiness and waiting sends](~/Compze/Tessaging/_docs/readiness-and-waiting-sends.md).

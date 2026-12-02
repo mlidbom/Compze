@@ -33,6 +33,10 @@ sealed class TransportResponse
    internal static TransportResponse Stopping { get; } = new(TransportOutcome.StoppingBeforeExecution);
    internal static TransportResponse Expired { get; } = new(TransportOutcome.ExpiredBeforeExecution);
 
+   const string DeadlineExpired = "Compze.DeadlineExpiredDuringExecution";
+   internal static TransportResponse DeadlineExpiredDuringExecution() =>
+      Failure(TransportOutcome.OutcomeUnknown, DeadlineExpired, "The deadline expired after admission.");
+
    internal static TransportResponse Failure(TransportOutcome outcome, Exception exception) =>
       Failure(outcome, exception.GetType().FullName!, exception.ToString());
 
@@ -57,7 +61,7 @@ sealed class TransportResponse
          TransportOutcome.StoppingBeforeExecution => new EndpointStoppingBeforeExecutionException(details),
          TransportOutcome.ExpiredBeforeExecution => new TessageNotExecutedException(details, new TimeoutException("The deadline expired before execution.")),
          TransportOutcome.RefusedBeforeExecution => new TessageNotExecutedException(details),
-         TransportOutcome.OutcomeUnknown => new TessageOutcomeUnknownException(details),
+         TransportOutcome.OutcomeUnknown => new TessageOutcomeUnknownException(details, FailureType == DeadlineExpired ? new TimeoutException(Detail) : null),
          _ => throw new InvalidDataException($"Unsupported transport outcome {Outcome}.")
       };
       throw new PeerExchangeFailedException(failure);

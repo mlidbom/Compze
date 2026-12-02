@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.18.0-alpha
 
+- **Breaking:** the six remotable navigator methods and their navigation entry points take optional caller
+  cancellation and an absolute deadline. Rebuild consumers and update navigator implementations. The default is
+  five minutes for the whole navigation. Handlers can resolve `IRemoteTypermediaCall` to observe both.
+  Caller cancellation throws `RemoteCallCanceledException` with the original token and whether execution was possible.
 - **Breaking:** named pipes and HTTP use version 2 of the transport protocol. Upgrade the endpoints and clients together.
   A named-pipe client now shares one connection for concurrent calls to a peer, and waits for capacity under load.
 - **Breaking:** catch `TessageNotExecutedException` when repeating an attempt is safe, `EndpointStoppingBeforeExecutionException`

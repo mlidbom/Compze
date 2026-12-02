@@ -1,3 +1,5 @@
+using Compze.Tessaging._private.Transport;
+using Compze.Tessaging._internal.Transport;
 using Compze.TypeIdentifiers;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
@@ -101,25 +103,25 @@ class TypermediaClientRouter : ITypermediaClientRouter, IDisposable
               : throw MultipleHandlersForTypermediaTypeException.AmongTheClientsConnectedEndpoints(tessageType, [..connections.Select(connection => connection.EndpointInformation.Id)])
          : throw NoHandlerForTypermediaTypeException.BecauseTheClientIsConnectedToNoHandler(tessageType);
 
-   public async Task PostAsync(IAtMostOnceTypermediaTommand tommand)
+   public async Task PostAsync(IAtMostOnceTypermediaTommand tommand, RemoteCallLifetime call)
    {
       AssertRunning();
       var connection = ConnectionToHandlerFor(tommand);
-      await _transport.PostAsync(tommand, connection.Address).caf();
+      await _transport.PostAsync(tommand, connection.Address, call).caf();
    }
 
-   public async Task<TTommandResult> PostAsync<TTommandResult>(IAtMostOnceTypermediaTommand<TTommandResult> typermediaTommand)
+   public async Task<TTommandResult> PostAsync<TTommandResult>(IAtMostOnceTypermediaTommand<TTommandResult> typermediaTommand, RemoteCallLifetime call)
    {
       AssertRunning();
       var connection = ConnectionToHandlerFor(typermediaTommand);
-      return await _transport.PostAsync(typermediaTommand, connection.Address).caf();
+      return await _transport.PostAsync(typermediaTommand, connection.Address, call).caf();
    }
 
-   public async Task<TTueryResult> GetAsync<TTueryResult>(IRemotableTuery<TTueryResult> tuery)
+   public async Task<TTueryResult> GetAsync<TTueryResult>(IRemotableTuery<TTueryResult> tuery, RemoteCallLifetime call)
    {
       AssertRunning();
       var connection = ConnectionToHandlerFor(tuery);
-      return await _transport.GetAsync(tuery, connection.Address).caf();
+      return await _transport.GetAsync(tuery, connection.Address, call).caf();
    }
 
    public void Start() => State.Assert(!_running, () => "already running")

@@ -3,6 +3,7 @@ using Compze.Tessaging.Endpoints;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Must;
+using static Compze.Must.MustActions;
 using Compze.DependencyInjection;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Typermedia;
@@ -51,6 +52,18 @@ public class Given_an_endpoint_whose_typermedia_navigation_races_discovery : Uni
    protected override async Task InitializeAsyncInternal() => await _host.StartAsync().caf();
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync().caf();
+
+   [PCT] public async Task cancelling_while_waiting_for_a_route_proves_no_handler_executed()
+   {
+      using var caller = new CancellationTokenSource();
+      var attempt = _navigatorEndpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>()
+                                      .GetAsync(new TueryServedByTheLateEndpoint(), caller.Token);
+      attempt.IsCompleted.Must().BeFalse();
+      await caller.CancelAsync();
+      var cancellation = (await InvokingAsync(() => attempt.WaitAsync(TimeSpan.FromSeconds(5))).Must().ThrowAsync<RemoteCallCanceledException>()).Which;
+      cancellation.MayHaveExecuted.Must().BeFalse();
+      cancellation.CancellationToken.Must().Be(caller.Token);
+   }
 
    [PCT] public async Task a_tuery_sent_before_the_serving_endpoint_exists_waits_and_succeeds_on_its_first_contact()
    {

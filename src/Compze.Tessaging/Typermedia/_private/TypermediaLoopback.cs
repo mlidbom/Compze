@@ -31,31 +31,44 @@ class TypermediaLoopback
       _requests = requests;
    }
 
-   public async Task<TResult> GetAsync<TResult>(IRemotableTuery<TResult> tuery)
-      => _requests.ResultFrom<TResult>(await ExecuteAsync(TransportRequestKind.TypermediaTuery, tuery).caf());
+   public async Task<TResult> GetAsync<TResult>(IRemotableTuery<TResult> tuery, RemoteCallLifetime call)
+      => _requests.ResultFrom<TResult>(await ExecuteAsync(TransportRequestKind.TypermediaTuery, tuery, call).caf());
 
-   public async Task<TResult> PostAsync<TResult>(IAtMostOnceTypermediaTommand<TResult> tommand)
-      => _requests.ResultFrom<TResult>(await ExecuteAsync(TransportRequestKind.TypermediaTommandWithResult, tommand).caf());
+   public async Task<TResult> PostAsync<TResult>(IAtMostOnceTypermediaTommand<TResult> tommand, RemoteCallLifetime call)
+      => _requests.ResultFrom<TResult>(await ExecuteAsync(TransportRequestKind.TypermediaTommandWithResult, tommand, call).caf());
 
-   public async Task PostAsync(IAtMostOnceTypermediaTommand tommand)
-      => await ExecuteAsync(TransportRequestKind.TypermediaVoidTommand, tommand).caf();
+   public async Task PostAsync(IAtMostOnceTypermediaTommand tommand, RemoteCallLifetime call)
+      => await ExecuteAsync(TransportRequestKind.TypermediaVoidTommand, tommand, call).caf();
 
-   async Task<string> ExecuteAsync(TransportRequestKind kind, ITypermediaTessage tessage)
+   async Task<string> ExecuteAsync(TransportRequestKind kind, ITypermediaTessage tessage, RemoteCallLifetime call)
    {
-      var request = _requests.RequestFor(kind, tessage);
-      TransportResponse response = null!;
-      await _requestHandlers.DispatchAsync(request, answer =>
-      {
-         response = answer;
-         return Task.CompletedTask;
-      }).caf();
+      var request = _requests.RequestFor(kind, tessage, call.Deadline);
+      call.Token.ThrowIfCancellationRequested();
+      var answer = ServeAsync();
       try
       {
-         return response.ResultFor(request, "this endpoint, through its loopback");
+         return await answer.WaitAsync(call.Token).caf();
       }
-      catch(PeerExchangeFailedException failure)
+      catch(OperationCanceledException) when(call.Token.IsCancellationRequested)
       {
-         throw failure.CallerException;
+         //The call was submitted to the same admission gate as a wire call. Keep observing the endpoint-owned
+         //execution if the caller abandons it while the handler is still running.
+         _ = ObserveCompletionAsync(answer);
+         throw new RemoteCallCanceledException(true, call.Token);
+      }
+
+      async Task<string> ServeAsync()
+      {
+         TransportResponse response = null!;
+         await _requestHandlers.DispatchAsync(request, received =>
+         {
+            response = received;
+            return Task.CompletedTask;
+         }, onThreadPool: true, abandoned: call.Token).caf();
+         try { return response.ResultFor(request, "this endpoint, through its loopback"); }
+         catch(PeerExchangeFailedException failure) { throw failure.CallerException; }
       }
    }
+
+   static async Task ObserveCompletionAsync(Task completed) => await completed.caf(ConfigureAwaitOptions.SuppressThrowing);
 }

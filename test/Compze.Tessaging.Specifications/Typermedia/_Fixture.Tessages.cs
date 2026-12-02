@@ -55,6 +55,8 @@ public class TommandTheNavigatingEndpointServes : Remotable.AtMostOnce.AtMostOnc
    public int Number { get; set; }
 }
 
+public class RecordCallDeadlineTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand;
+
 public class ThrowingTommandTheNavigatingEndpointServes : Remotable.AtMostOnce.AtMostOnceTypermediaTommand;
 
 ///<summary>A number carried back from a navigation step, so that a chain composing steps has something to pass along.</summary>

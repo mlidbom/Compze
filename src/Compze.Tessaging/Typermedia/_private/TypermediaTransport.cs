@@ -41,35 +41,25 @@ class TypermediaTransport : ITypermediaTransport
       _requests = requests;
    }
 
-   public async Task<TResult> GetAsync<TResult>(IRemotableTuery<TResult> tuery, EndpointAddress address)
-      => _requests.ResultFrom<TResult>(await SendAsync(TransportRequestKind.TypermediaTuery, tuery, address).caf());
+   public async Task<TResult> GetAsync<TResult>(IRemotableTuery<TResult> tuery, EndpointAddress address, RemoteCallLifetime call)
+      => _requests.ResultFrom<TResult>(await SendAsync(TransportRequestKind.TypermediaTuery, tuery, address, call).caf());
 
-   public async Task<TResult> PostAsync<TResult>(IAtMostOnceTypermediaTommand<TResult> command, EndpointAddress address)
-      => _requests.ResultFrom<TResult>(await SendAsync(TransportRequestKind.TypermediaTommandWithResult, command, address).caf());
+   public async Task<TResult> PostAsync<TResult>(IAtMostOnceTypermediaTommand<TResult> command, EndpointAddress address, RemoteCallLifetime call)
+      => _requests.ResultFrom<TResult>(await SendAsync(TransportRequestKind.TypermediaTommandWithResult, command, address, call).caf());
 
-   public async Task PostAsync(IAtMostOnceTypermediaTommand command, EndpointAddress address)
-      => await SendAsync(TransportRequestKind.TypermediaVoidTommand, command, address).caf();
+   public async Task PostAsync(IAtMostOnceTypermediaTommand command, EndpointAddress address, RemoteCallLifetime call)
+      => await SendAsync(TransportRequestKind.TypermediaVoidTommand, command, address, call).caf();
 
-   async Task<string> SendAsync(TransportRequestKind kind, ITypermediaTessage tessage, EndpointAddress address)
+   async Task<string> SendAsync(TransportRequestKind kind, ITypermediaTessage tessage, EndpointAddress address, RemoteCallLifetime call)
    {
-      var request = _requests.RequestFor(kind, tessage);
-      var lifetime = new RemoteCallLifetime(request.Deadline!.Value, CancellationToken.None);
+      var request = _requests.RequestFor(kind, tessage, call.Deadline);
       try
       {
-         return await _transportClient.SendAsync(request, address, lifetime.Token).caf();
-      }
-      catch(RemoteCallCanceledException failure) when(failure.MayHaveExecuted)
-      {
-         throw new TessageOutcomeUnknownException("The call deadline expired after sending may have begun.", new TimeoutException());
-      }
-      catch(OperationCanceledException) when(lifetime.Token.IsCancellationRequested)
-      {
-         throw new TessageNotExecutedException("The call deadline expired before sending.", new TimeoutException());
+         return await _transportClient.SendAsync(request, address, call.Token).caf();
       }
       catch(PeerExchangeFailedException failure)
       {
          throw failure.CallerException;
       }
-      finally { await lifetime.DisposeAsync().caf(); }
    }
 }

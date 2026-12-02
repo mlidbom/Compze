@@ -3,6 +3,7 @@ using System.Buffers.Binary;
 using System.Text;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.Endpoints;
+using Compze.Tessaging.Typermedia;
 using Compze.Tessaging._internal.Transport;
 
 namespace Compze.Tessaging._private.Transport.NamedPipes;
@@ -60,7 +61,7 @@ static class NamedPipeFraming
       WriteFrameAsync(stream, RequestFrame, (byte)request.Kind, id, writer =>
       {
          writer.Write((ushort)(request.Deadline.HasValue ? sizeof(long) : 0));
-         if(request.Deadline is {} deadline) writer.Write(deadline.ToUnixTimeMilliseconds());
+         if(request.Deadline is {} deadline) writer.Write(deadline.Instant.ToUnixTimeMilliseconds());
          WriteString(writer, request.TessageId.ToString());
          WriteString(writer, request.PayloadTypeIdString);
          WriteString(writer, request.PayloadTypeName);
@@ -92,7 +93,7 @@ static class NamedPipeFraming
       if(!Enum.IsDefined(kind)) throw new InvalidDataException($"Unknown transport request kind {kind}.");
       var hasDeadline = TransportRequest.IsTypermedia(kind);
       if(frame.ReadUInt16() != (hasDeadline ? sizeof(long) : 0)) throw new InvalidDataException("Invalid request extensions.");
-      DateTimeOffset? deadline = hasDeadline ? DateTimeOffset.FromUnixTimeMilliseconds(frame.ReadInt64()) : null;
+      RemoteCallDeadline? deadline = hasDeadline ? new RemoteCallDeadline(DateTimeOffset.FromUnixTimeMilliseconds(frame.ReadInt64())) : null;
       var tessageId = new TessageId(Guid.Parse(ReadString(frame)));
       var typeId = ReadString(frame);
       var typeName = ReadString(frame);

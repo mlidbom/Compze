@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using Compze.DependencyInjection.Abstractions;
+using Compze.DependencyInjection;
 using Compze.Must;
 using Compze.Hosting.SameMachine;
 using Compze.Tessaging.Endpoints;
@@ -109,6 +110,8 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
       readonly ConcurrentDictionary<string, HeldCall> _calls = new();
       readonly InterprocessEndpointRegistry? _announcements = announcements;
       internal int Posts;
+      internal TaskCompletionSource<RemoteCallDeadline> ResultPostDeadline { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+      internal TaskCompletionSource<RemoteCallDeadline> VoidPostDeadline { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
       internal HeldCall Call(string name) => _calls.GetOrAdd(name, _ => new HeldCall());
       internal void ReleaseAll() { foreach(var call in _calls.Values) call.Release.TrySetResult(); }
       protected override void Declare(BestEffortEndpointBuilder endpoint)
@@ -118,25 +121,33 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) =>
-         handle.ForTuery<GreetingTuery, Greeting>(async (tuery, _) =>
+         handle.ForTuery<GreetingTuery, Greeting>(async (tuery, scope) =>
          {
             var call = Call(tuery.Name);
-            call.Entered.TrySetResult();
+            var execution = scope.Resolve<IRemoteTypermediaCall>();
+            using var observer = execution.CancellationToken.Register(() => call.CancellationObserved.TrySetResult());
+            call.Entered.TrySetResult(execution.Deadline);
             await call.Release.Task.WaitAsync(Patience);
             return new Greeting { Message = tuery.Name };
          });
 
       protected override void RegisterTypermediaTommandHandlers(ITypermediaTommandHandlerRegistrar handle) =>
-         handle.ForTommand((RegisterGreeterTommand tommand) =>
+         handle.ForTommand<RegisterGreeterTommand, GreeterRegistered>((tommand, unitOfWork) =>
          {
+            ResultPostDeadline.TrySetResult(unitOfWork.Resolve<IRemoteTypermediaCall>().Deadline);
             Interlocked.Increment(ref Posts);
-            return new GreeterRegistered { Name = tommand.Name };
+            return Task.FromResult(new GreeterRegistered { Name = tommand.Name });
+         }).ForTommand<RecordCallDeadlineTommand>((_, unitOfWork) =>
+         {
+            VoidPostDeadline.TrySetResult(unitOfWork.Resolve<IRemoteTypermediaCall>().Deadline);
+            return Task.CompletedTask;
          });
    }
 
    sealed class HeldCall
    {
-      internal TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+      internal TaskCompletionSource<RemoteCallDeadline> Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+      internal TaskCompletionSource CancellationObserved { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
       internal TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
    }
 }

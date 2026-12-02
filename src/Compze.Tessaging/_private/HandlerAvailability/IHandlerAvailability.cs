@@ -28,7 +28,7 @@ interface IHandlerAvailability
    /// throws <see cref="NoHandlerForTypermediaTypeException"/> telling known-but-down from never-seen by the peer memory;<br/>
    /// several live routes still ambiguous after patience throw <see cref="MultipleHandlersForTypermediaTypeException"/><br/>
    /// naming the endpoints — never a silent pick.</summary>
-   Task<EndpointAddress> AwaitAddressOfTypermediaHandlerForAsync(Type tessageType);
+   Task<EndpointAddress> AwaitAddressOfTypermediaHandlerForAsync(Type tessageType, CancellationToken cancellationToken);
 
    ///<summary>The one endpoint an exactly-once tommand of type <paramref name="tommandType"/> binds to at send: the live<br/>
    /// handler when one is connected — current by definition — otherwise the sole remembered peer whose advertisement handles<br/>

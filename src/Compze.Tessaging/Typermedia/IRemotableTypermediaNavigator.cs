@@ -12,20 +12,24 @@ namespace Compze.Tessaging.Typermedia;
 /// within a transaction (<see cref="ICannotBeSentRemotelyFromWithinTransaction"/>, asserted on every call, its own endpoint's<br/>
 /// types included), so navigating through it never has a caller's unit of work to join. A singleton, resolvable from the<br/>
 /// root — plain application classes take it as an ordinary constructor dependency.</remarks>
+///<remarks>Each call accepts the caller's cancellation token and a deadline fixed when constructed. Omitting the deadline<br/>
+/// gives the call five minutes. Caller cancellation throws <see cref="RemoteCallCanceledException"/>. Deadline expiry<br/>
+/// throws an execution outcome whose inner exception is a <see cref="TimeoutException"/>.</remarks>
+#pragma warning disable CA1068 // The caller's token precedes the optional deadline, as in Compze.Threading.
 public interface IRemotableTypermediaNavigator
 {
    //review-naming: renamed from IRemoteTypermediaNavigator, since it navigates remotable typermedia wherever it is served, its
    //   own endpoint's included (Claude, 2026-11-28).
 
-   Task PostAsync(IAtMostOnceTypermediaTommand tommand);
-   void Post(IAtMostOnceTypermediaTommand tommand);
+   Task PostAsync(IAtMostOnceTypermediaTommand tommand, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null);
+   void Post(IAtMostOnceTypermediaTommand tommand, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null);
 
-   Task<TResult> PostAsync<TResult>(IAtMostOnceTypermediaTommand<TResult> typermediaTommand);
-   TResult Post<TResult>(IAtMostOnceTypermediaTommand<TResult> typermediaTommand);
+   Task<TResult> PostAsync<TResult>(IAtMostOnceTypermediaTommand<TResult> typermediaTommand, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null);
+   TResult Post<TResult>(IAtMostOnceTypermediaTommand<TResult> typermediaTommand, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null);
 
    ///<summary>Gets the result of a handler somewhere on the bus handling the <paramref name="tuery"/></summary>
-   Task<TResult> GetAsync<TResult>(IRemotableTuery<TResult> tuery);
+   Task<TResult> GetAsync<TResult>(IRemotableTuery<TResult> tuery, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null);
 
    ///<summary>Synchronous wrapper for: <see cref="GetAsync{TResult}"/>.</summary>
-   TResult Get<TResult>(IRemotableTuery<TResult> tuery);
+   TResult Get<TResult>(IRemotableTuery<TResult> tuery, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null);
 }
