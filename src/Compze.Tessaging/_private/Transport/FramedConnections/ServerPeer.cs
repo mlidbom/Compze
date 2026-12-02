@@ -1,10 +1,10 @@
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Threading;
 
-namespace Compze.Tessaging._private.Transport.NamedPipes;
+namespace Compze.Tessaging._private.Transport.FramedConnections;
 
 ///<summary>The execution slots of one client instance survive reconnects until all of its connections have finished.</summary>
-sealed class NamedPipeServerPeer : IDisposable
+sealed class ServerPeer : IDisposable
 {
    public void Dispose() => Reader.Dispose();
 
@@ -18,7 +18,7 @@ sealed class NamedPipeServerPeer : IDisposable
    {
       try
       {
-         await _state.UpdateWhenAsync(() => _executing < NamedPipeFraming.Window && (!bestEffort || !_bestEffortExecuting), () =>
+         await _state.UpdateWhenAsync(() => _executing < ExchangeFraming.Window && (!bestEffort || !_bestEffortExecuting), () =>
          {
             _executing++;
             if(bestEffort) _bestEffortExecuting = true;

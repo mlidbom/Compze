@@ -1,17 +1,16 @@
-using System.IO.Pipes;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Internals.Logging;
 using Compze.Tessaging._internal.Transport;
 using Compze.Threading;
 
-namespace Compze.Tessaging._private.Transport.NamedPipes;
+namespace Compze.Tessaging._private.Transport.FramedConnections;
 
 ///<summary>The reader owns framing and starts each registered request off its thread. Completed handlers take turns<br/>
 /// writing a whole reply. A slow handler never holds the reader or writer.</summary>
-sealed class NamedPipeServerConnection
+sealed class ServerConnection
 {
-   readonly NamedPipeServerStream _stream;
-   readonly NamedPipeServerPeer _peer;
+   readonly Stream _stream;
+   readonly ServerPeer _peer;
    readonly TransportRequestHandlerMap _handlers;
    readonly CancellationToken _remoteAdmissionClosed;
    readonly CancellationToken _forcedStop;
@@ -21,7 +20,7 @@ sealed class NamedPipeServerConnection
    ulong _lastId;
    int _executing;
 
-   NamedPipeServerConnection(NamedPipeServerStream stream, NamedPipeServerPeer peer, TransportRequestHandlerMap handlers, SemaphoreSlim writer)
+   ServerConnection(Stream stream, ServerPeer peer, TransportRequestHandlerMap handlers, SemaphoreSlim writer)
    {
       _stream = stream;
       _peer = peer;
@@ -31,10 +30,10 @@ sealed class NamedPipeServerConnection
       _writer = writer;
    }
 
-   internal static async Task ServeAsync(NamedPipeServerStream stream, NamedPipeServerPeer peer, TransportRequestHandlerMap handlers, TaskCompletionSource readToEnd, CancellationToken stopping)
+   internal static async Task ServeAsync(Stream stream, ServerPeer peer, TransportRequestHandlerMap handlers, TaskCompletionSource readToEnd, CancellationToken stopping)
    {
       using var writer = new SemaphoreSlim(1, 1);
-      await new NamedPipeServerConnection(stream, peer, handlers, writer).ReadRequestsAsync(readToEnd, stopping).caf();
+      await new ServerConnection(stream, peer, handlers, writer).ReadRequestsAsync(readToEnd, stopping).caf();
    }
 
    async Task ReadRequestsAsync(TaskCompletionSource readToEnd, CancellationToken stopping)
@@ -43,10 +42,10 @@ sealed class NamedPipeServerConnection
       await _peer.Reader.WaitAsync(stopping).caf();
       try
       {
-         await NamedPipeFraming.AcceptAsync(_stream, stopping).caf();
+         await ExchangeFraming.AcceptAsync(_stream, stopping).caf();
          while(true)
          {
-            var (id, request) = await NamedPipeFraming.ReadRequestOrCancellationAsync(_stream, stopping).caf();
+            var (id, request) = await ExchangeFraming.ReadRequestOrCancellationAsync(_stream, stopping).caf();
             if(request == null) Cancel(id);
             else Start(id, request, disconnected.Token);
          }
@@ -72,7 +71,7 @@ sealed class NamedPipeServerConnection
 
    void Cancel(ulong id) => _state.Update(() =>
    {
-      if(id > _lastId) throw new InvalidDataException("Cancellation preceded its pipe request.");
+      if(id > _lastId) throw new InvalidDataException("Cancellation preceded its request.");
       if(_requests.TryGetValue(id, out var request) && request.IsTypermedia) request.Cancel();
    });
 
@@ -80,7 +79,7 @@ sealed class NamedPipeServerConnection
    {
       var execution = _state.Update(() =>
       {
-         if(id <= _lastId || _requests.Count >= NamedPipeFraming.Window)
+         if(id <= _lastId || _requests.Count >= ExchangeFraming.Window)
             throw new InvalidDataException("Invalid exchange id or outstanding request count.");
          _lastId = id;
          var pending = new Request(request, disconnected);
@@ -104,13 +103,13 @@ sealed class NamedPipeServerConnection
                                 : TransportResponse.Failure(TransportOutcome.RefusedBeforeExecution, "Cancelled", "The caller cancelled before dispatch.")).caf();
          }
       }
-#pragma warning disable CA1031 // An unfinished exchange has no second reply path. Closing the pipe settles every still-pending id.
+#pragma warning disable CA1031 // An unfinished exchange has no second reply path. Closing the connection settles every still-pending id.
       catch(Exception failure)
 #pragma warning restore CA1031
       {
          await _stream.DisposeAsync().caf();
          if(failure is not (IOException or ObjectDisposedException) && !disconnected.IsCancellationRequested)
-            this.Log().Error(failure, $"The server could not finish pipe exchange {id}.");
+            this.Log().Error(failure, $"The server could not finish exchange {id}.");
       }
       finally
       {
@@ -121,7 +120,7 @@ sealed class NamedPipeServerConnection
 
       async Task ReplyAsync(TransportResponse response)
       {
-         var frame = NamedPipeFraming.EncodeResponse(response);
+         var frame = ExchangeFraming.EncodeResponse(response);
          await _writer.WaitAsync(disconnected).caf();
          try
          {

@@ -1,0 +1,124 @@
+using Compze.Contracts;
+using Compze.Internals.Logging;
+using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Threading;
+using Compze.Tessaging._internal.Transport;
+
+namespace Compze.Tessaging._private.Transport.FramedConnections;
+
+///<summary>Serves the duplex connections the transport's <see cref="IConnectionListener"/> accepts, and groups them by<br/>
+/// client instance. A reconnect shares the same execution window as work on the old connection until that work<br/>
+/// actually ends.</summary>
+sealed class FramedConnectionServer : IAsyncDisposable
+{
+   readonly IConnectionListener _listener;
+   readonly TransportRequestHandlerMap _handlers;
+   readonly Dictionary<Guid, ServerPeer> _peers = new();
+   readonly CancellationTokenSource _cancellationSource = new();
+   readonly IMonitor _monitor = IMonitor.New();
+   readonly HashSet<Task> _connectionReaders = [];
+   bool _listening;
+
+   public FramedConnectionServer(IConnectionListener listener, TransportRequestHandlerMap handlers)
+   {
+      _listener = listener;
+      _handlers = handlers;
+   }
+
+   ///<summary>The address clients connect to. Read it once <see cref="StartAsync"/> has run: a transport whose address is<br/>
+   /// decided when it starts listening has none before.</summary>
+   public EndpointAddress Address => _listener.Address;
+
+   public Task StartAsync()
+   {
+      State.Assert(!_listening);
+      _listener.StartListening(ServeUntilDoneThenDispose);
+      _listening = true;
+      this.Log().Info($"Transport server listening at {Address.Uri}");
+      return Task.CompletedTask;
+   }
+
+   public async Task StopAsync()
+   {
+      if(!_listening) return;
+      //Disposal can also reach the transport after an earlier endpoint stopping phase failed.
+      _handlers.CloseRemoteAdmission();
+      await _handlers.AwaitRemoteExecutionsAsync().caf();
+      await _cancellationSource.CancelAsync().caf();
+
+      await _listener.StopListeningAsync().caf();
+
+      //The listener hands over no further connection, so there can be no new readers. A reader hands outstanding reply
+      //bytes to its connection's bounded write tail before signalling. Neither an endpoint resource nor stop waits on them.
+      var readers = _monitor.Locked(() => _connectionReaders.ToArray());
+      await Task.WhenAll(readers).caf();
+
+      _listening = false;
+      this.Log().Info($"Transport server at {Address.Uri} stopped");
+   }
+
+   public async ValueTask DisposeAsync()
+   {
+      await StopAsync().caf();
+      await _listener.DisposeAsync().caf();
+      _cancellationSource.Dispose();
+   }
+
+   void ServeUntilDoneThenDispose(Stream connection)
+   {
+      var readToEnd = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+      _monitor.Locked(() => _connectionReaders.Add(readToEnd.Task));
+      _ = ServeConnectionThenDisposeAsync(connection, readToEnd);
+   }
+
+   async Task ServeConnectionThenDisposeAsync(Stream connection, TaskCompletionSource readToEnd)
+   {
+      try { await ServeConnectionAsync(connection, readToEnd).caf(); }
+      finally
+      {
+         try { await connection.DisposeAsync().caf(); }
+         finally
+         {
+            readToEnd.TrySetResult();
+            _monitor.Locked(() => _connectionReaders.Remove(readToEnd.Task));
+         }
+      }
+   }
+
+   async Task ServeConnectionAsync(Stream connection, TaskCompletionSource readToEnd)
+   {
+      try
+      {
+         using var abort = _handlers.ForcedStop.Register(connection.Dispose);
+         var token = _cancellationSource.Token;
+         var identity = await ExchangeFraming.ReadClientIdentityAsync(connection, token).caf();
+         var peer = _monitor.Locked(() =>
+         {
+            if(!_peers.TryGetValue(identity, out var known)) _peers.Add(identity, known = new ServerPeer());
+            known.Connections++;
+            return known;
+         });
+         try
+         {
+            await ServerConnection.ServeAsync(connection, peer, _handlers, readToEnd, token).caf();
+         }
+         finally
+         {
+            _monitor.Locked(() =>
+            {
+               if(--peer.Connections != 0) return;
+               _peers.Remove(identity);
+               peer.Dispose();
+            });
+         }
+      }
+      catch(Exception malformed) when(malformed is InvalidDataException or FormatException or ArgumentOutOfRangeException or System.Text.DecoderFallbackException)
+      {
+         this.Log().Warning(malformed, "Closed a connection with an invalid protocol frame.");
+      }
+      catch(OperationCanceledException) {} //Stopping: in-flight conversations are interrupted by our own cancellation token.
+      catch(ObjectDisposedException) {} //A failed reply closes its connection.
+      catch(IOException) {} //The client vanished mid-conversation: its process ended, or over TCP its machine or the network between them went away. A peer disappearing is a real runtime condition no server can prevent; the client side is the one that observes and handles the failure.
+   }
+}

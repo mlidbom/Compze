@@ -6,11 +6,12 @@ using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging._internal.Transport;
 
-namespace Compze.Tessaging._private.Transport.NamedPipes;
+namespace Compze.Tessaging._private.Transport.FramedConnections;
 
-///<summary>Version 2 of the multiplexed pipe protocol. The length of a frame includes its direction, kind or outcome,<br/>
+///<summary>Version 2 of the multiplexed protocol every framed-connection transport speaks over its connections.<br/>
+/// The length of a frame includes its direction, kind or outcome,<br/>
 /// extension length, extensions and payload. The stream is reusable only after a complete exchange.</summary>
-static class NamedPipeFraming
+static class ExchangeFraming
 {
    const byte RequestFrame = 1;
    const byte ResponseFrame = 2;
@@ -27,7 +28,7 @@ static class NamedPipeFraming
       var maximum = new byte[sizeof(ushort)];
       await stream.ReadExactlyAsync(maximum, token).caf();
       var window = BinaryPrimitives.ReadUInt16LittleEndian(maximum);
-      if(window == 0) throw new InvalidDataException("A peer advertised an empty pipe window.");
+      if(window == 0) throw new InvalidDataException("A peer advertised an empty window.");
       return Math.Min(window, Window);
    }
 
@@ -53,7 +54,7 @@ static class NamedPipeFraming
       foreach(var expected in Preface)
       {
          await stream.ReadExactlyAsync(oneByte, token).caf();
-         if(oneByte[0] != expected) throw new InvalidDataException("The pipe peer does not speak Compze protocol version 2.");
+         if(oneByte[0] != expected) throw new InvalidDataException("The peer does not speak Compze protocol version 2.");
       }
    }
 
@@ -62,7 +63,7 @@ static class NamedPipeFraming
       try { return EncodeRequestFields(request); }
       catch(Exception cause) when(cause is EncoderFallbackException or OverflowException or IOException)
       {
-         throw PeerExchangeFailedException.BeforeSending($"Could not encode {request.Kind} {request.TessageId} ({request.PayloadTypeIdString}) as a pipe request.", cause);
+         throw PeerExchangeFailedException.BeforeSending($"Could not encode {request.Kind} {request.TessageId} ({request.PayloadTypeIdString}) as a request frame.", cause);
       }
    }
 
@@ -209,7 +210,7 @@ static class NamedPipeFraming
    static string ReadString(BinaryReader reader)
    {
       var length = reader.ReadInt32();
-      if(length < 0 || length > reader.BaseStream.Length - reader.BaseStream.Position) throw new InvalidDataException("Invalid string length in pipe frame.");
+      if(length < 0 || length > reader.BaseStream.Length - reader.BaseStream.Position) throw new InvalidDataException("Invalid string length in frame.");
       return Utf8.GetString(reader.ReadBytes(length));
    }
 
@@ -221,6 +222,6 @@ static class NamedPipeFraming
 
    static void RequireEndOfFrame(BinaryReader reader)
    {
-      if(reader.BaseStream.Position != reader.BaseStream.Length) throw new InvalidDataException("Trailing data in pipe frame.");
+      if(reader.BaseStream.Position != reader.BaseStream.Length) throw new InvalidDataException("Trailing data in frame.");
    }
 }
