@@ -9,5 +9,6 @@ sealed class TaggregateReference<TTaggregate> : TaggregateReferenceOfAStore, ITa
 {
    internal TaggregateReference(ITaggregateStore store, EntityId id) : base(store, id) {}
 
-   public TTaggregate Current => Store.TryGet(Id, out TTaggregate? taggregate) ? taggregate : throw new TaggregateNotFoundException(Id);
+   public TTaggregate? CurrentOrNull => Store.TryGet(Id, out TTaggregate? taggregate) ? taggregate : null;
+   public TTaggregate Current => CurrentOrNull ?? throw new TaggregateNotFoundException(Id);
 }
