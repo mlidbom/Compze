@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.10.0-alpha
 
-- Cancelling an asynchronous SQL Server command before its first packet is sent now raises an OperationCanceledException carrying the caller's token.
+- Cancelling an asynchronous SQL Server command before its first packet is sent now raises an OperationCanceledException carrying the caller's token. A specification checks the SqlClient throw site this relies on.
 - When SqlClient interrupts a synchronous DbPool reset command, the cancellation exception carries the reservation caller's token.
 - Releasing a database process lock recognises SqlClient's command cancellation during an outstanding keepalive.
 - Database opens honour cancellation. SqlClient command cancellation reaches the caller as an OperationCanceledException carrying the caller's token.
