@@ -16,6 +16,13 @@ public class When_a_consumer_uses_Option
       answer.Must().Satisfy(it => it is Option<int>.Some { Value: 42 });
    }
 
+   [XF] public void an_object_converts_to_Some_holding_the_same_object()
+   {
+      object value = new();
+      Option<object> answer = value;
+      answer.Must().Satisfy(it => it is Option<object>.Some some && ReferenceEquals(some.Value, value));
+   }
+
    [XF] public void Option_None_returns_the_same_None_for_the_same_value_type()
    {
       Option<int> first = Option.None;
