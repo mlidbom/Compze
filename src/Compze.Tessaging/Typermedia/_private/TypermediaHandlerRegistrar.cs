@@ -7,10 +7,9 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Typermedia._private;
 
-sealed class TypermediaHandlerRegistrar : ITypermediaHandlerRegistrar, ITypermediaTommandHandlerRegistrar, ITueryHandlerRegistrar
+sealed class TypermediaHandlerRegistrar : HandlerRegistrar, ITypermediaHandlerRegistrar, ITypermediaTommandHandlerRegistrar, ITueryHandlerRegistrar
 {
    readonly TessageHandlerRegistrations _registrations;
-   bool _callbackHasEnded;
 
    public ITypermediaTommandHandlerRegistrar Tommands => this;
    public ITueryHandlerRegistrar Tueries => this;
@@ -39,12 +38,6 @@ sealed class TypermediaHandlerRegistrar : ITypermediaHandlerRegistrar, ITypermed
       _registrations.AddTueryHandler(handler);
       return this;
    }
-
-   internal void EndCallback() => _callbackHasEnded = true;
-
-   void AssertUsedOnlyInsideItsCallback() =>
-      State.Assert(!_callbackHasEnded,
-                   () => $"This {nameof(TypermediaHandlerRegistrar)}'s declaration callback has ended, and the registrar exists only inside it: the callback's end is the registration's end, so nothing can hold a registrar and mutate the engine later. Declare every handler inside the {nameof(LocalTessagingEngineBuilder.RegisterTypermediaHandlers)} callback.");
 
    static void AssertTommandIsANavigatedKind<TTommand>() where TTommand : ITommand =>
       State.Assert(!typeof(TTommand).Is<IExactlyOnceTommand>(),

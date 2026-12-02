@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.18.0-alpha
 
+- A handler or tevent observation registrar captured by a callback that throws now closes as soon as the callback exits, before the engine is built.
+
 - **Breaking:** `RegisterTessageBusHandlers` now passes `ITessageBusHandlerRegistrar`. Select `ExactlyOnceTommands`, `ExactlyOnceTevents`, or `BestEffortTevents` according to the subscribed type. Chain registrations of the same kind and start a new statement on the callback parameter to switch kinds. A broad tevent subscription can set the order and timeout for arrivals handled by the inbox. Implementations of the token-taking `IBestEffortTeventHandlerRegistrar.ForTevent` must accept the new `order` and `transactionTimeout` parameters.
 
 - **Breaking:** `RegisterTypermediaHandlers` now passes `ITypermediaHandlerRegistrar`. Replace concrete registrar parameters with the interface. Use `handle.Tommands.ForTommand(…)` and `handle.Tueries.ForTuery(…)`. Start a new statement on `handle` when switching between them.

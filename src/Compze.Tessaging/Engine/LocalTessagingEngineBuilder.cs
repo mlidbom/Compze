@@ -1,8 +1,8 @@
-using Compze.Tessaging.Typermedia._private;
-using Compze.Tessaging.TessageBus._private;
 using Compze.Tessaging.Engine.HandlerRegistration._private;
 using Compze.Tessaging.Engine.Wiring;
+using Compze.Tessaging.TessageBus._private;
 using Compze.Tessaging.TessageBus;
+using Compze.Tessaging.Typermedia._private;
 using Compze.Tessaging.Typermedia;
 
 namespace Compze.Tessaging.Engine;
@@ -29,18 +29,14 @@ public sealed class LocalTessagingEngineBuilder
    /// <see cref="ITessageBusHandlerRegistrar"/>; the tessage's own type carries its guarantee, locality, and synchrony.</summary>
    public LocalTessagingEngineBuilder RegisterTessageBusHandlers(Action<ITessageBusHandlerRegistrar> register)
    {
-      var registrar = new TessageBusHandlerRegistrar(HandlerRegistrations);
-      register(registrar);
-      registrar.EndCallback();
+      HandlerRegistrar.RunCallback<TessageBusHandlerRegistrar>(new(HandlerRegistrations), register);
       return this;
    }
 
    ///<summary>Declares handlers for the Typermedia kinds — tueries and navigated tommands, with or without a result — through the <see cref="ITypermediaHandlerRegistrar"/>.</summary>
    public LocalTessagingEngineBuilder RegisterTypermediaHandlers(Action<ITypermediaHandlerRegistrar> register)
    {
-      var registrar = new TypermediaHandlerRegistrar(HandlerRegistrations);
-      register(registrar);
-      registrar.EndCallback();
+      HandlerRegistrar.RunCallback<TypermediaHandlerRegistrar>(new(HandlerRegistrations), register);
       return this;
    }
 
@@ -50,9 +46,7 @@ public sealed class LocalTessagingEngineBuilder
    /// runs, are created through <see cref="IDynamicTeventObservers"/>.</summary>
    public LocalTessagingEngineBuilder ObserveTevents(Action<ITeventObservationRegistrar> observe)
    {
-      var registrar = new TeventObservationRegistrar(HandlerRegistrations.AddTeventObserver);
-      observe(registrar);
-      registrar.EndCallback();
+      HandlerRegistrar.RunCallback<TeventObservationRegistrar>(new(HandlerRegistrations.AddTeventObserver), observe);
       return this;
    }
 }

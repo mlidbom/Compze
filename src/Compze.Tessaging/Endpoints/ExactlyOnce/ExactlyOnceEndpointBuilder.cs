@@ -1,3 +1,4 @@
+using Compze.Tessaging.Engine.HandlerRegistration._private;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -42,9 +43,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    {
       //review-naming: RegisterDeferredTessageBusHandlers, after Magnus's choice of Deferred (2026-11-27).
       AssertStillComposing();
-      var registrar = new DeferredTessageBusHandlerRegistrar(HandlerRegistrations);
-      register(registrar);
-      registrar.EndCallback();
+      HandlerRegistrar.RunCallback<DeferredTessageBusHandlerRegistrar>(new(HandlerRegistrations), register);
       return this;
    }
 

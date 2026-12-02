@@ -1,16 +1,14 @@
 using Compze.Contracts;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ReflectionCE;
-using Compze.Tessaging.Engine;
 using Compze.Tessaging.Engine.HandlerRegistration._private;
 using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.TessageBus._private;
 
-sealed class TessageBusHandlerRegistrar : ITessageBusHandlerRegistrar, IExactlyOnceTommandHandlerRegistrar, IExactlyOnceTeventHandlerRegistrar, IBestEffortTeventHandlerRegistrar
+sealed class TessageBusHandlerRegistrar : HandlerRegistrar, ITessageBusHandlerRegistrar, IExactlyOnceTommandHandlerRegistrar, IExactlyOnceTeventHandlerRegistrar, IBestEffortTeventHandlerRegistrar
 {
    readonly TessageHandlerRegistrations _registrations;
-   bool _callbackHasEnded;
 
    internal TessageBusHandlerRegistrar(TessageHandlerRegistrations registrations) => _registrations = registrations;
 
@@ -40,12 +38,6 @@ sealed class TessageBusHandlerRegistrar : ITessageBusHandlerRegistrar, IExactlyO
       _registrations.AddTeventHandler(handler, order, transactionTimeout);
       return this;
    }
-
-   internal void EndCallback() => _callbackHasEnded = true;
-
-   void AssertUsedOnlyInsideItsCallback() =>
-      State.Assert(!_callbackHasEnded,
-                   () => $"This {nameof(TessageBusHandlerRegistrar)}'s declaration callback has ended, and the registrar exists only inside it: the callback's end is the registration's end, so nothing can hold a registrar and mutate the engine later. Declare every handler inside the {nameof(LocalTessagingEngineBuilder.RegisterTessageBusHandlers)} callback.");
 
    static void AssertSubscriptionDemandsExactlyOnceDelivery<TTevent>() where TTevent : ITevent =>
       State.Assert(SubscriptionDemandsExactlyOnceDelivery<TTevent>(),

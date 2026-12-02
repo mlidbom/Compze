@@ -110,9 +110,7 @@ sealed partial class TeventObservationDispatcher : IDisposable, IAsyncDisposable
    {
       State.Assert(!_hasStopped, () => $"The LocalTessagingEngine has stopped ({nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)}), so it publishes no more tevents: an observer created now would observe nothing. Create observers before stopping the engine.");
       List<TeventObserverRegistration> observers = [];
-      var registrar = new TeventObservationRegistrar(observers.Add);
-      observe(registrar);
-      registrar.EndCallback();
+      HandlerRegistrar.RunCallback<TeventObservationRegistrar>(new(observers.Add), observe);
       if(_isTheEngineOfAnEndpoint) observers.ForEach(AssertSubscribedForDynamicObservers);
 
       IReadOnlyList<ObserverDispatchQueue> queues = [..observers.Select(NewQueueFor)];

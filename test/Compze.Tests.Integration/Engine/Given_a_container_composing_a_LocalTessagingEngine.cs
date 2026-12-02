@@ -487,6 +487,23 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
       }
    }
 
+   public class when_a_registration_callback_throws : Given_a_container_composing_a_LocalTessagingEngine
+   {
+      [PCT] public void its_registrar_refuses_further_registration_even_before_the_engine_is_built() =>
+         ComposeContainerWithEngine(engine =>
+         {
+            IBestEffortTeventHandlerRegistrar escaped = null!;
+            Invoking(() => engine.RegisterTessageBusHandlers(handle =>
+            {
+               escaped = handle.BestEffortTevents;
+               throw new InvalidOperationException("Registration failed.");
+            })).Must().Throw<InvalidOperationException>().Which.Message.Must().Be("Registration failed.");
+
+            Invoking(() => escaped.ForTevent((IMyGreetingRequestedTevent _) => {}))
+               .Must().Throw<InvalidOperationException>().Which.Message.Must().Contain("the registrar exists only inside it");
+         });
+   }
+
    public class a_registrar_held_beyond_its_declaration_callback : Given_a_container_composing_a_LocalTessagingEngine
    {
       IBestEffortTeventHandlerRegistrar _escapedRegistrar = null!;

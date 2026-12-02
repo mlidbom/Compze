@@ -1,14 +1,12 @@
-using Compze.Contracts;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Engine.HandlerRegistration._private;
 using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.TessageBus._private;
 
-sealed class TeventObservationRegistrar : ITeventObservationRegistrar
+sealed class TeventObservationRegistrar : HandlerRegistrar, ITeventObservationRegistrar
 {
    readonly Action<TeventObserverRegistration> _addObserver;
-   bool _callbackHasEnded;
 
    internal TeventObservationRegistrar(Action<TeventObserverRegistration> addObserver) => _addObserver = addObserver;
 
@@ -34,16 +32,10 @@ sealed class TeventObservationRegistrar : ITeventObservationRegistrar
          return Task.CompletedTask;
       });
 
-   internal void EndCallback() => _callbackHasEnded = true;
-
    TeventObservationRegistrar Add(TeventObserverRegistration observer)
    {
       AssertUsedOnlyInsideItsCallback();
       _addObserver(observer);
       return this;
    }
-
-   void AssertUsedOnlyInsideItsCallback() =>
-      State.Assert(!_callbackHasEnded,
-                   () => $"This {nameof(TeventObservationRegistrar)}'s declaration callback has ended, and the registrar exists only inside it: the callback's end is the registration's end, so nothing can hold a registrar and add observers later. Declare every observer inside the ObserveTevents callback.");
 }
