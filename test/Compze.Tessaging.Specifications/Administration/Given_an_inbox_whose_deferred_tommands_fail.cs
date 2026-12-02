@@ -1,4 +1,4 @@
-using Compze.Abstractions.Time;
+using Compze.Abstractions.Time.Testing;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Must;
@@ -27,7 +27,7 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
 {
    static readonly WaitTimeout Patience = WaitTimeout.Seconds(60);
    static readonly DateTime FirstMark = new(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
-   readonly MarkClock _clock = new() { UtcNow = FirstMark };
+   readonly ManualUtcTimeSource _clock = new(FirstMark);
    readonly IThreadGate _marks = IThreadGate.NewOpen(Patience);
    readonly IThreadGate _observer = IThreadGate.NewOpen(Patience);
    readonly TaskCompletionSource<DateTime> _readFrom = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -176,11 +176,6 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
       _host = null;
       var failure = (await InvokingAsync(() => host.DisposeAsync().AsTask()).Must().ThrowAsync<AggregateException>()).Which;
       failure.Flatten().InnerExceptions.Select(it => it.GetType()).Distinct().Must().SequenceEqual([_expectedFailure]);
-   }
-
-   sealed class MarkClock : IUtcTimeTimeSource
-   {
-      public DateTime UtcNow { get; set; }
    }
 
    sealed class Declaration(Given_an_inbox_whose_deferred_tommands_fail specification, int? queueCapacity)
