@@ -3,12 +3,14 @@ using Compze.Abstractions.Configuration;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
+using Compze.Internals.Testing.Utilities.Awaiting;
 using Compze.Must;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
+using Compze.Threading;
 using Compze.TypeIdentifiers;
 using Compze.TypeIdentifiers.Interning;
 using Microsoft.Data.SqlClient;
@@ -39,7 +41,7 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
             await firstHost.StartAsync();
             InternTypeAndReadItBack(firstEndpoint);
             await firstEndpoint.DisposeAsync();
-            database.Drop();
+            await database.DropAsync();
          }
 
          database.Create();
@@ -76,19 +78,8 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
       readonly string _connectionString;
       readonly DbConnection _administrator;
 
-      readonly System.Collections.Concurrent.ConcurrentDictionary<int, (string owner, System.Net.Sockets.SafeSocketHandle socket, object physical)> _physical = new();
-
-      void RememberPhysicalConnection(MySqlConnection connection)
-      {
-         var settings = new MySqlConnectionStringBuilder(connection.ConnectionString);
-         var physical = typeof(MySqlConnection).GetProperty("Session", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(connection)!;
-         var socket = (System.Net.Sockets.Socket)physical.GetType().GetField("m_socket", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(physical)!;
-         _physical[connection.ServerThread] = (settings.Pooling ? string.IsNullOrEmpty(settings.ApplicationName) ? "main pool" : settings.ApplicationName : "unpooled process lock", socket.SafeHandle, physical);
-      }
-
       internal ServerDatabase(string reservedDatabase)
       {
-         if(TestEnv.SqlLayer == SqlLayer.MySql) AppContext.SetData("Physical connections of " + _name, (Action<MySqlConnection>)RememberPhysicalConnection);
          DbProviderFactory driver = TestEnv.SqlLayer switch
          {
             SqlLayer.MsSql => SqlClientFactory.Instance,
@@ -129,31 +120,17 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
          if(TestEnv.SqlLayer == SqlLayer.MsSql) Execute($"ALTER DATABASE {_name} SET READ_COMMITTED_SNAPSHOT ON");
       }
 
-      internal void Drop()
+      internal async Task DropAsync()
       {
-         //MySQL accepts DROP DATABASE while connections still have it selected.
+         //MySQL accepts DROP DATABASE with connections still present. MySqlConnector closes its socket after sending
+         //COM_QUIT, so the server can still list that connection when endpoint disposal returns.
          if(TestEnv.SqlLayer == SqlLayer.MySql)
-         {
-            var closedBeforeQuery = _physical.Where(entry => entry.Value.socket.IsClosed).Select(entry => entry.Key).ToArray();
-            var timer = System.Diagnostics.Stopwatch.StartNew();
-            var query = $"SELECT GROUP_CONCAT(CONCAT_WS('/',ID,COMMAND,STATE) ORDER BY ID) FROM information_schema.processlist WHERE db = '{_name}'";
-            var rows = Execute(query);
-            if(rows != DBNull.Value)
-            {
-               var observations = new List<string> { $"{timer.Elapsed.TotalMilliseconds:F3} ms rows={rows}" };
-               while(timer.Elapsed < TimeSpan.FromSeconds(2))
-               {
-                  var again = Execute(query);
-                  if(!Equals(again, rows)) observations.Add($"{timer.Elapsed.TotalMilliseconds:F3} ms rows={again}");
-                  rows = again;
-                  if(rows == DBNull.Value) break;
-               }
-               string State(object physical) => physical.GetType().GetField("m_state", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(physical)!.ToString()!;
-               throw new Exception($"Database {_name} had {string.Join(", ", observations)}. Client handles closed BEFORE first query: {string.Join(", ", closedBeforeQuery)}. Physical connections: {string.Join(", ", _physical.Select(p => $"{p.Key}/{p.Value.owner}/{State(p.Value.physical)}"))}");
-            }
-         }
+            await _name.PollAwaitAsync(name => CountMySqlConnectionsTo(name) == 0, PollingInterval.Milliseconds(10), WaitTimeout.Seconds(5));
          Execute($"DROP DATABASE {_name}");
       }
+
+      long CountMySqlConnectionsTo(string databaseName) =>
+         (long)Execute($"SELECT COUNT(*) FROM information_schema.processlist WHERE db = '{databaseName}'")!;
 
       internal void DropIfItExists() => Execute($"DROP DATABASE IF EXISTS {_name}");
 

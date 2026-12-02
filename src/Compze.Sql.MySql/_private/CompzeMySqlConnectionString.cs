@@ -9,13 +9,6 @@ namespace Compze.Sql.MySql._private;
 /// pool by this string too.</remarks>
 static class CompzeMySqlConnectionString
 {
-   internal static MySqlConnection Probe(MySqlConnection connection)
-   {
-      if(AppContext.GetData("Physical connections of " + connection.Database) is Action<MySqlConnection> opened)
-         connection.StateChange += (_, state) => { if(state.CurrentState == System.Data.ConnectionState.Open) opened(connection); };
-      return connection;
-   }
-
    internal static string From(string configuredConnectionString) =>
       new MySqlConnectionStringBuilder(configuredConnectionString)
       {
