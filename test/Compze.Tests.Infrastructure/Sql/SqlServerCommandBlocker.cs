@@ -26,6 +26,9 @@ public sealed class SqlServerCommandBlocker : IAsyncDisposable, IObserver<Diagno
 
    public static async Task<SqlServerCommandBlocker> HoldAsync(string connectionString, Func<string, bool> matches)
    {
+      //todo: Add PostgreSQL and MySQL endpoint-level coverage for an interrupted keepalive. Their plain SELECT 1 takes
+      //   no table or advisory lock. Their default drivers do not publish the mutable command through a process-wide
+      //   before-execute diagnostic as SqlClient does, so they need their own way to hold the ping on the server.
       var holder = new SqlConnection(new SqlConnectionStringBuilder(connectionString) { Pooling = false }.ConnectionString);
       var blocker = new SqlServerCommandBlocker(holder, matches);
       try

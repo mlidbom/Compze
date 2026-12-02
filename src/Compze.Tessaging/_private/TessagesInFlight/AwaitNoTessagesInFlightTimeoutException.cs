@@ -5,13 +5,14 @@ using Compze.Tessaging._internal.TessagesInFlight;
 
 namespace Compze.Tessaging._private.TessagesInFlight;
 
-class AwaitNoTessagesInFlightTimeoutException(AwaitingConditionTimeoutException innerException, IReadOnlyList<TessagesInFlightTracker.InFlightTessage> tessagesInFlight, IReadOnlyDictionary<string, int> pendingObservations)
-   : Exception(FormatMessage(tessagesInFlight, pendingObservations), innerException)
+class AwaitNoTessagesInFlightTimeoutException(AwaitingConditionTimeoutException innerException, IReadOnlyList<TessagesInFlightTracker.InFlightTessage> tessagesInFlight, IReadOnlyDictionary<string, int> pendingObservations, int backlogsBeingLoaded)
+   : Exception(FormatMessage(tessagesInFlight, pendingObservations, backlogsBeingLoaded), innerException)
 {
-   static string FormatMessage(IReadOnlyList<TessagesInFlightTracker.InFlightTessage> tessagesInFlight, IReadOnlyDictionary<string, int> pendingObservations)
+   static string FormatMessage(IReadOnlyList<TessagesInFlightTracker.InFlightTessage> tessagesInFlight, IReadOnlyDictionary<string, int> pendingObservations, int backlogsBeingLoaded)
    {
       var sb = new StringBuilder();
       sb.AppendLine("AwaitNoTessagesInFlightAsync timed out.");
+      if(backlogsBeingLoaded != 0) sb.AppendLine(CultureInfo.InvariantCulture, $"Exactly-once backlogs still being loaded: {backlogsBeingLoaded}");
 
       sb.Append(CultureInfo.InvariantCulture,
                 $"""

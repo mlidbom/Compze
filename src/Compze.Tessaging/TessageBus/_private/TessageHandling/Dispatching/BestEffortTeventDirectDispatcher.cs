@@ -51,7 +51,7 @@ class BestEffortTeventDirectDispatcher
          _observationDispatcher.QueueForObservers(wrappedTevent);
          await _executor.ExecuteTeventHandlersInOwnUnitOfWorkAsync(wrappedTevent, endpointForcedStop).caf();
       }
-      catch(OperationCanceledException) when(endpointForcedStop.IsCancellationRequested)
+      catch(OperationCanceledException cancelled) when(endpointForcedStop.IsCancellationRequested && cancelled.CancellationToken == endpointForcedStop)
       {
          //An orderly forced stop withdrew this handling. The best-effort delivery has no durable retry.
       }

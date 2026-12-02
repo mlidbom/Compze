@@ -27,7 +27,6 @@ partial class TessagingConnection : ITessagingInboxConnection, IDisposable, IAsy
    readonly ExactlyOnceDeliveryStream? _exactlyOnceStream;
    readonly BestEffortDeliveryStream _bestEffortStream;
    readonly CancellationTokenSource _cancellationSource = new();
-   Task _notifyingDeliveryOfStop = Task.CompletedTask;
    bool _deliveryRunning;
 
    internal TessagingConnection(ITessagesInFlightTracker tessagesInFlightTracker,
@@ -81,14 +80,14 @@ partial class TessagingConnection : ITessagingInboxConnection, IDisposable, IAsy
       //Before the cancellation, and before the loops are joined: this connection stops being the peer's delivery path here, so
       //here is where its queue must stop accepting - not whenever the send loop's thread gets round to noticing it was cancelled.
       _bestEffortStream.DetachFromThePeersQueue();
-      _notifyingDeliveryOfStop = _cancellationSource.CancelAsync();
+      _cancellationSource.Cancel();
    }
 
    ///<summary>Completes once the send loops <see cref="BeginStoppingDelivery"/> told to stop have ended, holding no thread while<br/>
    /// they wind down. Endpoint shutdown owns the bounded wait.</summary>
    public async Task AwaitDeliveryStoppedAsync()
    {
-      await Task.WhenAll(_notifyingDeliveryOfStop, _exactlyOnceStream?.AwaitSendLoopTerminationAsync() ?? Task.CompletedTask, _bestEffortStream.AwaitSendLoopTerminationAsync()).caf();
+      await Task.WhenAll(_exactlyOnceStream?.AwaitSendLoopTerminationAsync() ?? Task.CompletedTask, _bestEffortStream.AwaitSendLoopTerminationAsync()).caf();
    }
 
    ///<summary>Dropping a connection during reconciliation has a five-second bound before reporting a fatal failure.<br/>

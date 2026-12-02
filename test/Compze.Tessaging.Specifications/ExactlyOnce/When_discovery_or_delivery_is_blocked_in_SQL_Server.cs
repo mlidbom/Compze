@@ -7,6 +7,7 @@ using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.Sql;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
+using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
@@ -78,6 +79,29 @@ public class When_discovery_or_delivery_is_blocked_in_SQL_Server() : ExactlyOnce
          await blocked.AwaitNoLongerBlockedAsync(Patience);
       }
       await AssertBothTommandsRecoverAsync();
+   }
+
+   [PCT] public async Task graceful_testing_host_disposal_waits_for_the_visible_connections_backlog_before_it_declares_rest()
+   {
+      await StartHostAsync();
+      await StopTheReceiverAsync(CancellationToken.None);
+      await SendAsync(1);
+      (await DisposeHostWithoutWaitingForItsEndpointsToBeAtRestAsync()).Must().BeNull();
+
+      var restarted = BuildHost();
+      var backlogReads = 0;
+      Task<AggregateException?> disposal;
+      await using(var blocked = await SqlServerCommandBlocker.HoldAsync(SenderConnectionString, sql =>
+                 sql.ContainsOrdinal("ORDER BY d.DeliveryStreamSequenceNumber") && Interlocked.Increment(ref backlogReads) == 2))
+      {
+         await restarted.StartAsync();
+         await restarted.AwaitEndpointsHaveMetEachOtherAsync();
+         await blocked.AwaitBlockedAsync(Patience);
+         disposal = DisposeHostAsync();
+         await InvokingAsync(() => disposal.WaitAsync(TimeSpan.FromMilliseconds(250))).Must().ThrowAsync<TimeoutException>();
+      }
+      (await disposal.WaitAsync(Patience)).Must().BeNull();
+      HandledTommandNumbers.Must().SequenceEqual([1]);
    }
 
    async Task AssertBothTommandsRecoverAsync()

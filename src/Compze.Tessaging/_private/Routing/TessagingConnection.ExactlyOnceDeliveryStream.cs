@@ -72,7 +72,14 @@ partial class TessagingConnection
 
       internal void Start()
       {
-         _sendLoop = _connection._taskRunner.RunOnNamedThreadAsync($"ExactlyOnceDelivery-{_connection.EndpointInformation.Id.Value:N}", SendLoop, ThreadPriority.BelowNormal);
+         //The router still holds its monitor. A visible route has already registered its backlog as work in flight.
+         _connection._tessagesInFlightTracker.BeganLoadingExactlyOnceBacklog();
+         try { _sendLoop = _connection._taskRunner.RunOnNamedThreadAsync($"ExactlyOnceDelivery-{_connection.EndpointInformation.Id.Value:N}", SendLoop, ThreadPriority.BelowNormal); }
+         catch
+         {
+            _connection._tessagesInFlightTracker.FinishedLoadingExactlyOnceBacklog();
+            throw;
+         }
       }
 
       ///<summary>Joins the actual send loop. The router bounds a connection drop and the endpoint bounds a stop attempt.</summary>
@@ -106,7 +113,8 @@ partial class TessagingConnection
 
          try
          {
-            LoadUndeliveredTessages();
+            try { LoadUndeliveredTessages(); }
+            finally { _connection._tessagesInFlightTracker.FinishedLoadingExactlyOnceBacklog(); }
             while(!_connection._cancellationSource.IsCancellationRequested)
             {
                //The lowest-sequenced undelivered tessage: head-of-line in the pair's delivery stream order.
