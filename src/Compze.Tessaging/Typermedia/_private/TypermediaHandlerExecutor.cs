@@ -6,6 +6,7 @@ using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.Engine.Exceptions;
 using Compze.Tessaging.Engine.HandlerRegistration;
 using Compze.Tessaging.TessageTypes;
+using Compze.Tessaging.Validation._internal;
 using Compze.Tessaging._internal.Transport;
 
 namespace Compze.Tessaging.Typermedia._private;
@@ -90,7 +91,7 @@ class TypermediaHandlerExecutor
       token.ThrowIfCancellationRequested();
       TResult result;
       try { result = await handler().caf(); }
-      catch(Exception failure) when(!token.IsCancellationRequested) { throw new TypermediaHandlerFailure(failure, retryHandler: true); }
+      catch(Exception failure) when(!token.IsCancellationRequested) { throw new TypermediaHandlerFailure(failure, retryHandler: failure is not TessageValidator.NullTessageResultException); }
       token.ThrowIfCancellationRequested();
       return result;
    }

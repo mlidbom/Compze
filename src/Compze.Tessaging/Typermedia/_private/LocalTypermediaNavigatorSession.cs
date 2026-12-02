@@ -51,7 +51,7 @@ class LocalTypermediaNavigatorSession : ILocalTypermediaNavigatorSession
       // ReSharper disable once SuspiciousTypeConversion.Global
       //Todo: Test and stop disabling ReSharper warning
       if(tuery is ICreateMyOwnResultTuery<TResult> selfCreating)
-         return selfCreating.CreateResult();
+         return TessageValidator.RequireResult(selfCreating, selfCreating.CreateResult());
 
       //todo:urgent: a synchronous wait on an asynchronous handler: it holds the calling thread, and stalls while every
       //   thread-pool thread is busy. See dev_docs/TODO/synchronous-paths-that-need-a-free-thread-pool-thread.md (Magnus, 2026-11-24).
@@ -79,7 +79,7 @@ class LocalTypermediaNavigatorSession : ILocalTypermediaNavigatorSession
       // ReSharper disable once SuspiciousTypeConversion.Global
       //Todo: Test and stop disabling ReSharper warning
       if(tuery is ICreateMyOwnResultTuery<TResult> selfCreating)
-         return selfCreating.CreateResult();
+         return TessageValidator.RequireResult(selfCreating, selfCreating.CreateResult());
 
       return await _executor.ExecuteTueryHandlerAsync(tuery, _scopeResolver).caf();
    }

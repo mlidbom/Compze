@@ -16,6 +16,12 @@ public class When_saving_a_tommand_to_the_outbox() : ExactlyOnceSenderAndReceive
 {
    protected override Task InitializeAsyncInternal() => StartHostAsync();
 
+   [PCT] public async Task the_tommand_sender_and_tevent_publisher_reject_null_before_dispatch()
+   {
+      await InvokingAsync(() => Sender.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(null!)).Must().ThrowAsync<ArgumentNullException>();
+      await InvokingAsync(() => Sender.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(null!)).Must().ThrowAsync<ArgumentNullException>();
+   }
+
    [PCT] public async Task delivery_uses_the_representation_saved_at_send_even_if_the_object_changes_before_commit()
    {
       var tommand = new NumberedExactlyOnceTommand(1);

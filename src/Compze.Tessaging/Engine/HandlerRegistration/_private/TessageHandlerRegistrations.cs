@@ -98,8 +98,13 @@ sealed class TessageHandlerRegistrations
       TessageInspector.AssertValid<TTommand>();
       AssertSingleHandlerKindIsUnregistered(_tommandHandlersWithResults, typeof(TTommand));
 
-      _tommandHandlersWithResults.Add(typeof(TTommand),
-                                      new TessageHandlerRoster.TommandHandlerWithResult(typeof(TResult), async (tommand, unitOfWork) => (await handler((TTommand)tommand, unitOfWork).caf())!));
+      _tommandHandlersWithResults.Add(typeof(TTommand), new TessageHandlerRoster.TommandHandlerWithResult(typeof(TResult), Handle));
+
+      async Task<object> Handle(ITommand tommand, IUnitOfWorkResolver unitOfWork)
+      {
+         var typedTommand = (TTommand)tommand;
+         return TessageValidator.RequireResult(typedTommand, await handler(typedTommand, unitOfWork).caf());
+      }
    });
 
    ///<summary>Registers the handler for <typeparamref name="TTuery"/>. Tuery handlers receive a plain <see cref="IScopeResolver"/>,<br/>
@@ -111,7 +116,13 @@ sealed class TessageHandlerRegistrations
       TessageInspector.AssertValid<TTuery>();
       AssertSingleHandlerKindIsUnregistered(_tueryHandlers, typeof(TTuery));
 
-      _tueryHandlers.Add(typeof(TTuery), async (tuery, scope) => (await handler((TTuery)tuery, scope).caf())!);
+      _tueryHandlers.Add(typeof(TTuery), Handle);
+
+      async Task<object> Handle(ITuery tuery, IScopeResolver scope)
+      {
+         var typedTuery = (TTuery)tuery;
+         return TessageValidator.RequireResult(typedTuery, await handler(typedTuery, scope).caf());
+      }
    });
 
    ///<summary>Builds the immutable <see cref="TessageHandlerRoster"/> from everything registered so far and closes registration:<br/>
