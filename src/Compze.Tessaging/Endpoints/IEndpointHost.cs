@@ -44,4 +44,11 @@ public interface IEndpointHost : IAsyncDisposable
 
     ///<summary>Synchronous wrapper for <see cref="StartAsync"/>.</summary>
     void Start();
+
+    ///<summary>Reports the hosted endpoints' stop outcomes. If an endpoint reports a fatal failure while work is still<br/>
+    /// running after its final join, the host faults this task as soon as it receives that report and requests that the<br/>
+    /// other endpoints stop. Their cleanup can still be running when the caller observes the failure.</summary>
+    ///<remarks>For other stop outcomes the host waits for all its endpoints and includes every endpoint failure.<br/>
+    /// Disposal defers resource release for endpoints still stopping. A host never started completes this task on disposal.</remarks>
+    Task Stopped { get; }
 }

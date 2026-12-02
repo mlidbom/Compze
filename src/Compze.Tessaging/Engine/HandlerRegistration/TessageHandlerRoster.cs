@@ -21,8 +21,8 @@ namespace Compze.Tessaging.Engine.HandlerRegistration;
 /// canonical type-ids, computed once.</remarks>
 public class TessageHandlerRoster
 {
-   readonly IReadOnlyDictionary<Type, IReadOnlyList<Func<ITevent, IUnitOfWorkResolver, Task>>> _teventHandlers;
-   readonly IReadOnlyDictionary<Type, Func<ITommand, IUnitOfWorkResolver, Task>> _voidTommandHandlers;
+   readonly IReadOnlyList<TeventHandlerRegistration> _teventHandlers;
+   readonly IReadOnlyDictionary<Type, VoidTommandHandlerRegistration> _voidTommandHandlers;
    readonly IReadOnlyDictionary<Type, TommandHandlerWithResult> _tommandHandlersWithResults;
    readonly IReadOnlyDictionary<Type, Func<ITuery, IScopeResolver, Task<object>>> _tueryHandlers;
    readonly IReadOnlyList<Type> _subscribedTeventTypes;
@@ -31,9 +31,11 @@ public class TessageHandlerRoster
    readonly Lazy<ISet<TypeId>> _handledRemoteTessageBusTypeIds;
    readonly Lazy<ISet<TypeId>> _handledRemoteTypermediaTypeIds;
 
-   internal TessageHandlerRoster(IReadOnlyDictionary<Type, IReadOnlyList<Func<ITevent, IUnitOfWorkResolver, Task>>> teventHandlers,
+   internal TessageHandlerRoster(IReadOnlyList<TeventHandlerRegistration> teventHandlers,
                                  IReadOnlyList<TeventObserverRegistration> teventObservers,
-                                 IReadOnlyDictionary<Type, Func<ITommand, IUnitOfWorkResolver, Task>> voidTommandHandlers,
+                                 bool isTheEngineOfAnEndpoint,
+                                 IReadOnlyList<Type> teventTypesSubscribedForDynamicObservers,
+                                 IReadOnlyDictionary<Type, VoidTommandHandlerRegistration> voidTommandHandlers,
                                  IReadOnlyDictionary<Type, TommandHandlerWithResult> tommandHandlersWithResults,
                                  IReadOnlyDictionary<Type, Func<ITuery, IScopeResolver, Task<object>>> tueryHandlers,
                                  IReadOnlyList<Type> subscribedTeventTypes,
@@ -41,6 +43,8 @@ public class TessageHandlerRoster
    {
       _teventHandlers = teventHandlers;
       TeventObserverRegistrations = teventObservers;
+      IsTheEngineOfAnEndpoint = isTheEngineOfAnEndpoint;
+      TeventTypesSubscribedForDynamicObservers = teventTypesSubscribedForDynamicObservers;
       _voidTommandHandlers = voidTommandHandlers;
       _tommandHandlersWithResults = tommandHandlersWithResults;
       _tueryHandlers = tueryHandlers;
@@ -52,21 +56,31 @@ public class TessageHandlerRoster
       _handledRemoteTypermediaTypeIds = new Lazy<ISet<TypeId>>(ComputeHandledRemoteTypermediaTypeIds);
    }
 
-   ///<summary>The participation tevent handlers whose subscriptions match <paramref name="wrapperTeventType"/>. Every dispatch<br/>
-   /// site invokes them inside a unit of work — the publisher's own for a local publish, the inbox processing's own for an<br/>
-   /// exactly-once arrival, the direct dispatch's own for a best-effort arrival.</summary>
+   ///<summary>The participation tevent handlers whose subscriptions match <paramref name="wrapperTeventType"/>, in the order they were<br/>
+   /// registered, whatever types they subscribe to. Every dispatch site invokes them one after another, in that order, inside a unit<br/>
+   /// of work — the publisher's own for a local publish, the inbox processing's own for an exactly-once arrival, the direct<br/>
+   /// dispatch's own for a best-effort arrival.</summary>
+   ///<remarks>The order is a guarantee: a handler may depend on what the handlers registered before it did (Magnus, 2026-11-24).</remarks>
    //performance: Use static caching trick.
-   public IReadOnlyList<Func<ITevent, IUnitOfWorkResolver, Task>> GetTeventHandlers(Type wrapperTeventType) =>
-      [.._teventHandlers.Where(it => it.Key.IsAssignableFrom(wrapperTeventType)).SelectMany(it => it.Value)];
+   public IReadOnlyList<Func<ITevent, IUnitOfWorkResolver, CancellationToken, Task>> GetTeventHandlers(Type wrapperTeventType) =>
+      [.._teventHandlers.Where(it => it.MatchesTeventsWrappedAs(wrapperTeventType)).Select(it => it.Handle)];
 
-   ///<summary>Every declared tevent observer with its subscribed wrapper type — observation, the deliberately<br/>
+   ///<summary>Every composed tevent observer with its subscribed wrapper type — observation, the deliberately<br/>
    /// transaction-ignoring watch surface. The engine's <see cref="TeventObservationDispatcher"/> builds its per-observer FIFO<br/>
    /// dispatch queues from these; the transactional pipelines never touch them.</summary>
    internal IReadOnlyList<TeventObserverRegistration> TeventObserverRegistrations { get; }
 
+   ///<summary>Whether this is the roster of an endpoint's engine, which receives tevents from other endpoints, rather than of a<br/>
+   /// plain container's, which has no other endpoints.</summary>
+   internal bool IsTheEngineOfAnEndpoint { get; }
+
+   ///<summary>The tevent types an endpoint subscribed to with <see cref="Endpoints.EndpointBuilder.SubscribeForDynamicObservers{TTevent}"/>:<br/>
+   /// in an endpoint, a dynamic observer may observe only tevents compatible with one of them.</summary>
+   internal IReadOnlyList<Type> TeventTypesSubscribedForDynamicObservers { get; }
+
    ///<summary>The one handler for the tommand type <paramref name="tommandType"/>, whose type declares no result.</summary>
-   public Func<ITommand, IUnitOfWorkResolver, Task> GetVoidTommandHandler(Type tommandType) =>
-      _voidTommandHandlers.TryGetValue(tommandType, out var handler) ? handler : throw new NoHandlerException(tommandType);
+   public Func<ITommand, IUnitOfWorkResolver, CancellationToken, Task> GetVoidTommandHandler(Type tommandType) =>
+      _voidTommandHandlers.TryGetValue(tommandType, out var registration) ? registration.Handle : throw new NoHandlerException(tommandType);
 
    ///<summary>The one handler for the tommand type <paramref name="tommandType"/>, whose result answers the caller.</summary>
    public Func<ITommand, IUnitOfWorkResolver, Task<object>> GetTommandHandlerWithResult(Type tommandType) =>
@@ -78,8 +92,25 @@ public class TessageHandlerRoster
 
    ///<summary>Whether this roster holds a handler for the tommand type <paramref name="tommandType"/> — the question the<br/>
    /// tommand sender asks to honor the consistency law: an in-roster tommand executes inline, in the sender's execution,<br/>
-   /// and only a tommand whose handler lives elsewhere crosses the endpoint boundary through delivery machinery.</summary>
+   /// unless its handler is deferred (<see cref="DefersTheHandlingOf"/>), and only a tommand whose handler lives elsewhere<br/>
+   /// crosses the endpoint boundary through delivery machinery.</summary>
    internal bool HandlesTommand(Type tommandType) => _voidTommandHandlers.ContainsKey(tommandType) || _tommandHandlersWithResults.ContainsKey(tommandType);
+
+   ///<summary>Whether the handler of the tommand type <paramref name="tommandType"/> is deferred: it never runs in its sender's<br/>
+   /// unit of work, since the endpoint's inbox runs it in one of its own once the sender has committed — see<br/>
+   /// <see cref="IDeferredTommandHandlerRegistrar"/>.</summary>
+   internal bool DefersTheHandlingOf(Type tommandType) => _voidTommandHandlers.TryGetValue(tommandType, out var registration) && registration.IsDeferred;
+
+   ///<summary>How the endpoint's inbox handles the tommands of the type <paramref name="tommandType"/>, as their handler's<br/>
+   /// registration chose. A tommand with no handler is handled as by default: each try of its handling fails with the<br/>
+   /// <see cref="NoHandlerException"/> until it is marked failed.</summary>
+   internal InboxHandlingChoices InboxHandlingOfTheTommand(Type tommandType) =>
+      _voidTommandHandlers.TryGetValue(tommandType, out var registration) ? registration.InboxHandling : InboxHandlingChoices.Default;
+
+   ///<summary>How the endpoint's inbox handles a tevent whose wrapper is of <paramref name="wrapperTeventType"/>: its handlers run<br/>
+   /// together, in one unit of work — see <see cref="InboxHandlingChoices.OfATeventRunning"/>.</summary>
+   internal InboxHandlingChoices InboxHandlingOfTheTevent(Type wrapperTeventType) =>
+      InboxHandlingChoices.OfATeventRunning([.._teventHandlers.Where(it => it.MatchesTeventsWrappedAs(wrapperTeventType)).Select(it => it.InboxHandling)]);
 
    ///<summary>Whether this roster holds a handler for the single-handler tessage type <paramref name="tessageType"/> — a<br/>
    /// tommand of either shape, or a tuery. What readiness asks about the endpoint's own half: a type the endpoint itself<br/>

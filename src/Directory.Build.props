@@ -19,10 +19,26 @@
   <PropertyGroup>
     <AnalysisLevel>latest-all</AnalysisLevel>
     <RunAnalyzersDuringLiveAnalysis>False</RunAnalyzersDuringLiveAnalysis>
-    <NuGetAuditMode>direct</NuGetAuditMode>
+    <NuGetAuditMode>all</NuGetAuditMode>
   </PropertyGroup>
+  <!-- The threading analyzers, in every project. Among them, VSTHRD002 flags a synchronous wait on a task (.Wait(), .Result,
+       GetAwaiter().GetResult()) wherever it is: no rule of AnalysisLevel latest-all does, as CA1849 flags one only inside a
+       method that returns a task. Such a wait needs a free thread-pool thread, and stalls while the pool is busy. Private
+       assets, so that no Compze package depends on it. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.VisualStudio.Threading.Analyzers" Version="18.12.1" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />
+  </ItemGroup>
   <Import Project="msbuild\IncludeTestConfigurationFiles.props" Condition="'$(IsTestProject)' == 'true'" />
   <Import Project="msbuild\IncludeTestAppSettings.props" Condition="'$(IsTestProject)' == 'true'" />
+  <!-- Local builds don't write the source-root maps that Microsoft.CodeCoverage puts beside each test assembly,
+       .msCoverageSourceRootsMapping_<assembly>. Only a coverage report reads them, to map its source paths, and writing them
+       made a no-op build 1.6 s slower, 7% (threadripper, 2026-11-29). CI builds still write them. To have them in a local
+       build, set the property to false: dotnet build -p:DisableMsCoverageReferencedPathMaps=false, or, for C-Build, C-Test
+       and every other build started from a shell, $env:DisableMsCoverageReferencedPathMaps = 'false' in that shell first.
+       Set here, before the package's targets are imported: they read it as they are imported. -->
+  <PropertyGroup Condition="'$(CI)' != 'true' And '$(DisableMsCoverageReferencedPathMaps)' == ''">
+    <DisableMsCoverageReferencedPathMaps>true</DisableMsCoverageReferencedPathMaps>
+  </PropertyGroup>
   <!-- NuGet package metadata for library projects -->
   <PropertyGroup Condition="'$(IsTestProject)' != 'true' AND '$(IsPackable)' != 'false'">
     <GenerateDocumentationFile>true</GenerateDocumentationFile>

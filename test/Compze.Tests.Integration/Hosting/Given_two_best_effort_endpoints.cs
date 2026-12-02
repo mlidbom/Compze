@@ -6,8 +6,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting;
 using Compze.Hosting.SameMachine;
 using Compze.Underscore;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Serialization.Newtonsoft.Wiring;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Internals.Testing;
@@ -24,7 +23,6 @@ using Compze.Threading;
 using Compze.Threading.Testing;
 using static Compze.Must.MustActions;
 
-// ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 namespace Compze.Tests.Integration.Hosting;
@@ -157,7 +155,7 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
       protected override void Declare(BestEffortEndpointBuilder endpoint) =>
-         endpoint.RegisterTessageBusHandlers(handle => handle.ForTevent((ITeventDeclaringTheExactlyOnceContract _) => Task.CompletedTask));
+         endpoint.RegisterTessageBusHandlers(handle => handle.ExactlyOnceTevents.ForTevent((ITeventDeclaringTheExactlyOnceContract _) => Task.CompletedTask));
    }
 
    ///<summary>The <c>ObserveTevents</c> override is shared across the tiers, so this exactly-once demand is expressible at<br/>
@@ -183,7 +181,7 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
       protected override void Declare(BestEffortEndpointBuilder endpoint) =>
-         endpoint.RegisterTessageBusHandlers(handle => handle.ForTommand((TommandDeclaringTheExactlyOnceContract _) => Task.CompletedTask));
+         endpoint.RegisterTessageBusHandlers(handle => handle.ExactlyOnceTommands.ForTommand((TommandDeclaringTheExactlyOnceContract _) => Task.CompletedTask));
    }
 
    class EndpointDeclarationWithoutASerializer : BestEffortEndpointDeclaration<EndpointDeclarationWithoutASerializer>, IEndpointIdentity
@@ -228,7 +226,7 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
 
    protected internal class TeventDeclaringTheExactlyOnceContract : ITeventDeclaringTheExactlyOnceContract
    {
-      public TessageId Id { get; } = new();
+      public TessageId Id { get; } = TessageId.New();
    }
 
    protected internal class TommandDeclaringTheExactlyOnceContract : Remotable.ExactlyOnce.Tommand;

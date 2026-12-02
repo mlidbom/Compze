@@ -4,6 +4,50 @@ All notable changes to Compze.Abstractions will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.8.0-alpha
+
+- `ManualUtcTimeSource` in `Compze.Abstractions.Time.Testing` supplies a UTC clock tests can set and workers can read across threads, with microsecond precision.
+- `Option<T>` represents a value with `Some.Value` and absence with `None`. Return a value or `Option.None`, and match both cases in an exhaustive switch. Both serializers use the built-in type mappings for the cases.
+- **`EntityId.Parse` and `EntityId.TryParse` read a non-empty `Guid` from text.** `EntityId` implements `IParsable<EntityId>`, so ASP.NET Core minimal APIs can bind it from route and query strings.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.18.0-internal (was 0.17.0-internal), Compze.Threading 0.16.0-alpha (was 0.15.0-alpha), Compze.TypeIdentifiers 0.5.0-alpha (was 0.4.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.7.0-alpha
+
+- **Internal: the reason Compze's serializers give when they refuse to write a single value, such as a number, a text or an id, behind a member declared as `object`, an interface or an abstract class,** which Compze.Serialization.Newtonsoft and Compze.Serialization.SystemTextJson of this release require. Nothing public changes.
+
+## 0.6.0-alpha
+
+- **`EntityId` carries a `TypeConverter`, to and from the text of its `Guid`,** so what reads types through `TypeDescriptor` reads one from that text, such as Newtonsoft reading a dictionary keyed by ids, or ASP.NET Core binding a route value.
+- **`[RemovedMembers("Discount")]` names the members a type no longer has,** which what Compze's serializers stored of it may still hold: they skip a stored member of such a name, where they refuse any other member the type doesn't have. A type also skips the members its base types name.
+- **`TentityId` and `TaggregateId` are gone: every entity, tentity and taggregate is identified by an `EntityId`.** Replace both with `EntityId`, and `TaggregateId.New()` with `EntityId.New()`. Identity belongs to the entity: what a tentity or a taggregate adds says nothing about it.
+- **`EntityId` is sealed, and derives from nothing: Compze's three id types, `EntityId`, `TessageId` and `EndpointId`, are unrelated,** so an id of one kind can't be passed, compared or stored as one of another, and `entityId == tessageId` doesn't compile. Ids that derived from `EntityId`, `TentityId` or `TaggregateId` become `EntityId`s.
+- **`EntityId<TPrimitive>`, `ValueWrapper<TValue>`, `IEntity<TKeyType>` and `Entity<TEntity, TKey>` are gone:** an entity's id is an `EntityId`, of a `Guid`. `IEntity.Id` is an `EntityId`, and `Entity<TEntity>` is the one base class.
+- **`EntityIdJsonConverter` is internal:** `EntityId` still carries it, and System.Text.Json writes an `EntityId` as before, but no id type of your own derives from `EntityId` to carry it.
+- **Two ids are equal only when they are of the same type and value.** They were equal when the type of one derived from the other's, so ids of three types could each equal the next and not the last, and a `HashSet` held one or two of them depending on the order they were added in.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.13.0-alpha (was 0.12.0-alpha), Compze.TypeIdentifiers 0.4.0-alpha (was 0.3.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.5.2-alpha
+
+- **Internal: built against Compze.Internals.SystemCE 0.17.0-internal, which no longer has `caf()` and its awaitables:** they moved to Compze.Threading. The previous version fails at runtime beside it, with a `TypeLoadException` or `MissingMethodException`. Nothing else changed.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.12.0-alpha (was 0.11.1-alpha), Compze.Internals.SystemCE 0.17.0-internal (was 0.16.0-internal), Compze.Threading 0.15.0-alpha (was 0.14.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.5.1-alpha
+
+- **Internal: built against Compze.Internals.SystemCE 0.16.0-internal, whose `caf()` resumes on the thread pool,** which this version requires. The version before fails at runtime against that SystemCE, whose `caf()` returns an awaitable of Compze's own.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.11.1-alpha (was 0.10.0-alpha), Compze.Internals.SystemCE 0.16.0-internal (was 0.12.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.5.0-alpha
+
+- **`EntityId`, `TentityId` and `TaggregateId` lose their parameterless constructors, which made a new random id: `EntityId.New()`, `TentityId.New()` and `TaggregateId.New()` make one now.** A serializer that found such a constructor built the id with it, and one that couldn't set `Value` afterwards, as System.Text.Json can't, read every id back as a new random one, with nothing failing. Replace `new TaggregateId()` with `TaggregateId.New()`. A `New()` that an id type of your own derived from them declares now hides theirs: declare it `new`.
+- **System.Text.Json writes an `EntityId<TPrimitive>`, `EntityId`, `TentityId` or `TaggregateId` as the primitive value it wraps, such as a `Guid` string, and reads it back as the same id, also as the key of a dictionary, with no converter of your own:** each carries the new `EntityIdJsonConverter` as its `[JsonConverter]`. Where it read them at all, it wrote them as an object holding their `Value`. System.Text.Json doesn't inherit the attribute, so an id type of your own derived from them carries it too: `[JsonConverter(typeof(EntityIdJsonConverter))]`. The converter reads an id through its type's constructor that takes the primitive value alone, and an id type without one fails the first time System.Text.Json serializes it. A converter of your own for these types, in your `JsonSerializerOptions`, still takes precedence, and can be deleted.
+- **Their constructors' parameter is named `value`, as the `Value` it sets,** where it was `id`, and `primitiveValue` for `EntityId<TPrimitive>`: Newtonsoft.Json, with no parameterless constructor to use, reads the ids through the constructor, matching its parameter to `Value` by name. A call that names the argument, such as `new TaggregateId(id: guid)`, names it `value` now.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.12.0-internal (was 0.10.0-internal), Compze.Threading 0.14.0-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.4.1-alpha
+
+- **Built against the renamed `SyncOrAsyncCE.ToCompletedTaskFunc` of Compze.Internals.SystemCE, which was `AsAsync`:** the released version calls the old name, which the new Compze.Internals.SystemCE no longer has, and would fail beside it with a `MissingMethodException`. Nothing else changed.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.10.0-alpha (was 0.9.0-alpha), Compze.Internals.SystemCE 0.10.0-internal (was 0.8.0-internal), Compze.Threading 0.13.0-alpha (was 0.12.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.4.0-alpha
 
 - **Targets .NET 11 (`net11.0`) instead of .NET 10, and is compiled with runtime async:** the runtime, instead of state machines the compiler generates, suspends and resumes its async methods, so live stack traces show the real call chain. An application that uses this version must target .NET 11.

@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.TransactionsCE;
@@ -17,7 +18,6 @@ using Compze.Tests.Infrastructure.Diagnostics;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.TypeIdentifiers;
 
-// ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 namespace Compze.Tessaging.InternalSpecifications;
@@ -40,7 +40,7 @@ public class Given_an_open_transaction_that_wrote_the_domain_database : Universa
 
    public Given_an_open_transaction_that_wrote_the_domain_database()
    {
-      _host = TestingEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create();
       _endpoint = _host.RegisterEndpoint(new RecordingEndpointDeclaration());
    }
 
@@ -74,7 +74,7 @@ public class Given_an_open_transaction_that_wrote_the_domain_database : Universa
 
          //Awaited inside the still-open scope: a recording that queued behind the domain database's write path could never
          //complete before this scope does, so it would burn the whole timeout and fail the specification.
-         await peerRegistry.RecordAdvertisementAsync(new EndpointInformation("NeverMetPeer", NeverMetPeerId, []))
+         await peerRegistry.RecordAdvertisementAsync(new EndpointInformation("NeverMetPeer", NeverMetPeerId, []), CancellationToken.None)
                            .WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), "recording a never-met peer's advertisement inside an open transaction that wrote the domain database");
       });
 

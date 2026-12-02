@@ -27,19 +27,36 @@ public interface IEndpoint : IAsyncDisposable
    /// whether the endpoints it converses with have been <em>discovered</em> is topology convergence, continuing at signal<br/>
    /// latency after the start — an application that wants that wait paid up front awaits <see cref="AwaitReadinessAsync"/><br/>
    /// before opening traffic.</summary>
+   ///<exception cref="ObjectDisposedException"><see cref="IAsyncDisposable.DisposeAsync"/> has been called on this endpoint.</exception>
+   ///<exception cref="OperationCanceledException">A concurrent stop interrupted initial discovery.</exception>
    Task StartAsync();
+
+   ///<summary>Reports the endpoint's stop. On an ordinary stop it completes after cleanup. If a fatal failure occurs<br/>
+   /// and work outlives the five-second final join, it faults immediately with the fatal failure, the timeout, and<br/>
+   /// the phase still running. A fatal failure arriving after the join expires is reported at once too.</summary>
+   ///<remarks>The exception describes process ownership at the time of the report. An exactly-once endpoint with live<br/>
+   /// writers retains its process lock and their scopes while they finish. Loss of the database connection holding<br/>
+   /// the lock is itself a possible fatal failure. Unhandled tessages stay in storage for the next start.</remarks>
+   Task Stopped { get; }
 
    ///<summary>Stops the endpoint for good, driving its lifecycle phases in the reverse order of <see cref="StartAsync"/>: retract<br/>
    /// (the address is withdrawn from every declared announcer), stop sending, stop listening — then drains: every tessage<br/>
    /// already received finishes handling and every queued tevent observation runs, and an exactly-once endpoint releases its<br/>
    /// process lock, so the endpoint's next process can claim it. The container keeps serving until the endpoint is disposed.<br/>
-   /// A stopped endpoint never starts again; stopping it again does nothing.</summary>
+   /// A stopped endpoint never starts again. Calling <see cref="StopAsync"/> again, even after <see cref="IAsyncDisposable.DisposeAsync"/>,<br/>
+   /// joins the same stop. After cleanup the call reports its final outcome, including any later failures.</summary>
    ///<remarks>Disposal stops an endpoint that has not stopped yet, so most callers never call this.<br/>
    /// It exists for a caller whose components are bound to one thread — a UI thread owning windows, say. Stopping awaits work<br/>
    /// that resumes on thread-pool threads, so a disposal that has to stop first disposes the container on whichever thread<br/>
    /// that work resumed on. Stopping first, then disposing from the thread that owns those components, begins the<br/>
    /// container's disposal on that thread instead, without awaiting anything before it.</remarks>
-   Task StopAsync();
+   ///<remarks>The whole endpoint has 30 seconds to drain. Cancelling <paramref name="cancellationToken"/> or a fatal<br/>
+   /// failure ends the grace period early, signals active calls and inbox tries, and stops new inbox dispatch. If the work<br/>
+   /// still owns resources five seconds later, the attempt throws <see cref="TimeoutException"/> naming the phase.<br/>
+   /// A fatal failure faults <see cref="Stopped"/> at that point. Stopping continues while the work holds its scopes.<br/>
+   /// Disposal can be retried after that work ends if an earlier disposal timed out.</remarks>
+   ///<param name="cancellationToken">Ends the graceful drain and requests cancellation of handlers.</param>
+   Task StopAsync(CancellationToken cancellationToken = default);
 
    ///<summary>Readiness: completes when this endpoint can reach a handler for every type in<br/>
    /// <paramref name="readinessTypes"/> — the framework-native replacement for the startup readiness probes applications<br/>
@@ -55,5 +72,6 @@ public interface IEndpoint : IAsyncDisposable
    /// <paramref name="patience"/> — null means the endpoint's declared handler-availability patience — then throws<br/>
    /// <see cref="EndpointNotReadyWithinPatienceException"/> naming every type still unavailable and what the endpoint's<br/>
    /// peer memory remembers about it.</remarks>
+   ///<exception cref="ObjectDisposedException"><see cref="IAsyncDisposable.DisposeAsync"/> has been called on this endpoint.</exception>
    Task AwaitReadinessAsync(ReadinessTypes readinessTypes, TimeSpan? patience = null);
 }

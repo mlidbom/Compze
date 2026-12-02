@@ -48,6 +48,7 @@ sealed class CapturedLogLine
    public IReadOnlyList<object?> TemplateValues => _line.TemplateValues;
    public string CallerMember => _line.CallerMember;
    public Exception? Exception => _line.Exception;
+   public string RenderedMessage => _line.RenderedMessage();
 
    ///<summary>The <see cref="Activity.OperationName"/> of the <see cref="Activity.Current"/> the line was written within, or null when there was none.</summary>
    public string? ActivityName { get; }

@@ -24,7 +24,7 @@ public sealed class TypeMapBuilder
    /// <summary>Well-known Microsoft public key tokens. All assemblies signed with these are stable by default.
    /// <c>adb9793829ddae60</c> signs the out-of-band framework packages: <c>Microsoft.Extensions.*</c>,
    /// <c>Microsoft.AspNetCore.*</c>, and most NuGet-delivered framework assemblies.</summary>
-   static readonly string[] MicrosoftPublicKeyTokens = ["7cec85d7bea7798e", "b03f5f7f11d50a3a", "b77a5c561934e089", "cc7b13ffcd2ddd51", "31bf3856ad364e35", "adb9793829ddae60"];
+   internal static readonly string[] MicrosoftPublicKeyTokens = ["7cec85d7bea7798e", "b03f5f7f11d50a3a", "b77a5c561934e089", "cc7b13ffcd2ddd51", "31bf3856ad364e35", "adb9793829ddae60"];
 
    readonly Dictionary<Assembly, AssemblyTypeIdentityStrategy> _declaredStrategies = [];
    readonly Dictionary<Guid, Type> _guidToLeafType = [];
@@ -39,7 +39,14 @@ public sealed class TypeMapBuilder
 
    /// <summary>Declares that the types of the assembly containing <typeparamref name="T"/> are mapped to the GUIDs that
    /// assembly declares — see <see cref="MapTypesFromAssembly"/>.</summary>
-   public TypeMapBuilder MapTypesFromAssemblyContaining<T>() => MapTypesFromAssembly(typeof(T).Assembly);
+   public TypeMapBuilder MapTypesFromAssemblyContaining<T>()
+   {
+      //refactor: T decides the assembly silently. When T moves to another
+      //   assembly, this declares that one instead, still compiles, and the original assembly's types fail as unmapped only at
+      //   run time ("Missing type mappings for: ..."). Found when the tessaging types left Compze.Abstractions (2026-07-19). A
+      //   declaration that can't drift to another assembly would make such a move fail at compile time or at startup.
+      return MapTypesFromAssembly(typeof(T).Assembly);
+   }
 
    /// <summary>
    /// Declares that <paramref name="assembly"/>'s types are mapped to the GUIDs it declares. The assembly must carry an
@@ -58,6 +65,10 @@ public sealed class TypeMapBuilder
 
       foreach(var (openGenericType, guid) in registrar.OpenGenericMappings)
          AddMapping(_openGenericToGuid, _guidToOpenGeneric, openGenericType, guid);
+
+      registrar.AssertEachTypeRetiredTypesAreReadAsIsMapped();
+      foreach(var (retiredGuid, type) in registrar.RetiredTypesReadAs)
+         AddRetiredTypeReadAs(retiredGuid, type);
 
       return this;
    }
@@ -92,7 +103,8 @@ public sealed class TypeMapBuilder
                                      new Dictionary<Guid, Type>(_guidToOpenGeneric),
                                      new Dictionary<Type, Guid>(_openGenericToGuid),
                                      [.._stableAssemblyNames],
-                                     [.._stablePublicKeyTokens]));
+                                     [.._stablePublicKeyTokens]),
+                  [.._declaredStrategies.Where(it => it.Value == AssemblyTypeIdentityStrategy.StableTypeNames).Select(it => it.Key)]);
 
    /// <summary>Records <paramref name="strategy"/> as this assembly's, and reports whether it is new — a repeat of the
    /// same declaration is a no-op, a contradicting one throws.</summary>
@@ -151,6 +163,17 @@ public sealed class TypeMapBuilder
 
       typeToGuid.Add(type, guid);
       guidToType.Add(guid, type);
+   }
+
+   ///<summary>Has <paramref name="retiredGuid"/> read as <paramref name="type"/>, which is written with the GUID of its own mapping. A retired GUID<br/>
+   /// passes through the same check as a mapped one, so that it can be neither mapped again nor read as two types.</summary>
+   void AddRetiredTypeReadAs(Guid retiredGuid, Type type)
+   {
+      if(_guidToLeafType.TryGetValue(retiredGuid, out var existingType))
+         throw new InvalidOperationException(
+            $"GUID '{retiredGuid}' is already mapped to type '{existingType.FullName}' and cannot also be a retired type's GUID read as '{type.FullName}'.");
+
+      _guidToLeafType.Add(retiredGuid, type);
    }
 
    /// <summary>How one assembly's types get their persisted identity. Two declarations naming one assembly must agree.</summary>

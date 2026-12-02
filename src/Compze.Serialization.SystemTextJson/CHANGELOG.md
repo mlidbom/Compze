@@ -1,0 +1,30 @@
+# Changelog
+
+All notable changes to Compze.Serialization.SystemTextJson will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/).
+
+## 0.3.0-alpha
+
+- A typermedia tuery or tommand that declares a base class as its result writes the concrete case's mapped `$type`, so callers receive that case with its data.
+- C# union members now store the concrete case's mapped `$type` and its `$value` in the same envelope as Compze.Serialization.Newtonsoft. Writing an uninitialized, unmapped, ambiguous or boxed union fails at the member.
+- Store consumer values whose `TypeConverter` converts to and from strings as their invariant text in members, collections and dictionary keys and values. Writing an object or array where only a `JsonValue` can be restored fails with the member path.
+- **String enums and inline JSON are now specified on both Compze serializers.** An enum member marked with `[JsonConverter(typeof(JsonStringEnumConverter<TEnum>))]` reads and writes its name, and a nullable enum can hold JSON null. Mark the enum type itself for list items and dictionary values. A `JsonObject` member reads and writes the JSON it holds inline, or null.
+- **A consumer's own System.Text.Json converter chooses the stored format.** Compze.Serialization.Newtonsoft refuses to write a converter it cannot honour. For JSON the converter handles directly, the converter determines how to identify renamed types and whether to reject unknown members. Compze's type map and strict reading apply to nested values delegated to the serializer with the supplied options.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Abstractions 0.8.0-alpha (was 0.7.0-alpha), Compze.Tessaging 0.19.0-alpha (was 0.18.0-alpha), Compze.Teventive 0.12.0-alpha (was 0.11.0-alpha), Compze.TypeIdentifiers 0.5.0-alpha (was 0.4.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.2.0-alpha
+
+- **Breaking: a value behind a member declared as `object` is written with its `$type`, and read back as its own type,** as behind an interface. Until now it was written without one, and read back as a `JsonElement`. A value written as a single value, such as a number, a text or one of Compze's ids, has no room for a `$type`, so it fails when written there, saying why: a `Dictionary<string, object>` holding numbers or texts now fails when written.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Abstractions 0.7.0-alpha (was 0.6.0-alpha), Compze.Tessaging 0.18.0-alpha (was 0.17.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.1.0-alpha
+
+- **Compze's serializer on System.Text.Json,** for each of Compze's components that keeps or sends a consumer's types:
+  `SystemTextJsonTessagingSerializer()`, `SystemTextJsonTypermediaSerializer()`, `SystemTextJsonTeventStoreSerializer()`,
+  `SystemTextJsonDocumentDbSerializer()` and `SystemTextJsonTaggregateSnapshotSerializer()` on a component registrar.
+- **An endpoint's or a pure Typermedia client's serializer:** `SystemTextJsonSerializer()` on its builder.
+- **The same JSON as Compze.Serialization.Newtonsoft,** under the same rules: a `$type` from the type map wherever a value's
+  type differs from its member's declared type, every collection behind an interface included; ids as their Guid's text;
+  a stored member the type no longer has fails the read unless `[RemovedMembers("…")]` names it. What one of the two
+  stores, the other reads.

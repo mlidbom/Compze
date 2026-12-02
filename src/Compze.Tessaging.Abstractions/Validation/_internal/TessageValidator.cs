@@ -1,4 +1,5 @@
 using System.Transactions;
+using Compze.Contracts;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Validation.Exceptions;
 using Compze.Tessaging.Validation._private;
@@ -34,9 +35,19 @@ static class TessageValidator
 
    static void CommonAssertions(ITessage tessage)
    {
+      Argument.NotNull(tessage);
       TessageTypeInspector.AssertValid(tessage.GetType());
       if(tessage is ITommand tommand) TommandValidator.AssertTommandIsValid(tommand);
    }
+
+   internal static TResult RequireResult<TResult>(ITypermediaTessage<TResult> tessage, TResult result) where TResult : class
+   {
+      //review-naming: RequireResult and NullTessageResultException identify a handler that failed its result contract.
+      return result ?? throw new NullTessageResultException(tessage.GetType(), tessage.ResultType);
+   }
+
+   internal sealed class NullTessageResultException(Type tessageType, Type resultType)
+      : InvalidOperationException($"The handler for {tessageType} returned null. Its declared result type is {resultType}.");
 
    class MissingTransactionException(ITessage tessage) :
       TransactionPolicyViolationException($"{tessage.GetType().FullName} is {typeof(IMustBeSentTransactionally).FullName} but there is no transaction.");

@@ -35,21 +35,30 @@ exactly-once; a tevent's type declares whether it is best-effort or exactly-once
 **The consistency boundary is the endpoint in space and the execution in time: after each completed
 execution, the endpoint is consistent. Not eventually consistent — consistent.**
 
-The law is definitional and universal. It is not a mode, not an endpoint type, and has no opt-out: every
-endpoint, of every tier, obeys it, which is what lets a reader determine the consistency model of any
-system by reading its topology and nothing else.
+The law is definitional and universal: every endpoint, of every tier, obeys it, which is what lets a
+reader determine the consistency model of any system by reading its topology and its handler registrations,
+and nothing else.
 
 What the law means concretely:
 
-- **Consistency is decided by one thing only: which side of the endpoint boundary a handler lives on.**
-  A tessage's kind decides the *shape* of the conversation — a fact fans out, an instruction has one
-  receiver, an ask returns a value. The handler's *home* decides the when and the atomicity.
+- **Consistency is decided by where a handler lives, and how it is registered there:** which side of the
+  endpoint boundary it lives on, and, on an exactly-once endpoint, whether its registration defers it. A
+  tessage's kind decides the *shape* of the conversation — a fact fans out, an instruction has one
+  receiver, an ask returns a value. The handler's *home* and *registration* decide the when and the
+  atomicity.
 - **In-boundary is immediate and transactional.** Every handler in the endpoint's roster that responds to
   something raised within an execution runs *inside* that execution: tevent handlers participate in the
   publisher's transaction; a tommand whose handler is in the roster executes inline, in the sender's
   execution. The endpoint's entire state — domain consequences, query models, tessaging bookkeeping —
   commits atomically, once, per execution. In-boundary failure fails the execution: everything rolls back
   together, which is precisely what the law demands.
+- **Unless the handler is deferred.** A deferred tommand handler (`RegisterDeferredTessageBusHandlers`, on
+  an exactly-once endpoint) never runs in its sender's execution. The endpoint admits the tommand to its
+  own inbox inside the sender's transaction — no outbox, no delivery stream, no transport — and handles it
+  in an execution of its own once the sender has committed: exactly once, the endpoint's sends to itself in
+  the order their senders committed, tried again while it fails as the endpoint's retry policy says. The
+  endpoint is consistent after each of the two executions, one after the other. It is how work of several
+  durable steps runs on one endpoint: each step's handler sends the next step to the endpoint itself.
 - **Cross-boundary is eventual, carried by the guarantee the tessage's type declares** and the delivery
   machinery the receiving tier provides. Cross-boundary failure retries at the receiver; the sender's
   execution is unaffected.
@@ -57,10 +66,11 @@ What the law means concretely:
   what crossing the boundary guarantees; the law governs what happens within. A best-effort endpoint with
   no durable state satisfies the law trivially — inline handling *is* its consistency.
 
-Because the roster is fixed per endpoint instance, a given tommand type is *always*-inline or
-*never*-inline for that instance — there is no per-send lottery. Moving a handler across an endpoint
-boundary is therefore the framework's one consistency lever, and it is deliberately visible: it is a real
-consistency refactoring, identical in meaning for tevents and tommands. `IStrictlyLocalTessage` kinds are
+Because the roster is fixed per endpoint instance, a given tommand type is *always*-inline,
+*always*-deferred or *never*-inline for that instance — there is no per-send lottery. Moving a handler
+across an endpoint boundary, and deferring a tommand handler, are therefore the framework's two consistency
+levers, and both are deliberately visible: in the topology, and where the handler is registered. Moving a
+handler is a real consistency refactoring, identical in meaning for tevents and tommands. `IStrictlyLocalTessage` kinds are
 the *pinned* ones — the type-level promise that their handlers may never leave the boundary at all — where
 an ordinary tommand is location-flexible and inherits whatever consistency its current home implies.
 
@@ -159,7 +169,7 @@ The whole set — including the remote-facing interfaces an endpoint adds — by
 | Send an exactly-once tommand as its own unit of work | `IIndependentTommandSender` | Exactly-once tier |
 | Execute strictly-local tueries/tommands in my session | `ILocalTypermediaNavigatorSession` | — |
 | Execute strictly-local tueries/tommands independently | `IIndependentLocalTypermediaNavigator` | — |
-| Navigate another endpoint's typermedia | `IRemoteTypermediaNavigator` | An endpoint (any tier) |
+| Navigate another endpoint's typermedia | `IRemotableTypermediaNavigator` | An endpoint (any tier) |
 | Navigate typermedia from outside any endpoint | `TypermediaClient` | An explicitly known address |
 
 ### Tevent observation
@@ -191,29 +201,39 @@ only way anything gets into the engine.
 registrar and returns the builder —
 
 ```csharp
-LocalTessagingEngineBuilder RegisterTessageHandlers(Action<TessageHandlerRegistrar> register);
+LocalTessagingEngineBuilder RegisterTessageBusHandlers(Action<ITessageBusHandlerRegistrar> register);
+LocalTessagingEngineBuilder RegisterTypermediaHandlers(Action<ITypermediaHandlerRegistrar> register);
+LocalTessagingEngineBuilder ObserveTevents(Action<ITeventObservationRegistrar> observe);
 ```
 
 The registrar exists only inside the callback. Nothing can hold a registrar and mutate the engine later:
 the callback's end is the registration's end, the build closes the roster, and any attempt to register
 afterward explodes. Encapsulation and chainability come from the same shape.
 
-One handler registrar covers all four message kinds — the tessage's own type carries its kind, guarantee,
-and synchrony, so the verbs differ only by handler shape:
+There is one handler registrar per communication style: the TessageBus's takes tevents and exactly-once
+tommands, Typermedia's takes tueries and typermedia tommands. Within each, the tessage's own type carries its
+kind, guarantee, and synchrony, so the verbs differ only by handler shape:
 
 ```csharp
 container.Registrar.LocalTessagingEngine(engine => engine
-   .RegisterTessageHandlers(handle => handle
-      .ForTevent(async (IAccountTevent tevent, IUnitOfWorkResolver unitOfWork) => ...)   //exactly-once kind: async handler
-      .ForTuery((AccountTuery tuery, IScopeResolver scope) => ...)                       //strictly-local kind: sync stays first-class
-      .ForTommand(async (DeactivateAccount tommand, IUnitOfWorkResolver unitOfWork) => ...)
-      .ForTommand((Register tommand, IUnitOfWorkResolver unitOfWork) => new RegistrationResult(...)))
+   .RegisterTessageBusHandlers(handle =>
+   {
+      handle.ExactlyOnceTevents.ForTevent(async (IAccountTevent tevent, IUnitOfWorkResolver unitOfWork) => ...);
+      handle.ExactlyOnceTommands.ForTommand(async (DeactivateAccount tommand, IUnitOfWorkResolver unitOfWork) => ...);
+   })
+   .RegisterTypermediaHandlers(handle =>
+   {
+      handle.Tueries.ForTuery((AccountTuery tuery, IScopeResolver scope) => ...);
+      handle.Tommands.ForTommand((Register tommand, IUnitOfWorkResolver unitOfWork) => new RegistrationResult(...));
+   })
    .ObserveTevents(observe => observe
       .ForTevent((IAccountTevent tevent) => ...)));
 ```
 
-Type mappings are declared on the same builder — they serve persistent stores and, when an endpoint wraps
-the engine, the wire. Store integrations (a tevent store's `HandleTaggregate`, a document db's
+Type mappings are not declared on the engine builder: a component declares the assemblies whose type
+identities it needs where it is registered, through the registrar
+(`registrar.RequireMappedTypesFromAssemblyContaining<T>()`), and the container composes one type map from every
+such declaration — serving persistent stores and, when an endpoint wraps the engine, the wire. Store integrations (a tevent store's `HandleTaggregate`, a document db's
 `HandleDocumentType`) plug into this same registration surface: they are handler contributors like any
 other, arriving before the build like everything else.
 
@@ -302,12 +322,13 @@ boundary guarantees:
 Both endpoint types serve **all four message kinds, unconditionally**. What an endpoint understands is its
 roster; what it tells peers is its advertisement; which machinery carries a given tessage is decided by the
 tessage's type *and the consistency law*: a send whose handler is in the roster executes inline, in the
-sender's execution — exactly-once by construction, no delivery machinery involved — and a send whose
-handler lives elsewhere crosses the boundary through the tier's machinery. Typermedia behaves identically
+sender's execution — exactly-once by construction, no delivery machinery involved — unless the handler is
+deferred, when the endpoint's own inbox handles it after the sender commits, and a send whose handler lives
+elsewhere crosses the boundary through the tier's machinery. Typermedia behaves identically
 on both tiers — request/response neither queues nor persists. A send whose guarantee the composition cannot
 honor fails loud, never silently downgrades.
 
-An endpoint also extends the set with the remote-facing interfaces: `IRemoteTypermediaNavigator` for
+An endpoint also extends the set with the remote-facing interfaces: `IRemotableTypermediaNavigator` for
 navigating other endpoints' typermedia, and (on the exactly-once tier) the tommand senders.
 
 The third composed shape is the **pure client** — `TypermediaClient`: a navigator and a transport client
@@ -349,6 +370,12 @@ Administration surfaces:
   deliberately unimplemented: [the peer-administration roadmap](WIP/peer-administration.md).
 - **Readiness** (`IEndpoint.AwaitReadinessAsync`): awaitable "handlers for these types are available" —
   safe to start taking traffic.
+- **The administration bus** (`ITessagingAdministration`): every endpoint's own administration. Today, in the
+  endpoint's own process: its tessages marked failed, listed and retried through a typermedia API of its own
+  (`IAdministrationNavigator`), and administration tevents (`ITessageTryFailed`, `ITessageMarkedFailed`) told to the
+  observers it declares with `ObserveAdministrationTevents`. Increment 1 of
+  [the administration bus's design](WIP/tessaging-administration-bus.md), which grows it into a bus of its own, beside
+  the application's, sharing nothing with it.
 
 Readiness's sibling on the way down — quiescence, an awaitable "no volatile work is in flight across the
 suite" — is sketched in
@@ -386,7 +413,9 @@ wait where an application wants it paid, waiting sends absorb the churn windows,
   restarts move it; discovery follows.
 - **Configured** — the network deployment: the endpoint listens where it is told — a stable hostname and
   port, DNS, a load balancer — and discovery is a fixed address list or whatever registry the environment
-  provides. No firewall rule ever chases a random port.
+  provides. No firewall rule ever chases a random port. **Not built yet** (2026-11-24): every transport on main
+  listens on a generated address, the ASP.NET Core one on `http://127.0.0.1:0`; the work toward it is
+  [TCP transport and discovery across machines](TODO/tcp-transport-and-discovery-across-machines.md).
 
 Topology is continuous convergence either way: every router continuously reconciles its connections
 against what its registry says now, so endpoints appearing, disappearing, and restarting are followed — at

@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Endpoints;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -15,7 +16,6 @@ using Compze.Threading;
 using Compze.Threading.Testing;
 using Compze.TypeIdentifiers;
 
-// ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 namespace Compze.Tessaging.InternalSpecifications;
@@ -34,7 +34,7 @@ public class Given_a_domain_database_remembering_an_admitted_but_unhandled_inbox
 
    public Given_a_domain_database_remembering_an_admitted_but_unhandled_inbox_tessage()
    {
-      _host = TestingEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create();
       _rebornEndpoint = _host.RegisterEndpoint(new RebornEndpointDeclaration(this));
    }
 
@@ -74,7 +74,7 @@ public class Given_a_domain_database_remembering_an_admitted_but_unhandled_inbox
    [PCT] public async Task the_endpoints_recovery_scan_runs_the_tessages_handler_on_start()
    {
       await _host.StartAsync();
-      await _tommandHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(15));
+      await _tommandHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
    }
 }
 

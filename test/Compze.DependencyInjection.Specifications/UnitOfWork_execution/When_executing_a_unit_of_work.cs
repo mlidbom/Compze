@@ -1,10 +1,9 @@
+using System.Transactions;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Specifications.Infrastructure;
 using Compze.Must;
 
 using static Compze.Must.MustActions;
-
-// ReSharper disable InconsistentNaming
 
 namespace Compze.DependencyInjection.Specifications.UnitOfWork_execution;
 
@@ -74,5 +73,37 @@ public class When_executing_a_unit_of_work
       completions.Must().Be(2);
    }
 
+   [DependencyInjectionContainerMatrix]
+   public void a_transaction_participant_refusing_to_commit_makes_it_throw_a_TransactionAbortedException_whose_message_gives_the_participants_reason()
+   {
+      using var container = CreateContainer();
+
+      Invoking(() => container.ExecuteUnitOfWork(_ => Transaction.Current!.EnlistVolatile(new ParticipantRefusingToPrepare("The participant refuses to commit."), EnlistmentOptions.None)))
+        .Must().Throw<TransactionAbortedException>()
+        .Which.Message.Must().Contain("The participant refuses to commit.");
+   }
+
+   [DependencyInjectionContainerMatrix]
+   public void inside_a_TransactionScope_begun_at_its_default_isolation_level_it_throws_an_InvalidOperationException_naming_both_isolation_levels()
+   {
+      using var container = CreateContainer();
+      using var callersTransactionScope = new TransactionScope();
+
+      Invoking(() => container.ExecuteUnitOfWork(_ => {}))
+        .Must().Throw<InvalidOperationException>()
+        .Which.Message.Must().Satisfy(it => it.Contains(nameof(IsolationLevel.Serializable), StringComparison.Ordinal) && it.Contains(nameof(IsolationLevel.ReadCommitted), StringComparison.Ordinal));
+   }
+
    static IDependencyInjectionContainer CreateContainer() => DependencyInjectionContainerFactory.CreateContainerBuilder().Build();
+
+   ///<summary>A participant in a transaction that refuses, at the prepare, to let the transaction commit, giving <paramref name="reason"/>.</summary>
+   class ParticipantRefusingToPrepare(string reason) : IEnlistmentNotification
+   {
+      readonly string _reason = reason;
+
+      public void Prepare(PreparingEnlistment preparingEnlistment) => preparingEnlistment.ForceRollback(new InvalidOperationException(_reason));
+      public void Commit(Enlistment enlistment) => enlistment.Done();
+      public void Rollback(Enlistment enlistment) => enlistment.Done();
+      public void InDoubt(Enlistment enlistment) => enlistment.Done();
+   }
 }

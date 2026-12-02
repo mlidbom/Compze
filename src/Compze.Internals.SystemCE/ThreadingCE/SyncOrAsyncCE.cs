@@ -4,10 +4,16 @@ namespace Compze.Internals.SystemCE.ThreadingCE;
 
 public static class SyncOrAsyncCE
 {
-   public static Func<Task<TResult>> AsAsync<TResult>(this Func<TResult> func) =>
-      () => Task.FromResult(func());
+   ///<summary>The function as an async one, which runs it when called and returns its result as a completed task: for code that<br/>
+   /// takes an async function, called with a synchronous one.</summary>
+   public static Func<Task<TResult>> ToCompletedTaskFunc<TResult>(this Func<TResult> func)
+   {
+      //review-naming: ToCompletedTaskFunc, was AsAsync: it returns a function, not a task, so VSTHRD200 asks its name not to end in
+      //   Async; not ToAsyncFunc, which Compze.Unit has for another conversion (state-store-in-tables, 2026-11-24).
+      return () => Task.FromResult(func());
+   }
 
-   internal static Func<Task<Unit>> AsAsync(this Action action) =>
+   internal static Func<Task<Unit>> ToCompletedTaskFunc(this Action action) =>
       () =>
       {
          action();

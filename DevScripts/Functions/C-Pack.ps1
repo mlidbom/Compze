@@ -13,6 +13,9 @@ function C-Pack {
     that version as their release notes (Write-ChangelogSectionsIntoPackages). Local dev packs append
     a '.dev.YYYYMMDDHHMMSS' suffix (e.g., 0.1.0-alpha.3.dev.20260223143052).
 
+    Packs with the MSBuild nodes C-Build builds with, 8, or one for each logical processor on a machine with fewer, and below
+    normal priority, as C-Build does.
+
     .EXAMPLE
     C-Pack
     Packs all projects with timestamped dev versions, clears NuGet cache for Compze packages.
@@ -56,7 +59,7 @@ function C-Pack {
     # Pack main solution
     $noBuildArg = @()
     if ($NoBuild) { $noBuildArg = @("--no-build") }
-    dotnet pack $script:CompzeSolutionPath --configuration Release --output $nupkgsPath @versionArgs @noBuildArg
+    dotnet pack $script:CompzeSolutionPath --configuration Release --output $nupkgsPath $script:ArgumentsThatKeepABuildToItsShareOfTheMachine @versionArgs @noBuildArg
     if ($LASTEXITCODE -ne 0) {
         Write-Error "C-Pack: Solution pack failed!"
         return

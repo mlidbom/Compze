@@ -4,6 +4,63 @@ All notable changes to Compze.Teventive.TeventStore will be documented in this f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.11.1-alpha
+
+- **Requires newer minor versions of other Compze packages:** Compze.DocumentDb 0.5.0-alpha (was 0.4.0-alpha), Compze.Internals.SystemCE 0.18.0-internal (was 0.17.0-internal), Compze.Tessaging 0.19.0-alpha (was 0.17.0-alpha), Compze.Threading 0.16.0-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.12.0-alpha (was 0.11.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.11.0-alpha
+
+- **`SelfGeneratingQueryModel<…>.Entity<…>` and its removable form lose their id type parameter: a query model's entity is identified by an `EntityId`,** as the taggregate's entity it mirrors is.
+- **The ids it takes and returns are `EntityId`s,** as `TaggregateId` is gone from Compze.Abstractions.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.13.0-alpha (was 0.12.0-alpha), Compze.DocumentDb 0.4.0-alpha (was 0.3.2-alpha), Compze.Tessaging 0.17.0-alpha (was 0.16.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.11.0-alpha (was 0.10.0-alpha), Compze.Teventive.TeventStore.Abstractions 0.10.0-alpha (was 0.9.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.10.0-alpha
+
+- **Breaking: `TeventStore` and `TeventStoreForFlexibleTesting` no longer take a `connectionName`.** It was only checked for being non-empty: the tevent store keeps its tevents in the domain database, through the unit of work's connection, whatever was passed. Drop the argument: `registrar.TeventStore(store => store.Taggregate<User>())`.
+- **Breaking: `TeventStore.DeleteTaggregate` is gone,** with `ITeventStore.DeleteTaggregate`: see Compze.Teventive.TeventStore.Abstractions' changelog. To delete a taggregate, have it publish an `ITaggregateDeletedTevent`.
+- **Adding a taggregate the tevent store can't add says why, in the taggregate stores' words:** a taggregate whose tevents an earlier add took, or that was got from a store, throws an `InvalidOperationException` saying so, where it said to "load it from a session". One that has published no tevent, or that the unit of work holds already, throws an `InvalidOperationException` too, as in the memory image state store, where the first threw an `Exception` and the second a dictionary's `ArgumentException`.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.12.0-alpha (was 0.11.1-alpha), Compze.Internals.Logging 0.9.0-alpha (was 0.8.1-alpha), Compze.Internals.SystemCE 0.17.0-internal (was 0.16.0-internal), Compze.Tessaging 0.16.0-alpha (was 0.15.2-alpha), Compze.Threading 0.15.0-alpha (was 0.14.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.10.0-alpha (was 0.9.2-alpha), Compze.Teventive.TeventStore.Abstractions 0.9.0-alpha (was 0.8.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.9.2-alpha
+
+- **Internal: built against Compze.Internals.SystemCE 0.16.0-internal, whose `caf()` resumes on the thread pool,** which this version requires. The version before fails at runtime against that SystemCE, whose `caf()` returns an awaitable of Compze's own.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.Logging 0.8.1-alpha (was 0.7.0-alpha), Compze.Internals.SystemCE 0.16.0-internal (was 0.14.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.9.2-alpha (was 0.9.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.9.1-alpha
+
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.11.0-alpha (was 0.10.0-alpha), Compze.Internals.SystemCE 0.14.0-internal (was 0.13.0-internal), Compze.Tessaging 0.15.0-alpha (was 0.14.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.9.1-alpha (was 0.9.0-alpha or newer), Compze.Teventive.TeventStore.Abstractions 0.8.0-alpha (was 0.8.0-alpha or newer). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.9.0-alpha
+
+- **`TeventStore.PersistMigrations` persists each taggregate's migrations in a transaction at `ReadCommitted`, as a unit of work runs,** rather than at `TransactionScope`'s default, `Serializable`, which it had used by omission since units of work moved to `ReadCommitted`. Compze.Teventive.TeventStore.PostgreSql now reads a taggregate's history for update in the transaction, and refuses a higher isolation level, at which the read would miss tevents committed while it waited for the taggregate's lock.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.13.0-internal (was 0.12.1-internal), Compze.Tessaging 0.14.0-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.8.0-alpha
+
+- **Its part of `ITaggregateStoreUpdater.GetForUpdateAsync` and `TryGetForUpdateAsync`, of Compze.Teventive: it waits for the taggregate's lock in its database, and reads the taggregate's history, holding no thread.** With SQLite, the lock is the database's write gate, which a transaction now takes asynchronously as its first command is created asynchronously.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.12.1-internal (was 0.9.0-internal), Compze.Tessaging 0.13.0-alpha (was 0.10.0-alpha), Compze.Teventive 0.9.0-alpha (was 0.7.0-alpha), Compze.Teventive.TeventStore.Abstractions 0.8.0-alpha (was 0.7.0-alpha), Compze.Threading 0.14.0-alpha (was 0.12.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.7.0-alpha
+
+- **Changed without a signature changing, so no compiler error points at it:**
+  - **It keeps only the taggregate classes declared for it,** where it's composed: `TeventStore(connectionName)` compiles as before, and a taggregate of a class not declared, as with `store => store.Taggregate<User>()`, fails at its first use, naming the stores and the classes they keep.
+  - **Its taggregates are changed only in a unit of work that `ExecuteUnitOfWork` began:** getting one for update, or adding one, in a transaction that a `TransactionScope` of the caller's own began throws, an `ExecuteUnitOfWork` inside such a transaction included. A unit of work's taggregates are held for the whole transaction, not for one scope: two scopes in one transaction get the same instance of a taggregate.
+  - **A publish that fails rolls the unit of work back,** even if the code that published caught the exception: an applier, a participation handler or an invariant of the taggregate that threw leaves its state untrustworthy.
+  - **Its taggregates' tevents are no longer delivered to other processes unless their hierarchy says so,** such as with `IExactlyOnceTevent`. Before, every taggregate tevent was an `IExactlyOnceTevent`, so in an exactly-once endpoint it reached the other endpoints that subscribed to it. See Compze.Teventive's changelog.
+  - `GetReadonlyCopyOfVersion` throws when asked for a version past the taggregate's latest. Before, a version one past the latest returned the latest.
+  - **A taggregate asked for as another class the store keeps throws an `InvalidOperationException` that names its id, the class asked for and the class it is,** as the memory image state store's does: `Get`, `TryGet`, `GetForUpdate`, `TryGetForUpdate` and `GetReadonlyCopyOfVersion` alike. Before, the replay of its history threw an `InvalidCastException`, which named neither the taggregate nor either class.
+- **A self-generating query model routes its tevents as a taggregate does:** its class, and each of its components' and entities' classes, declares its routing once with `DeclareAppliers` and returns it from its override of `TeventAppliers`. A component's constructor, and `CreateSelfManagingCollection`, take their parent as `SelfGeneratingQueryModel<TQueryModel, TTaggregateTevent>.IParent`, which the query model and its parts are: they're passed `this`.
+- Keeps only taggregates whose tevents implement `ITaggregateTeventWithIdentity`, as `Compze.Teventive.TeventStore.Abstractions` now requires.
+- **Declares the taggregate classes it keeps,** where it's composed, as above: `TeventStore(connectionName, store => store.Taggregate<User>())`. The container's `ITaggregateStoreUpdater`, `ITaggregateStoreReader` and `ITaggregateStoreBulkReader` route each declared class to it. `ITaggregateStoreBulkReader.ReferencesToAll<TTaggregate>()` gives the histories whose creation tevent is a tevent of the class, and throws when another declared class's tevents are such tevents too, since a history doesn't say which class it is the history of.
+- **A deleted taggregate's history is kept:** a taggregate that publishes an `ITaggregateDeletedTevent` has that tevent appended to its history, like any other, and a history that ends with one is no taggregate: `Get`, `TryGet`, `GetForUpdate` and `ITaggregateStoreBulkReader.ReferencesToAll` treat it as absent, while `GetHistory` and `GetReadonlyCopyOfVersion` still read the whole history. Before, such a taggregate went on being served, and the updater's delete erased the history. `ITeventStore.DeleteTaggregate` still erases a history, for data that must not be kept. Its id stays used: a new taggregate added with it fails.
+- **`ITeventStore` is a singleton:** it keeps no state of its own. `TeventStoreForFlexibleTesting` calls its migrations function at each use, so the migrations may change while the container lives.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.10.0-alpha (was 0.9.0-alpha), Compze.Internals.SystemCE 0.9.0-internal (was 0.8.0-internal), Compze.Tessaging 0.10.0-alpha (was 0.9.0-alpha), Compze.Teventive 0.7.0-alpha (was 0.6.0-alpha), Compze.Teventive.TeventStore.Abstractions 0.7.0-alpha (was 0.6.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.6.0-alpha
 
 - **Targets .NET 11 (`net11.0`) instead of .NET 10, and is compiled with runtime async:** the runtime, instead of state machines the compiler generates, suspends and resumes its async methods, so live stack traces show the real call chain. An application that uses this version must target .NET 11.

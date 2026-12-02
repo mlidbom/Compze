@@ -30,15 +30,24 @@ public interface ICannotBeSentRemotelyFromWithinTransaction : ITessage;
 //Typermedia
 //todo:review: should the version without a type parameter remain? Could ITypermediaTessage<object> replace what it does today?
 public interface ITypermediaTessage : ICannotBeSentRemotelyFromWithinTransaction, IExactlyOneReceiverTessage;
-public interface ITypermediaTessage<out TResult> : ITypermediaTessage;
-public interface ITommand<out TResult> : ITommand, ITypermediaTessage<TResult>;
+///<summary>A typermedia tessage whose handler must return a non-null instance of <typeparamref name="TResult"/>.</summary>
+public interface ITypermediaTessage<out TResult> : ITypermediaTessage where TResult : class
+{
+   ///<summary>The result type the tessage declares, including when accessed through a covariant interface.</summary>
+   internal Type ResultType
+   {
+      //review-naming: ResultType refers to the declaration on the tessage.
+      get => typeof(TResult);
+   }
+}
+public interface ITommand<out TResult> : ITommand, ITypermediaTessage<TResult> where TResult : class;
 
 //todo:review: should the version without a type parameter remain? Could ITuery<object> replace what it does today?
 public interface ITuery : ITypermediaTessage;
-public interface ITuery<out TResult> : ITuery, ITypermediaTessage<TResult>;
+public interface ITuery<out TResult> : ITuery, ITypermediaTessage<TResult> where TResult : class;
 
 ///<summary>Many resources in a hypermedia API do not actually need access to backend data. The data in the tuery is sufficient to create the result. For such tueries implement this interface. That way no network roundtrip is required to perform the tuery.</summary>
-public interface ICreateMyOwnResultTuery<out TResult> : ITuery<TResult>
+public interface ICreateMyOwnResultTuery<out TResult> : ITuery<TResult> where TResult : class
 {
    TResult CreateResult();
 }
@@ -53,16 +62,16 @@ public interface IStrictlyLocalTessage;
 //public interface IStrictlyLocalTevent : ITevent, IStrictlyLocalTessage;
 //todo:review: should this inherit IMustBeSentTransactionally?
 public interface IStrictlyLocalTommand : ITommand, IMustBeSentTransactionally, IStrictlyLocalTessage;
-public interface IStrictlyLocalTommand<out TResult> : ITommand<TResult>, IStrictlyLocalTommand;
-public interface IStrictlyLocalTuery<TTuery, out TResult> : ITuery<TResult>, IStrictlyLocalTessage where TTuery : IStrictlyLocalTuery<TTuery, TResult>;
+public interface IStrictlyLocalTommand<out TResult> : ITommand<TResult>, IStrictlyLocalTommand where TResult : class;
+public interface IStrictlyLocalTuery<TTuery, out TResult> : ITuery<TResult>, IStrictlyLocalTessage where TTuery : IStrictlyLocalTuery<TTuery, TResult> where TResult : class;
 public interface IRemotableTessage : ITessage;
 public interface IRemotableTevent : ITevent, IRemotableTessage;
 public interface IRemotableTommand : ITommand, IRemotableTessage;
-public interface IRemotableTommand<out TResult> : ITommand<TResult>, IRemotableTommand;
-public interface IRemotableTuery<out TResult> : ITuery<TResult>, IRemotableTessage;
+public interface IRemotableTommand<out TResult> : ITommand<TResult>, IRemotableTommand where TResult : class;
+public interface IRemotableTuery<out TResult> : ITuery<TResult>, IRemotableTessage where TResult : class;
 
 //Clients that are not .NET types need to send the query to the closest .NET endpoint before that will bounce the result back.
-public interface IRemotableCreateMyOwnResultTuery<out TResult> : IRemotableTuery<TResult>, ICreateMyOwnResultTuery<TResult>;
+public interface IRemotableCreateMyOwnResultTuery<out TResult> : IRemotableTuery<TResult>, ICreateMyOwnResultTuery<TResult> where TResult : class;
 
 public interface ITessageWithIdentity : ITessage
 {
@@ -70,17 +79,26 @@ public interface ITessageWithIdentity : ITessage
    TessageId Id { get; }
 }
 
-///<summary>A tessage that is handled at least once. Guaranteed by infrastructure through retries.</summary>
+///<summary>A tessage that is delivered until it arrives, and whose handling is retried while it fails: for as long as the<br/>
+/// receiving endpoint's retry policy allows, giving up after 5 minutes unless it declares otherwise. Then the tessage is<br/>
+/// marked failed and not handled again until an administrator retries it.</summary>
 public interface IAtLeastOnceTessage : ITessageWithIdentity, IRemotableTessage;
 
-///<summary>A tessage that is handled no more than once. Guaranteed by infrastructure through deduplication, and transactions.</summary>
+///<summary>A tessage whose handler's transactional effects commit no more than once each time it is sent.<br/>
+/// A handler that throws may be run again, in a new transaction, so what it does outside its transaction can happen more than once.</summary>
+///<remarks>Guaranteed by transactions, and by nothing handling the tessage again once its handling has committed:<br/>
+/// an <see cref="IExactlyOnceTessage"/> is deduplicated by its <see cref="ITessageWithIdentity.Id"/>, and an<br/>
+/// <see cref="IAtMostOnceTypermediaTommand"/> is never sent again.</remarks>
 public interface IAtMostOnceTessage : ITessageWithIdentity, IRemotableTessage, IMustBeHandledTransactionally;
 
 //todo:review: should the version without a type parameter remain?
 public interface IAtMostOnceTypermediaTommand : IAtMostOnceTessage, IRemotableTommand, ITypermediaTessage;
-public interface IAtMostOnceTypermediaTommand<out TResult> : IAtMostOnceTypermediaTommand, IRemotableTommand<TResult>;
+public interface IAtMostOnceTypermediaTommand<out TResult> : IAtMostOnceTypermediaTommand, IRemotableTommand<TResult> where TResult : class;
 
-///<summary>A tessage that is handled exactly once. Guaranteed by infrastructure through deduplication, retries, and transactions.</summary>
+///<summary>A tessage whose handler's transactional effects commit exactly once, in the order it was sent in: guaranteed by<br/>
+/// infrastructure through deduplication, retries and transactions, for as long as the receiving endpoint's retry policy allows.<br/>
+/// A tessage it marks failed gives up its place in the order. A handler that throws is run again, in a new transaction, so what<br/>
+/// it does outside its transaction can happen more than once.</summary>
 public interface IExactlyOnceTessage : IMustBeSentAndHandledTransactionally, IAtMostOnceTessage, IAtLeastOnceTessage;
 
 public interface IExactlyOnceTevent : IRemotableTevent, IExactlyOnceTessage;

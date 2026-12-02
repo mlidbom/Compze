@@ -1,12 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Nullable>enable</Nullable>
-    <Version>0.3.0-alpha</Version>
+    <Version>0.5.0-alpha</Version>
     <Description>Stable, structural type identity for .NET: maps types to GUIDs via assembly-level declarations, produces persistence-safe identifiers that survive renames and moves, and handles generics, arrays, and mixed composite types. Zero-dependency core with pluggable assembly registration.</Description>
     <PackageTags>type-identity;type-mapping;serialization;persistence;refactoring-safe</PackageTags>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Compze.TypeIdentifiers.InternalSpecifications" />
+    <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson" />
   </ItemGroup>
   <!-- Compze.Contracts — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Contracts)' == 'true'">

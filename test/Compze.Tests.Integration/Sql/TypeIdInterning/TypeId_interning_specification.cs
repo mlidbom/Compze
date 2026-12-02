@@ -1,4 +1,4 @@
-using Compze.Hosting.Testing;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Tests.Common.Wiring;
 using Compze.Tests.Infrastructure;
@@ -10,8 +10,6 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Must;
 
 using static Compze.Must.MustActions;
-
-// ReSharper disable InconsistentNaming
 
 namespace Compze.Tests.Integration.Sql.TypeIdInterning;
 
@@ -66,7 +64,10 @@ public class TypeId_interning_specification : UniversalTestBase
 
          // A fresh deployment with the type now mapped loads, links the new spelling, and resolves the id
          // stored under the old stable spelling back to the same .NET type.
-         InternerOver(MappedDeployment()).GetTypeId(oldId).Type.Must().Be(typeof(CQRS.UserRegistered));
+         var current = InternerOver(MappedDeployment());
+         current.GetTypeId(oldId).Type.Must().Be(typeof(CQRS.UserRegistered));
+         current.TryGetTypeId(oldId, out var resolved).Must().BeTrue();
+         resolved!.Type.Must().Be(typeof(CQRS.UserRegistered));
       }
    }
 
@@ -79,12 +80,21 @@ public class TypeId_interning_specification : UniversalTestBase
          var mappedMap = MappedDeployment();
          var id = InternerOver(mappedMap).GetOrInternId(IdOf(mappedMap));
 
-         Invoking(() => InternerOver(StableDeployment()).GetTypeId(id)).Must().Throw<InvalidOperationException>();
+         var current = InternerOver(StableDeployment());
+         Invoking(() => current.GetTypeId(id)).Must().Throw<InvalidOperationException>();
+         current.TryGetTypeId(id, out var unresolved).Must().BeFalse();
+         unresolved.Must().BeNull();
       }
    }
 
    public class When_an_id_was_never_interned : TypeId_interning_specification
    {
+      [PCT] public void trying_to_resolve_it_reports_no_type()
+      {
+         InternerOver(StableDeployment()).TryGetTypeId(999999, out var missing).Must().BeFalse();
+         missing.Must().BeNull();
+      }
+
       [PCT] public void resolving_it_throws() =>
          Invoking(() => InternerOver(StableDeployment()).GetTypeId(999999)).Must().Throw<InvalidOperationException>();
    }

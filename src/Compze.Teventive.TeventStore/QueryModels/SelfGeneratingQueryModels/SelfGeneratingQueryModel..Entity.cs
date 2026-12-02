@@ -1,5 +1,8 @@
+using Compze.Abstractions;
 using Compze.Contracts;
 using Compze.Internals.SystemCE.ReflectionCE;
+using Compze.Teventive.Taggregates.BaseClasses;
+using Compze.Teventive.Taggregates.BaseClasses._internal;
 using Compze.Teventive.Taggregates.Tevents;
 using JetBrains.Annotations;
 
@@ -9,34 +12,57 @@ public abstract partial class SelfGeneratingQueryModel<TQueryModel, TTaggregateT
    where TQueryModel : SelfGeneratingQueryModel<TQueryModel, TTaggregateTevent>
    where TTaggregateTevent : class, ITaggregateTevent
 {
+   ///<summary>An entity of a query model, or of one of its components: one of a collection of parts with ids, which its parent keeps in the collection<br/>
+   /// <see cref="CreateSelfManagingCollection"/> creates, and its parent's routing routes to with <c>Entities(...)</c>. A <typeparamref name="TEntityCreatedTevent"/><br/>
+   /// adds an entity to the collection, and every tevent of <typeparamref name="TEntityTevent"/> reaches the entity whose id it carries.</summary>
+   ///<remarks>The collection creates an entity with its parameterless constructor.</remarks>
    [UsedImplicitly(ImplicitUseKindFlags.InstantiatedWithFixedConstructorSignature)]
-   public abstract class Entity<TEntity, TEntityId, TEntityTevent, TEntityCreatedTevent, TTeventEntityIdGetter> : Component<TEntity, TEntityTevent>
-      where TEntityId : struct
+   public abstract class Entity<TEntity, TEntityTevent, TEntityCreatedTevent, TTeventEntityIdGetter> : Component<TEntity, TEntityTevent>
       where TEntityTevent : class, TTaggregateTevent
       where TEntityCreatedTevent : TEntityTevent
-      where TEntity : Entity<TEntity, TEntityId, TEntityTevent, TEntityCreatedTevent, TTeventEntityIdGetter>
-      where TTeventEntityIdGetter : IGetTaggregateEntityTeventEntityId<TEntityTevent, TEntityId>
+      where TEntity : Entity<TEntity, TEntityTevent, TEntityCreatedTevent, TTeventEntityIdGetter>
+      where TTeventEntityIdGetter : IGetTaggregateEntityTeventEntityId<TEntityTevent>
    {
       static readonly TTeventEntityIdGetter IdGetter = Constructor.For<TTeventEntityIdGetter>.DefaultConstructor.Instance();
 
-      TEntityId _id;
-      public TEntityId Id => _id._assert().NotDefault();
+      EntityId? _id;
+      public EntityId Id => _id._assert().NotNull();
 
-      protected Entity(TQueryModel queryModel, TeventDispatcherConfig? teventAppliersDispatcherConfig = null) : this(queryModel.RegisterTeventAppliers(), teventAppliersDispatcherConfig) {}
+      ///<summary>Declares the tevent appliers of <typeparamref name="TEntity"/>, for it to keep in a static field and return from its override of<br/>
+      /// <see cref="TeventApplyingPart{TPart,TPartTevent}.TeventAppliers"/>. Every tevent dispatched to the entity must reach at least one of them.<br/>
+      /// The routing starts with the entity's own applier of its created tevent, which gives it its <see cref="Id"/>. A tevent reaches every route<br/>
+      /// it matches, one after another: that applier first, then those <paramref name="declare"/> declares, in the order declared.</summary>
+      protected new static TeventRouting<TEntity, TEntityTevent> DeclareAppliers(Action<TeventRouting<TEntity, TEntityTevent>.Declaration> declare) => DeclareEntityAppliers(declare);
 
-#pragma warning disable CS8618 //Reviewed OK-ish: We guarantee that we never deliver out a null or default value from the public property.
-      Entity(ITeventSubscriber<TEntityTevent> appliersSubscriber, TeventDispatcherConfig? teventAppliersDispatcherConfig = null) : base(appliersSubscriber, registerTeventAppliers: false, teventAppliersDispatcherConfig)
-#pragma warning restore CS8618 // Non-nullable field is uninitialized. Consider declaring as nullable.
+      ///<summary>What <see cref="DeclareAppliers"/> declares, for the removable entity, whose own adds its routes after the entity's.</summary>
+      private protected static TeventRouting<TEntity, TEntityTevent> DeclareEntityAppliers(Action<TeventRouting<TEntity, TEntityTevent>.Declaration> declare) =>
+         TeventRouting<TEntity, TEntityTevent>.DeclareAppliers(it =>
+         {
+            it.For<TEntityCreatedTevent>(static (entity, created) => entity._id = IdGetter.GetId(created)._assert().NotNull());
+            declare(it);
+         });
+
+      ///<summary>The collection that keeps a parent's entities, which the parent's routing routes to with <c>Entities(...)</c>.</summary>
+      public interface ICollectionManager : ITeventRoutedPart<TEntityTevent>
       {
-         RegisterTeventAppliers()
-           .For<TEntityCreatedTevent>(e => _id = IdGetter.GetId(e));
+         ///<summary>The entities, by id and in the order they were created.</summary>
+         IReadOnlyEntityCollection<TEntity> Entities { get; }
       }
 
-      public static CollectionManager CreateSelfManagingCollection(TQueryModel parent) => new(parent, parent.RegisterTeventAppliers());
+      ///<summary>A collection of the entities of <paramref name="parent"/>, the query model or component whose routing routes their tevents to it.</summary>
+      public static ICollectionManager CreateSelfManagingCollection(IParent parent) => new CollectionManager(parent);
 
-      public class CollectionManager : QueryModelEntityCollectionManager<TQueryModel,TEntity, TEntityId, TEntityTevent, TEntityCreatedTevent, TTeventEntityIdGetter>
+      internal class CollectionManager : RoutedEntityCollection<TEntity, TEntityTevent>, ICollectionManager
       {
-         internal CollectionManager(TQueryModel parent, ITeventSubscriber<TEntityTevent> appliersSubscriber) : base(parent, appliersSubscriber) {}
+#pragma warning disable CS0618 // This is just the type of infrastructure code the member is for
+         internal CollectionManager(IParent parent) => parent.TeventAppliersInternal.AssertRoutesToAPart<TEntityTevent>(parent, this);
+#pragma warning restore CS0618
+
+         public IReadOnlyEntityCollection<TEntity> Entities => ManagedEntities;
+
+         protected override EntityId IdOf(TEntityTevent tevent) => IdGetter.GetId(tevent)._assert().NotNull();
+         protected override bool Creates(TEntityTevent tevent) => tevent is TEntityCreatedTevent;
+         protected override TEntity CreateEntity() => Constructor.For<TEntity>.DefaultConstructor.Instance();
       }
    }
 }

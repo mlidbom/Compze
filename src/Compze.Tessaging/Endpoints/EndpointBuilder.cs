@@ -1,10 +1,15 @@
+using Compze.Abstractions.Time;
 using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tessaging.Administration;
+using Compze.Tessaging.Administration._private;
+using Compze.Tessaging.Administration._private.Tevents;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Engine;
 using Compze.Tessaging.Engine._private;
 using Compze.Tessaging.Engine.HandlerRegistration;
+using Compze.Tessaging.Engine.HandlerRegistration._private;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging._internal.TessagesInFlight;
@@ -20,6 +25,8 @@ using Compze.Tessaging.TessageBus._private;
 using Compze.Tessaging.Peers._private;
 using Compze.Tessaging.Typermedia._private;
 using Compze.Tessaging._private.Transport;
+using Compze.Tessaging.TessageTypes;
+using Compze.Tessaging.Validation._internal;
 
 namespace Compze.Tessaging.Endpoints;
 
@@ -49,13 +56,20 @@ namespace Compze.Tessaging.Endpoints;
 ///</summary>
 public abstract class EndpointBuilder
 {
+   //review-naming: ASP.NET Core has a Microsoft.AspNetCore.Builder.EndpointBuilder, which a web project's implicit usings
+   //   import, so in such a project this name is ambiguous and the code doesn't compile until it adds a using alias. The Website
+   //   project hit it, and the public docs' examples carry the alias. A name of its own, such as TessagingEndpointBuilder, would
+   //   avoid it. (website-and-docs, 2026-11-24)
+
    readonly IContainerBuilder _containerBuilder;
-   readonly LocalTessagingEngineBuilder _engine = new();
+   readonly LocalTessagingEngineBuilder _engine = new(isTheEngineOfAnEndpoint: true);
 
    readonly List<IEndpointAddressAnnouncer> _addressAnnouncers = [];
    readonly List<EndpointId> _requiredPeers = [];
    readonly List<EndpointId> _peersNotQueuedFor = [];
-   HandlerAvailabilityPatience _handlerAvailabilityPatience = _private.HandlerAvailability.HandlerAvailabilityPatience.Default;
+   readonly AdministrationSettings _administration = new();
+   readonly List<AdministrationTeventObserver> _administrationTeventObservers = [];
+   HandlerAvailabilityPatience _handlerAvailabilityPatience = Compze.Tessaging._private.HandlerAvailability.HandlerAvailabilityPatience.Default;
    bool _handlerAvailabilityPatienceDeclared;
    Action<IComponentRegistrar>? _registerTransportProtocol;
    Action<IComponentRegistrar>? _registerSerializer;
@@ -85,40 +99,76 @@ public abstract class EndpointBuilder
    ///<summary>The endpoint's identity and naming; also registered in the container so the endpoint's services can know which endpoint they serve.</summary>
    public EndpointConfiguration Configuration { get; }
 
-   ///<summary>Declares handlers for the TessageBus kinds — tevents and tommands whose type declares no result — through the<br/>
-   /// <see cref="TessageBusHandlerRegistrar"/>; see <see cref="LocalTessagingEngineBuilder.RegisterTessageBusHandlers"/>, whose<br/>
+   ///<summary>Declares handlers for the TessageBus kinds — tevents and exactly-once tommands — through the<br/>
+   /// <see cref="ITessageBusHandlerRegistrar"/>; see <see cref="LocalTessagingEngineBuilder.RegisterTessageBusHandlers"/>, whose<br/>
    /// declaration idiom this is.</summary>
-   public EndpointBuilder RegisterTessageBusHandlers(Action<TessageBusHandlerRegistrar> register)
+   public EndpointBuilder RegisterTessageBusHandlers(Action<ITessageBusHandlerRegistrar> register)
    {
       AssertStillComposing();
       _engine.RegisterTessageBusHandlers(register);
       return this;
    }
 
-   ///<summary>Declares handlers for the Typermedia kinds — tommands whose type declares a result, and tueries — through the<br/>
-   /// <see cref="TypermediaHandlerRegistrar"/>; see <see cref="LocalTessagingEngineBuilder.RegisterTypermediaHandlers"/>, whose<br/>
+   ///<summary>Declares handlers for the Typermedia kinds — tueries and navigated tommands, with or without a result — through the<br/>
+   /// <see cref="ITypermediaHandlerRegistrar"/>; see <see cref="LocalTessagingEngineBuilder.RegisterTypermediaHandlers"/>, whose<br/>
    /// declaration idiom this is.</summary>
-   public EndpointBuilder RegisterTypermediaHandlers(Action<TypermediaHandlerRegistrar> register)
+   public EndpointBuilder RegisterTypermediaHandlers(Action<ITypermediaHandlerRegistrar> register)
    {
       AssertStillComposing();
       _engine.RegisterTypermediaHandlers(register);
       return this;
    }
 
-   ///<summary>Declares tevent observers — observation, the deliberately transaction-ignoring watch surface, under its own verb<br/>
+   ///<summary>Declares composed tevent observers — observation, the deliberately transaction-ignoring watch surface, under its own verb<br/>
    /// so the distinct semantics are visible at the declaration site — see <see cref="LocalTessagingEngineBuilder.ObserveTevents"/>.</summary>
-   public EndpointBuilder ObserveTevents(Action<TeventObservationRegistrar> registerObservations)
+   public EndpointBuilder ObserveTevents(Action<ITeventObservationRegistrar> registerObservations)
    {
       AssertStillComposing();
       _engine.ObserveTevents(registerObservations);
       return this;
    }
 
+   ///<summary>Declares observers of the administration tevents the endpoint publishes about itself, such as a failed try of a<br/>
+   /// tessage's handling: see <see cref="IAdministrationTeventObservationRegistrar"/>. Unlike <see cref="ObserveTevents"/>, whose<br/>
+   /// observers watch committed facts only, an administration tevent may tell of a unit of work that rolled back.</summary>
+   public EndpointBuilder ObserveAdministrationTevents(Action<IAdministrationTeventObservationRegistrar> observe)
+   {
+      //review-naming:administration: ObserveAdministrationTevents, as src/Compze.Tessaging/dev_docs/WIP/tessaging-administration-bus.md names it.
+      AssertStillComposing();
+      observe(new AdministrationTeventObservationRegistrar(observer =>
+      {
+         AssertStillComposing();
+         _administrationTeventObservers.Add(observer);
+      }));
+      return this;
+   }
+
+   ///<summary>Subscribes this endpoint, from its start, to tevents compatible with <typeparamref name="TTevent"/>, subtypes<br/>
+   /// included, for its dynamic observers: those created through <see cref="IDynamicTeventObservers.ObserveTevents"/>, which come<br/>
+   /// and go while the endpoint runs. They then observe such tevents wherever they are published, in this endpoint's process or<br/>
+   /// another endpoint's. It registers no observer itself.</summary>
+   ///<remarks>An endpoint asks its peers, once, when it starts, for the tevent types it subscribes to: its handlers' and its<br/>
+   /// composed observers' types, and these. A dynamic observer, created later, can't add to that without a round trip to every<br/>
+   /// peer, during which tevents would be missed. So in an endpoint, a dynamic observer is refused unless each of its tevent<br/>
+   /// types is compatible with one subscribed here, even when the tevents it wants are only ever published in the endpoint's own<br/>
+   /// process: when it is created, nothing can tell that no peer publishes them. It is refused at once, rather than observing its<br/>
+   /// own process's tevents and silently none of the others'. A dynamic observer is then in effect the moment<br/>
+   /// <see cref="IDynamicTeventObservers.ObserveTevents"/> returns, with no round trip: one created before a trigger can't miss a<br/>
+   /// tevent published right after it. A subscribed tevent that arrives while no dynamic observer observes it is dropped. A plain<br/>
+   /// container has no other endpoints, and subscribes nothing for its dynamic observers. An endpoint declaration subscribes in<br/>
+   /// its tier's <c>Declare</c> override.</remarks>
+   public EndpointBuilder SubscribeForDynamicObservers<TTevent>() where TTevent : ITevent
+   {
+      AssertStillComposing();
+      TessageInspector.AssertValidForSubscription<TTevent>();
+      _engine.HandlerRegistrations.SubscribeForDynamicObservers(typeof(TTevent));
+      return this;
+   }
+
    //todo: This just taking an IComponentRegistrar feels iffy. Can we make setting up the protocol easier and safer to do?
    ///<summary>Declares the endpoint's transport protocol — the strategy behind the endpoint's one transport server and its<br/>
    /// transport client. Declared exactly once, through a protocol package's named extension<br/>
-   /// (<c>NamedPipeEndpointTransport()</c>, <c>TcpEndpointTransport(listenOn)</c>, or <c>AspNetCoreEndpointTransport()</c><br/>
-   /// from the package Compze.Tessaging.Transport.AspNetCore).</summary>
+   /// (e.g. <c>NamedPipeEndpointTransport()</c>, <c>AspNetCoreEndpointTransport()</c>).</summary>
    public EndpointBuilder TransportProtocol(Action<IComponentRegistrar> registerProtocol)
    {
       AssertStillComposing();
@@ -220,6 +270,20 @@ public abstract class EndpointBuilder
       return this;
    }
 
+   internal void UseFailureMarkTimeSource(IUtcTimeTimeSource timeSource)
+   {
+      AssertStillComposing();
+      Argument.NotNull(timeSource);
+      _administration.TimeSource = timeSource;
+   }
+
+   internal void LimitAdministrationTeventQueuesTo(int capacity)
+   {
+      AssertStillComposing();
+      Argument.Assert(capacity > 0);
+      _administration.TeventQueueCapacity = capacity;
+   }
+
    ///<summary>Hands the endpoint the tessages-in-flight tracker its testing composition awaits quiescence through — the<br/>
    /// testing device behind "a test cannot pass with work silently in flight". Production compositions declare none and get<br/>
    /// the do-nothing tracker.</summary>
@@ -235,19 +299,23 @@ public abstract class EndpointBuilder
 
    private protected virtual void AssertTheFoundationIsDeclared()
    {
+      //bug: The message tells the reader to call endpointBuilder.AspNetCoreEndpointTransport(), which doesn't exist: the ASP.NET Core
+      //   transport is declared with endpointBuilder.TransportProtocol(registrar => registrar.AspNetCoreEndpointTransport()). (website-and-docs, 2026-11-24)
       State.Assert(_registerTransportProtocol is not null,
-                   () => "The endpoint declares no transport protocol. Declare it in the environment: endpointBuilder.NamedPipeEndpointTransport(), endpointBuilder.TcpEndpointTransport(listenOn), or endpointBuilder.AspNetCoreEndpointTransport() from the package Compze.Tessaging.Transport.AspNetCore.");
+                   () => "The endpoint declares no transport protocol. Declare it in the environment — e.g. endpointBuilder.NamedPipeEndpointTransport() or endpointBuilder.AspNetCoreEndpointTransport().");
       State.Assert(_registerSerializer is not null || (Registrar.IsRegistered<ITessagingSerializer>() && Registrar.IsRegistered<ITypermediaSerializer>()),
                    () => "The endpoint declares no serializer. Declare it in the environment — e.g. endpointBuilder.NewtonsoftSerializer() — the endpoint's one serializer parameter. (A testing container cloned from a suite root already carries the suite's serializers; only such an environment declares none.)");
    }
 
    ///<summary>The registrations both endpoint tiers share: the engine and its application-facing interfaces, identity, discovery serving, the<br/>
    /// transport-speaking substrate (router, peer memory and administration, the best-effort delivery leg, request handling),<br/>
-   /// and Typermedia's serving and navigating sides — both tiers serve all four tessage kinds, unconditionally.</summary>
+   /// Typermedia's serving and navigating sides — both tiers serve all four tessage kinds, unconditionally — and the endpoint's<br/>
+   /// administration.</summary>
    void RegisterTheSharedEndpointCore()
    {
       Registrar.Register(Singleton.For<EndpointId>().Instance(Configuration.Id),
                          Singleton.For<EndpointConfiguration>().Instance(Configuration),
+                         Singleton.For<AdministrationSettings>().Instance(_administration),
                          Singleton.For<HandlerAvailabilityPatience>().Instance(_handlerAvailabilityPatience),
                          Singleton.For<ITessagesInFlightTracker>().Instance(_tessagesInFlightTracker ?? new NullOpTessagesInFlightTracker()));
 
@@ -280,7 +348,10 @@ public abstract class EndpointBuilder
       Registrar.TypermediaTransportServer()
                .TypermediaTransport()
                .TypermediaRouting()
-               .RemoteTypermediaNavigator();
+               .RemotableTypermediaNavigator();
+
+      //The endpoint's administration, over the inbox administration the tier registered.
+      Registrar.TessagingAdministration([.._administrationTeventObservers]);
    }
 
    private protected TBuiltEndpoint BuildEndpoint<TBuiltEndpoint>(Func<IDependencyInjectionContainer, TBuiltEndpoint> createEndpoint) where TBuiltEndpoint : Endpoint
@@ -306,13 +377,17 @@ public abstract class EndpointBuilder
       return createEndpoint(container);
    }
 
-   ///<summary>The tier's own registrations — the exactly-once endpoint's durable vertical; the best-effort endpoint adds nothing.</summary>
+   ///<summary>The tier's own registrations — the exactly-once endpoint's durable vertical; the best-effort endpoint's administration<br/>
+   /// of the inbox it doesn't have.</summary>
    private protected virtual void RegisterTheTierMachinery() {}
 
    ///<summary>Roster soundness fails at build, not when the first peer queries: computing the advertisement asserts that<br/>
    /// every advertised type has a type-id mapping and gets a route on the peers' routers. The best-effort tier additionally<br/>
    /// asserts that no registered handler demands more than the endpoint delivers.</summary>
    private protected virtual void AssertTheRosterIsSound(TessageHandlerRoster roster) => roster.AdvertisedRemoteTessageTypeIds();
+
+   ///<summary>The handler registrations of the endpoint's engine, for the registration surfaces only a tier has.</summary>
+   private protected TessageHandlerRegistrations HandlerRegistrations => _engine.HandlerRegistrations;
 
    private protected IReadOnlyList<IEndpointAddressAnnouncer> AddressAnnouncers => _addressAnnouncers;
    private protected IEndpointRegistry? EndpointRegistry { get; private set; }

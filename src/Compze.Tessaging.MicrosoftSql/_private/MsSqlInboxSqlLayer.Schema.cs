@@ -23,7 +23,10 @@ partial class MsSqlInboxSqlLayer
                {Tessage.ExceptionCount}               int                  NOT NULL  DEFAULT 0,
                {Tessage.ExceptionType}                nvarchar(500)        NULL,
                {Tessage.ExceptionStackTrace}          nvarchar(MAX)        NULL,
-               {Tessage.ExceptionTessage}             nvarchar(MAX)        NULL,
+               {Tessage.ExceptionMessage}             nvarchar(MAX)        NULL,
+               {Tessage.FailingTimeMilliseconds}      bigint               NOT NULL  DEFAULT 0,
+               {Tessage.FailedWrappedTeventTypeId}    int                  NULL,
+               {Tessage.MarkedFailedUtc}              datetime2            NULL,
 
 
                CONSTRAINT PK_{tables.InboxTessages} PRIMARY KEY CLUSTERED ( [{Tessage.GeneratedId}] ASC ),
@@ -44,6 +47,8 @@ partial class MsSqlInboxSqlLayer
                CONSTRAINT PK_{tables.InboxDeliveryStreamAdmissions} PRIMARY KEY CLUSTERED ( {Admissions.SenderEndpointId} )
            )
        END
+       IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('{tables.InboxTessages}') AND name = 'IX_{tables.Prefix}_InboxFailedMarks')
+           CREATE INDEX IX_{tables.Prefix}_InboxFailedMarks ON {tables.InboxTessages} ({Tessage.Status}, {Tessage.MarkedFailedUtc}, {Tessage.GeneratedId})
 
        """;
 }

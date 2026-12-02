@@ -14,6 +14,15 @@ function C-SimulateRelease {
     stops the run, as it would stop the release, when the new packages and nuget.org's
     newest version of the other packages would fail at runtime against each other.
 
+    It refuses, before packing, as the release refuses, when a package that the release
+    doesn't release, its version having a release tag, has shipped files that changed since
+    that tag: its project folder's files but its CHANGELOG.md and its _docs and dev_docs
+    folders. The release would leave such a package at its released version, and a package
+    released beside it that needs what changed would fail against it. The refusal names each
+    package and its changed files. Either give the package a changelog entry and run
+    C-Prepare-Release, so that it is released, or, when its changes ship nothing a consumer
+    sees, acknowledge them with C-Acknowledge-UnreleasedChanges.
+
     Release detection and the summary table are driven entirely by local git tags, so the
     run first fetches every remote's tags (git fetch --all --tags). Without this, a clone
     whose tags lag behind the remote reports already-released packages as pending. If the
@@ -57,16 +66,12 @@ function C-SimulateRelease {
         [switch]$NoSummary
     )
 
-    # Release detection (PackagesWithNoMatchingReleaseTag) and the summary table
-    # (GetLatestTagVersion) read only local tags, so a clone that lags the remote reports
-    # already-released packages as pending. Refresh every remote's tags first so the run
-    # reflects the true published state. No --prune-tags: it would delete a local-only tag
-    # left by a real release that crashed before pushing — exactly the drift the summary
-    # report is meant to surface. A failed fetch (e.g. offline) warns but does not abort.
-    $fetchResult = git fetch --all --tags --quiet 2>&1
-    if ($LASTEXITCODE -ne 0) {
-        Write-Warning "Could not fetch the latest tags — the release simulation may be based on stale tags.`n$fetchResult"
-    }
+    . (Join-Path $script:CompzeRoot ".github/scripts/lib/UnreleasedChanges.ps1")
+
+    Update-CompzeReleaseTags
+
+    $unacknowledgedUnreleasedChanges = @(GetUnacknowledgedUnreleasedChanges)
+    if ($unacknowledgedUnreleasedChanges.Count -gt 0) { throw "C-SimulateRelease refuses: $(FormatUnreleasedChangesRefusal $unacknowledgedUnreleasedChanges)" }
 
     if (-not $NoPack) {
         C-Pack -CI -NoBuild:$NoBuild

@@ -15,6 +15,8 @@ static class TransportTessage
       internal readonly string Body;
       internal readonly TypeId TessageTypeId;
       readonly Type _tessageType;
+      readonly ITypeMap _typeMap;
+      IExactlyOnceTevent? _wrappedTevent;
       internal readonly TransportTessageType TessageTypeEnum;
 
       ///<summary>The tessage's coordinates in its pair's delivery stream — what inbox admission is decided on. Carried by every<br/>
@@ -24,18 +26,30 @@ static class TransportTessage
 
       ITessage? _tessage;
 
+      ///<summary>The validated application tessage, unwrapped for an exactly-once tevent, if it has been deserialized (<see cref="DeserializeTessageAndCacheForNextCall"/>): null until then,<br/>
+      /// and for good when its body can't be deserialized.</summary>
+      internal ITessage? DeserializedApplicationTessage => _wrappedTevent ?? _tessage;
+
+      ///<summary>The actual type inside a publisher wrapper when handling read it successfully. Without one the inbox can<br/>
+      /// still use the type the wrapper declares, even when the body itself could not be read.</summary>
+      internal TypeId? WrappedTeventTypeId => _wrappedTevent is {} tevent && _typeMap.TryGetId(tevent.GetType(), out var id) ? id : null;
+
       internal ITessage DeserializeTessageAndCacheForNextCall()
       {
          if(_tessage == null)
          {
-            _tessage = _serializer.DeserializeTessage(_tessageType, Body);
+            var deserialized = _serializer.DeserializeTessage(_tessageType, Body);
 
-            State.Assert(_tessage switch
-                         {
-                            IPublisherTevent<IExactlyOnceTevent> wrapper => TessageId == wrapper.Tevent.Id,
-                            IAtMostOnceTessage atMostOnce => TessageId == atMostOnce.Id,
-                            _ => true
-                         });
+            if(deserialized is IPublisherTevent<IExactlyOnceTevent> wrapper)
+            {
+               var tevent = wrapper.Tevent;
+               State.Assert(TessageId == tevent.Id);
+               _wrappedTevent = tevent;
+            } else if(deserialized is IAtMostOnceTessage atMostOnce)
+            {
+               State.Assert(TessageId == atMostOnce.Id);
+            }
+            _tessage = deserialized;
          }
 
          return _tessage;
@@ -44,6 +58,7 @@ static class TransportTessage
       internal InComing(string body, string persistedTypeString, TessageId tessageId, ITypeMap typeMap, ITessagingSerializer serializer, DeliveryStreamPosition? deliveryStreamPosition = null)
       {
          _serializer = serializer;
+         _typeMap = typeMap;
          Body = body;
          TessageTypeId = typeMap.GetId(persistedTypeString);
          _tessageType = TessageTypeId.Type;
@@ -67,19 +82,23 @@ static class TransportTessage
       /// carries to the receiver's inbox. Null on the best-effort tier, which has no delivery stream sequence.</summary>
       internal readonly long? DeliveryStreamSequenceNumber;
 
-      internal static OutGoing Create(ITessage tessage, TessageId dedupId, ITypeMap typeMap, ITessagingSerializer serializer, long? deliveryStreamSequenceNumber = null)
+      internal static OutGoing Create(ITessage tessage, TessageId dedupId, ITypeMap typeMap, ITessagingSerializer serializer)
       {
          var body = serializer.SerializeTessage(tessage);
-         return new OutGoing(typeMap.GetId(tessage.GetType()), tessage.GetType(), body, tessage, dedupId, deliveryStreamSequenceNumber);
+         var type = typeMap.GetId(tessage.GetType());
+         TransportText.ValidateRequest(body, type.CanonicalString, TransportRequest.NameOf(type.Type));
+         return new OutGoing(type, body, tessage, dedupId);
       }
 
-      OutGoing(TypeId typeId, Type type, string body, ITessage tessage, TessageId tessageId, long? deliveryStreamSequenceNumber)
+      internal OutGoing AtSequence(long sequence) => new(Type, Body, Tessage, TessageId, sequence);
+
+      internal OutGoing(TypeId typeId, string body, ITessage tessage, TessageId tessageId, long? deliveryStreamSequenceNumber = null)
       {
          Tessage = tessage;
          Type = typeId;
          TessageId = tessageId;
          Body = body;
-         TessageTypeEnum = type.TransportTessageType();
+         TessageTypeEnum = typeId.Type.TransportTessageType();
          DeliveryStreamSequenceNumber = deliveryStreamSequenceNumber;
       }
    }

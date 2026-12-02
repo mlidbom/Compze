@@ -1,0 +1,70 @@
+# The memory image state store
+
+The memory image state store is a [taggregate store](taggregate-stores.md) that holds every taggregate in memory for
+the life of the container: a *memory image*. It keeps a *snapshot* of each taggregate's state in its *storage*, JSON
+files or a database's tables, or in no storage at all, and restores every taggregate from its snapshot when it loads.
+This page composes it for the `User` of [Taggregate stores](taggregate-stores.md).
+
+## What it asks of a taggregate
+
+- **`ISnapshotable<User, UserSnapshot>`.** `TakeSnapshot` gives the user's whole state, as a `UserSnapshot`, a type of the
+  user's own choosing. `RestoreFrom` gives that state to a new, empty instance, its id first, through the protected
+  `RestoreIdentity`. Restoring applies no tevents.
+- **The whole state in the snapshot.** The store copies a taggregate through its snapshot each time a unit of work gets
+  it for update, so what the snapshot misses is lost at the next change.
+- **A function that builds an empty instance,** declared where the store is composed: `User.Empty`.
+- **A snapshot that Compze's serializer can hold,** when the store keeps it in files or tables. A snapshot is a type of
+  the user's own, so it is serialized as Compze serializes every type of a consumer's it keeps, by the serializer of
+  snapshots the container registers: `NewtonsoftTaggregateSnapshotSerializer()`. A polymorphic value in it is written
+  with the `TypeId` the type map gives its type, so that the type can be renamed freely, at the cost of one line mapping
+  it. The snapshot type itself needs none. A stored member that the snapshot type doesn't have fails the load, naming
+  it. A member removed from the type on purpose is named on it, with `[RemovedMembers("Discount")]`, and then skipped.
+
+## Kept in JSON files
+[!code-csharp[](taggregate-stores.cs#composing-the-memory-image-state-store)]
+
+- **`Taggregate(User.Empty)`** declares a class the store keeps, by the function that builds empty instances of it.
+- **`StoredInJsonFiles`** keeps a file for each taggregate, in a folder of its class's own, which
+  `files => files.FolderOf<User>("users")` declares: a user's file is
+  `users/<the first two hex digits of its id>/<its id>.json`. It holds the snapshot as Compze's serializer writes it:
+
+  ```json
+  {
+    "Id": "153b0d41-7581-467f-9914-4f502bc6acee",
+    "Email": "ada@example.com"
+  }
+  ```
+
+  A unit of work's files are written all or none. The store keeps its own files, its lock and its journals, in
+  `.state-store` under the folder. Where version control keeps the store's files, it ignores `.state-store`.
+- **`LoadFromStorage()`** loads every taggregate. Called at the application's start, it chooses when the store loads,
+  and on which thread: otherwise the store loads at its first use, on that use's thread.
+
+## Kept in tables
+In the domain database's tables, a row for each taggregate holds its class, by the name declared for it,
+and its snapshot:
+
+[!code-csharp[](taggregate-stores.cs#stored-in-tables)]
+
+`SqliteMemoryImageStateStoreSqlLayer()` is the store's SQL for SQLite. Compze.Teventive.MemoryImageStateStore.MicrosoftSql,
+.PostgreSql and .MySql have the others. The rows are written in the unit of work's database transaction, so they commit
+with whatever else the unit of work writes to the database. Declared with no storage, with only `Taggregate(...)`, the
+store keeps its taggregates in memory only.
+
+## Its limits
+
+- **One memory image at a time.** Its first load takes the storage's lock, and holds it until the container is disposed.
+  A second memory image's first load throws a `TimeoutException` that names the holder.
+  `WaitingForAnotherMemoryImageToReleaseTheStorage(...)` has it wait for the holder instead, for a hand-over between
+  processes.
+- **Files and a database don't commit as one.** A unit of work that writes the store's files and holds a database
+  connection, such as the tevent store's, is refused, and rolls back: a crash between the two commits would lose the
+  files' change. Where that loss is acceptable, `files.AcceptingNonAtomicCommitsWithADatabase()` declares it.
+- **A commit that fails after its journal is written stops the process,** with `Environment.FailFast`, and the next start
+  finishes the commit from the journal. The files are written, not flushed to the disk: a commit outlives the process,
+  not the machine losing its power.
+- **A user's `Version` counts its changes since the store loaded it.** Each load restores it at version 1.
+
+Compze.Teventive.MemoryImageStateStore.MemoryPack adds a cache that a store kept in files starts from, so that a start
+reads only the files changed since: `files => files.StartingFromAMemoryPackCache().FolderOf<User>("users")`.
+

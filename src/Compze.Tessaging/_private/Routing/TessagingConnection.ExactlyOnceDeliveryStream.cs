@@ -49,6 +49,9 @@ partial class TessagingConnection
          _tessageStorage = tessageStorage;
       }
 
+      ///<summary>Takes <paramref name="transportTessage"/> into the queue, unless the queue holds it already. The<br/>
+      /// tessages-in-flight tracker is told under the queue's lock, both here and as a delivered tessage leaves the queue, so<br/>
+      /// that it counts the tessage in flight to the receiver exactly while the queue holds it.</summary>
       internal void Enqueue(TransportTessage.OutGoing transportTessage)
       {
          var sequenceNumber = transportTessage.DeliveryStreamSequenceNumber._assert().NotNull().Value;
@@ -62,18 +65,25 @@ partial class TessagingConnection
                return;
             }
             queue.Add(sequenceNumber, transportTessage);
+            _connection._tessagesInFlightTracker.QueuedForExactlyOnceDelivery(transportTessage, _connection.EndpointInformation.Id);
          });
          _signal.Set();
       }
 
       internal void Start()
       {
-         LoadUndeliveredTessages();
-         _sendLoop = _connection._taskRunner.RunOnNamedThread($"ExactlyOnceDelivery-{_connection.EndpointInformation.Id.Value:N}", SendLoop, ThreadPriority.BelowNormal);
+         //The router still holds its monitor. A visible route has already registered its backlog as work in flight.
+         _connection._tessagesInFlightTracker.BeganLoadingExactlyOnceBacklog();
+         try { _sendLoop = _connection._taskRunner.RunOnNamedThreadAsync($"ExactlyOnceDelivery-{_connection.EndpointInformation.Id.Value:N}", SendLoop, ThreadPriority.BelowNormal); }
+         catch
+         {
+            _connection._tessagesInFlightTracker.FinishedLoadingExactlyOnceBacklog();
+            throw;
+         }
       }
 
-      ///<summary>Completes when the send loop, told to stop, has ended; throws a <see cref="TimeoutException"/> if that takes longer than 5 seconds.</summary>
-      internal Task AwaitSendLoopTerminationAsync() => _sendLoop?.WaitAsync(5.Seconds()) ?? Task.CompletedTask;
+      ///<summary>Joins the actual send loop. The router bounds a connection drop and the endpoint bounds a stop attempt.</summary>
+      internal Task AwaitSendLoopTerminationAsync() => _sendLoop ?? Task.CompletedTask;
 
       //In-order delivery survives recovery: each backlog tessage re-enters the queue at its delivery stream sequence number,
       //so the send loop leads with the oldest undelivered tessage again - the sequence-keyed queue makes the enqueue order,
@@ -82,15 +92,18 @@ partial class TessagingConnection
       {
          //The stream is a dedicated-thread head-of-line pump, deliberately synchronous - it bridges its storage's async calls
          //the same way it already bridges the transport post below.
-         var undelivered = _tessageStorage.GetUndeliveredTessagesForEndpointAsync(_connection.EndpointInformation.Id).GetAwaiter().GetResult();
+#pragma warning disable VSTHRD002 // Runs on the delivery stream's own thread, before it sends its first head.
+         var undelivered = _tessageStorage.GetUndeliveredTessagesForEndpointAsync(_connection.EndpointInformation.Id, _connection._cancellationSource.Token).GetAwaiter().GetResult();
+#pragma warning restore VSTHRD002
          if(undelivered.Count == 0) return;
 
          this.Log().Info($"Loading {undelivered.Count} undelivered tessage(s) for recovery to endpoint {_connection.EndpointInformation.Id}");
          foreach(var undeliveredTessage in undelivered)
          {
+            _connection._cancellationSource.Token.ThrowIfCancellationRequested();
             var tessageType = undeliveredTessage.TypeId.Type;
             var tessage = _connection._serializer.DeserializeTessage(tessageType, undeliveredTessage.SerializedTessage);
-            _connection.EnqueueForExactlyOnceDelivery(tessage, undeliveredTessage.TessageId, undeliveredTessage.DeliveryStreamSequenceNumber);
+            _connection.EnqueueForExactlyOnceDelivery(new TransportTessage.OutGoing(undeliveredTessage.TypeId, undeliveredTessage.SerializedTessage, tessage, undeliveredTessage.TessageId, undeliveredTessage.DeliveryStreamSequenceNumber));
          }
       }
 
@@ -100,6 +113,8 @@ partial class TessagingConnection
 
          try
          {
+            try { LoadUndeliveredTessages(); }
+            finally { _connection._tessagesInFlightTracker.FinishedLoadingExactlyOnceBacklog(); }
             while(!_connection._cancellationSource.IsCancellationRequested)
             {
                //The lowest-sequenced undelivered tessage: head-of-line in the pair's delivery stream order.
@@ -113,7 +128,11 @@ partial class TessagingConnection
 
                if(TrySend(pending))
                {
-                  _queue.Locked(queue => queue.Remove(pending.DeliveryStreamSequenceNumber._assert().NotNull().Value));
+                  _queue.Locked(queue =>
+                  {
+                     queue.Remove(pending.DeliveryStreamSequenceNumber._assert().NotNull().Value);
+                     _connection._tessagesInFlightTracker.ExactlyOnceDeliveryCompleted(pending, _connection.EndpointInformation.Id);
+                  });
 
                   _consecutiveFailures = 0;
                } else
@@ -125,36 +144,44 @@ partial class TessagingConnection
                }
             }
          }
-         catch(OperationCanceledException) {} // Expected during shutdown: cancellation aborted an in-flight send.
-         catch(ObjectDisposedException) {} // Expected during shutdown
+         //The stop cancelled an in-flight send, or disposed what it used. Any other such exception is a failure, and fatal.
+         catch(OperationCanceledException) when(_connection._cancellationSource.IsCancellationRequested) {}
+         catch(ObjectDisposedException) when(_connection._cancellationSource.IsCancellationRequested) {}
 
          this.Log().Info($"Stopped exactly-once delivery loop for endpoint {_connection.EndpointInformation.Id}");
       }
 
+      ///<summary>Delivers <paramref name="pending"/>, and reports whether it was delivered. A delivery the peer's absence or the<br/>
+      /// peer's own failure defeated is recorded and tried again; a failure of this endpoint's own, such as of its storage,<br/>
+      /// propagates out of the send loop, and is fatal.</summary>
       bool TrySend(TransportTessage.OutGoing pending)
       {
+#pragma warning disable VSTHRD002 // On the delivery stream's own named thread (RunOnNamedThreadAsync): the waits hold no thread-pool thread.
+         //Freshly computed per attempt: sender-side stranding can punch a hole below the pending tessage
+         //between attempts, and a refused attempt heals exactly by redeclaring the predecessor the durable rows now name.
+         var predecessorSequenceNumber = _tessageStorage.GetDeliveryStreamPredecessorSequenceNumberAsync(_connection.EndpointInformation.Id, pending.DeliveryStreamSequenceNumber._assert().NotNull().Value, _connection._cancellationSource.Token).GetAwaiter().GetResult();
          try
          {
-            //Freshly computed per attempt: sender-side stranding can punch a hole below the pending tessage
-            //between attempts, and a refused attempt heals exactly by redeclaring the predecessor the durable rows now name.
-            var predecessorSequenceNumber = _tessageStorage.GetDeliveryStreamPredecessorSequenceNumberAsync(_connection.EndpointInformation.Id, pending.DeliveryStreamSequenceNumber._assert().NotNull().Value).GetAwaiter().GetResult();
             _connection._transportMessagePoster.PostAsync(pending, _connection.RemoteAddress, predecessorSequenceNumber, _connection._cancellationSource.Token).GetAwaiter().GetResult();
-
-            this.Log().Debug($"Delivered tessage {pending.TessageId} to endpoint {_connection.EndpointInformation.Id}");
-            _connection._exceptionReporter.RunSwallowingAndReportingAnyExceptions(() => _tessageStorage.MarkAsReceivedAsync(pending.TessageId, _connection.EndpointInformation.Id).GetAwaiter().GetResult());
-            return true;
          }
-#pragma warning disable CA1031 // Background thread — must catch all to keep the send loop running
-         catch(Exception exception)
+         //The peer isn't there, or answered with a failure of its own, such as refusing the tessage until its predecessor has
+         //arrived. Both are the peer's to resolve, and the next attempt delivers the tessage once it has: the receiver drops a
+         //copy it already has.
+         catch(PeerExchangeFailedException exception)
          {
-#pragma warning restore CA1031
-            //Shutdown cancelled the in-flight send: not a delivery failure. The tessage stays undelivered in the outbox and
-            //redelivers on the next start (deduplicated by the receiver), so let the cancellation propagate and end the loop.
+            //The stop broke the in-flight send: not a delivery failure. The tessage stays undelivered in the outbox and is
+            //delivered at the next start.
             _connection._cancellationSource.Token.ThrowIfCancellationRequested();
             this.Log().Warning(exception, $"Delivery failed for tessage {pending.TessageId} to endpoint {_connection.EndpointInformation.Id}");
-            _connection._exceptionReporter.RunSwallowingAndReportingAnyExceptions(() => _tessageStorage.RecordDeliveryFailureAsync(pending.TessageId, _connection.EndpointInformation.Id, exception).GetAwaiter().GetResult());
+            _tessageStorage.RecordDeliveryFailureAsync(pending.TessageId, _connection.EndpointInformation.Id, exception, _connection._cancellationSource.Token).GetAwaiter().GetResult();
             return false;
          }
+
+         this.Log().Debug($"Delivered tessage {pending.TessageId} to endpoint {_connection.EndpointInformation.Id}");
+         //The peer confirmed durable admission. Settle this exact receiver row before retiring the stream.
+         _tessageStorage.MarkAsReceivedAsync(pending.TessageId, _connection.EndpointInformation.Id).GetAwaiter().GetResult();
+#pragma warning restore VSTHRD002
+         return true;
       }
 
       public void Dispose() => _signal.Dispose();

@@ -42,11 +42,11 @@ class SqliteDbPoolSqlLayer : IDbPoolSqlLayer
              }.ConnectionString;
    }
 
-   public void EnsureDatabaseExistsAndIsEmpty(DbPoolDatabase db) => ResetDatabase(db);
+   public void EnsureDatabaseExistsAndIsEmpty(DbPoolDatabase db, CancellationToken cancellationToken) => ResetDatabase(db, cancellationToken);
 
-   public void ResetDatabase(DbPoolDatabase db)
+   public void ResetDatabase(DbPoolDatabase db, CancellationToken cancellationToken)
    {
-      Delete(db);
+      Delete(db, cancellationToken);
       using var dbCreatingConnection = new SqliteConnection(ConnectionStringFor(db));
       dbCreatingConnection.Open();
    }
@@ -64,14 +64,15 @@ class SqliteDbPoolSqlLayer : IDbPoolSqlLayer
       _baseDirectory.File($"{databaseFile.Name}-shm").Delete();
    }
 
-   public void Dispose(IReadOnlyList<DbPoolDatabase> reservedDatabases) => reservedDatabases.ForEach(Delete);
+   public void Dispose(IReadOnlyList<DbPoolDatabase> reservedDatabases) => reservedDatabases.ForEach(db => Delete(db, CancellationToken.None));
 
-   void Delete(DbPoolDatabase db)
+   void Delete(DbPoolDatabase db, CancellationToken cancellationToken)
    {
       // Sqlite sometimes takes a moment to release the files, so we retry in a loop for a maximum of 10 seconds
       var startTime = DateTime.UtcNow;
       while(true)
       {
+         cancellationToken.ThrowIfCancellationRequested();
          try
          {
             using var connection = new SqliteConnection(ConnectionStringFor(db));
@@ -86,7 +87,7 @@ class SqliteDbPoolSqlLayer : IDbPoolSqlLayer
                throw new Exception($"Failed to clean up database {FileInfoFor(db).FullName}", ex);
             }
 
-            Thread.Sleep(TimeSpan.FromMilliseconds(10));
+            cancellationToken.WaitHandle.WaitOne(TimeSpan.FromMilliseconds(10));
          }
       }
    }

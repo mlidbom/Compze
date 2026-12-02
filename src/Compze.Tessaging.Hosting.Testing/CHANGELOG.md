@@ -4,11 +4,62 @@ All notable changes to Compze.Tessaging.Hosting.Testing will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.6.1-alpha
+## 0.11.0-alpha
 
-- The pure test client (`TypermediaTestClient`) speaks the TCP transport when the current test's combination names `Tcp`. Requires Compze.Tessaging 0.10.0-alpha and Compze.Hosting.Testing 0.5.0-alpha.
-- **The pure test client is composed as an application composes a pure client:** its container holds the typermedia serializer alone, where it held every feature's serializer, and its transport's client side is declared through the registration each transport offers an application (`CurrentTestsEndpointTransportClient`). The extra serializers hid that a pure client composed without them could not connect, which Compze.Tessaging 0.10.0-alpha fixes.
-- `TypermediaTestClient.ConnectTo` disposes the client it composed when connecting fails, where it left it undisposed.
+- **Breaking:** `TestingEndpointHost.AwaitEndpointsHaveMetEachOtherAsync` accepts an optional cancellation token. Use the new `Endpoint.SimulateDowntimeAsync()` extension to stop a peer listening while it remains advertised.
+- `UseFailureMarkTimeSource` controls an endpoint's clock for failure marks. `LimitAdministrationTeventQueuesTo` sets the capacity of its administration tevent queues so tests can exercise a drop.
+- The testing host follows the endpoint host's disposal decision. A timed-out stop keeps the testing root and
+  endpoint registry alive until the endpoint finishes and disposal is retried.
+- **Breaking change.** Pass a configured builder or caller-owned root, the transport, and an optional exactly-once database binding to `TestingEndpointHost.Create`. Use `DatabaseByEndpointId` to reopen each endpoint's database by its durable id across restarts. A pure client uses `TypermediaClient.Build` and `ConnectAsync`. The package no longer installs every SQL driver and DI adapter.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.18.0-internal (was 0.17.0-internal), Compze.Threading 0.16.0-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.7.0-alpha (not required directly before), Compze.Tessaging 0.19.0-alpha (was 0.18.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.10.1-alpha
+
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.7.0-alpha (was 0.6.0-alpha), Compze.Tessaging.Transport.AspNetCore 0.6.0-alpha (was 0.5.4-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.18.0-alpha (was 0.17.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.10.0-alpha
+
+- **The SQLite test combinations declare their domain database alone,** which now brings its type-id interner and
+  auxiliary databases itself: see Compze.Sql.Sqlite's changelog. What a test container holds is unchanged.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.6.0-alpha (was 0.5.2-alpha), Compze.DependencyInjection 0.13.0-alpha (was 0.12.0-alpha), Compze.DocumentDb.Sqlite 0.5.0-alpha (was 0.4.0-alpha), Compze.Hosting.Testing 0.5.0-alpha (was 0.4.4-alpha), Compze.Sql.Sqlite 0.10.0-alpha (was 0.9.0-alpha), Compze.Tessaging.Sqlite 0.9.0-alpha (was 0.8.0-alpha), Compze.Teventive.TeventStore.Abstractions 0.10.0-alpha (was 0.9.0-alpha), Compze.Teventive.TeventStore.MicrosoftSql 0.8.0-alpha (was 0.7.0-alpha), Compze.Teventive.TeventStore.MySql 0.8.0-alpha (was 0.7.0-alpha), Compze.Teventive.TeventStore.PostgreSql 0.8.0-alpha (was 0.7.0-alpha), Compze.Teventive.TeventStore.Sqlite 0.7.0-alpha (was 0.6.0-alpha), Compze.TypeIdentifiers.Interning.Sqlite 0.6.0-alpha (was 0.5.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.17.0-alpha (was 0.16.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.9.0-alpha
+
+- **`TypermediaTestClient.Navigator` is an `IRemotableTypermediaNavigator`,** the name Compze.Tessaging now gives what was `IRemoteTypermediaNavigator`.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.12.0-alpha (was 0.11.1-alpha), Compze.DocumentDb.MicrosoftSql 0.4.0-alpha (was 0.3.3-alpha), Compze.DocumentDb.Sqlite 0.4.0-alpha (was 0.3.3-alpha), Compze.Internals.SystemCE 0.17.0-internal (was 0.16.0-internal), Compze.Sql.MicrosoftSql 0.9.0-alpha (was 0.8.3-alpha), Compze.Sql.Sqlite 0.9.0-alpha (was 0.8.3-alpha), Compze.Tessaging.MicrosoftSql 0.7.0-alpha (was 0.6.2-alpha), Compze.Tessaging.MySql 0.7.0-alpha (was 0.6.2-alpha), Compze.Tessaging.PostgreSql 0.7.0-alpha (was 0.6.2-alpha), Compze.Tessaging.Sqlite 0.8.0-alpha (was 0.7.2-alpha), Compze.Teventive.TeventStore.Abstractions 0.9.0-alpha (was 0.8.0-alpha), Compze.Teventive.TeventStore.MicrosoftSql 0.7.0-alpha (was 0.6.3-alpha), Compze.Teventive.TeventStore.MySql 0.7.0-alpha (was 0.6.3-alpha), Compze.Teventive.TeventStore.PostgreSql 0.7.0-alpha (was 0.6.3-alpha), Compze.Teventive.TeventStore.Sqlite 0.6.0-alpha (was 0.5.3-alpha), Compze.Threading 0.15.0-alpha (was 0.14.1-alpha), Compze.TypeIdentifiers.Interning.Sqlite 0.5.0-alpha (was 0.4.3-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.16.0-alpha (was 0.15.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.8.4-alpha
+
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.16.0-internal (was 0.15.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.15.2-alpha (was 0.15.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.8.3-alpha
+
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.15.0-internal (was 0.14.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.15.1-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.8.2-alpha
+
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.11.0-alpha (was 0.10.0-alpha), Compze.Internals.SystemCE 0.14.0-internal (was 0.13.0-internal), Compze.Tessaging.MicrosoftSql 0.6.0-alpha (was 0.5.0-alpha), Compze.Tessaging.MySql 0.6.0-alpha (was 0.5.0-alpha), Compze.Tessaging.PostgreSql 0.6.0-alpha (was 0.5.0-alpha), Compze.Tessaging.Sqlite 0.7.0-alpha (was 0.6.0-alpha), Compze.Tessaging.Transport.AspNetCore 0.5.0-alpha (was 0.4.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.15.0-alpha (was 0.14.0-alpha or newer). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.8.1-alpha
+
+- **Disposing the host reports a handler's failure that comes while an endpoint stops.** A stopping exactly-once endpoint lets a try of a tessage's handling that is still running end before it stops, and when that try marked the tessage failed, the host's disposal didn't report the failure: it had collected the failures before stopping its endpoints. A test then passed although a handler failed, such as one whose handler failed while the host was disposed with `DisposeWithoutWaitingForEndpointsToBeAtRestAsync`, or on a tessage that an endpoint recovered from its inbox at its start, which the host doesn't wait for. The host now collects the failures once its endpoints have stopped, and its disposal throws them with the others.
+
+## 0.8.0-alpha
+
+- **Requires the type-id interners that take their connections from a pool of their own,** Compze.TypeIdentifiers.Interning.MicrosoftSql, .MySql and .PostgreSql, so that a testing host's endpoints on those databases don't deadlock a full pool as they store a type new to the database. See their changelogs.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.5.0-alpha (was 0.4.1-alpha), Compze.DocumentDb.MySql 0.4.0-alpha (was 0.3.0-alpha), Compze.DocumentDb.PostgreSql 0.4.0-alpha (was 0.3.1-alpha), Compze.Internals.SystemCE 0.13.0-internal (was 0.10.0-internal), Compze.Internals.Testing 0.4.0-alpha (was 0.3.1-alpha), Compze.Sql.MicrosoftSql 0.8.0-alpha (was 0.6.0-alpha), Compze.Sql.MySql 0.9.0-alpha (was 0.7.0-alpha), Compze.Sql.PostgreSql 0.8.0-alpha (was 0.6.0-alpha), Compze.Sql.Sqlite 0.8.0-alpha (was 0.6.0-alpha), Compze.Tessaging 0.14.0-alpha (was 0.11.0-alpha), Compze.Tessaging.MicrosoftSql 0.5.0-alpha (was 0.4.1-alpha), Compze.Tessaging.MySql 0.5.0-alpha (was 0.4.1-alpha), Compze.Tessaging.PostgreSql 0.5.0-alpha (was 0.4.1-alpha), Compze.Tessaging.Sqlite 0.6.0-alpha (was 0.4.1-alpha), Compze.Teventive.TeventStore.Abstractions 0.8.0-alpha (was 0.7.0-alpha), Compze.Teventive.TeventStore.MicrosoftSql 0.6.0-alpha (was 0.4.0-alpha), Compze.Teventive.TeventStore.MySql 0.6.0-alpha (was 0.4.0-alpha), Compze.Teventive.TeventStore.PostgreSql 0.6.0-alpha (was 0.4.1-alpha), Compze.Teventive.TeventStore.Sqlite 0.5.0-alpha (was 0.4.0-alpha), Compze.Threading 0.14.0-alpha (was 0.13.0-alpha), Compze.TypeIdentifiers.Interning.MicrosoftSql 0.4.0-alpha (was 0.3.0-alpha), Compze.TypeIdentifiers.Interning.MySql 0.4.0-alpha (was 0.3.0-alpha), Compze.TypeIdentifiers.Interning.PostgreSql 0.4.0-alpha (was 0.3.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.7.0-alpha
+
+- **Breaking: renamed for Microsoft.VisualStudio.Threading.Analyzers' VSTHRD200,** which asks a method that returns a task to end in Async: `TypermediaTestClient.ConnectTo` is `ConnectToAsync`, `AlsoConnectTo` is `AlsoConnectToAsync`, and `TestingEndpointHost.DisposeAsyncWithoutWaitingForEndpointsToBeAtRest` is `DisposeWithoutWaitingForEndpointsToBeAtRestAsync`.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.10.0-alpha (was 0.9.0-alpha), Compze.Internals.SystemCE 0.10.0-internal (was 0.8.0-internal), Compze.Sql.MicrosoftSql 0.6.0-alpha (was 0.5.0-alpha), Compze.Sql.MySql 0.7.0-alpha (was 0.5.0-alpha), Compze.Sql.PostgreSql 0.6.0-alpha (was 0.5.0-alpha), Compze.Sql.Sqlite 0.6.0-alpha (was 0.5.0-alpha), Compze.Tessaging 0.11.0-alpha (was 0.9.0-alpha), Compze.Teventive.TeventStore.Abstractions 0.7.0-alpha (was 0.6.0-alpha), Compze.Teventive.TeventStore.MicrosoftSql 0.4.0-alpha (was 0.3.0-alpha), Compze.Teventive.TeventStore.MySql 0.4.0-alpha (was 0.3.0-alpha), Compze.Teventive.TeventStore.PostgreSql 0.4.1-alpha (was 0.3.0-alpha), Compze.Teventive.TeventStore.Sqlite 0.4.0-alpha (was 0.3.0-alpha), Compze.Threading 0.13.0-alpha (was 0.12.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 
 ## 0.6.0-alpha
 

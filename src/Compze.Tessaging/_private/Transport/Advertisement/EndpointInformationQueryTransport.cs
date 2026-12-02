@@ -20,11 +20,11 @@ class EndpointInformationQueryTransport : IEndpointInformationQueryTransport
       _typeMap = typeMap;
    }
 
-   public async Task<TResult> GetAsync<TResult>(ITuery<TResult> query, EndpointAddress address, CancellationToken cancellationToken = default)
+   public async Task<TResult> GetAsync<TResult>(ITuery<TResult> query, EndpointAddress address, CancellationToken cancellationToken = default) where TResult : class
    {
       var request = new TransportRequest(TransportRequestKind.EndpointDiscoveryQuery,
-                                         new TessageId(),
-                                         _typeMap.GetId(query.GetType()).CanonicalString,
+                                         TessageId.New(),
+                                         _typeMap.GetId(query.GetType()),
                                          EndpointInformationQuerySerializer.SerializeQuery(query));
 
       var responseJson = await _transportClient.SendAsync(request, address, cancellationToken).caf();

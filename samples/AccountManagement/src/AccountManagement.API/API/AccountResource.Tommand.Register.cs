@@ -1,5 +1,5 @@
 using AccountManagement.API.ValidationAttributes;
-using AccountManagement.Domain;
+using Compze.Abstractions;
 using JetBrains.Annotations;
 using System.ComponentModel.DataAnnotations;
 using Compze.Tessaging;
@@ -17,14 +17,13 @@ public partial class AccountResource
       {
          public static Register Create() => new()
                                             {
-                                               AccountId = new AccountId(),
-                                               Id = new TessageId()
+                                               AccountId = EntityId.New(),
+                                               Id = TessageId.New()
                                             };
 
          //Note the use of a custom validation attributes.
-         [TaggregateId(ErrorMessageResourceType = typeof(RegisterAccountTommandResources), ErrorMessageResourceName = "IdInvalid")]
          [Required(ErrorMessageResourceType = typeof(RegisterAccountTommandResources), ErrorMessageResourceName = "IdMissing")]
-         public AccountId AccountId { [UsedImplicitly] get; set; } = new();
+         public EntityId AccountId { [UsedImplicitly] get; set; } = EntityId.New();
 
          [Email(ErrorMessageResourceType = typeof(RegisterAccountTommandResources), ErrorMessageResourceName = "EmailInvalid")]
          [Required(ErrorMessageResourceType = typeof(RegisterAccountTommandResources), ErrorMessageResourceName = "EmailMissing")]
@@ -33,11 +32,11 @@ public partial class AccountResource
          [Required(ErrorMessageResourceType = typeof(RegisterAccountTommandResources), ErrorMessageResourceName = "PasswordMissing")]
          public string Password { get; set; } = string.Empty;
 
-         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext) => Domain.Passwords.Password.Validate(Password, this, () => Password);
+         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext) => Domain.Passwords.Password.Validate(Password, nameof(Password));
 
-         internal Register WithValues(AccountId accountId, string email, string password) => new()
+         internal Register WithValues(EntityId accountId, string email, string password) => new()
                                                                                              {
-                                                                                                Id = new TessageId(),
+                                                                                                Id = TessageId.New(),
                                                                                                 AccountId = accountId,
                                                                                                 Email = email,
                                                                                                 Password = password

@@ -18,12 +18,13 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
    readonly ITypeIdInterner _typeIdInterner = typeIdInterner;
    readonly EndpointTableSet _tables = tables;
 
-   public async Task<IReadOnlyDictionary<EndpointId, long>> SaveTessageAsync(ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers)
+   public async Task<IReadOnlyDictionary<EndpointId, long>> SaveTessageAsync(ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers, CancellationToken cancellationToken)
    {
       // Intern before opening a connection: interning may hit the database, and nesting a second connection
       // inside a held one deadlocks the pool.
+      cancellationToken.ThrowIfCancellationRequested();
       var internedTypeId = _typeIdInterner.GetOrInternId(tessageWithReceivers.TypeId);
-      var assignedSequenceNumbers = await AssignDeliveryStreamSequenceNumbersAsync(tessageWithReceivers.ReceiverEndpointIds).caf();
+      var assignedSequenceNumbers = await AssignDeliveryStreamSequenceNumbersAsync(tessageWithReceivers.ReceiverEndpointIds, cancellationToken).caf();
       await _connectionFactory.UseCommandAsync(
          async command =>
          {
@@ -54,15 +55,15 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
                             .AddParameter($"{DispatchingTable.EndpointId}_{index}", endpointId.Value)
                             .AddParameter($"{DispatchingTable.DeliveryStreamSequenceNumber}_{index}", assignedSequenceNumbers[endpointId]));
 
-            return await command.ExecuteNonQueryAsync().caf();
-         }).caf();
+            return await command.ExecuteNonQueryAsync(cancellationToken).caf();
+         }, cancellationToken).caf();
       return assignedSequenceNumbers;
    }
 
    //The counter row's lock, taken by this increment inside the caller's save transaction and held to its commit, serializes
    //the pair's commits: sequence order is commit order. One receiver at a time, in OutboxTessageWithReceivers' deterministic
    //order - the lock order that keeps concurrent saves to overlapping receiver sets deadlock-free.
-   async Task<IReadOnlyDictionary<EndpointId, long>> AssignDeliveryStreamSequenceNumbersAsync(IReadOnlyList<EndpointId> receiverEndpointIds)
+   async Task<IReadOnlyDictionary<EndpointId, long>> AssignDeliveryStreamSequenceNumbersAsync(IReadOnlyList<EndpointId> receiverEndpointIds, CancellationToken cancellationToken)
    {
       var assigned = new Dictionary<EndpointId, long>();
       foreach(var endpointId in receiverEndpointIds)
@@ -94,12 +95,12 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
 
                            """)
                       .AddParameter(CounterTable.EndpointId, endpointId.Value)
-                      .ExecuteScalarAsync().caf()).caf())!;
+                      .ExecuteScalarAsync(cancellationToken).caf(), cancellationToken).caf())!;
       }
       return assigned;
    }
 
-   public async Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId receiverId, long sequenceNumber) =>
+   public async Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken) =>
       await _connectionFactory.UseCommandAsync(
          async command => (long)(await command
                    .SetCommandText(
@@ -114,7 +115,7 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
                         """)
                    .AddParameter(DispatchingTable.EndpointId, receiverId.Value)
                    .AddParameter(DispatchingTable.DeliveryStreamSequenceNumber, sequenceNumber)
-                   .ExecuteScalarAsync().caf())!).caf();
+                   .ExecuteScalarAsync(cancellationToken).caf())!, cancellationToken).caf();
 
    public async Task<ITessagingSqlLayer.MarkAsReceivedResult> MarkAsReceivedAsync(TessageId tessageId, EndpointId endpointId)
    {
@@ -139,7 +140,7 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
                 : ITessagingSqlLayer.MarkAsReceivedResult.WasAlreadyMarked;
    }
 
-   public async Task RecordDeliveryFailureAsync(TessageId tessageId, EndpointId endpointId, string failureReason)
+   public async Task RecordDeliveryFailureAsync(TessageId tessageId, EndpointId endpointId, string failureReason, CancellationToken cancellationToken)
    {
       await _connectionFactory.UseCommandAsync(
          async command => await command
@@ -158,10 +159,10 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
                    .AddParameter(DispatchingTable.EndpointId, endpointId.Value)
                    .AddDateTime2Parameter(DispatchingTable.LastAttemptTime, DateTime.UtcNow)
                    .AddNVarcharMaxParameter(DispatchingTable.FailureReason, failureReason)
-                   .ExecuteNonQueryAsync().caf()).caf();
+                   .ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
    }
 
-   public async Task<IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage>> GetUndeliveredTessagesForEndpointAsync(EndpointId endpointId)
+   public async Task<IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage>> GetUndeliveredTessagesForEndpointAsync(EndpointId endpointId, CancellationToken cancellationToken)
    {
       // The TypeId column holds an interned int. Resolve it to the canonical type string AFTER the reader has
       // closed — resolving during the read could open a second connection on a cache miss while the reader is held.
@@ -188,9 +189,9 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
                     """)
                .AddParameter("endpointId", endpointId.Value);
 
-            var reader = await command.ExecuteReaderAsync().caf();
+            var reader = await command.ExecuteReaderAsync(cancellationToken).caf();
             await using var _ = reader.caf();
-            while(await reader.ReadAsync().caf())
+            while(await reader.ReadAsync(cancellationToken).caf())
             {
                rows.Add((new TessageId(reader.GetGuid(0)),
                          reader.GetInt64(1),
@@ -199,7 +200,7 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
             }
 
             return rows;
-         }).caf();
+         }, cancellationToken).caf();
 
       return [..raw.Select(row => new ITessagingSqlLayer.UndeliveredTessage(
                               tessageId: row.TessageId,
@@ -208,7 +209,7 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
                               serializedTessage: row.Body))];
    }
 
-   public async Task StrandUndeliveredTessagesAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds)
+   public async Task StrandUndeliveredTessagesAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken)
    {
       if(tessageIds.Count == 0) return;
       await _connectionFactory.UseCommandAsync(
@@ -227,12 +228,16 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
                    """)
               .AddParameter(DispatchingTable.EndpointId, endpointId.Value);
             tessageIds.ForEach((tessageId, index) => command.AddParameter($"{DispatchingTable.TessageId}_{index}", tessageId.Value));
-            return await command.ExecuteNonQueryAsync().caf();
-         }).caf();
+            return await command.ExecuteNonQueryAsync(cancellationToken).caf();
+         }, cancellationToken).caf();
    }
 
    static string TessageIdParameterList(int tessageIdCount) =>
       string.Join(", ", Enumerable.Range(0, tessageIdCount).Select(index => $"@{DispatchingTable.TessageId}_{index}"));
 
-   public async Task InitAsync() => await _schemaManager.EnsureSchemaInitializedAsync().caf();
+   public Task InitAsync()
+   {
+      _schemaManager.EnsureSchemaInitialized();
+      return Task.CompletedTask;
+   }
 }

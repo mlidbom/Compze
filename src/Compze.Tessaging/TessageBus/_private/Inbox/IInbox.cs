@@ -1,17 +1,41 @@
+using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._private.Transport;
+using Compze.Tessaging.Endpoints.ExactlyOnce;
+using Compze.Tessaging.Administration._private;
 
 namespace Compze.Tessaging.TessageBus._private.Inbox;
 
 ///<summary>The receiving half of the endpoint's exactly-once Tessaging pipeline: arriving tessages are registered here by the<br/>
-/// endpoint's transport request handling, persisted and deduped, then handled transactionally — retried until handled.</summary>
-interface IInbox
+/// endpoint's transport request handling, persisted and deduped, then handled transactionally, one at a time in the order<br/>
+/// they arrived: a tessage whose handling fails is tried again for as long as the endpoint's<br/>
+/// <see cref="RetryPolicy"/> allow, then marked failed, and waits for an administrator to retry it.</summary>
+interface IInbox : IInboxAdministration
 {
    Task StartAsync();
 
    Task ReceiveAsync(TransportTessage.InComing tessage);
 
-   ///<summary>Waits (best-effort) for every already-received tessage to finish handling, so the endpoint tears down with empty<br/>
-   /// queues, holding no thread while it waits. Called during shutdown after the transport has stopped, so nothing new arrives<br/>
-   /// and the inbox drains to idle.</summary>
-   Task AwaitAllReceivedTessagesProcessedAsync();
+   ///<summary>Admits <paramref name="tommand"/>, which the endpoint sends itself, in its sender's unit of work: its row commits<br/>
+   /// with the sender, and once the sender has committed, the inbox handles it in a unit of work of its own, as it handles a<br/>
+   /// tommand another endpoint sent. The endpoint's sends to itself are handled in the order their senders committed.</summary>
+   ///<remarks>Refused before the inbox has started, since what the endpoint's previous process left unhandled must take its<br/>
+   /// place in the line first, being older, and once the endpoint's stop has ended (<see cref="StopAdmittingTessagesSentToItselfAsync"/>),<br/>
+   /// since its next process may then own the inbox. One sent once the stop has begun is admitted, and waits for the next start.</remarks>
+   Task AdmitTommandSentToItselfAsync(IExactlyOnceTommand tommand, CancellationToken cancellationToken);
+
+   ///<summary>Refuses the tommands the endpoint sends itself from now on (<see cref="AdmitTommandSentToItselfAsync"/>), and waits<br/>
+   /// for those being admitted until their senders' transactions end. Called as the endpoint's stop ends, before it releases<br/>
+   /// its process lock, so that no tommand the endpoint sends itself commits once its next process may own the inbox, behind<br/>
+   /// what that process has already taken into its line.</summary>
+   Task StopAdmittingTessagesSentToItselfAsync();
+
+   ///<summary>Drains dispatchable work, stops inbox dispatch and joins every running try and failed-mark change.<br/>
+   /// A cancelled drain leaves unhandled rows in admission order for recovery.</summary>
+   ///<param name="cancellationToken">Ends the drain and signals handlers. The join continues until their work ends.</param>
+   Task DrainAndStopHandlingAsync(CancellationToken cancellationToken);
+
+   ///<summary>Stops handling the moment <paramref name="cancellationToken"/> is cancelled, or at once if it already is: nothing<br/>
+   /// more is dispatched, and the token the running tries' handlers were handed is cancelled. What isn't handled is left for<br/>
+   /// the recovery scan at the endpoint's next start. Dispose the registration once the stop it serves has ended.</summary>
+   CancellationTokenRegistration StopHandlingWhenCancelled(CancellationToken cancellationToken);
 }

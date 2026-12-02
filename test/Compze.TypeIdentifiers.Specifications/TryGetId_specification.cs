@@ -4,7 +4,6 @@ using Compze.Must;
 using Compze.xUnitBDD;
 using Xunit;
 
-// ReSharper disable InconsistentNaming
 #pragma warning disable CA1052
 
 namespace Compze.TypeIdentifiers.Specifications;
@@ -15,17 +14,17 @@ namespace Compze.TypeIdentifiers.Specifications;
 /// </summary>
 public class TryGetId_specification
 {
-   static ITypeMap BuildMapper() => new TypeMapBuilder().MapTypesFromAssembly(typeof(TentityId).Assembly).Build();
+   static ITypeMap BuildMapper() => new TypeMapBuilder().MapTypesFromAssembly(typeof(EntityId).Assembly).Build();
 
    public class For_a_mapped_type : TryGetId_specification
    {
       [XF] public void returns_true() =>
-         BuildMapper().TryGetId(typeof(TentityId), out _).Must().Be(true);
+         BuildMapper().TryGetId(typeof(EntityId), out _).Must().Be(true);
 
       [XF] public void out_parameter_is_the_canonical_id()
       {
-         BuildMapper().TryGetId(typeof(TentityId), out var id);
-         id!.CanonicalString.Must().Be("a1d63763-f934-493b-ae92-aeb2f15368b7, 0");
+         BuildMapper().TryGetId(typeof(EntityId), out var id);
+         id!.CanonicalString.Must().Be("ba8578e1-f907-4470-ba0e-9c7606996581, 0");
       }
    }
 
@@ -46,4 +45,24 @@ public class TryGetId_specification
          Assert.Null(id);
       }
    }
+
+   [XF] public void both_overloads_find_the_same_id_as_GetId_for_a_constructed_stable_generic()
+   {
+      var map = BuildMapper();
+      var id = map.GetId(typeof(List<int>));
+      map.TryGetId(typeof(List<int>), out var fromType).Must().BeTrue();
+      fromType.Must().Be(id);
+      map.TryGetId(id.CanonicalString, out var fromText).Must().BeTrue();
+      fromText.Must().Be(id);
+   }
+
+   [XF] public void an_unmapped_open_generic_and_its_construction_still_have_no_identity()
+   {
+      var map = BuildMapper();
+      map.TryGetId(typeof(IUnmapped<>), out _).Must().BeFalse();
+      map.TryGetId(typeof(IUnmapped<int>), out _).Must().BeFalse();
+      map.TryGetId(typeof(List<IUnmapped<int>>), out _).Must().BeFalse();
+   }
+
+   interface IUnmapped<T>;
 }

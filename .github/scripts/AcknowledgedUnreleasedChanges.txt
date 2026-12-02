@@ -1,0 +1,17 @@
+# Acknowledged unreleased changes: changes to a package's shipped files since its release that ship nothing a consumer
+# sees, such as comments only, or build settings that produce the same result. A release may leave such a package at its
+# released version.
+#
+# C-Prepare-Release, C-SimulateRelease and the Create Releases workflow refuse while a package that the release doesn't
+# release has shipped files that changed since its release tag, unless the changes are acknowledged here. For a package
+# named here, they look only at the changes after the later of its release tag and the commit named here.
+#
+# One line per package: <PackageId> <full commit id> <reason>, the commit being the one up to which the package's
+# changes are acknowledged. C-Acknowledge-UnreleasedChanges <PackageId> -Reason '<why>' writes the line for HEAD, and
+# C-Prepare-Release removes it when it prepares the package's release. Comments go here, above the
+# lines. .github/scripts/lib/UnreleasedChanges.ps1 reads the file.
+
+Compze.Contracts 802538dae31fc677f483961e54c7a740a7186173 Comments only: the checks of several values at once were removed and then restored unchanged, with a comment saying why they stay. Before that, LangVersion moved to src/Directory.Build.props, with the same value: latest.
+Compze.Sql.MicrosoftSql 16679db98aa944b35b0555d12149dc953595a8b5 A //hack: comment, and the method that holds it turned from an expression body into a block body: the same IL, nothing a consumer sees.
+Compze.Underscore 802538dae31fc677f483961e54c7a740a7186173 Comments only, on the BCL ConfigureAwait(false) calls. Before that, LangVersion moved to src/Directory.Build.props, with the same value: latest, and NoWarn CS1591 was dropped, which changes only the build's warnings.
+Compze.Unit 802538dae31fc677f483961e54c7a740a7186173 Comments only, on the BCL ConfigureAwait(false) calls. Before that, LangVersion moved to src/Directory.Build.props, with the same value: latest.

@@ -13,7 +13,6 @@ namespace Compze.Threading.Specifications;
 
 ///<summary>ICriticalSection ContentionCount is tested in ICriticalSection_specification via [ICriticalSectionMatrix]. IThreadShared is tested in IThreadShared_specification. This file covers IAwaitableCriticalSection and IAwaitableThreadShared ContentionCount.</summary>
 [Collection(nameof(NonParallelCollection))]
-// ReSharper disable once InconsistentNaming
 public class ContentionCount_specification : UniversalTestBase
 {
    readonly IAwaitableCriticalSectionMatrixAttribute.Factory<ContentionCount_specification> _factory = new();
@@ -39,7 +38,7 @@ public class ContentionCount_specification : UniversalTestBase
 
          var blockingLock = criticalSection.TakeUpdateLock();
 
-         _runner.Run(() => { using(criticalSection.TakeUpdateLock()) {} });
+         _runner.Start(() => { using(criticalSection.TakeUpdateLock()) {} });
 
          SpinWait.SpinUntil(() => criticalSection.ContentionCount >= 1, 5.Seconds()).Must().BeTrue();
 
@@ -67,7 +66,7 @@ public class ContentionCount_specification : UniversalTestBase
          var blockingLock = monitor.TakeUpdateLock();
 
          using var runner = TestingTaskRunner.WithTimeout(30.Seconds());
-         runner.Run(() => sharedB.Update(_ => {}));
+         runner.Start(() => sharedB.Update(_ => {}));
 
          SpinWait.SpinUntil(() => monitor.ContentionCount >= 1, 5.Seconds()).Must().BeTrue();
 

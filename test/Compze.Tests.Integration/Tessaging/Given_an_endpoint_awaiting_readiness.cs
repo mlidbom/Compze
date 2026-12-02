@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Endpoints;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Must;
@@ -12,7 +13,6 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
 
-// ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 namespace Compze.Tests.Integration.Tessaging;
@@ -30,7 +30,7 @@ public class Given_an_endpoint_awaiting_readiness : UniversalTestBase
 
    public Given_an_endpoint_awaiting_readiness()
    {
-      _host = TestingEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create();
       _awaitingEndpoint = _host.RegisterEndpoint(new AwaitingEndpointDeclaration());
    }
 

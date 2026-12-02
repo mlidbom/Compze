@@ -1,8 +1,4 @@
-
-
 // ReSharper disable UnusedMember.Local
-
-// ReSharper disable InconsistentNaming
 
 
 
@@ -26,6 +22,38 @@ public class When_calling_Must_Be : UniversalTestBase
       readonly int _expected = 42;
 
       [XF] public void it_does_not_throw() => _actual.Must().Be(_expected);
+   }
+
+   public class with_two_double_NaNs : When_calling_Must_Be
+   {
+      readonly double _actual = double.NaN;
+      readonly double _expected = double.NaN;
+
+      [XF] public void it_does_not_throw() => _actual.Must().Be(_expected);
+   }
+
+   public class with_two_float_NaNs : When_calling_Must_Be
+   {
+      readonly float _actual = float.NaN;
+      readonly float _expected = float.NaN;
+
+      [XF] public void it_does_not_throw() => _actual.Must().Be(_expected);
+   }
+
+   public class with_a_double_NaN_and_a_double_zero : When_calling_Must_Be
+   {
+      readonly double _actual = double.NaN;
+      readonly double _expected = 0;
+
+      [XF] public void it_throws_AssertionFailedException() => Invoking(() => _actual.Must().Be(_expected)).Must().Throw<AssertionFailedException>();
+   }
+
+   public class with_a_double_NaN_and_a_float_NaN : When_calling_Must_Be
+   {
+      readonly double _actual = double.NaN;
+      readonly float _expected = float.NaN;
+
+      [XF] public void it_throws_AssertionFailedException() => Invoking(() => _actual.Must().Be(_expected)).Must().Throw<AssertionFailedException>();
    }
 
    public class with_two_different_integers : When_calling_Must_Be
@@ -67,15 +95,18 @@ public class When_calling_Must_Be : UniversalTestBase
       {
          string ExceptionMessage() => Invoking(() => _actual.Must().Be(_expected)).Must().Throw<AssertionFailedException>().Which.Message;
 
+         [XF] public void whose_message_leads_with_the_types_that_tell_the_values_apart() =>
+            ExceptionMessage().Must().Contain("Expected 42 (System.Int64) but got 42 (System.Int32)");
+
          [XF] public void and_the_exception_message__is() =>
             ExceptionMessage().Must().Be("""
-                                         
+
                                          --------------------------------------------------
                                          Failing assertion:
                                          --------------------------------------------------
                                          _actual.Must().Be(_expected)
                                          --------------------------------------------------
-                                         Expected 42 but got 42
+                                         Expected 42 (System.Int64) but got 42 (System.Int32)
                                          --------------------------------------------------
                                          _actual was a System.Int32 with the value: 42
                                          --------------------------------------------------

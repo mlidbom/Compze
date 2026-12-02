@@ -2,7 +2,6 @@ using Compze.Tessaging.Engine._private;
 using Compze.Tessaging.Validation._internal;
 using Compze.Contracts;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE.CollectionsCE.GenericCE;
 using Compze.Internals.SystemCE.ReflectionCE;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.TessageBus;
@@ -21,56 +20,66 @@ namespace Compze.Tessaging.Engine.HandlerRegistration._private;
 sealed class TessageHandlerRegistrations
 {
    readonly IMonitor _monitor = IMonitor.New();
+   readonly bool _isTheEngineOfAnEndpoint;
    bool _rosterIsBuilt;
 
-   //Tevent subscriptions are keyed by the wrapper routing key their subscribed type translates to - see AddTeventHandler.
-   readonly Dictionary<Type, List<Func<ITevent, IUnitOfWorkResolver, Task>>> _teventHandlers = new();
+   readonly List<TeventHandlerRegistration> _teventHandlers = [];
    readonly List<TeventObserverRegistration> _teventObservers = [];
-   readonly Dictionary<Type, Func<ITommand, IUnitOfWorkResolver, Task>> _voidTommandHandlers = new();
+   readonly Dictionary<Type, VoidTommandHandlerRegistration> _voidTommandHandlers = new();
    readonly Dictionary<Type, TessageHandlerRoster.TommandHandlerWithResult> _tommandHandlersWithResults = new();
    readonly Dictionary<Type, Func<ITuery, IScopeResolver, Task<object>>> _tueryHandlers = new();
    readonly List<Type> _subscribedTeventTypes = [];
+   readonly List<Type> _teventTypesSubscribedForDynamicObservers = [];
 
-   ///<summary>Registers a participation handler for tevents compatible with <typeparamref name="TTevent"/>. The one registration<br/>
-   /// translation of the routing model: routing operates exclusively on wrapper types, so a subscription to an inner tevent type<br/>
-   /// is keyed under the wrapper type matching every wrapping of it (<see cref="PublisherTevent.WrapperTypeMatchingAllWrappingsOf"/>)<br/>
-   /// and unwrapped at delivery, while a subscription to a wrapper type is keyed as it stands and receives the wrapper —<br/>
-   /// publisher-conscious subscription.</summary>
-   internal void AddTeventHandler<TTevent>(Func<TTevent, IUnitOfWorkResolver, Task> handler) where TTevent : ITevent => _monitor.Locked(() =>
+   ///<summary>The registrations of a plain container's engine, or, if <paramref name="isTheEngineOfAnEndpoint"/>, of an endpoint's:<br/>
+   /// an engine given identity and a wire, which receives tevents from other endpoints.</summary>
+   internal TessageHandlerRegistrations(bool isTheEngineOfAnEndpoint) => _isTheEngineOfAnEndpoint = isTheEngineOfAnEndpoint;
+
+   ///<summary>Registers a participation handler for tevents compatible with <typeparamref name="TTevent"/>: see<br/>
+   /// <see cref="TeventHandlerRegistration"/>. A tevent runs its handlers in the order they were registered, whatever types they<br/>
+   /// subscribe to.</summary>
+   internal void AddTeventHandler<TTevent>(Func<TTevent, IUnitOfWorkResolver, CancellationToken, Task> handler, HandlingOrder order = HandlingOrder.AsAdmitted, TimeSpan? transactionTimeout = null) where TTevent : ITevent => _monitor.Locked(() =>
    {
       AssertRosterIsNotYetBuilt();
-      TessageInspector.AssertValidForSubscription<TTevent>();
-
-      Func<ITevent, IUnitOfWorkResolver, Task> deliver = typeof(TTevent).Is<IPublisherTevent<ITevent>>()
-                                                            ? (wrappedTevent, unitOfWork) => handler((TTevent)wrappedTevent, unitOfWork)
-                                                            : (wrappedTevent, unitOfWork) => handler((TTevent)((IPublisherTevent<ITevent>)wrappedTevent).Tevent, unitOfWork);
-
-      _teventHandlers.GetOrAdd(PublisherTevent.WrapperTypeMatchingAllWrappingsOf(typeof(TTevent)), () => []).Add(deliver);
+      _teventHandlers.Add(TeventHandlerRegistration.For(handler, InboxHandlingChoices.Chosen(order, transactionTimeout)));
       _subscribedTeventTypes.Add(typeof(TTevent));
    });
 
-   ///<summary>Registers an observer for tevents compatible with <typeparamref name="TTevent"/> — observation, the deliberately<br/>
-   /// transaction-ignoring watch surface: committed facts only, dispatched off-thread by the engine's<br/>
-   /// <see cref="TeventObservationDispatcher"/>, never by the transactional pipelines. The same registration translation as<br/>
-   /// <see cref="AddTeventHandler{TTevent}"/> applies, and the subscribed type joins the advertised set exactly as a<br/>
-   /// participation subscription does: an observation-only subscription must still pull the tevent across the wire.</summary>
-   internal void AddTeventObserver<TTevent>(Func<TTevent, IScopeResolver, Task> observer) where TTevent : ITevent => _monitor.Locked(() =>
+   ///<summary>Registers <paramref name="observer"/> — observation, the deliberately transaction-ignoring watch surface: committed<br/>
+   /// facts only, dispatched off-thread by the engine's <see cref="TeventObservationDispatcher"/>, never by the transactional<br/>
+   /// pipelines. The subscribed type joins the advertised set exactly as a participation subscription does: an observation-only<br/>
+   /// subscription must still pull the tevent across the wire.</summary>
+   internal void AddTeventObserver(TeventObserverRegistration observer) => _monitor.Locked(() =>
    {
       AssertRosterIsNotYetBuilt();
-      TessageInspector.AssertValidForSubscription<TTevent>();
+      _teventObservers.Add(observer);
+      _subscribedTeventTypes.Add(observer.SubscribedTeventType);
+   });
 
-      Func<ITevent, IScopeResolver, Task> deliver = typeof(TTevent).Is<IPublisherTevent<ITevent>>()
-                                                   ? (wrappedTevent, scope) => observer((TTevent)wrappedTevent, scope)
-                                                   : (wrappedTevent, scope) => observer((TTevent)((IPublisherTevent<ITevent>)wrappedTevent).Tevent, scope);
-
-      _teventObservers.Add(new TeventObserverRegistration(PublisherTevent.WrapperTypeMatchingAllWrappingsOf(typeof(TTevent)), deliver));
-      _subscribedTeventTypes.Add(typeof(TTevent));
+   ///<summary>Subscribes the endpoint to tevents compatible with <paramref name="teventType"/> for its dynamic observers:<br/>
+   /// <see cref="Endpoints.EndpointBuilder.SubscribeForDynamicObservers{TTevent}"/>. The type joins the advertised set exactly as<br/>
+   /// a composed observer's subscription does, so the endpoint's peers send it such tevents from the start, and a dynamic<br/>
+   /// observer of them is in effect the moment it is created.</summary>
+   internal void SubscribeForDynamicObservers(Type teventType) => _monitor.Locked(() =>
+   {
+      AssertRosterIsNotYetBuilt();
+      _teventTypesSubscribedForDynamicObservers.Add(teventType);
+      _subscribedTeventTypes.Add(teventType);
    });
 
    ///<summary>Registers the handler for <typeparamref name="TTommand"/> — a tommand whose type declares no result. The handler<br/>
    /// receives the <see cref="IUnitOfWorkResolver"/> of the unit of work its execution IS: a tommand mutates state, so every path<br/>
    /// that executes one runs it inside a unit of work, and its effects commit or roll back as a whole.</summary>
-   internal void AddVoidTommandHandler<TTommand>(Func<TTommand, IUnitOfWorkResolver, Task> handler) where TTommand : ITommand => _monitor.Locked(() =>
+   internal void AddVoidTommandHandler<TTommand>(Func<TTommand, IUnitOfWorkResolver, CancellationToken, Task> handler, HandlingOrder order = HandlingOrder.AsAdmitted, TimeSpan? transactionTimeout = null) where TTommand : ITommand =>
+      _monitor.Locked(() => AddTheVoidTommandHandler(handler, isDeferred: false, InboxHandlingChoices.Chosen(order, transactionTimeout)));
+
+   ///<summary>Registers the deferred handler for <typeparamref name="TTommand"/>: one that never runs in its sender's unit of<br/>
+   /// work, since the endpoint's inbox runs it in one of its own once the sender has committed — see<br/>
+   /// <see cref="TessageBus.IDeferredTommandHandlerRegistrar"/>. A tommand type has one handler, deferred or not.</summary>
+   internal void AddDeferredTommandHandler<TTommand>(Func<TTommand, IUnitOfWorkResolver, CancellationToken, Task> handler, HandlingOrder order, TimeSpan? transactionTimeout) where TTommand : IExactlyOnceTommand =>
+      _monitor.Locked(() => AddTheVoidTommandHandler(handler, isDeferred: true, InboxHandlingChoices.Chosen(order, transactionTimeout)));
+
+   void AddTheVoidTommandHandler<TTommand>(Func<TTommand, IUnitOfWorkResolver, CancellationToken, Task> handler, bool isDeferred, InboxHandlingChoices inboxHandling) where TTommand : ITommand
    {
       AssertRosterIsNotYetBuilt();
       TessageInspector.AssertValid<TTommand>();
@@ -78,30 +87,42 @@ sealed class TessageHandlerRegistrations
                    () => $"{typeof(TTommand)} expects a result. You must register a handler that returns its result.");
       AssertSingleHandlerKindIsUnregistered(_voidTommandHandlers, typeof(TTommand));
 
-      _voidTommandHandlers.Add(typeof(TTommand), (tommand, unitOfWork) => handler((TTommand)tommand, unitOfWork));
-   });
+      _voidTommandHandlers.Add(typeof(TTommand),
+                               new VoidTommandHandlerRegistration((tommand, unitOfWork, cancellationToken) => handler((TTommand)tommand, unitOfWork, cancellationToken), isDeferred, inboxHandling));
+   }
 
    ///<summary>Registers the handler for <typeparamref name="TTommand"/>, whose result answers the caller — see <see cref="AddVoidTommandHandler{TTommand}"/>.</summary>
-   internal void AddTommandHandlerWithResult<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, Task<TResult>> handler) where TTommand : ITommand<TResult> => _monitor.Locked(() =>
+   internal void AddTommandHandlerWithResult<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, Task<TResult>> handler) where TTommand : ITommand<TResult> where TResult : class => _monitor.Locked(() =>
    {
       AssertRosterIsNotYetBuilt();
       TessageInspector.AssertValid<TTommand>();
       AssertSingleHandlerKindIsUnregistered(_tommandHandlersWithResults, typeof(TTommand));
 
-      _tommandHandlersWithResults.Add(typeof(TTommand),
-                                      new TessageHandlerRoster.TommandHandlerWithResult(typeof(TResult), async (tommand, unitOfWork) => (await handler((TTommand)tommand, unitOfWork).caf())!));
+      _tommandHandlersWithResults.Add(typeof(TTommand), new TessageHandlerRoster.TommandHandlerWithResult(typeof(TResult), HandleAsync));
+
+      async Task<object> HandleAsync(ITommand tommand, IUnitOfWorkResolver unitOfWork)
+      {
+         var typedTommand = (TTommand)tommand;
+         return TessageValidator.RequireResult(typedTommand, await handler(typedTommand, unitOfWork).caf());
+      }
    });
 
    ///<summary>Registers the handler for <typeparamref name="TTuery"/>. Tuery handlers receive a plain <see cref="IScopeResolver"/>,<br/>
    /// deliberately: a tuery changes nothing, so its execution is a scope, not a unit of work — no transaction is demanded, and<br/>
    /// when the caller has one the reads simply join its consistency.</summary>
-   internal void AddTueryHandler<TTuery, TResult>(Func<TTuery, IScopeResolver, Task<TResult>> handler) where TTuery : ITuery<TResult> => _monitor.Locked(() =>
+   internal void AddTueryHandler<TTuery, TResult>(Func<TTuery, IScopeResolver, Task<TResult>> handler) where TTuery : ITuery<TResult> where TResult : class => _monitor.Locked(() =>
    {
       AssertRosterIsNotYetBuilt();
       TessageInspector.AssertValid<TTuery>();
       AssertSingleHandlerKindIsUnregistered(_tueryHandlers, typeof(TTuery));
 
-      _tueryHandlers.Add(typeof(TTuery), async (tuery, scope) => (await handler((TTuery)tuery, scope).caf())!);
+      _tueryHandlers.Add(typeof(TTuery), HandleAsync);
+
+      async Task<object> HandleAsync(ITuery tuery, IScopeResolver scope)
+      {
+         var typedTuery = (TTuery)tuery;
+         return TessageValidator.RequireResult(typedTuery, await handler(typedTuery, scope).caf());
+      }
    });
 
    ///<summary>Builds the immutable <see cref="TessageHandlerRoster"/> from everything registered so far and closes registration:<br/>
@@ -111,9 +132,11 @@ sealed class TessageHandlerRegistrations
    internal TessageHandlerRoster BuildRoster(ITypeMap typeMap) => _monitor.Locked(() =>
    {
       _rosterIsBuilt = true;
-      return new TessageHandlerRoster(teventHandlers: _teventHandlers.ToDictionary(it => it.Key, IReadOnlyList<Func<ITevent, IUnitOfWorkResolver, Task>> (it) => [..it.Value]),
+      return new TessageHandlerRoster(teventHandlers: [.._teventHandlers],
                                       teventObservers: [.._teventObservers],
-                                      voidTommandHandlers: new Dictionary<Type, Func<ITommand, IUnitOfWorkResolver, Task>>(_voidTommandHandlers),
+                                      isTheEngineOfAnEndpoint: _isTheEngineOfAnEndpoint,
+                                      teventTypesSubscribedForDynamicObservers: [.._teventTypesSubscribedForDynamicObservers],
+                                      voidTommandHandlers: new Dictionary<Type, VoidTommandHandlerRegistration>(_voidTommandHandlers),
                                       tommandHandlersWithResults: new Dictionary<Type, TessageHandlerRoster.TommandHandlerWithResult>(_tommandHandlersWithResults),
                                       tueryHandlers: new Dictionary<Type, Func<ITuery, IScopeResolver, Task<object>>>(_tueryHandlers),
                                       subscribedTeventTypes: [.._subscribedTeventTypes],

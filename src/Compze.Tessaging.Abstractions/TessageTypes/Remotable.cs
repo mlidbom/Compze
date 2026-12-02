@@ -14,10 +14,10 @@ public static class Remotable
       //Todo:review: How can we prevent UI's from just defaulting to using a constructor that creates a new guid?
       public class AtMostOnceTypermediaTommand : IAtMostOnceTypermediaTommand
       {
-         public TessageId Id { get; protected set; } = new();
+         public TessageId Id { get; protected set; } = TessageId.New();
       }
 
-      public class AtMostOnceTypermediaTommand<TResult> : AtMostOnceTypermediaTommand, IAtMostOnceTypermediaTommand<TResult>
+      public class AtMostOnceTypermediaTommand<TResult> : AtMostOnceTypermediaTommand, IAtMostOnceTypermediaTommand<TResult> where TResult : class
       {
          protected AtMostOnceTypermediaTommand() {}
       }
@@ -28,22 +28,22 @@ public static class Remotable
       public static class Tueries
       {
 #pragma warning disable CA1724 //Class name conflicts with namespace name.
-         public abstract class Tuery<TResult> : IRemotableTuery<TResult>;
+         public abstract class Tuery<TResult> : IRemotableTuery<TResult> where TResult : class;
 #pragma warning restore CA1724 //Class name conflicts with namespace name.
 
-         public class TaggregateLink<TResult> : Remotable.NonTransactional.Tueries.Tuery<TResult>
+         public class TaggregateLink<TResult> : Remotable.NonTransactional.Tueries.Tuery<TResult> where TResult : class
          {
             [Obsolete("Used by serializer", error:true)]
 #pragma warning disable CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.
             // ReSharper disable once UnusedMember.Global
             public TaggregateLink() {}
 #pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.
-            public TaggregateLink(TaggregateId taggregateId) => TaggregateId = taggregateId;
-            public TaggregateId TaggregateId { get; private set; }
+            public TaggregateLink(EntityId taggregateId) => TaggregateId = taggregateId;
+            public EntityId TaggregateId { get; private set; }
          }
 
          /// <summary>Implements <see cref="IRemotableCreateMyOwnResultTuery{TResult}"/> by calling the default constructor on <typeparamref name="TResult"/></summary>
-         public class NewableResultLink<TResult> : Tuery<TResult>, IRemotableCreateMyOwnResultTuery<TResult>
+         public class NewableResultLink<TResult> : Tuery<TResult>, IRemotableCreateMyOwnResultTuery<TResult> where TResult : class
          {
             static readonly Func<TResult> Constructor = Internals.SystemCE.ReflectionCE.Constructor.For<TResult>.DefaultConstructor.Instance;
             public TResult CreateResult() => Constructor();

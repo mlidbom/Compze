@@ -24,7 +24,7 @@ A .NET framework for building expressive domains through:
 - **Dependency Injection**: Pluggable (Microsoft DI, Autofac)
 - **Persistence**: Pluggable (SQLite in-memory, SQL Server, PostgreSQL, MySQL)
 - **Serialization**: Pluggable (Newtonsoft)
-- **Transport**: Pluggable (AspNetCore, named pipes, TCP)
+- **Transport**: Pluggable (AspNetCore)
 - **Documentation**: DocFX (site in `src/Websites/Website/`)
 - **Development Tools**: PowerShell module (`DevScripts/Compze.psm1`)
 
@@ -32,5 +32,5 @@ A .NET framework for building expressive domains through:
 
 - Docs are co-located: they live in `_docs/` folders next to the code they document. See
   `src/Documentation-CoLocation.README.md`.
-- Claude config: shared standards arrive via the `.claude-shared/` subtree, selected per project by
-  symlinks under `.claude/` — start at [.claude/rules/README.txt](../README.txt).
+- Claude config: shared standards arrive via `.claude-shared/`, a git worktree of the machine's one clone of
+  the catalog, selected per project by symlinks under `.claude/` — start at [.claude/rules/README.txt](../README.txt).

@@ -4,6 +4,71 @@ All notable changes to Compze.Sql.Common will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.11.0-alpha
+
+- Drivers can identify a synchronous command's InvalidOperationException as cancellation. When the caller's token is cancelled, the connection pool reports an OperationCanceledException carrying that token.
+- Cancellable DbPool reservations can interrupt a synchronous server command and retain the caller's token in the cancellation exception.
+- Releasing a server database process lock interrupts an outstanding keepalive before issuing the release command. Losing a connection while the lock is held still reports the loss.
+- The internal asynchronous connection pool accepts cancellation while waiting for the transaction’s connection, opening it and creating commands.
+- Shares connection-pool clearing between server database disposal and DbPool resets, including pools dedicated to the type-id interner.
+- Shares the source of named database connection strings between a test root's selected pool and its SQL registrar.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.13.0-alpha (was 0.12.0-alpha), Compze.Threading 0.16.0-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Internals.SystemCE 0.18.0-internal (was 0.17.0-internal). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.10.0-alpha
+
+- **Internal: a process lock's wait for its release, or for its keepalive interval, goes through `caf(ConfigureAwaitOptions.SuppressThrowing)`.** What it awaits completes on thread-pool threads already, so nothing behaves differently.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.12.0-alpha (was 0.11.1-alpha), Compze.Internals.Logging 0.9.0-alpha (was 0.8.1-alpha), Compze.Threading 0.15.0-alpha (was 0.14.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Internals.SystemCE 0.17.0-internal (was 0.16.0-internal). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.9.3-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Internals.SystemCE 0.16.0-internal (was 0.15.0-internal). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.9.2-alpha
+
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.Logging 0.8.0-alpha (was 0.7.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Internals.SystemCE 0.15.0-internal (was 0.14.0-internal). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.9.1-alpha
+
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.11.0-alpha (was 0.10.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Internals.SystemCE 0.14.0-internal (was 0.13.0-internal or newer). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.9.0-alpha
+
+- **For Compze's SQL packages: pools of their own on a database,** beside the pool its units of work hold their transactions' connections from, for operations that commit on their own and may run inside a unit of work, such as the type-id interner's. It records the connection string of each, for what clears a database's pools, such as the DbPool. Nothing public changes.
+
+## 0.8.0-alpha
+
+- **Internal: a use of a transaction's connection from inside another use of it fails at once, with an exception that says so,** where it ran on the connection together with the use it was inside, a collision no provider supports. No Compze code does it: a probe found none in the full suite on all five persistence layers. And a transaction that completes during a use of its connection, as one that holds a durable resource already does as it refuses Compze's SQLite connection, has the connection disposed as that use ends, not under it.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.13.0-internal (was 0.12.1-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.7.0-alpha
+
+- **For Compze's SQL packages: commands created, executed and read asynchronously throughout,** where a command was created synchronously on the asynchronous path. A connection whose command creation waits, as SQLite's does for its write gate, waits holding no thread.
+- **A transaction's connection goes back to the database provider's pool only once the provider is done with the completed transaction on it.** The pool disposed the connection in a completion handler it subscribed before the connection opened, so the handler ran before the provider's own, which the provider subscribes as the connection takes part in the transaction. The connection was back in the provider's pool while the provider still handled the completed transaction on it. The connection now subscribes its disposal once it has opened. See Compze.Sql.MicrosoftSql's changelog for what a consumer saw.
+
+## 0.6.1-alpha
+
+- **Internal: a database's process locks,** each held by one process at a time on whichever machine, which Compze.Tessaging's exactly-once endpoints and Compze.Teventive.MemoryImageStateStore's tables take: see Compze.Sql.MicrosoftSql and its siblings for what a consumer sees in the database.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.12.0-internal (was 0.10.0-internal), Compze.Threading 0.14.0-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.6.0-alpha
+
+- **Internal: what the memory image state store kept in database tables needs from Compze's SQL layers,** for the packages Compze.Teventive.MemoryImageStateStore.Sqlite, .MicrosoftSql, .PostgreSql and .MySql.
+- **A transaction that aborts while one of its operations uses its connection, as when the connection's own transaction can't take part in it, no longer hides why behind an `ObjectDisposedException`.** The transaction's completion disposed the connection's lock under the operation, which then failed releasing it, throwing that instead of what aborted the transaction.
+- **Internal: what Compze's SQL layers need to say that a transaction holds a durable resource already,** with a message naming the connection and the rule. See their changelogs for what a consumer sees.
+- **More units of work at once than the database provider's pool holds connections no longer stall every transaction on the database.** A transaction's connection opened, on its first use, under the lock on every transaction's connection, and opening waited for the provider's pool to hand one out, while the transactions holding them could give them back only through that same lock. Every transaction on the database waited, until the open timed out, or the lock after two minutes: on the SQL Server, PostgreSQL and MySQL layers, from more than a hundred units of work at once, with the providers' default pool sizes. A transaction's connection now opens outside that lock, and a connection that fails to open is no longer kept as the transaction's connection, failing each later use in the transaction, and its completion.
+- **Internal: what Compze's SQLite and MySQL connections need to commit as their transaction's decision,** and a connection that fails to open in a transaction is disposed, not left open. See Compze.Sql.Sqlite's and Compze.Sql.MySql's changelogs for what a consumer sees.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.10.0-internal (was 0.9.0-internal), Compze.Threading 0.13.0-alpha (was 0.12.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.5.0-alpha
+
+- **A database connection that Compze opens in a transaction takes part in it as a durable resource,** so a durable resource that can't share its transaction with one refuses it, with a message naming both: by default, a Compze.Teventive.MemoryImageStateStore kept in files, in a unit of work that writes its files, since a crash between their commits would lose one of them. Nothing public changes. With an earlier version, such a unit of work on PostgreSQL, MySQL or SQLite isn't refused: use this one with Compze.Teventive.MemoryImageStateStore.
+- **Internal: its internals are visible to Compze.Sql.InternalSpecifications,** Compze's own white-box specifications of the SQL layers. Nothing public changes, and nothing a consumer sees.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.10.0-alpha (was 0.9.0-alpha), Compze.Internals.SystemCE 0.9.0-internal (was 0.8.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.4.0-alpha
 
 - **Targets .NET 11 (`net11.0`) instead of .NET 10, and is compiled with runtime async:** the runtime, instead of state machines the compiler generates, suspends and resumes its async methods, so live stack traces show the real call chain. An application that uses this version must target .NET 11.

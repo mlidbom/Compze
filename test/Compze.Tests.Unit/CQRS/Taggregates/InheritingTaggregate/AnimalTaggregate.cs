@@ -1,4 +1,6 @@
 using Compze.Abstractions;
+using Compze.Teventive;
+using Compze.Teventive.Taggregates;
 using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Teventive.Taggregates.Tevents;
 
@@ -10,21 +12,34 @@ namespace Compze.Tests.Unit.CQRS.Taggregates.InheritingTaggregate;
 
 class AnimalTaggregate : Taggregate<AnimalTaggregate, IAnimalTevent, AnimalTevent, IAnimalTevent<IAnimalTevent>, AnimalTevent<AnimalTevent>>
 {
+   protected static readonly TeventRouting<AnimalTaggregate, IAnimalTevent> AnimalAppliers = DeclareAppliers(it => it
+     .For<IAnimalTevent.Born>(static (animal, tevent) => animal.TimeOfBirth = tevent.UtcTimeStamp));
+
+   protected override TeventRouting TeventAppliers => AnimalAppliers;
+
    protected override Type WrapperTeventImplementation => typeof(AnimalTevent<AnimalTevent>);
 
-   protected AnimalTaggregate()
+   protected AnimalTaggregate() {}
+
+   DateTime TimeOfBirth { get; set; }
+
+   protected void RegisterBirthProtected() => Publish(new AnimalTevent.Born(EntityId.New()));
+
+   protected AnimalSnapshot TakeAnimalSnapshot() => new(Id, TimeOfBirth);
+
+   protected void RestoreAnimalFrom(AnimalSnapshot snapshot)
    {
-      RegisterTeventAppliers()
-        .For<IAnimalTevent.Born>(tevent => TimeOfBirth = tevent.UtcTimeStamp);
-    }
-
-   public DateTime TimeOfBirth { get; private set; }
-
-   protected void RegisterBirthProtected() => Publish(new AnimalTevent.Born(new TaggregateId()));
+      RestoreIdentity(snapshot.Id);
+      TimeOfBirth = snapshot.TimeOfBirth;
+   }
 }
 
-class CatTaggregate : AnimalTaggregate
+class CatTaggregate : AnimalTaggregate, ISnapshotable<CatTaggregate, AnimalSnapshot>
 {
+   static readonly TeventRouting<CatTaggregate, IAnimalTevent> CatAppliers = AnimalAppliers.Extend<CatTaggregate>(_ => {});
+
+   protected override TeventRouting TeventAppliers => CatAppliers;
+
    CatTaggregate(){}
    protected override Type WrapperTeventImplementation => typeof(CatTevent<CatTevent>);
 
@@ -34,10 +49,20 @@ class CatTaggregate : AnimalTaggregate
       cat.RegisterBirthProtected();
       return cat;
    }
+
+   ///<summary>A new, empty instance, to restore from a snapshot.</summary>
+   internal static CatTaggregate Empty() => new();
+
+   public AnimalSnapshot TakeSnapshot() => TakeAnimalSnapshot();
+   public void RestoreFrom(AnimalSnapshot snapshot) => RestoreAnimalFrom(snapshot);
 }
 
 class DogTaggregate : AnimalTaggregate
 {
+   static readonly TeventRouting<DogTaggregate, IAnimalTevent> DogAppliers = AnimalAppliers.Extend<DogTaggregate>(_ => {});
+
+   protected override TeventRouting TeventAppliers => DogAppliers;
+
    DogTaggregate(){}
    protected override Type WrapperTeventImplementation => typeof(DogTevent<DogTevent>);
 
@@ -54,7 +79,7 @@ interface IAnimalTevent<out T> : ITaggregateTevent<T> where T : IAnimalTevent;
 
 interface IAnimalTevent : ITaggregateTevent
 {
-#pragma warning disable CA1715 // Nested event interface follows semantic events naming convention (compze.net/paradigms/semantic-events/event-naming.html)
+#pragma warning disable CA1715 // Nested event interface follows semantic events naming convention (compze.net/Compze/Teventive/Taggregates/_docs/tevent-naming.html)
    interface Born : IAnimalTevent, ITaggregateCreatedTevent;
 #pragma warning restore CA1715
 }
@@ -64,9 +89,9 @@ class AnimalTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IAnimalTevent<T> 
 class AnimalTevent : TaggregateTevent, IAnimalTevent
 {
    protected AnimalTevent(){}
-   AnimalTevent(TaggregateId taggregateId):base(taggregateId){ }
+   AnimalTevent(EntityId taggregateId):base(taggregateId){ }
 
-    internal class Born(TaggregateId taggregateId) : AnimalTevent(taggregateId), IAnimalTevent.Born;
+    internal class Born(EntityId taggregateId) : AnimalTevent(taggregateId), IAnimalTevent.Born;
 }
 
 interface ICatTevent : IAnimalTevent;

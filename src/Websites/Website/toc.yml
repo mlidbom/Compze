@@ -1,9 +1,11 @@
+- name: Concepts
+  href: docs/concepts.md
+- name: Teventive
+  href: Compze/Teventive/Taggregates/_docs/
 - name: Tessaging
   href: Compze/Tessaging/_docs/
 - name: Typermedia
-  href: Compze/Typermedia/_docs/
-- name: Teventive
-  href: Compze/Teventive/Taggregates/_docs/
+  href: Compze/Tessaging/Typermedia/_docs/
 #- name: Hypermedia APIs
 #  href: paradigms/hypermedia-apis/
 - name: News
@@ -11,5 +13,3 @@
 
 #- name: FAQ
 #  href: about/faq.md
-#- name: API
-#  href: api/

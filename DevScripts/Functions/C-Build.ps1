@@ -6,6 +6,18 @@ function C-Build {
     
     .DESCRIPTION
     Builds the Compze solution. Optionally performs a deep clean before building.
+
+    Builds with 8 MSBuild nodes (-maxCpuCount:8), or one for each logical processor on a machine with fewer, where dotnet
+    by default starts one for each logical processor: on a machine with more, 8 build no slower, and take less of its
+    processor time. dev_docs/msbuild-node-counts-of-builds-and-test-runs.md has the measurements. MSBuild and its nodes run
+    below normal priority (-lowPriority), so that the rest of the machine's work comes first.
+
+    Before building it fails on a broken solution structure (C-Validate-SolutionStructure), such as a solution file that
+    names a project file that doesn't exist.
+
+    Before building it brings the project files' generated exclusions up to date
+    (C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders), so that a new _docs folder's example code
+    is compiled only by the Website project, never into the project it documents.
     
     .PARAMETER NoBuild
     Skip building entirely. Useful when called from scripts that may or may not need to build.
@@ -60,8 +72,21 @@ function C-Build {
     # Ensure pluggable component configuration files exist before building
     C-Set-PluggableComponents -EnsureValid
 
+    # A killed C-Test -Combinations run leaves the test projects' copies of the configuration changed, with a record of what they were
+    Restore-CombinationsFileCopies -WarnIfAnyAreRestored
+
     # Fail loudly if the .claude/ symlinks into .claude-shared/ have degraded into plain files
     C-Verify-ClaudeConfigSymlinks
+
+    # A solution that names a project that is gone fails to restore, and nothing else would notice
+    C-Validate-SolutionStructure
+    if ($LASTEXITCODE -ne 0) {
+        Write-CommandFailure -Command $PSCmdlet -Message "Not building: the solution structure is broken."
+        return
+    }
+
+    # A new _docs folder, or a new nested project, gets its exclusion before it can be compiled into the wrong assembly
+    C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders
     
     Push-Location $script:CompzeSrcRoot
     try {
@@ -77,8 +102,8 @@ function C-Build {
             C-Clean
         }
         
-        dotnet build $script:CompzeSolutionPath
-        
+        dotnet build $script:CompzeSolutionPath $script:ArgumentsThatKeepABuildToItsShareOfTheMachine
+
         if ($LASTEXITCODE -ne 0) {
             Write-CommandFailure -Command $PSCmdlet -Message "Build failed!"
             return

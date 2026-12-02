@@ -5,11 +5,11 @@ using Newtonsoft.Json.Serialization;
 
 namespace Compze.Serialization.Newtonsoft._private.TeventStore;
 
-class IgnoreTaggregateTeventDeclaredPropertiesBecauseTheyAreAlreadyStoredInSql : IJsonPropertyModifier
+class IgnoreTaggregateTeventDeclaredPropertiesBecauseTheyAreAlreadyStoredInSql : IJsonContractModifier
 {
    public void ModifyProperty(JsonProperty property, MemberInfo memberInfo, MemberSerialization memberSerialization)
    {
-      if(property.DeclaringType == typeof(TaggregateTevent))
+      if(property.DeclaringType == typeof(TaggregateTevent) || property.DeclaringType == typeof(TaggregateTeventWithIdentity))
       {
          property.Ignored = true;
       }

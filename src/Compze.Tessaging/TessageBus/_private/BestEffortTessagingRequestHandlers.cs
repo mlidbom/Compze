@@ -28,24 +28,25 @@ class BestEffortTessagingRequestHandlers : ITransportRequestHandlerContribution
    public static void RegisterWith(IComponentRegistrar registrar) =>
       registrar.Register(
          Singleton.ForSet<ITransportRequestHandlerContribution>()
-                  .CreatedBy((BestEffortTeventDirectDispatcher bestEffortTeventDirectDispatcher, ITessagingSerializer serializer, ITypeMap typeMap)
-                                => new BestEffortTessagingRequestHandlers(bestEffortTeventDirectDispatcher, serializer, typeMap)));
+                  .CreatedBy((BestEffortTeventDirectDispatcher bestEffortTeventDirectDispatcher, ITessagingSerializer serializer, ITypeMap typeMap, ReceivedTessageTypes receivedTessageTypes)
+                                => new BestEffortTessagingRequestHandlers(bestEffortTeventDirectDispatcher, serializer, typeMap, receivedTessageTypes)));
 
-   public IReadOnlyDictionary<TransportRequestKind, Func<TransportRequest, Task<string>>> RequestHandlers { get; }
+   public IReadOnlyDictionary<TransportRequestKind, TransportRequestHandler> RequestHandlers { get; }
 
-   BestEffortTessagingRequestHandlers(BestEffortTeventDirectDispatcher bestEffortTeventDirectDispatcher, ITessagingSerializer serializer, ITypeMap typeMap)
+   BestEffortTessagingRequestHandlers(BestEffortTeventDirectDispatcher bestEffortTeventDirectDispatcher, ITessagingSerializer serializer, ITypeMap typeMap, ReceivedTessageTypes receivedTessageTypes)
    {
-      RequestHandlers = new Dictionary<TransportRequestKind, Func<TransportRequest, Task<string>>>
+      RequestHandlers = new Dictionary<TransportRequestKind, TransportRequestHandler>
       {
-         [TransportRequestKind.BestEffortTevent] = DispatchDirectly
+         [TransportRequestKind.BestEffortTevent] = DispatchDirectlyAsync
       };
 
       return;
 
       //The acknowledgement is written after the handlers have executed, so one-tessage-in-flight-per-destination keeps handling in send order.
-      async Task<string> DispatchDirectly(TransportRequest request)
+      async Task<string> DispatchDirectlyAsync(TransportRequest request, RemoteCallLifetime? _, CancellationToken endpointForcedStop)
       {
-         await bestEffortTeventDirectDispatcher.DispatchAsync(new TransportTessage.InComing(request.Body, request.PayloadTypeIdString, request.TessageId, typeMap, serializer)).caf();
+         receivedTessageTypes.AssertThisEndpointMapsTheTypeOf(request);
+         await bestEffortTeventDirectDispatcher.DispatchAsync(new TransportTessage.InComing(request.Body, request.PayloadTypeIdString, request.TessageId, typeMap, serializer), endpointForcedStop).caf();
          return "";
       }
    }

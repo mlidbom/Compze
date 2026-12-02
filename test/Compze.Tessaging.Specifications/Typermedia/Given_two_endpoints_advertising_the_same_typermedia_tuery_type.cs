@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Endpoints;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
@@ -5,13 +6,11 @@ using Compze.Must;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.Hosting.Testing;
-using Compze.Tessaging.Hosting.Testing.Typermedia;
 using Compze.Tessaging.Typermedia.Client;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
 
-// ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 namespace Compze.Tessaging.Specifications.Typermedia;
@@ -25,11 +24,11 @@ public class Given_two_endpoints_advertising_the_same_typermedia_tuery_type : Un
    readonly TestingEndpointHost _host;
    readonly BestEffortEndpoint _firstEndpoint;
    readonly BestEffortEndpoint _secondEndpoint;
-   TypermediaTestClient _client = null!;
+   TypermediaClient _client = null!;
 
    public Given_two_endpoints_advertising_the_same_typermedia_tuery_type()
    {
-      _host = TestingEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create();
       _firstEndpoint = _host.RegisterEndpoint(new FirstHandlerEndpointDeclaration());
       _secondEndpoint = _host.RegisterEndpoint(new SecondHandlerEndpointDeclaration());
    }
@@ -39,7 +38,7 @@ public class Given_two_endpoints_advertising_the_same_typermedia_tuery_type : Un
       public static string Name => "FirstHandler";
       public static EndpointId Id => new(Guid.Parse("07500559-DE01-4EBA-A1C5-71B0FFBAA0C0"));
 
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTypermediaHostingSpecificationTypeMappings();
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
          .ForTuery((TueryBothEndpointsHandle _) => new TueryAnswer { Message = "from the first endpoint" });
@@ -50,7 +49,7 @@ public class Given_two_endpoints_advertising_the_same_typermedia_tuery_type : Un
       public static string Name => "SecondHandler";
       public static EndpointId Id => new(Guid.Parse("D5A0272D-CE21-476F-8ADE-B0AF5FB1DC01"));
 
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTypermediaHostingSpecificationTypeMappings();
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
          .ForTuery((TueryBothEndpointsHandle _) => new TueryAnswer { Message = "from the second endpoint" })
@@ -60,8 +59,8 @@ public class Given_two_endpoints_advertising_the_same_typermedia_tuery_type : Un
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync().caf();
-      _client = await TypermediaTestClient.ConnectTo(_firstEndpoint.Address!, registrar => registrar.RequireTypermediaHostingSpecificationTypeMappings()).caf();
-      await _client.AlsoConnectTo(_secondEndpoint.Address!).caf();
+      _client = await CurrentTestsTypermediaClient.ConnectToAsync(_firstEndpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings()).caf();
+      await _client.ConnectAsync(_secondEndpoint.Address!).caf();
    }
 
    protected override async Task DisposeAsyncInternal()

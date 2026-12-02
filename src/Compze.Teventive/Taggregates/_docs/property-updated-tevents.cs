@@ -7,7 +7,7 @@ using static System.Console;
 // ReSharper disable UnusedType.Global
 // ReSharper disable UnusedMember.Global
 
-namespace Website.paradigms.semantic_tevents
+namespace Website.Teventive.Taggregates
 {
    namespace NoCollision
    {
@@ -48,11 +48,11 @@ namespace Website.paradigms.semantic_tevents
       {
          public void IllustrateTeventListening()
          {
-            TessageBusHandlerRegistrar registrar = null!;
+            IBestEffortTeventHandlerRegistrar registrar = null!;
 
             #region EmailPropertyUpdatedListener
             registrar
-              .ForTevent<IUserEmailPropertyUpdated>(emailUpdated => { WriteLine($"User: {emailUpdated.TaggregateId} Email: {emailUpdated.Email}"); return Task.CompletedTask; });
+              .ForTevent<IUserEmailPropertyUpdated>(emailUpdated => WriteLine($"User: {emailUpdated.TaggregateId} Email: {emailUpdated.Email}"));
             #endregion
          }
       }

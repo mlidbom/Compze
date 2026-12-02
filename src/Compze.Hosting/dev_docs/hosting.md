@@ -100,7 +100,7 @@ class AccountManagementEndpointDeclaration : ExactlyOnceEndpointDeclaration<Acco
 class ProductionEnvironment : IEndpointEnvironment
 {
    public void Configure(EndpointBuilder endpointBuilder) => endpointBuilder
-      .AspNetCoreEndpointTransport()
+      .TransportProtocol(registrar => registrar.AspNetCoreEndpointTransport())
       .NewtonsoftSerializer()
       .ParticipateIn(registry);
 
@@ -124,7 +124,7 @@ tevent store's `HandleTaggregate`, a document db's `HandleDocumentType`) plug in
 like any other. The build closes the roster: the builder exists only inside the build, and any attempt to
 declare afterward explodes. The named environment declarations come from the implementation packages, each
 filling the one parameter it names: the transport protocol (`NamedPipeEndpointTransport()` /
-`TcpEndpointTransport(listenOn)` / `AspNetCoreEndpointTransport()`), the endpoint's one serializer (`NewtonsoftSerializer()`), and the domain
+`AspNetCoreEndpointTransport()`), the endpoint's one serializer (`NewtonsoftSerializer()`), and the domain
 database, whose named declaration registers the whole engine pairing (`SqliteDomainDatabase(...)` and kin:
 the connection pool, the type-id interner, and Tessaging's sql layers for that engine).
 
@@ -195,13 +195,14 @@ endpoints join one domain database (the whole story:
   build, never sanitized silently.
 - **The domain-level tables are deliberately unprefixed** — the type-id interner, the tevent store, the
   document db, and the endpoint catalog are the domain's data, shared by every endpoint that joins.
-- **One shared table per domain database: the endpoint catalog** — each endpoint's name, `EndpointId`,
-  creation time, and the recorded lock holder. It enforces name uniqueness (a name only ever belongs to one
+- **One shared table per domain database: the endpoint catalog** — each endpoint's name, `EndpointId`
+  and creation time. It enforces name uniqueness (a name only ever belongs to one
   endpoint; an id never silently re-keys itself under a new name — renaming means decommissioning the old
   storage) and the one-process-per-endpoint rule, and it tells administration which endpoints inhabit the
   database.
 - **The process lock** is exclusivity a live holder holds — a session-scoped database lock on a dedicated
-  held connection (an OS-level machine-wide mutex on SQLite, which has no server sessions) — claimed as the
+  held connection (an `IProcessLock` file beside the database on SQLite, which has no server sessions), one of the
+  domain database's process locks, whose holder records itself as it takes it — claimed as the
   first act of starting to listen, never a time-bounded lease. A crashed process's lock is released by the
   infrastructure (its database session dies with it), so the endpoint's next process claims it immediately —
   crash recovery needs no waiting and no manual cleanup — while a claimant finding the lock held has proof
@@ -230,9 +231,9 @@ there is exactly one definition of what the engine is:
 ```csharp
 var builder = /* any Compze container builder */;
 builder.Registrar.LocalTessagingEngine(engine => engine
-   .RegisterTessageBusHandlers(handle => handle
+   .RegisterTessageBusHandlers(handle => handle.BestEffortTevents
       .ForTevent((ISomethingHappenedTevent tevent) => ...))
-   .RegisterTypermediaHandlers(handle => handle
+   .RegisterTypermediaHandlers(handle => handle.Tueries
       .ForTuery((SomeTuery tuery) => ...)));
 var container = builder.Build();
 ```
@@ -276,41 +277,6 @@ addresses and discover each other with zero configuration; the whole story lives
 
 ## Testing hosting
 
-Compze tests are black-box integration tests: they host real endpoints with the real pipelines against real
-(throwaway, pooled) databases — no mocks. The testing side therefore needs everything production hosting has,
-plus test concerns: a database pool, the pluggable-component matrix, and guarantees that a test cannot pass
-while work is still in flight. The testing host (`TestingEndpointHost` in `Compze.Tessaging.Hosting.Testing`)
-provides this as concrete per-tier wiring:
+`TestingEndpointHost` in `Compze.Tessaging.Hosting.Testing` builds each production endpoint declaration on a clone of the test root. Select the DI container, serializers and transport when composing the host. Exactly-once endpoints also receive an explicit database binding. The test can supply a built root and retain its pooled databases across restarts, or give the host a builder and let it own the root.
 
-```csharp
-using var host = TestingEndpointHost.Create();
-var backend = host.RegisterEndpoint(new BackendEndpointDeclaration());
-```
-
-The declaration class is the same one production hosts — production and tests host the same endpoint by
-construction — and the testing host's environment hands each registered declaration its test concerns at
-build — the host's one tessages-in-flight tracker, the current test's transport protocol, the pooled
-test database keyed by the endpoint's id (exactly-once tier, so an endpoint keeps its database across host
-rebuilds and specs can script restarts), and participation in the host's endpoint registry: a real
-`InterprocessEndpointRegistry` of the host's own (in a per-host temp directory deleted with the host), so
-every test runs the production announce/discover pipeline, not a test-only registry. All endpoints are built
-from clones of one root container, so they share the test database pool and serializers. On dispose the host
-waits until no tessages are in flight — transport deliveries and queued tevent observations alike, since the
-engines' observation dispatch reports to the tracker — and rethrows background exceptions no assertion
-observed: a test cannot pass while silently dropping in-flight work or a throwing observer's failure
-(`DisposeAsyncWithoutWaitingForEndpointsToBeAtRest` opts out, for tests that deliberately leave work
-scheduled). A specification whose very next act rides the host's endpoints having discovered each other —
-tevent fan-out membership, peer-memory assertions — awaits `AwaitEndpointsHaveMetEachOtherAsync()` after
-starting, instead of racing the reconciliation.
-
-**`TypermediaTestClient`** (in `Compze.Tessaging.Hosting.Testing`) is the pure client composed for tests: it
-runs in its own container and connects to an endpoint's `Address` over the current test's transport exactly
-as an external application would.
-
-Test containers are built through `TestEnv.DIContainer.CreateTestingContainerBuilder()`, whose registrar is a
-`TestingComponentRegistrar`: when production wiring like `MsSqlConnectionPool(name)` asks it for a testing
-override, it supplies one that resolves connection strings through the test database pool. This is how
-production registrars run unmodified against throwaway pooled databases, across every SQL backend, DI
-container, and serializer in the current test's `PluggableComponents` configuration. The transport itself is
-an axis of that same matrix (`TestEnv.Transport`): the same specifications run over HTTP (ASP.NET Core),
-over named pipes and over TCP (see [same-machine hosting](wip/same-machine-hosting.md)).
+Tests host the same declaration as production and assert its observable behavior. The root's explicit pool registration redirects the declaration's named database lookup. `TestingEndpointHost.DatabaseByEndpointId` keys the reservation by endpoint id, so an endpoint restarted on the same live root opens its previous database. The host provides a private interprocess registry. Its disposal waits for tessages in flight and surfaces unobserved background exceptions. A test that deliberately leaves work in flight can use `DisposeWithoutWaitingForEndpointsToBeAtRestAsync()`. A test that depends on peer discovery can await `AwaitEndpointsHaveMetEachOtherAsync()` after starting the host. A pure client uses the production `TypermediaClient` in its own container. [Testing host examples](../../Compze.Tessaging.Hosting.Testing/README.md)

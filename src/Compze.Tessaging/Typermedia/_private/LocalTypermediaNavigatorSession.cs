@@ -2,6 +2,7 @@ using Compze.Tessaging.Validation._internal;
 using Compze.DependencyInjection;
 using Compze.Internals.SystemCE.UsageGuards;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.Engine._private;
 using Compze.Tessaging.TessageTypes;
 
@@ -20,31 +21,67 @@ class LocalTypermediaNavigatorSession : ILocalTypermediaNavigatorSession
       _contextGuard = new CombinationUsageGuard(new SingleTransactionUsageGuard(this));
    }
 
-   public TResult Execute<TResult>(IStrictlyLocalTommand<TResult> tommand)
+   public TResult Execute<TResult>(IStrictlyLocalTommand<TResult> tommand) where TResult : class
    {
       CommonAssertion(tommand);
 
       //CommonAssertion has asserted the caller's ambient transaction (an IStrictlyLocalTommand must be sent transactionally), so the caller's scope IS a unit of work - From certifies exactly that.
-      return _executor.ExecuteTommandHandler(tommand, UnitOfWorkResolver.From(_scopeResolver)).GetAwaiter().GetResult();
+      //todo:urgent: a synchronous wait on an asynchronous handler: it holds the calling thread, and stalls while every
+      //   thread-pool thread is busy. See dev_docs/TODO/synchronous-paths-that-need-a-free-thread-pool-thread.md (Magnus, 2026-11-24).
+#pragma warning disable VSTHRD002 // The navigator session's synchronous API, over the executor's asynchronous handlers.
+      return _executor.ExecuteTommandHandlerAsync(tommand, UnitOfWorkResolver.From(_scopeResolver)).GetAwaiter().GetResult();
+#pragma warning restore VSTHRD002
    }
 
    public void Execute(IStrictlyLocalTommand tommand)
    {
       CommonAssertion(tommand);
 
-      _executor.ExecuteTommandHandler(tommand, UnitOfWorkResolver.From(_scopeResolver)).GetAwaiter().GetResult();
+      //todo:urgent: a synchronous wait on an asynchronous handler: it holds the calling thread, and stalls while every
+      //   thread-pool thread is busy. See dev_docs/TODO/synchronous-paths-that-need-a-free-thread-pool-thread.md (Magnus, 2026-11-24).
+#pragma warning disable VSTHRD002 // The navigator session's synchronous API, over the executor's asynchronous handlers.
+      _executor.ExecuteTommandHandlerAsync(tommand, UnitOfWorkResolver.From(_scopeResolver), CancellationToken.None).GetAwaiter().GetResult();
+#pragma warning restore VSTHRD002
    }
 
-   public TResult Execute<TTuery, TResult>(IStrictlyLocalTuery<TTuery, TResult> tuery) where TTuery : IStrictlyLocalTuery<TTuery, TResult>
+   public TResult Execute<TTuery, TResult>(IStrictlyLocalTuery<TTuery, TResult> tuery) where TTuery : IStrictlyLocalTuery<TTuery, TResult> where TResult : class
    {
       CommonAssertion(tuery);
 
       // ReSharper disable once SuspiciousTypeConversion.Global
       //Todo: Test and stop disabling ReSharper warning
       if(tuery is ICreateMyOwnResultTuery<TResult> selfCreating)
-         return selfCreating.CreateResult();
+         return TessageValidator.RequireResult(selfCreating, selfCreating.CreateResult());
 
-      return _executor.ExecuteTueryHandler(tuery, _scopeResolver).GetAwaiter().GetResult();
+      //todo:urgent: a synchronous wait on an asynchronous handler: it holds the calling thread, and stalls while every
+      //   thread-pool thread is busy. See dev_docs/TODO/synchronous-paths-that-need-a-free-thread-pool-thread.md (Magnus, 2026-11-24).
+#pragma warning disable VSTHRD002 // The navigator session's synchronous API, over the executor's asynchronous handlers.
+      return _executor.ExecuteTueryHandlerAsync(tuery, _scopeResolver).GetAwaiter().GetResult();
+#pragma warning restore VSTHRD002
+   }
+
+   public async Task<TResult> ExecuteAsync<TResult>(IStrictlyLocalTommand<TResult> tommand) where TResult : class
+   {
+      CommonAssertion(tommand);
+      return await _executor.ExecuteTommandHandlerAsync(tommand, UnitOfWorkResolver.From(_scopeResolver)).caf();
+   }
+
+   public async Task ExecuteAsync(IStrictlyLocalTommand tommand)
+   {
+      CommonAssertion(tommand);
+      await _executor.ExecuteTommandHandlerAsync(tommand, UnitOfWorkResolver.From(_scopeResolver), CancellationToken.None).caf();
+   }
+
+   public async Task<TResult> ExecuteAsync<TTuery, TResult>(IStrictlyLocalTuery<TTuery, TResult> tuery) where TTuery : IStrictlyLocalTuery<TTuery, TResult> where TResult : class
+   {
+      CommonAssertion(tuery);
+
+      // ReSharper disable once SuspiciousTypeConversion.Global
+      //Todo: Test and stop disabling ReSharper warning
+      if(tuery is ICreateMyOwnResultTuery<TResult> selfCreating)
+         return TessageValidator.RequireResult(selfCreating, selfCreating.CreateResult());
+
+      return await _executor.ExecuteTueryHandlerAsync(tuery, _scopeResolver).caf();
    }
 
    void CommonAssertion(ITessage tessage)

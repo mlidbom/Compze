@@ -10,8 +10,14 @@ namespace Compze.Tessaging.Typermedia.Client;
 /// bounded, for the ambiguity to resolve — a rolling replacement resolves it the moment the retiring endpoint retracts. An<br/>
 /// external client application's router throws it immediately instead: the client's connections change only by its own<br/>
 /// explicit connects, so there is nothing to wait for.</summary>
-public class MultipleHandlersForTypermediaTypeException : Exception
+public class MultipleHandlersForTypermediaTypeException : TessageNotExecutedException
 {
+   //review: This exception is public, while its TessageBus counterpart,
+   //   Dispatching.MultipleHandlersForTessageTypeException, is
+   //   internal on purpose: a configuration bug isn't recoverable. Decide whether a caller can recover from this one (a rolling
+   //   replacement may resolve the ambiguity, so a retry may succeed), and either make it internal too or say here why the two
+   //   differ. (website-and-docs, 2026-11-24)
+
    MultipleHandlersForTypermediaTypeException(string message) : base(message) {}
 
    internal static MultipleHandlersForTypermediaTypeException BecausePatienceIsExhausted(Type tessageType, TimeSpan patience, IReadOnlyList<EndpointId> handlerEndpointIds) => new(

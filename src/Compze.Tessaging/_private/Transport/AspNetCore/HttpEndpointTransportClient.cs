@@ -1,8 +1,15 @@
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
-using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging._internal.Transport;
+using Compze.Tessaging._internal.Transport.AspNetCore;
+using System.Globalization;
 using Compze.Tessaging.Typermedia;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.Json;
+
+using Compze.Tessaging._private.Transport.Advertisement;
 
 namespace Compze.Tessaging._private.Transport.AspNetCore;
 
@@ -17,12 +24,16 @@ class HttpEndpointTransportClient : IEndpointTransportClient
 
    public async Task<string> SendAsync(TransportRequest request, EndpointAddress address, CancellationToken cancellationToken = default)
    {
-      var requestUri = new Uri(address.Uri, RouteFor(request.Kind));
+      var requestUri = new Uri(address.Uri, $"{HttpConstants.VersionedRoute}/{RouteFor(request.Kind)}");
 
       using var httpClient = _httpClientFactory.CreateClient();
-      using var content = new StringContent(request.Body);
+      if(request.Deadline.HasValue) httpClient.Timeout = Timeout.InfiniteTimeSpan;
+      using var content = new RequestContent(request);
       content.Headers.Add(HttpConstants.Headers.TessageId, request.TessageId.ToString());
       content.Headers.Add(HttpConstants.Headers.PayLoadTypeId, request.PayloadTypeIdString);
+      content.Headers.Add(HttpConstants.Headers.PayloadTypeName, Uri.EscapeDataString(request.PayloadTypeName));
+      if(request.Deadline is {} instant)
+         content.Headers.Add(HttpConstants.Headers.Deadline, instant.Instant.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture));
       if(request.DeliveryStreamPosition is { } position)
       {
          content.Headers.Add(HttpConstants.Headers.SenderEndpointId, position.SenderEndpointId.Value.ToString());
@@ -30,39 +41,90 @@ class HttpEndpointTransportClient : IEndpointTransportClient
          content.Headers.Add(HttpConstants.Headers.DeliveryStreamPredecessorSequenceNumber, position.PredecessorSequenceNumber.ToString(System.Globalization.CultureInfo.InvariantCulture));
       }
 
-      //bug: A request that gets no response within HttpClient's timeout ends in a TaskCanceledException, which nobody asked
-      //   for and which this does not catch. The timeout is .NET's default of 100 seconds, since HttpClientFactoryCE sets none,
-      //   and it bounds two things that must be told apart: an endpoint whose machine vanished while it handled the request,
-      //   and a handler that runs for longer. Calling the first an EndpointUnreachableException here would call the second one
-      //   too. The framed-connection transports tell them apart: TCP keepalive (TcpConnection) ends a connection to a vanished
-      //   machine within about ten seconds, and a handler is waited for as long as it runs. The todo: comment in
-      //   HttpClientFactoryCE says what gives HTTP the same. A connect that times out is then what is left to catch here: it
-      //   too is a TaskCanceledException whose InnerException is a TimeoutException.
-      HttpResponseMessage response;
+      cancellationToken.ThrowIfCancellationRequested();
       try
       {
-         response = await httpClient.PostAsync(requestUri, content, cancellationToken).caf();
+         using var response = await httpClient.PostAsync(requestUri, content, cancellationToken).caf();
+         var answer = await ReadResponseAsync(response, cancellationToken).caf();
+         return answer.ResultFor(request, requestUri.ToString());
       }
-      catch(HttpRequestException noResponse) //The request got no response, where a response of any status is returned, not thrown: no connection to the address could be made, or it ended before the response arrived.
+      // HttpConnectionPool reads Socket.RemoteEndPoint after connecting. A peer lost there can escape PostAsync as a raw NotConnected.
+      catch(Exception failure) when(failure is HttpRequestException or SocketException { SocketErrorCode: SocketError.NotConnected })
       {
-         throw EndpointUnreachableException.BecauseTheRequestGotNoResponse("HTTP", address, request, noResponse);
+         throw content.BodyOffered
+                  ? PeerExchangeFailedException.Unanswered(address, failure)
+                  : PeerExchangeFailedException.BeforeSending($"Could not send the request to {address}.", failure);
+      }
+      catch(Exception failure) when(failure is IOException or InvalidDataException or JsonException)
+      {
+         throw PeerExchangeFailedException.Unanswered(address, failure);
+      }
+      catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested)
+      {
+         throw new RemoteCallCanceledException(content.BodyOffered, cancellationToken);
+      }
+      catch(OperationCanceledException failure)
+      {
+         throw PeerExchangeFailedException.Unanswered(address, new TimeoutException("The HTTP exchange timed out.", failure));
+      }
+   }
+
+   static async Task<TransportResponse> ReadResponseAsync(HttpResponseMessage response, CancellationToken token)
+   {
+      if(!response.Headers.TryGetValues(HttpConstants.Headers.Protocol, out var versions) || !versions.SequenceEqual([HttpConstants.ProtocolVersion]) ||
+         !response.Headers.TryGetValues(HttpConstants.Headers.Outcome, out var outcomes))
+         throw new InvalidDataException($"HTTP {(int)response.StatusCode} without a Compze version 2 outcome.");
+
+      var codes = outcomes.ToArray();
+      if(codes.Length != 1 || !byte.TryParse(codes[0], NumberStyles.None, CultureInfo.InvariantCulture, out var code) ||
+         !Enum.IsDefined((TransportOutcome)code) || (int)response.StatusCode != HttpConstants.StatusCode((TransportOutcome)code))
+         throw new InvalidDataException("Invalid Compze HTTP response status or outcome.");
+
+      var outcome = (TransportOutcome)code;
+      var body = await response.Content.ReadAsStringAsync(token).caf();
+      if(outcome == TransportOutcome.Success) return TransportResponse.Success(body);
+      if(outcome is TransportOutcome.StoppingBeforeExecution or TransportOutcome.ExpiredBeforeExecution)
+      {
+         if(body.Length != 0) throw new InvalidDataException("Unexpected body for a pre-execution refusal.");
+         return outcome == TransportOutcome.StoppingBeforeExecution ? TransportResponse.Stopping : TransportResponse.Expired;
+      }
+      var problem = JsonSerializer.Deserialize<ProblemDetails>(body, JsonSerializerOptions.Web);
+      if(problem is null || string.IsNullOrEmpty(problem.Type) || string.IsNullOrEmpty(problem.Detail))
+         throw new InvalidDataException("Incomplete Compze problem details.");
+      return TransportResponse.Failure(outcome, problem.Type, problem.Detail);
+   }
+
+   ///<summary>The receiver requires a complete nonempty request body. Until the HTTP stack first asks to write it,<br/>
+   /// a connect failure or local cancellation is provably before execution, even on a reused connection.</summary>
+   sealed class RequestContent : HttpContent
+   {
+      readonly byte[] _body;
+      internal volatile bool BodyOffered;
+
+      internal RequestContent(TransportRequest request)
+      {
+         ArgumentException.ThrowIfNullOrEmpty(request.Body);
+         try { _body = TransportText.Utf8.GetBytes(request.Body); }
+         catch(EncoderFallbackException cause)
+         {
+            throw PeerExchangeFailedException.BeforeSending($"Could not encode {request.Kind} {request.TessageId} ({request.PayloadTypeIdString}) as an HTTP request.", cause);
+         }
       }
 
-      if(response.IsSuccessStatusCode) return await response.Content.ReadAsStringAsync(cancellationToken).caf();
+      protected override bool TryComputeLength(out long length)
+      {
+         length = _body.Length;
+         return true;
+      }
 
-      var problemDetails = await ProblemDetails.FromResponse(response).caf();
+      protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) =>
+         SerializeToStreamAsync(stream, context, CancellationToken.None);
 
-      throw new TessageDispatchingFailedException($"""
-                                                   Uri:        {requestUri}
-                                                   StatusCode: {response.StatusCode}
-                                                   Kind:       {request.Kind}
-                                                   Type:       {request.PayloadTypeIdString}
-                                                   Body:
-                                                   {request.Body}
-
-                                                   Exception Type: {problemDetails.Type}
-                                                   Exception Tessage: {problemDetails.Detail}
-                                                   """);
+      protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context, CancellationToken cancellationToken)
+      {
+         BodyOffered = true;
+         return stream.WriteAsync(_body, cancellationToken).AsTask();
+      }
    }
 
    static string RouteFor(TransportRequestKind kind) =>

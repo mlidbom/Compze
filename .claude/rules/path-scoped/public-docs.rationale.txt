@@ -1,0 +1,22 @@
+# Why compze.net's pages have a rule of their own
+
+Magnus reviewed compze.net with the session website-and-docs between 2026-11-24 and 2026-11-28, and caught the same
+mistakes more than once. Some were written by that session (Opus 5.5) and by the helpers that drafted the Tessaging
+pages (most likely Opus 5.5 too); others, such as the stale warnings, were older:
+
+- **Terms used before they were defined:** the page on tevents used tevent and taggregate without saying what they
+  are. Magnus: "You need to consider order and make sure to defined and explain thing, not just use a term like tevent
+  and never even say that a tevent is an event with X properties...." `docs/concepts.md` was written for it.
+- **All of a taggregate's parts on one page:** tomponents, tentities, shared tomponents and shared tentities. Magnus:
+  "can you split up the taggregate parts? one page per new concept?"
+- **Pages behind the code:** a warning about factory methods long since lifted, "not yet supported" notes that had gone
+  stale, and a note on one page contradicting the warning on the page before. Magnus: "Such things really no longer
+  belong in documentation for a library is now works well and is pretty much feature complete.... Remove this and any
+  similar stuff :)", and "Please look over the docs and make them good reflections of current reality :)".
+- **Design narrative:** the "Eureka" passage on how taggregate inheritance came about.
+
+The sessions that change the code update its pages, as they should, and before this rule nothing in the repository told
+them what Magnus wants of those pages. Magnus approved the rule's wording as proposed, on 2026-11-28.
+
+It holds nothing that `C-Build-Website` (fails on any DocFX warning) or `C-Build` (compiles the pages' example code)
+already enforce. It loads only for sessions that touch a published page.

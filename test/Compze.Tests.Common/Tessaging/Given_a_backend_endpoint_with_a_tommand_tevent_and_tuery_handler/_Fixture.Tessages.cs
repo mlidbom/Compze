@@ -8,7 +8,6 @@ using Compze.Teventive.TeventStore.Typermedia;
 using Compze.Tessaging.Typermedia;
 
 // ReSharper disable ClassNeverInstantiated.Global
-// ReSharper disable InconsistentNaming for testing
 // ReSharper disable once UnusedAutoPropertyAccessor.Local
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
@@ -24,13 +23,13 @@ public class MyTommandResult;
 public class MyAtMostOnceTypermediaTommandWithResult : Remotable.AtMostOnce.AtMostOnceTypermediaTommand<MyTommandResult>
 {
    MyAtMostOnceTypermediaTommandWithResult() {}
-   public static MyAtMostOnceTypermediaTommandWithResult Create() => new() { Id = new TessageId() };
+   public static MyAtMostOnceTypermediaTommandWithResult Create() => new() { Id = TessageId.New() };
 }
 
 public class MyTueryResult;
 public class MyTuery : Remotable.NonTransactional.Tueries.Tuery<MyTueryResult>;
-class MyExactlyOnceTevent : TaggregateTevent, IMyExactlyOnceTevent;
-interface IMyExactlyOnceTevent : ITaggregateTevent;
+class MyExactlyOnceTevent : TaggregateTeventWithIdentity, IMyExactlyOnceTevent;
+interface IMyExactlyOnceTevent : ITaggregateTeventWithIdentity, IExactlyOnceTevent;
 public class MyExactlyOnceTommand : Remotable.ExactlyOnce.Tommand;
 
 ///<summary>An exactly-once tommand whose handler lives on the Remote endpoint (<see cref="MyExactlyOnceTommand"/>'s lives on the<br/>
@@ -61,7 +60,7 @@ class MyUpdateTaggregateTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTomma
    // ReSharper disable once UnusedMember.Global
    public MyUpdateTaggregateTommand() {}
 #pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.
-   public TaggregateId TaggregateId { get; private set; }
+   public EntityId TaggregateId { get; private set; }
 }
 
 public class MyCreateTaggregateTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand
@@ -72,31 +71,36 @@ public class MyCreateTaggregateTommand : Remotable.AtMostOnce.AtMostOnceTypermed
    MyCreateTaggregateTommand() {}
 #pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.
 
-   MyCreateTaggregateTommand(TaggregateId taggregateId) => TaggregateId = taggregateId;
+   MyCreateTaggregateTommand(EntityId taggregateId) => TaggregateId = taggregateId;
 
-   public static MyCreateTaggregateTommand Create() => new(new TaggregateId());
+   public static MyCreateTaggregateTommand Create() => new(EntityId.New());
 
    // ReSharper disable once MemberCanBeInternal — Serialized via Newtonsoft
-   public TaggregateId TaggregateId { get; set; }
+   public EntityId TaggregateId { get; set; }
 }
 
-public class MyTaggregate : Taggregate<MyTaggregate, IMyTaggregateTevent, MyTaggregateTevent, IMyTaggregateTevent<IMyTaggregateTevent>, MyTaggregateTevent<MyTaggregateTevent>>
+public sealed class MyTaggregate : Taggregate<MyTaggregate, IMyTaggregateTevent, MyTaggregateTevent, IMyTaggregateTevent<IMyTaggregateTevent>, MyTaggregateTevent<MyTaggregateTevent>>
 {
-   MyTaggregate() : base(TeventDispatcherConfig.IgnoreAllUnhandled) {} //This test taggregate maintains no state, so no tevent has an applier.
+   //This test taggregate maintains no state, so no tevent has an applier.
+   static readonly TeventRouting<MyTaggregate, IMyTaggregateTevent> Appliers = DeclareAppliers(it => it.IgnoreUnhandled<IMyTaggregateTevent>());
+
+   protected override TeventRouting TeventAppliers => Appliers;
+
+   MyTaggregate() {}
 
    internal void Update() => Publish(new MyTaggregateTevent.Updated());
 
-   internal static void Create(TaggregateId id, ILocalTypermediaNavigatorSession bus)
+   internal static void Create(EntityId id, ILocalTypermediaNavigatorSession bus)
    {
       var created = new MyTaggregate();
       created.Publish(new MyTaggregateTevent.Created(id));
-      bus.Execute(new TeventStoreApi().Tommands.Save(created));
+      bus.Execute(new TeventStoreApi().Tommands.Add(created));
    }
 }
 
 public interface IMyTaggregateTevent<out T> : ITaggregateTevent<T> where T : IMyTaggregateTevent;
 
-public interface IMyTaggregateTevent : ITaggregateTevent
+public interface IMyTaggregateTevent : ITaggregateTeventWithIdentity, IExactlyOnceTevent
 {
    public interface Created : IMyTaggregateTevent, ITaggregateCreatedTevent;
    public interface Updated : IMyTaggregateTevent;
@@ -104,12 +108,12 @@ public interface IMyTaggregateTevent : ITaggregateTevent
 
 public class MyTaggregateTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IMyTaggregateTevent<T> where T : IMyTaggregateTevent;
 
-public class MyTaggregateTevent : TaggregateTevent, IMyTaggregateTevent
+public class MyTaggregateTevent : TaggregateTeventWithIdentity, IMyTaggregateTevent
 {
    MyTaggregateTevent() {}
-   MyTaggregateTevent(TaggregateId accountId) : base(accountId) {}
+   MyTaggregateTevent(EntityId accountId) : base(accountId) {}
 
-   internal class Created(TaggregateId accountId) : MyTaggregateTevent(accountId), IMyTaggregateTevent.Created;
+   public class Created(EntityId accountId) : MyTaggregateTevent(accountId), IMyTaggregateTevent.Created;
 
    internal class Updated : MyTaggregateTevent, IMyTaggregateTevent.Updated;
 }

@@ -1,5 +1,6 @@
 using Compze.Internals.SystemCE.ReflectionCE;
 using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 using Compze.TypeIdentifiers._private;
 
 namespace Compze.TypeIdentifiers._private;
@@ -43,6 +44,12 @@ sealed class TypeNameMapper : ITypeMappingLookup
    internal bool HasMappingForOpenGeneric(Type openGenericType) => _openGenericToGuid.ContainsKey(openGenericType);
    internal bool HasLeafMapping(Type type) => _leafTypeToGuid.ContainsKey(type);
 
+   ///<summary>Every leaf type mapped to a GUID of its own.</summary>
+   internal IReadOnlyCollection<Type> LeafTypes => _leafTypeToGuid.Keys;
+
+   ///<summary>Every generic type definition mapped to a GUID of its own.</summary>
+   internal IReadOnlyCollection<Type> OpenGenericTypes => _openGenericToGuid.Keys;
+
    // A type is rename-safe ("stable") when its assembly is signed with a public key token we trust to keep its
    // type names (the framework tokens, plus any the composition declares), or when the assembly was declared stable
    // by name. Both are read from the live type at lookup time, so an assembly loaded after construction is still
@@ -64,6 +71,19 @@ sealed class TypeNameMapper : ITypeMappingLookup
    internal Type GetTypeFromPersistedString(string persistedTypeString) => _stringToType.GetOrAdd(persistedTypeString, key => TypeIdentifier.Parse(key).ResolveToType(this));
 
    /// <summary>
+   /// <see cref="GetTypeFromPersistedString"/>, returning false where that throws because a component of the string doesn't
+   /// resolve: a GUID with no mapping, or a named type that isn't loaded. Only what resolves is cached.
+   /// </summary>
+   internal bool TryGetTypeFromPersistedString(string persistedTypeString, [NotNullWhen(true)] out Type? type)
+   {
+      if(_stringToType.TryGetValue(persistedTypeString, out type)) return true;
+      if(!TypeIdentifier.Parse(persistedTypeString).TryResolveToType(this, out type)) return false;
+
+      _stringToType.TryAdd(persistedTypeString, type);
+      return true;
+   }
+
+   /// <summary>
    /// Given a raw <c>AssemblyQualifiedName</c>, produce the persisted string with mapped components replaced by GUIDs —
    /// the serialize direction of <see cref="GetTypeFromPersistedString"/>.
    /// </summary>
@@ -72,6 +92,8 @@ sealed class TypeNameMapper : ITypeMappingLookup
 
    TypeIdentifier ComputeId(Type type)
    {
+      if(TypesNoReaderCanBuild.WhyNothingCouldBuild(type) is {} whyNot) throw new InvalidOperationException(whyNot);
+
       if(_leafTypeToGuid.TryGetValue(type, out var guid))
          return new MappedTypeIdentifier(guid);
 
@@ -86,15 +108,8 @@ sealed class TypeNameMapper : ITypeMappingLookup
          $"Type '{type.FullName}' from assembly '{type.Assembly.GetName().Name}' is not mapped and its assembly is not registered as stable.");
    }
 
-   Type ITypeMappingLookup.GetLeafType(Guid guid) =>
-      _guidToLeafType.TryGetValue(guid, out var type)
-         ? type
-         : throw new InvalidOperationException($"No type mapping found for GUID: {guid}");
-
-   Type ITypeMappingLookup.GetOpenGenericType(Guid guid) =>
-      _guidToOpenGeneric.TryGetValue(guid, out var type)
-         ? type
-         : throw new InvalidOperationException($"No open generic mapping found for GUID: {guid}");
+   bool ITypeMappingLookup.TryGetLeafType(Guid guid, [NotNullWhen(true)] out Type? type) => _guidToLeafType.TryGetValue(guid, out type);
+   bool ITypeMappingLookup.TryGetOpenGenericType(Guid guid, [NotNullWhen(true)] out Type? openGenericType) => _guidToOpenGeneric.TryGetValue(guid, out openGenericType);
 
    bool ITypeMappingLookup.TryGetLeafTypeGuid(Type type, out Guid guid) => _leafTypeToGuid.TryGetValue(type, out guid);
    bool ITypeMappingLookup.TryGetOpenGenericGuid(Type type, out Guid guid) => _openGenericToGuid.TryGetValue(type, out guid);

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Nullable>enable</Nullable>
-    <Version>0.4.0-alpha</Version>
+    <Version>0.11.0-alpha</Version>
     <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
     <NoWarn>CS1591</NoWarn>
     <Description>For Compze internal use only. Do not take a direct dependency on this package</Description>
@@ -11,8 +11,10 @@
     <InternalsVisibleTo Include="Compze.Sql.MySql" />
     <InternalsVisibleTo Include="Compze.Sql.PostgreSql" />
     <InternalsVisibleTo Include="Compze.Sql.Sqlite" />
+    <InternalsVisibleTo Include="Compze.Sql.InternalSpecifications" />
     <InternalsVisibleTo Include="Compze.DbPool.MicrosoftSql" />
     <InternalsVisibleTo Include="Compze.DbPool.MySql" />
+    <InternalsVisibleTo Include="Compze.DbPool.Sqlite" />
     <InternalsVisibleTo Include="Compze.DbPool.PostgreSql" />
     <InternalsVisibleTo Include="Compze.DocumentDb.MicrosoftSql" />
     <InternalsVisibleTo Include="Compze.DocumentDb.MySql" />
@@ -30,6 +32,10 @@
     <InternalsVisibleTo Include="Compze.TypeIdentifiers.Interning.MySql" />
     <InternalsVisibleTo Include="Compze.TypeIdentifiers.Interning.PostgreSql" />
     <InternalsVisibleTo Include="Compze.TypeIdentifiers.Interning.Sqlite" />
+    <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore.MicrosoftSql" />
+    <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore.MySql" />
+    <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore.PostgreSql" />
+    <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore.Sqlite" />
   </ItemGroup>
   <!-- Compze.Contracts — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Contracts)' == 'true'">

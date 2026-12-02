@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Endpoints;
 using Compze.Hosting.SameMachine;
 using Compze.Must;
@@ -7,7 +8,6 @@ using Compze.Tessaging.Hosting.Testing;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 
-// ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 namespace Compze.Tests.Integration.SameMachine;
@@ -26,7 +26,7 @@ public class Given_a_started_exactly_once_tessaging_endpoint_with_an_interproces
    public Given_a_started_exactly_once_tessaging_endpoint_with_an_interprocess_registry_announcer()
    {
       _registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(Guid.NewGuid().ToString(), TestDirectory);
-      _host = TestingEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create();
       _endpoint = _host.RegisterEndpoint(new AnnouncingEndpointDeclaration(), new EnvironmentAlsoAnnouncingTo(_host.Environment, _registry));
    }
 

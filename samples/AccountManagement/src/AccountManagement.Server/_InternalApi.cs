@@ -20,11 +20,11 @@ static class InternalApi
    {
       internal TryGetByEmailTuery TryGetByEmail(Email email) => new(email);
 
-      internal TeventStoreApi.TueryApi.TaggregateLink<Account> GetForUpdate(TaggregateId id) => TeventStore.Tueries.GetForUpdate<Account>(id);
+      internal TeventStoreApi.TueryApi.TaggregateLink<Account> GetForUpdate(EntityId id) => TeventStore.Tueries.GetForUpdate<Account>(id);
 
-      internal TeventStoreApi.TueryApi.GetReadonlyCopyOfTaggregateVersion<Account> GetReadOnlyCopyOfVersion(TaggregateId id, int version) => TeventStore.Tueries.GetReadOnlyCopyOfVersion<Account>(id, version);
+      internal TeventStoreApi.TueryApi.GetReadonlyCopyOfTaggregateVersion<Account> GetReadOnlyCopyOfVersion(EntityId id, int version) => TeventStore.Tueries.GetReadOnlyCopyOfVersion<Account>(id, version);
 
-      internal class TryGetByEmailTuery : IStrictlyLocalTuery<TryGetByEmailTuery, Account?>
+      internal class TryGetByEmailTuery : IStrictlyLocalTuery<TryGetByEmailTuery, AccountLookup>
       {
          public TryGetByEmailTuery(Email email)
          {
@@ -38,6 +38,6 @@ static class InternalApi
 
    internal class Tommand
    {
-      internal TeventStoreApi.TommandApi.SaveTaggregate<Account> Save(Account account) => TeventStore.Tommands.Save(account);
+      internal TeventStoreApi.TommandApi.AddTaggregate<Account> Add(Account account) => TeventStore.Tommands.Add(account);
    }
 }

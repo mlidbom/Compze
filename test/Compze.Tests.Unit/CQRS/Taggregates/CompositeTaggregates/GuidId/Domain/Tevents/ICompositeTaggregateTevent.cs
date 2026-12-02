@@ -1,3 +1,4 @@
+using Compze.Abstractions;
 using Compze.Teventive.Taggregates.Tevents;
 
 // ReSharper disable PossibleInterfaceMemberAmbiguity
@@ -6,7 +7,6 @@ using Compze.Teventive.Taggregates.Tevents;
 #pragma warning disable CS0108 //Hides inherited member.
 // ReSharper disable MemberHidesStaticFromOuterClass
 // ReSharper disable RedundantNameQualifier
-// ReSharper disable InconsistentNaming
 namespace Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.GuidId.Domain.Tevents;
 
 interface ICompositeTaggregateTevent<out T> : ITaggregateTevent<T> where T : ICompositeTaggregateTevent;
@@ -50,7 +50,7 @@ interface ICompositeTaggregateTevent : ITaggregateTevent
 
       public interface Entity : Component
       {
-         Guid EntityId { get; }
+         EntityId EntityId { get; }
 
          public interface Created : Entity, PropertyUpdated.Name;
 
@@ -69,7 +69,7 @@ interface ICompositeTaggregateTevent : ITaggregateTevent
 
       public interface NonRemovableEntity : Component
       {
-         Guid NonRemovableEntityId { get; }
+         EntityId NonRemovableEntityId { get; }
 
          public interface Created : NonRemovableEntity, PropertyUpdated.Name;
 
@@ -87,7 +87,7 @@ interface ICompositeTaggregateTevent : ITaggregateTevent
 
    public interface Entity : ICompositeTaggregateTevent
    {
-      Guid EntityId { get; }
+      EntityId EntityId { get; }
 
       public interface Created : Entity, PropertyUpdated.Name;
 
@@ -105,7 +105,7 @@ interface ICompositeTaggregateTevent : ITaggregateTevent
 
       public interface NestedEntity : Entity
       {
-         Guid NestedEntityId { get; }
+         EntityId NestedEntityId { get; }
 
          public interface Created : NestedEntity, PropertyUpdated.Name;
 

@@ -1,4 +1,5 @@
 using Compze.DependencyInjection.Abstractions;
+using Compze.Tessaging.Administration;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.TessageBus;
@@ -62,6 +63,14 @@ public abstract class EndpointDeclaration<TIdentity> where TIdentity : IEndpoint
    ///<summary>Override to register tevent observers — observation, the deliberately transaction-ignoring watch surface; see <see cref="ITeventObservationRegistrar"/>.</summary>
    protected virtual void ObserveTevents(ITeventObservationRegistrar observe) {}
 
+   ///<summary>Override to declare observers of the administration tevents the endpoint publishes about itself — see<br/>
+   /// <see cref="IAdministrationTeventObservationRegistrar"/>. Unlike <see cref="ObserveTevents"/>, whose observers watch<br/>
+   /// committed facts only, an administration tevent may tell of a unit of work that rolled back.</summary>
+   protected virtual void ObserveAdministrationTevents(IAdministrationTeventObservationRegistrar observe)
+   {
+      //review-naming:administration: ObserveAdministrationTevents, as src/Compze.Tessaging/dev_docs/WIP/tessaging-administration-bus.md names it.
+   }
+
    ///<summary>Declares everything the tiers share onto the builder: the scalar aspects and the shared registration overrides. The tier's own<br/>
    /// <c>Build</c> is the template — environment first, then this, then the tier's own registration overrides, then the general<br/>
    /// <c>Declare</c> override, then the build.</summary>
@@ -72,12 +81,13 @@ public abstract class EndpointDeclaration<TIdentity> where TIdentity : IEndpoint
       builder.RequirePeers([.. RequiredPeers])
              .DoNotQueueTeventsFor([.. PeersNotQueuedFor])
              .RegisterComponents(RegisterComponents)
-             .RegisterTessageBusHandlers(RegisterBestEffortTeventHandlers)
+             .RegisterTessageBusHandlers(handle => RegisterBestEffortTeventHandlers(handle.BestEffortTevents))
              .RegisterTypermediaHandlers(handle =>
               {
-                 RegisterTypermediaTommandHandlers(handle);
-                 RegisterTueryHandlers(handle);
+                 RegisterTypermediaTommandHandlers(handle.Tommands);
+                 RegisterTueryHandlers(handle.Tueries);
               })
-             .ObserveTevents(ObserveTevents);
+             .ObserveTevents(ObserveTevents)
+             .ObserveAdministrationTevents(ObserveAdministrationTevents);
    }
 }

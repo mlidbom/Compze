@@ -16,19 +16,18 @@ public static class AspNetCoreEndpointTransportRegistrar
    /// one transport server (<see cref="IEndpointTransportServer"/>) serving every remotable capability's contributed request<br/>
    /// handlers.</summary>
    public static IComponentRegistrar AspNetCoreEndpointTransport(this IComponentRegistrar registrar)
-      => registrar.HttpEndpointTransportClientIfNotRegistered()
-                  .EndpointInformationQueryTransportIfNotRegistered()
-                  .AspNetCoreEndpointTransportServerIfNotRegistered();
+   {
+      //refactor: The named-pipe transport is declared with an extension of Endpoints.EndpointBuilder,
+      //   endpointBuilder.NamedPipeEndpointTransport(), while this one is only an extension of the registrar, so an environment
+      //   has to write endpointBuilder.TransportProtocol(registrar => registrar.AspNetCoreEndpointTransport()), which nothing
+      //   points to. An EndpointBuilder extension like the named-pipe one would make the two transports declare alike. (website-and-docs, 2026-11-24)
+      return registrar.HttpEndpointTransportClientIfNotRegistered()
+                      .EndpointInformationQueryTransportIfNotRegistered()
+                      .AspNetCoreEndpointTransportServerIfNotRegistered();
+   }
 
    ///<summary>Declares the client side of the HTTP endpoint transport alone — the transport-client strategy a pure client's<br/>
    /// composition declares (<see cref="TypermediaClientBuilder.ConfigureTransport"/>): a pure client speaks to endpoints, it never serves.</summary>
    public static IComponentRegistrar AspNetCoreEndpointTransportClient(this IComponentRegistrar registrar)
       => registrar.HttpEndpointTransportClientIfNotRegistered();
-
-   extension(Endpoints.EndpointBuilder @this)
-   {
-      ///<summary>Declares the endpoint's transport protocol: HTTP served by ASP.NET Core.<br/>
-      /// See <see cref="AspNetCoreEndpointTransport(IComponentRegistrar)"/>, to which this delegates.</summary>
-      public Endpoints.EndpointBuilder AspNetCoreEndpointTransport() => @this.TransportProtocol(registrar => registrar.AspNetCoreEndpointTransport());
-   }
 }

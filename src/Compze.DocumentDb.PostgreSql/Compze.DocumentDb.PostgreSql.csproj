@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Nullable>enable</Nullable>
-    <Version>0.3.0-alpha</Version>
+    <Version>0.4.7-alpha</Version>
     <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
     <NoWarn>CS1591</NoWarn>
     <Description>PostgreSQL backend for the Compze document database: a PostgreSQL IDocumentDbSqlLayer implementation for Compze.DocumentDb.</Description>
@@ -20,6 +20,13 @@
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb)' != 'true'">
     <ProjectReference Include="..\Compze.DocumentDb\Compze.DocumentDb.csproj" />
+  </ItemGroup>
+  <!-- Compze.Sql.Common — flex reference -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' == 'true'">
+    <PackageReference Include="Compze.Sql.Common" Version="*-*" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' != 'true'">
+    <ProjectReference Include="..\Compze.Sql.Common\Compze.Sql.Common.csproj" />
   </ItemGroup>
   <!-- Compze.Sql.PostgreSql — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_PostgreSql)' == 'true'">

@@ -1,4 +1,5 @@
 using Compze.Abstractions;
+using Compze.Teventive;
 using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Teventive.Taggregates.Tevents;
 using JetBrains.Annotations;
@@ -9,26 +10,24 @@ namespace Compze.Tests.Unit.CQRS.Taggregates;
 
 class User : Taggregate<User,IUserTevent, UserTevent, IUserTevent<IUserTevent>, UserTevent<UserTevent>>
 {
+   static readonly TeventRouting<User, IUserTevent> Appliers = DeclareAppliers(it => it
+     .For<IUserRegistered>(static (user, tevent) =>
+      {
+         user.Email = tevent.Email;
+         user.Password = tevent.Password;
+      })
+     .For<IUserChangedEmail>(static (user, tevent) => user.Email = tevent.Email)
+     .For<IMigratedBeforeUserRegisteredTevent>(static (_, _) => {})
+     .For<IMigratedAfterUserChangedEmailTevent>(static (_, _) => {})
+     .For<IMigratedReplaceUserChangedPasswordTevent>(static (_, _) => {})
+     .For<IUserChangedPassword>(static (user, tevent) => user.Password = tevent.Password));
+
+   protected override TeventRouting TeventAppliers => Appliers;
+
    public string Email { get; private set; } = "";
    public string Password { get; private set; } = "";
 
-
-   public User()
-   {
-      RegisterTeventAppliers()
-        .For<IUserRegistered>(e =>
-         {
-            Email = e.Email;
-            Password = e.Password;
-         })
-        .For<IUserChangedEmail>(e => Email = e.Email)
-        .For<IMigratedBeforeUserRegisteredTevent>(_ => {})
-        .For<IMigratedAfterUserChangedEmailTevent>(_ => {})
-        .For<IMigratedReplaceUserChangedPasswordTevent>(_ => {})
-        .For<IUserChangedPassword>(e => Password = e.Password);
-   }
-
-   public void Register(string email, string password, TaggregateId id) => Publish(new UserRegistered(id, email, password));
+   public void Register(string email, string password, EntityId id) => Publish(new UserRegistered(id, email, password));
 
    public void ChangePassword(string password) => Publish(new UserChangedPassword(password));
 
@@ -43,7 +42,7 @@ class UserTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IUserTevent<T> wher
 abstract class UserTevent : TaggregateTevent, IUserTevent
 {
    protected UserTevent() {}
-   protected UserTevent(TaggregateId taggregateId) : base(taggregateId) {}
+   protected UserTevent(EntityId taggregateId) : base(taggregateId) {}
 }
 
 interface IUserChangedEmail : IUserTevent
@@ -71,7 +70,7 @@ interface IUserRegistered : IUserTevent, ITaggregateCreatedTevent
    string Password { get; }
 }
 
-class UserRegistered(TaggregateId userId, string email, string password) : UserTevent(userId), IUserRegistered
+class UserRegistered(EntityId userId, string email, string password) : UserTevent(userId), IUserRegistered
 {
    public string Email { get; private set; } = email;
    public string Password { get; private set; } = password;

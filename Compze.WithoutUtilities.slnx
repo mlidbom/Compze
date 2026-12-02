@@ -9,12 +9,19 @@
   <Folder Name="/Compze.Tessaging/">
     <Project Path="src/Compze.Tessaging.Hosting.Testing/Compze.Tessaging.Hosting.Testing.csproj" />
     <Project Path="src/Compze.Teventive/Compze.Teventive.csproj" />
+    <Project Path="src/Compze.Teventive.MemoryImageStateStore/Compze.Teventive.MemoryImageStateStore.csproj" />
+    <Project Path="src/Compze.Teventive.MemoryImageStateStore.MySql/Compze.Teventive.MemoryImageStateStore.MySql.csproj" />
+    <Project Path="src/Compze.Teventive.MemoryImageStateStore.PostgreSql/Compze.Teventive.MemoryImageStateStore.PostgreSql.csproj" />
+    <Project Path="src/Compze.Teventive.MemoryImageStateStore.MicrosoftSql/Compze.Teventive.MemoryImageStateStore.MicrosoftSql.csproj" />
+    <Project Path="src/Compze.Teventive.MemoryImageStateStore.Sqlite/Compze.Teventive.MemoryImageStateStore.Sqlite.csproj" />
+    <Project Path="src/Compze.Teventive.MemoryImageStateStore.MemoryPack/Compze.Teventive.MemoryImageStateStore.MemoryPack.csproj" />
     <Project Path="src/Compze.Teventive.TeventStore.Abstractions/Compze.Teventive.TeventStore.Abstractions.csproj" />
     <Project Path="src/Compze.Teventive.TeventStore/Compze.Teventive.TeventStore.csproj" />
     <Project Path="src/Compze.Tessaging/Compze.Tessaging.csproj" />
   </Folder>
   <Folder Name="/Tests/">
     <Project Path="test/Compze.Tests.CodePolicies/Compze.Tests.CodePolicies.csproj" />
+    <Project Path="test/Compze.Tests.Benchmarks/Compze.Tests.Benchmarks.csproj" />
     <Project Path="test/Compze.Tests.Common/Compze.Tests.Common.csproj" />
     <Project Path="test/Compze.Tests.Infrastructure/Compze.Tests.Infrastructure.csproj" />
     <Project Path="test/Compze.Tests.Integration/Compze.Tests.Integration.csproj" />
@@ -23,7 +30,7 @@
     <Project Path="test/Compze.Tests.Unit/Compze.Tests.Unit.csproj" />
   </Folder>
   <Project Path="src/Compze.Abstractions/Compze.Abstractions.csproj" />
-  <Project Path="src/Compze.Core/Compze.Core.csproj" />
   <Project Path="src/Compze.DocumentDb/Compze.DocumentDb.csproj" />
   <Project Path="src/Compze.Serialization.Newtonsoft/Compze.Serialization.Newtonsoft.csproj" />
+  <Project Path="src/Compze.Serialization.SystemTextJson/Compze.Serialization.SystemTextJson.csproj" />
 </Solution>

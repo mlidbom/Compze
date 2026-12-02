@@ -1,10 +1,11 @@
 using Compze.Tessaging._internal.Transport;
 using Compze.DependencyInjection.Abstractions;
+
+using Compze.DependencyInjection;
 using Compze.Tessaging._private.Transport.NamedPipes;
 using Compze.Tessaging._private.Transport;
 
 using Compze.Tessaging._internal.Transport.Advertisement;
-using Compze.Tessaging.Typermedia.Client;
 
 namespace Compze.Tessaging.Transport.NamedPipes;
 
@@ -15,14 +16,21 @@ public static class NamedPipeEndpointTransportRegistrar
    /// transport server (<see cref="IEndpointTransportServer"/>) serving every remotable capability's contributed request handlers —<br/>
    /// the same-machine protocol, with no web stack.</summary>
    public static IComponentRegistrar NamedPipeEndpointTransport(this IComponentRegistrar registrar)
-      => registrar.NamedPipeEndpointTransportClientIfNotRegistered()
+      => registrar.NamedPipeEndpointTransportClient()
                   .EndpointInformationQueryTransportIfNotRegistered()
                   .NamedPipeEndpointTransportServerIfNotRegistered();
 
-   ///<summary>Declares the client side of the named-pipe endpoint transport alone — the transport-client strategy a pure client's<br/>
-   /// composition declares (<see cref="TypermediaClientBuilder.ConfigureTransport"/>): a pure client speaks to endpoints, it never serves.</summary>
-   public static IComponentRegistrar NamedPipeEndpointTransportClient(this IComponentRegistrar registrar)
-      => registrar.NamedPipeEndpointTransportClientIfNotRegistered();
+   extension(IComponentRegistrar @this)
+   {
+      ///<summary>Registers the client side of the named-pipe transport for a pure Typermedia client that connects to endpoints.</summary>
+      public IComponentRegistrar NamedPipeEndpointTransportClient()
+      {
+         //review-naming: NamedPipeEndpointTransportClient parallels AspNetCoreEndpointTransportClient.
+         return @this.IsRegistered<IEndpointTransportClient>()
+                   ? @this
+                   : @this.Register(Singleton.For<IEndpointTransportClient>().CreatedBy(() => new NamedPipeEndpointTransportClient()));
+      }
+   }
 
    extension(Endpoints.EndpointBuilder @this)
    {

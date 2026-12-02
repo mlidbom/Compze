@@ -4,6 +4,32 @@ All notable changes to Compze.Threading will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.16.0-alpha
+
+- **Breaking:** `RunOnce.RunIfFirstCall` takes an optional cancellation token. A subsequent caller can abandon its wait while the first caller retains responsibility for the action.
+- **Breaking for code that shares a value type.** `IShared<TShared>`, `IThreadShared<TShared>`, `IAwaitableShared<TShared>`, `IAwaitableThreadShared<TShared>` and their `New` factories now require `where TShared : class`. The same constraint applies to `IProcessShared<TShared>` and `IAwaitableProcessShared<TShared>` in Compze.Threading.Interprocess. To share a counter, put it on a class and update its field or property under the lock.
+
+## 0.15.0-alpha
+
+- **`TaskAwaitableResumingOnTheThreadPool` and its siblings move here from Compze.Internals.SystemCE, in the new namespace `Compze.Threading.Tasks`:** the awaitables that Compze.Internals.SystemCE's `caf()` returns for a `Task`, a `Task<TResult>`, a `ValueTask`, a `ValueTask<TResult>` and an `IAsyncDisposable`, so that the code after an await resumes on the thread pool. A task already completed goes on synchronously, and otherwise the code after the await runs inline if a thread-pool thread completes the task, and is queued to the thread pool if another thread does.
+- **An async condition wait that a thread outside the thread pool cancels goes on on the thread pool,** in `IAwaitableMonitor`'s `TryAwaitAsync` and `TryUpdateWhenAsync`, and so in `ReadWhenAsync` and `UpdateWhenAsync`. Cancelling runs the token's callbacks inside `CancellationTokenSource.Cancel()`, and until now the wait went on there: before `Cancel()` returned, the cancelling thread took the lock, evaluated the condition once more, and ran the code of a caller that awaited the wait through `ConfigureAwait(false)`. Compze.Threading's own awaits now all resume on the thread pool, through these awaitables.
+- **Breaking: `RunOnceAsync` is removed,** which no code used. Its public `IsFirstCall()` took the first call without running the action, so a `RunIfFirstCallAsync` after it waited for good. To run an async action once and have every caller await that one run, keep the task its first call starts: `new LazyCE<Task>(() => RunAsync())`, whose `Value` each caller awaits.
+- **Breaking: `CriticalSectionDoubleCheckedLocking` and `AwaitableCriticalSectionDoubleCheckedLocking` are removed,** the `DoubleCheckedLocking` extensions of `ICriticalSection` and `IAwaitableCriticalSection`. `LazyCE<TValue>`, `Lazy<T>` and `LazyInitializer` create a value once, the first time it is read, without taking a lock afterwards. Code that needs no lock-free read creates the value under the lock: `monitor.Locked(() => _value ??= Create())`.
+
+## 0.14.1-alpha
+
+- **`IAwaitableShared`'s synchronous members mark their delegates `[InstantHandle]`,** as `IShared.Locked` does: they run only during the call, so ReSharper no longer warns that one captures what the caller disposes after the call. Nothing else changes.
+
+## 0.14.0-alpha
+
+- **A condition wait's `WaitTimeout` is timed by `Stopwatch`, not by the system clock,** in `IAwaitableMonitor`'s synchronous and async waits alike: setting the clock, or its adjusting itself, no longer shortens or lengthens a wait.
+- **`WaitTimeout.Zero`:** a wait timeout of no time at all, for a wait that answers at once instead of waiting, as `LockTimeout.Zero` is for taking a lock. Compze.Threading.Interprocess's `IProcessLock.TryTake(purpose, WaitTimeout.Zero)` uses it.
+
+## 0.13.0-alpha
+
+- **`LazyCE<TValue>` moves here from Compze.Internals.SystemCE,** in the namespace `Compze.Threading`, so that applications can use it from a package meant to be referenced: a value its factory creates the first time it is read, which improves on `Lazy<T>` where `Lazy<T>` gets in the way. A factory that throws runs again on the next read instead of its exception being cached for good, a deadlock between factories throws after `LockTimeout.Default` instead of hanging, and an instance is one 32-byte object. It moves as it was, and then changes as the next entry says: see Compze.Internals.SystemCE's changelog, up to 0.5.0-internal, for its earlier history. The README has a section on it.
+- **`LazyCE<TValue>` can hold a null value, and lets go of its factory once the value is created.** `TValue` may be a nullable reference type (`where TValue : class?`), and a factory that creates null runs once, as for any other value: before, a null value meant no value yet, so such a factory ran again on every read. The new `IsInitialized` tells a value created null from one not yet created, which `ValueIfInitialized()` can't. An instance is still one 32-byte object: it holds its factory until the value is created and no longer, and that is how it knows the value is created, so from then on the factory, and whatever it captured, can be collected. Creating an instance and reading its value takes as long as before, about 17 ns, and a later read under a nanosecond. A null factory throws an `ArgumentException` when the instance is created, instead of a `NullReferenceException` at the first read.
+
 ## 0.12.0-alpha
 
 - **Targets .NET 11 (`net11.0`) instead of .NET 10, and is compiled with runtime async:** the runtime, instead of state machines the compiler generates, suspends and resumes its async methods, so live stack traces show the real call chain. An application that uses this version must target .NET 11.

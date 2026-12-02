@@ -21,11 +21,16 @@ partial class SqliteInboxSqlLayer
            {Tessage.ExceptionCount}               INTEGER                           NOT NULL DEFAULT 0,
            {Tessage.ExceptionType}                TEXT                              NULL,
            {Tessage.ExceptionStackTrace}          TEXT                              NULL,
-           {Tessage.ExceptionTessage}             TEXT                              NULL,
+           {Tessage.ExceptionMessage}             TEXT                              NULL,
+           {Tessage.FailingTimeMilliseconds}      INTEGER                           NOT NULL DEFAULT 0,
+           {Tessage.FailedWrappedTeventTypeId}    INTEGER                           NULL,
+           {Tessage.MarkedFailedUtc}              INTEGER                           NULL, --UTC ticks, as sqlite datetimes are stored (see AddDateTime2Parameter).
 
            --One position in a pair's delivery stream is one admitted tessage: the loud backstop for the admission gate.
            CONSTRAINT IX_{tables.Prefix}_InboxStreamPosition UNIQUE ( {Tessage.SenderEndpointId}, {Tessage.DeliveryStreamSequenceNumber} )
        );
+
+       CREATE INDEX IF NOT EXISTS IX_{tables.Prefix}_InboxFailedMarks ON {tables.InboxTessages} ({Tessage.Status}, {Tessage.MarkedFailedUtc}, {Tessage.GeneratedId});
 
        --One row per sender peer: the pair's admission high-water mark. The inbox admits only the next sequence
        --number, first contact starting at 1 - what makes exactly-once in-order admission hold by construction.

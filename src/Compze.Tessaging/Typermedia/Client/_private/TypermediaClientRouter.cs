@@ -1,9 +1,10 @@
+using Compze.Tessaging._private.Transport;
+using Compze.Tessaging._internal.Transport;
 using Compze.TypeIdentifiers;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Contracts;
 using Compze.Internals.SystemCE.CollectionsCE.GenericCE;
-using Compze.Internals.SystemCE.ReflectionCE;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
@@ -69,7 +70,8 @@ class TypermediaClientRouter : ITypermediaClientRouter, IDisposable
    /// connection must not survive. Several connections advertising one type build a multi-entry route: a duplicate is a<br/>
    /// diagnosable send-time condition (<see cref="MultipleHandlersForTypermediaTypeException"/>), never a rebuild failure.<br/>
    /// The endpoint's one advertisement carries every tessage kind; a client routes only the typermedia kinds and the rest are<br/>
-   /// simply not its business. Must be called under the monitor.</summary>
+   /// simply not its business, and a type the client doesn't map is left out (<see cref="ResolvedAdvertisement"/>): it can be<br/>
+   /// nothing the client sends. Must be called under the monitor.</summary>
    void RebuildRouteTables()
    {
       var tommandHandlerRoutes = new Dictionary<Type, List<TypermediaConnection>>();
@@ -77,18 +79,9 @@ class TypermediaClientRouter : ITypermediaClientRouter, IDisposable
 
       foreach(var connection in _connections.Values)
       {
-         foreach(var typeIdString in connection.EndpointInformation.HandledTessageTypes)
-         {
-            var tessageType = _typeMap.GetId(typeIdString).Type;
-
-            if(tessageType.Is<IAtMostOnceTypermediaTommand>())
-            {
-               tommandHandlerRoutes.GetOrAdd(tessageType, () => []).Add(connection);
-            } else if(tessageType.Is<IRemotableTuery<object>>())
-            {
-               tueryHandlerRoutes.GetOrAdd(tessageType, () => []).Add(connection);
-            }
-         }
+         var advertisement = new ResolvedAdvertisement(connection.EndpointInformation, _typeMap);
+         advertisement.TypermediaTommands.ForEach(tommandType => tommandHandlerRoutes.GetOrAdd(tommandType, () => []).Add(connection));
+         advertisement.Tueries.ForEach(tueryType => tueryHandlerRoutes.GetOrAdd(tueryType, () => []).Add(connection));
       }
 
       Interlocked.Exchange(ref _tommandHandlerRoutes, tommandHandlerRoutes.ToDictionary(route => route.Key, route => (IReadOnlyList<TypermediaConnection>)route.Value));
@@ -97,7 +90,7 @@ class TypermediaClientRouter : ITypermediaClientRouter, IDisposable
 
    TypermediaConnection ConnectionToHandlerFor(IAtMostOnceTypermediaTommand tommand) => SingleRoutedConnectionFor(tommand.GetType(), _tommandHandlerRoutes);
 
-   TypermediaConnection ConnectionToHandlerFor<TTuery>(IRemotableTuery<TTuery> tuery) => SingleRoutedConnectionFor(tuery.GetType(), _tueryHandlerRoutes);
+   TypermediaConnection ConnectionToHandlerFor(IRemotableTuery<object> tuery) => SingleRoutedConnectionFor(tuery.GetType(), _tueryHandlerRoutes);
 
    ///<summary>The one connection a typermedia tessage executes on: no route throws <see cref="NoHandlerForTypermediaTypeException"/>;<br/>
    /// several routes throw <see cref="MultipleHandlersForTypermediaTypeException"/> naming the endpoints — never a silent pick.<br/>
@@ -110,25 +103,25 @@ class TypermediaClientRouter : ITypermediaClientRouter, IDisposable
               : throw MultipleHandlersForTypermediaTypeException.AmongTheClientsConnectedEndpoints(tessageType, [..connections.Select(connection => connection.EndpointInformation.Id)])
          : throw NoHandlerForTypermediaTypeException.BecauseTheClientIsConnectedToNoHandler(tessageType);
 
-   public async Task PostAsync(IAtMostOnceTypermediaTommand tommand)
+   public async Task PostAsync(IAtMostOnceTypermediaTommand tommand, RemoteCallLifetime call)
    {
       AssertRunning();
       var connection = ConnectionToHandlerFor(tommand);
-      await _transport.PostAsync(tommand, connection.Address).caf();
+      await _transport.PostAsync(tommand, connection.Address, call).caf();
    }
 
-   public async Task<TTommandResult> PostAsync<TTommandResult>(IAtMostOnceTypermediaTommand<TTommandResult> typermediaTommand)
+   public async Task<TTommandResult> PostAsync<TTommandResult>(IAtMostOnceTypermediaTommand<TTommandResult> typermediaTommand, RemoteCallLifetime call) where TTommandResult : class
    {
       AssertRunning();
       var connection = ConnectionToHandlerFor(typermediaTommand);
-      return await _transport.PostAsync(typermediaTommand, connection.Address).caf();
+      return await _transport.PostAsync(typermediaTommand, connection.Address, call).caf();
    }
 
-   public async Task<TTueryResult> GetAsync<TTueryResult>(IRemotableTuery<TTueryResult> tuery)
+   public async Task<TTueryResult> GetAsync<TTueryResult>(IRemotableTuery<TTueryResult> tuery, RemoteCallLifetime call) where TTueryResult : class
    {
       AssertRunning();
       var connection = ConnectionToHandlerFor(tuery);
-      return await _transport.GetAsync(tuery, connection.Address).caf();
+      return await _transport.GetAsync(tuery, connection.Address, call).caf();
    }
 
    public void Start() => State.Assert(!_running, () => "already running")

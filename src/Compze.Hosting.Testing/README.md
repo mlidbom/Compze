@@ -1,33 +1,38 @@
 # Compze.Hosting.Testing
 
-Testing support for [Compze](https://github.com/mlidbom/Compze) endpoint hosting — the testing host that knows nothing of Tessaging, Typermedia, or any other capability.
+This package provides two extensions for a test's dependency injection container.
 
-## What is Compze?
+- `CloneAndBuild()` builds a new container using the root's clone registrations.
+- `DummyConfigurationParameterProvider()` registers a configuration provider that throws on lookup, for a test whose components should never read configuration.
 
-Compze is a .NET framework for building expressive domains through **Teventive programming** and **Typermedia APIs**. [Learn more](https://compze.net/)
+## Using pooled databases
 
-## What's in this package?
+Reference `Compze.DbPool.PostgreSql` and the DI adapter the application uses. With Microsoft DI a specification can write:
 
-The pluggable-component wiring that builds test containers from the current test configuration.
+```csharp
+using Compze.DependencyInjection.Abstractions;
+using Compze.DependencyInjection.Microsoft;
+using Compze.DbPool.PostgreSql;
+using Compze.Sql.PostgreSql.Wiring;
 
-- **`TestingComponentRegistrar`** — the component registrar all test containers are built with; routes connection-string lookups through the test database pool.
-- **Pluggable-component wiring** — DI container, serializer, and database pool selection driven by the current test's `PluggableComponents` configuration.
+IContainerBuilder builder = new MicrosoftContainerBuilder();
+builder.Registrar.PgSqlTestDatabases(TimeSpan.FromMinutes(30));
+using var root = builder.Build();
 
-The testing endpoint host itself lives in `Compze.Tessaging.Hosting.Testing`: it registers the concrete
-endpoint types with per-tier test wiring, which requires knowing the tiers.
+var hub = root.CreateCloneContainerBuilder();
+hub.Registrar.PgSqlDomainDatabase("Hub");
+using var container = hub.Build();
+```
+
+Select the pool before any named domain database declaration on that root. A late selection throws during registration. The production database declaration uses the root's reservation for `Hub`. Dispose the root after its clones. The other pool packages supply `MsSqlTestDatabases()`, `MySqlTestDatabases()`, `SqliteTestDatabases()` and `SqliteMemoryTestDatabases()`.
+
+Endpoint tests can compose `TestingEndpointHost` in `Compze.Tessaging.Hosting.Testing` with their chosen transport, serializers and database.
 
 ## Installation
 
 ```shell
 dotnet add package Compze.Hosting.Testing
 ```
-
-## Related packages
-
-| Package | Description |
-|---------|-------------|
-| [Compze.Hosting](https://www.nuget.org/packages/Compze.Hosting) | The endpoint hosting mechanism this package tests against |
-| [Compze.Tessaging.Hosting.Testing](https://www.nuget.org/packages/Compze.Tessaging.Hosting.Testing) | The testing features for both of the paradigm's siblings |
 
 ## License
 

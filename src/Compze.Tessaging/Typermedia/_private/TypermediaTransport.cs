@@ -30,34 +30,36 @@ class TypermediaTransport : ITypermediaTransport
 {
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(Singleton.For<ITypermediaTransport>()
-                                     .CreatedBy((IEndpointTransportClient transportClient, ITypermediaSerializer serializer, ITypeMap typeMap) => new TypermediaTransport(transportClient, serializer, typeMap)));
+                                     .CreatedBy((IEndpointTransportClient transportClient, ITypermediaSerializer serializer, ITypeMap typeMap) => new TypermediaTransport(transportClient, new TypermediaRequests(serializer, typeMap))));
 
    readonly IEndpointTransportClient _transportClient;
-   readonly ITypermediaSerializer _serializer;
-   readonly ITypeMap _typeMap;
+   readonly TypermediaRequests _requests;
 
-   TypermediaTransport(IEndpointTransportClient transportClient, ITypermediaSerializer serializer, ITypeMap typeMap)
+   TypermediaTransport(IEndpointTransportClient transportClient, TypermediaRequests requests)
    {
       _transportClient = transportClient;
-      _serializer = serializer;
-      _typeMap = typeMap;
+      _requests = requests;
    }
 
-   public async Task<TResult> GetAsync<TResult>(IRemotableTuery<TResult> tuery, EndpointAddress address)
-      => _serializer.DeserializeResult<TResult>(await SendAsync(TransportRequestKind.TypermediaTuery, tuery, address).caf());
+   public async Task<TResult> GetAsync<TResult>(IRemotableTuery<TResult> tuery, EndpointAddress address, RemoteCallLifetime call) where TResult : class
+      => _requests.ResultFrom<TResult>(await SendAsync(TransportRequestKind.TypermediaTuery, tuery, address, call).caf());
 
-   public async Task<TResult> PostAsync<TResult>(IAtMostOnceTypermediaTommand<TResult> command, EndpointAddress address)
-      => _serializer.DeserializeResult<TResult>(await SendAsync(TransportRequestKind.TypermediaTommandWithResult, command, address).caf());
+   public async Task<TResult> PostAsync<TResult>(IAtMostOnceTypermediaTommand<TResult> command, EndpointAddress address, RemoteCallLifetime call) where TResult : class
+      => _requests.ResultFrom<TResult>(await SendAsync(TransportRequestKind.TypermediaTommandWithResult, command, address, call).caf());
 
-   public async Task PostAsync(IAtMostOnceTypermediaTommand command, EndpointAddress address)
-      => await SendAsync(TransportRequestKind.TypermediaVoidTommand, command, address).caf();
+   public async Task PostAsync(IAtMostOnceTypermediaTommand command, EndpointAddress address, RemoteCallLifetime call)
+      => await SendAsync(TransportRequestKind.TypermediaVoidTommand, command, address, call).caf();
 
-   async Task<string> SendAsync(TransportRequestKind kind, ITypermediaTessage tessage, EndpointAddress address)
+   async Task<string> SendAsync(TransportRequestKind kind, ITypermediaTessage tessage, EndpointAddress address, RemoteCallLifetime call)
    {
-      var request = new TransportRequest(kind,
-                                         (tessage as IAtMostOnceTessage)?.Id ?? new TessageId(),
-                                         _typeMap.GetId(tessage.GetType()).CanonicalString,
-                                         _serializer.SerializeTessage(tessage));
-      return await _transportClient.SendAsync(request, address).caf();
+      var request = _requests.RequestFor(kind, tessage, call.Deadline);
+      try
+      {
+         return await _transportClient.SendAsync(request, address, call.Token).caf();
+      }
+      catch(PeerExchangeFailedException failure)
+      {
+         throw failure.CallerException;
+      }
    }
 }

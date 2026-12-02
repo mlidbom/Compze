@@ -4,6 +4,15 @@ All notable changes to Compze.InterprocessObject will be documented in this file
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Retired after 0.10.0-alpha
+
+- **Compze.InterprocessObject is retired: its types are in Compze.Threading.Interprocess, in the namespace `Compze.Threading.Interprocess.ResourceAccess`,** from the version after Compze.Threading.Interprocess 0.8.0-alpha. `IInterprocessObject<T>` extends `IAwaitableProcessShared<T>`, which is in that package, so they belong together. `IInterprocessObject`, `IInterprocessObjectSerializer<T>`, `IInterprocessObjectSerializer` and `CorruptionAction` moved unchanged but for their namespace, which was `Compze.InterprocessObject`. To upgrade, replace a reference to this package with one to Compze.Threading.Interprocess, and `using Compze.InterprocessObject;` with `using Compze.Threading.Interprocess.ResourceAccess;`. Its MemoryPack plugin, Compze.InterprocessObject.MemoryPack, is Compze.Threading.Interprocess.MemoryPack. There are no versions of this package after 0.10.0-alpha.
+
+## 0.10.0-alpha
+
+- **A System.Text.Json serializer comes with the package: `IInterprocessObjectSerializer.Json<T>(options)`,** for an object that needs no attributes or source generator, as MemoryPack's serializer does, and whose file a human can read. It keeps the object as UTF-8 JSON with the options given, or System.Text.Json's defaults. It adds no dependency: System.Text.Json is part of .NET.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.10.0-internal (was 0.8.0-internal), Compze.Threading 0.13.0-alpha (was 0.12.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.9.0-alpha
 
 - **Targets .NET 11 (`net11.0`) instead of .NET 10, and is compiled with runtime async:** the runtime, instead of state machines the compiler generates, suspends and resumes its async methods, so live stack traces show the real call chain. An application that uses this version must target .NET 11.

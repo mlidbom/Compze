@@ -1,3 +1,4 @@
+using Compze.Sql.Common._internal;
 using Compze.Underscore;
 using Compze.Sql.MySql._internal;
 using Compze.DependencyInjection;
@@ -38,21 +39,34 @@ sealed class MySqlDbPoolSqlLayer : IDbPoolSqlLayer
          me.ConnectionLifeTime = 10;
       }).ConnectionString);
 
-   public void EnsureDatabaseExistsAndIsEmpty(DbPoolDatabase db) => ResetDatabase(db);
+   public void EnsureDatabaseExistsAndIsEmpty(DbPoolDatabase db, CancellationToken cancellationToken) => ResetDatabase(db, cancellationToken);
 
-   public void ResetDatabase(DbPoolDatabase db)
+   ///<summary>Clears the driver pools for the returned connection strings and the pools Compze opens with automatic enlistment disabled,<br/>
+   /// including pools Compze registered for operations that commit on their own.</summary>
+   public void Dispose(IReadOnlyList<DbPoolDatabase> reservedDatabases)
    {
-      ResetConnectionPool(db);
-      //I experimented with dropping objects like for the other databases, but it was not faster than just dropping and recreating the database.
+      foreach(var database in reservedDatabases)
+      {
+         var connectionString = ConnectionStringFor(database);
+         using var connection = new MySqlConnection(connectionString);
+         MySqlConnection.ClearPool(connection);
+         IMySqlConnectionPool.CreateInstance(connectionString).ClearPools();
+      }
+   }
+
+   public void ResetDatabase(DbPoolDatabase db, CancellationToken cancellationToken)
+   {
+      IMySqlConnectionPool.CreateInstance(ConnectionStringFor(db)).ClearPools();
+      //performance: with a test class per logical processor, this waits seconds for the server, which the suite then
+      //   saturates with DDL: with InnoDB's defaults, a pool database's use, a test's CREATE TABLE statements and this
+      //   drop, is about 440 syncs to disk. C-Test runs at most 8 classes at once per assembly in a run with MySql, and
+      //   this then takes about 1 s; runners without that cap, such as Rider's, still wait seconds. Dropping the tables
+      //   instead, as the other layers drop their objects, is no faster; emptying them and keeping them, with DELETE,
+      //   gave 23 times the database uses a second, and was declined: it would complicate the DbPool and the tests. All
+      //   measured in dev_docs/why-resets-take-seconds-on-mysql.md.
       _masterConnectionPool.ExecuteNonQuery($"""
                                              DROP DATABASE IF EXISTS {db.Name};
                                              CREATE DATABASE {db.Name};
-                                             """);
-   }
-
-   void ResetConnectionPool(DbPoolDatabase db)
-   {
-      using var connection = new MySqlConnection(ConnectionStringFor(db));
-      MySqlConnection.ClearPool(connection);
+                                             """, cancellationToken);
    }
 }

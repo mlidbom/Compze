@@ -25,6 +25,11 @@ public abstract partial class EndpointHostTestBase
       //the 30s default. Specs that need a wait to SUCCEED compose their own endpoints with their own patience.
       protected override TimeSpan? HandlerAvailabilityPatience => TimeSpan.FromMilliseconds(500);
 
+      //Marked failed at the first failure: the specifications that make this endpoint's exactly-once handlers throw pin how
+      //a tessage marked failed surfaces through the testing host, and none of them expects a later try to succeed. The
+      //retries themselves are specified in Compze.Tessaging.Specifications.
+      protected override RetryPolicy? RetryPolicy => RetryPolicy.GiveUpAfter(TimeSpan.Zero);
+
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireCommonTestTypeMappings();
 
       //Exactly-once kinds are async end to end, so their handlers pass their gates asynchronously, holding no thread while a gate keeps them waiting.
@@ -57,7 +62,7 @@ public abstract partial class EndpointHostTestBase
 
       //Async, so that the specifications that keep tueries waiting at the closed gate hold no thread for each of them.
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-         .ForTuery(async (MyTuery _, IScopeResolver _) =>
+         .ForTuery(async (MyTuery _) =>
           {
              await _fixture.TueryHandlerThreadGate.AwaitPassThroughAsync();
              return new MyTueryResult();

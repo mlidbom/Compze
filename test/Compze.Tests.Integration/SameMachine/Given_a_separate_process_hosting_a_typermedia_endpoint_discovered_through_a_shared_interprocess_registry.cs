@@ -3,8 +3,7 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting;
 using Compze.Hosting.SameMachine;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Endpoints.BestEffort;
@@ -18,7 +17,6 @@ using Compze.xUnitMatrix;
 //The unqualified name Program silently resolves to the entry point xUnit v3 generates into THIS test assembly, not to the endpoint host process's class.
 using EndpointHostProcessProgram = Compze.Tests.SameMachine.EndpointHostProcess.Program;
 
-// ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 using Compze.TypeIdentifiers.DependencyInjection;
@@ -28,7 +26,7 @@ namespace Compze.Tests.Integration.SameMachine;
 ///<summary>The same-machine Typermedia story end to end, across REAL process boundaries: a separate OS process hosts a<br/>
 /// typermedia-serving endpoint over named pipes with no database anywhere in either process, both processes discover each other<br/>
 /// through a shared <see cref="InterprocessEndpointRegistry"/>, and the specification's endpoint navigates the other process's<br/>
-/// typermedia through its own <see cref="IRemoteTypermediaNavigator"/> — routed by its typermedia router's live reconciliation<br/>
+/// typermedia through its own <see cref="IRemotableTypermediaNavigator"/> — routed by its typermedia router's live reconciliation<br/>
 /// against the registry, never by a configured address.</summary>
 public class Given_a_separate_process_hosting_a_typermedia_endpoint_discovered_through_a_shared_interprocess_registry : UniversalTestBase
 {
@@ -116,7 +114,7 @@ public class Given_a_separate_process_hosting_a_typermedia_endpoint_discovered_t
       }
    }
 
-   [Skip<Transport>([Transport.AspNetCore, Transport.Tcp], "The endpoint host process speaks named pipes; the conversation only makes sense when the specification's endpoint does too")]
+   [Skip<Transport>([Transport.AspNetCore], "The endpoint host process speaks named pipes; the conversation only makes sense when the specification's endpoint does too")]
    [PCT] public void a_tuery_executed_here_is_answered_there()
    {
       //The navigation is a waiting send: no route exists for the tuery's type until this endpoint's reconciliation discovers
@@ -128,7 +126,7 @@ public class Given_a_separate_process_hosting_a_typermedia_endpoint_discovered_t
       try
       {
          answer = _specificationEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteInIsolatedScope(
-            scope => scope.Resolve<IRemoteTypermediaNavigator>().Get(new TueryAskedByTheSpecificationProcess()));
+            scope => scope.Resolve<IRemotableTypermediaNavigator>().Get(new TueryAskedByTheSpecificationProcess()));
       }
       catch(NoHandlerForTypermediaTypeException notDiscoveredWithinPatience)
       {

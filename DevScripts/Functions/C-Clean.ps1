@@ -5,8 +5,8 @@ function C-Clean {
     Performs a deep clean of the Compze solution
     
     .DESCRIPTION
-    Performs a deep clean by running 'dotnet clean' and then deleting all \obj\ folders.
-    With -FullGitReset, performs a full git clean after backing up TestUsingPluggableComponentCombinations.
+    Performs a deep clean by running 'dotnet clean', with the MSBuild nodes and priority C-Build builds with, and then deleting all
+    \obj\ folders. With -FullGitReset, performs a full git clean after backing up TestUsingPluggableComponentCombinations.
     
     .PARAMETER FullGitReset
     When specified, performs a full git reset that removes all untracked files and directories.
@@ -85,7 +85,7 @@ function C-Clean {
     
     Push-Location $script:CompzeSrcRoot
     try {
-        dotnet clean $script:CompzeSolutionPath | Out-Null
+        dotnet clean $script:CompzeSolutionPath $script:ArgumentsThatKeepABuildToItsShareOfTheMachine | Out-Null
         
         if ($LASTEXITCODE -ne 0) {
             Write-Warning "dotnet clean reported errors, but continuing..."

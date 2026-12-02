@@ -1,5 +1,5 @@
 using System.Runtime.CompilerServices;
-using Compze.Hosting.Testing;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.xUnitMatrix;
 
 // ReSharper disable ExplicitCallerInfoArgument

@@ -1,4 +1,4 @@
-using Compze.Hosting.Testing;
+using Compze.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tests.Infrastructure.XUnit;
 

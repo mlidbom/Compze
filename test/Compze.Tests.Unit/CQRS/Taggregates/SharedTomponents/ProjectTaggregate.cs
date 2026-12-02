@@ -1,6 +1,7 @@
 using Compze.Abstractions;
 using Compze.Tessaging.TessageTypes;
 using Compze.Teventive;
+using Compze.Teventive.Taggregates;
 using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Teventive.Taggregates.BaseClasses.Shared;
 using Compze.Teventive.Taggregates.Tevents;
@@ -12,7 +13,7 @@ namespace Compze.Tests.Unit.CQRS.Taggregates.SharedTomponents;
 
 interface IProjectTevent : ITaggregateTevent
 {
-#pragma warning disable CA1715 // Nested tevent interface follows semantic events naming convention (compze.net/paradigms/semantic-events/event-naming.html)
+#pragma warning disable CA1715 // Nested tevent interface follows semantic events naming convention (compze.net/Compze/Teventive/Taggregates/_docs/tevent-naming.html)
    interface Created : IProjectTevent, ITaggregateCreatedTevent;
 #pragma warning restore CA1715
 }
@@ -22,16 +23,16 @@ interface IProjectTevent<out T> : ITaggregateTevent<T> where T : IProjectTevent;
 class ProjectTevent : TaggregateTevent, IProjectTevent
 {
    protected ProjectTevent() {}
-   ProjectTevent(TaggregateId taggregateId) : base(taggregateId) {}
+   ProjectTevent(EntityId taggregateId) : base(taggregateId) {}
 
-   internal class Created(TaggregateId taggregateId) : ProjectTevent(taggregateId), IProjectTevent.Created;
+   internal class Created(EntityId taggregateId) : ProjectTevent(taggregateId), IProjectTevent.Created;
 }
 
 class ProjectTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IProjectTevent<T> where T : IProjectTevent;
 
 ///<summary>The adopting wrapper tevent of the project's checklist slot: an <see cref="IProjectTevent"/> that adopts an<br/>
 /// <see cref="IChecklistItemTevent"/> into the project's tevent hierarchy. The whole checklist - every <see cref="ChecklistItem"/> in it -<br/>
-/// publishes through this one wrapper type; individual items are told apart by the <see cref="ISharedTentityTevent{TTentityId}.EntityId"/> their tevents carry.</summary>
+/// publishes through this one wrapper type; individual items are told apart by the <see cref="ISharedTentityTevent.EntityId"/> their tevents carry.</summary>
 interface IChecklistTevent<out T> : IProjectTevent, IPublisherTevent<T> where T : IChecklistItemTevent;
 
 class ChecklistTevent<T>(T tevent) : ProjectTevent, IChecklistTevent<T> where T : IChecklistItemTevent
@@ -40,23 +41,60 @@ class ChecklistTevent<T>(T tevent) : ProjectTevent, IChecklistTevent<T> where T 
 }
 
 ///<summary>The owner side of the shared tentity fixture: a project with a checklist of <see cref="ChecklistItem"/> shared tentities.</summary>
-class ProjectTaggregate : Taggregate<ProjectTaggregate, IProjectTevent, ProjectTevent, IProjectTevent<IProjectTevent>, ProjectTevent<ProjectTevent>>
+class ProjectTaggregate : Taggregate<ProjectTaggregate, IProjectTevent, ProjectTevent, IProjectTevent<IProjectTevent>, ProjectTevent<ProjectTevent>>,
+                          ISnapshotable<ProjectTaggregate, ProjectSnapshot>
 {
-   public SharedTentityCollection<ChecklistItem, ChecklistItemId, IChecklistItemTevent, IChecklistItemTevent.Added> Checklist { get; }
-
-   ProjectTaggregate()
+   static class Slots
    {
-      RegisterTeventAppliers().For<IProjectTevent.Created>(_ => {}); //The base class applies the taggregate id and version; the project has no state of its own from creation.
-      Checklist = new SharedTentityCollection<ChecklistItem, ChecklistItemId, IChecklistItemTevent, IChecklistItemTevent.Added>(
-         new SharedTomponentSlot<IProjectTevent, ProjectTevent, IChecklistItemTevent, IChecklistTevent<IChecklistItemTevent>>(this, typeof(ChecklistTevent<IChecklistItemTevent>)));
+      internal static readonly SharedTomponentSlot<ProjectTaggregate, IProjectTevent, ProjectTevent, IChecklistItemTevent, IChecklistTevent<IChecklistItemTevent>> Checklist =
+         new(typeof(ChecklistTevent<>), static project => project.Checklist);
    }
 
-   public ChecklistItem AddChecklistItem(string title) => Checklist.AddByPublishing(new ChecklistItemTevent.Added(ChecklistItemId.New(), title));
+   static readonly TeventRouting<ProjectTaggregate, IProjectTevent> Appliers = DeclareAppliers(it => it
+     .For<IProjectTevent.Created>(static (_, _) => {}) //The base class applies the taggregate id and version; the project has no state of its own from creation.
+     .SharedTomponent(Slots.Checklist));
+
+   protected override TeventRouting TeventAppliers => Appliers;
+
+   public SharedTentityCollection<ChecklistItem, IChecklistItemTevent, IChecklistItemTevent.Added> Checklist { get; }
+
+   ///<summary>Whether <see cref="RestoreFrom"/> leaves out the checklist, as a mistaken restore would: for the specifications of the check that a<br/>
+   /// snapshot loses nothing.</summary>
+   readonly bool _restoreLeavesOutTheChecklist;
+
+   ProjectTaggregate(bool restoreLeavesOutTheChecklist = false)
+   {
+      _restoreLeavesOutTheChecklist = restoreLeavesOutTheChecklist;
+      Checklist = new SharedTentityCollection<ChecklistItem, IChecklistItemTevent, IChecklistItemTevent.Added>(Slots.Checklist.In(this));
+   }
+
+   ///<summary>A new, empty instance, to restore from a snapshot.</summary>
+   internal static ProjectTaggregate Empty() => new();
+
+   internal static ProjectTaggregate CreateWhoseRestoreLeavesOutItsChecklist()
+   {
+      var project = new ProjectTaggregate(restoreLeavesOutTheChecklist: true);
+      project.Publish(new ProjectTevent.Created(EntityId.New()));
+      return project;
+   }
+
+   internal static ProjectTaggregate EmptyWhoseRestoreLeavesOutItsChecklist() => new(restoreLeavesOutTheChecklist: true);
+
+   public ProjectSnapshot TakeSnapshot() => new(Id, [..Checklist.Select(it => it.TakeSnapshot())]);
+
+   public void RestoreFrom(ProjectSnapshot snapshot)
+   {
+      RestoreIdentity(snapshot.Id);
+      if(_restoreLeavesOutTheChecklist) return;
+      foreach(var item in snapshot.Checklist) Checklist.AddWhileRestoring(item.Id).RestoreFrom(item);
+   }
+
+   public ChecklistItem AddChecklistItem(string title) => Checklist.AddByPublishing(new ChecklistItemTevent.Added(EntityId.New(), title));
 
    public static ProjectTaggregate Create()
    {
       var project = new ProjectTaggregate();
-      project.Publish(new ProjectTevent.Created(new TaggregateId()));
+      project.Publish(new ProjectTevent.Created(EntityId.New()));
       return project;
    }
 

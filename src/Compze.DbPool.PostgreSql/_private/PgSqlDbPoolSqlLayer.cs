@@ -40,57 +40,61 @@ sealed class PgSqlDbPoolSqlLayer : IDbPoolSqlLayer
          me.ConnectionIdleLifetime = 10;
       }).ConnectionString);
 
-   public void EnsureDatabaseExistsAndIsEmpty(DbPoolDatabase db)
+   public void EnsureDatabaseExistsAndIsEmpty(DbPoolDatabase db, CancellationToken cancellationToken)
    {
       var databaseName = db.Name.ToLowerInvariant();
-      var exists = (string?)_masterConnectionPool.ExecuteScalar($"SELECT datname FROM pg_database WHERE datname = '{databaseName.ToLowerInvariant()}'");
+      var exists = (string?)_masterConnectionPool.ExecuteScalar($"SELECT datname FROM pg_database WHERE datname = '{databaseName.ToLowerInvariant()}'", cancellationToken);
       if(!string.IsNullOrEmpty(exists))
       {
-         ResetDatabase(db);
+         ResetDatabase(db, cancellationToken);
       } else
       {
-         _masterConnectionPool.ExecuteNonQuery($"CREATE DATABASE {databaseName};");
+         _masterConnectionPool.ExecuteNonQuery($"CREATE DATABASE {databaseName};", cancellationToken);
       }
    }
 
-   public void ResetDatabase(DbPoolDatabase db)
+   ///<summary>Clears the driver pools for the returned connection strings and the pools Compze opens with automatic enlistment disabled,<br/>
+   /// including pools Compze registered for operations that commit on their own.</summary>
+   public void Dispose(IReadOnlyList<DbPoolDatabase> reservedDatabases)
    {
-      ResetConnectionPool(db); // Clear stale connections before DDL
+      foreach(var database in reservedDatabases)
+      {
+         var connectionString = ConnectionStringFor(database);
+         using var connection = new NpgsqlConnection(connectionString);
+         NpgsqlConnection.ClearPool(connection);
+         IPgSqlConnectionPool.CreateInstance(connectionString).ClearPools();
+      }
+   }
+
+   public void ResetDatabase(DbPoolDatabase db, CancellationToken cancellationToken)
+   {
+      var pool = IPgSqlConnectionPool.CreateInstance(ConnectionStringFor(db));
+      pool.ClearPools();
       try
       {
-         IPgSqlConnectionPool.CreateInstance(ConnectionStringFor(db)).UseCommand(command => command.SetCommandText("""
+         pool.ExecuteNonQuery("""
+            DO $$
+            DECLARE
+               dbRecord RECORD;
+            BEGIN
+               FOR dbRecord IN (SELECT nspname
+                                FROM pg_catalog.pg_namespace
+                                WHERE nspname NOT IN ('information_schema', 'pg_catalog', 'pg_toast'))
+               LOOP
+                  EXECUTE format('DROP SCHEMA %I CASCADE;', dbRecord.nspname);
+               END LOOP;
 
-                                                                                                                   DO $$
-                                                                                                                   DECLARE
-                                                                                                                           dbRecord RECORD;
-                                                                                                                   BEGIN
-                                                                                                                   	FOR dbRecord IN (SELECT nspname
-                                                                                                                   			FROM pg_catalog.pg_namespace
-                                                                                                                   			WHERE nspname NOT IN ('information_schema', 'pg_catalog', 'pg_toast')) 
-                                                                                                                   	LOOP
-                                                                                                                   			EXECUTE format('DROP SCHEMA %I CASCADE;', dbRecord.nspname);
-                                                                                                                   	END LOOP;
-
-                                                                                                                   	CREATE SCHEMA public AUTHORIZATION postgres;
-                                                                                                                   	COMMENT ON SCHEMA public IS 'standard public schema';
-                                                                                                                   	GRANT ALL ON SCHEMA public TO PUBLIC;
-                                                                                                                   	GRANT ALL ON SCHEMA public TO postgres;
-
-                                                                                                                   END; $$;
-                                                                                                                   """)
-                                                                                                   .PrepareStatement()
-                                                                                                   .ExecuteNonQuery());
+               CREATE SCHEMA public AUTHORIZATION postgres;
+               COMMENT ON SCHEMA public IS 'standard public schema';
+               GRANT ALL ON SCHEMA public TO PUBLIC;
+               GRANT ALL ON SCHEMA public TO postgres;
+            END; $$;
+            """, cancellationToken);
       }
       catch
       {
-         ResetConnectionPool(db); //The connection pool has cached the belief that this database does not exist. We must clear that.
+         pool.ClearPools(); //The connection pool has cached the belief that this database does not exist. We must clear that.
          throw;
       }
-   }
-
-   void ResetConnectionPool(DbPoolDatabase db)
-   {
-      using var connection = new NpgsqlConnection(ConnectionStringFor(db));
-      NpgsqlConnection.ClearPool(connection);
    }
 }

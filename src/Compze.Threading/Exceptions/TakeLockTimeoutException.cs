@@ -18,6 +18,11 @@ public class TakeLockTimeoutException : Exception
       get
       {
          //Todo:review: Blocking loggers and similar in production is not great: This only happens on deadlocks though, so it does not seem too urgent.
+         //A holder that never releases the lock, such as a thread stuck in a native call, is never named: the stack comes only from
+         //   MonitorCE's ReleaseLock. Recording the holding thread and when it took the lock, at each take, was measured 2026-11-24
+         //   with Compze.Tests.Benchmarks' MonitorBenchmarks: a monitor grew from 152 to 168 bytes, and taking and releasing a read
+         //   lock went from 13.6 to 17.7 ns, an update lock from 21.5 to 25.7 ns. Magnus's bar was no added memory and no notable
+         //   slowdown, so it isn't done.
          if(!_monitor.TryAwait(() => _blockingThreadStacktrace != null, waitTimeout: _timeToWaitForOwningThreadStacktrace))
          {
             _blockingThreadStacktrace = $"Failed to get blocking thread stack trace. Timed out after: {_timeToWaitForOwningThreadStacktrace}";

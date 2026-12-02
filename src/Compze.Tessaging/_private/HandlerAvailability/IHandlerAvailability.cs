@@ -28,7 +28,7 @@ interface IHandlerAvailability
    /// throws <see cref="NoHandlerForTypermediaTypeException"/> telling known-but-down from never-seen by the peer memory;<br/>
    /// several live routes still ambiguous after patience throw <see cref="MultipleHandlersForTypermediaTypeException"/><br/>
    /// naming the endpoints — never a silent pick.</summary>
-   Task<EndpointAddress> AwaitAddressOfTypermediaHandlerForAsync(Type tessageType);
+   Task<EndpointAddress> AwaitAddressOfTypermediaHandlerForAsync(Type tessageType, CancellationToken cancellationToken);
 
    ///<summary>The one endpoint an exactly-once tommand of type <paramref name="tommandType"/> binds to at send: the live<br/>
    /// handler when one is connected — current by definition — otherwise the sole remembered peer whose advertisement handles<br/>
@@ -41,7 +41,7 @@ interface IHandlerAvailability
    ///<remarks>The wait strictly precedes the bind, so the exactly-once in-order guarantee is untouched: the tommand still<br/>
    /// binds exactly once, before its row is saved, and rides the bound pair's single ordered, receiver-deduped delivery<br/>
    /// stream — waiting only moves <em>when</em> that one bind happens in the two states that used to throw immediately.</remarks>
-   Task<EndpointId> AwaitBindableReceiverOfAsync(Type tommandType);
+   Task<EndpointId> AwaitBindableReceiverOfAsync(Type tommandType, CancellationToken cancellationToken);
 
    ///<summary>Readiness (see <see cref="IEndpoint.AwaitReadinessAsync"/>): completes when a handler for every type in<br/>
    /// <paramref name="readinessTypes"/> is available — the endpoint's own roster serves it, an exactly-once tommand type has<br/>

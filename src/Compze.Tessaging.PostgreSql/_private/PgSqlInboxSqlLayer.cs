@@ -1,3 +1,5 @@
+using Compze.Tessaging.Endpoints;
+using Compze.Contracts;
 using Compze.Sql.Common._internal;
 using Compze.Sql.PostgreSql._internal;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
@@ -18,6 +20,7 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
    readonly PgSqlSqlLayerSchemaManager _schemaManager = schemaManager;
    readonly ITypeIdInterner _typeIdInterner = typeIdInterner;
    readonly EndpointTableSet _tables = tables;
+   readonly InboxTessageTypes _tessageTypes = new(typeIdInterner.GetTypeId, typeIdInterner.TryGetTypeId);
 
    public async Task<ITessagingSqlLayer.SaveTessageResult> SaveTessageAsync(TessageId tessageId, TypeId typeId, string serializedTessage, DeliveryStreamPosition deliveryStreamPosition)
    {
@@ -31,29 +34,57 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
          if(!await TryAdvanceAdmissionHighWaterMarkAsync(deliveryStreamPosition).caf())
             //One position in the stream is one tessage, so at or below the mark means this very tessage was admitted
             //already - a redelivery to acknowledge. Above it, its declared predecessor has not been admitted: refuse.
-            return deliveryStreamPosition.SequenceNumber <= await GetLastAdmittedSequenceNumberAsync(deliveryStreamPosition).caf()
+            return deliveryStreamPosition.SequenceNumber <= await GetLastAdmittedSequenceNumberAsync(deliveryStreamPosition.SenderEndpointId).caf()
                       ? ITessagingSqlLayer.SaveTessageResult.Duplicate
                       : ITessagingSqlLayer.SaveTessageResult.RefusedAwaitingItsPredecessor;
 
-         await _connectionFactory.UseCommandAsync(
+         await InsertTheTessagesRowAsync(tessageId, internedTypeId, deliveryStreamPosition.SenderEndpointId, deliveryStreamPosition.SequenceNumber, serializedTessage).caf();
+
+         return ITessagingSqlLayer.SaveTessageResult.NewTessage;
+      }).caf();
+   }
+
+   public async Task OpenTheStreamToItselfAsync(EndpointId endpointId) =>
+      await _connectionFactory.UseCommandAsync(
+         async command => await command
+                   .SetCommandText(
+                       $"""
+
+                        INSERT INTO {_tables.InboxDeliveryStreamAdmissions}
+                                    ({Admissions.SenderEndpointId}, {Admissions.LastAdmittedSequenceNumber})
+                             SELECT @{Admissions.SenderEndpointId}, 0
+                        WHERE NOT EXISTS (SELECT 1 FROM {_tables.InboxDeliveryStreamAdmissions} WHERE {Admissions.SenderEndpointId} = @{Admissions.SenderEndpointId});
+
+                        """)
+                   .AddParameter(Admissions.SenderEndpointId, endpointId.Value)
+                   .ExecutePreparedNonQueryAsync().caf()).caf();
+
+   public async Task SaveTessageSentToItselfAsync(TessageId tessageId, TypeId typeId, string serializedTessage, EndpointId endpointId, CancellationToken cancellationToken)
+   {
+      // Intern before opening a connection: interning may hit the database, and nesting a second connection
+      // inside a held one deadlocks the pool.
+      var internedTypeId = _typeIdInterner.GetOrInternId(typeId);
+      //The advance and the tessage's row commit together. The advance's row lock is held to the end of the sender's
+      //transaction, so the sends to the endpoint itself commit one after another, in the order of their sequence numbers.
+      await TransactionScopeCe.ExecuteAsync(async () =>
+      {
+         var advanced = await _connectionFactory.UseCommandAsync(
             async command => await command
                       .SetCommandText(
                           $"""
 
-                           INSERT INTO {_tables.InboxTessages}
-                                       ({TessageTable.TessageId},  {TessageTable.TypeId},  {TessageTable.SenderEndpointId},  {TessageTable.DeliveryStreamSequenceNumber},  {TessageTable.Body}, {TessageTable.Status})
-                               VALUES (@{TessageTable.TessageId}, @{TessageTable.TypeId}, @{TessageTable.SenderEndpointId}, @{TessageTable.DeliveryStreamSequenceNumber}, @{TessageTable.Body}, {(int)InboxTessageStatus.UnHandled});
+                           UPDATE {_tables.InboxDeliveryStreamAdmissions}
+                               SET {Admissions.LastAdmittedSequenceNumber} = {Admissions.LastAdmittedSequenceNumber} + 1
+                           WHERE {Admissions.SenderEndpointId} = @{Admissions.SenderEndpointId};
 
                            """)
-                      .AddParameter(TessageTable.TessageId, tessageId.Value)
-                      .AddParameter(TessageTable.TypeId, internedTypeId)
-                      .AddParameter(TessageTable.SenderEndpointId, deliveryStreamPosition.SenderEndpointId.Value)
-                      .AddParameter(TessageTable.DeliveryStreamSequenceNumber, deliveryStreamPosition.SequenceNumber)
-                       //performance: Like with the tevent store, keep all framework properties out of the JSON and put it into separate columns instead. For tevents. Reuse a pre-serialized instance from the persisting to the tevent store.
-                      .AddMediumTextParameter(TessageTable.Body, serializedTessage)
-                      .ExecutePreparedNonQueryAsync().caf()).caf();
+                      .AddParameter(Admissions.SenderEndpointId, endpointId.Value)
+                      .ExecutePreparedNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
+         Contract.State.Assert(advanced == 1, () => $"The endpoint's stream to itself has no row in {_tables.InboxDeliveryStreamAdmissions}: the inbox opens it at its start, before it admits anything the endpoint sends itself.");
 
-         return ITessagingSqlLayer.SaveTessageResult.NewTessage;
+         var sequenceNumber = await GetLastAdmittedSequenceNumberAsync(endpointId, cancellationToken).caf();
+         await InsertTheTessagesRowAsync(tessageId, internedTypeId, endpointId, sequenceNumber, serializedTessage, cancellationToken).caf();
+         cancellationToken.ThrowIfCancellationRequested();
       }).caf();
    }
 
@@ -99,7 +130,26 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
       return admittedAsFirstContact == 1;
    }
 
-   async Task<long> GetLastAdmittedSequenceNumberAsync(DeliveryStreamPosition position) =>
+   async Task InsertTheTessagesRowAsync(TessageId tessageId, int internedTypeId, EndpointId senderEndpointId, long sequenceNumber, string serializedTessage, CancellationToken cancellationToken = default) =>
+      await _connectionFactory.UseCommandAsync(
+         async command => await command
+                   .SetCommandText(
+                       $"""
+
+                        INSERT INTO {_tables.InboxTessages}
+                                    ({TessageTable.TessageId},  {TessageTable.TypeId},  {TessageTable.SenderEndpointId},  {TessageTable.DeliveryStreamSequenceNumber},  {TessageTable.Body}, {TessageTable.Status})
+                            VALUES (@{TessageTable.TessageId}, @{TessageTable.TypeId}, @{TessageTable.SenderEndpointId}, @{TessageTable.DeliveryStreamSequenceNumber}, @{TessageTable.Body}, {(int)InboxTessageStatus.UnHandled});
+
+                        """)
+                   .AddParameter(TessageTable.TessageId, tessageId.Value)
+                   .AddParameter(TessageTable.TypeId, internedTypeId)
+                   .AddParameter(TessageTable.SenderEndpointId, senderEndpointId.Value)
+                   .AddParameter(TessageTable.DeliveryStreamSequenceNumber, sequenceNumber)
+                    //performance: Like with the tevent store, keep all framework properties out of the JSON and put it into separate columns instead. For tevents. Reuse a pre-serialized instance from the persisting to the tevent store.
+                   .AddMediumTextParameter(TessageTable.Body, serializedTessage)
+                   .ExecutePreparedNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
+
+   async Task<long> GetLastAdmittedSequenceNumberAsync(EndpointId senderEndpointId, CancellationToken cancellationToken = default) =>
       await _connectionFactory.UseCommandAsync(
          async command => (long)(await command
                    .SetCommandText(
@@ -110,12 +160,12 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
                         WHERE {Admissions.SenderEndpointId} = @{Admissions.SenderEndpointId};
 
                         """)
-                   .AddParameter(Admissions.SenderEndpointId, position.SenderEndpointId.Value)
-                   .ExecutePreparedScalarAsync().caf())!).caf();
+                   .AddParameter(Admissions.SenderEndpointId, senderEndpointId.Value)
+                   .ExecutePreparedScalarAsync(cancellationToken).caf())!, cancellationToken).caf();
 
    //FOR UPDATE takes the row lock the claim IS - held to the end of the caller's ambient handling transaction - and
    //SKIP LOCKED makes a row another live handling transaction has claimed report unclaimable instead of blocking on it.
-   public async Task<bool> TryClaimForHandlingAsync(TessageId tessageId) =>
+   public async Task<bool> TryClaimForHandlingAsync(TessageId tessageId, CancellationToken cancellationToken) =>
       await _connectionFactory.UseCommandAsync(
          async command => null != await command
                    .SetCommandText(
@@ -128,7 +178,7 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
 
                         """)
                    .AddParameter(TessageTable.TessageId, tessageId.Value)
-                   .ExecutePreparedScalarAsync().caf()).caf();
+                   .ExecutePreparedScalarAsync(cancellationToken).caf(), cancellationToken).caf();
 
    public async Task<IReadOnlyList<ITessagingSqlLayer.UnHandledTessage>> GetUnHandledTessagesAsync()
    {
@@ -137,12 +187,12 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
       var raw = await _connectionFactory.UseCommandAsync(
          async command =>
          {
-            var rows = new List<(TessageId TessageId, int TypeId, string Body)>();
+            var rows = new List<(TessageId TessageId, EndpointId SenderEndpointId, int TypeId, string Body, int ExceptionCount, long FailingTimeMilliseconds)>();
 
             command.SetCommandText(
                $"""
 
-                SELECT {TessageTable.TessageId}, {TessageTable.TypeId}, {TessageTable.Body}
+                SELECT {TessageTable.TessageId}, {TessageTable.SenderEndpointId}, {TessageTable.TypeId}, {TessageTable.Body}, {TessageTable.ExceptionCount}, {TessageTable.FailingTimeMilliseconds}
                 FROM {_tables.InboxTessages}
                 WHERE {TessageTable.Status} = {(int)InboxTessageStatus.UnHandled}
                 ORDER BY {TessageTable.GeneratedId}; -- Admission order: per pair this is stream order, so recovery re-establishes in-order handling.
@@ -154,8 +204,11 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
             while(await reader.ReadAsync().caf())
             {
                rows.Add((new TessageId(reader.GetGuid(0)),
-                         reader.GetInt32(1),
-                         reader.GetString(2)));
+                         new EndpointId(reader.GetGuid(1)),
+                         reader.GetInt32(2),
+                         reader.GetString(3),
+                         reader.GetInt32(4),
+                         reader.GetInt64(5)));
             }
 
             return rows;
@@ -163,11 +216,14 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
 
       return [..raw.Select(row => new ITessagingSqlLayer.UnHandledTessage(
                               tessageId: row.TessageId,
+                              senderEndpointId: row.SenderEndpointId,
                               typeId: _typeIdInterner.GetTypeId(row.TypeId),
-                              serializedTessage: row.Body))];
+                              serializedTessage: row.Body,
+                              failedTries: row.ExceptionCount,
+                              failingTime: TimeSpan.FromMilliseconds(row.FailingTimeMilliseconds)))];
    }
 
-   public async Task<int> MarkAsSucceededAsync(TessageId tessageId)
+   public async Task<int> MarkAsSucceededAsync(TessageId tessageId, CancellationToken cancellationToken)
    {
       return await _connectionFactory.UseCommandAsync(
          async command =>
@@ -182,10 +238,10 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
 
                    """)
               .AddParameter(TessageTable.TessageId, tessageId.Value)
-              .ExecutePreparedNonQueryAsync().caf()).caf();
+              .ExecutePreparedNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
    }
 
-   public async Task<int> RecordExceptionAsync(TessageId tessageId, string exceptionStackTrace, string exceptionTessage, string exceptionType)
+   public async Task<int> RecordFailedTryAsync(TessageId tessageId, string exceptionStackTrace, string exceptionMessage, string exceptionType, TimeSpan failingTime, CancellationToken cancellationToken)
    {
       return await _connectionFactory.UseCommandAsync(
          async command => await command
@@ -196,33 +252,159 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
                             SET {TessageTable.ExceptionCount} = {TessageTable.ExceptionCount} + 1,
                                 {TessageTable.ExceptionType} = @{TessageTable.ExceptionType},
                                 {TessageTable.ExceptionStackTrace} = @{TessageTable.ExceptionStackTrace},
-                                {TessageTable.ExceptionTessage} = @{TessageTable.ExceptionTessage}
+                                {TessageTable.ExceptionMessage} = @{TessageTable.ExceptionMessage},
+                                {TessageTable.FailingTimeMilliseconds} = @{TessageTable.FailingTimeMilliseconds}
                                 
-                        WHERE {TessageTable.TessageId} = @{TessageTable.TessageId};
+                        WHERE {TessageTable.TessageId} = @{TessageTable.TessageId} AND {TessageTable.Status} = {(int)InboxTessageStatus.UnHandled};
 
                         """)
                    .AddParameter(TessageTable.TessageId, tessageId.Value)
                    .AddMediumTextParameter(TessageTable.ExceptionStackTrace, exceptionStackTrace)
-                   .AddMediumTextParameter(TessageTable.ExceptionTessage, exceptionTessage)
+                   .AddMediumTextParameter(TessageTable.ExceptionMessage, exceptionMessage)
                    .AddVarcharParameter(TessageTable.ExceptionType, 500, exceptionType)
-                   .ExecutePreparedNonQueryAsync().caf()).caf();
+                   .AddParameter(TessageTable.FailingTimeMilliseconds, (long)failingTime.TotalMilliseconds)
+                   .ExecutePreparedNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
    }
 
-   public async Task<int> MarkAsFailedAsync(TessageId tessageId)
+   public async Task<int> MarkAsFailedAsync(TessageId tessageId, TypeId storedType, TypeId? wrappedTeventType, DateTime markedFailedUtc, CancellationToken cancellationToken)
    {
+      int? wrappedId = wrappedTeventType == null ? null : _typeIdInterner.GetOrInternId(wrappedTeventType);
+      _tessageTypes.Include(_typeIdInterner.GetOrInternId(storedType), storedType.Type, wrappedId, wrappedTeventType?.Type);
       return await _connectionFactory.UseCommandAsync(
          async command => await command
                    .SetCommandText(
                        $"""
 
-                        UPDATE {_tables.InboxTessages} 
-                            SET {TessageTable.Status} = {(int)InboxTessageStatus.Failed}
+                        UPDATE {_tables.InboxTessages}
+                            SET {TessageTable.Status} = {(int)InboxTessageStatus.Failed},
+                                {TessageTable.FailedWrappedTeventTypeId} = @{TessageTable.FailedWrappedTeventTypeId},
+                                {TessageTable.MarkedFailedUtc} = @{TessageTable.MarkedFailedUtc}
                         WHERE {TessageTable.TessageId} = @{TessageTable.TessageId}
                             AND {TessageTable.Status} = {(int)InboxTessageStatus.UnHandled};
                         """)
+                   .AddNullableParameter(TessageTable.FailedWrappedTeventTypeId, NpgsqlTypes.NpgsqlDbType.Integer, wrappedId)
                    .AddParameter(TessageTable.TessageId, tessageId.Value)
-                   .ExecutePreparedNonQueryAsync().caf()).caf();
+                   .AddTimestampWithTimeZone(TessageTable.MarkedFailedUtc, markedFailedUtc)
+                   .ExecutePreparedNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
    }
 
-   public async Task InitAsync() => await _schemaManager.EnsureSchemaInitializedAsync().caf();
+   public async Task<(int FailedTries, DateTime? MarkedFailedUtc)> ReadFailureStateAsync(TessageId tessageId) =>
+      await _connectionFactory.UseCommandAsync(async command =>
+      {
+         command.SetCommandText(
+                   $"""
+                    SELECT {TessageTable.ExceptionCount}, {TessageTable.MarkedFailedUtc}
+                    FROM {_tables.InboxTessages}
+                    WHERE {TessageTable.TessageId} = @{TessageTable.TessageId} FOR UPDATE
+                    """)
+                .AddParameter(TessageTable.TessageId, tessageId.Value);
+         var reader = await command.ExecuteReaderAsync().caf();
+         await using var _ = reader.caf();
+         Contract.State.Assert(await reader.ReadAsync().caf());
+         return (reader.GetInt32(0), await reader.IsDBNullAsync(1).caf() ? (DateTime?)null : DateTime.SpecifyKind(reader.GetDateTime(1), DateTimeKind.Utc));
+      }).caf();
+
+   public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query, CancellationToken cancellationToken)
+   {
+      var typeCondition = _tessageTypes.SqlCondition(query.TessageType);
+      return await _connectionFactory.UseCommandAsync(
+         async command =>
+         {
+            var rows = new List<ITessagingSqlLayer.FailedTessage>();
+
+            command.SetCommandText(
+                      $"""
+
+                       SELECT {TessageTable.GeneratedId}, {TessageTable.TessageId}, {TessageTable.SenderEndpointId}, {TessageTable.TypeId}, {TessageTable.Body},
+                              {TessageTable.ExceptionCount}, {TessageTable.FailingTimeMilliseconds}, {TessageTable.MarkedFailedUtc},
+                              {TessageTable.ExceptionType}, {TessageTable.ExceptionMessage}, {TessageTable.ExceptionStackTrace}, {TessageTable.FailedWrappedTeventTypeId}
+                       FROM {_tables.InboxTessages}
+                       WHERE {TessageTable.Status} = {(int)InboxTessageStatus.Failed}
+                           {query.SqlCondition}
+                           {typeCondition}
+                       ORDER BY {TessageTable.MarkedFailedUtc}, {TessageTable.GeneratedId}
+                       LIMIT @PageSize;
+
+                       """)
+                   .AddParameter("PageSize", query.PageSize);
+            if(query.Cursor.MarkedFromUtc is {} markedFromUtc)
+               command.AddTimestampWithTimeZone("MarkedFromUtc", markedFromUtc)
+                      .AddParameter("AfterGeneratedId", query.Cursor.AfterGeneratedId);
+            if(query.Id is {} id) command.AddParameter(TessageTable.TessageId, id.Value);
+
+            var reader = await command.ExecuteReaderAsync(cancellationToken).caf();
+            await using var _ = reader.caf();
+            while(await reader.ReadAsync(cancellationToken).caf())
+            {
+               rows.Add(new(generatedId: reader.GetInt64(0),
+                            tessageId: new TessageId(reader.GetGuid(1)),
+                            senderEndpointId: new EndpointId(reader.GetGuid(2)),
+                            types: _tessageTypes,
+                            storedTypeId: reader.GetInt32(3),
+                            wrappedTypeId: await reader.IsDBNullAsync(11, cancellationToken).caf() ? null : reader.GetInt32(11),
+                            serializedTessage: reader.GetString(4),
+                            failedTries: reader.GetInt32(5),
+                            failingTime: TimeSpan.FromMilliseconds(reader.GetInt64(6)),
+                            markedFailedUtc: DateTime.SpecifyKind(reader.GetDateTime(7), DateTimeKind.Utc),
+                            exceptionType: reader.GetString(8),
+                            exceptionMessage: reader.GetString(9),
+                            exceptionStackTrace: reader.GetString(10)));
+            }
+
+            return rows;
+         }, cancellationToken).caf();
+   }
+
+   public async Task<ITessagingSqlLayer.UnHandledTessage?> TryMarkForRetryAsync(TessageId tessageId, CancellationToken cancellationToken)
+   {
+      if(!await TryMarkTheRowForRetryAsync(tessageId, cancellationToken).caf()) return null;
+
+      //Read the row within the retry's transaction, so cancellation before the read completes also withdraws the update.
+      var (senderEndpointId, typeId, body, exceptionCount) = await _connectionFactory.UseCommandAsync(
+         async command =>
+         {
+            command.SetCommandText(
+                      $"""
+
+                       SELECT {TessageTable.SenderEndpointId}, {TessageTable.TypeId}, {TessageTable.Body}, {TessageTable.ExceptionCount}
+                       FROM {_tables.InboxTessages}
+                       WHERE {TessageTable.TessageId} = @{TessageTable.TessageId};
+
+                       """)
+                   .AddParameter(TessageTable.TessageId, tessageId.Value);
+
+            var reader = await command.ExecuteReaderAsync(cancellationToken).caf();
+            await using var _ = reader.caf();
+            Contract.State.Assert(await reader.ReadAsync(cancellationToken).caf(), () => $"The inbox has no row for tessage {tessageId}, which it has just marked for retry.");
+            return (new EndpointId(reader.GetGuid(0)), reader.GetInt32(1), reader.GetString(2), reader.GetInt32(3));
+         }, cancellationToken).caf();
+
+      // The TypeId column holds an interned int, resolved once the reader has closed: resolving could open a second
+      // connection on a cache miss.
+      return new ITessagingSqlLayer.UnHandledTessage(tessageId, senderEndpointId, _typeIdInterner.GetTypeId(typeId), body, failedTries: exceptionCount, failingTime: TimeSpan.Zero);
+   }
+
+   async Task<bool> TryMarkTheRowForRetryAsync(TessageId tessageId, CancellationToken cancellationToken) =>
+      1 == await _connectionFactory.UseCommandAsync(
+         async command => await command
+                   .SetCommandText(
+                       $"""
+
+                        UPDATE {_tables.InboxTessages}
+                            SET {TessageTable.Status} = {(int)InboxTessageStatus.UnHandled},
+                                {TessageTable.FailedWrappedTeventTypeId} = NULL,
+                                {TessageTable.MarkedFailedUtc} = NULL,
+                                {TessageTable.FailingTimeMilliseconds} = 0
+                        WHERE {TessageTable.TessageId} = @{TessageTable.TessageId}
+                            AND {TessageTable.Status} = {(int)InboxTessageStatus.Failed};
+                        """)
+                   .AddParameter(TessageTable.TessageId, tessageId.Value)
+                   .ExecutePreparedNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
+
+   public async Task InitAsync(bool includeUnhandledTypes = true)
+   {
+      _schemaManager.EnsureSchemaInitialized();
+      var ids = await _connectionFactory.UseCommandAsync(command => InboxTessageTypes.ReadInternedIdsAsync(command, _tables, includeUnhandledTypes)).caf();
+      _tessageTypes.IncludeExisting(ids);
+   }
 }

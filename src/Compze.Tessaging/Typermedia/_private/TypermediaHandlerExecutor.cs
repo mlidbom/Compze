@@ -1,68 +1,105 @@
+using Compze.Tessaging._private.Transport;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
-using Compze.Tessaging.Engine._private;
 using Compze.Tessaging.Engine.Exceptions;
+using Compze.Tessaging.Engine.HandlerRegistration;
 using Compze.Tessaging.TessageTypes;
+using Compze.Tessaging.Validation._internal;
+using Compze.Tessaging._internal.Transport;
 
 namespace Compze.Tessaging.Typermedia._private;
 
-///<summary>The typermedia transport server's execution site: executes an arriving remote tuery or typermedia tommand through the<br/>
-/// engine's one executor (<see cref="TessageHandlerExecutor"/>), adding the arrival-side retry a remote tommand gets — a<br/>
-/// transient handling failure is retried here, at the receiver, invisibly to the caller. A missing handler is never retried:<br/>
-/// <see cref="NoHandlerException"/> is a programming error, not a transient failure.</summary>
+///<summary>Executes remote tueries in isolated scopes and tommands in fresh units of work. Only the application handler can trigger<br/>
+/// another try. Preparing its result happens before the unit of work commits.</summary>
 class TypermediaHandlerExecutor
 {
-   readonly TessageHandlerExecutor _executor;
+   readonly TessageHandlerRoster _roster;
+   readonly IScopeFactory _scopeFactory;
 
-   TypermediaHandlerExecutor(TessageHandlerExecutor executor) => _executor = executor;
+   TypermediaHandlerExecutor(TessageHandlerRoster roster, IScopeFactory scopeFactory)
+   {
+      _roster = roster;
+      _scopeFactory = scopeFactory;
+   }
 
-   public async Task<object> ExecuteTueryAsync(ITessage tuery)
+   public async Task<object> ExecuteTueryAsync(ITuery tuery, RemoteCallLifetime call)
    {
       this.Log().Debug($"Executing tuery {tuery.GetType().Name}");
-      return await _executor.ExecuteTueryHandlerInIsolatedScopeAsync((ITuery)tuery).caf();
+      var handler = TypermediaRequestRefused.Lookup(tuery.GetType(), _roster.GetTueryHandler);
+      return await _scopeFactory.ExecuteInIsolatedScopeAsync(scope =>
+      {
+         scope.Resolve<RemoteTypermediaCall>().Initialize(call);
+         return RunHandlerAsync(() => handler(tuery, scope), call.Token);
+      }).caf();
    }
 
-   public async Task<object> ExecuteTommandWithResultAsync(ITessage tommand)
+   public async Task<string> ExecuteTommandWithResultAsync(IAtMostOnceTypermediaTommand tommand, RemoteCallLifetime call, Func<object, string> prepareResult)
    {
       this.Log().Debug($"Executing tommand with result {tommand.GetType().Name}");
-      return await ExecuteWithRetryAsync(async () => await _executor.ExecuteTommandHandlerWithResultInOwnUnitOfWorkAsync((IAtMostOnceTypermediaTommand)tommand).caf()).caf();
+      var handler = TypermediaRequestRefused.Lookup(tommand.GetType(), _roster.GetTommandHandlerWithResult);
+      return await ExecuteInOwnUnitOfWorkRetryingTheHandlerAsync(unitOfWork => handler(tommand, unitOfWork), prepareResult, call).caf();
    }
 
-   public async Task ExecuteVoidTommandAsync(IAtMostOnceTypermediaTommand tommand)
+   public async Task ExecuteVoidTommandAsync(IAtMostOnceTypermediaTommand tommand, RemoteCallLifetime call)
    {
       this.Log().Debug($"Executing void tommand {tommand.GetType().Name}");
-      await ExecuteWithRetryAsync<object?>(async () =>
+      var handler = TypermediaRequestRefused.Lookup(tommand.GetType(), _roster.GetVoidTommandHandler);
+      await ExecuteInOwnUnitOfWorkRetryingTheHandlerAsync<object?>(async unitOfWork =>
       {
-         await _executor.ExecuteVoidTommandHandlerInOwnUnitOfWorkAsync(tommand).caf();
+         await handler(tommand, unitOfWork, call.Token).caf();
          return null;
-      }).caf();
+      }, _ => "", call).caf();
    }
 
    const int MaxAttempts = 5;
 
-#pragma warning disable CA1031 // Catch-all is intentional — retry any exception, matching DefaultRetryPolicy behavior
-   async Task<TResult> ExecuteWithRetryAsync<TResult>(Func<Task<TResult>> action)
+   ///<summary>Runs <paramref name="handler"/> as its own unit of work, and when it throws, runs it again in a new one, up to<br/>
+   /// <see cref="MaxAttempts"/> times in all.</summary>
+   ///<remarks>A failure after the handler has returned is never retried: preparing the reply must not repeat application work,<br/>
+   /// and a commit that the database made can still fail at the caller, such as when the connection drops before the<br/>
+   /// acknowledgment arrives. Running the handler again then would commit its effects a second time, and a tommand's<br/>
+   /// transactional effects commit at most once for each post.</remarks>
+   async Task<string> ExecuteInOwnUnitOfWorkRetryingTheHandlerAsync<TResult>(Func<IUnitOfWorkResolver, Task<TResult>> handler, Func<TResult, string> prepareResult, RemoteCallLifetime call)
    {
       var remainingAttempts = MaxAttempts;
       while(true)
       {
          try
          {
-            return await action().caf();
+            return await _scopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
+            {
+               unitOfWork.Resolve<RemoteTypermediaCall>().Initialize(call);
+               var result = await RunHandlerAsync(() => handler(unitOfWork), call.Token).caf();
+               var reply = prepareResult(result);
+               call.Token.ThrowIfCancellationRequested();
+               return reply;
+            }).caf();
          }
-         //Todo:review: Should we have some sort of retryable exception test here perhaps? And/or a backoff delay? Rather than hammering away instantly regardless of the error?
-         catch(Exception ex) when(ex is not NoHandlerException && --remainingAttempts > 0) //A missing handler is a programming error, not a transient failure to retry.
+         //An invoked handler can itself fail to find a nested handler. Repeating that application work cannot fix its missing registration.
+         catch(TypermediaHandlerFailure exception) when(!call.Token.IsCancellationRequested && exception.RetryHandler && exception.InnerException is not NoHandlerException && --remainingAttempts > 0)
          {
-            this.Log().Warning(ex, "Command execution failed. Retrying.");
+            this.Log().Warning(exception, "Tommand handler failed. Retrying.");
          }
       }
+   }
+
+#pragma warning disable CA1031 // Carry the actual handler failure across unit-of-work disposal. A commit or rollback failure supersedes it.
+   static async Task<TResult> RunHandlerAsync<TResult>(Func<Task<TResult>> handler, CancellationToken token)
+   {
+      token.ThrowIfCancellationRequested();
+      TResult result;
+      try { result = await handler().caf(); }
+      catch(Exception failure) when(!token.IsCancellationRequested) { throw new TypermediaHandlerFailure(failure, retryHandler: failure is not TessageValidator.NullTessageResultException); }
+      token.ThrowIfCancellationRequested();
+      return result;
    }
 #pragma warning restore CA1031
 
    public static void RegisterWith(IComponentRegistrar registrar) =>
       registrar.Register(
+         Scoped.For<RemoteTypermediaCall, IRemoteTypermediaCall>().CreatedBy(() => new RemoteTypermediaCall()),
          Singleton.For<TypermediaHandlerExecutor>()
-                  .CreatedBy((TessageHandlerExecutor executor) => new TypermediaHandlerExecutor(executor)));
+                  .CreatedBy((TessageHandlerRoster roster, IScopeFactory scopeFactory) => new TypermediaHandlerExecutor(roster, scopeFactory)));
 }

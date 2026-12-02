@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-// ReSharper disable InconsistentNaming
 // ReSharper disable UnusedMember.Local
 // ReSharper disable UnusedAutoPropertyAccessor.Local
 
@@ -105,21 +104,45 @@ public class When_a_failing_assertion_shows_a_value_Must_cannot_fully_serialize 
          MessageOf(() => _actual.Must().Satisfy(_ => false)).Must().Contain($"(excluded {typeof(ExcludedForEveryAssertion).FullName!.Replace('+', '.')})");
    }
 
+   public class that_holds_a_callback_registered_with_a_cancellation_token_source : When_a_failing_assertion_shows_a_value_Must_cannot_fully_serialize
+   {
+      readonly CancellationTokenSource _actual = new();
+
+      public that_holds_a_callback_registered_with_a_cancellation_token_source() => _actual.Token.Register(() => {});
+
+      protected override void DisposeInternal() => _actual.Dispose();
+
+      [XF] public void the_message_shows_a_marker_in_place_of_the_execution_context_the_callback_captured() =>
+         MessageOf(() => _actual.Must().Satisfy(_ => false)).Must().Contain("\"(execution context)\"");
+   }
+
    public class too_long_to_show_in_full : When_a_failing_assertion_shows_a_value_Must_cannot_fully_serialize
    {
       readonly List<string> _actual = [..1.Through(10_000).Select(it => $"the item numbered {it}")];
+      readonly string _message;
 
-      string Message() => MessageOf(() => _actual.Must().Satisfy(_ => false));
+      public too_long_to_show_in_full() => _message = MessageOf(() => _actual.Must().Satisfy(_ => false));
 
-      [XF] public void the_message_says_where_all_of_it_is() => Message().Must().Contain("... shortened: all ");
+      [XF] public void the_message_says_where_all_of_it_is() => _message.Must().Contain("... shortened: all ");
 
       [XF] public void the_file_holds_all_of_it() =>
-         File.ReadAllText(PathOfTheFileIn(Message())).Must().Contain("\"the item numbered 10000\"");
+         File.ReadAllText(PathOfTheFile()).Must().Contain("\"the item numbered 10000\"");
 
-      static string PathOfTheFileIn(string message)
+      string PathOfTheFile()
       {
-         var lines = message.Split(Environment.NewLine);
+         var lines = _message.Split(Environment.NewLine);
          return lines[Array.FindIndex(lines, it => it.StartsWith("... shortened: all ", StringComparison.Ordinal)) + 1];
+      }
+
+      /// <summary>
+      /// Deletes the file the failing assertion wrote, and the folder Must writes such files to for this test process:
+      /// every run of these specifications would leave them behind otherwise.
+      /// </summary>
+      protected override void DisposeInternal()
+      {
+         var file = PathOfTheFile();
+         File.Delete(file);
+         Directory.Delete(Path.GetDirectoryName(file)!);
       }
    }
 

@@ -1,5 +1,4 @@
 using Compze.Abstractions;
-using Compze.Tessaging;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
 using Compze.Teventive.Taggregates.Tevents;
@@ -45,7 +44,12 @@ public class MyStrictlyLocalRegisterGreeterTommand : StrictlyLocal.Tommands.Stri
 }
 
 ///<summary>The result-bearing strictly local tommand kind: registering the greeter returns the total number of greeters registered so far.</summary>
-class MyStrictlyLocalRegisterGreeterReturningTotalCountTommand : StrictlyLocal.Tommands.StrictlyLocalTommand<int>
+sealed class RegisteredGreeterCount(int value)
+{
+   internal int Value { get; } = value;
+}
+
+class MyStrictlyLocalRegisterGreeterReturningTotalCountTommand : StrictlyLocal.Tommands.StrictlyLocalTommand<RegisteredGreeterCount>
 {
    public string Name { get; init; } = "";
 }
@@ -53,8 +57,7 @@ class MyStrictlyLocalRegisterGreeterReturningTotalCountTommand : StrictlyLocal.T
 ///<summary>A hand-built <see cref="ITaggregateTevent"/>, for publishing through the <see cref="IUnitOfWorkTeventPublisher"/> without a taggregate or tevent store in the composition.</summary>
 class MyTaggregateTevent : ITaggregateTevent
 {
-   public TessageId Id { get; } = new();
    public int TaggregateVersion => 1;
-   public TaggregateId TaggregateId { get; } = new();
+   public EntityId TaggregateId { get; } = EntityId.New();
    public DateTime UtcTimeStamp { get; } = DateTime.UtcNow;
 }

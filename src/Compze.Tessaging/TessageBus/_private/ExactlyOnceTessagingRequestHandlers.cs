@@ -27,23 +27,24 @@ class ExactlyOnceTessagingRequestHandlers : ITransportRequestHandlerContribution
    public static void RegisterWith(IComponentRegistrar registrar) =>
       registrar.Register(
          Singleton.ForSet<ITransportRequestHandlerContribution>()
-                  .CreatedBy((IInbox inbox, ITessagingSerializer serializer, ITypeMap typeMap)
-                                => new ExactlyOnceTessagingRequestHandlers(inbox, serializer, typeMap)));
+                  .CreatedBy((IInbox inbox, ITessagingSerializer serializer, ITypeMap typeMap, ReceivedTessageTypes receivedTessageTypes)
+                                => new ExactlyOnceTessagingRequestHandlers(inbox, serializer, typeMap, receivedTessageTypes)));
 
-   public IReadOnlyDictionary<TransportRequestKind, Func<TransportRequest, Task<string>>> RequestHandlers { get; }
+   public IReadOnlyDictionary<TransportRequestKind, TransportRequestHandler> RequestHandlers { get; }
 
-   ExactlyOnceTessagingRequestHandlers(IInbox inbox, ITessagingSerializer serializer, ITypeMap typeMap)
+   ExactlyOnceTessagingRequestHandlers(IInbox inbox, ITessagingSerializer serializer, ITypeMap typeMap, ReceivedTessageTypes receivedTessageTypes)
    {
-      RequestHandlers = new Dictionary<TransportRequestKind, Func<TransportRequest, Task<string>>>
+      RequestHandlers = new Dictionary<TransportRequestKind, TransportRequestHandler>
       {
-         [TransportRequestKind.ExactlyOnceTevent] = ReceiveIntoInbox,
-         [TransportRequestKind.ExactlyOnceTommand] = ReceiveIntoInbox
+         [TransportRequestKind.ExactlyOnceTevent] = ReceiveIntoInboxAsync,
+         [TransportRequestKind.ExactlyOnceTommand] = ReceiveIntoInboxAsync
       };
 
       return;
 
-      async Task<string> ReceiveIntoInbox(TransportRequest request)
+      async Task<string> ReceiveIntoInboxAsync(TransportRequest request, RemoteCallLifetime? call, CancellationToken endpointForcedStop)
       {
+         receivedTessageTypes.AssertThisEndpointMapsTheTypeOf(request);
          await inbox.ReceiveAsync(new TransportTessage.InComing(request.Body, request.PayloadTypeIdString, request.TessageId, typeMap, serializer, request.DeliveryStreamPosition._assert().NotNull())).caf();
          return "";
       }

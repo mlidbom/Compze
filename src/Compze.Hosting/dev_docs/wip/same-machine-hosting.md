@@ -57,16 +57,13 @@ application suite is sensitive — an ASP.NET Core/Kestrel server in every proce
 per-process working set, and startup time. The named-pipe transport (declared through
 `Compze.Tessaging.Transport.NamedPipes`, implemented in `Compze.Tessaging._private.Transport.NamedPipes`)
 replaces it with `System.IO.Pipes` from the base runtime: no web stack at all, and cross-platform — on
-Linux/macOS the same API rides Unix domain sockets. It is one of the two framed-connection transports: everything
-but how a connection is listened for and opened it shares with the TCP transport
-(`Compze.Tessaging._private.Transport.FramedConnections`).
+Linux/macOS the same API rides Unix domain sockets.
 
 - **Addressing** (`NamedPipeAddress`): `compze.pipe://localhost/<pipe-name>`. A pipe name is generated fresh
   per server start (`NewUniquePipeName`) — the same-machine analog of the HTTP transport's dynamically
   allocated ports, and the "fresh address per start" the design rule demands.
-- **The shape**: the endpoint runs **one transport server** (on this transport a
-  `FramedConnectionEndpointTransportServer` listening through a `NamedPipeConnectionListener`) — listening on
-  one freshly named pipe, dispatching each request to the handler registered for
+- **The shape**: the endpoint runs **one transport server** (`NamedPipeEndpointTransportServer`, on this
+  transport) — listening on one freshly named pipe, dispatching each request to the handler registered for
   its request kind. Each communication style the endpoint speaks *contributes* its request handlers to that
   server, and the server itself answers endpoint-discovery queries — every
   endpoint serves discovery no matter what it speaks. One server means one address per endpoint, which is
@@ -76,7 +73,7 @@ but how a connection is listened for and opened it shares with the TCP transport
 - **Concurrency**: the server keeps a fixed set of listening instances (`max(2 × processor count, 8)`) ready
   to accept. Each accepts a connection, hands it off to be served on its own task, and at once accepts the
   next; a connection is served, request after request, for as long as the client keeps it open. The client
-  holds a bounded pool of persistent connections per peer (`FramedConnectionPool`): at most 8
+  holds a bounded pool of persistent connections per peer (`NamedPipeClientConnectionPool`): at most 8
   exchanges are in flight from one endpoint to one peer at a time, and a sender beyond that awaits a free
   connection without holding a thread, failing loud after 10 seconds — the transport's backpressure.
 - **Security**: pipes are created `CurrentUserOnly` — only processes running as the same user can connect.
@@ -90,7 +87,7 @@ endpoint transport client, the endpoint-discovery query transport that runs on i
 transport server. The communication styles register nothing protocol-specific: each feature registers its own
 request-handler contribution and client, and both work over whichever protocol the endpoint declared. In
 tests the choice is the `Transport` axis of the pluggable-component matrix: the same specifications run over
-ASP.NET Core, over named pipes and over TCP.
+ASP.NET Core and over named pipes.
 
 ## Discovery: announcing into the interprocess registry
 
@@ -201,7 +198,7 @@ class BackgroundWorkerEndpointDeclaration : ExactlyOnceEndpointDeclaration<Backg
       handle.ForTommand(async (MyTommand tommand, IUnitOfWorkResolver unitOfWork) => ...);
 }
 
-class SameMachineEnvironment(InterprocessEndpointRegistry registry) : IEndpointEnvironment
+class SameMachineEnvironment(InterprocessEndpointRegistry registry, DirectoryInfo dataDirectory) : IEndpointEnvironment
 {
    public void Configure(EndpointBuilder endpointBuilder) => endpointBuilder
       .NamedPipeEndpointTransport()
@@ -209,11 +206,11 @@ class SameMachineEnvironment(InterprocessEndpointRegistry registry) : IEndpointE
       .ParticipateIn(registry);   // discover the others through it AND announce ourselves to it
 
    public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
-      endpointBuilder.SqliteDomainDatabase(BackgroundWorkerEndpointDeclaration.Name);
+      endpointBuilder.SqliteDomainDatabase(new FileInfo(Path.Combine(dataDirectory.FullName, "BackgroundWorker.sqlite")));
 }
 
 using var registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal("MySuite.EndpointRegistry", dataDirectory);
-var host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder(new ComponentRegistrar()), new SameMachineEnvironment(registry));
+var host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder(new ComponentRegistrar()), new SameMachineEnvironment(registry, dataDirectory));
 host.RegisterEndpoint(new BackgroundWorkerEndpointDeclaration());
 await host.StartAsync();
 ```
@@ -225,8 +222,8 @@ Tessaging's sqlite inbox/outbox sql layers — through one named extension on th
 `ParticipateIn` declares the registry's two faces at once: `DiscoverEndpointsThrough`, the *read* side the
 router reconciles against, and `AnnounceAddressTo`, the *write* side the endpoint's lifecycle drives — declare
 the sides separately when a deployment is asymmetric. No address, port, or connection string appears anywhere — the
-pipe names are generated, the announcements distribute them, and the connection strings resolve to sqlite
-files in the process's data directory. No schema setup appears either: each sql layer contributes its
+pipe names are generated, the announcements distribute them, and the domain database is a file in the process's data
+directory, with its auxiliary databases beside it. No schema setup appears either: each sql layer contributes its
 own schema-creation SQL as part of registering itself, and all of it runs as one batch before the database's
 first use.
 
@@ -262,7 +259,7 @@ As of 2026-07-15, everything this document describes is built and verified:
 - Typermedia over the same dynamic topology (2026-07-15): an endpoint that declares the registry it
   discovers through (`DiscoverEndpointsThrough`/`ParticipateIn`) routes typermedia tessages through its one
   reconciling router, and navigates other endpoints'
-  typermedia through its own `IRemoteTypermediaNavigator` — proven across real OS processes with no database
+  typermedia through its own `IRemotableTypermediaNavigator` — proven across real OS processes with no database
   in either process: the specification's endpoint discovers the endpoint host process through the shared
   registry and its tuery is answered there. An endpoint that declares no registry only serves; navigating
   from it fails loud naming the missing declaration (an external client — the pure client — connects to an

@@ -1,3 +1,4 @@
+using Compze.Sql.Common._internal;
 using Compze.Sql.MicrosoftSql._internal;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -25,44 +26,48 @@ class MsSqlDbPoolSqlLayer : IDbPoolSqlLayer
       _masterConnectionPool = IMsSqlConnectionPool.CreateInstance(_masterConnectionString);
    }
 
+   ///<summary>The connection string of <paramref name="db"/>, with a pool of ten connections, as the test databases of PostgreSQL and<br/>
+   /// MySQL have: a test that exhausts the pool exhausts it on all three.</summary>
    public string ConnectionStringFor(DbPoolDatabase db)
-      => new SqlConnectionStringBuilder(_masterConnectionString) { InitialCatalog = db.Name }.ConnectionString;
+      => new SqlConnectionStringBuilder(_masterConnectionString) { InitialCatalog = db.Name, MaxPoolSize = 10 }.ConnectionString;
 
-   public void EnsureDatabaseExistsAndIsEmpty(DbPoolDatabase db)
+   public void EnsureDatabaseExistsAndIsEmpty(DbPoolDatabase db, CancellationToken cancellationToken)
    {
       var databaseName = db.Name;
-      var exists = (string?)_masterConnectionPool.ExecuteScalar($"select name from sysdatabases where name = '{databaseName}'") == databaseName;
+      var exists = (string?)_masterConnectionPool.ExecuteScalar($"select name from sysdatabases where name = '{databaseName}'", cancellationToken) == databaseName;
       if(exists)
       {
-         ResetDatabase(db);
+         ResetDatabase(db, cancellationToken);
       } else
       {
          _masterConnectionPool.ExecuteNonQuery($"""
                                                 CREATE DATABASE [{databaseName}]
                                                 ALTER DATABASE [{databaseName}] SET RECOVERY SIMPLE;
                                                 ALTER DATABASE[{databaseName}] SET READ_COMMITTED_SNAPSHOT ON
-                                                """);
+                                                """, cancellationToken);
       }
    }
 
-   public void ResetDatabase(DbPoolDatabase db)
+   ///<summary>Clears the driver pools for the returned connection strings,<br/>
+   /// including pools Compze registered for operations that commit on their own.</summary>
+   public void Dispose(IReadOnlyList<DbPoolDatabase> reservedDatabases)
    {
-      ResetConnectionPool(db); // Clear stale connections before DDL
+      foreach(var database in reservedDatabases)
+         IMsSqlConnectionPool.CreateInstance(ConnectionStringFor(database)).ClearPools();
+   }
+
+   public void ResetDatabase(DbPoolDatabase db, CancellationToken cancellationToken)
+   {
+      var pool = IMsSqlConnectionPool.CreateInstance(ConnectionStringFor(db));
+      pool.ClearPools();
       try
       {
-         IMsSqlConnectionPool.CreateInstance(ConnectionStringFor(db))
-                             .UseConnection(action: connection => connection.DropAllObjectsAndSetReadCommittedSnapshotIsolationLevel());
+         pool.ExecuteNonQuery(MsSqlDatabaseHelpers.DropAllObjectsAndSetReadCommittedSnapshotIsolationLevel, cancellationToken);
       }
       catch
       {
-         ResetConnectionPool(db); //The connection pool has cached the belief that this database does not exist. We must clear that.
+         pool.ClearPools(); //The connection pool has cached the belief that this database does not exist. We must clear that.
          throw;
       }
-   }
-
-   void ResetConnectionPool(DbPoolDatabase db)
-   {
-      using var connection = new SqlConnection(ConnectionStringFor(db));
-      SqlConnection.ClearPool(connection);
    }
 }

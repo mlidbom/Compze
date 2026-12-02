@@ -1,19 +1,42 @@
 using Compze.Serialization.Newtonsoft._private.TeventStore;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Serialization;
 
-#pragma warning disable CA2326 //Todo about this resides elsewhere search for CA2326 to find it
-#pragma warning disable CA2327 //Todo about this resides elsewhere search for CA2326 to find it
+#pragma warning disable CA2326 // TypeNameHandling is safe here: each serializer copies these settings with a TypeMapSerializationBinder, which resolves a $type only through the type map.
+#pragma warning disable CA2327 // As above: the binder is set on each serializer's copy of these settings, not on these.
 
 namespace Compze.Serialization.Newtonsoft._private;
 
 static class RenamingAndNonPublicMembersSupportingJsonSettings
 {
+   ///<summary>The rules every one of Compze's serializers writes and reads a consumer's types by.</summary>
+   static IJsonContractModifier[] ForEveryConsumersType(IContractResolver resolver) =>
+   [
+      new IncludeMembersWithPrivateSetters(),
+      new IncludeGetOnlyAutoProperties(),
+      new LeaveComputedPropertiesUnread(),
+      new HonourSystemTextJsonIgnore(),
+      new DeclaredUnions(),
+      new HonourSystemTextJsonStringEnums(),
+      new HonourRemovedMembers(),
+      new RefuseMembersTheTypeDoesntHave(),
+      new RefuseSingleValuesBehindADeclaredType(resolver),
+      new ReadCollectionInterfacesAsListsSetsAndDictionaries(),
+      new WriteEveryCollectionBehindAnInterfaceWithItsTypeId(),
+      new WriteCollectionExpressionListsAsLists(),
+      new WriteIdsAsTheirGuids(),
+      new RefuseUnsupportedSystemTextJsonConverters(),
+      new WriteSystemTextJsonInline(),
+      new ReadTypeConvertedValuesFromText()
+   ];
+
    static readonly JsonSerializerSettings Default =
       new()
       {
+         CheckAdditionalContent = true,
          TypeNameHandling = TypeNameHandling.Auto,
          ConstructorHandling = ConstructorHandling.AllowNonPublicDefaultConstructor,
-         ContractResolver = new CompositeContractResolver(new IncludeMembersWithPrivateSetters())
+         ContractResolver = new CompositeContractResolver(ForEveryConsumersType)
       };
 
    public static readonly JsonSerializerSettings DocumentDb = Default;
@@ -22,10 +45,11 @@ static class RenamingAndNonPublicMembersSupportingJsonSettings
 
    public static readonly JsonSerializerSettings Typermedia = Default;
 
+   public static readonly JsonSerializerSettings TaggregateSnapshots = Default;
+
    public static readonly JsonSerializerSettings TeventStore =
       new(Default)
       {
-         ContractResolver = new CompositeContractResolver(new IncludeMembersWithPrivateSetters(),
-                                                          new IgnoreTaggregateTeventDeclaredPropertiesBecauseTheyAreAlreadyStoredInSql())
+         ContractResolver = new CompositeContractResolver(resolver => [..ForEveryConsumersType(resolver), new IgnoreTaggregateTeventDeclaredPropertiesBecauseTheyAreAlreadyStoredInSql()])
       };
 }

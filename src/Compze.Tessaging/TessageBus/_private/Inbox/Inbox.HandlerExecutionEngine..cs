@@ -1,11 +1,13 @@
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
+using Compze.Tessaging.Administration._private.Tevents;
 using Compze.Tessaging.Endpoints;
+using Compze.Tessaging.Endpoints.ExactlyOnce;
+using Compze.Tessaging.Engine.HandlerRegistration;
 using Compze.Tessaging.Engine._private;
 using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging._private.SystemCE.ThreadingCE;
-using Compze.Tessaging.TessageBus._private.TessageHandling.Dispatching;
 using Compze.Threading;
 using Compze.Tessaging._private.Transport;
 
@@ -17,76 +19,105 @@ partial class Inbox
    internal partial class HandlerExecutionEngine(
       ITessagesInFlightTracker globalStateTracker,
       TessageHandlerExecutor executor,
+      TessageHandlerRoster roster,
       IScopeFactory scopeFactory,
       ITessageStorage storage,
       ITaskRunner taskRunner,
+      RetryPolicy retryPolicy,
+      AdministrationTeventDispatcher administrationTevents,
       EndpointId endpointId) : IDisposable, IAsyncDisposable
    {
       Task? _awaitDispatchableTessageLoop;
-      readonly CancellationTokenSource _stopping = new();
+      bool _disposed;
 
-      //todo: properly belongs to a per-handler watchdog on the engine, not to shutdown. Until that exists this is the loud, non-hanging backstop.
-      ///<summary>How long <see cref="AwaitAllReceivedTessagesProcessedAsync"/> waits for the inbox to drain before giving up and letting<br/>
-      /// teardown proceed. Generous: a normal shutdown drains in milliseconds, so reaching this means a handler is likely hung</summary>
-      static readonly WaitTimeout ShutdownDrainPatience = WaitTimeout.Seconds(30);
-
-      readonly IReadOnlyList<ITessageDispatchingRule> _dispatchingRules =
-      [
-         new TommandsAndTeventHandlersDoNotRunInParallelWithEachOtherInTheSameEndpoint()
-      ];
-
-      readonly Coordinator _coordinator = new(globalStateTracker, taskRunner, storage, scopeFactory, executor, endpointId);
+      readonly Coordinator _coordinator = new(globalStateTracker, taskRunner, storage, scopeFactory, executor, roster, retryPolicy, administrationTevents, endpointId);
       readonly ITaskRunner _taskRunner = taskRunner;
 
-      internal void Enqueue(TransportTessage.InComing transportTessage)
+      ///<summary>Enqueues a tessage <paramref name="sender"/> sent, for handling, behind every tessage enqueued before it.<br/>
+      /// <paramref name="failuresSoFar"/> is how its handling has already failed: <see cref="HandlingFailuresSoFar.None"/> for a<br/>
+      /// tessage just received, what the endpoint's previous process recorded for one the recovery scan enqueues again.</summary>
+      internal void Enqueue(TransportTessage.InComing transportTessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar)
       {
          this.Log().Debug($"Enqueueing {transportTessage.TessageTypeEnum} tessage {transportTessage.TessageId}");
-         _coordinator.EnqueueTessageTask(transportTessage);
+         _coordinator.EnqueueTessageTask(transportTessage, sender, failuresSoFar);
       }
 
-      ///<summary>Drains the inbox for shutdown: waits (best-effort, up to <see cref="ShutdownDrainPatience"/>) for every received<br/>
-      /// tessage to finish processing, so the endpoint tears down with empty queues.</summary>
-      internal Task AwaitAllReceivedTessagesProcessedAsync() => _coordinator.AwaitAllReceivedTessagesProcessedAsync(ShutdownDrainPatience);
+      ///<summary>Runs <paramref name="retry"/> in its turn among the changes of failed marks, unless the line holds the tessage<br/>
+      /// <paramref name="tessageId"/> — see <see cref="Coordinator.RetryInTurnAsync"/>.</summary>
+      internal Task RetryInTurnAsync(TessageId tessageId, Func<CancellationToken, Task> retry) => _coordinator.RetryInTurnAsync(tessageId, retry);
+
+      ///<summary>Enqueues a retried tessage, its failing time zero — see <see cref="Coordinator.EnqueueRetriedTessageTask"/>.</summary>
+      internal void EnqueueRetried(TransportTessage.InComing transportTessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar) => _coordinator.EnqueueRetriedTessageTask(transportTessage, sender, failuresSoFar);
+
+      ///<summary>Opens the admission of the tessages the endpoint sends itself — see<br/>
+      /// <see cref="Coordinator.StartAdmittingTessagesSentToItself"/>.</summary>
+      internal void StartAdmittingTessagesSentToItself() => _coordinator.StartAdmittingTessagesSentToItself();
+
+      ///<summary>Begins admitting a tessage the endpoint sends itself — see <see cref="Coordinator.BeginAdmittingATessageSentToItself"/>.</summary>
+      internal Coordinator.AdmissionOfATessageSentToItself BeginAdmittingATessageSentToItself() => _coordinator.BeginAdmittingATessageSentToItself();
+
+      ///<summary>Refuses the tessages the endpoint sends itself from now on, and waits for those being admitted — see<br/>
+      /// <see cref="Coordinator.StopAdmittingTessagesSentToItselfAsync"/>.</summary>
+      internal Task StopAdmittingTessagesSentToItselfAsync() => _coordinator.StopAdmittingTessagesSentToItselfAsync();
+
+      ///<summary>Drains the inbox for shutdown and stops handling — see <see cref="Coordinator.DrainAndStopAsync"/>.</summary>
+      internal Task DrainAndStopHandlingAsync(CancellationToken cancellationToken) => _coordinator.DrainAndStopAsync(cancellationToken);
+
+      ///<summary>Stops handling the moment <paramref name="cancellationToken"/> is cancelled — see<br/>
+      /// <see cref="Coordinator.StopHandlingWhenCancelled"/>.</summary>
+      internal CancellationTokenRegistration StopHandlingWhenCancelled(CancellationToken cancellationToken) => _coordinator.StopHandlingWhenCancelled(cancellationToken);
 
       void AwaitDispatchableTessageThreadLoop()
       {
          try
          {
-            while(!_stopping.IsCancellationRequested)
+            while(true)
             {
-               var task = _coordinator.AwaitExecutableHandlerExecutionTask(_dispatchingRules, _stopping.Token);
+               var task = _coordinator.AwaitExecutableHandlerExecutionTask();
                task.Execute();
             }
          }
-         catch(OperationCanceledException) {} // Expected during shutdown: Dispose() cancelled the wait for the next dispatchable tessage.
+         catch(OperationCanceledException) {} // Expected: stopping handling cancelled the wait for the next dispatchable tessage.
       }
 
       internal void Start()
       {
          this.Log().Info("Starting");
-         _awaitDispatchableTessageLoop = _taskRunner.RunOnNamedThread(
+         _awaitDispatchableTessageLoop = _taskRunner.RunOnNamedThreadAsync(
             nameof(AwaitDispatchableTessageThreadLoop),
             AwaitDispatchableTessageThreadLoop,
             ThreadPriority.AboveNormal);
       }
 
-      ///<summary>Stops the dispatch loop and awaits its thread's end, holding no thread while it does; throws a<br/>
-      /// <see cref="TimeoutException"/> if the thread takes longer than 5 seconds to end.</summary>
+      ///<summary>Stops handling and awaits the dispatch loop thread's end, holding no thread while it does; throws a<br/>
+      /// <see cref="TimeoutException"/> if the thread takes longer than 5 seconds to end. The inbox and the container both<br/>
+      /// dispose the engine: only the first disposal does anything.</summary>
       public async ValueTask DisposeAsync()
       {
+         if(_disposed) return;
+         _disposed = true;
+
+         await _coordinator.StopAsync().caf();
+         //The endpoint's stop refused them already, unless it failed before it could.
+         await _coordinator.StopAdmittingTessagesSentToItselfAsync().caf();
          if(_awaitDispatchableTessageLoop != null)
          {
             this.Log().Info("Stopping");
-            await _stopping.CancelAsync().caf();
             await _awaitDispatchableTessageLoop.WaitAsync(5.Seconds()).caf();
             _awaitDispatchableTessageLoop = null;
             this.Log().Info("Stopped");
          }
-         _stopping.Dispose();
+         _coordinator.Dispose();
       }
 
       ///<summary>The backstop for a container disposed synchronously: the inbox's own disposal has stopped the loop already, so<br/>
       /// this waits only in a composition that disposes the engine without the inbox.</summary>
-      public void Dispose() => DisposeAsync().AsTask().WaitUnwrappingException();
+      public void Dispose()
+      {
+         //todo:urgent: a synchronous wait on asynchronous work, through WaitUnwrappingException, which VSTHRD002 can't see: it
+         //   holds this thread, and stalls while the thread pool is busy. See
+         //   dev_docs/TODO/synchronous-paths-that-need-a-free-thread-pool-thread.md (Magnus, 2026-11-24).
+         DisposeAsync().AsTask().WaitUnwrappingException();
+      }
    }
 }

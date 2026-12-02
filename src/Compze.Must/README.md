@@ -143,6 +143,9 @@ the rich message; a passing one returns the context so you can keep going:
 caughtException.Must().NotBeNull().BeExactType<InvalidOperationException>();
 ```
 
+For a check that no assertion here makes, use `Satisfy`: `items.Must().Satisfy(it => !it.Contains(item))` takes any
+predicate, and its failure shows the predicate and the value. See [`Satisfy` — the universal assertion](#satisfy--the-universal-assertion).
+
 ## Subjects declared nullable
 
 Assert on a `string?`, a `List<T>?` or any other subject declared nullable as on any other: no `!`, and no nullable
@@ -252,9 +255,10 @@ actual.Must(serialization: it => it.WithoutTypeNames()).DeepEqual(expected);
 Must serializes values with Newtonsoft.Json: every field and property, public or not, with `$type` annotations,
 dictionaries and sets in a stable order, and enums by name. A few kinds of value are written as a short description
 instead, because serializing their members can never work: exceptions (their type and message), delegates (the
-methods they call), reflection objects (what they name) and tasks (their status, and their result once they have
-one). Members nothing can read are left out: indexers, properties without a getter, and pointer, by-ref and ref-like
-members such as `Span<T>`.
+methods they call), reflection objects (what they name), tasks (their status, and their result once they have
+one), threads (their id, name and state) and execution contexts (a marker: they hold whatever flowed through an
+`AsyncLocal<T>`, your test framework's machinery included). Members nothing can read are left out: indexers,
+properties without a getter, and pointer, by-ref and ref-like members such as `Span<T>`.
 
 **When Must cannot serialize a value, the failure message is still the assertion's own.** In place of the JSON it
 says what was thrown, where, and how to leave it out:
@@ -293,9 +297,12 @@ MustSerialization.SerializeAs<JsonNode>(node => node.ToJsonString());
 `MustSerialization.LongestTextShownInFull` (100,000 characters by default) is written to a file under the test
 assembly's output folder, `MustOutput`, and the message shows its start and the file's path.
 
-**Nothing Must serializes can take the test process down.** A getter that throws, at any depth, fails the
-serialization, not the process. A graph nested deeper than 1,000 levels, or than the thread's stack allows, fails the
-same way, instead of overflowing the stack or running out of memory.
+**Nothing Must serializes can take the test process down, or stall an assertion.** A getter that throws, at any
+depth, fails the serialization, not the process. A graph nested deeper than 1,000 levels, or than the thread's stack
+allows, fails the same way, instead of overflowing the stack or running out of memory. So does JSON that grows longer
+than 10,000,000 characters: Must writes an object by every path that leads to it, so a graph whose objects are shared
+by many others can be immense without being deep. `DeepEqual` then fails, saying it could not compare the values and
+why, as it does for any value it can't serialize.
 
 ## `Satisfy` — the universal assertion
 
@@ -335,7 +342,7 @@ await InvokingAsync(() => repository.SaveAsync(order))
 | Type | `BeExactType<T>`, `BeAssignableTo<T>` (both narrow the context to `T`) |
 | Value sets | `BeOneOf`, `BeValidEnumValue` |
 | Throwing | `Invoking(...).Must().Throw<T>()`, `InvokingAsync(...).Must().ThrowAsync<T>()` |
-| General | `Satisfy` |
+| General | `Satisfy`, for any check the others don't make |
 
 The collection assertions take their element type from the subject, and return the context as an `IEnumerable<T>` of
 it. So the expected values need no element type of their own: `names.Must().SequenceEqual([])` and

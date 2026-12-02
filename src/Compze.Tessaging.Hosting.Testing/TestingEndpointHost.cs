@@ -1,14 +1,10 @@
+using Compze.DependencyInjection;
 using Compze.Tessaging.Endpoints;
 using Compze.Hosting;
 using Compze.Hosting.SameMachine;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
-using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
-using Compze.Internals.Testing;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
-using Compze.Tessaging.Hosting.Testing.Wiring;
 using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging.Peers._internal;
 using Compze.Threading;
@@ -18,12 +14,12 @@ namespace Compze.Tessaging.Hosting.Testing;
 
 ///<summary>
 /// The endpoint host tests use: an <see cref="EndpointHost"/> plus the per-tier test wiring that hands each registered
-/// endpoint its test concerns at construction — the host's one tessages-in-flight tracker, the current test's transport
-/// protocol and serializers, the pooled test database (exactly-once tier), and participation in the host's endpoint
+/// endpoint its test concerns at construction — the host's one tessages-in-flight tracker, the transport and serializers the test selected,
+/// the declared domain database (exactly-once tier), and participation in the host's endpoint
 /// registry: a real interprocess registry, the same announce/discover pipeline a production same-machine suite runs, private
 /// to this host and deleted with it.
 ///
-/// All endpoints are built from clones of one root container, so they share the test database pool and serializers. On
+/// All endpoints are built from clones of one root container, so they share the root's pooled database reservations and serializer registrations. On
 /// dispose the host waits until no tessages are in flight and rethrows any background exceptions no assertion observed, so
 /// tests cannot silently drop in-flight work or background failures.
 ///</summary>
@@ -38,55 +34,72 @@ public class TestingEndpointHost : EndpointHost
    readonly DirectoryInfo _endpointRegistryDirectory;
    readonly InterprocessEndpointRegistry _endpointRegistry;
 
-   TestingEndpointHost(IDependencyInjectionContainer rootContainer, bool ownsRootContainer) : base(rootContainer.CreateCloneContainerBuilder)
+   TestingEndpointHost(IDependencyInjectionContainer rootContainer, bool ownsRootContainer,
+                       Action<IComponentRegistrar> registerTransport,
+                       Action<ExactlyOnceEndpointBuilder>? configureDomainDatabase) : base(rootContainer.CreateCloneContainerBuilder)
    {
       _rootContainer = rootContainer;
       _ownsRootContainer = ownsRootContainer;
 
       _endpointRegistryDirectory = new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "TestingHostEndpointRegistries", Guid.NewGuid().ToString("N")))._mutate(it => it.Create());
       _endpointRegistry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal("EndpointRegistry", _endpointRegistryDirectory);
-      Environment = new TestingEndpointEnvironment(_tessagesInFlightTracker, _endpointRegistry);
+      Environment = new TestingEndpointEnvironment(_tessagesInFlightTracker, _endpointRegistry, registerTransport, configureDomainDatabase);
    }
 
-   ///<summary>The environment every endpoint of this host runs in — the current test's concerns as an<br/>
-   /// <see cref="IEndpointEnvironment"/>: the host's tessages-in-flight tracker, the current test's transport protocol,<br/>
-   /// participation in the host's own interprocess endpoint registry, and the pooled test database keyed by the endpoint's id<br/>
-   /// (so an endpoint keeps its database across host rebuilds and specs can script restarts). The serializers arrive with the<br/>
-   /// cloned root container, so the environment declares none.</summary>
-   class TestingEndpointEnvironment : IEndpointEnvironment
+   ///<summary>Applies this host's transport and database choices to its endpoints. They share its tracker and private registry.</summary>
+   class TestingEndpointEnvironment(TessagesInFlightTracker tessagesInFlightTracker, InterprocessEndpointRegistry endpointRegistry,
+                                    Action<IComponentRegistrar> registerTransport, Action<ExactlyOnceEndpointBuilder>? configureDomainDatabase) : IEndpointEnvironment
    {
-      readonly TessagesInFlightTracker _tessagesInFlightTracker;
-      readonly InterprocessEndpointRegistry _endpointRegistry;
-
-      internal TestingEndpointEnvironment(TessagesInFlightTracker tessagesInFlightTracker, InterprocessEndpointRegistry endpointRegistry)
-      {
-         _tessagesInFlightTracker = tessagesInFlightTracker;
-         _endpointRegistry = endpointRegistry;
-      }
+      readonly TessagesInFlightTracker _tessagesInFlightTracker = tessagesInFlightTracker;
+      readonly InterprocessEndpointRegistry _endpointRegistry = endpointRegistry;
+      readonly Action<IComponentRegistrar> _registerTransport = registerTransport;
+      readonly Action<ExactlyOnceEndpointBuilder>? _configureDomainDatabase = configureDomainDatabase;
 
       public void Configure(EndpointBuilder endpointBuilder)
       {
          endpointBuilder.TrackTessagesInFlightWith(_tessagesInFlightTracker);
-         endpointBuilder.TransportProtocol(registrar => registrar.CurrentTestsEndpointTransport());
+         endpointBuilder.TransportProtocol(_registerTransport);
          endpointBuilder.ParticipateIn(_endpointRegistry);
       }
 
-      public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
-         endpointBuilder.ConfigurePersistence(registrar => registrar.CurrentTestsConfiguredSqlLayer(connectionStringName: endpointBuilder.Configuration.Id.ToString()));
+      public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder)
+      {
+         if(_configureDomainDatabase is null)
+            throw new InvalidOperationException($"Hosting exactly-once endpoint {endpointBuilder.Configuration.Id} requires a database binding. Pass configureDomainDatabase to TestingEndpointHost.Create.");
+         _configureDomainDatabase(endpointBuilder);
+      }
    }
 
-   ///<summary>Creates a testing host with its own root container, set up with the current test's DI container technology, serializers and database pool.</summary>
-   public static TestingEndpointHost Create()
+   ///<summary>Builds and owns the root whose registrations its endpoints clone. Register the chosen serializers on
+   /// <paramref name="rootBuilder"/>. Supply the transport registration for each endpoint and, when hosting an
+   /// exactly-once endpoint, declare its database through <paramref name="configureDomainDatabase"/>.</summary>
+   ///<remarks>Use <see cref="DatabaseByEndpointId"/> to reserve by endpoint id. Each id then keeps its own data across
+   /// host restarts on the same live root. Disposing an owning host also releases the root's reservations.</remarks>
+   public static TestingEndpointHost Create(IContainerBuilder rootBuilder, Action<IComponentRegistrar> registerTransport,
+                                            Action<ExactlyOnceEndpointBuilder>? configureDomainDatabase = null)
    {
-      var rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                                 ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer())
-                                 .Build();
-      return new TestingEndpointHost(rootContainer, ownsRootContainer: true);
+      //review-naming: Create, registerTransport and configureDomainDatabase for explicitly composed testing hosts.
+      return new TestingEndpointHost(rootBuilder.Build(), ownsRootContainer: true, registerTransport, configureDomainDatabase);
    }
 
-   ///<summary>Creates a testing host on a root container the test owns and will dispose itself.</summary>
-   public static TestingEndpointHost Create(IDependencyInjectionContainer rootContainer) =>
-      new(rootContainer, ownsRootContainer: false);
+   ///<summary>Hosts endpoints on clones of a caller-owned root. Disposing this host leaves the root and its database
+   /// reservations available to the next host. <see cref="DatabaseByEndpointId"/> binds each endpoint to the reservation
+   /// keyed by its id, so rebuilding the same endpoint on that root reopens its database.</summary>
+   public static TestingEndpointHost Create(IDependencyInjectionContainer rootContainer, Action<IComponentRegistrar> registerTransport,
+                                            Action<ExactlyOnceEndpointBuilder>? configureDomainDatabase = null) =>
+      new(rootContainer, ownsRootContainer: false, registerTransport, configureDomainDatabase);
+
+   ///<summary>Uses each exactly-once endpoint's durable id as its connection-string name. Pass the selected provider's ordinary named domain
+   /// database declaration as <paramref name="declareDomainDatabase"/> and its persistence registrations as <paramref name="registerSqlLayers"/>.</summary>
+   ///<remarks>With a test pool on the root, the durable <see cref="EndpointId"/> is its reservation name. Hosts sharing that root therefore
+   /// reopen the same database for the same endpoint after a restart, while distinct ids keep their databases separate.</remarks>
+   public static Action<ExactlyOnceEndpointBuilder> DatabaseByEndpointId(
+      Func<IComponentRegistrar, string, IComponentRegistrar> declareDomainDatabase, Func<IComponentRegistrar, IComponentRegistrar> registerSqlLayers)
+   {
+      //review-naming: DatabaseByEndpointId selects the connection-string name from the endpoint's durable id.
+      return endpoint => endpoint.ConfigurePersistence(registrar =>
+         registerSqlLayers(declareDomainDatabase(registrar, endpoint.Configuration.Id.ToString())));
+   }
 
    ///<summary>Awaits every endpoint of this host remembering every other endpoint of the host as a peer — mutual first<br/>
    /// contact. <see cref="EndpointHost.StartAsync"/> completes when every endpoint has started; whether the endpoints have<br/>
@@ -96,8 +109,9 @@ public class TestingEndpointHost : EndpointHost
    /// over peer memory, an ambiguity pin needing every advertising handler visible — awaits this after starting, instead of<br/>
    /// racing the reconciliation. A production composition awaits what it needs through the production surfaces instead:<br/>
    /// readiness for the types it will send to, <c>RequirePeers</c> for best-effort tevents, waiting sends for the rest.</summary>
-   public async Task AwaitEndpointsHaveMetEachOtherAsync()
+   public async Task AwaitEndpointsHaveMetEachOtherAsync(CancellationToken cancellationToken = default)
    {
+      cancellationToken.ThrowIfCancellationRequested();
       var endpoints = Endpoints.OfType<Endpoint>().ToList();
       var deadline = DateTime.UtcNow + EndpointsMeetingTimeout;
       foreach(var endpoint in endpoints)
@@ -108,24 +122,34 @@ public class TestingEndpointHost : EndpointHost
             while(!peerRegistry.Peers.Any(peer => peer.Id.Equals(other.Id)))
             {
                if(DateTime.UtcNow > deadline) throw new TimeoutException($"Endpoint '{endpoint.Id}' has not met endpoint '{other.Id}' within {EndpointsMeetingTimeout}.");
-               await Task.Delay(TimeSpan.FromMilliseconds(10)).caf();
+               await Task.Delay(TimeSpan.FromMilliseconds(10), cancellationToken).caf();
             }
          }
       }
    }
 
    bool _disposed;
+#pragma warning disable CA2213 // The late disposal after a timed-out attempt must still be able to enter this gate.
+   readonly SemaphoreSlim _rootDisposalGate = new(1, 1);
+#pragma warning restore CA2213
 
 #pragma warning disable CA1031 // We want to catch all exceptions and throw an aggregate if there are multiple
    protected override async ValueTask DisposeAsync(bool disposing) => await DisposeAsync(disposing, waitForEndpointsToBeAtRest: true).caf();
 
    async ValueTask DisposeAsync(bool disposing, bool waitForEndpointsToBeAtRest)
    {
+      await _rootDisposalGate.WaitAsync().caf();
+      try { await DisposeHostAndRootAsync(disposing, waitForEndpointsToBeAtRest).caf(); }
+      finally { _rootDisposalGate.Release(); }
+   }
+
+   async Task DisposeHostAndRootAsync(bool disposing, bool waitForEndpointsToBeAtRest)
+   {
       if(_disposed) return;
       _disposed = true;
 
       List<Exception> unobservedExceptions = [];
-      if(waitForEndpointsToBeAtRest)
+      if(waitForEndpointsToBeAtRest && !DisposalDeferred && !Endpoints.OfType<Endpoint>().Any(endpoint => endpoint.WaitingAfterStopTimeout))
       {
          try
          {
@@ -136,8 +160,6 @@ public class TestingEndpointHost : EndpointHost
             unobservedExceptions.Add(e);
          }
       }
-
-      unobservedExceptions.AddRange(_tessagesInFlightTracker.GetExceptions());
 
       try
       {
@@ -151,6 +173,15 @@ public class TestingEndpointHost : EndpointHost
       {
          unobservedExceptions.Add(e);
       }
+
+      if(DisposalDeferred)
+      {
+         _disposed = false;
+         throw new AggregateException("Endpoint disposal is waiting for its stopping work to finish.", unobservedExceptions);
+      }
+
+      //After the endpoints have stopped: a stopping endpoint's inbox drains, and a try still running then may mark its tessage failed.
+      unobservedExceptions.AddRange(_tessagesInFlightTracker.GetExceptions());
 
       if(_ownsRootContainer)
       {
@@ -168,6 +199,12 @@ public class TestingEndpointHost : EndpointHost
       {
          //After the endpoints are disposed: their retracting phase writes to the registry.
          _endpointRegistry.Dispose();
+         //bug: this delete failed once, in a full local run on Windows (2026-11-26, AccountManagement's
+         //   Login_with_the_correct_email_and_password_succeeds): "The process cannot access the file 'EndpointRegistry.mmf' because it is being
+         //   used by another process", just after the registry was disposed. Who held it is unknown: perhaps a virus scanner opening a file just
+         //   written, which CommitJournal.RetriedWhileAnotherProgramHoldsTheFile tries again for. Try again the same way, and name who uses the
+         //   file when giving up, as Windows tells it through NtQueryInformationFile's FileProcessIdsUsingFileInformation, so the next failure
+         //   says who.
          _endpointRegistryDirectory.Delete(recursive: true);
       }
       catch(Exception e)
@@ -183,5 +220,5 @@ public class TestingEndpointHost : EndpointHost
 #pragma warning restore CA1031
 
    ///<summary>Disposes without first waiting for the endpoints to come to rest — for tests that deliberately leave work in flight, such as queued tessages that must never be delivered.</summary>
-   public async Task DisposeAsyncWithoutWaitingForEndpointsToBeAtRest() => await DisposeAsync(true, waitForEndpointsToBeAtRest: false).caf();
+   public async Task DisposeWithoutWaitingForEndpointsToBeAtRestAsync() => await DisposeAsync(true, waitForEndpointsToBeAtRest: false).caf();
 }

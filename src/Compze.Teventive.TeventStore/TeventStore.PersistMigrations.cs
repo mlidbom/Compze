@@ -14,6 +14,14 @@ namespace Compze.Teventive.TeventStore;
 
 public partial class TeventStore
 {
+   ///<summary>The options of the transaction that persists the migrations of one taggregate: the isolation level of a unit of work's<br/>
+   /// transaction, <see cref="IsolationLevel.ReadCommitted"/>, and ten minutes, for a taggregate with a long history.</summary>
+   ///<remarks>At <see cref="IsolationLevel.ReadCommitted"/>, the read of the history after the taggregate's lock sees every tevent committed<br/>
+   /// before it began. At a higher level, such as <see cref="TransactionScope"/>'s default <see cref="IsolationLevel.Serializable"/>, a<br/>
+   /// PostgreSQL transaction reads the database as it was when its first statement began, before it waited for the lock, which PostgreSQL's<br/>
+   /// tevent store refuses.</remarks>
+   static readonly TransactionOptions MigrationTransactionOptions = new() { IsolationLevel = IsolationLevel.ReadCommitted, Timeout = 10.Minutes() };
+
    public void PersistMigrations()
    {
       Contract.State.Assert(Transaction.Current == null, () => $"Cannot run {nameof(PersistMigrations)} within a transaction. Internally manages transactions.");
@@ -26,7 +34,7 @@ public partial class TeventStore
       var lastLogTime = DateTime.UtcNow;
 
       const int recoverableErrorRetriesToMake = 5;
-      var exceptions = new List<(TaggregateId TaggregateId,Exception Exception)>();
+      var exceptions = new List<(EntityId TaggregateId,Exception Exception)>();
 
       var taggregateIdsInCreationOrder = StreamTaggregateIdsInCreationOrder().ToList();
 
@@ -41,7 +49,7 @@ public partial class TeventStore
                try
                {
                   //performance: Look at ways to avoid taking a lock for a long time as we do now. This might be a problem in production.
-                  using var transaction = new TransactionScope(TransactionScopeOption.Required, scopeTimeout: 10.Minutes());
+                  using var transaction = new TransactionScope(TransactionScopeOption.Required, MigrationTransactionOptions);
 
                   var original = GetTaggregateTeventsFromSqlLayer(taggregateId: taggregateId, takeWriteLock: true);
 
@@ -52,7 +60,7 @@ public partial class TeventStore
                   var refactorings = new List<List<TeventDataRow>>();
 
                   var inMemoryMigratedHistory = SingleTaggregateInstanceTeventStreamMutator.MutateCompleteTaggregateHistory(
-                     _migrationFactories,
+                     _migrations(),
                      original.Select(it => it.WrappedTevent).ToArray(),
                      newTevents =>
                      {
@@ -127,7 +135,7 @@ public partial class TeventStore
 
    }
 
-   void FixManualVersions(TaggregateTeventWithRefactoringInformation[] originalHistory, ITaggregateTevent<ITaggregateTevent>[] newHistory, IReadOnlyList<List<TeventDataRow>> refactorings)
+   void FixManualVersions(TaggregateTeventWithRefactoringInformation[] originalHistory, ITaggregateTevent<ITaggregateTeventWithIdentity>[] newHistory, IReadOnlyList<List<TeventDataRow>> refactorings)
    {
       var versionUpdates = new List<VersionSpecification>();
       var replacedOrRemoved = originalHistory.Where(it => newHistory.None(wrappedTevent => wrappedTevent.Tevent.Id == it.WrappedTevent.Tevent.Id)).ToList();
@@ -142,7 +150,7 @@ public partial class TeventStore
       _sqlLayer.UpdateEffectiveVersions(versionUpdates);
    }
 
-   void AssertHistoriesAreIdentical(ITaggregateTevent<ITaggregateTevent>[] inMemoryMigratedHistory, IReadOnlyList<ITaggregateTevent<ITaggregateTevent>> loadedTaggregateHistory)
+   void AssertHistoriesAreIdentical(ITaggregateTevent<ITaggregateTeventWithIdentity>[] inMemoryMigratedHistory, IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> loadedTaggregateHistory)
    {
       Contract.Argument.Assert(inMemoryMigratedHistory.Length == loadedTaggregateHistory.Count);
       for(var index = 0; index < inMemoryMigratedHistory.Length; ++index)

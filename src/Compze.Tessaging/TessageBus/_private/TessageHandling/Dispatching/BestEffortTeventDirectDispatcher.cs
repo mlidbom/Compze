@@ -38,7 +38,7 @@ class BestEffortTeventDirectDispatcher
       _endpointId = endpointId;
    }
 
-   public async Task DispatchAsync(TransportTessage.InComing transportTessage)
+   public async Task DispatchAsync(TransportTessage.InComing transportTessage, CancellationToken endpointForcedStop)
    {
       this.Log().Debug($"Direct-dispatching {transportTessage.TessageTypeEnum} tessage {transportTessage.TessageId}");
       try
@@ -49,7 +49,11 @@ class BestEffortTeventDirectDispatcher
          //An arriving best-effort tevent is already a committed fact on its publisher: it queues for this endpoint's observers on
          //arrival, before the transactional handling below - dispatched off-thread, per-observer FIFO.
          _observationDispatcher.QueueForObservers(wrappedTevent);
-         await _executor.ExecuteTeventHandlersInOwnUnitOfWorkAsync(wrappedTevent).caf();
+         await _executor.ExecuteTeventHandlersInOwnUnitOfWorkAsync(wrappedTevent, endpointForcedStop).caf();
+      }
+      catch(OperationCanceledException cancelled) when(endpointForcedStop.IsCancellationRequested && cancelled.CancellationToken == endpointForcedStop)
+      {
+         //An orderly forced stop withdrew this handling. The best-effort delivery has no durable retry.
       }
 #pragma warning disable CA1031 //The best-effort tier has no store to retry from: a failed handling is reported and the tevent is gone - never bounced to the sender, whose delivery already succeeded and who has nothing durable to redeliver from.
       catch(Exception exception)

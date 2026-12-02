@@ -16,4 +16,82 @@
   <PropertyGroup Condition="'$(CompzeRuntimeAsync)' != 'false' And '$(TargetFrameworkIdentifier)' == '.NETCoreApp'">
     <Features>$(Features);runtime-async=on</Features>
   </PropertyGroup>
+  <!-- An incremental build compiles a project again only when the hash of its compile inputs changes, and the SDK leaves the
+       compiler's features out of that hash: a build with /p:CompzeRuntimeAsync=false after one without, or the other way
+       round, left every assembly compiled the way it was, silently. This puts the features in the hash. -->
+  <!-- hack: msbuild-compile-inputs-hash, in dev_docs/hacks-and-fragile-ways.md. This hooks the SDK's private target
+       _GenerateCompileDependencyCache and adds to its private item CoreCompileCache. Were either renamed, the features would
+       drop out of the hash again, silently, so CompzeStopWhenTheCompilerFeaturesAreOutsideTheHash stops the build instead. -->
+  <Target Name="CompzeCompileAgainWhenTheCompilerFeaturesChange" BeforeTargets="_GenerateCompileDependencyCache">
+    <ItemGroup>
+      <CoreCompileCache Include="$(Features)" />
+    </ItemGroup>
+  </Target>
+  <!-- Stops the build when the SDK no longer hashes the compiler's features: when CoreCompileCache lacks them, the target
+       hooked above didn't run, and when it holds none of the compiled files, the SDK hashes another item now. Not all of
+       them: the Razor SDK adds the files it generates after the hash. It runs when the SDK's target would, under the same
+       condition. -->
+  <Target Name="CompzeStopWhenTheCompilerFeaturesAreOutsideTheHash"
+          BeforeTargets="CoreCompile"
+          Condition="'$(DesignTimeBuild)' != 'true' And '$(BuildingProject)' == 'true'">
+    <ItemGroup>
+      <_CompzeCompilerFeaturesOutsideTheHash Include="$(Features)" Exclude="@(CoreCompileCache)" />
+      <_CompzeHashedOtherThanCompiledFiles Include="@(CoreCompileCache)" Exclude="@(Compile)" />
+      <_CompzeHashedCompiledFiles Include="@(CoreCompileCache)" Exclude="@(_CompzeHashedOtherThanCompiledFiles)" />
+    </ItemGroup>
+    <Error Condition="'@(_CompzeCompilerFeaturesOutsideTheHash)' != '' Or ('@(Compile)' != '' And '@(_CompzeHashedCompiledFiles)' == '')"
+           Text="The SDK's hash of the compile inputs no longer holds the compiler's features, so a change to them, such as /p:CompzeRuntimeAsync=false, would leave the assemblies compiled as they were. Its private target _GenerateCompileDependencyCache, or its item CoreCompileCache, has changed: hook what replaced them in CompzeCompileAgainWhenTheCompilerFeaturesChange in Directory.Build.targets. See msbuild-compile-inputs-hash in dev_docs/hacks-and-fragile-ways.md." />
+  </Target>
+  <!-- Local Debug builds leave the commit out of each assembly's informational version, where the SDK's Source Link puts it by
+       default, as in 0.7.2+e53968abf…: C-Test skips a test assembly whose inputs are unchanged since it passed, and the
+       commit would change every assembly at every commit. Release builds, which C-Pack packs, and CI builds keep it, so
+       every package still names the commit it was built from. This runs in .targets, where the configuration is known. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug' And '$(CI)' != 'true'">
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+  <!-- C-Test skips the test assemblies that are unchanged since they passed: it names them in CompzeTestAssembliesToSkip,
+       joined with +, on the command line of the dotnet test it starts, and this target makes dotnet test pass over them.
+       dotnet test runs the tests of each project in the solution whose IsTestProject is true when its VSTest target runs. -->
+  <Target Name="CompzeSkipTestAssemblyUnchangedSinceItPassed"
+          BeforeTargets="VSTest"
+          Condition="'$(CompzeTestAssembliesToSkip)' != '' And $([System.String]::Copy('+$(CompzeTestAssembliesToSkip)+').ToLowerInvariant().Contains('+$(AssemblyName.ToLowerInvariant())+'))">
+    <PropertyGroup>
+      <IsTestProject>false</IsTestProject>
+    </PropertyGroup>
+  </Target>
+  <!-- Exact versions of the Compze packages whose internals a package uses. Internals carry no compatibility promise, so a
+       package that uses another's internals requires the exact version it was built against, [x.y.z], and NuGet warns
+       (NU1608) or refuses (NU1107) a pairing that no commit built. Its other dependencies keep their minimum versions.
+       A package uses the internals of a project it references directly that grants it InternalsVisibleTo: the code policy
+       LibraryInternalsVisibleToPolicy keeps every grant between libraries on a direct reference. The release refuses a set
+       of packages whose exact versions differ from what the grants say (.github/scripts/lib/ExactVersionDependencies.ps1),
+       so that this target can't fail silently.
+       How: pack asks each referenced project for its version through NuGet's _GetProjectReferenceVersions target, and its
+       pack task parses each item's ProjectVersion metadata as a version range. This target, after that one, puts each
+       version of a project that grants this package InternalsVisibleTo in brackets. Neither the target, the item nor the
+       range parsing is documented NuGet behavior: see dev_docs/WIP/exact-versions-on-internals.md. It runs only in pack. -->
+  <Target Name="CompzeRequireExactVersionsOfTheDependenciesWhoseInternalsThisPackageUses"
+          AfterTargets="_GetProjectReferenceVersions"
+          Condition="'@(_ProjectReferencesWithVersions)' != ''">
+    <MSBuild Projects="@(_ProjectReferencesWithVersions)" Targets="CompzeInternalsVisibleToGrantees">
+      <Output TaskParameter="TargetOutputs" ItemName="_CompzeReferencedProjectGrantees" />
+    </MSBuild>
+    <ItemGroup>
+      <_CompzeReferencedProjectsNotGrantingThisPackage Include="@(_CompzeReferencedProjectGrantees)"
+                                                       Condition="!$([System.String]::Copy('%(Grantees)').Contains(';$(AssemblyName);'))" />
+      <_CompzeReferencedProjectsGrantingThisPackage Include="@(_ProjectReferencesWithVersions)"
+                                                    Exclude="@(_CompzeReferencedProjectsNotGrantingThisPackage)" />
+      <_ProjectReferencesWithVersions Remove="@(_CompzeReferencedProjectsGrantingThisPackage)" />
+      <_ProjectReferencesWithVersions Include="@(_CompzeReferencedProjectsGrantingThisPackage)"
+                                      ProjectVersion="[%(_CompzeReferencedProjectsGrantingThisPackage.ProjectVersion)]" />
+    </ItemGroup>
+  </Target>
+  <!-- The assemblies this project grants InternalsVisibleTo, as ;-separated names in the Grantees metadata of one item, the
+       project itself: for CompzeRequireExactVersionsOfTheDependenciesWhoseInternalsThisPackageUses, which a packed project
+       runs on each project it references. -->
+  <Target Name="CompzeInternalsVisibleToGrantees" Returns="@(_CompzeInternalsVisibleToGrantees)">
+    <ItemGroup>
+      <_CompzeInternalsVisibleToGrantees Include="$(MSBuildProjectFullPath)" Grantees=";@(InternalsVisibleTo);" />
+    </ItemGroup>
+  </Target>
 </Project>

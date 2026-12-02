@@ -4,6 +4,23 @@ All notable changes to Compze.DbPool.Sqlite will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.6.0-alpha
+
+- Database reservations observe cancellation during file deletion retries and while waiting to reset an in-memory database.
+- `SqliteTestDatabases()` and `SqliteMemoryTestDatabases()` on the root registrar supply pooled databases to named domain database declarations. Pass a reservation length or use the pool's default. Clones reuse the root's reservations.
+- **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.6.0-alpha (was 0.5.0-alpha), Compze.Sql.Sqlite 0.11.0-alpha (was 0.9.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.0-alpha (not required directly before). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.5.0-alpha
+
+- **Brings SQLitePCLRaw 2.1.13, which has no known vulnerabilities, instead of 2.1.10:** depends on Microsoft.Data.Sqlite 9.0.23 (was 9.0.1), which brings it. SQLitePCLRaw 2.1.10 has a high-severity vulnerability (GHSA-2m69-gcr7-jv3q).
+- **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.5.0-alpha (was 0.4.0-alpha), Compze.Sql.Sqlite 0.9.0-alpha (was 0.8.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.4.0-alpha
+
+- **The in-memory layer, `SqliteMemoryDbPoolSqlLayer`, lets the pools on a machine create up to 1000 databases,** where every layer allowed 100: an in-memory database costs memory only while a pool holds it, and is private to that pool. Compze's own test suite held 152 at once on a machine with 32 logical processors, and with 100 its tests timed out waiting for a free database.
+- **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.4.0-alpha (was 0.3.0-alpha), Compze.Sql.Sqlite 0.8.1-alpha (was 0.5.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.3.0-alpha
 
 - **Targets .NET 11 (`net11.0`) instead of .NET 10, and is compiled with runtime async:** the runtime, instead of state machines the compiler generates, suspends and resumes its async methods, so live stack traces show the real call chain. An application that uses this version must target .NET 11.

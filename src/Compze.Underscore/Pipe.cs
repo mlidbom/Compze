@@ -44,6 +44,9 @@ public static class Pipe
    ///<summary>Mutates <paramref name="it"/> using <paramref name="mutate"/> and returns <paramref name="it"/></summary>
    public static async Task<T> _mutateAsync<T>(this T it, Func<T, Task> mutate)
    {
+      //rationale:violation-approved:Magnus-2026-11-28: the BCL's ConfigureAwait(false), not caf: Compze.Underscore targets netstandard2.0,
+      //   and caf's awaitables are in Compze.Threading, which targets net11.0 and depends on Compze.Underscore. Nothing but a return follows
+      //   the await, and Compze's code awaits this method's task through caf, which resumes on the thread pool.
       await mutate(it).ConfigureAwait(false);
       return it;
    }

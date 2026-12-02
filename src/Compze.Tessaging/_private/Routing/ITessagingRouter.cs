@@ -22,7 +22,7 @@ interface ITessagingRouter
     /// first reconciliation completes before this method returns, so startup sees the registry's current membership connected.<br/>
     /// A null <paramref name="endpointRegistry"/> means the endpoint declared no discovery: it serves whatever reaches it, and<br/>
     /// its own roster serves its sends inline, but it connects to no other endpoint.</summary>
-    Task StartMaintainingConnectionsAsync(IEndpointRegistry? endpointRegistry, EndpointAddress ownAddress);
+    Task StartMaintainingConnectionsAsync(IEndpointRegistry? endpointRegistry, EndpointAddress ownAddress, CancellationToken stopStarting);
     void Stop();
     void StartDelivery();
     Task StopDeliveryAsync();
@@ -57,5 +57,5 @@ interface ITessagingRouter
     /// thread parked for that long, when it is a pool thread, starves the pool (<see cref="IAwaitableCriticalSection.TryAwaitAsync"/>).<br/>
     /// A condition that already holds costs no wait at all. A condition that throws — the router's lookups assert the router<br/>
     /// is not stopped — propagates out of the wait immediately.</remarks>
-    Task<bool> TryAwaitConnectionsOrPeerMemorySatisfyingAsync(Func<bool> condition, WaitTimeout patience);
+    Task<bool> TryAwaitConnectionsOrPeerMemorySatisfyingAsync(Func<bool> condition, WaitTimeout patience, CancellationToken cancellationToken = default);
 }

@@ -1,5 +1,3 @@
-using Compze.Sql.MicrosoftSql._internal;
-
 namespace Compze.DbPool.MicrosoftSql._private;
 
 static class MsSqlDatabaseHelpers
@@ -44,10 +42,5 @@ static class MsSqlDatabaseHelpers
                                                       exec sp_executesql @sql
                                                       """;
 
-   public static void DropAllObjectsAndSetReadCommittedSnapshotIsolationLevel(this ICompzeMsSqlConnection connection)
-   {
-      using var cmd = connection.CreateCommand();
-      cmd.CommandText = DropAllObjectsStatement + SetReadCommittedSnapshotOnStatement;
-      cmd.ExecuteNonQuery();
-   }
+   internal const string DropAllObjectsAndSetReadCommittedSnapshotIsolationLevel = DropAllObjectsStatement + SetReadCommittedSnapshotOnStatement;
 }

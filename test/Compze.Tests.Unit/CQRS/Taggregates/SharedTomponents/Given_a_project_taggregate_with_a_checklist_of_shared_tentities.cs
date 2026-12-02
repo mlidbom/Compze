@@ -5,14 +5,13 @@ using Compze.Teventive.Taggregates.BaseClasses.Shared;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.xUnitBDD;
 
-// ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 namespace Compze.Tests.Unit.CQRS.Taggregates.SharedTomponents;
 
 ///<summary>Shared tentities through one taggregate: a project's checklist occupies ONE slot, so every <see cref="ChecklistItem"/> publishes through the same<br/>
 /// adopting wrapper tevent (<see cref="IChecklistTevent{T}"/>), and the collection routes each tevent to the right item by the<br/>
-/// <see cref="ISharedTentityTevent{TTentityId}.EntityId"/> it carries - during live publishing and history replay alike.</summary>
+/// <see cref="ISharedTentityTevent.EntityId"/> it carries - during live publishing and history replay alike.</summary>
 public class Given_a_project_taggregate_with_a_checklist_of_shared_tentities
 {
    readonly ProjectTaggregate _project = ProjectTaggregate.Create();

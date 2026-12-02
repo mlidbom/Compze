@@ -15,7 +15,7 @@ using static System.Console;
 // ReSharper disable UnusedType.Local
 // ReSharper disable PartialTypeWithSinglePart
 
-namespace Website.paradigms.semantic_tevents
+namespace Website.Teventive.Taggregates
 {
    namespace NoCollision3
    {
@@ -25,20 +25,20 @@ namespace Website.paradigms.semantic_tevents
 
          public void IllustrateTeventListening()
          {
-            TessageBusHandlerRegistrar registrar = null!;
+            IBestEffortTeventHandlerRegistrar registrar = null!;
 
             #region Unhelpful
-            registrar.ForTevent<IName>(nameTevent => { WriteLine("Uhmm... What is happening here?"); return Task.CompletedTask; });
+            registrar.ForTevent<IName>(updated => WriteLine($"The name of something is now {updated}"));
             #endregion
 
             #region helpful
             registrar
-              .ForTevent<UserTevent.Profile.PropertyUpdated.IName>(clarity => { WriteLine($"Ahh: {clarity.Name}"); return Task.CompletedTask; });
+              .ForTevent<UserTevent.Profile.PropertyUpdated.IName>(clarity => WriteLine($"Ahh: {clarity.Name}"));
             #endregion
 
             #region helpful2
             registrar
-              .ForTevent<IUserTevent.IProfile.IPropertyUpdated.IName>(clarity => { WriteLine($"Ahh: {clarity.Name}"); return Task.CompletedTask; });
+              .ForTevent<IUserTevent.IProfile.IPropertyUpdated.IName>(updated => WriteLine($"The profile's name is now {updated.Name}"));
             #endregion
          }
       }

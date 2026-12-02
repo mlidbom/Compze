@@ -4,8 +4,7 @@ using Compze.Must;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.TessageTypes;
@@ -14,7 +13,6 @@ using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using Compze.Threading.Testing;
 
-// ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 namespace Compze.Tests.Integration.Tessaging;
@@ -56,7 +54,7 @@ public class Given_an_exactly_once_tommand_send_racing_discovery : UniversalTest
       await StartTheLateHandlerEndpointAsync();
 
       await sendTask;
-      await _lateHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(15));
+      await _lateHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
    }
 
    [PCT] public async Task A_send_while_several_remembered_peers_advertise_the_type_and_none_is_live_binds_to_the_one_that_connects_and_is_delivered()
@@ -76,7 +74,7 @@ public class Given_an_exactly_once_tommand_send_racing_discovery : UniversalTest
       await StartTheLateHandlerEndpointAsync();
 
       await sendTask;
-      await _lateHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(15));
+      await _lateHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
       _retiredPeerThreadGate.Passed.Must().Be(0);
    }
 
@@ -87,7 +85,7 @@ public class Given_an_exactly_once_tommand_send_racing_discovery : UniversalTest
       _rootContainer ??= TestEnv.DIContainer.CreateTestingContainerBuilder()
                                 ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer())
                                 .Build();
-      _host = TestingEndpointHost.Create(_rootContainer);
+      _host = CurrentTestsEndpointHost.Create(_rootContainer);
       _senderEndpoint = _host.RegisterEndpoint(new SenderEndpointDeclaration());
    }
 

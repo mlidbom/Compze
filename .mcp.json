@@ -17,8 +17,8 @@
     },
     "sherlock": {
       "type": "stdio",
-      "command": "cmd",
-      "args": ["/c", "sherlock-mcp"],
+      "command": "${USERPROFILE}/.claude/bin/McpLauncher.exe",
+      "args": ["sherlock-mcp"],
       "env": {}
     }
   }

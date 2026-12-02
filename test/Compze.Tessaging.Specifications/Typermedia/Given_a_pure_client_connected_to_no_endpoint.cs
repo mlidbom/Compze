@@ -1,14 +1,11 @@
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
-using Compze.Tessaging.Hosting.Testing.Typermedia.Wiring;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Typermedia.Client;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
 
-// ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 #pragma warning disable CA1812  // Instantiated by the serializer / never instantiated test message types
 
@@ -25,7 +22,7 @@ public class Given_a_pure_client_connected_to_no_endpoint : UniversalTestBase
                                        builder =>
                                        {
                                           builder.ConfigureTransport(registrar => registrar.CurrentTestsEndpointTransportClient())
-                                                 .ConfigureSerializer(registrar => registrar.CurrentTestsTypermediaSerializer());
+                                                 .ConfigureSerializer(registrar => registrar.CurrentTestsSerializersIfNotClonedContainer());
                                        });
 
    protected override async Task DisposeAsyncInternal() => await _client.DisposeAsync();
@@ -43,6 +40,6 @@ public class Given_a_pure_client_connected_to_no_endpoint : UniversalTestBase
    class SomeTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand
    {
       SomeTommand() {}
-      public static SomeTommand Create() => new() { Id = new TessageId() };
+      public static SomeTommand Create() => new() { Id = TessageId.New() };
    }
 }

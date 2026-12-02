@@ -15,7 +15,8 @@ public class RunOnce
    public bool IsFirstCall() => _ran == 0 && Interlocked.CompareExchange(ref _ran, 1, 0) == 0;
 
    ///<summary>Executes <paramref name="action"/> if this is the first call. Subsequent callers block until the first call completes. If the first call threw, subsequent callers receive the exception wrapped in an <see cref="AggregateException"/>.</summary>
-   public void RunIfFirstCall([InstantHandle]Action action)
+   ///<remarks><paramref name="cancellationToken"/> cancels only a subsequent caller's wait. The first caller always runs <paramref name="action"/>.</remarks>
+   public void RunIfFirstCall([InstantHandle]Action action, CancellationToken cancellationToken = default)
    {
       if(IsFirstCall())
       {
@@ -34,7 +35,7 @@ public class RunOnce
          }
       } else
       {
-         _completed.Wait();
+         _completed.Wait(cancellationToken);
          if(_exception is not null) throw new AggregateException(_exception);
       }
    }

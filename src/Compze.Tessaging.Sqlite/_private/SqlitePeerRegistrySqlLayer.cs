@@ -15,7 +15,7 @@ partial class SqlitePeerRegistrySqlLayer(ISqlitePeerRegistryConnectionPool conne
    readonly SqliteSqlLayerSchemaManager _schemaManager = schemaManager;
    readonly EndpointTableSet _tables = tables;
 
-   public async Task SaveAdvertisementAsync(EndpointId peerId, IReadOnlySet<string> handledTessageTypes)
+   public async Task SaveAdvertisementAsync(EndpointId peerId, IReadOnlySet<string> handledTessageTypes, CancellationToken cancellationToken)
    {
       await _connectionFactory.UseCommandAsync(
          async command =>
@@ -42,8 +42,8 @@ partial class SqlitePeerRegistrySqlLayer(ISqlitePeerRegistryConnectionPool conne
 
                                                 """).AddMediumTextParameter($"{Types.HandledTessageType}_{index}", handledTessageType));
 
-            return await command.ExecuteNonQueryAsync().caf();
-         }).caf();
+            return await command.ExecuteNonQueryAsync(cancellationToken).caf();
+         }, cancellationToken).caf();
    }
 
    public async Task<IReadOnlyList<ITessagingSqlLayer.PersistedPeer>> GetPeersAsync()
@@ -78,5 +78,9 @@ partial class SqlitePeerRegistrySqlLayer(ISqlitePeerRegistryConnectionPool conne
                                peer.Where(row => row.HandledTessageType != null).Select(row => row.HandledTessageType!).ToHashSet()))];
    }
 
-   public async Task InitAsync() => await _schemaManager.EnsureSchemaInitializedAsync().caf();
+   public Task InitAsync()
+   {
+      _schemaManager.EnsureSchemaInitialized();
+      return Task.CompletedTask;
+   }
 }

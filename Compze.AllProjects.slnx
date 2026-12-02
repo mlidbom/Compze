@@ -25,6 +25,14 @@
   <Folder Name="/Compze.Teventive/">
     <Project Path="src/Compze.Teventive/Compze.Teventive.csproj" />
   </Folder>
+  <Folder Name="/Compze.Teventive/MemoryImageStateStore/">
+    <Project Path="src/Compze.Teventive.MemoryImageStateStore/Compze.Teventive.MemoryImageStateStore.csproj" />
+    <Project Path="src/Compze.Teventive.MemoryImageStateStore.MySql/Compze.Teventive.MemoryImageStateStore.MySql.csproj" />
+    <Project Path="src/Compze.Teventive.MemoryImageStateStore.PostgreSql/Compze.Teventive.MemoryImageStateStore.PostgreSql.csproj" />
+    <Project Path="src/Compze.Teventive.MemoryImageStateStore.MicrosoftSql/Compze.Teventive.MemoryImageStateStore.MicrosoftSql.csproj" />
+    <Project Path="src/Compze.Teventive.MemoryImageStateStore.Sqlite/Compze.Teventive.MemoryImageStateStore.Sqlite.csproj" />
+    <Project Path="src/Compze.Teventive.MemoryImageStateStore.MemoryPack/Compze.Teventive.MemoryImageStateStore.MemoryPack.csproj" />
+  </Folder>
   <Folder Name="/Compze.Teventive/TeventStore/">
     <Project Path="src/Compze.Teventive.TeventStore.Abstractions/Compze.Teventive.TeventStore.Abstractions.csproj" />
     <Project Path="src/Compze.Teventive.TeventStore.Typermedia/Compze.Teventive.TeventStore.Typermedia.csproj" />
@@ -68,19 +76,13 @@
   </Folder>
   <Folder Name="/Utilities/Compze.DbPool/Specifications/">
     <Project Path="test/Compze.DbPool.Tests/Compze.DbPool.Tests.csproj" />
+    <Project Path="test/Compze.DbPool.InternalSpecifications/Compze.DbPool.InternalSpecifications.csproj" />
   </Folder>
   <Folder Name="/Utilities/Compze.DbPool/SqlLayer/">
     <Project Path="src/Compze.DbPool.MicrosoftSql/Compze.DbPool.MicrosoftSql.csproj" />
     <Project Path="src/Compze.DbPool.MySql/Compze.DbPool.MySql.csproj" />
     <Project Path="src/Compze.DbPool.PostgreSql/Compze.DbPool.PostgreSql.csproj" />
     <Project Path="src/Compze.DbPool.Sqlite/Compze.DbPool.Sqlite.csproj" />
-  </Folder>
-  <Folder Name="/Utilities/Compze.InterprocessObject/">
-    <Project Path="src/Compze.InterprocessObject.MemoryPack/Compze.InterprocessObject.MemoryPack.csproj" />
-    <Project Path="src/Compze.InterprocessObject/Compze.InterprocessObject.csproj" />
-  </Folder>
-  <Folder Name="/Utilities/Compze.InterprocessObject/Specifications/">
-    <Project Path="test/Compze.InterprocessObject.Specifications/Compze.InterprocessObject.Specifications.csproj" />
   </Folder>
   <Folder Name="/Utilities/Compze.Must/">
     <Project Path="src/Compze.Must/Compze.Must.csproj" />
@@ -160,17 +162,39 @@
     <Project Path=".github/scripts/PostReleaseBindingCheck.Specifications/PostReleaseBindingCheck.Specifications.csproj" />
   </Folder>
   <Folder Name="/~Solution Structure/">
-    <Project Path="src/msbuild/Solution.Build.csproj" />
-    <Project Path="src/SolutionStructure/Solution.Agents.csproj" />
-    <Project Path="src/SolutionStructure/Solution.Misc.csproj" />
-    <Project Path="src/SolutionStructure/Solution.UserDocs.csproj" />
-    <Project Path="src/SolutionStructure/Solution.docs.csproj" />
-    <Project Path="src/SolutionStructure/Solution.EditorConfigs.csproj" />
-    <Project Path="src/SolutionStructure/Solution.Markdown.csproj" />
-    <Project Path="src/SolutionStructure/Solution.TestConfig.csproj" />
-    <Project Path="src/SolutionStructure/Solution.TODO.Current.csproj" />
-    <Project Path="src/SolutionStructure/Solution.TODO.WIP.csproj" />
-    <Project Path="src/SolutionStructure/Solution.TODO.Done.csproj" />
+    <Project Path="src/msbuild/Solution.Build.csproj">
+      <Build Project="false" />
+    </Project>
+    <Project Path="src/SolutionStructure/Solution.Agents.csproj">
+      <Build Project="false" />
+    </Project>
+    <Project Path="src/SolutionStructure/Solution.Misc.csproj">
+      <Build Project="false" />
+    </Project>
+    <Project Path="src/SolutionStructure/Solution.UserDocs.csproj">
+      <Build Project="false" />
+    </Project>
+    <Project Path="src/SolutionStructure/Solution.docs.csproj">
+      <Build Project="false" />
+    </Project>
+    <Project Path="src/SolutionStructure/Solution.EditorConfigs.csproj">
+      <Build Project="false" />
+    </Project>
+    <Project Path="src/SolutionStructure/Solution.Markdown.csproj">
+      <Build Project="false" />
+    </Project>
+    <Project Path="src/SolutionStructure/Solution.TestConfig.csproj">
+      <Build Project="false" />
+    </Project>
+    <Project Path="src/SolutionStructure/Solution.TODO.Current.csproj">
+      <Build Project="false" />
+    </Project>
+    <Project Path="src/SolutionStructure/Solution.TODO.WIP.csproj">
+      <Build Project="false" />
+    </Project>
+    <Project Path="src/SolutionStructure/Solution.TODO.Done.csproj">
+      <Build Project="false" />
+    </Project>
   </Folder>
   <Folder Name="/Compze.DependencyInjection/">
     <Project Path="src/Compze.DependencyInjection.Extensions.Hosting/Compze.DependencyInjection.Extensions.Hosting.csproj" />
@@ -214,6 +238,7 @@
   </Folder>
   <Folder Name="/Compze.Internals/Serialization/">
     <Project Path="src/Compze.Serialization.Newtonsoft/Compze.Serialization.Newtonsoft.csproj" />
+    <Project Path="src/Compze.Serialization.SystemTextJson/Compze.Serialization.SystemTextJson.csproj" />
   </Folder>
   <Folder Name="/Compze.Internals/Serialization/Specifications/">
     <Project Path="test/Compze.Serialization.Newtonsoft.InternalSpecifications/Compze.Serialization.Newtonsoft.InternalSpecifications.csproj" />
@@ -224,6 +249,9 @@
     <Project Path="src/Compze.Sql.MySql/Compze.Sql.MySql.csproj" />
     <Project Path="src/Compze.Sql.PostgreSql/Compze.Sql.PostgreSql.csproj" />
     <Project Path="src/Compze.Sql.Sqlite/Compze.Sql.Sqlite.csproj" />
+  </Folder>
+  <Folder Name="/Compze.Internals/Sql/Specifications/">
+    <Project Path="test/Compze.Sql.InternalSpecifications/Compze.Sql.InternalSpecifications.csproj" />
   </Folder>
   <Folder Name="/Compze.Internals/SystemCE/">
     <Project Path="src/Compze.Internals.SystemCE/Compze.Internals.SystemCE.csproj" />
@@ -241,8 +269,8 @@
     <Project Path="test/Compze.Tessaging.Specifications/Compze.Tessaging.Specifications.csproj" />
   </Folder>
   <Folder Name="/_Tests/">
-    <Project Path="test/Compze.Tests.AcrossMachines.Lab/Compze.Tests.AcrossMachines.Lab.csproj" />
     <Project Path="test/Compze.Tests.CodePolicies/Compze.Tests.CodePolicies.csproj" />
+    <Project Path="test/Compze.Tests.Benchmarks/Compze.Tests.Benchmarks.csproj" />
     <Project Path="test/Compze.Tests.Common/Compze.Tests.Common.csproj" />
     <Project Path="test/Compze.Tests.Infrastructure/Compze.Tests.Infrastructure.csproj" />
     <Project Path="test/Compze.Tests.Integration/Compze.Tests.Integration.csproj" />
@@ -254,6 +282,8 @@
   <Folder Name="/Compze.DocumentDb/">
     <Project Path="src/Compze.DocumentDb/Compze.DocumentDb.csproj" />
   </Folder>
-  <Project Path="DevScripts/Scripts.csproj" />
+  <Project Path="DevScripts/Scripts.csproj">
+    <Build Project="false" />
+  </Project>
   <Project Path="test/Compze.Internals.Testing.Specifications/Compze.Internals.Testing.Specifications.csproj" />
 </Solution>

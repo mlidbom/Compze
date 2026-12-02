@@ -1,16 +1,18 @@
+using Compze.DbPool.MicrosoftSql;
+using Compze.DbPool.MySql;
+using Compze.DbPool.PostgreSql;
+using Compze.DbPool.Sqlite;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Endpoints;
 using Compze.Hosting;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Sql.MicrosoftSql.Wiring;
 using Compze.Sql.MySql.Wiring;
 using Compze.Sql.PostgreSql.Wiring;
-using Compze.Sql.Sqlite;
 using Compze.Sql.Sqlite.Wiring;
 using Compze.DocumentDb.MicrosoftSql.Wiring;
 using Compze.DocumentDb.MySql.Wiring;
@@ -29,9 +31,7 @@ using Compze.Teventive.TeventStore.MicrosoftSql.Wiring;
 using Compze.Teventive.TeventStore.MySql.Wiring;
 using Compze.Teventive.TeventStore.PostgreSql.Wiring;
 using Compze.Teventive.TeventStore.Sqlite.Wiring;
-using Compze.TypeIdentifiers.Interning.Sqlite.Wiring;
 
-// ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 namespace Compze.Tests.Integration.Hosting;
@@ -39,8 +39,8 @@ namespace Compze.Tests.Integration.Hosting;
 ///<summary>
 /// The consumer-proof for the domain-database registrar extensions: an exactly-once endpoint whose environment declares its persistence
 /// exactly the way a consumer declares it — the current backend's public registrar extension (<c>MsSqlDomainDatabase(...)</c>,
-/// <c>MySqlDomainDatabase(...)</c>, <c>PgSqlDomainDatabase(...)</c>, <c>SqliteDomainDatabase(...)</c>,
-/// <c>SqliteMemoryDomainDatabase(...)</c>) followed by the feature sql layers, never the testing hosts' backend switch. The
+/// <c>MySqlDomainDatabase(...)</c>, <c>PgSqlDomainDatabase(...)</c>, <c>SqliteDomainDatabase(...)</c>, which the test database pool
+/// backs in memory or in files as the current combination says) followed by the feature sql layers, never the testing hosts' backend switch. The
 /// endpoint then converses with itself, proving the whole durable vertical — schema creation included — stands on the
 /// extension-declared pool.
 ///</summary>
@@ -52,11 +52,25 @@ public class Given_an_exactly_once_endpoint_declaring_its_domain_database_throug
 
    public Given_an_exactly_once_endpoint_declaring_its_domain_database_through_the_public_backend_registrar_extensions()
    {
-      _host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder()
-                                                          ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer()),
-                                             new EnvironmentDeclaringTheDomainDatabaseThroughThePublicBackendRegistrarExtensions());
+      _host = EndpointHost.Production.Create(CreateRootBuilder, new EnvironmentDeclaringTheDomainDatabaseThroughThePublicBackendRegistrarExtensions());
 
       _endpoint = _host.RegisterEndpoint(new PublicApiDomainDatabaseEndpointDeclaration(this));
+   }
+
+   static IContainerBuilder CreateRootBuilder()
+   {
+      var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
+      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer();
+      _ = TestEnv.SqlLayer switch
+      {
+         SqlLayer.MsSql => builder.Registrar.MsSqlTestDatabases(),
+         SqlLayer.MySql => builder.Registrar.MySqlTestDatabases(),
+         SqlLayer.PgSql => builder.Registrar.PgSqlTestDatabases(TimeSpan.FromMinutes(30)),
+         SqlLayer.Sqlite => builder.Registrar.SqliteTestDatabases(),
+         SqlLayer.SqliteMemory => builder.Registrar.SqliteMemoryTestDatabases(),
+         _ => throw new ArgumentOutOfRangeException()
+      };
+      return builder;
    }
 
    ///<summary>The environment whose database binding is this specification's point: the domain database declared exactly the<br/>
@@ -85,17 +99,10 @@ public class Given_an_exactly_once_endpoint_declaring_its_domain_database_throug
                                        .PgSqlDocumentDbSqlLayer()
                                        .PgSqlTessagingSqlLayer()
                                        .PgSqlTeventStoreSqlLayer(),
-            //The declaration-object interner form rides the on-disk branch so the one extension that takes a SqliteDomainDatabase is consumer-proven too.
-            SqlLayer.Sqlite => registrar.SqliteDomainDatabase(connectionStringName)
-                                        .SqliteTypeIdInterner(new SqliteDomainDatabase($"{connectionStringName}.TypeIdInterner"))
-                                        .SqliteDocumentDbSqlLayer()
-                                        .SqliteTessagingSqlLayer(new SqliteDomainDatabase(connectionStringName))
-                                        .SqliteTeventStoreSqlLayer(),
-            SqlLayer.SqliteMemory => registrar.SqliteMemoryDomainDatabase(connectionStringName)
-                                              .SqliteTypeIdInterner($"{connectionStringName}.TypeIdInterner")
-                                              .SqliteDocumentDbSqlLayer()
-                                              .SqliteTessagingSqlLayer(new SqliteDomainDatabase(connectionStringName))
-                                              .SqliteTeventStoreSqlLayer(),
+            SqlLayer.Sqlite or SqlLayer.SqliteMemory => registrar.SqliteDomainDatabase(connectionStringName)
+                                                                 .SqliteDocumentDbSqlLayer()
+                                                                 .SqliteTessagingSqlLayer()
+                                                                 .SqliteTeventStoreSqlLayer(),
             _ => throw new ArgumentOutOfRangeException()
          };
    }

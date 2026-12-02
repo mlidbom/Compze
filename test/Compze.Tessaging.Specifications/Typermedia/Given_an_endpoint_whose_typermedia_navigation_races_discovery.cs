@@ -1,7 +1,9 @@
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Endpoints;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Must;
+using static Compze.Must.MustActions;
 using Compze.DependencyInjection;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Typermedia;
@@ -9,7 +11,6 @@ using Compze.Tessaging.Hosting.Testing;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 
-// ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 namespace Compze.Tessaging.Specifications.Typermedia;
@@ -25,7 +26,7 @@ public class Given_an_endpoint_whose_typermedia_navigation_races_discovery : Uni
 
    public Given_an_endpoint_whose_typermedia_navigation_races_discovery()
    {
-      _host = TestingEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create();
       _navigatorEndpoint = _host.RegisterEndpoint(new NavigatorEndpointDeclaration());
    }
 
@@ -34,7 +35,7 @@ public class Given_an_endpoint_whose_typermedia_navigation_races_discovery : Uni
       public static string Name => "Navigator";
       public static EndpointId Id => new(Guid.Parse("3E1B7A64-92D4-4B08-8E15-6C0A9F27D3B1"));
 
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTypermediaHostingSpecificationTypeMappings();
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
    }
 
    class LateHandlerEndpointDeclaration : BestEffortEndpointDeclaration<LateHandlerEndpointDeclaration>, IEndpointIdentity
@@ -42,7 +43,7 @@ public class Given_an_endpoint_whose_typermedia_navigation_races_discovery : Uni
       public static string Name => "LateHandler";
       public static EndpointId Id => new(Guid.Parse("A7C25E90-14FB-4D67-B3A8-0D5E96C1F482"));
 
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTypermediaHostingSpecificationTypeMappings();
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
          .ForTuery((TueryServedByTheLateEndpoint _) => new TueryAnswer { Message = "served on first contact" });
@@ -52,10 +53,22 @@ public class Given_an_endpoint_whose_typermedia_navigation_races_discovery : Uni
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync().caf();
 
+   [PCT] public async Task cancelling_while_waiting_for_a_route_proves_no_handler_executed()
+   {
+      using var caller = new CancellationTokenSource();
+      var attempt = _navigatorEndpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>()
+                                      .GetAsync(new TueryServedByTheLateEndpoint(), caller.Token);
+      attempt.IsCompleted.Must().BeFalse();
+      await caller.CancelAsync();
+      var cancellation = (await InvokingAsync(() => attempt.WaitAsync(TimeSpan.FromSeconds(5))).Must().ThrowAsync<RemoteCallCanceledException>()).Which;
+      cancellation.MayHaveExecuted.Must().BeFalse();
+      cancellation.CancellationToken.Must().Be(caller.Token);
+   }
+
    [PCT] public async Task a_tuery_sent_before_the_serving_endpoint_exists_waits_and_succeeds_on_its_first_contact()
    {
       //The navigation begins now, with no live route anywhere: the serving endpoint is not merely down, it has never existed.
-      var tueryTask = _navigatorEndpoint.ServiceLocator.Resolve<IRemoteTypermediaNavigator>().GetAsync(new TueryServedByTheLateEndpoint());
+      var tueryTask = _navigatorEndpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new TueryServedByTheLateEndpoint());
 
       var lateEndpoint = _host.RegisterEndpoint(new LateHandlerEndpointDeclaration());
       //The late endpoint starts now, driving its own phase ordering. Its announcement is what the waiting send's patience is

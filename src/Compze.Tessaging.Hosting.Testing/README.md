@@ -1,49 +1,38 @@
 # Compze.Tessaging.Hosting.Testing
 
-Testing support for [Compze](https://github.com/mlidbom/Compze) Tessaging hosting.
+`TestingEndpointHost` hosts production endpoint declarations in a test. Each host tracks tessages in flight, uses a private interprocess registry for discovery, and surfaces unobserved background failures when disposed. Its endpoints are built on clones of a shared root.
 
-## What is Compze?
+## Host an exactly-once endpoint
 
-Compze is a .NET framework for building expressive domains through **Teventive programming** and **Typermedia APIs**. [Learn more](https://compze.net/)
-
-## What's in this package?
-
-The endpoint host tests use, plus the per-tier test wiring it hands each endpoint:
-
-- **`TestingEndpointHost`** — builds registered endpoint-declarations in the current test's environment: the host's one tessages-in-flight tracker, the current test's transport protocol and serializers, the pooled test database keyed by the endpoint's id (exactly-once tier), and participation in the host's own interprocess registry. The same declaration class production hosts is what tests register, so production and tests host the same endpoint by construction. On dispose the host waits until no tessages are in flight and rethrows background exceptions — so tests cannot silently drop in-flight work.
-- **`TypermediaTestClient`** — the pure client composed for tests (see the Typermedia README beside this one).
-- **Persistence test wiring** — `CurrentTestsConfiguredSqlLayer()` registers the Tessaging vertical's storage stack (type-id interner, document db, tessaging inbox/outbox, tevent store) against the SQL backend the current test runs against. (The endpoint's transport protocol comes from `CurrentTestsEndpointTransport()` in `Compze.Hosting.Testing`.)
-
-### Quick start
+This example uses Microsoft DI, PostgreSQL, System.Text.Json and named pipes. Add the corresponding provider packages alongside this package: `Compze.DependencyInjection.Microsoft`, `Compze.DbPool.PostgreSql`, `Compze.Tessaging.PostgreSql` and `Compze.Serialization.SystemTextJson`.
 
 ```csharp
-class MyEndpointDeclaration : ExactlyOnceEndpointDeclaration<MyEndpointDeclaration>, IEndpointIdentity
-{
-   public static string Name => "MyEndpoint";
-   public static EndpointId Id { get; } = new(Guid.Parse("..."));
+var builder = new MicrosoftContainerBuilder();
+builder.Registrar.PgSqlTestDatabases()
+                 .SystemTextJsonTessagingSerializer()
+                 .SystemTextJsonTypermediaSerializer();
 
-   protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) =>
-      handle.ForTommand(async (MyTommand tommand, IUnitOfWorkResolver unitOfWork) => await HandleAsync(tommand));
-}
-
-using var host = TestingEndpointHost.Create();
-var endpoint = host.RegisterEndpoint(new MyEndpointDeclaration());
+await using var host = TestingEndpointHost.Create(
+   builder, registrar => registrar.NamedPipeEndpointTransport(),
+   TestingEndpointHost.DatabaseByEndpointId(PgSqlDomainDatabaseRegistrar.PgSqlDomainDatabase,
+                                            PgSqlTessagingRegistrar.PgSqlTessagingSqlLayer));
+var backend = host.RegisterEndpoint(new BackendEndpointDeclaration());
 await host.StartAsync();
 ```
+
+Select the pool on the root before declaring any named database. The production database declaration then draws connection strings from that pool. `DatabaseByEndpointId` uses the endpoint id as its reservation name. Distinct endpoints get distinct databases, and a restarted endpoint reopens its data for as long as that root lives. Supply a custom `configureDomainDatabase` binding for endpoints deliberately sharing a database.
+
+Add the SQL layer and serializer of each persistence feature the declaration uses. A best-effort endpoint only needs its transport and serializers. To host over HTTP, use `Compze.Tessaging.Transport.AspNetCore` and register the chosen DI adapter's child-container host integration on the root.
+
+The builder overload builds and owns the root. Give the host an already built container to keep the root and its databases across host restarts. Dispose it after the last host. Normal host disposal waits for tessages in flight and surfaces background failures. Use `DisposeWithoutWaitingForEndpointsToBeAtRestAsync()` for a test deliberately leaving work in flight. To wait for discovery among the host's endpoints, call `AwaitEndpointsHaveMetEachOtherAsync()` after starting.
+
+A pure Typermedia client uses `TypermediaClient.Build` in its own container, the selected client transport (`NamedPipeEndpointTransportClient()` or `AspNetCoreEndpointTransportClient()`), and its own serializer and type mappings. Call `ConnectAsync(endpoint.Address!)` before navigating.
 
 ## Installation
 
 ```shell
 dotnet add package Compze.Tessaging.Hosting.Testing
 ```
-
-## Related packages
-
-| Package | Description |
-|---------|-------------|
-| [Compze.Hosting.Testing](https://www.nuget.org/packages/Compze.Hosting.Testing) | The testing endpoint host this feature plugs into |
-| [Compze.Tessaging](https://www.nuget.org/packages/Compze.Tessaging) | Messaging infrastructure |
-| [Compze.Tessaging.Hosting.AspNetCore](https://www.nuget.org/packages/Compze.Tessaging.Hosting.AspNetCore) | ASP.NET Core hosting |
 
 ## License
 

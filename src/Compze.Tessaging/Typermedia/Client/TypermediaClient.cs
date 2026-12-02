@@ -1,5 +1,6 @@
 using Compze.Tessaging.Typermedia.Client._private;
 using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tessaging._private.Transport;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
@@ -22,13 +23,13 @@ public class TypermediaClient : IAsyncDisposable
    readonly ITypermediaClientRouter _typermediaClientRouter;
 
    ///<summary>Navigates the connected endpoints' typermedia.</summary>
-   public IRemoteTypermediaNavigator Navigator { get; }
+   public IRemotableTypermediaNavigator Navigator { get; }
 
    internal TypermediaClient(IDependencyInjectionContainer container)
    {
       _container = container;
       _typermediaClientRouter = container.Resolve<ITypermediaClientRouter>();
-      Navigator = container.Resolve<IRemoteTypermediaNavigator>();
+      Navigator = container.Resolve<IRemotableTypermediaNavigator>();
       _typermediaClientRouter.Start();
    }
 
@@ -44,7 +45,17 @@ public class TypermediaClient : IAsyncDisposable
 
    ///<summary>Connects to the one endpoint listening at <paramref name="endpointAddress"/> and registers routes for the<br/>
    /// typermedia types it advertises. Call once per known endpoint — a client may navigate several.</summary>
-   public async Task ConnectAsync(EndpointAddress endpointAddress) => await _typermediaClientRouter.ConnectAsync(endpointAddress).caf();
+   public async Task ConnectAsync(EndpointAddress endpointAddress)
+   {
+      try
+      {
+         await _typermediaClientRouter.ConnectAsync(endpointAddress).caf();
+      }
+      catch(PeerExchangeFailedException failure)
+      {
+         throw failure.CallerException;
+      }
+   }
 
    public async ValueTask DisposeAsync()
    {

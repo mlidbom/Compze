@@ -1,8 +1,9 @@
+using Compze.Tests.Infrastructure.Matrix;
+using Compze.Tessaging.Typermedia.Client;
 using AccountManagement.UserStories.Scenarios;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
-using Compze.Tessaging.Hosting.Testing.Typermedia;
 using Compze.Tests.Infrastructure;
 
 namespace AccountManagement.UserStories;
@@ -11,12 +12,12 @@ public abstract class UserStoryTest : UniversalTestBase
 {
    TestingEndpointHost Host { get; }
    readonly ExactlyOnceEndpoint _endpoint;
-   TypermediaTestClient _client = null!;
+   TypermediaClient _client = null!;
    internal AccountScenarioApi Scenario => new(_client.Navigator);
 
    protected UserStoryTest()
    {
-      Host = TestingEndpointHost.Create();
+      Host = CurrentTestsEndpointHost.Create();
       _endpoint = Host.RegisterEndpoint(new AccountManagementDomainEndpointDeclaration());
       Host.RegisterEndpoint(new AccountManagementStatisticsEndpointDeclaration());
    }
@@ -28,7 +29,7 @@ public abstract class UserStoryTest : UniversalTestBase
       //is the remembered subscribers - first contact is the boundary - so the user stories' immediate acts await the two
       //endpoints having met instead of racing the discovery.
       await Host.AwaitEndpointsHaveMetEachOtherAsync().caf();
-      _client = await TypermediaTestClient.ConnectTo(_endpoint.Address!, registrar => registrar.RequireAccountManagementTypeMappings()).caf();
+      _client = await CurrentTestsTypermediaClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireAccountManagementTypeMappings()).caf();
    }
 
    protected override async Task DisposeAsyncInternal()

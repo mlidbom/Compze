@@ -10,7 +10,6 @@ using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using Compze.Threading.Testing;
 
-// ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 namespace Compze.Tests.Integration.Engine;
@@ -33,45 +32,47 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       readonly List<object> _dependenciesResolvedIntoVoidTommandHandlers = [];
 
       public with_typermedia_handlers_declared_through_every_registration_overload() =>
-         ComposeContainerWithEngine(RegisterServicesResolvedIntoHandlers, engine => engine.RegisterTypermediaHandlers(handle => handle
-            .ForTommand((TommandHandledByThePlainActionOverload _) => _handledTommands.Add(nameof(TommandHandledByThePlainActionOverload)))
-            .ForTommand((TommandHandledByTheAsyncOverload _) =>
+         ComposeContainerWithEngine(RegisterServicesResolvedIntoHandlers, engine => engine.RegisterTypermediaHandlers(handle =>
+         {
+            handle.Tommands.ForTommand((TommandHandledByThePlainActionOverload _) => _handledTommands.Add(nameof(TommandHandledByThePlainActionOverload)))
+               .ForTommand((TommandHandledByTheAsyncOverload _) =>
              {
                 _handledTommands.Add(nameof(TommandHandledByTheAsyncOverload));
                 return Task.CompletedTask;
              })
-            .ForTommand((TommandHandledByTheActionWithDependencyOverload _, FirstServiceResolvedIntoHandlers resolved) =>
+               .ForTommand((TommandHandledByTheActionWithDependencyOverload _, FirstServiceResolvedIntoHandlers resolved) =>
              {
                 _handledTommands.Add(nameof(TommandHandledByTheActionWithDependencyOverload));
                 _dependenciesResolvedIntoVoidTommandHandlers.Add(resolved);
              })
-            .ForTommand((TommandHandledByTheAsyncWithDependencyOverload _, SecondServiceResolvedIntoHandlers resolved) =>
+               .ForTommand((TommandHandledByTheAsyncWithDependencyOverload _, SecondServiceResolvedIntoHandlers resolved) =>
              {
                 _handledTommands.Add(nameof(TommandHandledByTheAsyncWithDependencyOverload));
                 _dependenciesResolvedIntoVoidTommandHandlers.Add(resolved);
                 return Task.CompletedTask;
              })
-            .ForTommand((TommandHandledByTheCoreUnitOfWorkResolverOverload _, IUnitOfWorkResolver unitOfWork) =>
+               .ForTommand((TommandHandledByTheCoreUnitOfWorkResolverOverload _, IUnitOfWorkResolver unitOfWork) =>
              {
                 _handledTommands.Add(nameof(TommandHandledByTheCoreUnitOfWorkResolverOverload));
                 _dependenciesResolvedIntoVoidTommandHandlers.Add(unitOfWork.Resolve<ThirdServiceResolvedIntoHandlers>());
                 return Task.CompletedTask;
-             })
+             });
             //The result-bearing ForTommand overloads are exercised at endpoint level with an at-most-once typermedia tommand: a
             //strictly-local tommand with a result cannot validly exist today — see the tessage-type-design finding in the sweep report.
-            .ForTuery((TueryAnsweredByThePlainOverload _) => "answered by the plain overload")
-            .ForTuery((TueryAnsweredByTheOneDependencyOverload _, FirstServiceResolvedIntoHandlers first) => $"resolved: {NamesOf(first)}")
-            .ForTuery((TueryAnsweredByTheTwoDependencyOverload _, FirstServiceResolvedIntoHandlers first, SecondServiceResolvedIntoHandlers second) => $"resolved: {NamesOf(first, second)}")
-            .ForTuery((TueryAnsweredByTheThreeDependencyOverload _, FirstServiceResolvedIntoHandlers first, SecondServiceResolvedIntoHandlers second, ThirdServiceResolvedIntoHandlers third) => $"resolved: {NamesOf(first, second, third)}")
-            .ForTuery((TueryAnsweredByTheFourDependencyOverload _, FirstServiceResolvedIntoHandlers first, SecondServiceResolvedIntoHandlers second, ThirdServiceResolvedIntoHandlers third, FourthServiceResolvedIntoHandlers fourth) => $"resolved: {NamesOf(first, second, third, fourth)}")
-            .ForTuery((TueryAnsweredByTheCoreAsyncOverload _, IScopeResolver scope) => Task.FromResult($"resolved: {NamesOf(scope.Resolve<FourthServiceResolvedIntoHandlers>())}"))));
+            handle.Tueries.ForTuery((TueryAnsweredByThePlainOverload _) => "answered by the plain overload")
+               .ForTuery((TueryAnsweredByTheOneDependencyOverload _, FirstServiceResolvedIntoHandlers first) => $"resolved: {NamesOf(first)}")
+               .ForTuery((TueryAnsweredByTheTwoDependencyOverload _, FirstServiceResolvedIntoHandlers first, SecondServiceResolvedIntoHandlers second) => $"resolved: {NamesOf(first, second)}")
+               .ForTuery((TueryAnsweredByTheThreeDependencyOverload _, FirstServiceResolvedIntoHandlers first, SecondServiceResolvedIntoHandlers second, ThirdServiceResolvedIntoHandlers third) => $"resolved: {NamesOf(first, second, third)}")
+               .ForTuery((TueryAnsweredByTheFourDependencyOverload _, FirstServiceResolvedIntoHandlers first, SecondServiceResolvedIntoHandlers second, ThirdServiceResolvedIntoHandlers third, FourthServiceResolvedIntoHandlers fourth) => $"resolved: {NamesOf(first, second, third, fourth)}")
+               .ForTuery((TueryAnsweredByTheCoreAsyncOverload _, IScopeResolver scope) => Task.FromResult($"resolved: {NamesOf(scope.Resolve<FourthServiceResolvedIntoHandlers>())}"));
+         }));
 
       static string NamesOf(params object[] resolvedServices) => string.Join(", ", resolvedServices.Select(it => it.GetType().Name));
 
       void ExecuteInUnitOfWork(IStrictlyLocalTommand tommand) =>
          Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<ILocalTypermediaNavigatorSession>().Execute(tommand));
 
-      TResult Execute<TTuery, TResult>(IStrictlyLocalTuery<TTuery, TResult> tuery) where TTuery : IStrictlyLocalTuery<TTuery, TResult> =>
+      TResult Execute<TTuery, TResult>(IStrictlyLocalTuery<TTuery, TResult> tuery) where TTuery : IStrictlyLocalTuery<TTuery, TResult> where TResult : class =>
          Container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.Resolve<ILocalTypermediaNavigatorSession>().Execute(tuery));
 
       [PCT] public void the_tommand_declared_through_the_plain_action_overload_is_handled()
@@ -134,7 +135,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       readonly List<object> _dependenciesResolvedIntoTeventHandlers = [];
 
       public with_tessage_bus_handlers_declared_through_every_ForTevent_overload() =>
-         ComposeContainerWithEngine(RegisterServicesResolvedIntoHandlers, engine => engine.RegisterTessageBusHandlers(handle => handle
+         ComposeContainerWithEngine(RegisterServicesResolvedIntoHandlers, engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
             .ForTevent((IMyGreetingRequestedTevent _) => _receivingOverloads.Add("action"))
             .ForTevent((IMyGreetingRequestedTevent _) =>
              {

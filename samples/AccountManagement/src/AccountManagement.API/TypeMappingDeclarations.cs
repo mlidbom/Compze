@@ -17,7 +17,6 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
          .Map<AccountResource.Tommand.LogIn.LoginAttemptResult>("3822959a-a558-41e6-bdc7-2be7c42e44d9")
          .Map<AccountResource.Tommand.Register>("099173a3-0d5e-4c26-8566-b33dbf6a5a5a")
          .Map<AccountResource.Tommand.Register.RegistrationAttemptResult>("ec7a836e-62c8-4946-8433-6f46106f84b0")
-         .Map<StartResource>("bf9b7eb2-98cb-473f-9b58-e07743a3eeb3")
-         .Map<AccountManagement.Domain.AccountId>("fa6daaec-f8b9-4050-8e7f-a2d3a55cb148");
+         .Map<StartResource>("bf9b7eb2-98cb-473f-9b58-e07743a3eeb3");
    }
 }

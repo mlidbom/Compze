@@ -50,10 +50,10 @@ class HandlerAvailability : IHandlerAvailability
    //missed and nothing polls. A shutdown mid-wait needs no handling of its own: the router's lookups assert the router is not
    //stopped, and that failure propagates out of the wait immediately.
 
-   public async Task<EndpointAddress> AwaitAddressOfTypermediaHandlerForAsync(Type tessageType)
+   public async Task<EndpointAddress> AwaitAddressOfTypermediaHandlerForAsync(Type tessageType, CancellationToken cancellationToken)
    {
       IReadOnlyList<TypermediaRoute> liveRoutes = [];
-      if(await _router.TryAwaitConnectionsOrPeerMemorySatisfyingAsync(() => (liveRoutes = _router.TypermediaRoutesFor(tessageType)).Count == 1, new WaitTimeout(_patience.Duration)).caf())
+      if(await _router.TryAwaitConnectionsOrPeerMemorySatisfyingAsync(() => (liveRoutes = _router.TypermediaRoutesFor(tessageType)).Count == 1, new WaitTimeout(_patience.Duration), cancellationToken).caf())
          return liveRoutes[0].Address;
 
       throw liveRoutes.Count == 0
@@ -61,7 +61,7 @@ class HandlerAvailability : IHandlerAvailability
                : MultipleHandlersForTypermediaTypeException.BecausePatienceIsExhausted(tessageType, _patience.Duration, [..liveRoutes.Select(route => route.HandlerEndpointId)]);
    }
 
-   public async Task<EndpointId> AwaitBindableReceiverOfAsync(Type tommandType)
+   public async Task<EndpointId> AwaitBindableReceiverOfAsync(Type tommandType, CancellationToken cancellationToken)
    {
       EndpointId? bindableReceiverId = null;
       IReadOnlyList<EndpointId> rememberedHandlerIds = [];
@@ -79,7 +79,7 @@ class HandlerAvailability : IHandlerAvailability
          if(rememberedHandlerIds.Count != 1) return false;
          bindableReceiverId = rememberedHandlerIds[0];
          return true;
-      }, new WaitTimeout(_patience.Duration)).caf();
+      }, new WaitTimeout(_patience.Duration), cancellationToken).caf();
 
       if(aReceiverIsBindable) return bindableReceiverId._assert().NotNull();
 
@@ -103,8 +103,8 @@ class HandlerAvailability : IHandlerAvailability
    }
 
    ///<summary>Whether a send of the single-handler type <paramref name="tessageType"/> would proceed without waiting: the<br/>
-   /// endpoint's own roster serves it — reachable in-boundary, inline for tommands, the strictly-local navigator for<br/>
-   /// typermedia — or, per the type's kind, an exactly-once tommand has a bindable receiver (a live handler, or the sole<br/>
+   /// endpoint's own roster serves it — reachable in-boundary: inline for tommands, through the typermedia loopback for<br/>
+   /// remotable typermedia — or, per the type's kind, an exactly-once tommand has a bindable receiver (a live handler, or the sole<br/>
    /// remembered one: known-but-down is served by the outbox waiting out the peer's absence) or a request/response type has<br/>
    /// exactly one live route.</summary>
    bool AHandlerIsAvailableFor(Type tessageType) =>

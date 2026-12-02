@@ -21,25 +21,41 @@ Then reload: `. $PROFILE`
 
 ### Build & Test Workflow
 
+C-Build, C-Pack, C-Clean and C-Compare-PublicApi build with 8 MSBuild nodes (`-maxCpuCount:8`), or one for each logical processor on a machine with fewer, where dotnet by default starts one for each logical processor, and below normal priority (`-lowPriority`), so that the rest of the machine's work comes first. C-Test runs 8 test assemblies at once by default, which is no slower than more. `dev_docs/msbuild-node-counts-of-builds-and-test-runs.md` has the measurements.
+
 - **C-Clean** - Performs a deep clean of the Compze solution
   - `-FullGitReset` - Performs full git reset, removes all untracked files (requires clean working tree, backs up TestUsingPluggableComponentCombinations)
   - `-Verbose` - Show detailed output
   - `-WhatIf` - Preview what would be deleted by git clean (with `-FullGitReset`)
 
-- **C-Build** - Builds the Compze solution
+- **C-Build** - Builds the Compze solution, after bringing the project files' generated exclusions of `_docs` example code and nested projects up to date (C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders)
   - `-Clean` - Deep clean before building
   - `-FullGitReset` - Full git reset before building (implies `-Clean`)
   - `-WhatIf` - Preview what would be deleted by git clean (with `-FullGitReset`)
+
+- **C-Build-Website** - Builds the website (`src/Websites/Website`) with DocFX, as `npm run build` does but without Node.js, and fails, listing them, when DocFX reports any warning: a link, a code include or a table of contents entry that leads nowhere. For checking a docs change in one step. Silent on success; the site is in `src/Websites/Website/_site`. It doesn't compile the pages' example code: `C-Build` does, in the Website project
 
 - **C-Test** - Runs Compze tests with proper configuration (builds by default)
   - `-NoBuild` - Skip building, just run tests
   - `-Clean` - Clean and build before testing
   - `-FullGitReset` - Full git reset, build, then test (implies `-Clean`)
   - `-SingleThreadedTesting` - Run tests single-threaded for debugging
+  - `-MaxParallelAssemblies <n>` - Run at most this many test assemblies at once: by default 8, or one for each logical processor on a machine with fewer; 0 leaves it to MSBuild, which runs one for each logical processor
+  - `-MaxParallelThreads <n>` - Run at most this many test classes at once within each test assembly: by default 8, or one for each logical processor, xUnit's own default, on a machine with fewer. With 8 test assemblies at once, it cut a run's processor time by 18% at the same wall time, and MySQL's DDL throughput stops rising at about 8 at once; 0 leaves it to xUnit
+  - `-KeepResultsIn <folder>` - Keep each run's TRX files, with each failure's message and stack trace, under this folder
   - `-Iterations <n>` - Run suite multiple times and show summary
+  - `-Combinations <combination>, ...` - Run on these combinations of pluggable components instead of those in `src/TestUsingPluggableComponentCombinations`, such as `'PgSql:Microsoft:Newtonsoft:AspNetCore'`. Writes them into each test project's copy of the file after the build, and restores every copy to exactly what it was once the run is over, also when it fails or is interrupted; the file itself is never changed. Works with `-NoBuild`. Also puts them on the `dotnet test` command line, as the MSBuild property `CompzeCombinations`, which nothing reads, so that a list of processes shows them
+  - `-Filter <filter>` - Run only the tests that match, passed to `dotnet test --filter`, such as `"FullyQualifiedName~CQRS.TaggregateStores"`. A filter that matches no test fails the run. Starts the test hosts of only the test projects whose built assemblies hold a class and method whose names, as `<class>.<method>`, the filter can match, through a solution filter of them alone; a nested class is joined to the class it is nested in with a `+`
   - `-WhatIf` - Preview what would be deleted by git clean (with `-FullGitReset`)
 
 - **C-Test-Combinations** - Runs the built tests against the pluggable-component combinations you name, from temporary copies, leaving your own combinations file and the build outputs alone
+
+- **C-Watch-DbPool** - Watches the DbPool's reservations of one SQL layer's databases on this machine while tests run, to see why tests time out waiting for a pool database: once a second, how many are reserved, by how many pools, how many each pool holds, and the reservations per test project; each reservation and release in a log; and at the end a summary of how full the pool got and how long the reservations were held. Reads the state without its lock, with the Compze.DbPool.dll the checkout built. Start it, then C-Test in another shell
+  - `-SqlLayer <layer>` - SqliteMemory (the default), Sqlite, MsSql, MySql or PgSql
+  - `-Duration <time>` - Watch this long; until Ctrl+C otherwise
+  - `-StopAfterIdle <time>` - Stop once the pool has held no database for this long, after it has held some
+  - `-IntervalMilliseconds <n>` - How often to read the state: 100 by default
+  - `-LogPath <path>` - Where to write the log: `obj\dbpool-watch-<layer>-<time>.log` by default
 
 ### The across-machines lab
 
@@ -81,25 +97,48 @@ What the other machine needs, as threadripper was set up on 2026-11-16 (mostly f
 
 ### Packing & Releasing
 
+- **C-Publish-TrialBuild** `-Label <label>` builds a numbered trial from the branch's committed changes in a temporary
+  worktree and publishes the changed packages and their required dependents to this machine's pending-release feed.
+- **C-Remove-TrialBuild** `-Label <label>` removes all numbered builds of that label from the feed and NuGet global
+  packages folder.
+
 - **C-Pack** - Packs every package into the local `nupkgs/` feed that Compze's focused solutions restore from
   - Default: timestamped dev versions (`0.6.0-alpha.dev.20261110093000`), each a fresh NuGet cache entry
   - `-CI` - Real versions, as the release workflow packs them, each with its changelog section for its version as its release notes (what nuget.org's package page shows)
   - `-NoBuild` - Pack without building first
 
+- **C-Compare-PublicApi** - Lists the public API changes between two commits, project by project: every public and protected type and member added, removed or changed, from the declarations DocFX's metadata step gives them. For a review of a branch's public API, and for a release's changelog
+  - Default: the working tree against its merge-base with `main`, the projects under `src` with changed files
+  - `-Base`, `-Head` (a commit, checked out in a temporary worktree), `-Projects` (names, wildcards allowed), `-OutFile` (markdown)
+  - A type that moved to another namespace or project, or was renamed, is listed once, with its member changes, when evidence pairs it with what it was: its file (git's rename detection, or the file of a type already paired), or its namespace's move (a project's rename, or a type already paired); the report says what each pairing rests on
+  - DocFX skips the members of C# 14 extension blocks: the report names the changed files that hold them, to compare with git diff
+
+- **C-Get-PackagesChangedSinceTheirRelease** - Lists the packages whose shipped files changed since their last release tag, and those never released: for each, whether its version is bumped and its changelog changed since the tag, and the files that changed. For checking, before a release, that no package changed without changelog entries and a bump. Changes acknowledged in `.github/scripts/AcknowledgedUnreleasedChanges.txt` (see C-Acknowledge-UnreleasedChanges) aren't listed
+  - `-PackageId` to limit the list
+
+- **C-Acknowledge-UnreleasedChanges** `<PackageId>, ... -Reason '<why>'` - Records that packages' changes since their release ship nothing a consumer sees (comments only, build settings that produce the same result), so that a release may leave them at their released version, which C-Prepare-Release, C-SimulateRelease and the Create Releases workflow otherwise refuse
+  - Writes each package's line in `.github/scripts/AcknowledgedUnreleasedChanges.txt`: the package, HEAD's commit, and the reason. It lasts until the package is next released, since only the changes after that commit count. Commit the file with the release
+  - It only records: it prepares and checks nothing
+
+- **C-Prepare-Release** - Prepares the next release of every package whose changelog gained entries since its release: bumps its version (minor, or patch with `-Patch`), splits its changelog's top section into the new version's section and the released one, then packs and adds the line stating the dependency floors the version raises across a minor version
+  - `-PackageId` to prepare only these packages
+  - Refuses, changing nothing, when a package it doesn't prepare has shipped files that changed since its release tag: the release would leave it at its released version. The refusal names each package and its changed files. Either give the package a changelog entry, so that it is prepared, or, when its changes ship nothing a consumer sees (comments only, build settings that produce the same result), acknowledge them with C-Acknowledge-UnreleasedChanges. Preparing a package's release removes its acknowledgement
+  - With nothing to release, it says so and refuses nothing
+
 - **C-SimulateRelease** - Packs with real versions and dry-runs the release: which packages are new, their changelog entries, the post-release binding check (`.github/scripts/PostReleaseBindingCheck/README.md`), pushes, GitHub releases and tags
   - `-NoBuild`, `-NoPack`, `-NoSummary`
   - Refuses a changelog section that doesn't state the dependency floors its version raises across a minor version, and prints the line to add (`.github/scripts/lib/DependencyFloors.ps1` says why)
+  - Refuses, before packing, a package the release doesn't release whose shipped files changed since its release tag, unless the changes are acknowledged, as C-Prepare-Release does; the Create Releases workflow refuses it too
   - The real release is the Create Releases workflow (`.github/workflows/publish-nuget.yml`), run by hand only after a CI run that covers the commit has passed: see `.claude/rules/02-universal-compze/100-releasing.md`
 
 - **C-Publish-ToPendingReleaseFeed** - Publishes the versions the next release will publish to this machine's pending-release feed (`~/.nuget/compze-pending-release-feed`), which every repository on the machine restores from: a consumer can use a new version at once, instead of after CI, the release workflow and nuget.org's validation
-  - Packs only a clean, committed tree; a published version is frozen to the code that ships
+  - Packs what HEAD holds, in a temporary clean worktree of HEAD, so a published version is frozen to the code that ships; uncommitted changes in the checkout don't stop it, and are not published
   - `-Replace` - Replace a published version whose package source changed since (also purges the old build from the NuGet cache)
-  - `-NoBuild` - Pack without building first
   - Push a consumer that references a published version only once nuget.org has it
 
 - **C-Clear-ReleasedLocalBuilds** - Removes every local build of a version nuget.org has released, from the pending-release feed and the NuGet global packages folder, so restores take nuget.org's build; reports versions still pending. A user-level SessionStart hook runs it in every Claude session
 
-- **C-Get-CompzeUpgradeReport** - Run in a repository that uses Compze, before upgrading its Compze packages. From each project's restore graph: each Compze package its solution uses, at the version the solution names (a direct reference, or a pinned `PackageVersion` line) and the newest (nuget.org's, or a newer one in the pending-release feed); how the solution sets its versions, recommending transitive pinning where central package management lacks it; the packages its projects resolve at different versions, with the chain that holds each older one there and whether Compze's release checked the package holding it beside the newer version; and for each upgrade the other Compze packages it brings along (calling out a patch that brings a minor version, and the lines or references to raise to avoid NU1605, NU1109 or a runtime break) and the changelog sections in between, as released
+- **C-Get-CompzeUpgradeReport** - Run in a repository that uses Compze, before upgrading its Compze packages. From each project's restore graph: each Compze package its solution uses, at the version the solution names (a direct reference, or a pinned `PackageVersion` line) and the newest (nuget.org's, or a newer one in the pending-release feed), marking `(pending)` each version only that feed has; whether nuget.org has every Compze version the solution names or resolves, naming each it lacks, which no commit should reference before nuget.org has it, since CI restores from there; how the solution sets its versions, recommending transitive pinning where central package management lacks it; the packages its projects resolve at different versions, with the chain that holds each older one there and whether Compze's release checked the package holding it beside the newer version; and for each upgrade the other Compze packages it brings along (calling out a patch that brings a minor version, and the lines or references to raise to avoid NU1605, NU1109 or a runtime break), the Compze packages it leaves behind at versions built against older ones (whether each may use their internals, whether a Compze release checked it beside the new versions, marking one on internals that none checked UNCHECKED, ON INTERNALS, and the version of it to upgrade to as well), and the changelog sections in between, as released
   - `-Solution` - The solution to report on, when the current directory doesn't hold exactly one
 
 - **C-Clear-NuGetCache** - Removes all cached Compze packages from the NuGet global packages folder, so focused solutions pick up freshly packed versions
@@ -113,7 +152,12 @@ What the other machine needs, as threadripper was set up on 2026-11-16 (mostly f
   - `-FilePattern` - File pattern to match (defaults to *.cs)
   - `-WhatIf` - Preview changes without applying
 
-- **C-Validate-SolutionStructure** - Validates the Compze solution structure
+- **C-Validate-SolutionStructure** - Validates the Compze solution structure: every root `.slnx` names only project files that exist, and every project has the flat layout. Silent when it is sound; fails, listing the violations, when not. C-Build runs it before building, and CI's build-and-test action runs the same checks (`.github/scripts/Assert-SolutionStructure.ps1`)
+
+- **C-Get-PublicApiUsage** - Lists who uses each public type and member of Compze's libraries, and what few or none use: for each library, what no other Compze library references and at most `-MaxUsers` (1 by default) of the repositories that use Compze's packages use, with its uses in its own library, in Compze's tests (its own specifications told apart from the other test projects) and in the published docs, the samples and DevScripts. For the question whether a type or member belongs in Compze, such as before a library goes stable. Builds first
+  - Uses by other Compze libraries and by the repositories' builds come from the compiled assemblies, exactly; uses in the repositories' tracked source are marked `~`, as another type's member of the same name counts too. The report says how old each repository's builds are
+  - `-Repositories` - Defaults to the git repositories beside Compze's main checkout, worktrees left out, and `~/.claude`; those that reference no Compze package are named and skipped
+  - `-Projects` (names, wildcards allowed), `-NoBuild`, `-OutFile` (markdown), `-TsvFile` (every public type and member with its users)
 
 ### Project Management
 
@@ -151,6 +195,10 @@ What the other machine needs, as threadripper was set up on 2026-11-16 (mostly f
   - Container switches: `-Microsoft`, `-Autofac`
   - Convenience switches: `-AllSqlLayers`, `-AllContainers`, `-AllPermutations`
   - `-SetAsDefaults` - Save configuration as default
+
+- **C-Set-TestDatabaseServers** - Chooses the machine whose SQL Server, PostgreSQL and MySQL the tests use, through the DbPool's three `COMPOSABLE_*_DATABASE_POOL_MASTER_CONNECTIONSTRING` user environment variables. Without a switch, shows the current choice. Restart Rider (NCrunch) and terminals afterwards
+  - `-Computer` - Another machine on the network, such as `threadripper`: changes nothing unless all three servers answer there
+  - `-ThisMachine` - This machine's servers
 
 ### Utility
 

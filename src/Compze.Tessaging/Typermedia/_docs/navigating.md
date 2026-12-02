@@ -1,0 +1,87 @@
+# Navigating a typermedia API
+
+Code navigates remotable typermedia APIs through `IRemotableTypermediaNavigator`, other endpoints' and its own endpoint's
+alike. It gets remotable tueries' results and posts at-most-once typermedia tommands, each to the one endpoint that serves
+its type, found the way endpoints find each other: no addresses, no routes, nothing to configure.
+
+## The navigating endpoint
+
+The navigator belongs to an endpoint. This one serves nothing itself: it navigates the accounts API of
+[Declaring a typermedia API](declaring-an-api.md), and requires the type mappings of its tueries and tommands:
+
+[!code-csharp[](navigating.cs#navigating_endpoint)]
+
+Both endpoints are hosted here in one process, in the environment of the [Endpoints](~/Compze/Tessaging/_docs/endpoints.md#the-environment)
+page. In separate processes, the code is the same: see [Processes on one machine](~/Compze/Tessaging/_docs/on-one-machine.md).
+
+[!code-csharp[](navigating.cs#hosting)]
+
+The navigator is a singleton, so an application's own classes take it as an ordinary constructor dependency.
+
+## One step at a time
+
+`GetAsync` gets a tuery's result, `PostAsync` posts a tommand and returns its result, and each has a synchronous form,
+`Get` and `Post`:
+
+[!code-csharp[](navigating.cs#one_step_at_a_time)]
+
+Each step takes its tuery or tommand from the resource the step before returned. Getting the start takes no round trip:
+it creates its result itself.
+
+## Navigation specifications
+
+A `NavigationSpecification` describes a whole navigation as one value, step by step, and runs nothing until it is
+navigated:
+
+[!code-csharp[](navigating.cs#navigation_specification)]
+
+- **`NavigationSpecification.Get(tuery)` starts at a tuery, and `NavigationSpecification.Post(tommand)` at a tommand,**
+  or, the same, `tuery.Get()` and `tommand.Post()`.
+- **`Get` follows a link, and `Post` submits a form,** each built from the result of the step before.
+- **`Select` takes what the navigation is after** from the result of the step before, with no round trip:
+
+[!code-csharp[](navigating.cs#get_and_select)]
+
+A specification navigates on any remotable navigator, with `navigator.NavigateAsync(specification)`,
+`navigator.Navigate(specification)` or `specification.NavigateOn(navigator)`, and can be navigated as often as needed. So
+an API can publish its common navigations as specifications, for its clients to navigate as they are or to extend with
+more steps.
+
+## What a navigation guarantees
+
+- **One deadline covers the call.** Pass the cancellation token first, then a deadline. For example,
+  `navigator.GetAsync(tuery, cancellationToken, RemoteCallDeadline.Seconds(30))` includes the wait for a route,
+  transport capacity, and the reply. A duration fixes its instant when the deadline is created. Omitting the
+  deadline gives the whole navigation five minutes, including every step in a composed navigation.
+- **The handler can cooperate.** Resolve `IRemoteTypermediaCall` from the handler's scope or unit of work.
+  Its `CancellationToken` signals caller abandonment, expiry or forced stop. Its `Deadline` can be passed
+  unchanged to an onward call where remote navigation is permitted. Forced stop can end a submitted call with
+  `TessageOutcomeUnknownException` while its handler is still running. The endpoint keeps the handler's scope
+  alive until it finishes.
+- **Caller cancellation follows .NET conventions.** `RemoteCallCanceledException` derives from
+  `OperationCanceledException` and carries the original token. `MayHaveExecuted` tells whether a repeated post
+  could duplicate work. Deadline expiry gives the corresponding execution outcome with a `TimeoutException`
+  cause. A handler can still finish after its caller gives up waiting.
+- **It waits for a server.** A navigation to a type that no connected endpoint serves waits for one, within the
+  navigating endpoint's handler-availability patience, and a navigation to a type that two connected endpoints serve
+  waits for that to resolve: see [Readiness and waiting sends](~/Compze/Tessaging/_docs/readiness-and-waiting-sends.md).
+- **Never within a transaction.** Navigating from code within a transaction fails at once: a remote tuery or tommand
+  can't take part in the caller's transaction, so it never seems to.
+- **Its own endpoint's API too.** A type the navigating endpoint serves itself is executed there, at once, even when
+  another endpoint serves the type too. It is executed as another endpoint would execute it: serialized, in a scope or
+  unit of work of its own, with the same guarantees, and the caller gets copies of what the handler returned. Only the
+  wire is skipped. So an API that moves to another endpoint changes nothing for the code that navigates it.
+- **A refusal can be repeated safely.** A `TessageNotExecutedException` means the request was never sent or was
+  refused before execution, for example when the receiver cannot resolve the payload type or deserialize its body.
+  Its subtype `EndpointStoppingBeforeExecutionException` lets the caller recognize
+  handover and post to the successor.
+- **A handler's failure reaches the caller.** `TessageHandlerFailedException` includes the handler's exception
+  type and diagnostic detail. A tommand's unit of work rolls back if the handler throws or if its result cannot
+  be serialized and encoded in UTF-8. A result failure ends the attempt without repeating the handler.
+  `TessageOutcomeUnknownException` means execution may have taken effect, for example when a commit acknowledgement
+  or a reply is lost. Consult application state before repeating an uncertain post.
+- **A tommand's transactional effects commit at most once for each post.** A tommand handler that throws is run again at
+  once, in a new unit of work, up to five times in all. Its effects outside the transaction happen again with each try,
+  such as an email sent. A failure during commit ends the attempt. The caller cannot tell whether the commit took effect. A tuery handler that throws is not run again.
+- **Nothing deduplicates posts.** Posting the same tommand twice executes it twice. The navigator never posts again by
+  itself. Each attempt has its own outcome.

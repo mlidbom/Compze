@@ -1,3 +1,4 @@
+using System.Text;
 using System.Transactions;
 using Compze.Contracts;
 using Compze.DependencyInjection;
@@ -76,8 +77,15 @@ class BestEffortTeventDeliveryLeg : IBestEffortTeventDeliveryLeg
       //One envelope identity per publish, shared by every subscriber's delivery: it carries no dedup meaning on this leg
       //(nothing is ever re-sent) and exists so in-flight tracking sees one tessage fanning out to many endpoints.
       //Serialized here, at publish: a tevent that cannot be serialized fails the publish inside the caller's transaction.
-      var envelopeId = new TessageId();
-      var transportTessage = TransportTessage.OutGoing.Create(wrappedTevent, envelopeId, _typeMap, _serializer);
+      var envelopeId = TessageId.New();
+      TransportTessage.OutGoing transportTessage;
+      try { transportTessage = TransportTessage.OutGoing.Create(wrappedTevent, envelopeId, _typeMap, _serializer); }
+      catch(EncoderFallbackException cause)
+      {
+         var failure = new InvalidDataException($"Cannot publish best-effort tevent {envelopeId} ({wrappedTevent.Tevent.GetType().FullName}) because its wire representation cannot be encoded as UTF-8.", cause);
+         Transaction.Current?.Rollback(failure);
+         throw failure;
+      }
       this.Log().Debug($"Publishing best-effort tevent {envelopeId} ({wrappedTevent.GetType().Name}) to {subscriberIds.Count} subscriber peer(s)");
 
       //Queue slots are reserved here, at publish, inside the caller's transaction, so a full queue fails the publish loud
@@ -95,7 +103,7 @@ class BestEffortTeventDeliveryLeg : IBestEffortTeventDeliveryLeg
       {
          foreach(var subscriber in subscribers)
          {
-            _tessagesInFlightTracker.SendingTessageOnTransport(transportTessage, subscriber.Id);
+            _tessagesInFlightTracker.QueuedForBestEffortDelivery(transportTessage, subscriber.Id);
             //A not-queued-for peer's queue declines the tessage while no stream is draining it: published while such a peer is down, the tevent is simply gone - the declared opt-down.
             if(!subscriber.Queue.Enqueue(transportTessage))
                _tessagesInFlightTracker.DroppedBeforeDelivery(transportTessage, subscriber.Id);

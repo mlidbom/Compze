@@ -1,11 +1,10 @@
+using Compze.Tessaging.Typermedia.Client;
 using System.Collections.Concurrent;
 using Compze.DependencyInjection;
-using Compze.Hosting.Testing;
-using Compze.Hosting.Testing.Wiring;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Hosting.Testing;
-using Compze.Tessaging.Hosting.Testing.Typermedia;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.LinqCE;
 using Compze.Tessaging.TessageBus;
@@ -18,7 +17,6 @@ using Compze.Threading.Testing;
 using Compze.Tessaging.Typermedia;
 
 // ReSharper disable ClassNeverInstantiated.Global
-// ReSharper disable InconsistentNaming for testing
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 #pragma warning disable CA1724  // Type names should not match namespaces
@@ -54,8 +52,8 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
    IReadOnlyList<IThreadGate> AllGates  { get; }
 
    protected ExactlyOnceEndpoint BackendEndPoint { get; private set; } = null!;
-   TypermediaTestClient Client { get; set; } = null!;
-   protected IRemoteTypermediaNavigator Navigator => Client.Navigator;
+   TypermediaClient Client { get; set; } = null!;
+   protected IRemotableTypermediaNavigator Navigator => Client.Navigator;
    protected ExactlyOnceEndpoint RemoteEndpoint { get; private set; } = null!;
    IDependencyInjectionContainer? _rootContainer;
 
@@ -104,7 +102,7 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
    void CreateHostAndRegisterBackendEndpoint()
    {
       _rootContainer ??= CreateRootBuilder().Build();
-      Host = TestingEndpointHost.Create(_rootContainer);
+      Host = CurrentTestsEndpointHost.Create(_rootContainer);
       BackendEndPoint = Host.RegisterEndpoint(new BackendEndpointDeclaration(this));
    }
 
@@ -167,7 +165,7 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
       //assertions, instant binds within the deliberately short handler-availability patience - so the mutual first contact is
       //awaited explicitly instead of racing the reconciliation.
       await Host.AwaitEndpointsHaveMetEachOtherAsync();
-      Client = await TypermediaTestClient.ConnectTo(BackendEndPoint.Address!, registrar => registrar.RequireCommonTestTypeMappings());
+      Client = await CurrentTestsTypermediaClient.ConnectToAsync(BackendEndPoint.Address!, registrar => registrar.RequireCommonTestTypeMappings());
    }
 
    protected void CloseGates() => AllGates.ForEach(gate => gate.Close());

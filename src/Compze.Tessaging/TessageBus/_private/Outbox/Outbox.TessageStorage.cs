@@ -3,6 +3,9 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.Endpoints;
+using Compze.Tessaging._private.Transport;
+using System.Text;
+using System.Transactions;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.TessageTypes;
 using Compze.TypeIdentifiers;
@@ -32,18 +35,30 @@ partial class Outbox
          _serializer = serializer;
       }
 
-      public async Task<IReadOnlyDictionary<EndpointId, long>> SaveTessageAsync(ITessage tessage, TessageId dedupId, params EndpointId[] receiverEndpointIds)
+      public async Task<(TransportTessage.OutGoing Saved, IReadOnlyDictionary<EndpointId, long> Sequences)> SaveTessageAsync(ITessage tessage, TessageId dedupId, EndpointId[] receiverEndpointIds, CancellationToken cancellationToken)
       {
-         var outboxTessageWithReceivers = new ITessagingSqlLayer.OutboxTessageWithReceivers(_serializer.SerializeTessage(tessage),
-                                                                                             _typeMap.GetId(tessage.GetType()),
-                                                                                             dedupId,
-                                                                                             receiverEndpointIds);
+         TransportTessage.OutGoing saved;
+         try
+         {
+            saved = TransportTessage.OutGoing.Create(tessage, dedupId, _typeMap, _serializer);
+         }
+         catch(EncoderFallbackException cause)
+         {
+            var failure = new InvalidDataException($"Cannot save tessage {dedupId} ({tessage.GetType().FullName}) to the outbox because its wire representation cannot be encoded as UTF-8.", cause);
+            Transaction.Current?.Rollback(failure);
+            throw failure;
+         }
 
-         return await _sqlLayer.SaveTessageAsync(outboxTessageWithReceivers).caf();
+         var row = new ITessagingSqlLayer.OutboxTessageWithReceivers(saved.Body, saved.Type, dedupId, receiverEndpointIds);
+         using var save = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled);
+         var sequences = await _sqlLayer.SaveTessageAsync(row, cancellationToken).caf();
+         cancellationToken.ThrowIfCancellationRequested();
+         save.Complete();
+         return (saved, sequences);
       }
 
-      public async Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId receiverId, long sequenceNumber) =>
-         await _sqlLayer.GetDeliveryStreamPredecessorSequenceNumberAsync(receiverId, sequenceNumber).caf();
+      public async Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken) =>
+         await _sqlLayer.GetDeliveryStreamPredecessorSequenceNumberAsync(receiverId, sequenceNumber, cancellationToken).caf();
 
       public async Task MarkAsReceivedAsync(TessageId tessageId, EndpointId receiverId)
       {
@@ -55,20 +70,20 @@ partial class Outbox
          }
       }
 
-      public async Task RecordDeliveryFailureAsync(TessageId tessageId, EndpointId receiverId, Exception? exception)
+      public async Task RecordDeliveryFailureAsync(TessageId tessageId, EndpointId receiverId, Exception? exception, CancellationToken cancellationToken)
       {
          var failureReason = exception != null
                                 ? $"{exception.GetType().Name}: {exception.Message}\n{exception.StackTrace}"
                                 : "Unknown failure";
 
-         await _sqlLayer.RecordDeliveryFailureAsync(tessageId, receiverId, failureReason).caf();
+         await _sqlLayer.RecordDeliveryFailureAsync(tessageId, receiverId, failureReason, cancellationToken).caf();
       }
 
-      public async Task<IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage>> GetUndeliveredTessagesForEndpointAsync(EndpointId endpointId) =>
-         await _sqlLayer.GetUndeliveredTessagesForEndpointAsync(endpointId).caf();
+      public async Task<IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage>> GetUndeliveredTessagesForEndpointAsync(EndpointId endpointId, CancellationToken cancellationToken) =>
+         await _sqlLayer.GetUndeliveredTessagesForEndpointAsync(endpointId, cancellationToken).caf();
 
-      public async Task StrandUndeliveredTessagesAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds) =>
-         await _sqlLayer.StrandUndeliveredTessagesAsync(endpointId, tessageIds).caf();
+      public async Task StrandUndeliveredTessagesAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken) =>
+         await _sqlLayer.StrandUndeliveredTessagesAsync(endpointId, tessageIds, cancellationToken).caf();
 
       public async Task StartAsync() => await _sqlLayer.InitAsync().caf();
    }

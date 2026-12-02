@@ -1,5 +1,4 @@
 using Compze.Abstractions;
-using Compze.Serialization.Newtonsoft._private;
 using Compze.TypeIdentifiers;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -19,7 +18,7 @@ class NewtonsoftTeventStoreSerializer : ITeventStoreSerializer
 
    internal static IComponentRegistrar RegisterWith(IComponentRegistrar registrar)
       => registrar
-        .RequireMappedTypesFromAssemblyContaining<TentityId>()
+        .RequireMappedTypesFromAssemblyContaining<EntityId>()
         .RequireMappedTypesFromAssemblyContaining<IExactlyOnceTevent>()
         .RequireMappedTypesFromAssemblyContaining<ITaggregateTevent>()
         .Register(
@@ -28,7 +27,7 @@ class NewtonsoftTeventStoreSerializer : ITeventStoreSerializer
 
    NewtonsoftTeventStoreSerializer(ITypeMap typeMap) => _serializer = new RenamingSupportingJsonSerializer(JsonSettings, typeMap);
 
-   public string Serialize(ITaggregateTevent<ITaggregateTevent> wrappedTevent) => _serializer.Serialize(wrappedTevent);
-   public ITaggregateTevent<ITaggregateTevent> Deserialize(Type wrapperTeventType, string json) => (ITaggregateTevent<ITaggregateTevent>)_serializer.Deserialize(wrapperTeventType, json);
+   public string Serialize(ITaggregateTevent<ITaggregateTeventWithIdentity> wrappedTevent) => _serializer.Serialize(wrappedTevent);
+   public ITaggregateTevent<ITaggregateTeventWithIdentity> Deserialize(Type wrapperTeventType, string json) => (ITaggregateTevent<ITaggregateTeventWithIdentity>)_serializer.Deserialize(wrapperTeventType, json);
 }
 

@@ -1,22 +1,5 @@
 {
   "$schema": "https://raw.githubusercontent.com/dotnet/docfx/main/schemas/docfx.schema.json",
-  "metadata": [
-    {
-      "src": [
-        {
-          "src": "../..",
-          "files": [
-            "Compze.*/Compze.*.csproj"
-          ],
-          "exclude": [
-            "**/nCrunchTemp_*.csproj"
-          ]
-        }
-      ],
-      "dest": "api",
-      "namespaceLayout": "nested"
-    }
-  ],
   "build": {
     "content": [
       {
@@ -27,6 +10,8 @@
           "_site/**",
           "node_modules/**",
           "Compze/**",
+          "index/**",
+          "about/**",
           "README.md"
         ]
       },
@@ -44,7 +29,9 @@
       {
         "files": [
           "images/**",
-          "favicon.ico"
+          "favicon.ico",
+          "logo.jpg",
+          ".nojekyll"
         ]
       }
     ],
@@ -58,6 +45,7 @@
       "_appName": "Compze",
       "_appTitle": "Compze",
       "_appFaviconPath": "favicon.ico",
+      "_appLogoPath": "logo.jpg",
       "_enableSearch": true,
       "pdf": false
     }
