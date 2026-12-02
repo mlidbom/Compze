@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.18.0-alpha
 
+- Typermedia, best-effort, exactly-once and deferred handlers can take up to 15 resolved dependencies after the tessage. Typermedia and best-effort handlers support synchronous and asynchronous delegates, including synchronous handlers that take the resolver directly. Exactly-once and deferred handlers take asynchronous delegates.
 - **Fixed:** stopping an endpoint interrupts a pending discovery exchange with an unresponsive peer.
 - **Fixed stopping a disposed endpoint.** `IEndpoint.StopAsync` now returns the original stopping outcome after disposal. Calling `StartAsync` or `AwaitReadinessAsync` on a disposed endpoint throws `ObjectDisposedException` identifying the endpoint.
 - Pure clients can select `NamedPipeEndpointTransportClient()`.

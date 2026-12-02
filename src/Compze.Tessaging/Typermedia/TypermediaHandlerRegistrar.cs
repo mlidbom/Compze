@@ -39,7 +39,7 @@ public sealed class TypermediaHandlerRegistrar : ITypermediaTommandHandlerRegist
 
    ///<summary>The synchronous form of <see cref="ForTommand{TTommand}(Func{TTommand,IUnitOfWorkResolver,Task})"/> — first-class:<br/>
    /// no navigated tommand kind is exactly-once, so the async-only rule for exactly-once kinds cannot apply here.</summary>
-   internal TypermediaHandlerRegistrar ForTommand<TTommand>(Action<TTommand, IUnitOfWorkResolver> handler) where TTommand : ITommand
+   public TypermediaHandlerRegistrar ForTommand<TTommand>(Action<TTommand, IUnitOfWorkResolver> handler) where TTommand : ITommand
    {
       AssertUsedOnlyInsideItsCallback();
       AssertTommandIsANavigatedKind<TTommand>();
@@ -63,7 +63,7 @@ public sealed class TypermediaHandlerRegistrar : ITypermediaTommandHandlerRegist
 
    ///<summary>The synchronous form of <see cref="ForTommand{TTommand,TResult}(Func{TTommand,IUnitOfWorkResolver,Task{TResult}})"/> —<br/>
    /// first-class: today's result-bearing tommand kinds (strictly-local and at-most-once typermedia) are not exactly-once.</summary>
-   internal TypermediaHandlerRegistrar ForTommand<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, TResult> handler) where TTommand : ITommand<TResult>
+   public TypermediaHandlerRegistrar ForTommand<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, TResult> handler) where TTommand : ITommand<TResult>
    {
       AssertUsedOnlyInsideItsCallback();
       _registrations.AddTommandHandlerWithResult<TTommand, TResult>((tommand, unitOfWork) => Task.FromResult(handler(tommand, unitOfWork)));
@@ -82,7 +82,7 @@ public sealed class TypermediaHandlerRegistrar : ITypermediaTommandHandlerRegist
 
    ///<summary>The synchronous form of <see cref="ForTuery{TTuery,TResult}(Func{TTuery,IScopeResolver,Task{TResult}})"/> —<br/>
    /// first-class: a tuery's synchrony is the caller's business, not a delivery guarantee's.</summary>
-   internal TypermediaHandlerRegistrar ForTuery<TTuery, TResult>(Func<TTuery, IScopeResolver, TResult> handler) where TTuery : ITuery<TResult>
+   public TypermediaHandlerRegistrar ForTuery<TTuery, TResult>(Func<TTuery, IScopeResolver, TResult> handler) where TTuery : ITuery<TResult>
    {
       AssertUsedOnlyInsideItsCallback();
       _registrations.AddTueryHandler<TTuery, TResult>((tuery, scope) => Task.FromResult(handler(tuery, scope)));
