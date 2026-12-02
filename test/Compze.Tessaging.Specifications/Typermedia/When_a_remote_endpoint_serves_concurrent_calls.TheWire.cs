@@ -111,64 +111,62 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
 
    [PCT] public async Task a_call_waiting_for_capacity_moves_to_the_replacement_while_the_written_call_stays_unknown()
    {
-      if(TestEnv.Transport != Compze.Tests.Infrastructure.Matrix.Transport.NamedPipes) return;
-      var name = $"Compze.v2.{Guid.NewGuid():N}";
-      await using var peer = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
-      var address = new EndpointAddress(new Uri($"compze.pipe://localhost/{name}"));
+      if(!TheTransportIsAFramedConnectionTransport) return;
+      await using var peer = HandPlayedPeer.OfTheCurrentTestsTransport();
+      var address = peer.Address;
       using var patience = new CancellationTokenSource(Patience);
       var token = patience.Token;
 
       var written = _client.ConnectAsync(address);
       await AcceptExchangesAsync(peer, window: 1, token);
-      await ReadRequestIdAsync(peer, token);
+      await ReadRequestIdAsync(peer.Connection, token);
       var waiting = _client.ConnectAsync(address);
       waiting.IsCompleted.Must().BeFalse();
-      peer.Disconnect();
+      peer.DropConnection();
       await InvokingAsync(() => written.WaitAsync(token)).Must().ThrowAsync<TessageOutcomeUnknownException>();
 
       await AcceptExchangesAsync(peer, window: 1, token);
-      var replacementId = await ReadRequestIdAsync(peer, token);
-      await WriteFrameAsync(peer, 2, 3, replacementId, writer => writer.Write((ushort)0), token);
+      var replacementId = await ReadRequestIdAsync(peer.Connection, token);
+      await WriteFrameAsync(peer.Connection, 2, 3, replacementId, writer => writer.Write((ushort)0), token);
       await InvokingAsync(() => waiting.WaitAsync(token)).Must().ThrowAsync<EndpointStoppingBeforeExecutionException>();
 
    }
 
    [PCT] public async Task callers_waiting_for_a_retired_handshake_share_one_replacement_connection()
    {
-      if(TestEnv.Transport != Compze.Tests.Infrastructure.Matrix.Transport.NamedPipes) return;
-      var name = $"Compze.v2.{Guid.NewGuid():N}";
-      await using var peer = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
-      var address = new EndpointAddress(new Uri($"compze.pipe://localhost/{name}"));
+      if(!TheTransportIsAFramedConnectionTransport) return;
+      await using var peer = HandPlayedPeer.OfTheCurrentTestsTransport();
+      var address = peer.Address;
       using var patience = new CancellationTokenSource(Patience);
       var token = patience.Token;
 
       var first = _client.ConnectAsync(address);
       await ReadIntroductionAsync(peer, token);
       var second = _client.ConnectAsync(address);
-      peer.Disconnect();
+      peer.DropConnection();
       await AcceptExchangesAsync(peer, window: 2, token);
 
-      var firstId = await ReadRequestIdAsync(peer, token);
-      var secondId = await ReadRequestIdAsync(peer, token);
+      var firstId = await ReadRequestIdAsync(peer.Connection, token);
+      var secondId = await ReadRequestIdAsync(peer.Connection, token);
       (firstId != secondId).Must().BeTrue();
-      await WriteFrameAsync(peer, 2, 3, secondId, writer => writer.Write((ushort)0), token);
-      await WriteFrameAsync(peer, 2, 3, firstId, writer => writer.Write((ushort)0), token);
+      await WriteFrameAsync(peer.Connection, 2, 3, secondId, writer => writer.Write((ushort)0), token);
+      await WriteFrameAsync(peer.Connection, 2, 3, firstId, writer => writer.Write((ushort)0), token);
       await InvokingAsync(() => first.WaitAsync(token)).Must().ThrowAsync<EndpointStoppingBeforeExecutionException>();
       await InvokingAsync(() => second.WaitAsync(token)).Must().ThrowAsync<EndpointStoppingBeforeExecutionException>();
    }
 
-   static async Task ReadIntroductionAsync(NamedPipeServerStream peer, CancellationToken token)
+   static async Task ReadIntroductionAsync(HandPlayedPeer peer, CancellationToken token)
    {
-      await peer.WaitForConnectionAsync(token);
-      await peer.ReadExactlyAsync(new byte[21], token);
+      await peer.AcceptConnectionAsync(token);
+      await peer.Connection.ReadExactlyAsync(new byte[21], token);
    }
 
-   static async Task AcceptExchangesAsync(NamedPipeServerStream peer, ushort window, CancellationToken token)
+   static async Task AcceptExchangesAsync(HandPlayedPeer peer, ushort window, CancellationToken token)
    {
       await ReadIntroductionAsync(peer, token);
       var accepted = new byte[] { 67, 80, 90, 69, 2, 0, 0 };
       BinaryPrimitives.WriteUInt16LittleEndian(accepted.AsSpan(5), window);
-      await peer.WriteAsync(accepted, token);
+      await peer.Connection.WriteAsync(accepted, token);
    }
 
    static async Task<ulong> ReadRequestIdAsync(Stream peer, CancellationToken token)
