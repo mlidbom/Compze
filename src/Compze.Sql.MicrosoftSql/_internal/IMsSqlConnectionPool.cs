@@ -41,6 +41,10 @@ interface IMsSqlConnectionPool : IDbConnectionPool<ICompzeMsSqlConnection, SqlCo
          {
             throw new OperationCanceledException(failure.Message, failure, cancellationToken);
          }
+         catch(InvalidOperationException failure) when(cancellationToken.IsCancellationRequested && SqlExceptions.MsSql.IsCancellationBeforeFlushingTheFirstPacket(failure))
+         {
+            throw new OperationCanceledException(failure.Message, failure, cancellationToken);
+         }
       }
 
       protected override void ClearDriverPool(string connectionString)
