@@ -20,7 +20,7 @@ sealed class DeclaredUnions : IJsonContractModifier
       property.Converter = converter;
       if(UnionJsonContract.IsUnion(property.PropertyType!))
       {
-         property.Required = Required.Always;
+         property.Required = property.PropertyType!.IsValueType ? Required.Always : Required.AllowNull;
          property.DefaultValueHandling = DefaultValueHandling.Include;
       }
    }
@@ -77,7 +77,7 @@ sealed class DeclaredUnions : IJsonContractModifier
 
       public override object? ReadJson(JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer)
       {
-         if(reader.TokenType == JsonToken.Null && Nullable.GetUnderlyingType(objectType) != null) return null;
+         if(reader.TokenType == JsonToken.Null && (!objectType.IsValueType || Nullable.GetUnderlyingType(objectType) != null)) return null;
          var path = reader.Path;
          try
          {

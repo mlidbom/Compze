@@ -30,7 +30,9 @@ Declare a member or collection item as its C# union type. Both Compze serializer
 
 Map the concrete case type as usual. Keeping its mapping preserves stored data across a rename. A statically declared union needs no mapping of its own unless it is itself another union's active value or part of a mapped generic identity. The same envelope holds primitive, collection and nested union cases. Consumer types need no JSON attributes.
 
-The write fails at the member if the union is uninitialized, its active type has no identity, two cases accept that type, or the member holds the union behind `object` or an interface. Reading requires the envelope and a payload that matches its identified case.
+A member declared as a custom `[Union]` class can also hold JSON `null`, which reads back as a null reference. Reading a required union member fails if the member is missing, including when a constructor restores it.
+
+The write fails at the member if a union instance has no active case, its active type has no identity, two cases accept that type, or the member holds the union behind `object` or an interface. Reading a union instance requires the envelope and a payload that matches its identified case.
 
 ## Installation
 

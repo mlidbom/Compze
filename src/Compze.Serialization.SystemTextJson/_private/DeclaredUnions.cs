@@ -24,6 +24,9 @@ sealed class DeclaredUnions(ITypeMap typeMap) : JsonConverterFactory
       foreach(var property in typeInfo.Properties)
       {
          if(property.Get == null || !UnionJsonContract.IsUnion(property.PropertyType)) continue;
+         // The constructor receives this member. System.Text.Json still requires a setter to mark it required.
+         if(property.Set == null && typeInfo.CreateObject == null && property.AssociatedParameter != null)
+            property.Set = (_, _) => {};
          if(property.Set != null) property.IsRequired = true;
          // Even a member that normally omits its default must send the default union to the converter so the write fails.
          if(property.AttributeProvider is MemberInfo member && member.GetCustomAttribute<JsonIgnoreAttribute>()?.Condition == JsonIgnoreCondition.WhenWritingDefault)

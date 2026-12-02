@@ -14,6 +14,7 @@ using Compze.Teventive.MemoryImageStateStore;
 using Compze.Teventive.TaggregateStores;
 using Compze.Teventive.TeventStore.Sqlite.Wiring;
 using Compze.Teventive.TeventStore.Wiring;
+using Microsoft.Data.Sqlite;
 using static Compze.Must.MustActions;
 
 namespace Compze.Tests.Integration.Serialization;
@@ -27,6 +28,24 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
    readonly EntityId _depot = EntityId.New();
    static Serializer Writer => PCTSerializerAttribute.Serializer;
    static Serializer OtherReader => Writer == Serializer.Newtonsoft ? Serializer.SystemTextJson : Serializer.Newtonsoft;
+   FileInfo TeventDatabase => new(Path.Combine(_folder.FullName, "tevents.sqlite"));
+
+   [PCTSerializer] public void replay_refuses_a_creation_tevent_missing_the_union_its_constructor_restores()
+   {
+      using(var writer = TeventStore(Writer))
+         writer.ScopeFactory.ExecuteUnitOfWork(scope => scope.Resolve<ITaggregateStoreUpdater>().Add(Delivery.Book(_address, new CollectAtDepot())));
+      using(var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = TeventDatabase.FullName, Pooling = false }.ToString()))
+      {
+         connection.Open();
+         using var command = connection.CreateCommand();
+         command.CommandText = "UPDATE Tevent SET Tevent = json_remove(Tevent, '$.Tevent.ShipTo') WHERE json_type(Tevent, '$.Tevent.ShipTo') = 'object'";
+         command.ExecuteNonQuery().Must().Be(1);
+      }
+
+      using var reader = TeventStore(Writer);
+      Invoking(() => reader.RootResolver.Resolve<ITaggregateStoreReader>().Get<Delivery>(_address))
+        .Must().Throw<Exception>().Which.Message.Must().Contain("ShipTo");
+   }
 
    [PCTSerializer] public void replaying_tevents_in_the_other_serializer_restores_both_destinations()
    {
@@ -134,7 +153,7 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
       var registrar = builder.Registrar.RequireIntegrationTestTypeMappings();
       if(serializer == Serializer.Newtonsoft) registrar.NewtonsoftTeventStoreSerializer();
       else registrar.SystemTextJsonTeventStoreSerializer();
-      registrar.SqliteDomainDatabase(new FileInfo(Path.Combine(_folder.FullName, "tevents.sqlite"))).SqliteTeventStoreSqlLayer()
+      registrar.SqliteDomainDatabase(TeventDatabase).SqliteTeventStoreSqlLayer()
                .TeventStore(store => store.Taggregate<Delivery>()).LocalTessagingEngine(_ => {});
       return builder.Build();
    }

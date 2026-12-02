@@ -2,6 +2,7 @@ using Compze.DependencyInjection;
 using Compze.Must;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Runtime.CompilerServices;
 using Compze.Tests.Common;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.Sql.DocumentDb;
@@ -15,6 +16,13 @@ public class When_a_document_holds_a_union
    internal sealed class Box<T>(T item) { public T Item { get; } = item; }
    internal union Contents(QuantityOrText, Box<StreetAddress>, List<int>, JsonElement);
 
+   [Union] internal sealed class DestinationByReference : IUnion
+   {
+      public DestinationByReference(StreetAddress address) => Value = address;
+      public DestinationByReference(CollectAtDepot depot) => Value = depot;
+      public object Value { get; }
+   }
+
    internal sealed class Manifest
    {
       public Destination ShipTo { get; init; } = new CollectAtDepot();
@@ -23,7 +31,11 @@ public class When_a_document_holds_a_union
       public Destination ReturnTo { get; init; } = new CollectAtDepot();
       public object? Untyped { get; init; }
       public IDestination? BehindAnInterface { get; init; }
+      public DestinationByReference? ForwardTo { get; init; } = new(new CollectAtDepot());
    }
+
+   [PCTSerializer] public void a_null_reference_union_round_trips_as_null() =>
+      DocumentStoredByEitherSerializer.StoreAndRead(new Manifest { ForwardTo = null }, read => read.ForwardTo.Must().BeNull());
 
    [PCTSerializer] public void an_inline_JSON_case_keeps_its_own_type_member_and_number_precision()
    {

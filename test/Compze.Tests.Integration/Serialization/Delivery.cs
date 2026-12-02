@@ -49,7 +49,8 @@ sealed class DeliverySnapshot(EntityId id, Destination destination)
 interface IDeliveryTevent : ITaggregateTeventWithIdentity;
 abstract class DeliveryTevent(EntityId id) : TaggregateTeventWithIdentity(id), IDeliveryTevent;
 interface IDeliveryBooked : IDeliveryTevent, ITaggregateCreatedTevent { Destination ShipTo { get; } }
-sealed class DeliveryBooked(EntityId id, Destination destination) : DeliveryTevent(id), IDeliveryBooked
+sealed class DeliveryBooked(EntityId id, Destination shipTo) : DeliveryTevent(id), IDeliveryBooked
 {
-   public Destination ShipTo { get; } = destination;
+   readonly Destination _shipTo = shipTo;
+   public Destination ShipTo => _shipTo;
 }
