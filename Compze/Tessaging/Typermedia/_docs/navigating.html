@@ -16,7 +16,7 @@
       <meta name="docfx:rel" content="../../../../">
       
       
-      <meta name="docfx:docurl" content="https://github.com/mlidbom/Compze/blob/main/src/Websites/Website/Compze/Tessaging/Typermedia/_docs/navigating.md/#L1">
+      
       <meta name="loc:inThisArticle" content="In this article">
       <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
       <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
@@ -149,6 +149,19 @@ an API can publish its common navigations as specifications, for its clients to 
 more steps.</p>
 <h2 id="what-a-navigation-guarantees">What a navigation guarantees</h2>
 <ul>
+<li><strong>One deadline covers the call.</strong> Pass the cancellation token first, then a deadline. For example,
+<code>navigator.GetAsync(tuery, cancellationToken, RemoteCallDeadline.Seconds(30))</code> includes the wait for a route,
+transport capacity, and the reply. A duration fixes its instant when the deadline is created. Omitting the
+deadline gives the whole navigation five minutes, including every step in a composed navigation.</li>
+<li><strong>The handler can cooperate.</strong> Resolve <code>IRemoteTypermediaCall</code> from the handler's scope or unit of work.
+Its <code>CancellationToken</code> signals caller abandonment, expiry or forced stop. Its <code>Deadline</code> can be passed
+unchanged to an onward call where remote navigation is permitted. Forced stop can end a submitted call with
+<code>TessageOutcomeUnknownException</code> while its handler is still running. The endpoint keeps the handler's scope
+alive until it finishes.</li>
+<li><strong>Caller cancellation follows .NET conventions.</strong> <code>RemoteCallCanceledException</code> derives from
+<code>OperationCanceledException</code> and carries the original token. <code>MayHaveExecuted</code> tells whether a repeated post
+could duplicate work. Deadline expiry gives the corresponding execution outcome with a <code>TimeoutException</code>
+cause. A handler can still finish after its caller gives up waiting.</li>
 <li><strong>It waits for a server.</strong> A navigation to a type that no connected endpoint serves waits for one, within the
 navigating endpoint's handler-availability patience, and a navigation to a type that two connected endpoints serve
 waits for that to resolve: see <a href="../../_docs/readiness-and-waiting-sends.html">Readiness and waiting sends</a>.</li>
@@ -158,21 +171,25 @@ can't take part in the caller's transaction, so it never seems to.</li>
 another endpoint serves the type too. It is executed as another endpoint would execute it: serialized, in a scope or
 unit of work of its own, with the same guarantees, and the caller gets copies of what the handler returned. Only the
 wire is skipped. So an API that moves to another endpoint changes nothing for the code that navigates it.</li>
-<li><strong>A handler's failure reaches the caller.</strong> When a handler throws, the navigation fails with
-<code>TessageDispatchingFailedException</code>, whose message holds the handler's exception, as text: its type doesn't cross.</li>
+<li><strong>A refusal can be repeated safely.</strong> A <code>TessageNotExecutedException</code> means the request was never sent or was
+refused before execution, for example when the receiver cannot resolve the payload type or deserialize its body.
+Its subtype <code>EndpointStoppingBeforeExecutionException</code> lets the caller recognize
+handover and post to the successor.</li>
+<li><strong>A handler's failure reaches the caller.</strong> <code>TessageHandlerFailedException</code> includes the handler's exception
+type and diagnostic detail. A tommand's unit of work rolls back if the handler throws or if its result cannot
+be serialized and encoded in UTF-8. A result failure ends the attempt without repeating the handler.
+<code>TessageOutcomeUnknownException</code> means execution may have taken effect, for example when a commit acknowledgement
+or a reply is lost. Consult application state before repeating an uncertain post.</li>
 <li><strong>A tommand's transactional effects commit at most once for each post.</strong> A tommand handler that throws is run again at
 once, in a new unit of work, up to five times in all. Its effects outside the transaction happen again with each try,
-such as an email sent. A failure once the handler has returned, such as a commit that fails, is not retried: the
-commit may have gone through, so the navigation fails, and the caller can't tell whether the tommand's effects
-committed. A tuery handler that throws is not run again.</li>
+such as an email sent. A failure during commit ends the attempt. The caller cannot tell whether the commit took effect. A tuery handler that throws is not run again.</li>
 <li><strong>Nothing deduplicates posts.</strong> Posting the same tommand twice executes it twice. The navigator never posts again by
-itself, so when a post fails on its way, the caller can't tell whether the tommand was executed.</li>
+itself. Each attempt has its own outcome.</li>
 </ul>
 
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/mlidbom/Compze/blob/main/src/Websites/Website/Compze/Tessaging/Typermedia/_docs/navigating.md/#L1" class="edit-link">Edit this page</a>
         </div>
 
         <div class="next-article d-print-none border-top" id="nextArticle"></div>

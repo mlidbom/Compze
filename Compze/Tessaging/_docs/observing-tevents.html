@@ -16,7 +16,7 @@
       <meta name="docfx:rel" content="../../../">
       
       
-      <meta name="docfx:docurl" content="https://github.com/mlidbom/Compze/blob/main/src/Websites/Website/Compze/Tessaging/_docs/observing-tevents.md/#L1">
+      
       <meta name="loc:inThisArticle" content="In this article">
       <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
       <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
@@ -118,7 +118,7 @@ handlers of an arriving tevent.</p>
 published: for a reaction that is costly for each call, such as refreshing a view or writing a read model to a
 database. It is never called with an empty list. A tevent with no unit of work known to its process, one published
 through <code>IIndependentTeventPublisher</code> or one that arrives from another endpoint, comes as a list of its own.</p>
-<p>Like a handler, an observer takes up to two more parameters, resolved from its scope.</p>
+<p>An observer takes up to two more parameters, resolved from its scope.</p>
 <h2 id="dynamic-observers">Dynamic observers</h2>
 <p>Some observers come and go while the application runs, such as one for each open view. <code>IDynamicTeventObservers</code>
 creates them, and disposing what it returns ends them:</p>
@@ -169,7 +169,6 @@ endpoint's inbox, like any subscription to it.</p>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/mlidbom/Compze/blob/main/src/Websites/Website/Compze/Tessaging/_docs/observing-tevents.md/#L1" class="edit-link">Edit this page</a>
         </div>
 
         <div class="next-article d-print-none border-top" id="nextArticle"></div>

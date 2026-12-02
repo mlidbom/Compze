@@ -16,7 +16,7 @@
       <meta name="docfx:rel" content="../../../">
       
       
-      <meta name="docfx:docurl" content="https://github.com/mlidbom/Compze/blob/main/src/Websites/Website/Compze/Tessaging/_docs/delivery-guarantees.md/#L1">
+      
       <meta name="loc:inThisArticle" content="In this article">
       <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
       <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
@@ -171,7 +171,10 @@ of its handlers'. A long transaction holds its locks while it runs: on SQLite, t
 <li><strong>A handler can be cancelled.</strong> A handler that takes a <code>CancellationToken</code>, after the unit of work, is handed the
 token of the execution it serves: for a tessage the endpoint received, one the endpoint's stop cancels; for a handler
 run within a send or a publish, the token given to <code>SendAsync</code> or <code>PublishAsync</code>. A try that a stop cancels doesn't
-count toward the retry policy: the endpoint's next start tries the tessage again.</li>
+count toward the retry policy. If stop wins before the inbox records a failed try, recovery sees the previous
+history. If the try was recorded and stop wins before the terminal mark, recovery sees that try and keeps the
+tessage at its place in the stream. When a write's acknowledgement is lost, the endpoint waits for the database
+to settle that row before its successor can take the process lock.</li>
 </ul>
 <pre><code class="lang-csharp">class BillingEndpoint : ExactlyOnceEndpointDeclaration&lt;BillingEndpoint&gt;, IEndpointIdentity
 {
@@ -272,7 +275,6 @@ place.</li>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/mlidbom/Compze/blob/main/src/Websites/Website/Compze/Tessaging/_docs/delivery-guarantees.md/#L1" class="edit-link">Edit this page</a>
         </div>
 
         <div class="next-article d-print-none border-top" id="nextArticle"></div>

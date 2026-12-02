@@ -16,7 +16,7 @@
       <meta name="docfx:rel" content="../../../">
       
       
-      <meta name="docfx:docurl" content="https://github.com/mlidbom/Compze/blob/main/src/Websites/Website/Compze/Tessaging/_docs/endpoints.md/#L1">
+      
       <meta name="loc:inThisArticle" content="In this article">
       <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
       <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
@@ -386,13 +386,18 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
 <em>sending</em>. An announced address is therefore always one that is listening. When <code>StartAsync</code> completes the endpoint
 has started; finding the other endpoints goes on from there, and
 <a href="readiness-and-waiting-sends.html">readiness</a> awaits it.</li>
-<li><strong>Stopping</strong> runs the phases in reverse: it retracts the address, stops sending and stops listening, then lets what
-was already received finish, for up to 30 seconds. Disposing an endpoint stops it first. A stopped endpoint never
-starts again.</li>
-<li><strong>Letting go at once.</strong> Cancelling the token given to <code>StopAsync</code> ends that wait, as for a process handing the
-endpoint over to its next one: the inbox handles nothing more, and the handlers still running are cancelled through
-the token they were handed, and roll back. What wasn't handled is neither lost nor marked failed: the endpoint's next
-start handles it, in its order.</li>
+<li><strong>Stopping.</strong> Disposing an endpoint stops it first. A stopped endpoint never starts again. The endpoint closes remote admission, retracts its address and drains the work it accepted.
+Its inbox handlers and tevent observers can still use loopback as they finish. The whole stop has a 30-second
+grace period. Cancelling the token passed to <code>IEndpoint.StopAsync</code> ends that grace period early and signals
+active calls and inbox tries.</li>
+<li><strong>A handler can outlive the stop attempt.</strong> Five seconds after forced stop, <code>StopAsync</code> throws a
+<code>TimeoutException</code> if work still holds endpoint resources. The exception names the outstanding phase.
+On an ordinary timeout, <code>IEndpoint.Stopped</code> stays pending until cleanup finishes. If the endpoint has a fatal
+failure, both <code>IEndpoint.Stopped</code> and <code>IEndpointHost.Stopped</code> fault at the end of the five-second join. If a fatal
+failure arrives after that join expires, both report it immediately. The exception includes the failure, the
+phase still running, and whether the endpoint still holds its process lock. Other hosted endpoints begin stopping.
+Active work keeps its scopes. An exactly-once endpoint retains any process lock it still owns until its writers finish. If disposal times out,
+retry it after the outstanding work ends. A failed writer join retains the process lock until exit.</li>
 <li><strong>One process at a time.</strong> An exactly-once endpoint runs in one process at a time: starting it in a second process
 fails with <code>EndpointAlreadyRunningInAnotherProcessException</code>. The lock that ensures it dies with its process, so after
 a crash the endpoint can start again at once.</li>
@@ -401,7 +406,6 @@ a crash the endpoint can start again at once.</li>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/mlidbom/Compze/blob/main/src/Websites/Website/Compze/Tessaging/_docs/endpoints.md/#L1" class="edit-link">Edit this page</a>
         </div>
 
         <div class="next-article d-print-none border-top" id="nextArticle"></div>

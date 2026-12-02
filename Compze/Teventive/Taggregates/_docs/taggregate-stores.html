@@ -16,7 +16,7 @@
       <meta name="docfx:rel" content="../../../../">
       
       
-      <meta name="docfx:docurl" content="https://github.com/mlidbom/Compze/blob/main/src/Websites/Website/Compze/Teventive/Taggregates/_docs/taggregate-stores.md/#L1">
+      
       <meta name="loc:inThisArticle" content="In this article">
       <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
       <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
@@ -295,7 +295,7 @@ were composed with above:</p>
 <pre><code class="lang-csharp">static class UserHandlers
 {
    internal static void Declare(LocalTessagingEngineBuilder engine) =&gt; engine
-      .RegisterTessageBusHandlers(handle =&gt; handle
+      .RegisterTessageBusHandlers(handle =&gt; handle.BestEffortTevents
          .ForTevent((IUserTevent.IRegistered registered) =&gt; Console.WriteLine($&quot;Welcome, {registered.Email}!&quot;))
          .ForTevent((IUserTevent.IChangedEmail changed) =&gt; Console.WriteLine($&quot;Your email is now {changed.Email}.&quot;)));
 }
@@ -320,7 +320,6 @@ tevent.</li>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/mlidbom/Compze/blob/main/src/Websites/Website/Compze/Teventive/Taggregates/_docs/taggregate-stores.md/#L1" class="edit-link">Edit this page</a>
         </div>
 
         <div class="next-article d-print-none border-top" id="nextArticle"></div>

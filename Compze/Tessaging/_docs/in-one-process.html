@@ -16,7 +16,7 @@
       <meta name="docfx:rel" content="../../../">
       
       
-      <meta name="docfx:docurl" content="https://github.com/mlidbom/Compze/blob/main/src/Websites/Website/Compze/Tessaging/_docs/in-one-process.md/#L1">
+      
       <meta name="loc:inThisArticle" content="In this article">
       <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
       <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
@@ -105,7 +105,7 @@ containerBuilder.Registrar
                 .Register(Singleton.For&lt;AccountStatistics&gt;().CreatedBy(() =&gt; new AccountStatistics()),
                           Singleton.For&lt;AccountRegistration&gt;().CreatedBy((IIndependentTeventPublisher publisher) =&gt; new AccountRegistration(publisher)))
                 .LocalTessagingEngine(engine =&gt; engine
-                   .RegisterTessageBusHandlers(handle =&gt; handle
+                   .RegisterTessageBusHandlers(handle =&gt; handle.BestEffortTevents
                       .ForTevent((IAccountRegistered registered) =&gt; Console.WriteLine($&quot;Welcome, {registered.Email}!&quot;))
                       .ForTevent((IAccountTevent tevent, AccountStatistics statistics) =&gt; statistics.Record(tevent))));
 
@@ -115,8 +115,9 @@ await using var container = containerBuilder.Build();
 <li><strong>One engine per container.</strong> Composing a second one fails.</li>
 <li><strong>The declaration is the only way in.</strong> The engine's handlers are fixed when the container is built: nothing can
 register a handler later.</li>
-<li><strong>Handlers take what they need.</strong> A handler takes the tevent, and up to two more parameters, which are resolved from
-the scope of the unit of work that delivers the tevent. A handler can be synchronous, or return a <code>Task</code>.</li>
+<li><strong>Handlers take what they need.</strong> After the tevent, a handler can take up to 15 dependencies resolved from the unit
+of work delivering it. For more dependencies, take an <code>IUnitOfWorkResolver</code> as the second parameter and resolve them
+there. A best-effort handler can be synchronous or return a <code>Task</code>. An exactly-once handler returns a <code>Task</code>.</li>
 </ul>
 <p>The same declaration block is what an endpoint's handlers are declared through, so these handlers run unchanged when
 the application later becomes several <a href="endpoints.html">endpoints</a>.</p>
@@ -187,7 +188,6 @@ exactly-once tommand takes an exactly-once <a href="endpoints.html">endpoint</a>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/mlidbom/Compze/blob/main/src/Websites/Website/Compze/Tessaging/_docs/in-one-process.md/#L1" class="edit-link">Edit this page</a>
         </div>
 
         <div class="next-article d-print-none border-top" id="nextArticle"></div>

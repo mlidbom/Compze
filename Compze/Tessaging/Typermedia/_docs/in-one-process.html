@@ -16,7 +16,7 @@
       <meta name="docfx:rel" content="../../../../">
       
       
-      <meta name="docfx:docurl" content="https://github.com/mlidbom/Compze/blob/main/src/Websites/Website/Compze/Tessaging/Typermedia/_docs/in-one-process.md/#L1">
+      
       <meta name="loc:inThisArticle" content="In this article">
       <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
       <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
@@ -122,16 +122,19 @@ serializable.</p>
 containerBuilder.Registrar
                 .Register(Singleton.For&lt;SettingsStore&gt;().CreatedBy(() =&gt; new SettingsStore()))
                 .LocalTessagingEngine(engine =&gt; engine
-                   .RegisterTypermediaHandlers(handle =&gt; handle
-                      .ForTuery((AccountSettingsLink _, SettingsStore store) =&gt; store.Current)
-                      .ForTommand((ChangeDisplayName tommand, SettingsStore store) =&gt; store.ChangeDisplayName(tommand.DisplayName))
-                      .ForTommand((ToggleNewsletter _, SettingsStore store) =&gt; store.ToggleNewsletter())));
+                   .RegisterTypermediaHandlers(handle =&gt;
+                   {
+                      handle.Tueries.ForTuery((AccountSettingsLink _, SettingsStore store) =&gt; store.Current);
+                      handle.Tommands.ForTommand((ChangeDisplayName tommand, SettingsStore store) =&gt; store.ChangeDisplayName(tommand.DisplayName))
+                         .ForTommand((ToggleNewsletter _, SettingsStore store) =&gt; store.ToggleNewsletter());
+                   }));
 
 await using var container = containerBuilder.Build();
 </code></pre>
-<p>A tuery handler takes up to four more parameters and a tommand handler one, resolved from the scope that executes it. In
-an endpoint, the same handlers are declared in its declaration's <code>RegisterTueryHandlers</code> and
-<code>RegisterTypermediaTommandHandlers</code> overrides.</p>
+<p>After the tuery or tommand, a synchronous or asynchronous handler can take up to 15 dependencies. The engine resolves
+them from the tuery's scope or the tommand's unit of work. For more dependencies, take an <code>IScopeResolver</code> for a tuery
+or an <code>IUnitOfWorkResolver</code> for a tommand as the second parameter and resolve them there. In an endpoint, declare the
+same handlers in the <code>RegisterTueryHandlers</code> and <code>RegisterTypermediaTommandHandlers</code> overrides.</p>
 <h2 id="executing-them">Executing them</h2>
 <p>Two navigators execute them, as two publishers publish tevents. Which one depends on whether the code runs inside a
 unit of work.</p>
@@ -191,7 +194,6 @@ relied on joining its caller's transaction.</p>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/mlidbom/Compze/blob/main/src/Websites/Website/Compze/Tessaging/Typermedia/_docs/in-one-process.md/#L1" class="edit-link">Edit this page</a>
         </div>
 
         <div class="next-article d-print-none border-top" id="nextArticle"></div>
