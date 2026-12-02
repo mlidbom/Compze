@@ -158,9 +158,9 @@ reading. Loading took 377 ms with Compze's serializer, against 395 ms with Syste
   returns. **Fixed** on this branch: Compze's serializer writes a computed property and never reads it
   (`LeaveComputedPropertiesUnread`). The migration build doesn't have the fix: there, mark such a property `[JsonIgnore]`.
 - **A value object whose one constructor is private can't be read,** such as the tooling's `SessionId`. The tooling gave its
-  ids a BCL `TypeConverter`, which Newtonsoft honours by writing the type as its text. **Open, for Magnus:** whether Compze's
-  serializer honours System.Text.Json's `[JsonConstructor]` too, as it does `[JsonIgnore]`, and whether the `TypeConverter`
-  behaviour gets a specification and a line in the guidance.
+  ids a BCL `TypeConverter`. Magnus decided on 2026-12-02 that both serializers store a consumer type whose converter
+  converts to and from strings as its invariant text, including dictionary keys. This behaviour is specified and documented.
+  **Open, for Magnus:** whether Compze's serializer honours System.Text.Json's `[JsonConstructor]` too, as it does `[JsonIgnore]`.
 - **Compze.Must's `DeepEqual` writes a `$type` for a collection behind an interface,** so a snapshot read back fails against
   the original, an array against a `ReadOnlyCollection`, unless `WithoutTypeNames()` is set. **Open:** whether Must should
   compare such collections as Compze's serializer writes them, without the type.

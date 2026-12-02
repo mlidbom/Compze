@@ -15,6 +15,13 @@ namespace Compze.Tests.Integration.Sql.DocumentDb;
 
 static class DocumentStoredByEitherSerializer
 {
+   internal static void Store<T>(T document) where T : class
+   {
+      using var root = Root();
+      using var writer = Documents(root, PCTSerializerAttribute.Serializer);
+      writer.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(Guid.NewGuid(), document));
+   }
+
    internal static void StoreAndRead<T>(T document, Action<T> check) where T : class
    {
       using var root = Root();

@@ -10,6 +10,8 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
    public void Map(IAssemblyTypeMappingRegistrar map)
    {
       map.Map<Sql.DocumentDb.When_a_document_holds_System_Text_Json.Document>("13eb717a-2d97-4878-a0d8-cfcb09a1c9a7")
+         .Map<Sql.DocumentDb.When_a_document_holds_a_type_converted_to_and_from_text.Document>("79f3e5b3-cdbc-47c0-aa73-379df4f86e3d")
+         .Map<Sql.DocumentDb.When_a_document_holds_a_type_converted_to_and_from_text.RowId>("809dd89a-4803-4f41-920e-d43daff1ae95")
          .Map<CQRS.IMigratedAfterUserChangedEmailTevent>("99302c63-3bfc-4e81-a678-16e73ff982c5")
          .Map<CQRS.MemoryImageStateStore.StoredCardSnapshot>("637bac93-0549-4a86-8a33-53c3015d90ca")
          .Map<Tessaging.MyExactlyOnceTommandHandledOnlyByTheLateEndpoint>("b8f4a2d6-91c7-4e83-a5f0-6d2b9c41e758")
