@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.18.0-alpha
 
+- `IAdministrationTeventsMayHaveBeenMissed.ReadFailedTessagesFromUtc` gives the inclusive recovery time, including the original mark time when a mark republished on restart is dropped.
+
 - `EndpointAdministration.FailedTessageWithId(id)` and `FailedTessageWithId<TTessage>(id)` look up one current failure by ID. They answer `Option.None` if no failure matches.
 
 - `EndpointAdministration.FailedTessagesOf<TTessage>(markedSinceUtc)` pages over matching failed tessages, including derived types. Each `FailedTessage<TTessage>.Tessage` is deserialized by the endpoint.

@@ -96,4 +96,11 @@ public interface ITessageMarkedFailed<out TTessage> : ITessageMarkedFailed where
 ///<summary>Administration tevents of the endpoint may not have reached all of its observers: a queue on their way was full, and<br/>
 /// what didn't fit was dropped. An observer that keeps anything from administration tevents reads the record again, such as<br/>
 /// the endpoint's tessages marked failed (<see cref="EndpointAdministration.FailedTessages"/>).</summary>
-public interface IAdministrationTeventsMayHaveBeenMissed : IAdministrationTevent;
+public interface IAdministrationTeventsMayHaveBeenMissed : IAdministrationTevent
+{
+   //review-naming: ReadFailedTessagesFromUtc is the inclusive recovery time, which can precede the overflow during restart replay.
+   ///<summary>The inclusive start time for <see cref="EndpointAdministration.FailedTessagesMarkedSince"/> or<br/>
+   /// <see cref="EndpointAdministration.FailedTessagesOf{TTessage}"/>. It is the earliest time among the dropped tevents this<br/>
+   /// notice covers. For a mark, including one republished on restart, it is the original <see cref="ITessageMarkedFailed.MarkedFailedUtc"/>.</summary>
+   DateTime ReadFailedTessagesFromUtc { get; }
+}

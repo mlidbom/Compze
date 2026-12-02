@@ -108,9 +108,10 @@ sealed class TessageMarkedFailed<TTessage> : TessageMarkedFailed, ITessageMarked
    public TTessage Tessage { get; }
 }
 
-sealed class AdministrationTeventsMayHaveBeenMissed(EndpointId endpoint) : IAdministrationTeventsMayHaveBeenMissed
+sealed class AdministrationTeventsMayHaveBeenMissed(EndpointId endpoint, DateTime readFailedTessagesFromUtc) : IAdministrationTeventsMayHaveBeenMissed
 {
    public EndpointId Endpoint { get; } = endpoint;
+   public DateTime ReadFailedTessagesFromUtc { get; } = readFailedTessagesFromUtc;
 }
 
 ///<summary>Makes the typed form of an administration tevent about a tessage: one closed over the tessage's runtime type, so that<br/>

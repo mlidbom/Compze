@@ -1,5 +1,5 @@
 using Compze.Internals.SystemCE.TransactionsCE;
-using Compze.Abstractions.Time;
+using Compze.Tessaging.Administration._private;
 using Compze.Contracts;
 using Compze.Internals.SystemCE;
 using Compze.Tessaging.Administration;
@@ -10,9 +10,10 @@ using Compze.Tessaging._private.Transport;
 
 namespace Compze.Tessaging.TessageBus._private.Inbox;
 
-class InboxTessageStorage(ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointId endpointId) : Inbox.ITessageStorage
+class InboxTessageStorage(ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointId endpointId, AdministrationSettings administration) : Inbox.ITessageStorage
 {
    readonly ITessagingSqlLayer.IInboxSqlLayer _sqlLayer = sqlLayer;
+   readonly AdministrationSettings _administration = administration;
    readonly EndpointId _endpointId = endpointId;
 
    public async Task<ITessagingSqlLayer.SaveTessageResult> SaveIncomingTessageAsync(TransportTessage.InComing tessage)
@@ -39,7 +40,7 @@ class InboxTessageStorage(ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointId
    public async Task<DateTime> MarkAsFailedAsync(TransportTessage.InComing tessage)
    {
       //Whole microseconds are the finest resolution every SQL layer can persist and read back.
-      var markedFailedUtc = UtcTimeSource.UtcNow.TruncateToMicroseconds();
+      var markedFailedUtc = _administration.UtcNow;
       (await TransactionScopeCe.ExecuteAsync(() => _sqlLayer.MarkAsFailedAsync(tessage.TessageId, tessage.TessageTypeId, markedFailedUtc)).caf())
          ._assert(affectedRows => affectedRows == 1);
       return markedFailedUtc;
