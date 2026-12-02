@@ -60,6 +60,32 @@ public abstract class Given_a_client_instance_whose_connection_an_endpoint_is_se
       [PCT] public async Task the_endpoint_answers_a_tuery_sent_on_the_new_connection() => (await OutcomeOfATuerySentOnTheNewConnectionOnceItIsAcceptedAsync()).Must().Be((1UL, FramedConnectionWire.Success));
    }
 
+   public class when_it_introduces_two_connections_with_higher_numbers_one_right_after_the_other() : Given_a_client_instance_whose_connection_an_endpoint_is_serving(NumberOfTheConnectionBeingServed + 1)
+   {
+      HandPlayedClientConnection _newestConnection = null!;
+
+      protected override async Task InitializeAsyncInternal()
+      {
+         await base.InitializeAsyncInternal();
+         _newestConnection = await HandPlayedClientConnection.OpenToAsync(EndpointAddress, Patience);
+         await _newestConnection.IntroduceAsync(_clientInstance, NumberOfTheConnectionBeingServed + 2, Patience);
+      }
+
+      protected override async Task DisposeAsyncInternal()
+      {
+         if(_newestConnection != null) await _newestConnection.DisposeAsync();
+         await base.DisposeAsyncInternal();
+      }
+
+      [PCT] public async Task the_endpoint_accepts_the_connection_with_the_highest_number() => await _newestConnection.ReadAcceptanceAsync(Patience);
+
+      //The endpoint may have accepted the connection between the two before the newest one superseded it, or not yet.
+      [PCT] public async Task the_endpoint_closes_the_connection_with_the_number_between_having_said_at_most_its_acceptance() =>
+         (await BytesTheEndpointSaidOnTheNewConnectionBeforeItClosedItAsync()).Must().Satisfy(it => it == 0 || it == FramedConnectionWire.Preface.Length + sizeof(ushort));
+
+      [PCT] public async Task the_endpoint_closes_the_old_connection_without_another_word() => (await BytesTheEndpointSaidOnTheOldConnectionBeforeItClosedItAsync()).Must().Be(0);
+   }
+
    public class when_it_introduces_a_connection_with_a_lower_number() : Given_a_client_instance_whose_connection_an_endpoint_is_serving(NumberOfTheConnectionBeingServed - 1)
    {
       [PCT] public async Task the_endpoint_closes_the_new_connection_without_accepting_it() => (await BytesTheEndpointSaidOnTheNewConnectionBeforeItClosedItAsync()).Must().Be(0);

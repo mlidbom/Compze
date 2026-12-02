@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 - **`AspNetCoreEndpointTransport()` on an endpoint's `EndpointBuilder`** declares the endpoint's transport protocol in one call, as `NamedPipeEndpointTransport()` and `TcpEndpointTransport(listenOn)` do for theirs.
   - The notes for 0.3.0-alpha below say it exists. It did not: an endpoint had to declare `TransportProtocol(registrar => registrar.AspNetCoreEndpointTransport())`, which still works.
+- **Breaking:** the HTTP routes are those of version 3 of the transport protocol, under `/compze/v3/`. A typermedia call says how many milliseconds remained until its deadline in `Compze-Deadline-Remaining-Ms`, which replaces the instant in `Compze-Deadline-Unix-Ms`: the receiving endpoint counts them from when the call arrives, by its own clock. A request on a route of version 2 receives HTTP 426 before dispatch, as a legacy one does. Upgrade both endpoints and clients.
 - Graceful shutdown gives Kestrel up to two seconds to finish handed-off replies. Forced stop aborts active HTTP requests.
 - HTTP reports a pre-execution refusal for an unreadable typermedia request. A tommand whose result cannot be
   serialized or encoded rolls back and reports a handler failure. Stopping the endpoint interrupts pending

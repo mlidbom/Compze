@@ -24,7 +24,7 @@ with an id, and a call has a deadline, a cancellation and one of a fixed set of 
 with another way to connect, so it was built again:
 
 - **The transport-neutral part has a home of its own again,** `Compze.Tessaging._private.Transport.FramedConnections`:
-  `ExchangeFraming` (the version 2 wire), `ClientConnection`, `ServerConnection`, `ServerPeer`,
+  `ExchangeFraming` (the wire, at version 3 since the same day), `ClientConnection`, `ServerConnection`, `ServerPeer`,
   `FramedConnectionServer`, and the endpoint's `FramedConnectionEndpointTransportClient` and
   `FramedConnectionEndpointTransportServer`. A transport supplies an `IConnectionOpener` and an
   `IConnectionListener`: `NamedPipeConnectionOpener` and `NamedPipeConnectionListener`, `TcpConnectionOpener` and

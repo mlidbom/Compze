@@ -72,7 +72,7 @@ but how a connection is listened for and opened it shares with the TCP transport
   endpoint serves discovery no matter what it speaks. One server means one address per endpoint, which is
   what lets the registry map an endpoint to a single address. (The ASP.NET Core transport has the same shape:
   one Kestrel server per endpoint, serving the very same contributed request handlers.)
-- **Framing** (`ExchangeFraming`): the version 2 wire. After a handshake, each frame is a request, a response or
+- **Framing** (`ExchangeFraming`): the version 3 wire. After a handshake, each frame is a request, a response or
   a cancellation, and carries the id of its exchange. Since 2026-12-02; see
   [multiplexed-named-pipe-transport](../../../Compze.Tessaging/dev_docs/WIP/multiplexed-named-pipe-transport.md).
 - **Concurrency**: the server keeps a fixed set of listening instances (`max(2 × processor count, 8)`) ready
