@@ -5,11 +5,14 @@ namespace Compze.Abstractions;
 ///<summary>An absence that converts to <see cref="Option{T}.None"/> for the required value type.</summary>
 public sealed class Option
 {
-   //review-naming: Option.None lets a handler return absence without repeating its result type.
    Option() {}
 
    /// <summary>Return this when there is no value.</summary>
-   public static Option None { get; } = new();
+   public static Option None
+   {
+      //review-naming: Option.None lets a handler return absence without repeating its result type.
+      get;
+   } = new();
 }
 
 ///<summary>Either <see cref="Some"/> carrying a value or <see cref="None"/>. A switch on the two cases is exhaustive.</summary>
