@@ -161,9 +161,11 @@ partial class Inbox
                         claimed = false;
                         return;
                      }
-                     await _tessageTask(TransportTessage.DeserializeTessageAndCacheForNextCall(), unitOfWork, _stopping).caf();
+                     //The success write is provisional until the handler's transaction commits. Do the cancellable SQL
+                     //before entering the handler: a handler that completes despite forced stop can still commit its work.
                      await _tessageStorage.MarkAsSucceededAsync(TransportTessage, _stopping).caf();
                      _stopping.ThrowIfCancellationRequested();
+                     await _tessageTask(TransportTessage.DeserializeTessageAndCacheForNextCall(), unitOfWork, _stopping).caf();
                   }, _transactionTimeout).caf();
                }
 #pragma warning disable CA1031 //Whatever a try fails with, the tessage is tried again or marked failed: see HandleTryingAgainWhileItFailsAsync.

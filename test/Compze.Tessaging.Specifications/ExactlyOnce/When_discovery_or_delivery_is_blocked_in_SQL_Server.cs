@@ -33,7 +33,7 @@ public class When_discovery_or_delivery_is_blocked_in_SQL_Server() : ExactlyOnce
          await Sender.StopAsync().WaitAsync(Patience);
          Sender.ServiceLocator.Resolve<IPeerMemory>().Peers.Must().BeEmpty();
       }
-      await DisposeHostWithoutWaitingForItsEndpointsToBeAtRestAsync();
+      (await DisposeHostWithoutWaitingForItsEndpointsToBeAtRestAsync()).Must().BeNull();
       var restarted = BuildHost();
       await Sender.StartAsync();
       Sender.ServiceLocator.Resolve<IPeerMemory>().Peers.Must().BeEmpty();
@@ -63,7 +63,7 @@ public class When_discovery_or_delivery_is_blocked_in_SQL_Server() : ExactlyOnce
       await StopTheReceiverAsync(CancellationToken.None);
       await SendAsync(1);
       await SendAsync(2);
-      await DisposeHostWithoutWaitingForItsEndpointsToBeAtRestAsync();
+      (await DisposeHostWithoutWaitingForItsEndpointsToBeAtRestAsync()).Must().BeNull();
 
       BuildHost();
       var backlogReads = 0;
@@ -82,7 +82,7 @@ public class When_discovery_or_delivery_is_blocked_in_SQL_Server() : ExactlyOnce
 
    async Task AssertBothTommandsRecoverAsync()
    {
-      await DisposeHostWithoutWaitingForItsEndpointsToBeAtRestAsync();
+      (await DisposeHostWithoutWaitingForItsEndpointsToBeAtRestAsync()).Must().BeNull();
       await StartHostAsync();
       await HandledGate.AwaitPassedThroughCountEqualToAsync(2, WaitTimeout.Seconds(15));
       HandledTommandNumbers.Must().SequenceEqual([1, 2]);
