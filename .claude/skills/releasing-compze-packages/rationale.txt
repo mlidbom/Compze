@@ -3,7 +3,7 @@
 Until 2026-11-15 this procedure was the always-loaded rule `.claude/rules/02-universal-compze/100-releasing.md`: 725
 words in every Compze session. It is a how-to for a task that announces itself, so it moved here. The rule kept what
 must be known before the skill loads: that Create Releases waits for a CI run that covers the commit, that a published
-version can't be replaced, and that one go-ahead of Magnus's covers one release.
+version can't be replaced, and who authorizes each merge under Magnus's standing approval.
 
 **What makes a session load it,** as far as tested: the rule's heading "Before preparing or making a release: load the
 skill `releasing-compze-packages`", together with the description in `SKILL.md`. Neither was tested without the other.
