@@ -59,7 +59,7 @@ The Website project carries flex references (see the FlexRef documentation) to t
 
 ### Part 3: DocFX reads `_docs` through directory junctions
 
-DocFX only processes content located under the folder containing `docfx.json`. `src/Websites/Website/Ensure-CoLocatedDocsJunctions.ps1` therefore creates one git-ignored directory junction per documented project — `Compze\Teventive` → `..\..\Compze.Teventive`, and so on. It runs automatically before every docfx build (npm pre-hooks in `package.json` and `buildAndPublish.ps1`) and is safe to run by hand after giving a new project a `_docs` folder.
+DocFX only processes content located under the folder containing `docfx.json`. `src/Websites/Website/Ensure-CoLocatedDocsJunctions.ps1` therefore creates one git-ignored directory junction per documented project — `Compze\Teventive` → `..\..\Compze.Teventive`, and so on. It runs automatically before every docfx build (npm pre-hooks in `package.json` and `C-Build-Website`) and is safe to run by hand after giving a new project a `_docs` folder.
 
 `docfx.json` pulls the co-located docs in through the junctions — and ONLY `_docs`; `dev_docs` never enters the content set:
 

@@ -4,9 +4,12 @@ All notable changes to Compze.Sql.Common will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.11.0-alpha
+## 0.11.1-alpha
 
 - Drivers can identify a synchronous command's InvalidOperationException as cancellation. When the caller's token is cancelled, the connection pool reports an OperationCanceledException carrying that token.
+
+## 0.11.0-alpha
+
 - Cancellable DbPool reservations can interrupt a synchronous server command and retain the caller's token in the cancellation exception.
 - Releasing a server database process lock interrupts an outstanding keepalive before issuing the release command. Losing a connection while the lock is held still reports the loss.
 - The internal asynchronous connection pool accepts cancellation while waiting for the transaction’s connection, opening it and creating commands.

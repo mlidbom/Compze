@@ -2,13 +2,12 @@
 function C-Publish-ToPendingReleaseFeed {
     <#
     .SYNOPSIS
-    Publishes the package versions the next release will publish to this machine's pending-release feed
+    Publishes prepared package versions to this machine's pending-release feed for a local migration
 
     .DESCRIPTION
     The pending-release feed is a local NuGet folder feed that every repository on this machine restores from
-    (see Get-PendingReleaseFeedDirectory). It holds only versions published here ahead of nuget.org, so a consumer
-    repository can use a new Compze version the moment it is published here, instead of waiting for CI, the release
-    workflow and nuget.org's validation: half an hour to over an hour in all.
+    (see Get-PendingReleaseFeedDirectory). It holds trial and migration builds. Create Releases publishes ordinary
+    releases to the shared feed, where consumers on every machine and in CI can restore them.
 
     Packs with the real versions (C-Pack -CI) and publishes exactly what the release would publish: the versions without
     a release tag, each with its changelog entry. The selection is the release workflow's own
@@ -29,7 +28,7 @@ function C-Publish-ToPendingReleaseFeed {
       bump the version instead.
 
     The output names each version published; reference exactly those versions from the consumer. A consumer commit
-    referencing one fails CI until nuget.org has it, so push it afterwards. Once nuget.org has a version,
+    referencing one can be pushed once the shared feed or nuget.org serves it. Once nuget.org has a version,
     C-Clear-ReleasedLocalBuilds removes the local build of it, and a user-level SessionStart hook runs that in
     every Claude session on this machine.
 

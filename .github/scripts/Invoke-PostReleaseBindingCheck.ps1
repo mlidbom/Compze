@@ -73,6 +73,8 @@ $packagesTheReleaseLeavesAsTheyAre = @($publishablePackages | Where-Object { $na
 $downloadDirectory = Join-Path ([IO.Path]::GetTempPath()) "compze-post-release-binding-check-$([guid]::NewGuid())"
 New-Item -ItemType Directory -Path $downloadDirectory | Out-Null
 try {
+    # todo: compze-owner-rep, 2026-12-02: before overlapping releases during nuget.org indexing, also check the newest
+    #   versions across both public feeds. The nuget.org-only mix below remains a separate consumer configuration.
     $nuGetOrgNupkgs = @(SaveNuGetOrgNupkgs @(GetNuGetOrgNewestVersions $packagesTheReleaseLeavesAsTheyAre) $downloadDirectory)
     $thisReleaseNupkgs = @($packagesToRelease | ForEach-Object { Join-Path $NupkgsPath "$($_.PackageName).$($_.Version).nupkg" })
 

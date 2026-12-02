@@ -4,7 +4,7 @@
 # e.g. Compze\Teventive -> ..\..\Compze.Teventive. The Compze folder is git-ignored; junctions are per-clone.
 #
 # Idempotent: creates missing junctions, retargets wrong ones, removes stale ones. Runs automatically before
-# every docfx build via the npm pre-hooks in package.json and from buildAndPublish.ps1; safe to run by hand.
+# every docfx build via the npm pre-hooks in package.json and from C-Build-Website; safe to run by hand.
 $ErrorActionPreference = 'Stop'
 
 $websiteFolder = $PSScriptRoot

@@ -8,11 +8,10 @@ function C-Get-CompzeUpgradeReport {
     Run it in a repository that uses Compze, before upgrading its Compze packages. It restores the solution and reads
     each project's restore graph (Read-SolutionRestoreGraphs). Then it reports:
     - Each Compze package the solution uses, at the versions it references directly (or, for a package it gets only
-      through other packages, the versions it resolves), and the newest version: nuget.org's, or a newer one in this
-      machine's pending-release feed (see C-Publish-ToPendingReleaseFeed). A version only that feed has is marked
-      (pending).
-    - Whether nuget.org has every version of a Compze package that the solution names or resolves, naming each it lacks:
-      CI restores from nuget.org, so a commit that references one fails there.
+      through other packages, the versions it resolves), and the newest version on nuget.org, the shared release feed,
+      or this machine's pending-release feed. (shared feed) identifies a release available to CI before nuget.org
+      lists it. (pending) identifies a local-only trial or migration build.
+    - Whether the public feeds have every version the solution names or resolves, naming each one CI cannot restore.
     - How the solution sets its versions: with central package management, and with transitive pinning or without it.
       Without pinning, a project that gets a package only through other packages gets the lowest version they allow, not
       the one Directory.Packages.props names, so the report recommends turning it on, and names the Compze packages no
@@ -31,7 +30,7 @@ function C-Get-CompzeUpgradeReport {
       raises, the upgraded one or one it brings along, and stay at a version built against an older version of it. For
       each, whether it may use that package's internals (an InternalsVisibleTo grant in that package's project); whether
       a Compze release checked it beside the new version, as the post-release binding check checks the newest version of
-      every Compze package against the newest of every other; and the version of it that the release of the upgrade's
+      each package in the release against the newest of every other package on nuget.org; and the version of it that the release of the upgrade's
       version had, to upgrade it to as well. One that may use internals and no release checked is marked UNCHECKED, ON
       INTERNALS: that is what fails at run time. One whose version requires an exact version of what the upgrade raises,
       as Compze's packages released since they require exact versions do, says itself that it uses those internals: it is
@@ -102,16 +101,37 @@ function C-Get-CompzeUpgradeReport {
     }
 
     function FindNewestRelease([string]$PackageId) {
-        # The newest version of the package, as an object with Version, IsPending (only this machine's pending-release
-        # feed has it), ChangelogRevision (where the Compze checkout has its changelog as released) and, for a pending
-        # one, its Manifest. $null when neither has the package.
-        $newestOnNuGetOrg = @($versionsOnNuGetOrg[$PackageId]) | Select-Object -Last 1
+        $newestPublished = $publishedVersions[$PackageId] | Select-Object -Last 1
         $newestPending = @($pendingReleaseFeedPackages | Where-Object { $_.PackageId -eq $PackageId } | Sort-Object { [semver]$_.Version }) | Select-Object -Last 1
-        if ($newestPending -and (-not $newestOnNuGetOrg -or [semver]$newestPending.Version -gt [semver]$newestOnNuGetOrg)) {
-            return [PSCustomObject]@{ Version = $newestPending.Version; IsPending = $true; ChangelogRevision = $newestPending.RepositoryCommit; Manifest = $newestPending }
+        if ($newestPending -and (-not $newestPublished -or [semver]$newestPending.Version -gt [semver]$newestPublished)) {
+            return [PSCustomObject]@{ Version = $newestPending.Version; IsPending = $true; Manifest = $newestPending }
         }
-        if (-not $newestOnNuGetOrg) { return $null }
-        return [PSCustomObject]@{ Version = $newestOnNuGetOrg; IsPending = $false; ChangelogRevision = "$PackageId/v$newestOnNuGetOrg"; Manifest = $null }
+        if (-not $newestPublished) { return $null }
+        return [PSCustomObject]@{ Version = $newestPublished; IsPending = $false; Manifest = $null }
+    }
+
+    function TestIsOnlyOnSharedPublicFeed([string]$PackageId, [string]$Version) {
+        return $sharedFeed.Versions[$PackageId] -contains $Version -and $versionsOnNuGetOrg[$PackageId] -notcontains $Version
+    }
+
+    function DescribeSharedFeedBinding([string]$PackageId, [string]$Version, $RaisedDependencies) {
+        $versions = @{ $PackageId = $Version }
+        foreach ($dependency in $RaisedDependencies) { $versions[$dependency.PackageId] = $dependency.RaisedTo }
+        if (-not ($versions.Keys | Where-Object { TestIsOnlyOnSharedPublicFeed $_ $versions[$_] })) { return }
+
+        # A release checks its own nupkgs together, even before nuget.org lists them. For everything it leaves
+        # behind it checks nuget.org's version, which may have lagged the shared feed at the time.
+        $uncertain = "The report cannot establish that the binding check tested these versions together. For packages outside its release it downloaded nuget.org's versions."
+        $releaseCommit = $null
+        foreach ($id in $versions.Keys) {
+            $commit = git -C $script:CompzeRoot rev-parse --quiet --verify "refs/tags/$id/v$($versions[$id])^{commit}"
+            if ($LASTEXITCODE -ne 0 -or ($releaseCommit -and $releaseCommit -ne $commit)) { return $uncertain }
+            $releaseCommit = $commit
+        }
+        if (TestCheckedThePackagesAgainstEachOther $releaseCommit) {
+            return "The binding check tested these versions together in the same release at $releaseCommit."
+        }
+        return $uncertain
     }
 
     function TestIsNewestRelease([string]$PackageId, [string]$Version) {
@@ -143,20 +163,23 @@ function C-Get-CompzeUpgradeReport {
     }
 
     function TestIsOnlyInThePendingReleaseFeed([string]$PackageId, [string]$Version) {
-        return (@($versionsOnNuGetOrg[$PackageId]) -notcontains $Version.ToLowerInvariant()) -and
+        return ($publishedVersions[$PackageId] -notcontains $Version) -and
                @($pendingReleaseFeedPackages | Where-Object { $_.PackageId -eq $PackageId -and $_.Version -eq $Version }).Count -gt 0
     }
 
     function FormatVersions([string]$PackageId, $Versions) {
-        return (@($Versions | ForEach-Object { if (TestIsOnlyInThePendingReleaseFeed $PackageId $_) { "$_ (pending)" } else { $_ } })) -join ', '
+        return (@(foreach ($version in $Versions) {
+            if ($versionsOnNuGetOrg[$PackageId] -contains $version) { $version }
+            elseif ($sharedFeed.Versions[$PackageId] -contains $version) { "$version (shared feed)" }
+            elseif (TestIsOnlyInThePendingReleaseFeed $PackageId $version) { "$version (pending)" }
+            else { $version }
+        })) -join ', '
     }
 
-    function GetVersionsNotOnNuGetOrg {
-        # Each version of a Compze package that the solution names or resolves and nuget.org doesn't have, as an object
-        # with PackageId and Version. CI and every other machine restore from nuget.org, so a restore there fails on it.
+    function GetVersionsMissingFromPublicFeeds {
         foreach ($usedPackage in $usedPackages) {
             foreach ($version in @(SortVersions @(@($usedPackage.NamedVersions) + @($usedPackage.ResolvedVersions)))) {
-                if (@($versionsOnNuGetOrg[$usedPackage.PackageId]) -notcontains $version.ToLowerInvariant()) {
+                if ($publishedVersions[$usedPackage.PackageId] -notcontains $version) {
                     [PSCustomObject]@{ PackageId = $usedPackage.PackageId; Version = $version }
                 }
             }
@@ -193,9 +216,9 @@ function C-Get-CompzeUpgradeReport {
             $newestRelease = $newestReleases[$usedPackage.PackageId]
             $retired = FindRetirement $usedPackage.PackageId
             $status = if ($retired) { "retired: replaced by $($retired.ReplacedBy)" }
-                      elseif (-not $newestRelease) { "on neither nuget.org nor this machine's pending-release feed" }
-                      elseif ($upgradedPackageIds -contains $usedPackage.PackageId) { "-> $($newestRelease.Version)$(if ($newestRelease.IsPending) { ' (pending)' })" }
-                      elseif ([semver]$newestRelease.Version -gt [semver]$usedPackage.ResolvedVersions[-1]) { "$($newestRelease.Version)$(if ($newestRelease.IsPending) { ' (pending)' }) is out" }
+                      elseif (-not $newestRelease) { "absent from the public feeds and this machine's pending-release feed" }
+                      elseif ($upgradedPackageIds -contains $usedPackage.PackageId) { "-> $(FormatVersions $usedPackage.PackageId $newestRelease.Version)" }
+                      elseif ([semver]$newestRelease.Version -gt [semver]$usedPackage.ResolvedVersions[-1]) { "$(FormatVersions $usedPackage.PackageId $newestRelease.Version) is out" }
                       else { "newest" }
             $reference = if ($usedPackage.IsReferencedDirectly) { "referenced directly" }
                          elseif ($usedPackage.IsPinned) { "pinned in Directory.Packages.props" }
@@ -207,18 +230,18 @@ function C-Get-CompzeUpgradeReport {
             ""
             "These projects of the solution have no restore output in obj/, so the report leaves them out: $($restore.ProjectsWithoutRestoreOutput -join ', ')."
         }
-        $versionsNotOnNuGetOrg = @(GetVersionsNotOnNuGetOrg)
-        $usesOrCanUpgradeToAPendingVersion = @($versionsNotOnNuGetOrg | Where-Object { TestIsOnlyInThePendingReleaseFeed $_.PackageId $_.Version }).Count -gt 0 -or
+        $missingVersions = @(GetVersionsMissingFromPublicFeeds)
+        $usesOrCanUpgradeToAPendingVersion = @($missingVersions | Where-Object { TestIsOnlyInThePendingReleaseFeed $_.PackageId $_.Version }).Count -gt 0 -or
                                              @($newestReleases.Values | Where-Object IsPending).Count -gt 0
         if ($usesOrCanUpgradeToAPendingVersion) {
             ""
-            "(pending) marks a version only this machine's pending-release feed has: CI restores from nuget.org, so until nuget.org has it, push no branch whose head references it."
+            "(pending) marks a local-only build. CI needs a version published to the shared feed or nuget.org before you push a branch whose head references it."
         }
         ""
-        if ($versionsNotOnNuGetOrg.Count -eq 0) {
-            "nuget.org has every Compze version the solution names or resolves, so CI can restore them."
+        if ($missingVersions.Count -eq 0) {
+            "The public feeds have every Compze version the solution names or resolves. With nuget.org and the shared feed configured in CI, these references are ready to push."
         } else {
-            "NOT ON NUGET.ORG YET: $(JoinWithAnd @($versionsNotOnNuGetOrg | ForEach-Object { "$($_.PackageId) $(FormatVersions $_.PackageId @($_.Version))" })), which the solution names or resolves. CI restores from nuget.org, so push no branch whose head references a version nuget.org lacks."
+            "MISSING FROM PUBLIC FEEDS: $(JoinWithAnd @($missingVersions | ForEach-Object { "$($_.PackageId) $(FormatVersions $_.PackageId @($_.Version))" })). CI needs those versions on the shared feed or nuget.org before you push."
         }
         if ($upgrades.Count -eq 0) {
             ""
@@ -306,6 +329,11 @@ function C-Get-CompzeUpgradeReport {
                     "  A direct reference to $newerVersion raises it in those projects; central package management with transitive pinning would in all of them."
                 }
                 foreach ($holder in @($holdersBuiltAgainstAnOlderVersion | Where-Object { $_.Name -like 'Compze.*' } | Sort-Object Name, Version -Unique)) {
+                    $binding = DescribeSharedFeedBinding $holder.Name $holder.Version @(@{ PackageId = $usedPackage.PackageId; RaisedTo = $newerVersion })
+                    if ($binding) {
+                        "  Where $($holder.Name) $($holder.Version) runs beside $($usedPackage.PackageId) $newerVersion, it runs against a version it wasn't built against. $binding"
+                        continue
+                    }
                     # bug: calls a pair unchecked that a release did check, when the holder was its package's newest
                     #   version as the newer version was released, and isn't any more: that release checked the version
                     #   of the holder it had. WriteLeftBehind reads that at the release's build commit (FindBuildCommit,
@@ -336,7 +364,9 @@ function C-Get-CompzeUpgradeReport {
     function WriteUpgrade($UsedPackage, $NewestRelease) {
         $packageId = $UsedPackage.PackageId
         $fromVersion = $UsedPackage.NamedVersions[0]
-        $manifest = if ($NewestRelease.Manifest) { $NewestRelease.Manifest } else { Read-NuGetOrgPackageManifest -PackageId $packageId -Version $NewestRelease.Version }
+        $manifest = if ($NewestRelease.Manifest) { $NewestRelease.Manifest }
+                    elseif (TestIsOnlyOnSharedPublicFeed $packageId $NewestRelease.Version) { Read-SharedReleaseFeedPackageManifest $sharedFeed $packageId $NewestRelease.Version }
+                    else { Read-NuGetOrgPackageManifest -PackageId $packageId -Version $NewestRelease.Version }
         $raisedGraphs = @($graphs | Where-Object { TestIsRaisedByTheUpgrade $_ $UsedPackage })
         $otherGraphs = @($graphs | Where-Object { $raisedGraphs -notcontains $_ })
         $upgradedAlong = @()
@@ -368,7 +398,7 @@ function C-Get-CompzeUpgradeReport {
         $leftBehind = @(GetPackagesLeftBehind $UsedPackage $NewestRelease.Version $upgradedAlong $raisedGraphs)
 
         ""
-        "== $packageId $fromVersion -> $($NewestRelease.Version)$(if ($NewestRelease.IsPending) { ' (pending)' }) =="
+        "== $packageId $fromVersion -> $(FormatVersions $packageId $NewestRelease.Version) =="
         if ((-not (TestCrossesAMinorVersion $fromVersion $NewestRelease.Version)) -and $upgradedAlongAcrossAMinorVersion.Count -gt 0) {
             ""
             "A patch upgrade that upgrades other Compze packages across a minor version: $(($upgradedAlongAcrossAMinorVersion | ForEach-Object { $_.PackageId }) -join ', '). Their changes come with it."
@@ -400,7 +430,8 @@ function C-Get-CompzeUpgradeReport {
         }
 
         ""
-        WriteChanges $packageId $fromVersion $NewestRelease
+        $revision = if ($manifest.RepositoryCommit) { $manifest.RepositoryCommit } else { "$packageId/v$($NewestRelease.Version)" }
+        WriteChanges $packageId $fromVersion $NewestRelease.Version $revision
     }
 
     function GetPackagesLeftBehind($UsedPackage, [string]$NewVersion, $UpgradedAlong, $RaisedGraphs) {
@@ -444,7 +475,7 @@ function C-Get-CompzeUpgradeReport {
         # dependencies had when it was packed.
         $theRelease = "The release of $UpgradedPackageId $($NewestRelease.Version)"
         ""
-        "Leaves behind these Compze packages of the solution, built against older versions of what it raises. Compze's release checks the newest version of every Compze package against the newest of every other:"
+        "Leaves behind these Compze packages of the solution, built against older versions of what it raises. Compze checks the packages in each release together with nuget.org's newest versions of the packages it leaves behind:"
         $buildCommit = FindBuildCommit $UpgradedPackageId $NewestRelease.Version $Manifest
         if (-not $buildCommit) {
             foreach ($package in $LeftBehind) { "  $(DescribeBuiltAgainst $package)." }
@@ -467,6 +498,11 @@ function C-Get-CompzeUpgradeReport {
             }
             $grantingItsInternals = @($raisedDependencies | Where-Object { (ReadRaisedProjectAtItsBuild $_.PackageId $buildCommit).InternalsVisibleTo -contains $package.PackageId } | ForEach-Object { $_.PackageId })
             $internals = if ($grantingItsInternals.Count -gt 0) { "may use the internals of $(JoinWithAnd $grantingItsInternals) (InternalsVisibleTo)" } else { $null }
+            $binding = DescribeSharedFeedBinding $package.PackageId $package.Version $raisedDependencies
+            if ($binding) {
+                "  $(DescribeBuiltAgainst $package), running beside $(DescribeRaisedTo $package)$(if ($internals) { ", $internals" }). $binding"
+                continue
+            }
             $releaseHadThisVersion = $atTheRelease -and [semver]$atTheRelease.Version -eq [semver]$package.Version
             # Checked by the release, when it had this version; or by every release since the post-release binding check,
             # which matters for a release from before it.
@@ -495,6 +531,8 @@ function C-Get-CompzeUpgradeReport {
         if ($retirement) { return "It is retired, replaced by $($retirement.ReplacedBy), and no Compze release checks it any more: replace it." }
         if (-not $ProjectAtTheRelease) { return "$TheRelease had no project $($PackageLeftBehind.PackageId), so the report knows no version of it that pairs with the upgrade." }
         $versionAtTheRelease = FormatVersions $PackageLeftBehind.PackageId @($ProjectAtTheRelease.Version)
+        $binding = DescribeSharedFeedBinding $PackageLeftBehind.PackageId $ProjectAtTheRelease.Version $PackageLeftBehind.RaisedDependencies.Values
+        if ($binding) { return "$TheRelease had $($PackageLeftBehind.PackageId) at $versionAtTheRelease. $binding" }
         if ([semver]$ProjectAtTheRelease.Version -eq [semver]$PackageLeftBehind.Version) { return "$TheRelease had it at this version, but came before Compze's releases checked the packages against each other." }
         if ($ReleaseCheckedThePackagesAgainstEachOther) { return "$TheRelease checked it at ${versionAtTheRelease}: upgrade it to that version too." }
         return "$TheRelease had it at $versionAtTheRelease, though it came before Compze's releases checked the packages against each other: upgrade it to that version too."
@@ -598,19 +636,19 @@ function C-Get-CompzeUpgradeReport {
         return "The restore raises it by itself."
     }
 
-    function WriteChanges([string]$PackageId, [string]$FromVersion, $NewestRelease) {
+    function WriteChanges([string]$PackageId, [string]$FromVersion, [string]$Version, [string]$Revision) {
         if ((Get-PackageIdsPublishedFromOtherRepositories) -contains $PackageId) {
             "$PackageId is published from its own repository, so its changelog is there, not in Compze's."
             return
         }
         $changelogPath = "src/$PackageId/CHANGELOG.md"
-        $changelogLines = Read-CompzeFileAtRevision -Revision $NewestRelease.ChangelogRevision -Path $changelogPath
+        $changelogLines = Read-CompzeFileAtRevision -Revision $Revision -Path $changelogPath
         if ($null -eq $changelogLines) {
-            "The Compze checkout has no $changelogPath at $($NewestRelease.ChangelogRevision), so the report can't show what changed."
+            "The Compze checkout has no $changelogPath at $Revision, so the report can't show what changed."
             return
         }
-        "Its changelog from $FromVersion to $($NewestRelease.Version), as released:"
-        foreach ($section in @(GetChangelogSections $changelogLines | Where-Object { ([semver]$_.Version -gt [semver]$FromVersion) -and ([semver]$_.Version -le [semver]$NewestRelease.Version) })) {
+        "Its changelog from $FromVersion to $Version, as released:"
+        foreach ($section in @(GetChangelogSections $changelogLines | Where-Object { ([semver]$_.Version -gt [semver]$FromVersion) -and ([semver]$_.Version -le [semver]$Version) })) {
             ""
             "## $($section.Version)"
             ""
@@ -636,9 +674,14 @@ function C-Get-CompzeUpgradeReport {
 
     $retiredPackages = @(Get-RetiredNuGetPackageIds)
     $pendingReleaseFeedPackages = @(Get-PendingReleaseFeedPackages)
-    # The pending-release feed's packages too, so that TestIsOnlyInThePendingReleaseFeed knows what nuget.org has of a
-    # package an upgrade adds, which the solution doesn't use yet.
-    $versionsOnNuGetOrg = Get-NuGetOrgRestorableVersions -PackageId @(@($usedPackages | ForEach-Object { $_.PackageId }) + @($pendingReleaseFeedPackages | ForEach-Object { $_.PackageId }))
+    # Read the shared feed first. Anything pruned while the report runs is already available on nuget.org.
+    $sharedFeed = Read-SharedReleaseFeed
+    $packageIds = @(@($usedPackages.PackageId) + @($pendingReleaseFeedPackages | ForEach-Object PackageId) + @($sharedFeed.Versions.Keys | Where-Object { $_ -like 'Compze.*' }) | Sort-Object -Unique)
+    $versionsOnNuGetOrg = Get-NuGetOrgRestorableVersions -PackageId $packageIds
+    $publishedVersions = @{}
+    foreach ($id in $packageIds) {
+        $publishedVersions[$id] = @(SortVersions (@($versionsOnNuGetOrg[$id]) + @($sharedFeed.Versions[$id]) | Where-Object { $_ }))
+    }
     $newestReleases = @{}
     foreach ($usedPackage in $usedPackages) {
         $newestRelease = FindNewestRelease $usedPackage.PackageId
