@@ -24,9 +24,12 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
       }
       catch(AwaitingConditionTimeoutException e)
       {
-         throw _implementation.Read(it => new AwaitNoTessagesInFlightTimeoutException(innerException: e, tessagesInFlight: it.GetTessagesInFlight(), pendingObservations: it.GetPendingObservations()));
+         throw _implementation.Read(it => new AwaitNoTessagesInFlightTimeoutException(innerException: e, tessagesInFlight: it.GetTessagesInFlight(), pendingObservations: it.GetPendingObservations(), backlogsBeingLoaded: it.BacklogsBeingLoaded));
       }
    }
+
+   public void BeganLoadingExactlyOnceBacklog() => _implementation.Update(it => it.BacklogsBeingLoaded++);
+   public void FinishedLoadingExactlyOnceBacklog() => _implementation.Update(it => it.BacklogsBeingLoaded--);
 
    public void QueuedForBestEffortDelivery(TransportTessage.OutGoing transportTessage, EndpointId remoteEndpointId) =>
       _implementation.Update(it => it.QueuedForBestEffortDelivery(transportTessage, remoteEndpointId));
@@ -77,6 +80,7 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
    {
       readonly Dictionary<TessageId, InFlightTessage> _trackedTessages = [];
 
+      internal int BacklogsBeingLoaded;
       readonly Dictionary<Type, int> _pendingObservationsByWrapperTeventType = [];
 
       readonly List<Exception> _busExceptions = [];
@@ -125,7 +129,8 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
             _pendingObservationsByWrapperTeventType[wrapperTeventType] = remaining;
       }
 
-      internal bool NoTessagesInFlight() => _pendingObservationsByWrapperTeventType.Count == 0
+      internal bool NoTessagesInFlight() => BacklogsBeingLoaded == 0
+                                         && _pendingObservationsByWrapperTeventType.Count == 0
                                          && !_trackedTessages.Values.Any(it => it.IsInFlight);
 
       internal IReadOnlyList<InFlightTessage> GetTessagesInFlight() => [.._trackedTessages.Values.Where(it => it.IsInFlight)];

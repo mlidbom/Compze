@@ -67,12 +67,9 @@ partial class Outbox : IOutbox
 
       transaction.OnCommittedSuccessfully(() =>
       {
-         //Delivery starts now toward the listed peers' live connections, looked up at commit rather than at publish: a
-         //subscriber connection that appeared in between loaded its recovery backlog before this row committed, so only a
-         //commit-time lookup sees it. Intersecting keeps enqueue ⊆ persist (the registry is written before routes are built
-         //from an advertisement — see TessagingRouter.ConnectAsync); a listed peer with no live connection here is exactly
-         //what the backlog load covers when its next connection's delivery starts - and should both paths offer the tessage,
-         //the stream's sequence-keyed queue collapses them.
+         //A connection registers its routes before starting delivery. Its stream reads the backlog before sending its
+         //first head. A commit that missed the route is in that read; one that sees the route can enqueue now.
+         //If both offer the row, the stream collapses them by sequence. Deliver only to the subscribers saved above.
          _tessagingRouter.SubscriberConnectionsFor(wrappedTevent)
                          .Where(connection => subscriberIds.Contains(connection.EndpointInformation.Id))
                          .ForEach(connection =>
@@ -107,9 +104,8 @@ partial class Outbox : IOutbox
 
       transaction.OnCommittedSuccessfully(() =>
       {
-         //Looked up at commit rather than at send: a connection that appeared in between loaded its recovery backlog before
-         //this row committed, so only a commit-time lookup sees it. The row is bound: it must enter no other endpoint's
-         //stream, so a live handler that is not the bound receiver leaves the row waiting for its endpoint's return.
+         //Registration precedes delivery start and the stream's backlog read. A commit that missed the route is
+         //in that read; a commit that sees it enqueues now. Both offers collapse by sequence on the bound receiver.
          var liveConnection = _tessagingRouter.LiveConnectionToHandlerFor(exactlyOnceTommand.GetType());
          if(liveConnection == null || !liveConnection.EndpointInformation.Id.Equals(receiverId)) return;
          this.Log().Debug($"OnCommittedSuccessfully: Delivering tommand {exactlyOnceTommand.Id} to endpoint {receiverId}");

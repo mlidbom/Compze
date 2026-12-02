@@ -27,23 +27,23 @@ class TypermediaRequestHandlers : ITransportRequestHandlerContribution
                   .CreatedBy((TypermediaHandlerExecutor executor, ITypermediaSerializer serializer, ITypeMap typeMap)
                                 => new TypermediaRequestHandlers(executor, serializer, typeMap)));
 
-   public IReadOnlyDictionary<TransportRequestKind, Func<TransportRequest, RemoteCallLifetime?, Task<string>>> RequestHandlers { get; }
+   public IReadOnlyDictionary<TransportRequestKind, TransportRequestHandler> RequestHandlers { get; }
 
    TypermediaRequestHandlers(TypermediaHandlerExecutor executor, ITypermediaSerializer serializer, ITypeMap typeMap)
    {
-      RequestHandlers = new Dictionary<TransportRequestKind, Func<TransportRequest, RemoteCallLifetime?, Task<string>>>
+      RequestHandlers = new Dictionary<TransportRequestKind, TransportRequestHandler>
       {
-         [TransportRequestKind.TypermediaTuery] = async (request, call) =>
+         [TransportRequestKind.TypermediaTuery] = async (request, call, _) =>
          {
             var tuery = Deserialize<ITuery<object>>(request);
             return PrepareResult(await executor.ExecuteTueryAsync(tuery, call!).caf(), tuery.ResultType);
          },
-         [TransportRequestKind.TypermediaTommandWithResult] = (request, call) =>
+         [TransportRequestKind.TypermediaTommandWithResult] = (request, call, _) =>
          {
             var tommand = Deserialize<IAtMostOnceTypermediaTommand<object>>(request);
             return executor.ExecuteTommandWithResultAsync(tommand, call!, result => PrepareResult(result, tommand.ResultType));
          },
-         [TransportRequestKind.TypermediaVoidTommand] = async (request, call) =>
+         [TransportRequestKind.TypermediaVoidTommand] = async (request, call, _) =>
          {
             await executor.ExecuteVoidTommandAsync(Deserialize<IAtMostOnceTypermediaTommand>(request), call!).caf();
             return "";

@@ -9,6 +9,8 @@ class NullOpTessagesInFlightTracker : ITessagesInFlightTracker
 {
    public IReadOnlyList<Exception> GetExceptions() => [];
    public Task AwaitNoTessagesInFlightAsync(WaitTimeout? timeoutOverride) => Task.CompletedTask;
+   public void BeganLoadingExactlyOnceBacklog() {}
+   public void FinishedLoadingExactlyOnceBacklog() {}
    public void QueuedForBestEffortDelivery(TransportTessage.OutGoing transportTessage, EndpointId remoteEndpointId) {}
    public void QueuedForExactlyOnceDelivery(TransportTessage.OutGoing transportTessage, EndpointId receiverId) {}
    public void ExactlyOnceDeliveryCompleted(TransportTessage.OutGoing transportTessage, EndpointId receiverId) {}

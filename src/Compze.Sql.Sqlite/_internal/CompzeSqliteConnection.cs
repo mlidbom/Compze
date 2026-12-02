@@ -9,6 +9,9 @@ namespace Compze.Sql.Sqlite._internal;
 
 interface ICompzeSqliteConnection : IPoolableConnection, ICompzeDbConnection<SqliteCommand>
 {
+   ///<summary>Reads without side effects. A SQLite lock wait in a repeatable read can check cancellation between native attempts.</summary>
+   Task<TResult> UseReadOnlyCommandAsync<TResult>(Func<SqliteCommand, Task<TResult>> read, CancellationToken cancellationToken);
+
    public static ICompzeSqliteConnection Create(string connString) => new CompzeSqliteConnection(connString);
 
    public sealed class CompzeSqliteConnection : ICompzeSqliteConnection
@@ -17,7 +20,7 @@ interface ICompzeSqliteConnection : IPoolableConnection, ICompzeDbConnection<Sql
       /// Turns transient writer contention into a short wait that almost always resolves.</summary>
       ///<remarks>Has no effect on shared-cache in-memory table locks: SQLite does not invoke the busy handler for those. The connection<br/>
       /// pool retries those.</remarks>
-      internal const int BusyTimeoutMilliseconds = 5000;
+      const int BusyTimeoutMilliseconds = CancellableSqliteLockWait.ConfiguredBusyTimeoutMilliseconds;
 
       SqliteConnection Connection { get; }
       SqliteTransactionAsTheDecision? _transaction;
@@ -118,6 +121,30 @@ interface ICompzeSqliteConnection : IPoolableConnection, ICompzeDbConnection<Sql
          Contract.State.NotDisposed(_disposed, this);
          await TakePartInAnyAmbientTransactionAsync(cancellationToken).caf();
          return CreateCommandInAnyTransaction();
+      }
+
+      public async Task<TResult> UseReadOnlyCommandAsync<TResult>(Func<SqliteCommand, Task<TResult>> read, CancellationToken cancellationToken)
+      {
+         var connection = (ICompzeDbConnection<SqliteCommand>)this;
+         if(!cancellationToken.CanBeCanceled) return await connection.UseCommandAsync(read, cancellationToken).caf();
+
+         using var wait = new CancellableSqliteLockWait(Connection, cancellationToken);
+         //Microsoft.Data.Sqlite executes a read synchronously. Interrupt a running scan on this connection only;
+         //the pool keeps the connection exclusive until this registration and its callback have finished.
+         using var interrupt = cancellationToken.Register(() => SQLitePCL.raw.sqlite3_interrupt(Connection.Handle));
+         while(true)
+         {
+            cancellationToken.ThrowIfCancellationRequested();
+            try { return await connection.UseCommandAsync(read, cancellationToken).caf(); }
+            catch(SqliteException interrupted) when(interrupted.SqliteErrorCode == SQLitePCL.raw.SQLITE_INTERRUPT && cancellationToken.IsCancellationRequested)
+            {
+               throw new OperationCanceledException(interrupted.Message, interrupted, cancellationToken);
+            }
+            catch(SqliteException conflict) when(SqlExceptions.Sqlite.IsTransientLockConflict(conflict))
+            {
+               if(!wait.MayRetry()) throw;
+            }
+         }
       }
 
       SqliteCommand CreateCommandInAnyTransaction()

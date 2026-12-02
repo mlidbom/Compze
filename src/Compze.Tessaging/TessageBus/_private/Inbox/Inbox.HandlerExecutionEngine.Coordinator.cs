@@ -126,14 +126,14 @@ partial class Inbox
          /// which is then not marked failed: so a retry never waits for a try of the tessage to end. Refused over the span in<br/>
          /// which the inbox refuses the tessages the endpoint sends itself: before its recovery scan, and once the endpoint's stop<br/>
          /// has ended (see <see cref="StartAdmittingTessagesSentToItself"/> and <see cref="StopAdmittingTessagesSentToItselfAsync"/>).</summary>
-         internal async Task RetryInTurnAsync(TessageId tessageId, Func<Task> retry)
+         internal async Task RetryInTurnAsync(TessageId tessageId, Func<CancellationToken, Task> retry)
          {
-            if(!await _implementation.UpdateWhenAsync(implementation => !implementation.AFailedMarkIsChanging, implementation => implementation.TryBeginRetrying(tessageId)).caf())
+            if(!await _implementation.UpdateWhenAsync(implementation => !implementation.AFailedMarkIsChanging, implementation => implementation.TryBeginRetrying(tessageId), _stopping.Token).caf())
                return;
 
             try
             {
-               await retry().caf();
+               await retry(_stopping.Token).caf();
             }
             finally
             {

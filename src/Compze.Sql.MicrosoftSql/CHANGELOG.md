@@ -8,9 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 - When SqlClient interrupts a synchronous DbPool reset command, the cancellation exception carries the reservation caller's token.
 
+- Releasing a database process lock recognises SqlClient's command cancellation during an outstanding keepalive.
+
 - Database opens honour cancellation. SqlClient command cancellation reaches the caller as an OperationCanceledException carrying the caller's token.
 
-- Disposing the container clears idle SQL Server connections for its domain database, including the type-id interner’s pool. Connections in use finish normally.
+- Disposing the container clears idle SQL Server connections for its domain database, including the type-id interner's pool. Connections in use finish normally.
 - Named domain database declarations use the root's pooled connection strings when its DbPool provider has been selected with `MsSqlTestDatabases()`.
 - **Brings System.Security.Cryptography.Pkcs 11.0.0, which has no known vulnerabilities, instead of 9.0.4:** Microsoft.Data.SqlClient 6.1.3 depends on 9.0.4, which has two (GHSA-2fmv-rv2c-59x7, GHSA-846f-f764-76mx).
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.10.0-alpha (was 0.9.3-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

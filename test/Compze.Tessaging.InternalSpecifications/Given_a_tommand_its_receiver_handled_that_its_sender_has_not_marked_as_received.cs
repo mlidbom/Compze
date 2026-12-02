@@ -55,7 +55,7 @@ public class Given_a_tommand_its_receiver_handled_that_its_sender_has_not_marked
 
       var sendersPeerRegistry = _sender.ServiceLocator.Resolve<ITessagingSqlLayer.IPeerRegistrySqlLayer>();
       await sendersPeerRegistry.InitAsync();
-      await TransactionScopeCe.ExecuteAsync(() => sendersPeerRegistry.SaveAdvertisementAsync(ReceiverDeclaration.Id, new HashSet<string> { tommandTypeId.CanonicalString }));
+      await TransactionScopeCe.ExecuteAsync(() => sendersPeerRegistry.SaveAdvertisementAsync(ReceiverDeclaration.Id, new HashSet<string> { tommandTypeId.CanonicalString }, CancellationToken.None));
 
       var sendersOutbox = _sender.ServiceLocator.Resolve<ITessagingSqlLayer.IOutboxSqlLayer>();
       await sendersOutbox.InitAsync();
@@ -67,7 +67,7 @@ public class Given_a_tommand_its_receiver_handled_that_its_sender_has_not_marked
       (await receiversInbox.SaveTessageAsync(tommand.Id, tommandTypeId, serializedTommand,
                                              new DeliveryStreamPosition(SenderDeclaration.Id, sequenceNumber: 1, predecessorSequenceNumber: 0)))
         .Must().Be(ITessagingSqlLayer.SaveTessageResult.NewTessage);
-      (await receiversInbox.MarkAsSucceededAsync(tommand.Id)).Must().Be(1);
+      (await receiversInbox.MarkAsSucceededAsync(tommand.Id, CancellationToken.None)).Must().Be(1);
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -131,7 +131,7 @@ public class Given_a_tommand_its_receiver_handled_that_its_sender_has_not_marked
          BuildTheHost();
          var sendersOutbox = _sender.ServiceLocator.Resolve<ITessagingSqlLayer.IOutboxSqlLayer>();
          await sendersOutbox.InitAsync();
-         return await sendersOutbox.GetUndeliveredTessagesForEndpointAsync(ReceiverDeclaration.Id);
+         return await sendersOutbox.GetUndeliveredTessagesForEndpointAsync(ReceiverDeclaration.Id, CancellationToken.None);
       }
 
       [PCT] public void the_receiver_does_not_handle_the_tommand_again() => _tommandHandlerThreadGate.Passed.Must().Be(0);

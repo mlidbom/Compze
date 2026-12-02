@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Transactions;
 using Compze.Sql.Sqlite._internal;
 using Compze.Sql.Common._internal;
@@ -60,31 +59,15 @@ sealed class SqliteTransactionAsTheDecision : DatabaseTransactionAsTheDecision
    /// to check cancellation between attempts, within the connection's original timeout. A busy BEGIN began no transaction.</summary>
    static SqliteTransaction BeginWhileWaitingForOtherWriters(SqliteConnection connection, CancellationToken cancellationToken)
    {
-      var configuredTimeout = connection.DefaultTimeout;
-      var started = Stopwatch.GetTimestamp();
-      //Let the provider retry SQLITE_BUSY itself. A five-second native busy handler would outlast the one-second command timeout.
-      SqliteException.ThrowExceptionForRC(raw.sqlite3_busy_timeout(connection.Handle, 0), connection.Handle);
-      connection.DefaultTimeout = 1;
-      try
+      using var wait = new CancellableSqliteLockWait(connection, cancellationToken);
+      while(true)
       {
-         while(true)
+         cancellationToken.ThrowIfCancellationRequested();
+         try { return connection.BeginTransaction(IsolationLevel.ReadCommitted); }
+         catch(SqliteException conflict) when(SqlExceptions.Sqlite.IsTransientLockConflict(conflict))
          {
-            cancellationToken.ThrowIfCancellationRequested();
-            try
-            {
-               return connection.BeginTransaction(IsolationLevel.ReadCommitted);
-            }
-            catch(SqliteException conflict) when(SqlExceptions.Sqlite.IsTransientLockConflict(conflict))
-            {
-               cancellationToken.ThrowIfCancellationRequested();
-               if(configuredTimeout != 0 && Stopwatch.GetElapsedTime(started).TotalSeconds >= configuredTimeout) throw;
-            }
+            if(!wait.MayRetry()) throw;
          }
-      }
-      finally
-      {
-         connection.DefaultTimeout = configuredTimeout;
-         SqliteException.ThrowExceptionForRC(raw.sqlite3_busy_timeout(connection.Handle, ICompzeSqliteConnection.CompzeSqliteConnection.BusyTimeoutMilliseconds), connection.Handle);
       }
    }
 

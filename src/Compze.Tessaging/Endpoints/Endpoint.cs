@@ -1,3 +1,4 @@
+using Compze.Threading;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Administration._private.Tevents;
 using Compze.Contracts;
@@ -50,8 +51,10 @@ public abstract partial class Endpoint : IEndpoint
    readonly IBackgroundExceptionReporter _backgroundExceptionReporter;
    readonly FatalFailures _fatalFailures;
 
-   //One gate for starting, stopping and stopping on a fatal failure, so that a fatal failure reported while the endpoint starts
-   //or stops waits for that to finish rather than racing it.
+   //Only one startup mutates the endpoint at once. Stop is requested independently, and joins a startup
+   //that already passed its stop check before it runs teardown or releases the process lock.
+   readonly IMonitor _stopRequests = IMonitor.New();
+   readonly CancellationTokenSource _stopStarting = new();
 #pragma warning disable CA2213 // The endpoint never requests AvailableWaitHandle, so the semaphore owns no OS handle. Disposing it would break concurrent and later starts and stops.
    readonly SemaphoreSlim _lifecycleGate = new(1, 1);
 #pragma warning restore CA2213
@@ -71,7 +74,7 @@ public abstract partial class Endpoint : IEndpoint
    bool _isListening;
    bool _hasAnnounced;
    bool _isSending;
-   Stopping? _stopping;
+   volatile Stopping? _stopping;
 
    private protected Endpoint(IDependencyInjectionContainer container,
                               EndpointConfiguration configuration,
@@ -177,7 +180,7 @@ public abstract partial class Endpoint : IEndpoint
       //in-boundary participation. The endpoint's own listening phase already ran: the transport server's address exists here,
       //and so does every durable storage the exactly-once tier initialized - which is what lets the connections' exactly-once
       //streams load their recovery backlogs when delivery starts.
-      await _router.StartMaintainingConnectionsAsync(_endpointRegistry, _transportServer.Address._assert().NotNull()).caf();
+      await _router.StartMaintainingConnectionsAsync(_endpointRegistry, _transportServer.Address._assert().NotNull(), _stopStarting.Token).caf();
       _router.StartDelivery();
    }
 
@@ -251,23 +254,15 @@ public abstract partial class Endpoint : IEndpoint
 
    public async Task StopAsync(CancellationToken cancellationToken = default)
    {
-      await _lifecycleGate.WaitAsync(CancellationToken.None).caf();
-      Stopping stopping;
-      CancellationTokenRegistration force;
-      try
+      var stopping = _stopRequests.Locked(() =>
       {
-         if(_stopping == null)
-         {
-            _requestHandlers.CloseRemoteAdmission();
-            _stopping = new Stopping(this);
-            force = cancellationToken.Register(_stopping.Force);
-            _stopping.Start();
-         }
-         else force = cancellationToken.Register(_stopping.Force);
-         stopping = _stopping;
-      }
-      finally { _lifecycleGate.Release(); }
-
+         if(_stopping != null) return _stopping;
+         _requestHandlers.CloseRemoteAdmission();
+         _stopping = new Stopping(this);
+         _stopping.Start();
+         return _stopping;
+      });
+      var force = cancellationToken.Register(stopping.Force);
       try { await stopping.Attempt.caf(); }
       finally { await force.DisposeAsync().caf(); }
    }
@@ -347,6 +342,7 @@ public abstract partial class Endpoint : IEndpoint
       }
       finally
       {
+         _stopStarting.Dispose();
          _disposed.TrySetResult();
          await _stoppingOnTheFirstFatalFailure.caf();
       }

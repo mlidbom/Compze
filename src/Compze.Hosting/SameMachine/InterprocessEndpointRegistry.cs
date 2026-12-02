@@ -1,6 +1,7 @@
 using System.Text;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tessaging.Endpoints.Discovery._internal;
 using Compze.Internals.SystemCE.DiagnosticsCE;
 using Compze.Threading.Interprocess.ResourceAccess;
 using Compze.Threading;
@@ -16,7 +17,7 @@ namespace Compze.Hosting.SameMachine;
 ///<remarks>The backing file outlives crashed processes by design, and a crashed process's addresses must never be routed to — so every<br/>
 /// entry records the <see cref="ProcessIdentity"/> of its announcing process, addresses whose announcing process is no longer running are<br/>
 /// invisible to readers, and each announcement prunes them from the file.</remarks>
-public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, IDisposable
+public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICancellableEndpointRegistry, IDisposable
 {
    const int MaxRegistryBytes = 64 * 1024;
    readonly IInterprocessObject<RegistryState> _sharedState;
@@ -35,8 +36,12 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, IDisp
                                                   directory);
 
    ///<summary>The addresses of every announced endpoint whose announcing process is still running.</summary>
-   public IEnumerable<EndpointAddress> ServerEndpointAddresses =>
-      _sharedState.Read(state => LiveAddressUris(state).Select(uri => new EndpointAddress(new Uri(uri))).ToList());
+   public IEnumerable<EndpointAddress> ServerEndpointAddresses => ReadServerEndpointAddresses(CancellationToken.None);
+
+   IEnumerable<EndpointAddress> ICancellableEndpointRegistry.ReadServerEndpointAddresses(CancellationToken cancellationToken) => ReadServerEndpointAddresses(cancellationToken);
+
+   IEnumerable<EndpointAddress> ReadServerEndpointAddresses(CancellationToken cancellationToken) =>
+      _sharedState.Read(state => LiveAddressUris(state).Select(uri => new EndpointAddress(new Uri(uri))).ToList(), cancellationToken);
 
    ///<summary>Blocks until the registry's live membership differs from what it is when the wait begins, <paramref name="timeout"/><br/>
    /// elapses, or <paramref name="cancellationToken"/> is cancelled. Every announcement and retraction — from any process sharing<br/>
@@ -45,12 +50,12 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, IDisp
    /// A crashed process raises no signal — its addresses just stop being listed — which is one reason the caller's periodic pass exists.</summary>
    public void AwaitPossibleMembershipChange(TimeSpan timeout, CancellationToken cancellationToken)
    {
-      var membershipAtStart = _sharedState.Read(LiveAddressUris);
       try
       {
+         var membershipAtStart = _sharedState.Read(LiveAddressUris, cancellationToken);
          _sharedState.TryAwait(state => !LiveAddressUris(state).SetEquals(membershipAtStart), cancellationToken, new WaitTimeout(timeout));
       }
-      catch(OperationCanceledException) //Cancellation is the caller stopping its reconciliation — one of this method's three return conditions, not a failure.
+      catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) //Cancellation is the caller stopping its reconciliation — one of this method's three return conditions, not a failure.
       {
       }
    }

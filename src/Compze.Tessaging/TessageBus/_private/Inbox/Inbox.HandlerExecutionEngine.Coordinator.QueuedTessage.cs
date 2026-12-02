@@ -156,13 +156,16 @@ partial class Inbox
                   {
                      //The claim rides this handling transaction, so it and the handler's work commit or roll back as one:
                      //a second execution of the same tessage - whatever produced it - skips before running any handler.
-                     if(!await _tessageStorage.TryClaimForHandlingAsync(TransportTessage).caf())
+                     if(!await _tessageStorage.TryClaimForHandlingAsync(TransportTessage, _stopping).caf())
                      {
                         claimed = false;
                         return;
                      }
+                     //The success write is provisional until the handler's transaction commits. Do the cancellable SQL
+                     //before entering the handler: a handler that completes despite forced stop can still commit its work.
+                     await _tessageStorage.MarkAsSucceededAsync(TransportTessage, _stopping).caf();
+                     _stopping.ThrowIfCancellationRequested();
                      await _tessageTask(TransportTessage.DeserializeTessageAndCacheForNextCall(), unitOfWork, _stopping).caf();
-                     await _tessageStorage.MarkAsSucceededAsync(TransportTessage).caf();
                   }, _transactionTimeout).caf();
                }
 #pragma warning disable CA1031 //Whatever a try fails with, the tessage is tried again or marked failed: see HandleTryingAgainWhileItFailsAsync.
@@ -196,14 +199,15 @@ partial class Inbox
                }
 #pragma warning restore CA1031
                //CancelAsync publishes the token in the same turn as StopDispatching. Take permission to write
-               //after reading the consumer's exception properties. Once granted, settle the durable write even if stop begins.
+               //after reading the consumer's exception properties. A stop can still roll back the database write before commit.
                _stopping.ThrowIfCancellationRequested();
                try
                {
-                  if(!await _tessageStorage.TryRecordFailedTryAsync(TransportTessage, details, failuresSoFar.FailingTime).caf())
+                  if(!await _tessageStorage.TryRecordFailedTryAsync(TransportTessage, details, failuresSoFar.FailingTime, _stopping).caf())
                      return FailedTryRecording.AlreadyHandled;
                }
 #pragma warning disable CA1031 // A failed acknowledgement needs a locking read to establish whether the write committed.
+               catch(OperationCanceledException) when(_stopping.IsCancellationRequested) { throw; }
                catch(Exception recordingFailure)
 #pragma warning restore CA1031
                {
@@ -277,9 +281,10 @@ partial class Inbox
             {
                try
                {
-                  return await _tessageStorage.MarkAsFailedAsync(TransportTessage).caf();
+                  return await _tessageStorage.MarkAsFailedAsync(TransportTessage, _stopping).caf();
                }
 #pragma warning disable CA1031 //Whatever marking fails with, it is the endpoint that is failing: logged, and marking is tried again once the endpoint has waited.
+               catch(OperationCanceledException) when(_stopping.IsCancellationRequested) { throw; }
                catch(Exception markingFailure)
 #pragma warning restore CA1031
                {

@@ -89,7 +89,7 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
       return assigned;
    }
 
-   public async Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId receiverId, long sequenceNumber) =>
+   public async Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken) =>
       await _connectionFactory.UseCommandAsync(
          async command => (long)(await command
                    .SetCommandText(
@@ -104,7 +104,7 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
                         """)
                    .AddParameter(DispatchingTable.EndpointId, receiverId.Value)
                    .AddParameter(DispatchingTable.DeliveryStreamSequenceNumber, sequenceNumber)
-                   .ExecutePreparedScalarAsync().caf())!).caf();
+                   .ExecutePreparedScalarAsync(cancellationToken).caf())!, cancellationToken).caf();
 
    public async Task<ITessagingSqlLayer.MarkAsReceivedResult> MarkAsReceivedAsync(TessageId tessageId, EndpointId endpointId)
    {
@@ -129,7 +129,7 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
                 : ITessagingSqlLayer.MarkAsReceivedResult.WasAlreadyMarked;
    }
 
-   public async Task RecordDeliveryFailureAsync(TessageId tessageId, EndpointId endpointId, string failureReason)
+   public async Task RecordDeliveryFailureAsync(TessageId tessageId, EndpointId endpointId, string failureReason, CancellationToken cancellationToken)
    {
       await _connectionFactory.UseCommandAsync(
          async command => await command
@@ -148,10 +148,10 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
                    .AddParameter(DispatchingTable.EndpointId, endpointId.Value)
                    .AddTimestampWithTimeZone(DispatchingTable.LastAttemptTime, DateTime.UtcNow)
                    .AddMediumTextParameter(DispatchingTable.FailureReason, failureReason)
-                   .ExecutePreparedNonQueryAsync().caf()).caf();
+                   .ExecutePreparedNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
    }
 
-   public async Task<IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage>> GetUndeliveredTessagesForEndpointAsync(EndpointId endpointId)
+   public async Task<IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage>> GetUndeliveredTessagesForEndpointAsync(EndpointId endpointId, CancellationToken cancellationToken)
    {
       // The TypeId column holds an interned int. Resolve it to the canonical type string AFTER the reader has
       // closed — resolving during the read could open a second connection on a cache miss while the reader is held.
@@ -178,9 +178,9 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
                     """)
                .AddParameter("endpointId", endpointId.Value);
 
-            var reader = await command.ExecutePreparedReaderAsync().caf();
+            var reader = await command.ExecutePreparedReaderAsync(cancellationToken).caf();
             await using var _ = reader.caf();
-            while(await reader.ReadAsync().caf())
+            while(await reader.ReadAsync(cancellationToken).caf())
             {
                rows.Add((new TessageId(reader.GetGuid(0)),
                          reader.GetInt64(1),
@@ -189,7 +189,7 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
             }
 
             return rows;
-         }).caf();
+         }, cancellationToken).caf();
 
       return [..raw.Select(row => new ITessagingSqlLayer.UndeliveredTessage(
                               tessageId: row.TessageId,
@@ -198,7 +198,7 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
                               serializedTessage: row.Body))];
    }
 
-   public async Task StrandUndeliveredTessagesAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds)
+   public async Task StrandUndeliveredTessagesAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken)
    {
       if(tessageIds.Count == 0) return;
       await _connectionFactory.UseCommandAsync(
@@ -217,8 +217,8 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
                    """)
               .AddParameter(DispatchingTable.EndpointId, endpointId.Value);
             tessageIds.ForEach((tessageId, index) => command.AddParameter($"{DispatchingTable.TessageId}_{index}", tessageId.Value));
-            return await command.ExecuteNonQueryAsync().caf();
-         }).caf();
+            return await command.ExecuteNonQueryAsync(cancellationToken).caf();
+         }, cancellationToken).caf();
    }
 
    static string TessageIdParameterList(int tessageIdCount) =>

@@ -65,9 +65,6 @@ partial class TessagingConnection : ITessagingInboxConnection, IDisposable, IAsy
    public void StartDelivery()
    {
       _deliveryRunning = true;
-      //The best-effort stream first: its start touches no storage, while the exactly-once stream's loads its backlog, which can
-      //fail. Such a failure is fatal, and leaves a connection whose stop finds what it stops: the peer's queue attached, and a
-      //send loop to cancel.
       _bestEffortStream.Start();
       _exactlyOnceStream?.Start();
    }

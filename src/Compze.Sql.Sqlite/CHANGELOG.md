@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.10.0-alpha
 
+- Cancellable reads check their token between native lock waits, within the original timeout.
+
 - The connection pool honours cancellation during connection open, write-gate acquisition and autocommit lock retries.
 
 - Named domain database declarations use the root's pooled connection strings when its DbPool provider has been selected with `SqliteTestDatabases()` or `SqliteMemoryTestDatabases()`.

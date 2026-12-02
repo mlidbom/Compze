@@ -23,11 +23,11 @@ sealed class TransportRequestHandlerMap : IDisposable
                   .CreatedBy((EndpointInformationQueryExecutor endpointDiscoveryQueryExecutor, ITypeMap typeMap, IComponentSet<ITransportRequestHandlerContribution> contributions)
                                 => new TransportRequestHandlerMap(endpointDiscoveryQueryExecutor, typeMap, contributions)));
 
-   readonly IReadOnlyDictionary<TransportRequestKind, Func<TransportRequest, RemoteCallLifetime?, Task<string>>> _handlers;
+   readonly IReadOnlyDictionary<TransportRequestKind, TransportRequestHandler> _handlers;
 
    TransportRequestHandlerMap(EndpointInformationQueryExecutor endpointDiscoveryQueryExecutor, ITypeMap typeMap, IEnumerable<ITransportRequestHandlerContribution> contributions)
    {
-      var handlers = new Dictionary<TransportRequestKind, Func<TransportRequest, RemoteCallLifetime?, Task<string>>>
+      var handlers = new Dictionary<TransportRequestKind, TransportRequestHandler>
       {
          [TransportRequestKind.EndpointDiscoveryQuery] = EndpointDiscoveryQueryHandler(endpointDiscoveryQueryExecutor, typeMap)
       };
@@ -105,10 +105,10 @@ sealed class TransportRequestHandlerMap : IDisposable
 
       try
       {
-         if(request.Deadline is not {} deadline) return TransportResponse.Success(await handler(request, null).caf());
+         if(request.Deadline is not {} deadline) return TransportResponse.Success(await handler(request, null, ForcedStop).caf());
          if(abandoned.IsCancellationRequested) return TransportResponse.Failure(TransportOutcome.RefusedBeforeExecution, "Cancelled", "Call abandoned before execution.");
          var lifetime = new RemoteCallLifetime(deadline, abandoned, _stopCalls.Token);
-         try { return TransportResponse.Success(await handler(request, lifetime).caf()); }
+         try { return TransportResponse.Success(await handler(request, lifetime, ForcedStop).caf()); }
          catch(OperationCanceledException) when(lifetime.DeadlineExpired)
          {
             return TransportResponse.DeadlineExpiredDuringExecution();
@@ -138,8 +138,8 @@ sealed class TransportRequestHandlerMap : IDisposable
 
    ///<summary>The server side of endpoint-discovery queries: deserializes the query from the fixed discovery format<br/>
    /// (<see cref="EndpointInformationQuerySerializer"/>), executes it, and serializes the result back.</summary>
-   static Func<TransportRequest, RemoteCallLifetime?, Task<string>> EndpointDiscoveryQueryHandler(EndpointInformationQueryExecutor executor, ITypeMap typeMap) =>
-      (request, _) =>
+   static TransportRequestHandler EndpointDiscoveryQueryHandler(EndpointInformationQueryExecutor executor, ITypeMap typeMap) =>
+      (request, _, _) =>
       {
          var queryType = typeMap.GetId(request.PayloadTypeIdString).Type;
          var query = EndpointInformationQuerySerializer.DeserializeQuery(queryType, request.Body);
