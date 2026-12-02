@@ -28,3 +28,11 @@ every place: `grep -rn "hack:" src Directory.Build.targets`.
   it was after a build with `/p:CompzeRuntimeAsync=false`, or the reverse, silently.
 - **Could replace it:** nothing documented, as of the .NET 11 SDK: the SDK hashes the defines and the language version,
   not the features.
+
+### Recognising SqlClient cancellation before the first packet
+
+`SqlExceptions.MsSql.IsCancellationBeforeFlushingTheFirstPacket` recognises the ordinary
+`InvalidOperationException` SqlClient 6.1.3 throws from its internal `TdsParserStateObject.ExecuteFlush`.
+The exception has no public error code that distinguishes it from a caller's own exception.
+`When_SqlClient_is_writing_a_command_that_has_not_been_sent` cancels a real command at that point and
+checks the caller receives its cancellation token. A driver upgrade that moves the throw breaks that specification.

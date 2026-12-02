@@ -53,6 +53,19 @@ sealed class PgSqlDbPoolSqlLayer : IDbPoolSqlLayer
       }
    }
 
+   ///<summary>Clears the driver pools for the returned connection strings and the pools Compze opens with automatic enlistment disabled,<br/>
+   /// including pools Compze registered for operations that commit on their own.</summary>
+   public void Dispose(IReadOnlyList<DbPoolDatabase> reservedDatabases)
+   {
+      foreach(var database in reservedDatabases)
+      {
+         var connectionString = ConnectionStringFor(database);
+         using var connection = new NpgsqlConnection(connectionString);
+         NpgsqlConnection.ClearPool(connection);
+         IPgSqlConnectionPool.CreateInstance(connectionString).ClearPools();
+      }
+   }
+
    public void ResetDatabase(DbPoolDatabase db, CancellationToken cancellationToken)
    {
       var pool = IPgSqlConnectionPool.CreateInstance(ConnectionStringFor(db));

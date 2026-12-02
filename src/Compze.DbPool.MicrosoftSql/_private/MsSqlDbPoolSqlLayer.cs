@@ -48,6 +48,14 @@ class MsSqlDbPoolSqlLayer : IDbPoolSqlLayer
       }
    }
 
+   ///<summary>Clears the driver pools for the returned connection strings,<br/>
+   /// including pools Compze registered for operations that commit on their own.</summary>
+   public void Dispose(IReadOnlyList<DbPoolDatabase> reservedDatabases)
+   {
+      foreach(var database in reservedDatabases)
+         IMsSqlConnectionPool.CreateInstance(ConnectionStringFor(database)).ClearPools();
+   }
+
    public void ResetDatabase(DbPoolDatabase db, CancellationToken cancellationToken)
    {
       var pool = IMsSqlConnectionPool.CreateInstance(ConnectionStringFor(db));
