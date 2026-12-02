@@ -1,4 +1,5 @@
 using System.Globalization;
+using Compze.Tessaging.Typermedia;
 
 namespace Compze.Tests.AcrossMachines.Lab;
 
@@ -18,6 +19,12 @@ sealed class ConversationOptions
 
    public TimeSpan AnswerAfter { get; private set; } = TimeSpan.Zero;
 
+   ///<summary>How long each tuery is given from the moment it is asked. Null: the navigator's own default.</summary>
+   public TimeSpan? TimeGivenEachTuery { get; private set; }
+
+   ///<summary>The deadline of a tuery asked now: null leaves it to the navigator.</summary>
+   public RemoteCallDeadline? DeadlineOfATueryAskedNow => TimeGivenEachTuery is {} timeGiven ? new RemoteCallDeadline(timeGiven) : null;
+
    ///<summary>Reads the options from the command line's <c>--name value</c> pairs that follow the lab endpoint's address.</summary>
    public static ConversationOptions Parse(string[] namesAndValues)
    {
@@ -34,6 +41,7 @@ sealed class ConversationOptions
             case "--tueries-per-round":         options.TueriesPerRound = value; break;
             case "--answer-payload-characters": options.AnswerPayloadCharacters = value; break;
             case "--answer-after":              options.AnswerAfter = TimeSpan.FromMilliseconds(value); break;
+            case "--deadline":                  options.TimeGivenEachTuery = TimeSpan.FromMilliseconds(value); break;
             default:                            throw new ArgumentException($"Unknown option: {name}");
          }
       }

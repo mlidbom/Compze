@@ -10,6 +10,9 @@ Investigated 2026-11-13 by reading the code, plus two measurements. Since then, 
 - **Rebuilt (2026-12-02):** main replaced the pooled named-pipe transport the TCP transport shared with one that
   carries many calls on one connection. The TCP transport is built again on that one, and tried across machines
   again. See "Rebuilt on main's multiplexed transport", which says what holds now.
+- **Version 3 of the wire (2026-12-02, tried across machines 2026-12-03):** a client numbers its connections, so
+  that a replacement is served at once, and a call's deadline travels as the time remaining, so that the two
+  machines' clocks need not agree. See "Tried across machines with version 3 of the wire".
 - **Not built:** the parts listed under "What is left of the transport" and "What is left of the registry".
 - **Decided (Magnus, 2026-11-13):** build TCP and keep HTTP beside it for now, since hosting where only HTTP is
   routed inbound is a real use of it. What is still open is listed under "Open decisions".
@@ -58,20 +61,60 @@ On threadripper, between the host and the lab machine, whose only .NET is the ba
     client's old connection, which only its own keepalive ended, and a client instance's new connection waits
     for the reader of its old one (`ServerPeer.Reader`). Over a pipe both ends of a connection end together.
     Over TCP one end can outlive the other.
+  - How the 10.7 s came about is inferred, not measured: the client's connection has 10 s to open and negotiate,
+    so the first replacement most likely gave up at 10 s, and the one retry the transport makes was accepted when
+    the server's keepalive ended the old connection, which a later capture showed happens 10 s after a resume.
+
+### Tried across machines with version 3 of the wire (2026-12-03)
+
+On threadripper again, with the lab machine on the switch `Lab NAT` (`DevScripts/README.md`, "The across-machines
+lab"). The logs and the packet captures are not kept in the repository.
+
+- **A replacement connection is served at once, while the server still holds the old one.** A pure client, the
+  machine paused for 22 s, `-KeepTheGuestInTheHostsNeighborCache` (below). From a packet capture on the host:
+  the client's introduction reached the resumed guest, the guest closed the old connection 2 ms later, and its
+  acceptance of the new one left 10 ms after the introduction. The tuery that was being asked across the resume
+  was answered 1.0 s after it was asked, one second being the wait before its connect was sent again, and the
+  next in 4 ms. With version 2 this was the 10.7 s above.
+- **Without that switch the first connects after the resume still go unanswered, for ten seconds or more, and
+  Compze has no part in it.** Seven runs. In six, the two tueries asked in the ten seconds after the resume
+  failed after 5.0 s each with `TessageNotExecutedException`, "Nothing answered", and the next was answered in
+  5 ms. In one a third failed too, and the run ended 15 s after the resume with none answered. From a capture
+  of one of the six, and the host's neighbor cache during it:
+  - About ten seconds into the pause the host's Windows marked the guest unreachable: nothing had answered what
+    it sent, nor its ARP requests.
+  - From then on it sent what was meant for the guest to its default gateway, from its address on the other
+    network, where it is lost. It sent no further ARP request for the guest, also after the resume.
+  - It found the guest when the guest asked for the host by ARP, 8.5 s after the resume: the guest's keepalive
+    probes on the old connection had gone unanswered, so its Windows checked that the host was there.
+  - So this is how Windows treats a neighbor on its own network that stops answering while it is being sent to.
+    A machine beyond a router is not such a neighbor: the router is. And a machine that restarts, wakes or has
+    its cable put back announces itself, where a paused virtual machine does not know it was away. Why the run
+    of 2026-12-02, on the Default Switch, did not show it is not known.
+- **The clocks may disagree.** The lab machine started with its clock 10 minutes ahead of its host's
+  (`C-VM-StartLabMachineFromBaseline -GuestClockAheadByMinutes 10`), and each tuery given 5 s
+  (`-ConversationOptions '--deadline', '5000'`): 11 answered, none failed. With version 2 the lab endpoint would
+  have refused each as expired before running it. That is from the code: version 2 was not run so.
+- **Through the registry, with the lab program killed and started again 12 s later:** 42 answered, none failed.
+  The tuery asked meanwhile waited 20 s and was answered at the new address.
+- **A port for the registry server cannot be named for good.** The run through the registry first failed: the
+  server may not listen at 50505, which was the command's port. Hyper-V sets ranges of ports aside for itself
+  each time its host starts, other ones each time, and 50505 was in one after threadripper's restart. The command
+  now takes a port that Windows picks as free.
 
 ### What a transport for one machine did not have to consider
 
-Each of these is a question put to Magnus on a topic of its own, 2026-12-02. Nothing was changed for them.
+Each of these was a question put to Magnus on a topic of its own, 2026-12-02.
 
-- **A deadline is an absolute UTC instant on the wire.** A receiver whose clock runs ahead refuses a call as
-  expired before it runs. Harmless at the five-minute default, wrong for a deadline of seconds between machines
-  whose clocks are seconds apart.
+- **A deadline was an absolute UTC instant on the wire.** A receiver whose clock ran ahead refused a call as
+  expired before it ran. Settled with version 3 of the wire: a call carries the time remaining.
 - **A frame may claim up to 2 GB,** and the server buffers what arrives of it. Over a pipe only the same user can
   send that. Over TCP anything that can connect can. The registry server's `RegistryConnection` allocates what a
   length field says in the same way.
 - **One connection to a peer:** when it breaks, every call in flight on it ends unknown at once, up to 64. A
   network breaks more often than a pipe.
-- **A client's new connection waits for the server to give up its old one,** as measured above.
+- **A client's new connection waited for the server to give up its old one,** as measured above. Settled with
+  version 3 of the wire: a client numbers its connections, and the server serves the newest.
 
 ## Why
 
@@ -221,15 +264,17 @@ What each of these looks like to a conversation was observed, not only reasoned:
   commands create it, start it from its `baseline` checkpoint, start the lab endpoint in it, and hold a
   conversation while it is made to vanish (`C-VM-ConverseWhileTheLabMachineVanishes`, which repeats the runs
   behind the table below).
-- **The network between the two** is the Default Switch: the guest gets an address there that the host can
-  connect to, and reaches the internet through it. Each side's firewall has a rule for the other:
+- **The network between the two** was the Default Switch then: the guest got an address there that the host
+  could connect to, and reached the internet through it. Since 2026-12-02 it is the switch `Lab NAT`, the same on
+  every host, where the guest keeps the address reserved for it: `DevScripts/README.md`, "The across-machines
+  lab". Each side's firewall has a rule for the other:
   - The guest's lets in TCP from that network. `C-VM-CreateLabMachine` adds the rule.
-  - The host's lets in everything that arrives through the Default Switch, since 2026-11-14: the rule "Hyper-V
-    guests on the Default Switch may reach this computer", added by hand from an elevated process. It is as wide
+  - The host's let in everything that arrived through the Default Switch, from 2026-11-14: the rule "Hyper-V
+    guests on the Default Switch may reach this computer", added by hand from an elevated process. It was as wide
     as Magnus wants it: "Guests have 100% network access to my workstation, any protocol, port etc." A registry
     server on the host needs it. Before it a TCP connect from the guest to the host got no answer; with it the
-    guest connects in 15 ms. The rule names the switch's network adapter by its id; whether that id outlasts a
-    restart of the host is not verified. `C-VM-TestLabNetwork` tells.
+    guest connected in 15 ms. The rule named the switch's network adapter by its id, which Windows changes each
+    time the host starts, so it held until the next restart. The rule for `Lab NAT` names the subnet.
 - **The lab program** (`test/Compze.Tests.AcrossMachines.Lab`) is both sides. `serve` hosts the lab endpoint, a
   best-effort endpoint over TCP that answers one tuery, in the lab machine. `converse` holds a conversation with
   it from the host: a pure client asks the tuery round after round and writes one line for each, answered and
@@ -466,8 +511,8 @@ is started before the server exists. `C-VM-ConverseWhileTheLabMachineVanishes -T
 ### What is left of the registry
 
 - **Deskmancer's use of it:** an environment for its two channels that participates in a `NetworkEndpointRegistry`
-  over the TCP transport, and how the guest's processes are told the server's address. The host's address on the
-  Default Switch changes when the host restarts.
+  over the TCP transport, and how the guest's processes are told the server's address. On the switch `Lab NAT` the
+  host's address is the same on every host and after every restart.
 - **Specifications across processes.** A participant's end is specified by disposing its registry in the same
   process, and tried for real only in the lab.
 - **No limit on the size of what is received, and no security,** as for the transport.
@@ -563,7 +608,8 @@ the branch's work back onto it, one part each: the framed-connection transports,
   `test/Compze.Tests.Infrastructure` on main.
 - **Verified:** the build has no warnings, and the full suite passes over the TCP, named-pipe and HTTP
   transports.
-- **Tried across machines:** see "Tried across machines (2026-12-02)".
+- **Tried across machines:** see "Tried across machines (2026-12-02)", and for version 3 of the wire the section
+  after it.
 
 ## Not verified
 
@@ -577,7 +623,7 @@ the branch's work back onto it, one part each: the framed-connection transports,
 
 ## Noticed while investigating, not changed
 
-- **The host's firewall rule for the lab stops holding each time the host restarts:** it names the Default
-  Switch's adapter by an id that Windows changes at each start. `C-VM-TestLabNetwork -RepairHostFirewallRule`
-  repairs it, and `DevScripts/README.md` says more. A rule that survives a restart is the host's owner's to
-  decide.
+- **The host's firewall rule for the lab stopped holding each time the host restarted:** it named the Default
+  Switch's adapter by an id that Windows changes at each start. Settled 2026-12-02: the lab machine is on the
+  switch `Lab NAT`, whose subnet, addresses and firewall rule stay as they are when the host restarts
+  (`DevScripts/README.md`, "The across-machines lab").

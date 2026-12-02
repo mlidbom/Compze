@@ -40,7 +40,7 @@ sealed class Conversation
       var asked = Stopwatch.StartNew();
       try
       {
-         var answer = await _navigator.GetAsync(new TueryAskedFromAnotherMachine(_options.AnswerPayloadCharacters, _options.AnswerAfter));
+         var answer = await _navigator.GetAsync(new TueryAskedFromAnotherMachine(_options.AnswerPayloadCharacters, _options.AnswerAfter), deadline: _options.DeadlineOfATueryAskedNow);
          LabReport.Line($"tuery {tueryNumber} answered by {answer.AnsweredByMachine} in {LabReport.MillisecondsOf(asked)} ms, carrying {answer.Payload.Length} characters");
       }
 #pragma warning disable CA1031 // Whatever a tuery fails with is what the lab exists to observe: it is reported, and the conversation goes on to see what the next tuery experiences.

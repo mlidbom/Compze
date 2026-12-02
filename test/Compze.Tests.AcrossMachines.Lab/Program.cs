@@ -31,6 +31,7 @@ public static class Program
                         The options of both ways to converse:
                           --for <seconds>  --pause-between-rounds <milliseconds>  --tueries-per-round <count>
                           --answer-payload-characters <count>  --answer-after <milliseconds>
+                          --deadline <milliseconds given each tuery; five minutes without it>
                         """;
 
    public static async Task<int> Main(string[] args)
