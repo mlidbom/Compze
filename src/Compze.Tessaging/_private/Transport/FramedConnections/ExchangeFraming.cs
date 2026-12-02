@@ -8,23 +8,26 @@ using Compze.Tessaging._internal.Transport;
 
 namespace Compze.Tessaging._private.Transport.FramedConnections;
 
-///<summary>Version 2 of the multiplexed protocol the framed-connection transports, named pipes and TCP, speak over their<br/>
+///<summary>Version 3 of the multiplexed protocol the framed-connection transports, named pipes and TCP, speak over their<br/>
 /// connections.<br/>
 /// The length of a frame includes its direction, kind or outcome,<br/>
 /// extension length, extensions and payload. The stream is reusable only after a complete exchange.</summary>
-static class ExchangeFraming
+static partial class ExchangeFraming
 {
+   ///<summary>The version of the protocol: the byte that ends each side's preface. Two peers of different versions refuse<br/>
+   /// each other.</summary>
+   internal const byte Version = 3;
    const byte RequestFrame = 1;
    const byte ResponseFrame = 2;
    const byte CancellationFrame = 3;
    internal const ushort Window = 64;
-   static readonly byte[] Preface = [(byte)'C', (byte)'P', (byte)'Z', (byte)'E', 2];
+   static readonly byte[] Preface = [(byte)'C', (byte)'P', (byte)'Z', (byte)'E', Version];
    static Encoding Utf8 => TransportText.Utf8;
 
-   internal static async Task<int> NegotiateAsClientAsync(Stream stream, Guid clientInstanceId, CancellationToken token)
+   internal static async Task<int> NegotiateAsClientAsync(Stream stream, ClientIntroduction introduction, CancellationToken token)
    {
       await stream.WriteAsync(Preface, token).caf();
-      await stream.WriteAsync(clientInstanceId.ToByteArray(bigEndian: true), token).caf();
+      await stream.WriteAsync(introduction.Encoded, token).caf();
       await ReadPrefaceAsync(stream, token).caf();
       var maximum = new byte[sizeof(ushort)];
       await stream.ReadExactlyAsync(maximum, token).caf();
@@ -33,12 +36,12 @@ static class ExchangeFraming
       return Math.Min(window, Window);
    }
 
-   internal static async Task<Guid> ReadClientIdentityAsync(Stream stream, CancellationToken token)
+   internal static async Task<ClientIntroduction> ReadClientIntroductionAsync(Stream stream, CancellationToken token)
    {
       await ReadPrefaceAsync(stream, token).caf();
-      var identity = new byte[16];
-      await stream.ReadExactlyAsync(identity, token).caf();
-      return new Guid(identity, bigEndian: true);
+      var introduction = new byte[ClientIntroduction.EncodedLength];
+      await stream.ReadExactlyAsync(introduction, token).caf();
+      return ClientIntroduction.Decode(introduction);
    }
 
    internal static async Task AcceptAsync(Stream stream, CancellationToken token)
@@ -55,7 +58,7 @@ static class ExchangeFraming
       foreach(var expected in Preface)
       {
          await stream.ReadExactlyAsync(oneByte, token).caf();
-         if(oneByte[0] != expected) throw new InvalidDataException("The peer does not speak Compze protocol version 2.");
+         if(oneByte[0] != expected) throw new InvalidDataException($"The peer does not speak Compze protocol version {Version}.");
       }
    }
 

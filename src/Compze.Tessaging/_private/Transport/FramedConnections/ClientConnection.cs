@@ -15,7 +15,7 @@ sealed class ClientConnection : IAsyncDisposable
 
    readonly IConnectionOpener _opener;
    readonly EndpointAddress _address;
-   readonly Guid _clientInstanceId;
+   readonly ExchangeFraming.ClientIntroduction _introduction;
    readonly Action<ClientConnection> _retired;
    readonly IAwaitableMonitor _state = IAwaitableMonitor.New();
    readonly CancellationTokenSource _lifetime = new();
@@ -31,11 +31,11 @@ sealed class ClientConnection : IAsyncDisposable
    ulong _lastId;
    Exception? _closed;
 
-   internal ClientConnection(IConnectionOpener opener, EndpointAddress address, Guid clientInstanceId, Action<ClientConnection> retired)
+   internal ClientConnection(IConnectionOpener opener, EndpointAddress address, ExchangeFraming.ClientIntroduction introduction, Action<ClientConnection> retired)
    {
       _opener = opener;
       _address = address;
-      _clientInstanceId = clientInstanceId;
+      _introduction = introduction;
       _retired = retired;
    }
 
@@ -58,7 +58,7 @@ sealed class ClientConnection : IAsyncDisposable
       {
          opening.CancelAfter(PatienceForOpeningAndNegotiating);
          var stream = await OpenStreamAsync(opening.Token).caf();
-         var window = await ExchangeFraming.NegotiateAsClientAsync(stream, _clientInstanceId, opening.Token).caf();
+         var window = await ExchangeFraming.NegotiateAsClientAsync(stream, _introduction, opening.Token).caf();
          _state.Update(() =>
          {
             if(_closed != null) return;

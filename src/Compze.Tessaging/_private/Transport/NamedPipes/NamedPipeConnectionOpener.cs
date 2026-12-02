@@ -23,7 +23,7 @@ sealed class NamedPipeConnectionOpener : IConnectionOpener
       {
          while(true)
          {
-            if(!NamedPipeAddress.Exists(pipeName)) throw new NoServerAtTheAddressException($"No version 2 pipe at {address}.");
+            if(!NamedPipeAddress.Exists(pipeName)) throw new NoServerAtTheAddressException($"No version {ExchangeFraming.Version} pipe at {address}.");
             try
             {
                await pipe.ConnectAsync(MillisecondsToWaitForEachConnect, cancellationToken).caf();

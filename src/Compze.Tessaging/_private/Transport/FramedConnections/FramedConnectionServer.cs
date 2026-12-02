@@ -92,10 +92,10 @@ sealed class FramedConnectionServer : IAsyncDisposable
       {
          using var abort = _handlers.ForcedStop.Register(connection.Dispose);
          var token = _cancellationSource.Token;
-         var identity = await ExchangeFraming.ReadClientIdentityAsync(connection, token).caf();
+         var introduction = await ExchangeFraming.ReadClientIntroductionAsync(connection, token).caf();
          var peer = _monitor.Locked(() =>
          {
-            if(!_peers.TryGetValue(identity, out var known)) _peers.Add(identity, known = new ServerPeer());
+            if(!_peers.TryGetValue(introduction.ClientInstanceId, out var known)) _peers.Add(introduction.ClientInstanceId, known = new ServerPeer());
             known.Connections++;
             return known;
          });
@@ -108,7 +108,7 @@ sealed class FramedConnectionServer : IAsyncDisposable
             _monitor.Locked(() =>
             {
                if(--peer.Connections != 0) return;
-               _peers.Remove(identity);
+               _peers.Remove(introduction.ClientInstanceId);
                peer.Dispose();
             });
          }

@@ -39,7 +39,7 @@ public class When_discovery_is_waiting_for_a_peers_answer
       using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(15));
       if(TestEnv.Transport == Transport.NamedPipes)
       {
-         var pipeName = $"Compze.v2.{Guid.NewGuid():N}";
+         var pipeName = $"Compze.v3.{Guid.NewGuid():N}";
          await using var pipe = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
          Announce(new Uri($"compze.pipe://localhost/{pipeName}"));
          await pipe.WaitForConnectionAsync(patience.Token);

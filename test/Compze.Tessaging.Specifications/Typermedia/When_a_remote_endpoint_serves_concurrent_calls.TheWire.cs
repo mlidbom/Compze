@@ -40,7 +40,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
 
    [PCT] public async Task a_legacy_pipe_address_is_declined_before_connect_and_an_unmarked_HTTP_503_is_ambiguous()
    {
-      if(TestEnv.Transport == Compze.Tests.Infrastructure.Matrix.Transport.Tcp) return; //The TCP transport has spoken version 2 from its first release: no address of it is a legacy one.
+      if(TestEnv.Transport == Compze.Tests.Infrastructure.Matrix.Transport.Tcp) return; //A TCP address does not say which version its server speaks: none of them is a legacy one.
       using var patience = new CancellationTokenSource(Patience);
       if(TestEnv.Transport == Compze.Tests.Infrastructure.Matrix.Transport.NamedPipes)
       {
@@ -76,13 +76,13 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       {
          await using(var first = await ConnectToTheEndpointAsync(token))
          {
-            await IntroduceClientAsync(first, instance, token);
+            await IntroduceClientAsync(first, instance, connectionNumber: 1, token);
             for(var index = 0; index < names.Length; index++) await WriteTueryAsync(first, (ulong)index + 1, names[index]);
             await Task.WhenAll(names.Select(name => _server.Call(name).Entered.Task)).WaitAsync(token);
          }
 
          await using var next = await ConnectToTheEndpointAsync(token);
-         await IntroduceClientAsync(next, instance, token);
+         await IntroduceClientAsync(next, instance, connectionNumber: 2, token);
          await WriteTueryAsync(next, 1, "next");
          await WriteTueryAsync(next, 2, "cancel before execution");
          await WriteFrameAsync(next, 3, 0, 2, writer => writer.Write((ushort)0), token);
@@ -158,14 +158,15 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
    static async Task ReadIntroductionAsync(HandPlayedPeer peer, CancellationToken token)
    {
       await peer.AcceptConnectionAsync(token);
-      await peer.Connection.ReadExactlyAsync(new byte[21], token);
+      await peer.Connection.ReadExactlyAsync(new byte[Preface.Length + 16 + sizeof(ulong)], token);
    }
 
    static async Task AcceptExchangesAsync(HandPlayedPeer peer, ushort window, CancellationToken token)
    {
       await ReadIntroductionAsync(peer, token);
-      var accepted = new byte[] { 67, 80, 90, 69, 2, 0, 0 };
-      BinaryPrimitives.WriteUInt16LittleEndian(accepted.AsSpan(5), window);
+      var accepted = new byte[Preface.Length + sizeof(ushort)];
+      Preface.CopyTo(accepted, 0);
+      BinaryPrimitives.WriteUInt16LittleEndian(accepted.AsSpan(Preface.Length), window);
       await peer.Connection.WriteAsync(accepted, token);
    }
 
@@ -179,7 +180,10 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       return BinaryPrimitives.ReadUInt64LittleEndian(frame.AsSpan(2));
    }
 
-   ///<summary>The transports that speak the version 2 wire over a connection of their own: named pipes and TCP.</summary>
+   ///<summary>What either side of a connection says first: <c>CPZE</c> and the version of the wire.</summary>
+   static readonly byte[] Preface = [(byte)'C', (byte)'P', (byte)'Z', (byte)'E', 3];
+
+   ///<summary>The transports that speak the version 3 wire over a connection of their own: named pipes and TCP.</summary>
    static bool TheTransportIsAFramedConnectionTransport =>
       TestEnv.Transport is Compze.Tests.Infrastructure.Matrix.Transport.NamedPipes or Compze.Tests.Infrastructure.Matrix.Transport.Tcp;
 
@@ -223,15 +227,17 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       }
    }
 
-   static async Task IntroduceClientAsync(Stream stream, Guid instance, CancellationToken token)
+   static async Task IntroduceClientAsync(Stream stream, Guid instance, ulong connectionNumber, CancellationToken token)
    {
-      var preface = new byte[] { 67, 80, 90, 69, 2 };
-      await stream.WriteAsync(preface, token);
+      var number = new byte[sizeof(ulong)];
+      BinaryPrimitives.WriteUInt64LittleEndian(number, connectionNumber);
+      await stream.WriteAsync(Preface, token);
       await stream.WriteAsync(instance.ToByteArray(bigEndian: true), token);
-      var answer = new byte[7];
+      await stream.WriteAsync(number, token);
+      var answer = new byte[Preface.Length + sizeof(ushort)];
       await stream.ReadExactlyAsync(answer, token);
-      answer.Take(5).SequenceEqual(preface).Must().BeTrue();
-      BinaryPrimitives.ReadUInt16LittleEndian(answer.AsSpan(5)).Must().Be((ushort)64);
+      answer.Take(Preface.Length).Must().SequenceEqual(Preface);
+      BinaryPrimitives.ReadUInt16LittleEndian(answer.AsSpan(Preface.Length)).Must().Be((ushort)64);
    }
 
    static async Task WriteFrameAsync(Stream stream, byte kind, byte code, ulong id, Action<BinaryWriter> payload, CancellationToken token)
