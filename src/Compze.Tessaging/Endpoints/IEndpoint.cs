@@ -36,8 +36,7 @@ public interface IEndpoint : IAsyncDisposable
    ///<remarks>A fatal failure is a failure in the endpoint's own machinery that it can't go on from, such as its process lock<br/>
    /// lost under it, or a peer answering discovery with this endpoint's own identity. On one, the endpoint stops at once, as<br/>
    /// <see cref="StopAsync"/> with a token already cancelled does: it retracts its address and stops sending and listening,<br/>
-   /// its inbox handles nothing more and the tries still running are cancelled and roll back, and an exactly-once endpoint<br/>
-   /// releases its process lock. What it has received and not handled waits in its storage for its next start. What happens<br/>
+   /// it cancels active calls and inbox tries. An exactly-once endpoint releases its process lock once its work has ended. What it has received and not handled waits in its storage for its next start. What happens<br/>
    /// to the process is the application's to decide.</remarks>
    Task Stopped { get; }
 
@@ -46,19 +45,18 @@ public interface IEndpoint : IAsyncDisposable
    /// already received finishes handling and every queued tevent observation runs, and an exactly-once endpoint releases its<br/>
    /// process lock, so the endpoint's next process can claim it. The container keeps serving until the endpoint is disposed.<br/>
    /// A stopped endpoint never starts again. Calling <see cref="StopAsync"/> again, even after <see cref="IAsyncDisposable.DisposeAsync"/>,<br/>
-   /// does nothing more. It returns the outcome of <see cref="Stopped"/>, including any failure that stopped the endpoint.</summary>
+   /// joins the same stop. Once it ends, the call returns the outcome of <see cref="Stopped"/>.</summary>
    ///<remarks>Disposal stops an endpoint that has not stopped yet, so most callers never call this.<br/>
    /// It exists for a caller whose components are bound to one thread — a UI thread owning windows, say. Stopping awaits work<br/>
    /// that resumes on thread-pool threads, so a disposal that has to stop first disposes the container on whichever thread<br/>
    /// that work resumed on. Stopping first, then disposing from the thread that owns those components, begins the<br/>
    /// container's disposal on that thread instead, without awaiting anything before it.</remarks>
-   ///<remarks>The drain is bounded: it waits at most 30 seconds for the tessages its inbox received to be handled, then goes<br/>
-   /// on as though a handler were hung. Cancelling <paramref name="cancellationToken"/> lets go at once, such as for a process<br/>
-   /// handing the endpoint over to its successor, in whichever phase the stop then is: the inbox handles nothing more, and the<br/>
-   /// tries of tessages still running are cancelled, through the token their handlers were handed, and roll back. They, and<br/>
-   /// the tessages behind them, are neither handled nor marked failed: the endpoint's next start handles them, in their order.<br/>
-   /// A token already cancelled stops the endpoint without a drain.</remarks>
-   ///<param name="cancellationToken">Lets go of what the inbox still runs, and ends the drain.</param>
+   ///<remarks>The whole endpoint has 30 seconds to drain. Cancelling <paramref name="cancellationToken"/> or a fatal<br/>
+   /// failure ends the grace period early, signals active calls and inbox tries, and stops new inbox dispatch. If the work<br/>
+   /// still owns resources five seconds later, the attempt throws <see cref="TimeoutException"/> naming the phase.<br/>
+   /// <see cref="Stopped"/> stays pending until that work finishes. An exactly-once endpoint keeps its process lock<br/>
+   /// throughout. Dispose again after <see cref="Stopped"/> finishes if an earlier disposal timed out.</remarks>
+   ///<param name="cancellationToken">Ends the graceful drain and requests cancellation of handlers.</param>
    Task StopAsync(CancellationToken cancellationToken = default);
 
    ///<summary>Readiness: completes when this endpoint can reach a handler for every type in<br/>

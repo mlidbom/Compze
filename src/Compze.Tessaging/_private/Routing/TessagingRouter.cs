@@ -225,7 +225,7 @@ class TessagingRouter : ITessagingRouter, IDisposable
             //connection. The new connection loads the endpoint's undelivered backlog when its delivery starts, so the
             //backlog follows the endpoint to its new address.
             //performance: disposing the replaced connection joins its send loops here, blocking this thread - a thread-pool thread
-            //   - inside the monitor, for up to 5 seconds per loop. Deliberately, unlike the drop and the stop: the old loops end
+            //   - inside the monitor, for up to 5 seconds. Deliberately, unlike the drop and the stop: the old loops end
             //   before the new connection loads its backlog under this same hold (see below). Waiting outside the monitor would
             //   either leave the endpoint with no connection for the wait, and best-effort tevents for a peer they are not queued
             //   for would be dropped, or let the old and the new connection's loops deliver to the endpoint at once, which the

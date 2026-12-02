@@ -1,3 +1,4 @@
+using Compze.Tessaging.Administration;
 using System.Diagnostics;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -175,16 +176,25 @@ partial class Inbox
             async Task<bool> TryRecordFailedTryAsync(Exception failure)
             {
                var failuresSoFar = _failuresSoFar.AndAFailedTryAfterFailingFor(_failuresSoFar.FailingTime + Stopwatch.GetElapsedTime(_failingClockStartedAt));
-               try
+               HandlingFailure details;
+#pragma warning disable CA1031 // Consumer exception properties can fail before the database is touched.
+               try { details = HandlingFailure.Of(failure); }
+               catch(Exception unreadable)
                {
-                  await _tessageStorage.RecordFailedTryAsync(TransportTessage, failure, failuresSoFar.FailingTime).caf();
+                  this.Log().Error(unreadable, $"Cannot prepare the failed try of tessage {TessageId} for storage.");
+                  return false;
                }
-#pragma warning disable CA1031 //Whatever recording fails with, it is the endpoint that is failing: logged, and the tessage is tried again once the endpoint has waited.
+#pragma warning restore CA1031
+               //CancelAsync publishes the token in the same turn as StopDispatching. Take permission to write
+               //after reading the consumer's exception properties. Once granted, settle even a cancelled SQL call.
+               _stopping.ThrowIfCancellationRequested();
+               try { await _tessageStorage.RecordFailedTryAsync(TransportTessage, details, failuresSoFar.FailingTime).caf(); }
+#pragma warning disable CA1031 // A failed acknowledgement needs a locking read to establish whether the write committed.
                catch(Exception recordingFailure)
 #pragma warning restore CA1031
                {
-                  this.Log().Error(recordingFailure, $"The endpoint could not record a failed try of tessage {TessageId}, which failed with: {failure.Message} It is the endpoint that is failing, not the tessage, so the try doesn't count: the tessage is tried again once the endpoint has waited.");
-                  return false;
+                  this.Log().Error(recordingFailure, $"Checking whether the failed try of tessage {TessageId} committed.");
+                  if((await ReadFailureStateUntilKnownAsync().caf()).FailedTries != failuresSoFar.FailedTries) return false;
                }
 
                _failuresSoFar = failuresSoFar;
@@ -259,8 +269,25 @@ partial class Inbox
                catch(Exception markingFailure)
 #pragma warning restore CA1031
                {
-                  this.Log().Error(markingFailure, $"The endpoint could not mark tessage {TessageId} failed. It tries again once it has waited.");
-                  return null;
+                  this.Log().Error(markingFailure, $"Checking whether the failed mark of tessage {TessageId} committed.");
+                  return (await ReadFailureStateUntilKnownAsync().caf()).MarkedFailedUtc;
+               }
+            }
+
+            //This execution still owns its place. Stop can bound the caller's wait, but a successor cannot
+            //take over until the database has settled the write. Administrative retry also waits for a marking turn.
+            async Task<(int FailedTries, DateTime? MarkedFailedUtc)> ReadFailureStateUntilKnownAsync()
+            {
+               while(true)
+               {
+                  try { return await _tessageStorage.ReadFailureStateAsync(TessageId).caf(); }
+#pragma warning disable CA1031 // An unavailable database delays handover. Never infer an uncommitted write from a lost reply.
+                  catch(Exception unavailable)
+#pragma warning restore CA1031
+                  {
+                     this.Log().Error(unavailable, $"Waiting to resolve the failure record for tessage {TessageId}.");
+                     await Task.Delay(_endpointFailures.DelayAfterAnotherFailure()).caf();
+                  }
                }
             }
 

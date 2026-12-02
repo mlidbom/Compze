@@ -128,17 +128,27 @@ public class TestingEndpointHost : EndpointHost
    }
 
    bool _disposed;
+#pragma warning disable CA2213 // The late disposal after a timed-out attempt must still be able to enter this gate.
+   readonly SemaphoreSlim _rootDisposalGate = new(1, 1);
+#pragma warning restore CA2213
 
 #pragma warning disable CA1031 // We want to catch all exceptions and throw an aggregate if there are multiple
    protected override async ValueTask DisposeAsync(bool disposing) => await DisposeAsync(disposing, waitForEndpointsToBeAtRest: true).caf();
 
    async ValueTask DisposeAsync(bool disposing, bool waitForEndpointsToBeAtRest)
    {
+      await _rootDisposalGate.WaitAsync().caf();
+      try { await DisposeHostAndRootAsync(disposing, waitForEndpointsToBeAtRest).caf(); }
+      finally { _rootDisposalGate.Release(); }
+   }
+
+   async Task DisposeHostAndRootAsync(bool disposing, bool waitForEndpointsToBeAtRest)
+   {
       if(_disposed) return;
       _disposed = true;
 
       List<Exception> unobservedExceptions = [];
-      if(waitForEndpointsToBeAtRest)
+      if(waitForEndpointsToBeAtRest && !HasDeferredDisposal())
       {
          try
          {
@@ -161,6 +171,12 @@ public class TestingEndpointHost : EndpointHost
       catch(Exception e)
       {
          unobservedExceptions.Add(e);
+      }
+
+      if(HasDeferredDisposal())
+      {
+         _disposed = false;
+         throw new AggregateException("Endpoint disposal is waiting for its stopping work to finish.", unobservedExceptions);
       }
 
       //After the endpoints have stopped: a stopping endpoint's inbox drains, and a try still running then may mark its tessage failed.
@@ -201,6 +217,8 @@ public class TestingEndpointHost : EndpointHost
       }
    }
 #pragma warning restore CA1031
+
+   bool HasDeferredDisposal() => Endpoints.OfType<Endpoint>().Any(endpoint => endpoint.DisposalDeferred);
 
    ///<summary>Disposes without first waiting for the endpoints to come to rest — for tests that deliberately leave work in flight, such as queued tessages that must never be delivered.</summary>
    public async Task DisposeWithoutWaitingForEndpointsToBeAtRestAsync() => await DisposeAsync(true, waitForEndpointsToBeAtRest: false).caf();

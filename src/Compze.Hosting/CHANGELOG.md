@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.6.1-alpha
 
+- A host whose endpoint outlives a stop attempt reports the timeout and can be disposed again after the endpoint finishes.
 - **Built against Compze.Abstractions' sealed `EndpointId`,** which no longer derives from `ValueWrapper<Guid>`. The
   previous version fails at runtime against it. Nothing else changed.
 - **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.6.0-alpha (was 0.5.2-alpha), Compze.DependencyInjection 0.13.0-alpha (was 0.12.0-alpha), Compze.Tessaging 0.17.0-alpha (was 0.16.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.

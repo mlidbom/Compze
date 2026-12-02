@@ -29,7 +29,7 @@ static class AspNetCoreEndpointTransportServerRegistrar
                     .Register(TransportRequestController.RegisterWith)
                     .Register(
                        Singleton.For<IEndpointTransportServer>()
-                                .CreatedBy((IChildContainerHostIntegration hostIntegration) => new AspNetCoreEndpointTransportServer(hostIntegration)));
+                                .CreatedBy((IChildContainerHostIntegration hostIntegration, TransportRequestHandlerMap handlers) => new AspNetCoreEndpointTransportServer(hostIntegration, handlers.ForcedStop)));
 }
 
 ///<summary>The ASP.NET Core implementation of <see cref="IEndpointTransportServer"/>: one Kestrel <see cref="WebApplication"/> hosting<br/>
@@ -43,7 +43,12 @@ class AspNetCoreEndpointTransportServer : IEndpointTransportServer
    WebApplication? _webApplication;
    volatile EndpointAddress? _address;
 
-   internal AspNetCoreEndpointTransportServer(IChildContainerHostIntegration hostIntegration) => _hostIntegration = hostIntegration;
+   readonly CancellationToken _forcedStop;
+   internal AspNetCoreEndpointTransportServer(IChildContainerHostIntegration hostIntegration, CancellationToken forcedStop)
+   {
+      _hostIntegration = hostIntegration;
+      _forcedStop = forcedStop;
+   }
 
    ///<summary>Read from the cached <see cref="_address"/> rather than the live <see cref="WebApplication"/>, so a reader never<br/>
    /// touches a server that <see cref="StopAsync"/> is disposing out from under it - the address is captured once the server is<br/>
@@ -60,7 +65,12 @@ class AspNetCoreEndpointTransportServer : IEndpointTransportServer
    {
       if(_webApplication is null) return;
       _address = null;
-      await _webApplication.StopAsync().caf();
+      //Kestrel stops accepting first and lets handed-off responses finish. An unread response or incomplete
+      //request body cannot prolong this transport drain past the grace available to retiring pipe replies.
+      using var finishReplies = CancellationTokenSource.CreateLinkedTokenSource(_forcedStop);
+      finishReplies.CancelAfter(TimeSpan.FromSeconds(2));
+      try { await _webApplication.StopAsync(finishReplies.Token).caf(); }
+      catch(OperationCanceledException) when(finishReplies.IsCancellationRequested) {}
       await _webApplication.DisposeAsync().caf();
       _webApplication = null;
    }

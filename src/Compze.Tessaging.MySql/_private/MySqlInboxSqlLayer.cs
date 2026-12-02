@@ -255,7 +255,7 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
                                 {TessageTable.ExceptionMessage} = @{TessageTable.ExceptionMessage},
                                 {TessageTable.FailingTimeMilliseconds} = @{TessageTable.FailingTimeMilliseconds}
                                 
-                        WHERE {TessageTable.TessageId} = @{TessageTable.TessageId}
+                        WHERE {TessageTable.TessageId} = @{TessageTable.TessageId} AND {TessageTable.Status} = {(int)InboxTessageStatus.UnHandled}
 
                         """)
                    .AddParameter(TessageTable.TessageId, tessageId.Value)
@@ -283,6 +283,22 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
                    .AddDateTime2Parameter(TessageTable.MarkedFailedUtc, markedFailedUtc)
                    .ExecuteNonQueryAsync().caf()).caf();
    }
+
+   public async Task<(int FailedTries, DateTime? MarkedFailedUtc)> ReadFailureStateAsync(TessageId tessageId) =>
+      await _connectionFactory.UseCommandAsync(async command =>
+      {
+         command.SetCommandText(
+                   $"""
+                    SELECT {TessageTable.ExceptionCount}, {TessageTable.MarkedFailedUtc}
+                    FROM {_tables.InboxTessages}
+                    WHERE {TessageTable.TessageId} = @{TessageTable.TessageId} FOR UPDATE
+                    """)
+                .AddParameter(TessageTable.TessageId, tessageId.Value);
+         var reader = await command.ExecuteReaderAsync().caf();
+         await using var _ = reader.caf();
+         Contract.State.Assert(await reader.ReadAsync().caf());
+         return (reader.GetInt32(0), await reader.IsDBNullAsync(1).caf() ? (DateTime?)null : DateTime.SpecifyKind(reader.GetDateTime(1), DateTimeKind.Utc));
+      }).caf();
 
    public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(long afterGeneratedId, int pageSize)
    {

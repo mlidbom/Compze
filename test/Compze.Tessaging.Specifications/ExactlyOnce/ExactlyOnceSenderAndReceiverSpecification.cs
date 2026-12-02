@@ -92,7 +92,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
    protected IReadOnlyList<int> NumbersOfTheTommandsWhoseTriesWereCancelled => [.. _cancelledTries.Select(it => it.TommandNumber)];
 
    protected ExactlyOnceEndpoint Sender { get; private set; } = null!;
-   ExactlyOnceEndpoint Receiver { get; set; } = null!;
+   protected ExactlyOnceEndpoint Receiver { get; set; } = null!;
 
    protected static EndpointId SendersId => SenderDeclaration.Id;
    protected static EndpointId ReceiversId => ReceiverDeclaration.Id;

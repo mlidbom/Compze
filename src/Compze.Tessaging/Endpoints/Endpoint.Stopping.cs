@@ -1,0 +1,120 @@
+using System.Runtime.ExceptionServices;
+using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.DependencyInjection;
+using Compze.Tessaging.Administration._private.Tevents;
+using Compze.Tessaging.Engine._private;
+using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading;
+
+namespace Compze.Tessaging.Endpoints;
+
+public abstract partial class Endpoint
+{
+   ///<summary>Owns one stop through actual quiescence. Its caller can learn that the bounded join expired while<br/>
+   /// the stopping phases still own the endpoint's resources and process lock.</summary>
+#pragma warning disable CA1001 // FinishAsync disposes the stop source only after its work and cancellation callbacks finish.
+   sealed class Stopping(Endpoint endpoint)
+   {
+#pragma warning restore CA1001
+      static readonly TimeSpan Grace = TimeSpan.FromSeconds(30);
+      static readonly TimeSpan FinalJoin = TimeSpan.FromSeconds(5);
+      readonly Endpoint _endpoint = endpoint;
+      readonly IMonitor _signals = IMonitor.New();
+      readonly CancellationTokenSource _abortDrain = new();
+      readonly TaskCompletionSource _forced = new(TaskCreationOptions.RunContinuationsAsynchronously);
+      readonly TaskCompletionSource _attempt = new(TaskCreationOptions.RunContinuationsAsynchronously);
+      Task _notifying = Task.CompletedTask;
+      bool _finished;
+      volatile string _phase = "retracting its address";
+      internal Task Attempt => _endpoint.Stopped.IsCompleted ? _endpoint.Stopped : _attempt.Task;
+      internal bool TimedOut => _attempt.Task.IsFaulted && _attempt.Task.Exception!.InnerException is TimeoutException;
+
+      internal void Force() => _signals.Locked(() =>
+      {
+         if(_finished || !_forced.TrySetResult()) return;
+         _notifying = _abortDrain.CancelAsync();
+      });
+
+      internal void Start() => _ = FinishAsync();
+
+      async Task FinishAsync()
+      {
+         var work = Task.Run(() => TransactionScopeCe.SuppressAmbientAsync(RunPhasesAsync));
+         var grace = Task.WhenAny(work, _forced.Task).WaitAsync(Grace);
+         await ((Task)grace).caf(ConfigureAwaitOptions.SuppressThrowing);
+
+         TimeoutException? timeout = null;
+         if(!work.IsCompleted)
+         {
+            Force();
+            await work.WaitAsync(FinalJoin).caf(ConfigureAwaitOptions.SuppressThrowing);
+            if(!work.IsCompleted)
+            {
+               _endpoint._requestHandlers.CloseLoopbackAdmission();
+               timeout = new TimeoutException($"Endpoint '{_endpoint._configuration.Name}' is still {_phase}, {FinalJoin} after forced stop. It retains its resources until that work ends.");
+               _attempt.TrySetException(timeout);
+            }
+         }
+
+         await work.caf(ConfigureAwaitOptions.SuppressThrowing);
+         var notifying = _signals.Locked(() =>
+         {
+            _finished = true;
+            return _notifying;
+         });
+         await notifying.caf(ConfigureAwaitOptions.SuppressThrowing);
+         _abortDrain.Dispose();
+
+         var failures = new List<Exception>();
+         if(timeout != null) failures.Add(timeout);
+         if(work.Exception != null) failures.AddRange(work.Exception.InnerExceptions);
+         if(work.IsCanceled) failures.Add(new TaskCanceledException(work));
+         if(notifying.Exception != null) failures.AddRange(notifying.Exception.InnerExceptions);
+         _endpoint.CompleteStopped(failures.Count switch { 0 => null, 1 => failures[0], _ => new AggregateException(failures) });
+         if(_endpoint.Stopped.Exception is {} failure) _attempt.TrySetException(failure.InnerExceptions);
+         else _attempt.TrySetResult();
+      }
+
+      async Task RunPhasesAsync()
+      {
+         var failures = new List<Exception>();
+         var handlers = _endpoint._requestHandlers;
+         Task signallingCalls = Task.CompletedTask;
+         var calls = _abortDrain.Token.Register(() => signallingCalls = handlers.CancelAdmittedCallsAsync());
+         var inbox = _endpoint.StopHandlingInTheInboxWhenCancelled(_abortDrain.Token);
+         try
+         {
+            await PhaseAsync("retracting its address", _endpoint.RetractAddressAsync).caf();
+            await PhaseAsync("draining admitted remote executions", handlers.AwaitRemoteExecutionsAsync).caf();
+            await PhaseAsync("stopping outgoing delivery streams", _endpoint.StopSendingAsync).caf();
+            await PhaseAsync("stopping its transport", _endpoint.StopListeningAsync).caf();
+            await PhaseAsync("draining its inbox", () => _endpoint.DrainTheInboxAsync(_abortDrain.Token)).caf();
+            await PhaseAsync("draining administration tevents", () => _endpoint.ServiceLocator.Resolve<AdministrationTeventDispatcher>().StopAsync()).caf();
+            await PhaseAsync("draining tevent observers", () => _endpoint.ServiceLocator.Resolve<TeventObservationDispatcher>().DrainAsync(WaitTimeout.Infinite)).caf();
+         }
+         finally
+         {
+            await PhaseAsync("draining admitted loopback executions", handlers.CloseLoopbackAndDrainAsync).caf();
+            await calls.DisposeAsync().caf();
+            await inbox.DisposeAsync().caf();
+            await PhaseAsync("joining cancellation callbacks", () => signallingCalls).caf();
+         }
+         await PhaseAsync("waiting for durable admissions and releasing its process lock", _endpoint.ReleaseTheProcessLockAsync).caf();
+         if(failures.Count == 1) ExceptionDispatchInfo.Throw(failures[0]);
+         if(failures.Count != 0) throw new AggregateException(failures);
+
+         async Task PhaseAsync(string description, Func<Task> phase)
+         {
+            _phase = description;
+            try { await phase().caf(); }
+#pragma warning disable CA1031 // Continue the remaining drains and surface every phase failure through Stopped.
+            catch(Exception failure)
+#pragma warning restore CA1031
+            {
+               failures.Add(failure);
+               Force();
+            }
+         }
+      }
+   }
+}

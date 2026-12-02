@@ -65,7 +65,10 @@ handles it in a transaction that also records that it was handled, so its handle
 - **A handler can be cancelled.** A handler that takes a `CancellationToken`, after the unit of work, is handed the
   token of the execution it serves: for a tessage the endpoint received, one the endpoint's stop cancels; for a handler
   run within a send or a publish, the token given to `SendAsync` or `PublishAsync`. A try that a stop cancels doesn't
-  count toward the retry policy: the endpoint's next start tries the tessage again.
+  count toward the retry policy. If stop wins before the inbox records a failed try, recovery sees the previous
+  history. If the try was recorded and stop wins before the terminal mark, recovery sees that try and keeps the
+  tessage at its place in the stream. When a write's acknowledgement is lost, the endpoint waits for the database
+  to settle that row before its successor can take the process lock.
 
 [!code-csharp[](delivery-guarantees.cs#declaring_a_retry_policy)]
 

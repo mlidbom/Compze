@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Abstractions.Time;
 using Compze.Contracts;
 using Compze.Internals.SystemCE;
@@ -30,21 +31,22 @@ class InboxTessageStorage(ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointId
       => (await _sqlLayer.MarkAsSucceededAsync(tessage.TessageId).caf())
                ._assert(affectedRows => affectedRows == 1);
 
-   public async Task RecordFailedTryAsync(TransportTessage.InComing tessage, Exception exception, TimeSpan failingTime)
-   {
-      var failure = HandlingFailure.Of(exception);
-      (await _sqlLayer.RecordFailedTryAsync(tessage.TessageId, failure.StackTrace, failure.Message, failure.ExceptionType, failingTime).caf())
-               ._assert(affectedRows => affectedRows == 1);
-   }
+   //A commit is attempted only after the database acknowledges the update that holds the row lock. After an
+   //uncertain acknowledgement, a locking read on a new transaction can therefore settle this particular write.
+   public async Task RecordFailedTryAsync(TransportTessage.InComing tessage, HandlingFailure failure, TimeSpan failingTime) =>
+      (await TransactionScopeCe.ExecuteAsync(() => _sqlLayer.RecordFailedTryAsync(tessage.TessageId, failure.StackTrace, failure.Message, failure.ExceptionType, failingTime)).caf())
+         ._assert(affectedRows => affectedRows == 1);
 
    public async Task<DateTime> MarkAsFailedAsync(TransportTessage.InComing tessage)
    {
-      //Whole microseconds, the finest time every SQL layer holds, so that the time answered is the time recorded.
       var markedFailedUtc = UtcTimeSource.UtcNow.TruncateToMicroseconds();
-      (await _sqlLayer.MarkAsFailedAsync(tessage.TessageId, markedFailedUtc).caf())
-               ._assert(affectedRows => affectedRows == 1);
+      (await TransactionScopeCe.ExecuteAsync(() => _sqlLayer.MarkAsFailedAsync(tessage.TessageId, markedFailedUtc)).caf())
+         ._assert(affectedRows => affectedRows == 1);
       return markedFailedUtc;
    }
+
+   public Task<(int FailedTries, DateTime? MarkedFailedUtc)> ReadFailureStateAsync(TessageId tessageId) =>
+      TransactionScopeCe.ExecuteAsync(() => _sqlLayer.ReadFailureStateAsync(tessageId));
 
    public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(long afterGeneratedId, int pageSize)
       => await _sqlLayer.GetFailedTessagesAsync(afterGeneratedId, pageSize).caf();

@@ -118,14 +118,17 @@ interface ITessagingSqlLayer
 
       ///<summary>Records a failed try of the tessage's handling: one more failure counted, the exception it failed with, and<br/>
       /// <paramref name="failingTime"/>, how long its handling has now been failing, which the recovery scan hands back after a<br/>
-      /// restart (<see cref="UnHandledTessage.FailingTime"/>). Runs in no transaction: the handling transaction it records<br/>
-      /// the failure of has rolled back.</summary>
+      /// restart (<see cref="UnHandledTessage.FailingTime"/>). Runs in its own transaction: the handling transaction it records<br/>
+      /// the failure of has ended. Returns zero if handling already committed and its acknowledgement was lost.</summary>
       Task<int> RecordFailedTryAsync(TessageId tessageId, string exceptionStackTrace, string exceptionMessage, string exceptionType, TimeSpan failingTime);
 
       ///<summary>Marks the tessage failed: its retry policy gave up on it, and it isn't handled again until it is retried<br/>
       /// (<see cref="TryMarkForRetryAsync"/>). Records <paramref name="markedFailedUtc"/>, when it was marked, for administration<br/>
       /// to show.</summary>
       Task<int> MarkAsFailedAsync(TessageId tessageId, DateTime markedFailedUtc);
+
+      ///<summary>Reads the durable failure state after a failed write, waiting for the writer of this row to finish.</summary>
+      Task<(int FailedTries, DateTime? MarkedFailedUtc)> ReadFailureStateAsync(TessageId tessageId);
 
       ///<summary>A page of the tessages marked failed (<see cref="MarkAsFailedAsync"/>): at most <paramref name="pageSize"/> of<br/>
       /// them, those whose <see cref="InboxTessageDatabaseSchemaStrings.GeneratedId"/> is greater than<br/>

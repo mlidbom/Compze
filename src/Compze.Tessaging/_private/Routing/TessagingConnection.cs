@@ -87,11 +87,10 @@ partial class TessagingConnection : ITessagingInboxConnection, IDisposable, IAsy
    }
 
    ///<summary>Completes once the send loops <see cref="BeginStoppingDelivery"/> told to stop have ended, holding no thread while<br/>
-   /// they wind down. Throws a <see cref="TimeoutException"/> if a loop takes longer than 5 seconds to end.</summary>
+   /// they wind down. Endpoint shutdown owns the bounded wait.</summary>
    public async Task AwaitDeliveryStoppedAsync()
    {
-      if(_exactlyOnceStream is not null) await _exactlyOnceStream.AwaitSendLoopTerminationAsync().caf();
-      await _bestEffortStream.AwaitSendLoopTerminationAsync().caf();
+      await Task.WhenAll(_exactlyOnceStream?.AwaitSendLoopTerminationAsync() ?? Task.CompletedTask, _bestEffortStream.AwaitSendLoopTerminationAsync()).caf();
    }
 
    public async ValueTask DisposeAsync()
@@ -109,7 +108,7 @@ partial class TessagingConnection : ITessagingInboxConnection, IDisposable, IAsy
       //todo:urgent: a synchronous wait on asynchronous work, through WaitUnwrappingException, which VSTHRD002 can't see: it
       //   holds this thread, and stalls while the thread pool is busy. See
       //   dev_docs/TODO/synchronous-paths-that-need-a-free-thread-pool-thread.md (Magnus, 2026-11-24).
-      AwaitDeliveryStoppedAsync().WaitUnwrappingException();
+      AwaitDeliveryStoppedAsync().WaitAsync(5.Seconds()).WaitUnwrappingException();
       ReleaseResources();
    }
 

@@ -76,7 +76,7 @@ partial class TessagingConnection
       }
 
       ///<summary>Completes when the send loop, told to stop, has ended; throws a <see cref="TimeoutException"/> if that takes longer than 5 seconds.</summary>
-      internal Task AwaitSendLoopTerminationAsync() => _sendLoop?.WaitAsync(5.Seconds()) ?? Task.CompletedTask;
+      internal Task AwaitSendLoopTerminationAsync() => _sendLoop ?? Task.CompletedTask;
 
       void SendLoop()
       {

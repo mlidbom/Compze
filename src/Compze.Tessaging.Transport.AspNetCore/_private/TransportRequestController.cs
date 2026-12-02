@@ -65,7 +65,7 @@ class TransportRequestController : Controller
 
    async Task DispatchAsync(TransportRequestKind kind)
    {
-      using var stop = _handlers.TransportStopping.Register(HttpContext.Abort);
+      using var stop = _handlers.ForcedStop.Register(HttpContext.Abort);
       var request = await ReadRequestAsync(kind).caf();
       var abandoned = HttpContext.RequestAborted;
       await RunOutsideRequestContextAsync(() => _handlers.DispatchRemoteAsync(request, WriteResponseAsync, abandoned)).caf();

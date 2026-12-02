@@ -50,17 +50,24 @@ class TypermediaLoopback
       {
          throw new TessageNotExecutedException($"Could not encode loopback request {request.TessageId} ({request.PayloadTypeIdString}).", cause);
       }
+      var caller = call.Token;
+      var forcedStop = _requestHandlers.ForcedStop;
       var answer = ServeAsync();
       try
       {
-         return await answer.WaitAsync(call.Token).caf();
+         return await AwaitAnswerAsync(answer, caller, forcedStop).caf();
       }
-      catch(OperationCanceledException) when(call.Token.IsCancellationRequested)
+      catch(OperationCanceledException) when(caller.IsCancellationRequested)
       {
          //The call was submitted to the same admission gate as a wire call. Keep observing the endpoint-owned
          //execution if the caller abandons it while the handler is still running.
          _ = ObserveCompletionAsync(answer);
-         throw new RemoteCallCanceledException(true, call.Token);
+         throw new RemoteCallCanceledException(true, caller);
+      }
+      catch(OperationCanceledException) when(forcedStop.IsCancellationRequested)
+      {
+         _ = ObserveCompletionAsync(answer);
+         throw new TessageOutcomeUnknownException("The endpoint forced stop after the loopback call was submitted.");
       }
 
       async Task<string> ServeAsync()
@@ -76,10 +83,16 @@ class TypermediaLoopback
                return reply;
             });
             return Task.CompletedTask;
-         }, call.Token).caf();
+         }, caller).caf();
          try { return response.ResultFor(request, "this endpoint, through its loopback"); }
          catch(PeerExchangeFailedException failure) { throw failure.CallerException; }
       }
+   }
+
+   static async Task<string> AwaitAnswerAsync(Task<string> answer, CancellationToken caller, CancellationToken forcedStop)
+   {
+      using var wait = CancellationTokenSource.CreateLinkedTokenSource(caller, forcedStop);
+      return await answer.WaitAsync(wait.Token).caf();
    }
 
    static async Task ObserveCompletionAsync(Task completed) => await completed.caf(ConfigureAwaitOptions.SuppressThrowing);
