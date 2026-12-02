@@ -31,11 +31,13 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
    readonly IThreadGate _marks = IThreadGate.NewOpen(Patience);
    readonly IThreadGate _observer = IThreadGate.NewOpen(Patience);
    readonly TaskCompletionSource<DateTime> _readFrom = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly TaskCompletionSource<ITessageMarkedFailed> _firstMark = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource<DateTime> _noticeForAnyObserver = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly IDependencyInjectionContainer _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
                                                                  ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer())
                                                                  .Build();
    TestingEndpointHost? _host;
+   Type _expectedFailure = typeof(IntentionalHandlerFailureException);
    ExactlyOnceEndpoint _endpoint = null!;
 
    IAdministrationNavigator Administration => _endpoint.ServiceLocator.Resolve<ITessagingAdministration>().ThisEndpoint;
@@ -129,6 +131,18 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
       }
    }
 
+   [PCT] public async Task a_mark_carries_no_tommand_when_reading_its_identity_failed_during_validation()
+   {
+      await StartAsync();
+      _expectedFailure = typeof(InvalidOperationException);
+      var tommand = TommandWhoseDeserializedIdentityCannotBeRead.Create();
+      await SendTogetherAsync([tommand]);
+      var marked = await _firstMark.Task.WaitAsync(TimeSpan.FromSeconds(30));
+      marked.TessageId.Must().Be(tommand.Id);
+      marked.LastFailure.Message.Must().Be(TommandWhoseDeserializedIdentityCannotBeRead.FailureMessage);
+      marked.Must().Satisfy(it => it is not ITessageMarkedFailed<TommandWhoseDeserializedIdentityCannotBeRead>);
+   }
+
    Task SendTogetherAsync(IReadOnlyList<IExactlyOnceTommand> tommands) =>
       _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async unitOfWork =>
       {
@@ -139,6 +153,7 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
    async Task ObserveAsync(IAdministrationTevent tevent)
    {
       await _observer.AwaitPassThroughAsync();
+      if(tevent is ITessageMarkedFailed marked) _firstMark.TrySetResult(marked);
       if(tevent is IAdministrationTeventsMayHaveBeenMissed missed) _readFrom.TrySetResult(missed.ReadFailedTessagesFromUtc);
    }
 
@@ -160,7 +175,7 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
       var host = _host!;
       _host = null;
       var failure = (await InvokingAsync(() => host.DisposeAsync().AsTask()).Must().ThrowAsync<AggregateException>()).Which;
-      failure.Flatten().InnerExceptions.Select(it => it.GetType()).Distinct().Must().SequenceEqual([typeof(IntentionalHandlerFailureException)]);
+      failure.Flatten().InnerExceptions.Select(it => it.GetType()).Distinct().Must().SequenceEqual([_expectedFailure]);
    }
 
    sealed class MarkClock : IUtcTimeTimeSource
@@ -186,6 +201,7 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
       protected override void RegisterDeferredTommandHandlers(IDeferredTommandHandlerRegistrar handle) => handle
+         .ForTommand<TommandWhoseDeserializedIdentityCannotBeRead>((_, _) => Task.CompletedTask)
          .ForTommand<DeferredStep>((step, _) => throw new IntentionalHandlerFailureException(step.Number, 1))
          .ForTommand<NumberedExactlyOnceTommand>((tommand, _) => throw new IntentionalHandlerFailureException(tommand.Number, 1));
 

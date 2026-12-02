@@ -38,14 +38,15 @@ static class TransportTessage
       {
          if(_tessage == null)
          {
-            _tessage = _serializer.DeserializeTessage(_tessageType, Body);
+            var deserialized = _serializer.DeserializeTessage(_tessageType, Body);
 
-            State.Assert(_tessage switch
+            State.Assert(deserialized switch
                          {
                             IPublisherTevent<IExactlyOnceTevent> wrapper => HasExpectedTeventId(wrapper.Tevent),
                             IAtMostOnceTessage atMostOnce => TessageId == atMostOnce.Id,
                             _ => true
                          });
+            _tessage = deserialized;
          }
 
          return _tessage;
