@@ -31,23 +31,23 @@ interface ITessagingSqlLayer
       /// which admits a tessage exactly when its admission high-water mark equals this declared predecessor<br/>
       /// (see <see cref="DeliveryStreamPosition"/>). Computed fresh per delivery attempt, because stranding between attempts<br/>
       /// moves it.</summary>
-      Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId receiverId, long sequenceNumber);
+      Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken);
 
       Task<MarkAsReceivedResult> MarkAsReceivedAsync(TessageId tessageId, EndpointId endpointId);
 
-      Task RecordDeliveryFailureAsync(TessageId tessageId, EndpointId endpointId, string failureReason);
+      Task RecordDeliveryFailureAsync(TessageId tessageId, EndpointId endpointId, string failureReason, CancellationToken cancellationToken);
 
       ///<summary>The endpoint's recovery backlog: every tessage bound to <paramref name="endpointId"/> and not yet received,<br/>
       /// in the pair's delivery stream sequence order — which is commit order, so recovery re-establishes in-order delivery.<br/>
       /// Stranded tessages are excluded — a stranded tommand waits for explicit resolution<br/>
       /// (see <c>src/Compze.Tessaging/dev_docs/WIP/peer-administration.md</c>), never for delivery.</summary>
-      Task<IReadOnlyList<UndeliveredTessage>> GetUndeliveredTessagesForEndpointAsync(EndpointId endpointId);
+      Task<IReadOnlyList<UndeliveredTessage>> GetUndeliveredTessagesForEndpointAsync(EndpointId endpointId, CancellationToken cancellationToken);
 
       ///<summary>Marks these undelivered tessages bound to <paramref name="endpointId"/> stranded: kept and visible, but<br/>
       /// excluded from the recovery backlog — the fate of every undelivered tessage whose bound receiver's shrunk advertisement<br/>
       /// no longer serves its type. A stranded tessage awaits explicit resolution<br/>
       /// (see <c>src/Compze.Tessaging/dev_docs/WIP/peer-administration.md</c>). Runs in the caller's ambient transaction.</summary>
-      Task StrandUndeliveredTessagesAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds);
+      Task StrandUndeliveredTessagesAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken);
 
       Task InitAsync();
    }
@@ -153,7 +153,7 @@ interface ITessagingSqlLayer
    {
       ///<summary>Replaces <paramref name="peerId"/>'s stored advertisement wholesale — creating the peer on first contact.<br/>
       /// The caller runs it inside its own transaction, so a reader never sees a half-replaced advertisement.</summary>
-      Task SaveAdvertisementAsync(EndpointId peerId, IReadOnlySet<string> handledTessageTypes);
+      Task SaveAdvertisementAsync(EndpointId peerId, IReadOnlySet<string> handledTessageTypes, CancellationToken cancellationToken);
 
       ///<summary>Every remembered peer, with its stored advertisement.</summary>
       Task<IReadOnlyList<PersistedPeer>> GetPeersAsync();

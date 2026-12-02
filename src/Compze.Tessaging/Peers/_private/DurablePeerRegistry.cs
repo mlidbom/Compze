@@ -34,7 +34,7 @@ namespace Compze.Tessaging.Peers._private;
       _rememberedPeers.ReplaceAllWith((await _sqlLayer.GetPeersAsync().caf()).Select(peer => new RememberedPeer(peer.Id, peer.HandledTessageTypes, _typeMap)));
    }
 
-   public async Task RecordAdvertisementAsync(EndpointInformation advertisement)
+   public async Task RecordAdvertisementAsync(EndpointInformation advertisement, CancellationToken cancellationToken)
    {
       var peer = new RememberedPeer(advertisement.Id, advertisement.HandledTessageTypes, _typeMap);
       var previous = _rememberedPeers.Find(peer.Id);
@@ -50,8 +50,12 @@ namespace Compze.Tessaging.Peers._private;
       //peer's advertisement records it again - the same rerun that already covers a publish racing the recording.
       await TransactionScopeCe.SuppressAmbientAsync(async () =>
       {
-         await _lifecycleObservers.NotifyAdvertisementRecordedAsync(previous, peer).caf();
-         await TransactionScopeCe.ExecuteAsync(async () => await _sqlLayer.SaveAdvertisementAsync(advertisement.Id, advertisement.HandledTessageTypes).caf()).caf();
+         var untilConsequencesCommit = await _lifecycleObservers.NotifyAdvertisementRecordedAsync(previous, peer, cancellationToken).caf();
+         await TransactionScopeCe.ExecuteAsync(async () =>
+         {
+            await _sqlLayer.SaveAdvertisementAsync(advertisement.Id, advertisement.HandledTessageTypes, untilConsequencesCommit).caf();
+            untilConsequencesCommit.ThrowIfCancellationRequested();
+         }).caf();
       }).caf();
       _rememberedPeers.Remember(peer);
    }

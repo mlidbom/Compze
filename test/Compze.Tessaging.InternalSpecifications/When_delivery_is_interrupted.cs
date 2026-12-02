@@ -81,7 +81,7 @@ public partial class When_delivery_is_interrupted
             first.BeginStoppingDelivery();
             var joined = first.AwaitDeliveryStoppedAsync();
             if(boundary is At.BeforeSenderMark or At.AfterSenderMark) joined.IsCompleted.Must().BeFalse();
-            var owed = await storage.GetUndeliveredTessagesForEndpointAsync(Receiver.Id);
+            var owed = await storage.GetUndeliveredTessagesForEndpointAsync(Receiver.Id, CancellationToken.None);
             owed.Select(row => row.TessageId).Must().SequenceEqual(boundary == At.AfterSenderMark ? [tail.Id] : [head.Id, tail.Id]);
             finishMark.TrySetResult();
             await joined.WaitAsync(Patience);
@@ -106,7 +106,7 @@ public partial class When_delivery_is_interrupted
       await receiver.TwoTommands.Task.WaitAsync(Patience);
       receiver.Commits.Must().SequenceEqual([head.Id, tail.Id]);
       attempts.Must().SequenceEqual(boundary is At.BeforeReceipt or At.AfterReceipt ? [head.Id, head.Id, tail.Id] : [head.Id, tail.Id]);
-      (await storage.GetUndeliveredTessagesForEndpointAsync(Receiver.Id)).Must().BeEmpty();
+      (await storage.GetUndeliveredTessagesForEndpointAsync(Receiver.Id, CancellationToken.None)).Must().BeEmpty();
 
       async Task InterruptReplyAsync(CancellationToken token)
       {
@@ -138,10 +138,10 @@ public partial class When_delivery_is_interrupted
       public Task MarkAsReceivedAsync(TessageId id, EndpointId peer) => mark(id, peer);
       public Task StartAsync() => inner.StartAsync();
       public Task<(TransportTessage.OutGoing Saved, IReadOnlyDictionary<EndpointId, long> Sequences)> SaveTessageAsync(ITessage tessage, TessageId id, EndpointId[] peers, CancellationToken cancellationToken) => inner.SaveTessageAsync(tessage, id, peers, cancellationToken);
-      public Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId peer, long sequence) => inner.GetDeliveryStreamPredecessorSequenceNumberAsync(peer, sequence);
-      public Task RecordDeliveryFailureAsync(TessageId id, EndpointId peer, Exception? failure) => inner.RecordDeliveryFailureAsync(id, peer, failure);
-      public Task<IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage>> GetUndeliveredTessagesForEndpointAsync(EndpointId peer) => inner.GetUndeliveredTessagesForEndpointAsync(peer);
-      public Task StrandUndeliveredTessagesAsync(EndpointId peer, IReadOnlyList<TessageId> ids) => inner.StrandUndeliveredTessagesAsync(peer, ids);
+      public Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId peer, long sequence, CancellationToken cancellationToken) => inner.GetDeliveryStreamPredecessorSequenceNumberAsync(peer, sequence, cancellationToken);
+      public Task RecordDeliveryFailureAsync(TessageId id, EndpointId peer, Exception? failure, CancellationToken cancellationToken) => inner.RecordDeliveryFailureAsync(id, peer, failure, cancellationToken);
+      public Task<IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage>> GetUndeliveredTessagesForEndpointAsync(EndpointId peer, CancellationToken cancellationToken) => inner.GetUndeliveredTessagesForEndpointAsync(peer, cancellationToken);
+      public Task StrandUndeliveredTessagesAsync(EndpointId peer, IReadOnlyList<TessageId> ids, CancellationToken cancellationToken) => inner.StrandUndeliveredTessagesAsync(peer, ids, cancellationToken);
    }
 
    sealed class Sender : ExactlyOnceEndpointDeclaration<Sender>, IEndpointIdentity

@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.18.0-alpha
 
+- Stopping discovery cancels peer-recording reads and writes until a durable consequence commits. Retiring a delivery stream cancels its backlog and predecessor reads; a confirmed receipt settles before handover.
+
 - Stopping the inbox interrupts its failed-tessage page read, handling claim and cancellable writes. Rolled-back attempts retain their place and retry count. A committed mark or retry finishes its change to the handling line.
 
 - Stopping during initial discovery interrupts the outstanding exchange. The stop attempt is bounded even while startup owns the lifecycle gate, and teardown waits for startup before releasing the process lock.

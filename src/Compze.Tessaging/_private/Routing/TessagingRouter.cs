@@ -6,6 +6,7 @@ using Compze.Internals.SystemCE.CollectionsCE.GenericCE;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tessaging.Endpoints.Discovery._internal;
 using Compze.Tessaging.Engine.HandlerRegistration;
 using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging.Peers._internal;
@@ -138,7 +139,11 @@ class TessagingRouter : ITessagingRouter, IDisposable
    /// the router maintains no connection to self.</summary>
    async Task ReconcileConnectionsAsync(CancellationToken cancellationToken)
    {
-      var desiredAddresses = (_endpointRegistry?.ServerEndpointAddresses ?? []).ToHashSet();
+      cancellationToken.ThrowIfCancellationRequested();
+      var membership = _endpointRegistry is ICancellableEndpointRegistry registry
+                          ? registry.ReadServerEndpointAddresses(cancellationToken)
+                          : _endpointRegistry?.ServerEndpointAddresses ?? [];
+      var desiredAddresses = membership.ToHashSet();
       desiredAddresses.Remove(_ownAddress!);
 
       var (addressesToConnect, connectionsToDrop) = _monitor.Read<(List<EndpointAddress>, List<TessagingConnection>)>(() =>
@@ -202,7 +207,7 @@ class TessagingRouter : ITessagingRouter, IDisposable
          //never be remembered as a peer.
          State.Assert(connection.EndpointInformation.Id != _configuration.Id,
                       () => $"The endpoint at {remoteEndpointAddress.Uri} answered discovery with this endpoint's own identity ({_configuration.Id}): another process is running under this endpoint's EndpointId, and an endpoint runs in exactly one process at a time.");
-         await _peerRegistry.RecordAdvertisementAsync(connection.EndpointInformation).caf();
+         await _peerRegistry.RecordAdvertisementAsync(connection.EndpointInformation, cancellationToken).caf();
       }
       catch
       {
@@ -227,7 +232,7 @@ class TessagingRouter : ITessagingRouter, IDisposable
             //backlog follows the endpoint to its new address.
             //performance: disposing the replaced connection joins its send loops here, blocking this thread - a thread-pool thread
             //   - inside the monitor, for up to 5 seconds. Deliberately, unlike the drop and the stop: the old loops end
-            //   before the new connection loads its backlog under this same hold (see below). Waiting outside the monitor would
+            //   before the new connection starts loading its backlog. Waiting outside the monitor would
             //   either leave the endpoint with no connection for the wait, and best-effort tevents for a peer they are not queued
             //   for would be dropped, or let the old and the new connection's loops deliver to the endpoint at once, which the
             //   delivery-stream ordering has not been walked through for. Only an endpoint restarting at a new address gets here.
@@ -241,11 +246,9 @@ class TessagingRouter : ITessagingRouter, IDisposable
             RegisterRoutes(connection);
          }
 
-         //Load-bearing: registering the routes and loading the connection's recovery backlog (StartDelivery) happen under
-         //one hold of this monitor, which route lookups also take. The outbox's commit-time lookups rely on exactly this: a
-         //lookup that sees the connection can safely enqueue on it, and a row whose lookup missed the connection committed
-         //before the backlog query ran - OnCommittedSuccessfully runs after commit - so the backlog is what delivers it.
-         //Move the backlog load out of the monitor and tessages start silently slipping between the two.
+         //Install the route before starting the backlog read. A commit-time lookup that missed the route committed
+         //before this point, so the read sees its row. A lookup that finds the route enqueues directly. The send
+         //loop loads the whole backlog before sending its first head, and collapses both offers of one sequence.
          if(_deliveryStarted) connection.StartDelivery();
       });
    }

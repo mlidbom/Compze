@@ -129,10 +129,17 @@ interface ICompzeSqliteConnection : IPoolableConnection, ICompzeDbConnection<Sql
          if(!cancellationToken.CanBeCanceled) return await connection.UseCommandAsync(read, cancellationToken).caf();
 
          using var wait = new CancellableSqliteLockWait(Connection, cancellationToken);
+         //Microsoft.Data.Sqlite executes a read synchronously. Interrupt a running scan on this connection only;
+         //the pool keeps the connection exclusive until this registration and its callback have finished.
+         using var interrupt = cancellationToken.Register(() => SQLitePCL.raw.sqlite3_interrupt(Connection.Handle));
          while(true)
          {
             cancellationToken.ThrowIfCancellationRequested();
             try { return await connection.UseCommandAsync(read, cancellationToken).caf(); }
+            catch(SqliteException interrupted) when(interrupted.SqliteErrorCode == SQLitePCL.raw.SQLITE_INTERRUPT && cancellationToken.IsCancellationRequested)
+            {
+               throw new OperationCanceledException(interrupted.Message, interrupted, cancellationToken);
+            }
             catch(SqliteException conflict) when(SqlExceptions.Sqlite.IsTransientLockConflict(conflict))
             {
                if(!wait.MayRetry()) throw;

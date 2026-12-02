@@ -1,6 +1,15 @@
 # Cancellation in Compze
 
-**Start with endpoint shutdown and exactly-once storage.** An endpoint asked to stop can remain blocked in a SQL read while republishing failed tessages. A caller can cancel an exactly-once send after route selection and still wait for the outbox insert. Compze already owns both tokens. Discovery's held-reply shutdown stall was fixed by topic 40, increment 1.
+## Tessaging fixes implemented in December 2026
+
+Items 1 through 7 and 26 below now use the cancellation Compze already owns. The tables record the original inventory at `bcf3a9e97`.
+
+- **Before a send commits.** Exactly-once sends, deferred self-admission and tevent fan-out pass the sender's token to storage. Cancellation during persistence aborts the sending transaction, including each receiver's stream position. Once the save returns, delivery follows the transaction's outcome independently of the token.
+- **While starting or stopping.** A stop interrupts initial discovery. A stop attempt can time out while startup still owns the endpoint. Teardown waits for startup and admitted work before releasing the process lock. A same-machine registry read can be interrupted at either membership snapshot.
+- **Inside the inbox.** A forced stop cancels a claim, handling, the success write, an uncommitted failed-try or terminal mark, and a waiting retry. An ordinary stop interrupts the republisher's failed-page read. A committed mark or retry completes its change to the handling line. An ambiguous acknowledgement still requires a locking read before handover. Admitted best-effort handlers receive the receiver's forced-stop token and can finish after the sender disconnects.
+- **When recording an advertisement.** Cancellation can roll back the advertisement write or the transaction stranding renounced tessages. Once stranding commits, recording finishes the advertisement and updates peer memory. This matters on SQLite, where these writes use separate databases.
+- **When a connection retires.** Its send loop loads all pending rows before sending the lowest sequence. A backlog or predecessor read can be interrupted. A known receipt settles the specific receiver row before that stream retires. An unknown receipt stays recoverable through the bound receiver's deduplication.
+- **When releasing a server database process lock.** The holder interrupts and joins an active keepalive before explicitly releasing on that database session. A session lost under a live holder still makes the endpoint stop fatally.
 
 | At `bcf3a9e97` | Count |
 | --- | ---: |

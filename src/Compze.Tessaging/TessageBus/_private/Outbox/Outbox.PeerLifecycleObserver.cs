@@ -44,25 +44,25 @@ partial class Outbox
          _teventTypeClosures = teventTypeClosures;
       }
 
-      public async Task PeerMetForTheFirstTimeAsync(RememberedPeer peer)
+      public async Task PeerMetForTheFirstTimeAsync(RememberedPeer peer, CancellationToken cancellationToken)
       {
          //The registry notifies with no ambient transaction (see IPeerLifecycleObserver), so this probe never enlists - on
          //SQLite enlisting takes the per-database write gate, and first contact must never queue behind an open handling
          //transaction's gate. The recovery-backlog read suffices as the probe: stranded rows require an advertisement
          //replacement of a met peer, so for a never-met peer the backlog covers everything that could possibly be bound.
-         var rowsBoundToTheNeverMetPeer = await _storage.GetUndeliveredTessagesForEndpointAsync(peer.Id).caf();
+         var rowsBoundToTheNeverMetPeer = await _storage.GetUndeliveredTessagesForEndpointAsync(peer.Id, cancellationToken).caf();
          State.Assert(rowsBoundToTheNeverMetPeer.Count == 0,
                       () => $"First contact with peer {peer.Id}, but {rowsBoundToTheNeverMetPeer.Count} tessage(s) are already bound to its identity (types: {DistinctTypeNames(rowsBoundToTheNeverMetPeer.Select(it => it.TypeId))}). "
                           + "Binding requires the peer to be remembered, and remembering happens at recording - nothing can be owed a peer before it is first known, so these rows mean that invariant broke.");
       }
 
-      public async Task PeerAdvertisementReplacedAsync(RememberedPeer previous, RememberedPeer current)
+      public async Task<bool> PeerAdvertisementReplacedAsync(RememberedPeer previous, RememberedPeer current, CancellationToken cancellationToken)
       {
          //The registry notifies with no ambient transaction (see IPeerLifecycleObserver): the read runs unenlisted - on SQLite
          //an unenlisted read never queues behind an open handling transaction's write gate, so a replacement that strands
          //nothing completes whatever domain transactions are open. Only a genuine shrink proceeds to the gated stranding below.
-         var undelivered = await _storage.GetUndeliveredTessagesForEndpointAsync(current.Id).caf();
-         if(undelivered.Count == 0) return;
+         var undelivered = await _storage.GetUndeliveredTessagesForEndpointAsync(current.Id, cancellationToken).caf();
+         if(undelivered.Count == 0) return false;
 
          List<ITessagingSqlLayer.UndeliveredTessage> renouncedTevents = [], noLongerHandledTommands = [];
          foreach(var tessage in undelivered)
@@ -81,7 +81,7 @@ partial class Outbox
             }
          }
 
-         if(renouncedTevents.Count == 0 && noLongerHandledTommands.Count == 0) return;
+         if(renouncedTevents.Count == 0 && noLongerHandledTommands.Count == 0) return false;
 
          //One transaction for both kinds: the stranding commits or rolls back whole, and enlisting is what serializes it
          //behind sqlite's per-database write gate instead of failing on the engine's own busy timeout. A row received between
@@ -90,20 +90,21 @@ partial class Outbox
          {
             await StrandTheRenouncedTeventsAsync().caf();
             await StrandTheNoLongerHandledTommandsAsync().caf();
+            cancellationToken.ThrowIfCancellationRequested();
          }).caf();
-         return;
+         return true;
 
          async Task StrandTheRenouncedTeventsAsync()
          {
             if(renouncedTevents.Count == 0) return;
-            await _storage.StrandUndeliveredTessagesAsync(current.Id, [..renouncedTevents.Select(it => it.TessageId)]).caf();
+            await _storage.StrandUndeliveredTessagesAsync(current.Id, [..renouncedTevents.Select(it => it.TessageId)], cancellationToken).caf();
             this.Log().Warning($"Peer {current.Id}'s replaced advertisement no longer subscribes to the type(s) of {renouncedTevents.Count} undelivered tevent(s) bound to it. They lost their audience by that audience's own choice and are stranded: kept, visible, and not delivered, awaiting explicit resolution. Types: {DistinctTypeNames(renouncedTevents.Select(it => it.TypeId))}.");
          }
 
          async Task StrandTheNoLongerHandledTommandsAsync()
          {
             if(noLongerHandledTommands.Count == 0) return;
-            await _storage.StrandUndeliveredTessagesAsync(current.Id, [..noLongerHandledTommands.Select(it => it.TessageId)]).caf();
+            await _storage.StrandUndeliveredTessagesAsync(current.Id, [..noLongerHandledTommands.Select(it => it.TessageId)], cancellationToken).caf();
             this.Log().Warning($"Peer {current.Id}'s replaced advertisement no longer handles the type(s) of {noLongerHandledTommands.Count} undelivered tommand(s) bound to it - someone commanded an action that now has no handler there, almost certainly a deployment error. They are stranded: kept, visible, and not delivered, awaiting explicit resolution. Types: {DistinctTypeNames(noLongerHandledTommands.Select(it => it.TypeId))}.");
          }
       }

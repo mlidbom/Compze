@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.9.1-alpha
 
+- Peer recording and delivery-stream reads honour cancellation while their database operations are pending.
+
 - Inbox claims, success and failure writes, failed-tessage paging and retries honour the receiver's stopping token.
 
 - Exactly-once outbox writes and inbox admission of deferred tommands sent to the endpoint itself honour the sender's cancellation.

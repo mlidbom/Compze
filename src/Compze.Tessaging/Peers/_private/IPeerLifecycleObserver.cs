@@ -19,12 +19,13 @@ interface IPeerLifecycleObserver
    /// boundary: binding requires the peer to be remembered, and remembering happens at this very recording — nothing can be<br/>
    /// owed a peer before it is first known — so an observer holding tessages already bound to it has proof of a broken<br/>
    /// invariant and fails loud with an assertion, never cleans up silently.</summary>
-   Task PeerMetForTheFirstTimeAsync(RememberedPeer peer);
+   Task PeerMetForTheFirstTimeAsync(RememberedPeer peer, CancellationToken cancellationToken);
 
    ///<summary>The peer's stored advertisement was replaced wholesale by a fresh fetch. A replacement that shrinks is the peer's<br/>
    /// own explicit declaration — an unsubscribe by the subscription's owner — and the observers keep what they hold for the<br/>
    /// peer consistent with it: tessages of renounced types must not be delivered to a peer that no longer serves them.</summary>
-   Task PeerAdvertisementReplacedAsync(RememberedPeer previous, RememberedPeer current);
+   ///<returns>Whether a consequence of this advertisement has committed to storage.</returns>
+   Task<bool> PeerAdvertisementReplacedAsync(RememberedPeer previous, RememberedPeer current, CancellationToken cancellationToken);
 }
 
 static class PeerLifecycleObserverCE
@@ -33,13 +34,15 @@ static class PeerLifecycleObserverCE
    {
       ///<summary>Dispatches one recorded advertisement to every observer as the lifecycle event it is: first contact when the<br/>
       /// registry had no <paramref name="previous"/> advertisement for the peer, a wholesale replacement otherwise.</summary>
-      internal async Task NotifyAdvertisementRecordedAsync(RememberedPeer? previous, RememberedPeer current)
+      internal async Task<CancellationToken> NotifyAdvertisementRecordedAsync(RememberedPeer? previous, RememberedPeer current, CancellationToken cancellationToken)
       {
          foreach(var observer in @this)
          {
-            if(previous == null) await observer.PeerMetForTheFirstTimeAsync(current).caf();
-            else await observer.PeerAdvertisementReplacedAsync(previous, current).caf();
+            if(previous == null) await observer.PeerMetForTheFirstTimeAsync(current, cancellationToken).caf();
+            else if(await observer.PeerAdvertisementReplacedAsync(previous, current, cancellationToken).caf())
+               cancellationToken = CancellationToken.None; //Finish recording the advertisement whose consequences have already committed.
          }
+         return cancellationToken;
       }
    }
 }
