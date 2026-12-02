@@ -1,0 +1,54 @@
+name: Verify the shared NuGet feed
+on:
+  push:
+    branches: [verify-shared-nuget-feed]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch the signed public package
+        run: curl --fail --location --output Compze.Contracts.0.7.2.nupkg https://api.nuget.org/v3-flatcontainer/compze.contracts/0.7.2/compze.contracts.0.7.2.nupkg
+      - uses: actions/upload-artifact@v7
+        with:
+          name: signed-package
+          path: Compze.Contracts.0.7.2.nupkg
+          if-no-files-found: error
+
+  publish:
+    needs: package
+    uses: mlidbom/nuget-feed/.github/workflows/publish.yml@e3b5ef78939c984c56cc9e3985721cd8b8cd54de
+    with:
+      artifact: signed-package
+    secrets:
+      deploy-key: ${{ secrets.NUGET_FEED_DEPLOY_KEY }}
+
+  restore:
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: signed-package
+          path: expected
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore using only the shared feed and compare the bytes
+        run: |
+          echo '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><NuGetAudit>false</NuGetAudit></PropertyGroup><ItemGroup><PackageDownload Include="Compze.Contracts" Version="[0.7.2]" /></ItemGroup></Project>' > Consumer.csproj
+          dotnet restore Consumer.csproj --packages "$RUNNER_TEMP/empty-cache" --source https://nuget.lidbomsolutions.com/index.json --no-http-cache
+          cmp expected/Compze.Contracts.0.7.2.nupkg "$RUNNER_TEMP/empty-cache/compze.contracts/0.7.2/compze.contracts.0.7.2.nupkg"
+
+  prune:
+    needs: [package, publish, restore]
+    if: ${{ !cancelled() && needs.package.result == 'success' }}
+    uses: mlidbom/nuget-feed/.github/workflows/prune.yml@e3b5ef78939c984c56cc9e3985721cd8b8cd54de
+    with:
+      artifact: signed-package
+    secrets:
+      deploy-key: ${{ secrets.NUGET_FEED_DEPLOY_KEY }}
+

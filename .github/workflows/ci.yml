@@ -28,7 +28,7 @@ name: CI
 
 on:
   push:
-    branches: ['**', '!flake-hunt/**']
+    branches: ['**', '!flake-hunt/**', '!verify-shared-nuget-feed']
   workflow_dispatch:
 
 permissions:
