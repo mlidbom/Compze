@@ -40,7 +40,8 @@ function C-Build-Website {
 
     Push-Location $websiteFolder
     try {
-        $docfxOutput = @(docfx build docfx.json 2>&1 | ForEach-Object { "$_" })
+        $PSNativeCommandUseErrorActionPreference = $false
+        $docfxOutput = @(docfx build docfx.json --warningsAsErrors --logLevel warning 2>&1 | ForEach-Object { "$_" })
         $docfxExitCode = $LASTEXITCODE
     } finally {
         Pop-Location
@@ -48,21 +49,7 @@ function C-Build-Website {
 
     if ($docfxExitCode -ne 0) {
         $docfxOutput | Write-Host
-        Write-CommandFailure -Command $PSCmdlet -Message "DocFX failed to build the website, with exit code $docfxExitCode."
-        return
-    }
-
-    $warningCountMatch = $docfxOutput | ForEach-Object { [regex]::Match($_, '^\s*(\d+) warning\(s\)\s*$') } | Where-Object Success | Select-Object -Last 1
-    if (-not $warningCountMatch) {
-        $docfxOutput | Write-Host
-        Write-CommandFailure -Command $PSCmdlet -Message "DocFX's output has no line '<n> warning(s)', so whether it warned can't be told. Its output is above."
-        return
-    }
-
-    $warningCount = [int]$warningCountMatch.Groups[1].Value
-    if ($warningCount -gt 0) {
-        $docfxOutput | Where-Object { $_ -match ':\s*warning\b' } | ForEach-Object { Write-Host $_ -ForegroundColor Yellow }
-        Write-CommandFailure -Command $PSCmdlet -Message "DocFX built the website with $warningCount warning(s), listed above."
+        Write-CommandFailure -Command $PSCmdlet -Message "DocFX reported a warning or error while building the website (exit $docfxExitCode)."
         return
     }
 
