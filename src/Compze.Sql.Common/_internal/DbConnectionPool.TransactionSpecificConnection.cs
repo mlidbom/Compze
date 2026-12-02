@@ -34,7 +34,7 @@ partial class DbConnectionPool<TConnection, TCommand>
    {
       readonly DbConnectionPool<TConnection, TCommand> _pool;
       readonly Transaction _transaction;
-      readonly IThrowOnReentrancyAsyncLock.ThrowOnReentrancyAsyncLock _serializedAccess = new(LockTimeout.Default);
+      readonly IThrowOnReentrancyAsyncLock _serializedAccess = IThrowOnReentrancyAsyncLock.WithDefaultTimeout();
       TConnection? _connection;
       bool _theTransactionCompletedDuringAUse;
 

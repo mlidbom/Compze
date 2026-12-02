@@ -18,15 +18,16 @@ namespace Compze.Internals.SystemCE.ThreadingCE.Async;
 /// <see cref="IsHeldOnThisFlow"/> tells code that may run inside the hold, such as a callback, whether taking the lock would throw.<br/>
 /// It isn't disposable, as <see cref="IAsyncLockCE"/> isn't: nothing it holds needs disposing, and disposing a lock that is held,<br/>
 /// or waited for, would break its holder's release of it and its waiters.</remarks>
+///<remarks>The cancellation token cancels acquisition. Once admitted, the action runs to completion.</remarks>
 public interface IThrowOnReentrancyAsyncLock
 {
    static IThrowOnReentrancyAsyncLock WithDefaultTimeout() => new ThrowOnReentrancyAsyncLock(LockTimeout.Default);
    static IThrowOnReentrancyAsyncLock New(LockTimeout timeout) => new ThrowOnReentrancyAsyncLock(timeout);
 
-   Task<Unit> LockedAsync(Func<Task> lockedAction);
-   Task<TReturn> LockedAsync<TReturn>(Func<Task<TReturn>> lockedAction);
-   Unit Locked(Action lockedAction);
-   TReturn Locked<TReturn>(Func<TReturn> lockedAction);
+   Task<Unit> LockedAsync(Func<Task> lockedAction, CancellationToken cancellationToken = default);
+   Task<TReturn> LockedAsync<TReturn>(Func<Task<TReturn>> lockedAction, CancellationToken cancellationToken = default);
+   Unit Locked(Action lockedAction, CancellationToken cancellationToken = default);
+   TReturn Locked<TReturn>(Func<TReturn> lockedAction, CancellationToken cancellationToken = default);
 
    ///<summary>Whether this async flow holds the lock: it took it, or was started inside its hold, and the hold lasts. Taking the lock<br/>
    /// then throws.</summary>
@@ -45,11 +46,9 @@ public interface IThrowOnReentrancyAsyncLock
 
       public bool IsHeldOnThisFlow => _holdOfThisFlow.Value is { HasEnded: false };
 
-      public async Task<Unit> LockedAsync(Func<Task> lockedAction) => await LockedAsync(lockedAction.ToAsyncFunc()).caf();
+      public async Task<Unit> LockedAsync(Func<Task> lockedAction, CancellationToken cancellationToken = default) => await LockedAsync(lockedAction.ToAsyncFunc(), cancellationToken).caf();
 
-      public Task<TReturn> LockedAsync<TReturn>(Func<Task<TReturn>> lockedAction) => LockedAsync(lockedAction, CancellationToken.None);
-
-      internal async Task<TReturn> LockedAsync<TReturn>(Func<Task<TReturn>> lockedAction, CancellationToken cancellationToken)
+      public async Task<TReturn> LockedAsync<TReturn>(Func<Task<TReturn>> lockedAction, CancellationToken cancellationToken)
       {
          RefuseEntryFromInsideTheHold();
          if(!await _semaphore.WaitAsync(_timeouts.Timeout, cancellationToken).caf())
@@ -69,12 +68,12 @@ public interface IThrowOnReentrancyAsyncLock
          }
       }
 
-      public Unit Locked(Action lockedAction) => Locked(lockedAction.ToFunc());
+      public Unit Locked(Action lockedAction, CancellationToken cancellationToken = default) => Locked(lockedAction.ToFunc(), cancellationToken);
 
-      public TReturn Locked<TReturn>(Func<TReturn> lockedAction)
+      public TReturn Locked<TReturn>(Func<TReturn> lockedAction, CancellationToken cancellationToken = default)
       {
          RefuseEntryFromInsideTheHold();
-         if(!_semaphore.Wait(_timeouts.Timeout))
+         if(!_semaphore.Wait(_timeouts.Timeout, cancellationToken))
          {
             throw _timeouts.TimedOut();
          }

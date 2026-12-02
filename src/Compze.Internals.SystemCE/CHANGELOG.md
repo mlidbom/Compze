@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.17.0-internal
 
+- **Breaking:** All four `Locked` and `LockedAsync` overloads on both `IAsyncLockCE` and `IThrowOnReentrancyAsyncLock` now accept an optional cancellation token for acquisition. `IAsyncLockCE.AsyncLockCE` is internal. Create locks through the interface factories.
+
 - A SQL operation can cancel its wait for exclusive use of its transaction's connection.
 
 - **`TaskCE.RunOnDedicatedThreadAsync` refuses async work at compile time:** an async lambda, with a result or without, is a compile error saying to pass the blocking, synchronous part. Before, it bound as a function returning a `Task`, compiled without complaint, ran only the part before its first await on the dedicated thread, and returned a task that completed when that part did.
