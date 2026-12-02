@@ -125,7 +125,7 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
          //MySQL accepts DROP DATABASE with connections still present. MySqlConnector closes its socket after sending
          //COM_QUIT, so the server can still list that connection when endpoint disposal returns.
          if(TestEnv.SqlLayer == SqlLayer.MySql)
-            await _name.PollAwaitAsync(name => CountMySqlConnectionsTo(name) == 0, PollingInterval.Milliseconds(10), WaitTimeout.Seconds(5));
+            await _name.PollAwaitAsync(name => CountMySqlConnectionsTo(name) == 0, pollInterval: PollingInterval.Milliseconds(10), timeout: WaitTimeout.Seconds(5));
          Execute($"DROP DATABASE {_name}");
       }
 

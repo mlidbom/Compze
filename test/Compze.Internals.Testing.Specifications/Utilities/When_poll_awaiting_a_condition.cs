@@ -3,6 +3,7 @@ using Compze.Internals.Testing.Utilities.Awaiting;
 using Compze.Must;
 using Compze.Threading;
 using Compze.xUnitBDD;
+using Xunit;
 using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: specification naming styles
@@ -14,6 +15,32 @@ namespace Compze.Internals.Testing.Specifications.Utilities;
 public class When_poll_awaiting_a_condition
 {
    readonly StateArrivingAfterSomeEvaluations _state = new(evaluationsBeforeItArrives: 3);
+
+   public class that_is_cancelled : When_poll_awaiting_a_condition
+   {
+      [Theory, InlineData(false), InlineData(true)]
+      public async Task cancellation_ends_an_infinite_wait_before_another_evaluation(bool asynchronously)
+      {
+         using var cancellation = new CancellationTokenSource();
+         var firstEvaluation = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+         var interval = PollingInterval.Milliseconds(60_000);
+         var wait = asynchronously
+                       ? _state.PollAwaitAsync(IsPresent, cancellation.Token, interval, WaitTimeout.Infinite)
+                       : Task.Run(() => _state.PollAwait(IsPresent, cancellation.Token, interval, WaitTimeout.Infinite), TestContext.Current.CancellationToken);
+
+         await firstEvaluation.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+         await cancellation.CancelAsync();
+         await InvokingAsync(() => wait.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)).Must().ThrowAsync<OperationCanceledException>();
+         _state.Evaluations.Must().Be(1);
+
+         bool IsPresent(StateArrivingAfterSomeEvaluations state)
+         {
+            var present = state.HasNeverArrived();
+            firstEvaluation.TrySetResult();
+            return present;
+         }
+      }
+   }
 
    public class that_arrives_while_waiting : When_poll_awaiting_a_condition
    {

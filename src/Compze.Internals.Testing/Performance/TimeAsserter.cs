@@ -13,48 +13,55 @@ public static partial class TimeAsserter
 
    static ILogger Log => CompzeLogger.For(typeof(TimeAsserter));
 
+#pragma warning disable CA1068 // Magnus, topic 70 (2026-12-02): callers pass setup, teardown and retry overrides more rarely than the cancellation token.
    public static StopwatchCE.TimedExecutionSummary Execute([InstantHandle] Action action,
                                                            int iterations = 1,
                                                            TimeSpan? maxAverage = null,
                                                            TimeSpan? maxTotal = null,
                                                            string description = "",
+                                                           CancellationToken cancellationToken = default,
                                                            uint maxTries = MaxTriesDefault,
                                                            [InstantHandle] Action? setup = null,
                                                            [InstantHandle] Action? tearDown = null) =>
-      RunTheTriesInItsTurn(() => StopwatchCE.TimeExecution(action, iterations), iterations, maxAverage, maxTotal, description, setup, tearDown, maxTries);
+      RunTheTriesInItsTurn(() => StopwatchCE.TimeExecution(action, iterations), iterations, maxAverage, maxTotal, description, setup, tearDown, maxTries, cancellationToken);
 
    public static StopwatchCE.TimedThreadedExecutionSummary ExecuteThreaded([InstantHandle] Action action,
                                                                            int iterations = 1,
                                                                            TimeSpan? maxAverage = null,
                                                                            TimeSpan? maxTotal = null,
                                                                            string description = "",
+                                                                           CancellationToken cancellationToken = default,
                                                                            [InstantHandle] Action? setup = null,
                                                                            [InstantHandle] Action? tearDown = null,
                                                                            uint maxTries = MaxTriesDefault,
                                                                            int maxDegreeOfParallelism = -1) =>
-      RunTheTriesInItsTurn(() => StopwatchCE.TimeExecutionThreaded(action, iterations, maxDegreeOfParallelism), iterations, maxAverage, maxTotal, description, setup, tearDown, maxTries);
+      RunTheTriesInItsTurn(() => StopwatchCE.TimeExecutionThreaded(action, iterations, maxDegreeOfParallelism), iterations, maxAverage, maxTotal, description, setup, tearDown, maxTries, cancellationToken);
 
    public static StopwatchCE.TimedExecutionSummary ExecuteThreadedLowOverhead([InstantHandle] Action action,
                                                                               int iterations = 1,
                                                                               TimeSpan? maxAverage = null,
                                                                               TimeSpan? maxTotal = null,
                                                                               string description = "",
+                                                                              CancellationToken cancellationToken = default,
                                                                               [InstantHandle] Action? setup = null,
                                                                               [InstantHandle] Action? tearDown = null,
                                                                               uint maxTries = MaxTriesDefault,
                                                                               int maxDegreeOfParallelism = -1) =>
-      RunTheTriesInItsTurn(() => StopwatchCE.TimeExecutionThreadedLowOverhead(action, iterations, maxDegreeOfParallelism), iterations, maxAverage, maxTotal, description, setup, tearDown, maxTries);
+      RunTheTriesInItsTurn(() => StopwatchCE.TimeExecutionThreadedLowOverhead(action, iterations, maxDegreeOfParallelism), iterations, maxAverage, maxTotal, description, setup, tearDown, maxTries, cancellationToken);
 
    public static async Task<StopwatchCE.TimedExecutionSummary> ExecuteAsync([InstantHandle] Func<Task> action,
                                                                             int iterations = 1,
                                                                             TimeSpan? maxAverage = null,
                                                                             TimeSpan? maxTotal = null,
                                                                             string description = "",
+                                                                            CancellationToken cancellationToken = default,
                                                                             uint maxTries = MaxTriesDefault,
                                                                             [InstantHandle] Action? setup = null,
                                                                             [InstantHandle] Action? tearDown = null,
                                                                             [InstantHandle] Func<Task>? tearDownAsync = null) =>
-      await RunTheTriesInItsTurnAsync(() => StopwatchCE.TimeExecutionAsync(action, iterations), iterations, maxAverage, maxTotal, description, setup, tearDown, maxTries, tearDownAsync).caf();
+      await RunTheTriesInItsTurnAsync(() => StopwatchCE.TimeExecutionAsync(action, iterations), iterations, maxAverage, maxTotal, description, setup, tearDown, maxTries, tearDownAsync, cancellationToken).caf();
+
+#pragma warning restore CA1068
 
    ///<summary>Performance tests take turns, across every process on the machine: timings measured beside another performance test would measure<br/>
    /// the two of them.</summary>
@@ -70,13 +77,14 @@ public static partial class TimeAsserter
                                                      string description,
                                                      [InstantHandle] Action? setup,
                                                      [InstantHandle] Action? tearDown,
-                                                     uint maxTries) where TReturnValue : StopwatchCE.TimedExecutionSummary
+                                                     uint maxTries, CancellationToken cancellationToken) where TReturnValue : StopwatchCE.TimedExecutionSummary
    {
-      using(PerformanceTestTurn.Take(TurnPurpose(description), HowLongToWaitForTheTurn))
+      using(PerformanceTestTurn.Take(TurnPurpose(description), HowLongToWaitForTheTurn, cancellationToken))
       {
          var assertion = TimeAssertion.Start(iterations, maxAverage, maxTotal, description, maxTries);
          while(true)
          {
+            cancellationToken.ThrowIfCancellationRequested();
             setup?.Invoke();
             try
             {
@@ -88,7 +96,7 @@ public static partial class TimeAsserter
                tearDown?.Invoke();
             }
 
-            Thread.Sleep(assertion.PauseBeforeTheNextTry());
+            cancellationToken.WaitHandle.WaitOne(assertion.PauseBeforeTheNextTry());
          }
       }
    }
@@ -101,13 +109,14 @@ public static partial class TimeAsserter
                                                                       [InstantHandle] Action? setup,
                                                                       [InstantHandle] Action? tearDown,
                                                                       uint maxTries,
-                                                                      [InstantHandle] Func<Task>? tearDownAsync) where TReturnValue : StopwatchCE.TimedExecutionSummary
+                                                                      [InstantHandle] Func<Task>? tearDownAsync, CancellationToken cancellationToken) where TReturnValue : StopwatchCE.TimedExecutionSummary
    {
-      using(await PerformanceTestTurn.TakeAsync(TurnPurpose(description), HowLongToWaitForTheTurn).caf())
+      using(await PerformanceTestTurn.TakeAsync(TurnPurpose(description), HowLongToWaitForTheTurn, cancellationToken).caf())
       {
          var assertion = TimeAssertion.Start(iterations, maxAverage, maxTotal, description, maxTries);
          while(true)
          {
+            cancellationToken.ThrowIfCancellationRequested();
             setup?.Invoke();
             try
             {
@@ -120,7 +129,7 @@ public static partial class TimeAsserter
                else tearDown?.Invoke();
             }
 
-            await Task.Delay(assertion.PauseBeforeTheNextTry()).caf();
+            await Task.Delay(assertion.PauseBeforeTheNextTry(), cancellationToken).caf();
          }
       }
    }
