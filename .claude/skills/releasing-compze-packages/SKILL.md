@@ -12,6 +12,9 @@ Magnus gave standing approval on 2026-12-02, topic `b205074208c54f1289c06957e6bb
 The haigent prepares and verifies the release on its branch. `compze-owner-rep` reviews the exact commit and gives the go
 for its fast-forward to main and release. A merge with no releasable packages publishes nothing.
 
+While the binding check downloads packages left behind from nuget.org alone, `compze-owner-rep` starts the next
+Compze release after nuget.org lists the preceding release. Consumers can upgrade from the shared feed during that wait.
+
 ## Prepare after the last merge of main
 
 First find what changed without entries: `C-Get-PackagesChangedSinceTheirRelease` lists each package
