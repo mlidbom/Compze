@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Transactions;
 using Compze.DbPool.ServiceClient._internal;
 using Compze.DbPool.ServiceClient._internal.Protocol;
@@ -23,8 +24,13 @@ namespace Compze.DbPool.ServiceClient._private;
 /// again when the service has restarted and listens elsewhere.</summary>
 sealed class DbPoolServiceConnection
 {
-   ///<summary>How long a tommand waits for the service to be reachable before it gives up: long enough for the service to restart.</summary>
+   ///<summary>How long a tommand waits for the service to be reachable again, once the process has found it, before it gives up: long enough<br/>
+   /// for the service to restart.</summary>
    static readonly TimeSpan PatienceWithAnUnreachableService = TimeSpan.FromSeconds(30);
+
+   ///<summary>How long the process's first search for the service may take: connecting to its registry server, and seeing its endpoint<br/>
+   /// announced there. A service that doesn't run is told at once, whatever a reservation would wait for a database.</summary>
+   static readonly TimeSpan PatienceWhileFindingTheService = TimeSpan.FromSeconds(5);
 
    static readonly TimeSpan PauseBeforeTryingAgain = TimeSpan.FromMilliseconds(200);
 
@@ -123,39 +129,101 @@ sealed class DbPoolServiceConnection
    EndpointAddress TheServicesEndpoint(CancellationToken cancellationToken)
    {
       if(_connectedEndpoint.Locked(it => it.Address) is {} connectedTo) return connectedTo;
-      var endpoint = TheServicesEndpointOnceTheRegistryListsIt(cancellationToken);
-      //review: a synchronous wait on the asynchronous connect: a pool's reservations are synchronous, as DbPool.ConnectionStringFor is. It
-      //   waits once for each process, and once more each time the service has restarted.
+      var search = new Search(_connectedEndpoint.Locked(it => it.ServiceWasFound));
+      //review: synchronous waits on the asynchronous connects: a pool's reservations are synchronous, as DbPool.ConnectionStringFor is. They
+      //   wait once for each process, and once more each time the service has restarted.
+      if(search.IsTheFirst) AssertTheRegistryServerAnswersAsync(search, cancellationToken).WaitUnwrappingException();
+      var endpoint = TheServicesEndpointOnceTheRegistryListsIt(search, cancellationToken);
       _client.ConnectAsync(endpoint, cancellationToken).WaitUnwrappingException();
-      _connectedEndpoint.Locked(it => it.Address = endpoint);
+      _connectedEndpoint.Locked(it => it.ConnectedTo(endpoint));
       return endpoint;
    }
 
    async Task<EndpointAddress> TheServicesEndpointAsync(CancellationToken cancellationToken)
    {
       if(_connectedEndpoint.Locked(it => it.Address) is {} connectedTo) return connectedTo;
+      var search = new Search(_connectedEndpoint.Locked(it => it.ServiceWasFound));
+      if(search.IsTheFirst) await AssertTheRegistryServerAnswersAsync(search, cancellationToken).caf();
       //The registry's wait for its membership to change is synchronous: it waits on a thread of its own, as Tessaging's router waits on it.
-      var endpoint = await TaskCE.RunOnDedicatedThreadAsync(() => TheServicesEndpointOnceTheRegistryListsIt(cancellationToken)).caf();
+      var endpoint = await TaskCE.RunOnDedicatedThreadAsync(() => TheServicesEndpointOnceTheRegistryListsIt(search, cancellationToken)).caf();
       await _client.ConnectAsync(endpoint, cancellationToken).caf();
-      _connectedEndpoint.Locked(it => it.Address = endpoint);
+      _connectedEndpoint.Locked(it => it.ConnectedTo(endpoint));
       return endpoint;
    }
 
-   EndpointAddress TheServicesEndpointOnceTheRegistryListsIt(CancellationToken cancellationToken)
+   ///<summary>Connects to the service's registry server, and lets go at once: the registry tells nothing of a server it can't connect to but<br/>
+   /// that it lists no endpoints, so this tells a missing service at once. Throws <see cref="DbPoolServiceNotFoundException"/> when the<br/>
+   /// server's name doesn't resolve, nothing listens at its address, or nothing answers before <paramref name="search"/> ends.</summary>
+   async Task AssertTheRegistryServerAnswersAsync(Search search, CancellationToken cancellationToken)
    {
-      var deadline = DateTime.UtcNow + PatienceWithAnUnreachableService;
+      using var socket = new Socket(SocketType.Stream, ProtocolType.Tcp);
+      using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+      patience.CancelAfter(search.TimeLeft);
+      try
+      {
+         await socket.ConnectAsync(_registryServerListensAt, patience.Token).caf();
+      }
+      catch(SocketException failed) when(failed.SocketErrorCode is SocketError.HostNotFound or SocketError.NoData)
+      {
+         throw new DbPoolServiceNotFoundException($"No DbPool service was found: the name of the machine at {_registryServerListensAt}, {WhereTheAddressComesFrom}, doesn't resolve. {HowToStartAService}", failed);
+      }
+      catch(SocketException failed) when(failed.SocketErrorCode == SocketError.ConnectionRefused)
+      {
+         throw new DbPoolServiceNotFoundException($"No DbPool service was found: nothing listens at {_registryServerListensAt}, {WhereTheAddressComesFrom}. {HowToStartAService}", failed);
+      }
+      catch(SocketException failed)
+      {
+         throw new DbPoolServiceNotFoundException($"No DbPool service was found: connecting to {_registryServerListensAt}, {WhereTheAddressComesFrom}, failed: {failed.Message} {HowToStartAService}", failed);
+      }
+      catch(OperationCanceledException timedOut) when(!cancellationToken.IsCancellationRequested)
+      {
+         throw new DbPoolServiceNotFoundException($"No DbPool service was found: nothing answered at {_registryServerListensAt}, {WhereTheAddressComesFrom}, within {PatienceWhileFindingTheService.TotalSeconds} seconds: the machine is off or out of reach, or a firewall drops the connection. {HowToStartAService}", timedOut);
+      }
+   }
+
+   EndpointAddress TheServicesEndpointOnceTheRegistryListsIt(Search search, CancellationToken cancellationToken)
+   {
       while(true)
       {
          cancellationToken.ThrowIfCancellationRequested();
          var listed = _registry.ServerEndpointAddresses.ToList();
          if(listed.Count == 1) return listed[0];
-         var timeLeft = deadline - DateTime.UtcNow;
+         var timeLeft = search.TimeLeft;
          if(timeLeft <= TimeSpan.Zero)
-            throw new DbPoolServiceUnreachableException(listed.Count == 0
-                                                           ? $"No DbPool service was found through the registry server at {_registryServerListensAt} within {PatienceWithAnUnreachableService.TotalSeconds} seconds: the server is unreachable, or the service's endpoint isn't announced there. The PostgreSQL, MySQL and SQL Server pools reserve their databases from a DbPool service: start one on this machine, as the .NET tool Compze.DbPool.Service does with 'compze-dbpool-service run', or point {DbPoolServiceRegistry.AddressVariable} at the machine and port of one, such as 'threadripper:7531'."
-                                                           : $"The registry server at {_registryServerListensAt} lists {listed.Count} endpoints in the registry '{DbPoolServiceRegistry.Name}', where only a DbPool service's endpoint should be: {string.Join(", ", listed)}.");
+         {
+            if(listed.Count > 1)
+               throw new DbPoolServiceUnreachableException($"The registry server at {_registryServerListensAt} lists {listed.Count} endpoints in the registry '{DbPoolServiceRegistry.Name}', where only a DbPool service's endpoint should be: {string.Join(", ", listed)}.");
+            if(search.IsTheFirst)
+               throw new DbPoolServiceNotFoundException($"No DbPool service was found: a registry server answers at {_registryServerListensAt}, {WhereTheAddressComesFrom}, but no DbPool service announced itself there within {PatienceWhileFindingTheService.TotalSeconds} seconds. The service there may have failed to start, or the server is another program's. {HowToStartAService}");
+            throw new DbPoolServiceUnreachableException($"The DbPool service found through the registry server at {_registryServerListensAt} has been gone from it for {PatienceWithAnUnreachableService.TotalSeconds} seconds: the server is unreachable, or the service's endpoint isn't announced there. {HowToStartAService}");
+         }
+
          _registry.AwaitPossibleMembershipChange(timeLeft, cancellationToken);
       }
+   }
+
+   string WhereTheAddressComesFrom => Environment.GetEnvironmentVariable(DbPoolServiceRegistry.AddressVariable) is { Length: > 0 }
+                                         ? $"which {DbPoolServiceRegistry.AddressVariable} names"
+                                         : $"this machine's default, as {DbPoolServiceRegistry.AddressVariable} isn't set";
+
+   static string HowToStartAService => $"The PostgreSQL, MySQL and SQL Server pools reserve their databases from a DbPool service: start one on this machine, as the .NET tool Compze.DbPool.Service does with 'compze-dbpool-service run', or point {DbPoolServiceRegistry.AddressVariable} at the machine and port of one, such as 'threadripper:7531'.";
+
+   ///<summary>A search for the service's endpoint in its registry. The first a connection makes ends within<br/>
+   /// <see cref="PatienceWhileFindingTheService"/>, so that a service that doesn't run is told at once. One after the connection lost the<br/>
+   /// service it had found waits <see cref="PatienceWithAnUnreachableService"/> for it, as when it restarts.</summary>
+   sealed class Search
+   {
+      readonly DateTime _deadline;
+
+      internal Search(bool serviceWasFoundBefore)
+      {
+         IsTheFirst = !serviceWasFoundBefore;
+         _deadline = DateTime.UtcNow + (IsTheFirst ? PatienceWhileFindingTheService : PatienceWithAnUnreachableService);
+      }
+
+      internal bool IsTheFirst { get; }
+
+      internal TimeSpan TimeLeft => _deadline - DateTime.UtcNow is var left && left > TimeSpan.Zero ? left : TimeSpan.Zero;
    }
 
    ///<summary>The exchanges of one post with the service that failed: the first starts the post's patience with an unreachable service.<br/>
@@ -183,7 +251,16 @@ sealed class DbPoolServiceConnection
    /// endpoint there failed, so that the next tommand finds it again.</summary>
    sealed class ConnectedEndpoint
    {
-      internal EndpointAddress? Address { get; set; }
+      internal EndpointAddress? Address { get; private set; }
+
+      ///<summary>Whether the client has connected to the service before: a later search for it then waits for a service that restarts.</summary>
+      internal bool ServiceWasFound { get; private set; }
+
+      internal void ConnectedTo(EndpointAddress endpoint)
+      {
+         Address = endpoint;
+         ServiceWasFound = true;
+      }
 
       ///<summary>Forgets <paramref name="endpoint"/>, unless another call has connected to another endpoint since.</summary>
       internal void ExchangeFailedWith(EndpointAddress endpoint)
