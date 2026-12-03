@@ -420,4 +420,6 @@ Each builds with no warnings and passes, committed and pushed as it lands. Done 
    with one specification fixed after it (804935c44): the experiment's taggregate tevent handler, registered
    asynchronously, which a taggregate's publish now refuses.
 9. **The documentation:** the interfaces', compze.net's pages, `dev_docs/tessaging.md` and
-   `dev_docs/tevent-delivery-model.md`, and the backlog document; and the changelogs.
+   `dev_docs/tevent-delivery-model.md`, and the backlog document; and the changelogs. *Done: 63e1740c4.* The pages are
+   Tessaging in one process, Typermedia in one process and navigating, the delivery guarantees, and the taggregate
+   stores.
