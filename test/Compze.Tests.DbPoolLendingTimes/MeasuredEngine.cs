@@ -33,12 +33,12 @@ sealed class MeasuredEngine
       _       => null
    };
 
-   ///<summary>A container of its own, holding a <see cref="Compze.DbPool.DbPool"/> of this engine whose reservations last two minutes: the pool is<br/>
+   ///<summary>A container of its own, holding a <see cref="Compze.DbPool.DbPool"/> of this engine whose reservations last ten minutes: the pool is<br/>
    /// returned when the container is disposed.</summary>
    internal IDependencyInjectionContainer NewPoolContainer()
    {
       var builder = new MicrosoftContainerBuilder();
-      _registerTheProvider(builder.Registrar.DbPool(TimeSpan.FromMinutes(2)));
+      _registerTheProvider(builder.Registrar.DbPool(TimeSpan.FromMinutes(10)));
       return builder.Build();
    }
 
