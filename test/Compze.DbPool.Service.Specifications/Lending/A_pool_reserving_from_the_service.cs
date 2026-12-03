@@ -1,5 +1,6 @@
 using Compze.Must;
 using Compze.Tests.Infrastructure.XUnit;
+using static Compze.Must.MustActions;
 
 namespace Compze.DbPool.Service.Specifications.Lending;
 
@@ -49,6 +50,7 @@ public class A_pool_reserving_from_the_service : DbPoolServiceSpecification
    public class while_another_pool_holds_the_only_database : A_pool_reserving_from_the_service
    {
       Task<string> _reservation = Task.FromResult("");
+      readonly CancellationTokenSource _reservationCancellation = new();
       DbPool _holder = null!;
       string _held = "";
 
@@ -60,11 +62,30 @@ public class A_pool_reserving_from_the_service : DbPoolServiceSpecification
          _holder = NewPool();
          _held = Instance.DatabaseNamed(_holder.ConnectionStringFor("held"));
          var waiter = NewPool();
-         _reservation = Task.Run(() => waiter.ConnectionStringFor("waits for the held database"));
+         _reservation = Task.Run(() => waiter.ConnectionStringFor("waits for the held database", _reservationCancellation.Token));
          await Task.Delay(TimeSpan.FromSeconds(1));
       }
 
+      protected override async Task DisposeAsyncInternal()
+      {
+         await base.DisposeAsyncInternal();
+         _reservationCancellation.Dispose();
+      }
+
       [PCT] public void its_reservation_waits() => _reservation.IsCompleted.Must().BeFalse();
+
+      public class and_its_reservation_is_cancelled : while_another_pool_holds_the_only_database
+      {
+         protected override async Task InitializeAsyncInternal()
+         {
+            await base.InitializeAsyncInternal();
+            await _reservationCancellation.CancelAsync();
+         }
+
+         [PCT] public async Task the_reservation_ends_with_an_OperationCanceledException_of_its_token() =>
+            (await InvokingAsync(() => _reservation.WaitAsync(TimeSpan.FromSeconds(10))).Must().ThrowAsync<OperationCanceledException>())
+           .Which.CancellationToken.Must().Be(_reservationCancellation.Token);
+      }
 
       public class and_the_other_pool_returns_it : while_another_pool_holds_the_only_database
       {
