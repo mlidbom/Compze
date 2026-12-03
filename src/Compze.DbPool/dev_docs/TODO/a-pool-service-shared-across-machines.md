@@ -117,15 +117,37 @@ the table and asynchronous resets with no limit (**table, async**); reservations
 - **The in-process pool on threadripper's SQL Server** lists databases the server no longer has: each such reservation
   takes 10 s before it creates the database again.
 
+## Measured again on Tessaging's synchronous calls, 2026-12-03 evening
+
+The same measurements, each run alone on threadripper: main at `2176cd47`, which released Tessaging 0.21.2-alpha, with
+the lending program added (**in-process**); the branch at `8a7bc26e`, the prepared release, the service having run the
+DbPool's tests just before (**service**).
+
+| median, ms | first | later | 16 at once | a second | returning 3 | the test's write, 16 at once |
+|---|---|---|---|---|---|---|
+| **PostgreSQL**, in-process | 146 | 147 | 126 | 61 | 7.2 | 114 |
+| service | 1.8 | 1.0 | 1.2 | 66 | 1.7 | 241 |
+| **MySQL**, in-process | 56 | 348 | 276 | 30 | 5.0 | 218 |
+| service | 1.8 | 1.1 | 1.1 | 86 | 2.2 | 142 |
+| **SQL Server**, in-process | 114 | 111 | 78 | 154 | 29 | 2.1 |
+| service | 1.5 | 1.1 | 2.1 | 470 | 4.8 | 23 |
+
+- **Full suite** (`C-Test -All` on the three engines, without the service's own specifications): in-process 672.4 s, all
+  passed; service 494.7 s, 26% less, with one failure: Compze.Tessaging.InternalSpecifications'
+  `When_forced_stop_races_an_inbox_failure`, on MySQL, whose endpoint was "still retracting its address, 00:00:05 after
+  forced stop" while threadripper's processors were 70-90% idle. Retracting an address updates the same-machine registry,
+  which the DbPool doesn't touch. The earlier memory build's full suite also had an endpoint that timed out stopping; main's
+  runs had none.
+- **A reservation now costs about a millisecond on every engine;** under the flood, what bounds the rate is the test's own
+  write, the connection it opens and the table it creates.
+- The release's own check, `C-Test -All` on SQLite at the same commit, passed: 7,830 tests in 210.5 s.
+
 ## Still to do
 
-- **The release waits for Tessaging's synchronous calls to need no thread-pool thread** (topic
-  `274330df508746019883f3673acaf4b2`). A reservation is a synchronous Tessaging post, and Compze's synchronous SQL code asks
-  for the connection string. On a starved thread pool the post's reply waits for a free thread: in CI the test that starts
-  more synchronous units of work than the pool has threads, and the endpoint tests beside it, stall about 100 s. Magnus
-  (2026-12-03, topic `0eb97dcc958c45f2b36cfe132ff98b11`) keeps Tessaging: "If tessaging has performance issues we fix them.
-  Dogfooding for the win." An asynchronous `ConnectionStringFor`, for asynchronous callers, comes with it.
-
+- **Connecting still needs thread-pool threads.** Tessaging 0.21.2-alpha made a synchronous post need none, and with it
+  CI's stall of about 100 s went (CI runs 47126555068, 47141539199). But `TypermediaClient` connects only asynchronously,
+  and a process's first reservation, and its first after the service restarts, waits on that connect: on a starved pool it
+  would still stall. `DbPoolServiceConnection.TheServicesEndpoint` has a `review:` at the wait.
 - The comparison of reservation latency and full-suite time on threadripper, and Magnus's yes for installing the service
   there and switching `C-Set-TestDatabaseServers` to set `COMPOSABLE_DBPOOL_SERVICE`. `test/Compze.Tests.DbPoolLendingTimes`
   measures the lending; the same commit on main measures the in-process pool.
