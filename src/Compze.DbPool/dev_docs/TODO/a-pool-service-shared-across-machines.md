@@ -5,65 +5,51 @@ instance. For each instance, the service takes an exclusive lock, records reserv
 instance, and commits each grant before replying with a connection string. Tests connect directly to SQL.
 Both SQLite providers stay local.
 
-## Ownership and database state
+Built on the branch `dbpool-service`: `src/Compze.DbPool.Service` (the service, a .NET tool),
+`src/Compze.DbPool.ServiceClient` (how the server providers reach it), `test/Compze.DbPool.Service.Specifications`.
 
-Use one dedicated, unpooled connection per SQL instance for the ownership lock and reservation-table writes.
-Every service version takes the same lock, even when two configurations reach the instance through different
-addresses.
+## Decisions taken while building it
+
+- **One path** (Magnus, 2026-12-03, topic `6638fae0c92d4ae3ace52bccd49213d2`): the PostgreSQL, MySQL and SQL Server
+  providers always reserve through a service; the machine-wide state serves SQLite alone. Nothing starts a service
+  automatically, "no more than we would automagically go starting a sql server". CI and developers start one, as they
+  start their SQL servers: `C-Start-DbPoolService`, or the CI step in `.github/actions/build-and-test`.
+- **System.Text.Json** on the wire (Magnus, same topic).
+- **Where the service is:** `COMPOSABLE_DBPOOL_SERVICE=<machine>:<port>`, or this machine at port 7531 when unset. The
+  service runs the across-machines registry server itself, at that port on every address, and its endpoint announces
+  itself there; a client finds the endpoint again after a restart.
+- **Pool name** (`compze_dbpool` by default): the databases' name prefix, the reservation table's schema (PostgreSQL) or
+  database (MySQL, SQL Server), and the lock's name. Specifications run services of their own under unique names.
+- **No request ids:** a pool holds one database per reservation name, so a retried reservation gets the same database.
+  Returning a pool the service no longer knows answers as a return did.
+- **Held past its reservation:** the pool measures it by its own clock and throws on disposal, as before; the service
+  retires the database by the SQL server's clock.
+- **Dropped databases stay in the table,** state `Dropped`, so that ids, and so names, only grow.
+- **The service's own connections are unpooled,** so it leaves no connection open to a database it reset.
+
+## Ownership and database state
 
 | PostgreSQL | MySQL | SQL Server |
 | --- | --- | --- |
-| `pg_try_advisory_lock` in `postgres`, with the table in a dedicated schema there | `GET_LOCK` with a fixed key | `sp_getapplock` in `master`, with a fixed resource and principal and `Session` ownership |
-
-Each row identifies a physical database. The service records **Preparing** before a worker starts creating or
-resetting it. The owner marks it **Ready** only after the worker succeeds.
+| `pg_try_advisory_lock` in `postgres`, the table in a schema there | `GET_LOCK` | `sp_getapplock` in `master`, `Session` owned |
 
 ```text
-Ready → Reserved → Needs reset → Preparing → Ready
-Reserved  → Retired    on expiry
-Preparing → Retired    if the reset outcome is unknown
+Ready → Reserved → NeedsReset → Preparing → Ready
+Preparing (creating) → Reserved, for the reservation that waited for it
+Reserved  → Retired    on expiry, by the server's clock
+Preparing → Retired    on a failed reset or creation, or when the service takes the lock again
+Retired   → Dropped    once nothing is connected to it
 ```
 
-## From the test
+On taking the lock the service also records as retired every database named as the pool's that the table doesn't hold.
 
-Upgrade the provider package and configure one service address. Both `PgSqlTestDatabases()` and
-`DbPool(...).PgSqlDbPoolSqlLayer()` keep their existing meanings.
+## Still to do
 
-| Existing C# call | Today | With the service |
-| --- | --- | --- |
-| First `pool.ConnectionStringFor("Orders")` | Reserve from machine-wide state and reset in the test process. | Reserve a ready database over TCP. |
-| `root.Dispose()` | Release in machine-wide state. | Clear this process's driver pools and return all of the root's reservations in one call. |
-
-1. **Open.** The client discovers the endpoint through the configured registry address and obtains one
-   service-issued pool ID per root. A reused PID cannot inherit a reservation.
-2. **Reserve.** Each new name takes one network call. Wait for a ready database or prepare one within the
-   provider's limit. Record the pool ID, reservation name, request ID and expiry on the row. Commit, then
-   reply. Repeated lookups of the same live name are local.
-3. **Return.** Commit the pool's live grants as **Needs reset**, then acknowledge. Workers run the provider's
-   reset SQL in the background on separate connections. Other ready databases can be granted meanwhile.
-4. **Expire.** Use the SQL server's clock and today's duration (65 seconds, 10 minutes under a debugger,
-   or the caller's override). A hung test gets no automatic renewal. Retire the expired physical name
-   permanently and allocate a different one. A resumed test with its old string cannot write into the next
-   borrower's database. Drop the retired database once access has drained.
-
-## Failure and cutover
-
-- **Lock connection lost.** Stop granting on that instance. Reacquire the lock, reread the table, honor live
-  grants and retire databases left in **Preparing**. A late worker can only affect the retired name.
-  An unreadable table leaves that provider unavailable.
-- **Reply lost.** Keep request outcomes for the pool's lifetime. Reconcile a timeout or cancellation by pool
-  and request ID. A retry cannot reserve twice or revive a closed pool. During an outage, live borrowers
-  retain direct SQL access until expiry.
-- **Migration.** Use new physical names. Reclaim legacy databases once their consumers are drained and cannot
-  reconnect. A legacy test can hold a reservation between connections. Before switching the shared servers,
-  compare reservation latency and full-suite time on the same instances at the same concurrency.
-
-## First release
-
-One executable in its own Compze sproj with an independent release cadence. Start it by hand or register it
-as a Windows service. Edit SQL connection strings in a configuration file and restart. Use the TCP transport
-and across-machines registry from `tcp-protocol` on the trusted LAN.
+- The comparison of reservation latency and full-suite time on threadripper, and Magnus's yes for installing the service
+  there and switching `C-Set-TestDatabaseServers` to set `COMPOSABLE_DBPOOL_SERVICE`.
+- Reclaiming the legacy `Compze_DbPool_v1`–`v4` databases once nothing uses them.
+- Specifications of a lost ownership connection, and of a reservation that waits for a reset stuck on a lock.
 
 **Later work** includes MSI/WinGet, Linux packaging and explicit renewal. Authenticated, encrypted transport
-is **required before use outside the trusted LAN** because replies can carry SQL credentials. Persistent
+is **required before use outside the trusted LAN** because replies carry SQL credentials. Persistent
 named sandboxes and multiple instances per engine are deferred.
