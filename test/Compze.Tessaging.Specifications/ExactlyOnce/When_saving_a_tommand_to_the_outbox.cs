@@ -2,10 +2,12 @@ using System.Text;
 using System.Transactions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Internals.SystemCE;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.TessageBus;
 using Compze.Tests.Infrastructure.Matrix;
+using Compze.Tests.Infrastructure.Sql;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using Microsoft.Data.Sqlite;
@@ -45,6 +47,30 @@ public class When_saving_a_tommand_to_the_outbox() : ExactlyOnceSenderAndReceive
       await SendAsync(3);
       await HandledGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(15));
       HandledTommandNumbers.Must().SequenceEqual([1, 3]);
+   }
+
+   [PCT] public async Task a_MySql_query_interruption_arriving_as_the_caller_cancels_rolls_back_the_send_with_the_callers_token()
+   {
+      Xunit.Assert.SkipUnless(TestEnv.SqlLayer == SqlLayer.MySql, "This specification interrupts a MySqlConnector command.");
+      var connectionString = Sender.ServiceLocator.Resolve<DbPool.DbPool>().ConnectionStringFor(SendersId.ToString());
+      var sender = Sender.ServiceLocator.Resolve<IIndependentTommandSender>();
+      var tommand = new NumberedExactlyOnceTommand(1);
+      using var cancellation = new CancellationTokenSource();
+      await using(var blocked = await ServerDatabaseCommandBlocker.HoldAsync(connectionString, sql => sql.ContainsOrdinal("_OutboxTessages") && sql.ContainsOrdinal("@SerializedTessage"), afterMatchedSql: true))
+      {
+         var sending = sender.SendAsync(tommand, cancellation.Token);
+         var command = await blocked.AwaitBlockedAsync(TimeSpan.FromSeconds(15));
+         //Interrupt the write while the driver's token is live. Cancel the caller as the driver returns its server error to Compze.
+         command.Disposed += (_, _) => cancellation.Cancel();
+         command.Cancel();
+         var failure = await InvokingAsync(() => sending).Must().ThrowAsync<OperationCanceledException>();
+         failure.Which.CancellationToken.Must().Be(cancellation.Token);
+      }
+
+      //The outbox has already inserted this TessageId when the server reaches the wait. Only a rollback lets the same insert succeed again.
+      await sender.SendAsync(tommand);
+      await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
+      HandledTommandNumbers.Must().SequenceEqual([1]);
    }
 
    [PCT] public async Task cancelling_while_an_external_SQLite_writer_holds_the_database_releases_the_send_before_the_writer()
