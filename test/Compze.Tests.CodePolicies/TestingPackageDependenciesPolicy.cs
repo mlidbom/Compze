@@ -5,7 +5,8 @@ using Compze.xUnitBDD;
 namespace Compze.Tests.CodePolicies;
 
 ///<summary>A consumer restoring a neutral testing package must choose its own SQL, container, serialization and transport implementations.
-/// A DbPool leaf is allowed the driver of the engine it supports.</summary>
+/// A DbPool provider is allowed the driver of the engine it supports. The DbPool service, which owns an instance of every engine, and its
+/// client, which the server providers share, are no providers.</summary>
 public static class TestingPackageDependenciesPolicy
 {
    [XF] public static void The_hosting_testing_packages_restore_no_concrete_providers() =>
@@ -13,12 +14,16 @@ public static class TestingPackageDependenciesPolicy
         .Must().SequenceEqual(Array.Empty<string>());
 
    [XF] public static void Each_database_pool_restores_only_its_own_engine() =>
-      CompzeRepository.LibraryProjectNames.Where(package => package.StartsWith(DbPoolPrefix, StringComparison.OrdinalIgnoreCase))
+      CompzeRepository.LibraryProjectNames.Where(IsADbPoolProvider)
                      .SelectMany(pool => ForbiddenDependencyPaths(pool, package =>
                         SqlEngineOf(package) is {} engine && !engine.Equals(pool[DbPoolPrefix.Length..], StringComparison.OrdinalIgnoreCase)))
                      .Must().SequenceEqual(Array.Empty<string>());
 
    const string DbPoolPrefix = "Compze.DbPool.";
+   static readonly string[] DbPoolPackagesThatAreNoProviders = ["Compze.DbPool.Service", "Compze.DbPool.ServiceClient"];
+
+   static bool IsADbPoolProvider(string package) =>
+      package.StartsWith(DbPoolPrefix, StringComparison.OrdinalIgnoreCase) && !DbPoolPackagesThatAreNoProviders.Contains(package, StringComparer.OrdinalIgnoreCase);
    const string SqlPrefix = "Compze.Sql.";
    static readonly string[] HostingTestingPackages = ["Compze.Hosting.Testing", "Compze.Tessaging.Hosting.Testing"];
 
@@ -44,7 +49,7 @@ public static class TestingPackageDependenciesPolicy
 
    static string? SqlEngineOf(string package)
    {
-      if(package.StartsWith(DbPoolPrefix, StringComparison.OrdinalIgnoreCase)) return package[DbPoolPrefix.Length..];
+      if(IsADbPoolProvider(package)) return package[DbPoolPrefix.Length..];
       if(package.StartsWith(SqlPrefix, StringComparison.OrdinalIgnoreCase) && !package.Equals("Compze.Sql.Common", StringComparison.OrdinalIgnoreCase))
          return package[SqlPrefix.Length..];
       return EngineByDriver.GetValueOrDefault(package);

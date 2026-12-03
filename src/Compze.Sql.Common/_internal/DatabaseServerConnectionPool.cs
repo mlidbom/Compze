@@ -10,13 +10,17 @@ abstract class DatabaseServerConnectionPool<TConnection, TCommand> : IDbConnecti
    where TConnection : IPoolableConnection, ICompzeDbConnection<TCommand>
    where TCommand : DbCommand
 {
-   readonly LazyCE<string> _connectionString;
+   readonly ConnectionStringSource _connectionStringSource;
    readonly LazyCE<IDbConnectionPool<TConnection, TCommand>> _pool;
+
+   ///<summary>The connection string, once the first synchronous or asynchronous use has got it from <see cref="_connectionStringSource"/>.<br/>
+   /// Two first uses at once may both get it: the source gives the same string each time.</summary>
+   volatile string? _connectionString;
    bool _disposed;
 
-   protected DatabaseServerConnectionPool(Func<string> getConnectionString, Func<string, TConnection> createConnection)
+   protected DatabaseServerConnectionPool(ConnectionStringSource connectionStringSource, Func<string, TConnection> createConnection)
    {
-      _connectionString = new(getConnectionString);
+      _connectionStringSource = connectionStringSource;
       _pool = new(() => DbConnectionPool<TConnection, TCommand>.ForConnectionString(ConnectionString, createConnection));
    }
 
@@ -25,8 +29,16 @@ abstract class DatabaseServerConnectionPool<TConnection, TCommand> : IDbConnecti
       get
       {
          State.NotDisposed(_disposed, this);
-         return _connectionString.Value;
+         return _connectionString ??= _connectionStringSource.Get();
       }
+   }
+
+   ///<summary><see cref="ConnectionString"/>, awaiting the source: the first asynchronous use waits for a test database pool's reservation<br/>
+   /// without holding a thread.</summary>
+   public async Task<string> ConnectionStringAsync(CancellationToken cancellationToken)
+   {
+      State.NotDisposed(_disposed, this);
+      return _connectionString ??= await _connectionStringSource.GetAsync(cancellationToken).caf();
    }
 
    public TResult UseConnection<TResult>(Func<TConnection, TResult> func)
@@ -37,7 +49,7 @@ abstract class DatabaseServerConnectionPool<TConnection, TCommand> : IDbConnecti
 
    public virtual async Task<TResult> UseConnectionAsync<TResult>(Func<TConnection, Task<TResult>> func, CancellationToken cancellationToken)
    {
-      State.NotDisposed(_disposed, this);
+      await ConnectionStringAsync(cancellationToken).caf();
       return await _pool.Value.UseConnectionAsync(func, cancellationToken).caf();
    }
 
@@ -55,7 +67,7 @@ abstract class DatabaseServerConnectionPool<TConnection, TCommand> : IDbConnecti
    {
       if(_disposed) return;
       //Resolving the string can reserve a test database. A container that never used its database has nothing to clear.
-      if(_connectionString.IsInitialized) ClearPools();
+      if(_connectionString != null) ClearPools();
       _disposed = true;
    }
 

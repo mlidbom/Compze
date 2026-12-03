@@ -1,3 +1,4 @@
+using Compze.DbPool._internal;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE;
@@ -10,9 +11,9 @@ namespace Compze.DbPool.Sqlite._private;
 class SqliteDbPoolSqlLayer : IDbPoolSqlLayer
 {
    public static IComponentRegistrar RegisterWith(IComponentRegistrar registrar) =>
-      registrar.Register(Singleton.For<IDbPoolSqlLayer>()
-                                  .DelegateToParentServiceLocatorWhenCloning()
-                                  .CreatedBy(() => new SqliteDbPoolSqlLayer()));
+      MachineWideDatabaseLenders.RegisterWith(registrar.Register(Singleton.For<IDbPoolSqlLayer>()
+                                                                         .DelegateToParentServiceLocatorWhenCloning()
+                                                                         .CreatedBy(() => new SqliteDbPoolSqlLayer())));
 
    readonly DirectoryInfo _baseDirectory;
 

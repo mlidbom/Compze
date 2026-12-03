@@ -4,6 +4,10 @@ All notable changes to Compze.Sql.Common will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.11.2-alpha
+
+- **Internal:** a connection pool's connection string comes from a source that an asynchronous open awaits, so that the SQL packages' first asynchronous use of a pooled test database awaits its reservation.
+
 ## 0.11.1-alpha
 
 - Drivers can identify a synchronous command's InvalidOperationException as cancellation. When the caller's token is cancelled, the connection pool reports an OperationCanceledException carrying that token.

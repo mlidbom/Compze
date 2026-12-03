@@ -32,7 +32,7 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
       poolBuilder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
       await using(var poolContainer = poolBuilder.Build())
       {
-         var reservedDatabase = poolContainer.Resolve<DbPool.DbPool>().ConnectionStringFor("database administration");
+         var reservedDatabase = await poolContainer.Resolve<DbPool.DbPool>().ConnectionStringForAsync("database administration");
          _database = new ServerDatabase(reservedDatabase);
       }
 

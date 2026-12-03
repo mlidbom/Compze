@@ -4,6 +4,10 @@ All notable changes to Compze.DocumentDb.Sqlite will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.5.5-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.2-alpha (was 0.11.1-alpha), Compze.Sql.Sqlite 0.11.2-alpha (was 0.11.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.5.4-alpha
 
 - Keyed document operations check every stored type id at the key. Bulk reads include all known ids of merged types. An update or delete that matches two documents under the same key preserves both rows.

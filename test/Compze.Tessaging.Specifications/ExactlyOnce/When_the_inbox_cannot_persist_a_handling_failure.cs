@@ -22,7 +22,7 @@ public class When_the_inbox_cannot_persist_a_handling_failure() : ExactlyOnceSen
    {
       TriesOfTheFirstTommandThatFail = 1;
       await StartHostAsync();
-      var database = Receiver.ServiceLocator.Resolve<DbPool.DbPool>().ConnectionStringFor(ReceiversId.ToString());
+      var database = await Receiver.ServiceLocator.Resolve<DbPool.DbPool>().ConnectionStringForAsync(ReceiversId.ToString());
       using(var failure = InjectedDatabaseCommandFailure.OfTheNextCommand(database, matchesWrite))
       {
          await SendInOneUnitOfWorkAsync(1, 2);
