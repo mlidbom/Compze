@@ -30,11 +30,11 @@ namespace Compze.Tests.Integration.SameMachine;
 /// against the registry, never by a configured address.</summary>
 public partial class Given_a_separate_process_hosting_a_typermedia_endpoint_discovered_through_a_shared_interprocess_registry : UniversalTestBase
 {
-   readonly DirectoryInfo _workDirectory = null!;
-   readonly InterprocessEndpointRegistry _registry = null!;
-   readonly EndpointHostProcessHandle _endpointHostProcess = null!;
-   readonly IEndpointHost _specificationHost = null!;
-   readonly BestEffortEndpoint _specificationEndpoint = null!;
+   readonly DirectoryInfo _workDirectory;
+   readonly InterprocessEndpointRegistry _registry;
+   readonly EndpointHostProcessHandle _endpointHostProcess;
+   readonly IEndpointHost _specificationHost;
+   readonly BestEffortEndpoint _specificationEndpoint;
 
    public Given_a_separate_process_hosting_a_typermedia_endpoint_discovered_through_a_shared_interprocess_registry()
    {
