@@ -51,9 +51,12 @@ class HttpClientFactoryCE : IHttpClientFactoryCE
       //   across-machines lab can, once its program serves over HTTP too and its guest is given the ASP.NET Core runtime:
       //   hold its conversation over HTTP while the lab machine vanishes (C-VM-ConverseWhileTheLabMachineVanishes, on the
       //   tcp-protocol branch, verifies it so for TCP).
-      var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+#pragma warning disable CA2000 // The returned NetworkStream owns the socket and closes it when disposed, and the catch closes it if no stream came to: an ownership the analyzer cannot follow into NetworkStream.
+      var socket = new Socket(SocketType.Stream, ProtocolType.Tcp);
+#pragma warning restore CA2000
       try
       {
+         socket.NoDelay = true;
          await socket.ConnectAsync(context.DnsEndPoint, cancellationToken).caf();
          VanishedMachineDetection.TurnKeepaliveOn(socket);
          return new NetworkStream(socket, ownsSocket: true);
