@@ -77,10 +77,12 @@ class HttpEndpointTransportClient : IEndpointTransportClient
    ///<summary>Whether <paramref name="failure"/>, thrown while sending a request or reading its response, is the exchange<br/>
    /// failing, which the caller is told of as <see cref="WhatTheCallerIsToldOf"/> says.</summary>
    static bool IsTheExchangeFailing(Exception failure) =>
-      failure is HttpRequestException or SocketException { SocketErrorCode: SocketError.NotConnected } or IOException or InvalidDataException or JsonException or OperationCanceledException;
+      failure is EndpointSpeaksAnotherProtocolVersionException or HttpRequestException or SocketException { SocketErrorCode: SocketError.NotConnected } or IOException or InvalidDataException or JsonException or OperationCanceledException;
 
    static Exception WhatTheCallerIsToldOf(Exception failure, RequestContent content, EndpointAddress address, CancellationToken cancellationToken) => failure switch
    {
+      //The endpoint refused the request before dispatching it, so nothing was executed.
+      EndpointSpeaksAnotherProtocolVersionException => PeerExchangeFailedException.BeforeSending($"The endpoint at {address} refused the request before dispatching it: {failure.Message}", failure),
       //HttpConnectionPool reads Socket.RemoteEndPoint after connecting. A peer lost there can escape the send as a raw NotConnected.
       HttpRequestException or SocketException => content.BodyOffered
                                                     ? PeerExchangeFailedException.Unanswered(address, failure)
@@ -96,6 +98,9 @@ class HttpEndpointTransportClient : IEndpointTransportClient
    ///<summary>The outcome a response's status and headers report, validated before its body is read.</summary>
    static TransportOutcome OutcomeOf(HttpResponseMessage response)
    {
+      if(VersionOfAnEndpointThatRefusedTheRequestsVersion(response) is {} endpointsVersion)
+         throw new EndpointSpeaksAnotherProtocolVersionException(thisProcessSpeaks: HttpConstants.ProtocolVersionNumber, theEndpointSpeaks: endpointsVersion);
+
       if(!response.Headers.TryGetValues(HttpConstants.Headers.Protocol, out var versions) || !versions.SequenceEqual([HttpConstants.ProtocolVersion]) ||
          !response.Headers.TryGetValues(HttpConstants.Headers.Outcome, out var outcomes))
          throw new InvalidDataException($"HTTP {(int)response.StatusCode} without a Compze version {HttpConstants.ProtocolVersion} outcome.");
@@ -120,6 +125,19 @@ class HttpEndpointTransportClient : IEndpointTransportClient
       if(problem is null || string.IsNullOrEmpty(problem.Type) || string.IsNullOrEmpty(problem.Detail))
          throw new InvalidDataException("Incomplete Compze problem details.");
       return TransportResponse.Failure(outcome, problem.Type, problem.Detail);
+   }
+
+   ///<summary>The version of the protocol that the endpoint speaks, when its response is its refusal of a request for being<br/>
+   /// of another version. Null for any other response.</summary>
+   ///<remarks>What every version of the protocol has to keep, so that a client of another version can tell: an endpoint<br/>
+   /// answers a request on a route of a version it does not speak with HTTP 426, Upgrade Required, and its own version in<br/>
+   /// the header <see cref="HttpConstants.Headers.Protocol"/>, before it dispatches anything.</remarks>
+   static int? VersionOfAnEndpointThatRefusedTheRequestsVersion(HttpResponseMessage response)
+   {
+      if(response.StatusCode != HttpStatusCode.UpgradeRequired || !response.Headers.TryGetValues(HttpConstants.Headers.Protocol, out var versions)) return null;
+      return versions.ToArray() is [var version] && version != HttpConstants.ProtocolVersion && int.TryParse(version, NumberStyles.None, CultureInfo.InvariantCulture, out var endpointsVersion)
+                ? endpointsVersion
+                : null;
    }
 
    ///<summary>The receiver requires a complete nonempty request body. Until the HTTP stack first asks to write it,<br/>

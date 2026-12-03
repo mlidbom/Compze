@@ -63,4 +63,9 @@ interface ITessagingRouter
     /// it blocks the calling thread, which such a call holds anyway, and the router's updates wake it directly, with no<br/>
     /// thread-pool thread.</summary>
     bool TryAwaitConnectionsOrPeerMemorySatisfying(Func<bool> condition, WaitTimeout patience, CancellationToken cancellationToken = default);
+
+    ///<summary>The endpoints that the registry lists and this router passed over, because they speak another version of the<br/>
+    /// transport protocol than this process: it could not ask them what they serve. A wait for a handler that ran out names<br/>
+    /// them, since the handler may be one of theirs.</summary>
+    IReadOnlyList<RegisteredEndpointOfAnotherProtocolVersion> RegisteredEndpointsOfAnotherProtocolVersion { get; }
 }

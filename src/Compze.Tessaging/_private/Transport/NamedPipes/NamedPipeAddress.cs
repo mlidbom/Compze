@@ -1,3 +1,4 @@
+using System.Globalization;
 using Compze.Contracts;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging._private.Transport.FramedConnections;
@@ -11,9 +12,13 @@ static class NamedPipeAddress
    ///<summary>The URI scheme identifying an address served by the named-pipe transport.</summary>
    const string Scheme = "compze.pipe";
 
-   ///<summary>What the name of every pipe of this version of the protocol begins with. A client looks only for pipes of<br/>
-   /// its own version, so it never connects to a server that speaks another.</summary>
-   static readonly string PipeNamePrefix = $"Compze.v{ExchangeFraming.Version}.";
+   ///<summary>What the name of every pipe begins with, whatever the version of the protocol its server speaks.</summary>
+   const string WhatEveryPipeNameBeginsWith = "Compze.";
+
+   ///<summary>What the name of every pipe of this version of the protocol begins with. A client connects only to pipes of<br/>
+   /// its own version, and tells from the name of any other pipe which version its server speaks<br/>
+   /// (<see cref="VersionSpokenByTheServerOf"/>).</summary>
+   static readonly string PipeNamePrefix = $"{WhatEveryPipeNameBeginsWith}v{ExchangeFraming.Version}.";
 
    ///<summary>A pipe name no other server is using: the named-pipe analog of asking the OS for a free port.</summary>
    public static string NewUniquePipeName() => $"{PipeNamePrefix}{Guid.NewGuid():N}";
@@ -26,6 +31,23 @@ static class NamedPipeAddress
    {
       Argument.Assert(address.Uri.Scheme == Scheme);
       return address.Uri.AbsolutePath.Trim('/');
+   }
+
+   ///<summary>The version of the protocol that the server of the pipe named <paramref name="pipeName"/> speaks, which the<br/>
+   /// name says. Null when the name is not one that a server of any version gives its pipe.</summary>
+   ///<remarks>What every version has to keep, so that a client of another version can tell: a pipe is named<br/>
+   /// <c>Compze.v&lt;version&gt;.</c> and then what makes its name unique. The first version alone named its pipes<br/>
+   /// <c>Compze.</c> and 32 hexadecimal digits, with no version.</remarks>
+   internal static int? VersionSpokenByTheServerOf(string pipeName)
+   {
+      if(!pipeName.StartsWith(WhatEveryPipeNameBeginsWith, StringComparison.Ordinal)) return null;
+      var afterTheBeginning = pipeName[WhatEveryPipeNameBeginsWith.Length..];
+      if(Guid.TryParseExact(afterTheBeginning, "N", out _)) return 1;
+
+      return afterTheBeginning.Split('.', count: 2) is [['v', .. var version], { Length: > 0 }] &&
+             int.TryParse(version, NumberStyles.None, CultureInfo.InvariantCulture, out var versionNumber)
+                ? versionNumber
+                : null;
    }
 
    internal static bool Exists(string pipeName)

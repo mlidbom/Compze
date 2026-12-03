@@ -65,6 +65,7 @@ class TessagingRouter : ITessagingRouter, IDisposable
    bool _disposed;
 
    readonly Dictionary<EndpointId, TessagingConnection> _connections = new();
+   readonly Dictionary<EndpointAddress, RegisteredEndpointOfAnotherProtocolVersion> _registeredEndpointsOfAnotherProtocolVersion = new();
    readonly Dictionary<Type, TessagingConnection> _tommandHandlerRoutes = new();
    //Multi-entry, deliberately: several live endpoints advertising one typermedia type is a diagnosable send-time condition
    //(MultipleHandlersForTypermediaTypeException), never a rebuild failure and never a silent pick.
@@ -145,6 +146,7 @@ class TessagingRouter : ITessagingRouter, IDisposable
                           : _endpointRegistry?.ServerEndpointAddresses ?? [];
       var desiredAddresses = membership.ToHashSet();
       desiredAddresses.Remove(_ownAddress!);
+      ForgetEndpointsOfAnotherProtocolVersionThatLeftTheRegistry(desiredAddresses);
 
       var (addressesToConnect, connectionsToDrop) = _monitor.Read<(List<EndpointAddress>, List<TessagingConnection>)>(() =>
       {
@@ -171,9 +173,29 @@ class TessagingRouter : ITessagingRouter, IDisposable
          //a persistent failure keeps being logged. Any other failure is this endpoint's own, and fatal.
          catch(PeerExchangeFailedException exception)
          {
+            if(exception.CallerException.InnerException is EndpointSpeaksAnotherProtocolVersionException whatTheTransportFound)
+               RememberEndpointOfAnotherProtocolVersion(address, whatTheTransportFound);
             this.Log().Warning(exception, $"Connecting to registered endpoint address {address.Uri} failed; will retry on the next reconciliation pass.");
          }
       }
+   }
+
+   public IReadOnlyList<RegisteredEndpointOfAnotherProtocolVersion> RegisteredEndpointsOfAnotherProtocolVersion =>
+      _monitor.Read<IReadOnlyList<RegisteredEndpointOfAnotherProtocolVersion>>(() => [.._registeredEndpointsOfAnotherProtocolVersion.Values]);
+
+   //Both take the update lock only when there is something to change: releasing it wakes every waiting send, and each
+   //reconciliation pass gets here.
+   void RememberEndpointOfAnotherProtocolVersion(EndpointAddress address, EndpointSpeaksAnotherProtocolVersionException whatTheTransportFound)
+   {
+      if(_monitor.Read(() => _registeredEndpointsOfAnotherProtocolVersion.ContainsKey(address))) return;
+      _monitor.Update(() => _registeredEndpointsOfAnotherProtocolVersion[address] = new RegisteredEndpointOfAnotherProtocolVersion(address, whatTheTransportFound));
+   }
+
+   void ForgetEndpointsOfAnotherProtocolVersionThatLeftTheRegistry(HashSet<EndpointAddress> registeredAddresses)
+   {
+      var addressesThatLeft = _monitor.Read(() => _registeredEndpointsOfAnotherProtocolVersion.Keys.Where(address => !registeredAddresses.Contains(address)).ToList());
+      if(addressesThatLeft.Count == 0) return;
+      _monitor.Update(() => addressesThatLeft.ForEach(address => _registeredEndpointsOfAnotherProtocolVersion.Remove(address)));
    }
 
    async Task DropConnectionAsync(TessagingConnection connection)

@@ -4,6 +4,15 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.21.1-alpha
+
+- A client that meets an endpoint of another version of the transport protocol fails at once with a `TessageNotExecutedException` that names both versions and says which of the two processes to upgrade. Before, it took the endpoint for one that was not there, or its call ended as outcome unknown.
+  - Over named pipes the client tells from the pipe's name, and does not connect. Over TCP it tells from what the endpoint answers its connection with, and over HTTP from the answer to its request. It does not try such an endpoint again.
+  - An endpoint tells a client of another version which version it speaks, over TCP and HTTP, and logs a warning that names both and says which process to upgrade. Before, it closed such a client's TCP connection without a word.
+  - An endpoint whose registry lists an endpoint of another version passes it over. When a typermedia call then finds no handler within the handler-availability patience, its `NoHandlerForTypermediaTypeException` names each endpoint passed over, both versions and which process to upgrade.
+  - This is so that the next change of the protocol shows as what it is. A client of 0.19.0-alpha or earlier is unchanged: it still takes a later endpoint's pipe for one that is not there.
+- **Requires newer minor versions of other Compze packages:** Compze.TypeIdentifiers 0.6.0-alpha (was 0.5.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.21.0-alpha
 
 - **Fixed: a synchronous remote call needs no thread-pool thread.** `IRemotableTypermediaNavigator.Post` and `Get`, and `NavigationSpecification.NavigateOn`, waited on their asynchronous forms, which needed a free pool thread at every step. So they stalled while the process kept its pool threads busy, such as with many synchronous units of work at once: a reply that arrived in milliseconds could be read after 100 seconds. They are synchronous throughout now, and over named pipes and TCP they complete with every pool thread blocked.

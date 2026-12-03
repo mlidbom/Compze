@@ -97,8 +97,9 @@ sealed class ClientConnection : IAsyncDisposable
       PeerExchangeFailedException.BeforeSending($"Could not send to {_address}: {_closed!.Message}", _closed));
 
    ///<summary>Whether a replacement connection to the same address could work where this one ended. Not when no server<br/>
-   /// is at the address, when the server refuses or does not speak the protocol, or when this client was disposed.</summary>
-   internal bool CanReconnect => _state.Read(() => _closed is not (NoServerAtTheAddressException or UnauthorizedAccessException or InvalidDataException or ObjectDisposedException));
+   /// is at the address, when the server refuses, does not speak the protocol or speaks another version of it, or when<br/>
+   /// this client was disposed.</summary>
+   internal bool CanReconnect => _state.Read(() => _closed is not (NoServerAtTheAddressException or UnauthorizedAccessException or InvalidDataException or EndpointSpeaksAnotherProtocolVersionException or ObjectDisposedException));
 
    void StartThread(Action work, string role) =>
       new Thread(() => RunUntilClosed(work)) { IsBackground = true, Name = $"Compze.Tessaging connection to {_address}: {role}" }.Start();
