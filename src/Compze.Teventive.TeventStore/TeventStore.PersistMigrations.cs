@@ -87,7 +87,7 @@ public partial class TeventStore
 
                      FixManualVersions(original, inMemoryMigratedHistory, refactorings);
 
-                     var loadedTaggregateHistory = GetTaggregateHistoryInternal(taggregateId, takeWriteLock:false);
+                     var loadedTaggregateHistory = ReadTheHistoryOf(taggregateId, takeWriteLock: false).WrappedTevents;
                      TaggregateHistoryValidator.ValidateHistory(taggregateId, loadedTaggregateHistory);
                      AssertHistoriesAreIdentical(inMemoryMigratedHistory, loadedTaggregateHistory);
                   }

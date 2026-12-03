@@ -85,6 +85,8 @@ public class TeventCache : IDisposable, ITeventCache
       });
 
       internal void Remove(EntityId taggregateId) => _monitor.Locked(() => CurrentOverlay.Remove(taggregateId));
+
+      internal bool Holds(EntityId taggregateId) => _monitor.Locked(() => CurrentOverlay.ContainsKey(taggregateId));
    }
 
    public class Entry
@@ -135,6 +137,10 @@ public class TeventCache : IDisposable, ITeventCache
    /// the transaction's own: the one it last stored, or else the one the shared cache held when the transaction first got it. Another<br/>
    /// transaction's commit, which replaces the shared one, never changes it.</summary>
    public Entry Get(EntityId id) => Transaction.Current == null ? GetInternal(id) ?? Entry.Empty : _transactionalOverlay.Get(id);
+
+   ///<summary>Whether the ambient transaction has a history of its own of the taggregate <paramref name="id"/>: one it got or stored.<br/>
+   /// False outside a transaction.</summary>
+   internal bool TheTransactionHasAHistoryOf(EntityId id) => Transaction.Current != null && _transactionalOverlay.Holds(id);
 
    public void Store(EntityId id, Entry entry)
    {
