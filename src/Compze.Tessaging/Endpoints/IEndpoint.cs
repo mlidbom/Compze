@@ -32,7 +32,7 @@ public interface IEndpoint : IAsyncDisposable
    /// a cancelled token: its address is retracted, its transport stops listening, what its inbox has not finished handling is<br/>
    /// handled at its next start, and an exactly-once endpoint releases its process lock. The start throws once that stop has<br/>
    /// ended, so the endpoint's next process can claim it at once. A start that fails once it has claimed the endpoint, such as<br/>
-   /// when an announcer of its address fails, stops it the same way, gracefully unless <paramref name="cancellationToken"/> is<br/>
+   /// when its first discovery cannot read its registry, stops it the same way, gracefully unless <paramref name="cancellationToken"/> is<br/>
    /// cancelled, then throws the failure. A stopped endpoint never starts again: build a new one from its declaration. A start<br/>
    /// refused its claim, such as with <see cref="EndpointAlreadyRunningInAnotherProcessException"/>, acquired nothing and<br/>
    /// stops nothing: the endpoint can be started again.</remarks>
