@@ -37,6 +37,7 @@ container and named pipes. "passes" means on both. SQLite covers SQLite in memor
 | `The_tevent_publishers`, with a participation handler that awaits | the same | stalls, skipped | stalls, skipped | stalls, skipped | stalls, skipped |
 | `The_publishing_of_a_taggregates_exactly_once_tevents` | a unit of work adds a taggregate whose tevent is exactly-once | passes | stalls, skipped | stalls, skipped | stalls, skipped |
 | `The_remotable_typermedia_navigator_calling_another_process` | get, post with and without a result, navigate, a deadline passing, a cancel | passes | passes | passes | passes |
+| `The_network_endpoint_registry` | open one on a registry server in another process, and list what another registry announced | passes | the same | the same | the same |
 | `The_typermedia_client_connecting_to_another_process` | a pure client's first `Connect`, which opens its connection | passes; HTTP skipped, see below | the same | the same | the same |
 
 ## The stalls and their causes

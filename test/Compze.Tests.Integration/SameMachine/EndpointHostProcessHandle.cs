@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using System.Text;
 using Compze.Contracts;
 using Compze.Tests.Infrastructure.Matrix;
@@ -22,13 +23,23 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
 
    ///<summary>Launches the endpoint host process hosting <paramref name="composition"/> (one of <see cref="EndpointHostProcessProgram"/>'s<br/>
    /// composition arguments), participating in the interprocess registry named <paramref name="registryName"/> whose backing file<br/>
-   /// lives in <paramref name="workDirectory"/>.</summary>
-   internal static EndpointHostProcessHandle Start(string registryName, DirectoryInfo workDirectory, string composition) => new(registryName, workDirectory, composition);
+   /// lives in <paramref name="workDirectory"/>. It speaks the serializer and the transport this specification runs on.</summary>
+   internal static EndpointHostProcessHandle Start(string registryName, DirectoryInfo workDirectory, string composition) =>
+      new($"{registryName} \"{workDirectory.FullName}\" {Environment.ProcessId} {composition} {TestEnv.Serializer} {TestEnv.Transport}");
 
-   EndpointHostProcessHandle(string registryName, DirectoryInfo workDirectory, string composition)
+   ///<summary>Launches the endpoint host process hosting a registry server of the registry across machines<br/>
+   /// (<see cref="EndpointHostProcessProgram.RegistryServerMode"/>), which writes the address it listens at to a file in<br/>
+   /// <paramref name="workDirectory"/>: see <see cref="RegistryServerAddressOnceWritten"/>.</summary>
+   internal static EndpointHostProcessHandle StartHostingARegistryServer(DirectoryInfo workDirectory) =>
+      new($"{EndpointHostProcessProgram.RegistryServerMode} \"{workDirectory.FullName}\" {Environment.ProcessId}", workDirectory);
+
+   ///<summary>Where the registry server writes its address, for a process that hosts one.</summary>
+   readonly DirectoryInfo? _registryServerWritesItsAddressIn;
+
+   EndpointHostProcessHandle(string arguments, DirectoryInfo? registryServerWritesItsAddressIn = null)
    {
-      //The serializer and transport arguments are the testing Serializer's and Transport's names: the process speaks what this specification runs on.
-      var startInfo = new ProcessStartInfo("dotnet", $"\"{EndpointHostProcessDll()}\" {registryName} \"{workDirectory.FullName}\" {Environment.ProcessId} {composition} {TestEnv.Serializer} {TestEnv.Transport}")
+      _registryServerWritesItsAddressIn = registryServerWritesItsAddressIn;
+      var startInfo = new ProcessStartInfo("dotnet", $"\"{EndpointHostProcessDll()}\" {arguments}")
                       {
                          UseShellExecute = false,
                          CreateNoWindow = true,
@@ -50,6 +61,24 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
    {
       if(!_process.HasExited) return;
       throw new InvalidOperationException($"The endpoint host process exited prematurely with exit code {_process.ExitCode}.{Environment.NewLine}{ConsoleOutput}");
+   }
+
+   static readonly TimeSpan PatienceWithTheStartOfARegistryServer = TimeSpan.FromSeconds(60);
+   static readonly TimeSpan PauseBetweenLooksForTheAddress = TimeSpan.FromMilliseconds(50);
+
+   ///<summary>The address the registry server hosted by a process that <see cref="StartHostingARegistryServer"/> launched listens<br/>
+   /// at, once it has written it.</summary>
+   internal IPEndPoint RegistryServerAddressOnceWritten()
+   {
+      var addressFile = new FileInfo(Path.Combine(_registryServerWritesItsAddressIn._assert().NotNull().FullName, EndpointHostProcessProgram.RegistryServerAddressFileName));
+      var deadline = DateTime.UtcNow + PatienceWithTheStartOfARegistryServer;
+      while(!File.Exists(addressFile.FullName))
+      {
+         ThrowDescribingTheFailureIfTheProcessHasExited();
+         if(DateTime.UtcNow > deadline) throw new TimeoutException($"The endpoint host process wrote no registry server address within {PatienceWithTheStartOfARegistryServer}.{Environment.NewLine}{ConsoleOutput}");
+         Thread.Sleep(PauseBetweenLooksForTheAddress);
+      }
+      return IPEndPoint.Parse(File.ReadAllText(addressFile.FullName));
    }
 
    internal string ConsoleOutput => $"""
