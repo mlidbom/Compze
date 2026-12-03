@@ -16,7 +16,7 @@
       <meta name="docfx:rel" content="../../../">
       
       
-      
+      <meta name="docfx:docurl" content="https://github.com/mlidbom/Compze/blob/main/src/Websites/Website/Compze/Tessaging/_docs/on-one-machine.md/#L1">
       <meta name="loc:inThisArticle" content="In this article">
       <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
       <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
@@ -102,10 +102,12 @@ endpoint's <code>EndpointId</code> is what identifies it, and discovery finds wh
 </ul>
 <h2 id="the-interprocess-registry">The interprocess registry</h2>
 <p>Endpoints announce their addresses to an <code>InterprocessEndpointRegistry</code>, and find each other's there. Its state is a
-memory-mapped file, so it needs no server, and what one process announces is visible at once to the others:</p>
+file on the machine. Each complete announcement is visible at once to the other processes.</p>
 <ul>
 <li><strong>Its name and directory make the application.</strong> The processes that open the registry of the same name, in the same
-directory, in the same login session, find each other's endpoints. Another application opens a registry of its own.</li>
+directory, in the same login session, find each other's endpoints when they use the same discovery format. During a
+format-changing upgrade, discovery resumes as endpoints reach the same format. Exactly-once delivery continues
+from the positions in their durable outboxes and inboxes. Another application opens a registry of its own.</li>
 <li><strong><code>ParticipateIn(registry)</code> declares both sides,</strong> finding the others through it and announcing the endpoint to it.
 <code>DiscoverEndpointsThrough</code> and <code>AnnounceAddressTo</code> declare one side each.</li>
 <li><strong>A crashed process's addresses disappear.</strong> Each announcement records the process that made it, and an address
@@ -227,6 +229,7 @@ converse yet.</p>
 </article>
 
         <div class="contribution d-print-none">
+          <a href="https://github.com/mlidbom/Compze/blob/main/src/Websites/Website/Compze/Tessaging/_docs/on-one-machine.md/#L1" class="edit-link">Edit this page</a>
         </div>
 
         <div class="next-article d-print-none border-top" id="nextArticle"></div>
