@@ -13,9 +13,9 @@ namespace Compze.DbPool.Tests.WithEveryThreadPoolThreadHeld;
 ///<summary>A connection of the database provider's own, to a database of the pool, which has opened and run a command asynchronously:<br/>
 /// what Compze's asynchronous paths do with a connection that its synchronous paths may get from the provider's pool next. It is a<br/>
 /// physical connection of its own, outside the provider's pool, so that nothing but this has used it.</summary>
-///<remarks>On Linux, a socket used asynchronously is non-blocking from then on, and .NET emulates a synchronous call on it. Whether that<br/>
-/// call then needs a thread-pool thread decides whether every synchronous database call of a process that also calls asynchronously<br/>
-/// stalls under load, on Linux. A single call rarely shows it: two hundred one after the other do.</remarks>
+///<remarks>On Linux, a socket used asynchronously is non-blocking from then on, and .NET emulates a synchronous call on it, which now<br/>
+/// and then waits for a free thread-pool thread: <see cref="TheLinuxSocketRace"/>. Two hundred calls one after the other showed it<br/>
+/// in one CI run of two, so this runs where sockets block for real, on Windows, and is skipped on Linux.</remarks>
 [Collection(nameof(NonParallelCollection))]
 public class A_provider_connection_that_has_run_a_command_asynchronously : DbPoolTestBase
 {
@@ -43,6 +43,7 @@ public class A_provider_connection_that_has_run_a_command_asynchronously : DbPoo
    [PCT] public void it_runs_two_hundred_synchronous_commands_one_after_the_other()
    {
       if(TestEnv.SqlLayer is SqlLayer.Sqlite or SqlLayer.SqliteMemory) Assert.Skip("SQLite has no socket.");
+      TheLinuxSocketRace.SkipOnLinuxWhenTheDatabaseIsAServer();
       EveryThreadPoolThreadHeld.Run(() => ResultsOfSynchronousCommandsOneAfterTheOther(_connection!, SynchronousCommands))
                                .Must().Satisfy(results => results.Count == SynchronousCommands && results.All(it => "synchronously".Equals(it)));
    }

@@ -26,10 +26,14 @@ public class A_transaction_that_writes_through_a_connection_from_the_sql_layers_
 
    readonly DomainDatabaseOnTheCurrentSqlLayer _database = DomainDatabaseOnTheCurrentSqlLayer.Named(DomainDatabaseName);
 
-   public A_transaction_that_writes_through_a_connection_from_the_sql_layers_connection_pool() =>
-      _database.ExecuteNonQuery(TestEnv.SqlLayer == SqlLayer.PgSql
-                                   ? "CREATE TABLE Written (Id INT NOT NULL PRIMARY KEY); CREATE TABLE Parent (Id INT NOT NULL PRIMARY KEY); CREATE TABLE ChildOfNoParent (ParentId INT NOT NULL REFERENCES Parent (Id) DEFERRABLE INITIALLY DEFERRED);"
-                                   : "CREATE TABLE Written (Id INT NOT NULL PRIMARY KEY)");
+   public A_transaction_that_writes_through_a_connection_from_the_sql_layers_connection_pool()
+   {
+      //One statement per command: Compze's PostgreSQL connections refuse a synchronous command of more than one.
+      _database.ExecuteNonQuery("CREATE TABLE Written (Id INT NOT NULL PRIMARY KEY)");
+      if(TestEnv.SqlLayer != SqlLayer.PgSql) return;
+      _database.ExecuteNonQuery("CREATE TABLE Parent (Id INT NOT NULL PRIMARY KEY)");
+      _database.ExecuteNonQuery("CREATE TABLE ChildOfNoParent (ParentId INT NOT NULL REFERENCES Parent (Id) DEFERRABLE INITIALLY DEFERRED)");
+   }
 
    protected override async Task DisposeAsyncInternal() => await _database.DisposeAsync();
 
