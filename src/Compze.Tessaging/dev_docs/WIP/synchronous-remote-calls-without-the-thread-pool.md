@@ -196,9 +196,6 @@ author, who chose the first (2026-12-03):
 2. **Not chosen: a synchronous HTTP/1.1 exchange of Tessaging's own,** over a blocking socket, for synchronous callers
    only: fully pool-free, but a small HTTP client to keep correct, TLS included, where everything else uses .NET's.
 
-An issue on dotnet/runtime, asking for `Send` to open its connection on the calling thread, could be filed. It is a
-public post, so it waits for Magnus's explicit yes.
-
 ## Increments
 
 Each builds with 0 warnings and passes, and is committed and pushed:
