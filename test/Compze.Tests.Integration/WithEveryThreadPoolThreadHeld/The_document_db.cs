@@ -15,17 +15,16 @@ using Xunit;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
-namespace Compze.Tests.Integration.Sql.DocumentDb;
+namespace Compze.Tests.Integration.WithEveryThreadPoolThreadHeld;
 
 ///<summary>A document db holding a dog, in a domain database that a tevent store holding a user shares: the document db's synchronous<br/>
 /// reads and writes, each run while every thread-pool thread is held (<see cref="EveryThreadPoolThreadHeld"/>). A call that finishes<br/>
 /// needs no pool thread. One that waits for one stalls whenever the pool is busy, as it is under load.</summary>
-///<remarks>On Linux, .NET completes a synchronous read or write of a socket on a pool thread once anything has used the socket<br/>
-/// asynchronously. The document db has no asynchronous calls, but the stores beside it in its domain database do, such as the tevent<br/>
-/// store's: an asynchronous unit of work returns the connection it used to the provider's pool, and the document db's next call gets it.<br/>
-/// Windows blocks such a call for real. So each call runs both on connections only synchronous calls have used and on one an<br/>
-/// asynchronous unit of work has used.</remarks>
-public class Given_a_document_db_holding_a_dog : UniversalTestBase
+///<remarks>On Linux, .NET emulates a synchronous call on a socket that anything has used asynchronously. The document db has no<br/>
+/// asynchronous calls, but the stores beside it in its domain database do, such as the tevent store's: an asynchronous unit of work<br/>
+/// returns the connection it used to the provider's pool, and the document db's next call gets it. So each operation runs both on<br/>
+/// connections only synchronous calls have used and on one an asynchronous unit of work has used.</remarks>
+public class The_document_db : UniversalTestBase
 {
    const string NameOfANewDog = "Rex";
    const string NewNameOfTheDog = "Fido the second";
@@ -35,7 +34,7 @@ public class Given_a_document_db_holding_a_dog : UniversalTestBase
    readonly Dog _dog = new() { Name = "Fido" };
    readonly EntityId _userId = EntityId.New();
 
-   protected Given_a_document_db_holding_a_dog() => _container.ExecuteUnitOfWork(unitOfWork =>
+   protected The_document_db() => _container.ExecuteUnitOfWork(unitOfWork =>
    {
       unitOfWork.DocumentDbUpdater().Save(_dog);
       CQRS.User.Register(unitOfWork.TaggregateStoreUpdater(), "registered@example.com", "password", _userId);
@@ -76,23 +75,21 @@ public class Given_a_document_db_holding_a_dog : UniversalTestBase
       });
 
    ///<summary>Every call to the database so far was synchronous: the dog's save and the user's registration.</summary>
-   public class whose_database_connections_only_synchronous_calls_have_used : Given_a_document_db_holding_a_dog
+   [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
+   public class on_connections_only_synchronous_calls_have_used : The_document_db
    {
-      [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
-      public class while_every_thread_pool_thread_is_held : whose_database_connections_only_synchronous_calls_have_used
-      {
-         [PCT] public void a_synchronous_read_gets_the_dog() => NameOfTheDogASynchronousReadGets().Must().Be("Fido");
-         [PCT] public void a_synchronous_bulk_read_gets_the_dog() => NamesOfTheDogsASynchronousBulkReadGets().Must().Contain("Fido");
-         [PCT] public void a_synchronous_read_of_the_dogs_with_given_ids_gets_the_dog() => NamesOfTheDogsASynchronousReadOfTheirIdsGets().Must().SequenceEqual(["Fido"]);
-         [PCT] public void a_synchronous_unit_of_work_saves_a_new_dog_and_gets_it() => NameOfTheNewDogASynchronousUnitOfWorkSavesAndGets().Must().Be(NameOfANewDog);
-         [PCT] public void a_synchronous_unit_of_work_gets_the_dog_for_update_and_changes_its_name() => NameOfTheDogASynchronousUnitOfWorkGetsForUpdateAndChanges().Must().Be(NewNameOfTheDog);
-         [PCT] public void a_synchronous_unit_of_work_deletes_the_dog() => IdsOfTheDogsAfterASynchronousUnitOfWorkDeletesTheDog().Must().BeEmpty();
-      }
+      [PCT] public void a_synchronous_read_gets_the_dog() => NameOfTheDogASynchronousReadGets().Must().Be("Fido");
+      [PCT] public void a_synchronous_bulk_read_gets_the_dog() => NamesOfTheDogsASynchronousBulkReadGets().Must().Contain("Fido");
+      [PCT] public void a_synchronous_read_of_the_dogs_with_given_ids_gets_the_dog() => NamesOfTheDogsASynchronousReadOfTheirIdsGets().Must().SequenceEqual(["Fido"]);
+      [PCT] public void a_synchronous_unit_of_work_saves_a_new_dog_and_gets_it() => NameOfTheNewDogASynchronousUnitOfWorkSavesAndGets().Must().Be(NameOfANewDog);
+      [PCT] public void a_synchronous_unit_of_work_gets_the_dog_for_update_and_changes_its_name() => NameOfTheDogASynchronousUnitOfWorkGetsForUpdateAndChanges().Must().Be(NewNameOfTheDog);
+      [PCT] public void a_synchronous_unit_of_work_deletes_the_dog() => IdsOfTheDogsAfterASynchronousUnitOfWorkDeletesTheDog().Must().BeEmpty();
    }
 
    ///<summary>After the dog's save and the user's registration, an asynchronous unit of work got the user for update from the tevent<br/>
    /// store, reading its history asynchronously on the connection of its transaction, and changed its email.</summary>
-   public class whose_database_connection_an_asynchronous_unit_of_work_has_used : Given_a_document_db_holding_a_dog
+   [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
+   public class on_a_connection_an_asynchronous_unit_of_work_has_used : The_document_db
    {
       protected override async Task InitializeAsyncInternal()
       {
@@ -101,15 +98,11 @@ public class Given_a_document_db_holding_a_dog : UniversalTestBase
             (await unitOfWork.TaggregateStoreUpdater().GetForUpdateAsync<CQRS.User>(_userId)).ChangeEmail("changed-asynchronously@example.com"));
       }
 
-      [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
-      public class while_every_thread_pool_thread_is_held : whose_database_connection_an_asynchronous_unit_of_work_has_used
-      {
-         [PCT] public void a_synchronous_read_gets_the_dog() => NameOfTheDogASynchronousReadGets().Must().Be("Fido");
-         [PCT] public void a_synchronous_bulk_read_gets_the_dog() => NamesOfTheDogsASynchronousBulkReadGets().Must().Contain("Fido");
-         [PCT] public void a_synchronous_read_of_the_dogs_with_given_ids_gets_the_dog() => NamesOfTheDogsASynchronousReadOfTheirIdsGets().Must().SequenceEqual(["Fido"]);
-         [PCT] public void a_synchronous_unit_of_work_saves_a_new_dog_and_gets_it() => NameOfTheNewDogASynchronousUnitOfWorkSavesAndGets().Must().Be(NameOfANewDog);
-         [PCT] public void a_synchronous_unit_of_work_gets_the_dog_for_update_and_changes_its_name() => NameOfTheDogASynchronousUnitOfWorkGetsForUpdateAndChanges().Must().Be(NewNameOfTheDog);
-         [PCT] public void a_synchronous_unit_of_work_deletes_the_dog() => IdsOfTheDogsAfterASynchronousUnitOfWorkDeletesTheDog().Must().BeEmpty();
-      }
+      [PCT] public void a_synchronous_read_gets_the_dog() => NameOfTheDogASynchronousReadGets().Must().Be("Fido");
+      [PCT] public void a_synchronous_bulk_read_gets_the_dog() => NamesOfTheDogsASynchronousBulkReadGets().Must().Contain("Fido");
+      [PCT] public void a_synchronous_read_of_the_dogs_with_given_ids_gets_the_dog() => NamesOfTheDogsASynchronousReadOfTheirIdsGets().Must().SequenceEqual(["Fido"]);
+      [PCT] public void a_synchronous_unit_of_work_saves_a_new_dog_and_gets_it() => NameOfTheNewDogASynchronousUnitOfWorkSavesAndGets().Must().Be(NameOfANewDog);
+      [PCT] public void a_synchronous_unit_of_work_gets_the_dog_for_update_and_changes_its_name() => NameOfTheDogASynchronousUnitOfWorkGetsForUpdateAndChanges().Must().Be(NewNameOfTheDog);
+      [PCT] public void a_synchronous_unit_of_work_deletes_the_dog() => IdsOfTheDogsAfterASynchronousUnitOfWorkDeletesTheDog().Must().BeEmpty();
    }
 }

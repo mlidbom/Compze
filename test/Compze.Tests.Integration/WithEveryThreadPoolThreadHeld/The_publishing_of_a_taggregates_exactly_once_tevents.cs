@@ -22,35 +22,32 @@ using Xunit;
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 #pragma warning disable CA1724 // Type names should not match namespaces
 
-namespace Compze.Tests.Integration.Tessaging;
+namespace Compze.Tests.Integration.WithEveryThreadPoolThreadHeld;
 
 ///<summary>An exactly-once endpoint whose tevent store keeps orders, each of whose tevents is an exactly-once tevent: a taggregate<br/>
 /// publishes its tevents synchronously, and publishing an exactly-once tevent writes it to the outbox, inside the unit of work's<br/>
 /// transaction. A synchronous unit of work that places an order runs while every thread-pool thread is held<br/>
 /// (<see cref="EveryThreadPoolThreadHeld"/>): a call that finishes needs no pool thread.</summary>
-public class Given_an_exactly_once_endpoint_whose_tevent_store_keeps_orders : UniversalTestBase
+[Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
+public class The_publishing_of_a_taggregates_exactly_once_tevents : UniversalTestBase
 {
    readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
    readonly ExactlyOnceEndpoint _endpoint;
 
-   protected Given_an_exactly_once_endpoint_whose_tevent_store_keeps_orders() => _endpoint = _host.RegisterEndpoint(new OrdersEndpointDeclaration());
+   public The_publishing_of_a_taggregates_exactly_once_tevents() => _endpoint = _host.RegisterEndpoint(new OrdersEndpointDeclaration());
 
    protected override async Task InitializeAsyncInternal() => await _host.StartAsync();
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
 
-   [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
-   public class while_every_thread_pool_thread_is_held : Given_an_exactly_once_endpoint_whose_tevent_store_keeps_orders
-   {
-      [Skip<SqlLayer>([SqlLayer.MsSql, SqlLayer.MySql, SqlLayer.PgSql], "Stalls: TaggregateUnitOfWork.Dispatch waits for the asynchronous publish of the exactly-once tevent, which writes the outbox asynchronously. Topic 1072e44eed7d471b9258b1dda96f180d.")]
-      [PCT] public void a_synchronous_unit_of_work_places_an_order_publishing_its_exactly_once_tevent() =>
-         EveryThreadPoolThreadHeld.Run(() => _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
-         {
-            var order = Order.Place(EntityId.New());
-            unitOfWork.TaggregateStoreUpdater().Add(order);
-            return order.Version;
-         })).Must().Be(1);
-   }
+   [Skip<SqlLayer>([SqlLayer.MsSql, SqlLayer.MySql, SqlLayer.PgSql], "Stalls: TaggregateUnitOfWork.Dispatch waits for the asynchronous publish of the exactly-once tevent, which writes the outbox asynchronously. Topic 1072e44eed7d471b9258b1dda96f180d.")]
+   [PCT] public void a_synchronous_unit_of_work_places_an_order_publishing_its_exactly_once_tevent() =>
+      EveryThreadPoolThreadHeld.Run(() => _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
+      {
+         var order = Order.Place(EntityId.New());
+         unitOfWork.TaggregateStoreUpdater().Add(order);
+         return order.Version;
+      })).Must().Be(1);
 
    class OrdersEndpointDeclaration : ExactlyOnceEndpointDeclaration<OrdersEndpointDeclaration>, IEndpointIdentity
    {

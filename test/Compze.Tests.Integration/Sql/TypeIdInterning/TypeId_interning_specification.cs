@@ -25,7 +25,7 @@ namespace Compze.Tests.Integration.Sql.TypeIdInterning;
 /// serialises as <c>"GUID, 0"</c>). The stable spelling resolves by reflection in any deployment, which is what
 /// lets the two spellings be linked to one id.</para>
 /// </summary>
-public partial class TypeId_interning_specification : UniversalTestBase
+public class TypeId_interning_specification : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings());
 
@@ -36,15 +36,15 @@ public partial class TypeId_interning_specification : UniversalTestBase
    //Two deployments of the same application, one before and one after the assembly was reclassified. Each builds its own
    //map: within one map the two strategies contradict each other, but across deployments the reclassification is the
    //very thing these specs are about.
-   static ITypeMap StableDeployment() =>
+   protected static ITypeMap StableDeployment() =>
       new TypeMapBuilder().UseStableNameStrategyForAssemblyContaining<CQRS.UserRegistered>().Build();
 
-   static ITypeMap MappedDeployment() =>
+   protected static ITypeMap MappedDeployment() =>
       new TypeMapBuilder().MapTypesFromAssemblyContaining<AssemblyTypeMapper>().Build();
 
-   ITypeIdInterner InternerOver(ITypeMap typeMap) => TypeIdInterner.For(Persistence, typeMap);
+   protected ITypeIdInterner InternerOver(ITypeMap typeMap) => TypeIdInterner.For(Persistence, typeMap);
 
-   static TypeId IdOf(ITypeMap map) => map.GetId(typeof(CQRS.UserRegistered));
+   protected static TypeId IdOf(ITypeMap map) => map.GetId(typeof(CQRS.UserRegistered));
 
    public class When_a_type_is_reclassified_from_stable_to_mapped : TypeId_interning_specification
    {

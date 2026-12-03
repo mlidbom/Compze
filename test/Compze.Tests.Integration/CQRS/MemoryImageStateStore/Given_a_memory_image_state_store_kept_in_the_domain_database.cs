@@ -24,7 +24,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 /// persistence layer, with an index of the vocabs by question. Each memory image is a container of its own on the database, as each<br/>
 /// start of an application is, one after the other. The snapshots are written with Compze's serializer of snapshots, which the<br/>
 /// testing container registers.</summary>
-public partial class Given_a_memory_image_state_store_kept_in_the_domain_database : UniversalTestBase
+public class Given_a_memory_image_state_store_kept_in_the_domain_database : UniversalTestBase
 {
    const string DomainDatabase = "memory-image-state-store-in-tables";
 
@@ -33,18 +33,21 @@ public partial class Given_a_memory_image_state_store_kept_in_the_domain_databas
 
    IDependencyInjectionContainer? _theMemoryImage;
 
-   EntityId VocabId { get; } = new(Guid.NewGuid());
+   protected EntityId VocabId { get; } = new(Guid.NewGuid());
 
    ///<summary>The memory image started last, starting one if none is.</summary>
-   IDependencyInjectionContainer TheMemoryImage => _theMemoryImage ??= _composition.CloneAndBuild();
+   protected IDependencyInjectionContainer TheMemoryImage => _theMemoryImage ??= _composition.CloneAndBuild();
 
    ///<summary>Disposes the memory image started last, as an application's process does as it ends, and starts the next on the database, as<br/>
    /// the application's next start does.</summary>
-   IDependencyInjectionContainer TheNextMemoryImage()
+   protected IDependencyInjectionContainer TheNextMemoryImage()
    {
       _theMemoryImage?.Dispose();
       return _theMemoryImage = _composition.CloneAndBuild();
    }
+
+   ///<summary>Has the DbPool reserve the domain database, which it empties, before any memory image uses it.</summary>
+   protected void ReserveTheDomainDatabase() => _composition.Resolve<global::Compze.DbPool.DbPool>().ConnectionStringFor(DomainDatabase);
 
    static IDependencyInjectionContainer BuildTheComposition()
    {
@@ -62,17 +65,17 @@ public partial class Given_a_memory_image_state_store_kept_in_the_domain_databas
       return builder.Build();
    }
 
-   static void InUnitOfWorkOf(IDependencyInjectionContainer memoryImage, Action<ITaggregateStoreUpdater> work) =>
+   protected static void InUnitOfWorkOf(IDependencyInjectionContainer memoryImage, Action<ITaggregateStoreUpdater> work) =>
       memoryImage.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
 
-   static ITaggregateStoreReader ReaderOf(IDependencyInjectionContainer memoryImage) => memoryImage.RootResolver.Resolve<ITaggregateStoreReader>();
+   protected static ITaggregateStoreReader ReaderOf(IDependencyInjectionContainer memoryImage) => memoryImage.RootResolver.Resolve<ITaggregateStoreReader>();
 
-   static IMemoryImageStateStore TheStoreOf(IDependencyInjectionContainer memoryImage) => memoryImage.RootResolver.Resolve<IMemoryImageStateStore>();
+   protected static IMemoryImageStateStore TheStoreOf(IDependencyInjectionContainer memoryImage) => memoryImage.RootResolver.Resolve<IMemoryImageStateStore>();
 
    static IReadOnlySet<EntityId> IdsOfTheSentencesIn(IDependencyInjectionContainer memoryImage) =>
       memoryImage.RootResolver.Resolve<ITaggregateStoreBulkReader>().ReferencesToAll<StoredSentence>().Select(it => it.Id).ToHashSet();
 
-   static IReadOnlyCollection<EntityId> IdsOfTheVocabsWithTheQuestion(IDependencyInjectionContainer memoryImage, string question) =>
+   protected static IReadOnlyCollection<EntityId> IdsOfTheVocabsWithTheQuestion(IDependencyInjectionContainer memoryImage, string question) =>
       [..memoryImage.RootResolver.Resolve<ITaggregateIndex<StoredVocab, string>>().Lookup(question).Select(it => it.Id)];
 
    protected override async Task DisposeAsyncInternal()
@@ -81,7 +84,7 @@ public partial class Given_a_memory_image_state_store_kept_in_the_domain_databas
       await _composition.DisposeAsync();
    }
 
-   public partial class after_a_unit_of_work_adds_a_vocab : Given_a_memory_image_state_store_kept_in_the_domain_database
+   public class after_a_unit_of_work_adds_a_vocab : Given_a_memory_image_state_store_kept_in_the_domain_database
    {
       public after_a_unit_of_work_adds_a_vocab() => InUnitOfWorkOf(TheMemoryImage, taggregates => taggregates.Add(StoredVocab.Create(VocabId, "taberu")));
 

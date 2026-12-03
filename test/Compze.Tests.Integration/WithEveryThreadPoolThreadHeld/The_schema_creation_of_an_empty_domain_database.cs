@@ -19,12 +19,13 @@ using static Compze.Hosting.Testing.Wiring.DummyConfigurationParameterProviderRe
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
-namespace Compze.Tests.Integration.Sql;
+namespace Compze.Tests.Integration.WithEveryThreadPoolThreadHeld;
 
 ///<summary>A domain database the DbPool has reserved and emptied, which a document db and a tevent store are declared on, and none has<br/>
 /// used: the first call to either creates the database's schema, each of its sql layers contributing its tables. Each first call runs<br/>
 /// while every thread-pool thread is held (<see cref="EveryThreadPoolThreadHeld"/>): a call that finishes needs no pool thread.</summary>
-public class Given_an_empty_domain_database_reserved_from_the_DbPool : UniversalTestBase
+[Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
+public class The_schema_creation_of_an_empty_domain_database : UniversalTestBase
 {
    const string DomainDatabase = "empty-domain-database";
 
@@ -34,7 +35,7 @@ public class Given_an_empty_domain_database_reserved_from_the_DbPool : Universal
 
    readonly IDependencyInjectionContainer _container;
 
-   protected Given_an_empty_domain_database_reserved_from_the_DbPool()
+   public The_schema_creation_of_an_empty_domain_database()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.CurrentTestsPluggableComponents(DomainDatabase)
@@ -49,22 +50,18 @@ public class Given_an_empty_domain_database_reserved_from_the_DbPool : Universal
 
    protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();
 
-   [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
-   public class while_every_thread_pool_thread_is_held : Given_an_empty_domain_database_reserved_from_the_DbPool
-   {
-      [PCT] public void a_synchronous_first_unit_of_work_creates_the_schema_and_adds_a_user_to_the_tevent_store() =>
-         EveryThreadPoolThreadHeld.Run(() => _container.ExecuteUnitOfWork(unitOfWork => CQRS.User.Register(unitOfWork.TaggregateStoreUpdater(), "first@example.com", "password", EntityId.New()).Email),
-                                       PatienceForCreatingTheSchema)
-                                  .Must().Be("first@example.com");
+   [PCT] public void a_synchronous_first_unit_of_work_creates_the_schema_and_adds_a_user_to_the_tevent_store() =>
+      EveryThreadPoolThreadHeld.Run(() => _container.ExecuteUnitOfWork(unitOfWork => CQRS.User.Register(unitOfWork.TaggregateStoreUpdater(), "first@example.com", "password", EntityId.New()).Email),
+                                    PatienceForCreatingTheSchema)
+                               .Must().Be("first@example.com");
 
-      [PCT] public void a_synchronous_first_unit_of_work_creates_the_schema_and_saves_a_dog_in_the_document_db() =>
-         EveryThreadPoolThreadHeld.Run(() => _container.ExecuteUnitOfWork(unitOfWork =>
-                                       {
-                                          var dog = new Dog { Name = "Fido" };
-                                          unitOfWork.DocumentDbUpdater().Save(dog);
-                                          return unitOfWork.DocumentDbReader().Get<Dog>(dog.Id).Name;
-                                       }),
-                                       PatienceForCreatingTheSchema)
-                                  .Must().Be("Fido");
-   }
+   [PCT] public void a_synchronous_first_unit_of_work_creates_the_schema_and_saves_a_dog_in_the_document_db() =>
+      EveryThreadPoolThreadHeld.Run(() => _container.ExecuteUnitOfWork(unitOfWork =>
+                                    {
+                                       var dog = new Dog { Name = "Fido" };
+                                       unitOfWork.DocumentDbUpdater().Save(dog);
+                                       return unitOfWork.DocumentDbReader().Get<Dog>(dog.Id).Name;
+                                    }),
+                                    PatienceForCreatingTheSchema)
+                               .Must().Be("Fido");
 }

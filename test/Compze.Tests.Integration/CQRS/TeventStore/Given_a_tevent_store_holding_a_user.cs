@@ -28,7 +28,7 @@ namespace Compze.Tests.Integration.CQRS.TeventStore;
 /// connection but its transaction's.<br/>
 /// Twice, not more: the units of work get the lock one at a time, and those queued for a connection behind them time out after the<br/>
 /// provider's connection timeout, fifteen seconds by default, as 128 did on MySQL.</remarks>
-public partial class Given_a_tevent_store_holding_a_user : UniversalTestBase
+public class Given_a_tevent_store_holding_a_user : UniversalTestBase
 {
    const int UnitsOfWork = 20;
 
