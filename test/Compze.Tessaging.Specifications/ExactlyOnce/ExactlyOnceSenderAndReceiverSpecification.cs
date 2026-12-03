@@ -30,6 +30,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
    readonly IDependencyInjectionContainer _rootContainer;
    readonly ConcurrentQueue<HandlerTry> _tries = new();
    readonly ConcurrentQueue<HandledTommand> _handled = new();
+   readonly ConcurrentQueue<int> _observedTeventNumbers = new();
    readonly ConcurrentQueue<int> _handledTeventNumbers = new();
    readonly ConcurrentQueue<HandlerTry> _cancelledTries = new();
    readonly ConcurrentDictionary<int, TessageId> _sentTommandIds = new();
@@ -71,6 +72,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
 
    protected IReadOnlyList<HandlerTry> Tries => [.. _tries];
    protected IReadOnlyList<int> HandledTommandNumbers => [.. _handled.Select(it => it.Number)];
+   protected IReadOnlyList<int> ObservedTeventNumbers => [.. _observedTeventNumbers];
    protected IReadOnlyList<int> HandledTeventNumbers => [.. _handledTeventNumbers];
    protected HandledTommand HandlingOf(int tommandNumber) => _handled.Single(it => it.Number == tommandNumber);
    protected IReadOnlyList<HandlerTry> TriesOf(int tommandNumber) => [.. _tries.Where(it => it.TommandNumber == tommandNumber)];
@@ -316,7 +318,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
 
       //The observer has the inbox deserialize an arriving tevent as it registers it, to queue it for observation.
       protected override void ObserveTevents(ITeventObservationRegistrar observe) => observe
-         .ForTevent((INumberedExactlyOnceTevent _, IScopeResolver _) => {});
+         .ForTevent((INumberedExactlyOnceTevent tevent, IScopeResolver _) => _specification._observedTeventNumbers.Enqueue(tevent.Number));
 
       protected override void ObserveAdministrationTevents(IAdministrationTeventObservationRegistrar observe) => observe
          .ForTevent((IAdministrationTevent tevent, IScopeResolver _) => _specification.ObserveAdministrationTeventAsync(tevent))

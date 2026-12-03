@@ -4,11 +4,15 @@ All notable changes to Compze.Tessaging.Transport.AspNetCore will be documented 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.7.2-alpha
+## 0.7.3-alpha
 
 - **`AspNetCoreEndpointTransport()` on an endpoint's `EndpointBuilder`** declares the endpoint's transport protocol in one call, as `NamedPipeEndpointTransport()` and `TcpEndpointTransport(listenOn)` do for theirs.
   - The notes for 0.3.0-alpha below say it exists. It did not: an endpoint had to declare `TransportProtocol(registrar => registrar.AspNetCoreEndpointTransport())`, which still works.
 - **Breaking:** the HTTP routes are those of version 3 of the transport protocol, under `/compze/v3/`. A typermedia call says how many milliseconds remained until its deadline in `Compze-Deadline-Remaining-Ms`, which replaces the instant in `Compze-Deadline-Unix-Ms`: the receiving endpoint counts them from when the call arrives, by its own clock. A request on a route of version 2 receives HTTP 426 before dispatch, as a legacy one does. Upgrade both endpoints and clients.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.20.2-alpha (was 0.20.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.7.2-alpha
+
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.20.1-alpha (was 0.20.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.7.1-alpha

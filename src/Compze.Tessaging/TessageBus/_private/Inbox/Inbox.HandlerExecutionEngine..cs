@@ -77,7 +77,8 @@ partial class Inbox
                task.Execute();
             }
          }
-         catch(OperationCanceledException) {} // Expected: stopping handling cancelled the wait for the next dispatchable tessage.
+         catch(OperationCanceledException) when(_coordinator.IsStopping) {}
+         catch(ObjectDisposedException) when(_coordinator.IsStopping) {}
       }
 
       internal void Start()

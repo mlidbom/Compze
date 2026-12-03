@@ -38,11 +38,10 @@ public partial class When_forced_stop_races_an_inbox_failure
 
       (await sql.RecordFailedTryAsync(tommand.Id, "", "Commit acknowledgement lost", nameof(IOException), TimeSpan.Zero, CancellationToken.None)).Must().Be(0);
       (await sql.MarkAsFailedAsync(tommand.Id, endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(tommand.GetType()), null, DateTime.UtcNow, CancellationToken.None)).Must().Be(0);
-      (await endpoint.ServiceLocator.Resolve<Inbox.ITessageStorage>().ReadFailureStateAsync(tommand.Id)).Must().Be((0, (DateTime?)null));
       (await sql.GetUnHandledTessagesAsync()).Must().BeEmpty();
    }
 
-   [PCT] public async Task resolving_an_uncertain_failure_write_reads_its_committed_or_rolled_back_state()
+   [PCT] public async Task recovery_waits_for_an_uncertain_failure_write_and_reads_only_the_committed_state()
    {
       await using var host = CurrentTestsEndpointHost.Create();
       var endpoint = host.RegisterEndpoint(new Receiver());
@@ -52,10 +51,11 @@ public partial class When_forced_stop_races_an_inbox_failure
       var tommand = new MyExactlyOnceTommandWhoseHandlerKeepsFailing();
       await AdmitAsync(endpoint, sql, tommand, new EndpointId(Guid.NewGuid()), 1);
       var mark = new DateTime(2026, 12, 2, 0, 0, 0, DateTimeKind.Utc);
-      await DecideAsync(commit: false);
-      await DecideAsync(commit: true);
+      await DecideAsync(commit: false, markFailed: true);
+      await DecideAsync(commit: true, markFailed: false);
+      await DecideAsync(commit: true, markFailed: true);
 
-      async Task DecideAsync(bool commit)
+      async Task DecideAsync(bool commit, bool markFailed)
       {
          var written = NewSignal();
          var decide = NewSignal();
@@ -64,7 +64,7 @@ public partial class When_forced_stop_races_an_inbox_failure
             using var transaction = new TransactionScope(TransactionScopeOption.RequiresNew,
                new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted }, TransactionScopeAsyncFlowOption.Enabled);
             (await sql.RecordFailedTryAsync(tommand.Id, "", "Failed try", nameof(InvalidOperationException), TimeSpan.Zero, CancellationToken.None)).Must().Be(1);
-            (await sql.MarkAsFailedAsync(tommand.Id, endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(tommand.GetType()), null, mark, CancellationToken.None)).Must().Be(1);
+            if(markFailed) (await sql.MarkAsFailedAsync(tommand.Id, endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(tommand.GetType()), null, mark, CancellationToken.None)).Must().Be(1);
             written.SetResult();
             await decide.Task.WaitAsync(Patience);
             if(commit) transaction.Complete();
@@ -74,7 +74,7 @@ public partial class When_forced_stop_races_an_inbox_failure
          var read = Task.Run(() =>
          {
             reading.SetResult();
-            return storage.ReadFailureStateAsync(tommand.Id);
+            return storage.GetUnHandledTessagesAsync();
          });
          try
          {
@@ -83,11 +83,49 @@ public partial class When_forced_stop_races_an_inbox_failure
          }
          finally { decide.TrySetResult(); }
          await writer.WaitAsync(Patience);
-         var state = await read.WaitAsync(Patience);
-         state.FailedTries.Must().Be(commit ? 1 : 0);
-         DateTime? expectedMark = commit ? mark : null;
-         state.MarkedFailedUtc.Must().Be(expectedMark);
+         var backlog = await read.WaitAsync(Patience);
+         if(commit && markFailed) backlog.Must().BeEmpty();
+         else backlog.Single().FailedTries.Must().Be(commit ? 1 : 0);
       }
+   }
+
+   [PCT] public async Task a_writer_that_locks_the_recovered_head_after_the_scan_cannot_make_handling_skip_it()
+   {
+      await using var host = CurrentTestsEndpointHost.Create();
+      var endpoint = host.RegisterEndpoint(new Receiver());
+      var sql = endpoint.ServiceLocator.Resolve<ITessagingSqlLayer.IInboxSqlLayer>();
+      await sql.InitAsync();
+      var head = new MyExactlyOnceTommandWhoseHandlerKeepsFailing();
+      await AdmitAsync(endpoint, sql, head, new EndpointId(Guid.NewGuid()), 1);
+      (await sql.GetUnHandledTessagesAsync()).Single().TessageId.Must().Be(head.Id);
+
+      var locked = NewSignal();
+      var release = NewSignal();
+      var retiringWriter = Task.Run(async () =>
+      {
+         using var rollback = new TransactionScope(TransactionScopeOption.RequiresNew,
+            new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted }, TransactionScopeAsyncFlowOption.Enabled);
+         (await sql.RecordFailedTryAsync(head.Id, "", "Failed try", nameof(IOException), TimeSpan.Zero, CancellationToken.None)).Must().Be(1);
+         locked.SetResult();
+         await release.Task.WaitAsync(Patience);
+      });
+      await locked.Task.WaitAsync(Patience);
+      var claiming = NewSignal();
+      var claim = Task.Run(async () =>
+      {
+         using var handling = new TransactionScope(TransactionScopeOption.RequiresNew,
+            new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted }, TransactionScopeAsyncFlowOption.Enabled);
+         claiming.SetResult();
+         return await sql.TryClaimForHandlingAsync(head.Id, CancellationToken.None);
+      });
+      try
+      {
+         await claiming.Task.WaitAsync(Patience);
+         (await claim.CompletesWithinAsync(TimeSpan.FromMilliseconds(100))).Must().BeFalse();
+      }
+      finally { release.TrySetResult(); }
+      await retiringWriter.WaitAsync(Patience);
+      (await claim.WaitAsync(Patience)).Must().BeTrue();
    }
 
    static async Task RunAsync(bool stopBeforeRecording)
@@ -148,7 +186,6 @@ public partial class When_forced_stop_races_an_inbox_failure
       var rows = await sql.GetUnHandledTessagesAsync();
       rows.Select(row => row.TessageId).Must().SequenceEqual([first.Id, second.Id]);
       rows[0].FailedTries.Must().Be(stopBeforeRecording ? 0 : 1);
-      (await endpoint.ServiceLocator.Resolve<Inbox.ITessageStorage>().ReadFailureStateAsync(first.Id)).Must().Be((rows[0].FailedTries, (DateTime?)null));
       (await sql.GetFailedTessagesAsync(FailedTessagesQuery.Page(FailedTessagesCursor.First, 10), CancellationToken.None)).Must().BeEmpty();
       await host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync();
 

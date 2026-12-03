@@ -184,7 +184,7 @@ partial class SqliteInboxSqlLayer(ISqliteConnectionPool connectionFactory, Sqlit
    {
       // The TypeId column holds an interned int. Resolve it to the canonical type string AFTER the reader has
       // closed — resolving during the read could open a second connection on a cache miss while the reader is held.
-      var raw = await _connectionFactory.UseCommandAsync(
+      var raw = await TransactionScopeCe.ExecuteAsync(() => _connectionFactory.UseCommandAsync(
          async command =>
          {
             var rows = new List<(TessageId TessageId, EndpointId SenderEndpointId, int TypeId, string Body, int ExceptionCount, long FailingTimeMilliseconds)>();
@@ -212,7 +212,7 @@ partial class SqliteInboxSqlLayer(ISqliteConnectionPool connectionFactory, Sqlit
             }
 
             return rows;
-         }).caf();
+         })).caf();
 
       return [..raw.Select(row => new ITessagingSqlLayer.UnHandledTessage(
                               tessageId: row.TessageId,
@@ -287,24 +287,6 @@ partial class SqliteInboxSqlLayer(ISqliteConnectionPool connectionFactory, Sqlit
                    .AddDateTime2Parameter(TessageTable.MarkedFailedUtc, markedFailedUtc)
                    .ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
    }
-
-   public async Task<(int FailedTries, DateTime? MarkedFailedUtc)> ReadFailureStateAsync(TessageId tessageId) =>
-      await _connectionFactory.UseCommandAsync(async command =>
-      {
-         //SQLite takes the write lock with a no-op update so this read waits for the previous writer to commit or roll back.
-         command.SetCommandText(
-                   $"""
-                    UPDATE {_tables.InboxTessages} SET {TessageTable.Status} = {TessageTable.Status} WHERE {TessageTable.TessageId} = @{TessageTable.TessageId};
-                    SELECT {TessageTable.ExceptionCount}, {TessageTable.MarkedFailedUtc}
-                    FROM {_tables.InboxTessages}
-                    WHERE {TessageTable.TessageId} = @{TessageTable.TessageId}
-                    """)
-                .AddMediumTextParameter(TessageTable.TessageId, tessageId.ToString());
-         var reader = await command.ExecuteReaderAsync().caf();
-         await using var _ = reader.caf();
-         Contract.State.Assert(await reader.ReadAsync().caf());
-         return (reader.GetInt32(0), await reader.IsDBNullAsync(1).caf() ? (DateTime?)null : new DateTime(reader.GetInt64(1), DateTimeKind.Utc));
-      }).caf();
 
    public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query, CancellationToken cancellationToken)
    {
