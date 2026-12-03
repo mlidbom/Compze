@@ -70,6 +70,9 @@ public sealed class EndpointRegistryServer : IAsyncDisposable
       catch(OperationCanceledException) when(_stopping.IsCancellationRequested) //The server stops: the cancelled accept is how the loop is told.
       {
       }
+      catch(SocketException aborted) when(_stopping.IsCancellationRequested && aborted.SocketErrorCode == SocketError.OperationAborted) //The server stops, as above. On Windows, .NET fails an accept so when it is cancelled while it is being started: only an accept that already waits ends in an OperationCanceledException.
+      {
+      }
 
       await Task.WhenAll(participantsBeingServed).caf(); //Also rethrows what serving a participant failed with, if it failed with anything but its connection ending.
    }

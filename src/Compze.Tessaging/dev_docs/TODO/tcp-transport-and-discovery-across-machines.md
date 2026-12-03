@@ -2,7 +2,8 @@
 
 ## Status
 
-Investigated 2026-11-13 by reading the code, plus two measurements. Since then, on the branch `tcp-protocol`:
+Investigated 2026-11-13 by reading the code, plus two measurements. Since then, on the branch `tcp-protocol`,
+which is on main and released since 2026-12-03:
 
 - **Built:** the TCP transport, as a third leg of the specification matrix, running on loopback.
 - **Built and tried across machines (2026-11-14):** discovery across machines, as a registry server. See "What
@@ -16,7 +17,9 @@ Investigated 2026-11-13 by reading the code, plus two measurements. Since then, 
 - **Not built:** the parts listed under "What is left of the transport" and "What is left of the registry".
 - **Decided (Magnus, 2026-11-13):** build TCP and keep HTTP beside it for now, since hosting where only HTTP is
   routed inbound is a real use of it. What is still open is listed under "Open decisions".
-- **None of it is on main.** See "Where the branch stands against main".
+- **Released 2026-12-03:** Compze.Tessaging 0.21.0-alpha has the TCP transport and version 3 of the wire,
+  Compze.Hosting 0.9.0-alpha the registry across machines, and Compze.Tessaging.Transport.AspNetCore 0.8.0-alpha
+  the routes of version 3. The across-machines lab is on main with them.
 
 ## Rebuilt on main's multiplexed transport (2026-12-02)
 
@@ -604,12 +607,12 @@ was not measured.
 2. The multi-process specifications on TCP and through a registry server, with specifications for a peer
    process's death.
 
-## Where the branch stands against main (2026-12-03)
+## How the branch came to main (2026-12-03)
 
-Main is merged in up to 1727f7909. The merge of 2026-12-02 took main's source as it is, and the commits after it
-brought the branch's work back onto it, one part each: the framed-connection transports, the TCP transport,
-`AspNetCoreEndpointTransport()` on `EndpointBuilder`, the registry across machines, and the lab's program. The
-merges since then needed nothing of the kind.
+Main fast-forwarded to the branch at 1b502fd80, which was its release. The merge of main into the branch on
+2026-12-02 took main's source as it is, and the commits after it brought the branch's work back onto it, one part
+each: the framed-connection transports, the TCP transport, `AspNetCoreEndpointTransport()` on `EndpointBuilder`,
+the registry across machines, and the lab's program. The merges after that needed nothing of the kind.
 
 - **Three packages have entries of the branch's:** Compze.Tessaging, Compze.Tessaging.Transport.AspNetCore and
   Compze.Hosting. The entries are in each changelog's top section, as on main, and the versions are as main has

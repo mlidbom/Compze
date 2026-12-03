@@ -11,7 +11,7 @@ the code.
 
 Several endpoints can serve the same role on one machine, such as one per running IDE instance for the Claude
 tooling's Cloyd. A sender has to reach one particular instance: the IDE a given Claude session runs in. Deskmancer's
-black-box specifications already run over the named-pipe transport, and the tcp-protocol branch was built for them. The
+black-box specifications already run over the named-pipe transport, and the TCP transport was built for them. The
 tooling would be the first long-running, everyday use with several instances of one role.
 
 ## What exists today

@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.9.0-alpha
 
+- **Fixed:** on Windows, disposing an `EndpointRegistryServer` at the moment it started to wait for its next participant threw a `SocketException`, "The I/O operation has been aborted". The server now takes that for its own stop.
+  - A `NetworkEndpointRegistry` that is being disposed no longer logs that its registry server is not there: what ended its connection then is the disposal.
 - **A registry that reaches across machines** (`Compze.Hosting.AcrossMachines`): what `InterprocessEndpointRegistry` is on one machine, for endpoints that no shared file can reach.
   - `EndpointRegistryServer.StartListeningAt(listenAt)` starts a server that keeps registries for processes on any number of machines. It listens at an IP address and a port; port 0 has the operating system pick one, which `ListensAt` tells.
   - `NetworkEndpointRegistry.OpenOnServerAt(registryName, registryServerListensAt)` opens a registry on it by name. It is an `IEndpointRegistry` and an `IEndpointAddressAnnouncer`, so an endpoint participates in it as in any registry: `endpointBuilder.ParticipateIn(registry)`. Nothing but the server's address is configured.
