@@ -10,7 +10,7 @@ namespace Compze.Tessaging.TessageBus._private.Inbox;
 ///<remarks>A transient ordering condition, not a bug: it arises when the sender's queue is momentarily ahead of the stream —<br/>
 /// most plainly a commit-hook enqueue racing the recovery backlog load after a restart. Refusing at admission is what makes<br/>
 /// in-order admission hold by construction instead of trusting every sender-side path to enqueue in order.</remarks>
-class TessageRefusedAwaitingItsPredecessorException : Exception
+class TessageRefusedAwaitingItsPredecessorException : TessageRefusedByTheInboxException
 {
    internal TessageRefusedAwaitingItsPredecessorException(TransportTessage.InComing tessage)
       : base($"The inbox refused tessage {tessage.TessageId} at {tessage.DeliveryStreamPosition._assert().NotNull()}: " +
