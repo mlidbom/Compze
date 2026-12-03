@@ -3,9 +3,16 @@
 #:package MySqlConnector@2.6.1
 #:property NuGetAuditMode=direct
 
+// Arguments: <log.csv> <interval ms> <workload> [--count-server-work]
+// Samples the clients on the three DbPool servers into the CSV while the workload runs. With --count-server-work it also
+// writes <log>.summary.md, and prints it: the physical connections each server started, the most clients it had at once,
+// and the processor time its processes and the whole machine used, for a server on this machine.
+
+using System.ComponentModel;
 using System.Data.Common;
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Microsoft.Data.SqlClient;
 using MySqlConnector;
 using Npgsql;
@@ -18,23 +25,42 @@ using var sqlServer = new SqlConnection(Environment.GetEnvironmentVariable("COMP
                                      ?? "Data Source=localhost;Initial Catalog=master;Integrated Security=True;TrustServerCertificate=True;");
 var observers = new[]
 {
-   new ServerObserver("PostgreSQL", postgres, """
+   new ServerObserver("PostgreSQL", "postgres.exe", postgres, """
       SELECT datname, CASE WHEN state LIKE 'idle%' THEN 1 ELSE 0 END FROM pg_stat_activity
       WHERE backend_type = 'client backend' AND pid <> pg_backend_pid()
+      """,
+      //Each session established: pg_stat_database forgets the sessions of a database dropped since.
+      """
+      SELECT coalesce(sum(sessions), 0)::bigint, coalesce(sum(sessions) FILTER (WHERE datname ILIKE 'compze_dbpool_%'), 0)::bigint
+      FROM pg_stat_database
       """),
-   new ServerObserver("MySQL", mysql, """
+   new ServerObserver("MySQL", "mysqld.exe", mysql, """
       SELECT PROCESSLIST_DB, CASE WHEN PROCESSLIST_COMMAND = 'Sleep' THEN 1 ELSE 0 END FROM performance_schema.threads
       WHERE TYPE = 'FOREGROUND' AND PROCESSLIST_ID IS NOT NULL AND PROCESSLIST_ID <> CONNECTION_ID()
         AND PROCESSLIST_COMMAND <> 'Daemon'
-      """),
-   new ServerObserver("SQL Server", sqlServer, """
+      """,
+      //Each connection attempt, by any client to any database.
+      "SELECT CAST(VARIABLE_VALUE AS SIGNED), NULL FROM performance_schema.global_status WHERE VARIABLE_NAME = 'Connections'"),
+   new ServerObserver("SQL Server", "sqlservr.exe", sqlServer, """
       SELECT DB_NAME(database_id), CASE WHEN status IN ('sleeping','dormant') THEN 1 ELSE 0 END
       FROM sys.dm_exec_sessions WHERE is_user_process = 1 AND session_id <> @@SPID
+      """,
+      //Each login, by any client to any database: a connection taken from a client's pool logs in no more.
+      """
+      SELECT cntr_value, NULL FROM sys.dm_os_performance_counters
+      WHERE counter_name = 'Logins/sec' AND object_name LIKE '%General Statistics%'
       """)
 };
+var countServerWork = args.Contains("--count-server-work");
 using var log = new StreamWriter(args[0]) { AutoFlush = true };
 log.WriteLine("Utc,Server,Idle,Active,DbPoolIdle,DbPoolActive");
 foreach(var observer in observers) observer.Open();
+
+using var processors = countServerWork ? new ServerProcessesProcessorTime(observers.Select(it => it.ProgramName)) : null;
+var machineBusyAtStart = MachineProcessorTime.Busy();
+var startedAt = DateTime.UtcNow;
+if(countServerWork)
+   foreach(var observer in observers) observer.ReadConnectionsStartedAtStart();
 TakeSamples();
 
 var intervalMilliseconds = int.Parse(args[1], CultureInfo.InvariantCulture);
@@ -52,6 +78,8 @@ catch(Exception failure)
    workload.WaitForExit();
    return 1;
 }
+
+if(countServerWork) WriteTheSummary();
 return workload.ExitCode;
 
 void TakeSamples()
@@ -59,15 +87,71 @@ void TakeSamples()
    foreach(var observer in observers) observer.Sample(log);
 }
 
-sealed class ServerObserver(string server, DbConnection connection, string query)
+void WriteTheSummary()
 {
+   var endedAt = DateTime.UtcNow;
+   var machineBusy = MachineProcessorTime.Busy() - machineBusyAtStart;
+   processors!.Stop();
+   var summary = new StringWriter(CultureInfo.InvariantCulture);
+   summary.WriteLine(FormattableString.Invariant($"Measured {startedAt:yyyy-MM-dd HH:mm:ss} to {endedAt:HH:mm:ss} UTC, {(endedAt - startedAt).TotalSeconds:0} s; the workload exited with {workload.ExitCode}."));
+   summary.WriteLine();
+   summary.WriteLine("| Server | Physical connections started | On DbPool databases | Most clients at once (idle + active) | Most on DbPool databases at once | Server processes started | Server processor-s |");
+   summary.WriteLine("|---|---:|---:|---:|---:|---:|---:|");
+   foreach(var observer in observers)
+   {
+      var serverProcesses = processors.Of(observer.ProgramName);
+      summary.WriteLine(FormattableString.Invariant(
+         $"| {observer.Server} | {observer.ConnectionsStarted()} | {observer.ConnectionsStartedOnDbPoolDatabases()?.ToString(CultureInfo.InvariantCulture) ?? "not counted"} | {observer.MostClients} ({observer.IdleAtMostClients} + {observer.ActiveAtMostClients}) | {observer.MostDbPoolClients} | {(serverProcesses.Seen ? serverProcesses.Started.ToString(CultureInfo.InvariantCulture) : "not on this machine")} | {(serverProcesses.Seen ? serverProcesses.ProcessorTime.TotalSeconds.ToString("0", CultureInfo.InvariantCulture) : "")} |"));
+   }
+   summary.WriteLine();
+   summary.WriteLine(FormattableString.Invariant($"The whole machine kept its processors busy for {machineBusy.TotalSeconds:0} processor-s, the workload's and the servers' included."));
+   summary.WriteLine(FormattableString.Invariant(
+      $"Server processes were read {processors.Reads} times, every {processors.MeanMillisecondsBetweenReads:0.0} ms on average: each process's time is what it had used when last read, so a process that exited counts without its last few milliseconds."));
+   summary.WriteLine("PostgreSQL's connections are pg_stat_database's sessions, which forget a database dropped during the run; MySQL's are its Connections status, every attempt by any client; SQL Server's are its logins, by any client.");
+
+   var path = Path.ChangeExtension(args[0], ".summary.md");
+   File.WriteAllText(path, summary.ToString());
+   Console.WriteLine(summary.ToString());
+}
+
+///<summary>One database server: samples its clients, and counts the physical connections it starts.</summary>
+sealed class ServerObserver(string server, string programName, DbConnection connection, string clientsQuery, string connectionsStartedQuery)
+{
+   long _connectionsStartedAtStart;
+   long? _connectionsStartedOnDbPoolDatabasesAtStart;
+
+   internal string Server => server;
+
+   ///<summary>The file name of the server's program, whose processes do its work on the machine it runs on.</summary>
+   internal string ProgramName => programName;
+
+   internal int MostClients { get; private set; }
+   internal int IdleAtMostClients { get; private set; }
+   internal int ActiveAtMostClients { get; private set; }
+   internal int MostDbPoolClients { get; private set; }
+
    internal void Open() => connection.Open();
+
+   internal void ReadConnectionsStartedAtStart() => (_connectionsStartedAtStart, _connectionsStartedOnDbPoolDatabasesAtStart) = ReadConnectionsStarted();
+
+   internal long ConnectionsStarted() => ReadConnectionsStarted().All - _connectionsStartedAtStart;
+
+   internal long? ConnectionsStartedOnDbPoolDatabases() => ReadConnectionsStarted().OnDbPoolDatabases - _connectionsStartedOnDbPoolDatabasesAtStart;
+
+   (long All, long? OnDbPoolDatabases) ReadConnectionsStarted()
+   {
+      using var command = connection.CreateCommand();
+      command.CommandText = connectionsStartedQuery;
+      using var reader = command.ExecuteReader();
+      reader.Read();
+      return (Convert.ToInt64(reader.GetValue(0), CultureInfo.InvariantCulture), reader.IsDBNull(1) ? null : Convert.ToInt64(reader.GetValue(1), CultureInfo.InvariantCulture));
+   }
 
    internal void Sample(TextWriter log)
    {
       var sampledAt = DateTime.UtcNow;
       using var command = connection.CreateCommand();
-      command.CommandText = query;
+      command.CommandText = clientsQuery;
       using var reader = command.ExecuteReader();
       int idle = 0, active = 0, dbPoolIdle = 0, dbPoolActive = 0;
       while(reader.Read())
@@ -84,6 +168,155 @@ sealed class ServerObserver(string server, DbConnection connection, string query
          }
       }
 
+      if(idle + active > MostClients) (MostClients, IdleAtMostClients, ActiveAtMostClients) = (idle + active, idle, active);
+      MostDbPoolClients = Math.Max(MostDbPoolClients, dbPoolIdle + dbPoolActive);
       log.WriteLine(FormattableString.Invariant($"{sampledAt:O},{server},{idle},{active},{dbPoolIdle},{dbPoolActive}"));
    }
+}
+
+///<summary>How long the whole machine's processors were busy, from <c>GetSystemTimes</c>: kernel and user time less idle time.</summary>
+static class MachineProcessorTime
+{
+   internal static TimeSpan Busy()
+   {
+      if(!GetSystemTimes(out var idle, out var kernel, out var user)) throw new Win32Exception();
+      return TimeSpan.FromTicks(kernel + user - idle); //The kernel time includes the idle time.
+   }
+
+   [DllImport("kernel32.dll", SetLastError = true)]
+   static extern bool GetSystemTimes(out long idleTime, out long kernelTime, out long userTime);
+}
+
+///<summary>The processor time the processes of the servers' programs use while it runs, on this machine, those that start and<br/>
+/// exit meanwhile included: PostgreSQL on Windows serves each connection in a process of its own. It reads the times of the<br/>
+/// processes of session 0, where services run, from Windows' list of processes, <c>NtQuerySystemInformation</c>, which needs no<br/>
+/// access to the processes themselves, as a service's are to a user who isn't an administrator, every few milliseconds on a<br/>
+/// thread of its own. Reading session 0 alone takes under a millisecond, where every session's processes can take 30.</summary>
+sealed class ServerProcessesProcessorTime : IDisposable
+{
+   readonly HashSet<string> _programNames;
+   readonly Dictionary<(long ProcessId, long CreateTime), SeenProcess> _seen = [];
+   readonly Thread _reader;
+   volatile bool _stopping;
+   IntPtr _buffer = Marshal.AllocHGlobal(BufferStartSize);
+   int _bufferSize = BufferStartSize;
+   ///<summary>SYSTEM_SESSION_PROCESS_INFORMATION: the session's id, the buffer's size and the buffer.</summary>
+   readonly IntPtr _request = Marshal.AllocHGlobal(16);
+   readonly Stopwatch _readingFor = Stopwatch.StartNew();
+
+   const int BufferStartSize = 8 * 1024 * 1024;
+   const int SystemSessionProcessInformation = 53;
+   const int ServicesSession = 0;
+   const uint StatusInfoLengthMismatch = 0xC0000004;
+   const int MillisecondsBetweenReads = 5;
+
+   internal int Reads { get; private set; }
+   internal double MeanMillisecondsBetweenReads => _readingFor.Elapsed.TotalMilliseconds / Math.Max(1, Reads - 1);
+
+   internal ServerProcessesProcessorTime(IEnumerable<string> programNames)
+   {
+      _programNames = new HashSet<string>(programNames, StringComparer.OrdinalIgnoreCase);
+      Read(existedAtStart: true);
+      _reader = new Thread(ReadUntilStopped) { IsBackground = true, Priority = ThreadPriority.AboveNormal, Name = "Reads the server processes' times" };
+      _ = timeBeginPeriod(1);
+      _reader.Start();
+   }
+
+   internal void Stop()
+   {
+      _stopping = true;
+      _reader.Join();
+      Read(existedAtStart: false);
+   }
+
+   internal (bool Seen, int Started, TimeSpan ProcessorTime) Of(string programName)
+   {
+      var processes = _seen.Values.Where(it => string.Equals(it.ProgramName, programName, StringComparison.OrdinalIgnoreCase)).ToList();
+      return (processes.Count != 0,
+              processes.Count(it => !it.ExistedAtStart),
+              TimeSpan.FromTicks(processes.Sum(it => it.LastProcessorTime - it.ProcessorTimeAtFirstRead)));
+   }
+
+   void ReadUntilStopped()
+   {
+      while(!_stopping)
+      {
+         Read(existedAtStart: false);
+         Thread.Sleep(MillisecondsBetweenReads);
+      }
+   }
+
+   void Read(bool existedAtStart)
+   {
+      uint status;
+      while((status = QueryTheServicesSession()) == StatusInfoLengthMismatch)
+      {
+         Marshal.FreeHGlobal(_buffer);
+         _bufferSize *= 2;
+         _buffer = Marshal.AllocHGlobal(_bufferSize);
+      }
+      if(status != 0) throw new Win32Exception($"NtQuerySystemInformation failed with 0x{status:X8}");
+      Reads++;
+
+      var offset = 0;
+      while(true)
+      {
+         var entry = _buffer + offset;
+         //SYSTEM_PROCESS_INFORMATION on 64-bit Windows: CreateTime at 32, UserTime at 40, KernelTime at 48,
+         //ImageName (a UNICODE_STRING: its length in bytes at 56, its buffer at 64) and UniqueProcessId at 80.
+         var nameLength = (ushort)Marshal.ReadInt16(entry, 56);
+         var namePointer = Marshal.ReadIntPtr(entry, 64);
+         if(nameLength != 0 && namePointer != IntPtr.Zero)
+         {
+            var name = Marshal.PtrToStringUni(namePointer, nameLength / 2);
+            if(_programNames.Contains(name))
+            {
+               var key = ((long)Marshal.ReadIntPtr(entry, 80), Marshal.ReadInt64(entry, 32));
+               var processorTime = Marshal.ReadInt64(entry, 40) + Marshal.ReadInt64(entry, 48);
+               if(_seen.TryGetValue(key, out var seen)) seen.LastProcessorTime = processorTime;
+               else _seen[key] = new SeenProcess(name, existedAtStart, processorTimeAtFirstRead: existedAtStart ? processorTime : 0, processorTime);
+            }
+         }
+
+         var next = Marshal.ReadInt32(entry, 0);
+         if(next == 0) break;
+         offset += next;
+      }
+   }
+
+   uint QueryTheServicesSession()
+   {
+      Marshal.WriteInt32(_request, 0, ServicesSession);
+      Marshal.WriteInt32(_request, 4, _bufferSize);
+      Marshal.WriteIntPtr(_request, 8, _buffer);
+      return NtQuerySystemInformation(SystemSessionProcessInformation, _request, 16, out _);
+   }
+
+   public void Dispose()
+   {
+      if(!_stopping) Stop();
+      _ = timeEndPeriod(1);
+      Marshal.FreeHGlobal(_buffer);
+      Marshal.FreeHGlobal(_request);
+   }
+
+   sealed class SeenProcess(string programName, bool existedAtStart, long processorTimeAtFirstRead, long lastProcessorTime)
+   {
+      internal string ProgramName { get; } = programName;
+      internal bool ExistedAtStart { get; } = existedAtStart;
+
+      ///<summary>Zero for a process that started after the first read: all of its time counts.</summary>
+      internal long ProcessorTimeAtFirstRead { get; } = processorTimeAtFirstRead;
+
+      internal long LastProcessorTime { get; set; } = lastProcessorTime;
+   }
+
+   [DllImport("ntdll.dll")]
+   static extern uint NtQuerySystemInformation(int informationClass, IntPtr information, int informationLength, out int returnLength);
+
+   [DllImport("winmm.dll")]
+   static extern uint timeBeginPeriod(uint milliseconds);
+
+   [DllImport("winmm.dll")]
+   static extern uint timeEndPeriod(uint milliseconds);
 }
