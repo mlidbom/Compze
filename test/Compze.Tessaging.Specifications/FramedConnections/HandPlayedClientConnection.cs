@@ -31,6 +31,14 @@ sealed class HandPlayedClientConnection : IAsyncDisposable
       await Stream.WriteAsync(FramedConnectionWire.Introduction(clientInstance, connectionNumber), token);
    }
 
+   ///<summary>Reads the preface that the endpoint answers the connection with, and nothing after it.</summary>
+   internal async Task<byte[]> ReadPrefaceAsync(CancellationToken token)
+   {
+      var preface = new byte[FramedConnectionWire.Preface.Length];
+      await Stream.ReadExactlyAsync(preface, token);
+      return preface;
+   }
+
    ///<summary>Reads the endpoint's acceptance of the connection: its preface, and the window it offers.</summary>
    internal async Task ReadAcceptanceAsync(CancellationToken token)
    {

@@ -61,8 +61,29 @@ class TypermediaRouting : ITypermediaRouting
          ? await _loopback.GetAsync(tuery, call).caf()
          : await _transport.GetAsync(tuery, await AddressOfTheOneEndpointServingAsync(tuery, call.Token).caf(), call).caf();
 
+   public void Post(IAtMostOnceTypermediaTommand tommand, RemoteCallLifetime call)
+   {
+      if(ThisEndpointServes(tommand))
+         _loopback.Post(tommand, call);
+      else
+         _transport.Post(tommand, AddressOfTheOneEndpointServing(tommand, call.Token), call);
+   }
+
+   public TTommandResult Post<TTommandResult>(IAtMostOnceTypermediaTommand<TTommandResult> typermediaTommand, RemoteCallLifetime call) where TTommandResult : class =>
+      ThisEndpointServes(typermediaTommand)
+         ? _loopback.Post(typermediaTommand, call)
+         : _transport.Post(typermediaTommand, AddressOfTheOneEndpointServing(typermediaTommand, call.Token), call);
+
+   public TTueryResult Get<TTueryResult>(IRemotableTuery<TTueryResult> tuery, RemoteCallLifetime call) where TTueryResult : class =>
+      ThisEndpointServes(tuery)
+         ? _loopback.Get(tuery, call)
+         : _transport.Get(tuery, AddressOfTheOneEndpointServing(tuery, call.Token), call);
+
    bool ThisEndpointServes(ITypermediaTessage tessage) => _roster.HandlesTheSingleHandlerType(tessage.GetType());
 
    async Task<EndpointAddress> AddressOfTheOneEndpointServingAsync(ITypermediaTessage tessage, CancellationToken cancellationToken) =>
       await _handlerAvailability.AwaitAddressOfTypermediaHandlerForAsync(tessage.GetType(), cancellationToken).caf();
+
+   EndpointAddress AddressOfTheOneEndpointServing(ITypermediaTessage tessage, CancellationToken cancellationToken) =>
+      _handlerAvailability.AddressOfTypermediaHandlerFor(tessage.GetType(), cancellationToken);
 }

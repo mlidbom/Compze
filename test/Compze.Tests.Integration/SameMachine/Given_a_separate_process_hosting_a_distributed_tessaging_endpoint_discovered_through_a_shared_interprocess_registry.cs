@@ -22,16 +22,13 @@ using Compze.TypeIdentifiers.DependencyInjection;
 namespace Compze.Tests.Integration.SameMachine;
 
 ///<summary>The guarantee-free same-machine story end to end, across REAL process boundaries: a separate OS process hosts a<br/>
-/// best-effort endpoint over named pipes, both processes discover each other through a shared<br/>
+/// best-effort endpoint over the specification's transport, both processes discover each other through a shared<br/>
 /// <see cref="InterprocessEndpointRegistry"/>, and a best-effort tevent conversation crosses in both directions — no web stack, no<br/>
 /// configuration, and no database anywhere in either process: nothing is persisted, so nothing can be lost that was promised kept.<br/>
 /// The specification's endpoint declares under the shared <see cref="SpecificationProcessEndpointIdentity"/>, so the endpoint<br/>
 /// host process can require it by identity.</summary>
 public class Given_a_separate_process_hosting_a_distributed_tessaging_endpoint_discovered_through_a_shared_interprocess_registry : UniversalTestBase
 {
-   //The endpoint host process speaks named pipes; the conversation only makes sense when the specification's endpoint does too.
-   static bool RunsOnTheNamedPipesTransport => TestEnv.Transport == Transport.NamedPipes;
-
    readonly DirectoryInfo _workDirectory = null!;
    readonly InterprocessEndpointRegistry _registry = null!;
    readonly EndpointHostProcessHandle _endpointHostProcess = null!;
@@ -41,7 +38,6 @@ public class Given_a_separate_process_hosting_a_distributed_tessaging_endpoint_d
 
    public Given_a_separate_process_hosting_a_distributed_tessaging_endpoint_discovered_through_a_shared_interprocess_registry()
    {
-      if(!RunsOnTheNamedPipesTransport) return;
 
       _workDirectory = new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "MultiProcess", Guid.NewGuid().ToString()));
       _workDirectory.Create();
@@ -92,13 +88,11 @@ public class Given_a_separate_process_hosting_a_distributed_tessaging_endpoint_d
 
    protected override async Task InitializeAsyncInternal()
    {
-      if(!RunsOnTheNamedPipesTransport) return;
       await _specificationHost.StartAsync();
    }
 
    protected override async Task DisposeAsyncInternal()
    {
-      if(!RunsOnTheNamedPipesTransport) return;
       await _specificationHost.DisposeAsync();
       await _endpointHostProcess.DisposeAsync();
       _registry.Delete();
@@ -124,7 +118,6 @@ public class Given_a_separate_process_hosting_a_distributed_tessaging_endpoint_d
       }
    }
 
-   [Skip<Transport>([Transport.AspNetCore, Transport.Tcp], "The endpoint host process speaks named pipes; the conversation only makes sense when the specification's endpoint does too")]
    [PCT] public void a_best_effort_tevent_published_here_before_discovery_is_handled_there_and_its_reply_tevent_comes_back()
    {
       //ONE publish, before either process has discovered the other, and no retrying: each process requires the other's endpoint,

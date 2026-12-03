@@ -10,7 +10,7 @@ using EndpointHostProcessProgram = Compze.Tests.SameMachine.EndpointHostProcess.
 
 namespace Compze.Tests.Integration.SameMachine;
 
-///<summary>The specification-side handle to the separate OS process hosting an endpoint over named pipes<br/>
+///<summary>The specification-side handle to the separate OS process hosting an endpoint over the specification's transport<br/>
 /// (<see cref="EndpointHostProcessProgram"/>): launches it with the Tessaging composition the specification chooses, captures its<br/>
 /// console output as it is written — the process has no test runner to speak through, so a failure inside it is otherwise<br/>
 /// invisible: it just never announces itself, and the conversation fails as though no handler existed — and kills it on dispose.</summary>
@@ -27,8 +27,8 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
 
    EndpointHostProcessHandle(string registryName, DirectoryInfo workDirectory, string composition)
    {
-      //The serializer argument is the testing Serializer's name: the process speaks what this specification runs on.
-      var startInfo = new ProcessStartInfo("dotnet", $"\"{EndpointHostProcessDll()}\" {registryName} \"{workDirectory.FullName}\" {Environment.ProcessId} {composition} {TestEnv.Serializer}")
+      //The serializer and transport arguments are the testing Serializer's and Transport's names: the process speaks what this specification runs on.
+      var startInfo = new ProcessStartInfo("dotnet", $"\"{EndpointHostProcessDll()}\" {registryName} \"{workDirectory.FullName}\" {Environment.ProcessId} {composition} {TestEnv.Serializer} {TestEnv.Transport}")
                       {
                          UseShellExecute = false,
                          CreateNoWindow = true,
@@ -40,10 +40,8 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
       //resolves them from the directory this variable names - see Program.MakeNCrunchInstrumentedDependenciesLoadable in its project.
       if(NCrunchEnvironment.NCrunchIsResident()) startInfo.Environment[EndpointHostProcessProgram.NCrunchRuntimeAssemblyDirectoryVariableName] = AppContext.BaseDirectory;
       _process = Process.Start(startInfo)!;
-      _process.OutputDataReceived += (_, line) => _standardOutput.Append(line.Data);
-      _process.ErrorDataReceived += (_, line) => _standardError.Append(line.Data);
-      _process.BeginOutputReadLine();
-      _process.BeginErrorReadLine();
+      _standardOutput.CaptureOnAThreadOfItsOwn(_process.StandardOutput, "standard output");
+      _standardError.CaptureOnAThreadOfItsOwn(_process.StandardError, "standard error");
    }
 
    ///<summary>Every conversation failure should first call this: when the endpoint host process died, the conversation fails as<br/>
@@ -97,11 +95,18 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
    {
       readonly StringBuilder _capturedText = new();
 
-      ///<summary>The final <see cref="Process.OutputDataReceived"/>/<see cref="Process.ErrorDataReceived"/> event carries null as the<br/>
-      /// end-of-stream marker; everything else is one output line.</summary>
-      internal void Append(string? line)
+      ///<summary>Reads <paramref name="stream"/> to its end, line by line, with blocking reads on a thread of its own.</summary>
+      ///<remarks>Not with <see cref="Process.BeginOutputReadLine"/>, whose reads complete on this process's thread pool. While a<br/>
+      /// specification holds or floods that pool, the process's console output would go unread, its writes to the console would<br/>
+      /// block once the pipe is full, and its handlers with them: a stall of the harness's own, not of what is specified.</remarks>
+      internal void CaptureOnAThreadOfItsOwn(StreamReader stream, string name) =>
+         new Thread(() =>
+         {
+            while(stream.ReadLine() is {} line) Append(line);
+         }) { IsBackground = true, Name = $"The endpoint host process's {name}" }.Start();
+
+      void Append(string line)
       {
-         if(line is null) return;
          lock(_capturedText) _capturedText.AppendLine(line);
       }
 

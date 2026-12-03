@@ -17,7 +17,10 @@ sealed class InternedTypeWriter(IInternerWriteSession session, ITypeMap typeMap)
       if(_session.FindBySpelling(typeId.CanonicalString) is {} alreadyLinked) return alreadyLinked;
 
       _snapshot ??= _session.LoadAll();
-      if(_snapshot.FindIdOf(typeId, _typeMap, underWriteLock: true) is not {} id) return null;
+      var identities = _snapshot.IdentitiesOf(typeId, _typeMap, underWriteLock: true);
+      var original = InternerSnapshot.ResolvedIdentity.ForWriting(identities);
+      if(original == null) return null;
+      var id = original.Id;
 
       _session.AddSpelling(id, typeId.CanonicalString);
       RecordNameIfChanged(id, TypeNameNormalization.NameOf(typeId.Type));

@@ -2,90 +2,59 @@ using Compze.DocumentDb._internal.SqlLayer;
 using Compze.DocumentDb.Exceptions;
 using Compze.Sql.Common._internal;
 using Compze.Sql.PostgreSql._internal;
-using Compze.TypeIdentifiers;
-using Compze.TypeIdentifiers.Interning;
-using Compze.Internals.SystemCE;
 using Npgsql;
-using System.Diagnostics.CodeAnalysis;
 using Schema = Compze.DocumentDb._internal.SqlLayer.IDocumentDbSqlLayer.DocumentTableSchemaStrings;
 
 namespace Compze.DocumentDb.PostgreSql._private;
 
-partial class PgSqlDocumentDbSqlLayer(IPgSqlConnectionPool connectionPool, PgSqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner) : IDocumentDbSqlLayer
+partial class PgSqlDocumentDbSqlLayer(IPgSqlConnectionPool connectionPool, PgSqlSqlLayerSchemaManager schemaManager) : IDocumentDbSqlLayer
 {
    readonly IPgSqlConnectionPool _connectionPool = connectionPool;
    readonly PgSqlSqlLayerSchemaManager _schemaManager = schemaManager;
-   readonly ITypeIdInterner _typeIdInterner = typeIdInterner;
 
-   public void Update(IReadOnlyList<IDocumentDbSqlLayer.WriteRow> toUpdate)
+   public DocumentKeyMutation.Result Update(IDocumentDbSqlLayer.WriteRow row, DocumentKeyMutation mutation)
    {
       EnsureInitialized();
-      // Intern before opening a connection: interning may hit the database, and nesting a second connection
-      // inside a held one deadlocks the pool.
-      var rows = toUpdate.Select(writeRow => (writeRow, internedTypeId: _typeIdInterner.GetOrInternId(writeRow.TypeId))).ToList();
-      _connectionPool.UseConnection(connection =>
-      {
-         foreach(var (writeRow, internedTypeId) in rows)
-         {
-            connection.UseCommand(
-               command => command.SetCommandText($"UPDATE {Schema.TableName} SET {Schema.Value} = @{Schema.Value}, {Schema.Updated} = @{Schema.Updated} WHERE {Schema.Id} = @{Schema.Id} AND {Schema.ValueTypeId} = @{Schema.ValueTypeId}")
-                                 .AddVarcharParameter(Schema.Id, 500, writeRow.Id)
-                                 .AddTimestampWithTimeZone(Schema.Updated, writeRow.UpdateTime)
-                                 .AddParameter(Schema.ValueTypeId, internedTypeId)
-                                 .AddMediumTextParameter(Schema.Value, writeRow.SerializedDocument)
-                                 .PrepareStatement()
-                                 .ExecuteNonQuery());
-         }
-      });
+      return _connectionPool.UseCommand(
+         command => DocumentKeyMutation.ExecuteWithReturning(command.SetCommandText($"UPDATE {Schema.TableName} SET {Schema.ValueTypeId} = @{Schema.ValueTypeId}, {Schema.Value} = @{Schema.Value}, {Schema.Updated} = @{Schema.Updated} WHERE {mutation.UniqueKeyPredicate}")
+                           .AddVarcharParameter(Schema.Id, 500, row.Id)
+                           .AddTimestampWithTimeZone(Schema.Updated, row.UpdateTime)
+                           .AddParameter(Schema.ValueTypeId, row.TypeId)
+                           .AddMediumTextParameter(Schema.Value, row.SerializedDocument)));
    }
 
-   public bool TryGet(string idString, TypeId typeId, bool useUpdateLock, [NotNullWhen(true)] out IDocumentDbSqlLayer.ReadRow? document)
+   public IReadOnlyList<(int TypeId, string? Value)> GetValues(string key, DocumentTypeFilter filter, bool useUpdateLock)
    {
       EnsureInitialized();
-
-      if(!_typeIdInterner.TryGetInternedId(typeId, out var internedTypeId))
-      {
-         document = null;
-         return false;
-      }
-
-      var rows = _connectionPool.UseCommand(
-         command => command.SetCommandText($"""
-
-                                            SELECT {Schema.Value}, {Schema.ValueTypeId} FROM {Schema.TableName}  {UseUpdateLock(useUpdateLock)}
-                                            WHERE {Schema.Id}=@{Schema.Id} AND {Schema.ValueTypeId} = {internedTypeId}
-                                            """)
-                           .AddVarcharParameter(Schema.Id, 500, idString)
+      return _connectionPool.UseCommand(
+         command => command.SetCommandText($"SELECT {Schema.ValueTypeId}, {filter.ValueOfKnownType} FROM {Schema.TableName} {UseUpdateLock(useUpdateLock)} WHERE {Schema.Id} = @{Schema.Id}")
+                           .AddVarcharParameter(Schema.Id, 500, key)
                            .PrepareStatement()
-                           .ExecuteReaderAndSelect(reader => (SerializedDocument: reader.GetString(0), InternedTypeId: reader.GetInt32(1))));
-      if(rows.Count < 1)
-      {
-         document = null;
-         return false;
-      }
-
-      document = ToReadRow(rows[0]);
-      return true;
+                           .ExecuteReaderAndSelect(reader => (reader.GetInt32(0), reader.IsDBNull(1) ? null : reader.GetString(1))));
    }
 
-   public void Add(IDocumentDbSqlLayer.WriteRow row)
+   public IReadOnlyCollection<int> GetStoredIds(string key)
    {
       EnsureInitialized();
-      var internedTypeId = _typeIdInterner.GetOrInternId(row.TypeId);
+      return _connectionPool.UseCommand(
+         command => command.SetCommandText($"SELECT {Schema.ValueTypeId} FROM {Schema.TableName} WHERE {Schema.Id} = @{Schema.Id}")
+                           .AddVarcharParameter(Schema.Id, 500, key)
+                           .ExecuteReaderAndSelect(reader => reader.GetInt32(0)));
+   }
+
+   public DocumentKeyMutation.Result Add(IDocumentDbSqlLayer.WriteRow row, DocumentKeyMutation mutation)
+   {
+      EnsureInitialized();
       try
       {
-         _connectionPool.UseCommand(command =>
-         {
-
-            command.SetCommandText($"INSERT INTO {Schema.TableName}({Schema.Id}, {Schema.ValueTypeId}, {Schema.Value}, {Schema.Created}, {Schema.Updated}) VALUES(@{Schema.Id}, @{Schema.ValueTypeId}, @{Schema.Value}, @{Schema.Created}, @{Schema.Updated})")
+         var values = mutation.InsertValues($"@{Schema.Id}, @{Schema.ValueTypeId}, @{Schema.Value}, @{Schema.Created}, @{Schema.Updated}");
+         return _connectionPool.UseCommand(command =>
+            DocumentKeyMutation.ExecuteWithReturning(command.SetCommandText($"INSERT INTO {Schema.TableName}({Schema.Id}, {Schema.ValueTypeId}, {Schema.Value}, {Schema.Created}, {Schema.Updated}) {values}")
                    .AddVarcharParameter(Schema.Id, 500, row.Id)
-                   .AddParameter(Schema.ValueTypeId, internedTypeId)
+                   .AddParameter(Schema.ValueTypeId, row.TypeId)
                    .AddTimestampWithTimeZone(Schema.Created, row.UpdateTime)
                    .AddTimestampWithTimeZone(Schema.Updated, row.UpdateTime)
-                   .AddMediumTextParameter(Schema.Value, row.SerializedDocument)
-                   .PrepareStatement()
-                   .ExecuteNonQuery();
-         });
+                   .AddMediumTextParameter(Schema.Value, row.SerializedDocument)));
       }
       catch(PostgresException e)when(SqlExceptions.PgSql.IsPrimaryKeyViolation(e))
       {
@@ -93,64 +62,39 @@ partial class PgSqlDocumentDbSqlLayer(IPgSqlConnectionPool connectionPool, PgSql
       }
    }
 
-   public int Remove(string idString, TypeId typeId)
+   public DocumentKeyMutation.Result Remove(string key, DocumentKeyMutation mutation)
    {
       EnsureInitialized();
-      if(!_typeIdInterner.TryGetInternedId(typeId, out var internedTypeId))
-         return 0;
-
       return _connectionPool.UseCommand(
-         command =>
-            command.SetCommandText($"DELETE FROM {Schema.TableName} WHERE {Schema.Id} = @{Schema.Id} AND {Schema.ValueTypeId} = {internedTypeId}")
-                   .AddVarcharParameter(Schema.Id, 500, idString)
-                   .PrepareStatement()
-                   .ExecuteNonQuery());
+         command => DocumentKeyMutation.ExecuteWithReturning(command.SetCommandText($"DELETE FROM {Schema.TableName} WHERE {mutation.UniqueKeyPredicate}")
+                           .AddVarcharParameter(Schema.Id, 500, key)));
    }
 
-   public IEnumerable<Guid> GetAllIds(TypeId typeId)
+   public IReadOnlyList<IDocumentDbSqlLayer.ReadKey> GetAllKeys(DocumentTypeFilter filter)
    {
       EnsureInitialized();
-      if(!_typeIdInterner.TryGetInternedId(typeId, out var internedTypeId))
-         return [];
-
       return _connectionPool.UseCommand(
-         command => command.SetCommandText($"SELECT {Schema.Id} FROM {Schema.TableName} WHERE {Schema.ValueTypeId} = {internedTypeId}")
-                           .PrepareStatement()//Performance: Does this work in Npgsql when there are no parameters? Should we have parameters?
-                           .ExecuteReaderAndSelect(reader => reader.GetGuidFromString(0)));
+         command => command.SetCommandText($"SELECT {IDocumentDbSqlLayer.ReadKey.Columns(filter)} FROM {Schema.TableName} WHERE {filter.SqlPredicate}")
+                           .PrepareStatement()
+                           .ExecuteReaderAndSelect(IDocumentDbSqlLayer.ReadKey.Read));
    }
 
-   public IReadOnlyList<IDocumentDbSqlLayer.ReadRow> GetAll(IEnumerable<Guid> ids, TypeId typeId)
+   public IReadOnlyList<IDocumentDbSqlLayer.ReadRow> GetAll(IEnumerable<Guid> ids, DocumentTypeFilter filter)
+   {
+      var keys = ids.Select(id => id.ToString().ToUpperInvariant()).ToArray();
+      return keys.Length == 0 ? [] : ReadRows(filter, $" AND {Schema.Id} IN ('{string.Join("','", keys)}')");
+   }
+
+   public IReadOnlyList<IDocumentDbSqlLayer.ReadRow> GetAll(DocumentTypeFilter filter) => ReadRows(filter);
+
+   IReadOnlyList<IDocumentDbSqlLayer.ReadRow> ReadRows(DocumentTypeFilter filter, string keyPredicate = "")
    {
       EnsureInitialized();
-      if(!_typeIdInterner.TryGetInternedId(typeId, out var internedTypeId))
-         return [];
-
-      var rows = _connectionPool.UseCommand(
-         command => command.SetCommandText($"""
-                                            SELECT {Schema.Id}, {Schema.Value}, {Schema.ValueTypeId} FROM {Schema.TableName} WHERE {Schema.ValueTypeId} = {internedTypeId}
-                                                                               AND {Schema.Id} IN('
-                                            """ + ids.Select(id => id.ToString()).Join("','") + "')")
-                           .PrepareStatement() //Performance: Does this work in Npgsql when there are no parameters? Should we have parameters?
-                           .ExecuteReaderAndSelect(reader => (SerializedDocument: reader.GetString(1), InternedTypeId: reader.GetInt32(2))));
-      return rows.Select(ToReadRow).ToList();
+      return _connectionPool.UseCommand(
+         command => command.SetCommandText($"SELECT {IDocumentDbSqlLayer.ReadRow.Columns(filter)} FROM {Schema.TableName} WHERE {filter.SqlPredicate}{keyPredicate}")
+                           .PrepareStatement()
+                           .ExecuteReaderAndSelect(IDocumentDbSqlLayer.ReadRow.Read));
    }
-
-   public IReadOnlyList<IDocumentDbSqlLayer.ReadRow> GetAll(TypeId typeId)
-   {
-      EnsureInitialized();
-      if(!_typeIdInterner.TryGetInternedId(typeId, out var internedTypeId))
-         return [];
-
-      var rows = _connectionPool.UseCommand(
-         command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.Value}, {Schema.ValueTypeId} FROM {Schema.TableName} WHERE {Schema.ValueTypeId} = {internedTypeId}")
-                           .PrepareStatement() //Performance: Does this work in Npgsql when there are no parameters? Should we have parameters?
-                           .ExecuteReaderAndSelect(reader => (SerializedDocument: reader.GetString(1), InternedTypeId: reader.GetInt32(2))));
-      return rows.Select(ToReadRow).ToList();
-   }
-
-   // Resolve the interned id back to its canonical type string after the reader has closed — never while a connection is held.
-   IDocumentDbSqlLayer.ReadRow ToReadRow((string SerializedDocument, int InternedTypeId) row) =>
-      new(_typeIdInterner.GetTypeId(row.InternedTypeId), row.SerializedDocument);
 
    ///<summary>The lock clause of a read for update.</summary>
    // ReSharper disable once UnusedParameter.Local

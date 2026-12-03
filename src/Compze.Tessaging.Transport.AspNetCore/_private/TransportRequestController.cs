@@ -61,14 +61,21 @@ class TransportRequestController : Controller
    [HttpPost("~/" + HttpConstants.Routes.Typermedia.TommandWithResult)]
    [HttpPost("~/" + HttpConstants.Routes.Typermedia.TommandNoResult)]
    [HttpPost("~/" + HttpConstants.Routes.EndpointInformation.Query)]
-   [HttpPost("~/" + HttpConstants.VersionedRouteOfVersion2 + "/" + HttpConstants.Routes.Tessaging.Tevent)]
-   [HttpPost("~/" + HttpConstants.VersionedRouteOfVersion2 + "/" + HttpConstants.Routes.Tessaging.Tommand)]
-   [HttpPost("~/" + HttpConstants.VersionedRouteOfVersion2 + "/" + HttpConstants.Routes.Tessaging.BestEffortTevent)]
-   [HttpPost("~/" + HttpConstants.VersionedRouteOfVersion2 + "/" + HttpConstants.Routes.Typermedia.Tuery)]
-   [HttpPost("~/" + HttpConstants.VersionedRouteOfVersion2 + "/" + HttpConstants.Routes.Typermedia.TommandWithResult)]
-   [HttpPost("~/" + HttpConstants.VersionedRouteOfVersion2 + "/" + HttpConstants.Routes.Typermedia.TommandNoResult)]
-   [HttpPost("~/" + HttpConstants.VersionedRouteOfVersion2 + "/" + HttpConstants.Routes.EndpointInformation.Query)]
-   public IActionResult LegacyProtocol() => Problem(statusCode: StatusCodes.Status426UpgradeRequired, type: "UnsupportedProtocol", detail: $"This endpoint speaks Compze transport version {HttpConstants.ProtocolVersion}.");
+   public IActionResult RouteOfTheFirstVersion() => RefusalThatNamesThisVersion();
+
+   ///<summary>Answers a request on a route of any version but this one, earlier or later, with a refusal that names this<br/>
+   /// version. The routes of this version are matched before this one: they are spelled out.</summary>
+   [HttpPost("~/" + HttpConstants.WhatTheRoutesOfEveryVersionBeginWith + "{version:int}/{**route}")]
+   public IActionResult RouteOfAnotherVersion(int version) => version == HttpConstants.ProtocolVersionNumber ? NotFound() : RefusalThatNamesThisVersion();
+
+   ///<summary>What a client of another version of the protocol is answered, before anything is dispatched: HTTP 426, Upgrade<br/>
+   /// Required, with this endpoint's version in the header <see cref="HttpConstants.Headers.Protocol"/>, which is how the<br/>
+   /// client can tell its caller which version each of the two speaks.</summary>
+   IActionResult RefusalThatNamesThisVersion()
+   {
+      Response.Headers[HttpConstants.Headers.Protocol] = HttpConstants.ProtocolVersion;
+      return Problem(statusCode: StatusCodes.Status426UpgradeRequired, type: "UnsupportedProtocol", detail: $"This endpoint speaks Compze transport version {HttpConstants.ProtocolVersion}.");
+   }
 
    async Task DispatchAsync(TransportRequestKind kind)
    {

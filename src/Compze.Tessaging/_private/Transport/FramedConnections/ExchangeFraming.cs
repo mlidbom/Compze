@@ -12,33 +12,40 @@ namespace Compze.Tessaging._private.Transport.FramedConnections;
 /// connections.<br/>
 /// The length of a frame includes its direction, kind or outcome,<br/>
 /// extension length, extensions and payload. The stream is reusable only after a complete exchange.</summary>
+///<remarks>The client's side reads and writes with blocking calls, on its connection's own threads<br/>
+/// (<see cref="ClientConnection"/>), and the server's side asynchronously.</remarks>
 static partial class ExchangeFraming
 {
    ///<summary>The version of the protocol: the byte that ends each side's preface. Two peers of different versions refuse<br/>
-   /// each other.</summary>
+   /// each other, and each learns the other's version from its preface (<see cref="ReadPeersVersionAsync"/>).</summary>
    internal const byte Version = 3;
    const byte RequestFrame = 1;
    const byte ResponseFrame = 2;
    const byte CancellationFrame = 3;
    internal const ushort Window = 64;
-   static readonly byte[] Preface = [(byte)'C', (byte)'P', (byte)'Z', (byte)'E', Version];
+   static readonly byte[] WhatThePrefaceOfEveryVersionBeginsWith = [(byte)'C', (byte)'P', (byte)'Z', (byte)'E'];
+   static readonly byte[] Preface = [..WhatThePrefaceOfEveryVersionBeginsWith, Version];
+   static readonly TimeSpan PatienceForARefusedClientToCloseItsConnection = TimeSpan.FromSeconds(2);
    static Encoding Utf8 => TransportText.Utf8;
 
-   internal static async Task<int> NegotiateAsClientAsync(Stream stream, ClientIntroduction introduction, CancellationToken token)
+   ///<summary>The client's opening of a connection: its preface and <paramref name="introduction"/>, then the server's<br/>
+   /// preface and window. Returns the window: how many exchanges the client may have in flight at once.</summary>
+   internal static int NegotiateAsClient(Stream stream, ClientIntroduction introduction)
    {
-      await stream.WriteAsync(Preface, token).caf();
-      await stream.WriteAsync(introduction.Encoded, token).caf();
-      await ReadPrefaceAsync(stream, token).caf();
-      var maximum = new byte[sizeof(ushort)];
-      await stream.ReadExactlyAsync(maximum, token).caf();
+      stream.Write(Preface);
+      stream.Write(introduction.Encoded);
+      var endpointsVersion = ReadPeersVersion(stream);
+      if(endpointsVersion != Version) throw new EndpointSpeaksAnotherProtocolVersionException(thisProcessSpeaks: Version, theEndpointSpeaks: endpointsVersion);
+      Span<byte> maximum = stackalloc byte[sizeof(ushort)];
+      stream.ReadExactly(maximum);
       var window = BinaryPrimitives.ReadUInt16LittleEndian(maximum);
       if(window == 0) throw new InvalidDataException("A peer advertised an empty window.");
       return Math.Min(window, Window);
    }
 
+   ///<summary>Reads what a client of this version says after its preface.</summary>
    internal static async Task<ClientIntroduction> ReadClientIntroductionAsync(Stream stream, CancellationToken token)
    {
-      await ReadPrefaceAsync(stream, token).caf();
       var introduction = new byte[ClientIntroduction.EncodedLength];
       await stream.ReadExactlyAsync(introduction, token).caf();
       return ClientIntroduction.Decode(introduction);
@@ -52,14 +59,72 @@ static partial class ExchangeFraming
       await stream.WriteAsync(acceptance, token).caf();
    }
 
-   static async Task ReadPrefaceAsync(Stream stream, CancellationToken token)
+   ///<summary>Tells a client that speaks another version of the protocol which version this endpoint speaks, by the preface<br/>
+   /// it would have accepted a client of its own version with, and reads what the client still says until the client<br/>
+   /// closes the connection, for <see cref="PatienceForARefusedClientToCloseItsConnection"/> at most. The caller closes the<br/>
+   /// connection after it.</summary>
+   ///<remarks>It reads while it writes, since a client says all its first words before it reads the answer, and this<br/>
+   /// endpoint does not know how many they are in the client's version. Over a pipe a client's words reach the endpoint<br/>
+   /// only as the endpoint reads them, so an endpoint that answered before it read on would wait for a client that waits<br/>
+   /// for it.</remarks>
+   ///<remarks>It reads until the client closes the connection, since an endpoint that closed it first would close it with<br/>
+   /// words of the client's unread. A connection closed so is reset rather than ended, which can discard what the client<br/>
+   /// has not read of the answer yet.</remarks>
+   internal static async Task RefuseClientOfAnotherVersionAsync(Stream stream, CancellationToken token)
+   {
+      using var patience = CancellationTokenSource.CreateLinkedTokenSource(token);
+      patience.CancelAfter(PatienceForARefusedClientToCloseItsConnection);
+      try
+      {
+         await Task.WhenAll(stream.WriteAsync(Preface, patience.Token).AsTask(),
+                            ReadUntilThePeerClosesTheConnectionAsync(stream, patience.Token)).caf();
+      }
+      catch(OperationCanceledException) when(!token.IsCancellationRequested) //The patience ran out, which is this method's own time limit and not a failure: the client is given no longer to read the answer and close the connection.
+      {
+      }
+   }
+
+   static async Task ReadUntilThePeerClosesTheConnectionAsync(Stream stream, CancellationToken token)
+   {
+      var whatThePeerStillSays = new byte[256];
+      while(await stream.ReadAsync(whatThePeerStillSays, token).caf() != 0) {}
+   }
+
+   ///<summary>Reads the peer's preface, the first thing either side of a connection says, and answers the version of the<br/>
+   /// protocol that it names.</summary>
+   ///<remarks>What every version of the protocol has to keep, so that peers of different versions can tell each other<br/>
+   /// which they speak: a preface is <c>CPZE</c> and then one byte, the version. A client says its preface first. An<br/>
+   /// endpoint answers with its own, also to a client whose version it does not speak, before that client's connection is<br/>
+   /// closed (<see cref="RefuseClientOfAnotherVersionAsync"/>).</remarks>
+   internal static async Task<byte> ReadPeersVersionAsync(Stream stream, CancellationToken token)
    {
       var oneByte = new byte[1];
-      foreach(var expected in Preface)
+      foreach(var expected in WhatThePrefaceOfEveryVersionBeginsWith)
       {
          await stream.ReadExactlyAsync(oneByte, token).caf();
-         if(oneByte[0] != expected) throw new InvalidDataException($"The peer does not speak Compze protocol version {Version}.");
+         RequireWhatEveryPrefaceBeginsWith(expected, oneByte[0]);
       }
+      await stream.ReadExactlyAsync(oneByte, token).caf();
+      return oneByte[0];
+   }
+
+   ///<summary>The client's side of <see cref="ReadPeersVersionAsync"/>, with blocking reads.</summary>
+   static byte ReadPeersVersion(Stream stream)
+   {
+      Span<byte> oneByte = stackalloc byte[1];
+      foreach(var expected in WhatThePrefaceOfEveryVersionBeginsWith)
+      {
+         stream.ReadExactly(oneByte);
+         RequireWhatEveryPrefaceBeginsWith(expected, oneByte[0]);
+      }
+      stream.ReadExactly(oneByte);
+      return oneByte[0];
+   }
+
+   ///<summary>The preface is read a byte at a time, so that a peer that speaks something else is refused at its first wrong byte.</summary>
+   static void RequireWhatEveryPrefaceBeginsWith(byte expected, byte received)
+   {
+      if(received != expected) throw new InvalidDataException("The peer does not speak Compze's transport protocol: what it said first is not a preface of it.");
    }
 
    internal static EncodedFrame EncodeRequest(TransportRequest request)
@@ -88,8 +153,8 @@ static partial class ExchangeFraming
          }
       });
 
-   internal static Task WriteCancellationAsync(Stream stream, ulong id, CancellationToken token) =>
-      EncodeFrame(CancellationFrame, 0, deadline: null, writer => writer.Write((ushort)0)).WriteAsync(stream, id, token);
+   internal static void WriteCancellation(Stream stream, ulong id) =>
+      EncodeFrame(CancellationFrame, 0, deadline: null, writer => writer.Write((ushort)0)).Write(stream, id);
 
    internal static async Task<(ulong Id, TransportRequest? Request)> ReadRequestOrCancellationAsync(Stream stream, CancellationToken token)
    {
@@ -133,9 +198,9 @@ static partial class ExchangeFraming
          }
       });
 
-   internal static async Task<(ulong Id, TransportResponse Response)> ReadResponseAsync(Stream stream, CancellationToken token)
+   internal static (ulong Id, TransportResponse Response) ReadResponse(Stream stream)
    {
-      using var frame = ReaderFor(await ReadFrameAsync(stream, token).caf());
+      using var frame = ReaderFor(ReadFrame(stream));
       if(frame.ReadByte() != ResponseFrame) throw new InvalidDataException("Expected a response.");
       var outcome = (TransportOutcome)frame.ReadByte();
       var id = ReadExchangeId(frame);
@@ -180,11 +245,15 @@ static partial class ExchangeFraming
       const int MillisecondsRemainingOffset = IdOffset + sizeof(ulong) + sizeof(ushort);
       readonly Memory<byte> _bytes = bytes;
       readonly RemoteCallDeadline? _deadline = deadline;
-      internal Task WriteAsync(Stream stream, ulong id, CancellationToken token)
+      internal Task WriteAsync(Stream stream, ulong id, CancellationToken token) => stream.WriteAsync(BytesFor(id), token).AsTask();
+
+      internal void Write(Stream stream, ulong id) => stream.Write(BytesFor(id).Span);
+
+      Memory<byte> BytesFor(ulong id)
       {
          BinaryPrimitives.WriteUInt64LittleEndian(_bytes.Span[IdOffset..], id);
          if(_deadline is {} deadline) BinaryPrimitives.WriteInt64LittleEndian(_bytes.Span[MillisecondsRemainingOffset..], deadline.MillisecondsRemaining);
-         return stream.WriteAsync(_bytes, token).AsTask();
+         return _bytes;
       }
    }
 
@@ -195,8 +264,7 @@ static partial class ExchangeFraming
    {
       var prefix = new byte[sizeof(int)];
       await stream.ReadExactlyAsync(prefix, token).caf();
-      var length = BinaryPrimitives.ReadInt32LittleEndian(prefix);
-      if(length < 12) throw new InvalidDataException($"Invalid frame length {length}.");
+      var length = FrameLengthFrom(prefix);
 
       //Grow only as bytes arrive. A truncated prefix claiming a very large payload must not allocate its declared size.
       using var frame = new MemoryStream(Math.Min(length, 8192));
@@ -212,6 +280,34 @@ static partial class ExchangeFraming
       }
       finally { ArrayPool<byte>.Shared.Return(buffer); }
       return new ArraySegment<byte>(frame.GetBuffer(), 0, length);
+   }
+
+   static ArraySegment<byte> ReadFrame(Stream stream)
+   {
+      Span<byte> prefix = stackalloc byte[sizeof(int)];
+      stream.ReadExactly(prefix);
+      var length = FrameLengthFrom(prefix);
+
+      //Grow only as bytes arrive. A truncated prefix claiming a very large payload must not allocate its declared size.
+      using var frame = new MemoryStream(Math.Min(length, 8192));
+      var buffer = ArrayPool<byte>.Shared.Rent(Math.Min(length, 8192));
+      try
+      {
+         while(frame.Length < length)
+         {
+            var count = stream.Read(buffer.AsSpan(0, Math.Min(length - (int)frame.Length, buffer.Length)));
+            if(count == 0) throw new EndOfStreamException();
+            frame.Write(buffer.AsSpan(0, count));
+         }
+      }
+      finally { ArrayPool<byte>.Shared.Return(buffer); }
+      return new ArraySegment<byte>(frame.GetBuffer(), 0, length);
+   }
+
+   static int FrameLengthFrom(ReadOnlySpan<byte> prefix)
+   {
+      var length = BinaryPrimitives.ReadInt32LittleEndian(prefix);
+      return length >= 12 ? length : throw new InvalidDataException($"Invalid frame length {length}.");
    }
 
    static void WriteString(BinaryWriter writer, string value)

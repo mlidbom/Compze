@@ -52,13 +52,47 @@ class HandlerAvailability : IHandlerAvailability
 
    public async Task<EndpointAddress> AwaitAddressOfTypermediaHandlerForAsync(Type tessageType, CancellationToken cancellationToken)
    {
-      IReadOnlyList<TypermediaRoute> liveRoutes = [];
-      if(await _router.TryAwaitConnectionsOrPeerMemorySatisfyingAsync(() => (liveRoutes = _router.TypermediaRoutesFor(tessageType)).Count == 1, new WaitTimeout(_patience.Duration), cancellationToken).caf())
-         return liveRoutes[0].Address;
+      var wait = new WaitForTheOneLiveRoute(this, tessageType);
+      return await _router.TryAwaitConnectionsOrPeerMemorySatisfyingAsync(wait.IsSatisfied, new WaitTimeout(_patience.Duration), cancellationToken).caf()
+                ? wait.Address
+                : throw wait.PatienceExhausted();
+   }
 
-      throw liveRoutes.Count == 0
-               ? NoHandlerForTypermediaTypeException.BecausePatienceIsExhausted(tessageType, _patience.Duration, _peerRegistry.HandlerIdsFor(tessageType))
-               : MultipleHandlersForTypermediaTypeException.BecausePatienceIsExhausted(tessageType, _patience.Duration, [..liveRoutes.Select(route => route.HandlerEndpointId)]);
+   public EndpointAddress AddressOfTypermediaHandlerFor(Type tessageType, CancellationToken cancellationToken)
+   {
+      var wait = new WaitForTheOneLiveRoute(this, tessageType);
+      return _router.TryAwaitConnectionsOrPeerMemorySatisfying(wait.IsSatisfied, new WaitTimeout(_patience.Duration), cancellationToken)
+                ? wait.Address
+                : throw wait.PatienceExhausted();
+   }
+
+   ///<summary>One wait for the single live route to the handler of a typermedia type: its condition, and what the condition's<br/>
+   /// last evaluation saw, from which the failure of an exhausted patience is described.</summary>
+   sealed class WaitForTheOneLiveRoute
+   {
+      readonly HandlerAvailability _availability;
+      readonly Type _tessageType;
+      IReadOnlyList<TypermediaRoute> _liveRoutes = [];
+      IReadOnlyList<RegisteredEndpointOfAnotherProtocolVersion> _endpointsPassedOver = [];
+
+      internal WaitForTheOneLiveRoute(HandlerAvailability availability, Type tessageType)
+      {
+         _availability = availability;
+         _tessageType = tessageType;
+      }
+
+      internal bool IsSatisfied()
+      {
+         _endpointsPassedOver = _availability._router.RegisteredEndpointsOfAnotherProtocolVersion;
+         return (_liveRoutes = _availability._router.TypermediaRoutesFor(_tessageType)).Count == 1;
+      }
+
+      internal EndpointAddress Address => _liveRoutes[0].Address;
+
+      internal Exception PatienceExhausted() =>
+         _liveRoutes.Count == 0
+            ? NoHandlerForTypermediaTypeException.BecausePatienceIsExhausted(_tessageType, _availability._patience.Duration, _availability._peerRegistry.HandlerIdsFor(_tessageType), _endpointsPassedOver)
+            : MultipleHandlersForTypermediaTypeException.BecausePatienceIsExhausted(_tessageType, _availability._patience.Duration, [.._liveRoutes.Select(route => route.HandlerEndpointId)]);
    }
 
    public async Task<EndpointId> AwaitBindableReceiverOfAsync(Type tommandType, CancellationToken cancellationToken)

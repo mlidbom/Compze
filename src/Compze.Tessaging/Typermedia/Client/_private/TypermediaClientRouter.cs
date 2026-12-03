@@ -124,6 +124,24 @@ class TypermediaClientRouter : ITypermediaClientRouter, IDisposable
       return await _transport.GetAsync(tuery, connection.Address, call).caf();
    }
 
+   public void Post(IAtMostOnceTypermediaTommand tommand, RemoteCallLifetime call)
+   {
+      AssertRunning();
+      _transport.Post(tommand, ConnectionToHandlerFor(tommand).Address, call);
+   }
+
+   public TTommandResult Post<TTommandResult>(IAtMostOnceTypermediaTommand<TTommandResult> typermediaTommand, RemoteCallLifetime call) where TTommandResult : class
+   {
+      AssertRunning();
+      return _transport.Post(typermediaTommand, ConnectionToHandlerFor(typermediaTommand).Address, call);
+   }
+
+   public TTueryResult Get<TTueryResult>(IRemotableTuery<TTueryResult> tuery, RemoteCallLifetime call) where TTueryResult : class
+   {
+      AssertRunning();
+      return _transport.Get(tuery, ConnectionToHandlerFor(tuery).Address, call);
+   }
+
    public void Start() => State.Assert(!_running, () => "already running")
                                 .__(_running = true);
 

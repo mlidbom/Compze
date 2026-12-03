@@ -49,6 +49,7 @@ public class When_an_HTTP_peer_disconnects_during_discovery
       int _requests;
       internal int Requests => Volatile.Read(ref _requests);
       public HttpClient CreateClient() => new(this, disposeHandler: false);
+      public HttpClient CreateClientForSynchronousSends() => CreateClient();
       protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
          Interlocked.Increment(ref _requests) == 1
             ? throw new SocketException((int)SocketError.NotConnected)

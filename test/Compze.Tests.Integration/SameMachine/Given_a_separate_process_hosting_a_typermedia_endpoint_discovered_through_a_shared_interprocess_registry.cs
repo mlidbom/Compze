@@ -24,15 +24,12 @@ using Compze.TypeIdentifiers.DependencyInjection;
 namespace Compze.Tests.Integration.SameMachine;
 
 ///<summary>The same-machine Typermedia story end to end, across REAL process boundaries: a separate OS process hosts a<br/>
-/// typermedia-serving endpoint over named pipes with no database anywhere in either process, both processes discover each other<br/>
+/// typermedia-serving endpoint over the specification's transport with no database anywhere in either process, both processes discover each other<br/>
 /// through a shared <see cref="InterprocessEndpointRegistry"/>, and the specification's endpoint navigates the other process's<br/>
 /// typermedia through its own <see cref="IRemotableTypermediaNavigator"/> — routed by its typermedia router's live reconciliation<br/>
 /// against the registry, never by a configured address.</summary>
-public class Given_a_separate_process_hosting_a_typermedia_endpoint_discovered_through_a_shared_interprocess_registry : UniversalTestBase
+public partial class Given_a_separate_process_hosting_a_typermedia_endpoint_discovered_through_a_shared_interprocess_registry : UniversalTestBase
 {
-   //The endpoint host process speaks named pipes; the conversation only makes sense when the specification's endpoint does too.
-   static bool RunsOnTheNamedPipesTransport => TestEnv.Transport == Transport.NamedPipes;
-
    readonly DirectoryInfo _workDirectory = null!;
    readonly InterprocessEndpointRegistry _registry = null!;
    readonly EndpointHostProcessHandle _endpointHostProcess = null!;
@@ -41,7 +38,6 @@ public class Given_a_separate_process_hosting_a_typermedia_endpoint_discovered_t
 
    public Given_a_separate_process_hosting_a_typermedia_endpoint_discovered_through_a_shared_interprocess_registry()
    {
-      if(!RunsOnTheNamedPipesTransport) return;
 
       _workDirectory = new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "MultiProcess", Guid.NewGuid().ToString()));
       _workDirectory.Create();
@@ -82,13 +78,11 @@ public class Given_a_separate_process_hosting_a_typermedia_endpoint_discovered_t
 
    protected override async Task InitializeAsyncInternal()
    {
-      if(!RunsOnTheNamedPipesTransport) return;
       await _specificationHost.StartAsync();
    }
 
    protected override async Task DisposeAsyncInternal()
    {
-      if(!RunsOnTheNamedPipesTransport) return;
       await _specificationHost.DisposeAsync();
       await _endpointHostProcess.DisposeAsync();
       _registry.Delete();
@@ -114,7 +108,6 @@ public class Given_a_separate_process_hosting_a_typermedia_endpoint_discovered_t
       }
    }
 
-   [Skip<Transport>([Transport.AspNetCore, Transport.Tcp], "The endpoint host process speaks named pipes; the conversation only makes sense when the specification's endpoint does too")]
    [PCT] public void a_tuery_executed_here_is_answered_there()
    {
       //The navigation is a waiting send: no route exists for the tuery's type until this endpoint's reconciliation discovers

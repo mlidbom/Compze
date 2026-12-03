@@ -26,7 +26,9 @@ public static class MatrixDbPoolRegistrations
 
    extension(SqlLayer @this)
    {
-      internal IComponentRegistrar RegisterDbPool(IComponentRegistrar registrar) => @this switch
+      /// <summary>Registers only the selected database pool, so deployments that share a test database
+      /// can each compose a serializer with their own type mappings.</summary>
+      public IComponentRegistrar RegisterDbPool(IComponentRegistrar registrar) => @this switch
       {
          SqlLayer.MsSql => registrar.MsSqlTestDatabases(),
          SqlLayer.MySql => registrar.MySqlTestDatabases(),

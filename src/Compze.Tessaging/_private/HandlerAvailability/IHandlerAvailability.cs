@@ -30,6 +30,10 @@ interface IHandlerAvailability
    /// naming the endpoints — never a silent pick.</summary>
    Task<EndpointAddress> AwaitAddressOfTypermediaHandlerForAsync(Type tessageType, CancellationToken cancellationToken);
 
+   ///<summary>The synchronous form of <see cref="AwaitAddressOfTypermediaHandlerForAsync"/>, for a synchronous call: it waits on<br/>
+   /// the calling thread, which the router's updates wake directly, with no thread-pool thread.</summary>
+   EndpointAddress AddressOfTypermediaHandlerFor(Type tessageType, CancellationToken cancellationToken);
+
    ///<summary>The one endpoint an exactly-once tommand of type <paramref name="tommandType"/> binds to at send: the live<br/>
    /// handler when one is connected — current by definition — otherwise the sole remembered peer whose advertisement handles<br/>
    /// the type. A known-but-down handler binds immediately, never waited on: the row waits out the peer's absence in the<br/>
