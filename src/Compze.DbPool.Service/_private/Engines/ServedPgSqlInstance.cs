@@ -18,8 +18,8 @@ sealed class ServedPgSqlInstance : ServedSqlInstance
 
    internal override string Description => new NpgsqlConnectionStringBuilder(MasterConnectionString) is var builder ? $"PostgreSQL at {builder.Host}:{builder.Port}" : "";
 
-   internal override DbConnection NewOwnershipConnection() =>
-      new NpgsqlConnection(new NpgsqlConnectionStringBuilder(MasterConnectionString) { Pooling = false, KeepAlive = 5, ApplicationName = "Compze.DbPool.Service" }.ConnectionString);
+   internal override DbConnection NewOwnershipConnection(string lockName) =>
+      new NpgsqlConnection(new NpgsqlConnectionStringBuilder(MasterConnectionString) { Pooling = false, KeepAlive = 5, ApplicationName = lockName }.ConnectionString);
 
    protected override DbConnection NewUnpooledConnection(string? databaseName) =>
       new NpgsqlConnection(new NpgsqlConnectionStringBuilder(MasterConnectionString)._mutate(it =>

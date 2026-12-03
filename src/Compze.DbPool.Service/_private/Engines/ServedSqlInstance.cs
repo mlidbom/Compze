@@ -24,8 +24,9 @@ abstract class ServedSqlInstance
    internal abstract string Description { get; }
 
    ///<summary>A new, closed connection to the instance's master database that no driver pool shares: the ownership connection, which holds<br/>
-   /// the lock and makes every write to the reservation table. When it ends, the lock ends with it.</summary>
-   internal abstract DbConnection NewOwnershipConnection();
+   /// the lock named <paramref name="lockName"/> and makes every write to the reservation table. When it ends, the lock ends with it. It goes by<br/>
+   /// the lock's name, as the application connected, so that it can be told from the service's other connections.</summary>
+   internal abstract DbConnection NewOwnershipConnection(string lockName);
 
    ///<summary>SQL that takes the lock named <paramref name="lockName"/> on the connection's session, without waiting, and selects 1 when it<br/>
    /// did and 0 when another session holds it.</summary>

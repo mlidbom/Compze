@@ -161,7 +161,7 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
    {
       if(DateTime.UtcNow < _nextAttemptToTakeTheLock) return;
       _nextAttemptToTakeTheLock = DateTime.UtcNow + BetweenAttemptsToTakeTheLock;
-      var ownershipConnection = _instance.NewOwnershipConnection();
+      var ownershipConnection = _instance.NewOwnershipConnection(LockName);
       try
       {
          await ownershipConnection.OpenAsync(_stopping.Token).caf();

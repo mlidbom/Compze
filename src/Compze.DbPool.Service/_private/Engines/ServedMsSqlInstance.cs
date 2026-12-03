@@ -14,7 +14,8 @@ sealed class ServedMsSqlInstance : ServedSqlInstance
 
    internal override string Description => $"SQL Server at {new SqlConnectionStringBuilder(MasterConnectionString).DataSource}";
 
-   internal override DbConnection NewOwnershipConnection() => NewUnpooledConnection(null);
+   internal override DbConnection NewOwnershipConnection(string lockName) =>
+      new SqlConnection(new SqlConnectionStringBuilder(MasterConnectionString) { Pooling = false, InitialCatalog = "master", ApplicationName = lockName }.ConnectionString);
 
    protected override DbConnection NewUnpooledConnection(string? databaseName) =>
       new SqlConnection(new SqlConnectionStringBuilder(MasterConnectionString) { Pooling = false, InitialCatalog = databaseName ?? "master", ApplicationName = "Compze.DbPool.Service" }.ConnectionString);

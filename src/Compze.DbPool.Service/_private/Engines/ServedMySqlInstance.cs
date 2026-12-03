@@ -14,8 +14,8 @@ sealed class ServedMySqlInstance : ServedSqlInstance
 
    internal override string Description => new MySqlConnectionStringBuilder(MasterConnectionString) is var builder ? $"MySQL at {builder.Server}:{builder.Port}" : "";
 
-   internal override DbConnection NewOwnershipConnection() =>
-      new MySqlConnection(new MySqlConnectionStringBuilder(MasterConnectionString) { Pooling = false, Keepalive = 5, ApplicationName = "Compze.DbPool.Service" }.ConnectionString);
+   internal override DbConnection NewOwnershipConnection(string lockName) =>
+      new MySqlConnection(new MySqlConnectionStringBuilder(MasterConnectionString) { Pooling = false, Keepalive = 5, ApplicationName = lockName }.ConnectionString);
 
    protected override DbConnection NewUnpooledConnection(string? databaseName)
    {
