@@ -22,7 +22,8 @@ public sealed class TypeIdInterner : ITypeIdInterner
    // single-writer gate), so the model is mutated without any additional in-process lock here: every update is
    // either an idempotent merge or a thread-safe dictionary write.
    readonly ConcurrentDictionary<int, Type> _idToType = new();
-   readonly ConcurrentDictionary<Type, int> _typeToId = new();
+   // A type can already be read by an old spelling while its current spelling still needs to be linked durably.
+   readonly ConcurrentDictionary<Type, int> _idsWithCurrentSpelling = new();
    readonly ConcurrentDictionary<int, string> _currentNameById = new();
    volatile bool _loaded;
 
@@ -40,19 +41,26 @@ public sealed class TypeIdInterner : ITypeIdInterner
    public int GetOrInternId(TypeId typeId)
    {
       EnsureLoaded();
-      if(_typeToId.TryGetValue(typeId.Type, out var existing))
+      if(_idsWithCurrentSpelling.TryGetValue(typeId.Type, out var existing))
          return existing;
 
+      typeId = _typeMap.GetId(typeId.Type);
       // Not in the cache. Another process may already have interned it since we loaded — so probe the database
       // before minting.
-      return TryResolveExistingId(typeId, out var found) ? found : Mint(typeId);
+      return TryResolveExistingId(typeId, out var found) ? found : InternUnderWriteLock(typeId);
    }
 
    /// <inheritdoc />
    public bool TryGetInternedId(TypeId typeId, out int internedId)
    {
       EnsureLoaded();
-      return _typeToId.TryGetValue(typeId.Type, out internedId) || TryResolveExistingId(typeId, out internedId);
+      if(_idsWithCurrentSpelling.TryGetValue(typeId.Type, out internedId)) return true;
+      typeId = _typeMap.GetId(typeId.Type);
+      if(TryResolveExistingId(typeId, out internedId)) return true;
+
+      var idUnderAnotherSpelling = _persistence.LoadAll().FindIdOf(typeId, _typeMap, underWriteLock: false);
+      internedId = idUnderAnotherSpelling.GetValueOrDefault();
+      return idUnderAnotherSpelling.HasValue;
    }
 
    bool TryResolveExistingId(TypeId typeId, out int internedId)
@@ -74,7 +82,7 @@ public sealed class TypeIdInterner : ITypeIdInterner
    void CacheResolved(Type type, int id)
    {
       _idToType[id] = type;
-      _typeToId.AddOrUpdate(type, id, (_, current) => Math.Min(current, id));
+      _idsWithCurrentSpelling[type] = id;
    }
 
    /// <inheritdoc />
@@ -91,7 +99,7 @@ public sealed class TypeIdInterner : ITypeIdInterner
          //Another process may have interned the type or linked a spelling this deployment knows since our last load.
          //performance: Repeated misses rescan all spellings, including for previously unresolvable IDs. Batch resolution
          //   could refresh once per set while still learning spellings linked by another process.
-         MergeSnapshot(_persistence.LoadAll());
+         MergeSnapshot(_persistence.LoadAll(), reconcile: false);
          if(!_idToType.TryGetValue(internedId, out type))
          {
             typeId = null;
@@ -103,24 +111,12 @@ public sealed class TypeIdInterner : ITypeIdInterner
       return true;
    }
 
-   int Mint(TypeId typeId)
+   int InternUnderWriteLock(TypeId typeId)
    {
-      if(_typeToId.TryGetValue(typeId.Type, out var alreadyMinted))
-         return alreadyMinted;
-
-      return _persistence.MutateUnderWriteLock(session =>
-      {
-         var spelling = typeId.CanonicalString;
-         var name = NameOf(typeId.Type);
-
-         // Idempotent: the persistence serialises writers, so a racing mint of the same type — or one from
-         // another process — is resolved by FindBySpelling here rather than inserting a duplicate.
-         var id = session.FindBySpelling(spelling) ?? session.InsertType(name, spelling);
-
-         _currentNameById.TryAdd(id, name);
-         CacheResolved(typeId.Type, id);
-         return id;
-      });
+      var id = _persistence.MutateUnderWriteLock(session => new InternedTypeWriter(session, _typeMap).GetOrInternId(typeId));
+      _currentNameById[id] = TypeNameNormalization.NameOf(typeId.Type);
+      CacheResolved(typeId.Type, id);
+      return id;
    }
 
    void EnsureLoaded()
@@ -131,106 +127,63 @@ public sealed class TypeIdInterner : ITypeIdInterner
       // No in-process lock: a concurrent first caller may also load, but every step is idempotent (and the
       // persistence serialises the reconciliation writes), so the at-most-once redundant load is harmless.
       _persistence.EnsureInitialized();
-      var snapshot = _persistence.LoadAll();
-      MergeSnapshot(snapshot);
-      Reconcile(snapshot);
+      MergeSnapshot(_persistence.LoadAll(), reconcile: true);
       _loaded = true;
    }
 
-   // Folds a snapshot into the in-memory model: records current names, and resolves each id's spellings to a
-   // .NET type (one resolvable spelling is enough). Idempotent — ids already resolved are left untouched — so it
-   // is safe to call repeatedly for catch-up.
-   void MergeSnapshot(InternerSnapshot snapshot)
+   void MergeSnapshot(InternerSnapshot snapshot, bool reconcile)
    {
+      // Resolve before publishing any entry: every resolvable spelling of one id must agree on its type.
+      var resolved = snapshot.ResolveIds(_typeMap).ToLookup(it => it.TypeId);
+      var work = new List<(int Id, TypeId? SpellingToAdd, string? NameToRecord)>();
       foreach(var (id, currentName) in snapshot.Types)
          _currentNameById[id] = currentName;
 
-      foreach(var spellingsForId in snapshot.Spellings.GroupBy(spelling => spelling.TypeId))
+      foreach(var idsOfType in resolved)
       {
-         if(_idToType.ContainsKey(spellingsForId.Key))
-            continue;
+         var current = idsOfType.Key;
+         foreach(var identity in idsOfType) _idToType[identity.Id] = current.Type;
 
-         foreach(var (id, typeString) in spellingsForId)
-            if(ResolveSpelling(typeString) is {} type)
-            {
-               MapTypeToId(type, id);
-               break;
-            }
+         //bug: ReadRetiredTypeAs can make several stored ids resolve to one type. Writes and type-filtered reads
+         //   still use just the smallest id, which may belong to a retired GUID. Reads by stored id reach each one.
+         var id = idsOfType.Min(it => it.Id);
+         var hasCurrentSpelling = idsOfType.Any(it => it.HasCurrentSpelling);
+         if(hasCurrentSpelling) _idsWithCurrentSpelling[current.Type] = id;
+
+         if(!reconcile) continue;
+         var name = TypeNameNormalization.NameOf(current.Type);
+         var nameChanged = !_currentNameById.TryGetValue(id, out var storedName) || storedName != name;
+         if(!hasCurrentSpelling || nameChanged)
+            work.Add((id, hasCurrentSpelling ? null : current, nameChanged ? name : null));
       }
+
+      if(work.Count > 0) Reconcile(work);
    }
 
-   // Links each known type's current spelling and current name if the database is missing them — the durable
-   // half of reclassification/rename handling. Only types this process can currently map are touched; foreign
-   // types (another context's, present in a shared database) are skipped.
-   void Reconcile(InternerSnapshot snapshot)
+   void Reconcile(List<(int Id, TypeId? SpellingToAdd, string? NameToRecord)> work)
    {
-      var nameById = snapshot.Types.ToDictionary(type => type.Id, type => type.CurrentName);
-      var spellingsById = snapshot.Spellings
-                                  .GroupBy(spelling => spelling.TypeId)
-                                  .ToDictionary(group => group.Key, group => group.Select(spelling => spelling.TypeString).ToHashSet(StringComparer.Ordinal));
-
-      var work = new List<(int Id, Type Type, string? SpellingToAdd, string? NameToRecord)>();
-      foreach(var (type, id) in _typeToId.ToArray())
+      var linked = _persistence.MutateUnderWriteLock(session =>
       {
-         if(!_typeMap.TryGetId(type, out var current))
-            continue;
-
-         var currentSpelling = current.CanonicalString;
-         var spellingMissing = !(spellingsById.TryGetValue(id, out var spellings) && spellings.Contains(currentSpelling));
-
-         var currentName = NameOf(type);
-         var nameChanged = !(nameById.TryGetValue(id, out var storedName) && string.Equals(storedName, currentName, StringComparison.Ordinal));
-
-         if(spellingMissing || nameChanged)
-            work.Add((id, type, spellingMissing ? currentSpelling : null, nameChanged ? currentName : null));
-      }
-
-      if(work.Count == 0)
-         return;
-
-      _persistence.MutateUnderWriteLock(session =>
-      {
-         foreach(var (id, type, spellingToAdd, nameToRecord) in work)
+         var writer = new InternedTypeWriter(session, _typeMap);
+         var links = new List<(Type Type, int Id)>();
+         foreach(var (id, spellingToAdd, nameToRecord) in work)
          {
-            if(spellingToAdd != null && session.FindBySpelling(spellingToAdd) == null)
+            if(spellingToAdd != null)
             {
-               session.AddSpelling(id, spellingToAdd);
-               MapTypeToId(type, id);
+               var linkedId = writer.FindOrLinkCurrentSpelling(spellingToAdd)
+                              ?? throw new InvalidOperationException($"Stored spellings of interned id {id} no longer resolve to '{spellingToAdd}'.");
+               links.Add((spellingToAdd.Type, linkedId));
             }
 
-            if(nameToRecord != null && !string.Equals(session.CurrentNameOf(id), nameToRecord, StringComparison.Ordinal))
-            {
-               session.RecordName(id, nameToRecord);
-               _currentNameById[id] = nameToRecord;
-            }
+            if(nameToRecord != null) writer.RecordNameIfChanged(id, nameToRecord);
          }
 
-         return 0;
+         return links;
       });
+      foreach(var (type, id) in linked) CacheResolved(type, id);
+      foreach(var (id, _, name) in work)
+         if(name != null) _currentNameById[id] = name;
    }
-
-   void MapTypeToId(Type type, int id)
-   {
-      _idToType[id] = type;
-      _typeToId.AddOrUpdate(type, id, (_, current) => Math.Min(current, id));
-   }
-
-   Type? ResolveSpelling(string spelling)
-   {
-      try
-      {
-         return _typeMap.GetId(spelling).Type;
-      }
-      catch(Exception exception)when(exception is FormatException or InvalidOperationException or ArgumentException or TypeLoadException or FileNotFoundException or FileLoadException)
-      {
-         // The spelling no longer maps to a loadable type (a removed type, or a renamed one whose linking
-         // mapping was never deployed). It contributes no Type -> id entry; an attempt to read data stored
-         // under it surfaces as UnresolvableId.
-         return null;
-      }
-   }
-
-   static string NameOf(Type type) => TypeNameNormalization.StripAssemblyQualifiers(type.AssemblyQualifiedName ?? type.FullName ?? type.Name);
 
    InvalidOperationException UnresolvableId(int internedId) =>
       _currentNameById.TryGetValue(internedId, out var lastKnownName)

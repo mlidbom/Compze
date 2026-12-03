@@ -9,6 +9,10 @@ namespace Compze.TypeIdentifiers.Interning;
 /// </summary>
 public interface IInternerWriteSession
 {
+   /// <summary>Reads all stored identities and spellings on the connection holding the write lock. These are the
+   /// spellings to check before assigning an id, including any written since the interner first loaded.</summary>
+   InternerSnapshot LoadAll();
+
    /// <summary>The conceptual id this spelling is recorded under, or null if it has never been persisted.</summary>
    int? FindBySpelling(string spelling);
 

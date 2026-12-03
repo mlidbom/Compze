@@ -39,8 +39,9 @@ TypeNames    ( TypeId        <FK -> TypeIds.Id>,
 - **`TypeIds.Id`** is a 4-byte `int` — the database-local reference. It is what every storage row holds, so
   every referencing column is a plain `int`: `Tevent.TeventType`, `Store.ValueTypeId`, inbox/outbox `TypeId`.
 - **`TypeStrings.TypeString`** is the persisted `$type` value (a GUID form for mapped types, a name form for
-  stable types). Nothing on a read path looks a string up by value — resolution is by the `int` key — so the
-  column is never indexed and carries no length ceiling: `nvarchar(max)` / `text` on every engine. Its
+  stable types). Storage rows refer to the integer id. The interner looks up spellings by value on a cache
+  miss. SQL Server and MySQL use binary collations and compare byte lengths so case, accents and trailing
+  spaces distinguish spellings, including in tables created with older collations. Its
   `FirstSeenUtc` records when the type first appeared in this spelling form — i.e. when a classification
   change (stable ↔ mapped) took effect, which the name history does not capture when that change involves no
   rename.
@@ -63,9 +64,17 @@ name ([StableLeafTypeIdentifier.cs:12-14](../../src/Compze.TypeIdentifiers/Stabl
 ([MappedTypeIdentifier.cs:14](../../src/Compze.TypeIdentifiers/MappedTypeIdentifier.cs#L14)). A spelling that no longer resolves is skipped (see
 *Deleted and unresolvable types*).
 
-At runtime, interning and resolution are normally cache hits. The database is touched by the first-use load,
-the reconciliation writes below, minting a never-before-seen type, and a cache-miss re-check — an `int` or
-`Type` absent from the model triggers a fresh load, since another process may have interned it since.
+At runtime, interning and resolution are normally cache hits. Only a **durably recorded current spelling** can
+answer a subsequent write from memory. Reading a type by an older spelling does not establish that its current
+spelling has been linked.
+
+On a type-filtered read, a cache miss first probes for the current spelling. If it is absent, the interner reads
+all ids/current names and all spellings without taking the write lock. It returns an id whose spelling resolves
+to the requested type, without adding a spelling. On a write, after checking the current spelling again under the
+write lock, the interner reads those same tables on the pinned write connection. It links the current spelling to
+the id it finds, or inserts a new id if it finds none. Contradictory spellings of one id, or an unresolved id
+with the requested type's current name, stop the operation. Upgrade every writer before overlapping deployments
+using different spellings: an older interner can still mint from an outdated view of the database.
 
 ## Renaming and reconciliation
 
@@ -106,7 +115,11 @@ A stored spelling that no longer resolves to a .NET type — a removed type, or 
 skipped the map-first step — is simply skipped when the model loads. It contributes no `int -> Type` entry;
 its rows sit inert.
 
-Nothing fails at load. A failure surfaces only if something calls `GetTypeId(id)` for such an id, and the only
+A missing mapping gives `false` from `ITypeMap.TryGetId`. A malformed spelling, a type-map failure or a
+broken dependency of a type that still exists stops the load before the interner can mint an id. A retry
+after repair resolves the stored spelling to the original id.
+
+For a genuinely missing mapping, a failure surfaces only if something calls `GetTypeId(id)` for such an id, and the only
 callers are read paths resolving a stored row (`Tevent.TeventType`, `Store.ValueTypeId`, inbox/outbox
 `TypeId`). So a throw means surviving data still references the type — it is not truly dead — and failing
 loud, naming the id and its last-known name (*"interned type id 7, last known as
@@ -140,11 +153,9 @@ separate ones, by pointing at the same or different connection-string names.
 
 ## Indexing strategy
 
-`TypeString` is not indexed for reads on any engine — resolution is by the `int` key. Dedupe-on-insert (one
-spelling maps to exactly one `TypeId`) is guaranteed by a lock, and the indexes differ by engine accordingly:
+The writer checks the stored spellings on its locked connection before assigning an id. Indexes differ by engine:
 
-- **MVCC engines** hold the cross-process advisory lock above across the whole mint, with the in-memory
-  `string -> id` map as the dedupe authority. `TypeString` carries no index — it is genuinely unindexed
+- **MVCC engines** hold the cross-process advisory lock above across the whole mint. `TypeString` carries no index — it is unindexed
   payload of any length. The only indexes are the `TypeIds.Id` PK, the `TypeStrings.TypeId` FK index, and the
   `TypeNames(TypeId, Seq)` key.
 - **SQLite** holds no cross-process advisory lock (it relies on its single-writer database), so it adds a
