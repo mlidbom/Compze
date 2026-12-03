@@ -146,7 +146,34 @@ public partial interface IInterprocessObject
          mutex.Update(_file.Delete);
       }
 
+      public string? Replace(TObject value, CancellationToken cancellationToken = default, LockTimeout? timeout = null)
+      {
+         var content = _serializer.Serialize(value);
+         return Mutex.Update(WriteTheContent, cancellationToken, timeout);
+
+         string? WriteTheContent()
+         {
+            if(HoldsBytesThatCannotBeRead()) return _file.WriteKeepingTheCommittedBytes(content);
+            _file.Write(content);
+            return null;
+         }
+      }
+
       public void Dispose() => Mutex.Dispose();
+
+      bool HoldsBytesThatCannotBeRead()
+      {
+         if(!_file.Exists) return false;
+         try
+         {
+            Load();
+            return false;
+         }
+         catch(InterprocessObjectDeserializationException)
+         {
+            return true;
+         }
+      }
 
       void Save(TObject instance) => _file.Write(_serializer.Serialize(instance));
 
