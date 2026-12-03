@@ -37,6 +37,12 @@ two-statement insert; every PostgreSQL schema script, now a list of statements, 
 in `DbConnectionPool`, which opened a transaction's connection under the pool-wide lock; and Npgsql's own pool, whose
 synchronous waiter needs a pool thread to be woken, which Compze's PostgreSQL connections no longer wait in.
 
+Fixed 2026-12-03 on branch `tessaging-synchronous-calls` (topic `274330df508746019883f3673acaf4b2`): Tessaging's
+synchronous remote calls, `IRemotableTypermediaNavigator.Post` and `Get` and `NavigationSpecification.NavigateOn`, which
+need no pool thread now over named pipes and TCP, and over HTTP on an open connection. The design and what remains are
+in `src/Compze.Tessaging/dev_docs/WIP/synchronous-remote-calls-without-the-thread-pool.md`. It also built the helper that
+holds the pool, `EveryThreadPoolThreadHeld` in Compze.Tests.Infrastructure.
+
 Synchronous waits on a task in library code, outside tests, that remain:
 
 - **Publishing tevents synchronously:** `TaggregateUnitOfWork.Dispatch` for exactly-once tevents, "the one deliberate

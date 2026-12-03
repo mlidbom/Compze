@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.21.0-alpha
 
+- **Fixed: a synchronous remote call needs no thread-pool thread.** `IRemotableTypermediaNavigator.Post` and `Get`, and `NavigationSpecification.NavigateOn`, waited on their asynchronous forms, which needed a free pool thread at every step. So they stalled while the process kept its pool threads busy, such as with many synchronous units of work at once: a reply that arrived in milliseconds could be read after 100 seconds. They are synchronous throughout now, and over named pipes and TCP they complete with every pool thread blocked.
+  - Over HTTP, a synchronous call needs no pool thread on an open connection. One that has to open a connection still needs one: .NET opens every HTTP/1.1 connection on the pool. Synchronous calls have HTTP connections of their own.
+  - A synchronous call to a type the endpoint serves itself still waits for its handler, which runs asynchronously, on the pool.
+  - Each open named-pipe or TCP connection to another endpoint has two threads of its own, which read and write it with blocking calls, for asynchronous callers too. A remote call's deadline is kept on one more thread of Tessaging's own. An endpoint's side of a connection is served as before.
+
 - **A TCP transport: `TcpEndpointTransport(listenOn)`** (`Compze.Tessaging.Transport.Tcp`), declared where an endpoint would declare `NamedPipeEndpointTransport()`. It reaches endpoints on other machines and needs no web stack, only the base runtime.
   - The endpoint listens on the one IP address the declaration names, at a port the operating system picks each time it starts, and that address and port are the address it has and announces. An address that stands for every network interface, such as `IPAddress.Any`, is refused when the endpoint is built: nothing could connect to the address the endpoint would announce.
   - **It authenticates nobody and encrypts nothing.** Whatever can connect to the address can converse with the endpoint, and whatever sits between two endpoints can read what they say. Listen only on networks where that is acceptable.
