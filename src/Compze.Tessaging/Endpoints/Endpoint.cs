@@ -72,6 +72,7 @@ public abstract partial class Endpoint : IEndpoint
    bool _isListening;
    bool _hasAnnounced;
    bool _isSending;
+   bool _startCompleted;
    volatile Stopping? _stopping;
 
    private protected Endpoint(IDependencyInjectionContainer container,
@@ -131,11 +132,36 @@ public abstract partial class Endpoint : IEndpoint
          await StopAsync(cancellationToken).caf();
          throw new OperationCanceledException($"The start of endpoint '{_configuration.Name}' ({Id}) was cancelled, and the endpoint has stopped.", cancellation, cancellationToken);
       }
+      catch(Exception failure) when(AnUnfinishedStartHoldsTheEndpoint)
+      {
+         //A failed start unwinds as a cancelled one does, so that the endpoint's next process can claim it at once.
+         this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) stopping: its start failed");
+         await StopAfterAFailedStartAsync(failure, cancellationToken).caf();
+         throw;
+      }
 
       if(stopping == null) return;
       //Surface a fatal or timed-out stop without holding the gate another caller needs to force that stop.
       await stopping.caf();
       State.Assert(false, () => $"Endpoint '{_configuration.Name}' ({Id}) has stopped, and a stopped endpoint never starts again: build a new endpoint from its declaration instead.");
+   }
+
+   ///<summary>True when a start has claimed the endpoint - an exactly-once endpoint's process lock - and has not completed,<br/>
+   /// while no stop has been requested: nothing but that start then unwinds what it acquired.</summary>
+   bool AnUnfinishedStartHoldsTheEndpoint => _isListening && !_startCompleted && _stopping == null;
+
+   ///<summary>Stops the endpoint whose start failed with <paramref name="failure"/>, gracefully unless<br/>
+   /// <paramref name="cancellationToken"/> is cancelled. When the stop fails too, throws both failures.</summary>
+   async Task StopAfterAFailedStartAsync(Exception failure, CancellationToken cancellationToken)
+   {
+      try
+      {
+         await StopAsync(cancellationToken).caf();
+      }
+      catch(Exception stopFailure)
+      {
+         throw new AggregateException($"The start of endpoint '{_configuration.Name}' ({Id}) failed, and so did the stop that followed it.", failure, stopFailure);
+      }
    }
 
    ///<summary>Runs the start's phases in order, holding the lifecycle gate, and returns null once they have all run. When a stop<br/>
@@ -153,6 +179,7 @@ public abstract partial class Endpoint : IEndpoint
          await StartListeningAsync(cancelledOrStopRequested.Token).caf();
          await AnnounceAddressAsync(cancelledOrStopRequested.Token).caf();
          await StartSendingAsync(cancelledOrStopRequested.Token).caf();
+         _startCompleted = true;
          return null;
       }
       finally { _lifecycleGate.Release(); }
