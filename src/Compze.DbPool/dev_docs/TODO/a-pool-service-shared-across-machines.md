@@ -101,10 +101,15 @@ the table and asynchronous resets with no limit (**table, async**); reservations
   This build retired the databases a restarted service found; the next resets and reuses them.
 - **MySQL's returns under the flood** took 346 ms with the table and asynchronous resets, and 2.3 ms in memory. That fits
   the guess that the table's commits waited behind the resets' DDL, which syncs InnoDB to disk hundreds of times.
-- **Reusing what a restarted service finds** (`d0f8a4fc`): after a restart, a pool's later reservations took 1.9, 1.2 and
-  1.3 ms on PostgreSQL, MySQL and SQL Server, where retiring what it found made each one a creation. The full suite
-  passed, in 681.2 s, but that run shared threadripper's servers with another branch's tests, having been started
-  without `-Alone`: its full-suite time and its flood figures compare with nothing above.
+- **Reusing what a restarted service finds** (`4af63fd0`, alone): after a restart, the median reservation was 1.2 to 2.4 ms
+  on every engine, in every measurement but the process's first, as before the restart; a pool's later ones 1.6, 1.3 and 1.2 ms on
+  PostgreSQL, MySQL and SQL Server, where retiring what it found had made each one a creation. Under the flood after the
+  restart: 64, 64 and 446 reservations a second.
+- **What bounds the flood is the test's own write,** now timed: opening a connection to the reserved database and creating
+  a table took a median of 248 ms on PostgreSQL, 173 ms on MySQL and 25 ms on SQL Server, with 16 pools writing and the
+  service resetting at once, against 1.2 to 2.0 ms for the reservation.
+- **An earlier run of reuse** (`d0f8a4fc`) passed the full suite, in 681.2 s, but shared threadripper's servers with
+  another branch's tests, having been started without `-Alone`: its times compare with nothing above.
 - **PostgreSQL's checkpoints** on threadripper synced 30,000 to 156,000 files and took 2 to 14 minutes while test suites
   ran, by its own log of 2026-12-03, and each `DROP DATABASE` waits one out: three of the service's specifications timed
   out on drops so, and now wait up to 10 minutes. The tooling's gate measures a cluster of its own with fsync off for
