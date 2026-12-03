@@ -9,6 +9,34 @@
   <ItemGroup>
     <PackageReference Include="BenchmarkDotNet" Version="0.15.8" />
   </ItemGroup>
+  <!-- Compze.DbPool.PostgreSql — flex reference -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_DbPool_PostgreSql)' == 'true'">
+    <PackageReference Include="Compze.DbPool.PostgreSql" Version="*-*" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePackageReference_Compze_DbPool_PostgreSql)' != 'true'">
+    <ProjectReference Include="..\..\src\Compze.DbPool.PostgreSql\Compze.DbPool.PostgreSql.csproj" />
+  </ItemGroup>
+  <!-- Compze.DbPool.Sqlite — flex reference -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_DbPool_Sqlite)' == 'true'">
+    <PackageReference Include="Compze.DbPool.Sqlite" Version="*-*" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePackageReference_Compze_DbPool_Sqlite)' != 'true'">
+    <ProjectReference Include="..\..\src\Compze.DbPool.Sqlite\Compze.DbPool.Sqlite.csproj" />
+  </ItemGroup>
+  <!-- Compze.DocumentDb.PostgreSql — flex reference -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb_PostgreSql)' == 'true'">
+    <PackageReference Include="Compze.DocumentDb.PostgreSql" Version="*-*" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb_PostgreSql)' != 'true'">
+    <ProjectReference Include="..\..\src\Compze.DocumentDb.PostgreSql\Compze.DocumentDb.PostgreSql.csproj" />
+  </ItemGroup>
+  <!-- Compze.DocumentDb.Sqlite — flex reference -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb_Sqlite)' == 'true'">
+    <PackageReference Include="Compze.DocumentDb.Sqlite" Version="*-*" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb_Sqlite)' != 'true'">
+    <ProjectReference Include="..\..\src\Compze.DocumentDb.Sqlite\Compze.DocumentDb.Sqlite.csproj" />
+  </ItemGroup>
   <!-- Compze.DependencyInjection.Microsoft — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_Microsoft)' == 'true'">
     <PackageReference Include="Compze.DependencyInjection.Microsoft" Version="*-*" />

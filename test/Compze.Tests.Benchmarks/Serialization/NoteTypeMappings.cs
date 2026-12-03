@@ -8,7 +8,13 @@ namespace Compze.Tests.Benchmarks.Serialization;
 #pragma warning disable CA1812 // Instantiated via reflection through the [assembly: AssemblyTypeMapper(typeof(...))] attribute.
 class NoteTypeMappings : IAssemblyTypeMapper
 {
-   public void Map(IAssemblyTypeMappingRegistrar map) => map
+   public void Map(IAssemblyTypeMappingRegistrar map)
+   {
+      DocumentDb.DocumentByKeyBenchmarks.DeclareDocumentTypes(map);
+      MapNoteTypes(map);
+   }
+
+   static void MapNoteTypes(IAssemblyTypeMappingRegistrar map) => map
       .Map<INoteTevent>("3f0f8f3e-1c2a-4c55-9a51-6d1b8a0e2c11")
       .Map<INoteTevent.ICreated>("5b7d0c2a-8e4f-4a1b-b6c3-2d9e7f1a0b22")
       .Map<NoteTevent>("7c9e1f4b-2a3d-4e5f-8a6b-1c2d3e4f5a33")
