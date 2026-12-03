@@ -1,3 +1,4 @@
+using System.Transactions;
 using Compze.Must;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
@@ -21,6 +22,23 @@ public class A_pool_reserving_from_the_service : DbPoolServiceSpecification
 
       [PCT] public void the_two_names_were_given_different_databases() => _second.Must().NotBe(_first);
       [PCT] public void the_first_name_was_given_the_same_database_again() => _firstAgain.Must().Be(_first);
+   }
+
+   ///<summary>A test's first <see cref="DbPool.ConnectionStringFor"/> may come inside a transaction of its own, as when the code under test<br/>
+   /// opens its first connection inside one. The reservation is no part of that transaction.</summary>
+   public class whose_first_reservation_is_made_inside_a_transaction : A_pool_reserving_from_the_service
+   {
+      string _reserved = "";
+
+      protected override async Task InitializeAsyncInternal()
+      {
+         await base.InitializeAsyncInternal();
+         var pool = NewPool();
+         using var transaction = new TransactionScope(TransactionScopeOption.Required, TransactionScopeAsyncFlowOption.Enabled);
+         _reserved = Instance.DatabaseNamed(pool.ConnectionStringFor("reserved inside a transaction"));
+      }
+
+      [PCT] public void it_is_given_a_database_of_the_service() => _reserved.Must().Satisfy(it => it.StartsWith($"{PoolName}_", StringComparison.Ordinal));
    }
 
    ///<summary>The service may create one database only, so the pool that reserves after the return is given the returned one, once the<br/>

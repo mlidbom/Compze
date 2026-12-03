@@ -1,10 +1,12 @@
 using System.Net;
+using System.Transactions;
 using Compze.DbPool.ServiceClient._internal;
 using Compze.DbPool.ServiceClient._internal.Protocol;
 using Compze.DependencyInjection.Microsoft;
 using Compze.Hosting.AcrossMachines;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.TessageTypes;
@@ -60,7 +62,13 @@ sealed class DbPoolServiceConnection
    /// fails, as when the service restarts, it finds the service again and posts the same tommand again, which each tommand to the service<br/>
    /// allows: posting one twice has the effect of posting it once. It gives up when the service stays unreachable for<br/>
    /// <see cref="PatienceWithAnUnreachableService"/>.</summary>
-   internal TAnswer Post<TAnswer>(IAtMostOnceTypermediaTommand<TAnswer> tommand, CancellationToken cancellationToken) where TAnswer : AnswerOfTheDbPoolService
+   ///<remarks>A pool's reservations and its return are no part of a transaction of its caller's, such as the one a test's first<br/>
+   /// <see cref="Compze.DbPool.DbPool.ConnectionStringFor"/> may run in: the tommand is posted with the ambient transaction suppressed, as Tessaging<br/>
+   /// posts no tommand to another endpoint within one.</remarks>
+   internal TAnswer Post<TAnswer>(IAtMostOnceTypermediaTommand<TAnswer> tommand, CancellationToken cancellationToken) where TAnswer : AnswerOfTheDbPoolService =>
+      TransactionScopeCe.Execute(() => PostUntilAnswered(tommand, cancellationToken), TransactionScopeOption.Suppress);
+
+   TAnswer PostUntilAnswered<TAnswer>(IAtMostOnceTypermediaTommand<TAnswer> tommand, CancellationToken cancellationToken) where TAnswer : AnswerOfTheDbPoolService
    {
       var unreachableSince = (DateTime?)null;
       while(true)
