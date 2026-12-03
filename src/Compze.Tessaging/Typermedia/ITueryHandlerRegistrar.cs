@@ -22,7 +22,7 @@ public interface ITueryHandlerRegistrar
    ITueryHandlerRegistrar ForTuery<TTuery, TResult>(Func<TTuery, IScopeResolver, Task<TResult>> handler) where TTuery : ITuery<TResult> where TResult : class
       => ForTuery<TTuery, TResult>((tuery, scope, _) => handler(tuery, scope));
 
-   ///<summary>Registers a synchronous tuery handler that resolves its dependencies from the tuery's scope.</summary>
-   ITueryHandlerRegistrar ForTuery<TTuery, TResult>(Func<TTuery, IScopeResolver, TResult> handler) where TTuery : ITuery<TResult> where TResult : class
-      => ForTuery<TTuery, TResult>((tuery, scope) => Task.FromResult(handler(tuery, scope)));
+   ///<summary>Registers a synchronous tuery handler that resolves its dependencies from the tuery's scope. A synchronous call, such<br/>
+   /// as <see cref="ILocalTypermediaNavigatorSession.Execute{TTuery,TResult}"/>, runs only a handler registered in a synchronous form.</summary>
+   ITueryHandlerRegistrar ForTuery<TTuery, TResult>(Func<TTuery, IScopeResolver, TResult> handler) where TTuery : ITuery<TResult> where TResult : class;
 }

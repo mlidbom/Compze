@@ -14,7 +14,7 @@ sealed class DeferredTessageBusHandlerRegistrar : HandlerRegistrar, IDeferredTom
    {
       //review-naming: the parameters order and transactionTimeout, as the design named them (2026-11-27), on every verb that takes them.
       AssertUsedOnlyInsideItsCallback();
-      _registrations.AddDeferredTommandHandler(handler, order, transactionTimeout);
+      _registrations.AddDeferredTommandHandler(TessageHandler<TTommand, IUnitOfWorkResolver>.Asynchronous(handler), order, transactionTimeout);
       return this;
    }
 }

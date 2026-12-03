@@ -24,7 +24,7 @@ public class TessageHandlerRoster
    readonly IReadOnlyList<TeventHandlerRegistration> _teventHandlers;
    readonly IReadOnlyDictionary<Type, VoidTommandHandlerRegistration> _voidTommandHandlers;
    readonly IReadOnlyDictionary<Type, TommandHandlerWithResult> _tommandHandlersWithResults;
-   readonly IReadOnlyDictionary<Type, Func<ITuery, IScopeResolver, CancellationToken, Task<object>>> _tueryHandlers;
+   readonly IReadOnlyDictionary<Type, TessageHandlerWithResult<ITuery, IScopeResolver, object>> _tueryHandlers;
    readonly IReadOnlyList<Type> _subscribedTeventTypes;
    readonly ITypeMap _typeMap;
 
@@ -37,7 +37,7 @@ public class TessageHandlerRoster
                                  IReadOnlyList<Type> teventTypesSubscribedForDynamicObservers,
                                  IReadOnlyDictionary<Type, VoidTommandHandlerRegistration> voidTommandHandlers,
                                  IReadOnlyDictionary<Type, TommandHandlerWithResult> tommandHandlersWithResults,
-                                 IReadOnlyDictionary<Type, Func<ITuery, IScopeResolver, CancellationToken, Task<object>>> tueryHandlers,
+                                 IReadOnlyDictionary<Type, TessageHandlerWithResult<ITuery, IScopeResolver, object>> tueryHandlers,
                                  IReadOnlyList<Type> subscribedTeventTypes,
                                  ITypeMap typeMap)
    {
@@ -57,13 +57,18 @@ public class TessageHandlerRoster
    }
 
    ///<summary>The participation tevent handlers whose subscriptions match <paramref name="wrapperTeventType"/>, in the order they were<br/>
-   /// registered, whatever types they subscribe to. Every dispatch site invokes them one after another, in that order, inside a unit<br/>
-   /// of work — the publisher's own for a local publish, the inbox processing's own for an exactly-once arrival, the direct<br/>
-   /// dispatch's own for a best-effort arrival.</summary>
+   /// registered, whatever types they subscribe to, as asynchronous delegates — see <see cref="TeventHandlersMatching"/>.</summary>
+   public IReadOnlyList<Func<ITevent, IUnitOfWorkResolver, CancellationToken, Task>> GetTeventHandlers(Type wrapperTeventType) =>
+      [..TeventHandlersMatching(wrapperTeventType).Select(it => (Func<ITevent, IUnitOfWorkResolver, CancellationToken, Task>)it.Handler.RunAsync)];
+
+   ///<summary>The registrations of the participation tevent handlers whose subscriptions match <paramref name="wrapperTeventType"/>, in<br/>
+   /// the order they were registered, whatever types they subscribe to. Every dispatch site invokes them one after another, in that<br/>
+   /// order, inside a unit of work — the publisher's own for a local publish, the inbox processing's own for an exactly-once arrival,<br/>
+   /// the direct dispatch's own for a best-effort arrival.</summary>
    ///<remarks>The order is a guarantee: a handler may depend on what the handlers registered before it did (Magnus, 2026-11-24).</remarks>
    //performance: Use static caching trick.
-   public IReadOnlyList<Func<ITevent, IUnitOfWorkResolver, CancellationToken, Task>> GetTeventHandlers(Type wrapperTeventType) =>
-      [.._teventHandlers.Where(it => it.MatchesTeventsWrappedAs(wrapperTeventType)).Select(it => it.Handle)];
+   internal IReadOnlyList<TeventHandlerRegistration> TeventHandlersMatching(Type wrapperTeventType) =>
+      [.._teventHandlers.Where(it => it.MatchesTeventsWrappedAs(wrapperTeventType))];
 
    ///<summary>Every composed tevent observer with its subscribed wrapper type — observation, the deliberately<br/>
    /// transaction-ignoring watch surface. The engine's <see cref="TeventObservationDispatcher"/> builds its per-observer FIFO<br/>
@@ -78,16 +83,29 @@ public class TessageHandlerRoster
    /// in an endpoint, a dynamic observer may observe only tevents compatible with one of them.</summary>
    internal IReadOnlyList<Type> TeventTypesSubscribedForDynamicObservers { get; }
 
-   ///<summary>The one handler for the tommand type <paramref name="tommandType"/>, whose type declares no result.</summary>
-   public Func<ITommand, IUnitOfWorkResolver, CancellationToken, Task> GetVoidTommandHandler(Type tommandType) =>
-      _voidTommandHandlers.TryGetValue(tommandType, out var registration) ? registration.Handle : throw new NoHandlerException(tommandType);
+   ///<summary>The one handler for the tommand type <paramref name="tommandType"/>, whose type declares no result, as an asynchronous<br/>
+   /// delegate.</summary>
+   public Func<ITommand, IUnitOfWorkResolver, CancellationToken, Task> GetVoidTommandHandler(Type tommandType) => VoidTommandHandlerOf(tommandType).RunAsync;
 
-   ///<summary>The one handler for the tommand type <paramref name="tommandType"/>, whose result answers the caller.</summary>
-   public Func<ITommand, IUnitOfWorkResolver, CancellationToken, Task<object>> GetTommandHandlerWithResult(Type tommandType) =>
-      _tommandHandlersWithResults.TryGetValue(tommandType, out var handler) ? handler.Handle : throw new NoHandlerException(tommandType);
+   ///<summary>The one handler for the tommand type <paramref name="tommandType"/>, whose result answers the caller, as an asynchronous<br/>
+   /// delegate.</summary>
+   public Func<ITommand, IUnitOfWorkResolver, CancellationToken, Task<object>> GetTommandHandlerWithResult(Type tommandType) => TommandHandlerWithResultOf(tommandType).RunAsync;
 
-   ///<summary>The one handler for the tuery type <paramref name="tueryType"/>.</summary>
-   public Func<ITuery, IScopeResolver, CancellationToken, Task<object>> GetTueryHandler(Type tueryType) =>
+   ///<summary>The one handler for the tuery type <paramref name="tueryType"/>, as an asynchronous delegate.</summary>
+   public Func<ITuery, IScopeResolver, CancellationToken, Task<object>> GetTueryHandler(Type tueryType) => TueryHandlerOf(tueryType).RunAsync;
+
+   ///<summary>The one handler for the tommand type <paramref name="tommandType"/>, whose type declares no result, in the form it was<br/>
+   /// registered in.</summary>
+   internal TessageHandler<ITommand, IUnitOfWorkResolver> VoidTommandHandlerOf(Type tommandType) =>
+      _voidTommandHandlers.TryGetValue(tommandType, out var registration) ? registration.Handler : throw new NoHandlerException(tommandType);
+
+   ///<summary>The one handler for the tommand type <paramref name="tommandType"/>, whose result answers the caller, in the form it was<br/>
+   /// registered in.</summary>
+   internal TessageHandlerWithResult<ITommand, IUnitOfWorkResolver, object> TommandHandlerWithResultOf(Type tommandType) =>
+      _tommandHandlersWithResults.TryGetValue(tommandType, out var registration) ? registration.Handler : throw new NoHandlerException(tommandType);
+
+   ///<summary>The one handler for the tuery type <paramref name="tueryType"/>, in the form it was registered in.</summary>
+   internal TessageHandlerWithResult<ITuery, IScopeResolver, object> TueryHandlerOf(Type tueryType) =>
       _tueryHandlers.TryGetValue(tueryType, out var handler) ? handler : throw new NoHandlerException(tueryType);
 
    ///<summary>Whether this roster holds a handler for the tommand type <paramref name="tommandType"/> — the question the<br/>
@@ -192,9 +210,9 @@ public class TessageHandlerRoster
    }
 
    //A named registration rather than a bare tuple: the advertisement needs the result type - a remotable tommand's remotable result must have a type-id mapping too.
-   internal class TommandHandlerWithResult(Type resultType, Func<ITommand, IUnitOfWorkResolver, CancellationToken, Task<object>> handle)
+   internal class TommandHandlerWithResult(Type resultType, TessageHandlerWithResult<ITommand, IUnitOfWorkResolver, object> handler)
    {
       internal Type ResultType { get; } = resultType;
-      internal Func<ITommand, IUnitOfWorkResolver, CancellationToken, Task<object>> Handle { get; } = handle;
+      internal TessageHandlerWithResult<ITommand, IUnitOfWorkResolver, object> Handler { get; } = handler;
    }
 }

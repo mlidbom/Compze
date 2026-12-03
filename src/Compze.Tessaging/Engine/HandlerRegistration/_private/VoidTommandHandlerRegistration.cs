@@ -8,14 +8,14 @@ namespace Compze.Tessaging.Engine.HandlerRegistration._private;
 /// whether it is deferred, and how the endpoint's inbox handles its tommands.</summary>
 sealed class VoidTommandHandlerRegistration
 {
-   internal VoidTommandHandlerRegistration(Func<ITommand, IUnitOfWorkResolver, CancellationToken, Task> handle, bool isDeferred, InboxHandlingChoices inboxHandling)
+   internal VoidTommandHandlerRegistration(TessageHandler<ITommand, IUnitOfWorkResolver> handler, bool isDeferred, InboxHandlingChoices inboxHandling)
    {
-      Handle = handle;
+      Handler = handler;
       IsDeferred = isDeferred;
       InboxHandling = inboxHandling;
    }
 
-   internal Func<ITommand, IUnitOfWorkResolver, CancellationToken, Task> Handle { get; }
+   internal TessageHandler<ITommand, IUnitOfWorkResolver> Handler { get; }
 
    ///<summary>Whether the handler never runs in its sender's unit of work, since the endpoint's inbox runs it in one of its own<br/>
    /// once the sender has committed: see <see cref="IDeferredTommandHandlerRegistrar"/>.</summary>

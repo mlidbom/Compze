@@ -19,7 +19,7 @@ sealed class TessageBusHandlerRegistrar : HandlerRegistrar, ITessageBusHandlerRe
    public IExactlyOnceTommandHandlerRegistrar ForTommand<TTommand>(Func<TTommand, IUnitOfWorkResolver, CancellationToken, Task> handler, HandlingOrder order, TimeSpan? transactionTimeout) where TTommand : IExactlyOnceTommand
    {
       AssertUsedOnlyInsideItsCallback();
-      _registrations.AddVoidTommandHandler(handler, order, transactionTimeout);
+      _registrations.AddVoidTommandHandler(TessageHandler<TTommand, IUnitOfWorkResolver>.Asynchronous(handler), order, transactionTimeout);
       return this;
    }
 
@@ -27,11 +27,17 @@ sealed class TessageBusHandlerRegistrar : HandlerRegistrar, ITessageBusHandlerRe
    {
       AssertUsedOnlyInsideItsCallback();
       AssertSubscriptionDemandsExactlyOnceDelivery<TTevent>();
-      _registrations.AddTeventHandler(handler, order, transactionTimeout);
+      _registrations.AddTeventHandler(TessageHandler<TTevent, IUnitOfWorkResolver>.Asynchronous(handler), order, transactionTimeout);
       return this;
    }
 
-   IBestEffortTeventHandlerRegistrar IBestEffortTeventHandlerRegistrar.ForTevent<TTevent>(Func<TTevent, IUnitOfWorkResolver, CancellationToken, Task> handler, HandlingOrder order, TimeSpan? transactionTimeout)
+   IBestEffortTeventHandlerRegistrar IBestEffortTeventHandlerRegistrar.ForTevent<TTevent>(Func<TTevent, IUnitOfWorkResolver, CancellationToken, Task> handler, HandlingOrder order, TimeSpan? transactionTimeout) =>
+      RegisterBestEffortTeventHandler(TessageHandler<TTevent, IUnitOfWorkResolver>.Asynchronous(handler), order, transactionTimeout);
+
+   IBestEffortTeventHandlerRegistrar IBestEffortTeventHandlerRegistrar.ForTevent<TTevent>(Action<TTevent, IUnitOfWorkResolver> handler, HandlingOrder order, TimeSpan? transactionTimeout) =>
+      RegisterBestEffortTeventHandler(TessageHandler<TTevent, IUnitOfWorkResolver>.Synchronous(handler), order, transactionTimeout);
+
+   IBestEffortTeventHandlerRegistrar RegisterBestEffortTeventHandler<TTevent>(TessageHandler<TTevent, IUnitOfWorkResolver> handler, HandlingOrder order, TimeSpan? transactionTimeout) where TTevent : ITevent
    {
       AssertUsedOnlyInsideItsCallback();
       AssertSubscriptionDoesNotDemandExactlyOnceDelivery<TTevent>();
@@ -45,7 +51,7 @@ sealed class TessageBusHandlerRegistrar : HandlerRegistrar, ITessageBusHandlerRe
 
    static void AssertSubscriptionDoesNotDemandExactlyOnceDelivery<TTevent>() where TTevent : ITevent =>
       State.Assert(!SubscriptionDemandsExactlyOnceDelivery<TTevent>(),
-                   () => $"A subscription to {typeof(TTevent).FullName} demands exactly-once delivery, and exactly-once kinds are async end to end. Register an asynchronous handler through {nameof(ExactlyOnceTevents)} or RegisterExactlyOnceTeventHandlers.");
+                   () => $"A subscription to {typeof(TTevent).FullName} demands exactly-once delivery, so it belongs in {nameof(ExactlyOnceTevents)} or RegisterExactlyOnceTeventHandlers.");
 
    static bool SubscriptionDemandsExactlyOnceDelivery<TTevent>() where TTevent : ITevent =>
       PublisherTevent.WrapperTypeMatchingAllWrappingsOf(typeof(TTevent)).Is<IPublisherTevent<IExactlyOnceTevent>>();
