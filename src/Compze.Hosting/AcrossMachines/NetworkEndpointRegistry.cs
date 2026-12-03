@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using Compze.Hosting.AcrossMachines._private;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Tessaging._internal.Transport;
 using Compze.Tessaging._internal.Transport.Tcp;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
@@ -25,7 +26,6 @@ namespace Compze.Hosting.AcrossMachines;
 public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAsyncDisposable
 {
    //review-naming: NetworkEndpointRegistry, as the name beside InterprocessEndpointRegistry of the registry that reaches across machines. Chosen without asking.
-   static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(10);
    static readonly TimeSpan PauseBetweenAttemptsToConnect = TimeSpan.FromSeconds(1);
 
    readonly string _registryName;
@@ -98,9 +98,9 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
          {
             NoteThatTheServerIsNotThere($"the connection ended: {connectionEnded.Message}");
          }
-         catch(OperationCanceledException) when(!_disposing.IsCancellationRequested) //The connect timed out: the server's machine is not there, or a firewall drops the connect.
+         catch(OperationCanceledException) when(!_disposing.IsCancellationRequested) //The patience for the connect ran out: the server's machine is not there, or a firewall drops the connect.
          {
-            NoteThatTheServerIsNotThere($"nothing answered a connect within {ConnectTimeout.TotalSeconds} s");
+            NoteThatTheServerIsNotThere($"nothing answered a connect within {VanishedMachineDetection.PatienceForTheConnect.TotalSeconds:0} seconds");
          }
          catch(OperationCanceledException) when(_disposing.IsCancellationRequested) //This registry is being disposed.
          {
@@ -135,9 +135,9 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
 
    async Task ConnectToTheServerAsync(Socket socket)
    {
-      using var timeoutOrDisposal = CancellationTokenSource.CreateLinkedTokenSource(_disposing.Token);
-      timeoutOrDisposal.CancelAfter(ConnectTimeout);
-      await socket.ConnectAsync(_registryServerListensAt, timeoutOrDisposal.Token).caf();
+      using var patienceOrDisposal = CancellationTokenSource.CreateLinkedTokenSource(_disposing.Token);
+      patienceOrDisposal.CancelAfter(VanishedMachineDetection.PatienceForTheConnect);
+      await socket.ConnectAsync(_registryServerListensAt, patienceOrDisposal.Token).caf();
    }
 
    async Task SendAnnouncementsWheneverTheyChangeAsync(RegistryConnection connection, CancellationToken connectionEnds)

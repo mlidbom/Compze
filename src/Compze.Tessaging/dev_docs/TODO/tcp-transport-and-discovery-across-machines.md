@@ -353,7 +353,8 @@ Besides the address it listens on:
   - **Done on main, 2026-12-03** (Compze.Tessaging 0.20.0-alpha, not by this branch): `HttpClientFactoryCE`'s
     `SocketsHttpHandler` has a `ConnectTimeout` of 5 seconds and turns TCP keepalive on for each connection,
     through a `ConnectCallback`. Both transports take the numbers from `VanishedMachineDetection`, which
-    `TcpConnection` and `TcpConnectionOpener` use since the merge of main that brought it.
+    `TcpConnection` and `TcpConnectionOpener` use since the merge of main that brought it. So does the registry
+    across machines, whose connect to its registry server had 10 seconds of its own until then.
   - Specified on one machine for both transports: a pure client's connect to an address nothing answers at
     fails with `TessageNotExecutedException` within the five seconds
     (`When_a_pure_client_connects_to_an_address_where_nothing_answers_the_connect`). Keepalive cannot be

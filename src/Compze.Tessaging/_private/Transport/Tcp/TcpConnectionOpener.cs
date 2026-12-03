@@ -1,6 +1,7 @@
 using System.Net.Sockets;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tessaging._internal.Transport;
 using Compze.Tessaging._internal.Transport.Tcp;
 using Compze.Tessaging._private.Transport.FramedConnections;
 
