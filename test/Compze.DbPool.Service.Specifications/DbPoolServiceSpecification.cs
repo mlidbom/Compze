@@ -23,7 +23,7 @@ public abstract class DbPoolServiceSpecification : UniversalTestBase
 
    protected virtual int MaximumNumberOfDatabases => 100;
 
-   protected virtual TimeSpan HowLongAPoolWaits => TimeSpan.FromSeconds(45);
+   protected virtual TimeSpan HowLongAPoolWaits => TimeSpan.FromSeconds(30);
 
    protected override async Task InitializeAsyncInternal() => await StartTheServiceAsync();
 

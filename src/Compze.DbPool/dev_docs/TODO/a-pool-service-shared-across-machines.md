@@ -24,6 +24,9 @@ Built on the branch `dbpool-service`: `src/Compze.DbPool.Service` (the service, 
   Returning a pool the service no longer knows answers as a return did.
 - **Held past its reservation:** the pool measures it by its own clock and throws on disposal, as before; the service
   retires the database by the SQL server's clock.
+- **A pool waits at most 30 seconds at the service** for a database (`HowLongAPoolWaits`), where it waited 45 on its own
+  machine: the service handles each tommand as a unit of work, whose transaction aborts after 45 seconds, and a tommand
+  that waited that long had no time left to be answered. The configuration refuses more than 35.
 - **Dropped databases stay in the table,** state `Dropped`, so that ids, and so names, only grow.
 - **The service's own connections are unpooled,** so it leaves no connection open to a database it reset.
 

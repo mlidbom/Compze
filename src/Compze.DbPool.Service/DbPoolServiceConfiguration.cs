@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Compze.Contracts;
 using Compze.DbPool.ServiceClient._internal;
+using Compze.Internals.SystemCE.TransactionsCE;
 
 namespace Compze.DbPool.Service;
 
@@ -43,8 +44,14 @@ public sealed partial class DbPoolServiceConfiguration
    public int MaximumNumberOfDatabases { get; init; } = 100;
 
    ///<summary>How long a pool's tommand waits for the service to own the instance, and a reservation for a database to be ready, before the<br/>
-   /// service refuses it: 45 seconds, as long as a pool on its own machine waits for a free database.</summary>
-   public TimeSpan HowLongAPoolWaits { get; init; } = TimeSpan.FromSeconds(45);
+   /// service refuses it: 30 seconds unless configured otherwise, and at most <see cref="LongestAPoolMayWait"/>.</summary>
+   public TimeSpan HowLongAPoolWaits { get; init; } = DefaultWait;
+
+   static readonly TimeSpan DefaultWait = TimeSpan.FromSeconds(30);
+
+   ///<summary>The longest a tommand may wait at the service: 35 seconds. The service handles each tommand as a unit of work, whose transaction<br/>
+   /// aborts after <see cref="TransactionScopeCe.DefaultTimeout"/>, 45 seconds; a tommand that waits longer has no time left to be answered.</summary>
+   static readonly TimeSpan LongestAPoolMayWait = TransactionScopeCe.DefaultTimeout - TimeSpan.FromSeconds(10);
 
    ///<summary>The configuration in the JSON file <paramref name="file"/>, whose properties are named as this class's are.</summary>
    public static DbPoolServiceConfiguration FromFile(FileInfo file)
@@ -60,7 +67,7 @@ public sealed partial class DbPoolServiceConfiguration
                 MySql = read.MySql,
                 MicrosoftSql = read.MicrosoftSql,
                 MaximumNumberOfDatabases = read.MaximumNumberOfDatabases ?? 100,
-                HowLongAPoolWaits = read.HowLongAPoolWaits ?? TimeSpan.FromSeconds(45)
+                HowLongAPoolWaits = read.HowLongAPoolWaits ?? DefaultWait
              }.AssertValid();
    }
 
@@ -71,7 +78,8 @@ public sealed partial class DbPoolServiceConfiguration
    {
       Contract.Argument.Assert(PoolNamePattern().IsMatch(PoolName), () => $"The pool name '{PoolName}' isn't one: letters a-z, digits and underscores, starting with a letter, at most 40 characters.");
       Contract.Argument.Assert(MaximumNumberOfDatabases > 0);
-      Contract.Argument.Assert(HowLongAPoolWaits > TimeSpan.Zero);
+      Contract.Argument.Assert(HowLongAPoolWaits > TimeSpan.Zero && HowLongAPoolWaits <= LongestAPoolMayWait,
+                               () => $"A pool may wait at most {LongestAPoolMayWait.TotalSeconds} seconds at the service, not {HowLongAPoolWaits.TotalSeconds}: each tommand's transaction aborts after {TransactionScopeCe.DefaultTimeout.TotalSeconds}.");
       Contract.Argument.Assert(RegistryServerPort is >= 0 and <= 65535);
       return this;
    }
