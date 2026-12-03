@@ -236,6 +236,9 @@ is published, inside the transaction.</li>
 <li><strong>A unit of work that throws rolls back,</strong> and the taggregates are as they were.</li>
 <li><strong>A publish that fails rolls the unit of work back,</strong> even when the code that published catches the exception: an
 applier, a handler or an invariant of the taggregate that throws leaves its state untrustworthy.</li>
+<li><strong>A taggregate's tevents are published synchronously,</strong> with Tessaging's <code>Publish</code>, as the taggregate raises them,
+exactly-once tevents too. So every handler of them in its process must be synchronous: one that returns a <code>Task</code> fails
+the publish, before any handler runs. See <a href="../../../Tessaging/_docs/in-one-process.html#what-publishing-does">what publishing does</a>.</li>
 <li><strong>A taggregate is deleted</strong> by publishing a tevent that implements <code>ITaggregateDeletedTevent</code>, from one of its own
 methods. From then on the unit of work no longer finds it, and when the unit of work commits, the taggregate leaves
 its store. The tevent store keeps its history.</li>

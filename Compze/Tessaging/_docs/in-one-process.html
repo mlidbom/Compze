@@ -117,7 +117,8 @@ await using var container = containerBuilder.Build();
 register a handler later.</li>
 <li><strong>Handlers take what they need.</strong> After the tevent, a handler can take up to 15 dependencies resolved from the unit
 of work delivering it. For more dependencies, take an <code>IUnitOfWorkResolver</code> as the second parameter and resolve them
-there. A best-effort handler can be synchronous or return a <code>Task</code>. An exactly-once handler returns a <code>Task</code>.</li>
+there. A handler can be synchronous or return a <code>Task</code>: see <a href="#what-publishing-does">what publishing does</a> for which
+publish runs which.</li>
 </ul>
 <p>The same declaration block is what an endpoint's handlers are declared through, so these handlers run unchanged when
 the application later becomes several <a href="endpoints.html">endpoints</a>.</p>
@@ -156,8 +157,8 @@ of its parameters; code that begins a unit of work itself resolves it from the u
 });
 </code></pre>
 <p>It refuses to publish without an ambient transaction, since there is no unit of work to publish within.</p>
-<p>Both have a <code>Publish</code> and a <code>PublishAsync</code>. <code>PublishAsync</code> publishes every kind of tevent; <code>Publish</code> refuses an
-<code>IExactlyOnceTevent</code>, whose publishing writes to a database within the transaction.</p>
+<p>Both have a <code>Publish</code> and a <code>PublishAsync</code>, and each publishes every kind of tevent. An <code>IExactlyOnceTevent</code>'s publishing
+writes to a database within the transaction: <code>Publish</code> writes it synchronously, <code>PublishAsync</code> asynchronously.</p>
 <h2 id="what-publishing-does">What publishing does</h2>
 <p>In the publishing process, a published tevent's handlers <em>participate</em> in the publish:</p>
 <ul>
@@ -168,6 +169,13 @@ handlers declared before it did.</li>
 with the effects of the handlers that ran before it.</li>
 <li><strong>A handler may publish tevents in turn,</strong> through the <code>IUnitOfWorkTeventPublisher</code> it takes as a parameter; their
 handlers participate in the same unit of work.</li>
+<li><strong><code>Publish</code> runs only synchronous handlers.</strong> It runs them on the calling thread, and waiting there for a handler that
+returns a <code>Task</code> would need a free thread-pool thread, which a busy process doesn't have. So meeting a handler that
+returns a <code>Task</code>, <code>Publish</code> fails before any handler runs, saying to call <code>PublishAsync</code> or make the handler
+synchronous. <code>PublishAsync</code> runs both kinds.</li>
+<li><strong>A <a href="../../../docs/concepts.html#taggregate">taggregate</a> publishes with <code>Publish</code>,</strong> as it raises its tevents, so every handler of a taggregate's tevents in
+its own process is synchronous. A handler declared as a lambda that only throws is taken as one that returns a
+<code>Task</code>: declare it as a method instead.</li>
 </ul>
 <p>That makes a handler part of the publisher's change: the publisher and its handlers commit together or not at all. A
 reaction that should happen only once the change has committed, and should never fail it, is an

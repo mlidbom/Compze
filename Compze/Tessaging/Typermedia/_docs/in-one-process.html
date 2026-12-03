@@ -175,7 +175,12 @@ await container.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =&gt;
    var current = await session.ExecuteAsync(new AccountSettingsLink());
    await session.ExecuteAsync(current.ChangeDisplayName(&quot;Ada Lovelace&quot;));
 });
-</code></pre><h2 id="cancelling">Cancelling</h2>
+</code></pre>
+<p><code>Execute</code> runs the handler on the calling thread, and so runs only a synchronous handler: waiting there for one that
+returns a <code>Task</code> would need a free thread-pool thread, which a busy process doesn't have. Meeting a handler that returns
+a <code>Task</code>, <code>Execute</code> fails before the handler runs, saying to call <code>ExecuteAsync</code> or make the handler synchronous.
+<code>ExecuteAsync</code> runs both kinds.</p>
+<h2 id="cancelling">Cancelling</h2>
 <p>Each call takes a cancellation token, and hands it to the handler. A handler that takes a <code>CancellationToken</code>, after the
 scope or the unit of work, such as <code>async (tommand, unitOfWork, cancellationToken) =&gt; ...</code>, can give up when the caller
 cancels. A call whose token is already cancelled runs no handler.</p>
@@ -183,10 +188,9 @@ cancels. A call whose token is already cancelled runs no handler.</p>
 handler has returned, so a cancelled call commits nothing, even when its handler ignored the token. Through
 <code>ILocalTypermediaNavigatorSession</code>, what the handler did commits or rolls back with the caller's own unit of work. Either
 way, a cancelled call throws an <code>OperationCanceledException</code>.</p>
-<p>While a handler awaits, <code>ExecuteAsync</code> holds no thread, where <code>Execute</code> holds the caller's thread until the handler has
-finished. What the handler does synchronously runs on the thread it is on either way, and so does a tommand's commit:
-System.Transactions commits synchronously. A handler that completes without awaiting holds its thread for its whole run
-through either.</p>
+<p>While a handler awaits, <code>ExecuteAsync</code> holds no thread. What a handler does synchronously runs on the thread it is on,
+and so does a tommand's commit: System.Transactions commits synchronously. A synchronous handler holds its thread for its
+whole run, through either call.</p>
 <h2 id="local-or-remote-is-the-types">Local or remote is the type's</h2>
 <p>A tuery or tommand is either strictly local or remotable, and each navigator takes only its own kind: the compiler
 refuses a remotable tuery on a local navigator, and a strictly-local one on the remotable navigator. The difference is one of
