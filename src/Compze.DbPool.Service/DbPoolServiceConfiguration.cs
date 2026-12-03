@@ -1,0 +1,96 @@
+using System.Net;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Compze.Contracts;
+using Compze.DbPool.ServiceClient._internal;
+
+namespace Compze.DbPool.Service;
+
+///<summary>How a <see cref="DbPoolService"/> runs: where the pools on the network reach it, which SQL instances it owns, and the name its<br/>
+/// databases go by there. The service reads it from its configuration file when it starts (<see cref="FromFile"/>), so a change takes a<br/>
+/// restart.</summary>
+public sealed partial class DbPoolServiceConfiguration
+{
+   ///<summary>The pool name of a service whose configuration names none.</summary>
+   public const string DefaultPoolName = "compze_dbpool";
+
+   ///<summary>The IP address of this machine that the machines whose pools use the service can connect to: its endpoint listens on it.</summary>
+   public required IPAddress ListenOn { get; init; }
+
+   ///<summary>The port the service's registry server listens at, on every address of this machine: with the machine's name, it is the one<br/>
+   /// address a test process is configured with, as <c>threadripper:7531</c> in the environment variable <c>COMPOSABLE_DBPOOL_SERVICE</c>.<br/>
+   /// 7531 unless configured otherwise, where a test process finds a service on its own machine when the variable isn't set. Port 0 has<br/>
+   /// the operating system pick a free one, which <see cref="DbPoolService.RegistryServerListensAt"/> tells.</summary>
+   public int RegistryServerPort { get; init; } = DbPoolServiceRegistry.DefaultPort;
+
+   ///<summary>The name of the pool of databases the service owns on each SQL instance: its databases' names start with it, the schema or<br/>
+   /// database of its reservation table is named after it, and so is the lock on the instance that makes it the only service lending them.<br/>
+   /// Services with different pool names can share an instance, each with databases of its own. Letters a-z, digits and underscores, starting<br/>
+   /// with a letter, at most 40 characters.</summary>
+   public string PoolName { get; init; } = DefaultPoolName;
+
+   ///<summary>The master connection string of the PostgreSQL instance the service owns, or null for none: a login that may create and drop<br/>
+   /// databases, to the <c>postgres</c> database. The pools connect to their databases with it too, so its host must be one they can reach.</summary>
+   public string? PostgreSql { get; init; }
+
+   ///<summary>The master connection string of the MySQL instance the service owns, or null for none: see <see cref="PostgreSql"/>.</summary>
+   public string? MySql { get; init; }
+
+   ///<summary>The master connection string of the SQL Server instance the service owns, or null for none: see <see cref="PostgreSql"/>.</summary>
+   public string? MicrosoftSql { get; init; }
+
+   ///<summary>How many databases the service may create on each instance. Once that many exist and none is ready, a reservation waits for one.</summary>
+   public int MaximumNumberOfDatabases { get; init; } = 100;
+
+   ///<summary>How long a pool's tommand waits for the service to own the instance, and a reservation for a database to be ready, before the<br/>
+   /// service refuses it: 45 seconds, as long as a pool on its own machine waits for a free database.</summary>
+   public TimeSpan HowLongAPoolWaits { get; init; } = TimeSpan.FromSeconds(45);
+
+   ///<summary>The configuration in the JSON file <paramref name="file"/>, whose properties are named as this class's are.</summary>
+   public static DbPoolServiceConfiguration FromFile(FileInfo file)
+   {
+      using var stream = file.OpenRead();
+      var read = JsonSerializer.Deserialize<ConfigurationFile>(stream, HowTheFileIsRead)._assert().NotNull();
+      return new DbPoolServiceConfiguration
+             {
+                ListenOn = IPAddress.Parse(read.ListenOn ?? throw new InvalidOperationException($"{file.FullName} names no {nameof(ListenOn)} address.")),
+                RegistryServerPort = read.RegistryServerPort ?? DbPoolServiceRegistry.DefaultPort,
+                PoolName = read.PoolName ?? DefaultPoolName,
+                PostgreSql = read.PostgreSql,
+                MySql = read.MySql,
+                MicrosoftSql = read.MicrosoftSql,
+                MaximumNumberOfDatabases = read.MaximumNumberOfDatabases ?? 100,
+                HowLongAPoolWaits = read.HowLongAPoolWaits ?? TimeSpan.FromSeconds(45)
+             }.AssertValid();
+   }
+
+   ///<summary>Property names in any case, and comments, which the file the service writes to be filled in has.</summary>
+   static readonly JsonSerializerOptions HowTheFileIsRead = new() { PropertyNameCaseInsensitive = true, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+
+   internal DbPoolServiceConfiguration AssertValid()
+   {
+      Contract.Argument.Assert(PoolNamePattern().IsMatch(PoolName), () => $"The pool name '{PoolName}' isn't one: letters a-z, digits and underscores, starting with a letter, at most 40 characters.");
+      Contract.Argument.Assert(MaximumNumberOfDatabases > 0);
+      Contract.Argument.Assert(HowLongAPoolWaits > TimeSpan.Zero);
+      Contract.Argument.Assert(RegistryServerPort is >= 0 and <= 65535);
+      return this;
+   }
+
+   [GeneratedRegex("^[a-z][a-z0-9_]{0,39}$")]
+   private static partial Regex PoolNamePattern();
+
+   ///<summary>The configuration file as read: every property optional, so that what is missing is reported by name.</summary>
+#pragma warning disable CA1812 // Instantiated by System.Text.Json, which reads the file into it.
+   sealed class ConfigurationFile
+   {
+      public string? ListenOn { get; init; }
+      public int? RegistryServerPort { get; init; }
+      public string? PoolName { get; init; }
+      public string? PostgreSql { get; init; }
+      public string? MySql { get; init; }
+      public string? MicrosoftSql { get; init; }
+      public int? MaximumNumberOfDatabases { get; init; }
+      public TimeSpan? HowLongAPoolWaits { get; init; }
+   }
+#pragma warning restore CA1812
+}

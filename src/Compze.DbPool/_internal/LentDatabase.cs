@@ -1,4 +1,4 @@
-namespace Compze.DbPool._private;
+namespace Compze.DbPool._internal;
 
 ///<summary>A database an <see cref="IDatabaseLender"/> lent a <see cref="DbPool"/>: reserved for the pool and empty.</summary>
 sealed class LentDatabase

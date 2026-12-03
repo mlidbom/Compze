@@ -6,7 +6,7 @@ using Compze.Internals.Logging;
 using Compze.Internals.SystemCE;
 using Compze.Threading;
 using Compze.Threading.ResourceAccess;
-using Compze.DbPool._private;
+using Compze.DbPool._internal;
 
 #pragma warning disable CA1724 //I don't care that the class uses the same name as the namespace
 
@@ -17,7 +17,7 @@ public partial class DbPool : StrictlyManagedResourceBase<DbPool>
    internal static IComponentRegistrar RegisterWith(IComponentRegistrar registrar, TimeSpan reservationLength) =>
       registrar.Register(Singleton.For<DbPool>()
                                   .DelegateToParentServiceLocatorWhenCloning()
-                                  .CreatedBy((IDbPoolSqlLayer sqlLayer) => new DbPool(sqlLayer.CreateLender(reservationLength))));
+                                  .CreatedBy((IDatabaseLenderFactory lenders) => new DbPool(lenders.CreateLender(reservationLength))));
 
    ///<summary>Where the pool borrows its databases.</summary>
    readonly IDatabaseLender _lender;

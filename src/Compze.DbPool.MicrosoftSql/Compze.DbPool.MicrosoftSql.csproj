@@ -17,6 +17,13 @@
   <ItemGroup Condition="'$(UsePackageReference_Compze_DbPool)' != 'true'">
     <ProjectReference Include="..\Compze.DbPool\Compze.DbPool.csproj" />
   </ItemGroup>
+  <!-- Compze.DbPool.ServiceClient — flex reference -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_DbPool_ServiceClient)' == 'true'">
+    <PackageReference Include="Compze.DbPool.ServiceClient" Version="*-*" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePackageReference_Compze_DbPool_ServiceClient)' != 'true'">
+    <ProjectReference Include="..\Compze.DbPool.ServiceClient\Compze.DbPool.ServiceClient.csproj" />
+  </ItemGroup>
   <!-- Compze.Sql.Common — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' == 'true'">
     <PackageReference Include="Compze.Sql.Common" Version="*-*" />

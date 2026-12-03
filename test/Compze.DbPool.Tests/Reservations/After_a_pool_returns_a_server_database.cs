@@ -13,7 +13,7 @@ namespace Compze.DbPool.Tests.Reservations;
 
 public class After_a_pool_returns_a_server_database : DbPoolTestBase
 {
-   [PCT] public async Task the_server_has_no_connection_left_from_its_reset_or_its_borrower()
+   [PCT] public async Task the_server_has_no_connection_left_from_its_borrower()
    {
       if(TestEnv.SqlLayer is SqlLayer.Sqlite or SqlLayer.SqliteMemory) Assert.Skip("SQLite has no database server.");
 
@@ -23,23 +23,15 @@ public class After_a_pool_returns_a_server_database : DbPoolTestBase
       var returningPool = container.Resolve<DbPool>();
       using var borrower = CreateConnection(returningPool.ConnectionStringFor("returned to the pool"));
       var database = borrower.Database;
-      var connectionsBeforeReset = ConnectionsTo(database, observer);
-
-      //While this pool holds the database, only its own reset and borrower open new connections to it.
-      //Their identities still distinguish them if another process reserves the database as soon as it is returned.
-      var databaseId = int.Parse(database.Split('_')[^1], CultureInfo.InvariantCulture);
-      container.Resolve<IDbPoolSqlLayer>().ResetDatabase(new DbPoolDatabase(databaseId), TestContext.Current.CancellationToken);
       var borrowersConnection = OpenAndReturnConnection(borrower);
-      var idleConnections = ConnectionsTo(database, observer);
-      idleConnections.Must().Contain(borrowersConnection);
-      var thisPoolsConnections = idleConnections.Except(connectionsBeforeReset).Append(borrowersConnection).ToHashSet();
+      ConnectionsTo(database, observer).Must().Contain(borrowersConnection);
 
       returningPool.Dispose();
 
       //The driver closes the socket on return. Give the server time to observe the disconnect.
-      await thisPoolsConnections.PollAwaitAsync(it => !ConnectionsTo(database, observer).Overlaps(it),
-                                                cancellationToken: TestContext.Current.CancellationToken,
-                                                pollInterval: PollingInterval.Milliseconds(20), timeout: WaitTimeout.Seconds(5));
+      await borrowersConnection.PollAwaitAsync(it => !ConnectionsTo(database, observer).Contains(it),
+                                               cancellationToken: TestContext.Current.CancellationToken,
+                                               pollInterval: PollingInterval.Milliseconds(20), timeout: WaitTimeout.Seconds(5));
    }
 
    static string OpenAndReturnConnection(DbConnection borrower)

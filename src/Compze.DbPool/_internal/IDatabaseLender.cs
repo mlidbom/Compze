@@ -1,10 +1,10 @@
 using Compze.Internals.Logging;
 
-namespace Compze.DbPool._private;
+namespace Compze.DbPool._internal;
 
 ///<summary>Where one <see cref="DbPool"/> borrows its databases: it lends the pool an empty database for each reservation name,<br/>
-/// and takes them all back when the pool is disposed. A <see cref="IDbPoolSqlLayer"/> creates one for each pool<br/>
-/// (<see cref="IDbPoolSqlLayer.CreateLender"/>). Disposing it releases what it holds in this process, and takes nothing back.</summary>
+/// and takes them all back when the pool is disposed. An <see cref="IDatabaseLenderFactory"/> creates one for each pool.<br/>
+/// Disposing it releases what it holds in this process, and takes nothing back.</summary>
 interface IDatabaseLender : IDisposable
 {
    ///<summary>Lends the pool a reserved, empty database for <paramref name="reservationName"/>. The pool calls it once for each name, and<br/>

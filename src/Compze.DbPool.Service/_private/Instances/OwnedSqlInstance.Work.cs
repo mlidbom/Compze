@@ -1,0 +1,177 @@
+using Compze.DbPool.ServiceClient._internal.Protocol;
+using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+
+namespace Compze.DbPool.Service._private.Instances;
+
+sealed partial class OwnedSqlInstance
+{
+   ///<summary>A piece of the work of an <see cref="OwnedSqlInstance"/>, which it does one at a time.</summary>
+   abstract class Work;
+
+   ///<summary>Each second: take the lock if the service doesn't hold it, retire the databases whose reservations ended, drop the retired<br/>
+   /// ones nobody is connected to, and refuse the tommands that have waited too long.</summary>
+   sealed class Tick : Work
+   {
+      internal static readonly Tick Instance = new();
+   }
+
+   ///<summary>The outcome of creating a database for <see cref="ForRequest"/>, under the ownership <see cref="Epoch"/>.</summary>
+   sealed class DatabaseCreated : Work
+   {
+      internal DatabaseCreated(long databaseId, int epoch, ReserveRequest forRequest, Exception? failure = null)
+      {
+         DatabaseId = databaseId;
+         Epoch = epoch;
+         ForRequest = forRequest;
+         Failure = failure;
+      }
+
+      internal long DatabaseId { get; }
+      internal int Epoch { get; }
+      internal ReserveRequest ForRequest { get; }
+
+      ///<summary>What creating it failed with, or null when it succeeded.</summary>
+      internal Exception? Failure { get; }
+   }
+
+   ///<summary>The outcome of resetting a database returned to the service, under the ownership <see cref="Epoch"/>.</summary>
+   sealed class DatabaseReset : Work
+   {
+      internal DatabaseReset(long databaseId, int epoch, Exception? failure = null)
+      {
+         DatabaseId = databaseId;
+         Epoch = epoch;
+         Failure = failure;
+      }
+
+      internal long DatabaseId { get; }
+      internal int Epoch { get; }
+
+      ///<summary>What resetting it failed with, or null when it succeeded.</summary>
+      internal Exception? Failure { get; }
+   }
+
+   ///<summary>The outcome of trying to drop a retired database, under the ownership <see cref="Epoch"/>: <see cref="Dropped"/> is false while a<br/>
+   /// connection to it is open.</summary>
+   sealed class DatabaseDropped : Work
+   {
+      internal DatabaseDropped(long databaseId, int epoch, bool dropped, Exception? failure = null)
+      {
+         DatabaseId = databaseId;
+         Epoch = epoch;
+         Dropped = dropped;
+         Failure = failure;
+      }
+
+      internal long DatabaseId { get; }
+      internal int Epoch { get; }
+      internal bool Dropped { get; }
+      internal Exception? Failure { get; }
+   }
+
+   ///<summary>A tommand of a pool, which waits until the service has served it or refused it, or until its <see cref="Deadline"/>.</summary>
+   abstract class Request : Work
+   {
+      protected Request(DateTime deadline) => Deadline = deadline;
+
+      internal DateTime Deadline { get; }
+
+      ///<summary>Serves the request if the service can now: returns whether it did, answering it, or whether it refused it.</summary>
+      internal abstract Task<bool> TryServeAsync(OwnedSqlInstance instance, Ownership ownership);
+
+      internal abstract void Refuse(string why);
+   }
+
+   abstract class Request<TAnswer> : Request where TAnswer : AnswerOfTheDbPoolService
+   {
+      readonly TaskCompletionSource<TAnswer> _answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+      protected Request(DateTime deadline) : base(deadline) {}
+
+      internal Task<TAnswer> Answer => _answer.Task;
+
+      protected bool Answered(TAnswer answer)
+      {
+         _answer.TrySetResult(answer);
+         return true;
+      }
+
+      internal override void Refuse(string why) => _answer.TrySetResult(RefusalSaying(why));
+
+      protected abstract TAnswer RefusalSaying(string why);
+   }
+
+   sealed class OpenPoolRequest : Request<PoolOpened>
+   {
+      readonly TimeSpan _reservationLength;
+
+      internal OpenPoolRequest(TimeSpan reservationLength, DateTime deadline) : base(deadline) => _reservationLength = reservationLength;
+
+      internal override async Task<bool> TryServeAsync(OwnedSqlInstance instance, Ownership ownership)
+      {
+         var pool = new Pool(Guid.CreateVersion7(), _reservationLength, await ownership.Table.ServersUtcNowAsync().caf());
+         await ownership.InsertAsync(pool).caf();
+         return Answered(new PoolOpened(pool.Id));
+      }
+
+      protected override PoolOpened RefusalSaying(string why) => PoolOpened.Refused(why);
+   }
+
+   ///<summary>A pool's request for a database for a reservation name: the database already reserved for the pool under the name, else a<br/>
+   /// ready one, else one the service creates for it, else it waits for one.</summary>
+   sealed class ReserveRequest : Request<DatabaseReserved>
+   {
+      readonly Guid _poolId;
+      readonly string _reservationName;
+
+      internal ReserveRequest(Guid poolId, string reservationName, DateTime deadline) : base(deadline)
+      {
+         _poolId = poolId;
+         _reservationName = reservationName;
+      }
+
+      ///<summary>Whether the service is creating a database for this request: it creates no other for it meanwhile.</summary>
+      internal bool IsCreatingADatabase { get; set; }
+
+      internal override async Task<bool> TryServeAsync(OwnedSqlInstance instance, Ownership ownership)
+      {
+         if(ownership.PoolWithId(_poolId) == null) return Answered(DatabaseReserved.Refused($"No pool with the id {_poolId} is open: it was returned, or this service never opened it."));
+         if(ownership.DatabaseReservedFor(_poolId, _reservationName) is {} reserved) return Answered(new DatabaseReserved(reserved.Name, instance._instance.ConnectionStringFor(reserved.Name)));
+         if(ownership.ReadyDatabaseReservedLast() is {} ready) return await TryReserveAsync(instance, ready, ownership).caf();
+         if(!IsCreatingADatabase) IsCreatingADatabase = await instance.TryToStartCreatingADatabaseForAsync(this, ownership).caf();
+         return false;
+      }
+
+      ///<summary>Reserves <paramref name="database"/>, ready or just created, for the pool, unless the pool was returned meanwhile.</summary>
+      internal async Task<bool> TryReserveAsync(OwnedSqlInstance instance, PoolDatabase database, Ownership ownership)
+      {
+         if(ownership.PoolWithId(_poolId) is not {} pool) return false;
+         var reserved = database.ReservedFor(pool, _reservationName, await ownership.Table.ServersUtcNowAsync().caf());
+         await ownership.UpdateAsync(reserved).caf();
+         return Answered(new DatabaseReserved(reserved.Name, instance._instance.ConnectionStringFor(reserved.Name)));
+      }
+
+      protected override DatabaseReserved RefusalSaying(string why) => DatabaseReserved.Refused(why);
+   }
+
+   ///<summary>A pool's return of all its databases: each whose reservation hasn't ended is reset, each whose has is retired, and the pool is<br/>
+   /// forgotten, so that nothing reserves under its id again. Returning a pool the service doesn't know, as one returned before, changes nothing.</summary>
+   sealed class ReturnRequest : Request<PoolReturned>
+   {
+      readonly Guid _poolId;
+
+      internal ReturnRequest(Guid poolId, DateTime deadline) : base(deadline) => _poolId = poolId;
+
+      internal override async Task<bool> TryServeAsync(OwnedSqlInstance instance, Ownership ownership)
+      {
+         if(ownership.PoolWithId(_poolId) is not {} pool) return Answered(PoolReturned.Accepted());
+         var serverNow = await ownership.Table.ServersUtcNowAsync().caf();
+         foreach(var reserved in ownership.Databases.Where(it => it.State == PoolDatabaseState.Reserved && it.PoolId == _poolId).ToList())
+            await ownership.UpdateAsync(reserved.ReservationHasEndedAt(serverNow) ? reserved.Retired() : reserved.NeedingReset()).caf();
+         await ownership.DeleteAsync(pool).caf();
+         return Answered(PoolReturned.Accepted());
+      }
+
+      protected override PoolReturned RefusalSaying(string why) => PoolReturned.Refused(why);
+   }
+}

@@ -1,5 +1,5 @@
 using Compze.Contracts;
-using Compze.DbPool._private;
+using Compze.DbPool._internal;
 
 namespace Compze.DbPool;
 

@@ -1,3 +1,4 @@
+using Compze.DbPool._internal;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.LinqCE;
@@ -10,9 +11,9 @@ class SqliteMemoryDbPoolSqlLayer : IDbPoolSqlLayer
 {
    readonly string _poolId = Guid.NewGuid().ToString();
    public static IComponentRegistrar RegisterWith(IComponentRegistrar registrar) =>
-      registrar.Register(Singleton.For<IDbPoolSqlLayer>()
-                                  .DelegateToParentServiceLocatorWhenCloning()
-                                  .CreatedBy(() => new SqliteMemoryDbPoolSqlLayer()));
+      MachineWideDatabaseLenders.RegisterWith(registrar.Register(Singleton.For<IDbPoolSqlLayer>()
+                                                                         .DelegateToParentServiceLocatorWhenCloning()
+                                                                         .CreatedBy(() => new SqliteMemoryDbPoolSqlLayer())));
 
    // Keep one connection open per database to prevent the in-memory database from disappearing when the last connection is closed
    readonly IThreadShared<IDictionary<string, SqliteConnection>> _keepInMemoryDatabaseAliveConnections =

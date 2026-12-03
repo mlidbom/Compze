@@ -2,6 +2,7 @@ using Compze.Internals.Logging;
 using Compze.Internals.SystemCE;
 using Compze.Internals.SystemCE.ReflectionCE;
 using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.DbPool._internal;
 using Compze.Threading.ResourceAccess;
 
 namespace Compze.DbPool._private;

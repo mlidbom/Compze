@@ -1,0 +1,105 @@
+using System.Diagnostics;
+using Compze.DbPool._internal;
+using Compze.DbPool.ServiceClient._internal.Protocol;
+using Compze.DbPool.ServiceClient._internal;
+using Compze.Internals.Logging;
+using Compze.Threading;
+using Compze.Threading.ResourceAccess;
+
+namespace Compze.DbPool.ServiceClient._private;
+
+///<summary>The <see cref="IDatabaseLender"/> of a <see cref="DbPool"/> that reserves its databases from the DbPool service: the service<br/>
+/// lends databases it has emptied already, and empties them again, in the background, once the pool returns them.</summary>
+sealed class DbPoolServiceLender : IDatabaseLender
+{
+   static readonly WaitTimeout WaitForAnotherCallOpeningThePool = new(TimeSpan.FromMinutes(2));
+
+   readonly DbPoolServiceConnection _service;
+   readonly SqlEngine _engine;
+   readonly TimeSpan _reservationLength;
+   readonly Action<string> _clearDriverPools;
+   readonly IAwaitableThreadShared<PoolAtTheService> _pool = IAwaitableThreadShared.New(new PoolAtTheService());
+
+   internal DbPoolServiceLender(DbPoolServiceConnection service, SqlEngine engine, TimeSpan reservationLength, Action<string> clearDriverPools)
+   {
+      _service = service;
+      _engine = engine;
+      _reservationLength = reservationLength;
+      _clearDriverPools = clearDriverPools;
+   }
+
+   public LentDatabase Lend(string reservationName, ILogger log, CancellationToken cancellationToken)
+   {
+      var reserved = _service.Post(new ReserveDatabase(_engine, OpenedPoolId(cancellationToken), reservationName), cancellationToken);
+      _pool.Update(it => it.Lent.Add(new DatabaseLent(reserved, reservationName)));
+      return new LentDatabase(reserved.DatabaseName, reserved.ConnectionString);
+   }
+
+   ///<summary>The identity of this pool at the service, which the first call opens the pool for, while the others wait for it.</summary>
+   Guid OpenedPoolId(CancellationToken cancellationToken)
+   {
+      var (poolId, thisCallOpensIt) = _pool.UpdateWhen(it => !it.IsBeingOpened,
+                                                       it => it.Id is {} id ? (id, false) : (Guid.Empty, it.IsBeingOpened = true),
+                                                       cancellationToken, timeout: WaitForAnotherCallOpeningThePool);
+      if(!thisCallOpensIt) return poolId;
+
+      Guid? opened = null;
+      try
+      {
+         opened = _service.Post(new OpenPool(_engine, _reservationLength), cancellationToken).PoolId;
+         return opened.Value;
+      }
+      finally
+      {
+         _pool.Update(it => it.Opened(opened));
+      }
+   }
+
+   public void TakeBackEverythingLent()
+   {
+      var (poolId, lent) = _pool.Read(it => (it.Id, it.Lent.ToList()));
+      if(poolId is not {} id) return;
+      lent.ForEach(database => _clearDriverPools(database.ConnectionString));
+      _service.Post(new ReturnPool(_engine, id), CancellationToken.None);
+      var heldPastTheirReservations = lent.Where(database => database.HeldFor > _reservationLength).ToList();
+      if(heldPastTheirReservations.Count != 0)
+         throw new DatabaseHeldPastItsReservationException([..heldPastTheirReservations.Select(it => it.HeldPastItsEnd())], _reservationLength);
+   }
+
+   ///<summary>Nothing to release: the connection to the service is the process's.</summary>
+   public void Dispose() {}
+
+   ///<summary>The pool as the service knows it: its identity once opened, and the databases lent to it.</summary>
+   sealed class PoolAtTheService
+   {
+      internal Guid? Id { get; private set; }
+      internal bool IsBeingOpened { get; set; }
+      internal List<DatabaseLent> Lent { get; } = [];
+
+      internal void Opened(Guid? id)
+      {
+         Id = id;
+         IsBeingOpened = false;
+      }
+   }
+
+   ///<summary>A database the service lent the pool, and how long the pool has held it: from when the service's answer arrived, which is no<br/>
+   /// earlier than the service's grant, so a pool may hold a database a few milliseconds longer than it says.</summary>
+   sealed class DatabaseLent
+   {
+      readonly string _databaseName;
+      readonly string _reservationName;
+      readonly Stopwatch _heldFor = Stopwatch.StartNew();
+
+      internal DatabaseLent(DatabaseReserved reserved, string reservationName)
+      {
+         _databaseName = reserved.DatabaseName;
+         ConnectionString = reserved.ConnectionString;
+         _reservationName = reservationName;
+      }
+
+      internal string ConnectionString { get; }
+      internal TimeSpan HeldFor => _heldFor.Elapsed;
+      internal ReservationHeldPastItsEnd HeldPastItsEnd() => new(_databaseName, _reservationName, HeldFor);
+   }
+}

@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace Compze.DbPool._private;
+namespace Compze.DbPool._internal;
 
 ///<summary>Thrown by <see cref="DbPool.Dispose"/> when the pool held a database past the end of its reservation. Once a reservation has ended,<br/>
 /// another pool may reserve the database and reset it while it is still in use, which fails its users in ways that point elsewhere, such as an<br/>

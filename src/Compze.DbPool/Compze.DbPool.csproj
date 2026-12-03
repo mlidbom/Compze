@@ -12,6 +12,8 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Compze.DbPool.InternalSpecifications" />
+    <InternalsVisibleTo Include="Compze.DbPool.ServiceClient" />
+    <InternalsVisibleTo Include="Compze.DbPool.Sqlite" />
   </ItemGroup>
   <!-- Compze.Contracts — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Contracts)' == 'true'">

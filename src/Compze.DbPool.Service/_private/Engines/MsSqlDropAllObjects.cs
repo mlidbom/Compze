@@ -1,6 +1,7 @@
-namespace Compze.DbPool.MicrosoftSql._private;
+namespace Compze.DbPool.Service._private.Engines;
 
-static class MsSqlDatabaseHelpers
+///<summary>The SQL that empties a SQL Server database of every object a test can create, and turns read-committed snapshot isolation on.</summary>
+static class MsSqlDropAllObjects
 {
    const string DropAllObjectsStatement = """
 
@@ -42,5 +43,5 @@ static class MsSqlDatabaseHelpers
                                                       exec sp_executesql @sql
                                                       """;
 
-   internal const string DropAllObjectsAndSetReadCommittedSnapshotIsolationLevel = DropAllObjectsStatement + SetReadCommittedSnapshotOnStatement;
+   internal const string AndSetReadCommittedSnapshotIsolationLevel = DropAllObjectsStatement + SetReadCommittedSnapshotOnStatement;
 }

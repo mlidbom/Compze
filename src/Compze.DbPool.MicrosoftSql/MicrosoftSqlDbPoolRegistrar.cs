@@ -1,13 +1,20 @@
 using Compze.Sql.Common._internal;
 using Microsoft.Data.SqlClient;
+using Compze.DbPool.MicrosoftSql._private;
+using Compze.DbPool.ServiceClient._internal;
 using Compze.DependencyInjection.Abstractions;
 
 namespace Compze.DbPool.MicrosoftSql;
 
 public static class MicrosoftSqlDbPoolRegistrar
 {
-   public static IComponentRegistrar MsSqlDbPoolSqlLayer(this IComponentRegistrar registrar) =>
-      MicrosoftSql._private.MsSqlDbPoolSqlLayer.RegisterWith(registrar);
+   ///<summary>Has the pools of this container reserve SQL Server databases from the DbPool service this process finds at the address in the<br/>
+   /// environment variable <c>COMPOSABLE_DBPOOL_SERVICE</c>, or on this machine when it isn't set.</summary>
+   public static IComponentRegistrar MsSqlDbPoolSqlLayer(this IComponentRegistrar registrar)
+   {
+      //review-naming: MsSqlDbPoolSqlLayer names no SQL layer any more, since the service does what the layer did. Kept so that existing calls keep their meaning.
+      return DbPoolServiceLenders.RegisterWith(registrar, SqlEngine.MicrosoftSql, MsSqlDriverPools.Clear);
+   }
 
    extension(IComponentRegistrar @this)
    {

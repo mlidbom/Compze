@@ -1,13 +1,20 @@
 using Compze.Sql.Common._internal;
 using Npgsql;
+using Compze.DbPool.PostgreSql._private;
+using Compze.DbPool.ServiceClient._internal;
 using Compze.DependencyInjection.Abstractions;
 
 namespace Compze.DbPool.PostgreSql;
 
 public static class PgSqlDbPoolRegistrar
 {
-   public static IComponentRegistrar PgSqlDbPoolSqlLayer(this IComponentRegistrar registrar) =>
-      PostgreSql._private.PgSqlDbPoolSqlLayer.RegisterWith(registrar);
+   ///<summary>Has the pools of this container reserve PostgreSQL databases from the DbPool service this process finds at the address in the<br/>
+   /// environment variable <c>COMPOSABLE_DBPOOL_SERVICE</c>, or on this machine when it isn't set.</summary>
+   public static IComponentRegistrar PgSqlDbPoolSqlLayer(this IComponentRegistrar registrar)
+   {
+      //review-naming: PgSqlDbPoolSqlLayer names no SQL layer any more, since the service does what the layer did. Kept so that existing calls keep their meaning.
+      return DbPoolServiceLenders.RegisterWith(registrar, SqlEngine.PostgreSql, PgSqlDriverPools.Clear);
+   }
 
    extension(IComponentRegistrar @this)
    {
