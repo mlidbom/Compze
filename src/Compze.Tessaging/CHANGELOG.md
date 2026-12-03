@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.22.0-alpha
+## 0.23.0-alpha
 
 - **Breaking: a synchronous call runs only handlers registered in their synchronous form.** `Execute` of `ILocalTypermediaNavigatorSession` and `IIndependentLocalTypermediaNavigator`, `Publish` of the tevent publishers, `Send` of the tommand senders for a tommand handled within the send, and `Get` and `Post` of `IRemotableTypermediaNavigator` for a type the endpoint serves itself run the handler on the calling thread. Meeting a handler registered in its asynchronous form, one that returns a `Task`, they now throw an `InvalidOperationException` before any handler runs, naming the tessage and the asynchronous call. Before, they waited for the handler's task, which needed a free thread-pool thread, and stalled while the pool was busy. **To upgrade,** for each call that throws, register the handler in its synchronous form, or make the asynchronous call: `ExecuteAsync`, `PublishAsync`, `SendAsync`, `GetAsync` or `PostAsync`. An asynchronous call runs handlers of either form, as before.
   - A taggregate publishes its tevents with `Publish`, so every participation handler of a taggregate's tevents must be registered in its synchronous form.
@@ -14,6 +14,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Exactly-once tevent and tommand handlers have a synchronous form:** `IExactlyOnceTeventHandlerRegistrar.ForTevent<TTevent>(Action<TTevent, IUnitOfWorkResolver>, order, transactionTimeout)`, `IExactlyOnceTommandHandlerRegistrar.ForTommand<TTommand>(Action<TTommand, IUnitOfWorkResolver>, order, transactionTimeout)`, and the forms taking up to 15 dependencies.
 - **The synchronous best-effort tevent handler takes `order` and `transactionTimeout`,** as the asynchronous one does, and so does the asynchronous form that takes no cancellation token.
 - **Breaking for implementers only:** the synchronous registration forms of `ITueryHandlerRegistrar`, `ITypermediaTommandHandlerRegistrar` and `IBestEffortTeventHandlerRegistrar` lost their default bodies, which registered the handler in the asynchronous form. Compze's registrars implement them.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging.Abstractions 0.13.0-alpha (was 0.12.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.22.0-alpha
+
 - **Fixed: a start that fails once the endpoint has claimed its process lock no longer leaves the endpoint half-started.** Such as when its first discovery cannot read its registry: the start now stops the endpoint, which retracts its address, stops listening and releases its process lock, then throws the failure, or an `AggregateException` of it and the stop's failure. Before, the endpoint went on holding its process lock and listening until it was stopped or disposed. A start refused its claim, such as with `EndpointAlreadyRunningInAnotherProcessException`, acquired nothing, stops nothing, and can be tried again.
 - **Breaking: `IEndpointHost.Start()` is removed.** It only blocked on `StartAsync`, holding a thread meanwhile: await `StartAsync` instead.
 - **`IEndpoint.StartAsync(cancellationToken)` and `IEndpointHost.StartAsync(cancellationToken)` take a cancellation token.** Cancelling it before the start completes stops the endpoint, as `StopAsync` with a cancelled token does: its address is retracted, it stops listening, and an exactly-once endpoint releases its process lock, so that a successor can start at once. The start then throws an `OperationCanceledException`. A host's cancelled start stops every endpoint, those that had already started too. A token cancelled once the start has completed changes nothing.

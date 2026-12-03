@@ -4,6 +4,11 @@ All notable changes to Compze.Teventive.MemoryImageStateStore will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.7.1-alpha
+
+- **Requires newer minor versions of other Compze packages:** Compze.Tessaging.Abstractions 0.13.0-alpha (was 0.12.0-alpha), Compze.Threading.Interprocess 0.16.0-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.13.0-alpha (was 0.12.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.7.0-alpha
 
 - `index.Lookup(key).StillPresent()` skips taggregates deleted before their references are read. Check the returned taggregates' current keys when a change of key matters.
