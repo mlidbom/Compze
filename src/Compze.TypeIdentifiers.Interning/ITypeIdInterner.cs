@@ -3,13 +3,10 @@ using System.Diagnostics.CodeAnalysis;
 namespace Compze.TypeIdentifiers.Interning;
 
 /// <summary>
-/// Interns a <see cref="TypeId"/> to a small, database-local integer id and back, so storage tables can
-/// reference a type with a 4-byte int instead of a GUID or a long string.
-/// <para>
-/// The integer is purely a storage optimization and is meaningful ONLY within the single database that
-/// assigned it. It must never cross a database boundary — the portable identity is the <see cref="TypeId"/>'s
-/// canonical string, which is what actually gets persisted in the <c>TypeIds</c> table.
-/// </para>
+/// Gives a type a durable integer id in one database. Stored rows keep that id when a new spelling is linked
+/// to the type, so rows written under an earlier spelling still resolve to its current <see cref="TypeId"/>.
+/// <para>The integer belongs to the database that assigned it. Across databases, identify the type by
+/// <see cref="TypeId.CanonicalString"/>.</para>
 /// </summary>
 public interface ITypeIdInterner
 {
