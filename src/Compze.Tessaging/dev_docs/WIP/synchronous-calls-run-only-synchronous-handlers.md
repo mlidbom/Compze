@@ -88,12 +88,13 @@ calls the asynchronous form, so by the time the roster has it, the difference is
 What `Publish` does, in the caller's unit of work, whose transaction is T. The order is today's order, step for step:
 
 1. Assert that there is a T and that the engine hasn't stopped.
-2. Look up the participation handlers matching the tevent's wrapper type, and **assert that every one is synchronous**:
-   the new step.
-3. Choose the remote delivery the tevent's type demands, and validate it (`RemoteDeliveryFor`): in memory, and synchronous
+2. Choose the remote delivery the tevent's type demands, and validate it (`RemoteDeliveryFor`): in memory, and synchronous
    already.
-4. Queue the tevent for the observers at T's commit (`TeventObservationDispatcher.QueueAtTheCommitOf`): synchronous
+3. Queue the tevent for the observers at T's commit (`TeventObservationDispatcher.QueueAtTheCommitOf`): synchronous
    already.
+4. Look up the participation handlers matching the tevent's wrapper type, and **assert that every one is synchronous**:
+   the new step, in `TessageHandlerExecutor.ExecuteTeventHandlers`, before it runs the first. A refused publish throws in T,
+   which the caller rolls back, and the observation queued at its commit with it.
 5. Run the participation handlers, in registration order, in T, on the calling thread.
 6. For an `IExactlyOnceTevent`, the outbox's synchronous `PublishTransactionally`:
    1. the subscribers: the peer registry's remembered peers subscribing to the tevent (`IPeerRegistry.SubscriberIdsFor`),
@@ -325,7 +326,8 @@ public interface IBestEffortTeventHandlerRegistrar
 
 ## Decided
 
-By compze-owner-rep, 2026-12-03, on this design:
+Magnus approved the design on 2026-12-03, on topic `1072e44eed7d471b9258b1dda96f180d`, the synchronous `Send` and its public C#
+included. By compze-owner-rep, the same day:
 
 1. **Exactly-once tevent handlers get a synchronous form, and `Publish` publishes exactly-once tevents.** It follows from
    the two items Magnus approved: "async end to end" was the wrong rule for a taggregate's own endpoint. The assertion's
@@ -390,17 +392,22 @@ rows in `Compze.Tests.Integration/WithEveryThreadPoolThreadHeld/README.md` and i
 
 ## Increments
 
-Each builds with no warnings and passes, committed and pushed as it lands:
+Each builds with no warnings and passes, committed and pushed as it lands. Done ones are marked with their commit:
 
 1. **Registrations remember whether a handler is synchronous.** The registrars implement the synchronous forms, and the
-   roster and the executors carry the difference. No behavior changes.
+   roster and the executors carry the difference. No behavior changes. *Done: 9eea33792.* Built as `TessageHandler` and
+   `TessageHandlerWithResult`, each a handler in the form it was registered in.
 2. **The local navigators:** `Execute` runs synchronous handlers on the calling thread and refuses asynchronous ones.
+   *Done: 674b31578.* The refusal's message lives in `SynchronousCall`, named by the call's verb and its asynchronous form.
 3. **The publishers' participation:** `Publish` runs synchronous participation handlers and refuses asynchronous ones.
+   *Done: a34163854,* with one specification fixed after it (6d18d4a40): a lambda that only throws binds to the
+   asynchronous registration form, which a taggregate's publish now refuses.
 4. **The synchronous loopback.** Items 2 to 4 complete topic `475f0f43cf5e4d8a8340058093a45a76`.
-5. **The outbox's synchronous save,** in all four SQL layers, with PostgreSQL's insert split for both paths.
+5. **The outbox's synchronous save,** in all four SQL layers, with PostgreSQL's insert split for both paths. *Done:
+   3f0d0277d.*
 6. **`Publish` publishes exactly-once tevents,** exactly-once tevent handlers get their synchronous form,
    `TaggregateUnitOfWork.Dispatch` loses the bridge, and the sample's two handlers become synchronous. Items 5 and 6
-   complete topic `1072e44eed7d471b9258b1dda96f180d`.
+   complete topic `1072e44eed7d471b9258b1dda96f180d`. *Done: 1a9ef6ace.*
 7. **The inbox's synchronous admission of a tommand sent to itself,** in all four SQL layers.
 8. **`Send`,** with its three paths, and the synchronous form of the exactly-once tommand handler.
 9. **The documentation:** the interfaces', compze.net's pages, `dev_docs/tessaging.md` and
