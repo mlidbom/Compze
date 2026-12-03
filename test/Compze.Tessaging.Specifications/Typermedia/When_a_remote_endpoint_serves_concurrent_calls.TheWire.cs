@@ -41,6 +41,21 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       _server.Posts.Must().Be(0);
    }
 
+   [PCT] public async Task over_HTTP_a_request_on_a_route_of_an_earlier_or_a_later_version_is_refused_with_the_endpoints_version_before_it_can_be_dispatched()
+   {
+      Xunit.Assert.SkipWhen(TheTransportIsAFramedConnectionTransport, "A framed-connection transport has no routes: its endpoint tells its version in its preface.");
+      using var patience = new CancellationTokenSource(Patience);
+      using var http = new HttpClient();
+      foreach(var version in new[] { 2, 4 })
+      {
+         using var body = new StringContent("{}");
+         using var refusal = await http.PostAsync(new Uri(_endpoint.Address!.Uri, $"compze/v{version}/internal/endpoint-discovery/query"), body, patience.Token);
+         new { Version = version, Status = refusal.StatusCode, EndpointsVersion = string.Join(",", refusal.Headers.TryGetValues("Compze-Protocol", out var versions) ? versions : []) }
+           .Must().Satisfy(it => it.Status == HttpStatusCode.UpgradeRequired && it.EndpointsVersion == "3");
+      }
+      _server.Posts.Must().Be(0);
+   }
+
    [PCT] public async Task a_legacy_pipe_address_is_declined_before_connect_and_an_unmarked_HTTP_503_is_ambiguous()
    {
       if(TestEnv.Transport == Compze.Tests.Infrastructure.Matrix.Transport.Tcp) return; //A TCP address does not say which version its server speaks: none of them is a legacy one.

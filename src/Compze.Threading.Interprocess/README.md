@@ -75,9 +75,11 @@ process makes is visible to all the others at once, and the object survives the 
 - **Waits for conditions:** the same condition waits as `IAwaitableMutex`, with the object loaded for each evaluation
   of the condition and saved after an update.
 - **Unreadable state:** `InterprocessObjectDeserializationException` reports the file, in `FilePath`, and the cause. The bytes remain available to a compatible reader.
-  Code that knows starting over is safe calls `Replace(value)`, which writes the value under the mutex and keeps the
-  unreadable bytes in a new file beside the object's, returning its path: no other process finds the object missing
-  meanwhile. By hand: stop every process using the file, delete it, and restart them.
+  Code that knows starting over is safe calls `ReplaceIfUnreadable(value)`, which, under the mutex, writes the value only
+  while the content can't be read, and keeps the unreadable bytes in a new file beside the object's, returning its path:
+  no other process finds the object missing meanwhile. Processes that fail to read it at once can each call it: the first
+  writes, and the others find its value, write nothing and get null. By hand: stop every process using the file, delete
+  it, and restart them.
 - **Pluggable serialization:** JSON with `IInterprocessObjectSerializer.Json<T>()`, or a serializer of your own, such as
   one in MemoryPack's binary form.
 

@@ -4,6 +4,10 @@ All notable changes to Compze.Threading.Interprocess will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.16.0-alpha
+
+- **Breaking: `IInterprocessObject<T>.Replace` is `ReplaceIfUnreadable`, which writes only while the content can't be read.** Two processes that both failed to read the object could both call `Replace`, and the second overwrote what the first had just written. Under the object's mutex, `ReplaceIfUnreadable` writes nothing and returns null when the content can be read, so null always means nothing was written; otherwise it keeps the unreadable bytes beside the object's file, as `Replace` did, writes the value and returns the kept file's path. A deleted object holds nothing unreadable: it writes nothing and returns null, where `Replace` wrote the value. To write over content that can be read, update the object.
+
 ## 0.15.0-alpha
 
 - **`IInterprocessObject<T>.Replace(T value, CancellationToken cancellationToken = default, LockTimeout? timeout = null)` lets a consumer start over after a read failed:** it writes the value under the object's mutex whether or not the current content can be read, published whole as an update is. Content it can't read it first keeps in a new file beside the object's file, and returns that file's full path; it returns null when nothing needed keeping. Unlike `Delete()` and a new instance, it is one step, so no other process finds the object missing in between.

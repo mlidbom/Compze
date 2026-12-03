@@ -15,20 +15,23 @@ namespace Compze.Tessaging._private.Transport.FramedConnections;
 static partial class ExchangeFraming
 {
    ///<summary>The version of the protocol: the byte that ends each side's preface. Two peers of different versions refuse<br/>
-   /// each other.</summary>
+   /// each other, and each learns the other's version from its preface (<see cref="ReadPeersVersionAsync"/>).</summary>
    internal const byte Version = 3;
    const byte RequestFrame = 1;
    const byte ResponseFrame = 2;
    const byte CancellationFrame = 3;
    internal const ushort Window = 64;
-   static readonly byte[] Preface = [(byte)'C', (byte)'P', (byte)'Z', (byte)'E', Version];
+   static readonly byte[] WhatThePrefaceOfEveryVersionBeginsWith = [(byte)'C', (byte)'P', (byte)'Z', (byte)'E'];
+   static readonly byte[] Preface = [..WhatThePrefaceOfEveryVersionBeginsWith, Version];
+   static readonly TimeSpan PatienceForARefusedClientToCloseItsConnection = TimeSpan.FromSeconds(2);
    static Encoding Utf8 => TransportText.Utf8;
 
    internal static async Task<int> NegotiateAsClientAsync(Stream stream, ClientIntroduction introduction, CancellationToken token)
    {
       await stream.WriteAsync(Preface, token).caf();
       await stream.WriteAsync(introduction.Encoded, token).caf();
-      await ReadPrefaceAsync(stream, token).caf();
+      var endpointsVersion = await ReadPeersVersionAsync(stream, token).caf();
+      if(endpointsVersion != Version) throw new EndpointSpeaksAnotherProtocolVersionException(thisProcessSpeaks: Version, theEndpointSpeaks: endpointsVersion);
       var maximum = new byte[sizeof(ushort)];
       await stream.ReadExactlyAsync(maximum, token).caf();
       var window = BinaryPrimitives.ReadUInt16LittleEndian(maximum);
@@ -36,9 +39,9 @@ static partial class ExchangeFraming
       return Math.Min(window, Window);
    }
 
+   ///<summary>Reads what a client of this version says after its preface.</summary>
    internal static async Task<ClientIntroduction> ReadClientIntroductionAsync(Stream stream, CancellationToken token)
    {
-      await ReadPrefaceAsync(stream, token).caf();
       var introduction = new byte[ClientIntroduction.EncodedLength];
       await stream.ReadExactlyAsync(introduction, token).caf();
       return ClientIntroduction.Decode(introduction);
@@ -52,14 +55,53 @@ static partial class ExchangeFraming
       await stream.WriteAsync(acceptance, token).caf();
    }
 
-   static async Task ReadPrefaceAsync(Stream stream, CancellationToken token)
+   ///<summary>Tells a client that speaks another version of the protocol which version this endpoint speaks, by the preface<br/>
+   /// it would have accepted a client of its own version with, and reads what the client still says until the client<br/>
+   /// closes the connection, for <see cref="PatienceForARefusedClientToCloseItsConnection"/> at most. The caller closes the<br/>
+   /// connection after it.</summary>
+   ///<remarks>It reads while it writes, since a client says all its first words before it reads the answer, and this<br/>
+   /// endpoint does not know how many they are in the client's version. Over a pipe a client's words reach the endpoint<br/>
+   /// only as the endpoint reads them, so an endpoint that answered before it read on would wait for a client that waits<br/>
+   /// for it.</remarks>
+   ///<remarks>It reads until the client closes the connection, since an endpoint that closed it first would close it with<br/>
+   /// words of the client's unread. A connection closed so is reset rather than ended, which can discard what the client<br/>
+   /// has not read of the answer yet.</remarks>
+   internal static async Task RefuseClientOfAnotherVersionAsync(Stream stream, CancellationToken token)
+   {
+      using var patience = CancellationTokenSource.CreateLinkedTokenSource(token);
+      patience.CancelAfter(PatienceForARefusedClientToCloseItsConnection);
+      try
+      {
+         await Task.WhenAll(stream.WriteAsync(Preface, patience.Token).AsTask(),
+                            ReadUntilThePeerClosesTheConnectionAsync(stream, patience.Token)).caf();
+      }
+      catch(OperationCanceledException) when(!token.IsCancellationRequested) //The patience ran out, which is this method's own time limit and not a failure: the client is given no longer to read the answer and close the connection.
+      {
+      }
+   }
+
+   static async Task ReadUntilThePeerClosesTheConnectionAsync(Stream stream, CancellationToken token)
+   {
+      var whatThePeerStillSays = new byte[256];
+      while(await stream.ReadAsync(whatThePeerStillSays, token).caf() != 0) {}
+   }
+
+   ///<summary>Reads the peer's preface, the first thing either side of a connection says, and answers the version of the<br/>
+   /// protocol that it names.</summary>
+   ///<remarks>What every version of the protocol has to keep, so that peers of different versions can tell each other<br/>
+   /// which they speak: a preface is <c>CPZE</c> and then one byte, the version. A client says its preface first. An<br/>
+   /// endpoint answers with its own, also to a client whose version it does not speak, before that client's connection is<br/>
+   /// closed (<see cref="RefuseClientOfAnotherVersionAsync"/>).</remarks>
+   internal static async Task<byte> ReadPeersVersionAsync(Stream stream, CancellationToken token)
    {
       var oneByte = new byte[1];
-      foreach(var expected in Preface)
+      foreach(var expected in WhatThePrefaceOfEveryVersionBeginsWith)
       {
          await stream.ReadExactlyAsync(oneByte, token).caf();
-         if(oneByte[0] != expected) throw new InvalidDataException($"The peer does not speak Compze protocol version {Version}.");
+         if(oneByte[0] != expected) throw new InvalidDataException("The peer does not speak Compze's transport protocol: what it said first is not a preface of it.");
       }
+      await stream.ReadExactlyAsync(oneByte, token).caf();
+      return oneByte[0];
    }
 
    internal static EncodedFrame EncodeRequest(TransportRequest request)
