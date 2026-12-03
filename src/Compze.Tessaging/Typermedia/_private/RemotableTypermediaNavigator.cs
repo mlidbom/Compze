@@ -54,7 +54,7 @@ static class RemotableTypermediaNavigatorRegistrar
 
    static async Task<TResult> NavigateAsync<TResult>(ITypermediaTessage tessage, RemoteCallDeadline? deadline, CancellationToken caller, Func<RemoteCallLifetime, Task<TResult>> navigate)
    {
-      var call = new RemoteCallLifetime(deadline ?? RemoteCallDeadline.Default, caller);
+      var call = RemoteCallLifetime.OfACall(deadline ?? RemoteCallDeadline.Default, caller);
       try
       {
          AssertValidToSendRemote(tessage);

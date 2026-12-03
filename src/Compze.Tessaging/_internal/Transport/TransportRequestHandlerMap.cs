@@ -107,7 +107,7 @@ sealed class TransportRequestHandlerMap : IDisposable
       {
          if(request.Deadline is not {} deadline) return TransportResponse.Success(await handler(request, null, ForcedStop).caf());
          if(abandoned.IsCancellationRequested) return TransportResponse.Failure(TransportOutcome.RefusedBeforeExecution, "Cancelled", "Call abandoned before execution.");
-         var lifetime = new RemoteCallLifetime(deadline, abandoned, _stopCalls.Token);
+         var lifetime = RemoteCallLifetime.OfAnExecution(deadline, abandoned, _stopCalls.Token);
          try { return TransportResponse.Success(await handler(request, lifetime, ForcedStop).caf()); }
          catch(OperationCanceledException) when(lifetime.DeadlineExpired)
          {
