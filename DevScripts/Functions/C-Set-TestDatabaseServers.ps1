@@ -27,6 +27,16 @@ function C-Set-TestDatabaseServers {
     authentication and sa enabled; a pg_hba.conf line for this machine's subnet; a MySQL root@'%'), and its firewall
     letting in 1433, 5432 and 3306.
 
+    Every PostgreSQL the tests use, on this machine or another, has lc_messages set to 'C':
+
+        ALTER SYSTEM SET lc_messages = 'C'; SELECT pg_reload_conf();
+
+    No restart is needed. On Windows, each new connection's server process otherwise turns the Windows locale name
+    into an ISO one by reading through every locale Windows knows, and processes that start side by side contend for
+    the registry's lock while they do it. That was about a third of PostgreSQL's processor time in our specifications.
+    'C' changes only the language of the server's messages, to PostgreSQL's own English; error codes, sorting and
+    formatting stay the same. On Linux, such as CI's containers, the lookup doesn't happen, so it changes nothing there.
+
     Without either switch, it shows which servers the tests use now.
 
     .PARAMETER Computer
