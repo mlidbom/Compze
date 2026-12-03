@@ -1,6 +1,6 @@
 # Synchronous remote calls that need no thread-pool thread
 
-Design for topic `274330df508746019883f3673acaf4b2`, 2026-12-03. Waiting for Magnus's go; no product code yet. Branch
+Design for topic `274330df508746019883f3673acaf4b2`, 2026-12-03. Approved for building the same day. Branch
 `tessaging-synchronous-calls`.
 
 **A synchronous `Post`, `Get` or `NavigateOn` gets a path of its own, synchronous from the navigator down to the
@@ -132,7 +132,7 @@ idle and lifetime limits off, because the pool's scavenger starts an asynchronou
 connection, after which the next synchronous request on it waits for that read. On a connection already open,
 `HttpClient.Send` needs no pool thread. **But .NET 11 opens every new HTTP/1.1 connection on the pool, for `Send` too**
 (`HttpConnectionPool.InjectNewHttp11ConnectionAsync` starts with a forced yield to the pool), so a synchronous call that
-needs a new connection waits for a pool thread. See "The decision for Magnus".
+needs a new connection waits for a pool thread. See "Decided: HTTP's new connections".
 
 **Servers.** `ServerConnection`, `FramedConnectionServer`, the listeners and the ASP.NET Core server stay asynchronous, with
 no threads of their own: a server's handlers run on its pool anyway, and a server may hold hundreds of connections.
@@ -183,20 +183,23 @@ proves the socket claims there.
   finish within seconds.
 - **Red first:** each of these fails on today's code before the change that makes it pass.
 
-## The decision for Magnus
+## Decided: HTTP's new connections
 
-**HTTP's new connections.** With `HttpClient`, a synchronous HTTP call needs no pool thread on an open connection, but
-needs one whenever it opens a connection: the first call to a peer, and each time concurrent calls need another
-connection. Under a flood like the DbPool's, such a call would still stall. Two ways:
+With `HttpClient`, a synchronous HTTP call needs no pool thread on an open connection, but needs one whenever it opens a
+connection: the first call to a peer, and each time concurrent calls need another connection. Under a flood like the
+DbPool's, such a call would still stall. Of the two ways, Magnus left the choice to compze-owner-rep and this design's
+author, who chose the first (2026-12-03):
 
-1. **Accept it for HTTP (recommended).** `HttpClient.Send` on a handler of its own, as above; the remaining wait marked
-   with a `todo:urgent`, and the specification for a call that opens its connection skipped on HTTP with that reason.
-   Named pipes and TCP are fully covered. With your approval, an issue on dotnet/runtime asking for `Send` to open its
-   connection on the calling thread.
-2. **A synchronous HTTP/1.1 exchange of Tessaging's own,** over a blocking socket, for synchronous callers only: fully
-   pool-free, but a small HTTP client to keep correct, TLS included, where everything else uses .NET's.
+1. **Chosen: accept it for HTTP.** `HttpClient.Send` on a handler of its own, as above; the remaining wait marked at the
+   code with a `todo:urgent` that says why, and the specification for a call that opens its connection skipped on HTTP
+   with that reason. Named pipes and TCP are fully covered.
+2. **Not chosen: a synchronous HTTP/1.1 exchange of Tessaging's own,** over a blocking socket, for synchronous callers
+   only: fully pool-free, but a small HTTP client to keep correct, TLS included, where everything else uses .NET's.
 
-## Increments, after the go
+An issue on dotnet/runtime, asking for `Send` to open its connection on the calling thread, could be filed. It is a
+public post, so it waits for Magnus's explicit yes.
+
+## Increments
 
 Each builds with 0 warnings and passes, and is committed and pushed:
 
