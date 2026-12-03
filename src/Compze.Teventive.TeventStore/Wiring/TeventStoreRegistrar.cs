@@ -45,7 +45,7 @@ public static class TeventStoreRegistrar
       var builder = new TeventStoreBuilder();
       declare?.Invoke(builder);
 
-      Teventive.TeventStore.TeventStore.RegisterWith(registrar, migrations);
+      _private.TeventStore.RegisterWith(registrar, migrations);
 
       //Everything the store persists needs identity that survives renames: its own stored types, the taggregate tevent
       //hierarchy it stores, and the entity ids those tevents carry.
@@ -54,7 +54,7 @@ public static class TeventStoreRegistrar
       registrar.Register(TaggregateTypeValidator.RegisterWith, TeventCache.RegisterWith);
       registrar.Register(
          Singleton.For<TaggregateTeventStore>()
-                  .CreatedBy((TeventStore teventStore, TaggregateUnitsOfWork unitsOfWork, ITaggregateTypeValidator validator) => builder.Build(teventStore, unitsOfWork, validator)),
+                  .CreatedBy((_private.TeventStore teventStore, TaggregateUnitsOfWork unitsOfWork, ITaggregateTypeValidator validator) => builder.Build(teventStore, unitsOfWork, validator)),
          Singleton.For<ITeventStoreReader>()
                   .CreatedBy((TaggregateTeventStore store) => new TeventStoreReader(store)));
       registrar.RegisterTaggregateStore<TaggregateTeventStore>();

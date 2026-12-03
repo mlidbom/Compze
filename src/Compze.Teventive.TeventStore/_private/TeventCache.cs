@@ -10,14 +10,8 @@ using Compze.Teventive.TeventStore.Abstractions._internal.SqlLayer.Abstractions;
 using Compze.Threading;
 using Compze.Threading.ResourceAccess;
 using Microsoft.Extensions.Caching.Memory;
-using Compze.Teventive.TeventStore._private;
 
-namespace Compze.Teventive.TeventStore;
-
-public interface ITeventCache
-{
-   void Clear();
-}
+namespace Compze.Teventive.TeventStore._private;
 
 ///<summary>The taggregate histories the tevent store has read and written, kept in memory, so that a read of a taggregate reads from the<br/>
 /// database only the tevents stored after the history the cache holds. Each history is kept with the highest inserted version it has seen.</summary>
@@ -26,7 +20,7 @@ public interface ITeventCache
 /// got it. So what it saves of a taggregate follows the history it read, whatever other transactions commit meanwhile.<br/>
 /// The shared cache may then hold an older history than the stored one, when a transaction that got the taggregate before another completes<br/>
 /// after it, but never a wrong one: every read reads from the database the tevents stored after the history the cache holds.</remarks>
-public class TeventCache : IDisposable, ITeventCache
+class TeventCache : IDisposable, ITeventCache
 {
    internal static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(

@@ -15,13 +15,11 @@ using Compze.Teventive.TeventStore.Abstractions.Refactoring.Migrations;
 using Compze.TypeIdentifiers;
 using JetBrains.Annotations;
 using static Compze.Contracts.Contract;
-using Compze.Teventive.TeventStore._private;
 using Compze.Teventive.TeventStore.Refactoring.Migrations._private;
 using Compze.Teventive.Taggregates.Tevents._internal;
 
-namespace Compze.Teventive.TeventStore;
+namespace Compze.Teventive.TeventStore._private;
 
-#pragma warning disable CA1724 // Type name intentionally matches namespace concept
 [UsedImplicitly] partial class TeventStore : ITeventStore
 {
    readonly ITypeMap _typeMap;

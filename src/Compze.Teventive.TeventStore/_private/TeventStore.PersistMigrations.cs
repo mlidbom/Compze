@@ -8,11 +8,10 @@ using Compze.Teventive.Taggregates.Tevents;
 using Compze.Teventive.TeventStore.Abstractions._internal.SqlLayer.Abstractions;
 using ReadOrder = Compze.Teventive.TeventStore.Abstractions._internal.SqlLayer.Abstractions.ReadOrder;
 using Compze.Teventive.TeventStore.Refactoring.Migrations._private;
-using Compze.Teventive.TeventStore._private;
 
-namespace Compze.Teventive.TeventStore;
+namespace Compze.Teventive.TeventStore._private;
 
-public partial class TeventStore
+partial class TeventStore
 {
    ///<summary>The options of the transaction that persists the migrations of one taggregate: the isolation level of a unit of work's<br/>
    /// transaction, <see cref="IsolationLevel.ReadCommitted"/>, and ten minutes, for a taggregate with a long history.</summary>
