@@ -148,9 +148,11 @@ DbPool's tests just before (**service**).
   CI's stall of about 100 s went (CI runs 47126555068, 47141539199). But `TypermediaClient` connects only asynchronously,
   and a process's first reservation, and its first after the service restarts, waits on that connect: on a starved pool it
   would still stall. `DbPoolServiceConnection.TheServicesEndpoint` has a `review:` at the wait.
-- The comparison of reservation latency and full-suite time on threadripper, and Magnus's yes for installing the service
-  there and switching `C-Set-TestDatabaseServers` to set `COMPOSABLE_DBPOOL_SERVICE`. `test/Compze.Tests.DbPoolLendingTimes`
-  measures the lending; the same commit on main measures the in-process pool.
+- **After the release, reinstall threadripper's service from nuget.org.** Magnus said yes to one shared service on
+  2026-12-03, on topic `b0b85d390b3b44efa7696f850df98e8d`: "I agree one service only. The memory caching is what makes it
+  both blazing fast and reliable." It runs there since then as the Windows service `Compze.DbPool.Service`, installed as a
+  global tool from the prepared build, configured in `C:\ProgramData\Compze.DbPool.Service\configuration.json`, with a
+  firewall rule for its program. `C-Set-TestDatabaseServers -Computer threadripper` points this machine's tests at it.
 - **Consumers of the server providers need a service once they upgrade.** ClaudeTooling's specifications use
   `Compze.DbPool.PostgreSql` 0.5.2-alpha against the hub's own PostgreSQL, which they point it at with
   `COMPOSABLE_PGSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING`. The providers no longer read that variable: the tooling will

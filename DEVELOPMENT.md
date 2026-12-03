@@ -62,7 +62,9 @@ Set the address of its registry server, the machine's name and its port:
 COMPOSABLE_DBPOOL_SERVICE=threadripper:7531
 ```
 
-Without it, the tests look for a service on this machine at port 7531.
+Without it, the tests look for a service on this machine at port 7531. `C-Set-TestDatabaseServers -Computer <machine>` sets
+it, and the master connection strings to that machine's servers, once the service there answers;
+`C-Set-TestDatabaseServers -ThisMachine` removes them all.
 
 ### Test Databases
 
