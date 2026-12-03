@@ -17,6 +17,9 @@ namespace Compze.Tessaging.Typermedia;
 /// runs no handler. A tommand's unit of work commits only if the token is still uncancelled once the handler has returned,<br/>
 /// so a cancelled call rolls back what its handler did, even when the handler ignored the token. A cancelled call throws<br/>
 /// <see cref="OperationCanceledException"/>.</remarks>
+///<remarks>The synchronous <c>Execute</c> runs only a handler registered in its synchronous form, as<br/>
+/// <see cref="ILocalTypermediaNavigatorSession"/>'s does: one registered in its asynchronous form makes it throw an<br/>
+/// <see cref="InvalidOperationException"/> before the handler runs. <c>ExecuteAsync</c> runs either form.</remarks>
 public interface IIndependentLocalTypermediaNavigator
 {
    ///<summary>Executes the local handler for <paramref name="tuery"/> in its own fresh scope, with no transaction —<br/>

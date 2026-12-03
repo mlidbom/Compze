@@ -10,6 +10,9 @@ namespace Compze.Tessaging.Engine._private;
 ///<summary>Executes in-process navigation and the tessage bus's handlers in their supplied scope or unit of work.
 /// Tevent handlers share one transaction. Remotable navigation, including loopback, uses <see cref="Typermedia._private.TypermediaHandlerExecutor"/>
 /// to distinguish a missing registration from a failure during execution or commit.</summary>
+///<remarks>Each execution has a synchronous form, for a <see cref="SynchronousCall"/>, which runs only handlers registered in their<br/>
+/// synchronous form, on the calling thread, and refuses one registered in its asynchronous form before running any; and an asynchronous<br/>
+/// form, which runs either.</remarks>
 class TessageHandlerExecutor
 {
    readonly TessageHandlerRoster _roster;
@@ -22,22 +25,30 @@ class TessageHandlerExecutor
    }
 
    ///<summary>Executes every participation handler whose subscription matches <paramref name="wrappedTevent"/>, within<br/>
-   /// <paramref name="unitOfWork"/> — the publisher's own unit of work for a local publish, the inbox processing's own for an<br/>
-   /// exactly-once arrival.</summary>
+   /// <paramref name="unitOfWork"/> — the publisher's own for a local publish, the inbox processing's own for an exactly-once arrival.</summary>
    ///<param name="wrappedTevent">The tevent, in its publisher-identifying wrapper.</param>
    ///<param name="unitOfWork">The unit of work the handlers run in.</param>
    ///<param name="cancellationToken">The token of the execution the handlers serve, handed to each: the publisher's for a<br/>
    /// local publish, the endpoint's stopping token for an arrival the inbox handles.</param>
    public async Task ExecuteTeventHandlersAsync(IPublisherTevent<ITevent> wrappedTevent, IUnitOfWorkResolver unitOfWork, CancellationToken cancellationToken)
    {
-      foreach(var handler in _roster.GetTeventHandlers(wrappedTevent.GetType()))
-         await handler(wrappedTevent, unitOfWork, cancellationToken).caf();
+      foreach(var registration in _roster.TeventHandlersMatching(wrappedTevent.GetType()))
+         await registration.Handler.RunAsync(wrappedTevent, unitOfWork, cancellationToken).caf();
    }
 
    ///<summary>Executes the roster's full tevent response — see <see cref="ExecuteTeventHandlersAsync"/> — as its own unit of work:<br/>
    /// the best-effort arrival form, where no caller context exists to join.</summary>
    public async Task ExecuteTeventHandlersInOwnUnitOfWorkAsync(IPublisherTevent<ITevent> wrappedTevent, CancellationToken cancellationToken) =>
       await _scopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork => await ExecuteTeventHandlersAsync(wrappedTevent, unitOfWork, cancellationToken).caf()).caf();
+
+   ///<summary>Executes the single handler for <paramref name="tommand"/> — a tommand whose type declares no result — within<br/>
+   /// <paramref name="unitOfWork"/>, on the calling thread, for <paramref name="call"/>: see <see cref="ExecuteTommandHandlerAsync(ITommand,IUnitOfWorkResolver,CancellationToken)"/>.</summary>
+   public void ExecuteTommandHandler(ITommand tommand, IUnitOfWorkResolver unitOfWork, SynchronousCall call)
+   {
+      var handler = _roster.VoidTommandHandlerOf(tommand.GetType());
+      call.AssertItCanRunTheHandlerOf(tommand.GetType(), handler.IsSynchronous);
+      handler.Run(tommand, unitOfWork);
+   }
 
    ///<summary>Executes the single handler for <paramref name="tommand"/> — a tommand whose type declares no result — within<br/>
    /// <paramref name="unitOfWork"/>: the caller's session for a strictly-local send, the inbox processing's own unit of work for<br/>
@@ -47,14 +58,32 @@ class TessageHandlerExecutor
    ///<param name="cancellationToken">The token of the execution the handler serves, handed to it: the sender's for an inline<br/>
    /// send, the endpoint's stopping token for an arrival the inbox handles.</param>
    public Task ExecuteTommandHandlerAsync(ITommand tommand, IUnitOfWorkResolver unitOfWork, CancellationToken cancellationToken) =>
-      _roster.GetVoidTommandHandler(tommand.GetType())(tommand, unitOfWork, cancellationToken);
+      _roster.VoidTommandHandlerOf(tommand.GetType()).RunAsync(tommand, unitOfWork, cancellationToken);
+
+   ///<summary>Executes the single handler for <paramref name="tommand"/>, whose result answers the caller, within <paramref name="unitOfWork"/>,<br/>
+   /// on the calling thread, for <paramref name="call"/>.</summary>
+   public TResult ExecuteTommandHandler<TResult>(ITommand<TResult> tommand, IUnitOfWorkResolver unitOfWork, SynchronousCall call) where TResult : class
+   {
+      var handler = _roster.TommandHandlerWithResultOf(tommand.GetType());
+      call.AssertItCanRunTheHandlerOf(tommand.GetType(), handler.IsSynchronous);
+      return (TResult)handler.Run(tommand, unitOfWork);
+   }
 
    ///<summary>Executes the single handler for <paramref name="tommand"/>, whose result answers the caller, within <paramref name="unitOfWork"/>.</summary>
    ///<param name="tommand">The tommand.</param>
    ///<param name="unitOfWork">The unit of work the handler runs in.</param>
    ///<param name="cancellationToken">The token of the navigating caller, handed to the handler.</param>
    public async Task<TResult> ExecuteTommandHandlerAsync<TResult>(ITommand<TResult> tommand, IUnitOfWorkResolver unitOfWork, CancellationToken cancellationToken) where TResult : class =>
-      (TResult)await _roster.GetTommandHandlerWithResult(tommand.GetType())(tommand, unitOfWork, cancellationToken).caf();
+      (TResult)await _roster.TommandHandlerWithResultOf(tommand.GetType()).RunAsync(tommand, unitOfWork, cancellationToken).caf();
+
+   ///<summary>Executes the single handler for <paramref name="tuery"/> within <paramref name="scope"/>, on the calling thread, for<br/>
+   /// <paramref name="call"/>: see <see cref="ExecuteTueryHandlerAsync{TResult}"/>.</summary>
+   public TResult ExecuteTueryHandler<TResult>(ITuery<TResult> tuery, IScopeResolver scope, SynchronousCall call) where TResult : class
+   {
+      var handler = _roster.TueryHandlerOf(tuery.GetType());
+      call.AssertItCanRunTheHandlerOf(tuery.GetType(), handler.IsSynchronous);
+      return (TResult)handler.Run(tuery, scope);
+   }
 
    ///<summary>Executes the single handler for <paramref name="tuery"/> within <paramref name="scope"/> — the caller's session:<br/>
    /// a tuery changes nothing, so its execution needs a scope, not a unit of work, and reads join whatever consistency the<br/>
@@ -63,5 +92,5 @@ class TessageHandlerExecutor
    ///<param name="scope">The scope the handler resolves from.</param>
    ///<param name="cancellationToken">The token of the navigating caller, handed to the handler.</param>
    public async Task<TResult> ExecuteTueryHandlerAsync<TResult>(ITuery<TResult> tuery, IScopeResolver scope, CancellationToken cancellationToken) where TResult : class =>
-      (TResult)await _roster.GetTueryHandler(tuery.GetType())(tuery, scope, cancellationToken).caf();
+      (TResult)await _roster.TueryHandlerOf(tuery.GetType()).RunAsync(tuery, scope, cancellationToken).caf();
 }

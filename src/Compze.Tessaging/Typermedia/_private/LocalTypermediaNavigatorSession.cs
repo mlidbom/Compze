@@ -24,24 +24,14 @@ class LocalTypermediaNavigatorSession : ILocalTypermediaNavigatorSession
    public TResult Execute<TResult>(IStrictlyLocalTommand<TResult> tommand, CancellationToken cancellationToken = default) where TResult : class
    {
       AssertValidToExecuteAndNotCancelled(tommand, cancellationToken);
-
       //CommonAssertion has asserted the caller's ambient transaction (an IStrictlyLocalTommand must be sent transactionally), so the caller's scope IS a unit of work - From certifies exactly that.
-      //todo:urgent: a synchronous wait on an asynchronous handler: it holds the calling thread, and stalls while every
-      //   thread-pool thread is busy. See dev_docs/TODO/synchronous-paths-that-need-a-free-thread-pool-thread.md (Magnus, 2026-11-24).
-#pragma warning disable VSTHRD002 // The navigator session's synchronous API, over the executor's asynchronous handlers.
-      return _executor.ExecuteTommandHandlerAsync(tommand, UnitOfWorkResolver.From(_scopeResolver), cancellationToken).GetAwaiter().GetResult();
-#pragma warning restore VSTHRD002
+      return _executor.ExecuteTommandHandler(tommand, UnitOfWorkResolver.From(_scopeResolver), SynchronousCall.Execute);
    }
 
    public void Execute(IStrictlyLocalTommand tommand, CancellationToken cancellationToken = default)
    {
       AssertValidToExecuteAndNotCancelled(tommand, cancellationToken);
-
-      //todo:urgent: a synchronous wait on an asynchronous handler: it holds the calling thread, and stalls while every
-      //   thread-pool thread is busy. See dev_docs/TODO/synchronous-paths-that-need-a-free-thread-pool-thread.md (Magnus, 2026-11-24).
-#pragma warning disable VSTHRD002 // The navigator session's synchronous API, over the executor's asynchronous handlers.
-      _executor.ExecuteTommandHandlerAsync(tommand, UnitOfWorkResolver.From(_scopeResolver), cancellationToken).GetAwaiter().GetResult();
-#pragma warning restore VSTHRD002
+      _executor.ExecuteTommandHandler(tommand, UnitOfWorkResolver.From(_scopeResolver), SynchronousCall.Execute);
    }
 
    public TResult Execute<TTuery, TResult>(IStrictlyLocalTuery<TTuery, TResult> tuery, CancellationToken cancellationToken = default) where TTuery : IStrictlyLocalTuery<TTuery, TResult> where TResult : class
@@ -53,11 +43,7 @@ class LocalTypermediaNavigatorSession : ILocalTypermediaNavigatorSession
       if(tuery is ICreateMyOwnResultTuery<TResult> selfCreating)
          return TessageValidator.RequireResult(selfCreating, selfCreating.CreateResult());
 
-      //todo:urgent: a synchronous wait on an asynchronous handler: it holds the calling thread, and stalls while every
-      //   thread-pool thread is busy. See dev_docs/TODO/synchronous-paths-that-need-a-free-thread-pool-thread.md (Magnus, 2026-11-24).
-#pragma warning disable VSTHRD002 // The navigator session's synchronous API, over the executor's asynchronous handlers.
-      return _executor.ExecuteTueryHandlerAsync(tuery, _scopeResolver, cancellationToken).GetAwaiter().GetResult();
-#pragma warning restore VSTHRD002
+      return _executor.ExecuteTueryHandler(tuery, _scopeResolver, SynchronousCall.Execute);
    }
 
    public async Task<TResult> ExecuteAsync<TResult>(IStrictlyLocalTommand<TResult> tommand, CancellationToken cancellationToken = default) where TResult : class

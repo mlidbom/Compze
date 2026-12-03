@@ -72,8 +72,16 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       void ExecuteInUnitOfWork(IStrictlyLocalTommand tommand) =>
          Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<ILocalTypermediaNavigatorSession>().Execute(tommand));
 
+      ///<summary>Executes a tommand whose handler was declared through an asynchronous overload: only ExecuteAsync runs one.</summary>
+      async Task ExecuteInUnitOfWorkAsync(IStrictlyLocalTommand tommand) =>
+         await Container.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork => await unitOfWork.Resolve<ILocalTypermediaNavigatorSession>().ExecuteAsync(tommand));
+
       TResult Execute<TTuery, TResult>(IStrictlyLocalTuery<TTuery, TResult> tuery) where TTuery : IStrictlyLocalTuery<TTuery, TResult> where TResult : class =>
          Container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.Resolve<ILocalTypermediaNavigatorSession>().Execute(tuery));
+
+      ///<summary>Executes a tuery whose handler was declared through an asynchronous overload: only ExecuteAsync runs one.</summary>
+      async Task<TResult> ExecuteAsync<TTuery, TResult>(IStrictlyLocalTuery<TTuery, TResult> tuery) where TTuery : IStrictlyLocalTuery<TTuery, TResult> where TResult : class =>
+         await Container.ScopeFactory.ExecuteInIsolatedScopeAsync(async scope => await scope.Resolve<ILocalTypermediaNavigatorSession>().ExecuteAsync(tuery));
 
       [PCT] public void the_tommand_declared_through_the_plain_action_overload_is_handled()
       {
@@ -81,9 +89,9 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          _handledTommands.Single().Must().Be(nameof(TommandHandledByThePlainActionOverload));
       }
 
-      [PCT] public void the_tommand_declared_through_the_async_overload_is_handled()
+      [PCT] public async Task the_tommand_declared_through_the_async_overload_is_handled()
       {
-         ExecuteInUnitOfWork(new TommandHandledByTheAsyncOverload());
+         await ExecuteInUnitOfWorkAsync(new TommandHandledByTheAsyncOverload());
          _handledTommands.Single().Must().Be(nameof(TommandHandledByTheAsyncOverload));
       }
 
@@ -94,16 +102,16 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          _dependenciesResolvedIntoVoidTommandHandlers.Single().GetType().Must().Be(typeof(FirstServiceResolvedIntoHandlers));
       }
 
-      [PCT] public void the_tommand_declared_through_the_async_with_dependency_overload_is_handled_with_its_dependency_resolved()
+      [PCT] public async Task the_tommand_declared_through_the_async_with_dependency_overload_is_handled_with_its_dependency_resolved()
       {
-         ExecuteInUnitOfWork(new TommandHandledByTheAsyncWithDependencyOverload());
+         await ExecuteInUnitOfWorkAsync(new TommandHandledByTheAsyncWithDependencyOverload());
          _handledTommands.Single().Must().Be(nameof(TommandHandledByTheAsyncWithDependencyOverload));
          _dependenciesResolvedIntoVoidTommandHandlers.Single().GetType().Must().Be(typeof(SecondServiceResolvedIntoHandlers));
       }
 
-      [PCT] public void the_tommand_declared_through_the_core_unit_of_work_resolver_overload_is_handled_and_resolves_through_the_received_resolver()
+      [PCT] public async Task the_tommand_declared_through_the_core_unit_of_work_resolver_overload_is_handled_and_resolves_through_the_received_resolver()
       {
-         ExecuteInUnitOfWork(new TommandHandledByTheCoreUnitOfWorkResolverOverload());
+         await ExecuteInUnitOfWorkAsync(new TommandHandledByTheCoreUnitOfWorkResolverOverload());
          _handledTommands.Single().Must().Be(nameof(TommandHandledByTheCoreUnitOfWorkResolverOverload));
          _dependenciesResolvedIntoVoidTommandHandlers.Single().GetType().Must().Be(typeof(ThirdServiceResolvedIntoHandlers));
       }
@@ -123,8 +131,8 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       [PCT] public void the_tuery_declared_through_the_four_dependency_overload_answers_with_all_four_dependencies_resolved() =>
          Execute(new TueryAnsweredByTheFourDependencyOverload()).Must().Be($"resolved: {nameof(FirstServiceResolvedIntoHandlers)}, {nameof(SecondServiceResolvedIntoHandlers)}, {nameof(ThirdServiceResolvedIntoHandlers)}, {nameof(FourthServiceResolvedIntoHandlers)}");
 
-      [PCT] public void the_tuery_declared_through_the_core_scope_resolver_overload_answers_and_resolves_through_the_received_resolver() =>
-         Execute(new TueryAnsweredByTheCoreAsyncOverload()).Must().Be($"resolved: {nameof(FourthServiceResolvedIntoHandlers)}");
+      [PCT] public async Task the_tuery_declared_through_the_core_scope_resolver_overload_answers_and_resolves_through_the_received_resolver() =>
+         (await ExecuteAsync(new TueryAnsweredByTheCoreAsyncOverload())).Must().Be($"resolved: {nameof(FourthServiceResolvedIntoHandlers)}");
    }
 
    //The exactly-once ForTommand forms need a tommand sender, which is endpoint-tier machinery — they are exercised in the Hosting specs
