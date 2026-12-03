@@ -29,10 +29,8 @@ namespace Compze.Tessaging.Endpoints;
 /// (retract → stop sending → stop listening → drain), so an announced address is always one that is actually listening,
 /// and disposal stops the endpoint unless it already stopped, then disposes its container. A fatal failure in the endpoint's
 /// own machinery (<see cref="FatalFailures"/>) stops it at once, without draining, and faults <see cref="Stopped"/>.
-/// <see cref="StopListeningAsync"/>
-/// stays public for a caller scripting that one phase deliberately — a specification stopping the listening to observe
-/// delivery waiting out downtime. An <see cref="IEndpointHost"/> is an optional convenience starting and disposing several
-/// endpoints together; it adds nothing an endpoint cannot do alone.
+/// An <see cref="IEndpointHost"/> is an optional convenience starting and disposing several endpoints together; it adds
+/// nothing an endpoint cannot do alone.
 ///</summary>
 public abstract partial class Endpoint : IEndpoint
 {
