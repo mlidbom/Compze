@@ -44,27 +44,27 @@ static class InboxRegistrar
          //One registration for both services: a second registration handing out the same instance has the container
          //dispose it a second time, out of the order the components were created in.
          Singleton.For<IInbox, IInboxAdministration>()
-                  .CreatedBy((HandlerExecutionEngine handlerExecutionEngine, ITessageStorage tessageStorage, TeventObservationDispatcher observationDispatcher, AdministrationTeventDispatcher administrationTevents, ITaskRunner taskRunner, ITypeMap typeMap, ITessagingSerializer serializer)
-                                => new Inbox(handlerExecutionEngine, tessageStorage, observationDispatcher, administrationTevents, taskRunner, typeMap, serializer))
+                  .CreatedBy((HandlerExecutionEngine handlerExecutionEngine, ITessageStorage tessageStorage, TeventObservationDispatcher observationDispatcher, AdministrationTeventDispatcher administrationTevents, ITaskRunner taskRunner, ITypeMap typeMap, ITessagingSerializer serializer, FatalFailures fatalFailures, EndpointConfiguration configuration)
+                                => new Inbox(handlerExecutionEngine, tessageStorage, observationDispatcher, administrationTevents, taskRunner, typeMap, serializer, fatalFailures, configuration))
       );
 
    readonly HandlerExecutionEngine _handlerExecutionEngine;
 
    readonly ITessageStorage _storage;
 
-   readonly TeventObservationDispatcher _observationDispatcher;
    readonly ITypeMap _typeMap;
    readonly ITessagingSerializer _serializer;
+   readonly RegistrationOfArrivingTessages _registrationOfArrivingTessages;
    readonly RepublishingOfTheTessagesMarkedFailed _republishingOfTheTessagesMarkedFailed;
    readonly RunOnce _disposal = new();
 
-   internal Inbox(HandlerExecutionEngine handlerExecutionEngine, ITessageStorage tessageStorage, TeventObservationDispatcher observationDispatcher, AdministrationTeventDispatcher administrationTevents, ITaskRunner taskRunner, ITypeMap typeMap, ITessagingSerializer serializer)
+   internal Inbox(HandlerExecutionEngine handlerExecutionEngine, ITessageStorage tessageStorage, TeventObservationDispatcher observationDispatcher, AdministrationTeventDispatcher administrationTevents, ITaskRunner taskRunner, ITypeMap typeMap, ITessagingSerializer serializer, FatalFailures fatalFailures, EndpointConfiguration configuration)
    {
       _handlerExecutionEngine = handlerExecutionEngine;
       _storage = tessageStorage;
-      _observationDispatcher = observationDispatcher;
       _typeMap = typeMap;
       _serializer = serializer;
+      _registrationOfArrivingTessages = new RegistrationOfArrivingTessages(tessageStorage, observationDispatcher, handlerExecutionEngine, fatalFailures, configuration);
       _republishingOfTheTessagesMarkedFailed = new RepublishingOfTheTessagesMarkedFailed(tessageStorage, typeMap, serializer, administrationTevents, taskRunner);
    }
 
@@ -115,32 +115,7 @@ static class InboxRegistrar
    TransportTessage.InComing AsTransportTessage(ITessagingSqlLayer.UnHandledTessage tessage) =>
       new(tessage.SerializedTessage, tessage.TypeId.CanonicalString, tessage.TessageId, _typeMap, _serializer);
 
-   public async Task ReceiveAsync(TransportTessage.InComing tessage)
-   {
-      this.Log().Debug($"Receiving {tessage.TessageTypeEnum} tessage {tessage.TessageId}");
-      var saveResult = await _storage.SaveIncomingTessageAsync(tessage).caf();
-
-      switch(saveResult)
-      {
-         case ITessagingSqlLayer.SaveTessageResult.Duplicate:
-            //The dedup shields observers too: observation is dispatched only on a tessage's first registration, never for a redelivery.
-            this.Log().Debug($"Skipping duplicate tessage {tessage.TessageId}");
-            return;
-         case ITessagingSqlLayer.SaveTessageResult.RefusedAwaitingItsPredecessor:
-            //The refusal travels back over the transport as this delivery's failure; the sender's sequence-ordered retry
-            //redelivers the stream in order, predecessor first.
-            throw new TessageRefusedAwaitingItsPredecessorException(tessage);
-      }
-
-      //Observation queues at registration: after dedup - so the dedup shields observers from redeliveries - and before the
-      //transactional processing the engine schedules. The arriving tevent is already a committed fact on its publisher, so
-      //committed-facts-only holds by construction; dispatch is off-thread, per-observer FIFO. Deserialization-frugal: the wrapper
-      //type on the envelope answers whether observers match, so an arriving tevent nothing observes is never deserialized here.
-      if(tessage.TessageTypeEnum == TransportTessageType.ExactlyOnceTevent && _observationDispatcher.AnyTeventObserversFor(tessage.TessageTypeId.Type))
-         _observationDispatcher.QueueForObservers(PublisherTevent.Wrapped((ITevent)tessage.DeserializeTessageAndCacheForNextCall()));
-
-      _handlerExecutionEngine.Enqueue(tessage, tessage.DeliveryStreamPosition._assert().NotNull().SenderEndpointId, HandlingFailuresSoFar.None);
-   }
+   public Task ReceiveAsync(TransportTessage.InComing tessage) => _registrationOfArrivingTessages.RegisterAsync(tessage);
 
    public async Task AdmitTommandSentToItselfAsync(IExactlyOnceTommand tommand, CancellationToken cancellationToken)
    {

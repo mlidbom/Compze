@@ -83,6 +83,41 @@ A fatal stop is never worse than a crash of the process, which exactly-once in-o
    pass, both delivery streams and the best-effort probe. A failure to record a delivery, or its failure, is fatal. The
    named-thread loops end quietly only on their own stop.
 3. **Done:** `EndpointHost` stops its other endpoints, and `IEndpointHost.Stopped`.
+4. **Done:** the receiving side. A failure to register an arriving exactly-once tessage is fatal: see below.
+
+## The receiving side: a failure to register an arriving tessage is fatal
+
+`Inbox.RegistrationOfArrivingTessages` saves an arriving exactly-once tessage, then queues it for the observers and takes
+it into the handling order. Whatever fails there is a `TessageRegistrationFailedException`, reported to `FatalFailures`:
+
+- **Saving fails,** as when the database fails. The save is one transaction: the admission high-water mark advances
+  with the tessage's row, so a failure leaves the tessage either registered or not, never half. If its commit can't be
+  told from the failure, the restart reads which.
+- **Anything fails after the save,** such as deserializing a tevent for the observers. Before this, the saved tessage
+  was missing from the handling order; the sender's retry was told the inbox had it, and the next tessage was handled
+  first, the saved one only at the next start.
+
+Once a registration has failed, the inbox refuses every arriving tessage
+(`TessageRefusedAfterAFailedRegistrationException`, answered as a refusal before execution). That holds the order by
+construction, not by how fast the stop is: the sender's retry of the failed tessage can't be told "already have it" and
+move on. The next start's recovery scan takes a saved tessage into its place before the transport serves anything new,
+and the sender, which kept the tessage at the head of its stream, delivers it again and is told the inbox has it.
+
+### No transient carve-out
+
+compze-owner-rep agreed on 2026-12-03 that every failure to register is fatal, and that a transient failure is
+retried only once a fatal stop shows it on this path, identified by error code. The evidence:
+
+- **A database outage is already fatal on the server engines:** the session holding the endpoint's process lock dies,
+  and `EndpointProcessLockSessionLostException` stops the endpoint. A carve-out would only put that stop off.
+- **The sender's own storage failures are fatal, with no carve-out:** the predecessor read, `MarkAsReceivedAsync` and
+  `RecordDeliveryFailureAsync` in `ExactlyOnceDeliveryStream.TrySend`.
+- **The registration can't deadlock, by construction:** one ReadCommitted transaction, a conditional update of the
+  sender's own admissions row, then an insert under a fresh key. A pair's stream has one attempt in flight at a time,
+  and handling transactions lock only rows that exist. On SQLite, BEGIN IMMEDIATE and `SqliteWriteGate` take the write
+  lock first, and a busy wait at BEGIN is retried already.
+- **None observed:** PostgreSQL logs every deadlock and serialization failure. The server logs of 87 PgSql CI test
+  jobs, across the 39 CI runs before 2026-12-03 that ran the tests, have neither.
 
 ## Why a failure the peer answers with is retried, not fatal
 
@@ -90,14 +125,15 @@ The swallowed-exceptions review (`dev_docs/swallowed-exceptions-review.md` on it
 answers, only the designed refusal `TessageRefusedAwaitingItsPredecessorException`. The sender here retries every
 failure the peer answers with (`TessageDispatchingFailedException`): it is the peer's failure, not the sender's, and a
 sender that stopped on it would let one receiver's bug stop every endpoint that sends to it. What the receiver can't
-receive is the receiver's to handle, and fatal there: see Open.
+receive is the receiver's to handle, and fatal there: see the receiving side, above.
 
 ## Open
 
-- **The receiving side:** a tevent of a type the receiver doesn't map is fatal at the receiver since 2026-12-01
-  (`ReceivedTessageTypes`; see [advertised types an endpoint doesn't map](../advertised-types-an-endpoint-does-not-map.md)).
-  A receiver that can't register an exactly-once tessage for another reason, such as its storage failing, still answers
-  its sender with a failure and runs on, while the sender's in-order stream to it waits.
+- **The receiving side, whether a body this endpoint can't deserialize stops it:** topic
+  5b08a3db47664fc989b38bc3fddbd2f4 asks Magnus for best-effort tevents (T7). Its answer decides too whether the inbox
+  deserializes an exactly-once tevent for its observers before saving it, where a failure stops the endpoint before
+  anything is saved, as a tevent of a type the receiver doesn't map does since 2026-12-01 (`ReceivedTessageTypes`; see
+  [advertised types an endpoint doesn't map](../advertised-types-an-endpoint-does-not-map.md)).
 - **From the review, still to do:** T7 (a best-effort tevent whose body can't be deserialized is reported and lost), T10
   (the inbox retries a failing record or mark forever), T11 (the named-pipe server loses a failed conversation's
   exception and catches every `IOException`), T12 (typermedia handlers rerun five times at once), and logging failed

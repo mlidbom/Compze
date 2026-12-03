@@ -47,7 +47,7 @@ public class When_an_inbox_write_acknowledgement_is_lost
       await using var engine = new Inbox.HandlerExecutionEngine(new NullOpTessagesInFlightTracker(), resolver.Resolve<TessageHandlerExecutor>(),
          resolver.Resolve<TessageHandlerRoster>(), resolver.Resolve<IScopeFactory>(), storage, runner,
          RetryPolicy.GiveUpAfter(TimeSpan.Zero), administration, Receiver.Id);
-      await using var inbox = new Inbox(engine, storage, resolver.Resolve<TeventObservationDispatcher>(), administration, runner, map, serializer);
+      await using var inbox = new Inbox(engine, storage, resolver.Resolve<TeventObservationDispatcher>(), administration, runner, map, serializer, resolver.Resolve<FatalFailures>(), resolver.Resolve<EndpointConfiguration>());
       await inbox.StartAsync();
       //The startup walk republishes any mark its query sees. Count the live marking turn only after
       //that real query has read the empty inbox, before either tessage can be admitted.

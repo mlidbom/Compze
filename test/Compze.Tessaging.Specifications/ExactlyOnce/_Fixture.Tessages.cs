@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Compze.Tessaging.TessageTypes;
 
 // ReSharper disable PropertyCanBeMadeInitOnly.Global serialization...
@@ -15,6 +16,51 @@ public class NumberedExactlyOnceTommand : Remotable.ExactlyOnce.Tommand
    public int Number { get; set; }
    public string? Note { get; set; }
 }
+
+///<summary>An exactly-once tevent carrying its place in the order the specification publishes tevents in.</summary>
+public interface INumberedExactlyOnceTevent : IExactlyOnceTevent
+{
+   int Number { get; }
+}
+
+///<summary>The <see cref="INumberedExactlyOnceTevent"/> the specification publishes. One made by<br/>
+/// <see cref="WhoseFirstDeserializationFails"/> fails the first time it is deserialized, as a body that an endpoint's version<br/>
+/// of the tevent's type can't read would, and deserializes from then on.</summary>
+public class NumberedExactlyOnceTevent : INumberedExactlyOnceTevent
+{
+   static readonly ConcurrentDictionary<TessageId, byte> IdsOfTheTeventsWhoseNextDeserializationFails = new();
+
+   // ReSharper disable once UnusedMember.Global Used by the serializer.
+   public NumberedExactlyOnceTevent() {}
+   public NumberedExactlyOnceTevent(int number) => Number = number;
+
+   ///<summary>A tevent numbered <paramref name="number"/> whose first deserialization fails with an<br/>
+   /// <see cref="IntentionalDeserializationFailureException"/>.</summary>
+   public static NumberedExactlyOnceTevent WhoseFirstDeserializationFails(int number)
+   {
+      var tevent = new NumberedExactlyOnceTevent(number);
+      IdsOfTheTeventsWhoseNextDeserializationFails.TryAdd(tevent.Id, 0);
+      return tevent;
+   }
+
+   ///<summary>The tevent's identity. Deserializing sets it, which is where a tevent made by<br/>
+   /// <see cref="WhoseFirstDeserializationFails"/> fails, once.</summary>
+   public TessageId Id
+   {
+      get;
+      set
+      {
+         if(IdsOfTheTeventsWhoseNextDeserializationFails.TryRemove(value, out _)) throw new IntentionalDeserializationFailureException(value);
+         field = value;
+      }
+   } = TessageId.New();
+
+   public int Number { get; set; }
+}
+
+///<summary>What deserializing a <see cref="NumberedExactlyOnceTevent"/> made to fail its first deserialization throws.</summary>
+public class IntentionalDeserializationFailureException(TessageId teventId)
+   : Exception($"Intentional failure of the first deserialization of tevent {teventId}");
 
 ///<summary>What the receiver's handler throws on a try the specification scripts to fail.</summary>
 public class IntentionalHandlerFailureException(int tommandNumber, int tryNumber)

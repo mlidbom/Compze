@@ -4,6 +4,11 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.20.1-alpha
+
+- **Fixed:** an endpoint whose inbox fails to register an arriving exactly-once tessage, as when its database fails, stops on a fatal failure: `IEndpoint.Stopped` faults with the cause. It used to answer its sender with a failure and run on, and the sender retried that tessage forever while everything it sent after it waited. The sender keeps the tessage and delivers it once the endpoint runs again.
+- **Fixed:** a failure after the inbox saved an arriving tessage, such as deserializing a tevent for the endpoint's observers, let the tessages sent after it be handled before it. The endpoint now stops, refuses every tessage that arrives meanwhile, and its next start handles the saved tessage first.
+
 ## 0.20.0-alpha
 
 - **Fixed:** over HTTP, a call to a machine that vanished fails within seconds rather than when its deadline runs out. A connect that nothing answers within five seconds throws `TessageNotExecutedException`. TCP keepalive ends a connection whose peer machine stops answering after about ten seconds of silence, and a call awaiting its answer on it throws `TessageOutcomeUnknownException`.
