@@ -40,9 +40,6 @@ public partial class Given_a_separate_process_hosting_a_typermedia_endpoint_disc
       [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
       public class while_every_thread_pool_thread_of_this_process_is_held : after_a_first_synchronous_tuery
       {
-         ///<summary>Far longer than a call that needs no pool thread takes, which is milliseconds.</summary>
-         static readonly TimeSpan PatienceForACallThatNeedsNoPoolThread = TimeSpan.FromSeconds(10);
-
          readonly CancellationTokenSource _callersCancellation = new();
 
          protected override void DisposeInternal()
@@ -52,26 +49,24 @@ public partial class Given_a_separate_process_hosting_a_typermedia_endpoint_disc
          }
 
          [PCT] public void a_synchronous_Get_is_answered_there() =>
-            EveryThreadPoolThreadHeld.Run(() => Navigator.Get(new TueryAskedByTheSpecificationProcess()), PatienceForACallThatNeedsNoPoolThread)
+            EveryThreadPoolThreadHeld.Run(() => Navigator.Get(new TueryAskedByTheSpecificationProcess()))
                                      .AnsweredBy.Must().Be(EndpointHostProcessEndpointIdentity.Name);
 
          [PCT] public void a_synchronous_Post_of_a_tommand_with_a_result_returns_the_result_of_its_execution_there() =>
-            EveryThreadPoolThreadHeld.Run(() => Navigator.Post(new TommandWithAResultPostedByTheSpecificationProcess()), PatienceForACallThatNeedsNoPoolThread)
+            EveryThreadPoolThreadHeld.Run(() => Navigator.Post(new TommandWithAResultPostedByTheSpecificationProcess()))
                                      .ExecutedBy.Must().Be(EndpointHostProcessEndpointIdentity.Name);
 
          [PCT] public void a_synchronous_Post_of_a_tommand_without_a_result_returns_once_it_has_executed_there() =>
-            EveryThreadPoolThreadHeld.Run(() => Navigator.Post(new VoidTommandPostedByTheSpecificationProcess()), PatienceForACallThatNeedsNoPoolThread);
+            EveryThreadPoolThreadHeld.Run(() => Navigator.Post(new VoidTommandPostedByTheSpecificationProcess()));
 
          [PCT] public void a_synchronous_navigation_that_gets_a_tuery_then_posts_a_tommand_returns_the_tommands_result() =>
             EveryThreadPoolThreadHeld.Run(() => NavigationSpecification.Get(new TueryAskedByTheSpecificationProcess())
                                                                        .Post(_ => new TommandWithAResultPostedByTheSpecificationProcess())
-                                                                       .NavigateOn(Navigator),
-                                          PatienceForACallThatNeedsNoPoolThread)
+                                                                       .NavigateOn(Navigator))
                                      .ExecutedBy.Must().Be(EndpointHostProcessEndpointIdentity.Name);
 
          [PCT] public void a_synchronous_Get_whose_deadline_passes_while_its_handler_runs_throws_TessageOutcomeUnknownException() =>
-            Invoking(() => EveryThreadPoolThreadHeld.Run(() => Navigator.Get(new TueryTheEndpointHostProcessNeverAnswers(), deadline: RemoteCallDeadline.Seconds(1)),
-                                                         PatienceForACallThatNeedsNoPoolThread))
+            Invoking(() => EveryThreadPoolThreadHeld.Run(() => Navigator.Get(new TueryTheEndpointHostProcessNeverAnswers(), deadline: RemoteCallDeadline.Seconds(1))))
               .Must().Throw<TessageOutcomeUnknownException>();
 
          [PCT] public void a_synchronous_Get_its_caller_cancels_while_its_handler_runs_throws_RemoteCallCanceledException_saying_it_may_have_executed() =>
@@ -79,8 +74,7 @@ public partial class Given_a_separate_process_hosting_a_typermedia_endpoint_disc
                                                          {
                                                             CancelTheCallersTokenFromAnotherThreadAfter(TimeSpan.FromSeconds(1));
                                                             return Navigator.Get(new TueryTheEndpointHostProcessNeverAnswers(), _callersCancellation.Token);
-                                                         },
-                                                         PatienceForACallThatNeedsNoPoolThread))
+                                                         }))
               .Must().Throw<RemoteCallCanceledException>()
               .Which.MayHaveExecuted.Must().BeTrue();
 
