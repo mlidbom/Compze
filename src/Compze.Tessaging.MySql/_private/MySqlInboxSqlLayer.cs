@@ -1,3 +1,4 @@
+using MySqlConnector;
 using Compze.Tessaging.Endpoints;
 using Compze.Contracts;
 using Compze.Sql.Common._internal;
@@ -60,6 +61,20 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
                    .AddParameter(Admissions.SenderEndpointId, endpointId.Value)
                    .ExecuteNonQueryAsync().caf()).caf();
 
+   public void SaveTessageSentToItself(TessageId tessageId, TypeId typeId, string serializedTessage, EndpointId endpointId)
+   {
+      // Intern before opening a connection: interning may hit the database, and nesting a second connection
+      // inside a held one deadlocks the pool.
+      var internedTypeId = _typeIdInterner.GetOrInternId(typeId);
+      //The advance and the tessage's row commit together. The advance's row lock is held to the end of the sender's
+      //transaction, so the sends to the endpoint itself commit one after another, in the order of their sequence numbers.
+      TransactionScopeCe.Execute(() =>
+      {
+         AssertTheStreamToItselfAdvanced(_connectionFactory.UseCommand(command => TheAdvanceOfTheStreamToItself(command, endpointId).ExecuteNonQuery()));
+         InsertTheTessagesRow(tessageId, internedTypeId, endpointId, GetLastAdmittedSequenceNumber(endpointId), serializedTessage);
+      });
+   }
+
    public async Task SaveTessageSentToItselfAsync(TessageId tessageId, TypeId typeId, string serializedTessage, EndpointId endpointId, CancellationToken cancellationToken)
    {
       // Intern before opening a connection: interning may hit the database, and nesting a second connection
@@ -69,25 +84,28 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
       //transaction, so the sends to the endpoint itself commit one after another, in the order of their sequence numbers.
       await TransactionScopeCe.ExecuteAsync(async () =>
       {
-         var advanced = await _connectionFactory.UseCommandAsync(
-            async command => await command
-                      .SetCommandText(
-                          $"""
-
-                           UPDATE {_tables.InboxDeliveryStreamAdmissions}
-                               SET {Admissions.LastAdmittedSequenceNumber} = {Admissions.LastAdmittedSequenceNumber} + 1
-                           WHERE {Admissions.SenderEndpointId} = @{Admissions.SenderEndpointId}
-
-                           """)
-                      .AddParameter(Admissions.SenderEndpointId, endpointId.Value)
-                      .ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
-         Contract.State.Assert(advanced == 1, () => $"The endpoint's stream to itself has no row in {_tables.InboxDeliveryStreamAdmissions}: the inbox opens it at its start, before it admits anything the endpoint sends itself.");
-
+         AssertTheStreamToItselfAdvanced(await _connectionFactory.UseCommandAsync(async command => await TheAdvanceOfTheStreamToItself(command, endpointId).ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf());
          var sequenceNumber = await GetLastAdmittedSequenceNumberAsync(endpointId, cancellationToken).caf();
          await InsertTheTessagesRowAsync(tessageId, internedTypeId, endpointId, sequenceNumber, serializedTessage, cancellationToken).caf();
          cancellationToken.ThrowIfCancellationRequested();
       }).caf();
    }
+
+   ///<summary>The update that advances the endpoint's stream to itself by one, taking its admission row's lock to the end of the<br/>
+   /// sender's transaction.</summary>
+   MySqlCommand TheAdvanceOfTheStreamToItself(MySqlCommand command, EndpointId endpointId) =>
+      command.SetCommandText(
+                 $"""
+
+                  UPDATE {_tables.InboxDeliveryStreamAdmissions}
+                      SET {Admissions.LastAdmittedSequenceNumber} = {Admissions.LastAdmittedSequenceNumber} + 1
+                  WHERE {Admissions.SenderEndpointId} = @{Admissions.SenderEndpointId}
+
+                  """)
+             .AddParameter(Admissions.SenderEndpointId, endpointId.Value);
+
+   void AssertTheStreamToItselfAdvanced(int advanced) =>
+      Contract.State.Assert(advanced == 1, () => $"The endpoint's stream to itself has no row in {_tables.InboxDeliveryStreamAdmissions}: the inbox opens it at its start, before it admits anything the endpoint sends itself.");
 
    //The pair's admission gate: advance the high-water mark iff it equals the tessage's declared predecessor - the previous
    //stream member the sender's durable rows still name, so sender-side pruning holes are crossed exactly when real. The
@@ -132,38 +150,44 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
       return admittedAsFirstContact == 1;
    }
 
+   void InsertTheTessagesRow(TessageId tessageId, int internedTypeId, EndpointId senderEndpointId, long sequenceNumber, string serializedTessage) =>
+      _connectionFactory.UseCommand(command => TheInsertOfTheTessagesRow(command, tessageId, internedTypeId, senderEndpointId, sequenceNumber, serializedTessage).ExecuteNonQuery());
+
    async Task InsertTheTessagesRowAsync(TessageId tessageId, int internedTypeId, EndpointId senderEndpointId, long sequenceNumber, string serializedTessage, CancellationToken cancellationToken = default) =>
-      await _connectionFactory.UseCommandAsync(
-         async command => await command
-                   .SetCommandText(
-                       $"""
+      await _connectionFactory.UseCommandAsync(async command => await TheInsertOfTheTessagesRow(command, tessageId, internedTypeId, senderEndpointId, sequenceNumber, serializedTessage).ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
 
-                        INSERT INTO {_tables.InboxTessages}
-                                    ({TessageTable.TessageId},  {TessageTable.TypeId},  {TessageTable.SenderEndpointId},  {TessageTable.DeliveryStreamSequenceNumber},  {TessageTable.Body}, {TessageTable.Status})
-                            VALUES (@{TessageTable.TessageId}, @{TessageTable.TypeId}, @{TessageTable.SenderEndpointId}, @{TessageTable.DeliveryStreamSequenceNumber}, @{TessageTable.Body}, {(int)InboxTessageStatus.UnHandled})
+   MySqlCommand TheInsertOfTheTessagesRow(MySqlCommand command, TessageId tessageId, int internedTypeId, EndpointId senderEndpointId, long sequenceNumber, string serializedTessage) =>
+      command.SetCommandText(
+                 $"""
 
-                        """)
-                   .AddParameter(TessageTable.TessageId, tessageId.Value)
-                   .AddParameter(TessageTable.TypeId, internedTypeId)
-                   .AddParameter(TessageTable.SenderEndpointId, senderEndpointId.Value)
-                   .AddParameter(TessageTable.DeliveryStreamSequenceNumber, sequenceNumber)
-                    //performance: Like with the tevent store, keep all framework properties out of the JSON and put it into separate columns instead. For tevents. Reuse a pre-serialized instance from the persisting to the tevent store.
-                   .AddMediumTextParameter(TessageTable.Body, serializedTessage)
-                   .ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
+                  INSERT INTO {_tables.InboxTessages}
+                              ({TessageTable.TessageId},  {TessageTable.TypeId},  {TessageTable.SenderEndpointId},  {TessageTable.DeliveryStreamSequenceNumber},  {TessageTable.Body}, {TessageTable.Status})
+                      VALUES (@{TessageTable.TessageId}, @{TessageTable.TypeId}, @{TessageTable.SenderEndpointId}, @{TessageTable.DeliveryStreamSequenceNumber}, @{TessageTable.Body}, {(int)InboxTessageStatus.UnHandled})
+
+                  """)
+             .AddParameter(TessageTable.TessageId, tessageId.Value)
+             .AddParameter(TessageTable.TypeId, internedTypeId)
+             .AddParameter(TessageTable.SenderEndpointId, senderEndpointId.Value)
+             .AddParameter(TessageTable.DeliveryStreamSequenceNumber, sequenceNumber)
+              //performance: Like with the tevent store, keep all framework properties out of the JSON and put it into separate columns instead. For tevents. Reuse a pre-serialized instance from the persisting to the tevent store.
+             .AddMediumTextParameter(TessageTable.Body, serializedTessage);
+
+   long GetLastAdmittedSequenceNumber(EndpointId senderEndpointId) =>
+      _connectionFactory.UseCommand(command => (long)TheReadOfTheLastAdmittedSequenceNumber(command, senderEndpointId).ExecuteScalar()!);
 
    async Task<long> GetLastAdmittedSequenceNumberAsync(EndpointId senderEndpointId, CancellationToken cancellationToken = default) =>
-      await _connectionFactory.UseCommandAsync(
-         async command => (long)(await command
-                   .SetCommandText(
-                       $"""
+      await _connectionFactory.UseCommandAsync(async command => (long)(await TheReadOfTheLastAdmittedSequenceNumber(command, senderEndpointId).ExecuteScalarAsync(cancellationToken).caf())!, cancellationToken).caf();
 
-                        SELECT COALESCE(MAX({Admissions.LastAdmittedSequenceNumber}), 0)
-                        FROM {_tables.InboxDeliveryStreamAdmissions}
-                        WHERE {Admissions.SenderEndpointId} = @{Admissions.SenderEndpointId}
+   MySqlCommand TheReadOfTheLastAdmittedSequenceNumber(MySqlCommand command, EndpointId senderEndpointId) =>
+      command.SetCommandText(
+                 $"""
 
-                        """)
-                   .AddParameter(Admissions.SenderEndpointId, senderEndpointId.Value)
-                   .ExecuteScalarAsync(cancellationToken).caf())!, cancellationToken).caf();
+                  SELECT COALESCE(MAX({Admissions.LastAdmittedSequenceNumber}), 0)
+                  FROM {_tables.InboxDeliveryStreamAdmissions}
+                  WHERE {Admissions.SenderEndpointId} = @{Admissions.SenderEndpointId}
+
+                  """)
+             .AddParameter(Admissions.SenderEndpointId, senderEndpointId.Value);
 
    //Wait for the row's writer, even after the recovery scan. A write sent by the previous process may have reached
    //the row only now. Its rollback leaves the head unhandled, so a busy row cannot mean this execution can skip it.

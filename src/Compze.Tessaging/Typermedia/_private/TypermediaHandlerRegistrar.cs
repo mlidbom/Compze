@@ -16,7 +16,13 @@ sealed class TypermediaHandlerRegistrar : HandlerRegistrar, ITypermediaHandlerRe
 
    internal TypermediaHandlerRegistrar(TessageHandlerRegistrations registrations) => _registrations = registrations;
 
-   public ITypermediaTommandHandlerRegistrar ForTommand<TTommand>(Func<TTommand, IUnitOfWorkResolver, CancellationToken, Task> handler) where TTommand : ITommand
+   public ITypermediaTommandHandlerRegistrar ForTommand<TTommand>(Func<TTommand, IUnitOfWorkResolver, CancellationToken, Task> handler) where TTommand : ITommand =>
+      RegisterVoidTommandHandler(TessageHandler<TTommand, IUnitOfWorkResolver>.Asynchronous(handler));
+
+   public ITypermediaTommandHandlerRegistrar ForTommand<TTommand>(Action<TTommand, IUnitOfWorkResolver> handler) where TTommand : ITommand =>
+      RegisterVoidTommandHandler(TessageHandler<TTommand, IUnitOfWorkResolver>.Synchronous(handler));
+
+   ITypermediaTommandHandlerRegistrar RegisterVoidTommandHandler<TTommand>(TessageHandler<TTommand, IUnitOfWorkResolver> handler) where TTommand : ITommand
    {
       AssertUsedOnlyInsideItsCallback();
       AssertTommandIsANavigatedKind<TTommand>();
@@ -24,14 +30,26 @@ sealed class TypermediaHandlerRegistrar : HandlerRegistrar, ITypermediaHandlerRe
       return this;
    }
 
-   public ITypermediaTommandHandlerRegistrar ForTommand<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, CancellationToken, Task<TResult>> handler) where TTommand : ITommand<TResult> where TResult : class
+   public ITypermediaTommandHandlerRegistrar ForTommand<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, CancellationToken, Task<TResult>> handler) where TTommand : ITommand<TResult> where TResult : class =>
+      RegisterTommandHandlerWithResult(TessageHandlerWithResult<TTommand, IUnitOfWorkResolver, TResult>.Asynchronous(handler));
+
+   public ITypermediaTommandHandlerRegistrar ForTommand<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, TResult> handler) where TTommand : ITommand<TResult> where TResult : class =>
+      RegisterTommandHandlerWithResult(TessageHandlerWithResult<TTommand, IUnitOfWorkResolver, TResult>.Synchronous(handler));
+
+   ITypermediaTommandHandlerRegistrar RegisterTommandHandlerWithResult<TTommand, TResult>(TessageHandlerWithResult<TTommand, IUnitOfWorkResolver, TResult> handler) where TTommand : ITommand<TResult> where TResult : class
    {
       AssertUsedOnlyInsideItsCallback();
       _registrations.AddTommandHandlerWithResult(handler);
       return this;
    }
 
-   public ITueryHandlerRegistrar ForTuery<TTuery, TResult>(Func<TTuery, IScopeResolver, CancellationToken, Task<TResult>> handler) where TTuery : ITuery<TResult> where TResult : class
+   public ITueryHandlerRegistrar ForTuery<TTuery, TResult>(Func<TTuery, IScopeResolver, CancellationToken, Task<TResult>> handler) where TTuery : ITuery<TResult> where TResult : class =>
+      RegisterTueryHandler(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Asynchronous(handler));
+
+   public ITueryHandlerRegistrar ForTuery<TTuery, TResult>(Func<TTuery, IScopeResolver, TResult> handler) where TTuery : ITuery<TResult> where TResult : class =>
+      RegisterTueryHandler(TessageHandlerWithResult<TTuery, IScopeResolver, TResult>.Synchronous(handler));
+
+   ITueryHandlerRegistrar RegisterTueryHandler<TTuery, TResult>(TessageHandlerWithResult<TTuery, IScopeResolver, TResult> handler) where TTuery : ITuery<TResult> where TResult : class
    {
       AssertUsedOnlyInsideItsCallback();
       _registrations.AddTueryHandler(handler);

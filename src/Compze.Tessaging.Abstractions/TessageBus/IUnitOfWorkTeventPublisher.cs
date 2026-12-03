@@ -21,18 +21,24 @@ namespace Compze.Tessaging.TessageBus;
 /// commit, so a rolled-back transaction never leaks a tevent — and participation's handlers run inside that same<br/>
 /// transaction, so their effects roll back with it. A tevent published without a publisher-identifying wrapper<br/>
 /// (<see cref="IPublisherTevent{TTevent}"/>) is wrapped before routing.</remarks>
-///<remarks>Synchrony follows the type — the sync/async pair mirrors it: <see cref="PublishAsync"/> serves every tevent kind,<br/>
-/// while <see cref="Publish"/> serves the kinds whose contract keeps sync first-class — strictly-local and best-effort — and<br/>
-/// refuses an <see cref="IExactlyOnceTevent"/>, whose publish writes durable rows inside the caller's transaction: database<br/>
-/// I/O, async end to end by its type's contract.</remarks>
+///<remarks>Both forms publish every tevent kind, the same way: <see cref="Publish"/> on the calling thread, for a caller that is<br/>
+/// synchronous, such as a taggregate, and <see cref="PublishAsync"/> holding no thread while it awaits. They differ in the<br/>
+/// participation handlers they run: <see cref="Publish"/> runs only handlers registered in their synchronous form, since waiting<br/>
+/// for an asynchronous one needs a free thread-pool thread, and stalls while the pool is busy. An<br/>
+/// <see cref="IExactlyOnceTevent"/>'s outbox rows are written within the caller's transaction by either: by synchronous commands<br/>
+/// from <see cref="Publish"/>.</remarks>
 public interface IUnitOfWorkTeventPublisher
 {
-   ///<summary>Publishes <paramref name="tevent"/> per the delivery contract its type declares — see the type's remarks for the<br/>
-   /// sync/async split: an <see cref="IExactlyOnceTevent"/> is refused here, loudly, pointing at <see cref="PublishAsync"/>.</summary>
+   ///<summary>Publishes <paramref name="tevent"/> per the delivery contract its type declares, on the calling thread: its participation<br/>
+   /// handlers, then, for an <see cref="IExactlyOnceTevent"/>, the durable outbox write its contract demands.</summary>
+   ///<remarks>It runs only participation handlers registered in their synchronous form: when any handler the tevent would run was<br/>
+   /// registered in its asynchronous form, it throws an <see cref="InvalidOperationException"/> before any handler runs. Publish such<br/>
+   /// a tevent with <see cref="PublishAsync"/>, or register the handler in its synchronous form. A taggregate publishes its tevents<br/>
+   /// with this form, so a participation handler of a taggregate's tevents is registered in its synchronous form.</remarks>
    void Publish(ITevent tevent);
 
    ///<summary>Publishes <paramref name="tevent"/> per the delivery contract its type declares, awaiting participation and the<br/>
-   /// durable outbox write an <see cref="IExactlyOnceTevent"/>'s contract demands. The one form serving every tevent kind.</summary>
+   /// durable outbox write an <see cref="IExactlyOnceTevent"/>'s contract demands. It runs participation handlers of either form.</summary>
    ///<param name="tevent">The tevent to publish.</param>
    ///<param name="cancellationToken">The participating handlers and an exactly-once tevent's outbox write honour this token. Cancellation<br/>
    /// during persistence throws an <see cref="OperationCanceledException"/> and rolls back the publisher's unit of work.<br/>

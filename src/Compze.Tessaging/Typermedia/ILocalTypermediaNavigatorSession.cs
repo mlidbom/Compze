@@ -13,6 +13,9 @@ namespace Compze.Tessaging.Typermedia;
 /// (see <see cref="ITypermediaTommandHandlerRegistrar"/> and <see cref="ITueryHandlerRegistrar"/>). A token already cancelled<br/>
 /// runs no handler, and the call throws <see cref="OperationCanceledException"/>. What a handler did commits or rolls back<br/>
 /// with the caller's unit of work, which is the caller's to end.</remarks>
+///<remarks>The synchronous <c>Execute</c> runs only a handler registered in its synchronous form, on the calling thread. Meeting one<br/>
+/// registered in its asynchronous form, it throws an <see cref="InvalidOperationException"/> before the handler runs: waiting for an<br/>
+/// asynchronous handler needs a free thread-pool thread, and stalls while the pool is busy. <c>ExecuteAsync</c> runs either form.</remarks>
 public interface ILocalTypermediaNavigatorSession
 {
    ///<summary>Synchronously executes the local handler for <paramref name="tuery"/> in the caller's scope. A tuery demands no<br/>

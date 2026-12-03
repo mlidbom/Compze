@@ -1,4 +1,5 @@
 using Compze.Tessaging.Endpoints;
+using Microsoft.Data.Sqlite;
 using Compze.Sql.Common._internal;
 using Compze.Sql.Sqlite._internal;
 using Compze.Internals.SystemCE.LinqCE;
@@ -18,72 +19,81 @@ partial class SqliteOutboxSqlLayer(ISqliteConnectionPool connectionFactory, Sqli
    readonly ITypeIdInterner _typeIdInterner = typeIdInterner;
    readonly EndpointTableSet _tables = tables;
 
+   public IReadOnlyDictionary<EndpointId, long> SaveTessage(ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers)
+   {
+      // Intern before opening a connection: interning may hit the database, and nesting a second connection
+      // inside a held one deadlocks the pool.
+      var internedTypeId = _typeIdInterner.GetOrInternId(tessageWithReceivers.TypeId);
+      var assignedSequenceNumbers = new Dictionary<EndpointId, long>();
+      foreach(var endpointId in tessageWithReceivers.ReceiverEndpointIds)
+         assignedSequenceNumbers[endpointId] = (long)_connectionFactory.UseCommand(command => TheAdvanceOfTheCounterOf(command, endpointId).ExecuteScalar())!;
+      _connectionFactory.UseCommand(command => TheInsertOfTheTessageAndItsDispatchingRows(command, tessageWithReceivers, internedTypeId, assignedSequenceNumbers).ExecuteNonQuery());
+      return assignedSequenceNumbers;
+   }
+
    public async Task<IReadOnlyDictionary<EndpointId, long>> SaveTessageAsync(ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers, CancellationToken cancellationToken)
    {
       // Intern before opening a connection: interning may hit the database, and nesting a second connection
       // inside a held one deadlocks the pool.
       cancellationToken.ThrowIfCancellationRequested();
       var internedTypeId = _typeIdInterner.GetOrInternId(tessageWithReceivers.TypeId);
-      var assignedSequenceNumbers = await AssignDeliveryStreamSequenceNumbersAsync(tessageWithReceivers.ReceiverEndpointIds, cancellationToken).caf();
-      await _connectionFactory.UseCommandAsync(
-         async command =>
-         {
-            command
-              .SetCommandText(
-                  $"""
-
-                   INSERT INTO {_tables.OutboxTessages}
-                               ({TessageTable.TessageId},  {TessageTable.TypeId}, {TessageTable.SerializedTessage})
-                       VALUES (@{TessageTable.TessageId}, @{TessageTable.TypeId}, @{TessageTable.SerializedTessage});
-
-                   """)
-              .AddMediumTextParameter(TessageTable.TessageId, tessageWithReceivers.TessageId.ToString())
-              .AddParameter(TessageTable.TypeId, internedTypeId)
-              .AddMediumTextParameter(TessageTable.SerializedTessage, tessageWithReceivers.SerializedTessage)
-              .AddParameter(DispatchingTable.IsReceived, 0);
-
-            tessageWithReceivers.ReceiverEndpointIds.ForEach(
-               (endpointId, index)
-                  => command.AppendCommandText($"""
-
-                                                INSERT INTO {_tables.OutboxTessageDispatching}
-                                                            ({DispatchingTable.TessageId},  {DispatchingTable.EndpointId},          {DispatchingTable.DeliveryStreamSequenceNumber},          {DispatchingTable.IsReceived})
-                                                    VALUES (@{DispatchingTable.TessageId}, @{DispatchingTable.EndpointId}_{index}, @{DispatchingTable.DeliveryStreamSequenceNumber}_{index}, @{DispatchingTable.IsReceived});
-
-                                                """)
-                            .AddMediumTextParameter($"{DispatchingTable.EndpointId}_{index}", endpointId.ToString())
-                            .AddParameter($"{DispatchingTable.DeliveryStreamSequenceNumber}_{index}", assignedSequenceNumbers[endpointId]));
-
-            return await command.ExecuteNonQueryAsync(cancellationToken).caf();
-         }, cancellationToken).caf();
+      var assignedSequenceNumbers = new Dictionary<EndpointId, long>();
+      foreach(var endpointId in tessageWithReceivers.ReceiverEndpointIds)
+         assignedSequenceNumbers[endpointId] = (long)(await _connectionFactory.UseCommandAsync(async command => await TheAdvanceOfTheCounterOf(command, endpointId).ExecuteScalarAsync(cancellationToken).caf(), cancellationToken).caf())!;
+      await _connectionFactory.UseCommandAsync(async command => await TheInsertOfTheTessageAndItsDispatchingRows(command, tessageWithReceivers, internedTypeId, assignedSequenceNumbers).ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
       return assignedSequenceNumbers;
    }
 
-   //The pair's commits serialize on SQLite's per-database write lock rather than on the counter row, but the effect is the
-   //same: sequence order is commit order. One receiver at a time, in OutboxTessageWithReceivers' deterministic order,
-   //matching the server engines' counter-row lock order.
-   async Task<IReadOnlyDictionary<EndpointId, long>> AssignDeliveryStreamSequenceNumbersAsync(IReadOnlyList<EndpointId> receiverEndpointIds, CancellationToken cancellationToken)
+   ///<summary>The upsert that advances the counter row of the stream to <paramref name="receiverId"/> by one, answering the sequence<br/>
+   /// number it assigned.</summary>
+   ///<remarks>The pair's commits serialize on SQLite's per-database write lock rather than on the counter row, but the effect is the<br/>
+   /// same: sequence order is commit order. Run for one receiver at a time, in<br/>
+   /// <see cref="ITessagingSqlLayer.OutboxTessageWithReceivers"/>' deterministic order, matching the server engines' counter-row lock<br/>
+   /// order.</remarks>
+   SqliteCommand TheAdvanceOfTheCounterOf(SqliteCommand command, EndpointId receiverId) =>
+      command.SetCommandText(
+                 $"""
+
+                  INSERT INTO {_tables.OutboxDeliveryStreamCounters}
+                              ({CounterTable.EndpointId}, {CounterTable.LastAssignedSequenceNumber})
+                      VALUES (@{CounterTable.EndpointId}, 1)
+                  ON CONFLICT ({CounterTable.EndpointId})
+                     DO UPDATE SET {CounterTable.LastAssignedSequenceNumber} = {CounterTable.LastAssignedSequenceNumber} + 1
+                  RETURNING {CounterTable.LastAssignedSequenceNumber};
+
+                  """)
+             .AddMediumTextParameter(CounterTable.EndpointId, receiverId.ToString());
+
+   ///<summary>The insert of the tessage row, and of one dispatching row for each receiver, at the sequence number<br/>
+   /// <paramref name="assignedSequenceNumbers"/> holds for it.</summary>
+   SqliteCommand TheInsertOfTheTessageAndItsDispatchingRows(SqliteCommand command, ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers, int internedTypeId, IReadOnlyDictionary<EndpointId, long> assignedSequenceNumbers)
    {
-      var assigned = new Dictionary<EndpointId, long>();
-      foreach(var endpointId in receiverEndpointIds)
-      {
-         assigned[endpointId] = (long)(await _connectionFactory.UseCommandAsync(
-            async command => await command
-                      .SetCommandText(
-                          $"""
+      command
+        .SetCommandText(
+            $"""
 
-                           INSERT INTO {_tables.OutboxDeliveryStreamCounters}
-                                       ({CounterTable.EndpointId}, {CounterTable.LastAssignedSequenceNumber})
-                               VALUES (@{CounterTable.EndpointId}, 1)
-                           ON CONFLICT ({CounterTable.EndpointId})
-                              DO UPDATE SET {CounterTable.LastAssignedSequenceNumber} = {CounterTable.LastAssignedSequenceNumber} + 1
-                           RETURNING {CounterTable.LastAssignedSequenceNumber};
+             INSERT INTO {_tables.OutboxTessages}
+                         ({TessageTable.TessageId},  {TessageTable.TypeId}, {TessageTable.SerializedTessage})
+                 VALUES (@{TessageTable.TessageId}, @{TessageTable.TypeId}, @{TessageTable.SerializedTessage});
 
-                           """)
-                      .AddMediumTextParameter(CounterTable.EndpointId, endpointId.ToString())
-                      .ExecuteScalarAsync(cancellationToken).caf(), cancellationToken).caf())!;
-      }
-      return assigned;
+             """)
+        .AddMediumTextParameter(TessageTable.TessageId, tessageWithReceivers.TessageId.ToString())
+        .AddParameter(TessageTable.TypeId, internedTypeId)
+        .AddMediumTextParameter(TessageTable.SerializedTessage, tessageWithReceivers.SerializedTessage)
+        .AddParameter(DispatchingTable.IsReceived, 0);
+
+      tessageWithReceivers.ReceiverEndpointIds.ForEach(
+         (endpointId, index)
+            => command.AppendCommandText($"""
+
+                                          INSERT INTO {_tables.OutboxTessageDispatching}
+                                                      ({DispatchingTable.TessageId},  {DispatchingTable.EndpointId},          {DispatchingTable.DeliveryStreamSequenceNumber},          {DispatchingTable.IsReceived})
+                                              VALUES (@{DispatchingTable.TessageId}, @{DispatchingTable.EndpointId}_{index}, @{DispatchingTable.DeliveryStreamSequenceNumber}_{index}, @{DispatchingTable.IsReceived});
+
+                                          """)
+                      .AddMediumTextParameter($"{DispatchingTable.EndpointId}_{index}", endpointId.ToString())
+                      .AddParameter($"{DispatchingTable.DeliveryStreamSequenceNumber}_{index}", assignedSequenceNumbers[endpointId]));
+      return command;
    }
 
    public async Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken) =>

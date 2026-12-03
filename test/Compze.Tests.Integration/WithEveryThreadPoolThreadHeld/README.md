@@ -32,11 +32,13 @@ container and named pipes. "passes" means on both. SQLite covers SQLite in memor
 | | dispose the memory image | passes | stalls, skipped | stalls, skipped | stalls, skipped |
 | `The_interner` | intern a type, creating the tables; link a new spelling; get a type by its id; intern it again | passes | passes | passes | passes |
 | `The_local_typermedia_navigators`, with synchronous handlers | the session's and the independent navigator's tuery and tommand | passes | passes | passes | passes |
-| `The_local_typermedia_navigators`, with handlers that await | the same | stalls, skipped | stalls, skipped | stalls, skipped | stalls, skipped |
+| `The_local_typermedia_navigators`, with handlers registered in their asynchronous forms, which await | the same, each refused at once | passes since 2026-12-03; stalled before | the same | the same | the same |
 | `The_tevent_publishers`, with a synchronous participation handler | publish through the unit of work's and the independent publisher | passes | passes | passes | passes |
-| `The_tevent_publishers`, with a participation handler that awaits | the same | stalls, skipped | stalls, skipped | stalls, skipped | stalls, skipped |
-| `The_publishing_of_a_taggregates_exactly_once_tevents` | a unit of work adds a taggregate whose tevent is exactly-once | passes | stalls, skipped | stalls, skipped | stalls, skipped |
+| `The_tevent_publishers`, with a participation handler registered in its asynchronous form, which awaits | the same, each refused at once | passes since 2026-12-03; stalled before | the same | the same | the same |
+| `The_publishing_of_a_taggregates_exactly_once_tevents` | a unit of work adds a taggregate whose tevent is exactly-once | passes | passes since 2026-12-03; stalled before | the same | the same |
 | `The_remotable_typermedia_navigator_calling_another_process` | get, post with and without a result, navigate, a deadline passing, a cancel | passes | passes | passes | passes |
+| `The_remotable_typermedia_navigator_calling_its_own_endpoint`, with synchronous handlers | get, post with and without a result, a deadline passing, a cancel | passes since 2026-12-03; stalled before | the same | the same | the same |
+| `The_remotable_typermedia_navigator_calling_its_own_endpoint`, with handlers registered in their asynchronous forms | get, post with and without a result, each refused at once | passes since 2026-12-03; stalled before | the same | the same | the same |
 | `The_network_endpoint_registry` | open one on a registry server in another process, and list what another registry announced | passes | the same | the same | the same |
 | `The_typermedia_client_connecting_to_another_process` | a pure client's first `Connect`, which opens its connection | passes; HTTP skipped, see below | the same | the same | the same |
 
@@ -49,10 +51,14 @@ The stack each timeout named, and the topic each skip names:
   command at once, naming it. Topic `0d90b1f6553f49d4ba45313bb623533c`.
 - **Disposing a memory image kept in tables:** `DatabaseProcessLockSession.Dispose` waits for the keepalive loop of the
   tables' lock, which ends on a pool thread. Topic `8b02c60da62a484099be31acc26b5128`.
-- **Handlers that await, called synchronously:** `LocalTypermediaNavigatorSession.Execute` and
-  `UnitOfWorkTeventPublisher.Publish` wait for the handler's task. Topic `475f0f43cf5e4d8a8340058093a45a76`.
-- **A taggregate's exactly-once tevent in a synchronous unit of work:** `TaggregateUnitOfWork.Dispatch` waits for the
-  asynchronous publish to the outbox. Topic `1072e44eed7d471b9258b1dda96f180d`.
+- **Handlers that await, called synchronously,** fixed 2026-12-03 in Compze.Tessaging: `LocalTypermediaNavigatorSession.Execute`
+  and `UnitOfWorkTeventPublisher.Publish` waited for the handler's task, and a synchronous `Get` or `Post` of a type the
+  endpoint serves itself waited for the asynchronous loopback. A synchronous call now runs only handlers registered in their
+  synchronous form, on the calling thread, and refuses one registered asynchronously at once, before any handler runs. Topic
+  `475f0f43cf5e4d8a8340058093a45a76`.
+- **A taggregate's exactly-once tevent in a synchronous unit of work,** fixed 2026-12-03 in Compze.Tessaging and
+  Compze.Teventive: `TaggregateUnitOfWork.Dispatch` waited for the asynchronous publish to the outbox. The synchronous
+  `Publish` now writes the outbox with synchronous commands. Topic `1072e44eed7d471b9258b1dda96f180d`.
 - **A pure client's first `Connect` over HTTP:** .NET opens every new HTTP/1.1 connection on the pool
   (`HttpConnectionPool.InjectNewHttp11ConnectionAsync`), and a first `Connect` opens one. Accepted for HTTP, so skipped
   there; named pipes and TCP pass. Topic `274330df508746019883f3673acaf4b2`.
@@ -60,6 +66,6 @@ The stack each timeout named, and the topic each skip names:
   thread, a race in .NET's socket emulation (`TheLinuxSocketRace`). Once in a few thousand round trips in CI. Topic
   `f524b819fa394b3895c9023481a26c01`.
 
-Where each skipped stall was seen before it was skipped: the disposal and the exactly-once publishing in CI on Linux, the
+Where each stall was seen before it was skipped or fixed: the disposal and the exactly-once publishing in CI on Linux, the
 handlers that await on Windows with SQLite in memory. Their causes are in Compze's code, so they stall on either OS. The race
 is Linux's alone.

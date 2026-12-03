@@ -47,11 +47,15 @@ need no pool thread now over named pipes and TCP, and over HTTP on an open conne
 in `src/Compze.Tessaging/dev_docs/WIP/synchronous-remote-calls-without-the-thread-pool.md`. It also built the helper that
 holds the pool, `EveryThreadPoolThreadHeld` in Compze.Tests.Infrastructure.
 
+Fixed 2026-12-03 on branch `synchronous-publishing` (topics `475f0f43cf5e4d8a8340058093a45a76` and
+`1072e44eed7d471b9258b1dda96f180d`): a synchronous call runs only handlers registered in their synchronous form, and
+refuses an asynchronous one before any runs, in the local navigators, the publishers and the synchronous loopback of
+`IRemotableTypermediaNavigator`. `Publish` writes an exactly-once tevent's outbox rows with synchronous commands, so
+`TaggregateUnitOfWork.Dispatch` lost its bridge, and `IUnitOfWorkTommandSender` got a synchronous `Send`. The design, as
+built, is `src/Compze.Tessaging/dev_docs/WIP/synchronous-calls-run-only-synchronous-handlers.md`.
+
 Synchronous waits on a task in library code, outside tests, that remain:
 
-- **Publishing tevents synchronously:** `TaggregateUnitOfWork.Dispatch` for exactly-once tevents, "the one deliberate
-  bridge", and `UnitOfWorkTeventPublisher`.
-- **`LocalTypermediaNavigatorSession`:** three, synchronous tommands and tueries over asynchronous handlers.
 - **The tessaging delivery streams,** `TessagingConnection.BestEffortDeliveryStream` and `.ExactlyOnceDeliveryStream`:
   seven. Not yet checked whether they run on threads of their own, where blocking costs no pool thread.
 - **The DI containers' synchronous disposals:** covered by `container-disposal-of-async-only-components.md`.

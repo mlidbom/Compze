@@ -41,6 +41,7 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
             .Map<NumberedExactlyOnceTevent>("0b7f3e5a-9d26-4c81-a4e3-6f12c8d95b70")
             .Map<TessageBus.TommandWhoseHandlerWaitsForItsCancellation>("6560d06b-b249-4f51-916b-ec0386e77808")
             .Map<TessageBus.TommandNoEndpointHandles>("d9bed99c-017b-4b48-a973-755a614a4f92")
+            .Map<TessageBus.TommandHandledInline>("ce0c8ca5-79fb-4874-a8cc-ed2ebf7d4566")
             .Map<TessageBus.DeferredStep>("3b1f6c2e-8d47-4a95-b0e3-6f24c9a81d57")
             .Map<TessageBus.StepGivingUpItsPlace>("085b5d1b-3d83-4072-8517-66c8d44bdd0a")
             .Map<TessageBus.StepKeepingItsPlace>("cb47dbf4-2fab-4f73-80e8-a098b6065f83")

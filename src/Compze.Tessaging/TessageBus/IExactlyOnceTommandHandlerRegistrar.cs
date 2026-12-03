@@ -10,7 +10,7 @@ public interface IExactlyOnceTommandHandlerRegistrar
 {
    ///<summary>Registers the handler for <typeparamref name="TTommand"/>. The handler receives the <see cref="IUnitOfWorkResolver"/><br/>
    /// of the unit of work its execution IS — a tommand mutates state, so its effects commit or roll back as a whole.<br/>
-   /// Async only, no synchronous form: exactly-once kinds are async end to end.</summary>
+   /// For a tommand sent with the synchronous Send that runs inline, register the synchronous form.</summary>
    ///<remarks>The handler also receives the token of the execution it serves. When the endpoint's inbox handles the tommand, as<br/>
    /// it does every tommand sent from another endpoint, that is the endpoint's stopping token: cancelled when the endpoint's<br/>
    /// stop no longer waits for its inbox (<see cref="Endpoints.IEndpoint.StopAsync"/>). The handler's unit of work then rolls back,<br/>
@@ -30,4 +30,9 @@ public interface IExactlyOnceTommandHandlerRegistrar
    /// for a handler that waits on nothing it could give up.</summary>
    IExactlyOnceTommandHandlerRegistrar ForTommand<TTommand>(Func<TTommand, IUnitOfWorkResolver, Task> handler, HandlingOrder order = HandlingOrder.AsAdmitted, TimeSpan? transactionTimeout = null) where TTommand : IExactlyOnceTommand
       => ForTommand<TTommand>((tommand, unitOfWork, _) => handler(tommand, unitOfWork), order, transactionTimeout);
+
+   ///<summary>The synchronous form of <see cref="ForTommand{TTommand}(Func{TTommand,IUnitOfWorkResolver,CancellationToken,Task},HandlingOrder,Nullable{TimeSpan})"/>.<br/>
+   /// The synchronous <see cref="IUnitOfWorkTommandSender.Send"/> runs inline only a handler registered in this form. An endpoint's<br/>
+   /// inbox runs either form.</summary>
+   IExactlyOnceTommandHandlerRegistrar ForTommand<TTommand>(Action<TTommand, IUnitOfWorkResolver> handler, HandlingOrder order = HandlingOrder.AsAdmitted, TimeSpan? transactionTimeout = null) where TTommand : IExactlyOnceTommand;
 }

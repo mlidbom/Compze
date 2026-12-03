@@ -6,6 +6,7 @@ using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.Engine;
 using Compze.Tests.Integration.InProcess;
 using Xunit;
+using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -60,17 +61,13 @@ public class The_local_typermedia_navigators : Given_a_container_composing_a_Loc
          GreeterCountASynchronousTommandThroughTheIndependentNavigatorReturns().Must().Be(1);
    }
 
-   ///<summary>Each handler awaits before it returns, as one that does asynchronous I/O does: <see cref="Task.Yield"/> stands for any<br/>
-   /// await of work that hasn't completed yet. The code after it runs on the thread pool.</summary>
+   ///<summary>Each handler is registered in its asynchronous form, and awaits before it returns, as one that does asynchronous I/O does.<br/>
+   /// A synchronous call refuses it at once, before it runs, saying to call <c>ExecuteAsync</c>: waiting for it would need a pool<br/>
+   /// thread to run the code after its await.</summary>
    [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
-   public class with_handlers_that_await_before_they_return : The_local_typermedia_navigators
+   public class with_handlers_registered_in_their_asynchronous_forms : The_local_typermedia_navigators
    {
-      ///<summary>Each of these calls blocks on the handler's task in LocalTypermediaNavigatorSession.Execute, which the independent<br/>
-      /// navigator calls too: the task finishes only once a pool thread runs the code after the handler's await. Found 2026-12-03.</summary>
-      const string StallsWaitingForTheHandlerToFinishOnAPoolThread =
-         "Stalls: the synchronous call waits for its awaiting handler to finish on a pool thread. Topic 475f0f43cf5e4d8a8340058093a45a76 makes such a call refuse an asynchronous handler.";
-
-      public with_handlers_that_await_before_they_return() =>
+      public with_handlers_registered_in_their_asynchronous_forms() =>
          ComposeContainerWithEngine(engine => engine.RegisterTypermediaHandlers(handle =>
          {
             handle.Tueries.ForTuery(async (MyStrictlyLocalGreetingTuery tuery) =>
@@ -85,16 +82,18 @@ public class The_local_typermedia_navigators : Given_a_container_composing_a_Loc
             });
          }));
 
-      [PCT(Skip = StallsWaitingForTheHandlerToFinishOnAPoolThread)] public void a_synchronous_tuery_through_the_navigator_session_returns_the_handlers_result() =>
-         GreetingASynchronousTueryThroughTheNavigatorSessionReturns().Must().Be("Hello World!");
+      static string RefusalOf(Action synchronousCall) => Invoking(synchronousCall).Must().Throw<InvalidOperationException>().Which.Message;
 
-      [PCT(Skip = StallsWaitingForTheHandlerToFinishOnAPoolThread)] public void a_synchronous_tommand_through_the_navigator_session_returns_the_handlers_result() =>
-         GreeterCountASynchronousTommandThroughTheNavigatorSessionReturns().Must().Be(1);
+      [PCT] public void a_synchronous_tuery_through_the_navigator_session_fails_saying_to_call_ExecuteAsync() =>
+         RefusalOf(() => GreetingASynchronousTueryThroughTheNavigatorSessionReturns()).Must().Contain(nameof(ILocalTypermediaNavigatorSession.ExecuteAsync));
 
-      [PCT(Skip = StallsWaitingForTheHandlerToFinishOnAPoolThread)] public void a_synchronous_tuery_through_the_independent_navigator_returns_the_handlers_result() =>
-         GreetingASynchronousTueryThroughTheIndependentNavigatorReturns().Must().Be("Hello World!");
+      [PCT] public void a_synchronous_tommand_through_the_navigator_session_fails_saying_to_call_ExecuteAsync() =>
+         RefusalOf(() => GreeterCountASynchronousTommandThroughTheNavigatorSessionReturns()).Must().Contain(nameof(ILocalTypermediaNavigatorSession.ExecuteAsync));
 
-      [PCT(Skip = StallsWaitingForTheHandlerToFinishOnAPoolThread)] public void a_synchronous_tommand_through_the_independent_navigator_returns_the_handlers_result() =>
-         GreeterCountASynchronousTommandThroughTheIndependentNavigatorReturns().Must().Be(1);
+      [PCT] public void a_synchronous_tuery_through_the_independent_navigator_fails_saying_to_call_ExecuteAsync() =>
+         RefusalOf(() => GreetingASynchronousTueryThroughTheIndependentNavigatorReturns()).Must().Contain(nameof(IIndependentLocalTypermediaNavigator.ExecuteAsync));
+
+      [PCT] public void a_synchronous_tommand_through_the_independent_navigator_fails_saying_to_call_ExecuteAsync() =>
+         RefusalOf(() => GreeterCountASynchronousTommandThroughTheIndependentNavigatorReturns()).Must().Contain(nameof(IIndependentLocalTypermediaNavigator.ExecuteAsync));
    }
 }

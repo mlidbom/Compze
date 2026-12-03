@@ -1,4 +1,5 @@
 using Compze.Tessaging.Endpoints;
+using Microsoft.Data.SqlClient;
 using Compze.Sql.Common._internal;
 using Compze.Sql.MicrosoftSql._internal;
 using Compze.Internals.SystemCE.LinqCE;
@@ -18,86 +19,95 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
    readonly ITypeIdInterner _typeIdInterner = typeIdInterner;
    readonly EndpointTableSet _tables = tables;
 
+   public IReadOnlyDictionary<EndpointId, long> SaveTessage(ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers)
+   {
+      // Intern before opening a connection: interning may hit the database, and nesting a second connection
+      // inside a held one deadlocks the pool.
+      var internedTypeId = _typeIdInterner.GetOrInternId(tessageWithReceivers.TypeId);
+      var assignedSequenceNumbers = new Dictionary<EndpointId, long>();
+      foreach(var endpointId in tessageWithReceivers.ReceiverEndpointIds)
+         assignedSequenceNumbers[endpointId] = (long)_connectionFactory.UseCommand(command => TheAdvanceOfTheCounterOf(command, endpointId).ExecuteScalar())!;
+      _connectionFactory.UseCommand(command => TheInsertOfTheTessageAndItsDispatchingRows(command, tessageWithReceivers, internedTypeId, assignedSequenceNumbers).ExecuteNonQuery());
+      return assignedSequenceNumbers;
+   }
+
    public async Task<IReadOnlyDictionary<EndpointId, long>> SaveTessageAsync(ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers, CancellationToken cancellationToken)
    {
       // Intern before opening a connection: interning may hit the database, and nesting a second connection
       // inside a held one deadlocks the pool.
       cancellationToken.ThrowIfCancellationRequested();
       var internedTypeId = _typeIdInterner.GetOrInternId(tessageWithReceivers.TypeId);
-      var assignedSequenceNumbers = await AssignDeliveryStreamSequenceNumbersAsync(tessageWithReceivers.ReceiverEndpointIds, cancellationToken).caf();
-      await _connectionFactory.UseCommandAsync(
-         async command =>
-         {
-            command
-              .SetCommandText(
-                  $"""
-
-                   INSERT {_tables.OutboxTessages}
-                               ({TessageTable.TessageId},  {TessageTable.TypeId}, {TessageTable.SerializedTessage})
-                       VALUES (@{TessageTable.TessageId}, @{TessageTable.TypeId}, @{TessageTable.SerializedTessage})
-
-                   """)
-              .AddParameter(TessageTable.TessageId, tessageWithReceivers.TessageId.Value)
-              .AddParameter(TessageTable.TypeId, internedTypeId)
-               //performance: Like with the tevent store, keep all framework properties out of the JSON and put it into separate columns instead. For tevents. Reuse a pre-serialized instance from the persisting to the tevent store.
-              .AddNVarcharMaxParameter(TessageTable.SerializedTessage, tessageWithReceivers.SerializedTessage)
-              .AddParameter(DispatchingTable.IsReceived, 0);
-
-            tessageWithReceivers.ReceiverEndpointIds.ForEach(
-               (endpointId, index)
-                  => command.AppendCommandText($"""
-
-                                                INSERT {_tables.OutboxTessageDispatching}
-                                                            ({DispatchingTable.TessageId},  {DispatchingTable.EndpointId},          {DispatchingTable.DeliveryStreamSequenceNumber},          {DispatchingTable.IsReceived})
-                                                    VALUES (@{DispatchingTable.TessageId}, @{DispatchingTable.EndpointId}_{index}, @{DispatchingTable.DeliveryStreamSequenceNumber}_{index}, @{DispatchingTable.IsReceived})
-
-                                                """)
-                            .AddParameter($"{DispatchingTable.EndpointId}_{index}", endpointId.Value)
-                            .AddParameter($"{DispatchingTable.DeliveryStreamSequenceNumber}_{index}", assignedSequenceNumbers[endpointId]));
-
-            return await command.ExecuteNonQueryAsync(cancellationToken).caf();
-         }, cancellationToken).caf();
+      var assignedSequenceNumbers = new Dictionary<EndpointId, long>();
+      foreach(var endpointId in tessageWithReceivers.ReceiverEndpointIds)
+         assignedSequenceNumbers[endpointId] = (long)(await _connectionFactory.UseCommandAsync(async command => await TheAdvanceOfTheCounterOf(command, endpointId).ExecuteScalarAsync(cancellationToken).caf(), cancellationToken).caf())!;
+      await _connectionFactory.UseCommandAsync(async command => await TheInsertOfTheTessageAndItsDispatchingRows(command, tessageWithReceivers, internedTypeId, assignedSequenceNumbers).ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
       return assignedSequenceNumbers;
    }
 
-   //The counter row's lock, taken by this increment inside the caller's save transaction and held to its commit, serializes
-   //the pair's commits: sequence order is commit order. One receiver at a time, in OutboxTessageWithReceivers' deterministic
-   //order - the lock order that keeps concurrent saves to overlapping receiver sets deadlock-free.
-   async Task<IReadOnlyDictionary<EndpointId, long>> AssignDeliveryStreamSequenceNumbersAsync(IReadOnlyList<EndpointId> receiverEndpointIds, CancellationToken cancellationToken)
-   {
-      var assigned = new Dictionary<EndpointId, long>();
-      foreach(var endpointId in receiverEndpointIds)
-      {
-         assigned[endpointId] = (long)(await _connectionFactory.UseCommandAsync(
-            async command => await command
-                      .SetCommandText(
-                          //UPDLOCK+HOLDLOCK serializes racing first contacts for the same receiver on the not-yet-existing
-                          //row's range, exactly as in the endpoint catalog's TryInsertEntryAsync - the loser's NOT EXISTS
-                          //sees the winner's row and it falls through to the increment.
-                          $"""
+   ///<summary>The batch that advances the counter row of the stream to <paramref name="receiverId"/> by one, answering the sequence<br/>
+   /// number it assigned.</summary>
+   ///<remarks>The counter row's lock, taken by this increment inside the caller's save transaction and held to its commit, serializes<br/>
+   /// the pair's commits: sequence order is commit order. Run for one receiver at a time, in<br/>
+   /// <see cref="ITessagingSqlLayer.OutboxTessageWithReceivers"/>' deterministic order: the lock order that keeps concurrent saves to<br/>
+   /// overlapping receiver sets deadlock-free.</remarks>
+   SqlCommand TheAdvanceOfTheCounterOf(SqlCommand command, EndpointId receiverId) =>
+      command.SetCommandText(
+                 //UPDLOCK+HOLDLOCK serializes racing first contacts for the same receiver on the not-yet-existing
+                 //row's range, exactly as in the endpoint catalog's TryInsertEntryAsync - the loser's NOT EXISTS
+                 //sees the winner's row and it falls through to the increment.
+                 $"""
 
-                           DECLARE @assigned bigint;
-                           UPDATE {_tables.OutboxDeliveryStreamCounters}
+                  DECLARE @assigned bigint;
+                  UPDATE {_tables.OutboxDeliveryStreamCounters}
+                      SET @assigned = {CounterTable.LastAssignedSequenceNumber} = {CounterTable.LastAssignedSequenceNumber} + 1
+                  WHERE {CounterTable.EndpointId} = @{CounterTable.EndpointId};
+                  IF @assigned IS NULL
+                  BEGIN
+                      INSERT INTO {_tables.OutboxDeliveryStreamCounters}
+                                  ({CounterTable.EndpointId}, {CounterTable.LastAssignedSequenceNumber})
+                           SELECT @{CounterTable.EndpointId}, 1
+                      WHERE NOT EXISTS (SELECT 1 FROM {_tables.OutboxDeliveryStreamCounters} WITH (UPDLOCK, HOLDLOCK) WHERE {CounterTable.EndpointId} = @{CounterTable.EndpointId});
+                      IF @@ROWCOUNT = 1 SET @assigned = 1;
+                      ELSE UPDATE {_tables.OutboxDeliveryStreamCounters}
                                SET @assigned = {CounterTable.LastAssignedSequenceNumber} = {CounterTable.LastAssignedSequenceNumber} + 1
                            WHERE {CounterTable.EndpointId} = @{CounterTable.EndpointId};
-                           IF @assigned IS NULL
-                           BEGIN
-                               INSERT INTO {_tables.OutboxDeliveryStreamCounters}
-                                           ({CounterTable.EndpointId}, {CounterTable.LastAssignedSequenceNumber})
-                                    SELECT @{CounterTable.EndpointId}, 1
-                               WHERE NOT EXISTS (SELECT 1 FROM {_tables.OutboxDeliveryStreamCounters} WITH (UPDLOCK, HOLDLOCK) WHERE {CounterTable.EndpointId} = @{CounterTable.EndpointId});
-                               IF @@ROWCOUNT = 1 SET @assigned = 1;
-                               ELSE UPDATE {_tables.OutboxDeliveryStreamCounters}
-                                        SET @assigned = {CounterTable.LastAssignedSequenceNumber} = {CounterTable.LastAssignedSequenceNumber} + 1
-                                    WHERE {CounterTable.EndpointId} = @{CounterTable.EndpointId};
-                           END
-                           SELECT @assigned;
+                  END
+                  SELECT @assigned;
 
-                           """)
-                      .AddParameter(CounterTable.EndpointId, endpointId.Value)
-                      .ExecuteScalarAsync(cancellationToken).caf(), cancellationToken).caf())!;
-      }
-      return assigned;
+                  """)
+             .AddParameter(CounterTable.EndpointId, receiverId.Value);
+
+   ///<summary>The insert of the tessage row, and of one dispatching row for each receiver, at the sequence number<br/>
+   /// <paramref name="assignedSequenceNumbers"/> holds for it.</summary>
+   SqlCommand TheInsertOfTheTessageAndItsDispatchingRows(SqlCommand command, ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers, int internedTypeId, IReadOnlyDictionary<EndpointId, long> assignedSequenceNumbers)
+   {
+      command
+        .SetCommandText(
+            $"""
+
+             INSERT {_tables.OutboxTessages}
+                         ({TessageTable.TessageId},  {TessageTable.TypeId}, {TessageTable.SerializedTessage})
+                 VALUES (@{TessageTable.TessageId}, @{TessageTable.TypeId}, @{TessageTable.SerializedTessage})
+
+             """)
+        .AddParameter(TessageTable.TessageId, tessageWithReceivers.TessageId.Value)
+        .AddParameter(TessageTable.TypeId, internedTypeId)
+         //performance: Like with the tevent store, keep all framework properties out of the JSON and put it into separate columns instead. For tevents. Reuse a pre-serialized instance from the persisting to the tevent store.
+        .AddNVarcharMaxParameter(TessageTable.SerializedTessage, tessageWithReceivers.SerializedTessage)
+        .AddParameter(DispatchingTable.IsReceived, 0);
+
+      tessageWithReceivers.ReceiverEndpointIds.ForEach(
+         (endpointId, index)
+            => command.AppendCommandText($"""
+
+                                          INSERT {_tables.OutboxTessageDispatching}
+                                                      ({DispatchingTable.TessageId},  {DispatchingTable.EndpointId},          {DispatchingTable.DeliveryStreamSequenceNumber},          {DispatchingTable.IsReceived})
+                                              VALUES (@{DispatchingTable.TessageId}, @{DispatchingTable.EndpointId}_{index}, @{DispatchingTable.DeliveryStreamSequenceNumber}_{index}, @{DispatchingTable.IsReceived})
+
+                                          """)
+                      .AddParameter($"{DispatchingTable.EndpointId}_{index}", endpointId.Value)
+                      .AddParameter($"{DispatchingTable.DeliveryStreamSequenceNumber}_{index}", assignedSequenceNumbers[endpointId]));
+      return command;
    }
 
    public async Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken) =>

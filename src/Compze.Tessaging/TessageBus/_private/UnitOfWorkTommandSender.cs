@@ -50,6 +50,29 @@ static class UnitOfWorkTommandSenderRegistrar
       _contextGuard = new CombinationUsageGuard(new SingleTransactionUsageGuard(this));
    }
 
+   public void Send(IExactlyOnceTommand tommand, CancellationToken cancellationToken = default)
+   {
+      Argument.NotNull(tommand);
+      _contextGuard.EnsureAccessValid();
+      cancellationToken.ThrowIfCancellationRequested();
+      //The consistency law, as for SendAsync.
+      if(_roster.DefersTheHandlingOf(tommand.GetType()))
+      {
+         TessageInspector.AssertValidToExecuteLocally(tommand);
+         _inbox.AdmitTommandSentToItself(tommand);
+      }
+      else if(_roster.HandlesTommand(tommand.GetType()))
+      {
+         TessageInspector.AssertValidToExecuteLocally(tommand);
+         _executor.ExecuteTommandHandler(tommand, UnitOfWorkResolver.From(_scopeResolver), SynchronousCall.Send);
+      }
+      else
+      {
+         TessageInspector.AssertValidToSendRemote(tommand);
+         _outbox.SendTransactionally(tommand, cancellationToken);
+      }
+   }
+
    public async Task SendAsync(IExactlyOnceTommand tommand, CancellationToken cancellationToken = default)
    {
       Argument.NotNull(tommand);

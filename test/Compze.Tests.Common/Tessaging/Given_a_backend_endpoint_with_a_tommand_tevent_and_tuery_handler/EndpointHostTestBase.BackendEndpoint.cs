@@ -32,13 +32,14 @@ public abstract partial class EndpointHostTestBase
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireCommonTestTypeMappings();
 
-      //Exactly-once kinds are async end to end, so their handlers pass their gates asynchronously, holding no thread while a gate keeps them waiting.
+      //The handlers the endpoint's inbox runs pass their gates asynchronously, holding no thread while a gate keeps them waiting. A
+      //taggregate publishes its tevents synchronously, so the handler of this endpoint's own taggregate's tevents is synchronous.
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
          .ForTommand((MyExactlyOnceTommand _) => _fixture.MyExactlyOnceTommandHandlerThreadGate.AwaitPassThroughAsync());
 
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
          .ForTevent((IMyExactlyOnceTevent _) => _fixture.TeventHandlerThreadGate.AwaitPassThroughAsync())
-         .ForTevent((IMyTaggregateTevent _) => _fixture.MyLocalTaggregateTeventHandlerThreadGate.AwaitPassThroughAsync());
+         .ForTevent((IMyTaggregateTevent _) => _fixture.MyLocalTaggregateTeventHandlerThreadGate.AwaitPassThrough());
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle
          .ForTevent((IMyBestEffortTevent _) => _fixture.MyBestEffortTeventLocalHandlerThreadGate.AwaitPassThrough());

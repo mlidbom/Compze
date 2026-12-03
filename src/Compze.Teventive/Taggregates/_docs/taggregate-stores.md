@@ -84,6 +84,9 @@ Changing it:
 - **A unit of work that throws rolls back,** and the taggregates are as they were.
 - **A publish that fails rolls the unit of work back,** even when the code that published catches the exception: an
   applier, a handler or an invariant of the taggregate that throws leaves its state untrustworthy.
+- **A taggregate's tevents are published synchronously,** with Tessaging's `Publish`, as the taggregate raises them,
+  exactly-once tevents too. So every handler of them in its process must be synchronous: one that returns a `Task` fails
+  the publish, before any handler runs. See [what publishing does](~/Compze/Tessaging/_docs/in-one-process.md#what-publishing-does).
 - **A taggregate is deleted** by publishing a tevent that implements `ITaggregateDeletedTevent`, from one of its own
   methods. From then on the unit of work no longer finds it, and when the unit of work commits, the taggregate leaves
   its store. The tevent store keeps its history.

@@ -16,7 +16,6 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.Threading;
 using Compze.Tests.Infrastructure.XUnit;
-using Compze.xUnitMatrix;
 using Xunit;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
@@ -40,7 +39,6 @@ public class The_publishing_of_a_taggregates_exactly_once_tevents : UniversalTes
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
 
-   [Skip<SqlLayer>([SqlLayer.MsSql, SqlLayer.MySql, SqlLayer.PgSql], "Stalls: TaggregateUnitOfWork.Dispatch waits for the asynchronous publish of the exactly-once tevent, which writes the outbox asynchronously. Topic 1072e44eed7d471b9258b1dda96f180d.")]
    [PCT] public void a_synchronous_unit_of_work_places_an_order_publishing_its_exactly_once_tevent() =>
       EveryThreadPoolThreadHeld.Run(() => _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
       {

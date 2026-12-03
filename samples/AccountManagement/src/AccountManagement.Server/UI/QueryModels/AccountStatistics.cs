@@ -3,7 +3,6 @@ using Compze.DocumentDb;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.TessageBus;
 using Compze.Teventive;
 using Compze.Teventive.TeventStore.QueryModels.SelfGeneratingQueryModels;
@@ -37,16 +36,16 @@ static class AccountStatistics
       internal static Guid StaticId = Guid.Parse("93498554-5C2E-4D6A-862D-2DA7BCCAC747");
    }
 
-   //Account tevents are exactly-once kinds, and exactly-once kinds are async end to end - so the handler is declared async, and navigates asynchronously within its unit of work.
+   //An account publishes its tevents synchronously, as every taggregate does, so the handler is registered in its synchronous form, and navigates synchronously within its unit of work.
    internal static void MaintainStatisticsWhenRelevantTeventsAreReceived(IExactlyOnceTeventHandlerRegistrar registrar) => registrar.ForTevent(
-      async (IAccountTevent tevent, ILocalTypermediaNavigatorSession navigator, StatisticsSingletonInitializer initializer) =>
+      (IAccountTevent tevent, ILocalTypermediaNavigatorSession navigator, StatisticsSingletonInitializer initializer) =>
       {
-         await initializer.EnsureInitializedAsync(navigator).caf();
+         initializer.EnsureInitialized(navigator);
 
          if(new SingletonStatisticsQueryModel().HandlesTevent(tevent))
          {
-            (await navigator.ExecuteAsync(new DocumentDbApi().Tueries.GetForUpdate<SingletonStatisticsQueryModel>(SingletonStatisticsQueryModel.StaticId)).caf())
-              .ApplyTevent(tevent);
+            navigator.Execute(new DocumentDbApi().Tueries.GetForUpdate<SingletonStatisticsQueryModel>(SingletonStatisticsQueryModel.StaticId))
+                     .ApplyTevent(tevent);
          }
       });
 
@@ -61,11 +60,11 @@ static class AccountStatistics
       /// no in-memory initialized-flag, deliberately — such a flag set inside a transaction outlives its rollback, and a<br/>
       /// failed first handling attempt would then skip initialization on every retry. The tevent handlers this serves never<br/>
       /// run in parallel with each other, so the check-then-save cannot race itself.</summary>
-      public async Task EnsureInitializedAsync(ILocalTypermediaNavigatorSession navigator)
+      public void EnsureInitialized(ILocalTypermediaNavigatorSession navigator)
       {
-         if(await navigator.ExecuteAsync(_documentDbApi.Tueries.TryGet<SingletonStatisticsQueryModel>(SingletonStatisticsQueryModel.StaticId)).caf() is Option<SingletonStatisticsQueryModel>.None)
+         if(navigator.Execute(_documentDbApi.Tueries.TryGet<SingletonStatisticsQueryModel>(SingletonStatisticsQueryModel.StaticId)) is Option<SingletonStatisticsQueryModel>.None)
          {
-            await navigator.ExecuteAsync(_documentDbApi.Tommands.Save(new SingletonStatisticsQueryModel())).caf();
+            navigator.Execute(_documentDbApi.Tommands.Save(new SingletonStatisticsQueryModel()));
          }
       }
    }
