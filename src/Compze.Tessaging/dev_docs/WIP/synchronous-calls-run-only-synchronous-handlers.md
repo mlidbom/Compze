@@ -207,16 +207,18 @@ the caller's control, a peer connecting or an advertisement being recorded, neve
 the wait is as safe as `SendAsync`'s, for the reason `Outbox.SendTransactionallyAsync` gives: what satisfies it doesn't
 need the domain database's write gate that T holds.
 
-`IIndependentTommandSender.Send` runs `IUnitOfWorkTommandSender.Send` in a unit of work of its own, as its `SendAsync`
-does, and commits it unless the token was cancelled by the time the send has returned.
+`IIndependentTommandSender.Send` runs `IUnitOfWorkTommandSender.Send` in a unit of work of its own, which commits once
+the send has returned, as its `SendAsync` does. The token is checked before the send starts, and the bind's wait for a
+receiver ends with it; a token cancelled after the send has returned doesn't stop the commit, in either form.
 
 ## The synchronous loopback
 
 A synchronous `Get` or `Post` to a type the endpoint serves itself goes through `TypermediaLoopback`, which executes it as
 the transport server would a request that arrived over the wire, so a remotable API behaves the same wherever it is
-served. Today it waits for the asynchronous loopback. After:
+served. Before this change it waited for the asynchronous loopback. As built:
 
-- **Refused before anything else** when the type's handler is asynchronous, from the roster, before the request is built.
+- **Refused before anything else** when the type's handler is asynchronous, from the roster, before the request is built:
+  `SynchronousCall.Get` and `SynchronousCall.Post` name the call and say to call `GetAsync` or `PostAsync`.
 - **Otherwise the same steps, synchronously:** the request is serialized and validated as now; `TransportRequestHandlerMap`
   gets a synchronous loopback dispatch with the same admission, so stopping the endpoint still drains it, the same
   deadline check, and the same classification of failures into a `TransportResponse`, shared with the asynchronous
@@ -225,10 +227,13 @@ served. Today it waits for the asynchronous loopback. After:
   thread pool, so that code a handler registers on its token never runs on the `PoolFreeTimer`'s thread, and its
   `DisposeAsync` waits for that cancellation. A synchronous loopback needs a lifetime that keeps the first property
   without the pool: one that, when the call ends early, cancels on a thread of its own, started then, and whose `Dispose`
-  joins that thread. A call that ends normally starts no thread.
+  joins that thread. A call that ends normally starts no thread. Built as `RemoteCallLifetime.OfASynchronousExecution`;
+  its `Dispose` refuses a lifetime that cancels on the pool, and `DisposeAsync` one that cancels on a thread of its own.
 - **Cancelling it:** the handler runs on the caller's thread, so a caller that cancels a synchronous loopback call waits
   for the handler to return, or to give up on its token. The asynchronous loopback stops waiting at once, and leaves the
-  handler running. Both end with the `RemoteCallCanceledException` they end with today.
+  handler running. Both end with the `RemoteCallCanceledException` they ended with before, and a deadline that passes
+  during the handler with `TessageOutcomeUnknownException`: specified with every thread-pool thread held, the handler
+  waiting on its token.
 
 ## What a consumer meets
 
@@ -402,13 +407,17 @@ Each builds with no warnings and passes, committed and pushed as it lands. Done 
 3. **The publishers' participation:** `Publish` runs synchronous participation handlers and refuses asynchronous ones.
    *Done: a34163854,* with one specification fixed after it (6d18d4a40): a lambda that only throws binds to the
    asynchronous registration form, which a taggregate's publish now refuses.
-4. **The synchronous loopback.** Items 2 to 4 complete topic `475f0f43cf5e4d8a8340058093a45a76`.
+4. **The synchronous loopback.** Items 2 to 4 complete topic `475f0f43cf5e4d8a8340058093a45a76`. *Done: 0f5e140ba,*
+   specified in d30e58689. Its pool-held specifications are in
+   `Compze.Tests.Integration/WithEveryThreadPoolThreadHeld/The_remotable_typermedia_navigator_calling_its_own_endpoint.cs`.
 5. **The outbox's synchronous save,** in all four SQL layers, with PostgreSQL's insert split for both paths. *Done:
    3f0d0277d.*
 6. **`Publish` publishes exactly-once tevents,** exactly-once tevent handlers get their synchronous form,
    `TaggregateUnitOfWork.Dispatch` loses the bridge, and the sample's two handlers become synchronous. Items 5 and 6
    complete topic `1072e44eed7d471b9258b1dda96f180d`. *Done: 1a9ef6ace.*
-7. **The inbox's synchronous admission of a tommand sent to itself,** in all four SQL layers.
-8. **`Send`,** with its three paths, and the synchronous form of the exactly-once tommand handler.
+7. **The inbox's synchronous admission of a tommand sent to itself,** in all four SQL layers. *Done: 37e79310c.*
+8. **`Send`,** with its three paths, and the synchronous form of the exactly-once tommand handler. *Done: 3f648275a,*
+   with one specification fixed after it (804935c44): the experiment's taggregate tevent handler, registered
+   asynchronously, which a taggregate's publish now refuses.
 9. **The documentation:** the interfaces', compze.net's pages, `dev_docs/tessaging.md` and
    `dev_docs/tevent-delivery-model.md`, and the backlog document; and the changelogs.
