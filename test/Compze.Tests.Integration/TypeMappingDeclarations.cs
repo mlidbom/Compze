@@ -120,6 +120,13 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
          .Map<CQRS.TaggregateStores.When_a_taggregate_publishes_an_exactly_once_tevent.OrderTevent>("bfd811a8-ab6d-4bdb-98b7-a403af08c991")
          .Map<CQRS.TaggregateStores.When_a_taggregate_publishes_an_exactly_once_tevent.OrderTevent.Placed>("38f9b7b9-8fe1-4ca4-937e-61519d28fb06")
          .MapOpenGeneric(typeof(CQRS.TaggregateStores.When_a_taggregate_publishes_an_exactly_once_tevent.IOrderTevent<>), "5a145516-b8fc-4bf8-9e33-8f536d88aa63")
-         .MapOpenGeneric(typeof(CQRS.TaggregateStores.When_a_taggregate_publishes_an_exactly_once_tevent.OrderTevent<>), "3acdc489-8078-409d-a7bb-4eeddc47acc7");
+         .MapOpenGeneric(typeof(CQRS.TaggregateStores.When_a_taggregate_publishes_an_exactly_once_tevent.OrderTevent<>), "3acdc489-8078-409d-a7bb-4eeddc47acc7")
+         .Map<WithEveryThreadPoolThreadHeld.The_publishing_of_a_taggregates_exactly_once_tevents.Order>("9b1d4e72-3a58-4c06-8f2e-d64a07c1b395")
+         .Map<WithEveryThreadPoolThreadHeld.The_publishing_of_a_taggregates_exactly_once_tevents.IOrderTevent>("2f8a6c41-b5d3-4e97-a0c8-17e9d3f56b28")
+         .Map<WithEveryThreadPoolThreadHeld.The_publishing_of_a_taggregates_exactly_once_tevents.IOrderTevent.IPlaced>("c4e07a93-1d6b-4f28-9b5a-80f2e6c3d714")
+         .Map<WithEveryThreadPoolThreadHeld.The_publishing_of_a_taggregates_exactly_once_tevents.OrderTevent>("6a3c9f15-e8b2-4d70-b146-5f0d2a8e7c93")
+         .Map<WithEveryThreadPoolThreadHeld.The_publishing_of_a_taggregates_exactly_once_tevents.OrderTevent.Placed>("e1b75d2c-4f09-4a83-9d6e-3c8a1f0b5e47")
+         .MapOpenGeneric(typeof(WithEveryThreadPoolThreadHeld.The_publishing_of_a_taggregates_exactly_once_tevents.IOrderTevent<>), "7d0f3b86-a2c5-4e19-8b73-e5a9c4d2f061")
+         .MapOpenGeneric(typeof(WithEveryThreadPoolThreadHeld.The_publishing_of_a_taggregates_exactly_once_tevents.OrderTevent<>), "b8c26e04-7f1a-4d35-a9e8-2d6b0c7f4a19");
    }
 }

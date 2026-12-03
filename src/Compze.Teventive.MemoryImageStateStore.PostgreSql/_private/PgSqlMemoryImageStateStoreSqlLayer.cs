@@ -39,10 +39,7 @@ partial class PgSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
       {
          command.SetCommandText($"SELECT {Schema.Id}, {Schema.ClassName}, {Schema.Snapshot} FROM {Schema.TaggregateTable} WHERE {Schema.ClassName} = ANY(@ClassNames);")
                 .Parameters.AddWithValue("ClassNames", classNames.ToArray()); //A string array, which Npgsql sends as text[].
-         using var reader = command.ExecuteReader();
-         var rows = new List<TaggregateRow>();
-         while(reader.Read()) rows.Add(new TaggregateRow(new EntityId(reader.GetGuid(0)), reader.GetString(1), reader.GetString(2)));
-         return rows;
+         return command.ExecuteReaderAndSelect(reader => new TaggregateRow(new EntityId(reader.GetGuid(0)), reader.GetString(1), reader.GetString(2)));
       });
    }
 

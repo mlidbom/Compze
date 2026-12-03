@@ -13,13 +13,16 @@ interface IMsSqlConnectionPool : IDbConnectionPool<ICompzeMsSqlConnection, SqlCo
    bool IDbConnectionPool<ICompzeMsSqlConnection, SqlCommand>.IsCommandCancellation(InvalidOperationException failure) =>
       SqlExceptions.MsSql.IsCommandCancellation(failure);
 
-   static IMsSqlConnectionPool CreateInstance(string connectionString) => CreateInstance(() => connectionString);
-   static MsSqlConnectionPool CreateInstance(Func<string> getConnectionString) => new(getConnectionString);
+   static IMsSqlConnectionPool CreateInstance(string connectionString) => CreateInstance(ConnectionStringSource.Immediate(() => connectionString));
+   static MsSqlConnectionPool CreateInstance(ConnectionStringSource connectionStringSource) => new(connectionStringSource);
 
    ///<summary>The connection string identifying the database this pool serves — what a caller needs to open a dedicated,<br/>
    /// long-held session against the same database, outside the pool's fresh-connection-per-operation model (the endpoint<br/>
    /// catalog's process lock is such a session).</summary>
    string ConnectionString { get; }
+
+   ///<inheritdoc cref="DatabaseServerConnectionPool{TConnection,TCommand}.ConnectionStringAsync"/>
+   Task<string> ConnectionStringAsync(CancellationToken cancellationToken);
 
    ///<inheritdoc cref="DatabaseServerConnectionPool{TConnection,TCommand}.ClearPools"/>
    void ClearPools();
@@ -28,11 +31,12 @@ interface IMsSqlConnectionPool : IDbConnectionPool<ICompzeMsSqlConnection, SqlCo
    /// <paramref name="applicationName"/>'s: for operations that commit on their own and may run inside a unit of work, which no connection<br/>
    /// held by a unit of work may keep waiting. See <see cref="PoolsOfTheirOwn"/>.</summary>
    IMsSqlConnectionPool APoolOfItsOwn(string applicationName, int maxPoolSize) =>
-      CreateInstance(() => PoolsOfTheirOwn.Record(ConnectionString,
-                                                   new SqlConnectionStringBuilder(ConnectionString) { ApplicationName = applicationName, MinPoolSize = 0, MaxPoolSize = maxPoolSize }.ConnectionString));
+      CreateInstance(ConnectionStringSource.Awaitable(() => ConnectionString, ConnectionStringAsync)
+                                           .Derived(connectionString => PoolsOfTheirOwn.Record(connectionString,
+                                                                                               new SqlConnectionStringBuilder(connectionString) { ApplicationName = applicationName, MinPoolSize = 0, MaxPoolSize = maxPoolSize }.ConnectionString)));
 
-   public sealed class MsSqlConnectionPool(Func<string> getConfiguredConnectionString)
-      : DatabaseServerConnectionPool<ICompzeMsSqlConnection, SqlCommand>(getConfiguredConnectionString, ICompzeMsSqlConnection.Create), IMsSqlConnectionPool
+   public sealed class MsSqlConnectionPool(ConnectionStringSource configuredConnectionString)
+      : DatabaseServerConnectionPool<ICompzeMsSqlConnection, SqlCommand>(configuredConnectionString, ICompzeMsSqlConnection.Create), IMsSqlConnectionPool
    {
       public override async Task<TResult> UseConnectionAsync<TResult>(Func<ICompzeMsSqlConnection, Task<TResult>> func, CancellationToken cancellationToken)
       {

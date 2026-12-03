@@ -8,6 +8,8 @@
       <Value>UsePackageReference_Compze_DbPool_MicrosoftSql = true</Value>
       <Value>UsePackageReference_Compze_DbPool_MySql = true</Value>
       <Value>UsePackageReference_Compze_DbPool_PostgreSql = true</Value>
+      <Value>UsePackageReference_Compze_DbPool_Service = true</Value>
+      <Value>UsePackageReference_Compze_DbPool_ServiceClient = true</Value>
       <Value>UsePackageReference_Compze_DbPool_Sqlite = true</Value>
       <Value>UsePackageReference_Compze_DependencyInjection_Autofac_Extensions_Hosting = true</Value>
       <Value>UsePackageReference_Compze_DependencyInjection_DryIoc = true</Value>

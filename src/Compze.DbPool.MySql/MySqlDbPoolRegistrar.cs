@@ -1,13 +1,20 @@
 using Compze.Sql.Common._internal;
 using MySqlConnector;
+using Compze.DbPool.MySql._private;
+using Compze.DbPool.ServiceClient._internal;
 using Compze.DependencyInjection.Abstractions;
 
 namespace Compze.DbPool.MySql;
 
 public static class MySqlDbPoolRegistrar
 {
-   public static IComponentRegistrar MySqlDbPoolSqlLayer(this IComponentRegistrar registrar) =>
-      MySql._private.MySqlDbPoolSqlLayer.RegisterWith(registrar);
+   ///<summary>Has the pools of this container reserve MySQL databases from the DbPool service this process finds at the address in the<br/>
+   /// environment variable <c>COMPOSABLE_DBPOOL_SERVICE</c>, or on this machine when it isn't set.</summary>
+   public static IComponentRegistrar MySqlDbPoolSqlLayer(this IComponentRegistrar registrar)
+   {
+      //review-naming: MySqlDbPoolSqlLayer names no SQL layer any more, since the service does what the layer did. Kept so that existing calls keep their meaning.
+      return DbPoolServiceLenders.RegisterWith(registrar, SqlEngine.MySql, MySqlDriverPools.Clear);
+   }
 
    extension(IComponentRegistrar @this)
    {
@@ -29,6 +36,8 @@ public static class MySqlDbPoolRegistrar
    }
 
    static IComponentRegistrar RegisterTestDatabases(IComponentRegistrar registrar, Action<IComponentRegistrar> registerPool) =>
-      PooledDatabaseConnectionStrings.Register<MySqlConnection, DbPool>(registrar, registerPool, pool => reservationName => pool.ConnectionStringFor(reservationName))
+      PooledDatabaseConnectionStrings.Register<MySqlConnection, DbPool>(registrar, registerPool,
+                                                     pool => reservationName => pool.ConnectionStringFor(reservationName),
+                                                     pool => (reservationName, cancellationToken) => pool.ConnectionStringForAsync(reservationName, cancellationToken))
                                      .MySqlDbPoolSqlLayer();
 }

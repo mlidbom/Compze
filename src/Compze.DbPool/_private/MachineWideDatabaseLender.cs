@@ -1,0 +1,85 @@
+using Compze.Internals.Logging;
+using Compze.Internals.SystemCE;
+using Compze.Internals.SystemCE.ReflectionCE;
+using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.DbPool._internal;
+using Compze.Threading.ResourceAccess;
+
+namespace Compze.DbPool._private;
+
+///<summary>The <see cref="IDatabaseLender"/> of a <see cref="DbPool"/> whose databases every pool on this machine shares: it reserves them in<br/>
+/// the <see cref="DbPoolMachineWideState"/> and resets them in this process, through the pool's <see cref="IDbPoolSqlLayer"/>.</summary>
+sealed class MachineWideDatabaseLender : IDatabaseLender
+{
+   readonly IDbPoolSqlLayer _sqlLayer;
+   readonly TimeSpan _reservationLength;
+   readonly DbPoolMachineWideState _machineWideState;
+   readonly Guid _poolId = Guid.NewGuid();
+
+   ///<summary>The database reserved for each reservation name. A database stays reserved for its name when its reset fails, so that the next<br/>
+   /// call for the name resets it again, and <see cref="TakeBackEverythingLent"/> releases it.</summary>
+   readonly IThreadShared<Dictionary<string, DbPoolDatabase>> _reservedDatabases = IThreadShared.New(new Dictionary<string, DbPoolDatabase>());
+
+   internal MachineWideDatabaseLender(IDbPoolSqlLayer sqlLayer, TimeSpan reservationLength)
+   {
+      _sqlLayer = sqlLayer;
+      _reservationLength = reservationLength;
+      _machineWideState = new DbPoolMachineWideState(sqlLayer.GetType().GetFullNameCompilable(), sqlLayer.MaximumNumberOfDatabases, PatienceWithNoFreeDatabase);
+   }
+
+   ///<summary>How long a reservation waits for a free database, when every database the SQL layer allows is reserved, before it gives up.</summary>
+   static readonly TimeSpan PatienceWithNoFreeDatabase = 45.Seconds();
+
+   public LentDatabase Lend(string reservationName, ILogger log, CancellationToken cancellationToken)
+   {
+      var database = _reservedDatabases.Locked(it => it.GetValueOrDefault(reservationName)) ?? Reserve(reservationName, cancellationToken);
+      cancellationToken.ThrowIfCancellationRequested();
+      Reset(database, log, cancellationToken);
+      return new LentDatabase(database.Name, _sqlLayer.ConnectionStringFor(database));
+   }
+
+   ///<summary>Lends as <see cref="Lend"/> does, on the calling thread: the machine-wide state and the SQLite databases it lends are on this<br/>
+   /// machine, and their locks and resets are synchronous.</summary>
+   public Task<LentDatabase> LendAsync(string reservationName, ILogger log, CancellationToken cancellationToken) =>
+      Task.FromResult(Lend(reservationName, log, cancellationToken));
+
+   DbPoolDatabase Reserve(string reservationName, CancellationToken cancellationToken)
+   {
+      var database = _machineWideState.ReserveDatabase(reservationName, _poolId, _reservationLength, cancellationToken);
+      _reservedDatabases.Locked(it => it[reservationName] = database);
+      return database;
+   }
+
+   void Reset(DbPoolDatabase database, ILogger log, CancellationToken cancellationToken)
+   {
+      try
+      {
+         log.Debug($"Resetting database {database.Name}");
+         TransactionScopeCe.SuppressAmbient(() => _sqlLayer.ResetDatabase(database, cancellationToken));
+      }
+#pragma warning disable CA1031 //It's hard to know what kind of exception a sql layer may end up throwing, and it's likewise hard to see any other action to take than nuking the database and starting over
+      catch(Exception exception) when(exception is not OperationCanceledException && !cancellationToken.IsCancellationRequested)
+      {
+#pragma warning restore CA1031
+         cancellationToken.ThrowIfCancellationRequested();
+         log.Warning(exception, $"Resetting database {database.Name} failed. Calling {nameof(IDbPoolSqlLayer.EnsureDatabaseExistsAndIsEmpty)}");
+         TransactionScopeCe.SuppressAmbient(() => _sqlLayer.EnsureDatabaseExistsAndIsEmpty(database, cancellationToken));
+      }
+   }
+
+   public void TakeBackEverythingLent()
+   {
+      var reservedDatabases = _reservedDatabases.Locked(it => it.Values.ToList());
+      _sqlLayer.Dispose(reservedDatabases);
+      _machineWideState.ReleaseReservationsFor(_poolId);
+      var heldPastTheirReservation = reservedDatabases.Where(db => db.ReservationHasExpired).ToList();
+      if(heldPastTheirReservation.Count != 0)
+         throw new DatabaseHeldPastItsReservationException([..heldPastTheirReservation.Select(HeldPastItsEnd)], _reservationLength);
+
+      ReservationHeldPastItsEnd HeldPastItsEnd(DbPoolDatabase database) =>
+         new(database.Name, database.ReservationName, heldFor: DateTime.UtcNow - (database.ReservationExpirationTime - _reservationLength));
+   }
+
+   ///<summary>Releases this lender's handles to the machine-wide state. The reservations stay.</summary>
+   public void Dispose() => _machineWideState.Dispose();
+}

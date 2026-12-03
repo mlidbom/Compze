@@ -95,8 +95,9 @@ function GetExactVersionDependencyFailures($PublishablePackages, [string[]]$Name
     foreach ($package in @($PublishablePackages | Where-Object { $NamesOfPackagesToRelease -contains $_.PackageName })) { $versionsOfTheRelease[$package.PackageName] = $package.Version }
 
     # Each package requires an exact version of exactly the packages whose internals it uses. This catches the packing
-    # target doing nothing, as it would if NuGet renamed what it relies on.
-    foreach ($packageId in $packageIds) {
+    # target doing nothing, as it would if NuGet renamed what it relies on. A .NET tool's package requires none: it
+    # carries the builds of the packages whose internals it uses, and is released with them, as the others are.
+    foreach ($packageId in @($packageIds | Where-Object { -not $manifests[$_].IsDotnetTool })) {
         $required = @($manifests[$packageId].CompzeExactVersionDependencies.Keys)
         $usesTheInternalsOf = @($packagesWhoseInternalsEachUses[$packageId])
         $notRequired = @($usesTheInternalsOf | Where-Object { $required -notcontains $_ })

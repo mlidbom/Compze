@@ -33,18 +33,21 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database : Univ
 
    IDependencyInjectionContainer? _theMemoryImage;
 
-   EntityId VocabId { get; } = new(Guid.NewGuid());
+   protected EntityId VocabId { get; } = new(Guid.NewGuid());
 
    ///<summary>The memory image started last, starting one if none is.</summary>
-   IDependencyInjectionContainer TheMemoryImage => _theMemoryImage ??= _composition.CloneAndBuild();
+   protected IDependencyInjectionContainer TheMemoryImage => _theMemoryImage ??= _composition.CloneAndBuild();
 
    ///<summary>Disposes the memory image started last, as an application's process does as it ends, and starts the next on the database, as<br/>
    /// the application's next start does.</summary>
-   IDependencyInjectionContainer TheNextMemoryImage()
+   protected IDependencyInjectionContainer TheNextMemoryImage()
    {
       _theMemoryImage?.Dispose();
       return _theMemoryImage = _composition.CloneAndBuild();
    }
+
+   ///<summary>Has the DbPool reserve the domain database, which it empties, before any memory image uses it.</summary>
+   protected void ReserveTheDomainDatabase() => _composition.Resolve<global::Compze.DbPool.DbPool>().ConnectionStringFor(DomainDatabase);
 
    static IDependencyInjectionContainer BuildTheComposition()
    {
@@ -62,17 +65,17 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database : Univ
       return builder.Build();
    }
 
-   static void InUnitOfWorkOf(IDependencyInjectionContainer memoryImage, Action<ITaggregateStoreUpdater> work) =>
+   protected static void InUnitOfWorkOf(IDependencyInjectionContainer memoryImage, Action<ITaggregateStoreUpdater> work) =>
       memoryImage.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
 
-   static ITaggregateStoreReader ReaderOf(IDependencyInjectionContainer memoryImage) => memoryImage.RootResolver.Resolve<ITaggregateStoreReader>();
+   protected static ITaggregateStoreReader ReaderOf(IDependencyInjectionContainer memoryImage) => memoryImage.RootResolver.Resolve<ITaggregateStoreReader>();
 
-   static IMemoryImageStateStore TheStoreOf(IDependencyInjectionContainer memoryImage) => memoryImage.RootResolver.Resolve<IMemoryImageStateStore>();
+   protected static IMemoryImageStateStore TheStoreOf(IDependencyInjectionContainer memoryImage) => memoryImage.RootResolver.Resolve<IMemoryImageStateStore>();
 
    static IReadOnlySet<EntityId> IdsOfTheSentencesIn(IDependencyInjectionContainer memoryImage) =>
       memoryImage.RootResolver.Resolve<ITaggregateStoreBulkReader>().ReferencesToAll<StoredSentence>().Select(it => it.Id).ToHashSet();
 
-   static IReadOnlyCollection<EntityId> IdsOfTheVocabsWithTheQuestion(IDependencyInjectionContainer memoryImage, string question) =>
+   protected static IReadOnlyCollection<EntityId> IdsOfTheVocabsWithTheQuestion(IDependencyInjectionContainer memoryImage, string question) =>
       [..memoryImage.RootResolver.Resolve<ITaggregateIndex<StoredVocab, string>>().Lookup(question).Select(it => it.Id)];
 
    protected override async Task DisposeAsyncInternal()

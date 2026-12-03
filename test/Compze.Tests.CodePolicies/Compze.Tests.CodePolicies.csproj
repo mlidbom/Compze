@@ -14,6 +14,7 @@
     <ProjectReference Include="..\Compze.Abstractions.Specifications\Compze.Abstractions.Specifications.csproj" />
     <ProjectReference Include="..\Compze.Contracts.Specifications\Compze.Contracts.Specifications.csproj" />
     <ProjectReference Include="..\Compze.DbPool.InternalSpecifications\Compze.DbPool.InternalSpecifications.csproj" />
+    <ProjectReference Include="..\Compze.DbPool.Service.Specifications\Compze.DbPool.Service.Specifications.csproj" />
     <ProjectReference Include="..\Compze.DbPool.Tests\Compze.DbPool.Tests.csproj" />
     <ProjectReference Include="..\Compze.DependencyInjection.MsDiCompliance\Compze.DependencyInjection.MsDiCompliance.csproj" />
     <ProjectReference Include="..\Compze.DependencyInjection.Specifications\Compze.DependencyInjection.Specifications.csproj" />
@@ -28,6 +29,7 @@
     <ProjectReference Include="..\Compze.Tests.AcrossMachines.Lab\Compze.Tests.AcrossMachines.Lab.csproj" />
     <ProjectReference Include="..\Compze.Tests.Benchmarks\Compze.Tests.Benchmarks.csproj" />
     <ProjectReference Include="..\Compze.Tests.Common\Compze.Tests.Common.csproj" />
+    <ProjectReference Include="..\Compze.Tests.DbPoolLendingTimes\Compze.Tests.DbPoolLendingTimes.csproj" />
     <ProjectReference Include="..\Compze.Tests.Integration\Compze.Tests.Integration.csproj" />
     <ProjectReference Include="..\Compze.Tests.Performance.Internals\Compze.Tests.Performance.Internals.csproj" />
     <ProjectReference Include="..\Compze.Tests.ScratchPad\Compze.Tests.ScratchPad.csproj" />

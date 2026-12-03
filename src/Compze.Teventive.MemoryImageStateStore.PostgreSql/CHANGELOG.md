@@ -4,6 +4,14 @@ All notable changes to Compze.Teventive.MemoryImageStateStore.PostgreSql will be
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.3.5-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.PostgreSql 0.9.3-alpha (was 0.9.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.3.4-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.2-alpha (was 0.11.1-alpha), Compze.Sql.PostgreSql 0.9.2-alpha (was 0.9.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.3.3-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.1-alpha (was 0.11.0-alpha), Compze.Sql.PostgreSql 0.9.1-alpha (was 0.9.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

@@ -4,6 +4,14 @@ All notable changes to Compze.DocumentDb.PostgreSql will be documented in this f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.4.12-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.PostgreSql 0.9.3-alpha (was 0.9.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.4.11-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.2-alpha (was 0.11.1-alpha), Compze.Sql.PostgreSql 0.9.2-alpha (was 0.9.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.4.10-alpha
 
 - A synchronous save, update or delete of a document no longer stalls while the thread pool is busy. Since 0.4.9-alpha each sent its write and the read of the type ids stored at its key as one command of two statements, and Npgsql sends a command's second statement from the thread pool. They are two commands now: two round trips to the database for each write, where there was one.

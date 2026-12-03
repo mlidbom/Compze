@@ -40,7 +40,7 @@ public class When_a_pool_cannot_read_the_reservations
       await using var container = SqlitePool();
       await using var releasing = SqlitePool();
       var pool = container.Resolve<DbPool>();
-      var heldDatabase = pool.ConnectionStringFor("already held");
+      var heldDatabase = await pool.ConnectionStringForAsync("already held");
       await using var connection = new SqliteConnection(heldDatabase);
       await connection.OpenAsync(TestContext.Current.CancellationToken);
       await using var command = connection.CreateCommand();
@@ -48,7 +48,7 @@ public class When_a_pool_cannot_read_the_reservations
       await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
       await connection.CloseAsync();
       var poolReleasingItsReservation = releasing.Resolve<DbPool>();
-      poolReleasingItsReservation.ConnectionStringFor("to be released");
+      await poolReleasingItsReservation.ConnectionStringForAsync("to be released");
 
       var file = Directory.GetFiles(isolatedDirectory, "*.mmf", SearchOption.AllDirectories).Single();
       var reservations = await File.ReadAllBytesAsync(file, TestContext.Current.CancellationToken);
@@ -62,7 +62,7 @@ public class When_a_pool_cannot_read_the_reservations
       }
       finally { await File.WriteAllBytesAsync(file, reservations, CancellationToken.None); }
 
-      pool.ConnectionStringFor("new reservation").Must().NotBe(heldDatabase);
+      (await pool.ConnectionStringForAsync("new reservation")).Must().NotBe(heldDatabase);
       await connection.OpenAsync(TestContext.Current.CancellationToken);
       command.CommandText = "SELECT value FROM held_value";
       (await command.ExecuteScalarAsync(TestContext.Current.CancellationToken)).Must().Be(42L);

@@ -54,6 +54,8 @@ public static partial class ProductionComponentSubstitutionPolicy
       typeof(Abstractions.IEntity),                                   // taggregates and the entities within them
       typeof(Teventive.Taggregates.BaseClasses.Shared.SharedTomponent<>), // the components shared between taggregates
       typeof(Tessaging.Endpoints.IEndpointEnvironment),               // what an endpoint's surroundings supply: transport, serializer, databases
+      typeof(Tessaging.Endpoints.EndpointDeclaration<>),              // what an endpoint is: its identity and its handlers
+      typeof(Tessaging.Endpoints.IEndpointIdentity),                  // an endpoint's name and id
       typeof(TypeIdentifiers.IAssemblyTypeMapper),                    // an assembly's declaration of the persistent names of its types
       typeof(Abstractions.Configuration.IConfigurationParameterProvider), // where configuration parameters are read from
       typeof(DbPool.SystemCE.IStrictlyManagedResource),               // a resource whose disposal the consumer wants policed

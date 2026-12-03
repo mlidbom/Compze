@@ -161,8 +161,9 @@ class TestAssembly
       ProjectProperty("CompzeTestsReadOutsideTheOutputFolder").Any(value => value.Equals("true", StringComparison.OrdinalIgnoreCase));
 
    /// <summary>The output folders of the other projects whose output its tests read, such as a program they start, which its
-   /// project file names in CompzeTestsReadTheOutputFolderOf, separated by semicolons. The projects of the solution build into
-   /// one tree, so another project's output folder is this one's with that project's name in place of this one's.</summary>
+   /// project file names in CompzeTestsReadTheOutputFolderOf, separated by semicolons. Each project builds into a folder of its
+   /// own, so another project's output folder is this one's with that project's folder in place of this one's: beside this
+   /// project's folder, or in another of the repository's top-level folders, as a project in src/ is for one in test/.</summary>
    public IReadOnlyList<string> OtherOutputFoldersItsTestsRead() =>
       ProjectProperty("CompzeTestsReadTheOutputFolderOf")
          .SelectMany(value => value.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -171,7 +172,14 @@ class TestAssembly
 
    string OutputFolderOf(string project)
    {
-      var outputFolder = OutputFolder.Replace(System.IO.Path.GetFileNameWithoutExtension(_projectFile.Value.Name), project, StringComparison.OrdinalIgnoreCase);
+      var thisProjectsFolder = _projectFile.Value.Directory!;
+      var projectsFolders = thisProjectsFolder.Parent!.Parent!.EnumerateDirectories()
+                                              .Select(topLevelFolder => new DirectoryInfo(System.IO.Path.Combine(topLevelFolder.FullName, project)))
+                                              .Where(folder => folder.Exists)
+                                              .ToList();
+      if(projectsFolders.Count != 1)
+         throw new InvalidOperationException($"{_projectFile.Value.Name} says its tests read the output folder of {project}, but the repository's top-level folders hold {projectsFolders.Count} folders named so: {string.Join(", ", projectsFolders.Select(it => it.FullName))}.");
+      var outputFolder = System.IO.Path.Combine(projectsFolders[0].FullName, System.IO.Path.GetRelativePath(thisProjectsFolder.FullName, OutputFolder));
       return Directory.Exists(outputFolder)
                 ? outputFolder
                 : throw new InvalidOperationException($"{_projectFile.Value.Name} says its tests read the output folder of {project}, but {outputFolder} isn't there.");
