@@ -1,4 +1,5 @@
 using Compze.Tessaging.Endpoints;
+using Compze.Tessaging.Endpoints.Discovery;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting;
@@ -79,6 +80,24 @@ public partial class Given_a_separate_process_hosting_a_typermedia_endpoint_disc
    protected override async Task InitializeAsyncInternal()
    {
       await _specificationHost.StartAsync();
+   }
+
+   static readonly TimeSpan PatienceWithTheStartOfTheEndpointHostProcess = TimeSpan.FromSeconds(60);
+
+   ///<summary>The address the endpoint host process announced in the shared registry, once it has: what a pure client that finds<br/>
+   /// the endpoint through the registry, as the DbPool service's client does, connects to.</summary>
+   private protected EndpointAddress AddressTheEndpointHostProcessAnnounced()
+   {
+      var deadline = DateTime.UtcNow + PatienceWithTheStartOfTheEndpointHostProcess;
+      while(!_registry.ServerEndpointAddresses.Any())
+      {
+         _endpointHostProcess.ThrowDescribingTheFailureIfTheProcessHasExited();
+         var timeLeft = deadline - DateTime.UtcNow;
+         if(timeLeft <= TimeSpan.Zero)
+            throw new TimeoutException($"The endpoint host process announced no address within {PatienceWithTheStartOfTheEndpointHostProcess}.{Environment.NewLine}{_endpointHostProcess.ConsoleOutput}");
+         _registry.AwaitPossibleMembershipChange(timeLeft, CancellationToken.None);
+      }
+      return _registry.ServerEndpointAddresses.Single();
    }
 
    protected override async Task DisposeAsyncInternal()

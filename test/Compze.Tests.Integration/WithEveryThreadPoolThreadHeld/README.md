@@ -37,6 +37,7 @@ container and named pipes. "passes" means on both. SQLite covers SQLite in memor
 | `The_tevent_publishers`, with a participation handler that awaits | the same | stalls, skipped | stalls, skipped | stalls, skipped | stalls, skipped |
 | `The_publishing_of_a_taggregates_exactly_once_tevents` | a unit of work adds a taggregate whose tevent is exactly-once | passes | stalls, skipped | stalls, skipped | stalls, skipped |
 | `The_remotable_typermedia_navigator_calling_another_process` | get, post with and without a result, navigate, a deadline passing, a cancel | passes | passes | passes | passes |
+| `The_typermedia_client_connecting_to_another_process` | a pure client's first `Connect`, which opens its connection | passes; HTTP skipped, see below | the same | the same | the same |
 
 ## The stalls and their causes
 
@@ -51,6 +52,9 @@ The stack each timeout named, and the topic each skip names:
   `UnitOfWorkTeventPublisher.Publish` wait for the handler's task. Topic `475f0f43cf5e4d8a8340058093a45a76`.
 - **A taggregate's exactly-once tevent in a synchronous unit of work:** `TaggregateUnitOfWork.Dispatch` waits for the
   asynchronous publish to the outbox. Topic `1072e44eed7d471b9258b1dda96f180d`.
+- **A pure client's first `Connect` over HTTP:** .NET opens every new HTTP/1.1 connection on the pool
+  (`HttpConnectionPool.InjectNewHttp11ConnectionAsync`), and a first `Connect` opens one. Accepted for HTTP, so skipped
+  there; named pipes and TCP pass. Topic `274330df508746019883f3673acaf4b2`.
 - **Linux only, connections used asynchronously:** a synchronous call on such a socket now and then waits for a free pool
   thread, a race in .NET's socket emulation (`TheLinuxSocketRace`). Once in a few thousand round trips in CI. Topic
   `f524b819fa394b3895c9023481a26c01`.

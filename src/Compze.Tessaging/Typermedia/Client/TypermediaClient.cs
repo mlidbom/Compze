@@ -61,6 +61,26 @@ public class TypermediaClient : IAsyncDisposable
       }
    }
 
+   ///<summary>Connects as <see cref="ConnectAsync"/> does, waiting on the calling thread for the endpoint's advertisement: for<br/>
+   /// synchronous code that must connect before it navigates, such as code that runs within a synchronous call itself.</summary>
+   ///<remarks>Over named pipes and TCP it needs no thread-pool thread, as the synchronous calls of <see cref="Navigator"/> don't: it<br/>
+   /// connects while every thread of the pool is busy, where waiting on <see cref="ConnectAsync"/> would wait for one to be free.<br/>
+   /// Over HTTP it needs one when it opens a new connection, which .NET does on the thread pool.</remarks>
+   ///<param name="endpointAddress">Where the endpoint listens.</param>
+   ///<param name="cancellationToken">Ends the wait for the endpoint's advertisement, as for <see cref="ConnectAsync"/>.</param>
+   ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled before the endpoint answered.</exception>
+   public void Connect(EndpointAddress endpointAddress, CancellationToken cancellationToken = default)
+   {
+      try
+      {
+         _typermediaClientRouter.Connect(endpointAddress, cancellationToken);
+      }
+      catch(PeerExchangeFailedException failure)
+      {
+         throw failure.CallerException;
+      }
+   }
+
    public async ValueTask DisposeAsync()
    {
       _typermediaClientRouter.Stop();
