@@ -168,7 +168,7 @@ partial class TessagingConnection
                //Shutdown cancelled the probe: exit rather than counting it as the peer still being unreachable.
                _connection._cancellationSource.Token.ThrowIfCancellationRequested();
                _consecutiveProbeFailures++;
-               this.Log().Debug($"Probe of endpoint {_connection.EndpointInformation.Id} failed ({probeException.GetType().Name}); best-effort delivery stays paused (consecutive probe failures: {_consecutiveProbeFailures}).");
+               this.Log().Warning(probeException, $"Probe of endpoint {_connection.EndpointInformation.Id} failed; best-effort delivery stays paused (consecutive probe failures: {_consecutiveProbeFailures}).");
             }
          }
       }

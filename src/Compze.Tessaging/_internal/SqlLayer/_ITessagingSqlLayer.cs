@@ -106,16 +106,16 @@ interface ITessagingSqlLayer
 
       ///<summary>Claims the tessage's row for the caller's handling execution, exclusively: rides the caller's ambient<br/>
       /// handling transaction, taking a row-level claim held to its end, so the claim and the handler's work commit or roll<br/>
-      /// back as one. False means the tessage is not this execution's to handle — its handling already finished<br/>
-      /// (<see cref="InboxTessageDatabaseSchemaStrings.Status"/> is no longer UnHandled), or another live handling<br/>
-      /// transaction holds the claim — and the caller skips without touching it.</summary>
+      /// back as one. Waits for any writer before checking <see cref="InboxTessageDatabaseSchemaStrings.Status"/>.
+      /// Returns false once handling has finished. A locked row whose writer rolls back remains available to claim.</summary>
       Task<bool> TryClaimForHandlingAsync(TessageId tessageId, CancellationToken cancellationToken);
 
       ///<summary>The inbox's recovery backlog: every admitted tessage whose handling has not finished — status still<br/>
       /// UnHandled — in admission order (the inbox table's monotonic <see cref="InboxTessageDatabaseSchemaStrings.GeneratedId"/>;<br/>
       /// per pair that is stream order, since the admission gate serializes a pair's admissions). A hard crash between a<br/>
       /// tessage's admission and its handler-commit leaves exactly these rows, with no redelivery coming — the sender was<br/>
-      /// acknowledged at admission — so the recovery scan at endpoint start re-enqueues them for handling.</summary>
+      /// acknowledged at admission — so the recovery scan at endpoint start re-enqueues them for handling.<br/>
+      /// It waits for writers on those rows before reading their status and failed tries. An earlier process may have lost the reply to its commit.</summary>
       Task<IReadOnlyList<UnHandledTessage>> GetUnHandledTessagesAsync();
 
       Task<int> MarkAsSucceededAsync(TessageId tessageId, CancellationToken cancellationToken);
@@ -130,9 +130,6 @@ interface ITessagingSqlLayer
       /// (<see cref="TryMarkForRetryAsync"/>). Records <paramref name="markedFailedUtc"/>, when it was marked, for administration<br/>
       /// to show.</summary>
       Task<int> MarkAsFailedAsync(TessageId tessageId, TypeId storedType, TypeId? wrappedTeventType, DateTime markedFailedUtc, CancellationToken cancellationToken);
-
-      ///<summary>Reads the durable failure state after a failed write, waiting for the writer of this row to finish.</summary>
-      Task<(int FailedTries, DateTime? MarkedFailedUtc)> ReadFailureStateAsync(TessageId tessageId);
 
       ///<summary>The failed rows selected by <paramref name="query"/>, oldest mark first and ties in admission order.</summary>
       Task<IReadOnlyList<FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query, CancellationToken cancellationToken);
