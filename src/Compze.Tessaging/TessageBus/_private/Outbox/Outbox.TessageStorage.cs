@@ -35,12 +35,32 @@ partial class Outbox
          _serializer = serializer;
       }
 
+      public (TransportTessage.OutGoing Saved, IReadOnlyDictionary<EndpointId, long> Sequences) SaveTessage(ITessage tessage, TessageId dedupId, EndpointId[] receiverEndpointIds)
+      {
+         var saved = TheWireRepresentationOf(tessage, dedupId);
+         using var save = new TransactionScope();
+         var sequences = _sqlLayer.SaveTessage(new ITessagingSqlLayer.OutboxTessageWithReceivers(saved.Body, saved.Type, dedupId, receiverEndpointIds));
+         save.Complete();
+         return (saved, sequences);
+      }
+
       public async Task<(TransportTessage.OutGoing Saved, IReadOnlyDictionary<EndpointId, long> Sequences)> SaveTessageAsync(ITessage tessage, TessageId dedupId, EndpointId[] receiverEndpointIds, CancellationToken cancellationToken)
       {
-         TransportTessage.OutGoing saved;
+         var saved = TheWireRepresentationOf(tessage, dedupId);
+         using var save = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled);
+         var sequences = await _sqlLayer.SaveTessageAsync(new ITessagingSqlLayer.OutboxTessageWithReceivers(saved.Body, saved.Type, dedupId, receiverEndpointIds), cancellationToken).caf();
+         cancellationToken.ThrowIfCancellationRequested();
+         save.Complete();
+         return (saved, sequences);
+      }
+
+      ///<summary>The tessage as the outbox saves it and the wire carries it: when it can't be encoded as UTF-8, the caller's<br/>
+      /// transaction is rolled back with the failure, which is thrown.</summary>
+      TransportTessage.OutGoing TheWireRepresentationOf(ITessage tessage, TessageId dedupId)
+      {
          try
          {
-            saved = TransportTessage.OutGoing.Create(tessage, dedupId, _typeMap, _serializer);
+            return TransportTessage.OutGoing.Create(tessage, dedupId, _typeMap, _serializer);
          }
          catch(EncoderFallbackException cause)
          {
@@ -48,13 +68,6 @@ partial class Outbox
             Transaction.Current?.Rollback(failure);
             throw failure;
          }
-
-         var row = new ITessagingSqlLayer.OutboxTessageWithReceivers(saved.Body, saved.Type, dedupId, receiverEndpointIds);
-         using var save = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled);
-         var sequences = await _sqlLayer.SaveTessageAsync(row, cancellationToken).caf();
-         cancellationToken.ThrowIfCancellationRequested();
-         save.Complete();
-         return (saved, sequences);
       }
 
       public async Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken) =>

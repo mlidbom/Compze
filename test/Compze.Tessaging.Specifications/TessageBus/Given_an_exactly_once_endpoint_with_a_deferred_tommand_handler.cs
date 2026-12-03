@@ -24,7 +24,7 @@ namespace Compze.Tessaging.Specifications.TessageBus;
 /// work, since the endpoint's inbox runs it in one of its own once the sender has committed. The handler sends the step's<br/>
 /// next step to the endpoint itself while the step says there are steps after it. The endpoint keeps its identity and its<br/>
 /// pooled database across host rebuilds, so a specification can stop it and start it again.</summary>
-public abstract class Given_an_exactly_once_endpoint_with_a_deferred_tommand_handler : UniversalTestBase
+public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tommand_handler : UniversalTestBase
 {
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
 

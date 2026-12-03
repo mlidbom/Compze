@@ -75,6 +75,38 @@ sealed class TransportRequestHandlerMap : IDisposable
    internal Task DispatchLoopbackAsync(TransportRequest request, Func<TransportResponse, Task> reply, CancellationToken abandoned) =>
       DispatchAsync(_loopback, request, reply, abandoned);
 
+   ///<summary>Executes <paramref name="request"/>, a synchronous call to a type this endpoint serves itself, on the calling thread with<br/>
+   /// <paramref name="execute"/>: through the same admission as <see cref="DispatchLoopbackAsync"/>, so that stopping the endpoint<br/>
+   /// drains it, with the same deadline, and answering the same responses.</summary>
+   internal TransportResponse DispatchLoopback(TransportRequest request, SynchronousTransportRequestHandler execute, CancellationToken abandoned)
+   {
+      if(!_loopback.TryAdmit()) return TransportResponse.Stopping;
+      try { return Execute(request, execute, abandoned); }
+      finally { _loopback.FinishedExecution(); }
+   }
+
+   TransportResponse Execute(TransportRequest request, SynchronousTransportRequestHandler handler, CancellationToken abandoned)
+   {
+      if(request.Deadline?.Instant <= DateTimeOffset.UtcNow) return TransportResponse.Expired;
+      try
+      {
+         if(request.Deadline is not {} deadline) return TransportResponse.Success(handler(request, null, ForcedStop));
+         if(abandoned.IsCancellationRequested) return TransportResponse.Failure(TransportOutcome.RefusedBeforeExecution, "Cancelled", "Call abandoned before execution.");
+         using var lifetime = RemoteCallLifetime.OfASynchronousExecution(deadline, abandoned, _stopCalls.Token);
+         try { return TransportResponse.Success(handler(request, lifetime, ForcedStop)); }
+         catch(OperationCanceledException) when(lifetime.DeadlineExpired)
+         {
+            return TransportResponse.DeadlineExpiredDuringExecution();
+         }
+      }
+#pragma warning disable CA1031 // An admitted request's failure is answered, as the asynchronous dispatch answers it.
+      catch(Exception exception)
+#pragma warning restore CA1031
+      {
+         return ResponseToTheFailureOf(request, exception);
+      }
+   }
+
    async Task DispatchAsync(RequestAdmission admission, TransportRequest request, Func<TransportResponse, Task> reply, CancellationToken abandoned)
    {
       if(!admission.TryAdmit())
@@ -115,24 +147,29 @@ sealed class TransportRequestHandlerMap : IDisposable
          }
          finally { await lifetime.DisposeAsync().caf(); }
       }
-      catch(TypermediaRequestRefused refusal)
-      {
-         return TransportResponse.Failure(TransportOutcome.RefusedBeforeExecution, refusal.InnerException!);
-      }
-      catch(TypermediaHandlerFailure failure)
-      {
-         return TransportResponse.Failure(TransportOutcome.HandlerFailed, failure.InnerException!);
-      }
-      catch(TessageRefusedByTheInboxException refusal)
-      {
-         return TransportResponse.Failure(TransportOutcome.RefusedBeforeExecution, refusal);
-      }
-#pragma warning disable CA1031 // An admitted request failed without proof of a handler outcome. Report that uncertainty to its caller.
+#pragma warning disable CA1031 // An admitted request's failure is answered to its caller.
       catch(Exception exception)
 #pragma warning restore CA1031
       {
-         this.Log().Warning(exception, $"Exception serving {request.Kind}");
-         return TransportResponse.Failure(TransportOutcome.OutcomeUnknown, exception);
+         return ResponseToTheFailureOf(request, exception);
+      }
+   }
+
+   ///<summary>The response to an admitted request whose execution threw <paramref name="exception"/>: refused before execution, the<br/>
+   /// handler's failure, or, without proof of a handler outcome, that uncertainty.</summary>
+   TransportResponse ResponseToTheFailureOf(TransportRequest request, Exception exception)
+   {
+      switch(exception)
+      {
+         case TypermediaRequestRefused refusal:
+            return TransportResponse.Failure(TransportOutcome.RefusedBeforeExecution, refusal.InnerException!);
+         case TypermediaHandlerFailure failure:
+            return TransportResponse.Failure(TransportOutcome.HandlerFailed, failure.InnerException!);
+         case TessageRefusedByTheInboxException refusal:
+            return TransportResponse.Failure(TransportOutcome.RefusedBeforeExecution, refusal);
+         default:
+            this.Log().Warning(exception, $"Exception serving {request.Kind}");
+            return TransportResponse.Failure(TransportOutcome.OutcomeUnknown, exception);
       }
    }
 

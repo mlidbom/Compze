@@ -98,13 +98,13 @@ public class TessageHandlerRoster_specification : UniversalTestBase
             .Which.Message.Must().Contain(typeof(HandledExactlyOnceTommand).FullName!).Contain(nameof(LocalTessagingEngineBuilder.RegisterTessageBusHandlers));
    }
 
-   public class declaring_a_synchronous_handler_for_an_exactly_once_kind_explodes_at_declaration : TessageHandlerRoster_specification
+   public class declaring_a_best_effort_handler_for_a_subscription_demanding_exactly_once_delivery_explodes_at_declaration : TessageHandlerRoster_specification
    {
-      [PCT] public void for_a_subscription_demanding_exactly_once_delivery_stating_that_exactly_once_kinds_are_async_end_to_end() =>
+      [PCT] public void naming_the_subscribed_type_and_the_exactly_once_registrar_it_belongs_in() =>
          Invoking(() => ComposeContainerWithEngineAndGetItsRoster(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
                           .ForTevent((IHandledExactlyOnceTevent _) => {}))))
             .Must().Throw<Exception>()
-            .Which.Message.Must().Contain(typeof(IHandledExactlyOnceTevent).FullName!).Contain("async end to end");
+            .Which.Message.Must().Contain(typeof(IHandledExactlyOnceTevent).FullName!).Contain(nameof(ITessageBusHandlerRegistrar.ExactlyOnceTevents));
    }
 
    protected class Answer;

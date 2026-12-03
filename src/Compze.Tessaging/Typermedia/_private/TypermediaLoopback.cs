@@ -5,6 +5,8 @@ using Compze.Tessaging._private.Transport;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using System.Text;
 using Compze.Tessaging._internal.Transport;
+using Compze.Tessaging.Engine._private;
+using Compze.Tessaging.Engine.HandlerRegistration;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Typermedia._internal;
 
@@ -17,18 +19,26 @@ namespace Compze.Tessaging.Typermedia._private;
 ///<remarks>So a remotable API behaves the same wherever it is served: its caller gets copies of what the handler returned,<br/>
 /// a handler's exception reaches the caller as the <see cref="TessageHandlerFailedException"/> a remote caller gets, and<br/>
 /// a resource that can't be serialized fails here too, not first when the API moves to another endpoint.</remarks>
+///<remarks>A synchronous call runs the handler on the calling thread, and so runs only a handler registered in its synchronous form:<br/>
+/// waiting for an asynchronous one needs a free thread-pool thread, and stalls while the pool is busy. A caller that cancels it waits<br/>
+/// for the handler to return, or to give up on its token, where an asynchronous call stops waiting at once.</remarks>
 class TypermediaLoopback
 {
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(Singleton.For<TypermediaLoopback>().CreatedBy(
-            (TransportRequestHandlerMap requestHandlers, ITypermediaSerializer serializer, ITypeMap typeMap) => new TypermediaLoopback(requestHandlers, new TypermediaRequests(serializer, typeMap))));
+            (TransportRequestHandlerMap requestHandlers, TypermediaRequestHandlers typermediaRequestHandlers, TessageHandlerRoster roster, ITypermediaSerializer serializer, ITypeMap typeMap)
+               => new TypermediaLoopback(requestHandlers, typermediaRequestHandlers, roster, new TypermediaRequests(serializer, typeMap))));
 
    readonly TransportRequestHandlerMap _requestHandlers;
+   readonly TypermediaRequestHandlers _typermediaRequestHandlers;
+   readonly TessageHandlerRoster _roster;
    readonly TypermediaRequests _requests;
 
-   TypermediaLoopback(TransportRequestHandlerMap requestHandlers, TypermediaRequests requests)
+   TypermediaLoopback(TransportRequestHandlerMap requestHandlers, TypermediaRequestHandlers typermediaRequestHandlers, TessageHandlerRoster roster, TypermediaRequests requests)
    {
       _requestHandlers = requestHandlers;
+      _typermediaRequestHandlers = typermediaRequestHandlers;
+      _roster = roster;
       _requests = requests;
    }
 
@@ -41,31 +51,43 @@ class TypermediaLoopback
    public async Task PostAsync(IAtMostOnceTypermediaTommand tommand, RemoteCallLifetime call)
       => await ExecuteAsync(TransportRequestKind.TypermediaVoidTommand, tommand, call).caf();
 
-   public TResult Get<TResult>(IRemotableTuery<TResult> tuery, RemoteCallLifetime call) where TResult : class => WaitedFor(GetAsync(tuery, call));
-
-   public TResult Post<TResult>(IAtMostOnceTypermediaTommand<TResult> tommand, RemoteCallLifetime call) where TResult : class => WaitedFor(PostAsync(tommand, call));
-
-   public void Post(IAtMostOnceTypermediaTommand tommand, RemoteCallLifetime call) => WaitedFor(ExecuteAsync(TransportRequestKind.TypermediaVoidTommand, tommand, call));
-
-   ///<summary>What a synchronous call to a type this endpoint serves itself waits for: its execution here.</summary>
-   static TResult WaitedFor<TResult>(Task<TResult> execution)
+   public TResult Get<TResult>(IRemotableTuery<TResult> tuery, RemoteCallLifetime call) where TResult : class
    {
-      //todo:urgent: a synchronous wait on asynchronous work, through ResultUnwrappingException, which VSTHRD002 can't see:
-      //   the handler runs asynchronously in this process, so the call holds its thread and stalls while the thread pool is
-      //   busy. A synchronous call to another endpoint needs no pool thread. Executing this endpoint's own handlers
-      //   synchronously is part of topic 475f0f43cf5e4d8a8340058093a45a76 (Magnus, 2026-11-24).
-      return execution.ResultUnwrappingException();
+      SynchronousCall.Get.AssertItCanRunTheHandlerOf(tuery.GetType(), _roster.TueryHandlerOf(tuery.GetType()).IsSynchronous);
+      return _requests.ResultFrom<TResult>(Execute(TransportRequestKind.TypermediaTuery, tuery, call));
+   }
+
+   public TResult Post<TResult>(IAtMostOnceTypermediaTommand<TResult> tommand, RemoteCallLifetime call) where TResult : class
+   {
+      SynchronousCall.Post.AssertItCanRunTheHandlerOf(tommand.GetType(), _roster.TommandHandlerWithResultOf(tommand.GetType()).IsSynchronous);
+      return _requests.ResultFrom<TResult>(Execute(TransportRequestKind.TypermediaTommandWithResult, tommand, call));
+   }
+
+   public void Post(IAtMostOnceTypermediaTommand tommand, RemoteCallLifetime call)
+   {
+      SynchronousCall.Post.AssertItCanRunTheHandlerOf(tommand.GetType(), _roster.VoidTommandHandlerOf(tommand.GetType()).IsSynchronous);
+      Execute(TransportRequestKind.TypermediaVoidTommand, tommand, call);
+   }
+
+   ///<summary>Executes <paramref name="tessage"/> on the calling thread, as <see cref="ExecuteAsync"/> does on the thread pool.</summary>
+   string Execute(TransportRequestKind kind, ITypermediaTessage tessage, RemoteCallLifetime call)
+   {
+      var request = RequestFor(kind, tessage, call);
+      var caller = call.Token;
+      var forcedStop = _requestHandlers.ForcedStop;
+      var response = _requestHandlers.DispatchLoopback(request, _typermediaRequestHandlers.ExecuteSynchronously, caller);
+      //A call that ended early ends as the asynchronous call does when its wait for the answer is cancelled, after it was submitted.
+      if(response.Outcome != TransportOutcome.Success)
+      {
+         if(caller.IsCancellationRequested) throw new RemoteCallCanceledException(true, caller);
+         if(forcedStop.IsCancellationRequested) throw new TessageOutcomeUnknownException("The endpoint forced stop after the loopback call was submitted.");
+      }
+      return ResultOf(response, request);
    }
 
    async Task<string> ExecuteAsync(TransportRequestKind kind, ITypermediaTessage tessage, RemoteCallLifetime call)
    {
-      var request = _requests.RequestFor(kind, tessage, call.Deadline);
-      call.Token.ThrowIfCancellationRequested();
-      try { TransportText.ValidateRequest(request.Body, request.PayloadTypeIdString, request.PayloadTypeName); }
-      catch(EncoderFallbackException cause)
-      {
-         throw new TessageNotExecutedException($"Could not encode loopback request {request.TessageId} ({request.PayloadTypeIdString}).", cause);
-      }
+      var request = RequestFor(kind, tessage, call);
       var caller = call.Token;
       var forcedStop = _requestHandlers.ForcedStop;
       var answer = ServeAsync();
@@ -91,18 +113,40 @@ class TypermediaLoopback
          TransportResponse response = null!;
          await _requestHandlers.DispatchLoopbackAsync(request, received =>
          {
-            response = received.Encode(reply =>
-            {
-               TransportText.Utf8.GetByteCount(reply.Payload);
-               TransportText.Utf8.GetByteCount(reply.FailureType);
-               TransportText.Utf8.GetByteCount(reply.Detail);
-               return reply;
-            });
+            response = received;
             return Task.CompletedTask;
          }, caller).caf();
-         try { return response.ResultFor(request, "this endpoint, through its loopback"); }
-         catch(PeerExchangeFailedException failure) { throw failure.CallerException; }
+         return ResultOf(response, request);
       }
+   }
+
+   ///<summary>The request that carries <paramref name="tessage"/>, refused before it is dispatched when <paramref name="call"/> has<br/>
+   /// already ended or the request can't be encoded.</summary>
+   TransportRequest RequestFor(TransportRequestKind kind, ITypermediaTessage tessage, RemoteCallLifetime call)
+   {
+      var request = _requests.RequestFor(kind, tessage, call.Deadline);
+      call.Token.ThrowIfCancellationRequested();
+      try { TransportText.ValidateRequest(request.Body, request.PayloadTypeIdString, request.PayloadTypeName); }
+      catch(EncoderFallbackException cause)
+      {
+         throw new TessageNotExecutedException($"Could not encode loopback request {request.TessageId} ({request.PayloadTypeIdString}).", cause);
+      }
+      return request;
+   }
+
+   ///<summary>The result <paramref name="response"/> answers, as a remote caller gets it: its reply encoded as the wire encodes it,<br/>
+   /// or the exception a remote caller gets.</summary>
+   static string ResultOf(TransportResponse response, TransportRequest request)
+   {
+      var encoded = response.Encode(reply =>
+      {
+         TransportText.Utf8.GetByteCount(reply.Payload);
+         TransportText.Utf8.GetByteCount(reply.FailureType);
+         TransportText.Utf8.GetByteCount(reply.Detail);
+         return reply;
+      });
+      try { return encoded.ResultFor(request, "this endpoint, through its loopback"); }
+      catch(PeerExchangeFailedException failure) { throw failure.CallerException; }
    }
 
    static async Task<string> AwaitAnswerAsync(Task<string> answer, CancellationToken caller, CancellationToken forcedStop)

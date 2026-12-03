@@ -28,7 +28,7 @@ static class HandlerAvailabilityRegistrar
 }
 
 #pragma warning disable CA1724 // Type name intentionally matches namespace concept
-class HandlerAvailability : IHandlerAvailability
+partial class HandlerAvailability : IHandlerAvailability
 {
    readonly ITessagingRouter _router;
    readonly IPeerRegistry _peerRegistry;
@@ -95,31 +95,16 @@ class HandlerAvailability : IHandlerAvailability
             : MultipleHandlersForTypermediaTypeException.BecausePatienceIsExhausted(_tessageType, _availability._patience.Duration, [.._liveRoutes.Select(route => route.HandlerEndpointId)]);
    }
 
+   public EndpointId AwaitBindableReceiverOf(Type tommandType, CancellationToken cancellationToken)
+   {
+      var bind = new BindOfAReceiver(this, tommandType);
+      return bind.TheReceiverOnceBindable(_router.TryAwaitConnectionsOrPeerMemorySatisfying(bind.TryBind, new WaitTimeout(_patience.Duration), cancellationToken));
+   }
+
    public async Task<EndpointId> AwaitBindableReceiverOfAsync(Type tommandType, CancellationToken cancellationToken)
    {
-      EndpointId? bindableReceiverId = null;
-      IReadOnlyList<EndpointId> rememberedHandlerIds = [];
-      var aReceiverIsBindable = await _router.TryAwaitConnectionsOrPeerMemorySatisfyingAsync(() =>
-      {
-         //The same preference order the bind always had: the live handler - current by definition - over the sole remembered one.
-         var liveConnection = _router.LiveConnectionToHandlerFor(tommandType);
-         if(liveConnection != null)
-         {
-            bindableReceiverId = liveConnection.EndpointInformation.Id;
-            return true;
-         }
-
-         rememberedHandlerIds = _peerRegistry.HandlerIdsFor(tommandType);
-         if(rememberedHandlerIds.Count != 1) return false;
-         bindableReceiverId = rememberedHandlerIds[0];
-         return true;
-      }, new WaitTimeout(_patience.Duration), cancellationToken).caf();
-
-      if(aReceiverIsBindable) return bindableReceiverId._assert().NotNull();
-
-      throw rememberedHandlerIds.Count == 0
-               ? NoHandlerForTessageTypeException.BecausePatienceIsExhausted(tommandType, _patience.Duration)
-               : MultipleHandlersForTessageTypeException.BecausePatienceIsExhausted(tommandType, _patience.Duration, rememberedHandlerIds);
+      var bind = new BindOfAReceiver(this, tommandType);
+      return bind.TheReceiverOnceBindable(await _router.TryAwaitConnectionsOrPeerMemorySatisfyingAsync(bind.TryBind, new WaitTimeout(_patience.Duration), cancellationToken).caf());
    }
 
    public async Task AwaitHandlersForAsync(ReadinessTypes readinessTypes, TimeSpan? patience, CancellationToken cancellationToken)

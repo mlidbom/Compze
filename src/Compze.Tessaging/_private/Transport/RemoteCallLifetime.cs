@@ -17,32 +17,40 @@ namespace Compze.Tessaging._private.Transport;
 sealed class RemoteCallLifetime : IDisposable, IAsyncDisposable
 {
    enum EndedBy { None, Caller, Deadline, Endpoint }
+   enum HowItsTokenIsCancelled { OnTheThreadThatEndsIt, OnThePool, OnAThreadOfItsOwn }
    readonly CancellationTokenSource _source = new();
    readonly CancellationToken _caller;
-   readonly bool _cancelsOnTheThreadThatEndsIt;
+   readonly HowItsTokenIsCancelled _howItsTokenIsCancelled;
    readonly IDisposable _deadlineOnTheTimer;
    readonly CancellationTokenRegistration _callerRegistration;
    readonly CancellationTokenRegistration _stopRegistration;
    int _endedBy;
    Task? _cancellingOnThePool;
+   Thread? _cancellingOnAThreadOfItsOwn;
    internal CancellationToken Token => _source.Token;
    internal bool DeadlineExpired => (EndedBy)Volatile.Read(ref _endedBy) == EndedBy.Deadline;
    internal RemoteCallDeadline Deadline { get; }
 
    ///<summary>The lifetime of a call that a caller here makes to another endpoint, or to this one through its loopback.</summary>
    internal static RemoteCallLifetime OfACall(RemoteCallDeadline deadline, CancellationToken caller) =>
-      new(deadline, cancelsOnTheThreadThatEndsIt: true, caller, stopping: default);
+      new(deadline, HowItsTokenIsCancelled.OnTheThreadThatEndsIt, caller, stopping: default);
 
    ///<summary>The lifetime of executing a call that arrived here: <paramref name="abandoned"/> ends it when its caller abandons it,<br/>
    /// and <paramref name="stopping"/> when the endpoint stops.</summary>
    internal static RemoteCallLifetime OfAnExecution(RemoteCallDeadline deadline, CancellationToken abandoned, CancellationToken stopping) =>
-      new(deadline, cancelsOnTheThreadThatEndsIt: false, abandoned, stopping);
+      new(deadline, HowItsTokenIsCancelled.OnThePool, abandoned, stopping);
 
-   RemoteCallLifetime(RemoteCallDeadline deadline, bool cancelsOnTheThreadThatEndsIt, CancellationToken caller, CancellationToken stopping)
+   ///<summary>The lifetime of executing, on the calling thread, a synchronous call to a type this endpoint serves itself, through its<br/>
+   /// loopback: as <see cref="OfAnExecution"/>, except that when the call ends early, its token is cancelled on a thread of its own,<br/>
+   /// started then, rather than on the thread pool, so that <see cref="Dispose"/> waits for no pool thread.</summary>
+   internal static RemoteCallLifetime OfASynchronousExecution(RemoteCallDeadline deadline, CancellationToken abandoned, CancellationToken stopping) =>
+      new(deadline, HowItsTokenIsCancelled.OnAThreadOfItsOwn, abandoned, stopping);
+
+   RemoteCallLifetime(RemoteCallDeadline deadline, HowItsTokenIsCancelled howItsTokenIsCancelled, CancellationToken caller, CancellationToken stopping)
    {
       Deadline = deadline;
       _caller = caller;
-      _cancelsOnTheThreadThatEndsIt = cancelsOnTheThreadThatEndsIt;
+      _howItsTokenIsCancelled = howItsTokenIsCancelled;
       var budget = deadline.Instant - DateTimeOffset.UtcNow;
       if(budget <= TimeSpan.Zero) End(EndedBy.Deadline);
       _deadlineOnTheTimer = PoolFreeTimer.Schedule(budget, () => End(EndedBy.Deadline));
@@ -53,8 +61,22 @@ sealed class RemoteCallLifetime : IDisposable, IAsyncDisposable
    void End(EndedBy reason)
    {
       if(Interlocked.CompareExchange(ref _endedBy, (int)reason, (int)EndedBy.None) != (int)EndedBy.None) return;
-      if(_cancelsOnTheThreadThatEndsIt) _source.Cancel();
-      else _cancellingOnThePool = _source.CancelAsync();
+      switch(_howItsTokenIsCancelled)
+      {
+         case HowItsTokenIsCancelled.OnTheThreadThatEndsIt:
+            _source.Cancel();
+            break;
+         case HowItsTokenIsCancelled.OnThePool:
+            _cancellingOnThePool = _source.CancelAsync();
+            break;
+         case HowItsTokenIsCancelled.OnAThreadOfItsOwn:
+            //The handler may register code of its own on the token, which must not run on the thread that ended the call, such as
+            //the pool-free timer's.
+            var cancelling = new Thread(_source.Cancel) { IsBackground = true, Name = "Compze.Tessaging cancelling a synchronous loopback call" };
+            Volatile.Write(ref _cancellingOnAThreadOfItsOwn, cancelling);
+            cancelling.Start();
+            break;
+      }
    }
 
    ///<summary>Whether <paramref name="cancellation"/> is this call ending: by its caller, its deadline or the endpoint stopping.</summary>
@@ -74,20 +96,24 @@ sealed class RemoteCallLifetime : IDisposable, IAsyncDisposable
                              : new TessageNotExecutedException("The deadline expired before sending.", cause);
    }
 
-   ///<summary>Disposes the lifetime of a call (<see cref="OfACall"/>), whose token is cancelled synchronously, so nothing is left to<br/>
-   /// wait for. Disposing waits for an end that is under way on another thread, such as the timer's, to finish.</summary>
+   ///<summary>Disposes the lifetime of a call (<see cref="OfACall"/>), whose token is cancelled synchronously, or of a synchronous<br/>
+   /// execution (<see cref="OfASynchronousExecution"/>), whose token is cancelled on a thread of its own, which this waits for.<br/>
+   /// Disposing waits for an end that is under way on another thread, such as the timer's, to finish.</summary>
    public void Dispose()
    {
-      State.Assert(_cancelsOnTheThreadThatEndsIt, () => $"The lifetime of an execution may be cancelling on the thread pool: dispose it with {nameof(DisposeAsync)}, which waits for that.");
+      State.Assert(_howItsTokenIsCancelled != HowItsTokenIsCancelled.OnThePool, () => $"The lifetime of an execution may be cancelling on the thread pool: dispose it with {nameof(DisposeAsync)}, which waits for that.");
       _deadlineOnTheTimer.Dispose();
       _callerRegistration.Dispose();
       _stopRegistration.Dispose();
+      Volatile.Read(ref _cancellingOnAThreadOfItsOwn)?.Join();
       _source.Dispose();
    }
 
-   ///<summary>Disposes either kind of lifetime, waiting, without holding a thread, for a cancellation under way on the thread pool.</summary>
+   ///<summary>Disposes the lifetime of a call (<see cref="OfACall"/>) or of an execution (<see cref="OfAnExecution"/>), waiting, without<br/>
+   /// holding a thread, for a cancellation under way on the thread pool.</summary>
    public async ValueTask DisposeAsync()
    {
+      State.Assert(_howItsTokenIsCancelled != HowItsTokenIsCancelled.OnAThreadOfItsOwn, () => $"The lifetime of a synchronous execution may be cancelling on a thread of its own: dispose it with {nameof(Dispose)}, which waits for that thread.");
       _deadlineOnTheTimer.Dispose();
       await _callerRegistration.DisposeAsync().caf();
       await _stopRegistration.DisposeAsync().caf();

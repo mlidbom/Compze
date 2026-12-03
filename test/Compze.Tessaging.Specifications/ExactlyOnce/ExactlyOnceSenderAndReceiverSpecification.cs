@@ -166,6 +166,15 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
    ///<summary>Stops the Receiver, its stop's drain ended by <paramref name="cancellationToken"/>: see <see cref="IEndpoint.StopAsync"/>.</summary>
    protected async Task StopTheReceiverAsync(CancellationToken cancellationToken) => await Receiver.StopAsync(cancellationToken);
 
+   ///<summary>Has the Sender send the tommand numbered <paramref name="tommandNumber"/> with the synchronous <c>Send</c>, in a unit of<br/>
+   /// work of its own.</summary>
+   protected void Send(int tommandNumber)
+   {
+      var tommand = new NumberedExactlyOnceTommand(tommandNumber);
+      _sentTommandIds[tommandNumber] = tommand.Id;
+      Sender.ServiceLocator.Resolve<IIndependentTommandSender>().Send(tommand);
+   }
+
    protected async Task SendAsync(int tommandNumber)
    {
       var tommand = new NumberedExactlyOnceTommand(tommandNumber);
@@ -201,6 +210,13 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
       await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
       return (await FailedTessagesOfAsync(ReceiversAdministration)).FailedTessages.Single();
    }
+
+   ///<summary>Has the Sender publish <paramref name="tevents"/> synchronously, in the order given, in one unit of work.</summary>
+   protected void PublishInOneUnitOfWork(params NumberedExactlyOnceTevent[] tevents) =>
+      Sender.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
+      {
+         foreach(var tevent in tevents) unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(tevent);
+      });
 
    ///<summary>Has the Sender publish <paramref name="tevents"/>, in the order given, in one unit of work.</summary>
    protected async Task PublishInOneUnitOfWorkAsync(params NumberedExactlyOnceTevent[] tevents) =>

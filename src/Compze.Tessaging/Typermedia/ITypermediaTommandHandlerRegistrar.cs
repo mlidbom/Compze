@@ -24,13 +24,10 @@ public interface ITypermediaTommandHandlerRegistrar
    ITypermediaTommandHandlerRegistrar ForTommand<TTommand>(Func<TTommand, IUnitOfWorkResolver, Task> handler) where TTommand : ITommand
       => ForTommand<TTommand>((tommand, unitOfWork, _) => handler(tommand, unitOfWork));
 
-   ///<summary>Registers a synchronous tommand handler that resolves its dependencies from the tommand's unit of work.</summary>
-   ITypermediaTommandHandlerRegistrar ForTommand<TTommand>(Action<TTommand, IUnitOfWorkResolver> handler) where TTommand : ITommand
-      => ForTommand<TTommand>((tommand, unitOfWork) =>
-      {
-         handler(tommand, unitOfWork);
-         return Task.CompletedTask;
-      });
+   ///<summary>Registers a synchronous tommand handler that resolves its dependencies from the tommand's unit of work. A synchronous<br/>
+   /// call, such as <see cref="ILocalTypermediaNavigatorSession.Execute(IStrictlyLocalTommand,CancellationToken)"/>, runs only a<br/>
+   /// handler registered in a synchronous form.</summary>
+   ITypermediaTommandHandlerRegistrar ForTommand<TTommand>(Action<TTommand, IUnitOfWorkResolver> handler) where TTommand : ITommand;
 
    ///<summary>Registers the handler for <typeparamref name="TTommand"/>, whose result answers the caller. The handler receives<br/>
    /// the tommand's unit of work and the token of the call it serves.</summary>
@@ -41,7 +38,7 @@ public interface ITypermediaTommandHandlerRegistrar
    ITypermediaTommandHandlerRegistrar ForTommand<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, Task<TResult>> handler) where TTommand : ITommand<TResult> where TResult : class
       => ForTommand<TTommand, TResult>((tommand, unitOfWork, _) => handler(tommand, unitOfWork));
 
-   ///<summary>Registers a synchronous handler whose tommand declares a result and whose dependencies come from its unit of work.</summary>
-   ITypermediaTommandHandlerRegistrar ForTommand<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, TResult> handler) where TTommand : ITommand<TResult> where TResult : class
-      => ForTommand<TTommand, TResult>((tommand, unitOfWork) => Task.FromResult(handler(tommand, unitOfWork)));
+   ///<summary>Registers a synchronous handler whose tommand declares a result and whose dependencies come from its unit of work. A<br/>
+   /// synchronous call runs only a handler registered in a synchronous form.</summary>
+   ITypermediaTommandHandlerRegistrar ForTommand<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, TResult> handler) where TTommand : ITommand<TResult> where TResult : class;
 }

@@ -16,27 +16,31 @@ sealed class TeventHandlerRegistration
 {
    readonly Type _subscribedWrapperType;
 
-   TeventHandlerRegistration(Type subscribedWrapperType, Func<ITevent, IUnitOfWorkResolver, CancellationToken, Task> handle, InboxHandlingChoices inboxHandling)
+   TeventHandlerRegistration(Type subscribedTeventType, TessageHandler<ITevent, IUnitOfWorkResolver> handler, InboxHandlingChoices inboxHandling)
    {
-      _subscribedWrapperType = subscribedWrapperType;
-      Handle = handle;
+      SubscribedTeventType = subscribedTeventType;
+      _subscribedWrapperType = PublisherTevent.WrapperTypeMatchingAllWrappingsOf(subscribedTeventType);
+      Handler = handler;
       InboxHandling = inboxHandling;
    }
 
    ///<summary>The registration of <paramref name="handler"/>, for tevents compatible with <typeparamref name="TTevent"/>.</summary>
-   internal static TeventHandlerRegistration For<TTevent>(Func<TTevent, IUnitOfWorkResolver, CancellationToken, Task> handler, InboxHandlingChoices inboxHandling) where TTevent : ITevent
+   internal static TeventHandlerRegistration For<TTevent>(TessageHandler<TTevent, IUnitOfWorkResolver> handler, InboxHandlingChoices inboxHandling) where TTevent : ITevent
    {
       TessageInspector.AssertValidForSubscription<TTevent>();
-      return new TeventHandlerRegistration(PublisherTevent.WrapperTypeMatchingAllWrappingsOf(typeof(TTevent)),
+      return new TeventHandlerRegistration(typeof(TTevent),
                                            typeof(TTevent).Is<IPublisherTevent<ITevent>>()
-                                              ? (wrappedTevent, unitOfWork, cancellationToken) => handler((TTevent)wrappedTevent, unitOfWork, cancellationToken)
-                                              : (wrappedTevent, unitOfWork, cancellationToken) => handler((TTevent)((IPublisherTevent<ITevent>)wrappedTevent).Tevent, unitOfWork, cancellationToken),
+                                              ? handler.Taking<ITevent>(wrappedTevent => (TTevent)wrappedTevent)
+                                              : handler.Taking<ITevent>(wrappedTevent => (TTevent)((IPublisherTevent<ITevent>)wrappedTevent).Tevent),
                                            inboxHandling);
    }
 
-   ///<summary>Runs the handler on a wrapped tevent: on the wrapper itself for a subscription to a wrapper type, and on the tevent it<br/>
+   ///<summary>The tevent type the handler subscribed to, as it was registered: an inner tevent type or a wrapper type.</summary>
+   internal Type SubscribedTeventType { get; }
+
+   ///<summary>The handler, run on a wrapped tevent: on the wrapper itself for a subscription to a wrapper type, and on the tevent it<br/>
    /// wraps otherwise.</summary>
-   internal Func<ITevent, IUnitOfWorkResolver, CancellationToken, Task> Handle { get; }
+   internal TessageHandler<ITevent, IUnitOfWorkResolver> Handler { get; }
 
    ///<summary>How the endpoint's inbox handles the tevents, as far as this handler decides: see<br/>
    /// <see cref="InboxHandlingChoices.OfATeventRunning"/>.</summary>

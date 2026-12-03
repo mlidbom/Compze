@@ -28,10 +28,13 @@ The navigator is a singleton, so an application's own classes take it as an ordi
 Each step takes its tuery or tommand from the resource the step before returned. Getting the start takes no round trip:
 it creates its result itself.
 
-The synchronous forms are synchronous throughout, not waits on the asynchronous ones. A call to a tuery or tommand
-another endpoint serves waits on the calling thread alone, and needs no free thread-pool thread, so it isn't held up
-while the process keeps its pool threads busy. Two calls still need one: a call over HTTP that has to open a connection,
-and a call to a tuery or tommand the navigating endpoint serves itself, whose handler runs asynchronously.
+The synchronous forms are synchronous throughout, not waits on the asynchronous ones. A call waits on the calling thread
+alone, and needs no free thread-pool thread, so it isn't held up while the process keeps its pool threads busy. Only a
+call over HTTP that has to open a connection still needs one.
+
+A call to a tuery or tommand the navigating endpoint serves itself runs its handler on the calling thread, and so runs
+only a synchronous handler. Meeting a handler that returns a `Task`, `Get` or `Post` fails before the handler runs,
+saying to call `GetAsync` or `PostAsync`, or make the handler synchronous.
 
 ## Navigation specifications
 

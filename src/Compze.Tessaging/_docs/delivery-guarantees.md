@@ -119,6 +119,13 @@ made, in the declarations. The price of the boundary is that everything within i
 handler adds to the time it holds its locks. When that costs too much, split the endpoint, observe instead of
 participating, or send a tommand to a deferred handler, or to an endpoint, that does the work later.
 
+Each sender and publisher has a synchronous form beside its asynchronous one, `Send` beside `SendAsync` and `Publish`
+beside `PublishAsync`, with the same guarantees. The synchronous form runs on the calling thread, and so runs only
+synchronous handlers: a tevent's participating handlers, and the handler of a tommand handled at once. Meeting one that
+returns a `Task`, it fails before any handler runs, saying to call the asynchronous form or make the handler
+synchronous. A deferred handler, or one in another endpoint, runs later in a unit of work of its own, so either form
+sends to it. `Send` waits for a receiver as `SendAsync` does: see [Readiness and waiting sends](readiness-and-waiting-sends.md).
+
 Work of several steps, each of which must be durable, runs on one endpoint as deferred handlers that each send the next
 step to the endpoint itself: once a step's sender has committed, the step is sure to be handled, across crashes and
 restarts. Sending one is refused before the endpoint has started and once its stop has ended; one sent while the

@@ -15,6 +15,13 @@ namespace Compze.Tessaging.TessageBus;
 /// application classes take it as an ordinary constructor dependency.</remarks>
 public interface IIndependentTommandSender
 {
+   ///<summary>Sends <paramref name="tommand"/> as its own unit of work, on the calling thread — see <see cref="IUnitOfWorkTommandSender.Send"/>.<br/>
+   /// The unit of work commits when the send returns; the tommand is then durably on its way, exactly-once.</summary>
+   ///<param name="tommand">The tommand to send.</param>
+   ///<param name="cancellationToken">Gives up the send, as for <see cref="IUnitOfWorkTommandSender.Send"/>: the unit of work then<br/>
+   /// rolls back.</param>
+   void Send(IExactlyOnceTommand tommand, CancellationToken cancellationToken = default);
+
    ///<summary>Sends <paramref name="tommand"/> as its own unit of work — see <see cref="IUnitOfWorkTommandSender.SendAsync"/>.<br/>
    /// The unit of work commits when the awaited send completes; the tommand is then durably on its way, exactly-once.</summary>
    ///<param name="tommand">The tommand to send.</param>

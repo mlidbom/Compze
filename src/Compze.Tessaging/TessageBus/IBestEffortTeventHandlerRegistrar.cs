@@ -31,15 +31,11 @@ public interface IBestEffortTeventHandlerRegistrar
 
    ///<summary>The form of <see cref="ForTevent{TTevent}(Func{TTevent,IUnitOfWorkResolver,CancellationToken,Task},HandlingOrder,Nullable{TimeSpan})"/> for a<br/>
    /// handler that waits on nothing it could give up.</summary>
-   IBestEffortTeventHandlerRegistrar ForTevent<TTevent>(Func<TTevent, IUnitOfWorkResolver, Task> handler) where TTevent : ITevent
-      => ForTevent<TTevent>((tevent, unitOfWork, _) => handler(tevent, unitOfWork));
+   IBestEffortTeventHandlerRegistrar ForTevent<TTevent>(Func<TTevent, IUnitOfWorkResolver, Task> handler, HandlingOrder order = HandlingOrder.AsAdmitted, TimeSpan? transactionTimeout = null) where TTevent : ITevent
+      => ForTevent<TTevent>((tevent, unitOfWork, _) => handler(tevent, unitOfWork), order, transactionTimeout);
 
-   ///<summary>The synchronous form of <see cref="ForTevent{TTevent}(Func{TTevent,IUnitOfWorkResolver,Task})"/> — first-class<br/>
-   /// here, because no subscription registered here is exactly-once.</summary>
-   IBestEffortTeventHandlerRegistrar ForTevent<TTevent>(Action<TTevent, IUnitOfWorkResolver> handler) where TTevent : ITevent
-      => ForTevent<TTevent>((tevent, unitOfWork, _) =>
-      {
-         handler(tevent, unitOfWork);
-         return Task.CompletedTask;
-      });
+   ///<summary>The synchronous form of <see cref="ForTevent{TTevent}(Func{TTevent,IUnitOfWorkResolver,CancellationToken,Task},HandlingOrder,Nullable{TimeSpan})"/>.<br/>
+   /// A synchronous publish, such as <see cref="IUnitOfWorkTeventPublisher.Publish"/> and every publish of a taggregate's tevent, runs<br/>
+   /// only participation handlers registered in a synchronous form.</summary>
+   IBestEffortTeventHandlerRegistrar ForTevent<TTevent>(Action<TTevent, IUnitOfWorkResolver> handler, HandlingOrder order = HandlingOrder.AsAdmitted, TimeSpan? transactionTimeout = null) where TTevent : ITevent;
 }

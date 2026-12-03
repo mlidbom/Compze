@@ -55,7 +55,7 @@ public class Experiment_with_unifying_tevents_and_tommands_test : UniversalTestB
       }
 
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
-         .ForTevent((IUserTevent.UserRegistered _) => Task.CompletedTask);
+         .ForTevent((IUserTevent.UserRegistered _) => {});
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
          .ForTuery((GetUserTuery tuery, ITeventStoreReader teventReader) => new UserResource(teventReader.GetHistory(tuery.UserId)));
