@@ -4,9 +4,12 @@ All notable changes to Compze.TypeIdentifiers will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.5.0-alpha
+## 0.6.0-alpha
 
 - Looking up a stable type whose assembly is present but whose dependencies cannot load now reports the loader failure. A genuinely absent assembly or type still gives `false` from `TryGetId`.
+
+## 0.5.0-alpha
+
 - Both `ITypeMap.TryGetId` overloads now recognize constructed stable generic types such as `List<int>` when all type arguments have identities, as `GetId` does.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.18.0-internal (was 0.17.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 
