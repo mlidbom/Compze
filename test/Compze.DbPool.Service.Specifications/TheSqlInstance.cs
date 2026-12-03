@@ -1,5 +1,6 @@
 using System.Data.Common;
 using System.Net;
+using System.Text.Json;
 using Compze.DbPool.MicrosoftSql;
 using Compze.DbPool.MySql;
 using Compze.DbPool.PostgreSql;
@@ -47,6 +48,22 @@ public sealed class TheSqlInstance
       MaximumNumberOfDatabases = maximumNumberOfDatabases,
       HowLongAPoolWaits = howLongAPoolWaits
    };
+
+   ///<summary>The text of a configuration file of a service whose only instance is this one: listening on the loopback address, at a port<br/>
+   /// the operating system picks.</summary>
+   internal string ConfigurationFileOwningOnlyThis(string poolName) => JsonSerializer.Serialize(new Dictionary<string, object>
+   {
+      [nameof(DbPoolServiceConfiguration.ListenOn)] = IPAddress.Loopback.ToString(),
+      [nameof(DbPoolServiceConfiguration.RegistryServerPort)] = 0,
+      [nameof(DbPoolServiceConfiguration.PoolName)] = poolName,
+      [_layer switch
+      {
+         SqlLayer.PgSql => nameof(DbPoolServiceConfiguration.PostgreSql),
+         SqlLayer.MySql => nameof(DbPoolServiceConfiguration.MySql),
+         SqlLayer.MsSql => nameof(DbPoolServiceConfiguration.MicrosoftSql),
+         _ => throw new ArgumentOutOfRangeException()
+      }] = MasterConnectionString
+   });
 
    ///<summary>Registers the provider of this engine with <paramref name="registrar"/>, whose pools then reserve from the DbPool service.</summary>
    internal IComponentRegistrar RegisterTheProvider(IComponentRegistrar registrar) => _layer switch

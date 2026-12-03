@@ -72,7 +72,7 @@ static class AsAWindowsService
          var service = await DbPoolService.StartAsync(DbPoolServiceConfiguration.FromFile(_configurationFile)).caf();
 #pragma warning restore CA2000
          await using var _ = service.caf();
-         Console.WriteLine($"The DbPool service runs, its registry server listening at {service.RegistryServerListensAt}.");
+         Console.WriteLine($"The DbPool service runs at {service.Address}.");
          await Task.WhenAny(service.Stopped, Task.Delay(Timeout.Infinite, stoppingToken)).caf();
       }
    }

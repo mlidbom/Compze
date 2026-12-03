@@ -9,4 +9,8 @@ static class DbPoolServiceRegistry
    ///<summary>The port the service's registry server listens at unless the service is configured otherwise: where a pool finds a service<br/>
    /// on its own machine when it is configured with no address.</summary>
    internal static int DefaultPort => 7531;
+
+   ///<summary>The environment variable that points the pools of a process at a service: the machine and port of its registry server, such<br/>
+   /// as <c>threadripper:7531</c>.</summary>
+   internal const string AddressVariable = "COMPOSABLE_DBPOOL_SERVICE";
 }

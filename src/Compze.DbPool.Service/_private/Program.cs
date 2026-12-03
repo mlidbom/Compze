@@ -3,16 +3,15 @@ using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 namespace Compze.DbPool.Service._private;
 
 ///<summary>The DbPool service's program: <c>compze-dbpool-service run</c> runs the service in the foreground, as its configuration file says,<br/>
-/// until it is told to stop (Ctrl+C), and <c>install-windows-service</c> registers it as a Windows service.</summary>
+/// until it is told to stop (<see cref="RunCommand"/>), and <c>install-windows-service</c> registers it as a Windows service.</summary>
 static class Program
 {
    const string Usage = """
                         The DbPool service. Its commands:
 
-                          run [--configuration <file>]
-                              Runs the service in the foreground until stopped (Ctrl+C), as the configuration file says: by default
-                              %ProgramData%\Compze.DbPool.Service\configuration.json. Where the file doesn't exist, it writes one to fill in,
-                              and stops.
+
+                        """ + RunCommand.Usage + """
+
 
                           install-windows-service [--configuration <file>]
                               Registers the service as a Windows service that starts with Windows, reading that configuration file
@@ -44,10 +43,8 @@ static class Program
    {
       switch(args)
       {
-         case ["run"]:
-            return await RunAsync(DefaultConfigurationFile).caf();
-         case ["run", "--configuration", var configurationFile]:
-            return await RunAsync(new FileInfo(configurationFile)).caf();
+         case ["run", .. var options] when RunCommand.Parse(options, DefaultConfigurationFile) is {} run:
+            return await run.RunAsync(ConfigurationToFillIn).caf();
          case ["install-windows-service"]:
             return await AsAWindowsService.InstallAsync(DefaultConfigurationFile).caf();
          case ["install-windows-service", "--configuration", var configurationFile]:
@@ -60,35 +57,5 @@ static class Program
             await Console.Error.WriteLineAsync(Usage).caf();
             return 1;
       }
-   }
-
-   static async Task<int> RunAsync(FileInfo configurationFile)
-   {
-      if(!configurationFile.Exists)
-      {
-         configurationFile.Directory!.Create();
-         await File.WriteAllTextAsync(configurationFile.FullName, ConfigurationToFillIn).caf();
-         await Console.Error.WriteLineAsync($"There was no configuration at {configurationFile.FullName}. One to fill in is there now: fill it in, and run the service again.").caf();
-         return 1;
-      }
-
-#pragma warning disable CA2000 // Disposed through what caf() wraps it in, as the awaits of this program are made.
-      var service = await DbPoolService.StartAsync(DbPoolServiceConfiguration.FromFile(configurationFile)).caf();
-#pragma warning restore CA2000
-      await using var _ = service.caf();
-      Console.WriteLine($"The DbPool service runs, its registry server listening at {service.RegistryServerListensAt}. Ctrl+C stops it.");
-      await Task.WhenAny(ToldToStopAsync(), service.Stopped).caf();
-      return 0;
-   }
-
-   static Task ToldToStopAsync()
-   {
-      var toldToStop = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-      Console.CancelKeyPress += (_, cancelKeyPress) =>
-      {
-         cancelKeyPress.Cancel = true; //The service stops by returning from Main, which disposes it and releases its locks, not by being terminated here.
-         toldToStop.TrySetResult();
-      };
-      return toldToStop.Task;
    }
 }

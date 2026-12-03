@@ -1,3 +1,4 @@
+using System.Net;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure;
@@ -31,8 +32,8 @@ public abstract class DbPoolServiceSpecification : UniversalTestBase
    async Task StartTheServiceAsync()
    {
       _service = await DbPoolService.StartAsync(Instance.ConfigurationOwningOnlyThis(PoolName, _registryServerPort, MaximumNumberOfDatabases, HowLongAPoolWaits));
-      _registryServerPort = _service.RegistryServerListensAt.Port;
-      PointThePoolsAt(_service);
+      _registryServerPort = _service.Address.Port;
+      PointThePoolsAt(_service.Address);
    }
 
    protected async Task RestartTheServiceAsync()
@@ -46,10 +47,11 @@ public abstract class DbPoolServiceSpecification : UniversalTestBase
    {
       var other = await DbPoolService.StartAsync(Instance.ConfigurationOwningOnlyThis(PoolName, registryServerPort: 0, MaximumNumberOfDatabases, HowLongAPoolWaits));
       _otherServices.Add(other);
-      PointThePoolsAt(other);
+      PointThePoolsAt(other.Address);
    }
 
-   static void PointThePoolsAt(DbPoolService service) => Environment.SetEnvironmentVariable(ServiceAddressVariable, $"127.0.0.1:{service.RegistryServerListensAt.Port}");
+   ///<summary>Points the pools of this process at the service at <paramref name="serviceAddress"/>.</summary>
+   protected static void PointThePoolsAt(IPEndPoint serviceAddress) => Environment.SetEnvironmentVariable(ServiceAddressVariable, serviceAddress.ToString());
 
    ///<summary>A pool in a container of its own, whose reservations last <paramref name="reservationLength"/>, two minutes when not given.</summary>
    protected DbPool NewPool(TimeSpan? reservationLength = null)
@@ -61,9 +63,16 @@ public abstract class DbPoolServiceSpecification : UniversalTestBase
       return container.Resolve<DbPool>();
    }
 
-   protected override async Task DisposeAsyncInternal()
+   ///<summary>Disposes the pools made so far, each of which returns its databases to the service.</summary>
+   protected async Task ReturnThePoolsAsync()
    {
       foreach(var container in _containers) await container.DisposeAsync();
+      _containers.Clear();
+   }
+
+   protected override async Task DisposeAsyncInternal()
+   {
+      await ReturnThePoolsAsync();
       foreach(var other in _otherServices) await other.DisposeAsync();
       if(_service != null) await _service.DisposeAsync();
       Environment.SetEnvironmentVariable(ServiceAddressVariable, null);

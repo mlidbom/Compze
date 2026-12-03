@@ -15,14 +15,21 @@ public sealed partial class DbPoolServiceConfiguration
    ///<summary>The pool name of a service whose configuration names none.</summary>
    public const string DefaultPoolName = "compze_dbpool";
 
-   ///<summary>The IP address of this machine that the machines whose pools use the service can connect to: its endpoint listens on it.</summary>
+   ///<summary>The IP address of this machine that the machines whose pools use the service can connect to: its endpoint listens on it.<br/>
+   /// A loopback address, such as 127.0.0.1, serves the pools of this machine alone, and its registry server then listens on that address<br/>
+   /// alone too.</summary>
    public required IPAddress ListenOn { get; init; }
 
-   ///<summary>The port the service's registry server listens at, on every address of this machine: with the machine's name, it is the one<br/>
-   /// address a test process is configured with, as <c>threadripper:7531</c> in the environment variable <c>COMPOSABLE_DBPOOL_SERVICE</c>.<br/>
-   /// 7531 unless configured otherwise, where a test process finds a service on its own machine when the variable isn't set. Port 0 has<br/>
-   /// the operating system pick a free one, which <see cref="DbPoolService.RegistryServerListensAt"/> tells.</summary>
+   ///<summary>The port the service's registry server listens at, on every address of this machine, or on <see cref="ListenOn"/> alone when<br/>
+   /// it is a loopback address: with the machine's name, it is the one address a test process is configured with, as<br/>
+   /// <c>threadripper:7531</c> in the environment variable <c>COMPOSABLE_DBPOOL_SERVICE</c>. 7531 unless configured otherwise, where a test<br/>
+   /// process finds a service on its own machine when the variable isn't set. Port 0 has the operating system pick a free one, which<br/>
+   /// <see cref="DbPoolService.Address"/> tells.</summary>
    public int RegistryServerPort { get; init; } = DbPoolServiceRegistry.DefaultPort;
+
+   ///<summary>Where the registry server listens: at <see cref="RegistryServerPort"/>, on every address of this machine, or on<br/>
+   /// <see cref="ListenOn"/> alone when no other machine is to reach the service.</summary>
+   internal IPEndPoint WhereTheRegistryServerListens => new(IPAddress.IsLoopback(ListenOn) ? ListenOn : IPAddress.Any, RegistryServerPort);
 
    ///<summary>The name of the pool of databases the service owns on each SQL instance: its databases' names start with it, and the lock on<br/>
    /// the instance that makes it the only service lending them is named after it.<br/>
