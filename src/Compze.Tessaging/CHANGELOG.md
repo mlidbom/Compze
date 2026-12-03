@@ -4,12 +4,8 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.21.2-alpha
+## 0.22.0-alpha
 
-- **Fixed: a synchronous remote call needs no thread-pool thread.** `IRemotableTypermediaNavigator.Post` and `Get`, and `NavigationSpecification.NavigateOn`, waited on their asynchronous forms, which needed a free pool thread at every step. So they stalled while the process kept its pool threads busy, such as with many synchronous units of work at once: a reply that arrived in milliseconds could be read after 100 seconds. They are synchronous throughout now, and over named pipes and TCP they complete with every pool thread blocked.
-  - Over HTTP, a synchronous call needs no pool thread on an open connection. One that has to open a connection still needs one: .NET opens every HTTP/1.1 connection on the pool. Synchronous calls have HTTP connections of their own.
-  - A synchronous call to a type the endpoint serves itself still waits for its handler, which runs asynchronously, on the pool.
-  - Each open named-pipe or TCP connection to another endpoint has two threads of its own, which read and write it with blocking calls, for asynchronous callers too. A remote call's deadline is kept on one more thread of Tessaging's own. An endpoint's side of a connection is served as before.
 - **Fixed: a start that fails once the endpoint has claimed its process lock no longer leaves the endpoint half-started.** Such as when its first discovery cannot read its registry: the start now stops the endpoint, which retracts its address, stops listening and releases its process lock, then throws the failure, or an `AggregateException` of it and the stop's failure. Before, the endpoint went on holding its process lock and listening until it was stopped or disposed. A start refused its claim, such as with `EndpointAlreadyRunningInAnotherProcessException`, acquired nothing, stops nothing, and can be tried again.
 - **Breaking: `IEndpointHost.Start()` is removed.** It only blocked on `StartAsync`, holding a thread meanwhile: await `StartAsync` instead.
 - **`IEndpoint.StartAsync(cancellationToken)` and `IEndpointHost.StartAsync(cancellationToken)` take a cancellation token.** Cancelling it before the start completes stops the endpoint, as `StopAsync` with a cancelled token does: its address is retracted, it stops listening, and an exactly-once endpoint releases its process lock, so that a successor can start at once. The start then throws an `OperationCanceledException`. A host's cancelled start stops every endpoint, those that had already started too. A token cancelled once the start has completed changes nothing.
@@ -22,6 +18,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - Every `Execute` and `ExecuteAsync` of `IIndependentLocalTypermediaNavigator` and `ILocalTypermediaNavigatorSession` takes a `cancellationToken`, which it hands to the handler. A call whose token is already cancelled runs no handler.
   - `IIndependentLocalTypermediaNavigator` commits a tommand's unit of work only if the token is still uncancelled once the handler has returned: a cancelled call commits nothing, even when its handler ignored the token. Through `ILocalTypermediaNavigatorSession`, the caller's unit of work decides.
   - `ITypermediaTommandHandlerRegistrar.ForTommand` and `ITueryHandlerRegistrar.ForTuery` take a handler with a `CancellationToken` after its unit of work or scope. A strictly-local handler is handed its navigating caller's token; a remotable one, its remote call's token, the one `IRemoteTypermediaCall` gives.
+
+## 0.21.2-alpha
+
+- **Fixed: a synchronous remote call needs no thread-pool thread.** `IRemotableTypermediaNavigator.Post` and `Get`, and `NavigationSpecification.NavigateOn`, waited on their asynchronous forms, which needed a free pool thread at every step. So they stalled while the process kept its pool threads busy, such as with many synchronous units of work at once: a reply that arrived in milliseconds could be read after 100 seconds. They are synchronous throughout now, and over named pipes and TCP they complete with every pool thread blocked.
+  - Over HTTP, a synchronous call needs no pool thread on an open connection. One that has to open a connection still needs one: .NET opens every HTTP/1.1 connection on the pool. Synchronous calls have HTTP connections of their own.
+  - A synchronous call to a type the endpoint serves itself still waits for its handler, which runs asynchronously, on the pool.
+  - Each open named-pipe or TCP connection to another endpoint has two threads of its own, which read and write it with blocking calls, for asynchronous callers too. A remote call's deadline is kept on one more thread of Tessaging's own. An endpoint's side of a connection is served as before.
 
 ## 0.21.1-alpha
 
