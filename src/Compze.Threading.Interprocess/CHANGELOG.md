@@ -4,14 +4,17 @@ All notable changes to Compze.Threading.Interprocess will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.15.0-alpha
+
+- **`IInterprocessObject<T>.Replace(T value, CancellationToken cancellationToken = default, LockTimeout? timeout = null)` lets a consumer start over after a read failed:** it writes the value under the object's mutex whether or not the current content can be read, published whole as an update is. Content it can't read it first keeps in a new file beside the object's file, and returns that file's full path; it returns null when nothing needed keeping. Unlike `Delete()` and a new instance, it is one step, so no other process finds the object missing in between.
+- **Breaking: `IInterprocessObject<T>` is invariant in `T`,** as `Replace` takes a `T`. An `IInterprocessObject<Derived>` no longer converts to `IInterprocessObject<Base>`. It still converts to `IAwaitableProcessShared<Base>`, which has every member that reads and updates the object.
+- **`InterprocessObjectDeserializationException.FilePath`** is the full path of the file whose bytes could not be read. Its message now says to replace the object's value to start over, rather than to stop every process and delete the file.
+
 ## 0.14.0-alpha
 
 - **Breaking.** Remove the `CorruptionAction` argument from `IInterprocessObject.NewGlobal` and `NewLocal`. A failed read preserves the committed bytes and throws `InterprocessObjectDeserializationException` with the file path and original error.
 - Updates publish a complete file even if a writer is killed. Close all instances using the previous memory-mapped implementation before upgrading processes that share an object. `Delete()` now takes the object's mutex and reports any deletion failure.
 - Put access restrictions on the directory holding the object. Staging and replacement files inherit the directory's access policy. Every writer needs permission to create and replace files there.
-- **`IInterprocessObject<T>.Replace(T value, CancellationToken cancellationToken = default, LockTimeout? timeout = null)` lets a consumer start over after a read failed:** it writes the value under the object's mutex whether or not the current content can be read, published whole as an update is. Content it can't read it first keeps in a new file beside the object's file, and returns that file's full path; it returns null when nothing needed keeping. Unlike `Delete()` and a new instance, it is one step, so no other process finds the object missing in between.
-- **Breaking: `IInterprocessObject<T>` is invariant in `T`,** as `Replace` takes a `T`. An `IInterprocessObject<Derived>` no longer converts to `IInterprocessObject<Base>`. It still converts to `IAwaitableProcessShared<Base>`, which has every member that reads and updates the object.
-- **`InterprocessObjectDeserializationException.FilePath`** is the full path of the file whose bytes could not be read. Its message now says to replace the object's value to start over, rather than to stop every process and delete the file.
 
 ## 0.13.0-alpha
 
