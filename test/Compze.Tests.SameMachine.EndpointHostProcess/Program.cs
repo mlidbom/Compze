@@ -1,9 +1,11 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Net;
 using System.Runtime.Loader;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
+using Compze.DependencyInjection.Microsoft.Extensions.Hosting;
 using Compze.Hosting;
 using Compze.Internals.Logging;
 using Compze.Hosting.SameMachine;
@@ -15,12 +17,14 @@ using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.Sqlite.Wiring;
+using Compze.Tessaging.Transport.AspNetCore;
 using Compze.Tessaging.Transport.NamedPipes;
+using Compze.Tessaging.Transport.Tcp;
 using Compze.TypeIdentifiers.DependencyInjection;
 
 namespace Compze.Tests.SameMachine.EndpointHostProcess;
 
-///<summary>A standalone process hosting one endpoint over named pipes, discovered through an<br/>
+///<summary>A standalone process hosting one endpoint, discovered through an<br/>
 /// <see cref="InterprocessEndpointRegistry"/> — the counterpart process the multi-process specifications converse with. What<br/>
 /// the endpoint speaks is the launching specification's choice, passed as the composition argument:<br/>
 /// <see cref="ExactlyOnceTessagingComposition"/> handles <see cref="TommandSentToTheEndpointHostProcess"/> by sending<br/>
@@ -29,7 +33,8 @@ namespace Compze.Tests.SameMachine.EndpointHostProcess;
 /// <see cref="IBestEffortTeventPublishedByTheSpecificationProcess"/> by publishing<br/>
 /// <see cref="BestEffortTeventPublishedByTheEndpointHostProcess"/> and answers <see cref="TueryAskedByTheSpecificationProcess"/> —<br/>
 /// the guarantee-free conversation in both communication styles, with no database anywhere. Both compositions are declarations<br/>
-/// building under the one shared <see cref="EndpointHostProcessEndpointIdentity"/>, each in its composition's environment.</summary>
+/// building under the one shared <see cref="EndpointHostProcessEndpointIdentity"/>, each in its composition's environment. The<br/>
+/// endpoint speaks the launching specification's transport and serializer, passed as the last two arguments.</summary>
 public static class Program
 {
    ///<summary>The composition argument selecting the full exactly-once Tessaging pipeline on a sqlite database — the exactly-once tommand conversation.</summary>
@@ -45,6 +50,15 @@ public static class Program
    ///<summary>The serializer argument selecting Compze's System.Text.Json serializer: the name of the testing <c>Serializer</c> it is.</summary>
    public const string SystemTextJsonSerializer = "SystemTextJson";
 
+   ///<summary>The transport argument selecting named pipes: the name of the testing <c>Transport</c> it is.</summary>
+   public const string NamedPipesTransport = "NamedPipes";
+
+   ///<summary>The transport argument selecting TCP, on the loopback address: the name of the testing <c>Transport</c> it is.</summary>
+   public const string TcpTransport = "Tcp";
+
+   ///<summary>The transport argument selecting HTTP, served by ASP.NET Core: the name of the testing <c>Transport</c> it is.</summary>
+   public const string AspNetCoreTransport = "AspNetCore";
+
    public static async Task<int> Main(string[] args)
    {
       MakeNCrunchInstrumentedDependenciesLoadable();
@@ -59,18 +73,19 @@ public static class Program
       var specificationProcessId = int.Parse(args[2], CultureInfo.InvariantCulture);
       var composition = args[3];
       var declareTheSerializer = TheSerializerDeclarationFor(args[4]);
+      var declareTheTransport = TheTransportDeclarationFor(args[5]);
 
       using var registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(registryName, workDirectory);
-      var host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder(new ComponentRegistrar()));
+      var host = EndpointHost.Production.Create(ContainerBuilderWithTheGenericHostsIntegration);
       await using(host)
       {
          switch(composition)
          {
             case ExactlyOnceTessagingComposition:
-               host.RegisterEndpoint(new ExactlyOnceTessagingEndpointDeclaration(), new ExactlyOnceTessagingEnvironment(registry, workDirectory, declareTheSerializer));
+               host.RegisterEndpoint(new ExactlyOnceTessagingEndpointDeclaration(), new ExactlyOnceTessagingEnvironment(registry, workDirectory, declareTheSerializer, declareTheTransport));
                break;
             case DatabaselessComposition:
-               host.RegisterEndpoint(new DatabaselessEndpointDeclaration(), new DatabaselessEnvironment(registry, declareTheSerializer));
+               host.RegisterEndpoint(new DatabaselessEndpointDeclaration(), new DatabaselessEnvironment(registry, declareTheSerializer, declareTheTransport));
                break;
             default:
                throw new ArgumentOutOfRangeException(nameof(args), composition, $"Unknown composition argument. Pass {ExactlyOnceTessagingComposition} or {DatabaselessComposition}.");
@@ -87,6 +102,15 @@ public static class Program
       return 0;
    }
 
+   ///<summary>A container builder that can also build the child container of a generic host, which the ASP.NET Core transport's<br/>
+   /// server runs in.</summary>
+   static MicrosoftContainerBuilder ContainerBuilderWithTheGenericHostsIntegration()
+   {
+      var containerBuilder = new MicrosoftContainerBuilder(new ComponentRegistrar());
+      MicrosoftChildContainerHostIntegration.RegisterWith(containerBuilder.Registrar);
+      return containerBuilder;
+   }
+
    ///<summary>The exactly-once composition (<see cref="ExactlyOnceTessagingComposition"/>): handles<br/>
    /// <see cref="TommandSentToTheEndpointHostProcess"/> by sending <see cref="TommandSentBackToTheSpecificationProcess"/>.</summary>
    class ExactlyOnceTessagingEndpointDeclaration : ExactlyOnceEndpointDeclaration<EndpointHostProcessEndpointIdentity>
@@ -100,7 +124,8 @@ public static class Program
 
    ///<summary>The database-less composition (<see cref="DatabaselessComposition"/>): guarantee-free distributed Tessaging plus<br/>
    /// distributed Typermedia — handles <see cref="IBestEffortTeventPublishedByTheSpecificationProcess"/> by publishing<br/>
-   /// <see cref="BestEffortTeventPublishedByTheEndpointHostProcess"/>, and answers <see cref="TueryAskedByTheSpecificationProcess"/>.</summary>
+   /// <see cref="BestEffortTeventPublishedByTheEndpointHostProcess"/>, answers <see cref="TueryAskedByTheSpecificationProcess"/>, and<br/>
+   /// executes the typermedia tommands the specification process posts.</summary>
    class DatabaselessEndpointDeclaration : BestEffortEndpointDeclaration<EndpointHostProcessEndpointIdentity>
    {
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappedTypesFromAssemblyContaining<TommandSentToTheEndpointHostProcess>();
@@ -115,7 +140,16 @@ public static class Program
                        teventPublisher.Publish(new BestEffortTeventPublishedByTheEndpointHostProcess()));
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-         .ForTuery((TueryAskedByTheSpecificationProcess _) => new AnswerToTheTueryAskedByTheSpecificationProcess(answeredBy: EndpointHostProcessEndpointIdentity.Name));
+         .ForTuery((TueryAskedByTheSpecificationProcess _) => new AnswerToTheTueryAskedByTheSpecificationProcess(answeredBy: EndpointHostProcessEndpointIdentity.Name))
+         .ForTuery(async (TueryTheEndpointHostProcessNeverAnswers _, IRemoteTypermediaCall call) =>
+         {
+            await Task.Delay(Timeout.InfiniteTimeSpan, call.CancellationToken);
+            return new AnswerToTheTueryAskedByTheSpecificationProcess(answeredBy: EndpointHostProcessEndpointIdentity.Name);
+         });
+
+      protected override void RegisterTypermediaTommandHandlers(ITypermediaTommandHandlerRegistrar handle) => handle
+         .ForTommand((TommandWithAResultPostedByTheSpecificationProcess _) => new ResultOfTheTommandPostedByTheSpecificationProcess(executedBy: EndpointHostProcessEndpointIdentity.Name))
+         .ForTommand((VoidTommandPostedByTheSpecificationProcess _) => {});
    }
 
    ///<summary>Declares the serializer the serializer argument names: the one the launching specification runs on, since both<br/>
@@ -127,7 +161,17 @@ public static class Program
       _ => throw new ArgumentOutOfRangeException(nameof(serializer), serializer, $"Unknown serializer argument. Pass {NewtonsoftSerializer} or {SystemTextJsonSerializer}.")
    };
 
-   ///<summary>The environment of the exactly-once composition: named pipes, the specification's serializer, participation in the<br/>
+   ///<summary>Declares the transport the transport argument names: the one the launching specification runs on, since both<br/>
+   /// sides of a conversation must speak the same.</summary>
+   static Action<EndpointBuilder> TheTransportDeclarationFor(string transport) => transport switch
+   {
+      NamedPipesTransport => endpointBuilder => endpointBuilder.NamedPipeEndpointTransport(),
+      TcpTransport => endpointBuilder => endpointBuilder.TcpEndpointTransport(listenOn: IPAddress.Loopback),
+      AspNetCoreTransport => endpointBuilder => endpointBuilder.AspNetCoreEndpointTransport(),
+      _ => throw new ArgumentOutOfRangeException(nameof(transport), transport, $"Unknown transport argument. Pass {NamedPipesTransport}, {TcpTransport} or {AspNetCoreTransport}.")
+   };
+
+   ///<summary>The environment of the exactly-once composition: the specification's transport and serializer, participation in the<br/>
    /// shared registry, and a sqlite domain database in a file in the work directory, with its auxiliary databases beside it — no<br/>
    /// configuration.</summary>
    class ExactlyOnceTessagingEnvironment : IEndpointEnvironment
@@ -135,17 +179,19 @@ public static class Program
       readonly InterprocessEndpointRegistry _registry;
       readonly DirectoryInfo _workDirectory;
       readonly Action<EndpointBuilder> _declareTheSerializer;
+      readonly Action<EndpointBuilder> _declareTheTransport;
 
-      internal ExactlyOnceTessagingEnvironment(InterprocessEndpointRegistry registry, DirectoryInfo workDirectory, Action<EndpointBuilder> declareTheSerializer)
+      internal ExactlyOnceTessagingEnvironment(InterprocessEndpointRegistry registry, DirectoryInfo workDirectory, Action<EndpointBuilder> declareTheSerializer, Action<EndpointBuilder> declareTheTransport)
       {
          _registry = registry;
          _workDirectory = workDirectory;
          _declareTheSerializer = declareTheSerializer;
+         _declareTheTransport = declareTheTransport;
       }
 
       public void Configure(EndpointBuilder endpointBuilder)
       {
-         endpointBuilder.NamedPipeEndpointTransport();
+         _declareTheTransport(endpointBuilder);
          _declareTheSerializer(endpointBuilder);
          endpointBuilder.ParticipateIn(_registry);
       }
@@ -154,22 +200,24 @@ public static class Program
          endpointBuilder.SqliteDomainDatabase(new FileInfo(Path.Combine(_workDirectory.FullName, EndpointHostProcessEndpointIdentity.Name + ".sqlite")));
    }
 
-   ///<summary>The environment of the database-less composition: named pipes, the specification's serializer, and participation in<br/>
+   ///<summary>The environment of the database-less composition: the specification's transport and serializer, and participation in<br/>
    /// the shared registry — no database, no configuration, nothing persisted anywhere in this process.</summary>
    class DatabaselessEnvironment : IEndpointEnvironment
    {
       readonly InterprocessEndpointRegistry _registry;
       readonly Action<EndpointBuilder> _declareTheSerializer;
+      readonly Action<EndpointBuilder> _declareTheTransport;
 
-      internal DatabaselessEnvironment(InterprocessEndpointRegistry registry, Action<EndpointBuilder> declareTheSerializer)
+      internal DatabaselessEnvironment(InterprocessEndpointRegistry registry, Action<EndpointBuilder> declareTheSerializer, Action<EndpointBuilder> declareTheTransport)
       {
          _registry = registry;
          _declareTheSerializer = declareTheSerializer;
+         _declareTheTransport = declareTheTransport;
       }
 
       public void Configure(EndpointBuilder endpointBuilder)
       {
-         endpointBuilder.NamedPipeEndpointTransport();
+         _declareTheTransport(endpointBuilder);
          _declareTheSerializer(endpointBuilder);
          endpointBuilder.ParticipateIn(_registry);
       }

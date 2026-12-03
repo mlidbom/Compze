@@ -10,7 +10,7 @@ using EndpointHostProcessProgram = Compze.Tests.SameMachine.EndpointHostProcess.
 
 namespace Compze.Tests.Integration.SameMachine;
 
-///<summary>The specification-side handle to the separate OS process hosting an endpoint over named pipes<br/>
+///<summary>The specification-side handle to the separate OS process hosting an endpoint over the specification's transport<br/>
 /// (<see cref="EndpointHostProcessProgram"/>): launches it with the Tessaging composition the specification chooses, captures its<br/>
 /// console output as it is written — the process has no test runner to speak through, so a failure inside it is otherwise<br/>
 /// invisible: it just never announces itself, and the conversation fails as though no handler existed — and kills it on dispose.</summary>
@@ -27,8 +27,8 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
 
    EndpointHostProcessHandle(string registryName, DirectoryInfo workDirectory, string composition)
    {
-      //The serializer argument is the testing Serializer's name: the process speaks what this specification runs on.
-      var startInfo = new ProcessStartInfo("dotnet", $"\"{EndpointHostProcessDll()}\" {registryName} \"{workDirectory.FullName}\" {Environment.ProcessId} {composition} {TestEnv.Serializer}")
+      //The serializer and transport arguments are the testing Serializer's and Transport's names: the process speaks what this specification runs on.
+      var startInfo = new ProcessStartInfo("dotnet", $"\"{EndpointHostProcessDll()}\" {registryName} \"{workDirectory.FullName}\" {Environment.ProcessId} {composition} {TestEnv.Serializer} {TestEnv.Transport}")
                       {
                          UseShellExecute = false,
                          CreateNoWindow = true,
