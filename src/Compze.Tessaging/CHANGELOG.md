@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.20.2-alpha
+## 0.21.0-alpha
 
 - **A TCP transport: `TcpEndpointTransport(listenOn)`** (`Compze.Tessaging.Transport.Tcp`), declared where an endpoint would declare `NamedPipeEndpointTransport()`. It reaches endpoints on other machines and needs no web stack, only the base runtime.
   - The endpoint listens on the one IP address the declaration names, at a port the operating system picks each time it starts, and that address and port are the address it has and announces. An address that stands for every network interface, such as `IPAddress.Any`, is refused when the endpoint is built: nothing could connect to the address the endpoint would announce.
@@ -20,6 +20,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - **A client numbers the connections it opens, and an endpoint serves the newest.** A connection that replaces one the endpoint still holds is served at once. Before, it waited until the endpoint itself had found the old one gone: about ten seconds over TCP, when the endpoint's machine came back from a pause or a network cut during which the client had given the connection up.
 - **A pure client can declare the TCP transport:** `TcpEndpointTransportClient()`, for `TypermediaClientBuilder.ConfigureTransport`.
 - An endpoint that declares no transport protocol is told of the three declarations there are, `TcpEndpointTransport(listenOn)` among them.
+
+## 0.20.2-alpha
+
 - **Fixed:** failed probes of a paused best-effort delivery stream log the peer and exception at Warning. A successful probe resumes delivery in queue order.
 - **Fixed:** a failure to record a failed try or mark an inbox tessage failed stops the endpoint. Its `Stopped` task reports the cause. Restart handles unhandled tessages in admission order with their committed retry history. A committed failed mark remains available for administrative retry.
 - **Fixed:** an unexpected cancellation or disposal on the inbox dispatch thread stops the endpoint.
