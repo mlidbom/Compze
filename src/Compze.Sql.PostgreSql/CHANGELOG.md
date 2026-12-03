@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.9.1-alpha
 
+- A synchronous command of more than one statement that Compze's own PostgreSQL code sends fails at once, naming the command. Npgsql sends a command's statements after the first from the thread pool, so such a command waited for a free pool thread, and stalled while the pool was busy, as the document db's writes did in Compze.DocumentDb.PostgreSql 0.4.9-alpha.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.1-alpha (was 0.11.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.9.0-alpha

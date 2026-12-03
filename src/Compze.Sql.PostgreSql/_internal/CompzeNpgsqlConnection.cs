@@ -51,7 +51,7 @@ interface ICompzeNpgsqlConnection : IPoolableConnection, ICompzeDbConnection<Npg
 
       public NpgsqlCommand CreateCommand()
       {
-         var command = _connection.CreateCommand();
+         var command = new CompzeNpgsqlCommand(_connection);
          _transaction?.Includes(command);
          return command;
       }

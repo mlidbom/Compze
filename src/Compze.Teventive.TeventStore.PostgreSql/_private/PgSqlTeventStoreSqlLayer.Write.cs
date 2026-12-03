@@ -113,26 +113,23 @@ partial class PgSqlTeventStoreSqlLayer
                              {CreateLockHint(takeWriteLock: true)}
                              """;
 
-      TeventNeighborhood? neighborhood = null;
-
-      _connectionManager.UseCommand(
+      return _connectionManager.UseCommand(
          command =>
          {
             command.CommandText = selectStatement;
 
             command.AddParameter(Tevent.TeventId, teventId.Value);
-            using var reader = command.PrepareStatement()
-                                      .ExecuteReader();
-            reader.Read();
-
-            var effectiveReadOrder = reader.GetString(0).ReplaceOrdinal(",", ".");
-            var previousTeventReadOrder = (reader[1] as string)?.ReplaceOrdinal(",", ".");
-            var nextTeventReadOrder = (reader[2] as string)?.ReplaceOrdinal(",", ".");
-            neighborhood = new TeventNeighborhood(effectiveReadOrder: ReadOrder.Parse(effectiveReadOrder),
-                                                 previousTeventReadOrder: previousTeventReadOrder == null ? null : new ReadOrder?(ReadOrder.Parse(previousTeventReadOrder)),
-                                                 nextTeventReadOrder: nextTeventReadOrder == null ? null : new ReadOrder?(ReadOrder.Parse(nextTeventReadOrder)));
+            return command.PrepareStatement()
+                          .ExecuteReaderAndSelect(reader =>
+                           {
+                              var effectiveReadOrder = reader.GetString(0).ReplaceOrdinal(",", ".");
+                              var previousTeventReadOrder = (reader[1] as string)?.ReplaceOrdinal(",", ".");
+                              var nextTeventReadOrder = (reader[2] as string)?.ReplaceOrdinal(",", ".");
+                              return new TeventNeighborhood(effectiveReadOrder: ReadOrder.Parse(effectiveReadOrder),
+                                                            previousTeventReadOrder: previousTeventReadOrder == null ? null : new ReadOrder?(ReadOrder.Parse(previousTeventReadOrder)),
+                                                            nextTeventReadOrder: nextTeventReadOrder == null ? null : new ReadOrder?(ReadOrder.Parse(nextTeventReadOrder)));
+                           })
+                          .Single();
          });
-
-      return neighborhood._assert().NotNull();
    }
 }
