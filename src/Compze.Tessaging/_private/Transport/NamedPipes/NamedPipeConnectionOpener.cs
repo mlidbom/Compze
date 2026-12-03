@@ -1,5 +1,4 @@
 using System.IO.Pipes;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging._private.Transport.FramedConnections;
 
@@ -11,14 +10,24 @@ namespace Compze.Tessaging._private.Transport.NamedPipes;
 ///<remarks>It looks for the pipe before each wait to connect, and throws a <see cref="NoServerAtTheAddressException"/><br/>
 /// when there is none: a server publishes its address only once its pipe exists, so a missing pipe is a server that is<br/>
 /// gone. While the pipe exists it goes on trying to connect, in short waits, until it is cancelled.</remarks>
+///<remarks>A pipe's name says which version of the protocol its server speaks. To a pipe of another version it does<br/>
+/// not connect: it throws an <see cref="EndpointSpeaksAnotherProtocolVersionException"/>, whether the pipe exists or not.</remarks>
+///<remarks>The pipe is read and written with blocking calls only (see <see cref="IConnectionOpener"/>), which takes a different<br/>
+/// pipe on each kind of system. On Windows, an <see cref="OverlappedPipeStream"/>. Elsewhere .NET's pipes are Unix domain<br/>
+/// sockets, so the pipe is created without <see cref="PipeOptions.Asynchronous"/> and never used asynchronously, which keeps<br/>
+/// its socket blocking; disposing it ends a blocking read or write, as for a TCP socket.</remarks>
 sealed class NamedPipeConnectionOpener : IConnectionOpener
 {
    const int MillisecondsToWaitForEachConnect = 250;
 
-   public async Task<Stream> OpenConnectionAsync(EndpointAddress address, CancellationToken cancellationToken)
+   public Stream OpenConnection(EndpointAddress address, CancellationToken cancellationToken)
    {
       var pipeName = NamedPipeAddress.PipeNameFrom(address);
-      var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+      if(NamedPipeAddress.VersionSpokenByTheServerOf(pipeName) is {} serversVersion && serversVersion != ExchangeFraming.Version)
+         throw new EndpointSpeaksAnotherProtocolVersionException(thisProcessSpeaks: ExchangeFraming.Version, theEndpointSpeaks: serversVersion);
+
+      var options = OperatingSystem.IsWindows() ? PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly : PipeOptions.CurrentUserOnly;
+      var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, options);
       try
       {
          while(true)
@@ -26,15 +35,15 @@ sealed class NamedPipeConnectionOpener : IConnectionOpener
             if(!NamedPipeAddress.Exists(pipeName)) throw new NoServerAtTheAddressException($"No version {ExchangeFraming.Version} pipe at {address}.");
             try
             {
-               await pipe.ConnectAsync(MillisecondsToWaitForEachConnect, cancellationToken).caf();
-               return pipe;
+               pipe.Connect(MillisecondsToWaitForEachConnect);
+               return OperatingSystem.IsWindows() ? new OverlappedPipeStream(pipe) : pipe;
             }
             catch(TimeoutException) { cancellationToken.ThrowIfCancellationRequested(); }
          }
       }
       catch //Resource cleanup, not handling: the pipe was never handed to the caller, so nothing else will dispose it.
       {
-         await pipe.DisposeAsync().caf();
+         pipe.Dispose();
          throw;
       }
    }

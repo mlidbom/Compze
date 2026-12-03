@@ -50,12 +50,34 @@ class TypermediaTransport : ITypermediaTransport
    public async Task PostAsync(IAtMostOnceTypermediaTommand command, EndpointAddress address, RemoteCallLifetime call)
       => await SendAsync(TransportRequestKind.TypermediaVoidTommand, command, address, call).caf();
 
+   public TResult Get<TResult>(IRemotableTuery<TResult> tuery, EndpointAddress address, RemoteCallLifetime call) where TResult : class
+      => _requests.ResultFrom<TResult>(Send(TransportRequestKind.TypermediaTuery, tuery, address, call));
+
+   public TResult Post<TResult>(IAtMostOnceTypermediaTommand<TResult> command, EndpointAddress address, RemoteCallLifetime call) where TResult : class
+      => _requests.ResultFrom<TResult>(Send(TransportRequestKind.TypermediaTommandWithResult, command, address, call));
+
+   public void Post(IAtMostOnceTypermediaTommand command, EndpointAddress address, RemoteCallLifetime call)
+      => Send(TransportRequestKind.TypermediaVoidTommand, command, address, call);
+
    async Task<string> SendAsync(TransportRequestKind kind, ITypermediaTessage tessage, EndpointAddress address, RemoteCallLifetime call)
    {
       var request = _requests.RequestFor(kind, tessage, call.Deadline);
       try
       {
          return await _transportClient.SendAsync(request, address, call.Token).caf();
+      }
+      catch(PeerExchangeFailedException failure)
+      {
+         throw failure.CallerException;
+      }
+   }
+
+   string Send(TransportRequestKind kind, ITypermediaTessage tessage, EndpointAddress address, RemoteCallLifetime call)
+   {
+      var request = _requests.RequestFor(kind, tessage, call.Deadline);
+      try
+      {
+         return _transportClient.Send(request, address, call.Token);
       }
       catch(PeerExchangeFailedException failure)
       {

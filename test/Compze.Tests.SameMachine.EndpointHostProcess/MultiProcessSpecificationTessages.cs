@@ -58,6 +58,24 @@ public class AnswerToTheTueryAskedByTheSpecificationProcess(string answeredBy)
    public string AnsweredBy { get; private set; } = answeredBy;
 }
 
+///<summary>The typermedia tommand with a result the specification process posts to the endpoint host process.</summary>
+public class TommandWithAResultPostedByTheSpecificationProcess : Remotable.AtMostOnce.AtMostOnceTypermediaTommand<ResultOfTheTommandPostedByTheSpecificationProcess>;
+
+///<summary>The endpoint host process's result of <see cref="TommandWithAResultPostedByTheSpecificationProcess"/>: proof the tommand<br/>
+/// crossed the process boundary and was executed there.</summary>
+public class ResultOfTheTommandPostedByTheSpecificationProcess(string executedBy)
+{
+   public string ExecutedBy { get; private set; } = executedBy;
+}
+
+///<summary>The typermedia tommand without a result the specification process posts to the endpoint host process. The post<br/>
+/// returns only once the endpoint host process has executed it.</summary>
+public class VoidTommandPostedByTheSpecificationProcess : Remotable.AtMostOnce.AtMostOnceTypermediaTommand;
+
+///<summary>A tuery the endpoint host process never answers: its handler waits until its call ends, by its deadline or its<br/>
+/// caller's cancel. What a caller's deadline and cancel are specified with.</summary>
+public class TueryTheEndpointHostProcessNeverAnswers : Remotable.NonTransactional.Tueries.Tuery<AnswerToTheTueryAskedByTheSpecificationProcess>;
+
 ///<summary>Maps this assembly's tessage types. Both sides of the multi-process conversation register these — the specification's endpoint<br/>
 /// and the endpoint host process — via <c>MapTypesFromAssemblyContaining</c>.</summary>
 #pragma warning disable CA1812 // Instantiated via reflection through the [assembly: AssemblyTypeMapper(typeof(...))] attribute.
@@ -70,5 +88,8 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
          .Map<BestEffortTeventPublishedByTheSpecificationProcess>("d17b3e58-4c96-4f02-9d3b-8a65f1c40e29")
          .Map<IBestEffortTeventPublishedByTheEndpointHostProcess>("4b82d9f6-7e15-4a6c-b0d8-3c59e21a7f84")
          .Map<BestEffortTeventPublishedByTheEndpointHostProcess>("f3a61c07-95d4-4e38-a2b7-60c8d51e94f3")
-         .Map<TueryAskedByTheSpecificationProcess>("8c5e02d9-46b7-4f1a-9e83-27d1b60c48f5");
+         .Map<TueryAskedByTheSpecificationProcess>("8c5e02d9-46b7-4f1a-9e83-27d1b60c48f5")
+         .Map<TommandWithAResultPostedByTheSpecificationProcess>("edbc4e7f-8523-475c-badf-29092049773f")
+         .Map<VoidTommandPostedByTheSpecificationProcess>("e05edacc-a613-4442-bc71-39af2e6b4a0a")
+         .Map<TueryTheEndpointHostProcessNeverAnswers>("9605d94a-961f-4204-b2cb-2ae37b9b9763");
 }

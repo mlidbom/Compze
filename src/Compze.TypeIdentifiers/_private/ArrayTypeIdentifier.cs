@@ -14,6 +14,8 @@ sealed class ArrayTypeIdentifier(TypeIdentifier element, int rank) : TypeIdentif
    internal override string TypePart => $"{Element.TypePart}{ArraySuffix}";
    internal override string AssemblyPart => Element.AssemblyPart;
 
+   internal override IEnumerable<Guid> MappedLeafGuids => Element.MappedLeafGuids;
+
    internal override bool TryResolveToType(ITypeMappingLookup lookup, [NotNullWhen(true)] out Type? type)
    {
       type = Element.TryResolveToType(lookup, out var elementType)

@@ -41,6 +41,22 @@ class TypermediaLoopback
    public async Task PostAsync(IAtMostOnceTypermediaTommand tommand, RemoteCallLifetime call)
       => await ExecuteAsync(TransportRequestKind.TypermediaVoidTommand, tommand, call).caf();
 
+   public TResult Get<TResult>(IRemotableTuery<TResult> tuery, RemoteCallLifetime call) where TResult : class => WaitedFor(GetAsync(tuery, call));
+
+   public TResult Post<TResult>(IAtMostOnceTypermediaTommand<TResult> tommand, RemoteCallLifetime call) where TResult : class => WaitedFor(PostAsync(tommand, call));
+
+   public void Post(IAtMostOnceTypermediaTommand tommand, RemoteCallLifetime call) => WaitedFor(ExecuteAsync(TransportRequestKind.TypermediaVoidTommand, tommand, call));
+
+   ///<summary>What a synchronous call to a type this endpoint serves itself waits for: its execution here.</summary>
+   static TResult WaitedFor<TResult>(Task<TResult> execution)
+   {
+      //todo:urgent: a synchronous wait on asynchronous work, through ResultUnwrappingException, which VSTHRD002 can't see:
+      //   the handler runs asynchronously in this process, so the call holds its thread and stalls while the thread pool is
+      //   busy. A synchronous call to another endpoint needs no pool thread. Executing this endpoint's own handlers
+      //   synchronously is part of topic 475f0f43cf5e4d8a8340058093a45a76 (Magnus, 2026-11-24).
+      return execution.ResultUnwrappingException();
+   }
+
    async Task<string> ExecuteAsync(TransportRequestKind kind, ITypermediaTessage tessage, RemoteCallLifetime call)
    {
       var request = _requests.RequestFor(kind, tessage, call.Deadline);

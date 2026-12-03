@@ -15,6 +15,9 @@ namespace Compze.Tessaging.Typermedia;
 ///<remarks>Each call accepts the caller's cancellation token and a deadline fixed when constructed. Omitting the deadline<br/>
 /// gives the call five minutes. Caller cancellation throws <see cref="RemoteCallCanceledException"/>. Deadline expiry<br/>
 /// throws an execution outcome whose inner exception is a <see cref="TimeoutException"/>.</remarks>
+///<remarks>The synchronous members are synchronous throughout, not waits on the asynchronous ones: a call to a type another<br/>
+/// endpoint serves needs no thread-pool thread, so it isn't held up while every pool thread is busy. A call to a type this<br/>
+/// endpoint serves itself still waits for its handler's asynchronous execution, which needs the pool.</remarks>
 #pragma warning disable CA1068 // The caller's token precedes the optional deadline, as in Compze.Threading.
 public interface IRemotableTypermediaNavigator
 {
@@ -30,6 +33,6 @@ public interface IRemotableTypermediaNavigator
    ///<summary>Gets the result of a handler somewhere on the bus handling the <paramref name="tuery"/></summary>
    Task<TResult> GetAsync<TResult>(IRemotableTuery<TResult> tuery, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null) where TResult : class;
 
-   ///<summary>Synchronous wrapper for: <see cref="GetAsync{TResult}"/>.</summary>
+   ///<summary>Gets the result of a handler somewhere on the bus handling the <paramref name="tuery"/>, synchronously.</summary>
    TResult Get<TResult>(IRemotableTuery<TResult> tuery, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null) where TResult : class;
 }

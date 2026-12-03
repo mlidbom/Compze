@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Runtime.Loader;
 using Compze.Must;
 using Compze.xUnitBDD;
 using static Compze.Must.MustActions;
@@ -60,5 +62,49 @@ public class TryGetId_of_a_type_id_string
    public class that_is_not_a_type_id_string_at_all : TryGetId_of_a_type_id_string
    {
       [XF] public void throws_a_FormatException() => Invoking(() => _typeMap.TryGetId("not a type id string", out _)).Must().Throw<FormatException>();
+   }
+
+   [XF] public void a_missing_nested_type_of_a_forwarded_type_returns_false() =>
+      _typeMap.TryGetId("System.Environment+RemovedNestedType, System.Runtime", out _).Must().BeFalse();
+
+   public class in_an_assembly_with_a_missing_dependency : TryGetId_of_a_type_id_string
+   {
+      readonly ITypeMap _stableMap = new TypeMapBuilder().UseStableNameStrategyForAssemblyContaining<EndToEndTestMappings>().Build();
+
+      [XF] public void a_type_that_needs_the_dependency_reports_the_load_failure() =>
+         WithTheTypeMappingInterfaceMissing(() =>
+            Invoking(() => _stableMap.TryGetId(typeof(EndToEndTestMappings).AssemblyQualifiedName!, out _))
+              .Must().Throw<FileNotFoundException>());
+
+      [XF] public void a_nested_generic_type_that_needs_the_dependency_reports_the_load_failure() =>
+         WithTheTypeMappingInterfaceMissing(() =>
+            Invoking(() => _stableMap.TryGetId(typeof(INestedTypeRequiringTheInterface<int>).AssemblyQualifiedName!, out _))
+              .Must().Throw<FileNotFoundException>());
+
+      [XF] public void a_type_absent_from_that_assembly_returns_false() =>
+         WithTheTypeMappingInterfaceMissing(() =>
+            _stableMap.TryGetId($"Removed.Type, {typeof(EndToEndTestMappings).Assembly.GetName().Name}", out _).Must().BeFalse());
+
+      interface INestedTypeRequiringTheInterface<out T> : IAssemblyTypeMapper, IEnumerable<T>;
+
+      static void WithTheTypeMappingInterfaceMissing(Action check)
+      {
+         var deployment = new WithoutTheTypeMappingInterface();
+         try
+         {
+            deployment.LoadFromAssemblyPath(typeof(EndToEndTestMappings).Assembly.Location);
+            using(deployment.EnterContextualReflection()) check();
+         }
+         finally
+         {
+            deployment.Unload();
+         }
+      }
+
+      sealed class WithoutTheTypeMappingInterface() : AssemblyLoadContext(isCollectible: true)
+      {
+         protected override Assembly? Load(AssemblyName assemblyName) =>
+            assemblyName.Name == typeof(IAssemblyTypeMapper).Assembly.GetName().Name ? throw new FileNotFoundException(assemblyName.FullName) : null;
+      }
    }
 }

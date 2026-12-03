@@ -12,4 +12,8 @@ namespace Compze.Tessaging._private.Transport;
 interface IEndpointTransportClient
 {
    Task<string> SendAsync(TransportRequest request, EndpointAddress address, CancellationToken cancellationToken = default);
+
+   ///<summary>Sends <paramref name="request"/> as <see cref="SendAsync"/> does, and waits on the calling thread for the response,<br/>
+   /// with calls that need no thread-pool thread: what a synchronous remote call sends through.</summary>
+   string Send(TransportRequest request, EndpointAddress address, CancellationToken cancellationToken = default);
 }

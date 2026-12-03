@@ -59,6 +59,10 @@ abstract class TypeIdentifier : IEquatable<TypeIdentifier>
       return true;
    }
 
+   /// <summary>GUIDs that identify mapped leaf types anywhere in this spelling. A mapped open generic
+   /// definition has its own GUID, but only leaf types can be retired.</summary>
+   internal virtual IEnumerable<Guid> MappedLeafGuids => [];
+
    /// <summary>Transforms this type identifier into persisted form, replacing mapped components with GUIDs.</summary>
    internal abstract TypeIdentifier TransformToPersisted(ITypeMappingLookup lookup);
 

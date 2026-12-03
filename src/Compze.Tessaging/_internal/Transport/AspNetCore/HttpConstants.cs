@@ -1,3 +1,4 @@
+using System.Globalization;
 using Compze.Tessaging._internal.Transport;
 
 namespace Compze.Tessaging._internal.Transport.AspNetCore;
@@ -8,11 +9,15 @@ static class HttpConstants
    ///<summary>The version of the wire contract that this transport speaks. The framed-connection transports say the same<br/>
    /// number in their preface (<c>ExchangeFraming.Version</c>): a change to what a request or a response carries changes both.</summary>
    public const string ProtocolVersion = "3";
-   public const string VersionedRoute = "compze/v" + ProtocolVersion;
+   public static readonly int ProtocolVersionNumber = int.Parse(ProtocolVersion, CultureInfo.InvariantCulture);
 
-   ///<summary>The route prefixes of the versions before this one that had a prefix. A request on one of them is answered<br/>
-   /// with a refusal that names this version, as one on the routes of the first version, which had none.</summary>
-   public const string VersionedRouteOfVersion2 = "compze/v2";
+   ///<summary>What the route of every request of this version begins with.</summary>
+   public const string VersionedRoute = WhatTheRoutesOfEveryVersionBeginWith + ProtocolVersion;
+
+   ///<summary>What the route of every request begins with, before the number of its version: every version but the first,<br/>
+   /// whose routes had no such beginning. An endpoint answers a request on a route of a version it does not speak with a<br/>
+   /// refusal that names its own version.</summary>
+   public const string WhatTheRoutesOfEveryVersionBeginWith = "compze/v";
 
    internal static int StatusCode(TransportOutcome outcome) => outcome switch
    {

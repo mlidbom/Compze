@@ -12,7 +12,7 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Threading.Specifications.IInterprocessObject_;
 
-public class When_replacing_an_interprocess_objects_value : UniversalTestBase
+public class When_replacing_an_interprocess_objects_value_if_it_is_unreadable : UniversalTestBase
 {
    const int MaxBytes = 4096;
    readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory();
@@ -39,7 +39,7 @@ public class When_replacing_an_interprocess_objects_value : UniversalTestBase
 
    string[] FilesInTheDirectory() => [.. _directory.GetFiles().Select(it => it.FullName).Order()];
 
-   public class and_its_content_can_be_read : When_replacing_an_interprocess_objects_value
+   public class and_its_content_can_be_read : When_replacing_an_interprocess_objects_value_if_it_is_unreadable
    {
       readonly string[] _filesBefore;
       readonly string? _keptIn;
@@ -49,15 +49,15 @@ public class When_replacing_an_interprocess_objects_value : UniversalTestBase
          var replacer = AnInstance();
          replacer.Update(it => it.Name = "Previous");
          _filesBefore = FilesInTheDirectory();
-         _keptIn = replacer.Replace(new SharedObject { Name = "Replacement" });
+         _keptIn = replacer.ReplaceIfUnreadable(new SharedObject { Name = "Replacement" });
       }
 
-      [XF] public void it_returns_null_as_it_keeps_nothing() => _keptIn.Must().BeNull();
+      [XF] public void it_returns_null_as_it_writes_nothing() => _keptIn.Must().BeNull();
       [XF] public void no_file_is_added_to_the_directory() => FilesInTheDirectory().Must().SequenceEqual(_filesBefore);
-      [XF] public void another_instance_reads_the_replacement() => AnInstance().Read(it => it.Name).Must().Be("Replacement");
+      [XF] public void another_instance_reads_the_value_the_content_held() => AnInstance().Read(it => it.Name).Must().Be("Previous");
    }
 
-   public class and_a_build_that_keeps_another_form_wrote_its_content : When_replacing_an_interprocess_objects_value
+   public class and_a_build_that_keeps_another_form_wrote_its_content : When_replacing_an_interprocess_objects_value_if_it_is_unreadable
    {
       readonly IInterprocessObject<SharedObject> _ofTheOtherBuild;
       readonly IInterprocessObject<SharedObject> _replacer;
@@ -79,7 +79,7 @@ public class When_replacing_an_interprocess_objects_value : UniversalTestBase
       {
          readonly string? _keptIn;
 
-         public and_an_instance_replaces_it() => _keptIn = _replacer.Replace(new SharedObject { Name = "Replacement" });
+         public and_an_instance_replaces_it() => _keptIn = _replacer.ReplaceIfUnreadable(new SharedObject { Name = "Replacement" });
 
          [XF] public void it_returns_the_path_of_a_new_file_in_the_objects_directory() => Path.GetDirectoryName(_keptIn).Must().Be(_directory.FullName);
          [XF] public void that_file_holds_the_bytes_of_the_file_the_read_failure_named() => File.ReadAllBytes(_keptIn!).Must().SequenceEqual(_bytesOfTheFileTheReadFailureNames);
@@ -95,10 +95,10 @@ public class When_replacing_an_interprocess_objects_value : UniversalTestBase
 
             public and_the_other_build_and_then_the_instance_replace_it_again()
             {
-               _keptByTheOtherBuild = _ofTheOtherBuild.Replace(new SharedObject { Name = "Of the other build again" });
+               _keptByTheOtherBuild = _ofTheOtherBuild.ReplaceIfUnreadable(new SharedObject { Name = "Of the other build again" });
                _bytesTheOtherBuildKept = File.ReadAllBytes(_keptByTheOtherBuild!);
                _bytesOfTheOtherBuildsReplacement = File.ReadAllBytes(_readFailure.FilePath);
-               _keptTheSecondTime = _replacer.Replace(new SharedObject { Name = "Replacement again" });
+               _keptTheSecondTime = _replacer.ReplaceIfUnreadable(new SharedObject { Name = "Replacement again" });
             }
 
             [XF] public void each_replacement_kept_a_file_of_its_own() => new[] { _keptIn, _keptByTheOtherBuild, _keptTheSecondTime }.Distinct().Must().HaveCount(3);
@@ -116,32 +116,65 @@ public class When_replacing_an_interprocess_objects_value : UniversalTestBase
          public and_an_instance_fails_to_replace_it_with_a_value_larger_than_the_object_holds()
          {
             _filesBefore = FilesInTheDirectory();
-            Invoking(() => _replacer.Replace(new SharedObject { Name = new string('x', MaxBytes) })).Must().Throw<InvalidOperationException>();
+            Invoking(() => _replacer.ReplaceIfUnreadable(new SharedObject { Name = new string('x', MaxBytes) })).Must().Throw<InvalidOperationException>();
          }
 
          [XF] public void no_file_is_added_to_the_directory() => FilesInTheDirectory().Must().SequenceEqual(_filesBefore);
          [XF] public void the_other_build_reads_what_it_wrote() => _ofTheOtherBuild.Read(it => it.Name).Must().Be("Of the other build");
       }
+
+      public class and_another_instance_fails_to_read_it_too : and_a_build_that_keeps_another_form_wrote_its_content
+      {
+         readonly IInterprocessObject<SharedObject> _secondToFail;
+
+         public and_another_instance_fails_to_read_it_too()
+         {
+            _secondToFail = AnInstance();
+            Invoking(() => _secondToFail.Read(it => it.Name)).Must().Throw<InterprocessObjectDeserializationException>();
+         }
+
+         public class and_each_replaces_it_in_the_order_they_failed : and_another_instance_fails_to_read_it_too
+         {
+            readonly string[] _filesBefore;
+            readonly string? _keptByTheFirst;
+            readonly string? _keptByTheSecond;
+
+            public and_each_replaces_it_in_the_order_they_failed()
+            {
+               _filesBefore = FilesInTheDirectory();
+               _keptByTheFirst = _replacer.ReplaceIfUnreadable(new SharedObject { Name = "Of the first" });
+               _keptByTheSecond = _secondToFail.ReplaceIfUnreadable(new SharedObject { Name = "Of the second" });
+            }
+
+            [XF] public void the_first_returns_the_path_of_a_file_that_holds_the_bytes_the_reads_failed_on() => File.ReadAllBytes(_keptByTheFirst!).Must().SequenceEqual(_bytesOfTheFileTheReadFailureNames);
+            [XF] public void the_second_returns_null_as_it_writes_nothing() => _keptByTheSecond.Must().BeNull();
+            [XF] public void the_file_the_first_returned_is_the_only_file_added_to_the_directory() => FilesInTheDirectory().Must().SequenceEqual(_filesBefore.Append(_keptByTheFirst!).Order());
+            [XF] public void the_second_reads_the_value_the_first_wrote() => _secondToFail.Read(it => it.Name).Must().Be("Of the first");
+            [XF] public void another_instance_reads_the_value_the_first_wrote() => AnInstance().Read(it => it.Name).Must().Be("Of the first");
+         }
+      }
    }
 
-   public class and_it_has_been_deleted : When_replacing_an_interprocess_objects_value
+   public class and_it_has_been_deleted : When_replacing_an_interprocess_objects_value_if_it_is_unreadable
    {
-      readonly IInterprocessObject<SharedObject> _openBeforeTheDeletion;
+      readonly string[] _filesBefore;
       readonly string? _keptIn;
 
       public and_it_has_been_deleted()
       {
-         _openBeforeTheDeletion = AnInstance();
          var replacer = AnInstance();
+         replacer.Update(it => it.Name = "Previous");
          replacer.Delete();
-         _keptIn = replacer.Replace(new SharedObject { Name = "Replacement" });
+         _filesBefore = FilesInTheDirectory();
+         _keptIn = replacer.ReplaceIfUnreadable(new SharedObject { Name = "Replacement" });
       }
 
-      [XF] public void it_returns_null_as_it_keeps_nothing() => _keptIn.Must().BeNull();
-      [XF] public void an_instance_opened_before_the_deletion_reads_the_replacement() => _openBeforeTheDeletion.Read(it => it.Name).Must().Be("Replacement");
+      [XF] public void it_returns_null_as_it_writes_nothing() => _keptIn.Must().BeNull();
+      [XF] public void no_file_is_added_to_the_directory() => FilesInTheDirectory().Must().SequenceEqual(_filesBefore);
+      [XF] public void an_instance_opened_afterwards_creates_it_again_with_its_default_value() => AnInstance().Read(it => it.Name).Must().Be("Default");
    }
 
-   public class and_an_instance_on_another_thread_holds_the_objects_mutex : When_replacing_an_interprocess_objects_value
+   public class and_an_instance_on_another_thread_holds_the_objects_mutex : When_replacing_an_interprocess_objects_value_if_it_is_unreadable
    {
       readonly IInterprocessObject<SharedObject> _replacer;
       readonly IAwaitableThreadShared<HoldersProgress> _holdersProgress = IAwaitableThreadShared.New(new HoldersProgress());
@@ -173,12 +206,12 @@ public class When_replacing_an_interprocess_objects_value : UniversalTestBase
       [XF] public void a_replacement_given_a_short_lock_timeout_throws_a_TakeLockTimeoutException_once_that_timeout_expires()
       {
          var replacing = Stopwatch.StartNew();
-         Invoking(() => _replacer.Replace(new SharedObject { Name = "Replacement" }, timeout: LockTimeout.Milliseconds(50))).Must().Throw<TakeLockTimeoutException>();
+         Invoking(() => _replacer.ReplaceIfUnreadable(new SharedObject { Name = "Replacement" }, timeout: LockTimeout.Milliseconds(50))).Must().Throw<TakeLockTimeoutException>();
          replacing.Elapsed.Must().BeLessThan(LockTimeout.Default.Value / 4);
       }
 
       [XF] public void a_replacement_whose_cancellation_token_is_cancelled_throws_an_OperationCanceledException() =>
-         Invoking(() => _replacer.Replace(new SharedObject { Name = "Replacement" }, new CancellationToken(canceled: true))).Must().Throw<OperationCanceledException>();
+         Invoking(() => _replacer.ReplaceIfUnreadable(new SharedObject { Name = "Replacement" }, new CancellationToken(canceled: true))).Must().Throw<OperationCanceledException>();
 
       sealed class HoldersProgress
       {
@@ -188,16 +221,17 @@ public class When_replacing_an_interprocess_objects_value : UniversalTestBase
       }
    }
 
-   public class and_other_instances_read_it_while_two_builds_keep_replacing_what_the_other_wrote : When_replacing_an_interprocess_objects_value
+   public class and_other_instances_read_it_while_two_builds_keep_replacing_what_the_other_wrote : When_replacing_an_interprocess_objects_value_if_it_is_unreadable
    {
       const int RoundsOfReplacements = 50;
       const int Readers = 3;
       readonly List<string> _namesRead = [];
+      readonly List<string?> _keptFiles = [];
 
       protected override async Task InitializeAsyncInternal()
       {
-         var ofTheOtherBuild = AnInstanceOfABuildThatKeepsAnotherForm();
          var ofThisBuild = AnInstance();
+         var ofTheOtherBuild = AnInstanceOfABuildThatKeepsAnotherForm();
          var readersThatHaveRead = IAwaitableThreadShared.New(new HashSet<int>());
          using var replacing = new CancellationTokenSource();
          var replacingEnded = replacing.Token;
@@ -210,8 +244,8 @@ public class When_replacing_an_interprocess_objects_value : UniversalTestBase
          await readersThatHaveRead.AwaitAsync(it => it.Count == Readers, testEnded);
          for(var round = 0; round < RoundsOfReplacements; round++)
          {
-            ofTheOtherBuild.Replace(new SharedObject { Name = $"Of the other build {round}" });
-            ofThisBuild.Replace(new SharedObject { Name = $"Of this build {round}" });
+            _keptFiles.Add(ofTheOtherBuild.ReplaceIfUnreadable(new SharedObject { Name = $"Of the other build {round}" }));
+            _keptFiles.Add(ofThisBuild.ReplaceIfUnreadable(new SharedObject { Name = $"Of this build {round}" }));
          }
          await replacing.CancelAsync();
 
@@ -221,6 +255,7 @@ public class When_replacing_an_interprocess_objects_value : UniversalTestBase
       static IEnumerable<string> NamesTheBuildsWrote() =>
          Enumerable.Range(0, RoundsOfReplacements).SelectMany(round => new[] { $"Of the other build {round}", $"Of this build {round}" }).Prepend("Default");
 
+      [XF] public void every_replacement_writes_as_it_finds_the_form_of_the_other_build() => _keptFiles.Must().Satisfy(it => it.All(keptFile => keptFile != null));
       [XF] public void every_read_finds_a_complete_value_one_of_the_builds_wrote() => _namesRead.Except(NamesTheBuildsWrote()).Must().BeEmpty();
 
       static List<string> ReadUntilTheReplacingEnds(IInterprocessObject<SharedObject> reader, Action afterTheFirstRead, CancellationToken replacingEnded)

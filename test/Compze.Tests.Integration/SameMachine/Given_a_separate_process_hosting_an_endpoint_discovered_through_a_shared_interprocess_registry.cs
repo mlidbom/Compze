@@ -28,9 +28,6 @@ namespace Compze.Tests.Integration.SameMachine;
 /// tommand conversation crosses in both directions — no web stack, no database server, no configuration.</summary>
 public class Given_a_separate_process_hosting_an_endpoint_discovered_through_a_shared_interprocess_registry : UniversalTestBase
 {
-   //The endpoint host process speaks named pipes; the conversation only makes sense when the specification's endpoint does too.
-   static bool RunsOnTheNamedPipesTransport => TestEnv.Transport == Transport.NamedPipes;
-
    readonly DirectoryInfo _workDirectory = null!;
    readonly InterprocessEndpointRegistry _registry = null!;
    readonly EndpointHostProcessHandle _endpointHostProcess = null!;
@@ -40,7 +37,6 @@ public class Given_a_separate_process_hosting_an_endpoint_discovered_through_a_s
 
    public Given_a_separate_process_hosting_an_endpoint_discovered_through_a_shared_interprocess_registry()
    {
-      if(!RunsOnTheNamedPipesTransport) return;
 
       _workDirectory = new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "MultiProcess", Guid.NewGuid().ToString()));
       _workDirectory.Create();
@@ -88,13 +84,11 @@ public class Given_a_separate_process_hosting_an_endpoint_discovered_through_a_s
 
    protected override async Task InitializeAsyncInternal()
    {
-      if(!RunsOnTheNamedPipesTransport) return;
       await _specificationHost.StartAsync();
    }
 
    protected override async Task DisposeAsyncInternal()
    {
-      if(!RunsOnTheNamedPipesTransport) return;
       await _specificationHost.DisposeAsync();
       await _endpointHostProcess.DisposeAsync();
       _registry.Delete();
@@ -120,7 +114,6 @@ public class Given_a_separate_process_hosting_an_endpoint_discovered_through_a_s
       }
    }
 
-   [Skip<Transport>([Transport.AspNetCore, Transport.Tcp], "The endpoint host process speaks named pipes; the conversation only makes sense when the specification's endpoint does too")]
    [PCT] public async Task a_tommand_sent_to_the_process_is_handled_there_and_its_reply_tommand_comes_back()
    {
       //The send is a waiting send: the tommand's handler has never been met until this endpoint's reconciliation discovers

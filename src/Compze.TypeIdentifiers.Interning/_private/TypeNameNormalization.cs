@@ -10,9 +10,11 @@ namespace Compze.TypeIdentifiers.Interning._private;
 /// </summary>
 static class TypeNameNormalization
 {
+   internal static string NameOf(Type type) => StripAssemblyQualifiers(type.AssemblyQualifiedName ?? type.FullName ?? type.Name);
+
    static readonly string[] Qualifiers = [", Version=", ", Culture=", ", PublicKeyToken="];
 
-   public static string StripAssemblyQualifiers(string assemblyQualifiedName)
+   static string StripAssemblyQualifiers(string assemblyQualifiedName)
    {
       var result = new StringBuilder(assemblyQualifiedName.Length);
       var index = 0;

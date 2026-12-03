@@ -6,6 +6,8 @@ namespace Compze.TypeIdentifiers.Interning.MicrosoftSql._private;
 
 partial class MsSqlTypeIdInternerPersistence
 {
+   const string SpellingCollation = "Latin1_General_100_BIN2";
+
    // TypeString / CurrentName / FullyQualifiedName are nvarchar(max): they are never indexed (resolution is by
    // the int Id), so they carry no length ceiling.
    public const string SchemaCreationSql =
@@ -26,7 +28,7 @@ partial class MsSqlTypeIdInternerPersistence
        BEGIN
            CREATE TABLE {Strings.TableName}
            (
-               {Strings.TypeString}   nvarchar(max) NOT NULL,
+               {Strings.TypeString}   nvarchar(max) COLLATE {SpellingCollation} NOT NULL,
                {Strings.TypeId}       int           NOT NULL,
                {Strings.FirstSeenUtc} datetime2     NOT NULL,
 

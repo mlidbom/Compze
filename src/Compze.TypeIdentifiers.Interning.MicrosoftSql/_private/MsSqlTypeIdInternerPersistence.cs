@@ -32,24 +32,34 @@ partial class MsSqlTypeIdInternerPersistence(IMsSqlConnectionPool databasesConne
 
    public void EnsureInitialized() => _schemaManager.EnsureSchemaInitialized();
 
-   public InternerSnapshot LoadAll() => TransactionScopeCe.Execute(() =>
+   public InternerSnapshot LoadAll() => TransactionScopeCe.Execute(() => _connectionPool.UseConnection(LoadAll), TransactionScopeOption.Suppress);
+
+   static InternerSnapshot LoadAll(ICompzeMsSqlConnection connection)
    {
-      var types = _connectionPool.UseCommand(command =>
+      var types = connection.UseCommand(command =>
          command.SetCommandText($"SELECT {Types.Id}, {Types.CurrentName} FROM {Types.TableName}")
                 .ExecuteReaderAndSelect(reader => (reader.GetInt32(0), reader.GetString(1))));
 
-      var spellings = _connectionPool.UseCommand(command =>
+      var spellings = connection.UseCommand(command =>
          command.SetCommandText($"SELECT {Strings.TypeId}, {Strings.TypeString} FROM {Strings.TableName}")
                 .ExecuteReaderAndSelect(reader => (reader.GetInt32(0), reader.GetString(1))));
 
       return new InternerSnapshot(types, spellings);
-   }, TransactionScopeOption.Suppress);
+   }
 
    public int? FindIdBySpelling(string spelling) => TransactionScopeCe.Execute(() =>
-      _connectionPool.UseCommand(command =>
-         NullableInt(command.SetCommandText($"SELECT TOP 1 {Strings.TypeId} FROM {Strings.TableName} WHERE {Strings.TypeString} = @{Strings.TypeString}")
-                            .AddNVarcharMaxParameter(Strings.TypeString, spelling)
-                            .ExecuteScalar())), TransactionScopeOption.Suppress);
+      _connectionPool.UseConnection(connection => FindBySpelling(connection, spelling)), TransactionScopeOption.Suppress);
+
+   /// <summary>Compares <paramref name="spelling"/> exactly, including on older tables with the database default collation.<br/>
+   /// Checking the byte length also distinguishes trailing spaces that the collation pads during comparison.</summary>
+   static int? FindBySpelling(ICompzeMsSqlConnection connection, string spelling) => connection.UseCommand(command =>
+      NullableInt(command.SetCommandText($"""
+                                         SELECT TOP 1 {Strings.TypeId} FROM {Strings.TableName}
+                                         WHERE {Strings.TypeString} COLLATE {SpellingCollation} = @{Strings.TypeString}
+                                           AND DATALENGTH({Strings.TypeString}) = DATALENGTH(@{Strings.TypeString})
+                                         """)
+                         .AddNVarcharMaxParameter(Strings.TypeString, spelling)
+                         .ExecuteScalar()));
 
    static int? NullableInt(object? scalar) => scalar is null or DBNull ? null : Convert.ToInt32(scalar, CultureInfo.InvariantCulture);
    static int NonNullInt(object? scalar) => Convert.ToInt32(scalar, CultureInfo.InvariantCulture);
@@ -58,7 +68,11 @@ partial class MsSqlTypeIdInternerPersistence(IMsSqlConnectionPool databasesConne
       _connectionPool.UseConnection(connection =>
       {
          connection.UseCommand(command =>
-            command.SetCommandText("EXEC sp_getapplock @Resource = @resource, @LockMode = 'Exclusive', @LockOwner = 'Session'")
+            command.SetCommandText("""
+                                   DECLARE @result int;
+                                   EXEC @result = sp_getapplock @Resource = @resource, @LockMode = 'Exclusive', @LockOwner = 'Session';
+                                   IF @result < 0 THROW 51000, 'Could not acquire the Compze type id interner write lock.', 1;
+                                   """)
                    .AddNVarcharParameter("resource", 255, LockResource)
                    .ExecuteNonQuery());
          try
@@ -78,10 +92,9 @@ partial class MsSqlTypeIdInternerPersistence(IMsSqlConnectionPool databasesConne
    {
       readonly ICompzeMsSqlConnection _connection = connection;
 
-      public int? FindBySpelling(string spelling) => _connection.UseCommand(command =>
-         NullableInt(command.SetCommandText($"SELECT TOP 1 {Strings.TypeId} FROM {Strings.TableName} WHERE {Strings.TypeString} = @{Strings.TypeString}")
-                            .AddNVarcharMaxParameter(Strings.TypeString, spelling)
-                            .ExecuteScalar()));
+      public InternerSnapshot LoadAll() => MsSqlTypeIdInternerPersistence.LoadAll(_connection);
+
+      public int? FindBySpelling(string spelling) => MsSqlTypeIdInternerPersistence.FindBySpelling(_connection, spelling);
 
       public string? CurrentNameOf(int typeId) => _connection.UseCommand(command =>
          command.SetCommandText($"SELECT {Types.CurrentName} FROM {Types.TableName} WHERE {Types.Id} = @{Types.Id}")

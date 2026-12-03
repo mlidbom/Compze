@@ -14,6 +14,8 @@ sealed class MappedTypeIdentifier(Guid guidValue) : TypeIdentifier
    internal override string TypePart => GuidValue.ToString();
    internal override string AssemblyPart => "0";
 
+   internal override IEnumerable<Guid> MappedLeafGuids => [GuidValue];
+
    internal override bool TryResolveToType(ITypeMappingLookup lookup, [NotNullWhen(true)] out Type? type) => lookup.TryGetLeafType(GuidValue, out type);
    internal override TypeIdentifier TransformToPersisted(ITypeMappingLookup lookup) => this;
 

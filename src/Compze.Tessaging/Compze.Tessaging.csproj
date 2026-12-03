@@ -1,9 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Nullable>enable</Nullable>
-    <Version>0.21.0-alpha</Version>
+    <Version>0.21.2-alpha</Version>
     <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
     <NoWarn>CS1591</NoWarn>
+    <!-- The code LibraryImport generates for the one Windows function the named-pipe transport calls is unsafe code. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Description>Messaging infrastructure for the Compze framework including command, query, and event handling.</Description>
   </PropertyGroup>
   <ItemGroup>
