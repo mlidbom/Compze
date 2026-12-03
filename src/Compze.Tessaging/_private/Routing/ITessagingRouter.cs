@@ -58,4 +58,9 @@ interface ITessagingRouter
     /// A condition that already holds costs no wait at all. A condition that throws — the router's lookups assert the router<br/>
     /// is not stopped — propagates out of the wait immediately.</remarks>
     Task<bool> TryAwaitConnectionsOrPeerMemorySatisfyingAsync(Func<bool> condition, WaitTimeout patience, CancellationToken cancellationToken = default);
+
+    ///<summary>The endpoints that the registry lists and this router passed over, because they speak another version of the<br/>
+    /// transport protocol than this process: it could not ask them what they serve. A wait for a handler that ran out names<br/>
+    /// them, since the handler may be one of theirs.</summary>
+    IReadOnlyList<RegisteredEndpointOfAnotherProtocolVersion> RegisteredEndpointsOfAnotherProtocolVersion { get; }
 }

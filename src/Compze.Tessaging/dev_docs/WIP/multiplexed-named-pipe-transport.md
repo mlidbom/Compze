@@ -314,12 +314,21 @@ closes a TCP connection without a word, and answers 404 to a route of version 3.
 released. Every HTTP endpoint released before this answers a route of a later version with 404, 0.21.0-alpha's
 included.
 
-**An endpoint that discovers such a peer** in its registry logs the failure as a warning at each reconciliation
-pass, as it does for any peer it cannot reach, now with the versions in it. Nothing stops the retrying: left as it
-is.
+**An endpoint that discovers such a peer** in its registry passes it over: it cannot ask it what it serves.
+
+- It logs the failure as a warning at each reconciliation pass, as it does for any peer it cannot reach, now with the
+  versions in it. Nothing stops the retrying: left as it is.
+- The router remembers each such address for as long as the registry lists it
+  (`TessagingRouter.RegisteredEndpointsOfAnotherProtocolVersion`). A call that waited its handler-availability
+  patience for a typermedia handler and found none names them in its `NoHandlerForTypermediaTypeException`, with
+  both versions and which process to upgrade: the handler may be one of theirs. The call still waits its patience,
+  since the handler may as well be on an endpoint that has not come up yet.
+- Not done for a tommand that finds no receiver (`NoHandlerForTessageTypeException`), nor for an endpoint awaiting
+  readiness (`EndpointNotReadyWithinPatienceException`): their failures say nothing of versions.
 
 **Specified** on one machine, with an endpoint of version 4 simulated on each transport:
-`When_a_pure_client_connects_to_an_endpoint_that_speaks_a_later_version_of_the_transport_protocol` (named pipes,
-TCP and HTTP), `When_a_client_introduces_a_connection_that_an_endpoint_cannot_serve` (a client of version 2 and one
+`When_a_pure_client_connects_to_an_endpoint_that_speaks_a_later_version_of_the_transport_protocol` and
+`Given_an_endpoint_whose_registry_lists_an_endpoint_that_speaks_a_later_version_of_the_transport_protocol` (named
+pipes, TCP and HTTP), `When_a_client_introduces_a_connection_that_an_endpoint_cannot_serve` (a client of version 2 and one
 of version 4, on named pipes and TCP), and for HTTP a request on a route of version 2 and of version 4, in
 `When_a_remote_endpoint_serves_concurrent_calls`.

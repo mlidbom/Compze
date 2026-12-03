@@ -53,11 +53,16 @@ class HandlerAvailability : IHandlerAvailability
    public async Task<EndpointAddress> AwaitAddressOfTypermediaHandlerForAsync(Type tessageType, CancellationToken cancellationToken)
    {
       IReadOnlyList<TypermediaRoute> liveRoutes = [];
-      if(await _router.TryAwaitConnectionsOrPeerMemorySatisfyingAsync(() => (liveRoutes = _router.TypermediaRoutesFor(tessageType)).Count == 1, new WaitTimeout(_patience.Duration), cancellationToken).caf())
+      IReadOnlyList<RegisteredEndpointOfAnotherProtocolVersion> endpointsPassedOver = [];
+      if(await _router.TryAwaitConnectionsOrPeerMemorySatisfyingAsync(() =>
+         {
+            endpointsPassedOver = _router.RegisteredEndpointsOfAnotherProtocolVersion;
+            return (liveRoutes = _router.TypermediaRoutesFor(tessageType)).Count == 1;
+         }, new WaitTimeout(_patience.Duration), cancellationToken).caf())
          return liveRoutes[0].Address;
 
       throw liveRoutes.Count == 0
-               ? NoHandlerForTypermediaTypeException.BecausePatienceIsExhausted(tessageType, _patience.Duration, _peerRegistry.HandlerIdsFor(tessageType))
+               ? NoHandlerForTypermediaTypeException.BecausePatienceIsExhausted(tessageType, _patience.Duration, _peerRegistry.HandlerIdsFor(tessageType), endpointsPassedOver)
                : MultipleHandlersForTypermediaTypeException.BecausePatienceIsExhausted(tessageType, _patience.Duration, [..liveRoutes.Select(route => route.HandlerEndpointId)]);
    }
 

@@ -13,5 +13,17 @@ namespace Compze.Tessaging._private.Transport;
 sealed class EndpointSpeaksAnotherProtocolVersionException : Exception
 {
    internal EndpointSpeaksAnotherProtocolVersionException(int thisProcessSpeaks, int theEndpointSpeaks)
-      : base($"The endpoint speaks version {theEndpointSpeaks} of Compze's transport protocol and this process speaks version {thisProcessSpeaks}, so they cannot converse. {ProtocolVersionDifference.WhichToUpgrade(thisProcessSpeaks, thePeerSpeaks: theEndpointSpeaks, thePeersProcess: "the endpoint's process")}") {}
+      : base($"The endpoint speaks version {theEndpointSpeaks} of Compze's transport protocol and this process speaks version {thisProcessSpeaks}, so they cannot converse. {ProtocolVersionDifference.WhichToUpgrade(thisProcessSpeaks, thePeerSpeaks: theEndpointSpeaks, thePeersProcess: TheEndpointsProcess)}")
+   {
+      ThisProcessSpeaks = thisProcessSpeaks;
+      TheEndpointSpeaks = theEndpointSpeaks;
+   }
+
+   const string TheEndpointsProcess = "the endpoint's process";
+
+   internal int ThisProcessSpeaks { get; }
+   internal int TheEndpointSpeaks { get; }
+
+   ///<summary>Says which of the two processes to upgrade: the one that speaks the older version.</summary>
+   internal string WhichToUpgrade => ProtocolVersionDifference.WhichToUpgrade(ThisProcessSpeaks, thePeerSpeaks: TheEndpointSpeaks, thePeersProcess: TheEndpointsProcess);
 }
