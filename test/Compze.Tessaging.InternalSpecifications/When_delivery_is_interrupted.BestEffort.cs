@@ -20,7 +20,7 @@ namespace Compze.Tessaging.InternalSpecifications;
 
 public partial class When_delivery_is_interrupted
 {
-   [PCT] public Task a_failed_probe_keeps_the_queued_tevents_in_order_until_a_successful_probe() => BestEffortAsync(queueForPeer: true);
+   [PCT] public Task a_failed_probe_logs_a_warning_and_keeps_the_queued_tevents_in_order_until_a_successful_probe() => BestEffortAsync(queueForPeer: true);
    [PCT] public Task a_peer_not_queued_for_drops_the_queued_stream_and_sends_the_next_publish_without_a_probe() => BestEffortAsync(queueForPeer: false);
 
    [PCT] public async Task retiring_a_stuck_sender_reports_a_fatal_failure_and_keeps_ownership_until_its_send_ends()
@@ -119,6 +119,13 @@ public partial class When_delivery_is_interrupted
          receiver.Tevents.Must().SequenceEqual(queueForPeer ? [2, 3, 4] : [4]);
          posted.Must().SequenceEqual(queueForPeer ? [1, 2, 3, 4] : [1, 4]);
          probes.Probes.Must().Be(queueForPeer ? 2 : 0);
+         if(queueForPeer)
+         {
+            var output = Xunit.TestContext.Current.TestOutputHelper!.Output;
+            output.Split('\n').Must().Satisfy(lines => lines.Any(it => it.Contains(" WRN ", StringComparison.Ordinal)
+                                                                   && it.Contains("Probe of endpoint", StringComparison.Ordinal)
+                                                                   && it.Contains(Receiver.Id.ToString(), StringComparison.Ordinal)));
+         }
       }
       finally
       {

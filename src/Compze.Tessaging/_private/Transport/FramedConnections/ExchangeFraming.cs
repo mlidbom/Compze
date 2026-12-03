@@ -1,0 +1,241 @@
+using System.Buffers;
+using System.Buffers.Binary;
+using System.Text;
+using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Tessaging.Endpoints;
+using Compze.Tessaging.Typermedia;
+using Compze.Tessaging._internal.Transport;
+
+namespace Compze.Tessaging._private.Transport.FramedConnections;
+
+///<summary>Version 3 of the multiplexed protocol the framed-connection transports, named pipes and TCP, speak over their<br/>
+/// connections.<br/>
+/// The length of a frame includes its direction, kind or outcome,<br/>
+/// extension length, extensions and payload. The stream is reusable only after a complete exchange.</summary>
+static partial class ExchangeFraming
+{
+   ///<summary>The version of the protocol: the byte that ends each side's preface. Two peers of different versions refuse<br/>
+   /// each other.</summary>
+   internal const byte Version = 3;
+   const byte RequestFrame = 1;
+   const byte ResponseFrame = 2;
+   const byte CancellationFrame = 3;
+   internal const ushort Window = 64;
+   static readonly byte[] Preface = [(byte)'C', (byte)'P', (byte)'Z', (byte)'E', Version];
+   static Encoding Utf8 => TransportText.Utf8;
+
+   internal static async Task<int> NegotiateAsClientAsync(Stream stream, ClientIntroduction introduction, CancellationToken token)
+   {
+      await stream.WriteAsync(Preface, token).caf();
+      await stream.WriteAsync(introduction.Encoded, token).caf();
+      await ReadPrefaceAsync(stream, token).caf();
+      var maximum = new byte[sizeof(ushort)];
+      await stream.ReadExactlyAsync(maximum, token).caf();
+      var window = BinaryPrimitives.ReadUInt16LittleEndian(maximum);
+      if(window == 0) throw new InvalidDataException("A peer advertised an empty window.");
+      return Math.Min(window, Window);
+   }
+
+   internal static async Task<ClientIntroduction> ReadClientIntroductionAsync(Stream stream, CancellationToken token)
+   {
+      await ReadPrefaceAsync(stream, token).caf();
+      var introduction = new byte[ClientIntroduction.EncodedLength];
+      await stream.ReadExactlyAsync(introduction, token).caf();
+      return ClientIntroduction.Decode(introduction);
+   }
+
+   internal static async Task AcceptAsync(Stream stream, CancellationToken token)
+   {
+      var acceptance = new byte[Preface.Length + sizeof(ushort)];
+      Preface.CopyTo(acceptance, 0);
+      BinaryPrimitives.WriteUInt16LittleEndian(acceptance.AsSpan(Preface.Length), Window);
+      await stream.WriteAsync(acceptance, token).caf();
+   }
+
+   static async Task ReadPrefaceAsync(Stream stream, CancellationToken token)
+   {
+      var oneByte = new byte[1];
+      foreach(var expected in Preface)
+      {
+         await stream.ReadExactlyAsync(oneByte, token).caf();
+         if(oneByte[0] != expected) throw new InvalidDataException($"The peer does not speak Compze protocol version {Version}.");
+      }
+   }
+
+   internal static EncodedFrame EncodeRequest(TransportRequest request)
+   {
+      try { return EncodeRequestFields(request); }
+      catch(Exception cause) when(cause is EncoderFallbackException or OverflowException or IOException)
+      {
+         throw PeerExchangeFailedException.BeforeSending($"Could not encode {request.Kind} {request.TessageId} ({request.PayloadTypeIdString}) as a request frame.", cause);
+      }
+   }
+
+   static EncodedFrame EncodeRequestFields(TransportRequest request) =>
+      EncodeFrame(RequestFrame, (byte)request.Kind, request.Deadline, writer =>
+      {
+         writer.Write((ushort)(request.Deadline.HasValue ? sizeof(long) : 0));
+         if(request.Deadline.HasValue) writer.Write(0L);
+         WriteString(writer, request.TessageId.ToString());
+         WriteString(writer, request.PayloadTypeIdString);
+         WriteString(writer, request.PayloadTypeName);
+         WriteString(writer, request.Body);
+         if(request.DeliveryStreamPosition is {} position)
+         {
+            WriteString(writer, position.SenderEndpointId.Value.ToString());
+            writer.Write(position.SequenceNumber);
+            writer.Write(position.PredecessorSequenceNumber);
+         }
+      });
+
+   internal static Task WriteCancellationAsync(Stream stream, ulong id, CancellationToken token) =>
+      EncodeFrame(CancellationFrame, 0, deadline: null, writer => writer.Write((ushort)0)).WriteAsync(stream, id, token);
+
+   internal static async Task<(ulong Id, TransportRequest? Request)> ReadRequestOrCancellationAsync(Stream stream, CancellationToken token)
+   {
+      using var frame = ReaderFor(await ReadFrameAsync(stream, token).caf());
+      var direction = frame.ReadByte();
+      var kind = (TransportRequestKind)frame.ReadByte();
+      var id = ReadExchangeId(frame);
+      if(direction == CancellationFrame)
+      {
+         if((byte)kind != 0 || frame.ReadUInt16() != 0) throw new InvalidDataException("Invalid cancellation frame.");
+         RequireEndOfFrame(frame);
+         return (id, null);
+      }
+      if(direction != RequestFrame) throw new InvalidDataException("Expected a request or cancellation.");
+      if(!Enum.IsDefined(kind)) throw new InvalidDataException($"Unknown transport request kind {kind}.");
+      var hasDeadline = TransportRequest.IsTypermedia(kind);
+      if(frame.ReadUInt16() != (hasDeadline ? sizeof(long) : 0)) throw new InvalidDataException("Invalid request extensions.");
+      RemoteCallDeadline? deadline = hasDeadline ? RemoteCallDeadline.OfACallArrivingWith(millisecondsRemaining: frame.ReadInt64()) : null;
+      var tessageId = new TessageId(Guid.Parse(ReadString(frame)));
+      var typeId = ReadString(frame);
+      var typeName = ReadString(frame);
+      var body = ReadString(frame);
+      var position = kind is TransportRequestKind.ExactlyOnceTevent or TransportRequestKind.ExactlyOnceTommand
+                        ? new DeliveryStreamPosition(new EndpointId(Guid.Parse(ReadString(frame))), frame.ReadInt64(), frame.ReadInt64())
+                        : null;
+      RequireEndOfFrame(frame);
+      return (id, new TransportRequest(kind, tessageId, typeId, typeName, body, position, deadline));
+   }
+
+   internal static EncodedFrame EncodeResponse(TransportResponse response) => response.Encode(EncodeResponseFields);
+
+   static EncodedFrame EncodeResponseFields(TransportResponse response) =>
+      EncodeFrame(ResponseFrame, (byte)response.Outcome, deadline: null, writer =>
+      {
+         writer.Write((ushort)0);
+         if(response.Outcome == TransportOutcome.Success) WriteString(writer, response.Payload);
+         else if(response.Outcome is not (TransportOutcome.StoppingBeforeExecution or TransportOutcome.ExpiredBeforeExecution))
+         {
+            WriteString(writer, response.FailureType);
+            WriteString(writer, response.Detail);
+         }
+      });
+
+   internal static async Task<(ulong Id, TransportResponse Response)> ReadResponseAsync(Stream stream, CancellationToken token)
+   {
+      using var frame = ReaderFor(await ReadFrameAsync(stream, token).caf());
+      if(frame.ReadByte() != ResponseFrame) throw new InvalidDataException("Expected a response.");
+      var outcome = (TransportOutcome)frame.ReadByte();
+      var id = ReadExchangeId(frame);
+      if(frame.ReadUInt16() != 0) throw new InvalidDataException("Unsupported response extensions.");
+      var response = outcome switch
+      {
+         TransportOutcome.Success => TransportResponse.Success(ReadString(frame)),
+         TransportOutcome.StoppingBeforeExecution => TransportResponse.Stopping,
+         TransportOutcome.ExpiredBeforeExecution => TransportResponse.Expired,
+         TransportOutcome.HandlerFailed or TransportOutcome.RefusedBeforeExecution or TransportOutcome.OutcomeUnknown =>
+            TransportResponse.Failure(outcome, ReadString(frame), ReadString(frame)),
+         _ => throw new InvalidDataException($"Unknown transport outcome {outcome}.")
+      };
+      RequireEndOfFrame(frame);
+      return (id, response);
+   }
+
+   ///<summary>Encodes all of a frame but its exchange id and, for a request whose call has a <paramref name="deadline"/>,<br/>
+   /// the time remaining until it: <paramref name="payload"/> leaves the eight bytes of the request's extension for that<br/>
+   /// time, which is known only when the frame is written.</summary>
+   static EncodedFrame EncodeFrame(byte direction, byte code, RemoteCallDeadline? deadline, Action<BinaryWriter> payload)
+   {
+      using var frame = new MemoryStream();
+      using var writer = new BinaryWriter(frame, Utf8, leaveOpen: true);
+      writer.Write(0);
+      writer.Write(direction);
+      writer.Write(code);
+      writer.Write(0UL);
+      payload(writer);
+      var length = checked((int)frame.Length);
+      BinaryPrimitives.WriteInt32LittleEndian(frame.GetBuffer(), length - sizeof(int));
+      return new EncodedFrame(frame.GetBuffer().AsMemory(0, length), deadline);
+   }
+
+   ///<summary>All fallible encoding is complete before the writer claims an id. The writer fills only fixed-width fields:<br/>
+   /// that id, and how long remains until the deadline of the call a request carries.</summary>
+   ///<remarks>A frame can wait for its turn to be written, so the time remaining is read as the frame is written: the<br/>
+   /// receiver counts it from when the frame arrives.</remarks>
+   internal sealed class EncodedFrame(Memory<byte> bytes, RemoteCallDeadline? deadline)
+   {
+      const int IdOffset = sizeof(int) + 2;
+      const int MillisecondsRemainingOffset = IdOffset + sizeof(ulong) + sizeof(ushort);
+      readonly Memory<byte> _bytes = bytes;
+      readonly RemoteCallDeadline? _deadline = deadline;
+      internal Task WriteAsync(Stream stream, ulong id, CancellationToken token)
+      {
+         BinaryPrimitives.WriteUInt64LittleEndian(_bytes.Span[IdOffset..], id);
+         if(_deadline is {} deadline) BinaryPrimitives.WriteInt64LittleEndian(_bytes.Span[MillisecondsRemainingOffset..], deadline.MillisecondsRemaining);
+         return stream.WriteAsync(_bytes, token).AsTask();
+      }
+   }
+
+   static BinaryReader ReaderFor(ArraySegment<byte> bytes) =>
+      new(new MemoryStream(bytes.Array!, bytes.Offset, bytes.Count, writable: false), Utf8);
+
+   static async Task<ArraySegment<byte>> ReadFrameAsync(Stream stream, CancellationToken token)
+   {
+      var prefix = new byte[sizeof(int)];
+      await stream.ReadExactlyAsync(prefix, token).caf();
+      var length = BinaryPrimitives.ReadInt32LittleEndian(prefix);
+      if(length < 12) throw new InvalidDataException($"Invalid frame length {length}.");
+
+      //Grow only as bytes arrive. A truncated prefix claiming a very large payload must not allocate its declared size.
+      using var frame = new MemoryStream(Math.Min(length, 8192));
+      var buffer = ArrayPool<byte>.Shared.Rent(Math.Min(length, 8192));
+      try
+      {
+         while(frame.Length < length)
+         {
+            var count = await stream.ReadAsync(buffer.AsMemory(0, Math.Min(length - (int)frame.Length, buffer.Length)), token).caf();
+            if(count == 0) throw new EndOfStreamException();
+            await frame.WriteAsync(buffer.AsMemory(0, count), token).caf();
+         }
+      }
+      finally { ArrayPool<byte>.Shared.Return(buffer); }
+      return new ArraySegment<byte>(frame.GetBuffer(), 0, length);
+   }
+
+   static void WriteString(BinaryWriter writer, string value)
+   {
+      var bytes = Utf8.GetBytes(value);
+      writer.Write(bytes.Length);
+      writer.Write(bytes);
+   }
+
+   static string ReadString(BinaryReader reader)
+   {
+      var length = reader.ReadInt32();
+      if(length < 0 || length > reader.BaseStream.Length - reader.BaseStream.Position) throw new InvalidDataException("Invalid string length in frame.");
+      return Utf8.GetString(reader.ReadBytes(length));
+   }
+
+   static ulong ReadExchangeId(BinaryReader frame)
+   {
+      var id = frame.ReadUInt64();
+      return id != 0 ? id : throw new InvalidDataException("Exchange id zero is reserved.");
+   }
+
+   static void RequireEndOfFrame(BinaryReader reader)
+   {
+      if(reader.BaseStream.Position != reader.BaseStream.Length) throw new InvalidDataException("Trailing data in frame.");
+   }
+}

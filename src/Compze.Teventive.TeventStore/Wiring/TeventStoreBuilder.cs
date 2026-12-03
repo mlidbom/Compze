@@ -26,7 +26,7 @@ public sealed class TeventStoreBuilder
    }
 
    ///<summary>The store, keeping the classes declared by now, each of them checked by <paramref name="validator"/>.</summary>
-   internal TaggregateTeventStore Build(TeventStore teventStore, TaggregateUnitsOfWork unitsOfWork, ITaggregateTypeValidator validator)
+   internal TaggregateTeventStore Build(_private.TeventStore teventStore, TaggregateUnitsOfWork unitsOfWork, ITaggregateTypeValidator validator)
    {
       foreach(var assertIsValid in _taggregateClasses.Values) assertIsValid(validator);
       return new TaggregateTeventStore(teventStore, unitsOfWork, [.._taggregateClasses.Keys]);

@@ -21,7 +21,4 @@ class HandlingRetrySchedule
       var delay = FirstDelay * (1 << doublings);
       return delay < LongestDelay ? delay : LongestDelay;
    }
-
-   ///<summary>Ends the failures in a row: the next failure is the first of a new row.</summary>
-   internal void Succeeded() => _failuresInARow = 0;
 }

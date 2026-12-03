@@ -175,8 +175,8 @@ Magnus's, put to him on 2026-11-20 and deferred with the work:
 
 - [Same-machine hosting](../../../Compze.Hosting/dev_docs/wip/same-machine-hosting.md)
 - [Peers](../peers.md)
-- [A TCP transport and discovery across machines](tcp-transport-and-discovery-across-machines.md), on the branch
-  `tcp-protocol`.
+- [A TCP transport and discovery across machines](tcp-transport-and-discovery-across-machines.md), released in
+  Compze.Tessaging 0.21.0-alpha and Compze.Hosting 0.9.0-alpha.
 - **The tooling side,** outside this repository: `~/.claude/dev_docs/tessaging-in-the-tooling.md`, in
   mlidbom/home-claude (commit 241f181). It covers why the tooling would join, its processes and their calls, and the hub
   handover.

@@ -4,6 +4,30 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.21.0-alpha
+
+- **A TCP transport: `TcpEndpointTransport(listenOn)`** (`Compze.Tessaging.Transport.Tcp`), declared where an endpoint would declare `NamedPipeEndpointTransport()`. It reaches endpoints on other machines and needs no web stack, only the base runtime.
+  - The endpoint listens on the one IP address the declaration names, at a port the operating system picks each time it starts, and that address and port are the address it has and announces. An address that stands for every network interface, such as `IPAddress.Any`, is refused when the endpoint is built: nothing could connect to the address the endpoint would announce.
+  - **It authenticates nobody and encrypts nothing.** Whatever can connect to the address can converse with the endpoint, and whatever sits between two endpoints can read what they say. Listen only on networks where that is acceptable.
+  - It speaks the named-pipe transport's wire, and shares everything with that transport but how a connection is listened for and opened: many calls on one connection, the deadline and cancellation of a remote call, and the same outcomes.
+  - A call to an address where nothing listens, or where nothing answers a connect within five seconds, throws `TessageNotExecutedException`: nothing was sent.
+  - A connection whose peer disappeared without closing it, such as a machine that was turned off, is ended by TCP keepalive after about ten seconds of silence. A call that was sent on it and not yet answered then throws `TessageOutcomeUnknownException`.
+  - Tried between two machines, a Hyper-V host and its guest, whose only .NET is the base runtime. With the guest paused, the tuery that was on the connection failed after about ten seconds, and the next ones after five. Once the guest was back, the endpoint accepted the client's new connection 10 milliseconds after it was introduced, while it still held the one from before the pause.
+  - Discovery across machines is not part of this package: `InterprocessEndpointRegistry` serves one machine. Compze.Hosting has a registry that reaches across machines, `NetworkEndpointRegistry` with its `EndpointRegistryServer`.
+- **Breaking:** named pipes, TCP and HTTP use version 3 of the transport protocol. Upgrade the endpoints and clients together: a peer of version 2 is refused.
+  - **A call's deadline travels as the time that remains until it, not as an instant.** The endpoint that receives a call counts that time from when the call arrives, by its own clock, so the clocks of two machines need not agree. Before, an endpoint whose clock was ahead of its caller's by more than a call's budget refused the call as expired before it ran.
+  - `RemoteCallDeadline.Instant` is an instant on the clock of the machine that holds the deadline. The one a handler sees is its own machine's: later than the caller's by the time the call was on its way, which the receiving endpoint does not count, and never earlier.
+  - **A client numbers the connections it opens, and an endpoint serves the newest.** A connection that replaces one the endpoint still holds is served at once. Before, it waited until the endpoint itself had found the old one gone: about ten seconds over TCP, when the endpoint's machine came back from a pause or a network cut during which the client had given the connection up.
+- **A pure client can declare the TCP transport:** `TcpEndpointTransportClient()`, for `TypermediaClientBuilder.ConfigureTransport`.
+- An endpoint that declares no transport protocol is told of the three declarations there are, `TcpEndpointTransport(listenOn)` among them.
+
+## 0.20.2-alpha
+
+- **Fixed:** failed probes of a paused best-effort delivery stream log the peer and exception at Warning. A successful probe resumes delivery in queue order.
+- **Fixed:** a failure to record a failed try or mark an inbox tessage failed stops the endpoint. Its `Stopped` task reports the cause. Restart handles unhandled tessages in admission order with their committed retry history. A committed failed mark remains available for administrative retry.
+- **Fixed:** an unexpected cancellation or disposal on the inbox dispatch thread stops the endpoint.
+- **Fixed:** a subscriber that cannot deserialize an arriving best-effort tevent stops and its `Stopped` task reports the cause. An exactly-once inbox deserializes a tevent for its observers before admitting it, so the sender can deliver it for observation and handling once the subscriber restarts.
+
 ## 0.20.1-alpha
 
 - **Fixed:** an endpoint whose inbox fails to register an arriving exactly-once tessage, as when its database fails, stops on a fatal failure: `IEndpoint.Stopped` faults with the cause. It used to answer its sender with a failure and run on, and the sender retried that tessage forever while everything it sent after it waited. The sender keeps the tessage and delivers it once the endpoint runs again.

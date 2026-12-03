@@ -93,7 +93,7 @@ it into the handling order. Whatever fails there is a `TessageRegistrationFailed
 - **Saving fails,** as when the database fails. The save is one transaction: the admission high-water mark advances
   with the tessage's row, so a failure leaves the tessage either registered or not, never half. If its commit can't be
   told from the failure, the restart reads which.
-- **Anything fails after the save,** such as deserializing a tevent for the observers. Before this, the saved tessage
+- **Anything fails after the save,** such as queuing a decoded tevent for the observers. Before this, the saved tessage
   was missing from the handling order; the sender's retry was told the inbox had it, and the next tessage was handled
   first, the saved one only at the next start.
 
@@ -127,15 +127,38 @@ failure the peer answers with (`TessageDispatchingFailedException`): it is the p
 sender that stopped on it would let one receiver's bug stop every endpoint that sends to it. What the receiver can't
 receive is the receiver's to handle, and fatal there: see the receiving side, above.
 
+## Deserializing an arriving tevent
+
+A best-effort subscriber prepares the tevent for dispatch and queues it for observers before executing the handlers.
+A failure during preparation goes to `FatalFailures`. A failure in a handler still goes to `IBackgroundExceptionReporter`.
+
+For an exactly-once tevent with matching observers, the inbox decodes it inside the admission transaction, only when
+the high-water mark identifies a new tessage. Failure rolls back the row and the high-water mark together and stops
+the endpoint. The sender retains the tevent at the head of its stream. Redelivery after repair gives the observers and
+the handlers their first delivery. Duplicate and out-of-order deliveries need no deserialization.
+
+## Recording a failed try or marking the tessage failed
+
+A failed handler has already rolled back its unit of work. Recording that try, or marking the tessage failed once its
+retries run out, uses another transaction. An exception from that write goes to the task runner's fatal path.
+Dispatch stops before the execution relinquishes its place. The join at stop therefore sees the cause and no tessage
+behind an `AsAdmitted` head can start while its write is in doubt.
+
+The next start's recovery scan waits for outstanding writers and reads the committed rows in admission order.
+
+| Outcome of the previous write | What the next start does |
+| --- | --- |
+| The failed try rolled back | Handles the head with its earlier retry history, ahead of the following tessage. |
+| The failed try committed but its acknowledgement was lost | Handles the head with the recorded try and failing time. |
+| The terminal mark rolled back | Handles the head first, retaining its already recorded failed try. |
+| The terminal mark committed but its acknowledgement was lost | Leaves the head marked failed, republishes that mark to administration observers and continues with the next tessage. An explicit administrative retry takes its place at the tail. |
+
+The storage specifications hold a writer's transaction open across the scan. Recovery waits for writers before choosing the backlog, so its retry history is current. The handling claim
+also waits for a row lock taken after the scan. A write whose command reached the database late can still roll back,
+leaving the head unhandled and first in the line.
+The original endpoint makes no attempt to infer commit or rollback from an exception.
+
 ## Open
 
-- **The receiving side, whether a body this endpoint can't deserialize stops it:** topic
-  5b08a3db47664fc989b38bc3fddbd2f4 asks Magnus for best-effort tevents (T7). Its answer decides too whether the inbox
-  deserializes an exactly-once tevent for its observers before saving it, where a failure stops the endpoint before
-  anything is saved, as a tevent of a type the receiver doesn't map does since 2026-12-01 (`ReceivedTessageTypes`; see
-  [advertised types an endpoint doesn't map](../advertised-types-an-endpoint-does-not-map.md)).
-- **From the review, still to do:** T7 (a best-effort tevent whose body can't be deserialized is reported and lost), T10
-  (the inbox retries a failing record or mark forever), T11 (the named-pipe server loses a failed conversation's
-  exception and catches every `IOException`), T12 (typermedia handlers rerun five times at once), and logging failed
-  best-effort probes above Debug (T6).
+- The swallowed-exceptions review still lists T11 for the named-pipe server and T12 for typermedia handler retries.
 - A container with the LocalTessagingEngine alone has no lifecycle to stop: a fatal failure there is logged and collected.

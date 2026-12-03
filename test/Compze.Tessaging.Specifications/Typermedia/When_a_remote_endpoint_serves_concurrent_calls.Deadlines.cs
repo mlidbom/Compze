@@ -74,7 +74,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       finally { held.Release.TrySetResult(); }
    }
 
-   [PCT] public async Task every_step_of_a_composed_navigation_receives_the_original_fixed_instant_in_its_own_scope()
+   [PCT] public async Task every_step_of_a_composed_navigation_receives_what_remains_of_the_one_budget_in_its_own_scope()
    {
       var deadline = new RemoteCallDeadline(TimeSpan.FromSeconds(30));
       var navigation = NavigationSpecification.Get(new GreetingTuery { Name = "chain" })
@@ -82,11 +82,22 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
                                               .Post(_ => new RecordCallDeadlineTommand());
       var result = _client.Navigator.NavigateAsync(navigation, deadline: deadline);
       var first = _server.Call("chain");
-      try { (await first.Entered.Task.WaitAsync(Patience)).Must().Be(deadline); }
+      try
+      {
+         HowMuchLaterThanTheCallersDeadline(await first.Entered.Task.WaitAsync(Patience)).Must().Satisfy(IsOnlyTheTimeTheStepWasOnItsWay);
+         //A budget that began again at each step would give the steps after this one deadlines three seconds later.
+         await Task.Delay(TimeSpan.FromSeconds(3));
+      }
       finally { first.Release.TrySetResult(); }
       await result.WaitAsync(Patience);
-      (await _server.ResultPostDeadline.Task.WaitAsync(Patience)).Must().Be(deadline);
-      (await _server.VoidPostDeadline.Task.WaitAsync(Patience)).Must().Be(deadline);
+      HowMuchLaterThanTheCallersDeadline(await _server.ResultPostDeadline.Task.WaitAsync(Patience)).Must().Satisfy(IsOnlyTheTimeTheStepWasOnItsWay);
+      HowMuchLaterThanTheCallersDeadline(await _server.VoidPostDeadline.Task.WaitAsync(Patience)).Must().Satisfy(IsOnlyTheTimeTheStepWasOnItsWay);
+
+      TimeSpan HowMuchLaterThanTheCallersDeadline(RemoteCallDeadline theDeadlineAStepsHandlerSaw) => theDeadlineAStepsHandlerSaw.Instant - deadline.Instant;
+
+      //A step carries the time that remained when it was sent, and its receiver counts that from when it arrived: never
+      //earlier than the caller's deadline, and later by the time the step was on its way.
+      static bool IsOnlyTheTimeTheStepWasOnItsWay(TimeSpan later) => later >= TimeSpan.Zero && later < TimeSpan.FromSeconds(2);
    }
 
    [PCT] public async Task an_omitted_deadline_is_five_minutes_from_the_callers_entry()
@@ -103,9 +114,9 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       await call.WaitAsync(Patience);
    }
 
-   [PCT] public async Task cancellation_while_waiting_for_named_pipe_capacity_is_proven_before_execution()
+   [PCT] public async Task cancellation_while_waiting_for_capacity_on_a_framed_connection_is_proven_before_execution()
    {
-      if(TestEnv.Transport != Compze.Tests.Infrastructure.Matrix.Transport.NamedPipes) return;
+      if(!TheTransportIsAFramedConnectionTransport) return;
       var names = Enumerable.Range(1, 64).Select(id => $"occupies-{id}").ToArray();
       var holding = names.Select(name => _client.Navigator.GetAsync(new GreetingTuery { Name = name })).ToArray();
       try

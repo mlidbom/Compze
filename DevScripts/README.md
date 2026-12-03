@@ -55,6 +55,48 @@ C-Build, C-Pack, C-Clean and C-Compare-PublicApi build with 8 MSBuild nodes (`-m
   - `-IntervalMilliseconds <n>` - How often to read the state: 100 by default
   - `-LogPath <path>` - Where to write the log: `obj\dbpool-watch-<layer>-<time>.log` by default
 
+### The across-machines lab
+
+Trying Compze's endpoints across machines: the lab machine is a Hyper-V virtual machine, in `C:\CompzeVMLab`, and the lab program (`test/Compze.Tests.AcrossMachines.Lab`) hosts an endpoint over TCP in it and converses with that endpoint from the host: the machine whose Hyper-V runs the lab machine. The commands need membership of the Hyper-V Administrators group.
+
+The lab machine and its host share a network of their own, the same on every host: the Hyper-V switch `Lab NAT`, an Internal switch whose subnet, 10.77.42.0/24, the host translates to its own network, so that the lab machine reaches the internet through it. The host is 10.77.42.1 there. Nothing hands addresses out on it, so the lab machine keeps the address reserved for it, 10.77.42.10, in its own Windows: `C-VM-CreateLabMachine` sets it. The host's firewall lets in whatever comes from the subnet, through the rule "Lab NAT guests may reach this computer".
+
+The switch, the translation and the firewall rule are set up once for each host, from an elevated process, and stay as they are when the host restarts: `dev_docs/hyperv-nat-network.md` says how. No `C-VM-*` command makes them: how far its virtual machines may reach into a computer is its owner's decision. `C-VM-TestLabNetwork` tells whether the lab machine and the host reach each other. (Until 2026-12-02 the lab machine was on Hyper-V's Default Switch, whose subnet and network adapter Windows makes anew each time the host starts: the host's firewall rule named that adapter, and held until the next restart.)
+
+#### The lab machine on another machine's Hyper-V
+
+The host is this computer, unless `C:\CompzeVMLab\hyper-v-host.json` names another, such as a workstation nobody works at, so that the lab machine takes its memory from that machine: `{ "ComputerName": "192.168.0.11", "CredentialFile": "<a credential of an administrator there, saved here with Export-Clixml>" }`. Then every `C-VM-*` command runs there: what it reads from the repository is copied there, to `C:\CompzeVMLab\hyper-v-host-scripts\<worktree>`, the command runs there in PowerShell 7 over WinRM, what it writes is shown here, and what it returns is returned here. Both sides of a conversation run there, so an address a command returns is one only that host reaches. `-OnThisMachine`, on any `C-VM-*` command, uses a lab machine on this computer instead, which is left as it is. Deskmancer names its Hyper-V host for its build VMs in a file of the same name and fields.
+
+What the other machine needs, as threadripper was set up on 2026-11-16 (mostly for Deskmancer, whose setup notes are in its `Deskmancer.LiveDesktopSpecifications/dev_docs/hyper-v-build-matrix/overview.md`):
+
+- **WinRM** (`Enable-PSRemoting`, its network profile Private), its address in this computer's WinRM `TrustedHosts`, and its `C$` share reachable from here.
+- **PowerShell 7 and the .NET runtime the projects target.**
+- **This computer's Hyper-V guardian certificates**, imported into its `Shielded VM Local Certificates` store: the source machine's virtual TPM is sealed to them, and so is the lab machine's.
+- **Its own copy of the source machine and the guest credential** that `C-VM-CreateLabMachine` clones and copies, at the same paths, the credential saved there again: DPAPI encrypts it for one user on one machine.
+- **Its own lab machine,** made there by `C-VM-CreateLabMachine`, and its own `Lab NAT` network, set up as above.
+
+- **C-VM-CreateLabMachine** - Creates the lab machine as a clone of another virtual machine's checkpoint, prepares its Windows (computer name, no automatic updates, its address on the lab network, firewall, the host's .NET runtime and no ASP.NET Core runtime) and takes the `baseline` checkpoint. Run once; takes a few minutes
+  - `-SourceMachine`, `-SourceCheckpoint`, `-SourceGuestCredentialPath` - What to clone; by default the baseline of Deskmancer's Windows 11 24H2 machine
+
+- **C-VM-StartLabMachineFromBaseline** - Restores the `baseline` checkpoint, boots the lab machine and waits until its Windows is up. Whatever ran in it before is discarded
+  - `-GuestClockAheadByMinutes <n>` - Sets the lab machine's clock that many minutes ahead of the host's, behind it when negative, and keeps it there, for trying Compze between machines whose clocks disagree
+
+- **C-VM-TestLabNetwork** - Tries the network between the host and the lab machine, each way, and a download from the internet from both; writes how each went. Run it when the two cannot reach each other, or when a download in the lab machine stalls
+  - `-FileToDownload` - The address of the file both sides download
+
+- **C-VM-StartLabEndpoint** - Copies the built lab program into the lab machine and starts it there serving the lab endpoint; returns the endpoint's address, which the lab program's `converse` command on the host takes
+  - `-RegistryServerListensAt` - The address and port of the lab's registry server, such as `10.77.42.1:51000`: the lab endpoint then participates in the lab registry there, whether or not the server is up yet
+
+- **C-VM-ConverseWhileTheLabMachineVanishes** - Holds a conversation with the lab endpoint from the host while the lab machine is made to vanish and to come back, and writes one timeline: what was done to the machine, and what each tuery experienced
+  - `-LabEndpointAddress` - Converse as a pure client told the lab endpoint's address: the address `C-VM-StartLabEndpoint` returned
+  - `-ThroughRegistry` - Converse as an endpoint that is told no address: it hosts the lab's registry server on this computer and finds the lab endpoint through the lab registry. The command starts the lab endpoint itself
+  - `-Vanish` - `Pause`, `DisconnectNetwork`, `TurnOff`, `KillLabProgram`, or with `-ThroughRegistry` also `RestartLabProgram`; `Never` does nothing to the machine, for a conversation to compare the others with
+  - `-KeepTheGuestInTheHostsNeighborCache` - Gives the host a permanent entry for the lab machine in its neighbor cache during the run. Without it the host's Windows marks a lab machine that stopped answering unreachable after about ten seconds, and then sends nothing more to it on their network until the lab machine itself asks for the host: after a pause the host's first connects go unanswered for ten seconds or more, whatever Compze does. With it the host goes on sending, as to a machine beyond a router
+  - `-ConversationOptions` - Options for the lab program's `converse` command, such as `'--tueries-per-round', '8'`
+  - `-SecondsBeforeVanishing`, `-SecondsVanished`, `-SecondsAfterComingBack`, `-FailuresInFull`
+
+- **C-VM-RemoveLabMachine** - Removes the lab machine, its checkpoints and its disk
+
 ### Packing & Releasing
 
 - **C-Publish-TrialBuild** `-Label <label>` builds a numbered trial from the branch's committed changes in a temporary

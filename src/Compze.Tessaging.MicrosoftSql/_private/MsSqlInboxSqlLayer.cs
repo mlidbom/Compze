@@ -163,15 +163,15 @@ partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSq
                    .AddParameter(Admissions.SenderEndpointId, senderEndpointId.Value)
                    .ExecuteScalarAsync(cancellationToken).caf())!, cancellationToken).caf();
 
-   //UPDLOCK+ROWLOCK take the row lock the claim IS - held to the end of the caller's ambient handling transaction - and
-   //READPAST makes a row another live handling transaction has claimed report unclaimable instead of blocking on it.
+   //Wait for the row's writer, even after the recovery scan. A write sent by the previous process may have reached
+   //the row only now. Its rollback leaves the head unhandled, so a busy row cannot mean this execution can skip it.
    public async Task<bool> TryClaimForHandlingAsync(TessageId tessageId, CancellationToken cancellationToken) =>
       await _connectionFactory.UseCommandAsync(
          async command => null != await command
                    .SetCommandText(
                        $"""
 
-                        SELECT 1 FROM {_tables.InboxTessages} WITH (UPDLOCK, ROWLOCK, READPAST)
+                        SELECT 1 FROM {_tables.InboxTessages} WITH (UPDLOCK, ROWLOCK)
                         WHERE {TessageTable.TessageId} = @{TessageTable.TessageId}
                             AND {TessageTable.Status} = {(int)InboxTessageStatus.UnHandled}
 
@@ -183,7 +183,7 @@ partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSq
    {
       // The TypeId column holds an interned int. Resolve it to the canonical type string AFTER the reader has
       // closed — resolving during the read could open a second connection on a cache miss while the reader is held.
-      var raw = await _connectionFactory.UseCommandAsync(
+      var raw = await TransactionScopeCe.ExecuteAsync(() => _connectionFactory.UseCommandAsync(
          async command =>
          {
             var rows = new List<(TessageId TessageId, EndpointId SenderEndpointId, int TypeId, string Body, int ExceptionCount, long FailingTimeMilliseconds)>();
@@ -192,7 +192,7 @@ partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSq
                $"""
 
                 SELECT {TessageTable.TessageId}, {TessageTable.SenderEndpointId}, {TessageTable.TypeId}, {TessageTable.Body}, {TessageTable.ExceptionCount}, {TessageTable.FailingTimeMilliseconds}
-                FROM {_tables.InboxTessages}
+                FROM {_tables.InboxTessages} WITH (UPDLOCK)
                 WHERE {TessageTable.Status} = {(int)InboxTessageStatus.UnHandled}
                 ORDER BY {TessageTable.GeneratedId} -- Admission order: per pair this is stream order, so recovery re-establishes in-order handling.
 
@@ -211,7 +211,7 @@ partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSq
             }
 
             return rows;
-         }).caf();
+         })).caf();
 
       return [..raw.Select(row => new ITessagingSqlLayer.UnHandledTessage(
                               tessageId: row.TessageId,
@@ -286,22 +286,6 @@ partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSq
                    .AddDateTime2Parameter(TessageTable.MarkedFailedUtc, markedFailedUtc)
                    .ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
    }
-
-   public async Task<(int FailedTries, DateTime? MarkedFailedUtc)> ReadFailureStateAsync(TessageId tessageId) =>
-      await _connectionFactory.UseCommandAsync(async command =>
-      {
-         command.SetCommandText(
-                   $"""
-                    SELECT {TessageTable.ExceptionCount}, {TessageTable.MarkedFailedUtc}
-                    FROM {_tables.InboxTessages} WITH (UPDLOCK)
-                    WHERE {TessageTable.TessageId} = @{TessageTable.TessageId}
-                    """)
-                .AddParameter(TessageTable.TessageId, tessageId.Value);
-         var reader = await command.ExecuteReaderAsync().caf();
-         await using var _ = reader.caf();
-         Contract.State.Assert(await reader.ReadAsync().caf());
-         return (reader.GetInt32(0), await reader.IsDBNullAsync(1).caf() ? (DateTime?)null : DateTime.SpecifyKind(reader.GetDateTime(1), DateTimeKind.Utc));
-      }).caf();
 
    public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query, CancellationToken cancellationToken)
    {

@@ -1,5 +1,6 @@
 using Compze.Contracts;
 using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tessaging._private.Transport.FramedConnections;
 
 namespace Compze.Tessaging._private.Transport.NamedPipes;
 
@@ -10,8 +11,12 @@ static class NamedPipeAddress
    ///<summary>The URI scheme identifying an address served by the named-pipe transport.</summary>
    const string Scheme = "compze.pipe";
 
+   ///<summary>What the name of every pipe of this version of the protocol begins with. A client looks only for pipes of<br/>
+   /// its own version, so it never connects to a server that speaks another.</summary>
+   static readonly string PipeNamePrefix = $"Compze.v{ExchangeFraming.Version}.";
+
    ///<summary>A pipe name no other server is using: the named-pipe analog of asking the OS for a free port.</summary>
-   public static string NewUniquePipeName() => $"Compze.v2.{Guid.NewGuid():N}";
+   public static string NewUniquePipeName() => $"{PipeNamePrefix}{Guid.NewGuid():N}";
 
    ///<summary>The <see cref="EndpointAddress"/> a server listening on <paramref name="pipeName"/> publishes for clients to connect to.</summary>
    public static EndpointAddress CreateLocalAddressForPipe(string pipeName) => new(new Uri($"{Scheme}://localhost/{pipeName}"));
@@ -25,7 +30,7 @@ static class NamedPipeAddress
 
    internal static bool Exists(string pipeName)
    {
-      if(!pipeName.StartsWith("Compze.v2.", StringComparison.Ordinal) || !Guid.TryParseExact(pipeName["Compze.v2.".Length..], "N", out _))
+      if(!pipeName.StartsWith(PipeNamePrefix, StringComparison.Ordinal) || !Guid.TryParseExact(pipeName[PipeNamePrefix.Length..], "N", out _))
          return false;
       if(OperatingSystem.IsWindows())
          return Directory.EnumerateFiles(@"\\.\pipe\", pipeName).Any();
