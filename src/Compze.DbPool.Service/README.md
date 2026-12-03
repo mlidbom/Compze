@@ -22,6 +22,18 @@ The first run writes a configuration file to fill in, `%ProgramData%\Compze.DbPo
 of the machine the tests connect to, the port of the service's registry server, and the master connection string of each SQL
 instance. A change takes a restart. `run --configuration <file>` reads another file.
 
+Each master connection string's login must be allowed to create and drop databases. The tests connect with it too, so its
+host must be a name they can reach.
+
+**A PostgreSQL server on Windows wants `lc_messages = 'C'`:** otherwise each new connection's backend walks every Windows
+locale to resolve the locale's name, which took about a third of PostgreSQL's processor time in Compze's specifications. It
+changes only the language of the server's messages, and needs no restart:
+
+```sql
+ALTER SYSTEM SET lc_messages = 'C';
+SELECT pg_reload_conf();
+```
+
 On each machine whose tests use it, set `COMPOSABLE_DBPOOL_SERVICE` to the service's machine and port, such as
 `threadripper:7531`. A test on the service's own machine finds it at port 7531 without it.
 

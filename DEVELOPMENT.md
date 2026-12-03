@@ -51,6 +51,9 @@ COMPOSABLE_PGSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING   default: Host=localhost
 COMPOSABLE_MYSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING   default: Server=localhost;Database=mysql;Uid=root;Pwd=Development!1;
 ```
 
+A PostgreSQL server on Windows wants `lc_messages = 'C'`, as the service's
+[README](src/Compze.DbPool.Service/README.md) says, and C-Set-TestDatabaseServers' help.
+
 #### Using a service on another machine
 
 Set the address of its registry server, the machine's name and its port:
