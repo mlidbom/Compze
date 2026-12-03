@@ -330,9 +330,9 @@ rows were run again. When the table was made the failures were a raw `IOExceptio
 
 ### What is left of the transport
 
-- **What HTTP lacks across machines.** A request to a machine that vanished is noticed only when the call's
-  deadline runs out, five minutes by default: `HttpClientFactoryCE`'s handler sets neither a connect timeout nor
-  keepalive. Tagged `todo:` there. See "Timeouts" under "Piece 2".
+- **HTTP across machines, tried.** HTTP notices a vanished machine as TCP does since 2026-12-03, on main: see
+  "Timeouts" under "Piece 2". That keepalive ends an HTTP request so has not been run between two machines.
+  Tagged `todo:` in `HttpClientFactoryCE`.
 - **Specifications of a peer process's death.** The endpoint host process hard-codes
   `NamedPipeEndpointTransport()`, and the three SameMachine specifications skip AspNetCore and Tcp. Passing the
   transport as an argument would run the multi-process specifications on TCP too.
@@ -348,11 +348,16 @@ Besides the address it listens on:
   which no other machine can use. Listening on one named IP address solves both. (Known Kestrel behavior, not
   run in the investigation.)
 - **Timeouts.** Since 2026-12-02 a call with a deadline has no `HttpClient.Timeout`: its deadline bounds it, five
-  minutes by default. `HttpClientFactoryCE` sets no `ConnectTimeout` and no keepalive, so a machine that vanished
-  is noticed only when the deadline runs out, where TCP notices in 5 to 10 seconds.
-  - What would make HTTP behave as TCP does, on `HttpClientFactoryCE`'s `SocketsHttpHandler`: a `ConnectTimeout`
-    of 5 seconds, as `TcpConnectionOpener` has, and TCP keepalive on each connection through a `ConnectCallback`,
-    as `TcpConnection` turns it on. Tagged `todo:` in `HttpClientFactoryCE`, with how to verify it.
+  minutes by default. Until 2026-12-03 `HttpClientFactoryCE` set no `ConnectTimeout` and no keepalive, so a
+  machine that vanished was noticed only when the deadline ran out, where TCP notices in 5 to 10 seconds.
+  - **Done on main, 2026-12-03** (Compze.Tessaging 0.20.0-alpha, not by this branch): `HttpClientFactoryCE`'s
+    `SocketsHttpHandler` has a `ConnectTimeout` of 5 seconds and turns TCP keepalive on for each connection,
+    through a `ConnectCallback`. Both transports take the numbers from `VanishedMachineDetection`, which
+    `TcpConnection` and `TcpConnectionOpener` use since the merge of main that brought it.
+  - Specified on one machine for both transports: a pure client's connect to an address nothing answers at
+    fails with `TessageNotExecutedException` within the five seconds
+    (`When_a_pure_client_connects_to_an_address_where_nothing_answers_the_connect`). Keepalive cannot be
+    specified on one machine, whose operating system answers the probes.
   - Run 2026-11-14 on .NET 10, against a server that accepts and never responds, and an address nothing answers
     at: both `HttpClient.Timeout` and `ConnectTimeout` end the request in a `TaskCanceledException` whose
     `InnerException` is a `TimeoutException`. Only the messages tell the two apart. A caller's own cancellation
@@ -584,6 +589,7 @@ was not measured.
 6. **Whether the HTTP transport stays in the long run.** Most likely it does (Magnus, 2026-11-14): the only
    major argument against it is the run time of the full matrix, which is no good argument for removing a
    protocol. So what HTTP lacks across machines ("Piece 2") is work to do, not work that may never be needed.
+   Its time limits are done since 2026-12-03.
 7. **The CA2000 suppression in `TcpConnectionOpener`:** the analyzer cannot follow a socket's ownership into
    the `NetworkStream` that closes it. The alternative is an analyzer option for the whole repository
    (`dispose_ownership_transfer_at_constructor`).
@@ -597,11 +603,12 @@ was not measured.
 2. The multi-process specifications on TCP and through a registry server, with specifications for a peer
    process's death.
 
-## Where the branch stands against main (2026-12-02)
+## Where the branch stands against main (2026-12-03)
 
-Main is merged in up to 80f54725f. The merge commit took main's source as it is, and the commits after it brought
-the branch's work back onto it, one part each: the framed-connection transports, the TCP transport,
-`AspNetCoreEndpointTransport()` on `EndpointBuilder`, the registry across machines, and the lab's program.
+Main is merged in up to 1727f7909. The merge of 2026-12-02 took main's source as it is, and the commits after it
+brought the branch's work back onto it, one part each: the framed-connection transports, the TCP transport,
+`AspNetCoreEndpointTransport()` on `EndpointBuilder`, the registry across machines, and the lab's program. The
+merges since then needed nothing of the kind.
 
 - **Three packages have entries of the branch's:** Compze.Tessaging, Compze.Tessaging.Transport.AspNetCore and
   Compze.Hosting. The entries are in each changelog's top section, as on main, and the versions are as main has
