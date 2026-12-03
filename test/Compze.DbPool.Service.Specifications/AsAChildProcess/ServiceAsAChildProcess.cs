@@ -41,12 +41,23 @@ sealed class ServiceAsAChildProcess : IAsyncDisposable
          UseShellExecute = false,
          CreateNoWindow = true
       };
-      foreach(var argument in new[] { Path.Combine(AppContext.BaseDirectory, "Compze.DbPool.Service.dll"), "run", "--configuration", configurationFile, "--address-file", Path.Combine(folder.FullName, "address"), "--stop-when-stdin-closes" })
+      foreach(var argument in new[] { TheServicesProgram(), "run", "--configuration", configurationFile, "--address-file", Path.Combine(folder.FullName, "address"), "--stop-when-stdin-closes" })
          startInfo.ArgumentList.Add(argument);
       var service = new ServiceAsAChildProcess(folder, Process.Start(startInfo)!);
       service.KeepWhatItWrites();
       service.Address = await service.AddressOnceWrittenAsync();
       return service;
+   }
+
+   ///<summary><c>Compze.DbPool.Service.dll</c> in the service project's own output folder, as a tool package carries it with its own<br/>
+   /// dependencies. The copy in this project's output can't run: this project takes some of the service's dependencies from the ASP.NET Core<br/>
+   /// shared framework, so the build copies them nowhere here, and the service's dependency file names them. The service's output folder is<br/>
+   /// this one with the service project's folder in place of this project's.</summary>
+   static string TheServicesProgram()
+   {
+      var program = Path.Combine(AppContext.BaseDirectory.Replace(Path.Combine("test", "Compze.DbPool.Service.Specifications"), Path.Combine("src", "Compze.DbPool.Service"), StringComparison.Ordinal),
+                                 "Compze.DbPool.Service.dll");
+      return File.Exists(program) ? program : throw new FileNotFoundException($"The DbPool service's build output was not found at '{program}'. Building the solution produces it.");
    }
 
    void KeepWhatItWrites()

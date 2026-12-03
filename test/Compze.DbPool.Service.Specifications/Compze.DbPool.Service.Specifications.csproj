@@ -2,6 +2,9 @@
   <PropertyGroup>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
+    <!-- Its tests start the DbPool service's program from that project's own output folder: C-Test, which skips a test assembly
+         when its inputs are unchanged since it passed, counts that folder's files among its inputs. -->
+    <CompzeTestsReadTheOutputFolderOf>Compze.DbPool.Service</CompzeTestsReadTheOutputFolderOf>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.0" />
