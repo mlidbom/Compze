@@ -19,18 +19,19 @@ static class MergedDocumentMappings
 
    // The assembly mapper runs synchronously. Each specification builds the same assembly's declarations
    // as they appeared in two deployments, without changing another specification's map.
-   [ThreadStatic] static bool _readPlacedAsAccepted;
+   internal enum PlacedMapping { Original, Retired, Absent }
+   [ThreadStatic] static PlacedMapping _placedMapping;
 
-   internal static ITypeMap Build(bool readPlacedAsAccepted)
+   internal static ITypeMap Build(PlacedMapping placedMapping)
    {
-      _readPlacedAsAccepted = readPlacedAsAccepted;
+      _placedMapping = placedMapping;
       try
       {
          return new TypeMapBuilder().MapTypesFromAssemblyContaining<AssemblyTypeMapper>().Build();
       }
       finally
       {
-         _readPlacedAsAccepted = false;
+         _placedMapping = PlacedMapping.Original;
       }
    }
 
@@ -38,7 +39,7 @@ static class MergedDocumentMappings
    {
       const string placed = "6a85b8fb-057c-4817-8714-93b0f48af678";
       map.Map<OrderAccepted>("15024f1b-e230-44cd-a700-a752e9072970");
-      if(_readPlacedAsAccepted) map.ReadRetiredTypeAs<OrderAccepted>(placed);
-      else map.Map<OrderPlaced>(placed);
+      if(_placedMapping == PlacedMapping.Original) map.Map<OrderPlaced>(placed);
+      if(_placedMapping == PlacedMapping.Retired) map.ReadRetiredTypeAs<OrderAccepted>(placed);
    }
 }

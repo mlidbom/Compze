@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Data;
 using System.Diagnostics.CodeAnalysis;
 using Compze.DocumentDb._internal.SqlLayer;
 using Compze.DocumentDb.Exceptions;
@@ -25,6 +27,7 @@ sealed class DocumentDb : IDocumentDb
 
    readonly ITypeMap _typeMap;
    readonly ITypeIdInterner _interner;
+   readonly ConcurrentDictionary<string, IReadOnlyCollection<int>> _observedIdsByKey = new(StringComparer.Ordinal);
    readonly IDocumentDbSqlLayer _sqlLayer;
 
    DocumentDb(IDocumentDbSerializer serializer, ITypeMap typeMap, ITypeIdInterner interner, IDocumentDbSqlLayer sqlLayer)
@@ -43,12 +46,13 @@ sealed class DocumentDb : IDocumentDb
       value = null;
       var idString = GetIdString(id);
 
-      var filter = FilterFor(documentType);
-      if(filter.IsEmpty) return false;
-      var rows = _sqlLayer.GetValues(idString, filter, useUpdateLock);
-      if(rows.Count == 0) return false;
-      filter.AssertUnambiguous(idString, rows.Count);
-      var found = Deserialize<TDocument>(rows.Single(), documentType);
+      var type = _typeMap.GetId(documentType);
+      var rows = _sqlLayer.GetValues(idString, useUpdateLock);
+      _observedIdsByKey[idString] = rows.Select(it => it.TypeId).ToArray();
+      var matching = rows.Where(it => ResolvesTo(it.TypeId, type)).ToArray();
+      if(matching.Length == 0) return false;
+      if(matching.Length > 1) throw DocumentTypeFilter.CollidingKeys(documentType, [idString]);
+      var found = Deserialize<TDocument>(matching[0].Value, documentType);
 
       //Things such as TimeZone etc can cause roundtripping serialization to result in different values from the original so don't cache the read string. Cache the result of serializing it again.
       //performance: Try to find a way to remove the need to do this so that we can get rid of the overhead of an extra serialization.
@@ -67,12 +71,9 @@ sealed class DocumentDb : IDocumentDb
 
       var type = _typeMap.GetId(value.GetType());
       var writingId = _interner.GetOrInternId(type);
-      var filter = new DocumentTypeFilter(type, _interner);
-      if(!_sqlLayer.TryAdd(new(idString, serializedDocument, UtcTimeSource.UtcNow, writingId), filter))
-      {
-         filter.AssertUnambiguousKey(idString, _sqlLayer);
+      var row = new IDocumentDbSqlLayer.WriteRow(idString, serializedDocument, UtcTimeSource.UtcNow, writingId);
+      if(!MutateKey(idString, type, inserting: true, mutation => _sqlLayer.Add(row, mutation)))
          throw new AttemptToSaveAlreadyPersistedValueException(idString, value);
-      }
 
       persistentValues.GetOrAddDefault(value.GetType())[idString] = serializedDocument;
    }
@@ -82,35 +83,65 @@ sealed class DocumentDb : IDocumentDb
    public void Remove(object id, Type documentType)
    {
       var key = GetIdString(id);
-      var filter = FilterFor(documentType);
-      if(filter.IsEmpty || _sqlLayer.Remove(key, filter) == 0)
-      {
-         filter.AssertUnambiguousKey(key, _sqlLayer);
+      if(!MutateKey(key, _typeMap.GetId(documentType), inserting: false, mutation => _sqlLayer.Remove(key, mutation)))
          throw new NoSuchDocumentException(id, documentType);
-      }
    }
 
    public void Update(IEnumerable<KeyValuePair<string, object>> values, Dictionary<Type, Dictionary<string, string>> persistentValues)
    {
-      foreach(var (id, document) in values)
-      {
-         var type = _typeMap.GetId(document.GetType());
-         var key = GetIdString(id);
-         var serialized = _serializer.Serialize(document);
-         var originals = persistentValues.GetOrAddDefault(type.Type);
-         if(originals.TryGetValue(key, out var original) && original == serialized)
-         {
-            new DocumentTypeFilter(type, _interner).AssertUnambiguousKey(key, _sqlLayer);
-            continue;
-         }
+      var documents = values.Select(it => (Key: GetIdString(it.Key), Type: _typeMap.GetId(it.Value.GetType()), Serialized: _serializer.Serialize(it.Value))).ToArray();
+      foreach(var (key, type, serialized) in documents) UpdateDocument(key, type, serialized, persistentValues, checkUnchangedKey: true);
+   }
 
-         var writingId = _interner.GetOrInternId(type);
-         var filter = new DocumentTypeFilter(type, _interner);
-         var updated = _sqlLayer.Update(new(key, serialized, UtcTimeSource.UtcNow, writingId), filter);
-         if(updated == 0) filter.AssertUnambiguousKey(key, _sqlLayer);
-         else originals[key] = serialized;
+   /// <summary>A tracked document is visited at the end of a unit of work even when it did not change.
+   /// Only a changed document needs a database operation at that point.</summary>
+   internal void FlushTrackedDocument(string key, object document, Dictionary<Type, Dictionary<string, string>> originals) =>
+      UpdateDocument(key, _typeMap.GetId(document.GetType()), _serializer.Serialize(document), originals, checkUnchangedKey: false);
+
+   void UpdateDocument(string key, TypeId type, string serialized, Dictionary<Type, Dictionary<string, string>> persistentValues, bool checkUnchangedKey)
+   {
+      var originals = persistentValues.GetOrAddDefault(type.Type);
+      if(originals.TryGetValue(key, out var original) && original == serialized)
+      {
+         if(checkUnchangedKey)
+         {
+            var ids = _sqlLayer.GetStoredIds(key);
+            _observedIdsByKey[key] = ids;
+            CountMatching(key, type, ids);
+         }
+         return;
+      }
+
+      var writingId = _interner.GetOrInternId(type);
+      var row = new IDocumentDbSqlLayer.WriteRow(key, serialized, UtcTimeSource.UtcNow, writingId);
+      if(MutateKey(key, type, inserting: false, mutation => _sqlLayer.Update(row, mutation))) originals[key] = serialized;
+   }
+
+   bool MutateKey(string key, TypeId type, bool inserting, Func<DocumentKeyMutation, DocumentKeyMutation.Result> write)
+   {
+      IReadOnlyCollection<int> seen = _observedIdsByKey.GetValueOrDefault(key) ?? [];
+      while(true)
+      {
+         var result = write(new DocumentKeyMutation(type, _interner, seen));
+         _observedIdsByKey[key] = result.StoredIds;
+         if(result.Changed) return true;
+
+         var count = CountMatching(key, type, result.StoredIds);
+         if(inserting ? count > 0 : count == 0) return false;
+         if(seen.ToHashSet().SetEquals(result.StoredIds))
+            throw new DBConcurrencyException($"The document with key '{key}' changed while the write was in progress. Retry the operation.");
+         seen = result.StoredIds;
       }
    }
+
+   int CountMatching(string key, TypeId type, IReadOnlyCollection<int> ids)
+   {
+      var count = ids.Count(id => ResolvesTo(id, type));
+      if(count > 1) throw DocumentTypeFilter.CollidingKeys(type.Type, [key]);
+      return count;
+   }
+
+   bool ResolvesTo(int id, TypeId type) => _interner.TryGetTypeId(id, out var resolved) && resolved == type;
 
    IEnumerable<TDocument> IDocumentDb.GetAll<TDocument>() => ReadAll<TDocument>(filter => _sqlLayer.GetAll(filter));
 

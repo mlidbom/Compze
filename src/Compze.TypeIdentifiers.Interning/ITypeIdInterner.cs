@@ -13,8 +13,11 @@ public interface ITypeIdInterner
    /// <summary>Returns the id for writing <paramref name="typeId"/>, assigning and persisting a new one when the type has no id of its own.</summary>
    int GetOrInternId(TypeId typeId);
 
-   /// <summary>Every stored id that currently resolves to <paramref name="typeId"/>, including ids of retired types
+   /// <summary>Every known stored id that resolves to <paramref name="typeId"/>, including ids of retired types
    /// read as that type. Returns an empty collection when no stored id matches.</summary>
+   /// <remarks>A known type is answered from memory. If another deployment subsequently interns a retired
+   /// type for the first time, its id joins the collection at the next reload, such as a lookup of an
+   /// unknown type or stored id.</remarks>
    IReadOnlyCollection<int> InternedIdsOf(TypeId typeId);
 
    /// <summary>Resolves an interned id back to its canonical <see cref="TypeId"/>.</summary>

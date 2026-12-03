@@ -107,6 +107,35 @@ public class TypeId_interning_specification : UniversalTestBase
       }
    }
 
+   public class When_a_type_is_already_known : TypeId_interning_specification
+   {
+      [PCT] public void looking_up_its_ids_makes_no_storage_call_and_an_unknown_type_loads_the_tables_once()
+      {
+         var map = MappedDeployment();
+         var observed = new CountingPersistence(Persistence);
+         var interner = TypeIdInterner.For(observed, map);
+         var known = IdOf(map);
+         var id = interner.GetOrInternId(known);
+         var calls = observed.Calls;
+         interner.InternedIdsOf(known).Single().Must().Be(id);
+         interner.GetTypeId(id).Must().Be(known);
+         interner.GetOrInternId(known).Must().Be(id);
+         observed.Calls.Must().Be(calls);
+         interner.InternedIdsOf(map.GetId(typeof(DateOnly))).Count.Must().Be(0);
+         observed.Calls.Must().Be(calls + 1);
+      }
+
+      sealed class CountingPersistence(ITypeIdInternerPersistence database) : ITypeIdInternerPersistence
+      {
+         readonly ITypeIdInternerPersistence _database = database;
+         internal int Calls { get; private set; }
+         public void EnsureInitialized() { Calls++; _database.EnsureInitialized(); }
+         public InternerSnapshot LoadAll() { Calls++; return _database.LoadAll(); }
+         public int? FindIdBySpelling(string spelling) { Calls++; return _database.FindIdBySpelling(spelling); }
+         public T MutateUnderWriteLock<T>(Func<IInternerWriteSession, T> work) { Calls++; return _database.MutateUnderWriteLock(work); }
+      }
+   }
+
    public class When_a_stored_spelling_does_not_resolve_in_the_current_deployment : TypeId_interning_specification
    {
       // A type mapped to a GUID in one deployment, then read by a deployment that does not know that GUID

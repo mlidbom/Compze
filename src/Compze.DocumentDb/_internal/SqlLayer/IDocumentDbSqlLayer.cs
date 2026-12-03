@@ -4,11 +4,11 @@ namespace Compze.DocumentDb._internal.SqlLayer;
 
 interface IDocumentDbSqlLayer
 {
-   int Update(WriteRow row, DocumentTypeFilter filter);
-   IReadOnlyList<string> GetValues(string key, DocumentTypeFilter filter, bool useUpdateLock);
-   bool TryAdd(WriteRow row, DocumentTypeFilter filter);
-   int Remove(string key, DocumentTypeFilter filter);
-   int Count(string key, DocumentTypeFilter filter);
+   DocumentKeyMutation.Result Update(WriteRow row, DocumentKeyMutation mutation);
+   IReadOnlyList<(int TypeId, string Value)> GetValues(string key, bool useUpdateLock);
+   IReadOnlyCollection<int> GetStoredIds(string key);
+   DocumentKeyMutation.Result Add(WriteRow row, DocumentKeyMutation mutation);
+   DocumentKeyMutation.Result Remove(string key, DocumentKeyMutation mutation);
    IReadOnlyList<ReadKey> GetAllKeys(DocumentTypeFilter filter);
    IReadOnlyList<ReadRow> GetAll(IEnumerable<Guid> ids, DocumentTypeFilter filter);
    IReadOnlyList<ReadRow> GetAll(DocumentTypeFilter filter);

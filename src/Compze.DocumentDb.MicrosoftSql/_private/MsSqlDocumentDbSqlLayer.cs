@@ -25,51 +25,48 @@ partial class MsSqlDocumentDbSqlLayer : IDocumentDbSqlLayer
       _schemaManager = schemaManager;
    }
 
-   public int Update(IDocumentDbSqlLayer.WriteRow row, DocumentTypeFilter filter)
+   public DocumentKeyMutation.Result Update(IDocumentDbSqlLayer.WriteRow row, DocumentKeyMutation mutation)
    {
       EnsureInitialized();
       return _connectionPool.UseCommand(
-         command => command.SetCommandText($"UPDATE {Schema.TableName} SET {Schema.ValueTypeId} = @{Schema.ValueTypeId}, {Schema.Value} = @{Schema.Value}, {Schema.Updated} = @{Schema.Updated} WHERE {filter.UniqueKeyPredicate}")
+         command => DocumentKeyMutation.Execute(command.SetCommandText($"UPDATE {Schema.TableName} SET {Schema.ValueTypeId} = @{Schema.ValueTypeId}, {Schema.Value} = @{Schema.Value}, {Schema.Updated} = @{Schema.Updated} WHERE {mutation.UniqueKeyPredicate}")
                            .AddNVarcharParameter(Schema.Id, 500, row.Id)
                            .AddDateTime2Parameter(Schema.Updated, row.UpdateTime)
                            .AddParameter(Schema.ValueTypeId, row.TypeId)
-                           .AddNVarcharMaxParameter(Schema.Value, row.SerializedDocument)
-                           .ExecuteNonQuery());
+                           .AddNVarcharMaxParameter(Schema.Value, row.SerializedDocument), "@@ROWCOUNT"));
    }
 
-   public IReadOnlyList<string> GetValues(string key, DocumentTypeFilter filter, bool useUpdateLock)
+   public IReadOnlyList<(int TypeId, string Value)> GetValues(string key, bool useUpdateLock)
    {
       EnsureInitialized();
       return _connectionPool.UseCommand(
-         command => command.SetCommandText($"SELECT {Schema.Value} FROM {Schema.TableName} {UseUpdateLock(useUpdateLock)} WHERE {filter.KeyPredicate}")
+         command => command.SetCommandText($"SELECT {Schema.ValueTypeId}, {Schema.Value} FROM {Schema.TableName} {UseUpdateLock(useUpdateLock)} WHERE {Schema.Id} = @{Schema.Id}")
                            .AddNVarcharParameter(Schema.Id, 500, key)
-                           .ExecuteReaderAndSelect(reader => reader.GetString(0)));
+                           .ExecuteReaderAndSelect(reader => (reader.GetInt32(0), reader.GetString(1))));
    }
 
-   public int Count(string key, DocumentTypeFilter filter)
+   public IReadOnlyCollection<int> GetStoredIds(string key)
    {
       EnsureInitialized();
-      var count = _connectionPool.UseCommand(
-         command => command.SetCommandText($"SELECT COUNT(*) FROM {Schema.TableName} WHERE {filter.KeyPredicate}")
+      return _connectionPool.UseCommand(
+         command => command.SetCommandText($"SELECT {Schema.ValueTypeId} FROM {Schema.TableName} WHERE {Schema.Id} = @{Schema.Id}")
                            .AddNVarcharParameter(Schema.Id, 500, key)
-                           .ExecuteScalar());
-      return Convert.ToInt32(count, System.Globalization.CultureInfo.InvariantCulture);
+                           .ExecuteReaderAndSelect(reader => reader.GetInt32(0)));
    }
 
-   public bool TryAdd(IDocumentDbSqlLayer.WriteRow row, DocumentTypeFilter filter)
+   public DocumentKeyMutation.Result Add(IDocumentDbSqlLayer.WriteRow row, DocumentKeyMutation mutation)
    {
       EnsureInitialized();
       try
       {
-         var values = filter.InsertValues($"@{Schema.Id}, @{Schema.ValueTypeId}, @{Schema.Value}, @{Schema.Created}, @{Schema.Updated}");
+         var values = mutation.InsertValues($"@{Schema.Id}, @{Schema.ValueTypeId}, @{Schema.Value}, @{Schema.Created}, @{Schema.Updated}");
          return _connectionPool.UseCommand(command =>
-            command.SetCommandText($"INSERT INTO {Schema.TableName}({Schema.Id}, {Schema.ValueTypeId}, {Schema.Value}, {Schema.Created}, {Schema.Updated}) {values}")
+            DocumentKeyMutation.Execute(command.SetCommandText($"INSERT INTO {Schema.TableName}({Schema.Id}, {Schema.ValueTypeId}, {Schema.Value}, {Schema.Created}, {Schema.Updated}) {values}")
                    .AddNVarcharParameter(Schema.Id, 500, row.Id)
                    .AddParameter(Schema.ValueTypeId, row.TypeId)
                    .AddDateTime2Parameter(Schema.Created, row.UpdateTime)
                    .AddDateTime2Parameter(Schema.Updated, row.UpdateTime)
-                   .AddNVarcharMaxParameter(Schema.Value, row.SerializedDocument)
-                   .ExecuteNonQuery()) == 1;
+                   .AddNVarcharMaxParameter(Schema.Value, row.SerializedDocument), "@@ROWCOUNT"));
       }
       catch(SqlException exception)when(SqlExceptions.MsSql.IsPrimaryKeyViolation(exception))
       {
@@ -77,13 +74,12 @@ partial class MsSqlDocumentDbSqlLayer : IDocumentDbSqlLayer
       }
    }
 
-   public int Remove(string key, DocumentTypeFilter filter)
+   public DocumentKeyMutation.Result Remove(string key, DocumentKeyMutation mutation)
    {
       EnsureInitialized();
       return _connectionPool.UseCommand(
-         command => command.SetCommandText($"DELETE FROM {Schema.TableName} WHERE {filter.UniqueKeyPredicate}")
-                           .AddNVarcharParameter(Schema.Id, 500, key)
-                           .ExecuteNonQuery());
+         command => DocumentKeyMutation.Execute(command.SetCommandText($"DELETE FROM {Schema.TableName} WHERE {mutation.UniqueKeyPredicate}")
+                           .AddNVarcharParameter(Schema.Id, 500, key), "@@ROWCOUNT"));
    }
 
    public IReadOnlyList<IDocumentDbSqlLayer.ReadKey> GetAllKeys(DocumentTypeFilter filter)

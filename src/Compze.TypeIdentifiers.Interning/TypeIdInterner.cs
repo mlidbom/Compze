@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Collections.Concurrent;
+using System.Collections.Immutable;
 using Compze.TypeIdentifiers.Interning._private;
 
 namespace Compze.TypeIdentifiers.Interning;
@@ -22,6 +23,7 @@ public sealed class TypeIdInterner : ITypeIdInterner
    // single-writer gate), so the model is mutated without any additional in-process lock here: every update is
    // either an idempotent merge or a thread-safe dictionary write.
    readonly ConcurrentDictionary<int, Type> _idToType = new();
+   readonly ConcurrentDictionary<Type, ImmutableHashSet<int>> _readIdsByType = new();
    // A type can already be read by an old spelling while its current spelling still needs to be linked durably.
    readonly ConcurrentDictionary<Type, int> _idsWithCurrentSpelling = new();
    readonly ConcurrentDictionary<int, string> _currentNameById = new();
@@ -54,9 +56,9 @@ public sealed class TypeIdInterner : ITypeIdInterner
    public IReadOnlyCollection<int> InternedIdsOf(TypeId typeId)
    {
       EnsureLoaded();
-      // Another deployment can still intern a retired type after we have cached the survivor's own id.
-      return _persistence.LoadAll().IdentitiesOf(_typeMap.GetId(typeId.Type), _typeMap, underWriteLock: false)
-                         .Select(it => it.Id).ToArray();
+      if(_readIdsByType.TryGetValue(typeId.Type, out var ids)) return ids;
+      MergeSnapshot(_persistence.LoadAll(), reconcile: false, requestedType: _typeMap.GetId(typeId.Type));
+      return _readIdsByType.TryGetValue(typeId.Type, out ids) ? ids : ImmutableHashSet<int>.Empty;
    }
 
    bool TryResolveExistingId(TypeId typeId, out int internedId)
@@ -77,8 +79,14 @@ public sealed class TypeIdInterner : ITypeIdInterner
    // resolved id and its type are never undone under the cache.
    void CacheResolved(Type type, int id)
    {
-      _idToType[id] = type;
+      CacheReadable(type, ImmutableHashSet.Create(id));
       _idsWithCurrentSpelling[type] = id;
+   }
+
+   void CacheReadable(Type type, ImmutableHashSet<int> ids)
+   {
+      _readIdsByType.AddOrUpdate(type, static (_, added) => added, static (_, known, added) => known.Union(added), ids);
+      foreach(var id in ids) _idToType[id] = type;
    }
 
    /// <inheritdoc />
@@ -126,10 +134,11 @@ public sealed class TypeIdInterner : ITypeIdInterner
       _loaded = true;
    }
 
-   void MergeSnapshot(InternerSnapshot snapshot, bool reconcile)
+   void MergeSnapshot(InternerSnapshot snapshot, bool reconcile, TypeId? requestedType = null)
    {
       // Resolve before publishing any entry: every resolvable spelling of one id must agree on its type.
       var resolved = snapshot.ResolveIds(_typeMap).ToLookup(it => it.TypeId);
+      if(requestedType != null) snapshot.AssertNoUnresolvedIdentityWithSameName(requestedType, resolved.SelectMany(it => it), underWriteLock: false);
       var work = new List<(int Id, TypeId? SpellingToAdd, string? NameToRecord)>();
       foreach(var (id, currentName) in snapshot.Types)
          _currentNameById[id] = currentName;
@@ -137,7 +146,7 @@ public sealed class TypeIdInterner : ITypeIdInterner
       foreach(var idsOfType in resolved)
       {
          var current = idsOfType.Key;
-         foreach(var identity in idsOfType) _idToType[identity.Id] = current.Type;
+         CacheReadable(current.Type, idsOfType.Select(it => it.Id).ToImmutableHashSet());
 
          var owner = InternerSnapshot.ResolvedIdentity.ForWriting(idsOfType);
          if(owner == null) continue;

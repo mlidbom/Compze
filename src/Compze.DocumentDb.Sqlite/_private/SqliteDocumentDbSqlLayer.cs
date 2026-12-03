@@ -12,51 +12,48 @@ partial class SqliteDocumentDbSqlLayer(ISqliteConnectionPool connectionPool, Sql
    readonly ISqliteConnectionPool _connectionPool = connectionPool;
    readonly SqliteSqlLayerSchemaManager _schemaManager = schemaManager;
 
-   public int Update(IDocumentDbSqlLayer.WriteRow row, DocumentTypeFilter filter)
+   public DocumentKeyMutation.Result Update(IDocumentDbSqlLayer.WriteRow row, DocumentKeyMutation mutation)
    {
       EnsureInitialized();
       return _connectionPool.UseCommand(
-         command => command.SetCommandText($"UPDATE {Schema.TableName} SET {Schema.ValueTypeId} = @{Schema.ValueTypeId}, {Schema.Value} = @{Schema.Value}, {Schema.Updated} = @{Schema.Updated} WHERE {filter.UniqueKeyPredicate}")
+         command => DocumentKeyMutation.Execute(command.SetCommandText($"UPDATE {Schema.TableName} SET {Schema.ValueTypeId} = @{Schema.ValueTypeId}, {Schema.Value} = @{Schema.Value}, {Schema.Updated} = @{Schema.Updated} WHERE {mutation.UniqueKeyPredicate}")
                            .AddMediumTextParameter(Schema.Id, row.Id)
                            .AddDateTime2Parameter(Schema.Updated, row.UpdateTime)
                            .AddParameter(Schema.ValueTypeId, row.TypeId)
-                           .AddMediumTextParameter(Schema.Value, row.SerializedDocument)
-                           .ExecuteNonQuery());
+                           .AddMediumTextParameter(Schema.Value, row.SerializedDocument), "changes()"));
    }
 
-   public IReadOnlyList<string> GetValues(string key, DocumentTypeFilter filter, bool useUpdateLock)
+   public IReadOnlyList<(int TypeId, string Value)> GetValues(string key, bool useUpdateLock)
    {
       EnsureInitialized();
       return _connectionPool.UseCommand(
-         command => command.SetCommandText($"SELECT {Schema.Value} FROM {Schema.TableName} WHERE {filter.KeyPredicate}")
+         command => command.SetCommandText($"SELECT {Schema.ValueTypeId}, {Schema.Value} FROM {Schema.TableName} WHERE {Schema.Id} = @{Schema.Id}")
                            .AddMediumTextParameter(Schema.Id, key)
-                           .ExecuteReaderAndSelect(reader => reader.GetString(0)));
+                           .ExecuteReaderAndSelect(reader => (reader.GetInt32(0), reader.GetString(1))));
    }
 
-   public int Count(string key, DocumentTypeFilter filter)
+   public IReadOnlyCollection<int> GetStoredIds(string key)
    {
       EnsureInitialized();
-      var count = _connectionPool.UseCommand(
-         command => command.SetCommandText($"SELECT COUNT(*) FROM {Schema.TableName} WHERE {filter.KeyPredicate}")
+      return _connectionPool.UseCommand(
+         command => command.SetCommandText($"SELECT {Schema.ValueTypeId} FROM {Schema.TableName} WHERE {Schema.Id} = @{Schema.Id}")
                            .AddMediumTextParameter(Schema.Id, key)
-                           .ExecuteScalar());
-      return Convert.ToInt32(count, System.Globalization.CultureInfo.InvariantCulture);
+                           .ExecuteReaderAndSelect(reader => reader.GetInt32(0)));
    }
 
-   public bool TryAdd(IDocumentDbSqlLayer.WriteRow row, DocumentTypeFilter filter)
+   public DocumentKeyMutation.Result Add(IDocumentDbSqlLayer.WriteRow row, DocumentKeyMutation mutation)
    {
       EnsureInitialized();
       try
       {
-         var values = filter.InsertValues($"@{Schema.Id}, @{Schema.ValueTypeId}, @{Schema.Value}, @{Schema.Created}, @{Schema.Updated}");
+         var values = mutation.InsertValues($"@{Schema.Id}, @{Schema.ValueTypeId}, @{Schema.Value}, @{Schema.Created}, @{Schema.Updated}");
          return _connectionPool.UseCommand(command =>
-            command.SetCommandText($"INSERT INTO {Schema.TableName}({Schema.Id}, {Schema.ValueTypeId}, {Schema.Value}, {Schema.Created}, {Schema.Updated}) {values}")
+            DocumentKeyMutation.Execute(command.SetCommandText($"INSERT INTO {Schema.TableName}({Schema.Id}, {Schema.ValueTypeId}, {Schema.Value}, {Schema.Created}, {Schema.Updated}) {values}")
                    .AddMediumTextParameter(Schema.Id, row.Id)
                    .AddParameter(Schema.ValueTypeId, row.TypeId)
                    .AddDateTime2Parameter(Schema.Created, row.UpdateTime)
                    .AddDateTime2Parameter(Schema.Updated, row.UpdateTime)
-                   .AddMediumTextParameter(Schema.Value, row.SerializedDocument)
-                   .ExecuteNonQuery()) == 1;
+                   .AddMediumTextParameter(Schema.Value, row.SerializedDocument), "changes()"));
       }
       catch(SqliteException exception)when(SqlExceptions.Sqlite.IsPrimaryKeyViolation(exception))
       {
@@ -64,13 +61,12 @@ partial class SqliteDocumentDbSqlLayer(ISqliteConnectionPool connectionPool, Sql
       }
    }
 
-   public int Remove(string key, DocumentTypeFilter filter)
+   public DocumentKeyMutation.Result Remove(string key, DocumentKeyMutation mutation)
    {
       EnsureInitialized();
       return _connectionPool.UseCommand(
-         command => command.SetCommandText($"DELETE FROM {Schema.TableName} WHERE {filter.UniqueKeyPredicate}")
-                           .AddMediumTextParameter(Schema.Id, key)
-                           .ExecuteNonQuery());
+         command => DocumentKeyMutation.Execute(command.SetCommandText($"DELETE FROM {Schema.TableName} WHERE {mutation.UniqueKeyPredicate}")
+                           .AddMediumTextParameter(Schema.Id, key), "changes()"));
    }
 
    public IReadOnlyList<IDocumentDbSqlLayer.ReadKey> GetAllKeys(DocumentTypeFilter filter)

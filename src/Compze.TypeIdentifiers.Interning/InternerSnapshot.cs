@@ -20,21 +20,20 @@ public sealed class InternerSnapshot(
    /// deployment. A shared current name alone cannot establish identity when none of an id's spellings resolve.</summary>
    internal IReadOnlyList<ResolvedIdentity> IdentitiesOf(TypeId typeId, ITypeMap typeMap, bool underWriteLock)
    {
+      var resolved = ResolveIds(typeMap).ToArray();
+      AssertNoUnresolvedIdentityWithSameName(typeId, resolved, underWriteLock);
+      return resolved.Where(it => it.TypeId == typeId).ToArray();
+   }
+
+   internal void AssertNoUnresolvedIdentityWithSameName(TypeId typeId, IEnumerable<ResolvedIdentity> resolved, bool underWriteLock)
+   {
       var name = TypeNameNormalization.NameOf(typeId.Type);
-      var unresolvedIdsWithTheSameName = Types.Where(it => it.CurrentName == name).Select(it => it.Id).ToHashSet();
+      var unresolved = Types.Where(it => it.CurrentName == name).Select(it => it.Id).ToHashSet();
       // An unlocked read can see an identity before its first spelling. Its writer has yet to return that id.
-      if(!underWriteLock) unresolvedIdsWithTheSameName.IntersectWith(Spellings.Select(it => it.TypeId));
-      var matches = new List<ResolvedIdentity>();
-      foreach(var identity in ResolveIds(typeMap))
-      {
-         unresolvedIdsWithTheSameName.Remove(identity.Id);
-         if(identity.TypeId == typeId) matches.Add(identity);
-      }
-
-      if(unresolvedIdsWithTheSameName.Count > 0)
-         throw new InvalidOperationException($"'{name}' is already recorded under interned id(s) {string.Join(", ", unresolvedIdsWithTheSameName)}, but none of their stored spellings resolve in this deployment. Restore the type mapping before using this type.");
-
-      return matches;
+      if(!underWriteLock) unresolved.IntersectWith(Spellings.Select(it => it.TypeId));
+      unresolved.ExceptWith(resolved.Select(it => it.Id));
+      if(unresolved.Count > 0)
+         throw new InvalidOperationException($"'{name}' is already recorded under interned id(s) {string.Join(", ", unresolved)}, but none of their stored spellings resolve in this deployment. Restore the type mapping before using this type.");
    }
 
    internal sealed class ResolvedIdentity(int id, TypeId typeId, bool hasCurrentSpelling, bool readsRetiredType)

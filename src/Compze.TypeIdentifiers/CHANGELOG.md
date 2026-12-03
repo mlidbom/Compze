@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.6.0-alpha
 
-- The interner can distinguish a retired GUID inside an array or generic argument from an earlier spelling of the same type. `ReadRetiredTypeAs` keeps the historical identity available for reads.
+- The interner can distinguish a retired GUID inside an array or generic argument from an earlier spelling of the same type. When another deployment first stores a retired type under a new id, bulk document filters that already know the surviving type see the new rows after the interner reloads on an unknown type or id, or after restart.
 - Looking up a stable type whose assembly is present but whose dependencies cannot load now reports the loader failure. A genuinely absent assembly or type still gives `false` from `TryGetId`.
 
 ## 0.5.0-alpha

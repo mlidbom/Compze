@@ -31,14 +31,14 @@ public class When_OrderPlaced_is_read_as_OrderAccepted : UniversalTestBase
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       TestEnv.SqlLayer.RegisterDbPool(builder.Registrar);
       _root = builder.Build();
-      _before = OpenDatabase(readPlacedAsAccepted: false);
-      _after = OpenDatabase(readPlacedAsAccepted: true);
+      _before = OpenDatabase(PlacedMapping.Original);
+      _after = OpenDatabase(PlacedMapping.Retired);
    }
 
-   IDependencyInjectionContainer OpenDatabase(bool readPlacedAsAccepted)
+   IDependencyInjectionContainer OpenDatabase(PlacedMapping placedMapping)
    {
       var builder = _root.CreateCloneContainerBuilder();
-      var registrar = builder.Registrar.Register(Singleton.For<ITypeMap>().Instance(MergedDocumentMappings.Build(readPlacedAsAccepted)))
+      var registrar = builder.Registrar.Register(Singleton.For<ITypeMap>().Instance(MergedDocumentMappings.Build(placedMapping)))
                              .CurrentTestsStandaloneStorage("orders").DocumentDb();
       if(TestEnv.Serializer == Serializer.Newtonsoft) registrar.NewtonsoftDocumentDbSerializer();
       else registrar.SystemTextJsonDocumentDbSerializer();
@@ -79,7 +79,7 @@ public class When_OrderPlaced_is_read_as_OrderAccepted : UniversalTestBase
       _before.Resolve<ITypeIdInterner>().GetTypeId(interner.GetOrInternId(survivor)).Type.Must().Be(survivor.Type);
    }
 
-   [PCT] public void an_older_deployment_can_intern_the_retired_type_after_the_survivors_id_was_cached()
+   [PCT] public void a_cached_types_ids_include_a_late_retired_id_after_the_next_reload()
    {
       var merged = _after.Resolve<ITypeIdInterner>();
       var survivor = _after.Resolve<ITypeMap>().GetId(typeof(OrderAccepted));
@@ -88,8 +88,59 @@ public class When_OrderPlaced_is_read_as_OrderAccepted : UniversalTestBase
 
       var retired = _before.Resolve<ITypeMap>().GetId(typeof(OrderPlaced));
       var retiredId = _before.Resolve<ITypeIdInterner>().GetOrInternId(retired);
+      merged.InternedIdsOf(survivor).Single().Must().Be(ownId);
+      merged.GetTypeId(retiredId).Must().Be(survivor);
       merged.InternedIdsOf(survivor).ToHashSet().SetEquals([ownId, retiredId]).Must().BeTrue();
       merged.GetOrInternId(survivor).Must().Be(ownId);
+   }
+
+   [PCT] public void a_stale_bulk_filter_cannot_allow_a_save_to_create_a_key_collision()
+   {
+      _after.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(new OrderAccepted { Id = _accepted }));
+      _before.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(new OrderPlaced { Id = _placed }));
+      _after.ExecuteInIsolatedScope(scope => scope.DocumentDbBulkReader().GetAllIds<OrderAccepted>().Single()).Must().Be(_accepted.Value);
+
+      Invoking(() => _after.ExecuteUnitOfWork(scope => scope.DocumentDb().Add(_placed, new OrderAccepted { Id = _placed }, [])))
+         .Must().Throw<AttemptToSaveAlreadyPersistedValueException>();
+      _after.ExecuteInIsolatedScope(scope => scope.DocumentDbBulkReader().GetAllIds<OrderAccepted>().Count()).Must().Be(2);
+      _before.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().TryGet<OrderAccepted>(_placed, out _)).Must().BeFalse();
+   }
+
+   [PCT] public void a_mutation_refuses_a_second_document_added_by_an_old_deployment_after_the_cache_was_warmed()
+   {
+      _after.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(new OrderAccepted { Id = _accepted, Description = "accepted" }));
+      _before.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(new OrderPlaced { Id = _accepted, Description = "placed" }));
+      AssertCollision(() => _after.ExecuteUnitOfWork(scope => scope.DocumentDb().Remove(_accepted, typeof(OrderAccepted))), _accepted);
+      _before.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<OrderAccepted>(_accepted)).Description.Must().Be("accepted");
+      _before.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<OrderPlaced>(_accepted)).Description.Must().Be("placed");
+   }
+
+   [PCT] public void an_explicit_update_of_an_unchanged_document_reports_a_collision_that_appeared_after_its_read()
+   {
+      _after.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(new OrderAccepted { Id = _accepted }));
+      _after.ExecuteInIsolatedScope(scope =>
+      {
+         var documents = scope.DocumentDb();
+         var originals = new Dictionary<Type, Dictionary<string, string>>();
+         documents.TryGet<OrderAccepted>(_accepted, typeof(OrderAccepted), out var order, originals, useUpdateLock: false).Must().BeTrue();
+         _before.ExecuteUnitOfWork(old => old.DocumentDbUpdater().Save(new OrderPlaced { Id = _accepted }));
+         AssertCollision(() => documents.Update([new(_accepted.ToString(), order!)], originals), _accepted);
+      });
+   }
+
+   [PCT] public void an_unmapped_row_leaves_the_key_available_until_its_type_is_read_as_the_survivor()
+   {
+      _before.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(new OrderPlaced { Id = _placed, Description = "placed" }));
+      using(var withoutPlaced = OpenDatabase(PlacedMapping.Absent))
+      {
+         withoutPlaced.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(new OrderAccepted { Id = _placed, Description = "accepted" }));
+         withoutPlaced.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<OrderAccepted>(_placed)).Description.Must().Be("accepted");
+      }
+
+      AssertCollision(() => _after.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<OrderAccepted>(_placed)), _placed);
+      AssertCollision(() => _after.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Delete<OrderAccepted>(_placed)), _placed);
+      _before.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<OrderPlaced>(_placed)).Description.Must().Be("placed");
+      _before.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<OrderAccepted>(_placed)).Description.Must().Be("accepted");
    }
 
    [PCT] public void both_GUIDs_already_linked_to_one_id_work_until_the_merge_is_undone()

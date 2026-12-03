@@ -68,9 +68,14 @@ At runtime, interning and resolution are normally cache hits. Only a **durably r
 answer a subsequent write from memory. Reading a type by an older spelling does not establish that its current
 spelling has been linked.
 
-On a type-filtered read, `InternedIdsOf` reads all ids/current names and all spellings without taking the
-write lock. This includes ids another deployment interned after this process first saw the requested type.
-On a write, after checking the current spelling again under the write lock, the interner reads those same tables on the pinned write connection. It links the current spelling to
+On a type-filtered read, `InternedIdsOf` returns the known set of ids from memory. A miss reloads the
+ids and spellings for all types. A lookup by an unknown stored id also refreshes this cache. If an older
+deployment first stores a retired class under a new id, a cached bulk filter can miss it until a reload
+or restart. A document lookup by key reads the actual type ids at that key. Document mutations check
+for unexpected ids in the SQL statement and resolve them before retrying.
+
+On a write, after checking the current spelling again under the write lock, the interner reads the types
+and spellings on the pinned write connection. It links the current spelling to
 the id it finds, or inserts a new id if it finds none. Contradictory spellings of one id, or an unresolved id
 with the requested type's current name, stop the operation. Upgrade every writer before overlapping deployments
 using different spellings: an older interner can still mint from an outdated view of the database.
