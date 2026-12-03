@@ -46,6 +46,28 @@ Retired   → Dropped    once nothing is connected to it
 
 On taking the lock the service also records as retired every database named as the pool's that the table doesn't hold.
 
+## Measured against the in-process pool, 2026-12-03
+
+On threadripper, alone, its own three servers, the combinations `PgSql`, `MySql` and `MsSql` with Microsoft DI,
+System.Text.Json and AspNetCore; the service on the Tessaging transport, its pool's databases already created.
+`test/Compze.Tests.DbPoolLendingTimes` times the reservations; the same commit on main measures the in-process pool.
+
+- **Full suite** (`C-Test -All`, without the service's own specifications): in-process 537.7 s and 572.9 s; service
+  508.5 s. On an empty pool, which creates every database during the run, 629.7 s.
+- **Median reservation in ms, in-process → service:**
+
+  | | PostgreSQL | MySQL | SQL Server |
+  |---|---|---|---|
+  | a new pool's first | 151 → 4.3 | 27 → 13 | 22 → 6.3 |
+  | a pool's later ones | 142 → 2.4 | 169 → 5.0 | 63 → 2.5 |
+  | 16 pools at once, each writing to its database | 247 → 482 | 90 → 360 | 73 → 156 |
+  | the same, reservations a second | 33 → 27 | 79 → 38 | 139 → 94 |
+
+- **The flood is slower** since the service resets at most four databases at once on each instance
+  (`OwnedSqlInstance.MostResetsAtOnce`), where sixteen test processes each reset their own.
+- **The in-process pool on threadripper's SQL Server** lists databases the server no longer has: each such reservation
+  takes 10 s before it creates the database again.
+
 ## Still to do
 
 - The comparison of reservation latency and full-suite time on threadripper, and Magnus's yes for installing the service
