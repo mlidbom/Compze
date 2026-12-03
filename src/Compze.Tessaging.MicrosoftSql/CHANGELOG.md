@@ -4,9 +4,13 @@ All notable changes to Compze.Tessaging.MicrosoftSql will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.8.3-alpha
+## 0.8.4-alpha
 
 - **Fixed:** the inbox recovery scan waits for outstanding writes to settle before selecting unhandled tessages and reading their failed-try history. A lost acknowledgement during the preceding endpoint process can no longer make recovery skip a locked tessage or read an obsolete retry count.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.20.2-alpha (was 0.20.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.8.3-alpha
+
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.20.1-alpha (was 0.20.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.8.2-alpha
