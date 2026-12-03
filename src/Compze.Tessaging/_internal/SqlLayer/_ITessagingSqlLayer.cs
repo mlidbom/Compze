@@ -108,6 +108,10 @@ interface ITessagingSqlLayer
       /// that the recovery scan reads, are commit order.</summary>
       Task SaveTessageSentToItselfAsync(TessageId tessageId, TypeId typeId, string serializedTessage, EndpointId endpointId, CancellationToken cancellationToken);
 
+      ///<summary>The synchronous form of <see cref="SaveTessageSentToItselfAsync"/>, for a synchronous send: the same advance and the<br/>
+      /// same row, in the sender's transaction, written by synchronous commands on the calling thread, each one statement.</summary>
+      void SaveTessageSentToItself(TessageId tessageId, TypeId typeId, string serializedTessage, EndpointId endpointId);
+
       ///<summary>Claims the tessage's row for the caller's handling execution, exclusively: rides the caller's ambient<br/>
       /// handling transaction, taking a row-level claim held to its end, so the claim and the handler's work commit or roll<br/>
       /// back as one. Waits for any writer before checking <see cref="InboxTessageDatabaseSchemaStrings.Status"/>.

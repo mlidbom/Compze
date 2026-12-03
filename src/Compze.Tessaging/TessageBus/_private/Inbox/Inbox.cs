@@ -117,11 +117,26 @@ static class InboxRegistrar
 
    public Task ReceiveAsync(TransportTessage.InComing tessage) => _registrationOfArrivingTessages.RegisterAsync(tessage);
 
+   public void AdmitTommandSentToItself(IExactlyOnceTommand tommand)
+   {
+      var (admission, tessage) = BeginAdmitting(tommand);
+      _storage.SaveTessageSentToItself(tessage);
+      admission.TakeAPlaceInTheLine(tessage);
+   }
+
    public async Task AdmitTommandSentToItselfAsync(IExactlyOnceTommand tommand, CancellationToken cancellationToken)
    {
-      State.NotNull(Transaction.Current);
-      //Captured before the first await: the hooks must bind to the sender's unit of work even if the ambient has drifted in a continuation.
-      var transaction = Transaction.Current;
+      //Begun before the first await: the hooks must bind to the sender's unit of work even if the ambient has drifted in a continuation.
+      var (admission, tessage) = BeginAdmitting(tommand);
+      await _storage.SaveTessageSentToItselfAsync(tessage, cancellationToken).caf();
+      admission.TakeAPlaceInTheLine(tessage);
+   }
+
+   ///<summary>Begins admitting <paramref name="tommand"/>, which the endpoint sends itself, in the sender's transaction: its<br/>
+   /// admission, ended however that transaction does, and the tommand as the row that admits it holds it.</summary>
+   (HandlerExecutionEngine.Coordinator.AdmissionOfATessageSentToItself Admission, TransportTessage.InComing Tessage) BeginAdmitting(IExactlyOnceTommand tommand)
+   {
+      var transaction = Transaction.Current._assert().NotNull();
       this.Log().Debug($"Admitting tommand {tommand.Id} ({tommand.GetType().Name}), sent by the endpoint to itself, to be handled once its sender commits");
 
       var admission = _handlerExecutionEngine.BeginAdmittingATessageSentToItself();
@@ -130,9 +145,7 @@ static class InboxRegistrar
       transaction.OnCompletedWithoutCommitting(admission.ItsSenderDidNotCommit);
 
       //The handler gets the tommand as its row holds it, as it would after a restart, never the instance the sender holds.
-      var tessage = new TransportTessage.InComing(_serializer.SerializeTessage(tommand), _typeMap.GetId(tommand.GetType()).CanonicalString, tommand.Id, _typeMap, _serializer);
-      await _storage.SaveTessageSentToItselfAsync(tessage, cancellationToken).caf();
-      admission.TakeAPlaceInTheLine(tessage);
+      return (admission, new TransportTessage.InComing(_serializer.SerializeTessage(tommand), _typeMap.GetId(tommand.GetType()).CanonicalString, tommand.Id, _typeMap, _serializer));
    }
 
    public Task StopAdmittingTessagesSentToItselfAsync() => _handlerExecutionEngine.StopAdmittingTessagesSentToItselfAsync();

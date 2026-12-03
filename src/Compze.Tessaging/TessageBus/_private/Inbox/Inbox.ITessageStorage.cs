@@ -14,6 +14,10 @@ partial class Inbox
       /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.SaveTessageSentToItselfAsync"/>.</summary>
       Task SaveTessageSentToItselfAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken);
 
+      ///<summary>The synchronous form of <see cref="SaveTessageSentToItselfAsync"/> — see<br/>
+      /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.SaveTessageSentToItself"/>.</summary>
+      void SaveTessageSentToItself(TransportTessage.InComing tessage);
+
       ///<summary>Claims the tessage for the caller's handling execution, exclusively, riding its ambient handling<br/>
       /// transaction — see <see cref="ITessagingSqlLayer.IInboxSqlLayer.TryClaimForHandlingAsync"/>. False means the tessage<br/>
       /// is not this execution's to handle, and the caller skips without touching it.</summary>

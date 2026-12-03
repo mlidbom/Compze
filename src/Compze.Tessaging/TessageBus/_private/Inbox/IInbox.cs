@@ -27,6 +27,10 @@ interface IInbox : IInboxAdministration
    /// since its next process may then own the inbox. One sent once the stop has begun is admitted, and waits for the next start.</remarks>
    Task AdmitTommandSentToItselfAsync(IExactlyOnceTommand tommand, CancellationToken cancellationToken);
 
+   ///<summary>The synchronous form of <see cref="AdmitTommandSentToItselfAsync"/>: the same admission, its row written by synchronous<br/>
+   /// commands on the calling thread.</summary>
+   void AdmitTommandSentToItself(IExactlyOnceTommand tommand);
+
    ///<summary>Refuses the tommands the endpoint sends itself from now on (<see cref="AdmitTommandSentToItselfAsync"/>), and waits<br/>
    /// for those being admitted until their senders' transactions end. Called as the endpoint's stop ends, before it releases<br/>
    /// its process lock, so that no tommand the endpoint sends itself commits once its next process may own the inbox, behind<br/>
