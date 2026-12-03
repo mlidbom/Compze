@@ -13,6 +13,13 @@ Built on the branch `dbpool-service`: `src/Compze.DbPool.Service` (the service, 
   providers always reserve through a service; the machine-wide state serves SQLite alone. Nothing starts a service
   automatically, "no more than we would automagically go starting a sql server". CI and developers start one, as they
   start their SQL servers: `C-Start-DbPoolService`, or the CI step in `.github/actions/build-and-test`.
+- **A consumer may run the service as a child process of its own** (2026-12-03, compze-owner-rep forwarding
+  tooling-with-magnus: Magnus decided the tooling relies on no machine-level settings, so it installs no service, and starts
+  one over the PostgreSQL server it runs itself). `run --configuration <file> --address-file <file> --stop-when-stdin-closes`,
+  with `RegistryServerPort` 0: the service writes the value of `COMPOSABLE_DBPOOL_SERVICE` to the file once it runs, and
+  stops when its input ends, as when its parent ends. A loopback `ListenOn` keeps its registry server on that address alone.
+  This isn't starting a service automatically: the consumer starts its own, as it starts its own SQL server. The steps are
+  in the service's README.
 - **System.Text.Json** on the wire (Magnus, same topic).
 - **Where the service is:** `COMPOSABLE_DBPOOL_SERVICE=<machine>:<port>`, or this machine at port 7531 when unset. The
   service runs the across-machines registry server itself, at that port on every address, and its endpoint announces
@@ -119,9 +126,9 @@ the table and asynchronous resets with no limit (**table, async**); reservations
   measures the lending; the same commit on main measures the in-process pool.
 - **Consumers of the server providers need a service once they upgrade.** ClaudeTooling's specifications use
   `Compze.DbPool.PostgreSql` 0.5.2-alpha against the hub's own PostgreSQL, which they point it at with
-  `COMPOSABLE_PGSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING`. The providers no longer read that variable: a service on each
-  machine their gate runs on must own that server. Without one, each reservation waits 30 s, then throws saying how to
-  start one.
+  `COMPOSABLE_PGSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING`. The providers no longer read that variable: the tooling will
+  start a service of its own over that server, as a child process of its run, as the service's README says. Without a
+  service, each reservation waits 30 s, then throws saying how to start one.
 - Reclaiming the legacy `Compze_DbPool_v1`–`v4` databases once nothing uses them.
 - Removing what the trial runs left on threadripper's servers: the databases of the pools `compze_dbpool_branch_trial`,
   `compze_dbpool_branch_trial_2` and `compze_dbpool_measure`, and the reservation tables they had before the table went.
