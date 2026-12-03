@@ -55,25 +55,44 @@ On taking the lock the service records as retired every database named as the po
 ## Measured against the in-process pool, 2026-12-03
 
 On threadripper, alone, its own three servers, the combinations `PgSql`, `MySql` and `MsSql` with Microsoft DI,
-System.Text.Json and AspNetCore; the service on the Tessaging transport, its pool's databases already created.
-`test/Compze.Tests.DbPoolLendingTimes` times the reservations; the same commit on main measures the in-process pool.
+System.Text.Json and AspNetCore; the service on the Tessaging transport. `test/Compze.Tests.DbPoolLendingTimes` times
+the reservations, each followed by a write to its database; the same commit on main measures the in-process pool.
+Four builds of the service: a reservation table and synchronous resets, at most four at once (**table, 4 resets**);
+the table and asynchronous resets with no limit (**table, async**); reservations in memory (**memory**).
 
-- **Full suite** (`C-Test -All`, without the service's own specifications): in-process 537.7 s and 572.9 s; service
-  508.5 s. On an empty pool, which creates every database during the run, 629.7 s.
-- **Median reservation in ms, in-process → service:**
+- **Median, in ms:** a new pool's first reservation; a pool's later reservations, the pool holding up to 31 databases;
+  16 pools at once, each reserving three databases and returning them, with how many reservations a second, and a
+  return.
 
-  | | PostgreSQL | MySQL | SQL Server |
-  |---|---|---|---|
-  | a new pool's first | 151 → 4.3 | 27 → 13 | 22 → 6.3 |
-  | a pool's later ones | 142 → 2.4 | 169 → 5.0 | 63 → 2.5 |
-  | 16 pools at once, each writing to its database | 247 → 482 | 90 → 360 | 73 → 156 |
-  | the same, reservations a second | 33 → 27 | 79 → 38 | 139 → 94 |
+  | | first | later | 16 at once | a second | returning 3 |
+  |---|---|---|---|---|---|
+  | **PostgreSQL**, in-process | 151 | 142 | 247 | 33 | 7.0 |
+  | table, 4 resets | 4.3 | 2.4 | 482 | 27 | 5.4 |
+  | table, async | 4.4 | 2.6 | 2.9 | 64 | 6.1 |
+  | memory | 2.0 | 331 | 1.3 | 55 | 1.8 |
+  | **MySQL**, in-process | 27 | 169 | 90 | 79 | 6.7 |
+  | table, 4 resets | 13 | 5.0 | 360 | 38 | 69 |
+  | table, async | 12 | 5.0 | 109 | 38 | 346 |
+  | memory | 1.7 | 20 | 1.1 | 87 | 2.3 |
+  | **SQL Server**, in-process | 22 | 63 | 73 | 139 | 26 |
+  | table, 4 resets | 6.3 | 2.5 | 156 | 94 | 23 |
+  | table, async | 4.0 | 2.4 | 47 | 168 | 58 |
+  | memory | 1.7 | 331 | 2.2 | 410 | 4.2 |
 
-- **The flood was slower** while the service reset at most four databases at once on each instance, with synchronous SQL.
-  With asynchronous resets and no limit (Magnus: "Why limit it to that?"), the flood, median ms and reservations a second,
-  in-process → service: PostgreSQL 247 · 33 → 2.9 · 64, MySQL 90 · 79 → 109 · 38, SQL Server 73 · 139 → 47 · 168; the full
-  suite 569.2 s. On MySQL a return of three databases took 345 ms (median), likely the reservation table's commits waiting
-  behind the resets' DDL, which syncs InnoDB to disk hundreds of times; not verified.
+- **Full suite** (`C-Test -All`, without the service's own specifications): in-process 537.7 s and 572.9 s, so runs vary
+  by about 6%. Table, 4 resets: 508.5 s; an earlier build on an empty pool, which created every database during the run,
+  629.7 s. Table, async: 569.2 s. Memory: 587.4 s.
+- **Memory's later reservations measure creating a database.** That service had taken its lock four minutes before,
+  and retired every database earlier runs had left, so each of the pool's 31 databases was created for it: about 330 ms
+  on PostgreSQL and SQL Server, 20 ms on MySQL. The table's builds lent the databases earlier runs had left.
+- **Memory's full suite had two failures.** One followed from such a restart: a PostgreSQL drop timed out after 180 s in
+  `When_an_endpoint_releases_its_server_database`, while the service created a new pool's databases and dropped the old
+  ones, each drop waiting for a checkpoint of the whole server. The other, a Tessaging specification on SQL Server,
+  `When_stopping_with_an_inbox_command_blocked_on_the_database_server`, timed out stopping an endpoint, cause unknown.
+  Whether a restarted service should reset and reuse the databases it finds, rather than retire them, is put to Magnus
+  on topic `b0b85d390b3b44efa7696f850df98e8d`.
+- **MySQL's returns under the flood** took 346 ms with the table and asynchronous resets, and 2.3 ms in memory. That fits
+  the guess that the table's commits waited behind the resets' DDL, which syncs InnoDB to disk hundreds of times.
 - **The in-process pool on threadripper's SQL Server** lists databases the server no longer has: each such reservation
   takes 10 s before it creates the database again.
 
