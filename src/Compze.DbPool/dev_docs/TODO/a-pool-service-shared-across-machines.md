@@ -94,6 +94,14 @@ the table and asynchronous resets with no limit (**table, async**); reservations
   This build retired the databases a restarted service found; the next resets and reuses them.
 - **MySQL's returns under the flood** took 346 ms with the table and asynchronous resets, and 2.3 ms in memory. That fits
   the guess that the table's commits waited behind the resets' DDL, which syncs InnoDB to disk hundreds of times.
+- **Reusing what a restarted service finds** (`d0f8a4fc`): after a restart, a pool's later reservations took 1.9, 1.2 and
+  1.3 ms on PostgreSQL, MySQL and SQL Server, where retiring what it found made each one a creation. The full suite
+  passed, in 681.2 s, but that run shared threadripper's servers with another branch's tests, having been started
+  without `-Alone`: its full-suite time and its flood figures compare with nothing above.
+- **PostgreSQL's checkpoints** on threadripper synced 30,000 to 156,000 files and took 2 to 14 minutes while test suites
+  ran, by its own log of 2026-12-03, and each `DROP DATABASE` waits one out: three of the service's specifications timed
+  out on drops so, and now wait up to 10 minutes. The tooling's gate measures a cluster of its own with fsync off for
+  the same cost (topic `824a7f92037a46cf8b20312667659b26`).
 - **The in-process pool on threadripper's SQL Server** lists databases the server no longer has: each such reservation
   takes 10 s before it creates the database again.
 
@@ -109,6 +117,11 @@ the table and asynchronous resets with no limit (**table, async**); reservations
 - The comparison of reservation latency and full-suite time on threadripper, and Magnus's yes for installing the service
   there and switching `C-Set-TestDatabaseServers` to set `COMPOSABLE_DBPOOL_SERVICE`. `test/Compze.Tests.DbPoolLendingTimes`
   measures the lending; the same commit on main measures the in-process pool.
+- **Consumers of the server providers need a service once they upgrade.** ClaudeTooling's specifications use
+  `Compze.DbPool.PostgreSql` 0.5.2-alpha against the hub's own PostgreSQL, which they point it at with
+  `COMPOSABLE_PGSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING`. The providers no longer read that variable: a service on each
+  machine their gate runs on must own that server. Without one, each reservation waits 30 s, then throws saying how to
+  start one.
 - Reclaiming the legacy `Compze_DbPool_v1`–`v4` databases once nothing uses them.
 - Removing what the trial runs left on threadripper's servers: the databases of the pools `compze_dbpool_branch_trial`,
   `compze_dbpool_branch_trial_2` and `compze_dbpool_measure`, and the reservation tables they had before the table went.
