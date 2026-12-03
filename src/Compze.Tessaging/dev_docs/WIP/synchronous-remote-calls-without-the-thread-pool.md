@@ -1,0 +1,204 @@
+# Synchronous remote calls that need no thread-pool thread
+
+Design for topic `274330df508746019883f3673acaf4b2`, 2026-12-03. Waiting for Magnus's go; no product code yet. Branch
+`tessaging-synchronous-calls`.
+
+**A synchronous `Post`, `Get` or `NavigateOn` gets a path of its own, synchronous from the navigator down to the
+connection, and every connection does its reading and writing on two threads of its own with blocking calls only. The
+calling thread then waits for its reply and finishes the call itself, and no step needs a thread-pool thread. Asynchronous
+callers keep their code path, and share the same connections. The exactly-once delivery streams' code doesn't change.
+HTTP is the exception: in .NET 11 `HttpClient.Send` opens a new connection on the thread pool, which the spike below
+confirmed.**
+
+## The problem
+
+`IRemotableTypermediaNavigator.Post` and `Get` are today `PostAsync(...).WaitUnwrappingException()` and
+`GetAsync(...).ResultUnwrappingException()`. The calling thread blocks, and the asynchronous work it waits for needs a
+free pool thread at every step: the route wait resuming, `ClientConnection`'s writer writing the request, its reader
+receiving the reply, and every continuation up to the navigator. When the process blocks its pool threads, as the
+DbPool's 128 synchronous units of work on 4 processors do, the reply arrives in milliseconds and is read after about
+100 seconds. The backlog's `dev_docs/TODO/synchronous-paths-that-need-a-free-thread-pool-thread.md` has the history.
+
+## Threading, before and after
+
+| | Before | After |
+|---|---|---|
+| Synchronous caller | blocks on the asynchronous call | runs the call itself: route wait, encoding, enqueueing, waiting for its reply, decoding, all on its own thread |
+| Waiting for a route | `TessagingRouter`'s asynchronous condition wait | the same condition, as a blocking wait on the router's monitor (`IAwaitableMonitor.TryAwait`), for a synchronous caller |
+| `ClientConnection` | `Task.Run`: asynchronous open, then an asynchronous reader loop and writer loop, each resuming on the pool | a reader thread and a writer thread of its own, with blocking calls only, from the connect to the close |
+| A reply reaching its caller | the reader completes a `TaskCompletionSource`, whose continuation runs on the pool | the reader records the reply under the connection's monitor: a synchronous caller wakes from its monitor wait; an asynchronous caller's task completes, as now |
+| A call's deadline, a connect's patience | `System.Threading.Timer`, `CancelAfter` and `CancelAsync`, all on the pool | a pool-free-timer, a thread of Tessaging's own that cancels tokens when their time comes, synchronously |
+| Server side, `ServerConnection` | asynchronous | unchanged |
+| Delivery streams | their own named threads, sending through `IEndpointTransportClient.SendAsync` | unchanged; their requests ride the connection's new threads |
+
+Cost: two threads for each open framed connection, which is one per peer address an endpoint talks to over named pipes
+or TCP, and one pool-free-timer thread per process. They block in reads and waits, and use no processor while they do.
+
+## The synchronous path, layer by layer
+
+Each layer gets a synchronous member beside its asynchronous one. What is shared, such as building the request, reading
+the result and classifying a failure, is factored out, so that the two members differ only in how they wait.
+
+| Layer | Asynchronous, unchanged | Synchronous, new |
+|---|---|---|
+| `RemotableTypermediaNavigator` | `PostAsync`, `GetAsync` | `Post`, `Get`: their own `Navigate`, with `NavigateAsync`'s validation and its classification of a cancellation or an expired deadline |
+| `NavigationSpecification`, `NavigationSpecification<TResult>` | `NavigateOnAsync` steps | a synchronous `Navigate` in each step, calling the navigator's `Get` and `Post` |
+| `ITypermediaRouting`: `TypermediaRouting`, `TypermediaClientRouter` | `PostAsync`, `GetAsync` | `Post`, `Get` |
+| `IHandlerAvailability` | `AwaitAddressOfTypermediaHandlerForAsync` | `AddressOfTypermediaHandlerFor`, a blocking wait within the same patience |
+| `ITessagingRouter` | `TryAwaitConnectionsOrPeerMemorySatisfyingAsync` | `TryAwaitConnectionsOrPeerMemorySatisfying`, `IAwaitableMonitor.TryAwait` on the same monitor |
+| `ITypermediaTransport` | `PostAsync`, `GetAsync` | `Post`, `Get` |
+| `IEndpointTransportClient` | `SendAsync` | `Send`: `FramedConnectionEndpointTransportClient` and `HttpEndpointTransportClient` |
+| `ClientConnection` | `ExchangeAsync` | `Exchange` |
+
+`RemoteCallLifetime` stays one class for both kinds of caller. For a call a caller makes, the pool-free-timer ends it at
+its deadline, and ending it cancels its token synchronously, on the thread that ends it: the pool-free-timer, the
+caller's own cancel, or the endpoint's stop. Only Tessaging's own code registers on that token, so nothing of a
+consumer's runs on those threads, and `caf()` keeps every asynchronous continuation on the pool. The lifetime of an
+execution on the server side, whose token handlers see, keeps its timer and its asynchronous cancel.
+
+## One connection, both kinds of caller
+
+Both kinds of caller share one multiplexed `ClientConnection`, with one queue, one id space and one window:
+
+- **Enqueueing:** a caller encodes its request frame and appends its exchange to the connection's one queue of exchanges
+  waiting to be written, in the order they arrive. This is all under the connection's monitor, as now.
+- **Writing:** the writer thread claims the head of the queue, gives it the next exchange id, moves it to the in-flight
+  exchanges, and writes the frame whole, with a blocking write. It claims an exchange only while fewer exchanges are in
+  flight than the negotiated window. That replaces the window's `SemaphoreSlim`: the queue itself is the wait for a slot,
+  first come first served for both kinds of caller, where `SemaphoreSlim` would let blocked callers overtake awaiting
+  ones. An abandoned exchange the writer had already claimed stays in flight until its reply arrives, so it keeps its
+  slot, as it does today. Cancellation frames are written ahead of requests, as now.
+- **Reading:** the reader thread reads each reply frame with blocking reads and, under the monitor, hands the reply to
+  the in-flight exchange with its id.
+- **Waiting, the only difference:** a synchronous caller waits on the connection's monitor until its exchange has ended,
+  woken by the reader's update; an asynchronous caller awaits a task the same update completes.
+- **Abandoning:** the caller's cancel or the deadline ends the wait. The same `Abandon` as today then removes an
+  unclaimed exchange from the queue, or, for a claimed typermedia exchange, queues a cancellation frame. A synchronous
+  caller runs it on its own thread.
+- **Opening:** the reader thread opens the connection, negotiates, and only then starts the writer. Exchanges enqueued
+  meanwhile wait in the queue, so the separate wait for the connection to be ready goes. A connection that fails to open
+  ends every waiting exchange as never sent, and `FramedConnectionEndpointTransportClient` tries a replacement
+  connection, as now.
+- **Closing:** a close ends every exchange as today: those waiting to be written as never sent, those in flight as
+  unanswered. It ends the two threads: it interrupts them and disposes a socket under them. The stream is disposed once
+  both threads have ended, so no read or write ever reaches a closed handle.
+
+## Exactly-once in order: what the change touches
+
+Exactly-once delivery rides these connections: a delivery stream's request is one exchange like any other. Its
+guarantee is carried by mechanisms this change leaves alone, and by connection properties it keeps:
+
+| Guarantee | Carried by | After the change |
+|---|---|---|
+| In order | `TessagingConnection.ExactlyOnceDeliveryStream.SendLoop`: head of line, one request in flight per peer pair, the next only after the reply. The receiver checks each request's `DeliveryStreamPosition` and refuses one whose predecessor it lacks. | Code unchanged. It still calls `SendAsync` and waits for the reply before the next send. |
+| No duplicates | The receiver drops a copy it already has. | Server side unchanged. |
+| Acknowledgement | The success reply to the exchange, matched by exchange id: `MarkAsReceivedAsync` follows it. | Ids are claimed under the monitor by one writer and written in the order claimed, as by today's one writer loop. The reader matches replies by id, as today. |
+| What a failure means | Closed before written: never sent, retried on a replacement connection. Written and unanswered: may have been delivered, so the stream records a failure and sends again, and the receiver drops the copy. | `Close` classifies exactly as today. Opening before writing keeps "not yet written" true for everything still queued. |
+| Across reconnects | Connection numbers in the `ClientIntroduction`, and `ServerPeer.Reader`, so a new connection is read only after the one it replaces. | Unchanged. |
+| The receiver's window | The client never has more exchanges in flight than the window, so the server's limit holds. | The writer's claim condition enforces it, counting abandoned-but-unanswered exchanges, as the semaphore did. |
+
+The change is in how frames get onto and off the wire, not in which frames, in what order, or what a reply means. The
+existing specifications for exactly-once delivery, handover and reconnects run unchanged against it.
+
+## Each transport
+
+**Named pipes on Windows.** The client handle stays overlapped, which lets a read and a write be pending at once: a
+handle opened for synchronous I/O serializes them, and a pending read would block every write. Reads and writes go
+through `RandomAccess.Read` and `RandomAccess.Write`, which on an overlapped handle issue the I/O and wait on a kernel
+event, with the event's low bit set so that no completion reaches the pool (decompiled from .NET 11:
+`RandomAccess.ReadSyncUsingAsyncHandle`). `PipeStream.Read` would not do: on an overlapped pipe it is
+`ReadAsync(...).GetAwaiter().GetResult()`. `NamedPipeClientStream.Connect(timeout)` connects synchronously and keeps
+`CurrentUserOnly`. A close interrupts the threads: `RandomAccess` then cancels its pending I/O itself, and the pipe is
+disposed once they have ended.
+
+**Named pipes on Linux and macOS.** .NET's pipes are Unix domain sockets there. The client is created without
+`PipeOptions.Asynchronous` and only ever used synchronously, so its socket stays blocking. A close disposes it, which
+ends a blocking call, as for TCP.
+
+**TCP.** A blocking `Socket.Connect`, then blocking reads and writes through `NetworkStream`, with Nagle off and
+keepalive on as now. On Linux a socket once used asynchronously is non-blocking for good, and its synchronous calls then
+wait for a pool thread, so nothing on the client's socket is ever asynchronous, the connect included. The connect's
+patience disposes the socket when it runs out, which ends a blocking connect: the pattern .NET's own
+`HttpConnectionPool` uses for a synchronous connect. The pool-free-timer keeps that patience.
+
+**HTTP.** A synchronous caller sends through `HttpClient.Send`, on a `SocketsHttpHandler` of its own, so that no
+asynchronous call ever touches its connections: a connect callback that connects with a blocking call, HTTP/1.1, and its
+idle and lifetime limits off, because the pool's scavenger starts an asynchronous zero-byte read on every idle
+connection, after which the next synchronous request on it waits for that read. On a connection already open,
+`HttpClient.Send` needs no pool thread. **But .NET 11 opens every new HTTP/1.1 connection on the pool, for `Send` too**
+(`HttpConnectionPool.InjectNewHttp11ConnectionAsync` starts with a forced yield to the pool), so a synchronous call that
+needs a new connection waits for a pool thread. See "The decision for Magnus".
+
+**Servers.** `ServerConnection`, the listeners and the ASP.NET Core server stay asynchronous. A server's handlers run in
+its own process, on its pool.
+
+## What the spike showed
+
+A console spike on .NET 11, Windows 11, with every worker thread of the pool held, maximum lowered to the 32 threads it
+had, each blocked:
+
+| Scenario | Result |
+|---|---|
+| Named pipe: a reader thread and a writer thread, `RandomAccess` on the overlapped handle, 20 frames echoed | finished, 104 ms |
+| Named pipe: `Thread.Interrupt` of a pending `RandomAccess.Read` | `ThreadInterruptedException` in 2 ms; the pipe then echoed another frame |
+| TCP: blocking connect, a reader thread and a writer thread, 20 frames echoed | finished, 102 ms |
+| TCP: dispose under a pending blocking `Receive` | `SocketException` at once |
+| HTTP: `HttpClient.Send` on an open pooled connection | finished, 1 ms |
+| HTTP: `HttpClient.Send` that has to open a connection | hung until the hold ended |
+
+Linux isn't verified here: no Linux runtime on this machine. The specifications below run on Linux in CI, which is what
+proves the socket claims there.
+
+## What stays as it is
+
+- **A synchronous call to a type the endpoint serves itself**, through `TypermediaLoopback`, still waits on the
+  asynchronous handler pipeline in this process. Executing in-process handlers synchronously is the local navigators'
+  part of the backlog. A `todo:urgent` stays at that wait.
+- **A route not yet discovered:** a synchronous call waits for it without the pool, but discovery itself is the router's
+  background work, on the pool.
+- **The asynchronous path, the delivery streams and their own synchronous waits, the server side, and the DbPool's
+  asynchronous `ConnectionStringFor`.** They have topics of their own.
+- **HTTP's new connections**, unless Magnus chooses otherwise below.
+
+## How the specifications prove it
+
+- **`ThreadPoolHold`, in Compze.Tests.Infrastructure,** holds every worker thread: it lowers the pool's maximum to the
+  threads it has, blocks each, runs the call under test on a thread of its own, fails with `ThreadPoolCE.DescribeState()`
+  when the call doesn't finish in time, and restores the pool. Nothing can then run on the pool, not even a thread the
+  pool adds, so a call that passes needs no pool thread at all. Its specifications run in an xUnit collection of their
+  own, never beside other tests. `ThreadPoolCE` in Compze.Internals.Testing does the opposite, adding idle threads, so it
+  isn't reused.
+- **The server in another process:** the endpoint host process of the multi-process specifications, which today speaks
+  named pipes only, gets a transport argument, so it serves over the test's transport: named pipes, TCP or HTTP.
+- **What must finish with every pool thread held,** for each transport, `[PCT]`: synchronous `Get`, `Post`,
+  `Post<TResult>` and a two-step `NavigateOn`, on an open connection and on one the call must open; a call whose deadline
+  passes while the handler holds it, which must fail on time with the deadline's exception; a call its caller cancels.
+- **The CI symptom itself:** 128 synchronous calls from 128 pool work items at once, the pool at its minimum, must all
+  finish within seconds.
+- **Red first:** each of these fails on today's code before the change that makes it pass.
+
+## The decision for Magnus
+
+**HTTP's new connections.** With `HttpClient`, a synchronous HTTP call needs no pool thread on an open connection, but
+needs one whenever it opens a connection: the first call to a peer, and each time concurrent calls need another
+connection. Under a flood like the DbPool's, such a call would still stall. Two ways:
+
+1. **Accept it for HTTP (recommended).** `HttpClient.Send` on a handler of its own, as above; the remaining wait marked
+   with a `todo:urgent`, and the specification for a call that opens its connection skipped on HTTP with that reason.
+   Named pipes and TCP are fully covered. With your approval, an issue on dotnet/runtime asking for `Send` to open its
+   connection on the calling thread.
+2. **A synchronous HTTP/1.1 exchange of Tessaging's own,** over a blocking socket, for synchronous callers only: fully
+   pool-free, but a small HTTP client to keep correct, TLS included, where everything else uses .NET's.
+
+## Increments, after the go
+
+Each builds with 0 warnings and passes, and is committed and pushed:
+
+1. `ThreadPoolHold`, and the endpoint host process speaking the test's transport.
+2. The pool-free-timer, with `RemoteCallLifetime` and the connect patience on it.
+3. `ClientConnection` on its two threads with blocking I/O, one queue for both kinds of caller, and the transports'
+   blocking open: the whole existing suite green, asynchronous callers unchanged.
+4. The synchronous path from the navigator to `ClientConnection.Exchange`, with its specifications on named pipes and
+   TCP, red before and green after.
+5. HTTP, as decided.
+6. The CI-symptom specification, documents and changelog.
