@@ -123,6 +123,110 @@ public class TypeId_interning_specification : UniversalTestBase
       }
    }
 
+   public class When_an_older_deployment_interns_a_stable_spelling_after_the_mapped_deployment_loaded : TypeId_interning_specification
+   {
+      readonly ITypeIdInterner _mapped;
+      readonly TypeId _mappedId;
+      readonly int _originalId;
+
+      public When_an_older_deployment_interns_a_stable_spelling_after_the_mapped_deployment_loaded()
+      {
+         var mappedMap = MappedDeployment();
+         _mapped = InternerOver(mappedMap);
+         _mappedId = IdOf(mappedMap);
+         _mapped.TryGetInternedId(_mappedId, out _).Must().BeFalse();
+
+         var stableMap = StableDeployment();
+         _originalId = InternerOver(stableMap).GetOrInternId(IdOf(stableMap));
+      }
+
+      [PCT] public void a_type_filtered_read_finds_the_original_id_without_writing_a_spelling()
+      {
+         _mapped.TryGetInternedId(_mappedId, out var found).Must().BeTrue();
+         found.Must().Be(_originalId);
+         Persistence.FindIdBySpelling(_mappedId.CanonicalString).Must().BeNull();
+      }
+
+      [PCT] public void interning_the_mapped_spelling_links_it_to_the_original_id()
+      {
+         _mapped.GetOrInternId(_mappedId).Must().Be(_originalId);
+         Persistence.FindIdBySpelling(_mappedId.CanonicalString).Must().Be(_originalId);
+      }
+
+      [PCT] public void reading_by_the_original_id_then_interning_still_links_the_mapped_spelling()
+      {
+         _mapped.GetTypeId(_originalId).Must().Be(_mappedId);
+         _mapped.GetOrInternId(_mappedId).Must().Be(_originalId);
+         Persistence.FindIdBySpelling(_mappedId.CanonicalString).Must().Be(_originalId);
+      }
+   }
+
+   public class When_the_older_deployment_cannot_resolve_the_only_stored_spelling_of_the_same_name : TypeId_interning_specification
+   {
+      [PCT] public void it_refuses_to_mint_another_id()
+      {
+         var stableMap = StableDeployment();
+         var stable = InternerOver(stableMap);
+         var stableId = IdOf(stableMap);
+         stable.TryGetInternedId(stableId, out _).Must().BeFalse();
+
+         var mappedMap = MappedDeployment();
+         var originalId = InternerOver(mappedMap).GetOrInternId(IdOf(mappedMap));
+
+         Invoking(() => stable.GetOrInternId(stableId)).Must().Throw<InvalidOperationException>();
+         Persistence.FindIdBySpelling(stableId.CanonicalString).Must().BeNull();
+         InternerOver(mappedMap).GetTypeId(originalId).Must().Be(IdOf(mappedMap));
+      }
+   }
+
+   public class When_two_existing_ids_have_spellings_that_resolve_to_the_same_type : TypeId_interning_specification
+   {
+      [PCT] public void both_stored_ids_remain_readable()
+      {
+         var map = StableDeployment();
+         var typeId = map.GetId(typeof(int));
+         var interner = InternerOver(map);
+         interner.TryGetInternedId(typeId, out _).Must().BeFalse();
+
+         // Recreate a database already split by two older deployments. Both framework assemblies forward Int32.
+         var (first, second) = Persistence.MutateUnderWriteLock(session =>
+            (session.InsertType(typeId.CanonicalString, "System.Int32, mscorlib"),
+             session.InsertType(typeId.CanonicalString, "System.Int32, System.Runtime")));
+
+         interner.GetTypeId(first).Must().Be(typeId);
+         interner.GetTypeId(second).Must().Be(typeId);
+      }
+   }
+
+   public class When_one_id_has_spellings_that_now_resolve_to_different_types : TypeId_interning_specification
+   {
+      [PCT] public void loading_reports_the_id_both_spellings_and_both_types()
+      {
+         var map = MappedDeployment();
+         var mapped = IdOf(map);
+         var other = map.GetId(typeof(string));
+         var id = InternerOver(map).GetOrInternId(mapped);
+         Persistence.MutateUnderWriteLock(session => { session.AddSpelling(id, other.CanonicalString); return id; });
+
+         var error = Invoking(() => InternerOver(map).GetTypeId(id)).Must().Throw<InvalidOperationException>().Which;
+         error.Message.Must().Contain($"id {id}");
+         error.Message.Must().Contain(mapped.CanonicalString);
+         error.Message.Must().Contain(other.CanonicalString);
+         error.Message.Must().Contain(mapped.Type.ToString());
+         error.Message.Must().Contain(other.Type.ToString());
+      }
+   }
+
+   public class When_the_caller_gives_a_type_id_from_another_type_map : TypeId_interning_specification
+   {
+      [PCT] public void the_spelling_of_the_interners_own_map_is_durable()
+      {
+         var mapped = MappedDeployment();
+         var originalId = InternerOver(mapped).GetOrInternId(IdOf(StableDeployment()));
+         Persistence.FindIdBySpelling(IdOf(mapped).CanonicalString).Must().Be(originalId);
+      }
+   }
+
    public class When_an_id_was_never_interned : TypeId_interning_specification
    {
       [PCT] public void trying_to_resolve_it_reports_no_type()

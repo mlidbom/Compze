@@ -17,18 +17,20 @@ partial class SqliteTypeIdInternerPersistence(ISqliteConnectionPool connectionPo
 
    public void EnsureInitialized() => _schemaManager.EnsureSchemaInitialized();
 
-   public InternerSnapshot LoadAll() => TransactionScopeCe.Execute(() =>
+   public InternerSnapshot LoadAll() => TransactionScopeCe.Execute(() => _connectionPool.UseConnection(LoadAll), TransactionScopeOption.Suppress);
+
+   static InternerSnapshot LoadAll(ICompzeSqliteConnection connection)
    {
-      var types = _connectionPool.UseCommand(command =>
+      var types = connection.UseCommand(command =>
          command.SetCommandText($"SELECT {Types.Id}, {Types.CurrentName} FROM {Types.TableName}")
                 .ExecuteReaderAndSelect(reader => (reader.GetInt32(0), reader.GetString(1))));
 
-      var spellings = _connectionPool.UseCommand(command =>
+      var spellings = connection.UseCommand(command =>
          command.SetCommandText($"SELECT {Strings.TypeId}, {Strings.TypeString} FROM {Strings.TableName}")
                 .ExecuteReaderAndSelect(reader => (reader.GetInt32(0), reader.GetString(1))));
 
       return new InternerSnapshot(types, spellings);
-   }, TransactionScopeOption.Suppress);
+   }
 
    public int? FindIdBySpelling(string spelling) => TransactionScopeCe.Execute(() =>
       _connectionPool.UseCommand(command =>
@@ -52,6 +54,8 @@ partial class SqliteTypeIdInternerPersistence(ISqliteConnectionPool connectionPo
    sealed class WriteSession(ICompzeSqliteConnection connection) : IInternerWriteSession
    {
       readonly ICompzeSqliteConnection _connection = connection;
+
+      public InternerSnapshot LoadAll() => SqliteTypeIdInternerPersistence.LoadAll(_connection);
 
       public int? FindBySpelling(string spelling) => _connection.UseCommand(command =>
          NullableInt(command.SetCommandText($"SELECT {Strings.TypeId} FROM {Strings.TableName} WHERE {Strings.TypeString} = @{Strings.TypeString} LIMIT 1")

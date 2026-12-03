@@ -32,18 +32,20 @@ partial class MsSqlTypeIdInternerPersistence(IMsSqlConnectionPool databasesConne
 
    public void EnsureInitialized() => _schemaManager.EnsureSchemaInitialized();
 
-   public InternerSnapshot LoadAll() => TransactionScopeCe.Execute(() =>
+   public InternerSnapshot LoadAll() => TransactionScopeCe.Execute(() => _connectionPool.UseConnection(LoadAll), TransactionScopeOption.Suppress);
+
+   static InternerSnapshot LoadAll(ICompzeMsSqlConnection connection)
    {
-      var types = _connectionPool.UseCommand(command =>
+      var types = connection.UseCommand(command =>
          command.SetCommandText($"SELECT {Types.Id}, {Types.CurrentName} FROM {Types.TableName}")
                 .ExecuteReaderAndSelect(reader => (reader.GetInt32(0), reader.GetString(1))));
 
-      var spellings = _connectionPool.UseCommand(command =>
+      var spellings = connection.UseCommand(command =>
          command.SetCommandText($"SELECT {Strings.TypeId}, {Strings.TypeString} FROM {Strings.TableName}")
                 .ExecuteReaderAndSelect(reader => (reader.GetInt32(0), reader.GetString(1))));
 
       return new InternerSnapshot(types, spellings);
-   }, TransactionScopeOption.Suppress);
+   }
 
    public int? FindIdBySpelling(string spelling) => TransactionScopeCe.Execute(() =>
       _connectionPool.UseCommand(command =>
@@ -58,7 +60,11 @@ partial class MsSqlTypeIdInternerPersistence(IMsSqlConnectionPool databasesConne
       _connectionPool.UseConnection(connection =>
       {
          connection.UseCommand(command =>
-            command.SetCommandText("EXEC sp_getapplock @Resource = @resource, @LockMode = 'Exclusive', @LockOwner = 'Session'")
+            command.SetCommandText("""
+                                   DECLARE @result int;
+                                   EXEC @result = sp_getapplock @Resource = @resource, @LockMode = 'Exclusive', @LockOwner = 'Session';
+                                   IF @result < 0 THROW 51000, 'Could not acquire the Compze type id interner write lock.', 1;
+                                   """)
                    .AddNVarcharParameter("resource", 255, LockResource)
                    .ExecuteNonQuery());
          try
@@ -77,6 +83,8 @@ partial class MsSqlTypeIdInternerPersistence(IMsSqlConnectionPool databasesConne
    sealed class WriteSession(ICompzeMsSqlConnection connection) : IInternerWriteSession
    {
       readonly ICompzeMsSqlConnection _connection = connection;
+
+      public InternerSnapshot LoadAll() => MsSqlTypeIdInternerPersistence.LoadAll(_connection);
 
       public int? FindBySpelling(string spelling) => _connection.UseCommand(command =>
          NullableInt(command.SetCommandText($"SELECT TOP 1 {Strings.TypeId} FROM {Strings.TableName} WHERE {Strings.TypeString} = @{Strings.TypeString}")

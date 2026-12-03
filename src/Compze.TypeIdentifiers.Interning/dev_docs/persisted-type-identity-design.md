@@ -63,9 +63,17 @@ name ([StableLeafTypeIdentifier.cs:12-14](../../src/Compze.TypeIdentifiers/Stabl
 ([MappedTypeIdentifier.cs:14](../../src/Compze.TypeIdentifiers/MappedTypeIdentifier.cs#L14)). A spelling that no longer resolves is skipped (see
 *Deleted and unresolvable types*).
 
-At runtime, interning and resolution are normally cache hits. The database is touched by the first-use load,
-the reconciliation writes below, minting a never-before-seen type, and a cache-miss re-check — an `int` or
-`Type` absent from the model triggers a fresh load, since another process may have interned it since.
+At runtime, interning and resolution are normally cache hits. Only a **durably recorded current spelling** can
+answer a subsequent write from memory. Reading a type by an older spelling does not establish that its current
+spelling has been linked.
+
+On a type-filtered read, a cache miss first probes for the current spelling. If it is absent, the interner reads
+all ids/current names and all spellings without taking the write lock. It returns an id whose spelling resolves
+to the requested type, without adding a spelling. On a write, after checking the current spelling again under the
+write lock, the interner reads those same tables on the pinned write connection. It links the current spelling to
+the id it finds, or inserts a new id if it finds none. Contradictory spellings of one id, or an unresolved id
+with the requested type's current name, stop the operation. Upgrade every writer before overlapping deployments
+using different spellings: an older interner can still mint from an outdated view of the database.
 
 ## Renaming and reconciliation
 
