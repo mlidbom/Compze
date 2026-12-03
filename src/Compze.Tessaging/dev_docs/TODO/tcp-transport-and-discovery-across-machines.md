@@ -111,6 +111,8 @@ Each of these was a question put to Magnus on a topic of its own, 2026-12-02.
 - **A frame may claim up to 2 GB,** and the server buffers what arrives of it. Over a pipe only the same user can
   send that. Over TCP anything that can connect can. The registry server's `RegistryConnection` allocates what a
   length field says in the same way.
+  Deferred by Magnus, 2026-12-02, on the topic "TCP: how large a frame a peer nobody authenticated may claim":
+  "We'll look at this when we get around to looking at security."
 - **One connection to a peer:** when it breaks, every call in flight on it ends unknown at once, up to 64. A
   network breaks more often than a pipe.
 - **A client's new connection waited for the server to give up its old one,** as measured above. Settled with
