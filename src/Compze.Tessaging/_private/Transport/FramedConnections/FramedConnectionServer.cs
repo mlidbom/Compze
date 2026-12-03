@@ -92,6 +92,12 @@ sealed class FramedConnectionServer : IAsyncDisposable
       {
          using var abort = _handlers.ForcedStop.Register(connection.Dispose);
          var token = _cancellationSource.Token;
+         var clientsVersion = await ExchangeFraming.ReadPeersVersionAsync(connection, token).caf();
+         if(clientsVersion != ExchangeFraming.Version)
+         {
+            await RefuseClientOfAnotherVersionAsync(clientsVersion, connection, token).caf();
+            return;
+         }
          var introduction = await ExchangeFraming.ReadClientIntroductionAsync(connection, token).caf();
          var peer = _monitor.Locked(() =>
          {
@@ -120,5 +126,13 @@ sealed class FramedConnectionServer : IAsyncDisposable
       catch(OperationCanceledException) {} //Stopping: in-flight conversations are interrupted by our own cancellation token.
       catch(ObjectDisposedException) {} //A failed reply closes its connection, and so does a newer connection of its client instance.
       catch(IOException) {} //The client vanished mid-conversation: its process ended, or over TCP its machine or the network between them went away. A peer disappearing is a real runtime condition no server can prevent; the client side is the one that observes and handles the failure.
+   }
+
+   ///<summary>Logs that a client of another version of the protocol was refused, for whoever deploys the two, and tells the<br/>
+   /// client which version this endpoint speaks, so that the client can say the same to its caller.</summary>
+   async Task RefuseClientOfAnotherVersionAsync(byte clientsVersion, Stream connection, CancellationToken token)
+   {
+      this.Log().Warning($"Refused the connection of a client that speaks version {clientsVersion} of Compze's transport protocol: the endpoint listening at {Address.Uri} speaks version {ExchangeFraming.Version}. {ProtocolVersionDifference.WhichToUpgrade(thisProcessSpeaks: ExchangeFraming.Version, thePeerSpeaks: clientsVersion, thePeersProcess: "the client's process")}");
+      await ExchangeFraming.RefuseClientOfAnotherVersionAsync(connection, token).caf();
    }
 }
