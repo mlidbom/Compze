@@ -29,42 +29,48 @@ Open `Compze.AllProjects.slnx` in Visual Studio 2022 or Rider.
 
 ### Optional: External Database Servers
 
-If you want to test against external database servers, you may need to configure connection strings.
+The tests against SQL Server, PostgreSQL and MySQL reserve their databases from a **DbPool service**: one process that owns
+the servers and lends their empty databases to the test processes of every machine that uses it. The SQLite tests need none.
 
-#### Default Connection String for SQL Server
+#### Running a service on this machine
 
-By default, if SQL Server tests are enabled, they use this connection string:
+Build, then start one in the background, and stop it when you're done:
 
-```
-Data Source=localhost;Initial Catalog=master;Integrated Security=True;TrustServerCertificate=True;
-```
-
-If this connection string works for you, you're good to go!
-
-#### Custom Connection Strings
-
-If you need to use different connection strings, set these environment variables:
-
-#### SQL Server
-```
-COMPOSABLE_MSSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING
+```powershell
+C-Build
+C-Start-DbPoolService
+C-Test -Combinations 'PgSql:Microsoft:SystemTextJson:AspNetCore'
+C-Stop-DbPoolService
 ```
 
-#### PostgreSQL
+It owns the servers these environment variables name, or this machine's with the development credentials when they aren't set:
+
 ```
-COMPOSABLE_PGSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING
+COMPOSABLE_MSSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING   default: Data Source=localhost;Initial Catalog=master;Integrated Security=True;TrustServerCertificate=True;
+COMPOSABLE_PGSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING   default: Host=localhost;Database=postgres;Username=postgres;Password=Development!1;
+COMPOSABLE_MYSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING   default: Server=localhost;Database=mysql;Uid=root;Pwd=Development!1;
 ```
 
-#### MySQL
+A PostgreSQL server on Windows wants `lc_messages = 'C'`, as the service's
+[README](src/Compze.DbPool.Service/README.md) says, and C-Set-TestDatabaseServers' help.
+
+#### Using a service on another machine
+
+Set the address of its registry server, the machine's name and its port:
+
 ```
-COMPOSABLE_MYSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING
+COMPOSABLE_DBPOOL_SERVICE=threadripper:7531
 ```
+
+Without it, the tests look for a service on this machine at port 7531. `C-Set-TestDatabaseServers -Computer <machine>` sets
+it, and the master connection strings to that machine's servers, once the service there answers;
+`C-Set-TestDatabaseServers -ThisMachine` removes them all.
 
 ### Test Databases
 
-⚠️ **Important:** Running the tests will create several databases on your SQL server with the prefix: `Compze_DatabasePool_`
-
-These databases are used by the test database pool and will be automatically managed by the test infrastructure.
+⚠️ **Important:** The service creates its databases on each server, named after its pool name: `compze_dbpool_000001` and
+on. It keeps their reservations in memory: when it starts, it empties each database of its pool that it finds and lends it
+again, even one a test still holds. Restart it when no tests run.
 
 ## Running Tests
 

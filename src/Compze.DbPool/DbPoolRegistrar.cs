@@ -15,7 +15,8 @@ public static class DbPoolRegistrar
    ///<summary>Registers a <see cref="Compze.DbPool.DbPool"/>, which hands out empty databases for tests, as a singleton whose reservations each last<br/>
    /// <paramref name="reservationLength"/>.</summary>
    ///<remarks>The first time a pool is asked for the database of a reservation name, by <see cref="Compze.DbPool.DbPool.ConnectionStringFor"/>,<br/>
-   /// it reserves one of the databases that every pool on the machine shares, and keeps it until the pool is disposed. For the length of the<br/>
+   /// it reserves a database, and keeps it until the pool is disposed: for SQLite, one of the databases that every pool on the machine shares;<br/>
+   /// for PostgreSQL, MySQL and SQL Server, one that the DbPool service lends, which the pools of every machine using it share. For the length of the<br/>
    /// reservation, counted from that first call, no other pool takes the database. Once it has passed, another pool may reserve the database<br/>
    /// and reset it, even while it is still in use, so <see cref="Compze.DbPool.DbPool.Dispose"/> throws if the pool still held it.<br/>
    /// So a reservation should last longer than the pool is used, and be short enough that the databases of a pool that is never disposed<br/>

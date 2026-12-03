@@ -15,6 +15,10 @@
     <UsePackageReference_Compze_DbPool_MySql Condition="'$(UsePackageReference_Compze_DbPool_MySql)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.DbPool.MySql.csproj|'))">true</UsePackageReference_Compze_DbPool_MySql>
     <!-- Compze.DbPool.PostgreSql -->
     <UsePackageReference_Compze_DbPool_PostgreSql Condition="'$(UsePackageReference_Compze_DbPool_PostgreSql)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.DbPool.PostgreSql.csproj|'))">true</UsePackageReference_Compze_DbPool_PostgreSql>
+    <!-- Compze.DbPool.Service -->
+    <UsePackageReference_Compze_DbPool_Service Condition="'$(UsePackageReference_Compze_DbPool_Service)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.DbPool.Service.csproj|'))">true</UsePackageReference_Compze_DbPool_Service>
+    <!-- Compze.DbPool.ServiceClient -->
+    <UsePackageReference_Compze_DbPool_ServiceClient Condition="'$(UsePackageReference_Compze_DbPool_ServiceClient)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.DbPool.ServiceClient.csproj|'))">true</UsePackageReference_Compze_DbPool_ServiceClient>
     <!-- Compze.DbPool.Sqlite -->
     <UsePackageReference_Compze_DbPool_Sqlite Condition="'$(UsePackageReference_Compze_DbPool_Sqlite)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.DbPool.Sqlite.csproj|'))">true</UsePackageReference_Compze_DbPool_Sqlite>
     <!-- Compze.DependencyInjection -->

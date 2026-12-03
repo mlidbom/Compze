@@ -73,6 +73,9 @@
   </Folder>
   <Folder Name="/Utilities/Compze.DbPool/">
     <Project Path="src/Compze.DbPool/Compze.DbPool.csproj" />
+    <Project Path="src/Compze.DbPool.Service/Compze.DbPool.Service.csproj" />
+    <Project Path="test/Compze.DbPool.Service.Specifications/Compze.DbPool.Service.Specifications.csproj" />
+    <Project Path="src/Compze.DbPool.ServiceClient/Compze.DbPool.ServiceClient.csproj" />
   </Folder>
   <Folder Name="/Utilities/Compze.DbPool/Specifications/">
     <Project Path="test/Compze.DbPool.Tests/Compze.DbPool.Tests.csproj" />
@@ -270,6 +273,7 @@
   </Folder>
   <Folder Name="/_Tests/">
     <Project Path="test/Compze.Tests.CodePolicies/Compze.Tests.CodePolicies.csproj" />
+    <Project Path="test/Compze.Tests.DbPoolLendingTimes/Compze.Tests.DbPoolLendingTimes.csproj" />
     <Project Path="test/Compze.Tests.AcrossMachines.Lab/Compze.Tests.AcrossMachines.Lab.csproj" />
     <Project Path="test/Compze.Tests.Benchmarks/Compze.Tests.Benchmarks.csproj" />
     <Project Path="test/Compze.Tests.Common/Compze.Tests.Common.csproj" />

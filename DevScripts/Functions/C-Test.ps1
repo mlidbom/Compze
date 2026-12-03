@@ -18,7 +18,8 @@ function C-Test {
 
     A test project whose tests read outside its output folder says so in its project file. When they read other projects'
     output folders, such as a program they start, it names those projects in CompzeTestsReadTheOutputFolderOf, and their
-    output folders' files are among its inputs. When they read anything else, such as the repository's source files, it sets
+    output folders' files are among its inputs. Such a project is beside it, or in another of the repository's top-level
+    folders, as src\ is beside test\. When they read anything else, such as the repository's source files, it sets
     CompzeTestsReadOutsideTheOutputFolder to true, and always runs.
 
     It records a test assembly as passed when its test run completed with no test failing and its test process alive to the

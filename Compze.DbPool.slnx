@@ -1,5 +1,8 @@
 <Solution>
   <Project Path="src/Compze.DbPool/Compze.DbPool.csproj" />
+  <Project Path="src/Compze.DbPool.Service/Compze.DbPool.Service.csproj" />
+  <Project Path="test/Compze.DbPool.Service.Specifications/Compze.DbPool.Service.Specifications.csproj" />
+  <Project Path="src/Compze.DbPool.ServiceClient/Compze.DbPool.ServiceClient.csproj" />
   <Project Path="src/Compze.DbPool.MicrosoftSql/Compze.DbPool.MicrosoftSql.csproj" />
   <Project Path="src/Compze.DbPool.MySql/Compze.DbPool.MySql.csproj" />
   <Project Path="src/Compze.DbPool.PostgreSql/Compze.DbPool.PostgreSql.csproj" />

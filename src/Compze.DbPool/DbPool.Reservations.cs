@@ -20,8 +20,5 @@ public partial class DbPool
 
       ///<summary>Whether a call is preparing any of them.</summary>
       internal bool AnyIsBeingPrepared => _byName.Values.Any(reservation => reservation.IsBeingPrepared);
-
-      ///<summary>The databases reserved for them, reset or not.</summary>
-      internal IReadOnlyList<DbPoolDatabase> ReservedDatabases => [.._byName.Values.Select(reservation => reservation.ReservedDatabase).OfType<DbPoolDatabase>()];
    }
 }

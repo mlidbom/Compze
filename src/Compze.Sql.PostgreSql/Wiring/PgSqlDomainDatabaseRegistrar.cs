@@ -28,6 +28,6 @@ public static class PgSqlDomainDatabaseRegistrar
    public static IComponentRegistrar PgSqlDomainDatabase(this IComponentRegistrar registrar, string connectionStringName) =>
       PooledDatabaseConnectionStrings.RegisterNamedDatabase<IPgSqlConnectionPool, IConfigurationParameterProvider>(
          registrar,
-         pooled => IPgSqlConnectionPool.CreateInstance(() => pooled.For<NpgsqlConnection>(connectionStringName)),
+         pooled => IPgSqlConnectionPool.CreateInstance(pooled.SourceFor<NpgsqlConnection>(connectionStringName)),
          configuration => IPgSqlConnectionPool.CreateInstance(configuration.GetString(connectionStringName)));
 }

@@ -1,0 +1,56 @@
+using System.Data.Common;
+using Compze.DbPool.ServiceClient._internal;
+using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Microsoft.Data.SqlClient;
+
+namespace Compze.DbPool.Service._private.Engines;
+
+///<summary>A SQL Server instance the service lends databases on. Its lock is an application lock in <c>master</c>, owned by the session.</summary>
+sealed class ServedMsSqlInstance : ServedSqlInstance
+{
+   internal ServedMsSqlInstance(string masterConnectionString) : base(masterConnectionString) {}
+
+   internal override SqlEngine Engine => SqlEngine.MicrosoftSql;
+
+   internal override string Description => $"SQL Server at {new SqlConnectionStringBuilder(MasterConnectionString).DataSource}";
+
+   internal override DbConnection NewOwnershipConnection(string lockName) =>
+      new SqlConnection(new SqlConnectionStringBuilder(MasterConnectionString) { Pooling = false, InitialCatalog = "master", ApplicationName = lockName }.ConnectionString);
+
+   protected override DbConnection NewUnpooledConnection(string? databaseName) =>
+      new SqlConnection(new SqlConnectionStringBuilder(MasterConnectionString) { Pooling = false, InitialCatalog = databaseName ?? "master", ApplicationName = "Compze.DbPool.Service" }.ConnectionString);
+
+   protected override string SqlThatTriesToTakeTheLock(string lockName) => $"""
+                                                                DECLARE @result int;
+                                                                EXEC @result = sp_getapplock @Resource = '{lockName}', @LockMode = 'Exclusive', @LockOwner = 'Session', @LockTimeout = 0, @DbPrincipal = 'public';
+                                                                SELECT CASE WHEN @result >= 0 THEN 1 ELSE 0 END;
+                                                                """;
+
+   ///<summary>With a pool of ten connections, as the databases on PostgreSQL and MySQL have: a test that exhausts the pool exhausts it on all three.</summary>
+   internal override string ConnectionStringFor(string databaseName) =>
+      new SqlConnectionStringBuilder(MasterConnectionString) { InitialCatalog = databaseName, MaxPoolSize = 10 }.ConnectionString;
+
+   internal override async Task CreateEmptyDatabaseAsync(string databaseName, CancellationToken cancellationToken)
+   {
+      if(await ScalarOnMasterAsync($"SELECT COUNT(*) FROM sys.databases WHERE name = '{databaseName}'", cancellationToken).caf() != 0)
+         await ResetDatabaseAsync(databaseName, cancellationToken).caf();
+      else
+         await ExecuteAsync(null, $"""
+                                   CREATE DATABASE [{databaseName}]
+                                   ALTER DATABASE [{databaseName}] SET RECOVERY SIMPLE;
+                                   ALTER DATABASE [{databaseName}] SET READ_COMMITTED_SNAPSHOT ON
+                                   """, cancellationToken).caf();
+   }
+
+   internal override async Task ResetDatabaseAsync(string databaseName, CancellationToken cancellationToken) =>
+      await ExecuteAsync(databaseName, MsSqlDropAllObjects.AndSetReadCommittedSnapshotIsolationLevel, cancellationToken).caf();
+
+   internal override async Task<bool> TryDropUnusedDatabaseAsync(string databaseName, CancellationToken cancellationToken)
+   {
+      if(await ScalarOnMasterAsync($"SELECT COUNT(*) FROM sys.dm_exec_sessions WHERE database_id = DB_ID('{databaseName}')", cancellationToken).caf() != 0) return false;
+      await ExecuteAsync(null, $"DROP DATABASE IF EXISTS [{databaseName}]", cancellationToken).caf();
+      return true;
+   }
+
+   protected override string SelectTheNameOfEveryDatabase => "SELECT name FROM sys.databases";
+}

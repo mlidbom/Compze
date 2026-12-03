@@ -37,7 +37,7 @@ public class When_cancelling_a_database_reservation : UniversalTestBase
          .Must().ThrowAsync<OperationCanceledException>()).Which.CancellationToken.Must().Be(cancellation.Token);
 
       await holder.DisposeAsync();
-      await using var connection = new SqliteConnection(pool.ConnectionStringFor("waiting", TestContext.Current.CancellationToken));
+      await using var connection = new SqliteConnection(await pool.ConnectionStringForAsync("waiting", TestContext.Current.CancellationToken));
       await connection.OpenAsync(TestContext.Current.CancellationToken);
       await using var command = connection.CreateCommand();
       command.CommandText = "SELECT 42";
