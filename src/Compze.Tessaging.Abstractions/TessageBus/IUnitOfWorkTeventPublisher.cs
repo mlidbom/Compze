@@ -29,6 +29,10 @@ public interface IUnitOfWorkTeventPublisher
 {
    ///<summary>Publishes <paramref name="tevent"/> per the delivery contract its type declares — see the type's remarks for the<br/>
    /// sync/async split: an <see cref="IExactlyOnceTevent"/> is refused here, loudly, pointing at <see cref="PublishAsync"/>.</summary>
+   ///<remarks>It runs the participation handlers on the calling thread, and so runs only handlers registered in their synchronous<br/>
+   /// form: when any handler the tevent would run was registered in its asynchronous form, it throws an<br/>
+   /// <see cref="InvalidOperationException"/> before any handler runs. Waiting for an asynchronous handler needs a free thread-pool<br/>
+   /// thread, and stalls while the pool is busy. <see cref="PublishAsync"/> runs either form.</remarks>
    void Publish(ITevent tevent);
 
    ///<summary>Publishes <paramref name="tevent"/> per the delivery contract its type declares, awaiting participation and the<br/>

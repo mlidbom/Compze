@@ -21,6 +21,8 @@ public interface IIndependentTeventPublisher
    /// keeps sync first-class and refuses an <see cref="IExactlyOnceTevent"/>, pointing at <see cref="PublishAsync"/>. The unit<br/>
    /// of work commits when the call returns: a best-effort remotable tevent has been handed to the wire, and this process's<br/>
    /// subscribed handlers have already run.</summary>
+   ///<remarks>It runs only participation handlers registered in their synchronous form, as<br/>
+   /// <see cref="IUnitOfWorkTeventPublisher.Publish"/> does.</remarks>
    void Publish(ITevent tevent);
 
    ///<summary>Publishes <paramref name="tevent"/> as its own unit of work — the one form serving every tevent kind, awaiting<br/>

@@ -175,9 +175,11 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
                 return Task.CompletedTask;
              })));
 
-      [PCT] public void publishing_one_tevent_reaches_the_handlers_of_all_six_ForTevent_overloads_with_their_dependencies_resolved()
+      ///<summary>Published with <c>PublishAsync</c>: half the overloads register their handler in its asynchronous form, which the synchronous<br/>
+      /// <c>Publish</c> refuses to run.</summary>
+      [PCT] public async Task publishing_one_tevent_reaches_the_handlers_of_all_six_ForTevent_overloads_with_their_dependencies_resolved()
       {
-         Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MySpecialGreetingRequestedTevent()));
+         await Container.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork => await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new MySpecialGreetingRequestedTevent()));
 
          _receivingOverloads.Must().SequenceEqual(["action", "async", "action with one dependency", "async with one dependency", "action with two dependencies", "async with two dependencies"]);
          _dependenciesResolvedIntoTeventHandlers.Select(it => it.GetType()).Must().SequenceEqual(

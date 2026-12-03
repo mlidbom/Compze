@@ -25,6 +25,17 @@ class TessageHandlerExecutor
    }
 
    ///<summary>Executes every participation handler whose subscription matches <paramref name="wrappedTevent"/>, within<br/>
+   /// <paramref name="unitOfWork"/>, on the calling thread, for <paramref name="call"/>: having first asserted that every one of them was<br/>
+   /// registered in its synchronous form, so that none runs when one can't. See <see cref="ExecuteTeventHandlersAsync"/>.</summary>
+   public void ExecuteTeventHandlers(IPublisherTevent<ITevent> wrappedTevent, IUnitOfWorkResolver unitOfWork, SynchronousCall call)
+   {
+      var registrations = _roster.TeventHandlersMatching(wrappedTevent.GetType());
+      call.AssertItCanRunEveryOneOf(registrations, wrappedTevent.Tevent);
+      foreach(var registration in registrations)
+         registration.Handler.Run(wrappedTevent, unitOfWork);
+   }
+
+   ///<summary>Executes every participation handler whose subscription matches <paramref name="wrappedTevent"/>, within<br/>
    /// <paramref name="unitOfWork"/> — the publisher's own for a local publish, the inbox processing's own for an exactly-once arrival.</summary>
    ///<param name="wrappedTevent">The tevent, in its publisher-identifying wrapper.</param>
    ///<param name="unitOfWork">The unit of work the handlers run in.</param>
