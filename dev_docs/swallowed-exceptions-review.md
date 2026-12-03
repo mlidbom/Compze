@@ -17,9 +17,12 @@ I1 are still as this report describes them.
 - **One deliberate difference from T5:** the sender retries every failure the peer answers with, not only
   `TessageRefusedAwaitingItsPredecessorException`. Otherwise one receiver's bug would stop every endpoint that sends to
   it. I agree: the bug is the receiver's, so the receiver is what should stop. Since 2026-12-01 a receiver stops on a
-  tevent of a type it doesn't map (`ReceivedTessageTypes`). T5's scenario is still open for the receiver's other
-  failures: one that can't register a tessage, as when its storage fails, answers with a failure and runs on, and the
-  sender's in-order stream to it waits forever.
+  tevent of a type it doesn't map (`ReceivedTessageTypes`).
+- **T5's receiving side fixed on `receiver-that-cannot-store-stops`, 2026-12-03.** Every failure to register an
+  arriving exactly-once tessage is fatal (`TessageRegistrationFailedException`), with no transient carve-out until a
+  fatal stop shows one on this path, by error code. The evidence for that is in the WIP document on fatal failures. A
+  failure after the save, which let the next tessage be handled first, is fatal too. Once a registration has failed,
+  the inbox refuses every arriving tessage until the endpoint has stopped, which holds the order by construction.
 - **Still open in Tessaging:** T6's probe log level, T7, T10, T11, T12, T13 for the inbox's dispatch loop, and the
   `LocalTessagingEngine` alone, which has no lifecycle to stop.
 - **H1 and H2 fixed on `interprocess-state-survives-bad-reads`.** A failed decode reports its file and original error

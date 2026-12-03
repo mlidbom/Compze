@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.19.0-alpha
 
+- **Fixed:** an endpoint whose inbox fails to register an arriving exactly-once tessage, as when its database fails, stops on a fatal failure: `IEndpoint.Stopped` faults with the cause. It used to answer its sender with a failure and run on, and the sender retried that tessage forever while everything it sent after it waited. The sender keeps the tessage and delivers it once the endpoint runs again.
+- **Fixed:** a failure after the inbox saved an arriving tessage, such as deserializing a tevent for the endpoint's observers, let the tessages sent after it be handled before it. The endpoint now stops, refuses every tessage that arrives meanwhile, and its next start handles the saved tessage first.
 - **Breaking:** `Endpoint.StopListeningAsync()` is internal. Tests can simulate downtime through `SimulateDowntimeAsync()` in Compze.Tessaging.Hosting.Testing.
 - Stopping discovery cancels peer-recording reads and writes until a durable consequence commits. Retiring a delivery stream cancels its backlog and predecessor reads; a confirmed receipt settles before handover. Testing-host disposal waits for backlog loading and the deliveries it discovers.
 - Stopping the inbox interrupts its failed-tessage page read, handling claim and cancellable writes. Rolled-back attempts retain their place and retry count. A handler that completes successfully despite forced stop can still commit once. A committed mark or retry finishes its change to the handling line.
