@@ -32,18 +32,41 @@ public partial class TypeId_interning_specification
       }
    }
 
-   public class after_a_type_was_interned : TypeId_interning_specification
+   ///<summary>A deployment that classifies the type as stable interned it: the database holds its stable spelling only.</summary>
+   public class after_a_type_was_interned_under_its_stable_spelling : TypeId_interning_specification
    {
       readonly int _internedId;
 
-      public after_a_type_was_interned()
+      public after_a_type_was_interned_under_its_stable_spelling()
+      {
+         var map = StableDeployment();
+         _internedId = InternerOver(map).GetOrInternId(IdOf(map));
+      }
+
+      [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
+      public class while_every_thread_pool_thread_is_held : after_a_type_was_interned_under_its_stable_spelling
+      {
+         [PCT] public void a_synchronous_GetOrInternId_of_it_under_its_mapped_spelling_links_that_spelling_to_its_id() =>
+            EveryThreadPoolThreadHeld.Run(() =>
+            {
+               var map = MappedDeployment();
+               return InternerOver(map).GetOrInternId(IdOf(map));
+            }).Must().Be(_internedId);
+      }
+   }
+
+   public class after_a_type_was_interned_under_its_mapped_spelling : TypeId_interning_specification
+   {
+      readonly int _internedId;
+
+      public after_a_type_was_interned_under_its_mapped_spelling()
       {
          var map = MappedDeployment();
          _internedId = InternerOver(map).GetOrInternId(IdOf(map));
       }
 
       [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
-      public class while_every_thread_pool_thread_is_held : after_a_type_was_interned
+      public class while_every_thread_pool_thread_is_held : after_a_type_was_interned_under_its_mapped_spelling
       {
          [PCT] public void a_synchronous_GetTypeId_of_its_id_through_a_new_interner_gives_the_type() =>
             EveryThreadPoolThreadHeld.Run(() => InternerOver(MappedDeployment()).GetTypeId(_internedId).Type).Must().Be(typeof(CQRS.UserRegistered));

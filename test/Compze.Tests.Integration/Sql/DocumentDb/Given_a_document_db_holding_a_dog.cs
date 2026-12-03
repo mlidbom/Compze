@@ -49,6 +49,9 @@ public class Given_a_document_db_holding_a_dog : UniversalTestBase
    IReadOnlyList<string> NamesOfTheDogsASynchronousBulkReadGets() =>
       EveryThreadPoolThreadHeld.Run(() => _container.ExecuteInIsolatedScope(scope => scope.DocumentDbBulkReader().GetAll<Dog>().Select(it => it.Name).ToList()));
 
+   IReadOnlyList<string> NamesOfTheDogsASynchronousReadOfTheirIdsGets() =>
+      EveryThreadPoolThreadHeld.Run(() => _container.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().GetAll<Dog>([_dog.Id]).Select(it => it.Name).ToList()));
+
    string NameOfTheNewDogASynchronousUnitOfWorkSavesAndGets() =>
       EveryThreadPoolThreadHeld.Run(() => _container.ExecuteUnitOfWork(unitOfWork =>
       {
@@ -80,6 +83,7 @@ public class Given_a_document_db_holding_a_dog : UniversalTestBase
       {
          [PCT] public void a_synchronous_read_gets_the_dog() => NameOfTheDogASynchronousReadGets().Must().Be("Fido");
          [PCT] public void a_synchronous_bulk_read_gets_the_dog() => NamesOfTheDogsASynchronousBulkReadGets().Must().Contain("Fido");
+         [PCT] public void a_synchronous_read_of_the_dogs_with_given_ids_gets_the_dog() => NamesOfTheDogsASynchronousReadOfTheirIdsGets().Must().SequenceEqual(["Fido"]);
          [PCT] public void a_synchronous_unit_of_work_saves_a_new_dog_and_gets_it() => NameOfTheNewDogASynchronousUnitOfWorkSavesAndGets().Must().Be(NameOfANewDog);
          [PCT] public void a_synchronous_unit_of_work_gets_the_dog_for_update_and_changes_its_name() => NameOfTheDogASynchronousUnitOfWorkGetsForUpdateAndChanges().Must().Be(NewNameOfTheDog);
          [PCT] public void a_synchronous_unit_of_work_deletes_the_dog() => IdsOfTheDogsAfterASynchronousUnitOfWorkDeletesTheDog().Must().BeEmpty();
@@ -102,6 +106,7 @@ public class Given_a_document_db_holding_a_dog : UniversalTestBase
       {
          [PCT] public void a_synchronous_read_gets_the_dog() => NameOfTheDogASynchronousReadGets().Must().Be("Fido");
          [PCT] public void a_synchronous_bulk_read_gets_the_dog() => NamesOfTheDogsASynchronousBulkReadGets().Must().Contain("Fido");
+         [PCT] public void a_synchronous_read_of_the_dogs_with_given_ids_gets_the_dog() => NamesOfTheDogsASynchronousReadOfTheirIdsGets().Must().SequenceEqual(["Fido"]);
          [PCT] public void a_synchronous_unit_of_work_saves_a_new_dog_and_gets_it() => NameOfTheNewDogASynchronousUnitOfWorkSavesAndGets().Must().Be(NameOfANewDog);
          [PCT] public void a_synchronous_unit_of_work_gets_the_dog_for_update_and_changes_its_name() => NameOfTheDogASynchronousUnitOfWorkGetsForUpdateAndChanges().Must().Be(NewNameOfTheDog);
          [PCT] public void a_synchronous_unit_of_work_deletes_the_dog() => IdsOfTheDogsAfterASynchronousUnitOfWorkDeletesTheDog().Must().BeEmpty();

@@ -45,6 +45,19 @@ public partial class Given_a_tevent_store_holding_a_user
    IReadOnlyList<EntityId> TaggregateIdsASynchronousStreamInCreationOrderReturns() =>
       EveryThreadPoolThreadHeld.Run(() => _container.ExecuteInIsolatedScope(scope => scope.TeventStore().StreamTaggregateIdsInCreationOrder().ToList()));
 
+   IReadOnlyList<string> TeventTypesASynchronousStreamOfEveryTeventReturns() =>
+      EveryThreadPoolThreadHeld.Run(() => _container.ExecuteInIsolatedScope(scope => scope.TeventStore().ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize()
+                                                                                                    .Select(it => it.Tevent.GetType().Name)
+                                                                                                    .ToList()));
+
+   ///<summary>The types of the tevents in the user's history after a synchronous unit of work deletes it, which the call reads too.</summary>
+   IReadOnlyList<string> TeventTypesInTheUsersHistoryAfterASynchronousUnitOfWorkDeletesIt() =>
+      EveryThreadPoolThreadHeld.Run(() =>
+      {
+         _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<User>(_userId).Delete());
+         return _container.RootResolver.Resolve<ITeventStoreReader>().GetHistory(_userId).Select(it => it.Tevent.GetType().Name).ToList();
+      });
+
    ///<summary>Every call to the database so far was synchronous: the user's registration.</summary>
    public class whose_database_connections_only_synchronous_calls_have_used : Given_a_tevent_store_holding_a_user
    {
@@ -65,6 +78,12 @@ public partial class Given_a_tevent_store_holding_a_user
 
          [PCT] public void a_synchronous_stream_of_the_taggregate_ids_in_creation_order_returns_the_users_id() =>
             TaggregateIdsASynchronousStreamInCreationOrderReturns().Must().Contain(_userId);
+
+         [PCT] public void a_synchronous_stream_of_every_tevent_returns_the_users_registration() =>
+            TeventTypesASynchronousStreamOfEveryTeventReturns().Must().Contain(nameof(UserRegistered));
+
+         [PCT] public void a_synchronous_unit_of_work_deletes_the_user() =>
+            TeventTypesInTheUsersHistoryAfterASynchronousUnitOfWorkDeletesIt().Must().SequenceEqual([nameof(UserRegistered), nameof(UserDeleted)]);
       }
    }
 
@@ -96,6 +115,12 @@ public partial class Given_a_tevent_store_holding_a_user
 
          [PCT] public void a_synchronous_stream_of_the_taggregate_ids_in_creation_order_returns_the_users_id() =>
             TaggregateIdsASynchronousStreamInCreationOrderReturns().Must().Contain(_userId);
+
+         [PCT] public void a_synchronous_stream_of_every_tevent_returns_the_users_registration_and_its_email_change() =>
+            TeventTypesASynchronousStreamOfEveryTeventReturns().Must().SequenceEqual([nameof(UserRegistered), nameof(UserChangedEmail)]);
+
+         [PCT] public void a_synchronous_unit_of_work_deletes_the_user() =>
+            TeventTypesInTheUsersHistoryAfterASynchronousUnitOfWorkDeletesIt().Must().SequenceEqual([nameof(UserRegistered), nameof(UserChangedEmail), nameof(UserDeleted)]);
       }
    }
 }

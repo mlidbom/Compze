@@ -1,4 +1,6 @@
+using Compze.Abstractions;
 using Compze.DependencyInjection;
+using Compze.DependencyInjection.Abstractions;
 using Compze.Must;
 using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Infrastructure.Matrix;
@@ -18,6 +20,9 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 /// memory image holds until its container is disposed.</remarks>
 public partial class Given_a_memory_image_state_store_kept_in_the_domain_database
 {
+   static IReadOnlyList<EntityId> IdsOfTheVocabsIn(IDependencyInjectionContainer memoryImage) =>
+      [..memoryImage.RootResolver.Resolve<ITaggregateStoreBulkReader>().ReferencesToAll<StoredVocab>().Select(it => it.Id)];
+
    ///<summary>The DbPool has reserved the domain database, and emptied it. The first memory image has started, and not used the store yet.</summary>
    public class whose_domain_database_the_DbPool_has_reserved_empty : Given_a_memory_image_state_store_kept_in_the_domain_database
    {
@@ -57,6 +62,27 @@ public partial class Given_a_memory_image_state_store_kept_in_the_domain_databas
                   vocab.ChangeMeaning("to eat");
                   return vocab.Meaning;
                })).Must().Be("to eat");
+
+            [PCT] public void a_synchronous_unit_of_work_adds_a_vocab() =>
+               EveryThreadPoolThreadHeld.Run(() =>
+               {
+                  var newVocabId = EntityId.New();
+                  InUnitOfWorkOf(TheMemoryImage, taggregates => taggregates.Add(StoredVocab.Create(newVocabId, "nomu")));
+                  return ReaderOf(TheMemoryImage).Get<StoredVocab>(newVocabId).Question;
+               }).Must().Be("nomu");
+
+            [PCT] public void a_synchronous_unit_of_work_deletes_the_vocab() =>
+               EveryThreadPoolThreadHeld.Run(() =>
+               {
+                  InUnitOfWorkOf(TheMemoryImage, taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).Delete());
+                  return IdsOfTheVocabsIn(TheMemoryImage);
+               }).Must().BeEmpty();
+
+            [PCT] public void a_synchronous_bulk_read_gets_the_vocab() =>
+               EveryThreadPoolThreadHeld.Run(() => IdsOfTheVocabsIn(TheMemoryImage)).Must().SequenceEqual([VocabId]);
+
+            [PCT] public void a_synchronous_lookup_in_its_index_finds_the_vocab_by_its_question() =>
+               EveryThreadPoolThreadHeld.Run(() => IdsOfTheVocabsWithTheQuestion(TheMemoryImage, "taberu")).Must().SequenceEqual([VocabId]);
 
             [PCT] public void a_synchronous_load_again_from_its_tables_reports_nothing_changed() =>
                EveryThreadPoolThreadHeld.Run(() => TheStoreOf(TheMemoryImage).LoadFromStorage().Changed).Must().BeEmpty();
