@@ -19,11 +19,11 @@ class DbPoolMachineWideState : IDisposable
                                                                           .GetOrCreateDirectory("SharedFiles"));
 
    ///<summary>The version of the form the reservations are stored in, part of both the machine-wide state's name and the pool databases' names.<br/>
-   /// A pool of an older version can't read the reservations a newer one stores, and replaces what it can't read with no reservations at all,<br/>
-   /// nor can it write a state larger than its own <see cref="BytesForEachDatabase"/> allowed for.<br/>
+   /// Older pools keep the file mapped while current pools publish a replacement file. They must never reserve the same databases<br/>
+   /// using different copies of their reservations. If a pool cannot read its state, reserving a database fails before it can be reset.<br/>
    /// So pools of different versions, as in two checkouts of different ages on one machine, must share neither the state nor the databases.<br/>
    /// Raise it whenever <see cref="DbPoolState"/> or <see cref="DbPoolDatabase"/> changes what it stores, or the room for it shrinks or grows.</summary>
-   internal const string FormatVersion = "v3";
+   internal const string FormatVersion = "v4";
 
    ///<summary>The room in the state for each of the databases <see cref="IDbPoolSqlLayer.MaximumNumberOfDatabases"/> allows. A reserved database<br/>
    /// takes about 75 bytes and its reservation name in UTF-8, up to three bytes for each character, so this leaves room for names of up to<br/>
@@ -52,7 +52,6 @@ class DbPoolMachineWideState : IDisposable
          $"{uniqueName}_{FormatVersion}",
          MemoryPackDbPoolStateSerializer.Instance,
          () => new DbPoolState(),
-         CorruptionAction.ReplaceContentWithDefaultAndThrow,
          maxBytes: maximumNumberOfDatabases * BytesForEachDatabase,
          directory);
    }
@@ -87,6 +86,6 @@ class DbPoolMachineWideState : IDisposable
 
    internal void ReleaseReservationsFor(Guid poolId) => _shared.Update(state => state.ReleaseReservationsFor(poolId));
 
-   ///<summary>Releases this instance's hold on the shared state: its mapping of the file and its handles to the lock. The reservations stay.</summary>
+   ///<summary>Releases this instance's handles to the lock. The reservations stay.</summary>
    public void Dispose() => _shared.Dispose();
 }

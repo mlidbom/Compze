@@ -8,32 +8,33 @@ public partial interface IInterprocessObject
 {
    private sealed class Implementation<TObject> : IInterprocessObject<TObject> where TObject : class
    {
-      readonly IBinaryFile _file;
+      readonly InterprocessObjectFile _file;
       readonly IInterprocessObjectSerializer<TObject> _serializer;
-      readonly Func<TObject> _createDefault;
-      readonly CorruptionAction _corruptionAction;
+      readonly Func<IAwaitableMutex> _openMutex;
 
-      public Implementation(string name, bool isGlobal, DirectoryInfo directory, int maxBytes, IInterprocessObjectSerializer<TObject> serializer, Func<TObject> createDefault, CorruptionAction corruptionAction, LockTimeout? lockTimeout = null, WaitTimeout? waitTimeout = null)
+      public Implementation(string name, bool isGlobal, DirectoryInfo directory, int maxBytes, IInterprocessObjectSerializer<TObject> serializer, Func<TObject> createDefault, LockTimeout? lockTimeout = null, WaitTimeout? waitTimeout = null)
       {
          _serializer = serializer;
-         _createDefault = createDefault;
-         _corruptionAction = corruptionAction;
          var fileName = PathCE.ReplaceInvalidCharactersWith(name, '_');
+         _file = new InterprocessObjectFile(directory.File(fileName + ".mmf"), maxBytes);
          //review: the mutex is named by the name alone, while the file and the signal live in the directory. Two objects of one name in
          //   different directories, such as a sandbox's endpoint registry beside the real one, are separate files but share one lock,
          //   so each waits on the other's updates. Name the mutex by the directory too? Found by reading, for the Claude tooling's Cloyd
          //   (Claude, 2026-11-20).
-         Mutex = isGlobal
-            ? IAwaitableMutex.Global(fileName, directory, lockTimeout, waitTimeout)
-            : IAwaitableMutex.Local(fileName, directory, lockTimeout, waitTimeout);
+         _openMutex = isGlobal
+            ? () => IAwaitableMutex.Global(fileName, directory, lockTimeout, waitTimeout)
+            : () => IAwaitableMutex.Local(fileName, directory, lockTimeout, waitTimeout);
+         Mutex = _openMutex();
 
-         _file = Mutex.Update(() =>
+         try
          {
-            var file = new MemoryMappedBinaryFile(directory.File(fileName + ".mmf"), maxBytes);
-            if(file.ReadAllBytes().Length == 0)
-               file.WriteAllBytes(serializer.Serialize(createDefault()));
-            return file;
-         });
+            Mutex.Update(() => _file.CreateIfMissing(() => serializer.Serialize(createDefault())));
+         }
+         catch
+         {
+            Mutex.Dispose();
+            throw;
+         }
       }
 
       public IAwaitableCriticalSection CriticalSection => Mutex;
@@ -139,41 +140,26 @@ public partial interface IInterprocessObject
       public Task<bool> TryAwaitAsync(Func<TObject, bool> condition, CancellationToken cancellationToken = default, WaitTimeout? timeout = null) =>
          Mutex.TryAwaitAsync(() => condition(Load()), cancellationToken, waitTimeout: timeout);
 
-      public void Delete() => _file.Delete();
-
-      public void Dispose()
+      public void Delete()
       {
-         _file.Dispose(); //Releases this instance's mapping of the backing file; the file itself stays, shared with every other instance, until Delete.
-         Mutex.Dispose();
+         using var mutex = _openMutex();
+         mutex.Update(_file.Delete);
       }
 
-      void Save(TObject instance)
-      {
-         var serialized = _serializer.Serialize(instance);
-         _file.WriteAllBytes(serialized);
-      }
+      public void Dispose() => Mutex.Dispose();
+
+      void Save(TObject instance) => _file.Write(_serializer.Serialize(instance));
 
       TObject Load()
       {
-         var data = _file.ReadAllBytes();
+         var data = _file.Read();
          try
          {
             return _serializer.Deserialize(data);
          }
          catch(Exception exception)
          {
-            if(_corruptionAction != CorruptionAction.ReplaceContentWithDefaultAndThrow)
-               throw new Exception($"Failed to deserialize object from file {_file}",
-                                   exception);
-
-            _file.Delete();
-            _file.WriteAllBytes(_serializer.Serialize(_createDefault()));
-
-            throw new Exception($"""
-                                 Failed to deserialize object from file {_file}
-                                 Deleted the corrupt file and replaced it with the content of a default {typeof(TObject).FullName}.
-                                 """,
-                                exception);
+            throw new InterprocessObjectDeserializationException(_file.FilePath, exception);
          }
       }
    }

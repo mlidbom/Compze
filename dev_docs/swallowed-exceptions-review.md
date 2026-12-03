@@ -22,7 +22,13 @@ I1 are still as this report describes them.
   sender's in-order stream to it waits forever.
 - **Still open in Tessaging:** T6's probe log level, T7, T10, T11, T12, T13 for the inbox's dispatch loop, and the
   `LocalTessagingEngine` alone, which has no lifecycle to stop.
-- **Untouched, outside Tessaging:** H1, H2, H3, I1, D1, D2, E1, and X1 to X3.
+- **H1 and H2 fixed on `interprocess-state-survives-bad-reads`.** A failed decode reports its file and original error
+  and preserves the committed bytes. An interrupted writer leaves a complete value. Registry formats have separate
+  files. A damaged current-format registry stops the affected endpoint and gives the repair procedure. DbPool fails
+  before reserving or resetting a database, and its v4 pools use separate databases from older pools.
+  `Delete()` takes the shared mutex and surfaces a failure to delete.
+- **H3 already fixed on main**, in `01ea26cce`. The cancellation filter covers the initial membership read and the wait.
+- **Untouched, outside Tessaging:** I1, D1, D2, E1, and X1 to X3.
 
 ## Headline
 

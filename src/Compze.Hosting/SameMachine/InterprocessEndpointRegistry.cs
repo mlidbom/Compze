@@ -17,8 +17,11 @@ namespace Compze.Hosting.SameMachine;
 ///<remarks>The backing file outlives crashed processes by design, and a crashed process's addresses must never be routed to — so every<br/>
 /// entry records the <see cref="ProcessIdentity"/> of its announcing process, addresses whose announcing process is no longer running are<br/>
 /// invisible to readers, and each announcement prunes them from the file.</remarks>
+///<remarks>Each discovery format has its own registry. During a format-changing upgrade, endpoints using different formats cannot discover<br/>
+/// one another. Once they share the format again, exactly-once delivery resumes from their durable outbox and inbox positions.</remarks>
 public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICancellableEndpointRegistry, IDisposable
 {
+   const string FormatVersion = "v1";
    const int MaxRegistryBytes = 64 * 1024;
    readonly IInterprocessObject<RegistryState> _sharedState;
 
@@ -28,12 +31,11 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
    public static InterprocessEndpointRegistry OpenOrCreateSessionLocal(string registryName, DirectoryInfo directory) => new(registryName, directory);
 
    InterprocessEndpointRegistry(string registryName, DirectoryInfo directory) =>
-      _sharedState = IInterprocessObject.NewLocal(registryName,
+      _sharedState = IInterprocessObject.NewLocal($"{registryName}_{FormatVersion}",
                                                   new RegistryState.Serializer(),
                                                   createDefault: () => new RegistryState(),
-                                                  CorruptionAction.ReplaceContentWithDefaultAndThrow,
                                                   MaxRegistryBytes,
-                                                  directory);
+                                                  directory.CreateSubdirectory(nameof(InterprocessEndpointRegistry)));
 
    ///<summary>The addresses of every announced endpoint whose announcing process is still running.</summary>
    public IEnumerable<EndpointAddress> ServerEndpointAddresses => ReadServerEndpointAddresses(CancellationToken.None);
@@ -41,7 +43,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
    IEnumerable<EndpointAddress> ICancellableEndpointRegistry.ReadServerEndpointAddresses(CancellationToken cancellationToken) => ReadServerEndpointAddresses(cancellationToken);
 
    IEnumerable<EndpointAddress> ReadServerEndpointAddresses(CancellationToken cancellationToken) =>
-      _sharedState.Read(state => LiveAddressUris(state).Select(uri => new EndpointAddress(new Uri(uri))).ToList(), cancellationToken);
+      _sharedState.Read(state => LiveAddresses(state).DistinctBy(address => address.Uri.AbsoluteUri).ToList(), cancellationToken);
 
    ///<summary>Blocks until the registry's live membership differs from what it is when the wait begins, <paramref name="timeout"/><br/>
    /// elapses, or <paramref name="cancellationToken"/> is cancelled. Every announcement and retraction — from any process sharing<br/>
@@ -62,7 +64,10 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
 
    ///<summary>The address uris of every announced endpoint whose announcing process is still running — the registry's membership as readers see it.</summary>
    static HashSet<string> LiveAddressUris(RegistryState state) =>
-      [..state.Entries.Where(entry => entry.AnnouncingProcess.IsCurrentlyRunning).Select(entry => entry.AddressUri)];
+      [..LiveAddresses(state).Select(address => address.Uri.AbsoluteUri)];
+
+   static IEnumerable<EndpointAddress> LiveAddresses(RegistryState state) =>
+      state.Entries.Where(entry => entry.AnnouncingProcess.IsCurrentlyRunning).Select(entry => entry.Address);
 
    ///<summary>Announces <paramref name="address"/> as where the endpoint listens, on behalf of this process.</summary>
    public void AnnounceEndpointAddress(EndpointId endpointId, EndpointAddress address) => AnnounceEndpointAddress(endpointId, address, ProcessIdentity.OfCurrentProcess);
@@ -73,7 +78,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
       _sharedState.Update(state =>
       {
          state.Entries.RemoveAll(entry => entry.EndpointId == endpointId.Value || !entry.AnnouncingProcess.IsCurrentlyRunning);
-         state.Entries.Add(new RegistryState.Entry(endpointId.Value, address.Uri.AbsoluteUri, announcingProcess));
+         state.Entries.Add(new RegistryState.Entry(endpointId.Value, address, announcingProcess));
       });
 
    ///<summary>Retracts the endpoint's address that this process announced — what an endpoint does when it stops listening.</summary>
@@ -96,10 +101,10 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
    {
       internal List<Entry> Entries { get; } = [];
 
-      internal class Entry(Guid endpointId, string addressUri, ProcessIdentity announcingProcess)
+      internal class Entry(Guid endpointId, EndpointAddress address, ProcessIdentity announcingProcess)
       {
          internal Guid EndpointId { get; } = endpointId;
-         internal string AddressUri { get; } = addressUri;
+         internal EndpointAddress Address { get; } = address;
          internal ProcessIdentity AnnouncingProcess { get; } = announcingProcess;
       }
 
@@ -113,7 +118,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
             foreach(var entry in instance.Entries)
             {
                writer.Write(entry.EndpointId.ToByteArray());
-               writer.Write(entry.AddressUri);
+               writer.Write(entry.Address.Uri.AbsoluteUri);
                writer.Write(entry.AnnouncingProcess.ProcessId);
                writer.Write(entry.AnnouncingProcess.StartTime.Ticks);
             }
@@ -128,13 +133,15 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
             using var reader = new BinaryReader(buffer, Encoding.UTF8);
             var state = new RegistryState();
             var entryCount = reader.ReadInt32();
+            if(entryCount < 0) throw new InvalidDataException($"The registry declares a negative number of entries ({entryCount}).");
             for(var index = 0; index < entryCount; index++)
             {
                state.Entries.Add(new Entry(endpointId: new Guid(reader.ReadBytes(16)),
-                                           addressUri: reader.ReadString(),
+                                           address: new EndpointAddress(new Uri(reader.ReadString(), UriKind.Absolute)),
                                            announcingProcess: new ProcessIdentity(reader.ReadInt32(), new DateTime(reader.ReadInt64(), DateTimeKind.Utc))));
             }
 
+            if(buffer.Position != buffer.Length) throw new InvalidDataException("The registry has data after its last entry.");
             return state;
          }
       }

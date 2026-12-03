@@ -122,23 +122,21 @@ public partial class DbPool : StrictlyManagedResourceBase<DbPool>
    /// if the pool held any of them past the end of its reservation, since another pool may then have reset it while it was still in use.</summary>
    public override void Dispose()
    {
-      var databasesHeldPastTheirReservation = _reservations.UpdateWhen(
-         reservations => !reservations.AnyIsBeingPrepared,
-         IReadOnlyList<DbPoolDatabase> (reservations) =>
-         {
-            if(Disposed) return [];
-            base.Dispose();
-            var reservedDatabases = reservations.ReservedDatabases;
-            _sqlLayer.Dispose(reservedDatabases);
-            _machineWideState.ReleaseReservationsFor(_poolId);
-            return [..reservedDatabases.Where(db => db.ReservationHasExpired)];
-         },
-         timeout: WaitForAnotherCallsPreparation);
-      _machineWideState.Dispose();
+      using var disposalLock = _reservations.Monitor.TakeUpdateLockWhen(() => _reservations.Read(it => !it.AnyIsBeingPrepared), waitTimeout: WaitForAnotherCallsPreparation);
+      if(Disposed) return;
+      base.Dispose();
 
-      if(databasesHeldPastTheirReservation.Any())
+      try
+      {
+         var reservedDatabases = _reservations.Read(it => it.ReservedDatabases);
+         _sqlLayer.Dispose(reservedDatabases);
+         _machineWideState.ReleaseReservationsFor(_poolId);
+         var databasesHeldPastTheirReservation = reservedDatabases.Where(db => db.ReservationHasExpired).ToList();
+         if(databasesHeldPastTheirReservation.Count != 0)
 #pragma warning disable CA1065 // Magnus's decision, 2026-11-27: a pool that held a database past its reservation fails loudly here, at its end, since another pool may have reset the database while it was in use. A log entry would go unread.
-         throw new DatabaseHeldPastItsReservationException(databasesHeldPastTheirReservation, _reservationLength, disposedAt: DateTime.UtcNow);
+            throw new DatabaseHeldPastItsReservationException(databasesHeldPastTheirReservation, _reservationLength, disposedAt: DateTime.UtcNow);
 #pragma warning restore CA1065
+      }
+      finally { _machineWideState.Dispose(); }
    }
 }
