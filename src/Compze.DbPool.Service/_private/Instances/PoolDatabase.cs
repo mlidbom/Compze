@@ -71,5 +71,14 @@ sealed class PoolDatabase
    ///<summary>Never lent again. It keeps its pool and reservation name, which the log tells.</summary>
    internal PoolDatabase Retired() => new(Id, Name, PoolDatabaseState.Retired, PoolId, ReservationName, ReservedAt, ReservedUntil);
 
+   internal PoolDatabase Dropped()
+   {
+      Contract.State.Assert(State == PoolDatabaseState.Retired);
+      return new PoolDatabase(Id, Name, PoolDatabaseState.Dropped, PoolId, ReservationName, ReservedAt, ReservedUntil);
+   }
+
+   ///<summary>Whether it is lent, or may be: neither retired nor dropped. These count against the most the service may create.</summary>
+   internal bool IsInService => State is not (PoolDatabaseState.Retired or PoolDatabaseState.Dropped);
+
    public override string ToString() => $"{Name} ({State}{(ReservationName is null ? "" : $", reserved as '{ReservationName}'")})";
 }

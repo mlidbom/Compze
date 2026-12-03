@@ -55,10 +55,11 @@ sealed class Ownership : IAsyncDisposable
    ///<summary>A ready database, the one reserved last, whose files and the server's caches are most likely warm.</summary>
    internal PoolDatabase? ReadyDatabaseReservedLast() => Databases.Where(it => it.State == PoolDatabaseState.Ready).MaxBy(it => it.ReservedAt ?? DateTime.MinValue);
 
-   ///<summary>The databases that count against the most the service may create: every one not retired.</summary>
-   internal int NumberOfDatabasesNotRetired => Databases.Count(it => it.State != PoolDatabaseState.Retired);
+   ///<summary>The databases that count against the most the service may create: those in service, neither retired nor dropped.</summary>
+   internal int NumberOfDatabasesInService => Databases.Count(it => it.IsInService);
 
-   ///<summary>An id no database has had: names are never reused, since a borrower whose reservation ended may still hold an old one.</summary>
+   ///<summary>An id no database has had: names are never reused, since a borrower whose reservation ended may still hold an old one. The<br/>
+   /// dropped databases stay in the table for that.</summary>
    internal long NextDatabaseId() => _databases.Count == 0 ? 1 : _databases.Keys.Max() + 1;
 
    internal async Task InsertAsync(Pool pool)
@@ -85,12 +86,6 @@ sealed class Ownership : IAsyncDisposable
    {
       await Table.UpdateAsync(database).caf();
       _databases[database.Id] = database;
-   }
-
-   internal async Task DeleteAsync(PoolDatabase database)
-   {
-      await Table.DeleteAsync(database).caf();
-      _databases.Remove(database.Id);
    }
 
    ///<summary>Ends the ownership connection, and with it the lock.</summary>

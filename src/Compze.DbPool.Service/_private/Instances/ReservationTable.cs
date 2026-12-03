@@ -81,8 +81,6 @@ sealed class ReservationTable
       await ExecuteAsync($"UPDATE {_databases} SET name = @name, state = @state, pool_id = @pool_id, reservation_name = @reservation_name, reserved_at = @reserved_at, reserved_until = @reserved_until WHERE id = @id",
                          ColumnsOf(database)).caf();
 
-   internal async Task DeleteAsync(PoolDatabase database) => await ExecuteAsync($"DELETE FROM {_databases} WHERE id = @id", ("id", database.Id)).caf();
-
    static (string Name, object? Value)[] ColumnsOf(PoolDatabase database) =>
    [
       ("id", database.Id),

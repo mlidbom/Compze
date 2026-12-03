@@ -240,7 +240,7 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
    /// than it may create.</summary>
    async Task<bool> TryToStartCreatingADatabaseForAsync(ReserveRequest request, Ownership ownership)
    {
-      if(ownership.NumberOfDatabasesNotRetired >= _maximumNumberOfDatabases) return false;
+      if(ownership.NumberOfDatabasesInService >= _maximumNumberOfDatabases) return false;
       var database = PoolDatabase.BeingCreated(_poolName, ownership.NextDatabaseId());
       await ownership.InsertAsync(database).caf();
       var epoch = ownership.Epoch;
@@ -318,7 +318,7 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
       if(_ownership is not {} ownership || ownership.Epoch != dropped.Epoch) return;
       _dropsUnderWay.Remove(dropped.DatabaseId);
       if(dropped.Failure != null) this.Log().Warning(dropped.Failure, $"Dropping the retired database with id {dropped.DatabaseId} failed. The service tries again.");
-      if(dropped.Dropped && ownership.DatabaseWithId(dropped.DatabaseId) is {} database) await ownership.DeleteAsync(database).caf();
+      if(dropped.Dropped && ownership.DatabaseWithId(dropped.DatabaseId) is { State: PoolDatabaseState.Retired } database) await ownership.UpdateAsync(database.Dropped()).caf();
    }
 
    ///<summary>Runs <paramref name="work"/> beside the work of the instance, and hands its outcome to that work. A failure is an outcome too,<br/>
