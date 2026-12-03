@@ -32,6 +32,11 @@ public abstract class A_pool_whose_process_finds_no_DbPool_service : UniversalTe
    ///<summary>The value of <c>COMPOSABLE_DBPOOL_SERVICE</c> the pool's process looks for the service at.</summary>
    protected abstract string WhereThePoolLooks { get; }
 
+   ///<summary>A loopback address the services of the other specifications don't listen on. The process keeps its connection to each address<br/>
+   /// it looked for a service at, and a connection that found a service once waits for it as for one that restarts: at 127.0.0.1, a port<br/>
+   /// an earlier specification's service had would find that connection.</summary>
+   static readonly IPAddress AnAddressNoServiceOfTheSpecificationsListensOn = IPAddress.Parse("127.0.0.2");
+
    protected override async Task InitializeAsyncInternal()
    {
       Environment.SetEnvironmentVariable(ServiceAddressVariable, WhereThePoolLooks);
@@ -56,16 +61,16 @@ public abstract class A_pool_whose_process_finds_no_DbPool_service : UniversalTe
    {
       readonly int _portWhereNothingListens = APortWhereNothingListens();
 
-      protected override string WhereThePoolLooks => $"127.0.0.1:{_portWhereNothingListens}";
+      protected override string WhereThePoolLooks => $"{AnAddressNoServiceOfTheSpecificationsListensOn}:{_portWhereNothingListens}";
 
       static int APortWhereNothingListens()
       {
-         using var listener = new TcpListener(IPAddress.Loopback, 0);
+         using var listener = new TcpListener(AnAddressNoServiceOfTheSpecificationsListensOn, 0);
          listener.Start();
          return ((IPEndPoint)listener.LocalEndpoint).Port;
       }
 
-      [PCT] public void it_is_told_that_nothing_listens_there() => NotFound.Message.Must().Contain($"nothing listens at 127.0.0.1:{_portWhereNothingListens}");
+      [PCT] public void it_is_told_that_nothing_listens_there() => NotFound.Message.Must().Contain($"nothing listens at {WhereThePoolLooks}");
       [PCT] public void it_is_told_before_the_search_would_end() => HowLongItTook.Must().BeLessThan(PatienceWhileFindingTheService);
    }
 
@@ -74,7 +79,7 @@ public abstract class A_pool_whose_process_finds_no_DbPool_service : UniversalTe
       ///<summary>The top-level domain <c>.invalid</c> is reserved never to resolve (RFC 2606).</summary>
       protected override string WhereThePoolLooks => "no-dbpool-service-here.invalid:7531";
 
-      [PCT] public void it_is_told_that_the_name_doesnt_resolve() => NotFound.Message.Must().Contain("doesn't resolve");
+      [PCT] public void it_is_told_that_the_name_doesnt_resolve() => NotFound.Message.Must().Contain($"the machine at {WhereThePoolLooks}, which COMPOSABLE_DBPOOL_SERVICE names, doesn't resolve");
       [PCT] public void it_is_told_before_the_search_would_end() => HowLongItTook.Must().BeLessThan(PatienceWhileFindingTheService);
    }
 
@@ -82,11 +87,11 @@ public abstract class A_pool_whose_process_finds_no_DbPool_service : UniversalTe
    {
       EndpointRegistryServer? _registryServer;
 
-      protected override string WhereThePoolLooks => $"127.0.0.1:{_registryServer._assert().NotNull().ListensAt.Port}";
+      protected override string WhereThePoolLooks => $"{AnAddressNoServiceOfTheSpecificationsListensOn}:{_registryServer._assert().NotNull().ListensAt.Port}";
 
       protected override async Task InitializeAsyncInternal()
       {
-         _registryServer = EndpointRegistryServer.StartListeningAt(new IPEndPoint(IPAddress.Loopback, 0));
+         _registryServer = EndpointRegistryServer.StartListeningAt(new IPEndPoint(AnAddressNoServiceOfTheSpecificationsListensOn, 0));
          await base.InitializeAsyncInternal();
       }
 

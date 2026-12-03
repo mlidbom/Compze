@@ -165,19 +165,19 @@ sealed class DbPoolServiceConnection
       }
       catch(SocketException failed) when(failed.SocketErrorCode is SocketError.HostNotFound or SocketError.NoData)
       {
-         throw new DbPoolServiceNotFoundException($"No DbPool service was found: the name of the machine at {_registryServerListensAt}, {WhereTheAddressComesFrom}, doesn't resolve. {HowToStartAService}", failed);
+         throw new DbPoolServiceNotFoundException($"No DbPool service was found: the name of the machine at {RegistryServerAddress}, {WhereTheAddressComesFrom}, doesn't resolve. {HowToStartAService}", failed);
       }
       catch(SocketException failed) when(failed.SocketErrorCode == SocketError.ConnectionRefused)
       {
-         throw new DbPoolServiceNotFoundException($"No DbPool service was found: nothing listens at {_registryServerListensAt}, {WhereTheAddressComesFrom}. {HowToStartAService}", failed);
+         throw new DbPoolServiceNotFoundException($"No DbPool service was found: nothing listens at {RegistryServerAddress}, {WhereTheAddressComesFrom}. {HowToStartAService}", failed);
       }
       catch(SocketException failed)
       {
-         throw new DbPoolServiceNotFoundException($"No DbPool service was found: connecting to {_registryServerListensAt}, {WhereTheAddressComesFrom}, failed: {failed.Message} {HowToStartAService}", failed);
+         throw new DbPoolServiceNotFoundException($"No DbPool service was found: connecting to {RegistryServerAddress}, {WhereTheAddressComesFrom}, failed: {failed.Message} {HowToStartAService}", failed);
       }
       catch(OperationCanceledException timedOut) when(!cancellationToken.IsCancellationRequested)
       {
-         throw new DbPoolServiceNotFoundException($"No DbPool service was found: nothing answered at {_registryServerListensAt}, {WhereTheAddressComesFrom}, within {PatienceWhileFindingTheService.TotalSeconds} seconds: the machine is off or out of reach, or a firewall drops the connection. {HowToStartAService}", timedOut);
+         throw new DbPoolServiceNotFoundException($"No DbPool service was found: nothing answered at {RegistryServerAddress}, {WhereTheAddressComesFrom}, within {PatienceWhileFindingTheService.TotalSeconds} seconds: the machine is off or out of reach, or a firewall drops the connection. {HowToStartAService}", timedOut);
       }
    }
 
@@ -192,15 +192,19 @@ sealed class DbPoolServiceConnection
          if(timeLeft <= TimeSpan.Zero)
          {
             if(listed.Count > 1)
-               throw new DbPoolServiceUnreachableException($"The registry server at {_registryServerListensAt} lists {listed.Count} endpoints in the registry '{DbPoolServiceRegistry.Name}', where only a DbPool service's endpoint should be: {string.Join(", ", listed)}.");
+               throw new DbPoolServiceUnreachableException($"The registry server at {RegistryServerAddress} lists {listed.Count} endpoints in the registry '{DbPoolServiceRegistry.Name}', where only a DbPool service's endpoint should be: {string.Join(", ", listed)}.");
             if(search.IsTheFirst)
-               throw new DbPoolServiceNotFoundException($"No DbPool service was found: a registry server answers at {_registryServerListensAt}, {WhereTheAddressComesFrom}, but no DbPool service announced itself there within {PatienceWhileFindingTheService.TotalSeconds} seconds. The service there may have failed to start, or the server is another program's. {HowToStartAService}");
-            throw new DbPoolServiceUnreachableException($"The DbPool service found through the registry server at {_registryServerListensAt} has been gone from it for {PatienceWithAnUnreachableService.TotalSeconds} seconds: the server is unreachable, or the service's endpoint isn't announced there. {HowToStartAService}");
+               throw new DbPoolServiceNotFoundException($"No DbPool service was found: a registry server answers at {RegistryServerAddress}, {WhereTheAddressComesFrom}, but no DbPool service announced itself there within {PatienceWhileFindingTheService.TotalSeconds} seconds. The service there may have failed to start, or the server is another program's. {HowToStartAService}");
+            throw new DbPoolServiceUnreachableException($"The DbPool service found through the registry server at {RegistryServerAddress} has been gone from it for {PatienceWithAnUnreachableService.TotalSeconds} seconds: the server is unreachable, or the service's endpoint isn't announced there. {HowToStartAService}");
          }
 
          _registry.AwaitPossibleMembershipChange(timeLeft, cancellationToken);
       }
    }
+
+   ///<summary>The address of the registry server as it is written in <see cref="DbPoolServiceRegistry.AddressVariable"/>, such as<br/>
+   /// <c>threadripper:7531</c>, for a message to name.</summary>
+   string RegistryServerAddress => _registryServerListensAt is DnsEndPoint byName ? $"{byName.Host}:{byName.Port}" : _registryServerListensAt.ToString()!;
 
    string WhereTheAddressComesFrom => Environment.GetEnvironmentVariable(DbPoolServiceRegistry.AddressVariable) is { Length: > 0 }
                                          ? $"which {DbPoolServiceRegistry.AddressVariable} names"
@@ -241,7 +245,7 @@ sealed class DbPoolServiceConnection
       {
          _unreachableSince ??= DateTime.UtcNow;
          if(DateTime.UtcNow - _unreachableSince > PatienceWithAnUnreachableService)
-            throw new DbPoolServiceUnreachableException($"The DbPool service at {endpoint}, found through its registry server at {_connection._registryServerListensAt}, did not answer for {PatienceWithAnUnreachableService.TotalSeconds} seconds.", exchangeFailed);
+            throw new DbPoolServiceUnreachableException($"The DbPool service at {endpoint}, found through its registry server at {_connection.RegistryServerAddress}, did not answer for {PatienceWithAnUnreachableService.TotalSeconds} seconds.", exchangeFailed);
          _connection.Log().Warning(exchangeFailed, $"An exchange with the DbPool service at {endpoint} failed. Finding the service again.");
          _connection._connectedEndpoint.Locked(it => it.ExchangeFailedWith(endpoint));
       }
