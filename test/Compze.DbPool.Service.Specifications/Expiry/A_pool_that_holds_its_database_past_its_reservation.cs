@@ -5,7 +5,8 @@ using static Compze.Must.MustActions;
 namespace Compze.DbPool.Service.Specifications.Expiry;
 
 ///<summary>The service may create one database only, so a pool that reserves after the reservation ended would be given the database that<br/>
-/// pool held, were it not retired.</summary>
+/// pool held, were it not retired. The service's drop may wait minutes for a checkpoint of a busy PostgreSQL server, which the<br/>
+/// specification waits out.</summary>
 public class A_pool_that_holds_its_database_past_its_reservation : DbPoolServiceSpecification
 {
    static readonly TimeSpan ReservationLength = TimeSpan.FromSeconds(2);
@@ -24,7 +25,7 @@ public class A_pool_that_holds_its_database_past_its_reservation : DbPoolService
       await Task.Delay(ReservationLength + TimeSpan.FromSeconds(2));
       _reservedAfterTheEnd = Instance.DatabaseNamed(await NewPool().ConnectionStringForAsync("reserved after the other's reservation ended"));
       _disposal = Invoking(holder.Dispose).Must().Throw<Exception>().Which;
-      var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(15);
+      var deadline = DateTime.UtcNow + TimeSpan.FromMinutes(10);
       do
       {
          await Task.Delay(TimeSpan.FromMilliseconds(250));

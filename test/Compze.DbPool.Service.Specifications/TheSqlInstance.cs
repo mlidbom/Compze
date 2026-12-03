@@ -88,11 +88,16 @@ public sealed class TheSqlInstance
       return Convert.ToInt64(await command.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture) != 0;
    }
 
-   static async Task ExecuteAsync(DbConnection connection, string sql)
+   ///<summary>How long a drop of a database may take: PostgreSQL's <c>DROP DATABASE</c> waits for a checkpoint of the whole server, and on<br/>
+   /// threadripper, while a test suite ran, one took nearly six minutes, most of it syncing 122,659 files.</summary>
+   static readonly TimeSpan PatienceWithADrop = TimeSpan.FromMinutes(10);
+
+   static async Task ExecuteAsync(DbConnection connection, string sql, TimeSpan? patience = null)
    {
       await connection.OpenAsync();
       await using var command = connection.CreateCommand();
       command.CommandText = sql;
+      if(patience is {} timeout) command.CommandTimeout = (int)timeout.TotalSeconds;
       await command.ExecuteNonQueryAsync();
    }
 
@@ -193,12 +198,12 @@ public sealed class TheSqlInstance
             SqlLayer.MySql => $"DROP DATABASE IF EXISTS {database}",
             SqlLayer.MsSql => $"ALTER DATABASE [{database}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{database}]",
             _ => throw new ArgumentOutOfRangeException()
-         });
+         }, PatienceWithADrop);
    }
 
-   async Task ExecuteOnTheMasterDatabaseAsync(string sql)
+   async Task ExecuteOnTheMasterDatabaseAsync(string sql, TimeSpan? patience = null)
    {
       await using var connection = ConnectionToTheMasterDatabase();
-      await ExecuteAsync(connection, sql);
+      await ExecuteAsync(connection, sql, patience);
    }
 }
