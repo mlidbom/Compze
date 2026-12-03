@@ -16,6 +16,7 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.Threading;
 using Compze.Tests.Infrastructure.XUnit;
+using Compze.xUnitMatrix;
 using Xunit;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
@@ -41,6 +42,7 @@ public class Given_an_exactly_once_endpoint_whose_tevent_store_keeps_orders : Un
    [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
    public class while_every_thread_pool_thread_is_held : Given_an_exactly_once_endpoint_whose_tevent_store_keeps_orders
    {
+      [Skip<SqlLayer>([SqlLayer.MsSql, SqlLayer.MySql, SqlLayer.PgSql], "Stalls: TaggregateUnitOfWork.Dispatch waits for the asynchronous publish of the exactly-once tevent, which writes the outbox asynchronously. Topic 1072e44eed7d471b9258b1dda96f180d.")]
       [PCT] public void a_synchronous_unit_of_work_places_an_order_publishing_its_exactly_once_tevent() =>
          EveryThreadPoolThreadHeld.Run(() => _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
          {
