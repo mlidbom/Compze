@@ -63,8 +63,11 @@ System.Text.Json and AspNetCore; the service on the Tessaging transport, its poo
   | 16 pools at once, each writing to its database | 247 → 482 | 90 → 360 | 73 → 156 |
   | the same, reservations a second | 33 → 27 | 79 → 38 | 139 → 94 |
 
-- **The flood is slower** since the service resets at most four databases at once on each instance
-  (`OwnedSqlInstance.MostResetsAtOnce`), where sixteen test processes each reset their own.
+- **The flood was slower** while the service reset at most four databases at once on each instance, with synchronous SQL.
+  With asynchronous resets and no limit (Magnus: "Why limit it to that?"), the flood, median ms and reservations a second,
+  in-process → service: PostgreSQL 247 · 33 → 2.9 · 64, MySQL 90 · 79 → 109 · 38, SQL Server 73 · 139 → 47 · 168; the full
+  suite 569.2 s. On MySQL a return of three databases took 345 ms (median), likely the reservation table's commits waiting
+  behind the resets' DDL, which syncs InnoDB to disk hundreds of times; not verified.
 - **The in-process pool on threadripper's SQL Server** lists databases the server no longer has: each such reservation
   takes 10 s before it creates the database again.
 
