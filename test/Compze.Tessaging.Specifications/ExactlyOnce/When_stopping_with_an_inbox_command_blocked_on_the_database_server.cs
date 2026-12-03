@@ -25,7 +25,7 @@ public class When_stopping_with_an_inbox_command_blocked_on_the_database_server(
    string ReceiverConnectionString => Receiver.ServiceLocator.Resolve<DbPool.DbPool>().ConnectionStringFor(ReceiversId.ToString());
 
    [PCT] public Task a_cancelled_claim_consumes_no_try_and_the_successor_handles_both_tommands_in_order() =>
-      StopBeforeHandlingAsync(sql => sql.ContainsOrdinal("READPAST") || sql.ContainsOrdinal("FOR UPDATE SKIP LOCKED"));
+      StopBeforeHandlingAsync(sql => sql.ContainsOrdinal("SELECT 1 FROM Receiver_InboxTessages"));
 
    [PCT] public Task cancelling_the_provisional_success_write_leaves_the_handler_unentered_and_both_tommands_recover_in_order() =>
       StopBeforeHandlingAsync(sql => sql.ContainsOrdinal("UPDATE") && sql.ContainsOrdinal("SET Status ="));

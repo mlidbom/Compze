@@ -1,5 +1,6 @@
 using Compze.Contracts;
 using Compze.Internals.Logging;
+using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Engine._private;
@@ -43,7 +44,8 @@ partial class Inbox
          if(Volatile.Read(ref _failedRegistration) is {} failedRegistration) throw new TessageRefusedAfterAFailedRegistrationException(tessage, failedRegistration);
 
          this.Log().Debug($"Receiving {tessage.TessageTypeEnum} tessage {tessage.TessageId}");
-         switch(await SaveAsync(tessage).caf())
+         var (result, forObservers) = await RegisterInStorageAsync(tessage).caf();
+         switch(result)
          {
             case ITessagingSqlLayer.SaveTessageResult.Duplicate:
                //The dedup shields observers too: observation is dispatched only on a tessage's first registration, never for a redelivery.
@@ -55,14 +57,26 @@ partial class Inbox
                throw new TessageRefusedAwaitingItsPredecessorException(tessage);
          }
 
-         QueueForObserversAndTakeIntoTheHandlingOrder(tessage);
+         QueueForObserversAndTakeIntoTheHandlingOrder(tessage, forObservers);
       }
 
-      async Task<ITessagingSqlLayer.SaveTessageResult> SaveAsync(TransportTessage.InComing tessage)
+      async Task<(ITessagingSqlLayer.SaveTessageResult, IPublisherTevent<ITevent>?)> RegisterInStorageAsync(TransportTessage.InComing tessage)
       {
          try
          {
-            return await _storage.SaveIncomingTessageAsync(tessage).caf();
+            if(tessage.TessageTypeEnum != TransportTessageType.ExactlyOnceTevent || !_observationDispatcher.AnyTeventObserversFor(tessage.TessageTypeId.Type))
+               return (await _storage.SaveIncomingTessageAsync(tessage).caf(), null);
+
+            //Only a new admission needs its body. If decoding fails, both the row and its admission high-water mark
+            //roll back. The sender can deliver it for observation and handling after the receiver restarts.
+            return await TransactionScopeCe.ExecuteAsync(async () =>
+            {
+               var result = await _storage.SaveIncomingTessageAsync(tessage).caf();
+               var forObservers = result == ITessagingSqlLayer.SaveTessageResult.NewTessage
+                                     ? PublisherTevent.Wrapped((ITevent)tessage.DeserializeTessageAndCacheForNextCall())
+                                     : null;
+               return (result, forObservers);
+            }).caf();
          }
 #pragma warning disable CA1031 //The boundary where a failure to register an arriving tessage is surfaced: as a fatal failure, which stops the endpoint.
          catch(Exception failure)
@@ -72,19 +86,11 @@ partial class Inbox
          }
       }
 
-      void QueueForObserversAndTakeIntoTheHandlingOrder(TransportTessage.InComing tessage)
+      void QueueForObserversAndTakeIntoTheHandlingOrder(TransportTessage.InComing tessage, IPublisherTevent<ITevent>? forObservers)
       {
          try
          {
-            //Observation queues at registration: after dedup - so the dedup shields observers from redeliveries - and before the
-            //transactional processing the engine schedules. The arriving tevent is already a committed fact on its publisher, so
-            //committed-facts-only holds by construction; dispatch is off-thread, per-observer FIFO. Deserialization-frugal: the wrapper
-            //type on the envelope answers whether observers match, so an arriving tevent nothing observes is never deserialized here.
-            //todo: Whether a tevent whose body this endpoint can't deserialize stops the endpoint, and whether to deserialize it before
-            //   it is saved, waits for Magnus's decision on topic 5b08a3db47664fc989b38bc3fddbd2f4, the same question for best-effort
-            //   tevents (compze-owner-rep, 2026-12-03). Until then, failing here, after the save, stops the endpoint.
-            if(tessage.TessageTypeEnum == TransportTessageType.ExactlyOnceTevent && _observationDispatcher.AnyTeventObserversFor(tessage.TessageTypeId.Type))
-               _observationDispatcher.QueueForObservers(PublisherTevent.Wrapped((ITevent)tessage.DeserializeTessageAndCacheForNextCall()));
+            if(forObservers != null) _observationDispatcher.QueueForObservers(forObservers);
 
             _handlerExecutionEngine.Enqueue(tessage, tessage.DeliveryStreamPosition._assert().NotNull().SenderEndpointId, HandlingFailuresSoFar.None);
          }

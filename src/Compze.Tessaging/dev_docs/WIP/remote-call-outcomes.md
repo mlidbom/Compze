@@ -212,7 +212,7 @@ until all participants upgrade. Their durable backlogs wait.
 `MarkFailedInTurnAsync` serializes the later durable mark and release from the line against `RetryInTurnAsync`. A
 single check of the stopping token before recording the try leaves a window across both storage awaits and waiting
 for the mark's turn. Order the permission to start each write with the coordinator's decision to stop inbox
-handling. A write that already took its turn finishes or reconciles its durable outcome. A stop that wins the turn
+handling. A write that already took its turn finishes or stops the endpoint. Recovery waits for its durable outcome. A stop that wins the turn
 prevents the write from starting. Inbox handlers still have the ordinary graceful drain in which to finish.
 [Handling a queued tessage](../../TessageBus/_private/Inbox/Inbox.HandlerExecutionEngine.Coordinator.QueuedTessage.cs)
 · [Coordinator](../../TessageBus/_private/Inbox/Inbox.HandlerExecutionEngine.Coordinator.cs)
@@ -221,7 +221,7 @@ prevents the write from starting. Inbox handlers still have the ordinary gracefu
 |---|---|
 | Handler rolled back, stop won before recording the try | Leave the row `UnHandled` with its earlier history. Recovery enqueues it in admission order. |
 | Genuine failed try recorded, terminal mark still waiting for its turn | Keep the recorded history and the row's place. Recheck permission inside the mark's turn. A cancelled wait cannot release the next tessage. |
-| Terminal mark in progress, acknowledgement uncertain | Hold the line while resolving the row. A failed write leaves it unhandled. A committed mark is authoritative even if the write's reply was lost. Finish this turn before handing ownership to a successor. A process crash lets recovery read that same durable state. |
+| Terminal mark in progress, acknowledgement uncertain | Stop dispatch before releasing the head. Recovery waits for the write to settle. A rolled-back mark leaves the head unhandled. A committed mark is authoritative even if its acknowledgement was lost. |
 | Mark committed, line release or notification still pending | Complete the in-memory release before allowing an administrative retry. Publish `ITessageMarkedFailed` after the durable mark. The startup scan re-enqueues unhandled rows and republishes recorded failed marks. A retry of a marked row re-enters at the tail through its existing serialized turn. |
 
 ### Best-effort delivery and discovery
@@ -362,20 +362,17 @@ continue to own the order of their tessages.
 
 The inbox orders permission to write a failed try after reading the exception detail, and permission to mark
 it failed inside the same turn that excludes administrative retry. Both decisions observe the cancellation
-published when dispatch stops. A failed acknowledgement triggers a locking read of the failed-try count and
-mark time in a fresh transaction. The original write transaction held that row before requesting its commit.
-The endpoint retains the execution, and the marking turn when applicable, until the read settles the outcome.
+published when dispatch stops. A failed acknowledgement now stops the endpoint. The recovery scan acquires locks before reading
+the backlog, so a predecessor still settling its transaction cannot leave recovery with stale retry history or an
+apparently unhandled head. The handling claim also waits for a writer that acquired its lock after the scan.
 
 The shutdown specifications stop before the failed-try write and while the terminal mark waits for its turn.
 Both cases restart the two unhandled rows on the same storage and check their prior history and admission order.
-The SQL specifications hold real transactions open and verify the locking read after commit and rollback.
+The SQL specifications hold real transactions open across recovery and verify the backlog after commit and rollback.
 
-The inbox engine specifications cover the other two boundaries with real storage. One throws from scope disposal
-after the handling transaction commits. The failed-try update returns zero, and the engine advances to the next
-row without another claim or a locking read. Another withholds the acknowledgements of a committed failed try
-and a committed terminal mark. While the mark is durable and its execution still owns the line, an administrative
-retry waits. Both locking reads resolve the committed state, one mark notification is published, and the retried
-tessage runs after its successor.
+The inbox engine specifications distinguish a handling transaction that committed despite a failed scope disposal
+from a lost acknowledgement of a failed try or terminal mark. The first releases the line because its conditional
+failed-try update returns zero. The other two stop dispatch with the committed record or mark intact.
 
 The exactly-once delivery stream is stopped before posting its head, after durable receipt with the reply
 withheld, and on either side of the sender's durable receipt mark. These specifications restart the stream from

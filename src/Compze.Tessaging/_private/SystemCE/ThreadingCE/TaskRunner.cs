@@ -13,7 +13,9 @@ interface ITaskRunner
    ///<summary>Runs <paramref name="asyncAction"/> as a tracked background task: started on a thread-pool thread, tracked until<br/>
    /// the whole async work completes. What the task does is Compze's own machinery, which catches what it expects, so an<br/>
    /// exception that escapes it is a fatal failure (<see cref="FatalFailures"/>).</summary>
-   void Run(string taskName, Func<Task> asyncAction);
+   ///<remarks>When supplied, <paramref name="afterReportingFailure"/> runs once the fatal failure has been reported.
+   /// Use it to release work the endpoint joins at stop, so the join cannot finish before it knows the cause.</remarks>
+   void Run(string taskName, Func<Task> asyncAction, Action? afterReportingFailure = null);
    ///<summary>Runs <paramref name="threadLoop"/> on a thread of its own, named <paramref name="threadName"/>, and returns a task that<br/>
    /// completes when the thread ends, so the end can be awaited without holding a thread. The loop catches its own stop's<br/>
    /// cancellation; any exception that ends it, other than the interruption the task runner's disposal causes, is a fatal<br/>
@@ -43,7 +45,7 @@ static class TaskRunnerRegistrar
          return Task.CompletedTask;
       });
 
-      public void Run(string taskName, Func<Task> asyncAction)
+      public void Run(string taskName, Func<Task> asyncAction, Action? afterReportingFailure = null)
       {
          var task = TaskCE.RunAsync(async () =>
          {
@@ -56,6 +58,7 @@ static class TaskRunnerRegistrar
             {
 #pragma warning restore CA1031
                _fatalFailures.Report(new TaskRunnerException(exception, $"Running task {taskName} threw exception"));
+               if(afterReportingFailure != null) Run($"After failure of {taskName}", afterReportingFailure);
             }
          });
 

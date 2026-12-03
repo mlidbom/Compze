@@ -38,6 +38,9 @@ partial class Inbox
          ///<summary>Cancelled when handling stops: it ends the wait for the next dispatchable tessage, and every wait of a<br/>
          /// tessage to be tried again.</summary>
          readonly CancellationTokenSource _stopping = new();
+
+         internal bool IsStopping => _stopping.IsCancellationRequested;
+
          ///<summary>Waits for the next tessage that may be dispatched, and dispatches it; throws an<br/>
          /// <see cref="OperationCanceledException"/> once handling has stopped (<see cref="StopAsync"/>).</summary>
          internal HandlerExecutionTask AwaitExecutableHandlerExecutionTask()
@@ -63,6 +66,14 @@ partial class Inbox
             implementation.StopDispatching();
             return _notifyingHandlers ??= _stopping.CancelAsync();
          });
+
+         ///<summary>Stops dispatch before this execution gives up its place. The task runner has already reported
+         /// its failure, so even a concurrent stop sees the cause before finishing its join.</summary>
+         void StopDispatchingAfterAFatalFailure(HandlerExecutionTask execution)
+         {
+            _ = StopDispatchingAsync(); //StopAsync joins the cancellation callbacks.
+            _implementation.Update(it => it.EndExecutionAfterAFatalFailure(execution));
+         }
 
          ///<summary>Stops dispatch, cancels handlers and joins the running tries and any change of a failed mark.</summary>
          internal async Task StopAsync()
@@ -103,7 +114,7 @@ partial class Inbox
 
          ///<summary>Runs <paramref name="markFailed"/>, which marks a tessage failed and releases it from the line, once no other<br/>
          /// change of a failed mark is under way (see <see cref="NonThreadsafeImplementation.AFailedMarkIsChanging"/>).</summary>
-         internal async Task<TResult> MarkFailedInTurnAsync<TResult>(Func<Task<TResult>> markFailed)
+         internal async Task MarkFailedInTurnAsync(Func<Task> markFailed)
          {
             await _implementation.UpdateWhenAsync(implementation => !implementation.AFailedMarkIsChanging, implementation =>
             {
@@ -112,7 +123,7 @@ partial class Inbox
             }, _stopping.Token).caf();
             try
             {
-               return await markFailed().caf();
+               await markFailed().caf();
             }
             finally
             {
@@ -357,6 +368,12 @@ partial class Inbox
             ///<summary>The tessage's execution ended without it being handled or marked failed: the tessages-in-flight tracker<br/>
             /// is not told it is done, since it isn't.</summary>
             internal void LeftUnhandledAtStop(HandlerExecutionTask queuedTessageInformation) => StopExecuting(queuedTessageInformation);
+
+            internal void EndExecutionAfterAFatalFailure(HandlerExecutionTask execution)
+            {
+               //Publishing the terminal administration tevent can fail after Failed has already released the execution.
+               if(_executing.Contains(execution)) StopExecuting(execution);
+            }
 
             void Dispatching(HandlerExecutionTask dispatchable)
             {

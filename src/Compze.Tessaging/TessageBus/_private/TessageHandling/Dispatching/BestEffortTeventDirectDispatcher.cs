@@ -20,21 +20,23 @@ class BestEffortTeventDirectDispatcher
 {
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(Singleton.For<BestEffortTeventDirectDispatcher>()
-                                     .CreatedBy((TessageHandlerExecutor executor, TeventObservationDispatcher observationDispatcher, ITessagesInFlightTracker tessagesInFlightTracker, IBackgroundExceptionReporter exceptionReporter, EndpointConfiguration configuration)
-                                                   => new BestEffortTeventDirectDispatcher(executor, observationDispatcher, tessagesInFlightTracker, exceptionReporter, configuration.Id)));
+                                     .CreatedBy((TessageHandlerExecutor executor, TeventObservationDispatcher observationDispatcher, ITessagesInFlightTracker tessagesInFlightTracker, IBackgroundExceptionReporter exceptionReporter, FatalFailures fatalFailures, EndpointConfiguration configuration)
+                                                   => new BestEffortTeventDirectDispatcher(executor, observationDispatcher, tessagesInFlightTracker, exceptionReporter, fatalFailures, configuration.Id)));
 
    readonly TessageHandlerExecutor _executor;
    readonly TeventObservationDispatcher _observationDispatcher;
    readonly ITessagesInFlightTracker _tessagesInFlightTracker;
    readonly IBackgroundExceptionReporter _exceptionReporter;
+   readonly FatalFailures _fatalFailures;
    readonly EndpointId _endpointId;
 
-   BestEffortTeventDirectDispatcher(TessageHandlerExecutor executor, TeventObservationDispatcher observationDispatcher, ITessagesInFlightTracker tessagesInFlightTracker, IBackgroundExceptionReporter exceptionReporter, EndpointId endpointId)
+   BestEffortTeventDirectDispatcher(TessageHandlerExecutor executor, TeventObservationDispatcher observationDispatcher, ITessagesInFlightTracker tessagesInFlightTracker, IBackgroundExceptionReporter exceptionReporter, FatalFailures fatalFailures, EndpointId endpointId)
    {
       _executor = executor;
       _observationDispatcher = observationDispatcher;
       _tessagesInFlightTracker = tessagesInFlightTracker;
       _exceptionReporter = exceptionReporter;
+      _fatalFailures = fatalFailures;
       _endpointId = endpointId;
    }
 
@@ -43,12 +45,39 @@ class BestEffortTeventDirectDispatcher
       this.Log().Debug($"Direct-dispatching {transportTessage.TessageTypeEnum} tessage {transportTessage.TessageId}");
       try
       {
+         var wrappedTevent = PrepareForDispatch(transportTessage);
+         await ExecuteHandlersAsync(wrappedTevent, endpointForcedStop).caf();
+      }
+      finally
+      {
+         //The handler reporter and FatalFailures carry the failures. The best-effort tevent has no further handling.
+         _tessagesInFlightTracker.DoneWith(transportTessage, _endpointId, exception: null);
+      }
+   }
+
+   IPublisherTevent<ITevent> PrepareForDispatch(TransportTessage.InComing transportTessage)
+   {
+      try
+      {
          //todo: review: Why would we need to call wrapped here? We should never have anything unwrapped on the protocol, right?
          //The whole wrapped tevent travels the wire, so a received tevent arrives already wrapped; Wrapped normalizes and passes it through unchanged.
          var wrappedTevent = PublisherTevent.Wrapped((ITevent)transportTessage.DeserializeTessageAndCacheForNextCall());
          //An arriving best-effort tevent is already a committed fact on its publisher: it queues for this endpoint's observers on
          //arrival, before the transactional handling below - dispatched off-thread, per-observer FIFO.
          _observationDispatcher.QueueForObservers(wrappedTevent);
+         return wrappedTevent;
+      }
+      catch(Exception failure)
+      {
+         _fatalFailures.Report(new InvalidOperationException($"Endpoint {_endpointId} could not prepare best-effort tevent {transportTessage.TessageId} of type {transportTessage.TessageTypeId.Type.FullName} for dispatch.", failure));
+         throw;
+      }
+   }
+
+   async Task ExecuteHandlersAsync(IPublisherTevent<ITevent> wrappedTevent, CancellationToken endpointForcedStop)
+   {
+      try
+      {
          await _executor.ExecuteTeventHandlersInOwnUnitOfWorkAsync(wrappedTevent, endpointForcedStop).caf();
       }
       catch(OperationCanceledException cancelled) when(endpointForcedStop.IsCancellationRequested && cancelled.CancellationToken == endpointForcedStop)
@@ -61,8 +90,5 @@ class BestEffortTeventDirectDispatcher
       {
          _exceptionReporter.ReportException(exception);
       }
-
-      //Quiescence bookkeeping only: a handling failure's surface is the background-exception reporter above, so the tracker is not handed the exception a second time.
-      _tessagesInFlightTracker.DoneWith(transportTessage, _endpointId, exception: null);
    }
 }
