@@ -6,7 +6,8 @@
 // Arguments: <log.csv> <interval ms> <workload> [--count-server-work]
 // Samples the clients on the three DbPool servers into the CSV while the workload runs. With --count-server-work it also
 // writes <log>.summary.md, and prints it: the physical connections each server started, the most clients it had at once,
-// and the processor time its processes and the whole machine used, for a server on this machine.
+// and the processor time its processes and the whole machine used, for a server on this machine: PostgreSQL's by the
+// kind of process, a client's connection, an autovacuum worker or another.
 
 using System.ComponentModel;
 using System.Data.Common;
@@ -17,8 +18,9 @@ using Microsoft.Data.SqlClient;
 using MySqlConnector;
 using Npgsql;
 
-using var postgres = new NpgsqlConnection(Environment.GetEnvironmentVariable("COMPOSABLE_PGSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING")
-                                       ?? "Host=localhost;Database=postgres;Username=postgres;Password=Development!1;");
+var postgresConnectionString = Environment.GetEnvironmentVariable("COMPOSABLE_PGSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING")
+                            ?? "Host=localhost;Database=postgres;Username=postgres;Password=Development!1;";
+using var postgres = new NpgsqlConnection(postgresConnectionString);
 using var mysql = new MySqlConnection(Environment.GetEnvironmentVariable("COMPOSABLE_MYSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING")
                                    ?? "Server=localhost;Database=mysql;Uid=root;Pwd=Development!1;");
 using var sqlServer = new SqlConnection(Environment.GetEnvironmentVariable("COMPOSABLE_MSSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING")
@@ -56,6 +58,7 @@ using var log = new StreamWriter(args[0]) { AutoFlush = true };
 log.WriteLine("Utc,Server,Idle,Active,DbPoolIdle,DbPoolActive");
 foreach(var observer in observers) observer.Open();
 
+using var postgresProcessKinds = countServerWork ? new PostgreSqlProcessKinds(postgresConnectionString) : null;
 using var processors = countServerWork ? new ServerProcessesProcessorTime(observers.Select(it => it.ProgramName)) : null;
 var machineBusyAtStart = MachineProcessorTime.Busy();
 var startedAt = DateTime.UtcNow;
@@ -92,6 +95,7 @@ void WriteTheSummary()
    var endedAt = DateTime.UtcNow;
    var machineBusy = MachineProcessorTime.Busy() - machineBusyAtStart;
    processors!.Stop();
+   postgresProcessKinds!.Stop();
    var summary = new StringWriter(CultureInfo.InvariantCulture);
    summary.WriteLine(FormattableString.Invariant($"Measured {startedAt:yyyy-MM-dd HH:mm:ss} to {endedAt:HH:mm:ss} UTC, {(endedAt - startedAt).TotalSeconds:0} s; the workload exited with {workload.ExitCode}."));
    summary.WriteLine();
@@ -103,6 +107,7 @@ void WriteTheSummary()
       summary.WriteLine(FormattableString.Invariant(
          $"| {observer.Server} | {observer.ConnectionsStarted()} | {observer.ConnectionsStartedOnDbPoolDatabases()?.ToString(CultureInfo.InvariantCulture) ?? "not counted"} | {observer.MostClients} ({observer.IdleAtMostClients} + {observer.ActiveAtMostClients}) | {observer.MostDbPoolClients} | {(serverProcesses.Seen ? serverProcesses.Started.ToString(CultureInfo.InvariantCulture) : "not on this machine")} | {(serverProcesses.Seen ? serverProcesses.ProcessorTime.TotalSeconds.ToString("0", CultureInfo.InvariantCulture) : "")} |"));
    }
+   WritePostgreSqlsProcessesByKind(summary);
    summary.WriteLine();
    summary.WriteLine(FormattableString.Invariant($"The whole machine kept its processors busy for {machineBusy.TotalSeconds:0} processor-s, the workload's and the servers' included."));
    summary.WriteLine(FormattableString.Invariant(
@@ -112,6 +117,21 @@ void WriteTheSummary()
    var path = Path.ChangeExtension(args[0], ".summary.md");
    File.WriteAllText(path, summary.ToString());
    Console.WriteLine(summary.ToString());
+}
+
+void WritePostgreSqlsProcessesByKind(TextWriter summary)
+{
+   var processes = processors!.ProcessesOf("postgres.exe");
+   if(processes.Count == 0) return;
+   summary.WriteLine();
+   summary.WriteLine("| PostgreSQL's processes, by kind | Processes | Processor-s |");
+   summary.WriteLine("|---|---:|---:|");
+   var byKind = processes.GroupBy(it => it.ExistedAtStart ? "running before the workload: the postmaster, its background processes, the measurement's own connections"
+                                                          : postgresProcessKinds!.KindOf(it.ProcessId, it.CreatedUtc));
+   foreach(var kind in byKind.OrderByDescending(it => it.Sum(process => process.ProcessorTime.Ticks)))
+      summary.WriteLine(FormattableString.Invariant($"| {kind.Key} | {kind.Count()} | {TimeSpan.FromTicks(kind.Sum(it => it.ProcessorTime.Ticks)).TotalSeconds:0.0} |"));
+   summary.WriteLine(FormattableString.Invariant(
+      $"A process's kind is its backend_type in pg_stat_activity, read {postgresProcessKinds!.Reads} times, every {postgresProcessKinds.MeanMillisecondsBetweenReads:0.0} ms on average: one that never showed there lived too briefly, such as a cancel request's."));
 }
 
 ///<summary>One database server: samples its clients, and counts the physical connections it starts.</summary>
@@ -229,6 +249,11 @@ sealed class ServerProcessesProcessorTime : IDisposable
       Read(existedAtStart: false);
    }
 
+   internal IReadOnlyList<(long ProcessId, DateTime CreatedUtc, bool ExistedAtStart, TimeSpan ProcessorTime)> ProcessesOf(string programName) =>
+      [.._seen.Where(it => string.Equals(it.Value.ProgramName, programName, StringComparison.OrdinalIgnoreCase))
+              .Select(it => (it.Key.ProcessId, DateTime.FromFileTimeUtc(it.Key.CreateTime), it.Value.ExistedAtStart,
+                             TimeSpan.FromTicks(it.Value.LastProcessorTime - it.Value.ProcessorTimeAtFirstRead)))];
+
    internal (bool Seen, int Started, TimeSpan ProcessorTime) Of(string programName)
    {
       var processes = _seen.Values.Where(it => string.Equals(it.ProgramName, programName, StringComparison.OrdinalIgnoreCase)).ToList();
@@ -319,4 +344,66 @@ sealed class ServerProcessesProcessorTime : IDisposable
 
    [DllImport("winmm.dll")]
    static extern uint timeEndPeriod(uint milliseconds);
+}
+
+///<summary>What kind of process each of PostgreSQL's processes is, a client's connection, an autovacuum worker or another,<br/>
+/// as <c>pg_stat_activity</c> tells while it lives: read every few milliseconds on a connection and a thread of its own.</summary>
+sealed class PostgreSqlProcessKinds : IDisposable
+{
+   readonly NpgsqlConnection _connection;
+   readonly Dictionary<long, List<(DateTime StartedUtc, string Kind)>> _kindsByProcessId = [];
+   readonly Thread _reader;
+   readonly Stopwatch _readingFor = Stopwatch.StartNew();
+   volatile bool _stopping;
+
+   const int MillisecondsBetweenReads = 5;
+
+   internal int Reads { get; private set; }
+   internal double MeanMillisecondsBetweenReads => _readingFor.Elapsed.TotalMilliseconds / Math.Max(1, Reads - 1);
+
+   internal PostgreSqlProcessKinds(string connectionString)
+   {
+      _connection = new NpgsqlConnection(connectionString);
+      _connection.Open();
+      _reader = new Thread(ReadUntilStopped) { IsBackground = true, Priority = ThreadPriority.AboveNormal, Name = "Reads PostgreSQL's kinds of processes" };
+      _reader.Start();
+   }
+
+   ///<summary>The kind of the process <paramref name="processId"/> that Windows created at <paramref name="createdUtc"/>: the<br/>
+   /// backend_type of the row with its pid whose backend_start is within a second of that.</summary>
+   internal string KindOf(long processId, DateTime createdUtc) =>
+      _kindsByProcessId.TryGetValue(processId, out var kinds) && kinds.FirstOrDefault(it => Math.Abs((it.StartedUtc - createdUtc).TotalSeconds) < 1) is { Kind: { } kind }
+         ? kind
+         : "never in pg_stat_activity";
+
+   internal void Stop()
+   {
+      _stopping = true;
+      _reader.Join();
+   }
+
+   void ReadUntilStopped()
+   {
+      using var command = new NpgsqlCommand("SELECT pid, backend_type, backend_start FROM pg_stat_activity WHERE backend_start IS NOT NULL AND backend_type IS NOT NULL", _connection);
+      command.Prepare();
+      while(!_stopping)
+      {
+         using(var reader = command.ExecuteReader())
+            while(reader.Read())
+            {
+               var processId = (long)reader.GetInt32(0);
+               var startedUtc = reader.GetFieldValue<DateTime>(2).ToUniversalTime();
+               if(!_kindsByProcessId.TryGetValue(processId, out var kinds)) _kindsByProcessId[processId] = kinds = [];
+               if(!kinds.Any(it => it.StartedUtc == startedUtc)) kinds.Add((startedUtc, reader.GetString(1)));
+            }
+         Reads++;
+         Thread.Sleep(MillisecondsBetweenReads);
+      }
+   }
+
+   public void Dispose()
+   {
+      if(!_stopping) Stop();
+      _connection.Dispose();
+   }
 }
