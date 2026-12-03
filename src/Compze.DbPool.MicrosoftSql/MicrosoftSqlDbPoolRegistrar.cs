@@ -36,6 +36,8 @@ public static class MicrosoftSqlDbPoolRegistrar
    }
 
    static IComponentRegistrar RegisterTestDatabases(IComponentRegistrar registrar, Action<IComponentRegistrar> registerPool) =>
-      PooledDatabaseConnectionStrings.Register<SqlConnection, DbPool>(registrar, registerPool, pool => reservationName => pool.ConnectionStringFor(reservationName))
+      PooledDatabaseConnectionStrings.Register<SqlConnection, DbPool>(registrar, registerPool,
+                                                     pool => reservationName => pool.ConnectionStringFor(reservationName),
+                                                     pool => (reservationName, cancellationToken) => pool.ConnectionStringForAsync(reservationName, cancellationToken))
                                      .MsSqlDbPoolSqlLayer();
 }
