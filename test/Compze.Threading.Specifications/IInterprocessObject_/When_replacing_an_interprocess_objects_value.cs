@@ -1,0 +1,258 @@
+using System.Diagnostics;
+using System.Text;
+using Compze.Must;
+using Compze.Tests.Infrastructure;
+using Compze.Threading.Exceptions;
+using Compze.Threading.Interprocess.ResourceAccess;
+using Compze.Threading.ResourceAccess;
+using Compze.Threading.Specifications.IInterprocessObject_.TestInfrastructure;
+using Compze.xUnitBDD;
+using Xunit;
+using static Compze.Must.MustActions;
+
+namespace Compze.Threading.Specifications.IInterprocessObject_;
+
+public class When_replacing_an_interprocess_objects_value : UniversalTestBase
+{
+   const int MaxBytes = 4096;
+   readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory();
+   readonly List<IDisposable> _instances = [];
+
+   protected override void DisposeInternal()
+   {
+      _instances.ForEach(it => it.Dispose());
+      _directory.Delete(recursive: true);
+   }
+
+   /// <summary>An instance of the object, as each process that shares it opens one of its own, which keeps it as JSON.</summary>
+   IInterprocessObject<SharedObject> AnInstance() => Opened(new SharedObjectSerializer());
+
+   /// <summary>An instance of the object as a build that keeps it in <see cref="AnotherForm"/> opens it.</summary>
+   IInterprocessObject<SharedObject> AnInstanceOfABuildThatKeepsAnotherForm() => Opened(new AnotherForm());
+
+   IInterprocessObject<SharedObject> Opened(IInterprocessObjectSerializer<SharedObject> serializer)
+   {
+      var opened = IInterprocessObject.NewLocal(_directory.Name, serializer, () => new SharedObject(), MaxBytes, _directory);
+      _instances.Add(opened);
+      return opened;
+   }
+
+   string[] FilesInTheDirectory() => [.. _directory.GetFiles().Select(it => it.FullName).Order()];
+
+   public class and_its_content_can_be_read : When_replacing_an_interprocess_objects_value
+   {
+      readonly string[] _filesBefore;
+      readonly string? _keptIn;
+
+      public and_its_content_can_be_read()
+      {
+         var replacer = AnInstance();
+         replacer.Update(it => it.Name = "Previous");
+         _filesBefore = FilesInTheDirectory();
+         _keptIn = replacer.Replace(new SharedObject { Name = "Replacement" });
+      }
+
+      [XF] public void it_returns_null_as_it_keeps_nothing() => _keptIn.Must().BeNull();
+      [XF] public void no_file_is_added_to_the_directory() => FilesInTheDirectory().Must().SequenceEqual(_filesBefore);
+      [XF] public void another_instance_reads_the_replacement() => AnInstance().Read(it => it.Name).Must().Be("Replacement");
+   }
+
+   public class and_a_build_that_keeps_another_form_wrote_its_content : When_replacing_an_interprocess_objects_value
+   {
+      readonly IInterprocessObject<SharedObject> _ofTheOtherBuild;
+      readonly IInterprocessObject<SharedObject> _replacer;
+      readonly InterprocessObjectDeserializationException _readFailure;
+      readonly byte[] _bytesOfTheFileTheReadFailureNames;
+
+      public and_a_build_that_keeps_another_form_wrote_its_content()
+      {
+         _ofTheOtherBuild = AnInstanceOfABuildThatKeepsAnotherForm();
+         _ofTheOtherBuild.Update(it => it.Name = "Of the other build");
+         _replacer = AnInstance();
+         _readFailure = Invoking(() => _replacer.Read(it => it.Name)).Must().Throw<InterprocessObjectDeserializationException>().Which;
+         _bytesOfTheFileTheReadFailureNames = File.ReadAllBytes(_readFailure.FilePath);
+      }
+
+      [XF] public void the_read_failure_names_a_file_in_the_objects_directory() => Path.GetDirectoryName(_readFailure.FilePath).Must().Be(_directory.FullName);
+
+      public class and_an_instance_replaces_it : and_a_build_that_keeps_another_form_wrote_its_content
+      {
+         readonly string? _keptIn;
+
+         public and_an_instance_replaces_it() => _keptIn = _replacer.Replace(new SharedObject { Name = "Replacement" });
+
+         [XF] public void it_returns_the_path_of_a_new_file_in_the_objects_directory() => Path.GetDirectoryName(_keptIn).Must().Be(_directory.FullName);
+         [XF] public void that_file_holds_the_bytes_of_the_file_the_read_failure_named() => File.ReadAllBytes(_keptIn!).Must().SequenceEqual(_bytesOfTheFileTheReadFailureNames);
+         [XF] public void the_replacing_instance_reads_the_replacement() => _replacer.Read(it => it.Name).Must().Be("Replacement");
+         [XF] public void another_instance_reads_the_replacement() => AnInstance().Read(it => it.Name).Must().Be("Replacement");
+
+         public class and_the_other_build_and_then_the_instance_replace_it_again : and_an_instance_replaces_it
+         {
+            readonly string? _keptByTheOtherBuild;
+            readonly byte[] _bytesTheOtherBuildKept;
+            readonly byte[] _bytesOfTheOtherBuildsReplacement;
+            readonly string? _keptTheSecondTime;
+
+            public and_the_other_build_and_then_the_instance_replace_it_again()
+            {
+               _keptByTheOtherBuild = _ofTheOtherBuild.Replace(new SharedObject { Name = "Of the other build again" });
+               _bytesTheOtherBuildKept = File.ReadAllBytes(_keptByTheOtherBuild!);
+               _bytesOfTheOtherBuildsReplacement = File.ReadAllBytes(_readFailure.FilePath);
+               _keptTheSecondTime = _replacer.Replace(new SharedObject { Name = "Replacement again" });
+            }
+
+            [XF] public void each_replacement_kept_a_file_of_its_own() => new[] { _keptIn, _keptByTheOtherBuild, _keptTheSecondTime }.Distinct().Must().HaveCount(3);
+            [XF] public void the_first_kept_file_still_holds_what_it_kept() => File.ReadAllBytes(_keptIn!).Must().SequenceEqual(_bytesOfTheFileTheReadFailureNames);
+            [XF] public void the_other_builds_kept_file_still_holds_what_it_kept() => File.ReadAllBytes(_keptByTheOtherBuild!).Must().SequenceEqual(_bytesTheOtherBuildKept);
+            [XF] public void the_last_kept_file_holds_the_other_builds_replacement() => File.ReadAllBytes(_keptTheSecondTime!).Must().SequenceEqual(_bytesOfTheOtherBuildsReplacement);
+            [XF] public void another_instance_reads_the_last_replacement() => AnInstance().Read(it => it.Name).Must().Be("Replacement again");
+         }
+      }
+
+      public class and_an_instance_fails_to_replace_it_with_a_value_larger_than_the_object_holds : and_a_build_that_keeps_another_form_wrote_its_content
+      {
+         readonly string[] _filesBefore;
+
+         public and_an_instance_fails_to_replace_it_with_a_value_larger_than_the_object_holds()
+         {
+            _filesBefore = FilesInTheDirectory();
+            Invoking(() => _replacer.Replace(new SharedObject { Name = new string('x', MaxBytes) })).Must().Throw<InvalidOperationException>();
+         }
+
+         [XF] public void no_file_is_added_to_the_directory() => FilesInTheDirectory().Must().SequenceEqual(_filesBefore);
+         [XF] public void the_other_build_reads_what_it_wrote() => _ofTheOtherBuild.Read(it => it.Name).Must().Be("Of the other build");
+      }
+   }
+
+   public class and_it_has_been_deleted : When_replacing_an_interprocess_objects_value
+   {
+      readonly IInterprocessObject<SharedObject> _openBeforeTheDeletion;
+      readonly string? _keptIn;
+
+      public and_it_has_been_deleted()
+      {
+         _openBeforeTheDeletion = AnInstance();
+         var replacer = AnInstance();
+         replacer.Delete();
+         _keptIn = replacer.Replace(new SharedObject { Name = "Replacement" });
+      }
+
+      [XF] public void it_returns_null_as_it_keeps_nothing() => _keptIn.Must().BeNull();
+      [XF] public void an_instance_opened_before_the_deletion_reads_the_replacement() => _openBeforeTheDeletion.Read(it => it.Name).Must().Be("Replacement");
+   }
+
+   public class and_an_instance_on_another_thread_holds_the_objects_mutex : When_replacing_an_interprocess_objects_value
+   {
+      readonly IInterprocessObject<SharedObject> _replacer;
+      readonly IAwaitableThreadShared<HoldersProgress> _holdersProgress = IAwaitableThreadShared.New(new HoldersProgress());
+
+      public and_an_instance_on_another_thread_holds_the_objects_mutex()
+      {
+         var holder = AnInstance();
+         _replacer = AnInstance();
+         _replacer.Update(it => it.Name = "Previous");
+         _ = Task.Run(() =>
+         {
+            using(holder.Mutex.TakeUpdateLock())
+            {
+               _holdersProgress.Update(it => it.Holds = true);
+               _holdersProgress.Await(it => it.MayLetGo);
+            }
+            _holdersProgress.Update(it => it.HasLetGo = true);
+         });
+         _holdersProgress.Await(it => it.Holds);
+      }
+
+      protected override void DisposeInternal()
+      {
+         _holdersProgress.Update(it => it.MayLetGo = true);
+         _holdersProgress.Await(it => it.HasLetGo);
+         base.DisposeInternal();
+      }
+
+      [XF] public void a_replacement_given_a_short_lock_timeout_throws_a_TakeLockTimeoutException_once_that_timeout_expires()
+      {
+         var replacing = Stopwatch.StartNew();
+         Invoking(() => _replacer.Replace(new SharedObject { Name = "Replacement" }, timeout: LockTimeout.Milliseconds(50))).Must().Throw<TakeLockTimeoutException>();
+         replacing.Elapsed.Must().BeLessThan(LockTimeout.Default.Value / 4);
+      }
+
+      [XF] public void a_replacement_whose_cancellation_token_is_cancelled_throws_an_OperationCanceledException() =>
+         Invoking(() => _replacer.Replace(new SharedObject { Name = "Replacement" }, new CancellationToken(canceled: true))).Must().Throw<OperationCanceledException>();
+
+      sealed class HoldersProgress
+      {
+         internal bool Holds { get; set; }
+         internal bool MayLetGo { get; set; }
+         internal bool HasLetGo { get; set; }
+      }
+   }
+
+   public class and_other_instances_read_it_while_two_builds_keep_replacing_what_the_other_wrote : When_replacing_an_interprocess_objects_value
+   {
+      const int RoundsOfReplacements = 50;
+      const int Readers = 3;
+      readonly List<string> _namesRead = [];
+
+      protected override async Task InitializeAsyncInternal()
+      {
+         var ofTheOtherBuild = AnInstanceOfABuildThatKeepsAnotherForm();
+         var ofThisBuild = AnInstance();
+         var readersThatHaveRead = IAwaitableThreadShared.New(new HashSet<int>());
+         using var replacing = new CancellationTokenSource();
+         var replacingEnded = replacing.Token;
+         var testEnded = TestContext.Current.CancellationToken;
+
+         var reads = Enumerable.Range(0, Readers)
+                               .Select(reader => (reader, instance: Opened(new EitherForm())))
+                               .Select(it => Task.Run(() => ReadUntilTheReplacingEnds(it.instance, () => readersThatHaveRead.Update(readers => readers.Add(it.reader)), replacingEnded), testEnded))
+                               .ToList();
+         await readersThatHaveRead.AwaitAsync(it => it.Count == Readers, testEnded);
+         for(var round = 0; round < RoundsOfReplacements; round++)
+         {
+            ofTheOtherBuild.Replace(new SharedObject { Name = $"Of the other build {round}" });
+            ofThisBuild.Replace(new SharedObject { Name = $"Of this build {round}" });
+         }
+         await replacing.CancelAsync();
+
+         _namesRead.AddRange((await Task.WhenAll(reads)).SelectMany(it => it));
+      }
+
+      static IEnumerable<string> NamesTheBuildsWrote() =>
+         Enumerable.Range(0, RoundsOfReplacements).SelectMany(round => new[] { $"Of the other build {round}", $"Of this build {round}" }).Prepend("Default");
+
+      [XF] public void every_read_finds_a_complete_value_one_of_the_builds_wrote() => _namesRead.Except(NamesTheBuildsWrote()).Must().BeEmpty();
+
+      static List<string> ReadUntilTheReplacingEnds(IInterprocessObject<SharedObject> reader, Action afterTheFirstRead, CancellationToken replacingEnded)
+      {
+         List<string> namesRead = [reader.Read(it => it.Name)];
+         afterTheFirstRead();
+         while(!replacingEnded.IsCancellationRequested) namesRead.Add(reader.Read(it => it.Name));
+         return namesRead;
+      }
+   }
+
+   /// <summary>The form a build keeps the object in that <see cref="SharedObjectSerializer"/> can't read.</summary>
+   sealed class AnotherForm : IInterprocessObjectSerializer<SharedObject>
+   {
+      const string Marker = "another-form:";
+
+      public byte[] Serialize(SharedObject instance) => Encoding.UTF8.GetBytes(Marker + instance.Name);
+
+      public SharedObject Deserialize(byte[] data) =>
+         HoldsThisForm(data) ? new SharedObject { Name = Encoding.UTF8.GetString(data)[Marker.Length..] } : throw new InvalidDataException("The content is not in another form.");
+
+      internal static bool HoldsThisForm(byte[] data) => Encoding.UTF8.GetString(data).StartsWith(Marker, StringComparison.Ordinal);
+   }
+
+   /// <summary>Reads both <see cref="AnotherForm"/> and <see cref="SharedObjectSerializer"/>'s JSON, as a build that reads what each of the other two writes.</summary>
+   sealed class EitherForm : IInterprocessObjectSerializer<SharedObject>
+   {
+      readonly AnotherForm _anotherForm = new();
+      readonly SharedObjectSerializer _json = new();
+
+      public byte[] Serialize(SharedObject instance) => _json.Serialize(instance);
+
+      public SharedObject Deserialize(byte[] data) => AnotherForm.HoldsThisForm(data) ? _anotherForm.Deserialize(data) : _json.Deserialize(data);
+   }
+}
