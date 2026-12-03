@@ -4,12 +4,15 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.21.1-alpha
+## 0.21.2-alpha
 
 - **Fixed: a synchronous remote call needs no thread-pool thread.** `IRemotableTypermediaNavigator.Post` and `Get`, and `NavigationSpecification.NavigateOn`, waited on their asynchronous forms, which needed a free pool thread at every step. So they stalled while the process kept its pool threads busy, such as with many synchronous units of work at once: a reply that arrived in milliseconds could be read after 100 seconds. They are synchronous throughout now, and over named pipes and TCP they complete with every pool thread blocked.
   - Over HTTP, a synchronous call needs no pool thread on an open connection. One that has to open a connection still needs one: .NET opens every HTTP/1.1 connection on the pool. Synchronous calls have HTTP connections of their own.
   - A synchronous call to a type the endpoint serves itself still waits for its handler, which runs asynchronously, on the pool.
   - Each open named-pipe or TCP connection to another endpoint has two threads of its own, which read and write it with blocking calls, for asynchronous callers too. A remote call's deadline is kept on one more thread of Tessaging's own. An endpoint's side of a connection is served as before.
+
+## 0.21.1-alpha
+
 - A client that meets an endpoint of another version of the transport protocol fails at once with a `TessageNotExecutedException` that names both versions and says which of the two processes to upgrade. Before, it took the endpoint for one that was not there, or its call ended as outcome unknown.
   - Over named pipes the client tells from the pipe's name, and does not connect. Over TCP it tells from what the endpoint answers its connection with, and over HTTP from the answer to its request. It does not try such an endpoint again.
   - An endpoint tells a client of another version which version it speaks, over TCP and HTTP, and logs a warning that names both and says which process to upgrade. Before, it closed such a client's TCP connection without a word.
