@@ -1,13 +1,15 @@
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Must;
+using Compze.Tests.Infrastructure.Diagnostics;
 using Compze.xUnitBDD;
 using Xunit;
 using static Compze.Must.MustActions;
 
 namespace Compze.Threading.Testing.Specifications;
 
-public class When_a_gate_wait_is_cancelled
+public class When_a_gate_wait_is_cancelled(ITestOutputHelper output)
 {
+   readonly ITestOutputHelper _output = output;
    readonly IGatedCodeSection _section = IGatedCodeSection.NewClosed(WaitTimeout.Seconds(10), "section");
 
    [Theory, InlineData(false, false), InlineData(true, false), InlineData(false, true), InlineData(true, true)]
@@ -37,21 +39,40 @@ public class When_a_gate_wait_is_cancelled
 
    [XF] public async Task a_waiter_can_cancel_while_another_caller_holds_the_sections_exclusive_lock()
    {
-      var release = IThreadGate.NewClosed(WaitTimeout.Seconds(10));
-      var holder = TaskCE.RunOnDedicatedThreadAsync(() => _section.ExecuteWithExclusiveLock(_ => release.AwaitPassThrough()));
-      await release.AwaitQueueLengthEqualToAsync(1, TestContext.Current.CancellationToken);
       using var cancellation = new CancellationTokenSource();
-      var wait = TaskCE.RunOnDedicatedThreadAsync(() => _section.ExecuteWithExclusiveLock(_ => 42, cancellation.Token));
+      var release = IThreadGate.NewClosed(WaitTimeout.Infinite, "release the section's exclusive lock");
+      Thread? waiterThread = null;
+      var cancellationCallbacks = Task.CompletedTask;
+      var holder = TaskCE.RunOnDedicatedThreadAsync(() => _section.ExecuteWithExclusiveLock(_ => release.AwaitPassThrough()));
       try
       {
-         await cancellation.CancelAsync();
-         await InvokingAsync(() => wait.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)).Must().ThrowAsync<OperationCanceledException>();
+         await release.AwaitQueueLengthEqualToAsync(1, TestContext.Current.CancellationToken, WaitTimeout.Seconds(10));
+         var waiter = TaskCE.RunOnDedicatedThreadAsync(() =>
+         {
+            var cancelled = Invoking(WaitForTheExclusiveLock).Must().Throw<OperationCanceledException>();
+            _output.WriteLine($"{DateTime.UtcNow:O} The waiter observed cancellation while acquiring the exclusive lock.");
+            cancelled.Which.CancellationToken.Must().Be(cancellation.Token);
+         });
+
+         SpinWait.SpinUntil(WaiterIsBlockedAcquiringTheLock, TimeSpan.FromSeconds(5)).Must().BeTrue();
+         _output.WriteLine($"{DateTime.UtcNow:O} Requesting cancellation while the waiter is blocked acquiring the exclusive lock.");
+         cancellationCallbacks = cancellation.CancelAsync();
+         await waiter.WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(5), "the waiter to observe cancellation while the exclusive lock is held");
       }
       finally
       {
          release.Open();
-         await holder;
+         await Task.WhenAll(holder, cancellationCallbacks);
       }
+
+      void WaitForTheExclusiveLock()
+      {
+         _output.WriteLine($"{DateTime.UtcNow:O} Waiter thread {Environment.CurrentManagedThreadId} is about to call {nameof(IGatedCodeSection.ExecuteWithExclusiveLock)}.");
+         Volatile.Write(ref waiterThread, Thread.CurrentThread);
+         _section.ExecuteWithExclusiveLock(_ => 42, cancellation.Token);
+      }
+
+      bool WaiterIsBlockedAcquiringTheLock() => Volatile.Read(ref waiterThread)?.ThreadState.HasFlag(ThreadState.WaitSleepJoin) == true;
    }
 
    [XF] public async Task a_cancelled_single_pass_is_withdrawn_before_the_next_visitor_arrives()

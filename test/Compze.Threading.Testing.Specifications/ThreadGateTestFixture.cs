@@ -39,7 +39,7 @@ class ThreadGateTestFixture : IDisposable
                        .ToList();
 
       _tasksPassingGate = _entrantTevents.Select(
-                                           entrantTevent => TaskCE.RunAsync(
+                                           entrantTevent => TaskCE.RunOnDedicatedThreadAsync(
                                               () =>
                                               {
                                                  entrantTevent.HasStarted.Set();
