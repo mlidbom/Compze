@@ -20,14 +20,18 @@ There are two kinds, and they need different defences:
   `GetAwaiter().GetResult()`. Visible in our code, and easy to write without noticing.
 - **Inside a library's synchronous API,** as Npgsql's above. Invisible in our code: only running it under a starved pool
   shows it.
-  - **And inside .NET's own sockets, on Linux** (found 2026-11-25): a synchronous read or write of a socket that has
-    gone non-blocking, as a database connection's does once anything used it asynchronously, completes only when a
-    thread-pool thread handles the socket's event. So on Linux every synchronous database call, through Npgsql or
-    MySqlConnector alike, waits for a free pool thread to receive its answer. The memory image state store's deck
-    specification showed it: forty synchronous units of work blocked their pool threads waiting for one deck, and the
-    one holding it waited 7–30 s for a reply that had arrived (flake hunts 45522833144 and 45526777514). Windows'
-    synchronous socket reads block for real, so it never shows there. A synchronous API over a database therefore stays
-    safe only while the process doesn't block its pool threads: no fix inside Compze's synchronous paths can remove it.
+  - **And inside .NET's own sockets, on Linux, now and then** (seen 2026-11-25, measured 2026-12-03, topic
+    `f524b819fa394b3895c9023481a26c01`): a synchronous read or write of a socket that has gone non-blocking, as a
+    database connection's does once anything used it asynchronously, sometimes completes only once a thread-pool thread
+    handles the socket's event: a race in .NET's emulation of synchronous calls. Most such calls need no pool thread.
+    With every pool thread held, a provider connection that had run a command asynchronously ran 200 synchronous
+    commands one after the other in each of CI's twelve Linux runs per database server: no stall in 2,400 per server in
+    one CI run, one on PostgreSQL in the next. The tevent store's synchronous `GetForUpdate` showed it once on MySQL, and
+    a document db read once on PostgreSQL. A connection used only synchronously never stalled. Windows' synchronous
+    socket calls block for real, so it never shows there. The memory image state store's deck specification of
+    2026-11-25 showed it worst: forty synchronous units of work blocked their pool threads waiting for one deck, and the
+    one holding it waited 7–30 s (flake hunts 45522833144 and 45526777514). Keeping synchronous callers on connections of
+    their own would avoid it, outside transactions that mix the two kinds of call: judged not worth building now.
 
 ## What there is, 2026-11-24
 
@@ -79,8 +83,13 @@ possibly the strange errors, which the commit doesn't describe.
    its reason, and a `todo:urgent` unless it is surely safe. The waits through `TaskCE.WaitUnwrappingException` and
    `ResultUnwrappingException`, which the analyzer can't see, have a `todo:urgent` at each call; a new call of them is
    not flagged.
-2. **Starved-pool specifications for each synchronous surface:** the memory image state store, the tevent store, schema
-   creation, the typermedia navigator, publishing. Each runs the synchronous call on a thread of its own while every pool
-   thread is held, and requires it to finish in time. This catches the library-internal kind too. A helper in
-   Compze.Tests.Infrastructure that holds the pool belongs with the first.
-3. **The fixes** of what the policy and the specifications find.
+2. **Done 2026-12-03: pool-held specifications for each synchronous surface and operation,** in the namespace
+   `WithEveryThreadPoolThreadHeld` of Compze.Tests.Integration and of Compze.DbPool.Tests, whose `README.md` holds the
+   checklist: each surface and operation on each persistence layer and OS, and each stall's cause and topic. A code
+   policy keeps every such specification there. Each runs its call with `EveryThreadPoolThreadHeld`, whose timeout names
+   the stack the call waited in.
+3. **The fixes** of what the policy and the specifications find. Found 2026-12-03: the document db's PostgreSQL writes
+   (fixed the same day, topic `0d90b1f6553f49d4ba45313bb623533c`), and the race in Linux's sockets above. Confirmed with
+   their stacks: the topics `8b02c60da62a484099be31acc26b5128`, `475f0f43cf5e4d8a8340058093a45a76` and
+   `1072e44eed7d471b9258b1dda96f180d`. Compze's PostgreSQL connections now refuse a synchronous command of more than one
+   statement at once, naming it, wherever it is written.
