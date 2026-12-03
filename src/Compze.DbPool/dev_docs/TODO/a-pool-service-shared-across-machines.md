@@ -28,7 +28,7 @@ machine, against the servers the development machine uses.**
 ## What it waits for
 
 Tessaging's TCP transport: [the TCP transport and discovery across machines](../../../Compze.Tessaging/dev_docs/TODO/tcp-transport-and-discovery-across-machines.md),
-released in Compze.Tessaging 0.21.0-alpha. The AspNetCore transport binds `127.0.0.1` only, and the named-pipe transport stays on
+built on the `tcp-protocol` branch. The AspNetCore transport binds `127.0.0.1` only, and the named-pipe transport stays on
 one machine.
 
 ## What its design must handle
