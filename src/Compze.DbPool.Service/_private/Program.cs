@@ -3,7 +3,7 @@ using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 namespace Compze.DbPool.Service._private;
 
 ///<summary>The DbPool service's program: <c>compze-dbpool-service run</c> runs the service in the foreground, as its configuration file says,<br/>
-/// until it is told to stop (Ctrl+C).</summary>
+/// until it is told to stop (Ctrl+C), and <c>install-windows-service</c> registers it as a Windows service.</summary>
 static class Program
 {
    const string Usage = """
@@ -13,6 +13,14 @@ static class Program
                               Runs the service in the foreground until stopped (Ctrl+C), as the configuration file says: by default
                               %ProgramData%\Compze.DbPool.Service\configuration.json. Where the file doesn't exist, it writes one to fill in,
                               and stops.
+
+                          install-windows-service [--configuration <file>]
+                              Registers the service as a Windows service that starts with Windows, reading that configuration file
+                              each time it starts, and starts it. Run it in an elevated prompt, with the configuration filled in.
+                              What it logs goes to service.log beside the configuration file.
+
+                          uninstall-windows-service
+                              Stops the Windows service and removes its registration. Its configuration file stays.
                         """;
 
    static readonly FileInfo DefaultConfigurationFile = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Compze.DbPool.Service", "configuration.json"));
@@ -40,6 +48,14 @@ static class Program
             return await RunAsync(DefaultConfigurationFile).caf();
          case ["run", "--configuration", var configurationFile]:
             return await RunAsync(new FileInfo(configurationFile)).caf();
+         case ["install-windows-service"]:
+            return await AsAWindowsService.InstallAsync(DefaultConfigurationFile).caf();
+         case ["install-windows-service", "--configuration", var configurationFile]:
+            return await AsAWindowsService.InstallAsync(new FileInfo(configurationFile)).caf();
+         case ["uninstall-windows-service"]:
+            return await AsAWindowsService.UninstallAsync().caf();
+         case ["windows-service", "--configuration", var configurationFile]:
+            return await AsAWindowsService.RunAsync(new FileInfo(configurationFile)).caf();
          default:
             await Console.Error.WriteLineAsync(Usage).caf();
             return 1;

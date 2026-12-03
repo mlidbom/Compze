@@ -7,6 +7,9 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>compze-dbpool-service</ToolCommandName>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="11.0.0" />
+  </ItemGroup>
   <!-- Compze.DbPool.ServiceClient — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_DbPool_ServiceClient)' == 'true'">
     <PackageReference Include="Compze.DbPool.ServiceClient" Version="*-*" />
