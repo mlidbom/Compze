@@ -1,3 +1,5 @@
+using Compze.DbPool._private;
+
 namespace Compze.DbPool;
 
 public interface IDbPoolSqlLayer
@@ -25,4 +27,8 @@ public interface IDbPoolSqlLayer
          return 100;
       }
    }
+
+   ///<summary>Where each <see cref="DbPool"/> on this SQL layer borrows its databases: by default the databases every pool on this machine<br/>
+   /// shares, reset in the pool's own process. Called once for each pool, whose reservations last <paramref name="reservationLength"/>.</summary>
+   internal IDatabaseLender CreateLender(TimeSpan reservationLength) => new MachineWideDatabaseLender(this, reservationLength);
 }
