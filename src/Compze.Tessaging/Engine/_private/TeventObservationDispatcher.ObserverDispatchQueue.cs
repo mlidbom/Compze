@@ -88,10 +88,10 @@ sealed partial class TeventObservationDispatcher
       }
 
       ///<summary>True if the queue had work to wait for; on return the queue is empty and its pump stopped (until new work arrives).</summary>
-      internal async Task<bool> AwaitDrainedAsync(WaitTimeout timeout)
+      internal async Task<bool> AwaitDrainedAsync(WaitTimeout timeout, CancellationToken cancellationToken)
       {
          var hadWork = _state.Read(it => it.Pumping || it.PendingObservations.Count > 0);
-         if(hadWork) await _state.AwaitAsync(it => it is { Pumping: false, PendingObservations.Count: 0 }, timeout: timeout).caf();
+         if(hadWork) await _state.AwaitAsync(it => it is { Pumping: false, PendingObservations.Count: 0 }, cancellationToken, timeout).caf();
          return hadWork;
       }
 

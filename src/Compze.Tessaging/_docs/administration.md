@@ -39,6 +39,8 @@ resource holds the tueries and tommands that go on from it, such as the next pag
 - **Retry while the endpoint runs.** A retry posted before the endpoint has started, or after its stop has ended, is
   refused.
 - **Not within a transaction.** As with every navigator of remote APIs, navigating within a transaction fails.
+- **A cancellation token ends the wait.** `GetAsync` and `PostAsync` take one. A retry cancelled before the endpoint
+  recorded it leaves the tessage marked failed, to be retried again; one the endpoint has recorded completes.
 
 The administration API's tueries and tommands are only for `IAdministrationNavigator`, and the application's navigator
 doesn't take them, nor the other way round: the compiler keeps the two apart.

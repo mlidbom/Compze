@@ -27,9 +27,22 @@ public interface IEndpoint : IAsyncDisposable
    /// whether the endpoints it converses with have been <em>discovered</em> is topology convergence, continuing at signal<br/>
    /// latency after the start — an application that wants that wait paid up front awaits <see cref="AwaitReadinessAsync"/><br/>
    /// before opening traffic.</summary>
+   ///<remarks>A start either completes with the endpoint started, or ends with nothing of it left running. Cancelling<br/>
+   /// <paramref name="cancellationToken"/> before the start completes stops the endpoint, as <see cref="StopAsync"/> does when given<br/>
+   /// a cancelled token: its address is retracted, its transport stops listening, what its inbox has not finished handling is<br/>
+   /// handled at its next start, and an exactly-once endpoint releases its process lock. The start throws once that stop has<br/>
+   /// ended, so the endpoint's next process can claim it at once. A start that fails once it has claimed the endpoint, such as<br/>
+   /// when its first discovery cannot read its registry, stops it the same way, gracefully unless <paramref name="cancellationToken"/> is<br/>
+   /// cancelled, then throws the failure. A stopped endpoint never starts again: build a new one from its declaration. A start<br/>
+   /// refused its claim, such as with <see cref="EndpointAlreadyRunningInAnotherProcessException"/>, acquired nothing and<br/>
+   /// stops nothing: the endpoint can be started again.</remarks>
+   ///<param name="cancellationToken">Cancels the start, such as when the application is shut down while its endpoints start.</param>
    ///<exception cref="ObjectDisposedException"><see cref="IAsyncDisposable.DisposeAsync"/> has been called on this endpoint.</exception>
-   ///<exception cref="OperationCanceledException">A concurrent stop interrupted initial discovery.</exception>
-   Task StartAsync();
+   ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled before the endpoint had<br/>
+   /// started, and the endpoint has stopped; or a concurrent stop interrupted the start.</exception>
+   ///<exception cref="TimeoutException">The stop of a cancelled start still had work running five seconds after it was cancelled:<br/>
+   /// see <see cref="StopAsync"/>.</exception>
+   Task StartAsync(CancellationToken cancellationToken = default);
 
    ///<summary>Reports the endpoint's stop. On an ordinary stop it completes after cleanup. If a fatal failure occurs<br/>
    /// and work outlives the five-second final join, it faults immediately with the fatal failure, the timeout, and<br/>
@@ -72,6 +85,13 @@ public interface IEndpoint : IAsyncDisposable
    /// <paramref name="patience"/> — null means the endpoint's declared handler-availability patience — then throws<br/>
    /// <see cref="EndpointNotReadyWithinPatienceException"/> naming every type still unavailable and what the endpoint's<br/>
    /// peer memory remembers about it.</remarks>
+   ///<param name="readinessTypes">The types whose handlers must be reachable.</param>
+   ///<param name="cancellationToken">Ends the wait, such as when an orchestrator's readiness probe gives up. The endpoint<br/>
+   /// goes on running, and readiness can be awaited again.</param>
+   ///<param name="patience">How long to wait at most: null waits the endpoint's declared handler-availability patience.</param>
    ///<exception cref="ObjectDisposedException"><see cref="IAsyncDisposable.DisposeAsync"/> has been called on this endpoint.</exception>
-   Task AwaitReadinessAsync(ReadinessTypes readinessTypes, TimeSpan? patience = null);
+   ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled before every handler was reachable.</exception>
+#pragma warning disable CA1068 // Magnus, topic 70 (2026-12-02): callers pass the optional patience more rarely than the cancellation token.
+   Task AwaitReadinessAsync(ReadinessTypes readinessTypes, CancellationToken cancellationToken = default, TimeSpan? patience = null);
+#pragma warning restore CA1068
 }

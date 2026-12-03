@@ -11,8 +11,16 @@ public interface IAdministrationNavigator
    //review-naming:administration: IAdministrationNavigator, as Magnus approved on topic 6 of the administration bus's helper.
 
    ///<summary>Gets what <paramref name="tuery"/> answers.</summary>
-   Task<TResult> GetAsync<TResult>(IAdministrationTuery<TResult> tuery) where TResult : class;
+   ///<param name="tuery">What to get, such as a page of the tessages the endpoint's inbox marked failed.</param>
+   ///<param name="cancellationToken">Ends the wait for the answer, such as a page read held up by the database.</param>
+   ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled before the answer came.</exception>
+   Task<TResult> GetAsync<TResult>(IAdministrationTuery<TResult> tuery, CancellationToken cancellationToken = default) where TResult : class;
 
    ///<summary>Posts <paramref name="tommand"/>, and completes once the endpoint has acted on it.</summary>
-   Task PostAsync(IAdministrationTommand tommand);
+   ///<param name="tommand">The act, such as a retry of a tessage the endpoint's inbox marked failed.</param>
+   ///<param name="cancellationToken">Ends the wait while the endpoint has not yet acted: a cancelled retry leaves the tessage<br/>
+   /// marked failed, to be retried again. A retry the endpoint has recorded completes, cancelled or not, and the tessage is<br/>
+   /// handled again.</param>
+   ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled before the endpoint had acted.</exception>
+   Task PostAsync(IAdministrationTommand tommand, CancellationToken cancellationToken = default);
 }

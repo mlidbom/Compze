@@ -176,7 +176,7 @@ window with no route, and calls in that window wait it out.
 
 ### Readiness — an explicit awaitable
 
-`IEndpoint.AwaitReadinessAsync(ReadinessTypes, patience?)` completes when the endpoint can reach a handler
+`IEndpoint.AwaitReadinessAsync(ReadinessTypes, cancellationToken?, patience?)` completes when the endpoint can reach a handler
 for every named type: its own roster serves it (in-boundary counts as available), an exactly-once tommand
 type has a bindable receiver, or a request/response type has exactly one live route — precisely the
 availability a send would not have to wait for, so the two mechanisms compose instead of overlapping.

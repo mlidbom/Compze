@@ -39,7 +39,7 @@ static class ConversingEndpoint
          await host.StartAsync();
 
          var finding = Stopwatch.StartNew();
-         await endpoint.AwaitReadinessAsync(ReadinessTypes.These(typeof(TueryAskedFromAnotherMachine)), PatienceWithFindingTheLabEndpoint);
+         await endpoint.AwaitReadinessAsync(ReadinessTypes.These(typeof(TueryAskedFromAnotherMachine)), patience: PatienceWithFindingTheLabEndpoint);
          LabReport.Line($"found the lab endpoint through the registry in {LabReport.MillisecondsOf(finding)} ms");
 
          await new Conversation(endpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>(), options).HoldAsync();

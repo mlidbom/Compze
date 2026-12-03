@@ -165,7 +165,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       {
          bool _completedBeforeTheCallReturned;
 
-         protected override async Task InitializeAsyncInternal() => _completedBeforeTheCallReturned = await CompletedBeforeTheCallReturnedAsync(Engine.AwaitNoTessagesInFlightAsync);
+         protected override async Task InitializeAsyncInternal() => _completedBeforeTheCallReturned = await CompletedBeforeTheCallReturnedAsync(() => Engine.AwaitNoTessagesInFlightAsync());
 
          [PCT] public void waits_for_the_call_to_return() => _completedBeforeTheCallReturned.Must().BeFalse();
       }
@@ -174,7 +174,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       {
          bool _completedBeforeTheCallReturned;
 
-         protected override async Task InitializeAsyncInternal() => _completedBeforeTheCallReturned = await CompletedBeforeTheCallReturnedAsync(Engine.StopAsync);
+         protected override async Task InitializeAsyncInternal() => _completedBeforeTheCallReturned = await CompletedBeforeTheCallReturnedAsync(() => Engine.StopAsync());
 
          [PCT] public void waits_for_the_call_to_return() => _completedBeforeTheCallReturned.Must().BeFalse();
       }

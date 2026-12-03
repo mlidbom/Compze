@@ -122,13 +122,14 @@ class HandlerAvailability : IHandlerAvailability
                : MultipleHandlersForTessageTypeException.BecausePatienceIsExhausted(tommandType, _patience.Duration, rememberedHandlerIds);
    }
 
-   public async Task AwaitHandlersForAsync(ReadinessTypes readinessTypes, TimeSpan? patience)
+   public async Task AwaitHandlersForAsync(ReadinessTypes readinessTypes, TimeSpan? patience, CancellationToken cancellationToken)
    {
       var effectivePatience = patience ?? _patience.Duration;
       List<Type> stillUnavailable = [];
       if(await _router.TryAwaitConnectionsOrPeerMemorySatisfyingAsync(
             () => (stillUnavailable = [..readinessTypes.Types.Where(tessageType => !AHandlerIsAvailableFor(tessageType))]).Count == 0,
-            new WaitTimeout(effectivePatience)).caf())
+            new WaitTimeout(effectivePatience),
+            cancellationToken).caf())
          return;
 
       throw new EndpointNotReadyWithinPatienceException(

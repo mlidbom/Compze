@@ -221,8 +221,8 @@ public interface IAdministeredEndpoint
 ///Takes only the administration API's tueries and tommands; async only.
 public interface IAdministrationNavigator
 {
-   Task<TResult> GetAsync<TResult>(IAdministrationTuery<TResult> tuery);
-   Task PostAsync(IAdministrationTommand tommand);
+   Task<TResult> GetAsync<TResult>(IAdministrationTuery<TResult> tuery, CancellationToken cancellationToken = default);
+   Task PostAsync(IAdministrationTommand tommand, CancellationToken cancellationToken = default);
 }
 
 ///Only Compze implements them: each has an internal member, which runs it against the endpoint in its own process.

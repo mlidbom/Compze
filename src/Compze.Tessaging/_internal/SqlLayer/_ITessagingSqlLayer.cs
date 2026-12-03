@@ -116,7 +116,7 @@ interface ITessagingSqlLayer
       /// tessage's admission and its handler-commit leaves exactly these rows, with no redelivery coming — the sender was<br/>
       /// acknowledged at admission — so the recovery scan at endpoint start re-enqueues them for handling.<br/>
       /// It waits for writers on those rows before reading their status and failed tries. An earlier process may have lost the reply to its commit.</summary>
-      Task<IReadOnlyList<UnHandledTessage>> GetUnHandledTessagesAsync();
+      Task<IReadOnlyList<UnHandledTessage>> GetUnHandledTessagesAsync(CancellationToken cancellationToken);
 
       Task<int> MarkAsSucceededAsync(TessageId tessageId, CancellationToken cancellationToken);
 
@@ -153,7 +153,7 @@ interface ITessagingSqlLayer
       Task SaveAdvertisementAsync(EndpointId peerId, IReadOnlySet<string> handledTessageTypes, CancellationToken cancellationToken);
 
       ///<summary>Every remembered peer, with its stored advertisement.</summary>
-      Task<IReadOnlyList<PersistedPeer>> GetPeersAsync();
+      Task<IReadOnlyList<PersistedPeer>> GetPeersAsync(CancellationToken cancellationToken);
 
       Task InitAsync();
    }

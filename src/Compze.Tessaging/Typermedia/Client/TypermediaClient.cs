@@ -45,11 +45,15 @@ public class TypermediaClient : IAsyncDisposable
 
    ///<summary>Connects to the one endpoint listening at <paramref name="endpointAddress"/> and registers routes for the<br/>
    /// typermedia types it advertises. Call once per known endpoint — a client may navigate several.</summary>
-   public async Task ConnectAsync(EndpointAddress endpointAddress)
+   ///<param name="endpointAddress">Where the endpoint listens.</param>
+   ///<param name="cancellationToken">Ends the wait for the endpoint's advertisement, such as from an endpoint that accepted the<br/>
+   /// connection and never answers. A cancelled connect registers no routes, and the client can connect again.</param>
+   ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled before the endpoint answered.</exception>
+   public async Task ConnectAsync(EndpointAddress endpointAddress, CancellationToken cancellationToken = default)
    {
       try
       {
-         await _typermediaClientRouter.ConnectAsync(endpointAddress).caf();
+         await _typermediaClientRouter.ConnectAsync(endpointAddress, cancellationToken).caf();
       }
       catch(PeerExchangeFailedException failure)
       {

@@ -16,7 +16,10 @@ public interface ILocalTessagingEngine
    /// observer that observes it, including what the observers themselves publish meanwhile. From then on the engine refuses<br/>
    /// to publish tevents, since no observer would observe them. Disposes nothing: dispose the container afterwards as usual.<br/>
    /// Stopping a stopped engine does nothing more.</summary>
-   Task StopAsync();
+   ///<param name="cancellationToken">Ends the wait before the observers have caught up. The engine then has not stopped: it<br/>
+   /// goes on publishing, its observers go on observing, and a later stop, or the container's disposal, waits for them.</param>
+   ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled before every observer had caught up.</exception>
+   Task StopAsync(CancellationToken cancellationToken = default);
 
    ///<summary>Waits, holding no thread, until no tessage is in flight in the engine. Leaves the engine running: such as for<br/>
    /// a specification that asserts on what an observer did, and goes on, or for a batch step or a tool of an application that waits<br/>
@@ -29,5 +32,7 @@ public interface ILocalTessagingEngine
    /// what runs, such as a specification or a batch step that has finished its own changes.<br/>
    /// It waits at most 30 seconds for each observer's queue, and throws <see cref="Compze.Threading.Exceptions.AwaitingConditionTimeoutException"/><br/>
    /// when one hasn't emptied by then, such as behind an observer that hangs.</remarks>
-   Task AwaitNoTessagesInFlightAsync();
+   ///<param name="cancellationToken">Ends the wait. The observers go on observing what was published, and a later wait waits for them.</param>
+   ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled before no tessage was in flight.</exception>
+   Task AwaitNoTessagesInFlightAsync(CancellationToken cancellationToken = default);
 }

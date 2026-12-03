@@ -74,7 +74,7 @@ public class Given_a_started_exactly_once_endpoint : UniversalTestBase
       [PCT] public Task stopping_it_again_completes_successfully() => _endpoint.StopAsync();
 
       [PCT] public async Task starting_it_throws_ObjectDisposedException_identifying_the_disposed_endpoint() =>
-         (await InvokingAsync(_endpoint.StartAsync).Must().ThrowAsync<ObjectDisposedException>())
+         (await InvokingAsync(() => _endpoint.StartAsync()).Must().ThrowAsync<ObjectDisposedException>())
            .Which.Message.Must().Contain($"Endpoint '{StoppedEndpointDeclaration.Name}' ({StoppedEndpointDeclaration.Id}) has been disposed");
 
       [PCT] public async Task awaiting_readiness_throws_ObjectDisposedException() =>

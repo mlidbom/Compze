@@ -51,6 +51,7 @@ interface IPeerRegistry
    IReadOnlyList<EndpointId> HandlerIdsFor(Type tessageType);
 
    ///<summary>Initializes the registry's backing store, if any, and loads the remembered peers into memory. Runs in the<br/>
-   /// endpoint's listening phase, before any endpoint in the host starts sending.</summary>
-   Task StartAsync();
+   /// endpoint's listening phase, before any endpoint in the host starts sending. <paramref name="cancellationToken"/>, the<br/>
+   /// starting caller's, ends the load.</summary>
+   Task StartAsync(CancellationToken cancellationToken);
 }

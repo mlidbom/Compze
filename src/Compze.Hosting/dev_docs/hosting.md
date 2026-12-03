@@ -110,7 +110,7 @@ class ProductionEnvironment : IEndpointEnvironment
 
 var host = EndpointHost.Production.Create(CreateContainerBuilder, new ProductionEnvironment());
 var endpoint = host.RegisterEndpoint(new AccountManagementEndpointDeclaration());
-host.Start();
+await host.StartAsync();
 ```
 
 The declaration is what the endpoint IS — its compiler-enforced identity (the
@@ -170,7 +170,7 @@ convergence. Two composing mechanisms make that nobody's race to lose (see
   first contact, a known peer's return, an ambiguity resolving — then proceeds normally. Only exhausted
   patience fails loud, and the failure tells known-but-down (naming the remembered peer) from never-seen
   (naming the probable deployment error).
-- **Readiness** — explicit: `IEndpoint.AwaitReadinessAsync(ReadinessTypes, patience?)` completes when the
+- **Readiness** — explicit: `IEndpoint.AwaitReadinessAsync(ReadinessTypes, cancellationToken?, patience?)` completes when the
   endpoint can reach a handler for every named type — its own roster serves it, an exactly-once tommand
   type has a bindable receiver, or a request/response type has exactly one live route: precisely the
   availability a send would not have to wait for. Awaited on a started endpoint, typically at startup

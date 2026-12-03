@@ -10,7 +10,7 @@ interface ITypermediaClientRouter : ITypermediaRouting
 {
     ///<summary>Connects to the one endpoint listening at <paramref name="endpointAddress"/> and registers routes for the typermedia<br/>
     /// types it advertises. Call once per known endpoint — a client may navigate several.</summary>
-    Task ConnectAsync(EndpointAddress endpointAddress);
+    Task ConnectAsync(EndpointAddress endpointAddress, CancellationToken cancellationToken);
 
     void Start();
     void Stop();

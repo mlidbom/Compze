@@ -10,7 +10,7 @@ sealed class LocalTessagingEngine : ILocalTessagingEngine
 
    internal LocalTessagingEngine(TeventObservationDispatcher observationDispatcher) => _observationDispatcher = observationDispatcher;
 
-   public async Task StopAsync() => await _observationDispatcher.StopAsync().caf();
+   public async Task StopAsync(CancellationToken cancellationToken = default) => await _observationDispatcher.StopAsync(cancellationToken).caf();
 
-   public async Task AwaitNoTessagesInFlightAsync() => await _observationDispatcher.DrainAsync().caf();
+   public async Task AwaitNoTessagesInFlightAsync(CancellationToken cancellationToken = default) => await _observationDispatcher.DrainAsync(cancellationToken: cancellationToken).caf();
 }

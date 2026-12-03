@@ -52,6 +52,6 @@ interface IHandlerAvailability
    /// a bindable receiver, or a request/response type has exactly one live route: precisely the availability a send would<br/>
    /// not have to wait for. Waits at most <paramref name="patience"/> — null means the endpoint's declared<br/>
    /// handler-availability patience — then throws <see cref="EndpointNotReadyWithinPatienceException"/> naming every type<br/>
-   /// still unavailable and what the peer memory remembers about it.</summary>
-   Task AwaitHandlersForAsync(ReadinessTypes readinessTypes, TimeSpan? patience);
+   /// still unavailable and what the peer memory remembers about it. <paramref name="cancellationToken"/> ends the wait.</summary>
+   Task AwaitHandlersForAsync(ReadinessTypes readinessTypes, TimeSpan? patience, CancellationToken cancellationToken);
 }

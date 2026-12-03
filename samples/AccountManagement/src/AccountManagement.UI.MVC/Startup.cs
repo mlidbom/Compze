@@ -33,7 +33,7 @@ public class Startup
    readonly InterprocessEndpointRegistry _endpointRegistry;
    readonly IEndpointHost _host;
    readonly ExactlyOnceEndpoint _domainEndpoint;
-   TypermediaClient _client = null!;
+   readonly TypermediaClient _client;
 
    public Startup(IConfiguration configuration)
    {
@@ -49,6 +49,16 @@ public class Startup
 
       _domainEndpoint = _host.RegisterEndpoint(new AccountManagementDomainEndpointDeclaration());
       _host.RegisterEndpoint(new AccountManagementStatisticsEndpointDeclaration());
+
+      //The frontend is a pure client in its own container: it speaks typermedia to the domain endpoint's address, exactly
+      //as it would from a separate process. HostedComposition connects it once the endpoints have started.
+      _client = TypermediaClient.Build(new MicrosoftContainerBuilder(),
+                                       clientBuilder =>
+                                       {
+                                          clientBuilder.ConfigureTransport(registrar => registrar.AspNetCoreEndpointTransportClient())
+                                                       .DeclareRequiredTypeMappings(registrar => registrar.RequireAccountManagementTypeMappings());
+                                          clientBuilder.NewtonsoftSerializer();
+                                       });
    }
 
    static IContainerBuilder CreateEndpointContainerBuilder()
@@ -91,24 +101,7 @@ public class Startup
    [UsedImplicitly] public void ConfigureServices(IServiceCollection services)
    {
       services.AddMvc();
-
-      _host.Start();
-
-      //The frontend is a pure client in its own container: it speaks typermedia to the domain endpoint's address, exactly
-      //as it would from a separate process.
-      _client = TypermediaClient.Build(new MicrosoftContainerBuilder(),
-                                       clientBuilder =>
-                                       {
-                                          clientBuilder.ConfigureTransport(registrar => registrar.AspNetCoreEndpointTransportClient())
-                                                       .DeclareRequiredTypeMappings(registrar => registrar.RequireAccountManagementTypeMappings());
-                                          clientBuilder.NewtonsoftSerializer();
-                                       });
-      //todo:urgent: a synchronous wait in the startup or shutdown of a sample others copy: part of the restructuring
-      //   the todo:urgent on Startup asks for (Magnus, 2026-11-24).
-#pragma warning disable VSTHRD002 // The sample's synchronous composition, which the class's todo:urgent asks to restructure.
-      _client.ConnectAsync(_domainEndpoint.Address!).GetAwaiter().GetResult();
-#pragma warning restore VSTHRD002
-
+      services.AddHostedService(_ => new HostedComposition(_endpointRegistry, _host, _domainEndpoint, _client));
       services.AddHttpContextAccessor();
       services.AddScoped(_ => _client.Navigator);
    }
@@ -137,19 +130,6 @@ public class Startup
          endpoints.MapControllerRoute(
             name: "default",
             pattern: "{controller=Home}/{action=Index}/{id?}");
-      });
-
-      //The process's exit runs the composition's mirror: the client disconnects, the host disposes its endpoints - each
-      //driving its own retract, stop-sending, stop-listening phases - and the registry closes after the retractions.
-      app.ApplicationServices.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping.Register(() =>
-      {
-         //todo:urgent: a synchronous wait in the startup or shutdown of a sample others copy: part of the restructuring
-         //   the todo:urgent on Startup asks for (Magnus, 2026-11-24).
-#pragma warning disable VSTHRD002 // The sample's synchronous composition, which the class's todo:urgent asks to restructure.
-         _client.DisposeAsync().AsTask().GetAwaiter().GetResult();
-         _host.DisposeAsync().AsTask().GetAwaiter().GetResult();
-#pragma warning restore VSTHRD002
-         _endpointRegistry.Dispose();
       });
    }
 }
