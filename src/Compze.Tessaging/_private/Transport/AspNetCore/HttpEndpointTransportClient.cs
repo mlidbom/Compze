@@ -24,60 +24,77 @@ class HttpEndpointTransportClient : IEndpointTransportClient
 
    public async Task<string> SendAsync(TransportRequest request, EndpointAddress address, CancellationToken cancellationToken = default)
    {
-      var requestUri = new Uri(address.Uri, $"{HttpConstants.VersionedRoute}/{RouteFor(request.Kind)}");
-
+      var requestUri = RequestUriFor(request, address);
       using var httpClient = _httpClientFactory.CreateClient();
       if(request.Deadline.HasValue) httpClient.Timeout = Timeout.InfiniteTimeSpan;
       using var content = new RequestContent(request);
-      content.Headers.Add(HttpConstants.Headers.TessageId, request.TessageId.ToString());
-      content.Headers.Add(HttpConstants.Headers.PayLoadTypeId, request.PayloadTypeIdString);
-      content.Headers.Add(HttpConstants.Headers.PayloadTypeName, Uri.EscapeDataString(request.PayloadTypeName));
-      if(request.Deadline is {} deadline)
-         content.Headers.Add(HttpConstants.Headers.DeadlineMillisecondsRemaining, deadline.MillisecondsRemaining.ToString(CultureInfo.InvariantCulture));
-      if(request.DeliveryStreamPosition is { } position)
-      {
-         content.Headers.Add(HttpConstants.Headers.SenderEndpointId, position.SenderEndpointId.Value.ToString());
-         content.Headers.Add(HttpConstants.Headers.DeliveryStreamSequenceNumber, position.SequenceNumber.ToString(System.Globalization.CultureInfo.InvariantCulture));
-         content.Headers.Add(HttpConstants.Headers.DeliveryStreamPredecessorSequenceNumber, position.PredecessorSequenceNumber.ToString(System.Globalization.CultureInfo.InvariantCulture));
-      }
-
       cancellationToken.ThrowIfCancellationRequested();
       try
       {
          using var response = await httpClient.PostAsync(requestUri, content, cancellationToken).caf();
-         var answer = await ReadResponseAsync(response, cancellationToken).caf();
+         var outcome = OutcomeOf(response);
+         var answer = ResponseWith(outcome, await response.Content.ReadAsStringAsync(cancellationToken).caf());
          return answer.ResultFor(request, requestUri.ToString());
       }
-      // HttpConnectionPool reads Socket.RemoteEndPoint after connecting. A peer lost there can escape PostAsync as a raw NotConnected.
-      catch(Exception failure) when(failure is HttpRequestException or SocketException { SocketErrorCode: SocketError.NotConnected })
+      catch(Exception failure) when(IsTheExchangeFailing(failure))
       {
-         throw content.BodyOffered
-                  ? PeerExchangeFailedException.Unanswered(address, failure)
-                  : PeerExchangeFailedException.BeforeSending($"Could not send the request to {address}.", failure);
-      }
-      catch(Exception failure) when(failure is IOException or InvalidDataException or JsonException)
-      {
-         throw PeerExchangeFailedException.Unanswered(address, failure);
-      }
-      catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested)
-      {
-         throw new RemoteCallCanceledException(content.BodyOffered, cancellationToken);
-      }
-      catch(OperationCanceledException failure) //A time limit of the HTTP stack's own: its connect timeout or HttpClient.Timeout.
-      {
-         throw content.BodyOffered
-                  ? PeerExchangeFailedException.Unanswered(address, new TimeoutException("The HTTP exchange timed out.", failure))
-                  : PeerExchangeFailedException.BeforeSending($"Could not send the request to {address} in time.", failure);
+         throw WhatTheCallerIsToldOf(failure, content, address, cancellationToken);
       }
    }
 
+   ///<summary>Sends as <see cref="SendAsync"/> does, with <see cref="HttpClient.Send(HttpRequestMessage, CancellationToken)"/>, which over<br/>
+   /// HTTP/1.1 reads and writes with blocking calls on the calling thread. Its client's handler serves synchronous sends<br/>
+   /// only (<see cref="IHttpClientFactoryCE.CreateClientForSynchronousSends"/>), so no asynchronous call ever touches a<br/>
+   /// connection a synchronous send uses.</summary>
    public string Send(TransportRequest request, EndpointAddress address, CancellationToken cancellationToken = default)
    {
-      //wip: waits on the asynchronous send until HTTP's synchronous send, on a handler of its own, is in place.
-      return SendAsync(request, address, cancellationToken).ResultUnwrappingException();
+      //todo: a synchronous send that needs a new connection still waits for a thread-pool thread, while one on an open connection
+      //   needs none: .NET 11's HttpConnectionPool opens every HTTP/1.1 connection on the pool, a synchronous send's too
+      //   (HttpConnectionPool.InjectNewHttp11ConnectionAsync), and HttpClient offers no way to open one on the calling thread.
+      //   Accepted for HTTP by compze-owner-rep (2026-12-03, topic 274330df508746019883f3673acaf4b2): covering it would take a
+      //   synchronous HTTP/1.1 exchange of Tessaging's own. See dev_docs/WIP/synchronous-remote-calls-without-the-thread-pool.md.
+      var requestUri = RequestUriFor(request, address);
+      using var httpClient = _httpClientFactory.CreateClientForSynchronousSends();
+      if(request.Deadline.HasValue) httpClient.Timeout = Timeout.InfiniteTimeSpan;
+      using var content = new RequestContent(request);
+      cancellationToken.ThrowIfCancellationRequested();
+      try
+      {
+         using var post = new HttpRequestMessage(HttpMethod.Post, requestUri) { Content = content };
+         using var response = httpClient.Send(post, cancellationToken);
+         var outcome = OutcomeOf(response);
+         using var body = new StreamReader(response.Content.ReadAsStream(cancellationToken), TransportText.Utf8);
+         return ResponseWith(outcome, body.ReadToEnd()).ResultFor(request, requestUri.ToString());
+      }
+      catch(Exception failure) when(IsTheExchangeFailing(failure))
+      {
+         throw WhatTheCallerIsToldOf(failure, content, address, cancellationToken);
+      }
    }
 
-   static async Task<TransportResponse> ReadResponseAsync(HttpResponseMessage response, CancellationToken token)
+   static Uri RequestUriFor(TransportRequest request, EndpointAddress address) => new(address.Uri, $"{HttpConstants.VersionedRoute}/{RouteFor(request.Kind)}");
+
+   ///<summary>Whether <paramref name="failure"/>, thrown while sending a request or reading its response, is the exchange<br/>
+   /// failing, which the caller is told of as <see cref="WhatTheCallerIsToldOf"/> says.</summary>
+   static bool IsTheExchangeFailing(Exception failure) =>
+      failure is HttpRequestException or SocketException { SocketErrorCode: SocketError.NotConnected } or IOException or InvalidDataException or JsonException or OperationCanceledException;
+
+   static Exception WhatTheCallerIsToldOf(Exception failure, RequestContent content, EndpointAddress address, CancellationToken cancellationToken) => failure switch
+   {
+      //HttpConnectionPool reads Socket.RemoteEndPoint after connecting. A peer lost there can escape the send as a raw NotConnected.
+      HttpRequestException or SocketException => content.BodyOffered
+                                                    ? PeerExchangeFailedException.Unanswered(address, failure)
+                                                    : PeerExchangeFailedException.BeforeSending($"Could not send the request to {address}.", failure),
+      IOException or InvalidDataException or JsonException => PeerExchangeFailedException.Unanswered(address, failure),
+      OperationCanceledException when cancellationToken.IsCancellationRequested => new RemoteCallCanceledException(content.BodyOffered, cancellationToken),
+      //A time limit of the HTTP stack's own: its connect timeout or HttpClient.Timeout.
+      _ => content.BodyOffered
+              ? PeerExchangeFailedException.Unanswered(address, new TimeoutException("The HTTP exchange timed out.", failure))
+              : PeerExchangeFailedException.BeforeSending($"Could not send the request to {address} in time.", failure)
+   };
+
+   ///<summary>The outcome a response's status and headers report, validated before its body is read.</summary>
+   static TransportOutcome OutcomeOf(HttpResponseMessage response)
    {
       if(!response.Headers.TryGetValues(HttpConstants.Headers.Protocol, out var versions) || !versions.SequenceEqual([HttpConstants.ProtocolVersion]) ||
          !response.Headers.TryGetValues(HttpConstants.Headers.Outcome, out var outcomes))
@@ -88,8 +105,11 @@ class HttpEndpointTransportClient : IEndpointTransportClient
          !Enum.IsDefined((TransportOutcome)code) || (int)response.StatusCode != HttpConstants.StatusCode((TransportOutcome)code))
          throw new InvalidDataException("Invalid Compze HTTP response status or outcome.");
 
-      var outcome = (TransportOutcome)code;
-      var body = await response.Content.ReadAsStringAsync(token).caf();
+      return (TransportOutcome)code;
+   }
+
+   static TransportResponse ResponseWith(TransportOutcome outcome, string body)
+   {
       if(outcome == TransportOutcome.Success) return TransportResponse.Success(body);
       if(outcome is TransportOutcome.StoppingBeforeExecution or TransportOutcome.ExpiredBeforeExecution)
       {
@@ -117,6 +137,17 @@ class HttpEndpointTransportClient : IEndpointTransportClient
          {
             throw PeerExchangeFailedException.BeforeSending($"Could not encode {request.Kind} {request.TessageId} ({request.PayloadTypeIdString}) as an HTTP request.", cause);
          }
+         Headers.Add(HttpConstants.Headers.TessageId, request.TessageId.ToString());
+         Headers.Add(HttpConstants.Headers.PayLoadTypeId, request.PayloadTypeIdString);
+         Headers.Add(HttpConstants.Headers.PayloadTypeName, Uri.EscapeDataString(request.PayloadTypeName));
+         if(request.Deadline is {} deadline)
+            Headers.Add(HttpConstants.Headers.DeadlineMillisecondsRemaining, deadline.MillisecondsRemaining.ToString(CultureInfo.InvariantCulture));
+         if(request.DeliveryStreamPosition is {} position)
+         {
+            Headers.Add(HttpConstants.Headers.SenderEndpointId, position.SenderEndpointId.Value.ToString());
+            Headers.Add(HttpConstants.Headers.DeliveryStreamSequenceNumber, position.SequenceNumber.ToString(CultureInfo.InvariantCulture));
+            Headers.Add(HttpConstants.Headers.DeliveryStreamPredecessorSequenceNumber, position.PredecessorSequenceNumber.ToString(CultureInfo.InvariantCulture));
+         }
       }
 
       protected override bool TryComputeLength(out long length)
@@ -132,6 +163,13 @@ class HttpEndpointTransportClient : IEndpointTransportClient
       {
          BodyOffered = true;
          return stream.WriteAsync(_body, cancellationToken).AsTask();
+      }
+
+      ///<summary>How <see cref="HttpClient.Send(HttpRequestMessage, CancellationToken)"/> writes the body: synchronously.</summary>
+      protected override void SerializeToStream(Stream stream, TransportContext? context, CancellationToken cancellationToken)
+      {
+         BodyOffered = true;
+         stream.Write(_body);
       }
    }
 
