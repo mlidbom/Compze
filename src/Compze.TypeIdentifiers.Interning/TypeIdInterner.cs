@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Collections.Concurrent;
+using System.Collections.Immutable;
 using Compze.TypeIdentifiers.Interning._private;
 
 namespace Compze.TypeIdentifiers.Interning;
@@ -22,6 +23,7 @@ public sealed class TypeIdInterner : ITypeIdInterner
    // single-writer gate), so the model is mutated without any additional in-process lock here: every update is
    // either an idempotent merge or a thread-safe dictionary write.
    readonly ConcurrentDictionary<int, Type> _idToType = new();
+   readonly ConcurrentDictionary<Type, ImmutableHashSet<int>> _readIdsByType = new();
    // A type can already be read by an old spelling while its current spelling still needs to be linked durably.
    readonly ConcurrentDictionary<Type, int> _idsWithCurrentSpelling = new();
    readonly ConcurrentDictionary<int, string> _currentNameById = new();
@@ -51,16 +53,19 @@ public sealed class TypeIdInterner : ITypeIdInterner
    }
 
    /// <inheritdoc />
-   public bool TryGetInternedId(TypeId typeId, out int internedId)
+   public IReadOnlyCollection<int> InternedIdsOf(TypeId typeId)
    {
       EnsureLoaded();
-      if(_idsWithCurrentSpelling.TryGetValue(typeId.Type, out internedId)) return true;
-      typeId = _typeMap.GetId(typeId.Type);
-      if(TryResolveExistingId(typeId, out internedId)) return true;
+      if(_readIdsByType.TryGetValue(typeId.Type, out var ids)) return ids;
+      MergeSnapshot(_persistence.LoadAll(), reconcile: false, requestedType: _typeMap.GetId(typeId.Type));
+      return LoadedInternedIdsOf(typeId);
+   }
 
-      var idUnderAnotherSpelling = _persistence.LoadAll().FindIdOf(typeId, _typeMap, underWriteLock: false);
-      internedId = idUnderAnotherSpelling.GetValueOrDefault();
-      return idUnderAnotherSpelling.HasValue;
+   /// <inheritdoc />
+   public IReadOnlyCollection<int> LoadedInternedIdsOf(TypeId typeId)
+   {
+      //review-naming: LoadedInternedIdsOf is the memory-only lookup of a possibly incomplete set of stored ids.
+      return _readIdsByType.TryGetValue(typeId.Type, out var ids) ? ids : ImmutableHashSet<int>.Empty;
    }
 
    bool TryResolveExistingId(TypeId typeId, out int internedId)
@@ -81,8 +86,14 @@ public sealed class TypeIdInterner : ITypeIdInterner
    // resolved id and its type are never undone under the cache.
    void CacheResolved(Type type, int id)
    {
-      _idToType[id] = type;
+      CacheReadable(type, ImmutableHashSet.Create(id));
       _idsWithCurrentSpelling[type] = id;
+   }
+
+   void CacheReadable(Type type, ImmutableHashSet<int> ids)
+   {
+      _readIdsByType.AddOrUpdate(type, static (_, added) => added, static (_, known, added) => known.Union(added), ids);
+      foreach(var id in ids) _idToType[id] = type;
    }
 
    /// <inheritdoc />
@@ -92,7 +103,6 @@ public sealed class TypeIdInterner : ITypeIdInterner
    /// <inheritdoc />
    public bool TryGetTypeId(int internedId, [NotNullWhen(true)] out TypeId? typeId)
    {
-      //review-naming: TryGetTypeId is the read-side counterpart of TryGetInternedId.
       EnsureLoaded();
       if(!_idToType.TryGetValue(internedId, out var type))
       {
@@ -131,10 +141,11 @@ public sealed class TypeIdInterner : ITypeIdInterner
       _loaded = true;
    }
 
-   void MergeSnapshot(InternerSnapshot snapshot, bool reconcile)
+   void MergeSnapshot(InternerSnapshot snapshot, bool reconcile, TypeId? requestedType = null)
    {
       // Resolve before publishing any entry: every resolvable spelling of one id must agree on its type.
       var resolved = snapshot.ResolveIds(_typeMap).ToLookup(it => it.TypeId);
+      if(requestedType != null) snapshot.AssertNoUnresolvedIdentityWithSameName(requestedType, resolved.SelectMany(it => it), underWriteLock: false);
       var work = new List<(int Id, TypeId? SpellingToAdd, string? NameToRecord)>();
       foreach(var (id, currentName) in snapshot.Types)
          _currentNameById[id] = currentName;
@@ -142,12 +153,12 @@ public sealed class TypeIdInterner : ITypeIdInterner
       foreach(var idsOfType in resolved)
       {
          var current = idsOfType.Key;
-         foreach(var identity in idsOfType) _idToType[identity.Id] = current.Type;
+         CacheReadable(current.Type, idsOfType.Select(it => it.Id).ToImmutableHashSet());
 
-         //bug: ReadRetiredTypeAs can make several stored ids resolve to one type. Writes and type-filtered reads
-         //   still use just the smallest id, which may belong to a retired GUID. Reads by stored id reach each one.
-         var id = idsOfType.Min(it => it.Id);
-         var hasCurrentSpelling = idsOfType.Any(it => it.HasCurrentSpelling);
+         var owner = InternerSnapshot.ResolvedIdentity.ForWriting(idsOfType);
+         if(owner == null) continue;
+         var id = owner.Id;
+         var hasCurrentSpelling = owner.HasCurrentSpelling;
          if(hasCurrentSpelling) _idsWithCurrentSpelling[current.Type] = id;
 
          if(!reconcile) continue;

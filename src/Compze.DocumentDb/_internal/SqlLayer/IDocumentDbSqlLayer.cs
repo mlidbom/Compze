@@ -1,31 +1,40 @@
-using System.Diagnostics.CodeAnalysis;
-using Compze.TypeIdentifiers;
+using System.Data.Common;
 
 namespace Compze.DocumentDb._internal.SqlLayer;
 
 interface IDocumentDbSqlLayer
 {
-   void Update(IReadOnlyList<WriteRow> toUpdate);
-   bool TryGet(string idString, TypeId typeId, bool useUpdateLock, [NotNullWhen(true)] out ReadRow? document);
-   void Add(WriteRow row);
-   int Remove(string idString, TypeId typeId);
-   IEnumerable<Guid> GetAllIds(TypeId typeId);
-   IReadOnlyList<ReadRow> GetAll(IEnumerable<Guid> ids, TypeId typeId);
-   IReadOnlyList<ReadRow> GetAll(TypeId typeId);
+   DocumentKeyMutation.Result Update(WriteRow row, DocumentKeyMutation mutation);
+   IReadOnlyList<(int TypeId, string? Value)> GetValues(string key, DocumentTypeFilter filter, bool useUpdateLock);
+   IReadOnlyCollection<int> GetStoredIds(string key);
+   DocumentKeyMutation.Result Add(WriteRow row, DocumentKeyMutation mutation);
+   DocumentKeyMutation.Result Remove(string key, DocumentKeyMutation mutation);
+   IReadOnlyList<ReadKey> GetAllKeys(DocumentTypeFilter filter);
+   IReadOnlyList<ReadRow> GetAll(IEnumerable<Guid> ids, DocumentTypeFilter filter);
+   IReadOnlyList<ReadRow> GetAll(DocumentTypeFilter filter);
 
-   public class ReadRow(TypeId typeId, string serializedDocument)
+   public readonly struct ReadKey(string key, bool isAmbiguous)
    {
-      internal TypeId TypeId { get; } = typeId;
-
-      internal string SerializedDocument { get; } = serializedDocument;
+      internal string Key { get; } = key;
+      internal bool IsAmbiguous { get; } = isAmbiguous;
+      internal static string Columns(DocumentTypeFilter filter) => $"{DocumentTableSchemaStrings.Id}, {filter.IsAmbiguousKey}";
+      internal static ReadKey Read(DbDataReader reader) => new(reader.GetString(0), reader.GetInt32(1) != 0);
    }
 
-   public class WriteRow(string id, string serializedDocument, DateTime updateTime, TypeId typeId)
+   public sealed class ReadRow(ReadKey key, string serializedDocument)
    {
-      public string Id { get; } = id;
-      public string SerializedDocument { get; } = serializedDocument;
-      public DateTime UpdateTime { get; } = updateTime;
-      public TypeId TypeId { get; } = typeId;
+      internal ReadKey Key { get; } = key;
+      internal string SerializedDocument { get; } = serializedDocument;
+      internal static string Columns(DocumentTypeFilter filter) => $"{ReadKey.Columns(filter)}, {DocumentTableSchemaStrings.Value}";
+      internal static ReadRow Read(DbDataReader reader) => new(ReadKey.Read(reader), reader.GetString(2));
+   }
+
+   public sealed class WriteRow(string id, string serializedDocument, DateTime updateTime, int typeId)
+   {
+      internal string Id { get; } = id;
+      internal string SerializedDocument { get; } = serializedDocument;
+      internal DateTime UpdateTime { get; } = updateTime;
+      internal int TypeId { get; } = typeId;
    }
 
    public static class DocumentTableSchemaStrings

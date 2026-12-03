@@ -16,7 +16,7 @@ life of the data.
 
 Identity is therefore a separate thing from spelling. A conceptual type gets one database-local `int` that
 never changes; every spelling it has ever been persisted as points back at that one `int`. Storage rows
-reference the `int`, so a type-filtered query (`WHERE ValueTypeId = @id`) matches rows written under *any* of
+reference the `int`, so a type-filtered query matches rows written under *any* of
 the type's spellings, and a row written under an earlier spelling resolves through the shared id to the
 type's current form — historical data is readable without rewriting it.
 
@@ -68,18 +68,30 @@ At runtime, interning and resolution are normally cache hits. Only a **durably r
 answer a subsequent write from memory. Reading a type by an older spelling does not establish that its current
 spelling has been linked.
 
-On a type-filtered read, a cache miss first probes for the current spelling. If it is absent, the interner reads
-all ids/current names and all spellings without taking the write lock. It returns an id whose spelling resolves
-to the requested type, without adding a spelling. On a write, after checking the current spelling again under the
-write lock, the interner reads those same tables on the pinned write connection. It links the current spelling to
+On a type-filtered read, `InternedIdsOf` returns the known set of ids from memory. A miss reloads the
+ids and spellings for all types. A lookup by an unknown stored id also refreshes this cache. If an older
+deployment first stores a retired class under a new id, a cached bulk filter can miss it until a reload
+or restart. A never-stored type misses on every bulk lookup. `LoadedInternedIdsOf` returns only what is
+already in memory, even on first use. A document lookup by key reads the actual type ids at that key and
+only the payloads of known matches. If it discovers a match, it rereads the key for that payload.
+Document mutations check
+for unexpected ids in the SQL statement and resolve them before retrying.
+
+On a write, after checking the current spelling again under the write lock, the interner reads the types
+and spellings on the pinned write connection. It links the current spelling to
 the id it finds, or inserts a new id if it finds none. Contradictory spellings of one id, or an unresolved id
 with the requested type's current name, stop the operation. Upgrade every writer before overlapping deployments
 using different spellings: an older interner can still mint from an outdated view of the database.
 
 ## Renaming and reconciliation
 
-Two spellings are known to denote the same concept when they resolve to the **same** `Type` at the same time.
-That equivalence is recordable only while both forms still resolve, which fixes the operational rule:
+A stable spelling can be linked to the mapped spelling of the same CLR type. A GUID explicitly retired
+with `ReadRetiredTypeAs<T>` identifies a separate historical type, including when it appears inside a
+generic argument or array. Its database id stays readable as the surviving type. New writes use the id of
+the surviving type's own canonical spelling, assigning one on first write if only retired ids exist. When
+both spellings already point to one id, that id serves both purposes.
+
+The interner can link a stable spelling to a mapped spelling while both still resolve.
 
 > A type may be renamed safely only while it is **mapped** (the GUID is the rename-proof anchor). To switch a
 > type to mapped and then rename it, deploy the two steps separately: deploy the mapping with the type under

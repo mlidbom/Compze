@@ -4,6 +4,13 @@ All notable changes to Compze.DocumentDb will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.6.0-alpha
+
+- After `ReadRetiredTypeAs<T>`, new documents and changes to existing documents use `T`’s own id. Saving a new document rejects a key already in use under any matching id. Collisions preserve both rows, and bulk reads report every colliding key in the result.
+- A keyed lookup reads all ids at the key and only the payloads of known matching types. If it discovers a match, it rereads the key for that payload. An empty key or a key with only known ids needs no interner query, even for a never-stored requested type. An unchanged update issues no SQL.
+- Bulk reads match the known ids for the requested type. If an older deployment first stores a retired type under a new id, a cached bulk filter misses those rows until an unknown type or stored id triggers a reload, or the merging deployment restarts. `GetAll<T>` and `GetAllIds<T>` reload both interner tables on every call for a never-stored type.
+- **Requires newer minor versions of other Compze packages:** Compze.Tessaging 0.21.1-alpha (was 0.19.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.5.0-alpha
 
 - **Breaking:** `DocumentDbApi.HandleDocumentType` takes `ITypermediaHandlerRegistrar`. It can still be passed directly to `RegisterTypermediaHandlers`.

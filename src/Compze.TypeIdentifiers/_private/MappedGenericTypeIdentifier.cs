@@ -20,6 +20,8 @@ sealed class MappedGenericTypeIdentifier(Guid guidValue, TypeIdentifier[] typeAr
 
    internal override string AssemblyPart => "0";
 
+   internal override IEnumerable<Guid> MappedLeafGuids => TypeArguments.SelectMany(it => it.MappedLeafGuids);
+
    internal override bool TryResolveToType(ITypeMappingLookup lookup, [NotNullWhen(true)] out Type? type)
    {
       type = lookup.TryGetOpenGenericType(GuidValue, out var openGenericType) && TryResolveEach(TypeArguments, lookup, out var typeArguments)
