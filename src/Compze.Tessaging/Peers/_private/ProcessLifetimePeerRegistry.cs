@@ -25,7 +25,7 @@ namespace Compze.Tessaging.Peers._private;
       _lifecycleObservers = lifecycleObservers;
    }
 
-   public Task StartAsync() => Task.CompletedTask;
+   public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
    public async Task RecordAdvertisementAsync(EndpointInformation advertisement, CancellationToken cancellationToken)
    {

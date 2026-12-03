@@ -187,6 +187,21 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
 
    protected TessageId IdOfTheTommand(int tommandNumber) => _sentTommandIds[tommandNumber];
 
+   ///<summary>The connection string of the Receiver's pooled database.</summary>
+   protected string ReceiverConnectionString => Receiver.ServiceLocator.Resolve<DbPool.DbPool>().ConnectionStringFor(ReceiversId.ToString());
+
+   ///<summary>Has the Sender send two tommands, whose first's one try fails, and returns that tommand as the Receiver's<br/>
+   /// administration lists it marked failed, once the Receiver has handled the second. For a Receiver whose retry policy<br/>
+   /// gives up at once.</summary>
+   protected async Task<FailedTessage> FailTheFirstTommandAsync()
+   {
+      TriesOfTheFirstTommandThatFail = 1;
+      await SendAsync(1);
+      await SendAsync(2);
+      await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
+      return (await FailedTessagesOfAsync(ReceiversAdministration)).FailedTessages.Single();
+   }
+
    ///<summary>Has the Sender publish <paramref name="tevents"/>, in the order given, in one unit of work.</summary>
    protected async Task PublishInOneUnitOfWorkAsync(params NumberedExactlyOnceTevent[] tevents) =>
       await Sender.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async unitOfWork =>

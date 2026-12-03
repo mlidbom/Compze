@@ -68,12 +68,12 @@ static class InboxRegistrar
       _republishingOfTheTessagesMarkedFailed = new RepublishingOfTheTessagesMarkedFailed(tessageStorage, typeMap, serializer, administrationTevents, taskRunner);
    }
 
-   public async Task StartAsync()
+   public async Task StartAsync(CancellationToken cancellationToken)
    {
       this.Log().Info("Starting");
       _handlerExecutionEngine.Start();
       await _storage.StartAsync().caf();
-      await ReEnqueueUnHandledTessagesAsync().caf();
+      await ReEnqueueUnHandledTessagesAsync(cancellationToken).caf();
       _handlerExecutionEngine.StartAdmittingTessagesSentToItself();
       _republishingOfTheTessagesMarkedFailed.Start();
       this.Log().Info("Started");
@@ -87,9 +87,9 @@ static class InboxRegistrar
    //Observation is deliberately not re-dispatched: a recovered tessage was already registered once, and the dedup that
    //shields observers from redeliveries shields them from its re-registration too. A recovered tessage's retries go on from the
    //failed tries and the failing time its row recorded, so a restart neither resets them nor counts the time the endpoint was down.
-   async Task ReEnqueueUnHandledTessagesAsync()
+   async Task ReEnqueueUnHandledTessagesAsync(CancellationToken cancellationToken)
    {
-      var unHandled = await _storage.GetUnHandledTessagesAsync().caf();
+      var unHandled = await _storage.GetUnHandledTessagesAsync(cancellationToken).caf();
       if(unHandled.Count == 0) return;
 
       this.Log().Info($"Recovery scan: re-enqueueing {unHandled.Count} admitted but unhandled tessage(s) for handling.");
@@ -97,20 +97,20 @@ static class InboxRegistrar
          _handlerExecutionEngine.Enqueue(AsTransportTessage(tessage), tessage.SenderEndpointId, HandlingFailuresSoFar.RecordedFor(tessage));
    }
 
-   public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query) =>
-      await _storage.GetFailedTessagesAsync(query, CancellationToken.None).caf();
+   public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query, CancellationToken cancellationToken) =>
+      await _storage.GetFailedTessagesAsync(query, cancellationToken).caf();
 
    //The row and the line change in one turn, so that the tessage is never marked failed while the line holds it. Only the
    //retry that made the row unhandled again enqueues it: a second one finds the line holding it, or the row not marked failed,
    //and does nothing.
-   public async Task RetryAsync(TessageId tessageId) =>
-      await _handlerExecutionEngine.RetryInTurnAsync(tessageId, async stopping =>
+   public async Task RetryAsync(TessageId tessageId, CancellationToken cancellationToken) =>
+      await _handlerExecutionEngine.RetryInTurnAsync(tessageId, async callerOrStopping =>
       {
-         if(await _storage.TryMarkForRetryAsync(tessageId, stopping).caf() is not {} retried) return;
+         if(await _storage.TryMarkForRetryAsync(tessageId, callerOrStopping).caf() is not {} retried) return;
 
          this.Log().Info($"Retrying tessage {tessageId}, which was marked failed.");
          _handlerExecutionEngine.EnqueueRetried(AsTransportTessage(retried), retried.SenderEndpointId, HandlingFailuresSoFar.RecordedFor(retried));
-      }).caf();
+      }, cancellationToken).caf();
 
    TransportTessage.InComing AsTransportTessage(ITessagingSqlLayer.UnHandledTessage tessage) =>
       new(tessage.SerializedTessage, tessage.TypeId.CanonicalString, tessage.TessageId, _typeMap, _serializer);

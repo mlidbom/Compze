@@ -27,7 +27,7 @@ sealed class TessageHandlerRegistrations
    readonly List<TeventObserverRegistration> _teventObservers = [];
    readonly Dictionary<Type, VoidTommandHandlerRegistration> _voidTommandHandlers = new();
    readonly Dictionary<Type, TessageHandlerRoster.TommandHandlerWithResult> _tommandHandlersWithResults = new();
-   readonly Dictionary<Type, Func<ITuery, IScopeResolver, Task<object>>> _tueryHandlers = new();
+   readonly Dictionary<Type, Func<ITuery, IScopeResolver, CancellationToken, Task<object>>> _tueryHandlers = new();
    readonly List<Type> _subscribedTeventTypes = [];
    readonly List<Type> _teventTypesSubscribedForDynamicObservers = [];
 
@@ -92,7 +92,7 @@ sealed class TessageHandlerRegistrations
    }
 
    ///<summary>Registers the handler for <typeparamref name="TTommand"/>, whose result answers the caller — see <see cref="AddVoidTommandHandler{TTommand}"/>.</summary>
-   internal void AddTommandHandlerWithResult<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, Task<TResult>> handler) where TTommand : ITommand<TResult> where TResult : class => _monitor.Locked(() =>
+   internal void AddTommandHandlerWithResult<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, CancellationToken, Task<TResult>> handler) where TTommand : ITommand<TResult> where TResult : class => _monitor.Locked(() =>
    {
       AssertRosterIsNotYetBuilt();
       TessageInspector.AssertValid<TTommand>();
@@ -100,17 +100,17 @@ sealed class TessageHandlerRegistrations
 
       _tommandHandlersWithResults.Add(typeof(TTommand), new TessageHandlerRoster.TommandHandlerWithResult(typeof(TResult), HandleAsync));
 
-      async Task<object> HandleAsync(ITommand tommand, IUnitOfWorkResolver unitOfWork)
+      async Task<object> HandleAsync(ITommand tommand, IUnitOfWorkResolver unitOfWork, CancellationToken cancellationToken)
       {
          var typedTommand = (TTommand)tommand;
-         return TessageValidator.RequireResult(typedTommand, await handler(typedTommand, unitOfWork).caf());
+         return TessageValidator.RequireResult(typedTommand, await handler(typedTommand, unitOfWork, cancellationToken).caf());
       }
    });
 
    ///<summary>Registers the handler for <typeparamref name="TTuery"/>. Tuery handlers receive a plain <see cref="IScopeResolver"/>,<br/>
    /// deliberately: a tuery changes nothing, so its execution is a scope, not a unit of work — no transaction is demanded, and<br/>
    /// when the caller has one the reads simply join its consistency.</summary>
-   internal void AddTueryHandler<TTuery, TResult>(Func<TTuery, IScopeResolver, Task<TResult>> handler) where TTuery : ITuery<TResult> where TResult : class => _monitor.Locked(() =>
+   internal void AddTueryHandler<TTuery, TResult>(Func<TTuery, IScopeResolver, CancellationToken, Task<TResult>> handler) where TTuery : ITuery<TResult> where TResult : class => _monitor.Locked(() =>
    {
       AssertRosterIsNotYetBuilt();
       TessageInspector.AssertValid<TTuery>();
@@ -118,10 +118,10 @@ sealed class TessageHandlerRegistrations
 
       _tueryHandlers.Add(typeof(TTuery), HandleAsync);
 
-      async Task<object> HandleAsync(ITuery tuery, IScopeResolver scope)
+      async Task<object> HandleAsync(ITuery tuery, IScopeResolver scope, CancellationToken cancellationToken)
       {
          var typedTuery = (TTuery)tuery;
-         return TessageValidator.RequireResult(typedTuery, await handler(typedTuery, scope).caf());
+         return TessageValidator.RequireResult(typedTuery, await handler(typedTuery, scope, cancellationToken).caf());
       }
    });
 
@@ -138,7 +138,7 @@ sealed class TessageHandlerRegistrations
                                       teventTypesSubscribedForDynamicObservers: [.._teventTypesSubscribedForDynamicObservers],
                                       voidTommandHandlers: new Dictionary<Type, VoidTommandHandlerRegistration>(_voidTommandHandlers),
                                       tommandHandlersWithResults: new Dictionary<Type, TessageHandlerRoster.TommandHandlerWithResult>(_tommandHandlersWithResults),
-                                      tueryHandlers: new Dictionary<Type, Func<ITuery, IScopeResolver, Task<object>>>(_tueryHandlers),
+                                      tueryHandlers: new Dictionary<Type, Func<ITuery, IScopeResolver, CancellationToken, Task<object>>>(_tueryHandlers),
                                       subscribedTeventTypes: [.._subscribedTeventTypes],
                                       typeMap: typeMap);
    });

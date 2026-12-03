@@ -202,13 +202,13 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) =>
-         handle.ForTuery<GreetingTuery, Greeting>(async (tuery, scope) =>
+         handle.ForTuery<GreetingTuery, Greeting>(async (tuery, scope, cancellationToken) =>
          {
             var call = Call(tuery.Name);
-            var execution = scope.Resolve<IRemoteTypermediaCall>();
-            using var observer = execution.CancellationToken.Register(() => call.CancellationObserved.TrySetResult());
-            call.Entered.TrySetResult(execution.Deadline);
-            await call.Release.Task.WaitAsync(Patience);
+            using var observer = cancellationToken.Register(() => call.CancellationObserved.TrySetResult());
+            call.Entered.TrySetResult(scope.Resolve<IRemoteTypermediaCall>().Deadline);
+            //The specifications release each call themselves, after observing whether its token was cancelled.
+            await call.Release.Task.WaitAsync(Patience, CancellationToken.None);
             return new Greeting { Message = tuery.Name };
          });
 

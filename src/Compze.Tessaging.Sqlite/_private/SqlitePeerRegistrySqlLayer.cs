@@ -46,7 +46,7 @@ partial class SqlitePeerRegistrySqlLayer(ISqlitePeerRegistryConnectionPool conne
          }, cancellationToken).caf();
    }
 
-   public async Task<IReadOnlyList<ITessagingSqlLayer.PersistedPeer>> GetPeersAsync()
+   public async Task<IReadOnlyList<ITessagingSqlLayer.PersistedPeer>> GetPeersAsync(CancellationToken cancellationToken)
    {
       var rows = await _connectionFactory.UseCommandAsync(
          async command =>
@@ -62,15 +62,15 @@ partial class SqlitePeerRegistrySqlLayer(ISqlitePeerRegistryConnectionPool conne
 
                 """);
 
-            var reader = await command.ExecuteReaderAsync().caf();
+            var reader = await command.ExecuteReaderAsync(cancellationToken).caf();
             await using var _ = reader.caf();
-            while(await reader.ReadAsync().caf())
+            while(await reader.ReadAsync(cancellationToken).caf())
             {
-               raw.Add((reader.GetGuidFromString(0), await reader.IsDBNullAsync(1).caf() ? null : reader.GetString(1)));
+               raw.Add((reader.GetGuidFromString(0), await reader.IsDBNullAsync(1, cancellationToken).caf() ? null : reader.GetString(1)));
             }
 
             return raw;
-         }).caf();
+         }, cancellationToken).caf();
 
       return [..rows.GroupBy(row => row.EndpointId)
                     .Select(peer => new ITessagingSqlLayer.PersistedPeer(

@@ -16,23 +16,22 @@ sealed class TypermediaHandlerRegistrar : HandlerRegistrar, ITypermediaHandlerRe
 
    internal TypermediaHandlerRegistrar(TessageHandlerRegistrations registrations) => _registrations = registrations;
 
-   public ITypermediaTommandHandlerRegistrar ForTommand<TTommand>(Func<TTommand, IUnitOfWorkResolver, Task> handler) where TTommand : ITommand
+   public ITypermediaTommandHandlerRegistrar ForTommand<TTommand>(Func<TTommand, IUnitOfWorkResolver, CancellationToken, Task> handler) where TTommand : ITommand
    {
       AssertUsedOnlyInsideItsCallback();
       AssertTommandIsANavigatedKind<TTommand>();
-      //Typermedia handlers receive no token yet: see src/Compze.Tessaging/dev_docs/TODO/remote-typermedia-calls-deadlines-cancellation-and-stopping.md.
-      _registrations.AddVoidTommandHandler<TTommand>((tommand, unitOfWork, _) => handler(tommand, unitOfWork));
+      _registrations.AddVoidTommandHandler(handler);
       return this;
    }
 
-   public ITypermediaTommandHandlerRegistrar ForTommand<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, Task<TResult>> handler) where TTommand : ITommand<TResult> where TResult : class
+   public ITypermediaTommandHandlerRegistrar ForTommand<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, CancellationToken, Task<TResult>> handler) where TTommand : ITommand<TResult> where TResult : class
    {
       AssertUsedOnlyInsideItsCallback();
       _registrations.AddTommandHandlerWithResult(handler);
       return this;
    }
 
-   public ITueryHandlerRegistrar ForTuery<TTuery, TResult>(Func<TTuery, IScopeResolver, Task<TResult>> handler) where TTuery : ITuery<TResult> where TResult : class
+   public ITueryHandlerRegistrar ForTuery<TTuery, TResult>(Func<TTuery, IScopeResolver, CancellationToken, Task<TResult>> handler) where TTuery : ITuery<TResult> where TResult : class
    {
       AssertUsedOnlyInsideItsCallback();
       _registrations.AddTueryHandler(handler);

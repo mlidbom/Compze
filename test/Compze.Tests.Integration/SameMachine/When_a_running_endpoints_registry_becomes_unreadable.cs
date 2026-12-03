@@ -31,23 +31,12 @@ public class When_a_running_endpoints_registry_becomes_unreadable : UniversalTes
    {
       await _host.StartAsync();
       var file = _registry.BackingFile;
-      var damagedBytes = DamageTheRegistry(file);
+      var damagedBytes = _registry.DamageItsFile();
       var stopped = await InvokingAsync(() => _endpoint.Stopped.WaitAsync(TimeSpan.FromSeconds(30))).Must().ThrowAsync<AggregateException>();
       var failure = stopped.Which.Flatten().InnerExceptions.OfType<InterprocessObjectDeserializationException>().First();
       failure.Message.Must().Contain(file.FullName);
       failure.Message.Must().Contain("stop every process using this file, delete it, then restart");
       (await File.ReadAllBytesAsync(file.FullName, Xunit.TestContext.Current.CancellationToken)).Must().SequenceEqual(damagedBytes);
-   }
-
-   byte[] DamageTheRegistry(FileInfo file)
-   {
-      using var mutex = EndpointRegistryInATemporaryDirectory.OpenMutexIn(_registry.Directory);
-      return mutex.Update(() =>
-      {
-         using(var stream = file.Open(FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
-            stream.Write([1, 0, 0, 0, 0xff]);
-         return File.ReadAllBytes(file.FullName);
-      });
    }
 
    protected override async Task DisposeAsyncInternal()

@@ -20,6 +20,20 @@ sealed class EndpointRegistryInATemporaryDirectory : IDisposable
       return IAwaitableMutex.Local(Path.GetFileNameWithoutExtension(file.Name), file.Directory!);
    }
 
+   ///<summary>Overwrites the start of the registry's file, under its mutex, so that no process can read the registry any more:<br/>
+   /// the external failure of a file damaged by something else. Returns the file's bytes as damaged.</summary>
+   internal byte[] DamageItsFile()
+   {
+      var file = BackingFile;
+      using var mutex = OpenMutexIn(Directory);
+      return mutex.Update(() =>
+      {
+         using(var stream = file.Open(FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+            stream.Write([1, 0, 0, 0, 0xff]);
+         return File.ReadAllBytes(file.FullName);
+      });
+   }
+
    public void Dispose()
    {
       Registry.Dispose();

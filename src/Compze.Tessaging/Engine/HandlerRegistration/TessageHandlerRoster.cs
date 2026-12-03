@@ -24,7 +24,7 @@ public class TessageHandlerRoster
    readonly IReadOnlyList<TeventHandlerRegistration> _teventHandlers;
    readonly IReadOnlyDictionary<Type, VoidTommandHandlerRegistration> _voidTommandHandlers;
    readonly IReadOnlyDictionary<Type, TommandHandlerWithResult> _tommandHandlersWithResults;
-   readonly IReadOnlyDictionary<Type, Func<ITuery, IScopeResolver, Task<object>>> _tueryHandlers;
+   readonly IReadOnlyDictionary<Type, Func<ITuery, IScopeResolver, CancellationToken, Task<object>>> _tueryHandlers;
    readonly IReadOnlyList<Type> _subscribedTeventTypes;
    readonly ITypeMap _typeMap;
 
@@ -37,7 +37,7 @@ public class TessageHandlerRoster
                                  IReadOnlyList<Type> teventTypesSubscribedForDynamicObservers,
                                  IReadOnlyDictionary<Type, VoidTommandHandlerRegistration> voidTommandHandlers,
                                  IReadOnlyDictionary<Type, TommandHandlerWithResult> tommandHandlersWithResults,
-                                 IReadOnlyDictionary<Type, Func<ITuery, IScopeResolver, Task<object>>> tueryHandlers,
+                                 IReadOnlyDictionary<Type, Func<ITuery, IScopeResolver, CancellationToken, Task<object>>> tueryHandlers,
                                  IReadOnlyList<Type> subscribedTeventTypes,
                                  ITypeMap typeMap)
    {
@@ -83,11 +83,11 @@ public class TessageHandlerRoster
       _voidTommandHandlers.TryGetValue(tommandType, out var registration) ? registration.Handle : throw new NoHandlerException(tommandType);
 
    ///<summary>The one handler for the tommand type <paramref name="tommandType"/>, whose result answers the caller.</summary>
-   public Func<ITommand, IUnitOfWorkResolver, Task<object>> GetTommandHandlerWithResult(Type tommandType) =>
+   public Func<ITommand, IUnitOfWorkResolver, CancellationToken, Task<object>> GetTommandHandlerWithResult(Type tommandType) =>
       _tommandHandlersWithResults.TryGetValue(tommandType, out var handler) ? handler.Handle : throw new NoHandlerException(tommandType);
 
    ///<summary>The one handler for the tuery type <paramref name="tueryType"/>.</summary>
-   public Func<ITuery, IScopeResolver, Task<object>> GetTueryHandler(Type tueryType) =>
+   public Func<ITuery, IScopeResolver, CancellationToken, Task<object>> GetTueryHandler(Type tueryType) =>
       _tueryHandlers.TryGetValue(tueryType, out var handler) ? handler : throw new NoHandlerException(tueryType);
 
    ///<summary>Whether this roster holds a handler for the tommand type <paramref name="tommandType"/> — the question the<br/>
@@ -192,9 +192,9 @@ public class TessageHandlerRoster
    }
 
    //A named registration rather than a bare tuple: the advertisement needs the result type - a remotable tommand's remotable result must have a type-id mapping too.
-   internal class TommandHandlerWithResult(Type resultType, Func<ITommand, IUnitOfWorkResolver, Task<object>> handle)
+   internal class TommandHandlerWithResult(Type resultType, Func<ITommand, IUnitOfWorkResolver, CancellationToken, Task<object>> handle)
    {
       internal Type ResultType { get; } = resultType;
-      internal Func<ITommand, IUnitOfWorkResolver, Task<object>> Handle { get; } = handle;
+      internal Func<ITommand, IUnitOfWorkResolver, CancellationToken, Task<object>> Handle { get; } = handle;
    }
 }

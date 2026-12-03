@@ -7,5 +7,5 @@ namespace Compze.Tessaging.Administration;
 public interface IAdministrationTommand
 {
    ///<summary>Has the administered endpoint act on the tommand.</summary>
-   internal Task ExecuteAsync(EndpointUnderAdministration endpoint);
+   internal Task ExecuteAsync(EndpointUnderAdministration endpoint, CancellationToken cancellationToken);
 }

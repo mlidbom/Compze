@@ -11,7 +11,7 @@ namespace Compze.Tessaging.TessageBus._private.Inbox;
 /// <see cref="RetryPolicy"/> allow, then marked failed, and waits for an administrator to retry it.</summary>
 interface IInbox : IInboxAdministration
 {
-   Task StartAsync();
+   Task StartAsync(CancellationToken cancellationToken);
 
    ///<summary>Registers <paramref name="tessage"/>, which arrived for the endpoint, and takes it into the handling order unless the<br/>
    /// inbox has it already. Throws a <see cref="TessageRefusedByTheInboxException"/> when it refuses the tessage without<br/>

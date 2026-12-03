@@ -180,7 +180,7 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
                    .AddParameter(TessageTable.TessageId, tessageId.Value)
                    .ExecutePreparedScalarAsync(cancellationToken).caf(), cancellationToken).caf();
 
-   public async Task<IReadOnlyList<ITessagingSqlLayer.UnHandledTessage>> GetUnHandledTessagesAsync()
+   public async Task<IReadOnlyList<ITessagingSqlLayer.UnHandledTessage>> GetUnHandledTessagesAsync(CancellationToken cancellationToken)
    {
       // The TypeId column holds an interned int. Resolve it to the canonical type string AFTER the reader has
       // closed — resolving during the read could open a second connection on a cache miss while the reader is held.
@@ -199,9 +199,9 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
 
                 """);
 
-            var reader = await command.ExecuteReaderAsync().caf();
+            var reader = await command.ExecuteReaderAsync(cancellationToken).caf();
             await using var _ = reader.caf();
-            while(await reader.ReadAsync().caf())
+            while(await reader.ReadAsync(cancellationToken).caf())
             {
                rows.Add((new TessageId(reader.GetGuid(0)),
                          new EndpointId(reader.GetGuid(1)),
@@ -212,7 +212,7 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
             }
 
             return rows;
-         })).caf();
+         }, cancellationToken)).caf();
 
       return [..raw.Select(row => new ITessagingSqlLayer.UnHandledTessage(
                               tessageId: row.TessageId,

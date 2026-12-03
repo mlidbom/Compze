@@ -16,8 +16,8 @@ sealed class FailedTessageById : Remotable.NonTransactional.Tueries.Tuery<Option
       Id = id;
    }
 
-   async Task<Option<FailedTessage>> IAdministrationTuery<Option<FailedTessage>>.AnswerAsync(EndpointUnderAdministration endpoint) =>
-      (await endpoint.Inbox.GetFailedTessagesAsync(FailedTessagesQuery.WithId(Id)).caf()).SingleOrDefault() is {} failed ? new FailedTessage(failed, endpoint.Id) : Option.None;
+   async Task<Option<FailedTessage>> IAdministrationTuery<Option<FailedTessage>>.AnswerAsync(EndpointUnderAdministration endpoint, CancellationToken cancellationToken) =>
+      (await endpoint.Inbox.GetFailedTessagesAsync(FailedTessagesQuery.WithId(Id), cancellationToken).caf()).SingleOrDefault() is {} failed ? new FailedTessage(failed, endpoint.Id) : Option.None;
 }
 
 sealed class FailedTessageById<TTessage> : Remotable.NonTransactional.Tueries.Tuery<Option<FailedTessage<TTessage>>>, IAdministrationTuery<Option<FailedTessage<TTessage>>>, IAdministrationTessage where TTessage : ITessage
@@ -30,9 +30,9 @@ sealed class FailedTessageById<TTessage> : Remotable.NonTransactional.Tueries.Tu
       Id = id;
    }
 
-   async Task<Option<FailedTessage<TTessage>>> IAdministrationTuery<Option<FailedTessage<TTessage>>>.AnswerAsync(EndpointUnderAdministration endpoint)
+   async Task<Option<FailedTessage<TTessage>>> IAdministrationTuery<Option<FailedTessage<TTessage>>>.AnswerAsync(EndpointUnderAdministration endpoint, CancellationToken cancellationToken)
    {
-      var failed = (await endpoint.Inbox.GetFailedTessagesAsync(FailedTessagesQuery.WithId(Id)).caf()).SingleOrDefault();
+      var failed = (await endpoint.Inbox.GetFailedTessagesAsync(FailedTessagesQuery.WithId(Id), cancellationToken).caf()).SingleOrDefault();
       if(failed == null || !typeof(TTessage).IsAssignableFrom(failed.ApplicationType)) return Option.None;
       return new FailedTessage<TTessage>(failed, endpoint.Id, endpoint.Deserialize<TTessage>(failed));
    }

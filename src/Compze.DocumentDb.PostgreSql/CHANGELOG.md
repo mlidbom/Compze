@@ -4,6 +4,10 @@ All notable changes to Compze.DocumentDb.PostgreSql will be documented in this f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.4.10-alpha
+
+- A synchronous save, update or delete of a document no longer stalls while the thread pool is busy. Since 0.4.9-alpha each sent its write and the read of the type ids stored at its key as one command of two statements, and Npgsql sends a command's second statement from the thread pool. They are two commands now: two round trips to the database for each write, where there was one.
+
 ## 0.4.9-alpha
 
 - Keyed document operations check every stored type id at the key. Bulk reads include all known ids of merged types. An update or delete that matches two documents under the same key preserves both rows.

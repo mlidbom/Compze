@@ -26,6 +26,24 @@ Items 1 through 7 and 26 below now use the cancellation Compze already owns. The
 
 The **100 async declarations** include overloads, interface and concrete declarations, four completion properties, disposal contracts, and two compile-time misuse guards. They are a surface count. A single change to a wait can fix several declarations. The synchronous count covers the listed families of blocking operations. It excludes brief incidental locks unless the lock itself is significant to the caller.
 
+## Callers' tokens added in December 2026
+
+Items 8 through 13 below are done: each seam takes its caller's token. Compze.Tessaging's and Compze.Hosting's changelogs
+list the public members that changed.
+
+- **Starting.** `IEndpoint.StartAsync` and `IEndpointHost.StartAsync` take a token. It reaches the wait for an earlier
+  start or stop, the peer memory's load, the inbox's recovery scan and the first convergence on the registry. A cancelled
+  start stops the endpoint as a stop with a cancelled token does, then throws: no address stays announced, nothing
+  listens, and the process lock is released. A cancelled host start stops every endpoint, those already started too.
+- **Readiness and a client's connect.** `AwaitReadinessAsync` and `TypermediaClient.ConnectAsync` end their waits on the
+  token; the endpoint goes on running, and a cancelled connect installs no route.
+- **The local engine.** `ILocalTessagingEngine.StopAsync` and `AwaitNoTessagesInFlightAsync` end their wait for the
+  observers on the token, without ending what the observers do.
+- **Strictly-local typermedia.** Both local navigators take a token and hand it to the handler, which a handler
+  registration can now take. The independent navigator commits nothing once the token is cancelled.
+- **Administration.** `IAdministrationNavigator` takes a token to the inbox's reads and the retry's turn and write. A
+  retry the endpoint has recorded completes, cancelled or not.
+
 ## Pieces of work, in priority order
 
 Each row can be assigned with its black-box specification. The send, inbox, delivery and store changes share the internal SQL path. Extend the provider operations as the first consumer needs them. Topic 40 already owns remote navigation, request admission and endpoint handover.
@@ -39,12 +57,12 @@ Each row can be assigned with its black-box specification. The send, inbox, deli
 | 5 | **Exactly-once delivery stream.** Carry the connection's token through backlog and predecessor reads. Define the transaction boundary for acknowledging delivery and recording failure. | Block the predecessor read, then remove the peer. The stream can stop. After reconnect, unacknowledged work remains recoverable and a confirmed receipt cannot advance the wrong tessage. |
 | 6 | **Receiver-side best-effort handling.** Give an admitted handler a receiver-owned forced-stop token. Coordinate with topic 40's admission and drain design. | A sender disconnect leaves admitted work able to finish. A forced receiver stop reaches a handler waiting on its own token. Quiescence accounting completes once. |
 | 7 | **Endpoint stop behind startup.** Coordinate with topic 40 before changing the lifecycle gate. A startup holding the gate prevents a stop from reaching the inbox cancellation registration or from cancelling reconciliation. | Let startup reach its initial discovery and hold the reply. Request stop with an already-cancelled token. Verify both the stop attempt’s completion and the point at which the successor can safely acquire ownership. |
-| 8 | **Endpoint and host startup.** `IEndpoint.StartAsync` and `IEndpointHost.StartAsync` can wait on the lifecycle semaphore, endpoint catalog, recovery scan, server start and initial reconciliation. The public caller is the source of a new token. | Cancel startup after claiming the process lock and before advertising or finishing initial reconciliation. Verify the advertised addresses, started listeners and ownership of each endpoint when startup completes or unwinds. |
-| 9 | Endpoint readiness. `IEndpoint.AwaitReadinessAsync` needs the probe token in the router condition wait. | Cancel while a route is absent. The wait ends promptly and the endpoint remains running. |
-| 10 | Explicit-client discovery. `TypermediaClient.ConnectAsync` needs the caller token in the advertisement exchange. Topic 40 keeps its public signature. | Cancel while a peer holds its reply. No route is installed, and a subsequent connection can succeed. |
-| 11 | Observation queue drain. The standalone `ILocalTessagingEngine` and the endpoint await observer queues. Coordinate endpoint ownership with topic 40. | Cancel a caller’s wait while an observer is executing. Its resources remain available until it exits. A subsequent drain observes completion. |
-| 12 | Local typermedia. Carry a new local caller token through both local navigators and handler execution. | Cancel inside a strictly local handler, through both an independent call and an existing unit of work. |
-| 13 | Endpoint administration. Carry the local administration caller’s token into failed-tessage paging and retry admission. | Block a page read or a retry turn and cancel. A retry already committed remains committed. |
+| 8 | **Done.** **Endpoint and host startup.** `IEndpoint.StartAsync` and `IEndpointHost.StartAsync` can wait on the lifecycle semaphore, endpoint catalog, recovery scan, server start and initial reconciliation. The public caller is the source of a new token. | Cancel startup after claiming the process lock and before advertising or finishing initial reconciliation. Verify the advertised addresses, started listeners and ownership of each endpoint when startup completes or unwinds. |
+| 9 | **Done.** Endpoint readiness. `IEndpoint.AwaitReadinessAsync` needs the probe token in the router condition wait. | Cancel while a route is absent. The wait ends promptly and the endpoint remains running. |
+| 10 | **Done.** Explicit-client discovery. `TypermediaClient.ConnectAsync` needs the caller token in the advertisement exchange. Topic 40 keeps its public signature. | Cancel while a peer holds its reply. No route is installed, and a subsequent connection can succeed. |
+| 11 | **Done.** Observation queue drain. The standalone `ILocalTessagingEngine` and the endpoint await observer queues. Coordinate endpoint ownership with topic 40. | Cancel a caller’s wait while an observer is executing. Its resources remain available until it exits. A subsequent drain observes completion. |
+| 12 | **Done.** Local typermedia. Carry a new local caller token through both local navigators and handler execution. | Cancel inside a strictly local handler, through both an independent call and an existing unit of work. |
+| 13 | **Done.** Endpoint administration. Carry the local administration caller’s token into failed-tessage paging and retry admission. | Block a page read or a retry turn and cancel. A retry already committed remains committed. |
 | 14 | Taggregate update locks. Pass the caller token through `ITaggregateStoreUpdater` and both store implementations. | Hold a taggregate for update and cancel a second waiter, including one for an absent id. A third unit of work can acquire the same id after release. |
 | 15 | Async locks. Add contender cancellation to `IAsyncLockCE` and `IThrowOnReentrancyAsyncLock`. | Cancel one waiter. The holder finishes, a later contender succeeds, and both reentrancy rules still hold. |
 | 16 | Test gates. Thread a test token through `IThreadGate`, its visitor and both gates of `IGatedCodeSection`. | Cancel a visitor at the entrance and at the exit. Check queue counts, gate state and the next visitor’s passage. |

@@ -13,14 +13,7 @@ public static class CurrentTestsTypermediaClient
    //review-naming: CurrentTestsTypermediaClient connects the production client for one matrix case.
    public static async Task<TypermediaClient> ConnectToAsync(EndpointAddress endpointAddress, Action<IComponentRegistrar> declareRequiredTypeMappings)
    {
-      var components = TestCasePluggableComponentsExtractor.ToPluggableComponents();
-      var builder = components.DiContainer.CreateTestingContainerBuilder();
-      builder.Registrar.JSonAppConfigFileConfigurationParameterProvider();
-      var client = TypermediaClient.Build(builder, configure =>
-      {
-         components.Serializer.ConfigureClient(configure);
-         configure.ConfigureTransport(registrar => components.Transport.RegisterClientTransport(registrar)).DeclareRequiredTypeMappings(declareRequiredTypeMappings);
-      });
+      var client = Build(declareRequiredTypeMappings);
       try
       {
          await client.ConnectAsync(endpointAddress).caf();
@@ -31,5 +24,18 @@ public static class CurrentTestsTypermediaClient
          await client.DisposeAsync().caf();
          throw;
       }
+   }
+
+   ///<summary>The client, connected to no endpoint yet.</summary>
+   public static TypermediaClient Build(Action<IComponentRegistrar> declareRequiredTypeMappings)
+   {
+      var components = TestCasePluggableComponentsExtractor.ToPluggableComponents();
+      var builder = components.DiContainer.CreateTestingContainerBuilder();
+      builder.Registrar.JSonAppConfigFileConfigurationParameterProvider();
+      return TypermediaClient.Build(builder, configure =>
+      {
+         components.Serializer.ConfigureClient(configure);
+         configure.ConfigureTransport(registrar => components.Transport.RegisterClientTransport(registrar)).DeclareRequiredTypeMappings(declareRequiredTypeMappings);
+      });
    }
 }

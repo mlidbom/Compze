@@ -22,8 +22,6 @@ public class When_stopping_with_an_inbox_command_blocked_on_the_database_server(
       await StartHostAsync();
    }
 
-   string ReceiverConnectionString => Receiver.ServiceLocator.Resolve<DbPool.DbPool>().ConnectionStringFor(ReceiversId.ToString());
-
    [PCT] public Task a_cancelled_claim_consumes_no_try_and_the_successor_handles_both_tommands_in_order() =>
       StopBeforeHandlingAsync(sql => sql.ContainsOrdinal("SELECT 1 FROM Receiver_InboxTessages"));
 
@@ -86,14 +84,5 @@ public class When_stopping_with_an_inbox_command_blocked_on_the_database_server(
       await ReceiversAdministration.ThisEndpoint.PostAsync(remaining.Retry);
       await HandledGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(15));
       HandledTommandNumbers.Must().SequenceEqual([2, 1]);
-   }
-
-   async Task<FailedTessage> FailTheFirstTommandAsync()
-   {
-      TriesOfTheFirstTommandThatFail = 1;
-      await SendAsync(1);
-      await SendAsync(2);
-      await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
-      return (await FailedTessagesOfAsync(ReceiversAdministration)).FailedTessages.Single();
    }
 }

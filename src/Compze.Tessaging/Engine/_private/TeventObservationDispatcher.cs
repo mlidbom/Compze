@@ -140,15 +140,16 @@ sealed partial class TeventObservationDispatcher : IDisposable, IAsyncDisposable
    ///<summary>Drains every observer queue — no observation is discarded at disposal — holding no thread while it waits. An<br/>
    /// observer can itself publish (through an Independent* publisher), queueing further observation work on another queue, so<br/>
    /// draining runs in passes until one full pass finds every queue already empty. A queue that will not drain — a hanging<br/>
-   /// observer — throws on the supplied patience, which defaults to <see cref="DrainAtDisposalTimeout"/>.</summary>
-   public async Task DrainAsync(WaitTimeout? patience = null)
+   /// observer — throws on the supplied patience, which defaults to <see cref="DrainAtDisposalTimeout"/>. Cancelling<br/>
+   /// <paramref name="cancellationToken"/> ends only the wait: the observers go on, and a later drain waits for them.</summary>
+   public async Task DrainAsync(WaitTimeout? patience = null, CancellationToken cancellationToken = default)
    {
       bool anyQueueHadWork;
       do
       {
          anyQueueHadWork = false;
          foreach(var queue in (IEnumerable<ObserverDispatchQueue>)[.._composedObserverQueues, .._dynamicObserverQueues])
-            anyQueueHadWork |= await queue.AwaitDrainedAsync(patience ?? DrainAtDisposalTimeout).caf();
+            anyQueueHadWork |= await queue.AwaitDrainedAsync(patience ?? DrainAtDisposalTimeout, cancellationToken).caf();
       } while(anyQueueHadWork);
    }
 
@@ -156,10 +157,11 @@ sealed partial class TeventObservationDispatcher : IDisposable, IAsyncDisposable
    public bool HasStopped => _hasStopped;
 
    ///<summary>The stop of a plain container's engine (<see cref="ILocalTessagingEngine.StopAsync"/>): drains every queue, then<br/>
-   /// marks the dispatch stopped, so a publisher refuses the tevents no observer would observe any more.</summary>
-   public async Task StopAsync()
+   /// marks the dispatch stopped, so a publisher refuses the tevents no observer would observe any more. A stop whose<br/>
+   /// <paramref name="cancellationToken"/> is cancelled before the queues have drained leaves the dispatch running.</summary>
+   public async Task StopAsync(CancellationToken cancellationToken)
    {
-      await DrainAsync().caf();
+      await DrainAsync(cancellationToken: cancellationToken).caf();
       _hasStopped = true;
    }
 

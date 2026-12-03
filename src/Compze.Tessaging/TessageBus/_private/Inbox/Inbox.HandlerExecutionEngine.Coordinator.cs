@@ -136,15 +136,18 @@ partial class Inbox
          /// <see cref="NonThreadsafeImplementation.AFailedMarkIsChanging"/>). Doesn't run it while the line holds the tessage,<br/>
          /// which is then not marked failed: so a retry never waits for a try of the tessage to end. Refused over the span in<br/>
          /// which the inbox refuses the tessages the endpoint sends itself: before its recovery scan, and once the endpoint's stop<br/>
-         /// has ended (see <see cref="StartAdmittingTessagesSentToItself"/> and <see cref="StopAdmittingTessagesSentToItselfAsync"/>).</summary>
-         internal async Task RetryInTurnAsync(TessageId tessageId, Func<CancellationToken, Task> retry)
+         /// has ended (see <see cref="StartAdmittingTessagesSentToItself"/> and <see cref="StopAdmittingTessagesSentToItselfAsync"/>).<br/>
+         /// <paramref name="cancellationToken"/>, the administering caller's, ends the wait for the turn and the retry's write as<br/>
+         /// the endpoint's stop does: a retry whose write committed finishes its change to the line.</summary>
+         internal async Task RetryInTurnAsync(TessageId tessageId, Func<CancellationToken, Task> retry, CancellationToken cancellationToken)
          {
-            if(!await _implementation.UpdateWhenAsync(implementation => !implementation.AFailedMarkIsChanging, implementation => implementation.TryBeginRetrying(tessageId), _stopping.Token).caf())
+            using var callerOrStopping = CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token, cancellationToken);
+            if(!await _implementation.UpdateWhenAsync(implementation => !implementation.AFailedMarkIsChanging, implementation => implementation.TryBeginRetrying(tessageId), callerOrStopping.Token).caf())
                return;
 
             try
             {
-               await retry(_stopping.Token).caf();
+               await retry(callerOrStopping.Token).caf();
             }
             finally
             {

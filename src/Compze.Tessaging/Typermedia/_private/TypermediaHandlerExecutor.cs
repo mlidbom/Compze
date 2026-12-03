@@ -31,7 +31,7 @@ class TypermediaHandlerExecutor
       return await _scopeFactory.ExecuteInIsolatedScopeAsync(scope =>
       {
          scope.Resolve<RemoteTypermediaCall>().Initialize(call);
-         return RunHandlerAsync(() => handler(tuery, scope), call.Token);
+         return RunHandlerAsync(() => handler(tuery, scope, call.Token), call.Token);
       }).caf();
    }
 
@@ -39,7 +39,7 @@ class TypermediaHandlerExecutor
    {
       this.Log().Debug($"Executing tommand with result {tommand.GetType().Name}");
       var handler = TypermediaRequestRefused.Lookup(tommand.GetType(), _roster.GetTommandHandlerWithResult);
-      return await ExecuteInOwnUnitOfWorkRetryingTheHandlerAsync(unitOfWork => handler(tommand, unitOfWork), prepareResult, call).caf();
+      return await ExecuteInOwnUnitOfWorkRetryingTheHandlerAsync(unitOfWork => handler(tommand, unitOfWork, call.Token), prepareResult, call).caf();
    }
 
    public async Task ExecuteVoidTommandAsync(IAtMostOnceTypermediaTommand tommand, RemoteCallLifetime call)

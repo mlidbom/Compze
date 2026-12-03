@@ -17,16 +17,16 @@ class ThisEndpointAdministrationNavigator(EndpointUnderAdministration endpoint) 
 
    readonly EndpointUnderAdministration _endpoint = endpoint;
 
-   public async Task<TResult> GetAsync<TResult>(IAdministrationTuery<TResult> tuery) where TResult : class
+   public async Task<TResult> GetAsync<TResult>(IAdministrationTuery<TResult> tuery, CancellationToken cancellationToken = default) where TResult : class
    {
       var tessage = (ITuery<TResult>)tuery;
       TessageValidator.AssertValidToSendRemote(tessage);
-      return TessageValidator.RequireResult(tessage, await tuery.AnswerAsync(_endpoint).caf());
+      return TessageValidator.RequireResult(tessage, await tuery.AnswerAsync(_endpoint, cancellationToken).caf());
    }
 
-   public async Task PostAsync(IAdministrationTommand tommand)
+   public async Task PostAsync(IAdministrationTommand tommand, CancellationToken cancellationToken = default)
    {
       TessageValidator.AssertValidToSendRemote((IAdministrationTessage)tommand);
-      await tommand.ExecuteAsync(_endpoint).caf();
+      await tommand.ExecuteAsync(_endpoint, cancellationToken).caf();
    }
 }

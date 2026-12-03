@@ -29,10 +29,8 @@ namespace Compze.Tessaging.Endpoints;
 /// (retract → stop sending → stop listening → drain), so an announced address is always one that is actually listening,
 /// and disposal stops the endpoint unless it already stopped, then disposes its container. A fatal failure in the endpoint's
 /// own machinery (<see cref="FatalFailures"/>) stops it at once, without draining, and faults <see cref="Stopped"/>.
-/// <see cref="StopListeningAsync"/>
-/// stays public for a caller scripting that one phase deliberately — a specification stopping the listening to observe
-/// delivery waiting out downtime. An <see cref="IEndpointHost"/> is an optional convenience starting and disposing several
-/// endpoints together; it adds nothing an endpoint cannot do alone.
+/// An <see cref="IEndpointHost"/> is an optional convenience starting and disposing several endpoints together; it adds
+/// nothing an endpoint cannot do alone.
 ///</summary>
 public abstract partial class Endpoint : IEndpoint
 {
@@ -74,6 +72,7 @@ public abstract partial class Endpoint : IEndpoint
    bool _isListening;
    bool _hasAnnounced;
    bool _isSending;
+   bool _startCompleted;
    volatile Stopping? _stopping;
 
    private protected Endpoint(IDependencyInjectionContainer container,
@@ -118,30 +117,75 @@ public abstract partial class Endpoint : IEndpoint
       }
    }
 
-   public async Task StartAsync()
+   public async Task StartAsync(CancellationToken cancellationToken = default)
    {
       Task? stopping;
-      await _lifecycleGate.WaitAsync().caf();
       try
       {
-         ThrowIfDisposed();
-         stopping = _stopping?.Attempt;
-         if(stopping == null)
-         {
-            await StartListeningAsync().caf();
-            await AnnounceAddressAsync().caf();
-            await StartSendingAsync().caf();
-            return;
-         }
+         stopping = await RunTheStartPhasesUnlessStoppingAsync(cancellationToken).caf();
       }
-      finally { _lifecycleGate.Release(); }
+      catch(OperationCanceledException cancellation) when(cancellationToken.IsCancellationRequested)
+      {
+         //A cancelled start leaves no half-started endpoint: it stops the endpoint, as a forced stop does, which releases what
+         //the start acquired - the process lock last - before the start reports its cancellation.
+         this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) stopping: its start was cancelled");
+         await StopAsync(cancellationToken).caf();
+         throw new OperationCanceledException($"The start of endpoint '{_configuration.Name}' ({Id}) was cancelled, and the endpoint has stopped.", cancellation, cancellationToken);
+      }
+      catch(Exception failure) when(AnUnfinishedStartHoldsTheEndpoint)
+      {
+         //A failed start unwinds as a cancelled one does, so that the endpoint's next process can claim it at once.
+         this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) stopping: its start failed");
+         await StopAfterAFailedStartAsync(failure, cancellationToken).caf();
+         throw;
+      }
 
+      if(stopping == null) return;
       //Surface a fatal or timed-out stop without holding the gate another caller needs to force that stop.
       await stopping.caf();
       State.Assert(false, () => $"Endpoint '{_configuration.Name}' ({Id}) has stopped, and a stopped endpoint never starts again: build a new endpoint from its declaration instead.");
    }
 
-   async Task StartListeningAsync()
+   ///<summary>True when a start has claimed the endpoint - an exactly-once endpoint's process lock - and has not completed,<br/>
+   /// while no stop has been requested: nothing but that start then unwinds what it acquired.</summary>
+   bool AnUnfinishedStartHoldsTheEndpoint => _isListening && !_startCompleted && _stopping == null;
+
+   ///<summary>Stops the endpoint whose start failed with <paramref name="failure"/>, gracefully unless<br/>
+   /// <paramref name="cancellationToken"/> is cancelled. When the stop fails too, throws both failures.</summary>
+   async Task StopAfterAFailedStartAsync(Exception failure, CancellationToken cancellationToken)
+   {
+      try
+      {
+         await StopAsync(cancellationToken).caf();
+      }
+      catch(Exception stopFailure)
+      {
+         throw new AggregateException($"The start of endpoint '{_configuration.Name}' ({Id}) failed, and so did the stop that followed it.", failure, stopFailure);
+      }
+   }
+
+   ///<summary>Runs the start's phases in order, holding the lifecycle gate, and returns null once they have all run. When a stop<br/>
+   /// was requested before this start could begin, runs none and returns that stop's attempt instead.</summary>
+   ///<param name="cancellationToken">The starting caller's token. A stop requested meanwhile interrupts the phases too.</param>
+   async Task<Task?> RunTheStartPhasesUnlessStoppingAsync(CancellationToken cancellationToken)
+   {
+      await _lifecycleGate.WaitAsync(cancellationToken).caf();
+      try
+      {
+         ThrowIfDisposed();
+         if(_stopping?.Attempt is {} stopping) return stopping;
+
+         using var cancelledOrStopRequested = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _stopStarting.Token);
+         await StartListeningAsync(cancelledOrStopRequested.Token).caf();
+         await AnnounceAddressAsync(cancelledOrStopRequested.Token).caf();
+         await StartSendingAsync(cancelledOrStopRequested.Token).caf();
+         _startCompleted = true;
+         return null;
+      }
+      finally { _lifecycleGate.Release(); }
+   }
+
+   async Task StartListeningAsync(CancellationToken cancellationToken)
    {
       State.Assert(!_isListening);
       //refactor: Every lifecycle step of every endpoint, here and in the other start and stop phases, is logged at Information,
@@ -150,18 +194,23 @@ public abstract partial class Endpoint : IEndpoint
       this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) starting to listen");
 
       //Whether this process may run the endpoint at all is decided before the endpoint touches anything else: a refused claim
-      //throws out of here with the endpoint still fully un-started, so its teardown has nothing to unwind.
+      //throws out of here with the endpoint still fully un-started, so its teardown has nothing to unwind. The claim itself
+      //takes no token: once it has begun, it either holds the lock, which the stop releases, or holds nothing.
+      cancellationToken.ThrowIfCancellationRequested();
       await ClaimTheProcessLockAsync().caf();
       _isListening = true;
 
-      await _peerRegistry.StartAsync().caf();
-      await StartTheDurableVerticalAsync().caf();
+      cancellationToken.ThrowIfCancellationRequested();
+      await _peerRegistry.StartAsync(cancellationToken).caf();
+      await StartTheDurableVerticalAsync(cancellationToken).caf();
+      cancellationToken.ThrowIfCancellationRequested();
       await _transportServer.StartAsync().caf();
    }
 
-   Task AnnounceAddressAsync()
+   Task AnnounceAddressAsync(CancellationToken cancellationToken)
    {
       State.Assert(_isListening && !_hasAnnounced);
+      cancellationToken.ThrowIfCancellationRequested();
       this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) announcing address");
       _hasAnnounced = true;
       var address = _transportServer.Address._assert().NotNull(); //The listening phase already ran, so the server has an address.
@@ -169,7 +218,7 @@ public abstract partial class Endpoint : IEndpoint
       return Task.CompletedTask;
    }
 
-   async Task StartSendingAsync()
+   async Task StartSendingAsync(CancellationToken cancellationToken)
    {
       State.Assert(!_isSending);
       this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) starting to send");
@@ -180,7 +229,7 @@ public abstract partial class Endpoint : IEndpoint
       //in-boundary participation. The endpoint's own listening phase already ran: the transport server's address exists here,
       //and so does every durable storage the exactly-once tier initialized - which is what lets the connections' exactly-once
       //streams load their recovery backlogs when delivery starts.
-      await _router.StartMaintainingConnectionsAsync(_endpointRegistry, _transportServer.Address._assert().NotNull(), _stopStarting.Token).caf();
+      await _router.StartMaintainingConnectionsAsync(_endpointRegistry, _transportServer.Address._assert().NotNull(), cancellationToken).caf();
       _router.StartDelivery();
    }
 
@@ -216,14 +265,16 @@ public abstract partial class Endpoint : IEndpoint
       await _transportServer.StopAsync().caf();
    }
 
-   public async Task AwaitReadinessAsync(ReadinessTypes readinessTypes, TimeSpan? patience = null)
+#pragma warning disable CA1068 // Magnus, topic 70 (2026-12-02): callers pass the optional patience more rarely than the cancellation token.
+   public async Task AwaitReadinessAsync(ReadinessTypes readinessTypes, CancellationToken cancellationToken = default, TimeSpan? patience = null)
+#pragma warning restore CA1068
    {
       ThrowIfDisposed();
       //Asserted rather than waited for: readiness measures the world outside the endpoint, and an endpoint that has not
       //started cannot see that world - its router discovers nothing before the sending phase - so awaiting readiness on it
       //would time out with a message blaming the deployment for what is a startup-ordering mistake here.
       State.Assert(IsRunning, () => "Readiness is awaited on a started endpoint: start the endpoint (or the host that owns it) first.");
-      await _handlerAvailability.AwaitHandlersForAsync(readinessTypes, patience).caf();
+      await _handlerAvailability.AwaitHandlersForAsync(readinessTypes, patience, cancellationToken).caf();
    }
 
    ///<summary>The exactly-once tier registers the endpoint in the domain database's endpoint catalog and claims its process<br/>
@@ -237,7 +288,7 @@ public abstract partial class Endpoint : IEndpoint
    private protected virtual Task FinishProcessOwnershipAsync(bool writersJoined) => Task.CompletedTask;
 
    ///<summary>Starts the exactly-once tier's durable vertical in the listening phase — the best-effort endpoint has none, so the base does nothing.</summary>
-   private protected virtual Task StartTheDurableVerticalAsync() => Task.CompletedTask;
+   private protected virtual Task StartTheDurableVerticalAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
    ///<summary>Stops the exactly-once tier's durable vertical when sending stops — the best-effort endpoint has none, so the base does nothing.</summary>
    private protected virtual Task StopTheDurableVerticalAsync() => Task.CompletedTask;
