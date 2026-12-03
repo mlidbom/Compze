@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.10.1-alpha
 
+- The first asynchronous use of a domain database that a test database pool supplies, as `MsSqlDomainDatabase` declares one under a root that pools test databases, awaits the pool's reservation with `DbPool.ConnectionStringForAsync`, rather than reserving synchronously on the caller's thread.
 - Cancelling a command as SqlClient starts a reader or begins a synchronous DbPool reservation command raises an OperationCanceledException carrying the caller's token.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.1-alpha (was 0.11.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 

@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.10.2-alpha
 
+- The first asynchronous use of a domain database that a test database pool supplies, as `MySqlDomainDatabase` declares one under a root that pools test databases, awaits the pool's reservation with `DbPool.ConnectionStringForAsync`, rather than reserving synchronously on the caller's thread.
 - An asynchronous MySQL command interrupted during cancellation reports an OperationCanceledException carrying the caller's token, including when MySqlConnector reports the interruption while disposing its reader.
 
 ## 0.10.1-alpha

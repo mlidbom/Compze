@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.5.2-alpha
 
+- **Breaking: the pools reserve their PostgreSQL databases from a DbPool service,** Compze.DbPool.Service, which owns the PostgreSQL instance and lends its databases to the pools of every machine that reaches it. A process finds the service at the machine and port in the environment variable `COMPOSABLE_DBPOOL_SERVICE`, such as `threadripper:7531`, or on its own machine at port 7531 when the variable isn't set. `COMPOSABLE_PGSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING` is no longer read: the service's configuration file holds the connection string.
+  - Nothing starts a service: start one as you start the PostgreSQL server, as the service's README says, by hand, as a Windows service, or as a child process of your own. Without a service, each reservation waits 30 seconds for one, then fails saying how to start one.
+  - The service names its databases with its pool name and an id, such as `compze_dbpool_000001`. The databases the pools made before, named `Compze_DbPool_v4` and earlier, are no longer used, and may be dropped once no older version uses them.
+  - `PgSqlDbPoolSqlLayer()` keeps its meaning: it has the container's pools reserve their PostgreSQL databases, now from the service.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.1-alpha (was 0.11.0-alpha), Compze.Sql.PostgreSql 0.9.1-alpha (was 0.9.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.5.1-alpha
