@@ -115,12 +115,15 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_give_up_thei
       await HandledGate.AwaitPassThroughAsync();
    }
 
-   public class when_a_unit_of_work_sends_it_a_step_whose_deferred_handler_gives_up_its_place_and_another_sends_it_a_second_while_the_first_steps_handler_waits_a_second_for_another_to_be_handled
+   public class when_a_unit_of_work_sends_it_a_step_whose_deferred_handler_gives_up_its_place_and_another_sends_it_a_second_while_the_first_steps_handler_waits_for_another_to_be_handled
       : Given_an_exactly_once_endpoint_whose_handlers_give_up_their_place_in_the_handling_order
    {
       protected override async Task InitializeAsyncInternal()
       {
-         HowLongTheFirstsHandlerWaitsForAnotherToBeHandled = WaitTimeout.Seconds(1);
+         //SQLite has one writer, which the first step's handling transaction holds from its claim of the step on: the second step's
+         //send can't commit before that transaction ends, so the first step's handler waits for it a second, in vain. A server engine
+         //commits the send meanwhile, and the handler waits for the second step's handling however long the send takes.
+         HowLongTheFirstsHandlerWaitsForAnotherToBeHandled = TestEnv.SqlLayer.ValueFor(msSql: HandlingTimeout, mySql: HandlingTimeout, pgSql: HandlingTimeout, sqlite: WaitTimeout.Seconds(1), sqliteMemory: WaitTimeout.Seconds(1));
          await base.InitializeAsyncInternal();
          await SendInOneUnitOfWorkAsync(new StepGivingUpItsPlace(1));
          await AwaitTheFirstsHandlerWaitingAsync();
@@ -128,9 +131,7 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_give_up_thei
          await AwaitHandledCountAsync(2);
       }
 
-      //SQLite has one writer, which the first step's handling transaction holds from its claim of the step on: the second step's
-      //send waits for it.
-      [PCT] public void a_server_engine_handles_the_second_step_while_the_first_steps_handler_runs_and_sqlite_once_it_has_ended() =>
+      [PCT] public void a_server_engine_handles_the_second_step_while_the_first_steps_handler_waits_and_sqlite_once_the_first_steps_handler_has_waited_a_second_in_vain() =>
          HandledNumbers.Must().SequenceEqual(TestEnv.SqlLayer.ValueFor<int[]>(msSql: [2, 1], mySql: [2, 1], pgSql: [2, 1], sqlite: [1, 2], sqliteMemory: [1, 2]));
    }
 
