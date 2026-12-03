@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.20.1-alpha
 
+- **Fixed:** failed probes of a paused best-effort delivery stream log the peer and exception at Warning. A successful probe resumes delivery in queue order.
 - **Fixed:** a failure to record a failed try or mark an inbox tessage failed stops the endpoint. Its `Stopped` task reports the cause. Restart handles unhandled tessages in admission order with their committed retry history. A committed failed mark remains available for administrative retry.
 - **Fixed:** an unexpected cancellation or disposal on the inbox dispatch thread stops the endpoint.
 - **Fixed:** a subscriber that cannot deserialize an arriving best-effort tevent stops and its `Stopped` task reports the cause. An exactly-once inbox deserializes a tevent for its observers before admitting it, so the sender can deliver it for observation and handling once the subscriber restarts.

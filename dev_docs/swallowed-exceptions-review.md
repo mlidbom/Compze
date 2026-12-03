@@ -4,7 +4,7 @@
 `.claude-shared/rules/universal/code-standards/051-defensive-coding.md`. Scope: every project under `src/`, and the test
 infrastructure that consumers use. Research only: no production code was changed.
 
-## Status, 2026-12-02: most of the Tessaging findings are fixed, on main
+## Status, 2026-12-03
 
 The fatal path was built on the branch unmappable-advertised-types, which is merged into main. Its design and what
 remains are in `src/Compze.Tessaging/dev_docs/WIP/fatal-failures-stop-the-endpoint.md`. What follows is from that
@@ -23,7 +23,12 @@ I1 are still as this report describes them.
   fatal stop shows one on this path, by error code. The evidence for that is in the WIP document on fatal failures. A
   failure after the save, which let the next tessage be handled first, is fatal too. Once a registration has failed,
   the inbox refuses every arriving tessage until the endpoint has stopped, which holds the order by construction.
-- **Still open in Tessaging:** T6's probe log level, T7, T10, T11, T12, T13 for the inbox's dispatch loop, and the
+- **Fixed on `tessaging-remaining-fatal-failures`:** failed best-effort probes log at Warning (T6). A subscriber
+  stops when it cannot deserialize a best-effort tevent (T7). For an exactly-once observer, deserialization happens
+  before admission commits so redelivery can reach it. A failure writing a failed try or terminal mark stops dispatch
+  before the head leaves its place (T10). Recovery waits for the write and uses its committed state. The inbox
+  dispatch loop treats cancellation and disposal as shutdown only while its stopping token is cancelled (T13).
+- **Still open in Tessaging:** T11, T12, T13 for the named-pipe server, and the
   `LocalTessagingEngine` alone, which has no lifecycle to stop.
 - **H1 and H2 fixed on `interprocess-state-survives-bad-reads`.** A failed decode reports its file and original error
   and preserves the committed bytes. An interrupted writer leaves a complete value. Registry formats have separate
