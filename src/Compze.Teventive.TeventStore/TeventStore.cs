@@ -181,17 +181,22 @@ namespace Compze.Teventive.TeventStore;
          throw new ArgumentException("Got tevents from multiple Taggregates. This is not supported.");
       }
 
-      var cacheEntry = _cache.Get(taggregateId);
-      var specifications = wrappedTevents.Select(cacheEntry.CreateInsertionSpecificationForNewTevent).ToArray();
+      //bug: A transaction that saves tevents continuing a taggregate's history without having read the taggregate appends them to the
+      //   history the shared cache holds. When it holds none, or an older one, as after ITeventCache.Clear, after another transaction's late
+      //   completion, or after another process's write, the save fails with InvalidHistoryException or a taken inserted version, though the
+      //   tevents continue the stored history. A save through a taggregate store reads the taggregate for update first, so only a direct
+      //   caller of ITeventStore meets it.
+      var historyTheyFollow = _cache.Get(taggregateId);
+      var specifications = wrappedTevents.Select(historyTheyFollow.CreateInsertionSpecificationForNewTevent).ToArray();
 
       var teventRows = wrappedTevents
-                     .Select(wrappedTevent => new TeventDataRow(specification: cacheEntry.CreateInsertionSpecificationForNewTevent(wrappedTevent), _typeMap.GetId(wrappedTevent.GetType()), teventAsJson: _serializer.Serialize(wrappedTevent)))
+                     .Select(wrappedTevent => new TeventDataRow(specification: historyTheyFollow.CreateInsertionSpecificationForNewTevent(wrappedTevent), _typeMap.GetId(wrappedTevent.GetType()), teventAsJson: _serializer.Serialize(wrappedTevent)))
                      .ToList();
 
       teventRows.ForEach(it => it.StorageInformation.EffectiveVersion = it.TaggregateVersion);
       _sqlLayer.InsertSingleTaggregateTevents(teventRows);
 
-      var completeTaggregateHistory = cacheEntry
+      var completeTaggregateHistory = historyTheyFollow
                                     .WrappedTevents.Concat(wrappedTevents)
                                     .ToArray();
       SingleTaggregateInstanceTeventStreamMutator.AssertMigrationsAreIdempotent(_migrations(), completeTaggregateHistory);

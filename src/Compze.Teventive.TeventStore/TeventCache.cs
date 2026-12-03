@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Transactions;
 using Compze.Abstractions;
 using Compze.Contracts;
@@ -20,6 +19,13 @@ public interface ITeventCache
    void Clear();
 }
 
+///<summary>The taggregate histories the tevent store has read and written, kept in memory, so that a read of a taggregate reads from the<br/>
+/// database only the tevents stored after the history the cache holds. Each history is kept with the highest inserted version it has seen.</summary>
+///<remarks>A transaction stores in a cache of its own, whose histories replace the shared cache's when the transaction commits. What a<br/>
+/// transaction gets is its own history of a taggregate: the one it stored, or else the one the shared cache held when the transaction first<br/>
+/// got it. So what it saves of a taggregate follows the history it read, whatever other transactions commit meanwhile.<br/>
+/// The shared cache may then hold an older history than the stored one, when a transaction that got the taggregate before another completes<br/>
+/// after it, but never a wrong one: every read reads from the database the tevents stored after the history the cache holds.</remarks>
 public class TeventCache : IDisposable, ITeventCache
 {
    internal static void RegisterWith(IComponentRegistrar registrar)
@@ -67,15 +73,18 @@ public class TeventCache : IDisposable, ITeventCache
       internal void Add(EntityId taggregateId, Entry entry) => _monitor.Locked(
          () => CurrentOverlay[taggregateId] = entry);
 
-      internal bool TryGet(EntityId taggregateId, [NotNullWhen(true)]out Entry? entry)
+      ///<summary>The ambient transaction's history of the taggregate <paramref name="taggregateId"/>: the one it last stored, or else the one<br/>
+      /// the shared cache holds now, which the transaction keeps as its own from now on. <see cref="Entry.Empty"/> when neither holds one.</summary>
+      internal Entry Get(EntityId taggregateId) => _monitor.Locked(() =>
       {
-         entry = null;
-         if(Transaction.Current == null) return false;
-         using(_monitor.TakeLock())
-         {
-            return CurrentOverlay.TryGetValue(taggregateId, out entry);
-         }
-      }
+         var overlay = CurrentOverlay;
+         if(overlay.TryGetValue(taggregateId, out var entry)) return entry;
+         if(_parent.GetInternal(taggregateId) is not {} shared) return Entry.Empty;
+         overlay[taggregateId] = shared;
+         return shared;
+      });
+
+      internal void Remove(EntityId taggregateId) => _monitor.Locked(() => CurrentOverlay.Remove(taggregateId));
    }
 
    public class Entry
@@ -122,15 +131,10 @@ public class TeventCache : IDisposable, ITeventCache
       }
    }
 
-   public Entry Get(EntityId id)
-   {
-      if(_transactionalOverlay.TryGet(id, out var entry))
-      {
-         return entry;
-      }
-
-      return GetInternal(id) ?? Entry.Empty;
-   }
+   ///<summary>The history of the taggregate <paramref name="id"/> that the cache holds, or <see cref="Entry.Empty"/>. In a transaction,<br/>
+   /// the transaction's own: the one it last stored, or else the one the shared cache held when the transaction first got it. Another<br/>
+   /// transaction's commit, which replaces the shared one, never changes it.</summary>
+   public Entry Get(EntityId id) => Transaction.Current == null ? GetInternal(id) ?? Entry.Empty : _transactionalOverlay.Get(id);
 
    public void Store(EntityId id, Entry entry)
    {
@@ -143,7 +147,12 @@ public class TeventCache : IDisposable, ITeventCache
       }
    }
 
-   public void Remove(EntityId id) => RemoveInternal(id);
+   ///<summary>Removes the history of the taggregate <paramref name="id"/> from the shared cache and, in a transaction, from the transaction's own.</summary>
+   public void Remove(EntityId id)
+   {
+      if(Transaction.Current != null) _transactionalOverlay.Remove(id);
+      RemoveInternal(id);
+   }
 
    MemoryCache _internalCache;
 
