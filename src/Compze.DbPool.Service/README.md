@@ -23,6 +23,11 @@ The first run writes a configuration file to fill in, `%ProgramData%\Compze.DbPo
 of the machine the tests connect to, the port of the service's registry server, and the master connection string of each SQL
 instance. A change takes a restart. `run --configuration <file>` reads another file.
 
+**As a Windows service that starts with Windows:** `compze-dbpool-service install-windows-service [--configuration <file>]`,
+in an elevated prompt, with the configuration filled in. It registers the service, which reads that file each time it
+starts, and starts it; its log goes to `service.log` beside the configuration file. `uninstall-windows-service` stops it and
+removes the registration.
+
 Each master connection string's login must be allowed to create and drop databases. The tests connect with it too, so its
 host must be a name they can reach.
 
