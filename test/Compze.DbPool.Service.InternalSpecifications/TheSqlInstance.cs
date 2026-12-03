@@ -11,7 +11,7 @@ using MySqlConnector;
 using Npgsql;
 using Xunit;
 
-namespace Compze.DbPool.Service.Specifications;
+namespace Compze.DbPool.Service.InternalSpecifications;
 
 ///<summary>The SQL instance of the engine a specification runs on (<see cref="TestEnv.SqlLayer"/>): the one the tests of this machine use,<br/>
 /// as its master connection string in the environment says, or this machine's.</summary>

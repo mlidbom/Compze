@@ -1,7 +1,7 @@
 using Compze.Must;
 using Compze.Tests.Infrastructure.XUnit;
 
-namespace Compze.DbPool.Service.Specifications.AsAChildProcess;
+namespace Compze.DbPool.Service.InternalSpecifications.AsAChildProcess;
 
 ///<summary>A consumer that installs no service runs one as a child process of its own, over its own SQL server, as it runs that server: it<br/>
 /// writes the service's configuration to a file, with port 0 for the operating system to pick, names a file for the service to write its<br/>

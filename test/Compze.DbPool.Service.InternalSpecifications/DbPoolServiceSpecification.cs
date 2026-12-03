@@ -4,7 +4,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 
-namespace Compze.DbPool.Service.Specifications;
+namespace Compze.DbPool.Service.InternalSpecifications;
 
 ///<summary>A specification of the DbPool service, which runs a service of its own on the SQL instance of the engine it runs on, under a pool<br/>
 /// name of its own: so that it touches no database of another service, nor of another run of the specifications. While it runs, the pools<br/>

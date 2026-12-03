@@ -2,7 +2,7 @@ using Compze.Must;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
 
-namespace Compze.DbPool.Service.Specifications.Ownership;
+namespace Compze.DbPool.Service.InternalSpecifications.Ownership;
 
 public class A_second_service_with_the_same_pool_name_on_the_same_instance : DbPoolServiceSpecification
 {

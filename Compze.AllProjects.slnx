@@ -74,7 +74,7 @@
   <Folder Name="/Utilities/Compze.DbPool/">
     <Project Path="src/Compze.DbPool/Compze.DbPool.csproj" />
     <Project Path="src/Compze.DbPool.Service/Compze.DbPool.Service.csproj" />
-    <Project Path="test/Compze.DbPool.Service.Specifications/Compze.DbPool.Service.Specifications.csproj" />
+    <Project Path="test/Compze.DbPool.Service.InternalSpecifications/Compze.DbPool.Service.InternalSpecifications.csproj" />
     <Project Path="src/Compze.DbPool.ServiceClient/Compze.DbPool.ServiceClient.csproj" />
   </Folder>
   <Folder Name="/Utilities/Compze.DbPool/Specifications/">

@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
 
-namespace Compze.DbPool.Service.Specifications.AsAChildProcess;
+namespace Compze.DbPool.Service.InternalSpecifications.AsAChildProcess;
 
 ///<summary>A DbPool service run as a child process of the specification's, as a consumer that installs no service runs one over its own SQL<br/>
 /// server: the service's program, from the specification's output, started with<br/>
@@ -55,7 +55,7 @@ sealed class ServiceAsAChildProcess : IAsyncDisposable
    /// this one with the service project's folder in place of this project's.</summary>
    static string TheServicesProgram()
    {
-      var program = Path.Combine(AppContext.BaseDirectory.Replace(Path.Combine("test", "Compze.DbPool.Service.Specifications"), Path.Combine("src", "Compze.DbPool.Service"), StringComparison.Ordinal),
+      var program = Path.Combine(AppContext.BaseDirectory.Replace(Path.Combine("test", "Compze.DbPool.Service.InternalSpecifications"), Path.Combine("src", "Compze.DbPool.Service"), StringComparison.Ordinal),
                                  "Compze.DbPool.Service.dll");
       return File.Exists(program) ? program : throw new FileNotFoundException($"The DbPool service's build output was not found at '{program}'. Building the solution produces it.");
    }

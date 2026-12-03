@@ -5,7 +5,7 @@ instance. For each instance, the service takes an exclusive lock, keeps the rese
 a connection string. Tests connect directly to SQL. Both SQLite providers stay local.
 
 Built on the branch `dbpool-service`: `src/Compze.DbPool.Service` (the service, a .NET tool),
-`src/Compze.DbPool.ServiceClient` (how the server providers reach it), `test/Compze.DbPool.Service.Specifications`.
+`src/Compze.DbPool.ServiceClient` (how the server providers reach it), `test/Compze.DbPool.Service.InternalSpecifications`.
 
 ## Decisions taken while building it
 
