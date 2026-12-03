@@ -1,7 +1,8 @@
 namespace Compze.Threading.Interprocess.ResourceAccess;
 
 ///<summary>The stored bytes of an <see cref="IInterprocessObject{T}"/> could not be decoded. The original bytes remain available to another reader.<br/>
-/// Code that knows starting over is safe calls <see cref="IInterprocessObject{T}.Replace"/>, which writes a new value and keeps these bytes in a file beside the object's file.<br/>
+/// Code that knows starting over is safe calls <see cref="IInterprocessObject{T}.ReplaceIfUnreadable"/>, which writes a new value and keeps these bytes in a file beside the object's file,
+/// unless another process has started over first.<br/>
 /// The message says how to start over by hand, for whoever runs the processes and can't change their code.</summary>
 public sealed class InterprocessObjectDeserializationException : Exception
 {

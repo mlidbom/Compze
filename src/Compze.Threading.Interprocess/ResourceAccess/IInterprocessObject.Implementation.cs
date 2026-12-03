@@ -146,17 +146,13 @@ public partial interface IInterprocessObject
          mutex.Update(_file.Delete);
       }
 
-      public string? Replace(TObject value, CancellationToken cancellationToken = default, LockTimeout? timeout = null)
+      public string? ReplaceIfUnreadable(TObject value, CancellationToken cancellationToken = default, LockTimeout? timeout = null)
       {
          var content = _serializer.Serialize(value);
-         return Mutex.Update(WriteTheContent, cancellationToken, timeout);
+         return Mutex.Update(WriteTheContentIfTheCommittedBytesCannotBeRead, cancellationToken, timeout);
 
-         string? WriteTheContent()
-         {
-            if(HoldsBytesThatCannotBeRead()) return _file.WriteKeepingTheCommittedBytes(content);
-            _file.Write(content);
-            return null;
-         }
+         string? WriteTheContentIfTheCommittedBytesCannotBeRead() =>
+            HoldsBytesThatCannotBeRead() ? _file.WriteKeepingTheCommittedBytes(content) : null;
       }
 
       public void Dispose() => Mutex.Dispose();
