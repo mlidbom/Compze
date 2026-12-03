@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 using Compze.Tessaging.TessageBus._private.Outbox;
 using Compze.Tessaging.TessageTypes;
@@ -26,10 +25,7 @@ partial class UnitOfWorkTeventPublisher
             _wrappedTevent = wrappedTevent;
          }
 
-         //wip: the outbox's synchronous write comes with increment 6 of
-         //   src/Compze.Tessaging/dev_docs/WIP/synchronous-calls-run-only-synchronous-handlers.md, until which Publish refuses an
-         //   exactly-once tevent before choosing its delivery.
-         internal override void Deliver() => throw new UnreachableException("Publish refuses an exactly-once tevent before choosing its delivery.");
+         internal override void Deliver() => _leg.PublishTransactionally(_wrappedTevent);
 
          internal override Task DeliverAsync(CancellationToken cancellationToken) => _leg.PublishTransactionallyAsync(_wrappedTevent, cancellationToken);
       }

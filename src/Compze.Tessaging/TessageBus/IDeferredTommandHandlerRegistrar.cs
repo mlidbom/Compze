@@ -26,7 +26,7 @@ public interface IDeferredTommandHandlerRegistrar
 
    ///<summary>Registers the deferred handler for <typeparamref name="TTommand"/>: the endpoint's inbox runs it in a unit of work of<br/>
    /// its own, once the tommand's sender has committed. A tommand type has one handler, deferred or not: registering a second<br/>
-   /// explodes. Async only, no synchronous form: exactly-once kinds are async end to end.</summary>
+   /// explodes. Only the endpoint's inbox runs a deferred handler, never a synchronous call, so it has only the asynchronous form.</summary>
    ///<param name="handler">The handler: the tommand, the unit of work, and the token of the inbox's handling, cancelled when the<br/>
    /// endpoint's stop no longer waits for its inbox (<see cref="Endpoints.IEndpoint.StopAsync"/>). The handler's unit of work then<br/>
    /// rolls back, and the endpoint's next start handles the tommand again.</param>

@@ -56,10 +56,6 @@ static class UnitOfWorkTeventPublisherRegistrar
    public void Publish(ITevent tevent)
    {
       var wrappedTevent = PublisherTevent.Wrapped(tevent); //Routing operates on the publisher-identifying wrapper's type.
-      //wip: refused until the outbox can write an exactly-once tevent's rows synchronously: increment 6 of
-      //   src/Compze.Tessaging/dev_docs/WIP/synchronous-calls-run-only-synchronous-handlers.md lifts it.
-      State.Assert(wrappedTevent is not IPublisherTevent<IExactlyOnceTevent>,
-                   () => $"{tevent.GetType().FullName} declares the exactly-once contract. Publish it through {nameof(IUnitOfWorkTeventPublisher.PublishAsync)}.");
       var unitOfWork = UnitOfWorkToPublishWithin(wrappedTevent);
       var remoteDelivery = RemoteDeliveryFor(wrappedTevent);
       QueueForTheObserversAtTheCommitOf(unitOfWork, wrappedTevent);

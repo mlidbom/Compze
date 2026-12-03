@@ -16,17 +16,16 @@ namespace Compze.Tessaging.TessageBus;
 /// <see cref="IUnitOfWorkTeventPublisher"/>, which deliberately joins it.</remarks>
 public interface IIndependentTeventPublisher
 {
-   ///<summary>Publishes <paramref name="tevent"/> as its own unit of work, routed per the delivery contract its type declares —<br/>
-   /// with the same sync/async split as <see cref="IUnitOfWorkTeventPublisher"/>: this form serves the kinds whose contract<br/>
-   /// keeps sync first-class and refuses an <see cref="IExactlyOnceTevent"/>, pointing at <see cref="PublishAsync"/>. The unit<br/>
-   /// of work commits when the call returns: a best-effort remotable tevent has been handed to the wire, and this process's<br/>
-   /// subscribed handlers have already run.</summary>
+   ///<summary>Publishes <paramref name="tevent"/> as its own unit of work, routed per the delivery contract its type declares, on the<br/>
+   /// calling thread, as <see cref="IUnitOfWorkTeventPublisher.Publish"/> does within the caller's. The unit of work commits when the<br/>
+   /// call returns: this process's subscribed handlers have run, a best-effort remotable tevent has been handed to the wire, and an<br/>
+   /// exactly-once tevent is durably on its way.</summary>
    ///<remarks>It runs only participation handlers registered in their synchronous form, as<br/>
    /// <see cref="IUnitOfWorkTeventPublisher.Publish"/> does.</remarks>
    void Publish(ITevent tevent);
 
-   ///<summary>Publishes <paramref name="tevent"/> as its own unit of work — the one form serving every tevent kind, awaiting<br/>
-   /// participation and the durable outbox write an <see cref="IExactlyOnceTevent"/>'s contract demands. The unit of work<br/>
+   ///<summary>Publishes <paramref name="tevent"/> as its own unit of work, awaiting participation and the durable outbox write an<br/>
+   /// <see cref="IExactlyOnceTevent"/>'s contract demands. It runs participation handlers of either form. The unit of work<br/>
    /// commits when the awaited publish completes; an exactly-once tevent is then durably on its way.</summary>
    ///<param name="tevent">The tevent to publish.</param>
    ///<param name="cancellationToken">Gives up the publish, as for <see cref="IUnitOfWorkTeventPublisher.PublishAsync"/>: the<br/>

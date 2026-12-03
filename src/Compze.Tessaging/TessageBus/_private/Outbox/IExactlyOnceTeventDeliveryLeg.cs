@@ -13,4 +13,8 @@ interface IExactlyOnceTeventDeliveryLeg
    ///<summary>Publishes the wrapped tevent to every remote subscriber - the whole wrapper travels the wire, so publisher identity crosses endpoints with zero information loss.<br/>
    /// The wrapper carries only publisher identity, not delivery-guarantee markers; the dedup identity is the wrapped tevent's own <see cref="ITessageWithIdentity.Id"/>, read from <see cref="IPublisherTevent{TTevent}.Tevent"/>.</summary>
    Task PublishTransactionallyAsync(IPublisherTevent<IExactlyOnceTevent> wrappedTevent, CancellationToken cancellationToken);
+
+   ///<summary>The synchronous form of <see cref="PublishTransactionallyAsync"/>: the same rows, in the caller's transaction, written<br/>
+   /// on the calling thread.</summary>
+   void PublishTransactionally(IPublisherTevent<IExactlyOnceTevent> wrappedTevent);
 }

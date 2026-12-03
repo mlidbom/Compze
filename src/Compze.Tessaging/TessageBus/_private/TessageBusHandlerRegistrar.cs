@@ -23,11 +23,17 @@ sealed class TessageBusHandlerRegistrar : HandlerRegistrar, ITessageBusHandlerRe
       return this;
    }
 
-   IExactlyOnceTeventHandlerRegistrar IExactlyOnceTeventHandlerRegistrar.ForTevent<TTevent>(Func<TTevent, IUnitOfWorkResolver, CancellationToken, Task> handler, HandlingOrder order, TimeSpan? transactionTimeout)
+   IExactlyOnceTeventHandlerRegistrar IExactlyOnceTeventHandlerRegistrar.ForTevent<TTevent>(Func<TTevent, IUnitOfWorkResolver, CancellationToken, Task> handler, HandlingOrder order, TimeSpan? transactionTimeout) =>
+      RegisterExactlyOnceTeventHandler(TessageHandler<TTevent, IUnitOfWorkResolver>.Asynchronous(handler), order, transactionTimeout);
+
+   IExactlyOnceTeventHandlerRegistrar IExactlyOnceTeventHandlerRegistrar.ForTevent<TTevent>(Action<TTevent, IUnitOfWorkResolver> handler, HandlingOrder order, TimeSpan? transactionTimeout) =>
+      RegisterExactlyOnceTeventHandler(TessageHandler<TTevent, IUnitOfWorkResolver>.Synchronous(handler), order, transactionTimeout);
+
+   IExactlyOnceTeventHandlerRegistrar RegisterExactlyOnceTeventHandler<TTevent>(TessageHandler<TTevent, IUnitOfWorkResolver> handler, HandlingOrder order, TimeSpan? transactionTimeout) where TTevent : ITevent
    {
       AssertUsedOnlyInsideItsCallback();
       AssertSubscriptionDemandsExactlyOnceDelivery<TTevent>();
-      _registrations.AddTeventHandler(TessageHandler<TTevent, IUnitOfWorkResolver>.Asynchronous(handler), order, transactionTimeout);
+      _registrations.AddTeventHandler(handler, order, transactionTimeout);
       return this;
    }
 

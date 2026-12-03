@@ -12,6 +12,8 @@ using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Peers._private;
 
 using Compze.Tessaging._private.Transport.Advertisement;
+using Compze.Tessaging._private.Transport;
+using Compze.Tessaging.Endpoints;
 
 namespace Compze.Tessaging.TessageBus._private.Outbox;
 
@@ -51,25 +53,45 @@ partial class Outbox : IOutbox
       _handlerAvailability = handlerAvailability;
    }
 
+   public void PublishTransactionally(IPublisherTevent<IExactlyOnceTevent> wrappedTevent)
+   {
+      var transaction = TheTransactionToPublishWithin(wrappedTevent);
+      var subscriberIds = _peerRegistry.SubscriberIdsFor(wrappedTevent);
+      var (saved, assignedSequenceNumbers) = _storage.SaveTessage(wrappedTevent, wrappedTevent.Tevent.Id, [..subscriberIds]);
+      EnqueueAtTheCommitOf(transaction, wrappedTevent, subscriberIds, saved, assignedSequenceNumbers);
+   }
+
    public async Task PublishTransactionallyAsync(IPublisherTevent<IExactlyOnceTevent> wrappedTevent, CancellationToken cancellationToken)
    {
-      State.NotNull(Transaction.Current);
       //Captured before the first await: the commit hook must bind to the caller's unit of work even if the ambient has drifted in a continuation.
-      var transaction = Transaction.Current;
-      var dedupId = wrappedTevent.Tevent.Id;
-      this.Log().Debug($"Will publish tevent if transaction succeeds: {dedupId} ({wrappedTevent.GetType().Name})");
-
-      //Fan-out membership is the peer registry's remembered subscribers, never the live connections: a subscribing peer that is
-      //down at publish time still gets its receiver row, and the recovery backlog its next connection loads delivers the tevent
-      //on its return. (A peer is another endpoint, so the registry never lists us: tevents to ourselves dispatch synchronously in-process.)
+      var transaction = TheTransactionToPublishWithin(wrappedTevent);
       var subscriberIds = _peerRegistry.SubscriberIdsFor(wrappedTevent);
-      var (saved, assignedSequenceNumbers) = await _storage.SaveTessageAsync(wrappedTevent, dedupId, [..subscriberIds], cancellationToken).caf();
+      var (saved, assignedSequenceNumbers) = await _storage.SaveTessageAsync(wrappedTevent, wrappedTevent.Tevent.Id, [..subscriberIds], cancellationToken).caf();
+      EnqueueAtTheCommitOf(transaction, wrappedTevent, subscriberIds, saved, assignedSequenceNumbers);
+   }
 
+   ///<summary>The caller's transaction, which publishing <paramref name="wrappedTevent"/> writes its rows within.</summary>
+   Transaction TheTransactionToPublishWithin(IPublisherTevent<IExactlyOnceTevent> wrappedTevent)
+   {
+      var transaction = Transaction.Current._assert().NotNull();
+      this.Log().Debug($"Will publish tevent if transaction succeeds: {wrappedTevent.Tevent.Id} ({wrappedTevent.GetType().Name})");
+      return transaction;
+   }
+
+   ///<summary>Has the saved tevent enqueued, when <paramref name="transaction"/> commits, on the live connection of each of<br/>
+   /// <paramref name="subscriberIds"/>, the subscribers it was saved for, at the sequence number it was assigned for each.</summary>
+   ///<remarks>The subscribers are the peer registry's remembered subscribers, never the live connections: a subscribing peer that is<br/>
+   /// down at publish time still gets its receiver row, and the recovery backlog its next connection loads delivers the tevent on<br/>
+   /// its return. A peer is another endpoint, so the registry never lists this one: the tevents it handles itself are dispatched to<br/>
+   /// its participation handlers in-process.</remarks>
+   void EnqueueAtTheCommitOf(Transaction transaction, IPublisherTevent<IExactlyOnceTevent> wrappedTevent, IReadOnlyList<EndpointId> subscriberIds, TransportTessage.OutGoing saved, IReadOnlyDictionary<EndpointId, long> assignedSequenceNumbers)
+   {
+      var dedupId = wrappedTevent.Tevent.Id;
       transaction.OnCommittedSuccessfully(() =>
       {
          //A connection registers its routes before starting delivery. Its stream reads the backlog before sending its
          //first head. A commit that missed the route is in that read; one that sees the route can enqueue now.
-         //If both offer the row, the stream collapses them by sequence. Deliver only to the subscribers saved above.
+         //If both offer the row, the stream collapses them by sequence. Deliver only to the subscribers it was saved for.
          //bug: When the endpoint's stop stops the router between the save and the commit, SubscriberConnectionsFor throws here,
          //   after the commit, asserting the router isn't stopped. The caller's unit of work then fails although the tevent is
          //   in the outbox and is delivered at the next start, so a caller that retries publishes it twice. Seen on 2026-12-03,
@@ -111,7 +133,7 @@ partial class Outbox : IOutbox
          //Registration precedes delivery start and the stream's backlog read. A commit that missed the route is
          //in that read; a commit that sees it enqueues now. Both offers collapse by sequence on the bound receiver.
          //bug: When the endpoint's stop stops the router between the save and the commit, LiveConnectionToHandlerFor throws
-         //   here, after the commit, as SubscriberConnectionsFor does for a published tevent: see PublishTransactionallyAsync.
+         //   here, after the commit, as SubscriberConnectionsFor does for a published tevent: see EnqueueAtTheCommitOf.
          var liveConnection = _tessagingRouter.LiveConnectionToHandlerFor(exactlyOnceTommand.GetType());
          if(liveConnection == null || !liveConnection.EndpointInformation.Id.Equals(receiverId)) return;
          this.Log().Debug($"OnCommittedSuccessfully: Delivering tommand {exactlyOnceTommand.Id} to endpoint {receiverId}");

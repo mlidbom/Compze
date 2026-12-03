@@ -202,6 +202,13 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
       return (await FailedTessagesOfAsync(ReceiversAdministration)).FailedTessages.Single();
    }
 
+   ///<summary>Has the Sender publish <paramref name="tevents"/> synchronously, in the order given, in one unit of work.</summary>
+   protected void PublishInOneUnitOfWork(params NumberedExactlyOnceTevent[] tevents) =>
+      Sender.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
+      {
+         foreach(var tevent in tevents) unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(tevent);
+      });
+
    ///<summary>Has the Sender publish <paramref name="tevents"/>, in the order given, in one unit of work.</summary>
    protected async Task PublishInOneUnitOfWorkAsync(params NumberedExactlyOnceTevent[] tevents) =>
       await Sender.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async unitOfWork =>
