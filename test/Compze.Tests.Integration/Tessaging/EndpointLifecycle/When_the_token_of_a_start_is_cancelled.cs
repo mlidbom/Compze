@@ -21,48 +21,17 @@ namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle;
 ///<summary>Cancelling the token of a start (<see cref="IEndpoint.StartAsync"/>, <see cref="IEndpointHost.StartAsync"/>) leaves<br/>
 /// no half-started endpoint: the start stops the endpoint, which retracts its address, stops listening and releases its<br/>
 /// process lock, before it ends cancelled. A token cancelled once the start has completed changes nothing.</summary>
-public class When_the_token_of_a_start_is_cancelled : UniversalTestBase
+public class When_the_token_of_a_start_is_cancelled : EndpointStartSpecification
 {
-   static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
-
-   readonly IDependencyInjectionContainer _rootContainer;
-   readonly EndpointRegistryInATemporaryDirectory _registry = new();
-   readonly List<ExactlyOnceEndpoint> _endpoints = [];
    readonly CancellationTokenSource _startsToken = new();
    PeerWithholdingItsAnswer? _peerWithholdingItsAnswer;
    readonly EndpointId _peerWithholdingItsAnswersId = new(Guid.NewGuid());
 
-   protected When_the_token_of_a_start_is_cancelled() =>
-      //One root container for every endpoint the specifications create: the database pool lives in it, so a successor with the
-      //same identity joins the same domain database - the one the process lock is held in.
-      _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                              ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer())
-                              .Build();
-
    protected override async Task DisposeAsyncInternal()
    {
-      foreach(var endpoint in Enumerable.Reverse(_endpoints)) await endpoint.DisposeAsync();
-      await _rootContainer.DisposeAsync();
+      await base.DisposeAsyncInternal();
       if(_peerWithholdingItsAnswer != null) await _peerWithholdingItsAnswer.DisposeAsync();
-      _registry.Dispose();
       _startsToken.Dispose();
-   }
-
-   ///<summary>A new endpoint from <see cref="Discoverer"/>'s declaration, which announces its address to the registry and<br/>
-   /// discovers its peers through it.</summary>
-   ExactlyOnceEndpoint NewDiscoverer() => Tracked(new Discoverer().Build(_rootContainer.CreateCloneContainerBuilder(), DiscoverersEnvironment));
-
-   ///<summary>A new endpoint from <see cref="Announcer"/>'s declaration, which announces its address to the registry and<br/>
-   /// discovers no peers: nothing holds its start.</summary>
-   ExactlyOnceEndpoint NewAnnouncer() => Tracked(new Announcer().Build(_rootContainer.CreateCloneContainerBuilder(), AnnouncersEnvironment));
-
-   IEndpointEnvironment DiscoverersEnvironment => new CurrentTestsEnvironment(it => it.ParticipateIn(_registry.Registry));
-   IEndpointEnvironment AnnouncersEnvironment => new CurrentTestsEnvironment(it => it.AnnounceAddressTo(_registry.Registry));
-
-   ExactlyOnceEndpoint Tracked(ExactlyOnceEndpoint endpoint)
-   {
-      _endpoints.Add(endpoint);
-      return endpoint;
    }
 
    ///<summary>Lists a peer in the registry that accepts a discoverer's connection and never answers its discovery request: a<br/>
@@ -70,7 +39,7 @@ public class When_the_token_of_a_start_is_cancelled : UniversalTestBase
    void ListAPeerWithholdingItsAnswerInTheRegistry()
    {
       _peerWithholdingItsAnswer = PeerWithholdingItsAnswer.ListeningOnTheCurrentTestsTransport();
-      _registry.Registry.AnnounceEndpointAddress(_peerWithholdingItsAnswersId, _peerWithholdingItsAnswer.Address);
+      Registry.AnnounceEndpointAddress(_peerWithholdingItsAnswersId, _peerWithholdingItsAnswer.Address);
    }
 
    async Task AwaitTheDiscoveryRequestOfAStartAsync()
@@ -79,9 +48,7 @@ public class When_the_token_of_a_start_is_cancelled : UniversalTestBase
       await _peerWithholdingItsAnswer!.AwaitARequestAsync(patience.Token);
    }
 
-   void RetractThePeerWithholdingItsAnswerFromTheRegistry() => _registry.Registry.RetractEndpointAddress(_peerWithholdingItsAnswersId);
-
-   IReadOnlyList<EndpointAddress> AddressesAnnouncedInTheRegistry => [.._registry.Registry.ServerEndpointAddresses];
+   void RetractThePeerWithholdingItsAnswerFromTheRegistry() => Registry.RetractEndpointAddress(_peerWithholdingItsAnswersId);
 
    public class before_an_exactly_once_endpoint_is_started_with_it : When_the_token_of_a_start_is_cancelled
    {
@@ -185,7 +152,7 @@ public class When_the_token_of_a_start_is_cancelled : UniversalTestBase
 
       public while_a_host_starts_an_endpoint_that_has_started_and_one_that_waits_in_initial_discovery_for_a_peers_answer()
       {
-         _host = EndpointHost.Production.Create(() => _rootContainer.CreateCloneContainerBuilder());
+         _host = EndpointHost.Production.Create(() => RootContainer.CreateCloneContainerBuilder());
          _started = _host.RegisterEndpoint(new Announcer(), AnnouncersEnvironment);
          _waitingInDiscovery = _host.RegisterEndpoint(new Discoverer(), DiscoverersEnvironment);
       }
@@ -233,44 +200,5 @@ public class When_the_token_of_a_start_is_cancelled : UniversalTestBase
             new { StartedsSuccessor = _startedsSuccessor.IsRunning, WaitingInDiscoverysSuccessor = _waitingInDiscoverysSuccessor.IsRunning }
               .Must().DeepEqual(new { StartedsSuccessor = true, WaitingInDiscoverysSuccessor = true });
       }
-   }
-
-   ///<summary>The status of <paramref name="start"/> once it has ended, or <see cref="Patience"/> later: it shows a start still<br/>
-   /// running as well as one that ended.</summary>
-   static async Task<TaskStatus> StatusOnceEndedAsync(Task start)
-   {
-      try { await start.WaitAsync(Patience); }
-      catch(Exception exception) when(exception is OperationCanceledException or TimeoutException) {}
-      return start.Status;
-   }
-
-   ///<summary>The current test's transport protocol, serializer and domain database, plus the endpoint's place in the registry's<br/>
-   /// topology.</summary>
-   sealed class CurrentTestsEnvironment : IEndpointEnvironment
-   {
-      readonly Action<EndpointBuilder> _declareItsPlaceInTheTopology;
-      internal CurrentTestsEnvironment(Action<EndpointBuilder> declareItsPlaceInTheTopology) => _declareItsPlaceInTheTopology = declareItsPlaceInTheTopology;
-
-      public void Configure(EndpointBuilder builder)
-      {
-         builder.TransportProtocol(registrar => registrar.CurrentTestsEndpointTransport());
-         builder.Serializer(registrar => registrar.CurrentTestsSerializersIfNotClonedContainer());
-         _declareItsPlaceInTheTopology(builder);
-      }
-
-      public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder builder) =>
-         builder.ConfigurePersistence(registrar => registrar.CurrentTestsEndpointPersistence(builder.Configuration.Id.ToString()));
-   }
-
-   sealed class Discoverer : ExactlyOnceEndpointDeclaration<Discoverer>, IEndpointIdentity
-   {
-      public static string Name => nameof(Discoverer);
-      public static EndpointId Id { get; } = new(Guid.Parse("5d0f6c1e-93a4-4b1f-8e27-c4a9d2f60b13"));
-   }
-
-   sealed class Announcer : ExactlyOnceEndpointDeclaration<Announcer>, IEndpointIdentity
-   {
-      public static string Name => nameof(Announcer);
-      public static EndpointId Id { get; } = new(Guid.Parse("a8e3b742-1f6d-4c95-b0d8-5e7f19c2a6d4"));
    }
 }
