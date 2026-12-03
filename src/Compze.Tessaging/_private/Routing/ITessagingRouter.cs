@@ -21,8 +21,9 @@ interface ITessagingRouter
     /// (<see cref="IEndpointRegistry.AwaitPossibleMembershipChange"/>), so membership changes propagate at signal latency. The<br/>
     /// first reconciliation completes before this method returns, so startup sees the registry's current membership connected.<br/>
     /// A null <paramref name="endpointRegistry"/> means the endpoint declared no discovery: it serves whatever reaches it, and<br/>
-    /// its own roster serves its sends inline, but it connects to no other endpoint.</summary>
-    Task StartMaintainingConnectionsAsync(IEndpointRegistry? endpointRegistry, EndpointAddress ownAddress, CancellationToken stopStarting);
+    /// its own roster serves its sends inline, but it connects to no other endpoint. <paramref name="cancellationToken"/>, cancelled<br/>
+    /// when the start is cancelled or a stop interrupts it, ends the first reconciliation, and this method throws.</summary>
+    Task StartMaintainingConnectionsAsync(IEndpointRegistry? endpointRegistry, EndpointAddress ownAddress, CancellationToken cancellationToken);
     void Stop();
     void StartDelivery();
     Task StopDeliveryAsync();

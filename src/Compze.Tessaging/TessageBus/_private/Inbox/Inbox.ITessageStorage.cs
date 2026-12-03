@@ -21,7 +21,7 @@ partial class Inbox
 
       ///<summary>The inbox's recovery backlog: every admitted tessage whose handling has not finished, in admission order —<br/>
       /// see <see cref="ITessagingSqlLayer.IInboxSqlLayer.GetUnHandledTessagesAsync"/>.</summary>
-      Task<IReadOnlyList<ITessagingSqlLayer.UnHandledTessage>> GetUnHandledTessagesAsync();
+      Task<IReadOnlyList<ITessagingSqlLayer.UnHandledTessage>> GetUnHandledTessagesAsync(CancellationToken cancellationToken);
 
       Task MarkAsSucceededAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken);
 

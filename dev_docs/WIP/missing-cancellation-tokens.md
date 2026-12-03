@@ -26,6 +26,22 @@ Items 1 through 7 and 26 below now use the cancellation Compze already owns. The
 
 The **100 async declarations** include overloads, interface and concrete declarations, four completion properties, disposal contracts, and two compile-time misuse guards. They are a surface count. A single change to a wait can fix several declarations. The synchronous count covers the listed families of blocking operations. It excludes brief incidental locks unless the lock itself is significant to the caller.
 
+## Items 8 to 13: where the work stands (branch `tokens-for-endpoint-start-and-calls`, paused 2026-12-03)
+
+- **Done, with specifications that passed locally:** 9 (readiness), 10 (client connect), 11 (local engine drain),
+  12 (strictly-local navigators, and a token parameter for typermedia handlers), 13 (administration). Item 13's two
+  specifications hold a command on a database server, so they still need a run on threadripper.
+- **Item 8, implemented without its specification, and no tests run on it yet:** `IEndpoint.StartAsync(cancellationToken)`,
+  `IEndpointHost.StartAsync(cancellationToken)` and `Start(cancellationToken)`. A cancelled start stops the endpoint as a
+  forced stop does, then throws; a cancelled host start stops every endpoint, those already started too. The start's token
+  reaches the lifecycle gate, the peer memory's load and the inbox's recovery scan (all four providers), and the first
+  reconciliation, linked with the stop's interruption, which now interrupts every start phase rather than discovery alone.
+- **Next:** item 8's specification, planned as `When_the_token_of_a_start_is_cancelled` in
+  `test/Compze.Tests.Integration/Tessaging/EndpointLifecycle`, on `PeerWithholdingItsAnswer`: a start cancelled during
+  initial discovery leaves no address announced, no listener, and a successor able to claim the process lock; a token
+  cancelled after the start leaves the endpoint running; a cancelled host start stops an endpoint that had started. Then
+  C-Test, threadripper's C-Test -All, the before-and-after public API to compze-owner-rep, and marking 8 to 13 done here.
+
 ## Pieces of work, in priority order
 
 Each row can be assigned with its black-box specification. The send, inbox, delivery and store changes share the internal SQL path. Extend the provider operations as the first consumer needs them. Topic 40 already owns remote navigation, request admission and endpoint handover.

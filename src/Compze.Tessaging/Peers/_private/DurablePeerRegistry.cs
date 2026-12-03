@@ -28,10 +28,10 @@ namespace Compze.Tessaging.Peers._private;
       _lifecycleObservers = lifecycleObservers;
    }
 
-   public async Task StartAsync()
+   public async Task StartAsync(CancellationToken cancellationToken)
    {
       await _sqlLayer.InitAsync().caf();
-      _rememberedPeers.ReplaceAllWith((await _sqlLayer.GetPeersAsync().caf()).Select(peer => new RememberedPeer(peer.Id, peer.HandledTessageTypes, _typeMap)));
+      _rememberedPeers.ReplaceAllWith((await _sqlLayer.GetPeersAsync(cancellationToken).caf()).Select(peer => new RememberedPeer(peer.Id, peer.HandledTessageTypes, _typeMap)));
    }
 
    public async Task RecordAdvertisementAsync(EndpointInformation advertisement, CancellationToken cancellationToken)

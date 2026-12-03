@@ -87,12 +87,12 @@ class TessagingRouter : ITessagingRouter, IDisposable
       _fatalFailures = fatalFailures;
    }
 
-   public async Task StartMaintainingConnectionsAsync(IEndpointRegistry? endpointRegistry, EndpointAddress ownAddress, CancellationToken stopStarting)
+   public async Task StartMaintainingConnectionsAsync(IEndpointRegistry? endpointRegistry, EndpointAddress ownAddress, CancellationToken cancellationToken)
    {
       _endpointRegistry = endpointRegistry;
       _ownAddress = ownAddress;
-      await ReconcileConnectionsAsync(stopStarting).caf();
-      stopStarting.ThrowIfCancellationRequested();
+      await ReconcileConnectionsAsync(cancellationToken).caf();
+      cancellationToken.ThrowIfCancellationRequested();
       //With no registry declared there is no membership to converge on - the endpoint connects to no other endpoint - so there is nothing to keep reconciling.
       if(endpointRegistry is not null)
          _reconcileLoop = TaskCE.RunAsync(ReconcileLoopAsync);

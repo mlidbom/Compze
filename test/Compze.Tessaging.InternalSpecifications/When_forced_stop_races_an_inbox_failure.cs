@@ -38,7 +38,7 @@ public partial class When_forced_stop_races_an_inbox_failure
 
       (await sql.RecordFailedTryAsync(tommand.Id, "", "Commit acknowledgement lost", nameof(IOException), TimeSpan.Zero, CancellationToken.None)).Must().Be(0);
       (await sql.MarkAsFailedAsync(tommand.Id, endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(tommand.GetType()), null, DateTime.UtcNow, CancellationToken.None)).Must().Be(0);
-      (await sql.GetUnHandledTessagesAsync()).Must().BeEmpty();
+      (await sql.GetUnHandledTessagesAsync(CancellationToken.None)).Must().BeEmpty();
    }
 
    [PCT] public async Task recovery_waits_for_an_uncertain_failure_write_and_reads_only_the_committed_state()
@@ -74,7 +74,7 @@ public partial class When_forced_stop_races_an_inbox_failure
          var read = Task.Run(() =>
          {
             reading.SetResult();
-            return storage.GetUnHandledTessagesAsync();
+            return storage.GetUnHandledTessagesAsync(CancellationToken.None);
          });
          try
          {
@@ -97,7 +97,7 @@ public partial class When_forced_stop_races_an_inbox_failure
       await sql.InitAsync();
       var head = new MyExactlyOnceTommandWhoseHandlerKeepsFailing();
       await AdmitAsync(endpoint, sql, head, new EndpointId(Guid.NewGuid()), 1);
-      (await sql.GetUnHandledTessagesAsync()).Single().TessageId.Must().Be(head.Id);
+      (await sql.GetUnHandledTessagesAsync(CancellationToken.None)).Single().TessageId.Must().Be(head.Id);
 
       var locked = NewSignal();
       var release = NewSignal();
@@ -183,7 +183,7 @@ public partial class When_forced_stop_races_an_inbox_failure
          await retry.WaitAsync(Patience);
       }
 
-      var rows = await sql.GetUnHandledTessagesAsync();
+      var rows = await sql.GetUnHandledTessagesAsync(CancellationToken.None);
       rows.Select(row => row.TessageId).Must().SequenceEqual([first.Id, second.Id]);
       rows[0].FailedTries.Must().Be(stopBeforeRecording ? 0 : 1);
       (await sql.GetFailedTessagesAsync(FailedTessagesQuery.Page(FailedTessagesCursor.First, 10), CancellationToken.None)).Must().BeEmpty();

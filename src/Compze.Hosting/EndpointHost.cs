@@ -81,14 +81,32 @@ public class EndpointHost : IEndpointHost
       }
    }
 
-   public async Task StartAsync()
+   public async Task StartAsync(CancellationToken cancellationToken = default)
    {
       State.Assert(!_isStarted, Endpoints.None(endpoint => endpoint.IsRunning));
       this.Log().Info($"Starting with {Endpoints.Count} endpoint(s)");
 
-      await Task.WhenAll(Endpoints.Select(endpointToStart => endpointToStart.StartAsync())).WithAggregateExceptionsAsync().caf();
+      var starting = Task.WhenAll(_endpoints.Select(endpointToStart => endpointToStart.StartAsync(cancellationToken)));
+      await starting.caf(ConfigureAwaitOptions.SuppressThrowing);
+      if(!starting.IsCompletedSuccessfully && cancellationToken.IsCancellationRequested)
+         await StopEveryEndpointOfTheCancelledStartAsync(starting, cancellationToken).caf();
+
+      await starting.WithAggregateExceptionsAsync().caf();
       _isStarted = true;
       _stoppingTheOtherEndpointsOnAFatalFailure = StopTheOtherEndpointsWhenOneFailsAsync([.._endpoints]);
+   }
+
+   ///<summary>Stops every endpoint once the host's start has been cancelled, those whose own start had completed too, so that a<br/>
+   /// cancelled start leaves no endpoint running. Then throws: the failures of the endpoints' starts and stops, or, with none,<br/>
+   /// the cancellation.</summary>
+   async Task StopEveryEndpointOfTheCancelledStartAsync(Task starting, CancellationToken cancellationToken)
+   {
+      this.Log().Info("Stopping every endpoint: the host's start was cancelled");
+      var stopping = Task.WhenAll(_endpoints.Select(endpoint => endpoint.StopAsync(cancellationToken)));
+      await stopping.caf(ConfigureAwaitOptions.SuppressThrowing);
+      Exception[] failures = [..(starting.Exception?.InnerExceptions ?? []).Concat(stopping.Exception?.InnerExceptions ?? []).Distinct()];
+      if(failures.Length > 0) throw new AggregateException("The host's start was cancelled, and its endpoints failed to start or to stop.", failures);
+      throw new OperationCanceledException("The host's start was cancelled, and its endpoints have stopped.", cancellationToken);
    }
 
    ///<summary>Requests a stop of the other endpoints on the first failure. A fatal failure with work still running<br/>
@@ -118,12 +136,12 @@ public class EndpointHost : IEndpointHost
       else _stopped.TrySetResult();
    }
 
-   public void Start()
+   public void Start(CancellationToken cancellationToken = default)
    {
       //todo:urgent: a synchronous wait on asynchronous work, through WaitUnwrappingException, which VSTHRD002 can't see: it
       //   holds this thread, and stalls while the thread pool is busy. See
       //   dev_docs/TODO/synchronous-paths-that-need-a-free-thread-pool-thread.md (Magnus, 2026-11-24).
-      StartAsync().WaitUnwrappingException();
+      StartAsync(cancellationToken).WaitUnwrappingException();
    }
 
    bool _disposed;

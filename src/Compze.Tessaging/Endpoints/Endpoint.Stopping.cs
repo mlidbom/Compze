@@ -88,7 +88,7 @@ public abstract partial class Endpoint
          Task signallingCalls = Task.CompletedTask;
          var calls = _abortDrain.Token.Register(() => signallingCalls = handlers.CancelAdmittedCallsAsync());
          var inbox = _endpoint.StopHandlingInTheInboxWhenCancelled(_abortDrain.Token);
-         await PhaseAsync("interrupting initial discovery", _endpoint._stopStarting.CancelAsync).caf();
+         await PhaseAsync("interrupting startup", _endpoint._stopStarting.CancelAsync).caf();
          //An earlier start still owns every resource it acquired. Even if the bounded attempt times out,
          //only that start leaving the gate permits teardown to touch those resources.
          _phase = "waiting for startup";

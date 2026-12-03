@@ -57,7 +57,7 @@ public class ExactlyOnceEndpoint : Endpoint
 
    ///<summary>The inbox listens and the outbox's durable storage initializes in the listening phase — before any endpoint in<br/>
    /// the host starts sending, so the sending phase's connection delivery streams can load their recovery backlogs from it.</summary>
-   private protected override async Task StartTheDurableVerticalAsync() => await Task.WhenAll(_inbox.StartAsync(), _outbox.StartAsync()).caf();
+   private protected override async Task StartTheDurableVerticalAsync(CancellationToken cancellationToken) => await Task.WhenAll(_inbox.StartAsync(cancellationToken), _outbox.StartAsync()).caf();
 
    private protected override async Task StopTheDurableVerticalAsync() => await _outbox.StopAsync().caf();
 

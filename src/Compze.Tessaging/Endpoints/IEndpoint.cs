@@ -27,9 +27,19 @@ public interface IEndpoint : IAsyncDisposable
    /// whether the endpoints it converses with have been <em>discovered</em> is topology convergence, continuing at signal<br/>
    /// latency after the start — an application that wants that wait paid up front awaits <see cref="AwaitReadinessAsync"/><br/>
    /// before opening traffic.</summary>
+   ///<remarks>A start either completes with the endpoint started, or ends with nothing of it left running. Cancelling<br/>
+   /// <paramref name="cancellationToken"/> before the start completes stops the endpoint, as <see cref="StopAsync"/> does when given<br/>
+   /// a cancelled token: its address is retracted, its transport stops listening, what its inbox has not finished handling is<br/>
+   /// handled at its next start, and an exactly-once endpoint releases its process lock. The start throws once that stop has<br/>
+   /// ended, so the endpoint's next process can claim it at once. A stopped endpoint never starts again: build a new one from<br/>
+   /// its declaration.</remarks>
+   ///<param name="cancellationToken">Cancels the start, such as when the application is shut down while its endpoints start.</param>
    ///<exception cref="ObjectDisposedException"><see cref="IAsyncDisposable.DisposeAsync"/> has been called on this endpoint.</exception>
-   ///<exception cref="OperationCanceledException">A concurrent stop interrupted initial discovery.</exception>
-   Task StartAsync();
+   ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled before the endpoint had<br/>
+   /// started, and the endpoint has stopped; or a concurrent stop interrupted the start.</exception>
+   ///<exception cref="TimeoutException">The stop of a cancelled start still had work running five seconds after it was cancelled:<br/>
+   /// see <see cref="StopAsync"/>.</exception>
+   Task StartAsync(CancellationToken cancellationToken = default);
 
    ///<summary>Reports the endpoint's stop. On an ordinary stop it completes after cleanup. If a fatal failure occurs<br/>
    /// and work outlives the five-second final join, it faults immediately with the fatal failure, the timeout, and<br/>

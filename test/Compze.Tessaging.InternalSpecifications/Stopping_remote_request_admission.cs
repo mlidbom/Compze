@@ -27,7 +27,7 @@ public class Stopping_remote_request_admission
    {
       await using var host = CurrentTestsEndpointHost.Create();
       var receiver = host.RegisterEndpoint(new Receiver());
-      await host.StartAsync();
+      await host.StartAsync(CancellationToken.None);
       var handlers = receiver.ServiceLocator.Resolve<TransportRequestHandlerMap>();
       var query = new EndpointInformationQuery();
       var request = new TransportRequest(TransportRequestKind.EndpointDiscoveryQuery, TessageId.New(),

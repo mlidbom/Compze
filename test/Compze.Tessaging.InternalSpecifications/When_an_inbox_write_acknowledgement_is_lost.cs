@@ -54,7 +54,7 @@ public class When_an_inbox_write_acknowledgement_is_lost
          resolver.Resolve<TessageHandlerRoster>(), resolver.Resolve<IScopeFactory>(), storage, runner,
          RetryPolicy.GiveUpAfter(TimeSpan.Zero), administration, Receiver.Id);
       await using var inbox = new Inbox(engine, storage, resolver.Resolve<TeventObservationDispatcher>(), administration, runner, map, serializer, resolver.Resolve<FatalFailures>(), resolver.Resolve<EndpointConfiguration>());
-      await inbox.StartAsync();
+      await inbox.StartAsync(CancellationToken.None);
       var sender = new EndpointId(Guid.NewGuid());
       await ReceiveAsync(head, 1);
       await ReceiveAsync(tail, 2);
@@ -77,7 +77,7 @@ public class When_an_inbox_write_acknowledgement_is_lost
          declaration.Commits.Must().SequenceEqual([head.Id, tail.Id]);
          storage.Claims.Must().SequenceEqual([head.Id, tail.Id]);
          storage.FailedTryResults.Must().SequenceEqual([false]);
-         (await storage.GetUnHandledTessagesAsync()).Must().BeEmpty();
+         (await storage.GetUnHandledTessagesAsync(CancellationToken.None)).Must().BeEmpty();
       }
       else
       {
@@ -87,7 +87,7 @@ public class When_an_inbox_write_acknowledgement_is_lost
          fatal.Reported.Single().InnerException!.Message.Must().Contain("acknowledgement lost");
          storage.Claims.Must().SequenceEqual([head.Id]);
          declaration.Commits.Must().BeEmpty();
-         var backlog = await storage.GetUnHandledTessagesAsync();
+         var backlog = await storage.GetUnHandledTessagesAsync(CancellationToken.None);
          var marked = await inbox.GetFailedTessagesAsync(FailedTessagesQuery.Page(FailedTessagesCursor.First, 10), CancellationToken.None);
          if(lost == LostAcknowledgement.FailedTry)
          {
@@ -179,7 +179,7 @@ public class When_an_inbox_write_acknowledgement_is_lost
       public Task<ITessagingSqlLayer.SaveTessageResult> SaveIncomingTessageAsync(TransportTessage.InComing tessage) => inner.SaveIncomingTessageAsync(tessage);
       public Task SaveTessageSentToItselfAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken) => inner.SaveTessageSentToItselfAsync(tessage, cancellationToken);
       public Task MarkAsSucceededAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken) => inner.MarkAsSucceededAsync(tessage, cancellationToken);
-      public Task<IReadOnlyList<ITessagingSqlLayer.UnHandledTessage>> GetUnHandledTessagesAsync() => inner.GetUnHandledTessagesAsync();
+      public Task<IReadOnlyList<ITessagingSqlLayer.UnHandledTessage>> GetUnHandledTessagesAsync(CancellationToken cancellationToken) => inner.GetUnHandledTessagesAsync(cancellationToken);
       public Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query, CancellationToken cancellationToken) => inner.GetFailedTessagesAsync(query, cancellationToken);
       public Task<ITessagingSqlLayer.UnHandledTessage?> TryMarkForRetryAsync(TessageId id, CancellationToken cancellationToken) => inner.TryMarkForRetryAsync(id, cancellationToken);
    }

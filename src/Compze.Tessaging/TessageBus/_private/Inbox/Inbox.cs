@@ -68,12 +68,12 @@ static class InboxRegistrar
       _republishingOfTheTessagesMarkedFailed = new RepublishingOfTheTessagesMarkedFailed(tessageStorage, typeMap, serializer, administrationTevents, taskRunner);
    }
 
-   public async Task StartAsync()
+   public async Task StartAsync(CancellationToken cancellationToken)
    {
       this.Log().Info("Starting");
       _handlerExecutionEngine.Start();
       await _storage.StartAsync().caf();
-      await ReEnqueueUnHandledTessagesAsync().caf();
+      await ReEnqueueUnHandledTessagesAsync(cancellationToken).caf();
       _handlerExecutionEngine.StartAdmittingTessagesSentToItself();
       _republishingOfTheTessagesMarkedFailed.Start();
       this.Log().Info("Started");
@@ -87,9 +87,9 @@ static class InboxRegistrar
    //Observation is deliberately not re-dispatched: a recovered tessage was already registered once, and the dedup that
    //shields observers from redeliveries shields them from its re-registration too. A recovered tessage's retries go on from the
    //failed tries and the failing time its row recorded, so a restart neither resets them nor counts the time the endpoint was down.
-   async Task ReEnqueueUnHandledTessagesAsync()
+   async Task ReEnqueueUnHandledTessagesAsync(CancellationToken cancellationToken)
    {
-      var unHandled = await _storage.GetUnHandledTessagesAsync().caf();
+      var unHandled = await _storage.GetUnHandledTessagesAsync(cancellationToken).caf();
       if(unHandled.Count == 0) return;
 
       this.Log().Info($"Recovery scan: re-enqueueing {unHandled.Count} admitted but unhandled tessage(s) for handling.");

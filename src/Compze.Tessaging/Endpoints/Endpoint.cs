@@ -118,30 +118,49 @@ public abstract partial class Endpoint : IEndpoint
       }
    }
 
-   public async Task StartAsync()
+   public async Task StartAsync(CancellationToken cancellationToken = default)
    {
       Task? stopping;
-      await _lifecycleGate.WaitAsync().caf();
       try
       {
-         ThrowIfDisposed();
-         stopping = _stopping?.Attempt;
-         if(stopping == null)
-         {
-            await StartListeningAsync().caf();
-            await AnnounceAddressAsync().caf();
-            await StartSendingAsync().caf();
-            return;
-         }
+         stopping = await RunTheStartPhasesUnlessStoppingAsync(cancellationToken).caf();
       }
-      finally { _lifecycleGate.Release(); }
+      catch(OperationCanceledException cancellation) when(cancellationToken.IsCancellationRequested)
+      {
+         //A cancelled start leaves no half-started endpoint: it stops the endpoint, as a forced stop does, which releases what
+         //the start acquired - the process lock last - before the start reports its cancellation.
+         this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) stopping: its start was cancelled");
+         await StopAsync(cancellationToken).caf();
+         throw new OperationCanceledException($"The start of endpoint '{_configuration.Name}' ({Id}) was cancelled, and the endpoint has stopped.", cancellation, cancellationToken);
+      }
 
+      if(stopping == null) return;
       //Surface a fatal or timed-out stop without holding the gate another caller needs to force that stop.
       await stopping.caf();
       State.Assert(false, () => $"Endpoint '{_configuration.Name}' ({Id}) has stopped, and a stopped endpoint never starts again: build a new endpoint from its declaration instead.");
    }
 
-   async Task StartListeningAsync()
+   ///<summary>Runs the start's phases in order, holding the lifecycle gate, and returns null once they have all run. When a stop<br/>
+   /// was requested before this start could begin, runs none and returns that stop's attempt instead.</summary>
+   ///<param name="cancellationToken">The starting caller's token. A stop requested meanwhile interrupts the phases too.</param>
+   async Task<Task?> RunTheStartPhasesUnlessStoppingAsync(CancellationToken cancellationToken)
+   {
+      await _lifecycleGate.WaitAsync(cancellationToken).caf();
+      try
+      {
+         ThrowIfDisposed();
+         if(_stopping?.Attempt is {} stopping) return stopping;
+
+         using var cancelledOrStopRequested = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _stopStarting.Token);
+         await StartListeningAsync(cancelledOrStopRequested.Token).caf();
+         await AnnounceAddressAsync(cancelledOrStopRequested.Token).caf();
+         await StartSendingAsync(cancelledOrStopRequested.Token).caf();
+         return null;
+      }
+      finally { _lifecycleGate.Release(); }
+   }
+
+   async Task StartListeningAsync(CancellationToken cancellationToken)
    {
       State.Assert(!_isListening);
       //refactor: Every lifecycle step of every endpoint, here and in the other start and stop phases, is logged at Information,
@@ -150,18 +169,23 @@ public abstract partial class Endpoint : IEndpoint
       this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) starting to listen");
 
       //Whether this process may run the endpoint at all is decided before the endpoint touches anything else: a refused claim
-      //throws out of here with the endpoint still fully un-started, so its teardown has nothing to unwind.
+      //throws out of here with the endpoint still fully un-started, so its teardown has nothing to unwind. The claim itself
+      //takes no token: once it has begun, it either holds the lock, which the stop releases, or holds nothing.
+      cancellationToken.ThrowIfCancellationRequested();
       await ClaimTheProcessLockAsync().caf();
       _isListening = true;
 
-      await _peerRegistry.StartAsync().caf();
-      await StartTheDurableVerticalAsync().caf();
+      cancellationToken.ThrowIfCancellationRequested();
+      await _peerRegistry.StartAsync(cancellationToken).caf();
+      await StartTheDurableVerticalAsync(cancellationToken).caf();
+      cancellationToken.ThrowIfCancellationRequested();
       await _transportServer.StartAsync().caf();
    }
 
-   Task AnnounceAddressAsync()
+   Task AnnounceAddressAsync(CancellationToken cancellationToken)
    {
       State.Assert(_isListening && !_hasAnnounced);
+      cancellationToken.ThrowIfCancellationRequested();
       this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) announcing address");
       _hasAnnounced = true;
       var address = _transportServer.Address._assert().NotNull(); //The listening phase already ran, so the server has an address.
@@ -169,7 +193,7 @@ public abstract partial class Endpoint : IEndpoint
       return Task.CompletedTask;
    }
 
-   async Task StartSendingAsync()
+   async Task StartSendingAsync(CancellationToken cancellationToken)
    {
       State.Assert(!_isSending);
       this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) starting to send");
@@ -180,7 +204,7 @@ public abstract partial class Endpoint : IEndpoint
       //in-boundary participation. The endpoint's own listening phase already ran: the transport server's address exists here,
       //and so does every durable storage the exactly-once tier initialized - which is what lets the connections' exactly-once
       //streams load their recovery backlogs when delivery starts.
-      await _router.StartMaintainingConnectionsAsync(_endpointRegistry, _transportServer.Address._assert().NotNull(), _stopStarting.Token).caf();
+      await _router.StartMaintainingConnectionsAsync(_endpointRegistry, _transportServer.Address._assert().NotNull(), cancellationToken).caf();
       _router.StartDelivery();
    }
 
@@ -239,7 +263,7 @@ public abstract partial class Endpoint : IEndpoint
    private protected virtual Task FinishProcessOwnershipAsync(bool writersJoined) => Task.CompletedTask;
 
    ///<summary>Starts the exactly-once tier's durable vertical in the listening phase — the best-effort endpoint has none, so the base does nothing.</summary>
-   private protected virtual Task StartTheDurableVerticalAsync() => Task.CompletedTask;
+   private protected virtual Task StartTheDurableVerticalAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
    ///<summary>Stops the exactly-once tier's durable vertical when sending stops — the best-effort endpoint has none, so the base does nothing.</summary>
    private protected virtual Task StopTheDurableVerticalAsync() => Task.CompletedTask;

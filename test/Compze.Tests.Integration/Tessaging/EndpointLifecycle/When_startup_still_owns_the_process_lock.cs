@@ -31,13 +31,13 @@ public class When_startup_still_owns_the_process_lock
       var holding = IThreadGate.NewClosed(WaitTimeout.Seconds(30));
       var hold = Task.Run(() => mutex.Update(() => holding.AwaitPassThrough()));
       await holding.AwaitQueueLengthEqualToAsync(1);
-      var startup = Task.Run(endpoint.StartAsync);
+      var startup = Task.Run(() => endpoint.StartAsync());
       try
       {
          await endpoint.PollAwaitAsync(it => it.Address != null);
          var timedOut = await InvokingAsync(() => endpoint.StopAsync(new CancellationToken(canceled: true)).WaitAsync(TimeSpan.FromSeconds(15))).Must().ThrowAsync<TimeoutException>();
          timedOut.Which.Message.Must().Contain("waiting for startup");
-         await InvokingAsync(successor.StartAsync).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();
+         await InvokingAsync(() => successor.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();
          endpoint.Stopped.IsCompleted.Must().BeFalse();
       }
       finally
