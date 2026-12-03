@@ -21,6 +21,8 @@ sealed class StableGenericTypeIdentifier(string typeName, string assemblyName, T
 
    internal override string AssemblyPart => AssemblyName;
 
+   internal override IEnumerable<Guid> MappedLeafGuids => TypeArguments.SelectMany(it => it.MappedLeafGuids);
+
    internal override bool TryResolveToType(ITypeMappingLookup lookup, [NotNullWhen(true)] out Type? type)
    {
       var openGenericType = StableTypeName.Resolve(TypeName, AssemblyName);

@@ -2,7 +2,6 @@ using Compze.DocumentDb._internal.SqlLayer;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Sql.Sqlite._internal;
-using Compze.TypeIdentifiers.Interning;
 using Compze.TypeIdentifiers.Interning.Sqlite.Wiring;
 using Layer = Compze.DocumentDb.Sqlite._private.SqliteDocumentDbSqlLayer;
 using Compze.Sql.Sqlite.Wiring._internal;
@@ -16,5 +15,5 @@ public static class SqliteDocumentDbRegistrar
                .SqliteSchemaContribution(Layer.SchemaCreationSql)
                .Register(
          Singleton.For<IDocumentDbSqlLayer>()
-                  .CreatedBy((ISqliteConnectionPool connectionProvider, SqliteSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner) => new Layer(connectionProvider, schemaManager, typeIdInterner)));
+                  .CreatedBy((ISqliteConnectionPool connectionProvider, SqliteSqlLayerSchemaManager schemaManager) => new Layer(connectionProvider, schemaManager)));
 }

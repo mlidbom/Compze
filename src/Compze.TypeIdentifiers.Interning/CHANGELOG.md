@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.4.0-alpha
 
+- **Breaking:** Replace `TryGetInternedId(TypeId, out int)` with `IReadOnlyCollection<int> InternedIdsOf(TypeId)`. It returns every database id read as that type, including merged types, and an empty collection when none match. `GetOrInternId` always writes with the surviving type’s own spelling.
 - **Breaking for persistence providers.** Implement `InternerSnapshot IInternerWriteSession.LoadAll()` on the connection holding the write lock. Before minting a new id the interner checks whether another deployment has already stored the same type under another spelling, and links the current spelling to its original id. Upgrade every writer before overlapping deployments that use different spellings.
 - If spellings of one stored id resolve to different types, loading stops and reports the id, spellings and types. An unresolved stored identity with the same current name also prevents minting.
 - Type-filtered reads now find rows another deployment wrote under a different spelling after this deployment started. A missing current spelling triggers a read of all stored ids and spellings.

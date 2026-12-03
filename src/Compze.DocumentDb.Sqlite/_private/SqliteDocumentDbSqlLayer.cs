@@ -2,87 +2,61 @@ using Compze.DocumentDb._internal.SqlLayer;
 using Compze.DocumentDb.Exceptions;
 using Compze.Sql.Common._internal;
 using Compze.Sql.Sqlite._internal;
-using Compze.TypeIdentifiers;
-using Compze.TypeIdentifiers.Interning;
-using Compze.Internals.SystemCE;
 using Microsoft.Data.Sqlite;
-using System.Diagnostics.CodeAnalysis;
 using Schema = Compze.DocumentDb._internal.SqlLayer.IDocumentDbSqlLayer.DocumentTableSchemaStrings;
 
 namespace Compze.DocumentDb.Sqlite._private;
 
-partial class SqliteDocumentDbSqlLayer(ISqliteConnectionPool connectionPool, SqliteSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner) : IDocumentDbSqlLayer
+partial class SqliteDocumentDbSqlLayer(ISqliteConnectionPool connectionPool, SqliteSqlLayerSchemaManager schemaManager) : IDocumentDbSqlLayer
 {
    readonly ISqliteConnectionPool _connectionPool = connectionPool;
    readonly SqliteSqlLayerSchemaManager _schemaManager = schemaManager;
-   readonly ITypeIdInterner _typeIdInterner = typeIdInterner;
 
-   public void Update(IReadOnlyList<IDocumentDbSqlLayer.WriteRow> toUpdate)
+   public int Update(IDocumentDbSqlLayer.WriteRow row, DocumentTypeFilter filter)
    {
       EnsureInitialized();
-      // Intern before opening a connection: interning may hit the database, and nesting a second connection
-      // inside a held one deadlocks the pool.
-      var rows = toUpdate.Select(writeRow => (writeRow, internedTypeId: _typeIdInterner.GetOrInternId(writeRow.TypeId))).ToList();
-      _connectionPool.UseConnection(connection =>
-      {
-         foreach(var (writeRow, internedTypeId) in rows)
-         {
-            connection.UseCommand(
-               command => command.SetCommandText($"UPDATE {Schema.TableName} SET {Schema.Value} = @{Schema.Value}, {Schema.Updated} = @{Schema.Updated} WHERE {Schema.Id} = @{Schema.Id} AND {Schema.ValueTypeId} = @{Schema.ValueTypeId}")
-                                 .AddMediumTextParameter(Schema.Id, writeRow.Id)
-                                 .AddDateTime2Parameter(Schema.Updated, writeRow.UpdateTime)
-                                 .AddParameter(Schema.ValueTypeId, internedTypeId)
-                                 .AddMediumTextParameter(Schema.Value, writeRow.SerializedDocument)
-                                 .ExecuteNonQuery());
-         }
-      });
+      return _connectionPool.UseCommand(
+         command => command.SetCommandText($"UPDATE {Schema.TableName} SET {Schema.ValueTypeId} = @{Schema.ValueTypeId}, {Schema.Value} = @{Schema.Value}, {Schema.Updated} = @{Schema.Updated} WHERE {filter.UniqueKeyPredicate}")
+                           .AddMediumTextParameter(Schema.Id, row.Id)
+                           .AddDateTime2Parameter(Schema.Updated, row.UpdateTime)
+                           .AddParameter(Schema.ValueTypeId, row.TypeId)
+                           .AddMediumTextParameter(Schema.Value, row.SerializedDocument)
+                           .ExecuteNonQuery());
    }
 
-   public bool TryGet(string idString, TypeId typeId, bool useUpdateLock, [NotNullWhen(true)] out IDocumentDbSqlLayer.ReadRow? document)
+   public IReadOnlyList<string> GetValues(string key, DocumentTypeFilter filter, bool useUpdateLock)
    {
       EnsureInitialized();
-
-      if(!_typeIdInterner.TryGetInternedId(typeId, out var internedTypeId))
-      {
-         document = null;
-         return false;
-      }
-
-      var rows = _connectionPool.UseCommand(
-         command => command.SetCommandText($"""
-
-                                            SELECT {Schema.Value}, {Schema.ValueTypeId} FROM {Schema.TableName}
-                                            WHERE {Schema.Id}=@{Schema.Id} AND {Schema.ValueTypeId} = {internedTypeId}
-                                            """)
-                           .AddMediumTextParameter(Schema.Id, idString)
-                           .ExecuteReaderAndSelect(reader => (SerializedDocument: reader.GetString(0), InternedTypeId: reader.GetInt32(1))));
-      if(rows.Count < 1)
-      {
-         document = null;
-         return false;
-      }
-
-      document = ToReadRow(rows[0]);
-      return true;
+      return _connectionPool.UseCommand(
+         command => command.SetCommandText($"SELECT {Schema.Value} FROM {Schema.TableName} WHERE {filter.KeyPredicate}")
+                           .AddMediumTextParameter(Schema.Id, key)
+                           .ExecuteReaderAndSelect(reader => reader.GetString(0)));
    }
 
-   public void Add(IDocumentDbSqlLayer.WriteRow row)
+   public int Count(string key, DocumentTypeFilter filter)
    {
       EnsureInitialized();
-      var internedTypeId = _typeIdInterner.GetOrInternId(row.TypeId);
+      var count = _connectionPool.UseCommand(
+         command => command.SetCommandText($"SELECT COUNT(*) FROM {Schema.TableName} WHERE {filter.KeyPredicate}")
+                           .AddMediumTextParameter(Schema.Id, key)
+                           .ExecuteScalar());
+      return Convert.ToInt32(count, System.Globalization.CultureInfo.InvariantCulture);
+   }
+
+   public bool TryAdd(IDocumentDbSqlLayer.WriteRow row, DocumentTypeFilter filter)
+   {
+      EnsureInitialized();
       try
       {
-         _connectionPool.UseCommand(command =>
-         {
-
-            command.SetCommandText($"INSERT INTO {Schema.TableName}({Schema.Id}, {Schema.ValueTypeId}, {Schema.Value}, {Schema.Created}, {Schema.Updated}) VALUES(@{Schema.Id}, @{Schema.ValueTypeId}, @{Schema.Value}, @{Schema.Created}, @{Schema.Updated})")
+         var values = filter.InsertValues($"@{Schema.Id}, @{Schema.ValueTypeId}, @{Schema.Value}, @{Schema.Created}, @{Schema.Updated}");
+         return _connectionPool.UseCommand(command =>
+            command.SetCommandText($"INSERT INTO {Schema.TableName}({Schema.Id}, {Schema.ValueTypeId}, {Schema.Value}, {Schema.Created}, {Schema.Updated}) {values}")
                    .AddMediumTextParameter(Schema.Id, row.Id)
-                   .AddParameter(Schema.ValueTypeId, internedTypeId)
+                   .AddParameter(Schema.ValueTypeId, row.TypeId)
                    .AddDateTime2Parameter(Schema.Created, row.UpdateTime)
                    .AddDateTime2Parameter(Schema.Updated, row.UpdateTime)
                    .AddMediumTextParameter(Schema.Value, row.SerializedDocument)
-                   .ExecuteNonQuery();
-         });
+                   .ExecuteNonQuery()) == 1;
       }
       catch(SqliteException exception)when(SqlExceptions.Sqlite.IsPrimaryKeyViolation(exception))
       {
@@ -90,60 +64,38 @@ partial class SqliteDocumentDbSqlLayer(ISqliteConnectionPool connectionPool, Sql
       }
    }
 
-   public int Remove(string idString, TypeId typeId)
+   public int Remove(string key, DocumentTypeFilter filter)
    {
       EnsureInitialized();
-      if(!_typeIdInterner.TryGetInternedId(typeId, out var internedTypeId))
-         return 0;
-
       return _connectionPool.UseCommand(
-         command =>
-            command.SetCommandText($"DELETE FROM {Schema.TableName} WHERE {Schema.Id} = @{Schema.Id} AND {Schema.ValueTypeId} = {internedTypeId}")
-                   .AddMediumTextParameter(Schema.Id, idString)
-                   .ExecuteNonQuery());
+         command => command.SetCommandText($"DELETE FROM {Schema.TableName} WHERE {filter.UniqueKeyPredicate}")
+                           .AddMediumTextParameter(Schema.Id, key)
+                           .ExecuteNonQuery());
    }
 
-   public IEnumerable<Guid> GetAllIds(TypeId typeId)
+   public IReadOnlyList<IDocumentDbSqlLayer.ReadKey> GetAllKeys(DocumentTypeFilter filter)
    {
       EnsureInitialized();
-      if(!_typeIdInterner.TryGetInternedId(typeId, out var internedTypeId))
-         return [];
-
       return _connectionPool.UseCommand(
-         command => command.SetCommandText($"SELECT {Schema.Id} FROM {Schema.TableName} WHERE {Schema.ValueTypeId} = {internedTypeId}")
-                           .ExecuteReaderAndSelect(reader => reader.GetGuidFromString(0)));
+         command => command.SetCommandText($"SELECT {IDocumentDbSqlLayer.ReadKey.Columns(filter)} FROM {Schema.TableName} WHERE {filter.SqlPredicate}")
+                           .ExecuteReaderAndSelect(IDocumentDbSqlLayer.ReadKey.Read));
    }
 
-   public IReadOnlyList<IDocumentDbSqlLayer.ReadRow> GetAll(IEnumerable<Guid> ids, TypeId typeId)
+   public IReadOnlyList<IDocumentDbSqlLayer.ReadRow> GetAll(IEnumerable<Guid> ids, DocumentTypeFilter filter)
+   {
+      var keys = ids.Select(id => id.ToString().ToUpperInvariant()).ToArray();
+      return keys.Length == 0 ? [] : ReadRows(filter, $" AND {Schema.Id} IN ('{string.Join("','", keys)}')");
+   }
+
+   public IReadOnlyList<IDocumentDbSqlLayer.ReadRow> GetAll(DocumentTypeFilter filter) => ReadRows(filter);
+
+   IReadOnlyList<IDocumentDbSqlLayer.ReadRow> ReadRows(DocumentTypeFilter filter, string keyPredicate = "")
    {
       EnsureInitialized();
-      if(!_typeIdInterner.TryGetInternedId(typeId, out var internedTypeId))
-         return [];
-
-      var rows = _connectionPool.UseCommand(
-         command => command.SetCommandText($"""
-                                            SELECT {Schema.Id}, {Schema.Value}, {Schema.ValueTypeId} FROM {Schema.TableName} WHERE {Schema.ValueTypeId} = {internedTypeId}
-                                                                               AND {Schema.Id} IN('
-                                            """ + ids.Select(id => id.ToString()).Join("','") + "')")
-                           .ExecuteReaderAndSelect(reader => (SerializedDocument: reader.GetString(1), InternedTypeId: reader.GetInt32(2))));
-      return rows.Select(ToReadRow).ToList();
+      return _connectionPool.UseCommand(
+         command => command.SetCommandText($"SELECT {IDocumentDbSqlLayer.ReadRow.Columns(filter)} FROM {Schema.TableName} WHERE {filter.SqlPredicate}{keyPredicate}")
+                           .ExecuteReaderAndSelect(IDocumentDbSqlLayer.ReadRow.Read));
    }
-
-   public IReadOnlyList<IDocumentDbSqlLayer.ReadRow> GetAll(TypeId typeId)
-   {
-      EnsureInitialized();
-      if(!_typeIdInterner.TryGetInternedId(typeId, out var internedTypeId))
-         return [];
-
-      var rows = _connectionPool.UseCommand(
-         command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.Value}, {Schema.ValueTypeId} FROM {Schema.TableName} WHERE {Schema.ValueTypeId} = {internedTypeId}")
-                           .ExecuteReaderAndSelect(reader => (SerializedDocument: reader.GetString(1), InternedTypeId: reader.GetInt32(2))));
-      return rows.Select(ToReadRow).ToList();
-   }
-
-   // Resolve the interned id back to its canonical type string after the reader has closed — never while a connection is held.
-   IDocumentDbSqlLayer.ReadRow ToReadRow((string SerializedDocument, int InternedTypeId) row) =>
-      new(_typeIdInterner.GetTypeId(row.InternedTypeId), row.SerializedDocument);
 
    void EnsureInitialized() => _schemaManager.EnsureSchemaInitialized();
 }

@@ -51,16 +51,12 @@ public sealed class TypeIdInterner : ITypeIdInterner
    }
 
    /// <inheritdoc />
-   public bool TryGetInternedId(TypeId typeId, out int internedId)
+   public IReadOnlyCollection<int> InternedIdsOf(TypeId typeId)
    {
       EnsureLoaded();
-      if(_idsWithCurrentSpelling.TryGetValue(typeId.Type, out internedId)) return true;
-      typeId = _typeMap.GetId(typeId.Type);
-      if(TryResolveExistingId(typeId, out internedId)) return true;
-
-      var idUnderAnotherSpelling = _persistence.LoadAll().FindIdOf(typeId, _typeMap, underWriteLock: false);
-      internedId = idUnderAnotherSpelling.GetValueOrDefault();
-      return idUnderAnotherSpelling.HasValue;
+      // Another deployment can still intern a retired type after we have cached the survivor's own id.
+      return _persistence.LoadAll().IdentitiesOf(_typeMap.GetId(typeId.Type), _typeMap, underWriteLock: false)
+                         .Select(it => it.Id).ToArray();
    }
 
    bool TryResolveExistingId(TypeId typeId, out int internedId)
@@ -92,7 +88,6 @@ public sealed class TypeIdInterner : ITypeIdInterner
    /// <inheritdoc />
    public bool TryGetTypeId(int internedId, [NotNullWhen(true)] out TypeId? typeId)
    {
-      //review-naming: TryGetTypeId is the read-side counterpart of TryGetInternedId.
       EnsureLoaded();
       if(!_idToType.TryGetValue(internedId, out var type))
       {
@@ -144,10 +139,10 @@ public sealed class TypeIdInterner : ITypeIdInterner
          var current = idsOfType.Key;
          foreach(var identity in idsOfType) _idToType[identity.Id] = current.Type;
 
-         //bug: ReadRetiredTypeAs can make several stored ids resolve to one type. Writes and type-filtered reads
-         //   still use just the smallest id, which may belong to a retired GUID. Reads by stored id reach each one.
-         var id = idsOfType.Min(it => it.Id);
-         var hasCurrentSpelling = idsOfType.Any(it => it.HasCurrentSpelling);
+         var owner = InternerSnapshot.ResolvedIdentity.ForWriting(idsOfType);
+         if(owner == null) continue;
+         var id = owner.Id;
+         var hasCurrentSpelling = owner.HasCurrentSpelling;
          if(hasCurrentSpelling) _idsWithCurrentSpelling[current.Type] = id;
 
          if(!reconcile) continue;

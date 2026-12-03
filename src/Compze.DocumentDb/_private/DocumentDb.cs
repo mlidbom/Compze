@@ -1,9 +1,9 @@
 using System.Diagnostics.CodeAnalysis;
 using Compze.DocumentDb._internal.SqlLayer;
 using Compze.DocumentDb.Exceptions;
-using Compze.DocumentDb._private.SqlLayer.Exceptions;
 using Compze.Abstractions;
 using Compze.TypeIdentifiers;
+using Compze.TypeIdentifiers.Interning;
 using Compze.Abstractions.Serialization._internal;
 using Compze.Abstractions.Time;
 using Compze.Contracts;
@@ -18,19 +18,21 @@ sealed class DocumentDb : IDocumentDb
 {
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(Scoped.For<IDocumentDb>()
-                                  .CreatedBy((IDocumentDbSqlLayer sqlLayer, ITypeMap typeMap, IDocumentDbSerializer serializer)
-                                                => new DocumentDb(serializer, typeMap, sqlLayer)));
+                                  .CreatedBy((IDocumentDbSqlLayer sqlLayer, ITypeMap typeMap, ITypeIdInterner interner, IDocumentDbSerializer serializer)
+                                                => new DocumentDb(serializer, typeMap, interner, sqlLayer)));
 
    readonly IDocumentDbSerializer _serializer;
 
    readonly ITypeMap _typeMap;
+   readonly ITypeIdInterner _interner;
    readonly IDocumentDbSqlLayer _sqlLayer;
 
-   DocumentDb(IDocumentDbSerializer serializer, ITypeMap typeMap, IDocumentDbSqlLayer sqlLayer)
+   DocumentDb(IDocumentDbSerializer serializer, ITypeMap typeMap, ITypeIdInterner interner, IDocumentDbSqlLayer sqlLayer)
    {
       _sqlLayer = sqlLayer;
       _serializer = serializer;
       _typeMap = typeMap;
+      _interner = interner;
    }
 
    // A document is identified by (id, concrete type): the same id may hold one document per concrete type. The query
@@ -41,9 +43,12 @@ sealed class DocumentDb : IDocumentDb
       value = null;
       var idString = GetIdString(id);
 
-      if(!_sqlLayer.TryGet(idString, _typeMap.GetId(documentType), useUpdateLock, out var readRow)) return false;
-
-      var found = Deserialize<TDocument>(readRow);
+      var filter = FilterFor(documentType);
+      if(filter.IsEmpty) return false;
+      var rows = _sqlLayer.GetValues(idString, filter, useUpdateLock);
+      if(rows.Count == 0) return false;
+      filter.AssertUnambiguous(idString, rows.Count);
+      var found = Deserialize<TDocument>(rows.Single(), documentType);
 
       //Things such as TimeZone etc can cause roundtripping serialization to result in different values from the original so don't cache the read string. Cache the result of serializing it again.
       //performance: Try to find a way to remove the need to do this so that we can get rid of the overhead of an extra serialization.
@@ -60,7 +65,14 @@ sealed class DocumentDb : IDocumentDb
       var idString = GetIdString(id);
       var serializedDocument = _serializer.Serialize(value);
 
-      _sqlLayer.Add(new IDocumentDbSqlLayer.WriteRow(id: idString, serializedDocument: serializedDocument, updateTime: UtcTimeSource.UtcNow, typeId: _typeMap.GetId(value.GetType())));
+      var type = _typeMap.GetId(value.GetType());
+      var writingId = _interner.GetOrInternId(type);
+      var filter = new DocumentTypeFilter(type, _interner);
+      if(!_sqlLayer.TryAdd(new(idString, serializedDocument, UtcTimeSource.UtcNow, writingId), filter))
+      {
+         filter.AssertUnambiguousKey(idString, _sqlLayer);
+         throw new AttemptToSaveAlreadyPersistedValueException(idString, value);
+      }
 
       persistentValues.GetOrAddDefault(value.GetType())[idString] = serializedDocument;
    }
@@ -69,54 +81,62 @@ sealed class DocumentDb : IDocumentDb
 
    public void Remove(object id, Type documentType)
    {
-      var rowsAffected = _sqlLayer.Remove(GetIdString(id), _typeMap.GetId(documentType));
-#pragma warning disable IDE0010
-      switch(rowsAffected)
+      var key = GetIdString(id);
+      var filter = FilterFor(documentType);
+      if(filter.IsEmpty || _sqlLayer.Remove(key, filter) == 0)
       {
-         case < 1:
-            throw new NoSuchDocumentException(id, documentType);
-         case > 1:
-            throw new TooManyItemsDeletedException();
+         filter.AssertUnambiguousKey(key, _sqlLayer);
+         throw new NoSuchDocumentException(id, documentType);
       }
-#pragma warning restore IDE0010
    }
 
    public void Update(IEnumerable<KeyValuePair<string, object>> values, Dictionary<Type, Dictionary<string, string>> persistentValues)
    {
-      values = values.ToList();
-
-      var toUpdate = new List<IDocumentDbSqlLayer.WriteRow>();
-      var now = UtcTimeSource.UtcNow;
-      foreach(var item in values)
+      foreach(var (id, document) in values)
       {
-         var serializedDocument = _serializer.Serialize(item.Value);
-         var needsUpdate = !persistentValues.GetOrAddDefault(item.Value.GetType()).TryGetValue(item.Key, out var oldValue) || serializedDocument != oldValue;
-         if(needsUpdate)
+         var type = _typeMap.GetId(document.GetType());
+         var key = GetIdString(id);
+         var serialized = _serializer.Serialize(document);
+         var originals = persistentValues.GetOrAddDefault(type.Type);
+         if(originals.TryGetValue(key, out var original) && original == serialized)
          {
-            persistentValues.GetOrAddDefault(item.Value.GetType())[item.Key] = serializedDocument;
-            toUpdate.Add(new IDocumentDbSqlLayer.WriteRow(item.Key, serializedDocument, now, _typeMap.GetId(item.Value.GetType())));
+            new DocumentTypeFilter(type, _interner).AssertUnambiguousKey(key, _sqlLayer);
+            continue;
          }
+
+         var writingId = _interner.GetOrInternId(type);
+         var filter = new DocumentTypeFilter(type, _interner);
+         var updated = _sqlLayer.Update(new(key, serialized, UtcTimeSource.UtcNow, writingId), filter);
+         if(updated == 0) filter.AssertUnambiguousKey(key, _sqlLayer);
+         else originals[key] = serialized;
       }
-
-      _sqlLayer.Update(toUpdate);
    }
 
-   IEnumerable<TDocument> IDocumentDb.GetAll<TDocument>()
+   IEnumerable<TDocument> IDocumentDb.GetAll<TDocument>() => ReadAll<TDocument>(filter => _sqlLayer.GetAll(filter));
+
+   public IEnumerable<TDocument> GetAll<TDocument>(IEnumerable<Guid> ids) where TDocument : IEntity =>
+      ReadAll<TDocument>(filter => _sqlLayer.GetAll(ids, filter));
+
+   IEnumerable<TDocument> ReadAll<TDocument>(Func<DocumentTypeFilter, IReadOnlyList<IDocumentDbSqlLayer.ReadRow>> read)
    {
-      var storedList = _sqlLayer.GetAll(_typeMap.GetId(typeof(TDocument)));
-
-      return storedList.Select(Deserialize<TDocument>);
+      var filter = FilterFor(typeof(TDocument));
+      if(filter.IsEmpty) return [];
+      var rows = read(filter);
+      filter.AssertKeysAreUnique(rows.Select(it => it.Key));
+      return rows.Select(it => Deserialize<TDocument>(it.SerializedDocument, typeof(TDocument)));
    }
 
-   public IEnumerable<TDocument> GetAll<TDocument>(IEnumerable<Guid> ids) where TDocument : IEntity
+   public IEnumerable<Guid> GetAllIds<T>() where T : IEntity
    {
-      var storedList = _sqlLayer.GetAll(ids, _typeMap.GetId(typeof(TDocument)));
-
-      return storedList.Select(Deserialize<TDocument>);
+      var filter = FilterFor(typeof(T));
+      if(filter.IsEmpty) return [];
+      var keys = _sqlLayer.GetAllKeys(filter);
+      filter.AssertKeysAreUnique(keys);
+      return keys.Select(it => Guid.Parse(it.Key)).ToArray();
    }
 
-   public IEnumerable<Guid> GetAllIds<T>() where T : IEntity => _sqlLayer.GetAllIds(_typeMap.GetId(typeof(T)));
+   DocumentTypeFilter FilterFor(Type type) => new(_typeMap.GetId(type), _interner);
 
-   [return: NotNull] TDocument Deserialize<TDocument>(IDocumentDbSqlLayer.ReadRow stored) =>
-      (TDocument)_serializer.Deserialize(stored.TypeId.Type, stored.SerializedDocument)._assert().NotNull();
+   [return: NotNull] TDocument Deserialize<TDocument>(string serialized, Type documentType) =>
+      (TDocument)_serializer.Deserialize(documentType, serialized)._assert().NotNull();
 }

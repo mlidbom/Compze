@@ -10,15 +10,12 @@ namespace Compze.TypeIdentifiers.Interning;
 /// </summary>
 public interface ITypeIdInterner
 {
-   /// <summary>Returns the interned id for <paramref name="typeId"/>, assigning and persisting a new one if it has never been seen.</summary>
+   /// <summary>Returns the id for writing <paramref name="typeId"/>, assigning and persisting a new one when the type has no id of its own.</summary>
    int GetOrInternId(TypeId typeId);
 
-   /// <summary>
-   /// Returns the interned id for <paramref name="typeId"/> if it has already been interned, otherwise <c>false</c>.
-   /// A type that was never interned cannot be referenced by any stored row, so callers treat a <c>false</c>
-   /// result as "nothing stored can match this type".
-   /// </summary>
-   bool TryGetInternedId(TypeId typeId, out int internedId);
+   /// <summary>Every stored id that currently resolves to <paramref name="typeId"/>, including ids of retired types
+   /// read as that type. Returns an empty collection when no stored id matches.</summary>
+   IReadOnlyCollection<int> InternedIdsOf(TypeId typeId);
 
    /// <summary>Resolves an interned id back to its canonical <see cref="TypeId"/>.</summary>
    TypeId GetTypeId(int internedId);

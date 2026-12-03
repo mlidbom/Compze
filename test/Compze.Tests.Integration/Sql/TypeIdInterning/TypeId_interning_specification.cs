@@ -134,7 +134,7 @@ public class TypeId_interning_specification : UniversalTestBase
          var mappedMap = MappedDeployment();
          _mapped = InternerOver(mappedMap);
          _mappedId = IdOf(mappedMap);
-         _mapped.TryGetInternedId(_mappedId, out _).Must().BeFalse();
+         _mapped.InternedIdsOf(_mappedId).Count.Must().Be(0);
 
          var stableMap = StableDeployment();
          _originalId = InternerOver(stableMap).GetOrInternId(IdOf(stableMap));
@@ -142,8 +142,7 @@ public class TypeId_interning_specification : UniversalTestBase
 
       [PCT] public void a_type_filtered_read_finds_the_original_id_without_writing_a_spelling()
       {
-         _mapped.TryGetInternedId(_mappedId, out var found).Must().BeTrue();
-         found.Must().Be(_originalId);
+         _mapped.InternedIdsOf(_mappedId).Single().Must().Be(_originalId);
          Persistence.FindIdBySpelling(_mappedId.CanonicalString).Must().BeNull();
       }
 
@@ -168,7 +167,7 @@ public class TypeId_interning_specification : UniversalTestBase
          var stableMap = StableDeployment();
          var stable = InternerOver(stableMap);
          var stableId = IdOf(stableMap);
-         stable.TryGetInternedId(stableId, out _).Must().BeFalse();
+         stable.InternedIdsOf(stableId).Count.Must().Be(0);
 
          var mappedMap = MappedDeployment();
          var originalId = InternerOver(mappedMap).GetOrInternId(IdOf(mappedMap));
@@ -186,7 +185,7 @@ public class TypeId_interning_specification : UniversalTestBase
          var map = StableDeployment();
          var typeId = map.GetId(typeof(int));
          var interner = InternerOver(map);
-         interner.TryGetInternedId(typeId, out _).Must().BeFalse();
+         interner.InternedIdsOf(typeId).Count.Must().Be(0);
 
          // Recreate a database already split by two older deployments. Both framework assemblies forward Int32.
          var (first, second) = Persistence.MutateUnderWriteLock(session =>
@@ -255,7 +254,7 @@ public class TypeId_interning_specification : UniversalTestBase
          var first = map.GetId(typeof(IReceipt));
          var second = map.GetId(secondType);
          var firstId = writer.GetOrInternId(first);
-         writer.TryGetInternedId(second, out _).Must().BeFalse();
+         writer.InternedIdsOf(second).Count.Must().Be(0);
          var secondId = writer.GetOrInternId(second);
          (firstId != secondId).Must().BeTrue();
 

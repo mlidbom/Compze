@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.4.9-alpha
 
+- Document operations now match every database type id that resolves to the requested document type. An update or delete that matches two documents under the same key preserves both rows.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.MySql 0.10.2-alpha (was 0.10.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.4.8-alpha

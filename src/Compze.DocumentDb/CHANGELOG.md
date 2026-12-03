@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.5.0-alpha
 
+- After `ReadRetiredTypeAs<T>`, individual and bulk reads and deletes cover all documents now read as `T`. Inserts and updates write under `T`’s own id. A save rejects a key already in use under any matching id. Colliding keys stop the operation and bulk reads report them all.
 - **Breaking:** `DocumentDbApi.HandleDocumentType` takes `ITypermediaHandlerRegistrar`. It can still be passed directly to `RegisterTypermediaHandlers`.
 - **Breaking:** `TryGetDocument<TDocument>` now answers `Option<TDocument>`. Match `Some` to read its `Value`, or `None` when the key is absent. Both `DocumentDbApi.TueryApi.TryGet` overloads use this result.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.18.0-internal (was 0.17.0-internal), Compze.Tessaging 0.19.0-alpha (was 0.18.0-alpha), Compze.Threading 0.16.0-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
