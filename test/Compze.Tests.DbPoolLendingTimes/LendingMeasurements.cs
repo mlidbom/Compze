@@ -17,6 +17,7 @@ sealed class LendingMeasurements
    readonly Durations _aPoolsLaterReservation = new("a pool's later reservation");
    readonly Durations _aContendingReservation;
    readonly Durations _returningAContendingPool;
+   readonly Durations _aContendingWrite;
 
    LendingMeasurements(MeasuredEngine engine, MeasurementOptions options)
    {
@@ -24,6 +25,7 @@ sealed class LendingMeasurements
       _options = options;
       _aContendingReservation = new Durations($"a reservation, {options.ConcurrentPools} pools at once");
       _returningAContendingPool = new Durations($"returning {DatabasesOfAContendingPool} databases, {options.ConcurrentPools} pools at once");
+      _aContendingWrite = new Durations($"a write to a reserved database, {options.ConcurrentPools} pools at once");
    }
 
    ///<summary>Measures, and prints the times.</summary>
@@ -43,7 +45,7 @@ sealed class LendingMeasurements
    IEnumerable<Durations> All =>
    [
       _theProcesssFirstReservation, _aNewPoolsFirstReservation, _returningAPoolOfOneDatabase, _aPoolsLaterReservation, _aContendingReservation,
-      _returningAContendingPool
+      _returningAContendingPool, _aContendingWrite
    ];
 
    void ReserveOneDatabaseInEachOfNewPools(Durations firstReservation, int numberOfPools)
@@ -75,15 +77,19 @@ sealed class LendingMeasurements
          while(DateTime.UtcNow < deadline)
          {
             var container = _engine.NewPoolContainer();
-            for(var database = 0; database < DatabasesOfAContendingPool; database++) ReserveAndWrite(container, $"database {database}", _aContendingReservation);
+            for(var database = 0; database < DatabasesOfAContendingPool; database++) ReserveAndWrite(container, $"database {database}", _aContendingReservation, _aContendingWrite);
             _returningAContendingPool.Time(container.Dispose);
          }
       }
    }
 
-   void ReserveAndWrite(IDependencyInjectionContainer poolContainer, string reservationName, Durations reservation)
+   ///<summary>Reserves a database for <paramref name="reservationName"/> and writes to it: a connection opened and a table created, timed by<br/>
+   /// <paramref name="write"/> when given, as a test's first use of its database.</summary>
+   void ReserveAndWrite(IDependencyInjectionContainer poolContainer, string reservationName, Durations reservation, Durations? write = null)
    {
       var pool = poolContainer.Resolve<DbPool.DbPool>();
-      _engine.WriteTo(reservation.Time(() => pool.ConnectionStringFor(reservationName)));
+      var connectionString = reservation.Time(() => pool.ConnectionStringFor(reservationName));
+      if(write is null) _engine.WriteTo(connectionString);
+      else write.Time(() => _engine.WriteTo(connectionString));
    }
 }
