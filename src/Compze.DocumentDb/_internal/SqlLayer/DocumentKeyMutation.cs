@@ -42,15 +42,11 @@ sealed class DocumentKeyMutation
 
    /// <summary>The mutation and the key-index lookup travel in one batch. The caller can resolve an
    /// unexpected id after closing this connection and retry with the identities it has now seen.</summary>
-   internal static Result Execute(DbCommand command, string affectedRows) =>
-      ExecuteReportingChangedRows(command, $"{command.CommandText}; SELECT {affectedRows}");
-
-   internal static Result ExecuteWithReturning(DbCommand command) =>
-      ExecuteReportingChangedRows(command, $"WITH ChangedDocuments AS ({command.CommandText} RETURNING 1) SELECT COUNT(*) FROM ChangedDocuments");
-
-   static Result ExecuteReportingChangedRows(DbCommand command, string mutation)
+   /// <remarks>Not for PostgreSQL: Npgsql sends a batch's statements after the first from the thread pool, so a synchronous batch
+   /// waits for a free pool thread. <c>PgSqlDocumentDbSqlLayer</c> sends the mutation and the lookup as two commands.</remarks>
+   internal static Result Execute(DbCommand command, string affectedRows)
    {
-      command.CommandText = $"{mutation}; SELECT {Schema.ValueTypeId} FROM {Schema.TableName} WHERE {Schema.Id} = @{Schema.Id}";
+      command.CommandText = $"{command.CommandText}; SELECT {affectedRows}; SELECT {Schema.ValueTypeId} FROM {Schema.TableName} WHERE {Schema.Id} = @{Schema.Id}";
       using var reader = command.ExecuteReader();
       if(!reader.Read()) throw new InvalidOperationException("The document mutation did not return its affected row count.");
       var changed = Convert.ToInt64(reader.GetValue(0), CultureInfo.InvariantCulture) > 0;
