@@ -238,4 +238,43 @@ public class TypeId_interning_specification : UniversalTestBase
       [PCT] public void resolving_it_throws() =>
          Invoking(() => InternerOver(StableDeployment()).GetTypeId(999999)).Must().Throw<InvalidOperationException>();
    }
+
+   public class When_stable_type_names_differ_only_in_case_or_accent : TypeId_interning_specification
+   {
+      interface IReceipt;
+      interface IRECEIPT;
+      interface IRéceipt;
+
+      [PCT] public void case_distinguishes_stored_ids() => AssertDistinctIds(typeof(IRECEIPT));
+      [PCT] public void accents_distinguish_stored_ids() => AssertDistinctIds(typeof(IRéceipt));
+
+      void AssertDistinctIds(Type secondType)
+      {
+         var map = StableDeployment();
+         var writer = InternerOver(map);
+         var first = map.GetId(typeof(IReceipt));
+         var second = map.GetId(secondType);
+         var firstId = writer.GetOrInternId(first);
+         writer.TryGetInternedId(second, out _).Must().BeFalse();
+         var secondId = writer.GetOrInternId(second);
+         (firstId != secondId).Must().BeTrue();
+
+         var reader = InternerOver(map);
+         reader.GetTypeId(firstId).Must().Be(first);
+         reader.GetTypeId(secondId).Must().Be(second);
+      }
+   }
+
+   public class When_a_lookup_appends_a_space_to_a_stored_spelling : TypeId_interning_specification
+   {
+      [PCT] public void neither_the_ordinary_lookup_nor_the_write_locked_lookup_matches()
+      {
+         var map = StableDeployment();
+         var typeId = IdOf(map);
+         InternerOver(map).GetOrInternId(typeId);
+         var padded = typeId.CanonicalString + " ";
+         Persistence.FindIdBySpelling(padded).Must().BeNull();
+         Persistence.MutateUnderWriteLock(session => session.FindBySpelling(padded)).Must().BeNull();
+      }
+   }
 }

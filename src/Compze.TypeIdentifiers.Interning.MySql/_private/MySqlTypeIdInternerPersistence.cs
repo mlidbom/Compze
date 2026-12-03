@@ -47,10 +47,18 @@ partial class MySqlTypeIdInternerPersistence(IMySqlConnectionPool databasesConne
    }
 
    public int? FindIdBySpelling(string spelling) => TransactionScopeCe.Execute(() =>
-      _connectionPool.UseCommand(command =>
-         NullableInt(command.SetCommandText($"SELECT {Strings.TypeId} FROM {Strings.TableName} WHERE {Strings.TypeString} = @{Strings.TypeString} LIMIT 1")
-                            .AddMediumTextParameter(Strings.TypeString, spelling)
-                            .ExecuteScalar())), TransactionScopeOption.Suppress);
+      _connectionPool.UseConnection(connection => FindBySpelling(connection, spelling)), TransactionScopeOption.Suppress);
+
+   /// <summary>Compares <paramref name="spelling"/> exactly, including on older tables with the database default collation.<br/>
+   /// Checking the byte length also distinguishes trailing spaces that the collation pads during comparison.</summary>
+   static int? FindBySpelling(ICompzeMySqlConnection connection, string spelling) => connection.UseCommand(command =>
+      NullableInt(command.SetCommandText($"""
+                                         SELECT {Strings.TypeId} FROM {Strings.TableName}
+                                         WHERE {Strings.TypeString} COLLATE {SpellingCollation} = @{Strings.TypeString}
+                                           AND OCTET_LENGTH({Strings.TypeString}) = OCTET_LENGTH(@{Strings.TypeString}) LIMIT 1
+                                         """)
+                         .AddMediumTextParameter(Strings.TypeString, spelling)
+                         .ExecuteScalar()));
 
    static int? NullableInt(object? scalar) => scalar is null or DBNull ? null : Convert.ToInt32(scalar, CultureInfo.InvariantCulture);
    static int NonNullInt(object? scalar) => Convert.ToInt32(scalar, CultureInfo.InvariantCulture);
@@ -82,10 +90,7 @@ partial class MySqlTypeIdInternerPersistence(IMySqlConnectionPool databasesConne
 
       public InternerSnapshot LoadAll() => MySqlTypeIdInternerPersistence.LoadAll(_connection);
 
-      public int? FindBySpelling(string spelling) => _connection.UseCommand(command =>
-         NullableInt(command.SetCommandText($"SELECT {Strings.TypeId} FROM {Strings.TableName} WHERE {Strings.TypeString} = @{Strings.TypeString} LIMIT 1")
-                            .AddMediumTextParameter(Strings.TypeString, spelling)
-                            .ExecuteScalar()));
+      public int? FindBySpelling(string spelling) => MySqlTypeIdInternerPersistence.FindBySpelling(_connection, spelling);
 
       public string? CurrentNameOf(int typeId) => _connection.UseCommand(command =>
          command.SetCommandText($"SELECT {Types.CurrentName} FROM {Types.TableName} WHERE {Types.Id} = @{Types.Id}")

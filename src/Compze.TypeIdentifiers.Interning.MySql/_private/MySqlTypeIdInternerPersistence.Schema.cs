@@ -6,6 +6,8 @@ namespace Compze.TypeIdentifiers.Interning.MySql._private;
 
 partial class MySqlTypeIdInternerPersistence
 {
+   const string SpellingCollation = "utf8mb4_bin";
+
    // TypeString / CurrentName / FullyQualifiedName are MEDIUMTEXT: never indexed (resolution is by the int Id),
    // so they carry no length ceiling.
    public const string SchemaCreationSql =
@@ -23,7 +25,7 @@ partial class MySqlTypeIdInternerPersistence
 
        CREATE TABLE IF NOT EXISTS {Strings.TableName}
        (
-           {Strings.TypeString}   MEDIUMTEXT NOT NULL,
+           {Strings.TypeString}   MEDIUMTEXT COLLATE {SpellingCollation} NOT NULL,
            {Strings.TypeId}       INT        NOT NULL,
            {Strings.FirstSeenUtc} DATETIME   NOT NULL,
 

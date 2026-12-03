@@ -39,8 +39,9 @@ TypeNames    ( TypeId        <FK -> TypeIds.Id>,
 - **`TypeIds.Id`** is a 4-byte `int` — the database-local reference. It is what every storage row holds, so
   every referencing column is a plain `int`: `Tevent.TeventType`, `Store.ValueTypeId`, inbox/outbox `TypeId`.
 - **`TypeStrings.TypeString`** is the persisted `$type` value (a GUID form for mapped types, a name form for
-  stable types). Nothing on a read path looks a string up by value — resolution is by the `int` key — so the
-  column is never indexed and carries no length ceiling: `nvarchar(max)` / `text` on every engine. Its
+  stable types). Storage rows refer to the integer id. The interner looks up spellings by value on a cache
+  miss. SQL Server and MySQL use binary collations and compare byte lengths so case, accents and trailing
+  spaces distinguish spellings, including in tables created with older collations. Its
   `FirstSeenUtc` records when the type first appeared in this spelling form — i.e. when a classification
   change (stable ↔ mapped) took effect, which the name history does not capture when that change involves no
   rename.
@@ -152,11 +153,9 @@ separate ones, by pointing at the same or different connection-string names.
 
 ## Indexing strategy
 
-`TypeString` is not indexed for reads on any engine — resolution is by the `int` key. Dedupe-on-insert (one
-spelling maps to exactly one `TypeId`) is guaranteed by a lock, and the indexes differ by engine accordingly:
+The writer checks the stored spellings on its locked connection before assigning an id. Indexes differ by engine:
 
-- **MVCC engines** hold the cross-process advisory lock above across the whole mint, with the in-memory
-  `string -> id` map as the dedupe authority. `TypeString` carries no index — it is genuinely unindexed
+- **MVCC engines** hold the cross-process advisory lock above across the whole mint. `TypeString` carries no index — it is unindexed
   payload of any length. The only indexes are the `TypeIds.Id` PK, the `TypeStrings.TypeId` FK index, and the
   `TypeNames(TypeId, Seq)` key.
 - **SQLite** holds no cross-process advisory lock (it relies on its single-writer database), so it adds a

@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.4.7-alpha
 
+- Persisted spellings are compared exactly, including case and accents. Distinct CLR types keep distinct database ids regardless of the database's default collation. This applies to existing type tables too.
 - Read all stored type identities and spellings on the write connection before the interner assigns a new id, so deployments using different spellings can share the original id. The provider checks that the database granted the write lock before running the write.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.MySql 0.10.2-alpha (was 0.10.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
