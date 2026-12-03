@@ -106,40 +106,46 @@ partial class Outbox : IOutbox
       });
    }
 
+   public void SendTransactionally(IExactlyOnceTommand exactlyOnceTommand, CancellationToken cancellationToken)
+   {
+      var transaction = TheTransactionToSendWithin(exactlyOnceTommand);
+      var receiverId = _handlerAvailability.AwaitBindableReceiverOf(exactlyOnceTommand.GetType(), cancellationToken);
+      var (saved, assignedSequenceNumbers) = _storage.SaveTessage(exactlyOnceTommand, exactlyOnceTommand.Id, [receiverId]);
+      EnqueueAtTheCommitOf(transaction, exactlyOnceTommand, receiverId, saved, assignedSequenceNumbers);
+   }
+
    public async Task SendTransactionallyAsync(IExactlyOnceTommand exactlyOnceTommand, CancellationToken cancellationToken)
    {
-      State.NotNull(Transaction.Current);
       //Captured before the first await: the commit hook must bind to the caller's unit of work even if the ambient has drifted in a continuation.
-      var transaction = Transaction.Current;
-      this.Log().Debug($"Will send tommand if transaction succeeds: {exactlyOnceTommand.Id} ({exactlyOnceTommand.GetType().Name})");
-
-      //The tommand binds to its one specific receiver here, at send: every tessage between a sender and a receiver rides that
-      //pair's single ordered, receiver-deduped delivery stream, which is what makes exactly-once in-order hold by construction.
-      //(Routing at delivery time was tried and retracted: re-delivery could reach an endpoint whose inbox never saw the
-      //tommand, breaking exactly-once across handler replacement - see src/Compze.Tessaging/dev_docs/DONE/durable-peer-topology.md.)
-      //The bind is a waiting send: with no bindable receiver right now - never-seen, or several remembered with none live -
-      //it waits, within the endpoint's handler-availability patience, inside the caller's unit of work. Safe to wait here even
-      //on SQLite, where the caller's open transaction holds the domain database's write gate: the recording that satisfies this
-      //wait (RecordAdvertisementAsync) does not need that gate - its reads run unenlisted, and on sqlite the advertisement save
-      //commits to the peer registry's own database behind its own gate (see the sqlite backend's
-      //ISqlitePeerRegistryConnectionPool). Only stranding what a shrink renounced writes the domain database, so the one
-      //recording that can queue behind this caller's open transaction is a replacement that both adds the awaited type and
-      //renounces another - it lands when the blocking transaction completes, worst case this wait's own patience.
+      var transaction = TheTransactionToSendWithin(exactlyOnceTommand);
       var receiverId = await _handlerAvailability.AwaitBindableReceiverOfAsync(exactlyOnceTommand.GetType(), cancellationToken).caf();
       var (saved, assignedSequenceNumbers) = await _storage.SaveTessageAsync(exactlyOnceTommand, exactlyOnceTommand.Id, [receiverId], cancellationToken).caf();
+      EnqueueAtTheCommitOf(transaction, exactlyOnceTommand, receiverId, saved, assignedSequenceNumbers);
+   }
 
+   ///<summary>The caller's transaction, which sending <paramref name="exactlyOnceTommand"/> writes its rows within.</summary>
+   Transaction TheTransactionToSendWithin(IExactlyOnceTommand exactlyOnceTommand)
+   {
+      var transaction = Transaction.Current._assert().NotNull();
+      this.Log().Debug($"Will send tommand if transaction succeeds: {exactlyOnceTommand.Id} ({exactlyOnceTommand.GetType().Name})");
+      return transaction;
+   }
+
+   ///<summary>Has the saved tommand enqueued, when <paramref name="transaction"/> commits, on the live connection to<br/>
+   /// <paramref name="receiverId"/>, the receiver it was bound to, if that is still the live handler, at the sequence number it was<br/>
+   /// assigned.</summary>
+   void EnqueueAtTheCommitOf(Transaction transaction, IExactlyOnceTommand exactlyOnceTommand, EndpointId receiverId, TransportTessage.OutGoing saved, IReadOnlyDictionary<EndpointId, long> assignedSequenceNumbers) =>
       transaction.OnCommittedSuccessfully(() =>
       {
          //Registration precedes delivery start and the stream's backlog read. A commit that missed the route is
          //in that read; a commit that sees it enqueues now. Both offers collapse by sequence on the bound receiver.
          //bug: When the endpoint's stop stops the router between the save and the commit, LiveConnectionToHandlerFor throws
-         //   here, after the commit, as SubscriberConnectionsFor does for a published tevent: see EnqueueAtTheCommitOf.
+         //   here, after the commit, as SubscriberConnectionsFor does for a published tevent: see the EnqueueAtTheCommitOf of a tevent.
          var liveConnection = _tessagingRouter.LiveConnectionToHandlerFor(exactlyOnceTommand.GetType());
          if(liveConnection == null || !liveConnection.EndpointInformation.Id.Equals(receiverId)) return;
          this.Log().Debug($"OnCommittedSuccessfully: Delivering tommand {exactlyOnceTommand.Id} to endpoint {receiverId}");
          liveConnection.EnqueueForExactlyOnceDelivery(saved.AtSequence(assignedSequenceNumbers[receiverId]));
       });
-   }
 
    bool _running = false;
 

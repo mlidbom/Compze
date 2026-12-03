@@ -166,6 +166,15 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
    ///<summary>Stops the Receiver, its stop's drain ended by <paramref name="cancellationToken"/>: see <see cref="IEndpoint.StopAsync"/>.</summary>
    protected async Task StopTheReceiverAsync(CancellationToken cancellationToken) => await Receiver.StopAsync(cancellationToken);
 
+   ///<summary>Has the Sender send the tommand numbered <paramref name="tommandNumber"/> with the synchronous <c>Send</c>, in a unit of<br/>
+   /// work of its own.</summary>
+   protected void Send(int tommandNumber)
+   {
+      var tommand = new NumberedExactlyOnceTommand(tommandNumber);
+      _sentTommandIds[tommandNumber] = tommand.Id;
+      Sender.ServiceLocator.Resolve<IIndependentTommandSender>().Send(tommand);
+   }
+
    protected async Task SendAsync(int tommandNumber)
    {
       var tommand = new NumberedExactlyOnceTommand(tommandNumber);

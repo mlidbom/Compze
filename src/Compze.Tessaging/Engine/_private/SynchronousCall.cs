@@ -18,6 +18,9 @@ sealed class SynchronousCall
    ///<summary>The tevent publishers' <c>Publish</c>.</summary>
    internal static SynchronousCall Publish { get; } = new("Publish", "PublishAsync");
 
+   ///<summary>The tommand senders' <c>Send</c>, of a tommand whose handler runs inline.</summary>
+   internal static SynchronousCall Send { get; } = new("Send", "SendAsync");
+
    readonly string _name;
    readonly string _asynchronousForm;
 

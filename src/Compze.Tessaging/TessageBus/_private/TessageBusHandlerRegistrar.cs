@@ -16,10 +16,16 @@ sealed class TessageBusHandlerRegistrar : HandlerRegistrar, ITessageBusHandlerRe
    public IExactlyOnceTeventHandlerRegistrar ExactlyOnceTevents => this;
    public IBestEffortTeventHandlerRegistrar BestEffortTevents => this;
 
-   public IExactlyOnceTommandHandlerRegistrar ForTommand<TTommand>(Func<TTommand, IUnitOfWorkResolver, CancellationToken, Task> handler, HandlingOrder order, TimeSpan? transactionTimeout) where TTommand : IExactlyOnceTommand
+   public IExactlyOnceTommandHandlerRegistrar ForTommand<TTommand>(Func<TTommand, IUnitOfWorkResolver, CancellationToken, Task> handler, HandlingOrder order, TimeSpan? transactionTimeout) where TTommand : IExactlyOnceTommand =>
+      RegisterExactlyOnceTommandHandler(TessageHandler<TTommand, IUnitOfWorkResolver>.Asynchronous(handler), order, transactionTimeout);
+
+   public IExactlyOnceTommandHandlerRegistrar ForTommand<TTommand>(Action<TTommand, IUnitOfWorkResolver> handler, HandlingOrder order, TimeSpan? transactionTimeout) where TTommand : IExactlyOnceTommand =>
+      RegisterExactlyOnceTommandHandler(TessageHandler<TTommand, IUnitOfWorkResolver>.Synchronous(handler), order, transactionTimeout);
+
+   IExactlyOnceTommandHandlerRegistrar RegisterExactlyOnceTommandHandler<TTommand>(TessageHandler<TTommand, IUnitOfWorkResolver> handler, HandlingOrder order, TimeSpan? transactionTimeout) where TTommand : IExactlyOnceTommand
    {
       AssertUsedOnlyInsideItsCallback();
-      _registrations.AddVoidTommandHandler(TessageHandler<TTommand, IUnitOfWorkResolver>.Asynchronous(handler), order, transactionTimeout);
+      _registrations.AddVoidTommandHandler(handler, order, transactionTimeout);
       return this;
    }
 

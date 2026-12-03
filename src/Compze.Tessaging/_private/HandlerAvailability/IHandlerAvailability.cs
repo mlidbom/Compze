@@ -47,6 +47,10 @@ interface IHandlerAvailability
    /// stream — waiting only moves <em>when</em> that one bind happens in the two states that used to throw immediately.</remarks>
    Task<EndpointId> AwaitBindableReceiverOfAsync(Type tommandType, CancellationToken cancellationToken);
 
+   ///<summary>The synchronous form of <see cref="AwaitBindableReceiverOfAsync"/>, for a synchronous send: the same bind, within the same<br/>
+   /// patience, failing the same way, waiting on the calling thread, which the router's monitor wakes with no thread-pool thread.</summary>
+   EndpointId AwaitBindableReceiverOf(Type tommandType, CancellationToken cancellationToken);
+
    ///<summary>Readiness (see <see cref="IEndpoint.AwaitReadinessAsync"/>): completes when a handler for every type in<br/>
    /// <paramref name="readinessTypes"/> is available — the endpoint's own roster serves it, an exactly-once tommand type has<br/>
    /// a bindable receiver, or a request/response type has exactly one live route: precisely the availability a send would<br/>

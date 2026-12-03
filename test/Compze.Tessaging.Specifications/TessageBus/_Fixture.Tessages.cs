@@ -15,6 +15,10 @@ public class TeventWhoseHandlerWaitsForItsCancellation : ITeventWhoseHandlerWait
 ///<summary>An exactly-once tommand no endpoint handles: a send of it waits for a receiver to bind it to.</summary>
 public class TommandNoEndpointHandles : Remotable.ExactlyOnce.Tommand;
 
+///<summary>An exactly-once tommand whose handler is on the endpoint that sends it, not deferred: a send of it runs the handler inline,<br/>
+/// in the sender's unit of work.</summary>
+public class TommandHandledInline : Remotable.ExactlyOnce.Tommand;
+
 ///<summary>A step of a flow, handled by a deferred handler: its number, and how many steps its handler sends after it, one at<br/>
 /// a time, each to the endpoint itself.</summary>
 public class DeferredStep : Remotable.ExactlyOnce.Tommand
