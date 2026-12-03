@@ -48,9 +48,13 @@ public class Given_an_endpoint_navigating_the_typermedia_it_serves_itself : Univ
          .ForTuery((TueryTheNavigatingEndpointServes _) => _theAnswerItsTueryHandlerKeeps)
          .ForTuery((TueryBothEndpointsHandle _) => new TueryAnswer { Message = "from the navigating endpoint" });
 
+      //The throwing handler is a method group: a lambda that only throws would bind to the asynchronous form, which the
+      //synchronous Post refuses to run.
       protected override void RegisterTypermediaTommandHandlers(ITypermediaTommandHandlerRegistrar handle) => handle
          .ForTommand((TommandTheNavigatingEndpointServes tommand) => new NumberResource { Value = tommand.Number * 2 })
-         .ForTommand((ThrowingTommandTheNavigatingEndpointServes _) => throw new InvalidOperationException(TheThrowingHandlersMessage));
+         .ForTommand<ThrowingTommandTheNavigatingEndpointServes>(TheHandlerThrows);
+
+      static void TheHandlerThrows(ThrowingTommandTheNavigatingEndpointServes _) => throw new InvalidOperationException(TheThrowingHandlersMessage);
    }
 
    class OtherEndpointDeclaration : BestEffortEndpointDeclaration<OtherEndpointDeclaration>, IEndpointIdentity
@@ -90,4 +94,20 @@ public class Given_an_endpoint_navigating_the_typermedia_it_serves_itself : Univ
 
    [PCT] public async Task a_type_the_other_endpoint_serves_too_is_executed_by_the_navigating_endpoint() =>
       (await _navigator.GetAsync(new TueryBothEndpointsHandle())).Message.Must().Be("from the navigating endpoint");
+
+   [PCT] public void getting_a_tuery_it_serves_synchronously_answers_with_its_own_handlers_result() =>
+      _navigator.Get(new TueryTheNavigatingEndpointServes()).Message.Must().Be("from the navigating endpoint");
+
+   [PCT] public void the_synchronous_tuerys_result_is_a_copy_of_what_the_handler_returned_as_when_another_endpoint_serves_it() =>
+      _navigator.Get(new TueryTheNavigatingEndpointServes()).Must().Satisfy(it => !ReferenceEquals(it, _theAnswerItsTueryHandlerKeeps));
+
+   [PCT] public void posting_a_tommand_it_serves_synchronously_answers_with_its_own_handlers_result() =>
+      _navigator.Post(TommandTheNavigatingEndpointServes.Create(21)).Value.Must().Be(42);
+
+   [PCT] public void a_handler_that_throws_fails_the_synchronous_navigation_with_TessageHandlerFailedException_holding_the_handlers_exception() =>
+      Invoking(() => _navigator.Post(new ThrowingTommandTheNavigatingEndpointServes())).Must().Throw<TessageHandlerFailedException>()
+                                                                                       .Which.Message.Must().Contain(TheThrowingHandlersMessage);
+
+   [PCT] public void a_type_the_other_endpoint_serves_too_is_executed_synchronously_by_the_navigating_endpoint() =>
+      _navigator.Get(new TueryBothEndpointsHandle()).Message.Must().Be("from the navigating endpoint");
 }
