@@ -22,26 +22,26 @@ public class Preparing_an_exchange_frame
       failure.Message.Must().Contain(request.TessageId.ToString());
    }
 
-   [XF] public async Task an_unencodable_success_without_proof_of_rollback_preserves_the_exchange_id_and_reports_uncertainty()
+   [XF] public void an_unencodable_success_without_proof_of_rollback_preserves_the_exchange_id_and_reports_uncertainty()
    {
-      var reply = await RoundTripAsync(TransportResponse.Success(IncompleteCharacter));
+      var reply = RoundTrip(TransportResponse.Success(IncompleteCharacter));
       reply.Outcome.Must().Be(TransportOutcome.OutcomeUnknown);
       reply.FailureType.Must().Be(typeof(EncoderFallbackException).FullName!);
    }
 
-   [XF] public async Task an_unencodable_failure_detail_preserves_uncertainty_about_execution()
+   [XF] public void an_unencodable_failure_detail_preserves_uncertainty_about_execution()
    {
-      var reply = await RoundTripAsync(TransportResponse.Failure(TransportOutcome.OutcomeUnknown, "failure", IncompleteCharacter));
+      var reply = RoundTrip(TransportResponse.Failure(TransportOutcome.OutcomeUnknown, "failure", IncompleteCharacter));
       reply.Outcome.Must().Be(TransportOutcome.OutcomeUnknown);
       reply.Detail.Must().Contain(nameof(EncoderFallbackException));
    }
 
-   static async Task<TransportResponse> RoundTripAsync(TransportResponse response)
+   static TransportResponse RoundTrip(TransportResponse response)
    {
       using var bytes = new MemoryStream();
-      await ExchangeFraming.EncodeResponse(response).WriteAsync(bytes, 19, CancellationToken.None);
+      ExchangeFraming.EncodeResponse(response).Write(bytes, 19);
       bytes.Position = 0;
-      var (id, reply) = await ExchangeFraming.ReadResponseAsync(bytes, CancellationToken.None);
+      var (id, reply) = ExchangeFraming.ReadResponse(bytes);
       id.Must().Be(19UL);
       return reply;
    }
