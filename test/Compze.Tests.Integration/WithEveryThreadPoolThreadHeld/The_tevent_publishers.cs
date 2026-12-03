@@ -6,6 +6,7 @@ using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.Engine;
 using Compze.Tests.Integration.InProcess;
 using Xunit;
+using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -46,27 +47,25 @@ public class The_tevent_publishers : Given_a_container_composing_a_LocalTessagin
          ParticipationsAfterASynchronousPublishThroughTheIndependentTeventPublisher().Must().Be(1);
    }
 
-   ///<summary>The handler awaits before it returns, as one that does asynchronous I/O does: <see cref="Task.Yield"/> stands for any<br/>
-   /// await of work that hasn't completed yet. The code after it runs on the thread pool.</summary>
+   ///<summary>The participation handler is registered in its asynchronous form, and awaits before it returns, as one that does<br/>
+   /// asynchronous I/O does. A synchronous publish refuses it at once, before it runs, saying to call <c>PublishAsync</c>: waiting for it<br/>
+   /// would need a pool thread to run the code after its await.</summary>
    [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
-   public class with_a_participation_handler_that_awaits_before_it_returns : The_tevent_publishers
+   public class with_a_participation_handler_registered_in_its_asynchronous_form : The_tevent_publishers
    {
-      ///<summary>Each of these calls blocks on the handlers' task in UnitOfWorkTeventPublisher.Publish, which the independent tevent<br/>
-      /// publisher calls too: the task finishes only once a pool thread runs the code after the handler's await. Found 2026-12-03.</summary>
-      const string StallsWaitingForTheHandlerToFinishOnAPoolThread =
-         "Stalls: the synchronous publish waits for its awaiting handler to finish on a pool thread. Topic 475f0f43cf5e4d8a8340058093a45a76 makes such a call refuse an asynchronous handler.";
-
-      public with_a_participation_handler_that_awaits_before_it_returns() =>
+      public with_a_participation_handler_registered_in_its_asynchronous_form() =>
          ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents.ForTevent(async (IMyGreetingRequestedTevent _) =>
          {
             await Task.Yield();
             _participations++;
          })));
 
-      [PCT(Skip = StallsWaitingForTheHandlerToFinishOnAPoolThread)] public void a_synchronous_publish_through_the_unit_of_work_tevent_publisher_runs_the_participation_handler() =>
-         ParticipationsAfterASynchronousPublishThroughTheUnitOfWorkTeventPublisher().Must().Be(1);
+      static string RefusalOf(Action synchronousPublish) => Invoking(synchronousPublish).Must().Throw<InvalidOperationException>().Which.Message;
 
-      [PCT(Skip = StallsWaitingForTheHandlerToFinishOnAPoolThread)] public void a_synchronous_publish_through_the_independent_tevent_publisher_runs_the_participation_handler() =>
-         ParticipationsAfterASynchronousPublishThroughTheIndependentTeventPublisher().Must().Be(1);
+      [PCT] public void a_synchronous_publish_through_the_unit_of_work_tevent_publisher_fails_saying_to_call_PublishAsync() =>
+         RefusalOf(() => ParticipationsAfterASynchronousPublishThroughTheUnitOfWorkTeventPublisher()).Must().Contain(nameof(IUnitOfWorkTeventPublisher.PublishAsync));
+
+      [PCT] public void a_synchronous_publish_through_the_independent_tevent_publisher_fails_saying_to_call_PublishAsync() =>
+         RefusalOf(() => ParticipationsAfterASynchronousPublishThroughTheIndependentTeventPublisher()).Must().Contain(nameof(IIndependentTeventPublisher.PublishAsync));
    }
 }

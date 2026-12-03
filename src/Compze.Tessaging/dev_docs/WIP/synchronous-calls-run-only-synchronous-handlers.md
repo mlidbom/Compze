@@ -394,6 +394,7 @@ policy that keeps pool-held specifications there, and requires each of their fac
 the handler's result; after this change those calls are refused. Agreed with it on 2026-12-03: once its branch is on
 main, I change them to expect the refusal, one fact per operation, un-skip its taggregate specification, and change their
 rows in `Compze.Tests.Integration/WithEveryThreadPoolThreadHeld/README.md` and its list of the stalls and their causes.
+Done the same day, after its branch reached main (c1866ddbf), with a row for the synchronous loopback's specifications.
 
 ## Increments
 
