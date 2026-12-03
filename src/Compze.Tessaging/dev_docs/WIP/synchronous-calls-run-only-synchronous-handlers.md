@@ -1,19 +1,25 @@
 # Synchronous calls run only synchronous handlers, and a taggregate's exactly-once tevents publish synchronously
 
 Design for topics `475f0f43cf5e4d8a8340058093a45a76` and `1072e44eed7d471b9258b1dda96f180d`, 2026-12-03, on branch
-`synchronous-publishing`. Both were approved by Magnus; this design waits for compze-owner-rep's go before any product code.
+`synchronous-publishing`. Both were approved by Magnus. compze-owner-rep gave the go on this design the same day, with
+the decisions recorded under [Decided](#decided).
 
 **A synchronous call runs a handler only if the handler was registered in its synchronous form. Meeting one registered
 in its asynchronous form, it fails before any handler runs, saying to make the asynchronous call or register the
 synchronous form. `IUnitOfWorkTeventPublisher.Publish` gets a synchronous path for exactly-once tevents, down to
 synchronous SQL in the caller's transaction, so `TaggregateUnitOfWork.Dispatch` publishes every tevent with `Publish`,
-and the bridge goes. The rows, the transaction and their order stay exactly as they are: only the thread that writes them
-changes, and on PostgreSQL one multi-statement command becomes two commands.**
+and the bridge goes. `IUnitOfWorkTommandSender` gets a synchronous `Send` the same way. The rows, the transaction and
+their order stay exactly as they are: only the thread that writes them changes, and on PostgreSQL one multi-statement
+command becomes two commands.**
 
-The two approved items together have one consequence that neither topic states, and which needs a yes: a taggregate
-publishes synchronously, so every participation handler of an exactly-once tevent that a taggregate raises must be
-synchronous, and exactly-once tevent handlers have no synchronous form today. They get one. See
-[Needs a decision](#needs-a-decision).
+The two approved items together have two consequences that neither topic stated, both decided since:
+
+- **A taggregate publishes synchronously,** so every participation handler of a tevent that a taggregate raises must be
+  synchronous, in the taggregate's own endpoint. Exactly-once tevent handlers had no synchronous form. They get one.
+- **Such a handler often sends an exactly-once tommand,** and `IUnitOfWorkTommandSender` had only `SendAsync`. The
+  tooling's hub has three such handlers. Without a synchronous `Send`, code reacting synchronously to a taggregate would
+  have no way to send one. It gets one, with a synchronous form of the exactly-once tommand handler for the tommands it
+  runs inline.
 
 ## The rule
 
@@ -28,8 +34,8 @@ An asynchronous call runs either kind: a synchronous handler runs on the calling
 
 **Where it fails: at the call, before any handler runs.** No registration knows which kind of call will reach its
 handler: a strictly-local tuery is executed by `Execute` and `ExecuteAsync` alike, a tevent is published by `Publish`
-and `PublishAsync` alike, and a remotable tuery is reached by a remote endpoint, whose server runs it asynchronously, and
-by the endpoint's own synchronous `Get`. So the check is at the call, and it looks at every handler the call would run
+and `PublishAsync` alike, an exactly-once tommand is sent by `Send` and `SendAsync` alike, and a remotable tuery is
+reached by a remote endpoint, whose server runs it asynchronously, and by the endpoint's own synchronous `Get`. So the check is at the call, and it looks at every handler the call would run
 before it runs the first. It depends on the registration alone, so it fails the first time the code runs, in a
 specification as in production.
 
@@ -50,6 +56,8 @@ can't recover from it at run time: the fix is a change to the code. Its message,
 | `IUnitOfWorkTeventPublisher.Publish` | refuses an exactly-once tevent; blocks on participation's handlers | runs every tevent kind; runs synchronous participation handlers on the calling thread; refuses when any matching participation handler is asynchronous; writes an exactly-once tevent's outbox rows with synchronous SQL |
 | `IIndependentTeventPublisher.Publish` | runs the publisher's `Publish` in its own unit of work | the same, so the same rule, and it publishes exactly-once tevents too |
 | `TaggregateUnitOfWork.Dispatch`, which both the tevent store and the memory image state store call | `PublishAsync(...).GetAwaiter().GetResult()` for an exactly-once tevent, "the one deliberate bridge"; `Publish` for the rest | `Publish` for every tevent |
+| `IUnitOfWorkTommandSender.Send`, new | only `SendAsync` | sends an exactly-once tommand synchronously, by the same three paths as `SendAsync`; refuses an inline handler that is asynchronous |
+| `IIndependentTommandSender.Send`, new | only `SendAsync` | runs the sender's `Send` in a unit of work of its own |
 | `IRemotableTypermediaNavigator.Get` and `Post`, and `NavigationSpecification.NavigateOn`, to a type the endpoint serves itself (`TypermediaLoopback`) | blocks on the asynchronous loopback (`ResultUnwrappingException`) | a synchronous loopback: the handler runs on the calling thread, through the same admission, deadline and failure classification as now; an asynchronous handler is refused before the request is built |
 | The same calls to a type another endpoint serves | synchronous throughout since Compze.Tessaging 0.21.2-alpha | unchanged: the handler runs on that endpoint, which runs any handler |
 | Every asynchronous call | awaits any handler | unchanged |
@@ -65,7 +73,8 @@ calls the asynchronous form, so by the time the roster has it, the difference is
 - **The sync forms become members that Compze's registrars implement,** without a default body, and record the handler
   as synchronous: `IBestEffortTeventHandlerRegistrar.ForTevent(Action<TTevent, IUnitOfWorkResolver>)`,
   `ITypermediaTommandHandlerRegistrar.ForTommand(Action<TTommand, IUnitOfWorkResolver>)` and its form with a result,
-  `ITueryHandlerRegistrar.ForTuery(Func<TTuery, IScopeResolver, TResult>)`, and the new exactly-once tevent form below.
+  `ITueryHandlerRegistrar.ForTuery(Func<TTuery, IScopeResolver, TResult>)`, and the new exactly-once tevent and tommand
+  forms below.
   The extension classes (`ITueryHandlerRegistrarCE` and the others) already route each synchronous overload, with its
   dependencies, to these, so they need no change.
 - **Each handler the `TessageHandlerRoster` holds knows whether it is synchronous:** it can run synchronously only if it
@@ -136,6 +145,70 @@ No order the guarantee relies on depends on either. The receiving side, the inbo
 A publish that fails part way, such as on an asynchronous handler or a failing insert, throws inside T, which the caller
 then rolls back: as today. The new assertion runs before any handler or any SQL.
 
+## A synchronous send, by each of its paths
+
+`IUnitOfWorkTommandSender.Send` takes the path `SendAsync` takes, chosen the same way, by the endpoint's
+`TessageHandlerRoster`: a deferred handler on this endpoint, a handler on this endpoint run inline, or a handler elsewhere.
+Each step below is today's step of `SendAsync`, in the same order, run on the calling thread, in the caller's unit of
+work, whose transaction is T. Its token works as `SendAsync`'s does: before the rows are written it gives the send up,
+which throws `OperationCanceledException` and rolls T back.
+
+**Deferred: the endpoint's own inbox handles it after T commits** (`IInbox.AdmitTommandSentToItself`, new):
+
+1. Assert the tommand is valid to execute here.
+2. Begin the admission: in memory, under the inbox coordinator's monitor, asserting the endpoint has started and hasn't
+   stopped. Register T's hooks: on commit, the admitted tommand may be handled; otherwise, its place in the line is
+   withdrawn. As now.
+3. Serialize the tommand as its row will hold it, as now.
+4. The SQL layer's new synchronous `IInboxSqlLayer.SaveTessageSentToItself`, in T: advance the endpoint's stream to itself
+   by one, whose row lock is held to T's end; read the sequence number it now has; insert the inbox row at that number.
+   Three commands of one statement each, as now on every provider.
+5. Take a place in the line, waiting for T's commit: in memory, as now.
+
+| What exactly-once in order rests on | `SendAsync` | `Send` |
+|---|---|---|
+| The rows | the stream-to-itself row advanced by one; one inbox row at that sequence number | the same |
+| One transaction | T, joined by `TransactionScopeCe` and the transaction-affine connection | the same T, on the calling thread |
+| Sequence order is commit order | the stream-to-itself row's lock, held to T's end | the same lock, taken by the same statement |
+| Handled only after commit | T's hooks release or withdraw the place in the line | the same hooks |
+| Recovery after a crash | the inbox's recovery scan reads the unhandled rows in admission order | the same rows, so the same |
+
+**Inline: the handler runs in T, now** (the consistency law: in-boundary is immediate and transactional):
+
+1. Assert the tommand is valid to execute here.
+2. Assert the handler is synchronous, then run it on the calling thread, in T.
+
+Nothing is written for the delivery: one transaction, no machinery, exactly-once by construction, as now. Only the thread
+changes. The handler needs the new synchronous form of `IExactlyOnceTommandHandlerRegistrar.ForTommand`.
+
+**Remote: a handler on another endpoint, through the outbox** (`IOutbox.SendTransactionally`, new):
+
+1. Assert the tommand is valid to send to another endpoint.
+2. Bind the receiver: the live handler if there is one, or the sole remembered one, the preference order the bind has now.
+   With neither, wait, at most the endpoint's handler-availability patience, as `SendAsync` does. `Send` waits on the
+   router's monitor (`TessagingRouter.TryAwaitConnectionsOrPeerMemorySatisfying`, which the synchronous remote calls
+   added), a blocking wait that a recorded advertisement or connection wakes, with no pool thread. When the patience runs
+   out it throws what `SendAsync` throws: `NoHandlerForTessageTypeException`, or `MultipleHandlersForTessageTypeException`.
+3. `ITessageStorage.SaveTessage`, shared with the synchronous publish: the receiver's counter row upserted, assigning its
+   sequence number; the tessage row and its one dispatching row inserted. On PostgreSQL, the same two commands as for a
+   publish.
+4. Register T's commit hook, which enqueues the tommand on the bound receiver's live connection, if it is still the live
+   one: as now.
+
+| What exactly-once in order rests on | `SendAsync` | `Send` |
+|---|---|---|
+| Binding to one receiver at send | the bind above, before any row | the same bind, in the same order |
+| The rows | one tessage row; one dispatching row with the bound receiver's sequence number; its counter row advanced by one | the same |
+| One transaction, sequence order, deadlock freedom, nothing before commit | as for a publish, above | as for a publish |
+
+The bind's wait is the one place `Send` waits for something other than its own SQL, and it waits for an event outside
+the caller's control, a peer connecting or an advertisement being recorded, never for work it started itself. On SQLite
+the wait is as safe as `SendAsync`'s, for the reason `Outbox.SendTransactionallyAsync` gives: what satisfies it doesn't
+need the domain database's write gate that T holds.
+
+`IIndependentTommandSender.Send` runs `IUnitOfWorkTommandSender.Send` in a unit of work of its own, as its `SendAsync`
+does, and commits it unless the token was cancelled by the time the send has returned.
+
 ## The synchronous loopback
 
 A synchronous `Get` or `Post` to a type the endpoint serves itself goes through `TypermediaLoopback`, which executes it as
@@ -161,8 +234,10 @@ served. Today it waits for the asynchronous loopback. After:
 **Breaking:**
 
 - **A synchronous call whose handler is asynchronous fails** at the call, before any handler runs: the navigators'
-  `Execute`, the publishers' `Publish`, and the remotable navigator's `Get` and `Post` to a type the endpoint serves
-  itself. The fix: make the asynchronous call, or register the handler in its synchronous form.
+  `Execute`, the publishers' `Publish`, the senders' new `Send`, and the remotable navigator's `Get` and `Post` to a type
+  the endpoint serves itself. The fix: make the asynchronous call, or register the handler in its synchronous form. A
+  handler that is asynchronous only because it sends an exactly-once tommand becomes synchronous by sending it with
+  `Send`.
 - **A taggregate's tevents need synchronous participation handlers** in the taggregate's own endpoint: a taggregate
   publishes synchronously, from its constructors and domain methods, so an asynchronous participation handler of its
   tevents fails the taggregate's publish, and the unit of work rolls back. Handlers on other endpoints, run by their
@@ -181,9 +256,43 @@ served. Today it waits for the asynchronous loopback. After:
 and tuery handlers are all registered in synchronous forms, and JAStudio's other tevent handlers are observers, which this
 doesn't touch.
 
-**Public C#:**
+**Affected: the tooling's hub** (`~/.claude/src`), whose list went to tooling-with-magnus through compze-owner-rep on
+2026-12-03. Three participation handlers of taggregate tevents send an exactly-once tommand asynchronously, and need
+`Send`: `IPieceOfWorkTevent.ItsWorktrees.Removed`, `IWorktreeDirectoryCleanupTevent.Tried.Done` and `.FoundGone`, in
+`HandlersOfThePiecesOfWork`. Eight synchronous `Execute` calls of strictly-local tommands whose handlers are
+asynchronous, six of them in asynchronous methods that can switch to `ExecuteAsync`; and two files of the tooling's
+specifications.
+
+**Public C#, new members:**
 
 ```csharp
+public interface IUnitOfWorkTommandSender
+{
+   //existing: SendAsync
+
+   ///<summary>Sends <paramref name="tommand"/> within the caller's unit of work, exactly-once, as SendAsync does, on the calling thread:
+   /// inline to a handler in this endpoint's roster, which must be registered in its synchronous form; to this endpoint's own inbox
+   /// when the handler is deferred; or through the outbox to the endpoint that handles it, waiting for one at most the endpoint's
+   /// handler-availability patience.</summary>
+   void Send(IExactlyOnceTommand tommand, CancellationToken cancellationToken = default);
+}
+
+public interface IIndependentTommandSender
+{
+   //existing: SendAsync
+
+   ///<summary>Sends <paramref name="tommand"/> as its own unit of work, as IUnitOfWorkTommandSender.Send does within the caller's.</summary>
+   void Send(IExactlyOnceTommand tommand, CancellationToken cancellationToken = default);
+}
+
+public interface IExactlyOnceTommandHandlerRegistrar
+{
+   //existing: the two asynchronous forms
+
+   ///<summary>The synchronous form of ForTommand: a handler that a synchronous Send can run inline.</summary>
+   IExactlyOnceTommandHandlerRegistrar ForTommand<TTommand>(Action<TTommand, IUnitOfWorkResolver> handler, HandlingOrder order = HandlingOrder.AsAdmitted, TimeSpan? transactionTimeout = null) where TTommand : IExactlyOnceTommand;
+}
+
 public interface IExactlyOnceTeventHandlerRegistrar
 {
    //existing: the two asynchronous forms
@@ -192,31 +301,43 @@ public interface IExactlyOnceTeventHandlerRegistrar
    IExactlyOnceTeventHandlerRegistrar ForTevent<TTevent>(Action<TTevent, IUnitOfWorkResolver> handler, HandlingOrder order = HandlingOrder.AsAdmitted, TimeSpan? transactionTimeout = null) where TTevent : ITevent;
 }
 
-public static class IExactlyOnceTeventHandlerRegistrarCE
+public interface IBestEffortTeventHandlerRegistrar
 {
-   //new: Action<TTevent>, Action<TTevent, TDependency1>, … up to 15 dependencies, mirroring its asynchronous overloads,
-   //as IBestEffortTeventHandlerRegistrarCE has them for best-effort handlers.
+   //changed: the synchronous form takes what its asynchronous form takes
+   IBestEffortTeventHandlerRegistrar ForTevent<TTevent>(Action<TTevent, IUnitOfWorkResolver> handler, HandlingOrder order = HandlingOrder.AsAdmitted, TimeSpan? transactionTimeout = null) where TTevent : ITevent;
 }
+
+//new in IExactlyOnceTommandHandlerRegistrarCE and IExactlyOnceTeventHandlerRegistrarCE: Action<TTommand> or Action<TTevent>,
+//then with 1 to 15 dependencies, mirroring their asynchronous overloads, as IBestEffortTeventHandlerRegistrarCE has them.
 ```
 
-- The existing synchronous forms of `IBestEffortTeventHandlerRegistrar`, `ITypermediaTommandHandlerRegistrar` and
-  `ITueryHandlerRegistrar` lose their default bodies. Every call compiles as before; only a consumer's own class
-  implementing one of these interfaces would break, and they are Compze's to implement.
-- The documentation of `IUnitOfWorkTeventPublisher`, `IIndependentTeventPublisher`, `ILocalTypermediaNavigatorSession`,
-  `IIndependentLocalTypermediaNavigator`, `IRemotableTypermediaNavigator` and the registrars states the rule, in place of
-  "Synchrony follows the type" and "exactly-once kinds are async end to end". So do compze.net's pages that say it:
-  Tessaging's "In one process", Typermedia's "In one process" and "Navigating", and Teventive's "Taggregate stores".
+- The existing synchronous forms of `ITypermediaTommandHandlerRegistrar` and `ITueryHandlerRegistrar` lose their default
+  bodies. Every call compiles as before; only a consumer's own class implementing one of these interfaces would break,
+  and they are Compze's to implement. The best-effort form's added parameters keep every call compiling, and change its
+  signature for code compiled against the old one.
+- `IDeferredTommandHandlerRegistrar` keeps only its asynchronous forms: its handlers run only in the endpoint's inbox,
+  which runs either kind, so no synchronous call reaches them.
+- The documentation of `IUnitOfWorkTeventPublisher`, `IIndependentTeventPublisher`, `IUnitOfWorkTommandSender`,
+  `IIndependentTommandSender`, `ILocalTypermediaNavigatorSession`, `IIndependentLocalTypermediaNavigator`,
+  `IRemotableTypermediaNavigator` and the registrars states the rule, in place of "Synchrony follows the type" and
+  "exactly-once kinds are async end to end". So do compze.net's pages that say it: Tessaging's "In one process",
+  Typermedia's "In one process" and "Navigating", and Teventive's "Taggregate stores".
 
-## Needs a decision
+## Decided
 
-1. **Exactly-once tevent handlers get a synchronous form, and `Publish` publishes exactly-once tevents.** Recommended. It
-   reverses the principle "exactly-once kinds are async end to end" (`dev_docs/tessaging.md`), as the approved
-   synchronous publish of a taggregate's exactly-once tevents already does in its first half: without the synchronous
-   form, an exactly-once tevent that a taggregate raises could have no participation handler in its own endpoint at all.
-   Letting `Publish` publish them gives a consumer's own synchronous unit of work what a taggregate's gets; keeping the
-   refusal would leave the capability to taggregates alone, for no reason the code has any more.
-2. **While at it, the synchronous best-effort form takes `order` and `transactionTimeout`** as its asynchronous form and
-   the new exactly-once form do. Recommended, as the member is being changed anyway; optional.
+By compze-owner-rep, 2026-12-03, on this design:
+
+1. **Exactly-once tevent handlers get a synchronous form, and `Publish` publishes exactly-once tevents.** It follows from
+   the two items Magnus approved: "async end to end" was the wrong rule for a taggregate's own endpoint. The assertion's
+   message and every document that states the old rule are corrected.
+2. **The synchronous best-effort form takes `order` and `transactionTimeout`:** a public form shouldn't lack what its
+   counterpart has.
+3. **`IUnitOfWorkTommandSender.Send` and `IIndependentTommandSender.Send`, with all three paths, and the synchronous form
+   on `IExactlyOnceTommandHandlerRegistrar`:** the same consequence as the synchronous publish. The remote path's wait for
+   a bindable receiver stays bounded, failing as `SendAsync` would. The public C# above goes to Magnus, through
+   compze-owner-rep, before the release is prepared.
+4. **The changelogs say plainly what a consumer must change:** register the handler in its synchronous form, or call
+   asynchronously.
 
 ## Considered, and not done
 
@@ -236,7 +357,7 @@ public static class IExactlyOnceTeventHandlerRegistrarCE
   connection's socket has been used asynchronously: .NET's sockets, not Compze (topic `f524b819fa394b3895c9023481a26c01`).
   This change removes Compze's own wait, and leaves that one, as every synchronous unit of work has it. The pool-held
   specifications skip those combinations on Linux (`TheLinuxSocketRace`).
-- **`IUnitOfWorkTommandSender`** has no synchronous form, so no synchronous call runs an exactly-once tommand's handler.
+- **Deferred tommand handlers** run only in the endpoint's inbox, so no synchronous call runs one.
 - **Observers** run off the publisher's thread, after commit, and aren't touched.
 - **The `bug:` comments on `Outbox`** about the router stopping between the save and the commit stand as they are.
 
@@ -252,14 +373,20 @@ Each increment's specifications fail first:
   on time.
 - **A synchronous `Publish` of an exactly-once tevent** reaches a subscriber on another endpoint, on every SQL layer: today
   it is refused.
-- **In order:** several exactly-once tevents published synchronously, in one unit of work and across several, arrive at a
-  subscriber in publish order, beside today's asynchronous specification of it.
+- **A synchronous `Send`,** by each path, on every SQL layer: inline, the synchronous handler's effects commit with the
+  sender's; deferred, the endpoint's inbox handles the tommand once the sender commits, and never when it rolls back;
+  remote, the tommand reaches the handling endpoint; with no handler anywhere, the send fails when the patience runs out,
+  as `SendAsync` does. Each fails first: `Send` doesn't exist yet.
+- **In order:** several exactly-once tevents published, and tommands sent, synchronously, in one unit of work and across
+  several, arrive in the order they were published or sent, beside today's asynchronous specifications of it.
 
 **Coordination:** the haigent on branch `specifications-with-the-pool-held` (aigent `d79a0cc42b4f460a98dfd27e61a33681`)
 has written skipped specifications of these stalls, in namespaces named `…WithEveryThreadPoolThreadHeld`, with a code
-policy that keeps pool-held specifications there. Mine go in such namespaces too. Its specifications whose handlers await
-expect the handler's result; after this change those calls are refused, so once its branch has merged, I change them to
-expect the refusal, and un-skip its taggregate specification.
+policy that keeps pool-held specifications there, and requires each of their facts to make its call through
+`EveryThreadPoolThreadHeld`, a refusal's too. Mine go in such namespaces. Its specifications whose handlers await expect
+the handler's result; after this change those calls are refused. Agreed with it on 2026-12-03: once its branch is on
+main, I change them to expect the refusal, one fact per operation, un-skip its taggregate specification, and change their
+rows in `Compze.Tests.Integration/WithEveryThreadPoolThreadHeld/README.md` and its list of the stalls and their causes.
 
 ## Increments
 
@@ -274,5 +401,7 @@ Each builds with no warnings and passes, committed and pushed as it lands:
 6. **`Publish` publishes exactly-once tevents,** exactly-once tevent handlers get their synchronous form,
    `TaggregateUnitOfWork.Dispatch` loses the bridge, and the sample's two handlers become synchronous. Items 5 and 6
    complete topic `1072e44eed7d471b9258b1dda96f180d`.
-7. **The documentation:** the interfaces', compze.net's pages, `dev_docs/tessaging.md` and
+7. **The inbox's synchronous admission of a tommand sent to itself,** in all four SQL layers.
+8. **`Send`,** with its three paths, and the synchronous form of the exactly-once tommand handler.
+9. **The documentation:** the interfaces', compze.net's pages, `dev_docs/tessaging.md` and
    `dev_docs/tevent-delivery-model.md`, and the backlog document; and the changelogs.
