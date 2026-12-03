@@ -48,6 +48,8 @@ sealed class MySqlDatabaseProcessLocks : DatabaseServerProcessLocks
 
    protected override void SetUpTheRelease(DbCommand command, string lockName)
    {
+      //review: If cancelling the keepalive with its private release token raises MySQL error 1317 during reader cleanup,
+      //   MySqlConnector may leave this session unusable for RELEASE_LOCK.
       command.CommandText = "SELECT RELEASE_LOCK(@LockName)";
       AddParameter(command, "LockName", NameOf(command, lockName));
    }

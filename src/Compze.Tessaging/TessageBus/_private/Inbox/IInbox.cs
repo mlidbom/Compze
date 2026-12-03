@@ -13,6 +13,10 @@ interface IInbox : IInboxAdministration
 {
    Task StartAsync();
 
+   ///<summary>Registers <paramref name="tessage"/>, which arrived for the endpoint, and takes it into the handling order unless the<br/>
+   /// inbox has it already. Throws a <see cref="TessageRefusedByTheInboxException"/> when it refuses the tessage without<br/>
+   /// registering it. A failure to register it is fatal, and stops the endpoint: see<br/>
+   /// <see cref="TessageRegistrationFailedException"/>.</summary>
    Task ReceiveAsync(TransportTessage.InComing tessage);
 
    ///<summary>Admits <paramref name="tommand"/>, which the endpoint sends itself, in its sender's unit of work: its row commits<br/>

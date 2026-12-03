@@ -123,7 +123,7 @@ sealed class TransportRequestHandlerMap : IDisposable
       {
          return TransportResponse.Failure(TransportOutcome.HandlerFailed, failure.InnerException!);
       }
-      catch(TessageRefusedAwaitingItsPredecessorException refusal)
+      catch(TessageRefusedByTheInboxException refusal)
       {
          return TransportResponse.Failure(TransportOutcome.RefusedBeforeExecution, refusal);
       }

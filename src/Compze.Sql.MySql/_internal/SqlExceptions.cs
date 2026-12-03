@@ -8,6 +8,8 @@ static class SqlExceptions
 #pragma warning disable CA1724 // Type name intentionally matches namespace concept
    internal static class MySql
    {
+      internal static bool IsCommandCancellation(MySqlException failure) => failure.ErrorCode == MySqlErrorCode.QueryInterrupted;
+
       public static bool IsPrimaryKeyViolation(MySqlException e) => e.ErrorCode == MySqlErrorCode.DuplicateKeyEntry;
    }
 }

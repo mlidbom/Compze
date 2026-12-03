@@ -18,7 +18,8 @@ using Compze.Underscore;
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
 ///<summary>Two exactly-once endpoints: a Sender with no handlers, and a Receiver handling <see cref="NumberedExactlyOnceTommand"/><br/>
-/// with the retry policy a specification declares, whose tries of the first tommand fail as the specification scripts.<br/>
+/// with the retry policy a specification declares, whose tries of the first tommand fail as the specification scripts. The<br/>
+/// Receiver also handles and observes <see cref="NumberedExactlyOnceTevent"/>, which the Sender publishes.<br/>
 /// Each endpoint keeps its identity and its pooled database across host rebuilds, so a specification can stop the Receiver<br/>
 /// and start it again.</summary>
 public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestBase
@@ -29,6 +30,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
    readonly IDependencyInjectionContainer _rootContainer;
    readonly ConcurrentQueue<HandlerTry> _tries = new();
    readonly ConcurrentQueue<HandledTommand> _handled = new();
+   readonly ConcurrentQueue<int> _handledTeventNumbers = new();
    readonly ConcurrentQueue<HandlerTry> _cancelledTries = new();
    readonly ConcurrentDictionary<int, TessageId> _sentTommandIds = new();
    readonly ConcurrentQueue<IAdministrationTevent> _administrationTevents = new();
@@ -41,6 +43,9 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
 
    ///<summary>Passed through once by each tommand handled.</summary>
    protected IThreadGate HandledGate { get; } = IThreadGate.NewOpen(GateTimeout, nameof(HandledGate));
+
+   ///<summary>Passed through once by each <see cref="INumberedExactlyOnceTevent"/> handled.</summary>
+   protected IThreadGate HandledTeventsGate { get; } = IThreadGate.NewOpen(GateTimeout, nameof(HandledTeventsGate));
 
    ///<summary>Passed through once by each administration tevent the Receiver's observer of every administration tevent observes.</summary>
    protected IThreadGate AdministrationTeventsGate { get; } = IThreadGate.NewOpen(GateTimeout, nameof(AdministrationTeventsGate));
@@ -66,6 +71,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
 
    protected IReadOnlyList<HandlerTry> Tries => [.. _tries];
    protected IReadOnlyList<int> HandledTommandNumbers => [.. _handled.Select(it => it.Number)];
+   protected IReadOnlyList<int> HandledTeventNumbers => [.. _handledTeventNumbers];
    protected HandledTommand HandlingOf(int tommandNumber) => _handled.Single(it => it.Number == tommandNumber);
    protected IReadOnlyList<HandlerTry> TriesOf(int tommandNumber) => [.. _tries.Where(it => it.TommandNumber == tommandNumber)];
 
@@ -135,6 +141,26 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
       }
    }
 
+   ///<summary>Completes once the Receiver has stopped on its own (<see cref="IEndpoint.Stopped"/>), or <paramref name="otherwise"/><br/>
+   /// holds, or <paramref name="patience"/> has passed, whichever comes first: so that a specification of a Receiver that must<br/>
+   /// stop shows what it did if it didn't.</summary>
+   protected async Task AwaitTheReceiverStoppingOrAsync(Func<bool> otherwise, TimeSpan patience)
+   {
+      var deadline = DateTime.UtcNow + patience;
+      while(!Receiver.Stopped.IsCompleted && !otherwise() && DateTime.UtcNow < deadline)
+         await Task.Delay(TimeSpan.FromMilliseconds(10));
+   }
+
+   ///<summary>The messages of what the Receiver's <see cref="IEndpoint.Stopped"/> faulted with, inner exceptions included: none<br/>
+   /// unless it faulted.</summary>
+   protected IReadOnlyList<string> MessagesOfWhatStoppedTheReceiver =>
+      [.. Receiver.Stopped.Exception?.Flatten().InnerExceptions.SelectMany(ItAndItsInnerExceptions).Select(it => it.Message) ?? []];
+
+   static IEnumerable<Exception> ItAndItsInnerExceptions(Exception exception)
+   {
+      for(var current = exception; current != null; current = current.InnerException) yield return current;
+   }
+
    ///<summary>Stops the Receiver, its stop's drain ended by <paramref name="cancellationToken"/>: see <see cref="IEndpoint.StopAsync"/>.</summary>
    protected async Task StopTheReceiverAsync(CancellationToken cancellationToken) => await Receiver.StopAsync(cancellationToken);
 
@@ -145,7 +171,26 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
       await Sender.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(tommand);
    }
 
+   ///<summary>Has the Sender send the tommands numbered <paramref name="tommandNumbers"/>, in the order given, in one unit of work.</summary>
+   protected async Task SendInOneUnitOfWorkAsync(params int[] tommandNumbers) =>
+      await Sender.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async unitOfWork =>
+      {
+         foreach(var tommandNumber in tommandNumbers)
+         {
+            var tommand = new NumberedExactlyOnceTommand(tommandNumber);
+            _sentTommandIds[tommandNumber] = tommand.Id;
+            await unitOfWork.Resolve<IUnitOfWorkTommandSender>().SendAsync(tommand);
+         }
+      });
+
    protected TessageId IdOfTheTommand(int tommandNumber) => _sentTommandIds[tommandNumber];
+
+   ///<summary>Has the Sender publish <paramref name="tevents"/>, in the order given, in one unit of work.</summary>
+   protected async Task PublishInOneUnitOfWorkAsync(params NumberedExactlyOnceTevent[] tevents) =>
+      await Sender.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async unitOfWork =>
+      {
+         foreach(var tevent in tevents) await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(tevent);
+      });
 
    ///<summary>Disposes the host once its endpoints are at rest, as the testing host does, and answers what its disposal threw.</summary>
    protected async Task<AggregateException?> DisposeHostAsync() => await WhatDisposingTheHostThrewAsync(host => host.DisposeAsync().AsTask());
@@ -198,6 +243,12 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
 
       _handled.Enqueue(new HandledTommand(tommand.Number));
       await HandledGate.AwaitPassThroughAsync(CancellationToken.None);
+   }
+
+   async Task HandleTeventAsync(INumberedExactlyOnceTevent tevent)
+   {
+      _handledTeventNumbers.Enqueue(tevent.Number);
+      await HandledTeventsGate.AwaitPassThroughAsync(CancellationToken.None);
    }
 
    async Task ObserveAdministrationTeventAsync(IAdministrationTevent tevent)
@@ -259,6 +310,13 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
 
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
          .ForTommand((NumberedExactlyOnceTommand tommand, IUnitOfWorkResolver _, CancellationToken cancellationToken) => _specification.HandleAsync(tommand, cancellationToken));
+
+      protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
+         .ForTevent((INumberedExactlyOnceTevent tevent, IUnitOfWorkResolver _) => _specification.HandleTeventAsync(tevent));
+
+      //The observer has the inbox deserialize an arriving tevent as it registers it, to queue it for observation.
+      protected override void ObserveTevents(ITeventObservationRegistrar observe) => observe
+         .ForTevent((INumberedExactlyOnceTevent _, IScopeResolver _) => {});
 
       protected override void ObserveAdministrationTevents(IAdministrationTeventObservationRegistrar observe) => observe
          .ForTevent((IAdministrationTevent tevent, IScopeResolver _) => _specification.ObserveAdministrationTeventAsync(tevent))
