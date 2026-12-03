@@ -274,12 +274,16 @@ public class Given_a_memory_image_state_store : UniversalTestBase
 
       public after_a_participation_handler_throws_when_a_vocab_changes_its_meaning()
       {
-         Compose(participation: handle => handle.ForTevent((IStoredVocabMeaningChanged _) => throw new InvalidOperationException("The handler fails.")));
+         Compose(participation: handle => handle.ForTevent<IStoredVocabMeaningChanged>(TheHandlerFails));
          InUnitOfWork(taggregates => taggregates.Add(StoredVocab.Create(VocabId, "taberu")));
 
          _exception = Invoking(() => InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat")))
                      .Must().Throw<InvalidOperationException>().Which;
       }
+
+      ///<summary>A method rather than a lambda: a lambda that only throws fits the asynchronous registration form too, and C# binds it<br/>
+      /// to that one, which a taggregate's synchronous publish refuses to run.</summary>
+      static void TheHandlerFails(IStoredVocabMeaningChanged _) => throw new InvalidOperationException("The handler fails.");
 
       [PCT] public void the_domain_call_throws_the_handlers_exception() => _exception.Message.Must().Be("The handler fails.");
       [PCT] public void the_reader_gets_the_meaning_committed_before() => CommittedVocab(VocabId).Meaning.Must().Be("");
