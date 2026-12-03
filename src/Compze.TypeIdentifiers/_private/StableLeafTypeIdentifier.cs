@@ -14,13 +14,13 @@ sealed class StableLeafTypeIdentifier(string typeName, string assemblyName) : Ty
 
    internal override bool TryResolveToType(ITypeMappingLookup lookup, [NotNullWhen(true)] out Type? type)
    {
-      type = Type.GetType(StringRepresentation);
+      type = StableTypeName.Resolve(TypeName, AssemblyName);
       return type != null;
    }
 
    internal override TypeIdentifier TransformToPersisted(ITypeMappingLookup lookup)
    {
-      var leafType = Type.GetType(StringRepresentation);
+      var leafType = StableTypeName.Resolve(TypeName, AssemblyName);
       if(leafType != null)
       {
          if(lookup.TryGetLeafTypeGuid(leafType, out var guid))

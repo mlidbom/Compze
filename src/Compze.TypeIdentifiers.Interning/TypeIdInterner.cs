@@ -113,8 +113,8 @@ public sealed class TypeIdInterner : ITypeIdInterner
          var spelling = typeId.CanonicalString;
          var name = NameOf(typeId.Type);
 
-         // Idempotent: the persistence serialises writers, so a racing mint of the same type — or one from
-         // another process — is resolved by FindBySpelling here rather than inserting a duplicate.
+         //bug: Another deployment may have interned this type under a different spelling since our first load.
+         //   Recheck those spellings on this write connection before inserting. Topic c2139d40abdb43e2a8366bb8f822e43b.
          var id = session.FindBySpelling(spelling) ?? session.InsertType(name, spelling);
 
          _currentNameById.TryAdd(id, name);
@@ -151,9 +151,9 @@ public sealed class TypeIdInterner : ITypeIdInterner
             continue;
 
          foreach(var (id, typeString) in spellingsForId)
-            if(ResolveSpelling(typeString) is {} type)
+            if(_typeMap.TryGetId(typeString, out var typeId))
             {
-               MapTypeToId(type, id);
+               MapTypeToId(typeId.Type, id);
                break;
             }
       }
@@ -213,21 +213,6 @@ public sealed class TypeIdInterner : ITypeIdInterner
    {
       _idToType[id] = type;
       _typeToId.AddOrUpdate(type, id, (_, current) => Math.Min(current, id));
-   }
-
-   Type? ResolveSpelling(string spelling)
-   {
-      try
-      {
-         return _typeMap.GetId(spelling).Type;
-      }
-      catch(Exception exception)when(exception is FormatException or InvalidOperationException or ArgumentException or TypeLoadException or FileNotFoundException or FileLoadException)
-      {
-         // The spelling no longer maps to a loadable type (a removed type, or a renamed one whose linking
-         // mapping was never deployed). It contributes no Type -> id entry; an attempt to read data stored
-         // under it surfaces as UnresolvableId.
-         return null;
-      }
    }
 
    static string NameOf(Type type) => TypeNameNormalization.StripAssemblyQualifiers(type.AssemblyQualifiedName ?? type.FullName ?? type.Name);

@@ -106,7 +106,11 @@ A stored spelling that no longer resolves to a .NET type — a removed type, or 
 skipped the map-first step — is simply skipped when the model loads. It contributes no `int -> Type` entry;
 its rows sit inert.
 
-Nothing fails at load. A failure surfaces only if something calls `GetTypeId(id)` for such an id, and the only
+A missing mapping gives `false` from `ITypeMap.TryGetId`. A malformed spelling, a type-map failure or a
+broken dependency of a type that still exists stops the load before the interner can mint an id. A retry
+after repair resolves the stored spelling to the original id.
+
+For a genuinely missing mapping, a failure surfaces only if something calls `GetTypeId(id)` for such an id, and the only
 callers are read paths resolving a stored row (`Tevent.TeventType`, `Store.ValueTypeId`, inbox/outbox
 `TypeId`). So a throw means surviving data still references the type — it is not truly dead — and failing
 loud, naming the id and its last-known name (*"interned type id 7, last known as

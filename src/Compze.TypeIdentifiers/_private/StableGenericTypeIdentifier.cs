@@ -23,7 +23,7 @@ sealed class StableGenericTypeIdentifier(string typeName, string assemblyName, T
 
    internal override bool TryResolveToType(ITypeMappingLookup lookup, [NotNullWhen(true)] out Type? type)
    {
-      var openGenericType = Type.GetType($"{TypeName}, {AssemblyName}");
+      var openGenericType = StableTypeName.Resolve(TypeName, AssemblyName);
       type = openGenericType != null && TryResolveEach(TypeArguments, lookup, out var typeArguments)
                 ? openGenericType.MakeGenericType(typeArguments)
                 : null;
@@ -34,8 +34,7 @@ sealed class StableGenericTypeIdentifier(string typeName, string assemblyName, T
    {
       var transformedArgs = TypeArguments.Select(arg => arg.TransformToPersisted(lookup)).ToArray();
 
-      var openGenericAqn = $"{TypeName}, {AssemblyName}";
-      var openGenericType = Type.GetType(openGenericAqn);
+      var openGenericType = StableTypeName.Resolve(TypeName, AssemblyName);
       if(openGenericType != null)
       {
          if(lookup.TryGetOpenGenericGuid(openGenericType, out var guid))

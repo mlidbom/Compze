@@ -31,7 +31,13 @@ I1 are still as this report describes them.
   before reserving or resetting a database, and its v4 pools use separate databases from older pools.
   `Delete()` takes the shared mutex and surfaces a failure to delete.
 - **H3 already fixed on main**, in `01ea26cce`. The cancellation filter covers the initial membership read and the wait.
-- **Untouched, outside Tessaging:** I1, D1, D2, E1, and X1 to X3.
+- **I1 fixed on `interner-never-strands-data`, 2026-12-03.** Loading the interner skips a stored spelling only if
+  `ITypeMap.TryGetId` returns false. A malformed spelling, assertion or assembly-load failure stops the caller before
+  it can mint a second id. A present type with a missing dependency also reports its loader failure. The specification
+  retries the failed interning operation after repair and reads the original id through a fresh interner.
+  The router already uses `TryGetId` when resolving advertised types. A separate race between deployments using
+  different spellings was reproduced during this fix and is tracked in topic `c2139d40abdb43e2a8366bb8f822e43b`.
+- **Untouched, outside Tessaging:** D1, D2, E1, and X1 to X3.
 
 ## Headline
 

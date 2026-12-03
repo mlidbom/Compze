@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.3.0-alpha
 
+- Loading a stored type spelling now propagates type-map and assembly-load failures before a new database id can be minted. After the failure is repaired, the type keeps its original id and data stored under it remains readable.
 - **Breaking for interner implementations:** implement `ITypeIdInterner.TryGetTypeId(internedId, out typeId)`. It returns false for an unknown ID or a stored spelling this deployment cannot resolve.
 - **Requires newer minor versions of other Compze packages:** Compze.TypeIdentifiers 0.5.0-alpha (was 0.3.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 

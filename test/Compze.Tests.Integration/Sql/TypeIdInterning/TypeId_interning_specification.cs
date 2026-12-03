@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Runtime.Loader;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Tests.Common.Wiring;
@@ -68,6 +70,40 @@ public class TypeId_interning_specification : UniversalTestBase
          current.GetTypeId(oldId).Type.Must().Be(typeof(CQRS.UserRegistered));
          current.TryGetTypeId(oldId, out var resolved).Must().BeTrue();
          resolved!.Type.Must().Be(typeof(CQRS.UserRegistered));
+      }
+
+      [PCT] public void an_assembly_load_failure_stops_interning_and_a_retry_uses_the_original_id()
+      {
+         var stableMap = StableDeployment();
+         var originalId = InternerOver(stableMap).GetOrInternId(IdOf(stableMap));
+         var mappedMap = MappedDeployment();
+         var mappedId = IdOf(mappedMap);
+         var interner = InternerOver(mappedMap);
+
+         var brokenDeployment = new CannotLoadTheUserRegisteredAssembly();
+         try
+         {
+            using(brokenDeployment.EnterContextualReflection())
+               Invoking(() => interner.GetOrInternId(mappedId)).Must().Throw<FileLoadException>()
+                       .Which.GetBaseException().Message.Must().Be(CannotLoadTheUserRegisteredAssembly.Failure);
+         }
+         finally
+         {
+            brokenDeployment.Unload();
+         }
+
+         Persistence.FindIdBySpelling(mappedId.CanonicalString).Must().BeNull();
+         interner.GetOrInternId(mappedId).Must().Be(originalId);
+         Persistence.FindIdBySpelling(mappedId.CanonicalString).Must().Be(originalId);
+         InternerOver(MappedDeployment()).GetTypeId(originalId).Must().Be(mappedId);
+      }
+
+      sealed class CannotLoadTheUserRegisteredAssembly() : AssemblyLoadContext(isCollectible: true)
+      {
+         internal const string Failure = "The deployed assembly conflicts with the required version.";
+
+         protected override Assembly? Load(AssemblyName assemblyName) =>
+            assemblyName.Name == typeof(CQRS.UserRegistered).Assembly.GetName().Name ? throw new FileLoadException(Failure) : null;
       }
    }
 
