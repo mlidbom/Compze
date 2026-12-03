@@ -4,6 +4,7 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemCE;
+using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Threading;
 using Compze.Threading.ResourceAccess;
 using Compze.DbPool._internal;
@@ -59,6 +60,25 @@ public partial class DbPool : StrictlyManagedResourceBase<DbPool>
       return reservation.LentDatabase._assert().NotNull().ConnectionString;
    }
 
+   ///<summary><see cref="ConnectionStringFor"/>, for a caller that awaits it: while the database is reserved, or while another call prepares<br/>
+   /// it, the caller holds no thread. Through the DbPool service, a reservation is a call across the network.</summary>
+   public async Task<string> ConnectionStringForAsync(string reservationName, CancellationToken cancellationToken = default)
+   {
+      cancellationToken.ThrowIfCancellationRequested();
+      var (reservation, thisCallPreparesIt) = await _reservations.UpdateWhenAsync(
+         reservations => !reservations.IsBeingPrepared(reservationName),
+         reservations =>
+         {
+            Contract.State.NotDisposed(Disposed, this);
+            var reservation = reservations.For(reservationName);
+            return (reservation, reservation.TryBeginPreparation());
+         },
+         cancellationToken, timeout: WaitForAnotherCallsPreparation).caf();
+
+      if(thisCallPreparesIt) await PrepareAsync(reservation, reservationName, cancellationToken).caf();
+      return reservation.LentDatabase._assert().NotNull().ConnectionString;
+   }
+
    ///<summary>Borrows a database for <paramref name="reservation"/> outside the pool's lock. Whether it succeeds or throws, it ends the<br/>
    /// preparation, so that the calls waiting for it go on.</summary>
    void Prepare(Reservation reservation, string reservationName, CancellationToken cancellationToken)
@@ -67,6 +87,21 @@ public partial class DbPool : StrictlyManagedResourceBase<DbPool>
       try
       {
          lentDatabase = _lender.Lend(reservationName, _log, cancellationToken);
+         _log.Info($"Reserved pool database: {lentDatabase.Name}");
+      }
+      finally
+      {
+         _reservations.Update(_ => reservation.EndPreparation(lentDatabase));
+      }
+   }
+
+   ///<summary><see cref="Prepare"/>, awaiting the lender.</summary>
+   async Task PrepareAsync(Reservation reservation, string reservationName, CancellationToken cancellationToken)
+   {
+      LentDatabase? lentDatabase = null;
+      try
+      {
+         lentDatabase = await _lender.LendAsync(reservationName, _log, cancellationToken).caf();
          _log.Info($"Reserved pool database: {lentDatabase.Name}");
       }
       finally

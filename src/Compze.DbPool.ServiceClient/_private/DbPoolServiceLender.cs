@@ -3,6 +3,7 @@ using Compze.DbPool._internal;
 using Compze.DbPool.ServiceClient._internal.Protocol;
 using Compze.DbPool.ServiceClient._internal;
 using Compze.Internals.Logging;
+using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Threading;
 using Compze.Threading.ResourceAccess;
 
@@ -28,9 +29,14 @@ sealed class DbPoolServiceLender : IDatabaseLender
       _clearDriverPools = clearDriverPools;
    }
 
-   public LentDatabase Lend(string reservationName, ILogger log, CancellationToken cancellationToken)
+   public LentDatabase Lend(string reservationName, ILogger log, CancellationToken cancellationToken) =>
+      Lent(_service.Post(new ReserveDatabase(_engine, OpenedPoolId(cancellationToken), reservationName), cancellationToken), reservationName);
+
+   public async Task<LentDatabase> LendAsync(string reservationName, ILogger log, CancellationToken cancellationToken) =>
+      Lent(await _service.PostAsync(new ReserveDatabase(_engine, await OpenedPoolIdAsync(cancellationToken).caf(), reservationName), cancellationToken).caf(), reservationName);
+
+   LentDatabase Lent(DatabaseReserved reserved, string reservationName)
    {
-      var reserved = _service.Post(new ReserveDatabase(_engine, OpenedPoolId(cancellationToken), reservationName), cancellationToken);
       _pool.Update(it => it.Lent.Add(new DatabaseLent(reserved, reservationName)));
       return new LentDatabase(reserved.DatabaseName, reserved.ConnectionString);
    }
@@ -47,6 +53,26 @@ sealed class DbPoolServiceLender : IDatabaseLender
       try
       {
          opened = _service.Post(new OpenPool(_engine, _reservationLength), cancellationToken).PoolId;
+         return opened.Value;
+      }
+      finally
+      {
+         _pool.Update(it => it.Opened(opened));
+      }
+   }
+
+   ///<summary><see cref="OpenedPoolId"/>, awaiting the call that opens the pool, and the service.</summary>
+   async Task<Guid> OpenedPoolIdAsync(CancellationToken cancellationToken)
+   {
+      var (poolId, thisCallOpensIt) = await _pool.UpdateWhenAsync(it => !it.IsBeingOpened,
+                                                                  it => it.Id is {} id ? (id, false) : (Guid.Empty, it.IsBeingOpened = true),
+                                                                  cancellationToken, timeout: WaitForAnotherCallOpeningThePool).caf();
+      if(!thisCallOpensIt) return poolId;
+
+      Guid? opened = null;
+      try
+      {
+         opened = (await _service.PostAsync(new OpenPool(_engine, _reservationLength), cancellationToken).caf()).PoolId;
          return opened.Value;
       }
       finally

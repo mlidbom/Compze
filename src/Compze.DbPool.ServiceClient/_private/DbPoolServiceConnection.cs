@@ -68,9 +68,13 @@ sealed class DbPoolServiceConnection
    internal TAnswer Post<TAnswer>(IAtMostOnceTypermediaTommand<TAnswer> tommand, CancellationToken cancellationToken) where TAnswer : AnswerOfTheDbPoolService =>
       TransactionScopeCe.Execute(() => PostUntilAnswered(tommand, cancellationToken), TransactionScopeOption.Suppress);
 
+   ///<summary><see cref="Post{TAnswer}"/>, for a caller that awaits it: no thread waits while the tommand crosses the network.</summary>
+   internal async Task<TAnswer> PostAsync<TAnswer>(IAtMostOnceTypermediaTommand<TAnswer> tommand, CancellationToken cancellationToken) where TAnswer : AnswerOfTheDbPoolService =>
+      await TransactionScopeCe.SuppressAmbientAsync(() => PostUntilAnsweredAsync(tommand, cancellationToken)).caf();
+
    TAnswer PostUntilAnswered<TAnswer>(IAtMostOnceTypermediaTommand<TAnswer> tommand, CancellationToken cancellationToken) where TAnswer : AnswerOfTheDbPoolService
    {
-      var unreachableSince = (DateTime?)null;
+      var failedExchanges = new FailedExchanges(this);
       while(true)
       {
          cancellationToken.ThrowIfCancellationRequested();
@@ -81,17 +85,38 @@ sealed class DbPoolServiceConnection
             answer.AssertNotRefused();
             return answer;
          }
-         catch(Exception exchangeFailed) when(exchangeFailed is TessageNotExecutedException or TessageOutcomeUnknownException && !cancellationToken.IsCancellationRequested)
+         catch(Exception exchangeFailed) when(IsALostExchange(exchangeFailed) && !cancellationToken.IsCancellationRequested)
          {
-            unreachableSince ??= DateTime.UtcNow;
-            if(DateTime.UtcNow - unreachableSince > PatienceWithAnUnreachableService)
-               throw new DbPoolServiceUnreachableException($"The DbPool service at {endpoint}, found through its registry server at {_registryServerListensAt}, did not answer for {PatienceWithAnUnreachableService.TotalSeconds} seconds.", exchangeFailed);
-            this.Log().Warning(exchangeFailed, $"An exchange with the DbPool service at {endpoint} failed. Finding the service again.");
-            _connectedEndpoint.Locked(it => it.ExchangeFailedWith(endpoint));
+            failedExchanges.Note(endpoint, exchangeFailed);
             Thread.Sleep(PauseBeforeTryingAgain);
          }
       }
    }
+
+   async Task<TAnswer> PostUntilAnsweredAsync<TAnswer>(IAtMostOnceTypermediaTommand<TAnswer> tommand, CancellationToken cancellationToken) where TAnswer : AnswerOfTheDbPoolService
+   {
+      var failedExchanges = new FailedExchanges(this);
+      while(true)
+      {
+         cancellationToken.ThrowIfCancellationRequested();
+         var endpoint = await TheServicesEndpointAsync(cancellationToken).caf();
+         try
+         {
+            var answer = await _client.Navigator.PostAsync(tommand, cancellationToken).caf();
+            answer.AssertNotRefused();
+            return answer;
+         }
+         catch(Exception exchangeFailed) when(IsALostExchange(exchangeFailed) && !cancellationToken.IsCancellationRequested)
+         {
+            failedExchanges.Note(endpoint, exchangeFailed);
+            await Task.Delay(PauseBeforeTryingAgain, cancellationToken).caf();
+         }
+      }
+   }
+
+   ///<summary>Whether <paramref name="exchangeFailed"/> says that the tommand may not have reached the service, or its answer didn't come back:<br/>
+   /// the service may have restarted, and the tommand is posted again.</summary>
+   static bool IsALostExchange(Exception exchangeFailed) => exchangeFailed is TessageNotExecutedException or TessageOutcomeUnknownException;
 
    ///<summary>The address of the service's endpoint, connected to: the one the client is connected to, or, when it is connected to none, the<br/>
    /// one the service's registry lists, once it lists one.</summary>
@@ -102,6 +127,16 @@ sealed class DbPoolServiceConnection
       //review: a synchronous wait on the asynchronous connect: a pool's reservations are synchronous, as DbPool.ConnectionStringFor is. It
       //   waits once for each process, and once more each time the service has restarted.
       _client.ConnectAsync(endpoint).WaitUnwrappingException();
+      _connectedEndpoint.Locked(it => it.Address = endpoint);
+      return endpoint;
+   }
+
+   async Task<EndpointAddress> TheServicesEndpointAsync(CancellationToken cancellationToken)
+   {
+      if(_connectedEndpoint.Locked(it => it.Address) is {} connectedTo) return connectedTo;
+      //The registry's wait for its membership to change is synchronous: it waits on a thread of its own, as Tessaging's router waits on it.
+      var endpoint = await TaskCE.RunOnDedicatedThreadAsync(() => TheServicesEndpointOnceTheRegistryListsIt(cancellationToken)).caf();
+      await _client.ConnectAsync(endpoint).caf();
       _connectedEndpoint.Locked(it => it.Address = endpoint);
       return endpoint;
    }
@@ -120,6 +155,27 @@ sealed class DbPoolServiceConnection
                                                            ? $"No DbPool service was found through the registry server at {_registryServerListensAt} within {PatienceWithAnUnreachableService.TotalSeconds} seconds: the server is unreachable, or the service's endpoint isn't announced there."
                                                            : $"The registry server at {_registryServerListensAt} lists {listed.Count} endpoints in the registry '{DbPoolServiceRegistry.Name}', where only a DbPool service's endpoint should be: {string.Join(", ", listed)}.");
          _registry.AwaitPossibleMembershipChange(timeLeft, cancellationToken);
+      }
+   }
+
+   ///<summary>The exchanges of one post with the service that failed: the first starts the post's patience with an unreachable service.<br/>
+   /// Each makes the connection find the service again, until the patience runs out.</summary>
+   sealed class FailedExchanges
+   {
+      readonly DbPoolServiceConnection _connection;
+      DateTime? _unreachableSince;
+
+      internal FailedExchanges(DbPoolServiceConnection connection) => _connection = connection;
+
+      ///<summary>Notes that the exchange with <paramref name="endpoint"/> failed with <paramref name="exchangeFailed"/>, and has the connection<br/>
+      /// find the service again: throws <see cref="DbPoolServiceUnreachableException"/> once the service has been unreachable too long.</summary>
+      internal void Note(EndpointAddress endpoint, Exception exchangeFailed)
+      {
+         _unreachableSince ??= DateTime.UtcNow;
+         if(DateTime.UtcNow - _unreachableSince > PatienceWithAnUnreachableService)
+            throw new DbPoolServiceUnreachableException($"The DbPool service at {endpoint}, found through its registry server at {_connection._registryServerListensAt}, did not answer for {PatienceWithAnUnreachableService.TotalSeconds} seconds.", exchangeFailed);
+         _connection.Log().Warning(exchangeFailed, $"An exchange with the DbPool service at {endpoint} failed. Finding the service again.");
+         _connection._connectedEndpoint.Locked(it => it.ExchangeFailedWith(endpoint));
       }
    }
 

@@ -38,6 +38,11 @@ sealed class MachineWideDatabaseLender : IDatabaseLender
       return new LentDatabase(database.Name, _sqlLayer.ConnectionStringFor(database));
    }
 
+   ///<summary>Lends as <see cref="Lend"/> does, on the calling thread: the machine-wide state and the SQLite databases it lends are on this<br/>
+   /// machine, and their locks and resets are synchronous.</summary>
+   public Task<LentDatabase> LendAsync(string reservationName, ILogger log, CancellationToken cancellationToken) =>
+      Task.FromResult(Lend(reservationName, log, cancellationToken));
+
    DbPoolDatabase Reserve(string reservationName, CancellationToken cancellationToken)
    {
       var database = _machineWideState.ReserveDatabase(reservationName, _poolId, _reservationLength, cancellationToken);

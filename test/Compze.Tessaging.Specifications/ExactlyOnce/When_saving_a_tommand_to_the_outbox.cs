@@ -52,7 +52,7 @@ public class When_saving_a_tommand_to_the_outbox() : ExactlyOnceSenderAndReceive
    [PCT] public async Task a_MySql_query_interruption_arriving_as_the_caller_cancels_rolls_back_the_send_with_the_callers_token()
    {
       Xunit.Assert.SkipUnless(TestEnv.SqlLayer == SqlLayer.MySql, "This specification interrupts a MySqlConnector command.");
-      var connectionString = Sender.ServiceLocator.Resolve<DbPool.DbPool>().ConnectionStringFor(SendersId.ToString());
+      var connectionString = await Sender.ServiceLocator.Resolve<DbPool.DbPool>().ConnectionStringForAsync(SendersId.ToString());
       var sender = Sender.ServiceLocator.Resolve<IIndependentTommandSender>();
       var tommand = new NumberedExactlyOnceTommand(1);
       using var cancellation = new CancellationTokenSource();
@@ -77,7 +77,7 @@ public class When_saving_a_tommand_to_the_outbox() : ExactlyOnceSenderAndReceive
    {
       Xunit.Assert.SkipUnless(TestEnv.SqlLayer is SqlLayer.Sqlite or SqlLayer.SqliteMemory, "SQLite's native writer lock.");
       var pool = Sender.ServiceLocator.Resolve<DbPool.DbPool>();
-      await using var writer = new SqliteConnection(pool.ConnectionStringFor(SendersId.ToString()));
+      await using var writer = new SqliteConnection(await pool.ConnectionStringForAsync(SendersId.ToString()));
       await writer.OpenAsync();
       await using(var writerTransaction = await writer.BeginTransactionAsync())
       {

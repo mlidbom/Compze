@@ -20,9 +20,9 @@ public class A_pool_that_holds_its_database_past_its_reservation : DbPoolService
    {
       await base.InitializeAsyncInternal();
       var holder = NewPool(ReservationLength);
-      _held = Instance.DatabaseNamed(holder.ConnectionStringFor(ReservationName));
+      _held = Instance.DatabaseNamed(await holder.ConnectionStringForAsync(ReservationName));
       await Task.Delay(ReservationLength + TimeSpan.FromSeconds(2));
-      _reservedAfterTheEnd = Instance.DatabaseNamed(NewPool().ConnectionStringFor("reserved after the other's reservation ended"));
+      _reservedAfterTheEnd = Instance.DatabaseNamed(await NewPool().ConnectionStringForAsync("reserved after the other's reservation ended"));
       _disposal = Invoking(holder.Dispose).Must().Throw<Exception>().Which;
       var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(15);
       do

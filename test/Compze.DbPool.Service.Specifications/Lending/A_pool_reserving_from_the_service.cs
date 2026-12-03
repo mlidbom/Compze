@@ -15,9 +15,9 @@ public class A_pool_reserving_from_the_service : DbPoolServiceSpecification
       {
          await base.InitializeAsyncInternal();
          var pool = NewPool();
-         _first = Instance.DatabaseNamed(pool.ConnectionStringFor("first"));
-         _second = Instance.DatabaseNamed(pool.ConnectionStringFor("second"));
-         _firstAgain = Instance.DatabaseNamed(pool.ConnectionStringFor("first"));
+         _first = Instance.DatabaseNamed(await pool.ConnectionStringForAsync("first"));
+         _second = Instance.DatabaseNamed(await pool.ConnectionStringForAsync("second"));
+         _firstAgain = Instance.DatabaseNamed(await pool.ConnectionStringForAsync("first"));
       }
 
       [PCT] public void the_two_names_were_given_different_databases() => _second.Must().NotBe(_first);
@@ -35,7 +35,7 @@ public class A_pool_reserving_from_the_service : DbPoolServiceSpecification
          await base.InitializeAsyncInternal();
          var pool = NewPool();
          using var transaction = new TransactionScope(TransactionScopeOption.Required, TransactionScopeAsyncFlowOption.Enabled);
-         _reserved = Instance.DatabaseNamed(pool.ConnectionStringFor("reserved inside a transaction"));
+         _reserved = Instance.DatabaseNamed(await pool.ConnectionStringForAsync("reserved inside a transaction"));
       }
 
       [PCT] public void it_is_given_a_database_of_the_service() => _reserved.Must().Satisfy(it => it.StartsWith($"{PoolName}_", StringComparison.Ordinal));
@@ -54,10 +54,10 @@ public class A_pool_reserving_from_the_service : DbPoolServiceSpecification
       {
          await base.InitializeAsyncInternal();
          var writer = NewPool();
-         _written = writer.ConnectionStringFor("written");
+         _written = await writer.ConnectionStringForAsync("written");
          await Instance.CreateTableAsync(_written, Table);
          writer.Dispose();
-         _reserved = NewPool().ConnectionStringFor("reserved after the return");
+         _reserved = await NewPool().ConnectionStringForAsync("reserved after the return");
       }
 
       [PCT] public void it_is_given_the_returned_database() => Instance.DatabaseNamed(_reserved).Must().Be(Instance.DatabaseNamed(_written));
@@ -78,7 +78,7 @@ public class A_pool_reserving_from_the_service : DbPoolServiceSpecification
       {
          await base.InitializeAsyncInternal();
          _holder = NewPool();
-         _held = Instance.DatabaseNamed(_holder.ConnectionStringFor("held"));
+         _held = Instance.DatabaseNamed(await _holder.ConnectionStringForAsync("held"));
          var waiter = NewPool();
          _reservation = Task.Run(() => waiter.ConnectionStringFor("waits for the held database", _reservationCancellation.Token));
          await Task.Delay(TimeSpan.FromSeconds(1));

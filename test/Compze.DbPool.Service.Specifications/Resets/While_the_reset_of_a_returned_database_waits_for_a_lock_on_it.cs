@@ -17,11 +17,11 @@ public class While_the_reset_of_a_returned_database_waits_for_a_lock_on_it : DbP
    {
       await base.InitializeAsyncInternal();
       var holder = NewPool();
-      _returned = holder.ConnectionStringFor("returned while a lock is held on it");
+      _returned = await holder.ConnectionStringForAsync("returned while a lock is held on it");
       await Instance.CreateTableAsync(_returned, Table);
       _leakedConnectionsTransaction = await Instance.OpenTransactionHoldingALockOnAsync(_returned, Table);
       holder.Dispose();
-      _reservedWhileTheResetWaits = NewPool().ConnectionStringFor("reserved while the reset waits");
+      _reservedWhileTheResetWaits = await NewPool().ConnectionStringForAsync("reserved while the reset waits");
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -41,7 +41,7 @@ public class While_the_reset_of_a_returned_database_waits_for_a_lock_on_it : DbP
       {
          await base.InitializeAsyncInternal();
          await _leakedConnectionsTransaction.DisposeAsync();
-         _reservedAfterTheRelease = NewPool().ConnectionStringFor("reserved after the lock was released");
+         _reservedAfterTheRelease = await NewPool().ConnectionStringForAsync("reserved after the lock was released");
       }
 
       [PCT] public void a_pool_that_reserves_next_is_given_the_returned_database() =>

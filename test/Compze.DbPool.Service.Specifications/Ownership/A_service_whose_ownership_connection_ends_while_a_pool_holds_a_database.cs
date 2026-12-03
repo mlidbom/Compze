@@ -16,12 +16,12 @@ public class A_service_whose_ownership_connection_ends_while_a_pool_holds_a_data
    protected override async Task InitializeAsyncInternal()
    {
       await base.InitializeAsyncInternal();
-      _held = NewPool().ConnectionStringFor("held while the ownership connection ends");
+      _held = await NewPool().ConnectionStringForAsync("held while the ownership connection ends");
       await Instance.CreateTableAsync(_held, Table);
       _endedSession = await Instance.SessionHoldingTheLockOfAsync(PoolName) ?? throw new InvalidOperationException("No session holds the service's lock.");
       await Instance.EndAsync(_endedSession);
       _sessionHoldingTheLockAfterwards = await SessionHoldingTheLockOnceAnotherHoldsItAsync();
-      _reservedAfterwards = NewPool().ConnectionStringFor("reserved after the ownership connection ended");
+      _reservedAfterwards = await NewPool().ConnectionStringForAsync("reserved after the ownership connection ended");
    }
 
    [PCT] public void the_service_takes_the_lock_again_on_another_session() => _sessionHoldingTheLockAfterwards.Identity.Must().NotBe(_endedSession.Identity);

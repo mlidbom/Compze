@@ -13,7 +13,7 @@ public class A_second_service_with_the_same_pool_name_on_the_same_instance : DbP
    protected override async Task InitializeAsyncInternal()
    {
       await base.InitializeAsyncInternal();
-      NewPool().ConnectionStringFor("reserved through the first service, which owns the instance from then on");
+      await NewPool().ConnectionStringForAsync("reserved through the first service, which owns the instance from then on");
       await StartAnotherServiceOfThePoolAndPointThePoolsAtItAsync();
       var poolOfTheSecondService = NewPool();
       _refusal = Invoking(() => poolOfTheSecondService.ConnectionStringFor("reserved through the second service")).Must().Throw<Exception>().Which;

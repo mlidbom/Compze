@@ -17,10 +17,10 @@ public class A_service_restarted_while_a_pool_holds_a_database : DbPoolServiceSp
    {
       await base.InitializeAsyncInternal();
       _holder = NewPool();
-      _held = _holder.ConnectionStringFor("held through the restart");
+      _held = await _holder.ConnectionStringForAsync("held through the restart");
       await Instance.CreateTableAsync(_held, Table);
       await RestartTheServiceAsync();
-      _reservedAfterTheRestart = NewPool().ConnectionStringFor("reserved after the restart");
+      _reservedAfterTheRestart = await NewPool().ConnectionStringForAsync("reserved after the restart");
    }
 
    [PCT] public void a_pool_that_reserves_after_the_restart_is_given_another_database() =>
@@ -36,7 +36,7 @@ public class A_service_restarted_while_a_pool_holds_a_database : DbPoolServiceSp
       {
          await base.InitializeAsyncInternal();
          _holder.Dispose();
-         _reservedAfterTheReturn = NewPool().ConnectionStringFor("reserved after the return");
+         _reservedAfterTheReturn = await NewPool().ConnectionStringForAsync("reserved after the return");
       }
 
       [PCT] public void a_pool_that_reserves_next_is_given_the_returned_database() =>

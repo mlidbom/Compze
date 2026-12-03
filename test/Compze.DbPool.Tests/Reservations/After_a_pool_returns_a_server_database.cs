@@ -17,11 +17,11 @@ public class After_a_pool_returns_a_server_database : DbPoolTestBase
    {
       if(TestEnv.SqlLayer is SqlLayer.Sqlite or SqlLayer.SqliteMemory) Assert.Skip("SQLite has no database server.");
 
-      using var observer = CreateConnection(Pool.ConnectionStringFor("observes the other pool's connections"));
+      using var observer = CreateConnection(await Pool.ConnectionStringForAsync("observes the other pool's connections"));
       await observer.OpenAsync(TestContext.Current.CancellationToken);
       await using var container = CreateContainer();
       var returningPool = container.Resolve<DbPool>();
-      using var borrower = CreateConnection(returningPool.ConnectionStringFor("returned to the pool"));
+      using var borrower = CreateConnection(await returningPool.ConnectionStringForAsync("returned to the pool"));
       var database = borrower.Database;
       var borrowersConnection = OpenAndReturnConnection(borrower);
       ConnectionsTo(database, observer).Must().Contain(borrowersConnection);
