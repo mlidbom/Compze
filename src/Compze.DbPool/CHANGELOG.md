@@ -4,10 +4,14 @@ All notable changes to Compze.DbPool will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.7.0-alpha
+## 0.8.0-alpha
 
 - **`DbPool.ConnectionStringForAsync`:** `ConnectionStringFor` for a caller that awaits it, which holds no thread while its database is reserved or prepared. Compze's asynchronous SQL code uses it for a test database's first asynchronous use.
 - **A pool's provider decides where it reserves its databases.** The SQLite providers reserve from the state this machine's pools share, as before. The PostgreSQL, MySQL and SQL Server providers reserve from a DbPool service, Compze.DbPool.Service: see their changelogs.
+- **Requires newer minor versions of other Compze packages:** Compze.Threading.Interprocess 0.16.0-alpha (was 0.14.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.7.0-alpha
+
 - A failed reservation read preserves every pool's reservations and fails before a database is reset. The v4 state and database names keep these pools separate from older running pools.
 - Disposing a pool reports an unreadable reservation file and releases its handles even when it cannot release the reservations.
 - **Requires newer minor versions of other Compze packages:** Compze.Threading.Interprocess 0.14.0-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
