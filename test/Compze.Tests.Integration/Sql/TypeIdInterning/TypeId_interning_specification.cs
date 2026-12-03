@@ -25,7 +25,7 @@ namespace Compze.Tests.Integration.Sql.TypeIdInterning;
 /// serialises as <c>"GUID, 0"</c>). The stable spelling resolves by reflection in any deployment, which is what
 /// lets the two spellings be linked to one id.</para>
 /// </summary>
-public class TypeId_interning_specification : UniversalTestBase
+public partial class TypeId_interning_specification : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings());
 
