@@ -31,8 +31,13 @@ DbPool's 128 synchronous units of work on 4 processors do, the reply arrives in 
 | Server side, `ServerConnection` | asynchronous | unchanged |
 | Delivery streams | their own named threads, sending through `IEndpointTransportClient.SendAsync` | unchanged; their requests ride the connection's new threads |
 
-Cost: two threads for each open framed connection, which is one per peer address an endpoint talks to over named pipes
+Cost: two threads for each open client connection, which is one for each peer address a process calls over named pipes
 or TCP, and one pool-free-timer thread per process. They block in reads and waits, and use no processor while they do.
+The endpoint's side costs no thread: only a synchronous caller needs a path without the pool, and a caller is always on
+the client side. A hub serving hundreds of clients, such as Cloyd and every CLI invocation, keeps serving them
+asynchronously; each of those clients pays two threads in its own process for its connection to the hub. Keeping the
+server asynchronous costs nothing extra, since the client and the server share only `ExchangeFraming`, and
+`ClientConnection` and `ServerConnection` are separate classes already.
 
 ## The synchronous path, layer by layer
 
@@ -129,8 +134,9 @@ connection, after which the next synchronous request on it waits for that read. 
 (`HttpConnectionPool.InjectNewHttp11ConnectionAsync` starts with a forced yield to the pool), so a synchronous call that
 needs a new connection waits for a pool thread. See "The decision for Magnus".
 
-**Servers.** `ServerConnection`, the listeners and the ASP.NET Core server stay asynchronous. A server's handlers run in
-its own process, on its pool.
+**Servers.** `ServerConnection`, `FramedConnectionServer`, the listeners and the ASP.NET Core server stay asynchronous, with
+no threads of their own: a server's handlers run on its pool anyway, and a server may hold hundreds of connections.
+`ExchangeFraming` keeps its asynchronous reads and writes for them, and gains blocking ones for the client.
 
 ## What the spike showed
 
