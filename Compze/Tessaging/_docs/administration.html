@@ -137,6 +137,8 @@ already, does nothing.</li>
 <li><strong>Retry while the endpoint runs.</strong> A retry posted before the endpoint has started, or after its stop has ended, is
 refused.</li>
 <li><strong>Not within a transaction.</strong> As with every navigator of remote APIs, navigating within a transaction fails.</li>
+<li><strong>A cancellation token ends the wait.</strong> <code>GetAsync</code> and <code>PostAsync</code> take one. A retry cancelled before the endpoint
+recorded it leaves the tessage marked failed, to be retried again; one the endpoint has recorded completes.</li>
 </ul>
 <p>The administration API's tueries and tommands are only for <code>IAdministrationNavigator</code>, and the application's navigator
 doesn't take them, nor the other way round: the compiler keeps the two apart.</p>

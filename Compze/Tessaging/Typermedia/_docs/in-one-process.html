@@ -175,7 +175,14 @@ await container.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =&gt;
    var current = await session.ExecuteAsync(new AccountSettingsLink());
    await session.ExecuteAsync(current.ChangeDisplayName(&quot;Ada Lovelace&quot;));
 });
-</code></pre>
+</code></pre><h2 id="cancelling">Cancelling</h2>
+<p>Each call takes a cancellation token, and hands it to the handler. A handler that takes a <code>CancellationToken</code>, after the
+scope or the unit of work, such as <code>async (tommand, unitOfWork, cancellationToken) =&gt; ...</code>, can give up when the caller
+cancels. A call whose token is already cancelled runs no handler.</p>
+<p><code>IIndependentLocalTypermediaNavigator</code> commits a tommand's unit of work only if the token is still uncancelled once the
+handler has returned, so a cancelled call commits nothing, even when its handler ignored the token. Through
+<code>ILocalTypermediaNavigatorSession</code>, what the handler did commits or rolls back with the caller's own unit of work. Either
+way, a cancelled call throws an <code>OperationCanceledException</code>.</p>
 <p>While a handler awaits, <code>ExecuteAsync</code> holds no thread, where <code>Execute</code> holds the caller's thread until the handler has
 finished. What the handler does synchronously runs on the thread it is on either way, and so does a tommand's commit:
 System.Transactions commits synchronously. A handler that completes without awaiting holds its thread for its whole run

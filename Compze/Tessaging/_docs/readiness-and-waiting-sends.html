@@ -142,7 +142,9 @@ below it, after walking up the given number of levels.</li>
 <p>They take only tueries, typermedia tommands and exactly-once tommands, the kinds that have one handler to wait for,
 and fail at once on an empty set or a type of another kind. Readiness waits as long as the endpoint's
 handler-availability patience, or as long as its <code>patience</code> argument says, then fails with
-<code>EndpointNotReadyWithinPatienceException</code>, naming every type still unreachable, and why.</p>
+<code>EndpointNotReadyWithinPatienceException</code>, naming every type still unreachable, and why. Its <code>cancellationToken</code> ends
+the wait sooner, such as when an orchestrator's readiness probe gives up: the endpoint goes on running, and readiness can
+be awaited again.</p>
 <p>Readiness is the readiness probe an orchestrator calls, and the place to give up on a misconfigured deployment once, at
 startup, rather than through every call that times out. It covers startup; waiting sends cover the moments of a
 restart, later.</p>
