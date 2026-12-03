@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.19.0-alpha
 
+- **Fixed:** over HTTP, a call to a machine that vanished fails within seconds rather than when its deadline runs out. A connect that nothing answers within five seconds throws `TessageNotExecutedException`. TCP keepalive ends a connection whose peer machine stops answering after about ten seconds of silence, and a call awaiting its answer on it throws `TessageOutcomeUnknownException`.
 - **Breaking:** `Endpoint.StopListeningAsync()` is internal. Tests can simulate downtime through `SimulateDowntimeAsync()` in Compze.Tessaging.Hosting.Testing.
 - Stopping discovery cancels peer-recording reads and writes until a durable consequence commits. Retiring a delivery stream cancels its backlog and predecessor reads; a confirmed receipt settles before handover. Testing-host disposal waits for backlog loading and the deliveries it discovers.
 - Stopping the inbox interrupts its failed-tessage page read, handling claim and cancellable writes. Rolled-back attempts retain their place and retry count. A handler that completes successfully despite forced stop can still commit once. A committed mark or retry finishes its change to the handling line.

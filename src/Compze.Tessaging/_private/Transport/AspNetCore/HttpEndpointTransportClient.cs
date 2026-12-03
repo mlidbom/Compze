@@ -63,9 +63,11 @@ class HttpEndpointTransportClient : IEndpointTransportClient
       {
          throw new RemoteCallCanceledException(content.BodyOffered, cancellationToken);
       }
-      catch(OperationCanceledException failure)
+      catch(OperationCanceledException failure) //A time limit of the HTTP stack's own: its connect timeout or HttpClient.Timeout.
       {
-         throw PeerExchangeFailedException.Unanswered(address, new TimeoutException("The HTTP exchange timed out.", failure));
+         throw content.BodyOffered
+                  ? PeerExchangeFailedException.Unanswered(address, new TimeoutException("The HTTP exchange timed out.", failure))
+                  : PeerExchangeFailedException.BeforeSending($"Could not send the request to {address} in time.", failure);
       }
    }
 
