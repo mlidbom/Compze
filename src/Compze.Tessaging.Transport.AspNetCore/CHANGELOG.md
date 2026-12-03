@@ -4,9 +4,13 @@ All notable changes to Compze.Tessaging.Transport.AspNetCore will be documented 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.8.0-alpha
+## 0.8.1-alpha
 
 - A request on a route of any other version of the transport protocol, earlier or later, receives HTTP 426 with the endpoint's own version in the header `Compze-Protocol`, before dispatch. A client of Compze.Tessaging then says which version each of the two speaks and which process to upgrade. Before, only the routes of the versions before this one were answered so, without the header, and a later version's route received 404.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.21.1-alpha (was 0.21.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.8.0-alpha
+
 - **`AspNetCoreEndpointTransport()` on an endpoint's `EndpointBuilder`** declares the endpoint's transport protocol in one call, as `NamedPipeEndpointTransport()` and `TcpEndpointTransport(listenOn)` do for theirs.
   - The notes for 0.3.0-alpha below say it exists. It did not: an endpoint had to declare `TransportProtocol(registrar => registrar.AspNetCoreEndpointTransport())`, which still works.
 - **Breaking:** the HTTP routes are those of version 3 of the transport protocol, under `/compze/v3/`. A typermedia call says how many milliseconds remained until its deadline in `Compze-Deadline-Remaining-Ms`, which replaces the instant in `Compze-Deadline-Unix-Ms`: the receiving endpoint counts them from when the call arrives, by its own clock. A request on a route of version 2 receives HTTP 426 before dispatch, as a legacy one does. Upgrade both endpoints and clients.
