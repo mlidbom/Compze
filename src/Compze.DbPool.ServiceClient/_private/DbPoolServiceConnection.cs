@@ -152,7 +152,7 @@ sealed class DbPoolServiceConnection
          var timeLeft = deadline - DateTime.UtcNow;
          if(timeLeft <= TimeSpan.Zero)
             throw new DbPoolServiceUnreachableException(listed.Count == 0
-                                                           ? $"No DbPool service was found through the registry server at {_registryServerListensAt} within {PatienceWithAnUnreachableService.TotalSeconds} seconds: the server is unreachable, or the service's endpoint isn't announced there."
+                                                           ? $"No DbPool service was found through the registry server at {_registryServerListensAt} within {PatienceWithAnUnreachableService.TotalSeconds} seconds: the server is unreachable, or the service's endpoint isn't announced there. The PostgreSQL, MySQL and SQL Server pools reserve their databases from a DbPool service: start one on this machine, as the .NET tool Compze.DbPool.Service does with 'compze-dbpool-service run', or point {DbPoolServiceAddress.EnvironmentVariable} at the machine and port of one, such as 'threadripper:7531'."
                                                            : $"The registry server at {_registryServerListensAt} lists {listed.Count} endpoints in the registry '{DbPoolServiceRegistry.Name}', where only a DbPool service's endpoint should be: {string.Join(", ", listed)}.");
          _registry.AwaitPossibleMembershipChange(timeLeft, cancellationToken);
       }
