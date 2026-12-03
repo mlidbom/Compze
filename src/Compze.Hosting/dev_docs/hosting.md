@@ -110,7 +110,7 @@ class ProductionEnvironment : IEndpointEnvironment
 
 var host = EndpointHost.Production.Create(CreateContainerBuilder, new ProductionEnvironment());
 var endpoint = host.RegisterEndpoint(new AccountManagementEndpointDeclaration());
-host.Start();
+await host.StartAsync();
 ```
 
 The declaration is what the endpoint IS — its compiler-enforced identity (the

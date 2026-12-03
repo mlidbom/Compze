@@ -7,7 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## 0.9.3-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.21.2-alpha (was 0.21.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
-- **`EndpointHost`'s `StartAsync(cancellationToken)` and `Start(cancellationToken)` take a cancellation token.** Cancelling it before every endpoint has started stops every endpoint of the host, those that had already started too, and the start then throws an `OperationCanceledException`, or an `AggregateException` of the failures when an endpoint failed to start or to stop.
+- **Breaking: `EndpointHost.Start()` is removed.** It only blocked on `StartAsync`, holding a thread meanwhile: await `StartAsync` instead.
+- **`EndpointHost.StartAsync(cancellationToken)` takes a cancellation token.** Cancelling it before every endpoint has started stops every endpoint of the host, those that had already started too, and the start then throws an `OperationCanceledException`, or an `AggregateException` of the failures when an endpoint failed to start or to stop.
 
 ## 0.9.2-alpha
 

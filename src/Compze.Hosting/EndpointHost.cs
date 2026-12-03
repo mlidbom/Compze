@@ -136,14 +136,6 @@ public class EndpointHost : IEndpointHost
       else _stopped.TrySetResult();
    }
 
-   public void Start(CancellationToken cancellationToken = default)
-   {
-      //todo:urgent: a synchronous wait on asynchronous work, through WaitUnwrappingException, which VSTHRD002 can't see: it
-      //   holds this thread, and stalls while the thread pool is busy. See
-      //   dev_docs/TODO/synchronous-paths-that-need-a-free-thread-pool-thread.md (Magnus, 2026-11-24).
-      StartAsync(cancellationToken).WaitUnwrappingException();
-   }
-
    bool _disposed;
    internal bool DisposalDeferred { get; private set; }
 #pragma warning disable CA2213 // No OS wait handle is requested. Repeated disposal can still enter the gate.

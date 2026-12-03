@@ -47,9 +47,6 @@ public interface IEndpointHost : IAsyncDisposable
     ///<param name="cancellationToken">Cancels the start, such as when the application is shut down while its endpoints start.</param>
     Task StartAsync(CancellationToken cancellationToken = default);
 
-    ///<summary>Synchronous wrapper for <see cref="StartAsync"/>.</summary>
-    void Start(CancellationToken cancellationToken = default);
-
     ///<summary>Reports the hosted endpoints' stop outcomes. If an endpoint reports a fatal failure while work is still<br/>
     /// running after its final join, the host faults this task as soon as it receives that report and requests that the<br/>
     /// other endpoints stop. Their cleanup can still be running when the caller observes the failure.</summary>
