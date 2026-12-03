@@ -30,7 +30,7 @@ public abstract class When_a_taggregate_publishes_an_exactly_once_tevent : Unive
 {
    readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
    readonly ExactlyOnceEndpoint _endpoint;
-   protected int HandlerRuns;
+   protected int HandlerRuns { get; private set; }
 
    protected When_a_taggregate_publishes_an_exactly_once_tevent() => _endpoint = _host.RegisterEndpoint(new OrdersEndpointDeclaration(this));
 
