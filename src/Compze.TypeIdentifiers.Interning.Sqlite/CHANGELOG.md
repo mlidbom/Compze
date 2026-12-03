@@ -4,11 +4,6 @@ All notable changes to Compze.TypeIdentifiers.Interning.Sqlite will be documente
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.6.4-alpha
-
-- **Requires newer minor versions of other Compze packages:** Compze.TypeIdentifiers.Interning 0.5.0-alpha (was 0.4.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
-- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.2-alpha (was 0.11.1-alpha), Compze.Sql.Sqlite 0.11.2-alpha (was 0.11.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
-
 ## 0.6.3-alpha
 
 - Read all stored type identities and spellings on the write connection before the interner assigns a new id, so deployments using different spellings can share the original id.
