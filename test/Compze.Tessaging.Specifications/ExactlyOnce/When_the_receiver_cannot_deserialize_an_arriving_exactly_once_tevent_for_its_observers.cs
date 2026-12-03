@@ -8,11 +8,7 @@ using Compze.Threading;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>An endpoint whose inbox has registered an exactly-once tessage, and then fails before the tessage has taken its place<br/>
-/// in the handling order, stops: a fatal failure (<see cref="IEndpoint.Stopped"/>). Here, what fails is deserializing the<br/>
-/// tevent for the endpoint's observers. The sender, answered with that failure, keeps the tevent and delivers it again once the<br/>
-/// endpoint runs again. The inbox then knows it already has the tevent, and handles it before the tevents published after it.</summary>
-public class When_the_receiver_fails_after_registering_an_arriving_exactly_once_tevent() : ExactlyOnceSenderAndReceiverSpecification(null)
+public class When_the_receiver_cannot_deserialize_an_arriving_exactly_once_tevent_for_its_observers() : ExactlyOnceSenderAndReceiverSpecification(null)
 {
    static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
@@ -47,8 +43,8 @@ public class When_the_receiver_fails_after_registering_an_arriving_exactly_once_
 
    [PCT] public void the_receivers_Stopped_task_faults() => _receiversStoppedTaskStatus.Must().Be(TaskStatus.Faulted);
 
-   [PCT] public void the_fault_says_the_receiver_registered_the_first_tevent_and_failed_to_go_on_from_there() =>
-      _messagesOfWhatStoppedTheReceiver.Must().Satisfy(messages => messages.Any(it => it.ContainsOrdinal("registered") && it.ContainsOrdinal(_first.Id.ToString())));
+   [PCT] public void the_fault_identifies_the_tevent_the_receiver_could_not_register() =>
+      _messagesOfWhatStoppedTheReceiver.Must().Satisfy(messages => messages.Any(it => it.ContainsOrdinal("could not register") && it.ContainsOrdinal(_first.Id.ToString())));
 
    [PCT] public void the_fault_carries_the_failure() =>
       _messagesOfWhatStoppedTheReceiver.Must().Satisfy(messages => messages.Any(it => it.ContainsOrdinal("Intentional failure of the first deserialization")));
@@ -57,4 +53,7 @@ public class When_the_receiver_fails_after_registering_an_arriving_exactly_once_
 
    [PCT] public void started_again_the_receiver_handles_both_tevents_once_each_in_the_order_they_were_published() =>
       HandledTeventNumbers.Must().SequenceEqual([1, 2]);
+
+   [PCT] public void started_again_the_receiver_observes_both_tevents_once_each_in_the_order_they_were_published() =>
+      ObservedTeventNumbers.Must().SequenceEqual([1, 2]);
 }
