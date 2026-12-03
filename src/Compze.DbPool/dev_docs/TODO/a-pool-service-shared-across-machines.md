@@ -1,9 +1,8 @@
 # One DbPool service for the LAN
 
 One process hosts a **Tessaging endpoint over TCP** for up to one PostgreSQL, one MySQL and one SQL Server
-instance. For each instance, the service takes an exclusive lock, records reservations in a table on that
-instance, and commits each grant before replying with a connection string. Tests connect directly to SQL.
-Both SQLite providers stay local.
+instance. For each instance, the service takes an exclusive lock, keeps the reservations in memory, and replies with
+a connection string. Tests connect directly to SQL. Both SQLite providers stay local.
 
 Built on the branch `dbpool-service`: `src/Compze.DbPool.Service` (the service, a .NET tool),
 `src/Compze.DbPool.ServiceClient` (how the server providers reach it), `test/Compze.DbPool.Service.Specifications`.
@@ -18,33 +17,40 @@ Built on the branch `dbpool-service`: `src/Compze.DbPool.Service` (the service, 
 - **Where the service is:** `COMPOSABLE_DBPOOL_SERVICE=<machine>:<port>`, or this machine at port 7531 when unset. The
   service runs the across-machines registry server itself, at that port on every address, and its endpoint announces
   itself there; a client finds the endpoint again after a restart.
-- **Pool name** (`compze_dbpool` by default): the databases' name prefix, the reservation table's schema (PostgreSQL) or
-  database (MySQL, SQL Server), and the lock's name. Specifications run services of their own under unique names.
+- **Pool name** (`compze_dbpool` by default): the databases' name prefix, and the lock's name. Specifications run
+  services of their own under unique names.
+- **Reservations in memory, no table on the server** (Magnus, 2026-12-03, topic `b0b85d390b3b44efa7696f850df98e8d`):
+  "I don't think we need to try to guarentee anything across restarts of the service." On taking the lock, at start or
+  after losing it, the service retires every database of its pool it finds, and drops each once nothing is connected to
+  it: a test holding one keeps it undisturbed. It names the databases it creates with the pool name, a stamp of when it
+  took the lock, and an id: `compze_dbpool_261203142005_000001`, so no restart lends a name again. "It is Rare(TM) in
+  production. It does not have to be fast". This replaced a reservation table written before each answer.
 - **No request ids:** a pool holds one database per reservation name, so a retried reservation gets the same database.
   Returning a pool the service no longer knows answers as a return did.
 - **Held past its reservation:** the pool measures it by its own clock and throws on disposal, as before; the service
-  retires the database by the SQL server's clock.
+  retires the database by its own.
 - **A pool waits at most 30 seconds at the service** for a database (`HowLongAPoolWaits`), where it waited 45 on its own
   machine: the service handles each tommand as a unit of work, whose transaction aborts after 45 seconds, and a tommand
   that waited that long had no time left to be answered. The configuration refuses more than 35.
-- **Dropped databases stay in the table,** state `Dropped`, so that ids, and so names, only grow.
+- **Resets run asynchronously, all at once** (Magnus: "Why limit it to that?" and "Why synchronous SQL?"), and drops
+  two at a time: nothing waits for a drop, and PostgreSQL's `DROP DATABASE` waits for a checkpoint of the whole cluster.
 - **The service's own connections are unpooled,** so it leaves no connection open to a database it reset.
 
 ## Ownership and database state
 
 | PostgreSQL | MySQL | SQL Server |
 | --- | --- | --- |
-| `pg_try_advisory_lock` in `postgres`, the table in a schema there | `GET_LOCK` | `sp_getapplock` in `master`, `Session` owned |
+| `pg_try_advisory_lock` in `postgres` | `GET_LOCK` | `sp_getapplock` in `master`, `Session` owned |
 
 ```text
 Ready → Reserved → NeedsReset → Preparing → Ready
 Preparing (creating) → Reserved, for the reservation that waited for it
-Reserved  → Retired    on expiry, by the server's clock
-Preparing → Retired    on a failed reset or creation, or when the service takes the lock again
-Retired   → Dropped    once nothing is connected to it
+Reserved  → Retired    on expiry
+Preparing → Retired    on a failed reset or creation
+Retired   → dropped, and forgotten, once nothing is connected to it
 ```
 
-On taking the lock the service also records as retired every database named as the pool's that the table doesn't hold.
+On taking the lock the service records as retired every database named as the pool's that it finds.
 
 ## Measured against the in-process pool, 2026-12-03
 
@@ -84,8 +90,8 @@ System.Text.Json and AspNetCore; the service on the Tessaging transport, its poo
   there and switching `C-Set-TestDatabaseServers` to set `COMPOSABLE_DBPOOL_SERVICE`. `test/Compze.Tests.DbPoolLendingTimes`
   measures the lending; the same commit on main measures the in-process pool.
 - Reclaiming the legacy `Compze_DbPool_v1`–`v4` databases once nothing uses them.
-- Removing the trial pools `compze_dbpool_branch_trial` and `compze_dbpool_branch_trial_2` from threadripper's servers. A
-  command of the service's that drops a pool name's databases and reservation table, taking its lock first, would do it.
+- Removing what the trial runs left on threadripper's servers: the databases of the pools `compze_dbpool_branch_trial`,
+  `compze_dbpool_branch_trial_2` and `compze_dbpool_measure`, and the reservation tables they had before the table went.
 
 **Later work** includes MSI/WinGet, Linux packaging and explicit renewal. Authenticated, encrypted transport
 is **required before use outside the trusted LAN** because replies carry SQL credentials. Persistent

@@ -77,7 +77,7 @@ sealed partial class OwnedSqlInstance
       internal DateTime Deadline { get; }
 
       ///<summary>Serves the request if the service can now: returns whether it did, answering it, or whether it refused it.</summary>
-      internal abstract Task<bool> TryServeAsync(OwnedSqlInstance instance, Ownership ownership);
+      internal abstract bool TryServe(OwnedSqlInstance instance, Ownership ownership);
 
       internal abstract void Refuse(string why);
    }
@@ -107,10 +107,10 @@ sealed partial class OwnedSqlInstance
 
       internal OpenPoolRequest(TimeSpan reservationLength, DateTime deadline) : base(deadline) => _reservationLength = reservationLength;
 
-      internal override async Task<bool> TryServeAsync(OwnedSqlInstance instance, Ownership ownership)
+      internal override bool TryServe(OwnedSqlInstance instance, Ownership ownership)
       {
-         var pool = new Pool(Guid.CreateVersion7(), _reservationLength, await ownership.Table.ServersUtcNowAsync().caf());
-         await ownership.InsertAsync(pool).caf();
+         var pool = new Pool(Guid.CreateVersion7(), _reservationLength, DateTime.UtcNow);
+         ownership.Add(pool);
          return Answered(new PoolOpened(pool.Id));
       }
 
@@ -133,21 +133,21 @@ sealed partial class OwnedSqlInstance
       ///<summary>Whether the service is creating a database for this request: it creates no other for it meanwhile.</summary>
       internal bool IsCreatingADatabase { get; set; }
 
-      internal override async Task<bool> TryServeAsync(OwnedSqlInstance instance, Ownership ownership)
+      internal override bool TryServe(OwnedSqlInstance instance, Ownership ownership)
       {
          if(ownership.PoolWithId(_poolId) == null) return Answered(DatabaseReserved.Refused($"No pool with the id {_poolId} is open: it was returned, or this service never opened it."));
          if(ownership.DatabaseReservedFor(_poolId, _reservationName) is {} reserved) return Answered(new DatabaseReserved(reserved.Name, instance._instance.ConnectionStringFor(reserved.Name)));
-         if(ownership.ReadyDatabaseReservedLast() is {} ready) return await TryReserveAsync(instance, ready, ownership).caf();
-         if(!IsCreatingADatabase) IsCreatingADatabase = await instance.TryToStartCreatingADatabaseForAsync(this, ownership).caf();
+         if(ownership.ReadyDatabaseReservedLast() is {} ready) return TryReserve(instance, ready, ownership);
+         if(!IsCreatingADatabase) IsCreatingADatabase = instance.TryToStartCreatingADatabaseFor(this, ownership);
          return false;
       }
 
       ///<summary>Reserves <paramref name="database"/>, ready or just created, for the pool, unless the pool was returned meanwhile.</summary>
-      internal async Task<bool> TryReserveAsync(OwnedSqlInstance instance, PoolDatabase database, Ownership ownership)
+      internal bool TryReserve(OwnedSqlInstance instance, PoolDatabase database, Ownership ownership)
       {
          if(ownership.PoolWithId(_poolId) is not {} pool) return false;
-         var reserved = database.ReservedFor(pool, _reservationName, await ownership.Table.ServersUtcNowAsync().caf());
-         await ownership.UpdateAsync(reserved).caf();
+         var reserved = database.ReservedFor(pool, _reservationName, DateTime.UtcNow);
+         ownership.Update(reserved);
          return Answered(new DatabaseReserved(reserved.Name, instance._instance.ConnectionStringFor(reserved.Name)));
       }
 
@@ -162,13 +162,13 @@ sealed partial class OwnedSqlInstance
 
       internal ReturnRequest(Guid poolId, DateTime deadline) : base(deadline) => _poolId = poolId;
 
-      internal override async Task<bool> TryServeAsync(OwnedSqlInstance instance, Ownership ownership)
+      internal override bool TryServe(OwnedSqlInstance instance, Ownership ownership)
       {
          if(ownership.PoolWithId(_poolId) is not {} pool) return Answered(PoolReturned.Accepted());
-         var serverNow = await ownership.Table.ServersUtcNowAsync().caf();
+         var now = DateTime.UtcNow;
          foreach(var reserved in ownership.Databases.Where(it => it.State == PoolDatabaseState.Reserved && it.PoolId == _poolId).ToList())
-            await ownership.UpdateAsync(reserved.ReservationHasEndedAt(serverNow) ? reserved.Retired() : reserved.NeedingReset()).caf();
-         await ownership.DeleteAsync(pool).caf();
+            ownership.Update(reserved.ReservationHasEndedAt(now) ? reserved.Retired() : reserved.NeedingReset());
+         ownership.Forget(pool);
          return Answered(PoolReturned.Accepted());
       }
 

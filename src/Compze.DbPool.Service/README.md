@@ -4,9 +4,10 @@ The DbPool service: one process on a trusted network that owns a PostgreSQL, a M
 their empty databases to the tests of every machine there, through [Compze.DbPool](https://www.nuget.org/packages/Compze.DbPool)'s
 providers.
 
-- **One owner per instance:** the service holds a lock on each instance, on a connection of its own, and writes every
-  reservation to a table there before it answers. A second service can't lend the same databases, on whatever address it
-  reaches the instance, and a restarted service honours the reservations made before.
+- **One owner per instance:** the service holds a lock on each instance, on a connection of its own, so a second service
+  can't lend the same databases, on whatever address it reaches the instance.
+- **Reservations in memory:** a restarted service retires every database of its pool that it finds, never lends it again,
+  and drops each once nothing is connected to it. A test that holds one through the restart keeps it undisturbed.
 - **Ready databases:** a returned database is emptied in the background, so the next test is lent one already empty.
 - **Reservations end:** a database whose reservation ends before its pool returns it is never lent again, and is dropped
   once nothing is connected to it.

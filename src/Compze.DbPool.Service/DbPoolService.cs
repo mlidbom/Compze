@@ -13,9 +13,9 @@ namespace Compze.DbPool.Service;
 ///<summary>The DbPool service, running: it owns the SQL instances its <see cref="DbPoolServiceConfiguration"/> names, one of each engine, and<br/>
 /// lends their databases to the DbPools of every machine that can reach it. A pool finds it through the registry server it runs, at<br/>
 /// <see cref="RegistryServerListensAt"/>, whose port is the one address a pool is configured with.</summary>
-///<remarks>It owns an instance by holding a lock there, on a connection of its own, through which it also writes every reservation to a<br/>
-/// table on the instance before it answers. So no two services lend the same databases, on whatever addresses they reach the instance, and<br/>
-/// a service that restarts honours the reservations made before.</remarks>
+///<remarks>It owns an instance by holding a lock there, on a connection of its own, so that no two services lend the same databases, on<br/>
+/// whatever addresses they reach the instance. It keeps the reservations in memory: a service that starts retires every database of its<br/>
+/// pool that it finds, never lending it again, and drops each once nothing is connected to it.</remarks>
 public sealed class DbPoolService : IAsyncDisposable
 {
    readonly EndpointRegistryServer _registryServer;

@@ -5,8 +5,7 @@ using Microsoft.Data.SqlClient;
 
 namespace Compze.DbPool.Service._private.Engines;
 
-///<summary>A SQL Server instance the service lends databases on. Its lock is an application lock in <c>master</c>, owned by the session, and its<br/>
-/// reservation table is in a database named after the pool.</summary>
+///<summary>A SQL Server instance the service lends databases on. Its lock is an application lock in <c>master</c>, owned by the session.</summary>
 sealed class ServedMsSqlInstance : ServedSqlInstance
 {
    internal ServedMsSqlInstance(string masterConnectionString) : base(masterConnectionString) {}
@@ -21,22 +20,11 @@ sealed class ServedMsSqlInstance : ServedSqlInstance
    protected override DbConnection NewUnpooledConnection(string? databaseName) =>
       new SqlConnection(new SqlConnectionStringBuilder(MasterConnectionString) { Pooling = false, InitialCatalog = databaseName ?? "master", ApplicationName = "Compze.DbPool.Service" }.ConnectionString);
 
-   internal override string TryTakeTheLock(string lockName) => $"""
+   protected override string SqlThatTriesToTakeTheLock(string lockName) => $"""
                                                                 DECLARE @result int;
                                                                 EXEC @result = sp_getapplock @Resource = '{lockName}', @LockMode = 'Exclusive', @LockOwner = 'Session', @LockTimeout = 0, @DbPrincipal = 'public';
                                                                 SELECT CASE WHEN @result >= 0 THEN 1 ELSE 0 END;
                                                                 """;
-
-   internal override IReadOnlyList<string> CreateTheReservationTableIfMissing(string poolName) =>
-   [
-      $"IF DB_ID('{poolName}') IS NULL CREATE DATABASE [{poolName}]",
-      $"IF OBJECT_ID('{Table(poolName, "pools")}') IS NULL CREATE TABLE {Table(poolName, "pools")} (id varchar(36) PRIMARY KEY, reservation_length_ms bigint NOT NULL, opened_at datetime2 NOT NULL)",
-      $"IF OBJECT_ID('{Table(poolName, "databases")}') IS NULL CREATE TABLE {Table(poolName, "databases")} (id bigint PRIMARY KEY, name varchar(64) NOT NULL, state varchar(16) NOT NULL, pool_id varchar(36) NULL, reservation_name nvarchar(max) NULL, reserved_at datetime2 NULL, reserved_until datetime2 NULL)"
-   ];
-
-   internal override string Table(string poolName, string table) => $"[{poolName}].dbo.[{table}]";
-
-   internal override string SelectTheServersUtcNow => "SELECT SYSUTCDATETIME()";
 
    ///<summary>With a pool of ten connections, as the databases on PostgreSQL and MySQL have: a test that exhausts the pool exhausts it on all three.</summary>
    internal override string ConnectionStringFor(string databaseName) =>

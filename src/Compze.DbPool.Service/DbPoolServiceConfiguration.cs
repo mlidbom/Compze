@@ -24,8 +24,8 @@ public sealed partial class DbPoolServiceConfiguration
    /// the operating system pick a free one, which <see cref="DbPoolService.RegistryServerListensAt"/> tells.</summary>
    public int RegistryServerPort { get; init; } = DbPoolServiceRegistry.DefaultPort;
 
-   ///<summary>The name of the pool of databases the service owns on each SQL instance: its databases' names start with it, the schema or<br/>
-   /// database of its reservation table is named after it, and so is the lock on the instance that makes it the only service lending them.<br/>
+   ///<summary>The name of the pool of databases the service owns on each SQL instance: its databases' names start with it, and the lock on<br/>
+   /// the instance that makes it the only service lending them is named after it.<br/>
    /// Services with different pool names can share an instance, each with databases of its own. Letters a-z, digits and underscores, starting<br/>
    /// with a letter, at most 40 characters.</summary>
    public string PoolName { get; init; } = DefaultPoolName;

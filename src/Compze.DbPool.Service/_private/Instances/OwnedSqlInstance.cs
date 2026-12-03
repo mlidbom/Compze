@@ -8,8 +8,9 @@ namespace Compze.DbPool.Service._private.Instances;
 
 ///<summary>A SQL instance the service lends databases on: it takes the instance's lock, and lends, takes back, empties and drops the pool's<br/>
 /// databases there for as long as it holds it. When it loses the lock with the ownership connection, it lends nothing until it has taken<br/>
-/// the lock again and read the reservation table anew, and the tommands waiting meanwhile wait for that.</summary>
-///<remarks>Everything it does with the table, and with what it keeps of it, it does one piece of work at a time, on one task: what the<br/>
+/// the lock again, and the tommands waiting meanwhile wait for that. Each time it takes the lock, it retires every database of the pool it<br/>
+/// finds, and lends only databases it creates from then on.</summary>
+///<remarks>Everything it does with what it keeps of the pools and databases, it does one piece of work at a time, on one task: what the<br/>
 /// pools ask, the outcome of each creation, reset and drop, and a tick each second. Creating, emptying and dropping databases runs on tasks<br/>
 /// of its own, beside it, so that no pool waits for a reset to reserve a database that is ready.</remarks>
 sealed partial class OwnedSqlInstance : IAsyncDisposable
@@ -87,7 +88,6 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
       finally
       {
          _waiting.ForEach(request => request.Refuse("The DbPool service stopped."));
-         if(_ownership != null) await _ownership.DisposeAsync().caf();
       }
    }
 
@@ -116,18 +116,18 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
             await TickAsync().caf();
             break;
          case DatabaseCreated created:
-            await TakeInAsync(created).caf();
+            TakeIn(created);
             break;
          case DatabaseReset reset:
-            await TakeInAsync(reset).caf();
+            TakeIn(reset);
             break;
          case DatabaseDropped dropped:
-            await TakeInAsync(dropped).caf();
+            TakeIn(dropped);
             break;
       }
 
-      await ServeTheWaitingAsync().caf();
-      await StartResetsAsync().caf();
+      ServeTheWaiting();
+      StartResets();
    }
 
    async Task TickAsync()
@@ -135,9 +135,10 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
       if(_ownership == null) await TryToTakeTheLockAsync().caf();
       if(_ownership is {} ownership)
       {
-         var serverNow = await ownership.Table.ServersUtcNowAsync().caf();
-         await RetireTheDatabasesWhoseReservationsEndedAsync(ownership, serverNow).caf();
-         await ForgetThePoolsLeftOpenAsync(ownership, serverNow).caf();
+         await ownership.AssertTheLockIsHeldAsync(_stopping.Token).caf();
+         var now = DateTime.UtcNow;
+         RetireTheDatabasesWhoseReservationsEnded(ownership, now);
+         ForgetThePoolsLeftOpen(ownership, now);
          StartDrops(ownership);
       }
 
@@ -165,22 +166,21 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
       try
       {
          await ownershipConnection.OpenAsync(_stopping.Token).caf();
-         if(!await ReservationTable.TryTakeTheLockAsync(ownershipConnection, _instance, LockName).caf())
+         if(!await _instance.TryTakeTheLockAsync(ownershipConnection, LockName, _stopping.Token).caf())
          {
             NotOwned($"another DbPool service holds the lock '{LockName}' on it");
             await ownershipConnection.DisposeAsync().caf();
             return;
          }
 
-         var table = await ReservationTable.CreatedIfMissingAsync(ownershipConnection, _instance, _poolName).caf();
          var namesOfTheDatabases = await _instance.NamesOfDatabasesStartingWithAsync($"{_poolName}_", _stopping.Token).caf();
          _lastEpoch++;
 #pragma warning disable CA2000 // Kept as _ownership, which the work disposes when it loses the ownership and when the service stops.
-         var ownership = await Ownership.TakenOverAsync(ownershipConnection, table, _lastEpoch, _poolName, namesOfTheDatabases).caf();
+         var ownership = Ownership.TakenOver(ownershipConnection, _lastEpoch, _poolName, namesOfTheDatabases);
 #pragma warning restore CA2000
          _ownership = ownership;
          _dropsUnderWay.Clear();
-         this.Log().Info($"The DbPool service owns {_instance.Description} under the pool name '{_poolName}': {ownership.Databases.Count()} databases, {ownership.Databases.Count(it => it.State == PoolDatabaseState.Reserved)} of them reserved.");
+         this.Log().Info($"The DbPool service owns {_instance.Description} under the pool name '{_poolName}'. It retires the {ownership.Databases.Count()} databases of the pool it found there, and drops each once nothing is connected to it.");
       }
 #pragma warning disable CA1031 // The guard around one attempt to take the lock: whatever it failed with is why the service doesn't own the instance, which a refusal tells, and it tries again.
       catch(Exception failure) when(!_stopping.IsCancellationRequested)
@@ -200,7 +200,7 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
 
    async Task LoseTheOwnershipAsync(Exception failure)
    {
-      this.Log().Error(failure, $"The DbPool service gives up its ownership of {_instance.Description}, and takes it again, reading the reservation table anew.");
+      this.Log().Error(failure, $"The DbPool service gives up its ownership of {_instance.Description}, and takes it again, retiring the databases it lent.");
       NotOwned($"it gave the lock up after {failure.GetType().Name}: {failure.Message}");
       if(_ownership is {} ownership)
       {
@@ -209,39 +209,38 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
       }
    }
 
-   async Task ServeTheWaitingAsync()
+   void ServeTheWaiting()
    {
       if(_ownership is not {} ownership) return;
       foreach(var request in _waiting.ToList())
-         if(await request.TryServeAsync(this, ownership).caf())
+         if(request.TryServe(this, ownership))
             _waiting.Remove(request);
    }
 
-   ///<summary>Retires each database whose reservation ended, by the SQL server's clock: its name is never lent again, so the pool that held<br/>
-   /// it, if it still runs, can't write into the next borrower's database.</summary>
-   async Task RetireTheDatabasesWhoseReservationsEndedAsync(Ownership ownership, DateTime serverNow)
+   ///<summary>Retires each database whose reservation ended: its name is never lent again, so the pool that held it, if it still runs, can't<br/>
+   /// write into the next borrower's database.</summary>
+   void RetireTheDatabasesWhoseReservationsEnded(Ownership ownership, DateTime now)
    {
-      foreach(var ended in ownership.Databases.Where(it => it.ReservationHasEndedAt(serverNow)).ToList())
+      foreach(var ended in ownership.Databases.Where(it => it.ReservationHasEndedAt(now)).ToList())
       {
          this.Log().Warning($"The reservation of {ended} ended at {ended.ReservedUntil:O}, before its pool returned it: the database is retired.");
-         await ownership.UpdateAsync(ended.Retired()).caf();
+         ownership.Update(ended.Retired());
       }
    }
 
-   async Task ForgetThePoolsLeftOpenAsync(Ownership ownership, DateTime serverNow)
+   static void ForgetThePoolsLeftOpen(Ownership ownership, DateTime now)
    {
       var poolsHoldingDatabases = ownership.Databases.Where(it => it.State == PoolDatabaseState.Reserved).Select(it => it.PoolId).ToHashSet();
-      foreach(var forgotten in ownership.Pools.Where(it => it.OpenedAt < serverNow - PoolsWithNothingReservedAreForgottenAfter && !poolsHoldingDatabases.Contains(it.Id)).ToList())
-         await ownership.DeleteAsync(forgotten).caf();
+      foreach(var forgotten in ownership.Pools.Where(it => it.OpenedAt < now - PoolsWithNothingReservedAreForgottenAfter && !poolsHoldingDatabases.Contains(it.Id)).ToList())
+         ownership.Forget(forgotten);
    }
 
    ///<summary>Starts creating a database for <paramref name="request"/>, which the service may still do: when none is ready, and fewer exist<br/>
    /// than it may create.</summary>
-   async Task<bool> TryToStartCreatingADatabaseForAsync(ReserveRequest request, Ownership ownership)
+   bool TryToStartCreatingADatabaseFor(ReserveRequest request, Ownership ownership)
    {
       if(ownership.NumberOfDatabasesInService >= _maximumNumberOfDatabases) return false;
-      var database = PoolDatabase.BeingCreated(_poolName, ownership.NextDatabaseId());
-      await ownership.InsertAsync(database).caf();
+      var database = ownership.BeingCreated();
       var epoch = ownership.Epoch;
       InTheBackground(async () =>
       {
@@ -251,13 +250,13 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
       return true;
    }
 
-   async Task StartResetsAsync()
+   void StartResets()
    {
       if(_ownership is not {} ownership) return;
       foreach(var needsReset in ownership.Databases.Where(it => it.State == PoolDatabaseState.NeedsReset).ToList())
       {
          var beingPrepared = needsReset.BeingPrepared();
-         await ownership.UpdateAsync(beingPrepared).caf();
+         ownership.Update(beingPrepared);
          var epoch = ownership.Epoch;
          InTheBackground(async () =>
          {
@@ -278,7 +277,7 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
       }
    }
 
-   async Task TakeInAsync(DatabaseCreated created)
+   void TakeIn(DatabaseCreated created)
    {
       created.ForRequest.IsCreatingADatabase = false;
       if(_ownership is not {} ownership || ownership.Epoch != created.Epoch) return;
@@ -286,36 +285,36 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
       if(created.Failure is {} failure)
       {
          this.Log().Error(failure, $"Creating {database} failed: it is retired.");
-         await ownership.UpdateAsync(database.Retired()).caf();
+         ownership.Update(database.Retired());
          return;
       }
 
-      if(_waiting.Contains(created.ForRequest) && await created.ForRequest.TryReserveAsync(this, database, ownership).caf())
+      if(_waiting.Contains(created.ForRequest) && created.ForRequest.TryReserve(this, database, ownership))
          _waiting.Remove(created.ForRequest);
       else
-         await ownership.UpdateAsync(database.MadeReady()).caf();
+         ownership.Update(database.MadeReady());
    }
 
-   async Task TakeInAsync(DatabaseReset reset)
+   void TakeIn(DatabaseReset reset)
    {
       if(_ownership is not {} ownership || ownership.Epoch != reset.Epoch) return;
       if(ownership.DatabaseWithId(reset.DatabaseId) is not { State: PoolDatabaseState.Preparing } database) return;
       if(reset.Failure is {} failure)
       {
          this.Log().Error(failure, $"Resetting {database} failed: it is retired.");
-         await ownership.UpdateAsync(database.Retired()).caf();
+         ownership.Update(database.Retired());
       } else
       {
-         await ownership.UpdateAsync(database.MadeReady()).caf();
+         ownership.Update(database.MadeReady());
       }
    }
 
-   async Task TakeInAsync(DatabaseDropped dropped)
+   void TakeIn(DatabaseDropped dropped)
    {
       if(_ownership is not {} ownership || ownership.Epoch != dropped.Epoch) return;
       _dropsUnderWay.Remove(dropped.DatabaseId);
       if(dropped.Failure != null) this.Log().Warning(dropped.Failure, $"Dropping the retired database with id {dropped.DatabaseId} failed. The service tries again.");
-      if(dropped.Dropped && ownership.DatabaseWithId(dropped.DatabaseId) is { State: PoolDatabaseState.Retired } database) await ownership.UpdateAsync(database.Dropped()).caf();
+      if(dropped.Dropped && ownership.DatabaseWithId(dropped.DatabaseId) is { State: PoolDatabaseState.Retired } database) ownership.Forget(database);
    }
 
    ///<summary>Runs <paramref name="work"/> beside the work of the instance, and hands its outcome to that work. A failure is an outcome too,<br/>
@@ -363,6 +362,7 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
       await _stopping.CancelAsync().caf();
       await _ticking.caf();
       await _doingTheWork.caf();
+      if(_ownership != null) await _ownership.DisposeAsync().caf(); //The work has ended, which alone reads and changes it.
       await Task.WhenAll(_backgroundWork).caf(ConfigureAwaitOptions.SuppressThrowing);
       _stopping.Dispose();
    }

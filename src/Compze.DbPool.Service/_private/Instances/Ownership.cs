@@ -1,50 +1,62 @@
 using System.Data.Common;
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 
 namespace Compze.DbPool.Service._private.Instances;
 
-///<summary>The service's ownership of a SQL instance, for as long as it holds the lock: the ownership connection, the reservation table, and<br/>
-/// what the table holds, which the service keeps as the table has it. Each change is written to the table first and kept after, so a write<br/>
-/// that fails, which ends the ownership, leaves nothing kept that the table doesn't hold.</summary>
+///<summary>The service's ownership of a SQL instance, for as long as it holds the lock: the ownership connection, which holds the lock, and<br/>
+/// the pools and databases of the ownership, which the service keeps in memory only. A new ownership knows nothing of an earlier one's<br/>
+/// reservations: it retires every database of the pool it finds, which it never lends again, and names the databases it creates with a<br/>
+/// stamp of its own, so that no name an earlier ownership lent is ever lent again.</summary>
 sealed class Ownership : IAsyncDisposable
 {
    readonly DbConnection _ownershipConnection;
-   readonly Dictionary<Guid, Pool> _pools;
-   readonly Dictionary<long, PoolDatabase> _databases;
+   readonly string _poolName;
+   readonly string _stamp;
+   readonly Dictionary<Guid, Pool> _pools = [];
+   readonly Dictionary<long, PoolDatabase> _databases = [];
+   long _lastDatabaseId;
 
-   Ownership(DbConnection ownershipConnection, ReservationTable table, int epoch, IEnumerable<Pool> pools, IEnumerable<PoolDatabase> databases)
+   Ownership(DbConnection ownershipConnection, int epoch, string poolName, string stamp)
    {
       _ownershipConnection = ownershipConnection;
-      Table = table;
       Epoch = epoch;
-      _pools = pools.ToDictionary(it => it.Id);
-      _databases = databases.ToDictionary(it => it.Id);
+      _poolName = poolName;
+      _stamp = stamp;
    }
 
-   ///<summary>Reads the table, retires every database it finds being prepared, whose reset or creation has an unknown outcome, and records<br/>
-   /// as retired each database on the instance named as the pool's are that the table doesn't hold, as one a reset or creation that outlived<br/>
-   /// an earlier ownership may have left: so that nothing is lent whose state the service doesn't know.</summary>
-   internal static async Task<Ownership> TakenOverAsync(DbConnection ownershipConnection, ReservationTable table, int epoch, string poolName, IReadOnlyList<string> namesOfTheInstancesDatabasesStartingWithThePoolName)
+   ///<summary>The ownership the service has taken through <paramref name="ownershipConnection"/>, which holds the lock: it records as retired<br/>
+   /// each of <paramref name="namesOfTheInstancesDatabases"/> named as the pool's databases are.</summary>
+   internal static Ownership TakenOver(DbConnection ownershipConnection, int epoch, string poolName, IReadOnlyList<string> namesOfTheInstancesDatabases)
    {
-      var ownership = new Ownership(ownershipConnection, table, epoch, await table.PoolsAsync().caf(), await table.DatabasesAsync().caf());
-      foreach(var beingPrepared in ownership.Databases.Where(it => it.State == PoolDatabaseState.Preparing).ToList())
-         await ownership.UpdateAsync(beingPrepared.Retired()).caf();
-
-      var namePattern = new Regex($"^{Regex.Escape(poolName)}_(?<id>[0-9]+)$");
-      var known = ownership.Databases.Select(it => it.Name).ToHashSet(StringComparer.Ordinal);
-      foreach(var match in namesOfTheInstancesDatabasesStartingWithThePoolName.Where(name => !known.Contains(name)).Select(name => namePattern.Match(name)).Where(it => it.Success))
-         await ownership.InsertAsync(new PoolDatabase(long.Parse(match.Groups["id"].Value, System.Globalization.CultureInfo.InvariantCulture), match.Value, PoolDatabaseState.Retired, null, null, null, null)).caf();
+      var namedAsThePoolsDatabasesAre = new Regex($"^{Regex.Escape(poolName)}_[0-9]{{12}}_[0-9]{{6}}$");
+      var namesOfThePoolsDatabases = namesOfTheInstancesDatabases.Where(name => namedAsThePoolsDatabasesAre.IsMatch(name)).ToList();
+      var ownership = new Ownership(ownershipConnection, epoch, poolName, StampNoneOf(namesOfThePoolsDatabases, poolName));
+      foreach(var name in namesOfThePoolsDatabases) ownership.Add(PoolDatabase.FoundRetired(ownership.NextDatabaseId(), name));
       return ownership;
    }
 
-   internal ReservationTable Table { get; }
+   ///<summary>The stamp of the databases the ownership creates: when it was taken, in UTC to the second, a second later for each stamp that<br/>
+   /// <paramref name="namesOfThePoolsDatabases"/> has already.</summary>
+   static string StampNoneOf(IReadOnlyList<string> namesOfThePoolsDatabases, string poolName)
+   {
+      var takenAt = DateTime.UtcNow;
+      while(true)
+      {
+         var stamp = takenAt.ToString("yyMMddHHmmss", CultureInfo.InvariantCulture);
+         if(!namesOfThePoolsDatabases.Any(name => name.StartsWith($"{poolName}_{stamp}_", StringComparison.Ordinal))) return stamp;
+         takenAt += TimeSpan.FromSeconds(1);
+      }
+   }
 
    ///<summary>Which ownership of the instance by this service this is: it grows each time the service takes the lock, so that the outcome of<br/>
    /// work begun under an ownership that has ended is told apart, and ignored.</summary>
    internal int Epoch { get; }
 
    internal IEnumerable<PoolDatabase> Databases => _databases.Values;
+
+   internal IEnumerable<Pool> Pools => _pools.Values;
 
    internal Pool? PoolWithId(Guid poolId) => _pools.GetValueOrDefault(poolId);
 
@@ -55,37 +67,38 @@ sealed class Ownership : IAsyncDisposable
    ///<summary>A ready database, the one reserved last, whose files and the server's caches are most likely warm.</summary>
    internal PoolDatabase? ReadyDatabaseReservedLast() => Databases.Where(it => it.State == PoolDatabaseState.Ready).MaxBy(it => it.ReservedAt ?? DateTime.MinValue);
 
-   ///<summary>The databases that count against the most the service may create: those in service, neither retired nor dropped.</summary>
+   ///<summary>The databases that count against the most the service may create: those in service, not retired.</summary>
    internal int NumberOfDatabasesInService => Databases.Count(it => it.IsInService);
 
-   ///<summary>An id no database has had: names are never reused, since a borrower whose reservation ended may still hold an old one. The<br/>
-   /// dropped databases stay in the table for that.</summary>
-   internal long NextDatabaseId() => _databases.Count == 0 ? 1 : _databases.Keys.Max() + 1;
-
-   internal async Task InsertAsync(Pool pool)
+   ///<summary>A database to create for the ownership, named with the pool name, the ownership's stamp and an id no database of the ownership<br/>
+   /// has had.</summary>
+   internal PoolDatabase BeingCreated()
    {
-      await Table.InsertAsync(pool).caf();
-      _pools[pool.Id] = pool;
+      var id = NextDatabaseId();
+      var database = PoolDatabase.BeingCreated(id, $"{_poolName}_{_stamp}_{id.ToString("000000", CultureInfo.InvariantCulture)}");
+      Add(database);
+      return database;
    }
 
-   internal async Task DeleteAsync(Pool pool)
-   {
-      await Table.DeleteAsync(pool).caf();
-      _pools.Remove(pool.Id);
-   }
+   long NextDatabaseId() => ++_lastDatabaseId;
 
-   internal IEnumerable<Pool> Pools => _pools.Values;
+   void Add(PoolDatabase database) => _databases.Add(database.Id, database);
 
-   internal async Task InsertAsync(PoolDatabase database)
-   {
-      await Table.InsertAsync(database).caf();
-      _databases[database.Id] = database;
-   }
+   internal void Update(PoolDatabase database) => _databases[database.Id] = database;
 
-   internal async Task UpdateAsync(PoolDatabase database)
+   ///<summary>Forgets a retired database once it has been dropped.</summary>
+   internal void Forget(PoolDatabase dropped) => _databases.Remove(dropped.Id);
+
+   internal void Add(Pool pool) => _pools.Add(pool.Id, pool);
+
+   internal void Forget(Pool pool) => _pools.Remove(pool.Id);
+
+   ///<summary>Throws if the ownership connection, and with it the lock, has ended.</summary>
+   internal async Task AssertTheLockIsHeldAsync(CancellationToken cancellationToken)
    {
-      await Table.UpdateAsync(database).caf();
-      _databases[database.Id] = database;
+      using var command = _ownershipConnection.CreateCommand();
+      command.CommandText = "SELECT 1";
+      await command.ExecuteScalarAsync(cancellationToken).caf();
    }
 
    ///<summary>Ends the ownership connection, and with it the lock.</summary>

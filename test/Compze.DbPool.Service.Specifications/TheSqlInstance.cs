@@ -179,8 +179,8 @@ public sealed class TheSqlInstance
       _ => throw new ArgumentOutOfRangeException()
    });
 
-   ///<summary>Drops what a service with the pool name <paramref name="poolName"/> left on the instance: its databases, whoever is connected to<br/>
-   /// them, and its reservation table.</summary>
+   ///<summary>Drops the databases a service with the pool name <paramref name="poolName"/> left on the instance, with whoever is connected<br/>
+   /// to them.</summary>
    internal async Task DropEverythingOfThePoolAsync(string poolName)
    {
       NpgsqlConnection.ClearAllPools();
@@ -194,13 +194,6 @@ public sealed class TheSqlInstance
             SqlLayer.MsSql => $"ALTER DATABASE [{database}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{database}]",
             _ => throw new ArgumentOutOfRangeException()
          });
-      await ExecuteOnTheMasterDatabaseAsync(_layer switch
-      {
-         SqlLayer.PgSql => $"DROP SCHEMA IF EXISTS {poolName} CASCADE",
-         SqlLayer.MySql => $"DROP DATABASE IF EXISTS `{poolName}`",
-         SqlLayer.MsSql => $"IF DB_ID('{poolName}') IS NOT NULL BEGIN ALTER DATABASE [{poolName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{poolName}] END",
-         _ => throw new ArgumentOutOfRangeException()
-      });
    }
 
    async Task ExecuteOnTheMasterDatabaseAsync(string sql)

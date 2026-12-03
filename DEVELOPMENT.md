@@ -66,9 +66,9 @@ Without it, the tests look for a service on this machine at port 7531.
 
 ### Test Databases
 
-⚠️ **Important:** The service creates its databases on each server, named after its pool name: `compze_dbpool_000001` and on,
-and keeps their reservations in a table on the server: a schema `compze_dbpool` on PostgreSQL, and a database of that name on
-MySQL and SQL Server.
+⚠️ **Important:** The service creates its databases on each server, named after its pool name and when it started:
+`compze_dbpool_261203142005_000001` and on. It keeps their reservations in memory: when it starts, it retires the databases of
+its pool it finds, and drops each once nothing is connected to it.
 
 ## Running Tests
 

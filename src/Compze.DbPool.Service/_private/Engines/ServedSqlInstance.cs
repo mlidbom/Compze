@@ -6,7 +6,7 @@ using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 namespace Compze.DbPool.Service._private.Engines;
 
 ///<summary>A SQL instance the service may own and lend databases on, as its engine has it done: the lock that makes the service its only<br/>
-/// owner, the reservation table's SQL, and creating, emptying and dropping the databases it lends. The service's own connections, but for<br/>
+/// owner, and creating, emptying and dropping the databases it lends. The service's own connections, but for<br/>
 /// the ownership connection, are opened for one statement each, with no driver pool, so that they leave no connection open to a database.<br/>
 /// Its SQL runs asynchronously, so that a statement the server takes long over holds no thread of the service's.</summary>
 abstract class ServedSqlInstance
@@ -26,24 +26,22 @@ abstract class ServedSqlInstance
    internal abstract string Description { get; }
 
    ///<summary>A new, closed connection to the instance's master database that no driver pool shares: the ownership connection, which holds<br/>
-   /// the lock named <paramref name="lockName"/> and makes every write to the reservation table. When it ends, the lock ends with it. It goes by<br/>
-   /// the lock's name, as the application connected, so that it can be told from the service's other connections.</summary>
+   /// the lock named <paramref name="lockName"/>. When it ends, the lock ends with it. It goes by the lock's name, as the application<br/>
+   /// connected, so that it can be told from the service's other connections.</summary>
    internal abstract DbConnection NewOwnershipConnection(string lockName);
+
+   ///<summary>Takes the lock named <paramref name="lockName"/> on the session of <paramref name="ownershipConnection"/>, without waiting:<br/>
+   /// returns whether it did, false when another session holds it.</summary>
+   internal async Task<bool> TryTakeTheLockAsync(DbConnection ownershipConnection, string lockName, CancellationToken cancellationToken)
+   {
+      using var command = ownershipConnection.CreateCommand();
+      command.CommandText = SqlThatTriesToTakeTheLock(lockName);
+      return Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken).caf(), CultureInfo.InvariantCulture) == 1;
+   }
 
    ///<summary>SQL that takes the lock named <paramref name="lockName"/> on the connection's session, without waiting, and selects 1 when it<br/>
    /// did and 0 when another session holds it.</summary>
-   internal abstract string TryTakeTheLock(string lockName);
-
-   ///<summary>The statements that create the reservation table of <paramref name="poolName"/> where it doesn't exist: the tables<br/>
-   /// <see cref="Table"/> names, with the columns <see cref="Instances.ReservationTable"/> reads and writes.</summary>
-   internal abstract IReadOnlyList<string> CreateTheReservationTableIfMissing(string poolName);
-
-   ///<summary>The name of <paramref name="table"/>, <c>pools</c> or <c>databases</c>, of <paramref name="poolName"/>'s reservation table, as SQL<br/>
-   /// on the ownership connection names it.</summary>
-   internal abstract string Table(string poolName, string table);
-
-   ///<summary>SQL that selects the server's current time, in UTC.</summary>
-   internal abstract string SelectTheServersUtcNow { get; }
+   protected abstract string SqlThatTriesToTakeTheLock(string lockName);
 
    ///<summary>The connection string a pool's users connect to <paramref name="databaseName"/> with.</summary>
    internal abstract string ConnectionStringFor(string databaseName);

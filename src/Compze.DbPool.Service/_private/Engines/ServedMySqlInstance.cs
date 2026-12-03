@@ -5,8 +5,7 @@ using MySqlConnector;
 
 namespace Compze.DbPool.Service._private.Engines;
 
-///<summary>A MySQL instance the service lends databases on. Its lock is a named lock, <c>GET_LOCK</c>, and its reservation table is in a<br/>
-/// database named after the pool.</summary>
+///<summary>A MySQL instance the service lends databases on. Its lock is a named lock, <c>GET_LOCK</c>.</summary>
 sealed class ServedMySqlInstance : ServedSqlInstance
 {
    internal ServedMySqlInstance(string masterConnectionString) : base(masterConnectionString) {}
@@ -25,19 +24,7 @@ sealed class ServedMySqlInstance : ServedSqlInstance
       return new MySqlConnection(builder.ConnectionString);
    }
 
-   internal override string TryTakeTheLock(string lockName) => $"SELECT COALESCE(GET_LOCK('{lockName}', 0), 0)";
-
-   internal override IReadOnlyList<string> CreateTheReservationTableIfMissing(string poolName) =>
-   [
-      $"CREATE DATABASE IF NOT EXISTS `{poolName}`",
-      //Pool ids as varchar(36), as on the other engines: MySqlConnector reads a char(36) column as a Guid, not as the string the table reads.
-      $"CREATE TABLE IF NOT EXISTS {Table(poolName, "pools")} (id varchar(36) PRIMARY KEY, reservation_length_ms bigint NOT NULL, opened_at datetime(6) NOT NULL)",
-      $"CREATE TABLE IF NOT EXISTS {Table(poolName, "databases")} (id bigint PRIMARY KEY, name varchar(64) NOT NULL, state varchar(16) NOT NULL, pool_id varchar(36) NULL, reservation_name text NULL, reserved_at datetime(6) NULL, reserved_until datetime(6) NULL)"
-   ];
-
-   internal override string Table(string poolName, string table) => $"`{poolName}`.`{table}`";
-
-   internal override string SelectTheServersUtcNow => "SELECT UTC_TIMESTAMP(6)";
+   protected override string SqlThatTriesToTakeTheLock(string lockName) => $"SELECT COALESCE(GET_LOCK('{lockName}', 0), 0)";
 
    internal override string ConnectionStringFor(string databaseName) =>
       new MySqlConnectionStringBuilder(MasterConnectionString) { Database = databaseName, MinimumPoolSize = 1, MaximumPoolSize = 10, ConnectionLifeTime = 10 }.ConnectionString;

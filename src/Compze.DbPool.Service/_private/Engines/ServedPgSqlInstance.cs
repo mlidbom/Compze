@@ -8,9 +8,8 @@ using Npgsql;
 
 namespace Compze.DbPool.Service._private.Engines;
 
-///<summary>A PostgreSQL instance the service lends databases on. Its lock is an advisory lock in the master database, <c>postgres</c>, and its<br/>
-/// reservation table is in a schema there named after the pool. PostgreSQL folds the unquoted names the service uses to lower case, and the<br/>
-/// service's names are lower case already.</summary>
+///<summary>A PostgreSQL instance the service lends databases on. Its lock is an advisory lock in the master database, <c>postgres</c>.<br/>
+/// PostgreSQL folds the unquoted names the service uses to lower case, and the service's names are lower case already.</summary>
 sealed class ServedPgSqlInstance : ServedSqlInstance
 {
    internal ServedPgSqlInstance(string masterConnectionString) : base(masterConnectionString) {}
@@ -30,21 +29,10 @@ sealed class ServedPgSqlInstance : ServedSqlInstance
          if(databaseName != null) it.Database = databaseName;
       }).ConnectionString);
 
-   internal override string TryTakeTheLock(string lockName) => $"SELECT CASE WHEN pg_try_advisory_lock({AdvisoryLockKeyOf(lockName)}) THEN 1 ELSE 0 END";
+   protected override string SqlThatTriesToTakeTheLock(string lockName) => $"SELECT CASE WHEN pg_try_advisory_lock({AdvisoryLockKeyOf(lockName)}) THEN 1 ELSE 0 END";
 
    ///<summary>An advisory lock is known by a number: the first eight bytes of the SHA-256 hash of the lock's name.</summary>
    static long AdvisoryLockKeyOf(string lockName) => BitConverter.ToInt64(SHA256.HashData(Encoding.UTF8.GetBytes(lockName)), 0);
-
-   internal override IReadOnlyList<string> CreateTheReservationTableIfMissing(string poolName) =>
-   [
-      $"CREATE SCHEMA IF NOT EXISTS {poolName}",
-      $"CREATE TABLE IF NOT EXISTS {Table(poolName, "pools")} (id varchar(36) PRIMARY KEY, reservation_length_ms bigint NOT NULL, opened_at timestamptz NOT NULL)",
-      $"CREATE TABLE IF NOT EXISTS {Table(poolName, "databases")} (id bigint PRIMARY KEY, name varchar(64) NOT NULL, state varchar(16) NOT NULL, pool_id varchar(36) NULL, reservation_name text NULL, reserved_at timestamptz NULL, reserved_until timestamptz NULL)"
-   ];
-
-   internal override string Table(string poolName, string table) => $"{poolName}.{table}";
-
-   internal override string SelectTheServersUtcNow => "SELECT now()";
 
    internal override string ConnectionStringFor(string databaseName) =>
       new NpgsqlConnectionStringBuilder(MasterConnectionString) { Database = databaseName, MinPoolSize = 1, MaxPoolSize = 10, ConnectionIdleLifetime = 10 }.ConnectionString;
