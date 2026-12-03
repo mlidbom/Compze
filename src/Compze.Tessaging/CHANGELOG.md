@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.20.1-alpha
 
+- **Fixed:** a failure to record a failed try or mark an inbox tessage failed stops the endpoint. Its `Stopped` task reports the cause. Restart handles unhandled tessages in admission order with their committed retry history. A committed failed mark remains available for administrative retry.
+- **Fixed:** an unexpected cancellation or disposal on the inbox dispatch thread stops the endpoint.
 - **Fixed:** a subscriber that cannot deserialize an arriving best-effort tevent stops and its `Stopped` task reports the cause. An exactly-once inbox deserializes a tevent for its observers before admitting it, so the sender can deliver it for observation and handling once the subscriber restarts.
 - **Fixed:** an endpoint whose inbox fails to register an arriving exactly-once tessage, as when its database fails, stops on a fatal failure: `IEndpoint.Stopped` faults with the cause. It used to answer its sender with a failure and run on, and the sender retried that tessage forever while everything it sent after it waited. The sender keeps the tessage and delivers it once the endpoint runs again.
 - **Fixed:** a failure after the inbox saved an arriving tessage, such as deserializing a tevent for the endpoint's observers, let the tessages sent after it be handled before it. The endpoint now stops, refuses every tessage that arrives meanwhile, and its next start handles the saved tessage first.

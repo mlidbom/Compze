@@ -32,8 +32,6 @@ partial class Inbox
       ///<summary>Marks the tessage failed, recording when, and answers that time as recorded — see<br/>
       /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.MarkAsFailedAsync"/>.</summary>
       Task<DateTime> MarkAsFailedAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken);
-      ///<summary>Waits for the row's writer and reads the durable outcome of an uncertain failure write.</summary>
-      Task<(int FailedTries, DateTime? MarkedFailedUtc)> ReadFailureStateAsync(TessageId tessageId);
 
       ///<summary>The failed rows selected by <paramref name="query"/>, oldest mark first and ties in admission order.</summary>
       Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query, CancellationToken cancellationToken);
