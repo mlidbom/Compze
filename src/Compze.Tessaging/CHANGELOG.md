@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Breaking: `IEndpoint.AwaitReadinessAsync(readinessTypes, cancellationToken, patience)` takes a cancellation token,** before the patience, which callers pass more rarely. A call that passed the patience by position names it now: `patience: TimeSpan.FromSeconds(30)`. Cancelling ends the wait with an `OperationCanceledException`, and the endpoint goes on running.
 - **`TypermediaClient.ConnectAsync(endpointAddress, cancellationToken)`** takes a cancellation token, which ends the wait for the endpoint's advertisement, such as from an endpoint that accepted the connection and never answers. A cancelled connect registers no routes, and the client can connect again.
 - **`ILocalTessagingEngine.StopAsync(cancellationToken)` and `AwaitNoTessagesInFlightAsync(cancellationToken)`** take a cancellation token, which ends the wait for the observers without ending what they do. A cancelled stop leaves the engine running: it goes on publishing, and a later stop, or the container's disposal, waits for the observers.
+- **`IAdministrationNavigator.GetAsync(tuery, cancellationToken)` and `PostAsync(tommand, cancellationToken)`** take a cancellation token, which reaches the inbox's database reads and the retry's turn and write. A retry cancelled before the endpoint recorded it leaves the tessage marked failed, to be retried again. One the endpoint has recorded completes, cancelled or not.
 
 ## 0.20.2-alpha
 

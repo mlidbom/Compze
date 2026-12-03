@@ -11,11 +11,11 @@ abstract class FailedTessagesPageTuery<TPage>(FailedTessagesCursor cursor) : Rem
    readonly FailedTessagesCursor _cursor = cursor;
    protected abstract Type? TessageType { get; }
 
-   async Task<TPage> IAdministrationTuery<TPage>.AnswerAsync(EndpointUnderAdministration endpoint)
+   async Task<TPage> IAdministrationTuery<TPage>.AnswerAsync(EndpointUnderAdministration endpoint, CancellationToken cancellationToken)
    {
       //todo: Before the administration bus carries page links between processes, serialize their mark time and inbox
       //   row ID so the receiving endpoint can restore the cursor.
-      var rows = await endpoint.Inbox.GetFailedTessagesAsync(FailedTessagesQuery.Page(_cursor, PageSize + 1, TessageType)).caf();
+      var rows = await endpoint.Inbox.GetFailedTessagesAsync(FailedTessagesQuery.Page(_cursor, PageSize + 1, TessageType), cancellationToken).caf();
       var next = rows.Count > PageSize ? FailedTessagesCursor.After(rows[PageSize - 1]) : null;
       return Page(endpoint, rows.Take(PageSize), next);
    }

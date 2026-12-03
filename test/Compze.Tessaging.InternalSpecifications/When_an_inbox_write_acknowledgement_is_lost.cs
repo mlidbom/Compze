@@ -64,7 +64,7 @@ public class When_an_inbox_write_acknowledgement_is_lost
          //An administrative retry finds the mark durable while the marking turn still owns the head.
          //After the write loses its acknowledgement, the mark stays in place for restart.
          await storage.MarkCommitted.Task.WaitAsync(Patience);
-         var retry = inbox.RetryAsync(head.Id);
+         var retry = inbox.RetryAsync(head.Id, CancellationToken.None);
          try { retry.IsCompleted.Must().BeFalse(); }
          finally { storage.LoseMarkAcknowledgement.TrySetResult(); }
          try { await retry.WaitAsync(Patience); }
@@ -88,7 +88,7 @@ public class When_an_inbox_write_acknowledgement_is_lost
          storage.Claims.Must().SequenceEqual([head.Id]);
          declaration.Commits.Must().BeEmpty();
          var backlog = await storage.GetUnHandledTessagesAsync();
-         var marked = await inbox.GetFailedTessagesAsync(FailedTessagesQuery.Page(FailedTessagesCursor.First, 10));
+         var marked = await inbox.GetFailedTessagesAsync(FailedTessagesQuery.Page(FailedTessagesCursor.First, 10), CancellationToken.None);
          if(lost == LostAcknowledgement.FailedTry)
          {
             backlog.Select(it => it.TessageId).Must().SequenceEqual([head.Id, tail.Id]);

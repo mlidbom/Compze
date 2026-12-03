@@ -164,7 +164,7 @@ public partial class When_forced_stop_races_an_inbox_failure
             {
                enteredRetry.SetResult();
                return endRetry.Task;
-            });
+            }, CancellationToken.None);
             await enteredRetry.Task.WaitAsync(Patience);
          }
          receiver.Release.TrySetResult();
