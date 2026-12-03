@@ -49,9 +49,11 @@ On taking the lock the service also records as retired every database named as t
 ## Still to do
 
 - The comparison of reservation latency and full-suite time on threadripper, and Magnus's yes for installing the service
-  there and switching `C-Set-TestDatabaseServers` to set `COMPOSABLE_DBPOOL_SERVICE`.
+  there and switching `C-Set-TestDatabaseServers` to set `COMPOSABLE_DBPOOL_SERVICE`. `test/Compze.Tests.DbPoolLendingTimes`
+  measures the lending; the same commit on main measures the in-process pool.
 - Reclaiming the legacy `Compze_DbPool_v1`–`v4` databases once nothing uses them.
-- Specifications of a lost ownership connection, and of a reservation that waits for a reset stuck on a lock.
+- Removing the trial pools `compze_dbpool_branch_trial` and `compze_dbpool_branch_trial_2` from threadripper's servers. A
+  command of the service's that drops a pool name's databases and reservation table, taking its lock first, would do it.
 
 **Later work** includes MSI/WinGet, Linux packaging and explicit renewal. Authenticated, encrypted transport
 is **required before use outside the trusted LAN** because replies carry SQL credentials. Persistent
