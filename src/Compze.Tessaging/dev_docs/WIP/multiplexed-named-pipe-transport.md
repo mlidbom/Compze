@@ -180,10 +180,11 @@ TCP and HTTP.
   remaining in `Compze-Deadline-Remaining-Ms`, which replaces `Compze-Deadline-Unix-Ms`.
 
 **Mixed versions.** 0.19.0-alpha shipped version 2, and a changed version 2 would have met those peers as garbage.
-A client looks only for pipes of its own version, so a version 2 and a version 3 peer never connect over a pipe. A
-server closes a connection at the first byte of a preface that is not its own. HTTP answers a request on a route of
-version 2 with the 426 problem document that the unversioned routes get. No TCP transport was released with
-version 2.
+A client connects only to pipes of its own version, so a version 2 and a version 3 peer never connect over a pipe.
+HTTP answers a request on a route of version 2 with the 426 problem document that the unversioned routes get. No TCP
+transport was released with version 2. As first released, in 0.21.0-alpha, a server closed a connection at the first
+byte of a preface that was not its own, without a word. What peers of different versions tell each other since then
+is in "Peers of different versions tell each other so", below.
 
 ### The connection number
 
@@ -236,7 +237,7 @@ deduplication never rested on which connection carried a tessage.
 
 **Specified** on one machine, on named pipes and TCP, with a client played by hand that keeps the connection it
 replaces open: `Given_a_client_instance_whose_connection_an_endpoint_is_serving` (a higher, a lower and the same
-number, and two higher ones right after each other), `When_a_client_introduces_a_connection_that_an_endpoint_cannot_serve` (a version 2 preface, connection
+number, and two higher ones right after each other), `When_a_client_introduces_a_connection_that_an_endpoint_cannot_serve` (the preface of another version, connection
 number zero), and `When_a_client_replaces_its_framed_connection_while_delivering_exactly_once_tommands` (the two
 cases above).
 
@@ -270,3 +271,55 @@ a caller played by hand, and `every_step_of_a_composed_navigation_receives_what_
 
 The client's 10-second budget for opening and negotiating was within a second of failing in the lab with version 2.
 With version 3 the acceptance no longer waits for the old connection. The budget still deserves a look.
+
+## Peers of different versions tell each other so
+
+Built 2026-12-03 on the branch tcp-protocol, on Magnus's go on compze-owner-rep's topic "Fail at once, naming both
+versions, when a peer speaks another wire protocol?".
+
+**The fault.** The tooling moved its hub to 0.21.0-alpha, which speaks version 3. A client still on 0.19.0-alpha,
+which speaks version 2, took the hub's version 3 pipe for no hub at all, and waited 30 seconds for one to appear.
+Nothing said that the two spoke different versions. The released clients cannot be changed. What can be is how
+version 3 meets every other version, so that the next break of the wire says what it is.
+
+**What a client does.** When it finds that the endpoint speaks another version it fails the exchange at once, with
+an `EndpointSpeaksAnotherProtocolVersionException`, and its connection is not replaced
+(`ClientConnection.CanReconnect`). The caller gets a `TessageNotExecutedException` with that as its cause: nothing
+was executed. The message names both versions and says which process to upgrade, the one that speaks the older
+version. The exception is internal: no code can recover from what was deployed.
+
+**How each transport tells, which every later version has to keep.** A version that changed any of this could not
+be told from a peer that is not there by the versions before it.
+
+- **Named pipes: the name.** A pipe is named `Compze.v<version>.` and then what makes its name unique. A client
+  reads the version from the name and does not connect to a pipe of another version, whether it exists or not
+  (`NamedPipeAddress.VersionSpokenByTheServerOf`). The first version named its pipes `Compze.` and 32 hexadecimal
+  digits, which is read as version 1.
+- **A framed connection, over TCP or a pipe: the preface.** A preface is `CPZE` and one byte, the version. A client
+  says its preface first. An endpoint answers with its own, also to a client whose version it does not speak
+  (`ExchangeFraming.RefuseClientOfAnotherVersionAsync`), and a client reads the endpoint's version from that
+  answer (`ExchangeFraming.ReadPeersVersionAsync`).
+  - The endpoint reads while it answers, and until the client closes the connection, for two seconds at most. A
+    client says all its first words before it reads, and the endpoint does not know how many they are in another
+    version. Over a pipe they reach the endpoint only as it reads them, so an endpoint that answered first waited
+    for a client that waited for it: found by the specification, on named pipes. And an endpoint that closed first
+    would close with words of the client's unread, which resets a TCP connection and can discard the answer.
+  - The endpoint logs a warning that names both versions, the address it listens at, and which process to upgrade.
+- **HTTP: the answer to a request.** A route begins with `compze/v<version>/`. An endpoint answers a request on a
+  route of any version but its own with 426, Upgrade Required, and its own version in the header `Compze-Protocol`,
+  before it dispatches anything. A client that gets that answer reads the endpoint's version from the header.
+
+**What is not covered.** A peer that says nothing in any of these ways is met as before: a version 2 endpoint
+closes a TCP connection without a word, and answers 404 to a route of version 3. No version 2 TCP transport was
+released. Every HTTP endpoint released before this answers a route of a later version with 404, 0.21.0-alpha's
+included.
+
+**An endpoint that discovers such a peer** in its registry logs the failure as a warning at each reconciliation
+pass, as it does for any peer it cannot reach, now with the versions in it. Nothing stops the retrying: left as it
+is.
+
+**Specified** on one machine, with an endpoint of version 4 simulated on each transport:
+`When_a_pure_client_connects_to_an_endpoint_that_speaks_a_later_version_of_the_transport_protocol` (named pipes,
+TCP and HTTP), `When_a_client_introduces_a_connection_that_an_endpoint_cannot_serve` (a client of version 2 and one
+of version 4, on named pipes and TCP), and for HTTP a request on a route of version 2 and of version 4, in
+`When_a_remote_endpoint_serves_concurrent_calls`.
