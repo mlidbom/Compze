@@ -24,8 +24,12 @@ Built on the branch `dbpool-service`: `src/Compze.DbPool.Service` (the service, 
 - **Where the service is:** `COMPOSABLE_DBPOOL_SERVICE=<machine>:<port>`, or this machine at port 7531 when unset. The
   service runs the across-machines registry server itself, at that port on every address, and its endpoint announces
   itself there; a client finds the endpoint again after a restart.
-- **Pool name** (`compze_dbpool` by default): the databases' name prefix, and the lock's name. Specifications run
-  services of their own under unique names.
+- **One service per SQL instance** (Magnus, 2026-12-03, topic `1006bfe5d9944310ad577977cd0d441e`): a configuration file
+  can't name a pool, so every service a consumer starts lends the one pool, `compze_dbpool`, whose name prefixes its
+  databases' and names its lock. A second service on an instance tries for the lock for 10 seconds, the time a killed
+  service's server may take to notice it, then refuses to start, naming the owner's machine and process. Only the
+  service's specifications, through internals, start services of pools of their own, beside the one that owns the
+  instances: in process, or as a child process through Compze.Tests.DbPoolService.ChildProcess.Internals.
 - **Reservations in memory, no table on the server** (Magnus, 2026-12-03, topic `b0b85d390b3b44efa7696f850df98e8d`):
   "I don't think we need to try to guarentee anything across restarts of the service." This replaced a reservation table
   written before each answer.

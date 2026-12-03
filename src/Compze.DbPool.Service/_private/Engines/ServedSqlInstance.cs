@@ -26,9 +26,30 @@ abstract class ServedSqlInstance
    internal abstract string Description { get; }
 
    ///<summary>A new, closed connection to the instance's master database that no driver pool shares: the ownership connection, which holds<br/>
-   /// the lock named <paramref name="lockName"/>. When it ends, the lock ends with it. It goes by the lock's name, as the application<br/>
-   /// connected, so that it can be told from the service's other connections.</summary>
+   /// the lock named <paramref name="lockName"/>. When it ends, the lock ends with it. It goes by<br/>
+   /// <see cref="NameOfTheOwnershipConnection"/>, as the application connected, so that it can be told from the service's other connections,<br/>
+   /// and another service that finds the lock held can name the service that holds it.</summary>
    internal abstract DbConnection NewOwnershipConnection(string lockName);
+
+   ///<summary>The name the ownership connection of the lock <paramref name="lockName"/> goes by: the lock's name, this machine's, and this<br/>
+   /// process's id, such as <c>Compze.DbPool:compze_dbpool on THREADRIPPER, process 32456</c>. PostgreSQL keeps the first 63 characters.</summary>
+   protected static string NameOfTheOwnershipConnection(string lockName) => $"{lockName} on {Environment.MachineName}, process {Environment.ProcessId}";
+
+   ///<summary>The session that holds the lock named <paramref name="lockName"/>, as the instance tells it, run on <paramref name="connection"/>:<br/>
+   /// the name its connection goes by, and where it connected from. Another service's, when this one couldn't take the lock.</summary>
+   internal async Task<string> DescriptionOfTheSessionHoldingTheLockAsync(DbConnection connection, string lockName, CancellationToken cancellationToken)
+   {
+      using var command = connection.CreateCommand();
+      command.CommandText = SqlThatSelectsTheSessionHoldingTheLock(lockName);
+      using var reader = await command.ExecuteReaderAsync(cancellationToken).caf();
+      if(!await reader.ReadAsync(cancellationToken).caf()) return "a connection that has ended since";
+      var connectionName = await reader.IsDBNullAsync(0, cancellationToken).caf() ? "a connection that goes by no name" : $"the connection '{reader.GetString(0)}'";
+      return $"{connectionName}, from {reader.GetString(1)}";
+   }
+
+   ///<summary>SQL that selects the session that holds the lock named <paramref name="lockName"/>, if any: the name its connection goes by,<br/>
+   /// and where it connected from.</summary>
+   protected abstract string SqlThatSelectsTheSessionHoldingTheLock(string lockName);
 
    ///<summary>Takes the lock named <paramref name="lockName"/> on the session of <paramref name="ownershipConnection"/>, without waiting:<br/>
    /// returns whether it did, false when another session holds it.</summary>

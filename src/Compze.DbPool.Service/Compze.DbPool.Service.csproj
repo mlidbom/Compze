@@ -10,6 +10,11 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="11.0.0" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Only the service's specifications start a service of a pool of their own, beside the one that owns the SQL instances. -->
+    <InternalsVisibleTo Include="Compze.DbPool.Service.InternalSpecifications" />
+    <InternalsVisibleTo Include="Compze.Tests.DbPoolService.ChildProcess.Internals" />
+  </ItemGroup>
   <!-- Compze.DbPool.ServiceClient — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_DbPool_ServiceClient)' == 'true'">
     <PackageReference Include="Compze.DbPool.ServiceClient" Version="*-*" />

@@ -22,7 +22,7 @@ public class A_service_started_as_a_child_process : DbPoolServiceSpecification
    /// of this process at the address it writes.</summary>
    async Task<ServiceAsAChildProcess> StartAChildServiceAsync()
    {
-      var service = await ServiceAsAChildProcess.StartAsync(Instance.ConfigurationFileOwningOnlyThis(PoolName));
+      var service = await ServiceAsAChildProcess.StartAsync(PoolName, Instance.ConfigurationFileOwningOnlyThis());
       _services.Add(service);
       PointThePoolsAt(service.Address);
       return service;

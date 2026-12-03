@@ -20,7 +20,9 @@ public abstract class DbPoolServiceSpecification : UniversalTestBase
 
    protected TheSqlInstance Instance { get; } = TheSqlInstance.OfTheEngineTheSpecificationRunsOn();
 
-   protected string PoolName { get; } = $"dbpool_spec_{Guid.NewGuid():N}"[..28];
+   ///<summary>A pool name of the specification's own, short enough that PostgreSQL keeps the whole name of the service's ownership connection,<br/>
+   /// which it cuts at 63 characters: the lock's name, the machine's and the process id.</summary>
+   protected string PoolName { get; } = $"spec_{Guid.NewGuid():N}"[..13];
 
    protected virtual int MaximumNumberOfDatabases => 100;
 
@@ -42,13 +44,9 @@ public abstract class DbPoolServiceSpecification : UniversalTestBase
       await StartTheServiceAsync();
    }
 
-   ///<summary>Starts another service with the same pool name on the same instance, and points the pools of this process at it.</summary>
-   protected async Task StartAnotherServiceOfThePoolAndPointThePoolsAtItAsync()
-   {
-      var other = await DbPoolService.StartAsync(Instance.ConfigurationOwningOnlyThis(PoolName, registryServerPort: 0, MaximumNumberOfDatabases, HowLongAPoolWaits));
-      _otherServices.Add(other);
-      PointThePoolsAt(other.Address);
-   }
+   ///<summary>Starts another service with the same pool name on the same instance.</summary>
+   protected async Task StartAnotherServiceOfThePoolAsync() =>
+      _otherServices.Add(await DbPoolService.StartAsync(Instance.ConfigurationOwningOnlyThis(PoolName, registryServerPort: 0, MaximumNumberOfDatabases, HowLongAPoolWaits)));
 
    ///<summary>Points the pools of this process at the service at <paramref name="serviceAddress"/>.</summary>
    protected static void PointThePoolsAt(IPEndPoint serviceAddress) => Environment.SetEnvironmentVariable(ServiceAddressVariable, serviceAddress.ToString());

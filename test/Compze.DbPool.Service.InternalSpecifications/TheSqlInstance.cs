@@ -51,11 +51,10 @@ public sealed class TheSqlInstance
 
    ///<summary>The text of a configuration file of a service whose only instance is this one: listening on the loopback address, at a port<br/>
    /// the operating system picks.</summary>
-   internal string ConfigurationFileOwningOnlyThis(string poolName) => JsonSerializer.Serialize(new Dictionary<string, object>
+   internal string ConfigurationFileOwningOnlyThis() => JsonSerializer.Serialize(new Dictionary<string, object>
    {
       [nameof(DbPoolServiceConfiguration.ListenOn)] = IPAddress.Loopback.ToString(),
       [nameof(DbPoolServiceConfiguration.RegistryServerPort)] = 0,
-      [nameof(DbPoolServiceConfiguration.PoolName)] = poolName,
       [_layer switch
       {
          SqlLayer.PgSql => nameof(DbPoolServiceConfiguration.PostgreSql),
@@ -174,7 +173,7 @@ public sealed class TheSqlInstance
    }
 
    ///<summary>The session of the connection that holds the lock of the service with the pool name <paramref name="poolName"/> on the instance,<br/>
-   /// its ownership connection, which goes by the lock's name: null while none holds it.</summary>
+   /// its ownership connection, which goes by the lock's name, followed by the service's machine and process: null while none holds it.</summary>
    internal async Task<SqlSession?> SessionHoldingTheLockOfAsync(string poolName)
    {
       var lockName = $"Compze.DbPool:{poolName}";
@@ -183,9 +182,9 @@ public sealed class TheSqlInstance
       await using var command = connection.CreateCommand();
       command.CommandText = _layer switch
       {
-         SqlLayer.PgSql => $"SELECT activity.pid, CAST(activity.backend_start AS text) FROM pg_stat_activity activity JOIN pg_locks locks ON locks.pid = activity.pid WHERE locks.locktype = 'advisory' AND locks.granted AND activity.application_name = '{lockName}'",
+         SqlLayer.PgSql => $"SELECT activity.pid, CAST(activity.backend_start AS text) FROM pg_stat_activity activity JOIN pg_locks locks ON locks.pid = activity.pid WHERE locks.locktype = 'advisory' AND locks.granted AND activity.application_name LIKE '{lockName} on %'",
          SqlLayer.MySql => $"SELECT IS_USED_LOCK('{lockName}'), ''", //MySQL never gives a later connection the id of an earlier one.
-         SqlLayer.MsSql => $"SELECT sessions.session_id, CONVERT(varchar(30), sessions.login_time, 126) FROM sys.dm_exec_sessions sessions WHERE sessions.program_name = '{lockName}' AND EXISTS (SELECT 1 FROM sys.dm_tran_locks locks WHERE locks.request_session_id = sessions.session_id AND locks.resource_type = 'APPLICATION' AND locks.request_status = 'GRANT')",
+         SqlLayer.MsSql => $"SELECT sessions.session_id, CONVERT(varchar(30), sessions.login_time, 126) FROM sys.dm_exec_sessions sessions WHERE sessions.program_name LIKE '{lockName} on %' AND EXISTS (SELECT 1 FROM sys.dm_tran_locks locks WHERE locks.request_session_id = sessions.session_id AND locks.resource_type = 'APPLICATION' AND locks.request_status = 'GRANT')",
          _ => throw new ArgumentOutOfRangeException()
       };
       await using var reader = await command.ExecuteReaderAsync();
