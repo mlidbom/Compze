@@ -54,15 +54,16 @@ sealed class ReservationTable
       using var command = Command($"SELECT id, name, state, pool_id, reservation_name, reserved_at, reserved_until FROM {_databases}");
       using var reader = await command.ExecuteReaderAsync().caf();
       var databases = new List<PoolDatabase>();
-      while(await reader.ReadAsync().caf())
-         databases.Add(new PoolDatabase(reader.GetInt64(0),
-                                        reader.GetString(1),
-                                        Enum.Parse<PoolDatabaseState>(reader.GetString(2)),
-                                        reader.GetValue(3) is string poolId ? Guid.Parse(poolId) : null,
-                                        reader.GetValue(4) as string,
-                                        reader.GetValue(5) is DateTime reservedAt ? AsUtc(reservedAt) : null,
-                                        reader.GetValue(6) is DateTime reservedUntil ? AsUtc(reservedUntil) : null));
+      while(await reader.ReadAsync().caf()) databases.Add(await DatabaseInTheRowAsync().caf());
       return databases;
+
+      async Task<PoolDatabase> DatabaseInTheRowAsync() => new(reader.GetInt64(0),
+                                                              reader.GetString(1),
+                                                              Enum.Parse<PoolDatabaseState>(reader.GetString(2)),
+                                                              await reader.IsDBNullAsync(3).caf() ? null : Guid.Parse(reader.GetString(3)),
+                                                              await reader.IsDBNullAsync(4).caf() ? null : reader.GetString(4),
+                                                              await reader.IsDBNullAsync(5).caf() ? null : AsUtc(reader.GetDateTime(5)),
+                                                              await reader.IsDBNullAsync(6).caf() ? null : AsUtc(reader.GetDateTime(6)));
    }
 
    internal async Task InsertAsync(Pool pool) =>

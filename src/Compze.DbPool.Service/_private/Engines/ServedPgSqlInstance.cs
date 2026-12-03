@@ -37,8 +37,8 @@ sealed class ServedPgSqlInstance : ServedSqlInstance
    internal override IReadOnlyList<string> CreateTheReservationTableIfMissing(string poolName) =>
    [
       $"CREATE SCHEMA IF NOT EXISTS {poolName}",
-      $"CREATE TABLE IF NOT EXISTS {Table(poolName, "pools")} (id char(36) PRIMARY KEY, reservation_length_ms bigint NOT NULL, opened_at timestamptz NOT NULL)",
-      $"CREATE TABLE IF NOT EXISTS {Table(poolName, "databases")} (id bigint PRIMARY KEY, name varchar(64) NOT NULL, state varchar(16) NOT NULL, pool_id char(36) NULL, reservation_name text NULL, reserved_at timestamptz NULL, reserved_until timestamptz NULL)"
+      $"CREATE TABLE IF NOT EXISTS {Table(poolName, "pools")} (id varchar(36) PRIMARY KEY, reservation_length_ms bigint NOT NULL, opened_at timestamptz NOT NULL)",
+      $"CREATE TABLE IF NOT EXISTS {Table(poolName, "databases")} (id bigint PRIMARY KEY, name varchar(64) NOT NULL, state varchar(16) NOT NULL, pool_id varchar(36) NULL, reservation_name text NULL, reserved_at timestamptz NULL, reserved_until timestamptz NULL)"
    ];
 
    internal override string Table(string poolName, string table) => $"{poolName}.{table}";
