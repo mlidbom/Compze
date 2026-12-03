@@ -72,6 +72,13 @@ public interface IEndpoint : IAsyncDisposable
    /// <paramref name="patience"/> — null means the endpoint's declared handler-availability patience — then throws<br/>
    /// <see cref="EndpointNotReadyWithinPatienceException"/> naming every type still unavailable and what the endpoint's<br/>
    /// peer memory remembers about it.</remarks>
+   ///<param name="readinessTypes">The types whose handlers must be reachable.</param>
+   ///<param name="cancellationToken">Ends the wait, such as when an orchestrator's readiness probe gives up. The endpoint<br/>
+   /// goes on running, and readiness can be awaited again.</param>
+   ///<param name="patience">How long to wait at most: null waits the endpoint's declared handler-availability patience.</param>
    ///<exception cref="ObjectDisposedException"><see cref="IAsyncDisposable.DisposeAsync"/> has been called on this endpoint.</exception>
-   Task AwaitReadinessAsync(ReadinessTypes readinessTypes, TimeSpan? patience = null);
+   ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled before every handler was reachable.</exception>
+#pragma warning disable CA1068 // Magnus, topic 70 (2026-12-02): callers pass the optional patience more rarely than the cancellation token.
+   Task AwaitReadinessAsync(ReadinessTypes readinessTypes, CancellationToken cancellationToken = default, TimeSpan? patience = null);
+#pragma warning restore CA1068
 }

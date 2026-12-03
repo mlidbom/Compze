@@ -51,10 +51,10 @@ class TypermediaClientRouter : ITypermediaClientRouter, IDisposable
    IReadOnlyDictionary<Type, IReadOnlyList<TypermediaConnection>> _tommandHandlerRoutes = new Dictionary<Type, IReadOnlyList<TypermediaConnection>>();
    IReadOnlyDictionary<Type, IReadOnlyList<TypermediaConnection>> _tueryHandlerRoutes = new Dictionary<Type, IReadOnlyList<TypermediaConnection>>();
 
-   public async Task ConnectAsync(EndpointAddress endpointAddress)
+   public async Task ConnectAsync(EndpointAddress endpointAddress, CancellationToken cancellationToken)
    {
       AssertRunning();
-      var endpointInformation = await _endpointDiscoveryQueryTransport.GetAsync(new EndpointInformationQuery(), endpointAddress).caf();
+      var endpointInformation = await _endpointDiscoveryQueryTransport.GetAsync(new EndpointInformationQuery(), endpointAddress, cancellationToken).caf();
       var connection = new TypermediaConnection(endpointAddress, endpointInformation);
 
       _monitor.Locked(() =>

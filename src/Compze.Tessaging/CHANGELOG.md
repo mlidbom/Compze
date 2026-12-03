@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - **A client numbers the connections it opens, and an endpoint serves the newest.** A connection that replaces one the endpoint still holds is served at once. Before, it waited until the endpoint itself had found the old one gone: about ten seconds over TCP, when the endpoint's machine came back from a pause or a network cut during which the client had given the connection up.
 - **A pure client can declare the TCP transport:** `TcpEndpointTransportClient()`, for `TypermediaClientBuilder.ConfigureTransport`.
 - An endpoint that declares no transport protocol is told of the three declarations there are, `TcpEndpointTransport(listenOn)` among them.
+- **Breaking: `IEndpoint.AwaitReadinessAsync(readinessTypes, cancellationToken, patience)` takes a cancellation token,** before the patience, which callers pass more rarely. A call that passed the patience by position names it now: `patience: TimeSpan.FromSeconds(30)`. Cancelling ends the wait with an `OperationCanceledException`, and the endpoint goes on running.
+- **`TypermediaClient.ConnectAsync(endpointAddress, cancellationToken)`** takes a cancellation token, which ends the wait for the endpoint's advertisement, such as from an endpoint that accepted the connection and never answers. A cancelled connect registers no routes, and the client can connect again.
 
 ## 0.20.2-alpha
 
