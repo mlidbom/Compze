@@ -71,6 +71,12 @@ class HttpEndpointTransportClient : IEndpointTransportClient
       }
    }
 
+   public string Send(TransportRequest request, EndpointAddress address, CancellationToken cancellationToken = default)
+   {
+      //wip: waits on the asynchronous send until HTTP's synchronous send, on a handler of its own, is in place.
+      return SendAsync(request, address, cancellationToken).ResultUnwrappingException();
+   }
+
    static async Task<TransportResponse> ReadResponseAsync(HttpResponseMessage response, CancellationToken token)
    {
       if(!response.Headers.TryGetValues(HttpConstants.Headers.Protocol, out var versions) || !versions.SequenceEqual([HttpConstants.ProtocolVersion]) ||

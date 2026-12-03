@@ -15,13 +15,11 @@ public abstract class NavigationSpecification
    ///<summary>A navigation that starts by posting <paramref name="typermediaTommand"/>, whose result the next step builds on.</summary>
    public static NavigationSpecification<TResult> Post<TResult>(IAtMostOnceTypermediaTommand<TResult> typermediaTommand) where TResult : class => new StartTommand<TResult>(typermediaTommand);
 
-   public void NavigateOn(IRemotableTypermediaNavigator navigator, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null)
-   {
-      //todo:urgent: a synchronous wait on asynchronous work, through WaitUnwrappingException, which VSTHRD002 can't see: it
-      //   holds this thread, and stalls while the thread pool is busy. See
-      //   dev_docs/TODO/synchronous-paths-that-need-a-free-thread-pool-thread.md (Magnus, 2026-11-24).
-      NavigateOnAsync(navigator, cancellationToken, deadline ?? RemoteCallDeadline.Default).WaitUnwrappingException();
-   }
+   ///<summary>Navigates synchronously, on the calling thread, each step a synchronous call on <paramref name="navigator"/>.</summary>
+   public void NavigateOn(IRemotableTypermediaNavigator navigator, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null) =>
+      Navigate(navigator, cancellationToken, deadline ?? RemoteCallDeadline.Default);
+
+   internal abstract void Navigate(IRemotableTypermediaNavigator navigator, CancellationToken cancellationToken, RemoteCallDeadline deadline);
    internal abstract Task NavigateOnAsync(IRemotableTypermediaNavigator navigator, CancellationToken cancellationToken, RemoteCallDeadline deadline);
 
    class StartTuery<TResult> : NavigationSpecification<TResult> where TResult : class
@@ -29,6 +27,8 @@ public abstract class NavigationSpecification
       readonly IRemotableTuery<TResult> _start;
 
       internal StartTuery(IRemotableTuery<TResult> start) => _start = start;
+
+      internal override TResult Navigate(IRemotableTypermediaNavigator navigator, CancellationToken cancellationToken, RemoteCallDeadline deadline) => navigator.Get(_start, cancellationToken, deadline);
 
       internal override async Task<TResult> NavigateOnAsync(IRemotableTypermediaNavigator navigator, CancellationToken cancellationToken, RemoteCallDeadline deadline) => await navigator.GetAsync(_start, cancellationToken, deadline).caf();
    }
@@ -39,6 +39,8 @@ public abstract class NavigationSpecification
 
       internal StartTommand(IAtMostOnceTypermediaTommand<TResult> start) => _start = start;
 
+      internal override TResult Navigate(IRemotableTypermediaNavigator navigator, CancellationToken cancellationToken, RemoteCallDeadline deadline) => navigator.Post(_start, cancellationToken, deadline);
+
       internal override async Task<TResult> NavigateOnAsync(IRemotableTypermediaNavigator navigator, CancellationToken cancellationToken, RemoteCallDeadline deadline) => await navigator.PostAsync(_start, cancellationToken, deadline).caf();
    }
 
@@ -46,19 +48,20 @@ public abstract class NavigationSpecification
    {
       readonly IAtMostOnceTypermediaTommand _tommand = tommand;
 
+      internal override void Navigate(IRemotableTypermediaNavigator navigator, CancellationToken cancellationToken, RemoteCallDeadline deadline) => navigator.Post(_tommand, cancellationToken, deadline);
+
       internal override async Task NavigateOnAsync(IRemotableTypermediaNavigator navigator, CancellationToken cancellationToken, RemoteCallDeadline deadline) => await navigator.PostAsync(_tommand, cancellationToken, deadline).caf();
    }
 }
 
 public abstract class NavigationSpecification<TResult>
 {
-   public TResult NavigateOn(IRemotableTypermediaNavigator navigator, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null)
-   {
-      //todo:urgent: a synchronous wait on asynchronous work, through ResultUnwrappingException, which VSTHRD002 can't see: it
-      //   holds this thread, and stalls while the thread pool is busy. See
-      //   dev_docs/TODO/synchronous-paths-that-need-a-free-thread-pool-thread.md (Magnus, 2026-11-24).
-      return NavigateOnAsync(navigator, cancellationToken, deadline ?? RemoteCallDeadline.Default).ResultUnwrappingException();
-   }
+   ///<summary>Navigates synchronously, on the calling thread, each step a synchronous call on <paramref name="navigator"/>, and<br/>
+   /// returns the last step's result.</summary>
+   public TResult NavigateOn(IRemotableTypermediaNavigator navigator, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null) =>
+      Navigate(navigator, cancellationToken, deadline ?? RemoteCallDeadline.Default);
+
+   internal abstract TResult Navigate(IRemotableTypermediaNavigator navigator, CancellationToken cancellationToken, RemoteCallDeadline deadline);
    internal abstract Task<TResult> NavigateOnAsync(IRemotableTypermediaNavigator navigator, CancellationToken cancellationToken, RemoteCallDeadline deadline);
 
    public NavigationSpecification<TNext> Select<TNext>(Func<TResult, TNext> select) => new NavigationSpecification<TNext>.SelectTuery<TResult>(this, select);
@@ -76,6 +79,13 @@ public abstract class NavigationSpecification<TResult>
       {
          _previous = previous;
          _select = select;
+      }
+
+      internal override TResult Navigate(IRemotableTypermediaNavigator navigator, CancellationToken cancellationToken, RemoteCallDeadline deadline)
+      {
+         var previousResult = _previous.Navigate(navigator, cancellationToken, deadline);
+         deadline.ThrowIfCannotStart(cancellationToken);
+         return _select(previousResult);
       }
 
       internal override async Task<TResult> NavigateOnAsync(IRemotableTypermediaNavigator navigator, CancellationToken cancellationToken, RemoteCallDeadline deadline)
@@ -97,6 +107,13 @@ public abstract class NavigationSpecification<TResult>
          _nextTuery = nextTuery;
       }
 
+      internal override TNext Navigate(IRemotableTypermediaNavigator navigator, CancellationToken cancellationToken, RemoteCallDeadline deadline)
+      {
+         var previousResult = _previous.Navigate(navigator, cancellationToken, deadline);
+         deadline.ThrowIfCannotStart(cancellationToken);
+         return navigator.Get(_nextTuery(previousResult), cancellationToken, deadline);
+      }
+
       internal override async Task<TNext> NavigateOnAsync(IRemotableTypermediaNavigator navigator, CancellationToken cancellationToken, RemoteCallDeadline deadline)
       {
          var previousResult = await _previous.NavigateOnAsync(navigator, cancellationToken, deadline).caf();
@@ -116,6 +133,13 @@ public abstract class NavigationSpecification<TResult>
          _next = next;
       }
 
+      internal override TNext Navigate(IRemotableTypermediaNavigator navigator, CancellationToken cancellationToken, RemoteCallDeadline deadline)
+      {
+         var previousResult = _previous.Navigate(navigator, cancellationToken, deadline);
+         deadline.ThrowIfCannotStart(cancellationToken);
+         return navigator.Post(_next(previousResult), cancellationToken, deadline);
+      }
+
       internal override async Task<TNext> NavigateOnAsync(IRemotableTypermediaNavigator navigator, CancellationToken cancellationToken, RemoteCallDeadline deadline)
       {
          var previousResult = await _previous.NavigateOnAsync(navigator, cancellationToken, deadline).caf();
@@ -133,6 +157,13 @@ public abstract class NavigationSpecification<TResult>
       {
          _previous = previous;
          _next = next;
+      }
+
+      internal override void Navigate(IRemotableTypermediaNavigator navigator, CancellationToken cancellationToken, RemoteCallDeadline deadline)
+      {
+         var previousResult = _previous.Navigate(navigator, cancellationToken, deadline);
+         deadline.ThrowIfCannotStart(cancellationToken);
+         navigator.Post(_next(previousResult), cancellationToken, deadline);
       }
 
       internal override async Task NavigateOnAsync(IRemotableTypermediaNavigator navigator, CancellationToken cancellationToken, RemoteCallDeadline deadline)

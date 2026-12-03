@@ -57,7 +57,15 @@ sealed class RemoteCallLifetime : IDisposable, IAsyncDisposable
       else _cancellingOnThePool = _source.CancelAsync();
    }
 
-   internal Exception CallerAbandoned(bool mayHaveExecuted)
+   ///<summary>Whether <paramref name="cancellation"/> is this call ending: by its caller, its deadline or the endpoint stopping.</summary>
+   internal bool EndedWith(OperationCanceledException cancellation) => cancellation.CancellationToken == Token && Token.IsCancellationRequested;
+
+   ///<summary>What the caller is told of a call that ended with <paramref name="cancellation"/>: a cancellation that may have<br/>
+   /// executed (a <see cref="RemoteCallCanceledException"/> saying so) or not.</summary>
+   internal Exception CallerAbandoned(OperationCanceledException cancellation) =>
+      CallerAbandoned(mayHaveExecuted: cancellation is RemoteCallCanceledException { MayHaveExecuted: true });
+
+   Exception CallerAbandoned(bool mayHaveExecuted)
    {
       if((EndedBy)Volatile.Read(ref _endedBy) == EndedBy.Caller)
          return new RemoteCallCanceledException(mayHaveExecuted, _caller);

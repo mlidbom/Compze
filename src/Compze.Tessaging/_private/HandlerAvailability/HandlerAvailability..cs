@@ -53,13 +53,23 @@ class HandlerAvailability : IHandlerAvailability
    public async Task<EndpointAddress> AwaitAddressOfTypermediaHandlerForAsync(Type tessageType, CancellationToken cancellationToken)
    {
       IReadOnlyList<TypermediaRoute> liveRoutes = [];
-      if(await _router.TryAwaitConnectionsOrPeerMemorySatisfyingAsync(() => (liveRoutes = _router.TypermediaRoutesFor(tessageType)).Count == 1, new WaitTimeout(_patience.Duration), cancellationToken).caf())
-         return liveRoutes[0].Address;
-
-      throw liveRoutes.Count == 0
-               ? NoHandlerForTypermediaTypeException.BecausePatienceIsExhausted(tessageType, _patience.Duration, _peerRegistry.HandlerIdsFor(tessageType))
-               : MultipleHandlersForTypermediaTypeException.BecausePatienceIsExhausted(tessageType, _patience.Duration, [..liveRoutes.Select(route => route.HandlerEndpointId)]);
+      return await _router.TryAwaitConnectionsOrPeerMemorySatisfyingAsync(() => (liveRoutes = _router.TypermediaRoutesFor(tessageType)).Count == 1, new WaitTimeout(_patience.Duration), cancellationToken).caf()
+                ? liveRoutes[0].Address
+                : throw NoSingleLiveRouteWithinPatience(tessageType, liveRoutes);
    }
+
+   public EndpointAddress AddressOfTypermediaHandlerFor(Type tessageType, CancellationToken cancellationToken)
+   {
+      IReadOnlyList<TypermediaRoute> liveRoutes = [];
+      return _router.TryAwaitConnectionsOrPeerMemorySatisfying(() => (liveRoutes = _router.TypermediaRoutesFor(tessageType)).Count == 1, new WaitTimeout(_patience.Duration), cancellationToken)
+                ? liveRoutes[0].Address
+                : throw NoSingleLiveRouteWithinPatience(tessageType, liveRoutes);
+   }
+
+   Exception NoSingleLiveRouteWithinPatience(Type tessageType, IReadOnlyList<TypermediaRoute> liveRoutes) =>
+      liveRoutes.Count == 0
+         ? NoHandlerForTypermediaTypeException.BecausePatienceIsExhausted(tessageType, _patience.Duration, _peerRegistry.HandlerIdsFor(tessageType))
+         : MultipleHandlersForTypermediaTypeException.BecausePatienceIsExhausted(tessageType, _patience.Duration, [..liveRoutes.Select(route => route.HandlerEndpointId)]);
 
    public async Task<EndpointId> AwaitBindableReceiverOfAsync(Type tommandType, CancellationToken cancellationToken)
    {

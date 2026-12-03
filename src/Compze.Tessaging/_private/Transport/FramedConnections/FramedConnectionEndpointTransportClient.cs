@@ -9,6 +9,7 @@ namespace Compze.Tessaging._private.Transport.FramedConnections;
 
 ///<summary>A framed-connection transport's implementation of <see cref="IEndpointTransportClient"/>: multiplexes exchanges<br/>
 /// to each peer address over a shared duplex connection, opened through the transport's <see cref="IConnectionOpener"/>.<br/>
+/// Synchronous and asynchronous senders share that connection (<see cref="ClientConnection"/>).<br/>
 /// A new connection retains this client's identity so work still executing on the retired connection counts towards<br/>
 /// the same receiver window, and has a higher number than every connection before it, so that the receiver serves it<br/>
 /// in place of the one it replaces.</summary>
@@ -26,20 +27,47 @@ class FramedConnectionEndpointTransportClient : IEndpointTransportClient, IAsync
    public async Task<string> SendAsync(TransportRequest request, EndpointAddress address, CancellationToken cancellationToken = default)
    {
       cancellationToken.ThrowIfCancellationRequested();
-      var connection = _monitor.Locked(() => ConnectionFor(address));
+      var connection = ConnectionTo(address);
       var response = await connection.ExchangeAsync(request, cancellationToken).caf();
-      if(response == null && connection.CanReconnect)
+      if(response == null && ReplacementFor(connection, address, cancellationToken) is {} replacement)
       {
-         cancellationToken.ThrowIfCancellationRequested();
-         connection = _monitor.Locked(() => ConnectionFor(address, connection));
-         response = await connection.ExchangeAsync(request, cancellationToken).caf();
+         connection = replacement;
+         response = await replacement.ExchangeAsync(request, cancellationToken).caf();
       }
-      if(response == null)
+      return ResultOf(response, connection, request, address, cancellationToken);
+   }
+
+   public string Send(TransportRequest request, EndpointAddress address, CancellationToken cancellationToken = default)
+   {
+      cancellationToken.ThrowIfCancellationRequested();
+      var connection = ConnectionTo(address);
+      var response = connection.ExchangeOnThisThread(request, cancellationToken);
+      if(response == null && ReplacementFor(connection, address, cancellationToken) is {} replacement)
       {
-         cancellationToken.ThrowIfCancellationRequested();
-         throw connection.BeforeSendingFailure();
+         connection = replacement;
+         response = replacement.ExchangeOnThisThread(request, cancellationToken);
       }
-      return response.ResultFor(request, address.ToString());
+      return ResultOf(response, connection, request, address, cancellationToken);
+   }
+
+   ClientConnection ConnectionTo(EndpointAddress address) => _monitor.Locked(() => ConnectionFor(address));
+
+   ///<summary>A new connection to <paramref name="address"/> for a request that <paramref name="connection"/> certainly never<br/>
+   /// wrote, or null when a new one could not work where <paramref name="connection"/> ended.</summary>
+   ClientConnection? ReplacementFor(ClientConnection connection, EndpointAddress address, CancellationToken cancellationToken)
+   {
+      if(!connection.CanReconnect) return null;
+      cancellationToken.ThrowIfCancellationRequested();
+      return _monitor.Locked(() => ConnectionFor(address, connection));
+   }
+
+   ///<summary>The result <paramref name="response"/> carries, or, when there is none because <paramref name="connection"/> never<br/>
+   /// wrote the request, the failure before sending.</summary>
+   static string ResultOf(TransportResponse? response, ClientConnection connection, TransportRequest request, EndpointAddress address, CancellationToken cancellationToken)
+   {
+      if(response != null) return response.ResultFor(request, address.ToString());
+      cancellationToken.ThrowIfCancellationRequested();
+      throw connection.BeforeSendingFailure();
    }
 
    ClientConnection ConnectionFor(EndpointAddress address, ClientConnection? retiredConnection = null)

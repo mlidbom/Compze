@@ -58,4 +58,9 @@ interface ITessagingRouter
     /// A condition that already holds costs no wait at all. A condition that throws — the router's lookups assert the router<br/>
     /// is not stopped — propagates out of the wait immediately.</remarks>
     Task<bool> TryAwaitConnectionsOrPeerMemorySatisfyingAsync(Func<bool> condition, WaitTimeout patience, CancellationToken cancellationToken = default);
+
+    ///<summary>The synchronous form of <see cref="TryAwaitConnectionsOrPeerMemorySatisfyingAsync"/>, for a synchronous call:<br/>
+    /// it blocks the calling thread, which such a call holds anyway, and the router's updates wake it directly, with no<br/>
+    /// thread-pool thread.</summary>
+    bool TryAwaitConnectionsOrPeerMemorySatisfying(Func<bool> condition, WaitTimeout patience, CancellationToken cancellationToken = default);
 }

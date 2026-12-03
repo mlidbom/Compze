@@ -353,6 +353,9 @@ class TessagingRouter : ITessagingRouter, IDisposable
    public async Task<bool> TryAwaitConnectionsOrPeerMemorySatisfyingAsync(Func<bool> condition, WaitTimeout patience, CancellationToken cancellationToken = default) =>
       await _monitor.TryAwaitAsync(condition, cancellationToken, waitTimeout: patience).caf();
 
+   public bool TryAwaitConnectionsOrPeerMemorySatisfying(Func<bool> condition, WaitTimeout patience, CancellationToken cancellationToken = default) =>
+      _monitor.TryAwait(condition, cancellationToken, waitTimeout: patience);
+
    public void Dispose()
    {
       var alreadyDisposed = false;

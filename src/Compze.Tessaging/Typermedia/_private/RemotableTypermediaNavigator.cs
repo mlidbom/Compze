@@ -29,10 +29,12 @@ static class RemotableTypermediaNavigatorRegistrar
 
    readonly ITypermediaRouting _typermediaRouting = typermediaRouting;
 
-   //todo:urgent: the synchronous navigator wrappers wait on asynchronous work and can stall a busy thread pool.
-   //   See dev_docs/TODO/synchronous-paths-that-need-a-free-thread-pool-thread.md.
    public void Post(IAtMostOnceTypermediaTommand tommand, CancellationToken cancellationToken, RemoteCallDeadline? deadline) =>
-      PostAsync(tommand, cancellationToken, deadline).WaitUnwrappingException();
+      Navigate(tommand, deadline, cancellationToken, call =>
+      {
+         _typermediaRouting.Post(tommand, call);
+         return unit;
+      });
 
    public Task PostAsync(IAtMostOnceTypermediaTommand tommand, CancellationToken cancellationToken, RemoteCallDeadline? deadline) =>
       NavigateAsync(tommand, deadline, cancellationToken, async call =>
@@ -42,15 +44,37 @@ static class RemotableTypermediaNavigatorRegistrar
       });
 
    public TResult Post<TResult>(IAtMostOnceTypermediaTommand<TResult> tommand, CancellationToken cancellationToken, RemoteCallDeadline? deadline) where TResult : class =>
-      PostAsync(tommand, cancellationToken, deadline).ResultUnwrappingException();
+      Navigate(tommand, deadline, cancellationToken, call => _typermediaRouting.Post(tommand, call));
 
    public Task<TResult> PostAsync<TResult>(IAtMostOnceTypermediaTommand<TResult> tommand, CancellationToken cancellationToken, RemoteCallDeadline? deadline) where TResult : class =>
       NavigateAsync(tommand, deadline, cancellationToken, call => _typermediaRouting.PostAsync(tommand, call));
+
+   public TResult Get<TResult>(IRemotableTuery<TResult> tuery, CancellationToken cancellationToken, RemoteCallDeadline? deadline) where TResult : class =>
+      Navigate(tuery, deadline, cancellationToken, call => tuery is ICreateMyOwnResultTuery<TResult> selfCreating
+                                                             ? TessageValidator.RequireResult(selfCreating, selfCreating.CreateResult())
+                                                             : _typermediaRouting.Get(tuery, call));
 
    public Task<TResult> GetAsync<TResult>(IRemotableTuery<TResult> tuery, CancellationToken cancellationToken, RemoteCallDeadline? deadline) where TResult : class =>
       NavigateAsync(tuery, deadline, cancellationToken, call => tuery is ICreateMyOwnResultTuery<TResult> selfCreating
                                                                   ? Task.FromResult(TessageValidator.RequireResult(selfCreating, selfCreating.CreateResult()))
                                                                   : _typermediaRouting.GetAsync(tuery, call));
+
+   ///<summary>A synchronous call, from start to finish on the calling thread: for a type another endpoint serves, every wait in<br/>
+   /// it is woken without a thread-pool thread.</summary>
+   static TResult Navigate<TResult>(ITypermediaTessage tessage, RemoteCallDeadline? deadline, CancellationToken caller, Func<RemoteCallLifetime, TResult> navigate)
+   {
+      using var call = RemoteCallLifetime.OfACall(deadline ?? RemoteCallDeadline.Default, caller);
+      try
+      {
+         AssertValidToSendRemote(tessage);
+         call.Token.ThrowIfCancellationRequested();
+         return navigate(call);
+      }
+      catch(OperationCanceledException cancellation) when(call.EndedWith(cancellation))
+      {
+         throw call.CallerAbandoned(cancellation);
+      }
+   }
 
    static async Task<TResult> NavigateAsync<TResult>(ITypermediaTessage tessage, RemoteCallDeadline? deadline, CancellationToken caller, Func<RemoteCallLifetime, Task<TResult>> navigate)
    {
@@ -61,13 +85,9 @@ static class RemotableTypermediaNavigatorRegistrar
          call.Token.ThrowIfCancellationRequested();
          return await navigate(call).caf();
       }
-      catch(RemoteCallCanceledException abandoned) when(abandoned.CancellationToken == call.Token && call.Token.IsCancellationRequested)
+      catch(OperationCanceledException cancellation) when(call.EndedWith(cancellation))
       {
-         throw call.CallerAbandoned(abandoned.MayHaveExecuted);
-      }
-      catch(OperationCanceledException cancellation) when(cancellation.CancellationToken == call.Token && call.Token.IsCancellationRequested)
-      {
-         throw call.CallerAbandoned(mayHaveExecuted: false);
+         throw call.CallerAbandoned(cancellation);
       }
       finally { await call.DisposeAsync().caf(); }
    }
@@ -78,7 +98,4 @@ static class RemotableTypermediaNavigatorRegistrar
                       () => $"{tessage.GetType().FullName} is of the administration API, which the application's {nameof(IRemotableTypermediaNavigator)} doesn't navigate: navigate it on {nameof(ITessagingAdministration)}.{nameof(ITessagingAdministration.ThisEndpoint)}.");
       TessageValidator.AssertValidToSendRemote(tessage);
    }
-
-   public TResult Get<TResult>(IRemotableTuery<TResult> tuery, CancellationToken cancellationToken, RemoteCallDeadline? deadline) where TResult : class =>
-      GetAsync(tuery, cancellationToken, deadline).ResultUnwrappingException();
 }
