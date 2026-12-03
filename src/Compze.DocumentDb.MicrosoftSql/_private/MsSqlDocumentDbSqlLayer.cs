@@ -36,13 +36,13 @@ partial class MsSqlDocumentDbSqlLayer : IDocumentDbSqlLayer
                            .AddNVarcharMaxParameter(Schema.Value, row.SerializedDocument), "@@ROWCOUNT"));
    }
 
-   public IReadOnlyList<(int TypeId, string Value)> GetValues(string key, bool useUpdateLock)
+   public IReadOnlyList<(int TypeId, string? Value)> GetValues(string key, DocumentTypeFilter filter, bool useUpdateLock)
    {
       EnsureInitialized();
       return _connectionPool.UseCommand(
-         command => command.SetCommandText($"SELECT {Schema.ValueTypeId}, {Schema.Value} FROM {Schema.TableName} {UseUpdateLock(useUpdateLock)} WHERE {Schema.Id} = @{Schema.Id}")
+         command => command.SetCommandText($"SELECT {Schema.ValueTypeId}, {filter.ValueOfKnownType} FROM {Schema.TableName} {UseUpdateLock(useUpdateLock)} WHERE {Schema.Id} = @{Schema.Id}")
                            .AddNVarcharParameter(Schema.Id, 500, key)
-                           .ExecuteReaderAndSelect(reader => (reader.GetInt32(0), reader.GetString(1))));
+                           .ExecuteReaderAndSelect(reader => (reader.GetInt32(0), reader.IsDBNull(1) ? null : reader.GetString(1))));
    }
 
    public IReadOnlyCollection<int> GetStoredIds(string key)

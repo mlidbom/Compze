@@ -47,12 +47,9 @@ sealed class DocumentDb : IDocumentDb
       var idString = GetIdString(id);
 
       var type = _typeMap.GetId(documentType);
-      var rows = _sqlLayer.GetValues(idString, useUpdateLock);
-      _observedIdsByKey[idString] = rows.Select(it => it.TypeId).ToArray();
-      var matching = rows.Where(it => ResolvesTo(it.TypeId, type)).ToArray();
-      if(matching.Length == 0) return false;
-      if(matching.Length > 1) throw DocumentTypeFilter.CollidingKeys(documentType, [idString]);
-      var found = Deserialize<TDocument>(matching[0].Value, documentType);
+      var serialized = ReadValueAtKey(idString, type, useUpdateLock);
+      if(serialized == null) return false;
+      var found = Deserialize<TDocument>(serialized, documentType);
 
       //Things such as TimeZone etc can cause roundtripping serialization to result in different values from the original so don't cache the read string. Cache the result of serializing it again.
       //performance: Try to find a way to remove the need to do this so that we can get rid of the overhead of an extra serialization.
@@ -60,6 +57,26 @@ sealed class DocumentDb : IDocumentDb
 
       value = found;
       return true;
+   }
+
+   string? ReadValueAtKey(string key, TypeId type, bool useUpdateLock)
+   {
+      var payloadIds = _interner.LoadedInternedIdsOf(type);
+      while(true)
+      {
+         var rows = _sqlLayer.GetValues(key, new DocumentTypeFilter(type, payloadIds), useUpdateLock);
+         _observedIdsByKey[key] = rows.Select(it => it.TypeId).ToArray();
+         var matching = rows.Where(it => ResolvesTo(it.TypeId, type)).ToArray();
+         if(matching.Length == 0) return null;
+         if(matching.Length > 1) throw DocumentTypeFilter.CollidingKeys(type.Type, [key]);
+         var match = matching[0];
+         if(match.Value != null) return match.Value;
+
+         // Its id was discovered at this key. Request its payload and recheck all ids in that same read.
+         if(payloadIds.Contains(match.TypeId))
+            throw new InvalidOperationException($"The document with key '{key}' and stored type id {match.TypeId} has no payload.");
+         payloadIds = [..payloadIds, match.TypeId];
+      }
    }
 
    public void Add<TDocument>(object id, TDocument value, Dictionary<Type, Dictionary<string, string>> persistentValues) where TDocument : class
@@ -90,26 +107,20 @@ sealed class DocumentDb : IDocumentDb
    public void Update(IEnumerable<KeyValuePair<string, object>> values, Dictionary<Type, Dictionary<string, string>> persistentValues)
    {
       var documents = values.Select(it => (Key: GetIdString(it.Key), Type: _typeMap.GetId(it.Value.GetType()), Serialized: _serializer.Serialize(it.Value))).ToArray();
-      foreach(var (key, type, serialized) in documents) UpdateDocument(key, type, serialized, persistentValues, checkUnchangedKey: true);
+      foreach(var (key, type, serialized) in documents) UpdateDocument(key, type, serialized, persistentValues);
    }
 
-   /// <summary>A tracked document is visited at the end of a unit of work even when it did not change.
-   /// Only a changed document needs a database operation at that point.</summary>
-   internal void FlushTrackedDocument(string key, object document, Dictionary<Type, Dictionary<string, string>> originals) =>
-      UpdateDocument(key, _typeMap.GetId(document.GetType()), _serializer.Serialize(document), originals, checkUnchangedKey: false);
-
-   void UpdateDocument(string key, TypeId type, string serialized, Dictionary<Type, Dictionary<string, string>> persistentValues, bool checkUnchangedKey)
+   void UpdateDocument(string key, TypeId type, string serialized, Dictionary<Type, Dictionary<string, string>> persistentValues)
    {
       var originals = persistentValues.GetOrAddDefault(type.Type);
-      if(originals.TryGetValue(key, out var original) && original == serialized)
+      if(originals.TryGetValue(key, out var original) && original == serialized) return;
+
+      // A low-level update can arrive without a prior GetForUpdate. Establish that this key has a
+      // matching document before asking for a write id, which could mint the survivor's first id.
+      if(!_observedIdsByKey.TryGetValue(key, out var seen) || !seen.Any(id => ResolvesTo(id, type)))
       {
-         if(checkUnchangedKey)
-         {
-            var ids = _sqlLayer.GetStoredIds(key);
-            _observedIdsByKey[key] = ids;
-            CountMatching(key, type, ids);
-         }
-         return;
+         _observedIdsByKey[key] = seen = _sqlLayer.GetStoredIds(key);
+         if(CountMatching(key, type, seen) == 0) return;
       }
 
       var writingId = _interner.GetOrInternId(type);
@@ -166,7 +177,11 @@ sealed class DocumentDb : IDocumentDb
       return keys.Select(it => Guid.Parse(it.Key)).ToArray();
    }
 
-   DocumentTypeFilter FilterFor(Type type) => new(_typeMap.GetId(type), _interner);
+   DocumentTypeFilter FilterFor(Type type)
+   {
+      var typeId = _typeMap.GetId(type);
+      return new(typeId, _interner.InternedIdsOf(typeId));
+   }
 
    [return: NotNull] TDocument Deserialize<TDocument>(string serialized, Type documentType) =>
       (TDocument)_serializer.Deserialize(documentType, serialized)._assert().NotNull();

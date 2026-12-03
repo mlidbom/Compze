@@ -58,7 +58,14 @@ public sealed class TypeIdInterner : ITypeIdInterner
       EnsureLoaded();
       if(_readIdsByType.TryGetValue(typeId.Type, out var ids)) return ids;
       MergeSnapshot(_persistence.LoadAll(), reconcile: false, requestedType: _typeMap.GetId(typeId.Type));
-      return _readIdsByType.TryGetValue(typeId.Type, out ids) ? ids : ImmutableHashSet<int>.Empty;
+      return LoadedInternedIdsOf(typeId);
+   }
+
+   /// <inheritdoc />
+   public IReadOnlyCollection<int> LoadedInternedIdsOf(TypeId typeId)
+   {
+      //review-naming: LoadedInternedIdsOf is the memory-only lookup of a possibly incomplete set of stored ids.
+      return _readIdsByType.TryGetValue(typeId.Type, out var ids) ? ids : ImmutableHashSet<int>.Empty;
    }
 
    bool TryResolveExistingId(TypeId typeId, out int internedId)

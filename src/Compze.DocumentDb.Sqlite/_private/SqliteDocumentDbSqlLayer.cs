@@ -23,13 +23,13 @@ partial class SqliteDocumentDbSqlLayer(ISqliteConnectionPool connectionPool, Sql
                            .AddMediumTextParameter(Schema.Value, row.SerializedDocument), "changes()"));
    }
 
-   public IReadOnlyList<(int TypeId, string Value)> GetValues(string key, bool useUpdateLock)
+   public IReadOnlyList<(int TypeId, string? Value)> GetValues(string key, DocumentTypeFilter filter, bool useUpdateLock)
    {
       EnsureInitialized();
       return _connectionPool.UseCommand(
-         command => command.SetCommandText($"SELECT {Schema.ValueTypeId}, {Schema.Value} FROM {Schema.TableName} WHERE {Schema.Id} = @{Schema.Id}")
+         command => command.SetCommandText($"SELECT {Schema.ValueTypeId}, {filter.ValueOfKnownType} FROM {Schema.TableName} WHERE {Schema.Id} = @{Schema.Id}")
                            .AddMediumTextParameter(Schema.Id, key)
-                           .ExecuteReaderAndSelect(reader => (reader.GetInt32(0), reader.GetString(1))));
+                           .ExecuteReaderAndSelect(reader => (reader.GetInt32(0), reader.IsDBNull(1) ? null : reader.GetString(1))));
    }
 
    public IReadOnlyCollection<int> GetStoredIds(string key)

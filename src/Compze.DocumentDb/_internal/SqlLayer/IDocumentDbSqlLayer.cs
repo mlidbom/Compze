@@ -5,7 +5,7 @@ namespace Compze.DocumentDb._internal.SqlLayer;
 interface IDocumentDbSqlLayer
 {
    DocumentKeyMutation.Result Update(WriteRow row, DocumentKeyMutation mutation);
-   IReadOnlyList<(int TypeId, string Value)> GetValues(string key, bool useUpdateLock);
+   IReadOnlyList<(int TypeId, string? Value)> GetValues(string key, DocumentTypeFilter filter, bool useUpdateLock);
    IReadOnlyCollection<int> GetStoredIds(string key);
    DocumentKeyMutation.Result Add(WriteRow row, DocumentKeyMutation mutation);
    DocumentKeyMutation.Result Remove(string key, DocumentKeyMutation mutation);

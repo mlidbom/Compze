@@ -56,8 +56,7 @@ partial class DocumentDbSession
             _backingStore.Remove(Key.Id, docType);
          } else if(ScheduledForUpdate)
          {
-            if(_backingStore is DocumentDb documents) documents.FlushTrackedDocument(Key.Id, Document!, _persistentValues);
-            else _backingStore.Update([new KeyValuePair<string, object>(Key.Id, Document!)], _persistentValues);
+            _backingStore.Update([new KeyValuePair<string, object>(Key.Id, Document!)], _persistentValues);
          }
       });
    }

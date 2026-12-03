@@ -20,6 +20,11 @@ public interface ITypeIdInterner
    /// unknown type or stored id.</remarks>
    IReadOnlyCollection<int> InternedIdsOf(TypeId typeId);
 
+   /// <summary>Returns the ids already loaded for <paramref name="typeId"/> without querying storage, even before first use.
+   /// The collection can be incomplete or empty for a stored type. Resolve the ids you find in rows with
+   /// <see cref="TryGetTypeId"/> to discover whether those rows also hold the requested type.</summary>
+   IReadOnlyCollection<int> LoadedInternedIdsOf(TypeId typeId);
+
    /// <summary>Resolves an interned id back to its canonical <see cref="TypeId"/>.</summary>
    TypeId GetTypeId(int internedId);
 

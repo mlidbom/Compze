@@ -9,6 +9,7 @@ using Compze.Serialization.Newtonsoft.Wiring;
 using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tests.Common;
 using Compze.Tests.Infrastructure;
+using Compze.Tests.Infrastructure.Diagnostics;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.TypeIdentifiers;
@@ -58,6 +59,20 @@ public class When_OrderPlaced_is_read_as_OrderAccepted : UniversalTestBase
          scope.DocumentDbUpdater().Save(new OrderPlaced { Id = placed, Description = "placed" });
          scope.DocumentDbUpdater().Save(new OrderAccepted { Id = accepted, Description = "accepted" });
       });
+
+   [PCT] public void reading_a_document_does_not_materialize_an_unrelated_payload_at_the_same_key()
+   {
+      var largeValue = new string('x', 512 * 1024);
+      _after.ExecuteUnitOfWork(scope =>
+      {
+         scope.DocumentDbUpdater().Save(_accepted, largeValue);
+         scope.DocumentDbUpdater().Save(new OrderAccepted { Id = _accepted, Description = "small" });
+      });
+
+      var allocated = ManagedAllocation.BytesAllocatedBy(() =>
+         _after.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<OrderAccepted>(_accepted)));
+      allocated.Must().BeLessThan(largeValue.Length);
+   }
 
    [PCT] public void new_documents_use_the_surviving_types_own_id()
    {
@@ -115,7 +130,7 @@ public class When_OrderPlaced_is_read_as_OrderAccepted : UniversalTestBase
       _before.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<OrderPlaced>(_accepted)).Description.Must().Be("placed");
    }
 
-   [PCT] public void an_explicit_update_of_an_unchanged_document_reports_a_collision_that_appeared_after_its_read()
+   [PCT] public void an_explicit_update_of_an_unchanged_document_leaves_a_later_collision_untouched()
    {
       _after.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(new OrderAccepted { Id = _accepted }));
       _after.ExecuteInIsolatedScope(scope =>
@@ -124,7 +139,8 @@ public class When_OrderPlaced_is_read_as_OrderAccepted : UniversalTestBase
          var originals = new Dictionary<Type, Dictionary<string, string>>();
          documents.TryGet<OrderAccepted>(_accepted, typeof(OrderAccepted), out var order, originals, useUpdateLock: false).Must().BeTrue();
          _before.ExecuteUnitOfWork(old => old.DocumentDbUpdater().Save(new OrderPlaced { Id = _accepted }));
-         AssertCollision(() => documents.Update([new(_accepted.ToString(), order!)], originals), _accepted);
+         documents.Update([new(_accepted.ToString(), order!)], originals);
+         AssertCollision(() => documents.TryGet<OrderAccepted>(_accepted, typeof(OrderAccepted), out _, originals, useUpdateLock: false), _accepted);
       });
    }
 

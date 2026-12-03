@@ -23,14 +23,14 @@ partial class PgSqlDocumentDbSqlLayer(IPgSqlConnectionPool connectionPool, PgSql
                            .AddMediumTextParameter(Schema.Value, row.SerializedDocument)));
    }
 
-   public IReadOnlyList<(int TypeId, string Value)> GetValues(string key, bool useUpdateLock)
+   public IReadOnlyList<(int TypeId, string? Value)> GetValues(string key, DocumentTypeFilter filter, bool useUpdateLock)
    {
       EnsureInitialized();
       return _connectionPool.UseCommand(
-         command => command.SetCommandText($"SELECT {Schema.ValueTypeId}, {Schema.Value} FROM {Schema.TableName} {UseUpdateLock(useUpdateLock)} WHERE {Schema.Id} = @{Schema.Id}")
+         command => command.SetCommandText($"SELECT {Schema.ValueTypeId}, {filter.ValueOfKnownType} FROM {Schema.TableName} {UseUpdateLock(useUpdateLock)} WHERE {Schema.Id} = @{Schema.Id}")
                            .AddVarcharParameter(Schema.Id, 500, key)
                            .PrepareStatement()
-                           .ExecuteReaderAndSelect(reader => (reader.GetInt32(0), reader.GetString(1))));
+                           .ExecuteReaderAndSelect(reader => (reader.GetInt32(0), reader.IsDBNull(1) ? null : reader.GetString(1))));
    }
 
    public IReadOnlyCollection<int> GetStoredIds(string key)

@@ -1,19 +1,20 @@
 using System.Globalization;
 using Compze.TypeIdentifiers;
-using Compze.TypeIdentifiers.Interning;
 using Schema = Compze.DocumentDb._internal.SqlLayer.IDocumentDbSqlLayer.DocumentTableSchemaStrings;
 
 namespace Compze.DocumentDb._internal.SqlLayer;
 
 /// <summary>The stored ids that currently resolve to one concrete document type, including ids of types
 /// merged into it with <see cref="IAssemblyTypeMappingRegistrar.ReadRetiredTypeAs{T}"/>.</summary>
-sealed class DocumentTypeFilter(TypeId type, ITypeIdInterner interner)
+sealed class DocumentTypeFilter(TypeId type, IReadOnlyCollection<int> readableIds)
 {
    readonly Type _type = type.Type;
-   readonly IReadOnlyCollection<int> _ids = interner.InternedIdsOf(type);
+   readonly IReadOnlyCollection<int> _ids = readableIds;
 
    internal bool IsEmpty => _ids.Count == 0;
    internal string SqlPredicate => $"{Schema.ValueTypeId} IN ({string.Join(",", _ids.Select(it => it.ToString(CultureInfo.InvariantCulture)))})";
+
+   internal string ValueOfKnownType => IsEmpty ? "NULL" : $"CASE WHEN {SqlPredicate} THEN {Schema.Value} END";
 
    /// <summary>Uses the document column's own collation to identify colliding keys in a bulk result.</summary>
    internal string IsAmbiguousKey => _ids.Count == 1 ? "0" : $"CASE WHEN COUNT(*) OVER (PARTITION BY {Schema.Id}) > 1 THEN 1 ELSE 0 END";

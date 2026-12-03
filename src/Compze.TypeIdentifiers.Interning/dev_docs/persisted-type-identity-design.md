@@ -71,7 +71,10 @@ spelling has been linked.
 On a type-filtered read, `InternedIdsOf` returns the known set of ids from memory. A miss reloads the
 ids and spellings for all types. A lookup by an unknown stored id also refreshes this cache. If an older
 deployment first stores a retired class under a new id, a cached bulk filter can miss it until a reload
-or restart. A document lookup by key reads the actual type ids at that key. Document mutations check
+or restart. A never-stored type misses on every bulk lookup. `LoadedInternedIdsOf` returns only what is
+already in memory, even on first use. A document lookup by key reads the actual type ids at that key and
+only the payloads of known matches. If it discovers a match, it rereads the key for that payload.
+Document mutations check
 for unexpected ids in the SQL statement and resolve them before retrying.
 
 On a write, after checking the current spelling again under the write lock, the interner reads the types

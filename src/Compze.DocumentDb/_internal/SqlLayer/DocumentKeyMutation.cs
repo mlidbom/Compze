@@ -9,14 +9,28 @@ namespace Compze.DocumentDb._internal.SqlLayer;
 /// <summary>A mutation may disregard only type ids actually seen at this document key and resolved as
 /// another type or found unmapped in this deployment. Both keep their rows. An id the caller has yet to
 /// examine prevents the mutation until the caller has looked it up.</summary>
-sealed class DocumentKeyMutation(TypeId requestedType, ITypeIdInterner interner, IReadOnlyCollection<int> observedIds)
+sealed class DocumentKeyMutation
 {
-   readonly int[] _other = [..observedIds.Where(id => !interner.TryGetTypeId(id, out var type) || type != requestedType)];
-   readonly IReadOnlyCollection<int> _matching = interner.InternedIdsOf(requestedType);
+   readonly IReadOnlyCollection<int> _matching;
+   readonly IReadOnlyCollection<int> _other;
+
+   internal DocumentKeyMutation(TypeId requestedType, ITypeIdInterner interner, IReadOnlyCollection<int> observedIds)
+   {
+      var matching = interner.LoadedInternedIdsOf(requestedType).ToHashSet();
+      var other = new List<int>();
+      foreach(var id in observedIds)
+      {
+         if(interner.TryGetTypeId(id, out var type) && type == requestedType) matching.Add(id);
+         else other.Add(id);
+      }
+
+      _matching = matching;
+      _other = other;
+   }
 
    // The aggregate inside the derived table also permits MySQL to read the table it is modifying.
    string CountPossibleMatches => $"SELECT COUNT(*) AS MatchingCount FROM {Schema.TableName} WHERE {Schema.Id} = @{Schema.Id}"
-                               + (_other.Length == 0 ? "" : $" AND {Schema.ValueTypeId} NOT IN ({SqlIds(_other)})");
+                               + (_other.Count == 0 ? "" : $" AND {Schema.ValueTypeId} NOT IN ({SqlIds(_other)})");
 
    internal string UniqueKeyPredicate => _matching.Count == 0 ? "1 = 0"
       : $"{Schema.Id} = @{Schema.Id} AND {Schema.ValueTypeId} IN ({SqlIds(_matching)}) AND 1 = (SELECT MatchingCount FROM ({CountPossibleMatches}) MatchingDocuments)";
