@@ -46,11 +46,18 @@ Run 2 was twice as slow throughout, with the same ratios, and threadripper was n
   before `StartAsync`: `RegisterEndpoint` builds each endpoint's container, and getting its list touches no database. The
   pool reserves at the first connection-string request, after that step. Production has no pool, and nothing changes there.
 - **The pool never changes a database it has lent.** An endpoint that joins a database reserved earlier, from a host
-  started later, has its schema manager create its tables, as in production. The one such specification class now is
-  `Given_two_exactly_once_endpoints_joined_to_one_domain_database`: another host's endpoint claims the first neighbor's
-  name, or its id under a new name.
-- **On return, a database is filed under its setup only if its tables are exactly that setup's;** otherwise it is
-  emptied to blank. That keeps the pool deterministic whatever a test does, such as creating tables of its own.
+  started later, brings a schema the reservation didn't declare, so its specification opts out (below). The one such
+  specification class now is `Given_two_exactly_once_endpoints_joined_to_one_domain_database`: another host's endpoint
+  claims the first neighbor's name, or its id under a new name.
+- **On return, a database must have exactly its setup's schema, or the test fails** (Magnus): a test that changed it
+  broke the contract of a declared schema. A silent reset instead would leave a test project slower than it could be,
+  with no one knowing why. The service refuses the return (`ReturnPool`), naming the tables added, missing or changed,
+  and the client's `DbPoolServiceLender.TakeBackEverythingLent`, at the pool's dispose, throws the refusal, as it does
+  any refusal today. The service still resets that database to blank, so the pool stays deterministic. The check costs
+  nothing extra: filing a database under its setup compares the catalog with the setup anyway.
+- **Opting out is reserving without a schema:** the schema manager creates the tables, as in production, and the
+  service drops everything on return, as today. The specifications of production's schema creation do that, and so
+  does `Given_two_exactly_once_endpoints_joined_to_one_domain_database`.
 - **Emptying** is the service's own work, from the catalog: `DELETE` from every table, `setval` for every identity. A
   marker table in the database keeps the hash it is filed under across a restart of the service.
 - **Tessaging's tables are named after the endpoint,** such as `Backend_InboxTessages`, and the code declares about 122
