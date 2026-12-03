@@ -58,6 +58,11 @@ completes, and the caller's transaction flows across the handler's awaits:
 
 [!code-csharp[](in-one-process.cs#executing_asynchronously)]
 
+`Execute` runs the handler on the calling thread, and so runs only a synchronous handler: waiting there for one that
+returns a `Task` would need a free thread-pool thread, which a busy process doesn't have. Meeting a handler that returns
+a `Task`, `Execute` fails before the handler runs, saying to call `ExecuteAsync` or make the handler synchronous.
+`ExecuteAsync` runs both kinds.
+
 ## Cancelling
 
 Each call takes a cancellation token, and hands it to the handler. A handler that takes a `CancellationToken`, after the
@@ -69,10 +74,9 @@ handler has returned, so a cancelled call commits nothing, even when its handler
 `ILocalTypermediaNavigatorSession`, what the handler did commits or rolls back with the caller's own unit of work. Either
 way, a cancelled call throws an `OperationCanceledException`.
 
-While a handler awaits, `ExecuteAsync` holds no thread, where `Execute` holds the caller's thread until the handler has
-finished. What the handler does synchronously runs on the thread it is on either way, and so does a tommand's commit:
-System.Transactions commits synchronously. A handler that completes without awaiting holds its thread for its whole run
-through either.
+While a handler awaits, `ExecuteAsync` holds no thread. What a handler does synchronously runs on the thread it is on,
+and so does a tommand's commit: System.Transactions commits synchronously. A synchronous handler holds its thread for its
+whole run, through either call.
 
 ## Local or remote is the type's
 

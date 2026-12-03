@@ -240,27 +240,32 @@ other, arriving before the build like everything else.
 The same declaration block is the surface *everywhere* — a plain container, a best-effort endpoint, an
 exactly-once endpoint — so an application's handler registrations run unchanged under any composition.
 
-## Synchrony follows the type
+## Synchrony follows the call
 
-Synchrony is part of the tessage's contract, declared like everything else by its type:
+Every door has a synchronous form beside its asynchronous one — `Publish`/`PublishAsync`, `Send`/`SendAsync`,
+`Execute`/`ExecuteAsync`, `Get`/`GetAsync`, `Post`/`PostAsync` — and every handler kind has a synchronous
+registration form beside its asynchronous one, exactly-once kinds included:
 
-- **Exactly-once kinds are async end to end.** Their interfaces are async — publishing an exactly-once tevent
-  or sending a tommand writes durable rows inside the caller's transaction, which is database I/O — and
-  their handlers are async-only: an exactly-once handler transactionally modifies a database by
-  construction, and that does not happen synchronously in 2026. Registering a synchronous handler for an
-  exactly-once kind explodes at declaration.
-- **Strictly-local kinds keep sync as first-class** — the memory-bound, in-caller's-transaction case — with
-  async available for handlers that read actual stores.
-- **Remote typermedia is async-first** on the wire and at its navigator surface.
+- **A synchronous call runs only handlers registered in their synchronous form.** It runs them on the calling
+  thread, and waiting there for an asynchronous one would need a free thread-pool thread, which stalls while
+  the pool is busy. Meeting one registered asynchronously, it fails before any handler runs, saying to make
+  the asynchronous call or register the synchronous form. The check goes by the form a handler was
+  registered in, never by whether its task happened to be complete, so it fails the same way every time.
+- **An asynchronous call runs either kind.**
+- **The synchronous paths are synchronous down to the database:** an exactly-once tevent's outbox rows, a
+  tommand's outbox or inbox rows, and the bind of a tommand to its receiver, each on the calling thread,
+  with the same rows, transaction and order as the asynchronous path. Never a multi-statement command on
+  PostgreSQL, whose second statement Npgsql would send from the pool.
 - **The administration surfaces are async** — readiness is an awaitable by nature.
 
 The unit-of-work choreography is async-flow-safe: the ambient transaction flows across awaits. The
 consequence the consistency law makes explicit — locks held across the awaits of in-boundary handlers — is
 part of the law's price tag, answered by its three escapes, never by weakening a handler's transactionality.
 
-One deliberate sync-context bridge exists: the tevent store's. The Teventive taggregate model raises
-tevents synchronously from constructors and domain methods, and the store forwards them where they are
-raised — asyncifying Teventive itself is not a call-site choice.
+The Teventive taggregate model raises tevents synchronously from constructors and domain methods, and the
+store publishes them with `Publish` where they are raised, exactly-once tevents too. So a participation
+handler of a taggregate's tevents is registered in its synchronous form. The design, as built, is
+`WIP/synchronous-calls-run-only-synchronous-handlers.md`.
 
 ## Domains, endpoints, processes
 

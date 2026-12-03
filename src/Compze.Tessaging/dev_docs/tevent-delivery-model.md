@@ -133,8 +133,8 @@ typermedia API.
 ```csharp
 public interface IUnitOfWorkTeventPublisher
 {
-   void Publish(ITevent tevent);        //strictly-local and best-effort kinds: sync stays first-class
-   Task PublishAsync(ITevent tevent);   //every kind - the one form an IExactlyOnceTevent may use
+   void Publish(ITevent tevent);        //every kind, running only participation handlers registered synchronously
+   Task PublishAsync(ITevent tevent);   //every kind, running participation handlers of either form
 }
 ```
 
@@ -147,11 +147,12 @@ tevent's type declares:
   commit);
 - not `IRemotableTevent` → local only.
 
-Synchrony follows the type, and the sync/async pair mirrors it: `PublishAsync` serves every kind, awaiting
-participation and the durable outbox write an exactly-once tevent's contract demands, while the synchronous
-`Publish` serves the kinds whose contract keeps sync first-class and refuses an `IExactlyOnceTevent` loudly,
-pointing at `PublishAsync` — publishing one writes durable rows inside the caller's transaction, which is
-database I/O, async end to end by the type's contract.
+Both forms serve every kind, and differ only in synchrony: `PublishAsync` awaits participation and the
+durable outbox write an exactly-once tevent's contract demands, while `Publish` makes the same write with
+synchronous commands on the calling thread, and runs only participation handlers registered in their
+synchronous form, refusing before any handler runs when one was registered asynchronously and pointing at
+`PublishAsync`. A taggregate publishes with `Publish`. See
+[the design, as built](WIP/synchronous-calls-run-only-synchronous-handlers.md).
 
 It requires and honors the ambient transaction. Required: publishing with none present throws — there is no
 unit of work to publish within, and the independent publisher is the interface for such callers. Honored: both
@@ -363,7 +364,8 @@ Per rung:
 
 Tommands are 1:1 — one sender, exactly one handler — and there the type dictates *everything*, with no
 subscription-side election at all: an `IExactlyOnceTommand`'s type is its delivery contract (exactly-once,
-transactional, asynchronous), sent through `IUnitOfWorkTommandSender.SendAsync`. A tommand whose handler is
+transactional, asynchronous), sent through `IUnitOfWorkTommandSender.SendAsync`, or its synchronous `Send`,
+which takes the same three paths below on the calling thread. A tommand whose handler is
 in the sender's own roster never touches delivery machinery at all: it executes inline, in the sender's
 execution — exactly-once by construction, per the consistency law (see
 [Tessaging](tessaging.md)). Unless its handler is deferred: then the endpoint admits it to its own inbox in

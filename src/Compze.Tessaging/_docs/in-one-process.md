@@ -18,7 +18,8 @@ The engine is composed into a container in one block, which declares every handl
   register a handler later.
 - **Handlers take what they need.** After the tevent, a handler can take up to 15 dependencies resolved from the unit
   of work delivering it. For more dependencies, take an `IUnitOfWorkResolver` as the second parameter and resolve them
-  there. A best-effort handler can be synchronous or return a `Task`. An exactly-once handler returns a `Task`.
+  there. A handler can be synchronous or return a `Task`: see [what publishing does](#what-publishing-does) for which
+  publish runs which.
 
 The same declaration block is what an endpoint's handlers are declared through, so these handlers run unchanged when
 the application later becomes several [endpoints](endpoints.md).
@@ -47,8 +48,8 @@ of its parameters; code that begins a unit of work itself resolves it from the u
 
 It refuses to publish without an ambient transaction, since there is no unit of work to publish within.
 
-Both have a `Publish` and a `PublishAsync`. `PublishAsync` publishes every kind of tevent; `Publish` refuses an
-`IExactlyOnceTevent`, whose publishing writes to a database within the transaction.
+Both have a `Publish` and a `PublishAsync`, and each publishes every kind of tevent. An `IExactlyOnceTevent`'s publishing
+writes to a database within the transaction: `Publish` writes it synchronously, `PublishAsync` asynchronously.
 
 ## What publishing does
 
@@ -61,6 +62,13 @@ In the publishing process, a published tevent's handlers *participate* in the pu
   with the effects of the handlers that ran before it.
 - **A handler may publish tevents in turn,** through the `IUnitOfWorkTeventPublisher` it takes as a parameter; their
   handlers participate in the same unit of work.
+- **`Publish` runs only synchronous handlers.** It runs them on the calling thread, and waiting there for a handler that
+  returns a `Task` would need a free thread-pool thread, which a busy process doesn't have. So meeting a handler that
+  returns a `Task`, `Publish` fails before any handler runs, saying to call `PublishAsync` or make the handler
+  synchronous. `PublishAsync` runs both kinds.
+- **A [taggregate](~/docs/concepts.md#taggregate) publishes with `Publish`,** as it raises its tevents, so every handler of a taggregate's tevents in
+  its own process is synchronous. A handler declared as a lambda that only throws is taken as one that returns a
+  `Task`: declare it as a method instead.
 
 That makes a handler part of the publisher's change: the publisher and its handlers commit together or not at all. A
 reaction that should happen only once the change has committed, and should never fail it, is an

@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.12.0-alpha
 
+- **Breaking: a taggregate's tevents are published with Tessaging's synchronous `Publish`,** exactly-once tevents too. Before, an exactly-once tevent was published asynchronously and waited for, which needed a free thread-pool thread, and stalled while the pool was busy. Now every participation handler of a taggregate's tevents must be registered in its synchronous form: one registered in its asynchronous form fails the publish with an `InvalidOperationException` before any handler runs. **To upgrade,** register those handlers in their synchronous form. Work that must await can move to a deferred tommand handler, sent with the synchronous `IUnitOfWorkTommandSender.Send`, or to an observer.
 - `reference.CurrentIfPresent` reads the same taggregate as `Current` and returns `Option<TTaggregate>.None` if it is gone.
 - `references.StillPresent()` reads each reference during enumeration and skips taggregates that have been deleted. It works on the references returned by `ReferencesToAll<TTaggregate>()` and by an index lookup.
 - **Breaking:** Only Compze's stores can implement `ITaggregateReference<TTaggregate>` now. Obtain references from a store reader or an index.
