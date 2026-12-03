@@ -126,7 +126,7 @@ sealed class DbPoolServiceConnection
       var endpoint = TheServicesEndpointOnceTheRegistryListsIt(cancellationToken);
       //review: a synchronous wait on the asynchronous connect: a pool's reservations are synchronous, as DbPool.ConnectionStringFor is. It
       //   waits once for each process, and once more each time the service has restarted.
-      _client.ConnectAsync(endpoint).WaitUnwrappingException();
+      _client.ConnectAsync(endpoint, cancellationToken).WaitUnwrappingException();
       _connectedEndpoint.Locked(it => it.Address = endpoint);
       return endpoint;
    }
@@ -136,7 +136,7 @@ sealed class DbPoolServiceConnection
       if(_connectedEndpoint.Locked(it => it.Address) is {} connectedTo) return connectedTo;
       //The registry's wait for its membership to change is synchronous: it waits on a thread of its own, as Tessaging's router waits on it.
       var endpoint = await TaskCE.RunOnDedicatedThreadAsync(() => TheServicesEndpointOnceTheRegistryListsIt(cancellationToken)).caf();
-      await _client.ConnectAsync(endpoint).caf();
+      await _client.ConnectAsync(endpoint, cancellationToken).caf();
       _connectedEndpoint.Locked(it => it.Address = endpoint);
       return endpoint;
    }
