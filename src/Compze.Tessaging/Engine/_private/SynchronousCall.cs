@@ -21,6 +21,12 @@ sealed class SynchronousCall
    ///<summary>The tommand senders' <c>Send</c>, of a tommand whose handler runs inline.</summary>
    internal static SynchronousCall Send { get; } = new("Send", "SendAsync");
 
+   ///<summary>The remotable navigator's <c>Get</c>, of a tuery the endpoint serves itself.</summary>
+   internal static SynchronousCall Get { get; } = new("Get", "GetAsync");
+
+   ///<summary>The remotable navigator's <c>Post</c>, of a tommand the endpoint serves itself.</summary>
+   internal static SynchronousCall Post { get; } = new("Post", "PostAsync");
+
    readonly string _name;
    readonly string _asynchronousForm;
 
