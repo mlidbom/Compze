@@ -2,6 +2,7 @@ using System.Data.Common;
 using System.Security.Cryptography;
 using System.Text;
 using Compze.DbPool.ServiceClient._internal;
+using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Underscore;
 using Npgsql;
 
@@ -48,14 +49,14 @@ sealed class ServedPgSqlInstance : ServedSqlInstance
    internal override string ConnectionStringFor(string databaseName) =>
       new NpgsqlConnectionStringBuilder(MasterConnectionString) { Database = databaseName, MinPoolSize = 1, MaxPoolSize = 10, ConnectionIdleLifetime = 10 }.ConnectionString;
 
-   internal override void CreateEmptyDatabase(string databaseName, CancellationToken cancellationToken)
+   internal override async Task CreateEmptyDatabaseAsync(string databaseName, CancellationToken cancellationToken)
    {
-      if(ScalarOnMaster($"SELECT count(*) FROM pg_database WHERE datname = '{databaseName}'") != 0) ResetDatabase(databaseName, cancellationToken);
-      else Execute(null, $"CREATE DATABASE {databaseName}", cancellationToken);
+      if(await ScalarOnMasterAsync($"SELECT count(*) FROM pg_database WHERE datname = '{databaseName}'", cancellationToken).caf() != 0) await ResetDatabaseAsync(databaseName, cancellationToken).caf();
+      else await ExecuteAsync(null, $"CREATE DATABASE {databaseName}", cancellationToken).caf();
    }
 
-   internal override void ResetDatabase(string databaseName, CancellationToken cancellationToken) =>
-      Execute(databaseName, """
+   internal override async Task ResetDatabaseAsync(string databaseName, CancellationToken cancellationToken) =>
+      await ExecuteAsync(databaseName, """
                             DO $$
                             DECLARE
                                dbRecord RECORD;
@@ -72,12 +73,12 @@ sealed class ServedPgSqlInstance : ServedSqlInstance
                                GRANT ALL ON SCHEMA public TO PUBLIC;
                                GRANT ALL ON SCHEMA public TO postgres;
                             END; $$;
-                            """, cancellationToken);
+                            """, cancellationToken).caf();
 
-   internal override bool TryDropUnusedDatabase(string databaseName, CancellationToken cancellationToken)
+   internal override async Task<bool> TryDropUnusedDatabaseAsync(string databaseName, CancellationToken cancellationToken)
    {
-      if(ScalarOnMaster($"SELECT count(*) FROM pg_stat_activity WHERE datname = '{databaseName}'") != 0) return false;
-      Execute(null, $"DROP DATABASE IF EXISTS {databaseName}", cancellationToken);
+      if(await ScalarOnMasterAsync($"SELECT count(*) FROM pg_stat_activity WHERE datname = '{databaseName}'", cancellationToken).caf() != 0) return false;
+      await ExecuteAsync(null, $"DROP DATABASE IF EXISTS {databaseName}", cancellationToken).caf();
       return true;
    }
 

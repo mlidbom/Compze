@@ -1,12 +1,14 @@
 using System.Data.Common;
 using System.Globalization;
 using Compze.DbPool.ServiceClient._internal;
+using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 
 namespace Compze.DbPool.Service._private.Engines;
 
 ///<summary>A SQL instance the service may own and lend databases on, as its engine has it done: the lock that makes the service its only<br/>
 /// owner, the reservation table's SQL, and creating, emptying and dropping the databases it lends. The service's own connections, but for<br/>
-/// the ownership connection, are opened for one statement each, with no driver pool, so that they leave no connection open to a database.</summary>
+/// the ownership connection, are opened for one statement each, with no driver pool, so that they leave no connection open to a database.<br/>
+/// Its SQL runs asynchronously, so that a statement the server takes long over holds no thread of the service's.</summary>
 abstract class ServedSqlInstance
 {
    ///<summary>How long a statement that creates, empties or drops a database may run: long enough for a server a test suite keeps busy,<br/>
@@ -47,13 +49,13 @@ abstract class ServedSqlInstance
    internal abstract string ConnectionStringFor(string databaseName);
 
    ///<summary>Creates the database, or empties it if it exists.</summary>
-   internal abstract void CreateEmptyDatabase(string databaseName, CancellationToken cancellationToken);
+   internal abstract Task CreateEmptyDatabaseAsync(string databaseName, CancellationToken cancellationToken);
 
    ///<summary>Empties the database.</summary>
-   internal abstract void ResetDatabase(string databaseName, CancellationToken cancellationToken);
+   internal abstract Task ResetDatabaseAsync(string databaseName, CancellationToken cancellationToken);
 
    ///<summary>Drops the database unless a connection to it is open: returns whether it no longer exists.</summary>
-   internal abstract bool TryDropUnusedDatabase(string databaseName, CancellationToken cancellationToken);
+   internal abstract Task<bool> TryDropUnusedDatabaseAsync(string databaseName, CancellationToken cancellationToken);
 
    ///<summary>SQL that selects the name of every database on the instance.</summary>
    protected abstract string SelectTheNameOfEveryDatabase { get; }
@@ -62,34 +64,42 @@ abstract class ServedSqlInstance
    protected abstract DbConnection NewUnpooledConnection(string? databaseName);
 
    ///<summary>The names of the databases on the instance whose names start with <paramref name="prefix"/>.</summary>
-   internal IReadOnlyList<string> NamesOfDatabasesStartingWith(string prefix)
+   internal async Task<IReadOnlyList<string>> NamesOfDatabasesStartingWithAsync(string prefix, CancellationToken cancellationToken)
    {
-      using var connection = NewUnpooledConnection(null);
-      connection.Open();
-      using var command = CommandOn(connection, SelectTheNameOfEveryDatabase);
-      using var reader = command.ExecuteReader();
-      var names = new List<string>();
-      while(reader.Read()) names.Add(reader.GetString(0));
-      return [..names.Where(name => name.StartsWith(prefix, StringComparison.Ordinal))];
+      var connection = NewUnpooledConnection(null);
+      await using(connection.caf())
+      {
+         await connection.OpenAsync(cancellationToken).caf();
+         using var command = CommandOn(connection, SelectTheNameOfEveryDatabase);
+         using var reader = await command.ExecuteReaderAsync(cancellationToken).caf();
+         var names = new List<string>();
+         while(await reader.ReadAsync(cancellationToken).caf()) names.Add(reader.GetString(0));
+         return [..names.Where(name => name.StartsWith(prefix, StringComparison.Ordinal))];
+      }
    }
 
    ///<summary>Runs <paramref name="sql"/> on <paramref name="databaseName"/>, or on the master database when it is null.</summary>
-   protected void Execute(string? databaseName, string sql, CancellationToken cancellationToken)
+   protected async Task ExecuteAsync(string? databaseName, string sql, CancellationToken cancellationToken)
    {
-      using var connection = NewUnpooledConnection(databaseName);
-      connection.Open();
-      using var command = CommandOn(connection, sql);
-      using var cancelling = cancellationToken.Register(command.Cancel);
-      command.ExecuteNonQuery();
+      var connection = NewUnpooledConnection(databaseName);
+      await using(connection.caf())
+      {
+         await connection.OpenAsync(cancellationToken).caf();
+         using var command = CommandOn(connection, sql);
+         await command.ExecuteNonQueryAsync(cancellationToken).caf();
+      }
    }
 
    ///<summary>Runs <paramref name="sql"/> on the master database, and returns the number it selects.</summary>
-   protected long ScalarOnMaster(string sql)
+   protected async Task<long> ScalarOnMasterAsync(string sql, CancellationToken cancellationToken)
    {
-      using var connection = NewUnpooledConnection(null);
-      connection.Open();
-      using var command = CommandOn(connection, sql);
-      return Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+      var connection = NewUnpooledConnection(null);
+      await using(connection.caf())
+      {
+         await connection.OpenAsync(cancellationToken).caf();
+         using var command = CommandOn(connection, sql);
+         return Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken).caf(), CultureInfo.InvariantCulture);
+      }
    }
 
    static DbCommand CommandOn(DbConnection connection, string sql)

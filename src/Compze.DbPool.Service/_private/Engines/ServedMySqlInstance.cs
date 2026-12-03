@@ -1,5 +1,6 @@
 using System.Data.Common;
 using Compze.DbPool.ServiceClient._internal;
+using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using MySqlConnector;
 
 namespace Compze.DbPool.Service._private.Engines;
@@ -41,26 +42,26 @@ sealed class ServedMySqlInstance : ServedSqlInstance
    internal override string ConnectionStringFor(string databaseName) =>
       new MySqlConnectionStringBuilder(MasterConnectionString) { Database = databaseName, MinimumPoolSize = 1, MaximumPoolSize = 10, ConnectionLifeTime = 10 }.ConnectionString;
 
-   internal override void CreateEmptyDatabase(string databaseName, CancellationToken cancellationToken) => ResetDatabase(databaseName, cancellationToken);
+   internal override async Task CreateEmptyDatabaseAsync(string databaseName, CancellationToken cancellationToken) => await ResetDatabaseAsync(databaseName, cancellationToken).caf();
 
    ///<summary>Drops and creates the database, which also creates it when it doesn't exist.</summary>
-   internal override void ResetDatabase(string databaseName, CancellationToken cancellationToken) =>
+   internal override async Task ResetDatabaseAsync(string databaseName, CancellationToken cancellationToken) =>
       //performance: with a test class per logical processor, this waits seconds for the server, which the suite then saturates with
       //   DDL: with InnoDB's defaults, a pool database's use, a test's CREATE TABLE statements and this drop, is about 440 syncs to
       //   disk. Dropping the tables instead, as the other engines drop their objects, is no faster; emptying them and keeping them, with
       //   DELETE, gave 23 times the database uses a second, and was declined: it would complicate the DbPool and the tests. All measured
       //   in src/Compze.DbPool.MySql/dev_docs/why-resets-take-seconds-on-mysql.md, when the test processes reset their databases.
-      Execute(null, $"""
-                     DROP DATABASE IF EXISTS {databaseName};
-                     CREATE DATABASE {databaseName};
-                     """, cancellationToken);
+      await ExecuteAsync(null, $"""
+                                DROP DATABASE IF EXISTS {databaseName};
+                                CREATE DATABASE {databaseName};
+                                """, cancellationToken).caf();
 
    ///<summary>Drops the database unless a connection to it is open. The drop waits for no lock longer than a few seconds: a connection opened<br/>
    /// since the count may hold one, and the drop is tried again later.</summary>
-   internal override bool TryDropUnusedDatabase(string databaseName, CancellationToken cancellationToken)
+   internal override async Task<bool> TryDropUnusedDatabaseAsync(string databaseName, CancellationToken cancellationToken)
    {
-      if(ScalarOnMaster($"SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE DB = '{databaseName}'") != 0) return false;
-      Execute(null, $"SET SESSION lock_wait_timeout = 5; DROP DATABASE IF EXISTS {databaseName};", cancellationToken);
+      if(await ScalarOnMasterAsync($"SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE DB = '{databaseName}'", cancellationToken).caf() != 0) return false;
+      await ExecuteAsync(null, $"SET SESSION lock_wait_timeout = 5; DROP DATABASE IF EXISTS {databaseName};", cancellationToken).caf();
       return true;
    }
 

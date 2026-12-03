@@ -14,7 +14,8 @@ namespace Compze.DbPool.Service._private.Instances;
 /// of its own, beside it, so that no pool waits for a reset to reserve a database that is ready.</remarks>
 sealed partial class OwnedSqlInstance : IAsyncDisposable
 {
-   const int MostResetsAtOnce = 4;
+   ///<summary>How many retired databases the service drops at once. Nothing waits for a drop, and a drop can cost every test on the server:<br/>
+   /// PostgreSQL's <c>DROP DATABASE</c> waits for a checkpoint of the whole cluster, which took a minute in a full test run.</summary>
    const int MostDropsAtOnce = 2;
    static readonly TimeSpan BetweenTicks = TimeSpan.FromSeconds(1);
    static readonly TimeSpan BetweenAttemptsToTakeTheLock = TimeSpan.FromSeconds(2);
@@ -42,7 +43,6 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
    DateTime _nextAttemptToTakeTheLock = DateTime.MinValue;
    string _whyNotOwned = "it hasn't tried to take the lock yet";
    readonly List<Request> _waiting = [];
-   int _resetsUnderWay;
    readonly HashSet<long> _dropsUnderWay = [];
 
    internal OwnedSqlInstance(ServedSqlInstance instance, DbPoolServiceConfiguration configuration)
@@ -173,13 +173,12 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
          }
 
          var table = await ReservationTable.CreatedIfMissingAsync(ownershipConnection, _instance, _poolName).caf();
-         var namesOfTheDatabases = await Task.Run(() => _instance.NamesOfDatabasesStartingWith($"{_poolName}_")).caf();
+         var namesOfTheDatabases = await _instance.NamesOfDatabasesStartingWithAsync($"{_poolName}_", _stopping.Token).caf();
          _lastEpoch++;
 #pragma warning disable CA2000 // Kept as _ownership, which the work disposes when it loses the ownership and when the service stops.
          var ownership = await Ownership.TakenOverAsync(ownershipConnection, table, _lastEpoch, _poolName, namesOfTheDatabases).caf();
 #pragma warning restore CA2000
          _ownership = ownership;
-         _resetsUnderWay = 0;
          _dropsUnderWay.Clear();
          this.Log().Info($"The DbPool service owns {_instance.Description} under the pool name '{_poolName}': {ownership.Databases.Count()} databases, {ownership.Databases.Count(it => it.State == PoolDatabaseState.Reserved)} of them reserved.");
       }
@@ -244,9 +243,9 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
       var database = PoolDatabase.BeingCreated(_poolName, ownership.NextDatabaseId());
       await ownership.InsertAsync(database).caf();
       var epoch = ownership.Epoch;
-      InTheBackground(() =>
+      InTheBackground(async () =>
       {
-         _instance.CreateEmptyDatabase(database.Name, _stopping.Token);
+         await _instance.CreateEmptyDatabaseAsync(database.Name, _stopping.Token).caf();
          return new DatabaseCreated(database.Id, epoch, request);
       }, failure => new DatabaseCreated(database.Id, epoch, request, failure));
       return true;
@@ -255,15 +254,14 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
    async Task StartResetsAsync()
    {
       if(_ownership is not {} ownership) return;
-      while(_resetsUnderWay < MostResetsAtOnce && ownership.Databases.FirstOrDefault(it => it.State == PoolDatabaseState.NeedsReset) is {} needsReset)
+      foreach(var needsReset in ownership.Databases.Where(it => it.State == PoolDatabaseState.NeedsReset).ToList())
       {
          var beingPrepared = needsReset.BeingPrepared();
          await ownership.UpdateAsync(beingPrepared).caf();
-         _resetsUnderWay++;
          var epoch = ownership.Epoch;
-         InTheBackground(() =>
+         InTheBackground(async () =>
          {
-            _instance.ResetDatabase(beingPrepared.Name, _stopping.Token);
+            await _instance.ResetDatabaseAsync(beingPrepared.Name, _stopping.Token).caf();
             return new DatabaseReset(beingPrepared.Id, epoch);
          }, failure => new DatabaseReset(beingPrepared.Id, epoch, failure));
       }
@@ -275,7 +273,7 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
       {
          _dropsUnderWay.Add(retired.Id);
          var epoch = ownership.Epoch;
-         InTheBackground(() => new DatabaseDropped(retired.Id, epoch, dropped: _instance.TryDropUnusedDatabase(retired.Name, _stopping.Token)),
+         InTheBackground(async () => new DatabaseDropped(retired.Id, epoch, dropped: await _instance.TryDropUnusedDatabaseAsync(retired.Name, _stopping.Token).caf()),
                          failure => new DatabaseDropped(retired.Id, epoch, dropped: false, failure));
       }
    }
@@ -301,7 +299,6 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
    async Task TakeInAsync(DatabaseReset reset)
    {
       if(_ownership is not {} ownership || ownership.Epoch != reset.Epoch) return;
-      _resetsUnderWay--;
       if(ownership.DatabaseWithId(reset.DatabaseId) is not { State: PoolDatabaseState.Preparing } database) return;
       if(reset.Failure is {} failure)
       {
@@ -323,14 +320,14 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
 
    ///<summary>Runs <paramref name="work"/> beside the work of the instance, and hands its outcome to that work. A failure is an outcome too,<br/>
    /// which <paramref name="outcomeOfAFailure"/> makes.</summary>
-   void InTheBackground(Func<Work> work, Func<Exception, Work> outcomeOfAFailure)
+   void InTheBackground(Func<Task<Work>> work, Func<Exception, Work> outcomeOfAFailure)
    {
-      var running = Task.Run(() =>
+      var running = Task.Run(async () =>
       {
          Work outcome;
          try
          {
-            outcome = work();
+            outcome = await work().caf();
          }
 #pragma warning disable CA1031 // The guard around one creation, reset or drop: its failure is its outcome, which the work of the instance logs and acts on.
          catch(Exception failure)

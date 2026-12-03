@@ -1,5 +1,6 @@
 using System.Data.Common;
 using Compze.DbPool.ServiceClient._internal;
+using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Microsoft.Data.SqlClient;
 
 namespace Compze.DbPool.Service._private.Engines;
@@ -41,25 +42,25 @@ sealed class ServedMsSqlInstance : ServedSqlInstance
    internal override string ConnectionStringFor(string databaseName) =>
       new SqlConnectionStringBuilder(MasterConnectionString) { InitialCatalog = databaseName, MaxPoolSize = 10 }.ConnectionString;
 
-   internal override void CreateEmptyDatabase(string databaseName, CancellationToken cancellationToken)
+   internal override async Task CreateEmptyDatabaseAsync(string databaseName, CancellationToken cancellationToken)
    {
-      if(ScalarOnMaster($"SELECT COUNT(*) FROM sys.databases WHERE name = '{databaseName}'") != 0)
-         ResetDatabase(databaseName, cancellationToken);
+      if(await ScalarOnMasterAsync($"SELECT COUNT(*) FROM sys.databases WHERE name = '{databaseName}'", cancellationToken).caf() != 0)
+         await ResetDatabaseAsync(databaseName, cancellationToken).caf();
       else
-         Execute(null, $"""
-                        CREATE DATABASE [{databaseName}]
-                        ALTER DATABASE [{databaseName}] SET RECOVERY SIMPLE;
-                        ALTER DATABASE [{databaseName}] SET READ_COMMITTED_SNAPSHOT ON
-                        """, cancellationToken);
+         await ExecuteAsync(null, $"""
+                                   CREATE DATABASE [{databaseName}]
+                                   ALTER DATABASE [{databaseName}] SET RECOVERY SIMPLE;
+                                   ALTER DATABASE [{databaseName}] SET READ_COMMITTED_SNAPSHOT ON
+                                   """, cancellationToken).caf();
    }
 
-   internal override void ResetDatabase(string databaseName, CancellationToken cancellationToken) =>
-      Execute(databaseName, MsSqlDropAllObjects.AndSetReadCommittedSnapshotIsolationLevel, cancellationToken);
+   internal override async Task ResetDatabaseAsync(string databaseName, CancellationToken cancellationToken) =>
+      await ExecuteAsync(databaseName, MsSqlDropAllObjects.AndSetReadCommittedSnapshotIsolationLevel, cancellationToken).caf();
 
-   internal override bool TryDropUnusedDatabase(string databaseName, CancellationToken cancellationToken)
+   internal override async Task<bool> TryDropUnusedDatabaseAsync(string databaseName, CancellationToken cancellationToken)
    {
-      if(ScalarOnMaster($"SELECT COUNT(*) FROM sys.dm_exec_sessions WHERE database_id = DB_ID('{databaseName}')") != 0) return false;
-      Execute(null, $"DROP DATABASE IF EXISTS [{databaseName}]", cancellationToken);
+      if(await ScalarOnMasterAsync($"SELECT COUNT(*) FROM sys.dm_exec_sessions WHERE database_id = DB_ID('{databaseName}')", cancellationToken).caf() != 0) return false;
+      await ExecuteAsync(null, $"DROP DATABASE IF EXISTS [{databaseName}]", cancellationToken).caf();
       return true;
    }
 
