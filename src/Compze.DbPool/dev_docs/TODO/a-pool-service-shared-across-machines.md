@@ -70,6 +70,13 @@ System.Text.Json and AspNetCore; the service on the Tessaging transport, its poo
 
 ## Still to do
 
+- **The release waits for Tessaging's synchronous calls to need no thread-pool thread** (topic
+  `274330df508746019883f3673acaf4b2`). A reservation is a synchronous Tessaging post, and Compze's synchronous SQL code asks
+  for the connection string. On a starved thread pool the post's reply waits for a free thread: in CI the test that starts
+  more synchronous units of work than the pool has threads, and the endpoint tests beside it, stall about 100 s. Magnus
+  (2026-12-03, topic `0eb97dcc958c45f2b36cfe132ff98b11`) keeps Tessaging: "If tessaging has performance issues we fix them.
+  Dogfooding for the win." An asynchronous `ConnectionStringFor`, for asynchronous callers, comes with it.
+
 - The comparison of reservation latency and full-suite time on threadripper, and Magnus's yes for installing the service
   there and switching `C-Set-TestDatabaseServers` to set `COMPOSABLE_DBPOOL_SERVICE`. `test/Compze.Tests.DbPoolLendingTimes`
   measures the lending; the same commit on main measures the in-process pool.
