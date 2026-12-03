@@ -146,6 +146,10 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
   *sending*. An announced address is therefore always one that is listening. When `StartAsync` completes the endpoint
   has started; finding the other endpoints goes on from there, and
   [readiness](readiness-and-waiting-sends.md) awaits it.
+- **Cancelling a start.** Cancelling the token passed to `StartAsync` before the start completes stops the endpoint, as
+  a stop with a cancelled token does: its address is retracted, it stops listening, and an exactly-once endpoint
+  releases its process lock. The start then throws `OperationCanceledException`. A host's `StartAsync` takes a token
+  too, and cancelling it stops every endpoint of the host, those that had already started too.
 - **Stopping.** Disposing an endpoint stops it first. A stopped endpoint never starts again. The endpoint closes remote admission, retracts its address and drains the work it accepted.
   Its inbox handlers and tevent observers can still use loopback as they finish. The whole stop has a 30-second
   grace period. Cancelling the token passed to `IEndpoint.StopAsync` ends that grace period early and signals
