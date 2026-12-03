@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.ExceptionServices;
 using Compze.Contracts;
 using Compze.Internals.SystemCE.ThreadingCE;
+using Compze.Tests.Infrastructure.Diagnostics;
 using Compze.Threading;
 using static Compze.Contracts.Contract;
 using static Compze.SystemCE.UnitStatics;
@@ -18,33 +19,54 @@ namespace Compze.Tests.Infrastructure.Threading;
 /// it belongs to a collection whose parallelization is disabled.</remarks>
 public static class EveryThreadPoolThreadHeld
 {
+   ///<summary>How long <see cref="Run{TResult}(Func{TResult})"/> gives its call: far longer than a call that needs no thread-pool<br/>
+   /// thread takes, which is milliseconds.</summary>
+   public static readonly TimeSpan PatienceForACallThatNeedsNoPoolThread = TimeSpan.FromSeconds(10);
+
+   ///<summary>Runs <paramref name="call"/> as <see cref="Run{TResult}(Func{TResult}, TimeSpan)"/> does, within<br/>
+   /// <see cref="PatienceForACallThatNeedsNoPoolThread"/>.</summary>
+   public static TResult Run<TResult>(Func<TResult> call) => Run(call, PatienceForACallThatNeedsNoPoolThread);
+
+   ///<summary>Runs <paramref name="call"/> as <see cref="Run{TResult}(Func{TResult}, TimeSpan)"/> does, for a call that returns<br/>
+   /// nothing, within <see cref="PatienceForACallThatNeedsNoPoolThread"/>.</summary>
+   public static void Run(Action call) => Run(call, PatienceForACallThatNeedsNoPoolThread);
+
    ///<summary>Runs <paramref name="call"/> on a thread of its own while every thread-pool thread is held, and returns what it<br/>
    /// returned, or throws what it threw. Throws a <see cref="TimeoutException"/> when it hasn't finished within<br/>
-   /// <paramref name="within"/>, saying what the pool looked like then, and whether the call finished once the pool was<br/>
-   /// released: if it did, it was waiting for a thread-pool thread.</summary>
+   /// <paramref name="within"/>, saying where the call's thread waited then, what the pool looked like, and whether the call<br/>
+   /// finished once the pool was released: if it did, it was waiting for a thread-pool thread.</summary>
+   ///<remarks>Where the call's thread waited is read from a <see cref="TestProcessDump"/> written while the call was late and the<br/>
+   /// pool still held. The dump is deleted once read: at about a hundred megabytes for each late call, the dumps of a run with many<br/>
+   /// would swamp the folder CI uploads.</remarks>
    public static TResult Run<TResult>(Func<TResult> call, TimeSpan within)
    {
       CallOnAThreadOfItsOwn<TResult> running;
       string poolWhileTheCallWasLate;
+      FileInfo dumpWhileTheCallWasLate;
       using(new PoolHold())
       {
          running = new CallOnAThreadOfItsOwn<TResult>(call);
          if(running.TryAwaitFinishing(within)) return running.Outcome();
          poolWhileTheCallWasLate = ThreadPoolCE.DescribeState();
+         dumpWhileTheCallWasLate = TestProcessDump.Write("a call late with every thread-pool thread held");
       }
 
       var released = Stopwatch.StartNew();
       var whatHappenedOnceReleased = running.TryAwaitFinishing(within)
                                         ? $"It finished {released.ElapsedMilliseconds} ms after the pool was released, so it was waiting for a thread-pool thread."
                                         : $"It hadn't finished {within} after the pool was released either.";
+      var whereTheCallWaited = TestProcessDump.ManagedStackOfTheThreadIn(dumpWhileTheCallWasLate, running.ManagedThreadId);
+      dumpWhileTheCallWasLate.Delete();
       throw new TimeoutException($"""
                                   The call did not finish within {within} while every thread-pool thread was held.
                                   {whatHappenedOnceReleased}
+                                  Where the call's thread waited, while it was late:
+                                  {whereTheCallWaited}
                                   The thread pool when the call was late: {poolWhileTheCallWasLate}
                                   """);
    }
 
-   ///<summary>Runs <paramref name="call"/> as <see cref="Run{TResult}"/> does, for a call that returns nothing.</summary>
+   ///<summary>Runs <paramref name="call"/> as <see cref="Run{TResult}(Func{TResult}, TimeSpan)"/> does, for a call that returns nothing.</summary>
    public static void Run(Action call, TimeSpan within) => Run(() =>
    {
       call();
@@ -103,12 +125,18 @@ public static class EveryThreadPoolThreadHeld
    sealed class CallOnAThreadOfItsOwn<TResult>
    {
       readonly IAwaitableMonitor _monitor = IAwaitableMonitor.New();
+      readonly Thread _thread;
       bool _finished;
       TResult _result = default!;
       ExceptionDispatchInfo? _failure;
 
-      internal CallOnAThreadOfItsOwn(Func<TResult> call) =>
-         new Thread(() => Run(call)) { IsBackground = true, Name = $"{nameof(EveryThreadPoolThreadHeld)} call" }.Start();
+      internal CallOnAThreadOfItsOwn(Func<TResult> call)
+      {
+         _thread = new Thread(() => Run(call)) { IsBackground = true, Name = $"{nameof(EveryThreadPoolThreadHeld)} call" };
+         _thread.Start();
+      }
+
+      internal int ManagedThreadId => _thread.ManagedThreadId;
 
 #pragma warning disable CA1031 // A thread's entry point: the failure is handed to the test, which rethrows it.
       void Run(Func<TResult> call)

@@ -1,4 +1,5 @@
 using Microsoft.Diagnostics.NETCore.Client;
+using Microsoft.Diagnostics.Runtime;
 
 namespace Compze.Tests.Infrastructure.Diagnostics;
 
@@ -23,6 +24,19 @@ public static class TestProcessDump
       var dumpFile = new FileInfo(Path.Combine(directory.FullName, $"{FileNameSafe(whatHappened)}.pid{Environment.ProcessId}.{DateTime.UtcNow:yyyyMMddTHHmmssfff}.dmp"));
       new DiagnosticsClient(Environment.ProcessId).WriteDump(DumpType.WithHeap, dumpFile.FullName);
       return dumpFile;
+   }
+
+   ///<summary>The managed stack of the thread whose <see cref="Thread.ManagedThreadId"/> is <paramref name="managedThreadId"/> in<br/>
+   /// <paramref name="dump"/>, a dump of this process that <see cref="Write"/> wrote: one method a line, innermost first, without the<br/>
+   /// runtime's own frames. What the thread was waiting in when the dump was taken, read without a debugger, so that a failure's<br/>
+   /// message can say it.</summary>
+   public static string ManagedStackOfTheThreadIn(FileInfo dump, int managedThreadId)
+   {
+      using var dataTarget = DataTarget.LoadDump(dump.FullName);
+      using var runtime = dataTarget.ClrVersions.Single().CreateRuntime();
+      var thread = runtime.Threads.SingleOrDefault(it => it.ManagedThreadId == managedThreadId);
+      if(thread is null) return $"The dump holds no thread {managedThreadId}: it had ended.";
+      return string.Join(Environment.NewLine, thread.EnumerateStackTrace().Select(frame => frame.Method?.Signature).OfType<string>());
    }
 
    static string FileNameSafe(string text) => new([..text.Take(40).Select(character => char.IsLetterOrDigit(character) ? character : '_')]);

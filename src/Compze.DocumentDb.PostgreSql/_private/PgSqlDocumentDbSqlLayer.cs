@@ -15,13 +15,21 @@ partial class PgSqlDocumentDbSqlLayer(IPgSqlConnectionPool connectionPool, PgSql
    public DocumentKeyMutation.Result Update(IDocumentDbSqlLayer.WriteRow row, DocumentKeyMutation mutation)
    {
       EnsureInitialized();
-      return _connectionPool.UseCommand(
-         command => DocumentKeyMutation.ExecuteWithReturning(command.SetCommandText($"UPDATE {Schema.TableName} SET {Schema.ValueTypeId} = @{Schema.ValueTypeId}, {Schema.Value} = @{Schema.Value}, {Schema.Updated} = @{Schema.Updated} WHERE {mutation.UniqueKeyPredicate}")
-                           .AddVarcharParameter(Schema.Id, 500, row.Id)
-                           .AddTimestampWithTimeZone(Schema.Updated, row.UpdateTime)
-                           .AddParameter(Schema.ValueTypeId, row.TypeId)
-                           .AddMediumTextParameter(Schema.Value, row.SerializedDocument)));
+      return ResultOf(row.Id, changedRows: _connectionPool.UseCommand(
+                         command => command.SetCommandText($"UPDATE {Schema.TableName} SET {Schema.ValueTypeId} = @{Schema.ValueTypeId}, {Schema.Value} = @{Schema.Value}, {Schema.Updated} = @{Schema.Updated} WHERE {mutation.UniqueKeyPredicate}")
+                                           .AddVarcharParameter(Schema.Id, 500, row.Id)
+                                           .AddTimestampWithTimeZone(Schema.Updated, row.UpdateTime)
+                                           .AddParameter(Schema.ValueTypeId, row.TypeId)
+                                           .AddMediumTextParameter(Schema.Value, row.SerializedDocument)
+                                           .ExecuteNonQuery()));
    }
+
+   ///<summary>What a mutation of the document at <paramref name="key"/> that changed <paramref name="changedRows"/> rows did, with the type<br/>
+   /// ids stored at the key after it, which a command of its own reads, on the transaction's connection.</summary>
+   ///<remarks>Two commands where the other databases' layers send the mutation and the read as one: Npgsql sends every statement of a<br/>
+   /// command after the first from the thread pool, so a synchronous command of two statements waits for a free pool thread, and<br/>
+   /// stalls while the pool is busy.</remarks>
+   DocumentKeyMutation.Result ResultOf(string key, int changedRows) => new(changed: changedRows > 0, GetStoredIds(key));
 
    public IReadOnlyList<(int TypeId, string? Value)> GetValues(string key, DocumentTypeFilter filter, bool useUpdateLock)
    {
@@ -48,13 +56,14 @@ partial class PgSqlDocumentDbSqlLayer(IPgSqlConnectionPool connectionPool, PgSql
       try
       {
          var values = mutation.InsertValues($"@{Schema.Id}, @{Schema.ValueTypeId}, @{Schema.Value}, @{Schema.Created}, @{Schema.Updated}");
-         return _connectionPool.UseCommand(command =>
-            DocumentKeyMutation.ExecuteWithReturning(command.SetCommandText($"INSERT INTO {Schema.TableName}({Schema.Id}, {Schema.ValueTypeId}, {Schema.Value}, {Schema.Created}, {Schema.Updated}) {values}")
+         return ResultOf(row.Id, changedRows: _connectionPool.UseCommand(command =>
+            command.SetCommandText($"INSERT INTO {Schema.TableName}({Schema.Id}, {Schema.ValueTypeId}, {Schema.Value}, {Schema.Created}, {Schema.Updated}) {values}")
                    .AddVarcharParameter(Schema.Id, 500, row.Id)
                    .AddParameter(Schema.ValueTypeId, row.TypeId)
                    .AddTimestampWithTimeZone(Schema.Created, row.UpdateTime)
                    .AddTimestampWithTimeZone(Schema.Updated, row.UpdateTime)
-                   .AddMediumTextParameter(Schema.Value, row.SerializedDocument)));
+                   .AddMediumTextParameter(Schema.Value, row.SerializedDocument)
+                   .ExecuteNonQuery()));
       }
       catch(PostgresException e)when(SqlExceptions.PgSql.IsPrimaryKeyViolation(e))
       {
@@ -65,9 +74,10 @@ partial class PgSqlDocumentDbSqlLayer(IPgSqlConnectionPool connectionPool, PgSql
    public DocumentKeyMutation.Result Remove(string key, DocumentKeyMutation mutation)
    {
       EnsureInitialized();
-      return _connectionPool.UseCommand(
-         command => DocumentKeyMutation.ExecuteWithReturning(command.SetCommandText($"DELETE FROM {Schema.TableName} WHERE {mutation.UniqueKeyPredicate}")
-                           .AddVarcharParameter(Schema.Id, 500, key)));
+      return ResultOf(key, changedRows: _connectionPool.UseCommand(
+                         command => command.SetCommandText($"DELETE FROM {Schema.TableName} WHERE {mutation.UniqueKeyPredicate}")
+                                           .AddVarcharParameter(Schema.Id, 500, key)
+                                           .ExecuteNonQuery()));
    }
 
    public IReadOnlyList<IDocumentDbSqlLayer.ReadKey> GetAllKeys(DocumentTypeFilter filter)
