@@ -273,6 +273,7 @@
   </Folder>
   <Folder Name="/_Tests/">
     <Project Path="test/Compze.Tests.CodePolicies/Compze.Tests.CodePolicies.csproj" />
+    <Project Path="test/Compze.Tests.DbPoolLendingTimes/Compze.Tests.DbPoolLendingTimes.csproj" />
     <Project Path="test/Compze.Tests.AcrossMachines.Lab/Compze.Tests.AcrossMachines.Lab.csproj" />
     <Project Path="test/Compze.Tests.Benchmarks/Compze.Tests.Benchmarks.csproj" />
     <Project Path="test/Compze.Tests.Common/Compze.Tests.Common.csproj" />

@@ -29,6 +29,7 @@
     <ProjectReference Include="..\Compze.Tests.AcrossMachines.Lab\Compze.Tests.AcrossMachines.Lab.csproj" />
     <ProjectReference Include="..\Compze.Tests.Benchmarks\Compze.Tests.Benchmarks.csproj" />
     <ProjectReference Include="..\Compze.Tests.Common\Compze.Tests.Common.csproj" />
+    <ProjectReference Include="..\Compze.Tests.DbPoolLendingTimes\Compze.Tests.DbPoolLendingTimes.csproj" />
     <ProjectReference Include="..\Compze.Tests.Integration\Compze.Tests.Integration.csproj" />
     <ProjectReference Include="..\Compze.Tests.Performance.Internals\Compze.Tests.Performance.Internals.csproj" />
     <ProjectReference Include="..\Compze.Tests.ScratchPad\Compze.Tests.ScratchPad.csproj" />
