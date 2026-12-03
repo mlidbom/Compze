@@ -4,6 +4,11 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.9.1-alpha
+
+- **Fixed:** on Windows, disposing an `EndpointRegistryServer` at the moment it started to wait for its next participant threw a `SocketException`, "The I/O operation has been aborted". The server now takes that for its own stop.
+  - A `NetworkEndpointRegistry` that is being disposed no longer logs that its registry server is not there: what ended its connection then is the disposal.
+
 ## 0.9.0-alpha
 
 - **A registry that reaches across machines** (`Compze.Hosting.AcrossMachines`): what `InterprocessEndpointRegistry` is on one machine, for endpoints that no shared file can reach.

@@ -179,10 +179,11 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
    }
 
    ///<summary>Logs that the server is not there the first time an attempt finds it so, not on every attempt: an attempt is<br/>
-   /// made every second for as long as it is away.</summary>
+   /// made every second for as long as it is away. Logs nothing while this registry is being disposed: what ends its<br/>
+   /// connection then is the disposal, which says nothing of the server.</summary>
    void NoteThatTheServerIsNotThere(string why)
    {
-      if(_theServerIsKnownNotToBeThere) return;
+      if(_disposing.IsCancellationRequested || _theServerIsKnownNotToBeThere) return;
       _theServerIsKnownNotToBeThere = true;
       this.Log().Warning($"The registry '{_registryName}' has no connection to its registry server at {_registryServerListensAt}: {why}. It lists no endpoints until it has one, and tries to connect every {PauseBetweenAttemptsToConnect.TotalSeconds} s.");
    }

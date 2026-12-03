@@ -1,4 +1,6 @@
+using System.Transactions;
 using Compze.Abstractions;
+using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure.Matrix;
@@ -6,11 +8,14 @@ using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Teventive.TaggregateStores;
+using Compze.Teventive.TeventStore;
 using Compze.Teventive.TeventStore.Abstractions;
 using Compze.Tests.Common;
 using Compze.Tests.Common.Wiring;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
+using Compze.Threading;
+using Compze.Threading.Testing;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -113,6 +118,88 @@ public class Given_a_tevent_store_holding_a_user : UniversalTestBase
          }
 
          [PCT] public void the_users_history_has_an_email_change_from_each_unit_of_work_and_the_first_change() => EmailChangesInTheUsersHistory.Must().Be(UnitsOfWork + 1);
+      }
+   }
+
+   public class when_a_unit_of_work_gets_it_for_update_and_the_tevent_cache_is_cleared_before_the_unit_of_work_changes_its_email : Given_a_tevent_store_holding_a_user
+   {
+      public when_a_unit_of_work_gets_it_for_update_and_the_tevent_cache_is_cleared_before_the_unit_of_work_changes_its_email() => InUnitOfWork(taggregates =>
+      {
+         var user = taggregates.GetForUpdate<User>(_userId);
+         _container.RootResolver.Resolve<ITeventCache>().Clear();
+         user.ChangeEmail("changed@example.com");
+      });
+
+      [PCT] public void the_users_history_has_the_email_change() => EmailChangesInTheUsersHistory.Must().Be(1);
+   }
+
+   ///<summary>A unit of work, on a thread of its own, changes the user's email, and is held after its transaction has committed, before it<br/>
+   /// completes, until <see cref="LetTheHeldUnitOfWorkComplete"/>: as when the thread completing a transaction is descheduled after the<br/>
+   /// database has committed it and released the user's lock, before the transaction's completion handlers run.</summary>
+   ///<remarks>It's held in a handler of <see cref="Transaction.TransactionCompleted"/> that it subscribes before it gets the user for update,<br/>
+   /// so before any the tevent store subscribes: the handlers run in the order they were subscribed.</remarks>
+   public class when_a_unit_of_work_that_changes_its_email_is_held_between_its_commit_and_its_completion : Given_a_tevent_store_holding_a_user
+   {
+      readonly IThreadGate _completionOfTheHeldUnitOfWork = IThreadGate.NewClosed(WaitTimeout.Seconds(10));
+      Task _heldUnitOfWork = Task.CompletedTask;
+
+      protected override async Task InitializeAsyncInternal()
+      {
+         await base.InitializeAsyncInternal();
+         _heldUnitOfWork = TaskCE.RunOnDedicatedThreadAsync(() => InUnitOfWork(taggregates =>
+         {
+            Transaction.Current._assert().NotNull().TransactionCompleted += (_, _) => _completionOfTheHeldUnitOfWork.AwaitPassThrough();
+            taggregates.GetForUpdate<User>(_userId).ChangeEmail("held@example.com");
+         }));
+         await _completionOfTheHeldUnitOfWork.AwaitQueueLengthEqualToAsync(1);
+      }
+
+      async Task LetTheHeldUnitOfWorkComplete()
+      {
+         _completionOfTheHeldUnitOfWork.Open();
+         await _heldUnitOfWork;
+      }
+
+      protected override async Task DisposeAsyncInternal()
+      {
+         await LetTheHeldUnitOfWorkComplete();
+         await base.DisposeAsyncInternal();
+      }
+
+      public class and_another_unit_of_work_changes_its_email_meanwhile : when_a_unit_of_work_that_changes_its_email_is_held_between_its_commit_and_its_completion
+      {
+         protected override async Task InitializeAsyncInternal()
+         {
+            await base.InitializeAsyncInternal();
+            InUnitOfWork(taggregates => taggregates.GetForUpdate<User>(_userId).ChangeEmail("meanwhile@example.com"));
+         }
+
+         public class and_the_held_unit_of_work_then_completes : and_another_unit_of_work_changes_its_email_meanwhile
+         {
+            protected override async Task InitializeAsyncInternal()
+            {
+               await base.InitializeAsyncInternal();
+               await LetTheHeldUnitOfWorkComplete();
+            }
+
+            [PCT] public void a_read_of_the_users_history_finds_both_email_changes() => EmailChangesInTheUsersHistory.Must().Be(2);
+         }
+
+         public class and_a_third_unit_of_work_gets_it_for_update_before_the_held_unit_of_work_completes_and_changes_its_email_after : and_another_unit_of_work_changes_its_email_meanwhile
+         {
+            protected override async Task InitializeAsyncInternal()
+            {
+               await base.InitializeAsyncInternal();
+               await _container.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
+               {
+                  var user = await unitOfWork.TaggregateStoreUpdater().GetForUpdateAsync<User>(_userId);
+                  await LetTheHeldUnitOfWorkComplete();
+                  user.ChangeEmail("third@example.com");
+               });
+            }
+
+            [PCT] public void the_users_history_has_the_email_changes_of_all_three_units_of_work() => EmailChangesInTheUsersHistory.Must().Be(3);
+         }
       }
    }
 }
