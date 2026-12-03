@@ -29,41 +29,64 @@ static class IndependentLocalTypermediaNavigatorRegistrar
 
    IndependentLocalTypermediaNavigator(IScopeFactory scopeFactory) => _scopeFactory = scopeFactory;
 
-   public TResult Execute<TTuery, TResult>(IStrictlyLocalTuery<TTuery, TResult> tuery) where TTuery : IStrictlyLocalTuery<TTuery, TResult> where TResult : class
+   public TResult Execute<TTuery, TResult>(IStrictlyLocalTuery<TTuery, TResult> tuery, CancellationToken cancellationToken = default) where TTuery : IStrictlyLocalTuery<TTuery, TResult> where TResult : class
    {
       AssertNoAmbientTransaction();
-      return _scopeFactory.ExecuteInIsolatedScope(scope => scope.Resolve<ILocalTypermediaNavigatorSession>().Execute(tuery));
+      return _scopeFactory.ExecuteInIsolatedScope(scope => scope.Resolve<ILocalTypermediaNavigatorSession>().Execute(tuery, cancellationToken));
    }
 
-   public TResult Execute<TResult>(IStrictlyLocalTommand<TResult> tommand) where TResult : class
+   public TResult Execute<TResult>(IStrictlyLocalTommand<TResult> tommand, CancellationToken cancellationToken = default) where TResult : class
    {
       AssertNoAmbientTransaction();
-      return _scopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<ILocalTypermediaNavigatorSession>().Execute(tommand));
+      return _scopeFactory.ExecuteUnitOfWork(unitOfWork =>
+      {
+         var result = unitOfWork.Resolve<ILocalTypermediaNavigatorSession>().Execute(tommand, cancellationToken);
+         RollBackIfCancelled(cancellationToken);
+         return result;
+      });
    }
 
-   public void Execute(IStrictlyLocalTommand tommand)
+   public void Execute(IStrictlyLocalTommand tommand, CancellationToken cancellationToken = default)
    {
       AssertNoAmbientTransaction();
-      _scopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<ILocalTypermediaNavigatorSession>().Execute(tommand));
+      _scopeFactory.ExecuteUnitOfWork(unitOfWork =>
+      {
+         unitOfWork.Resolve<ILocalTypermediaNavigatorSession>().Execute(tommand, cancellationToken);
+         RollBackIfCancelled(cancellationToken);
+      });
    }
 
-   public async Task<TResult> ExecuteAsync<TTuery, TResult>(IStrictlyLocalTuery<TTuery, TResult> tuery) where TTuery : IStrictlyLocalTuery<TTuery, TResult> where TResult : class
+   public async Task<TResult> ExecuteAsync<TTuery, TResult>(IStrictlyLocalTuery<TTuery, TResult> tuery, CancellationToken cancellationToken = default) where TTuery : IStrictlyLocalTuery<TTuery, TResult> where TResult : class
    {
       AssertNoAmbientTransaction();
-      return await _scopeFactory.ExecuteInIsolatedScopeAsync(async scope => await scope.Resolve<ILocalTypermediaNavigatorSession>().ExecuteAsync(tuery).caf()).caf();
+      return await _scopeFactory.ExecuteInIsolatedScopeAsync(async scope => await scope.Resolve<ILocalTypermediaNavigatorSession>().ExecuteAsync(tuery, cancellationToken).caf()).caf();
    }
 
-   public async Task<TResult> ExecuteAsync<TResult>(IStrictlyLocalTommand<TResult> tommand) where TResult : class
+   public async Task<TResult> ExecuteAsync<TResult>(IStrictlyLocalTommand<TResult> tommand, CancellationToken cancellationToken = default) where TResult : class
    {
       AssertNoAmbientTransaction();
-      return await _scopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork => await unitOfWork.Resolve<ILocalTypermediaNavigatorSession>().ExecuteAsync(tommand).caf()).caf();
+      return await _scopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
+      {
+         var result = await unitOfWork.Resolve<ILocalTypermediaNavigatorSession>().ExecuteAsync(tommand, cancellationToken).caf();
+         RollBackIfCancelled(cancellationToken);
+         return result;
+      }).caf();
    }
 
-   public async Task ExecuteAsync(IStrictlyLocalTommand tommand)
+   public async Task ExecuteAsync(IStrictlyLocalTommand tommand, CancellationToken cancellationToken = default)
    {
       AssertNoAmbientTransaction();
-      await _scopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork => await unitOfWork.Resolve<ILocalTypermediaNavigatorSession>().ExecuteAsync(tommand).caf()).caf();
+      await _scopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
+      {
+         await unitOfWork.Resolve<ILocalTypermediaNavigatorSession>().ExecuteAsync(tommand, cancellationToken).caf();
+         RollBackIfCancelled(cancellationToken);
+      }).caf();
    }
+
+   ///<summary>Throws when the caller has cancelled <paramref name="cancellationToken"/> by the time a tommand's handler has<br/>
+   /// returned, so that the unit of work this navigator was about to commit rolls back: a caller that has cancelled never has<br/>
+   /// a handler's effects committed for it, even by a handler that ignored the token.</summary>
+   static void RollBackIfCancelled(CancellationToken cancellationToken) => cancellationToken.ThrowIfCancellationRequested();
 
    static void AssertNoAmbientTransaction() =>
       State.Assert(Transaction.Current == null,

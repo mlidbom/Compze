@@ -7,12 +7,22 @@ namespace Compze.Tessaging.Typermedia;
 /// <c>RegisterTypermediaTommandHandlers</c> override receives: the navigated tommand kinds, with and without a declared<br/>
 /// result. The one tommand kind that is sent rather than navigated — the exactly-once tommand — explodes here at<br/>
 /// registration, pointing at <c>RegisterExactlyOnceTommandHandlers</c>.</summary>
+///<remarks>A handler that takes a <see cref="CancellationToken"/> receives the token of the call it serves. For a strictly-local<br/>
+/// tommand that is the navigating caller's token, given to <see cref="ILocalTypermediaNavigatorSession"/> or<br/>
+/// <see cref="IIndependentLocalTypermediaNavigator"/>. For a remotable one it is the remote call's token, which<br/>
+/// <see cref="IRemoteTypermediaCall"/> also gives: cancelled at the call's deadline, when its caller cancels or disconnects,<br/>
+/// or when the endpoint is forced to stop.</remarks>
 public interface ITypermediaTommandHandlerRegistrar
 {
    ///<summary>Registers the handler for <typeparamref name="TTommand"/> — a navigated tommand whose type declares no result.<br/>
    /// The handler receives the <see cref="IUnitOfWorkResolver"/> of the unit of work its execution IS — a tommand mutates<br/>
-   /// state, so its effects commit or roll back as a whole.</summary>
-   ITypermediaTommandHandlerRegistrar ForTommand<TTommand>(Func<TTommand, IUnitOfWorkResolver, Task> handler) where TTommand : ITommand;
+   /// state, so its effects commit or roll back as a whole — and the token of the call it serves.</summary>
+   ITypermediaTommandHandlerRegistrar ForTommand<TTommand>(Func<TTommand, IUnitOfWorkResolver, CancellationToken, Task> handler) where TTommand : ITommand;
+
+   ///<summary>The form of <see cref="ForTommand{TTommand}(Func{TTommand,IUnitOfWorkResolver,CancellationToken,Task})"/> for a<br/>
+   /// handler that waits on nothing it could give up.</summary>
+   ITypermediaTommandHandlerRegistrar ForTommand<TTommand>(Func<TTommand, IUnitOfWorkResolver, Task> handler) where TTommand : ITommand
+      => ForTommand<TTommand>((tommand, unitOfWork, _) => handler(tommand, unitOfWork));
 
    ///<summary>Registers a synchronous tommand handler that resolves its dependencies from the tommand's unit of work.</summary>
    ITypermediaTommandHandlerRegistrar ForTommand<TTommand>(Action<TTommand, IUnitOfWorkResolver> handler) where TTommand : ITommand
@@ -22,8 +32,14 @@ public interface ITypermediaTommandHandlerRegistrar
          return Task.CompletedTask;
       });
 
-   ///<summary>Registers the handler for <typeparamref name="TTommand"/>, whose result answers the caller.</summary>
-   ITypermediaTommandHandlerRegistrar ForTommand<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, Task<TResult>> handler) where TTommand : ITommand<TResult> where TResult : class;
+   ///<summary>Registers the handler for <typeparamref name="TTommand"/>, whose result answers the caller. The handler receives<br/>
+   /// the tommand's unit of work and the token of the call it serves.</summary>
+   ITypermediaTommandHandlerRegistrar ForTommand<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, CancellationToken, Task<TResult>> handler) where TTommand : ITommand<TResult> where TResult : class;
+
+   ///<summary>The form of <see cref="ForTommand{TTommand,TResult}(Func{TTommand,IUnitOfWorkResolver,CancellationToken,Task{TResult}})"/><br/>
+   /// for a handler that waits on nothing it could give up.</summary>
+   ITypermediaTommandHandlerRegistrar ForTommand<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, Task<TResult>> handler) where TTommand : ITommand<TResult> where TResult : class
+      => ForTommand<TTommand, TResult>((tommand, unitOfWork, _) => handler(tommand, unitOfWork));
 
    ///<summary>Registers a synchronous handler whose tommand declares a result and whose dependencies come from its unit of work.</summary>
    ITypermediaTommandHandlerRegistrar ForTommand<TTommand, TResult>(Func<TTommand, IUnitOfWorkResolver, TResult> handler) where TTommand : ITommand<TResult> where TResult : class

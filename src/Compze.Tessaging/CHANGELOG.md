@@ -24,6 +24,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **`TypermediaClient.ConnectAsync(endpointAddress, cancellationToken)`** takes a cancellation token, which ends the wait for the endpoint's advertisement, such as from an endpoint that accepted the connection and never answers. A cancelled connect registers no routes, and the client can connect again.
 - **`ILocalTessagingEngine.StopAsync(cancellationToken)` and `AwaitNoTessagesInFlightAsync(cancellationToken)`** take a cancellation token, which ends the wait for the observers without ending what they do. A cancelled stop leaves the engine running: it goes on publishing, and a later stop, or the container's disposal, waits for the observers.
 - **`IAdministrationNavigator.GetAsync(tuery, cancellationToken)` and `PostAsync(tommand, cancellationToken)`** take a cancellation token, which reaches the inbox's database reads and the retry's turn and write. A retry cancelled before the endpoint recorded it leaves the tessage marked failed, to be retried again. One the endpoint has recorded completes, cancelled or not.
+- **The strictly-local navigators take a cancellation token, and a typermedia handler can take the token of its call.**
+  - Every `Execute` and `ExecuteAsync` of `IIndependentLocalTypermediaNavigator` and `ILocalTypermediaNavigatorSession` takes a `cancellationToken`, which it hands to the handler. A call whose token is already cancelled runs no handler.
+  - `IIndependentLocalTypermediaNavigator` commits a tommand's unit of work only if the token is still uncancelled once the handler has returned: a cancelled call commits nothing, even when its handler ignored the token. Through `ILocalTypermediaNavigatorSession`, the caller's unit of work decides.
+  - `ITypermediaTommandHandlerRegistrar.ForTommand` and `ITueryHandlerRegistrar.ForTuery` take a handler with a `CancellationToken` after its unit of work or scope. A strictly-local handler is handed its navigating caller's token; a remotable one, its remote call's token, the one `IRemoteTypermediaCall` gives.
 
 ## 0.20.2-alpha
 

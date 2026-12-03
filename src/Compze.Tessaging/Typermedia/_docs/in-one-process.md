@@ -58,6 +58,17 @@ completes, and the caller's transaction flows across the handler's awaits:
 
 [!code-csharp[](in-one-process.cs#executing_asynchronously)]
 
+## Cancelling
+
+Each call takes a cancellation token, and hands it to the handler. A handler that takes a `CancellationToken`, after the
+scope or the unit of work, such as `async (tommand, unitOfWork, cancellationToken) => ...`, can give up when the caller
+cancels. A call whose token is already cancelled runs no handler.
+
+`IIndependentLocalTypermediaNavigator` commits a tommand's unit of work only if the token is still uncancelled once the
+handler has returned, so a cancelled call commits nothing, even when its handler ignored the token. Through
+`ILocalTypermediaNavigatorSession`, what the handler did commits or rolls back with the caller's own unit of work. Either
+way, a cancelled call throws an `OperationCanceledException`.
+
 While a handler awaits, `ExecuteAsync` holds no thread, where `Execute` holds the caller's thread until the handler has
 finished. What the handler does synchronously runs on the thread it is on either way, and so does a tommand's commit:
 System.Transactions commits synchronously. A handler that completes without awaiting holds its thread for its whole run

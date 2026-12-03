@@ -53,8 +53,9 @@ more steps.
   `navigator.GetAsync(tuery, cancellationToken, RemoteCallDeadline.Seconds(30))` includes the wait for a route,
   transport capacity, and the reply. A duration fixes its instant when the deadline is created. Omitting the
   deadline gives the whole navigation five minutes, including every step in a composed navigation.
-- **The handler can cooperate.** Resolve `IRemoteTypermediaCall` from the handler's scope or unit of work.
-  Its `CancellationToken` signals caller abandonment, expiry or forced stop. Its `Deadline` can be passed
+- **The handler can cooperate.** A handler that takes a `CancellationToken`, after its scope or unit of work, is
+  handed the call's token, which signals caller abandonment, expiry or forced stop. `IRemoteTypermediaCall`,
+  resolved from the handler's scope or unit of work, gives the same token, and the call's `Deadline`, which can be passed
   unchanged to an onward call where remote navigation is permitted. Forced stop can end a submitted call with
   `TessageOutcomeUnknownException` while its handler is still running. The endpoint keeps the handler's scope
   alive until it finishes.
