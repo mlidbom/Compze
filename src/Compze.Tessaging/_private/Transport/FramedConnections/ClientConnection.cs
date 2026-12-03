@@ -1,27 +1,29 @@
-using System.IO.Pipes;
+using Compze.Contracts;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging._internal.Transport;
 using Compze.Threading;
 using Compze.Tessaging.Typermedia;
 
-namespace Compze.Tessaging._private.Transport.NamedPipes;
+namespace Compze.Tessaging._private.Transport.FramedConnections;
 
-///<summary>One duplex connection to a peer. A slot belongs to an exchange until its terminal reply is consumed,<br/>
-/// including when its caller has already abandoned its wait.</summary>
-sealed class NamedPipeClientConnection : IAsyncDisposable
+///<summary>One duplex connection to a peer, opened through the transport's <see cref="IConnectionOpener"/>. A slot belongs<br/>
+/// to an exchange until its terminal reply is consumed, including when its caller has already abandoned its wait.</summary>
+sealed class ClientConnection : IAsyncDisposable
 {
+   static readonly TimeSpan PatienceForOpeningAndNegotiating = TimeSpan.FromSeconds(10);
+
+   readonly IConnectionOpener _opener;
    readonly EndpointAddress _address;
-   readonly Guid _clientInstanceId;
-   readonly Action<NamedPipeClientConnection> _retired;
+   readonly ExchangeFraming.ClientIntroduction _introduction;
+   readonly Action<ClientConnection> _retired;
    readonly IAwaitableMonitor _state = IAwaitableMonitor.New();
    readonly CancellationTokenSource _lifetime = new();
-   readonly NamedPipeClientStream _stream;
-   readonly string _pipeName;
    readonly TaskCompletionSource _closeSignaled = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource<bool> _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   Stream? _stream;
    SemaphoreSlim? _slots;
-   //A retired pipe wakes its waiters. The last caller to leave owns disposal of the negotiated semaphore.
+   //A retired connection wakes its waiters. The last caller to leave owns disposal of the negotiated semaphore.
    int _windowUsers;
    readonly LinkedList<Exchange> _waitingToWrite = [];
    readonly Dictionary<ulong, Exchange> _inFlight = [];
@@ -29,13 +31,12 @@ sealed class NamedPipeClientConnection : IAsyncDisposable
    ulong _lastId;
    Exception? _closed;
 
-   internal NamedPipeClientConnection(EndpointAddress address, Guid clientInstanceId, Action<NamedPipeClientConnection> retired)
+   internal ClientConnection(IConnectionOpener opener, EndpointAddress address, ExchangeFraming.ClientIntroduction introduction, Action<ClientConnection> retired)
    {
+      _opener = opener;
       _address = address;
-      _clientInstanceId = clientInstanceId;
+      _introduction = introduction;
       _retired = retired;
-      _pipeName = NamedPipeAddress.PipeNameFrom(address);
-      _stream = new NamedPipeClientStream(".", _pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
    }
 
    Task _conversation = Task.CompletedTask;
@@ -47,7 +48,7 @@ sealed class NamedPipeClientConnection : IAsyncDisposable
       await conversation.caf(ConfigureAwaitOptions.SuppressThrowing);
       Close(conversation.Exception?.GetBaseException() ?? new EndOfStreamException());
       await _closeSignaled.Task.caf();
-      await _stream.DisposeAsync().caf();
+      if(_state.Read(() => _stream) is {} stream) await stream.DisposeAsync().caf();
       _lifetime.Dispose();
    }
 
@@ -55,14 +56,9 @@ sealed class NamedPipeClientConnection : IAsyncDisposable
    {
       using(var opening = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token))
       {
-         opening.CancelAfter(TimeSpan.FromSeconds(10));
-         while(true)
-         {
-            if(!NamedPipeAddress.Exists(_pipeName)) throw new FileNotFoundException($"No version 2 pipe at {_address}.");
-            try { await _stream.ConnectAsync(250, opening.Token).caf(); break; }
-            catch(TimeoutException) { opening.Token.ThrowIfCancellationRequested(); }
-         }
-         var window = await NamedPipeFraming.NegotiateAsClientAsync(_stream, _clientInstanceId, opening.Token).caf();
+         opening.CancelAfter(PatienceForOpeningAndNegotiating);
+         var stream = await OpenStreamAsync(opening.Token).caf();
+         var window = await ExchangeFraming.NegotiateAsClientAsync(stream, _introduction, opening.Token).caf();
          _state.Update(() =>
          {
             if(_closed != null) return;
@@ -75,6 +71,23 @@ sealed class NamedPipeClientConnection : IAsyncDisposable
       var first = await Task.WhenAny(reading, writing).caf();
       Close(first.Exception?.GetBaseException() ?? new EndOfStreamException());
       await Task.WhenAll(reading, writing).caf(ConfigureAwaitOptions.SuppressThrowing);
+   }
+
+   ///<summary>Opens the stream and makes it this connection's, which disposes it from then on. A connection that was<br/>
+   /// closed while its stream was being opened disposes the stream here: nothing else has seen it.</summary>
+   async Task<Stream> OpenStreamAsync(CancellationToken opening)
+   {
+      var stream = await _opener.OpenConnectionAsync(_address, opening).caf();
+      var closedWhileOpening = _state.Update(() =>
+      {
+         if(_closed != null) return true;
+         _stream = stream;
+         return false;
+      });
+      if(!closedWhileOpening) return stream;
+
+      await stream.DisposeAsync().caf();
+      throw new OperationCanceledException("The connection was closed while it was being opened.");
    }
 
    ///<summary>Null hands a definitely unwritten request back to the peer for a replacement connection.</summary>
@@ -95,7 +108,7 @@ sealed class NamedPipeClientConnection : IAsyncDisposable
          var transferred = false;
          try
          {
-            var exchange = new Exchange(NamedPipeFraming.EncodeRequest(request), TransportRequest.IsTypermedia(request.Kind));
+            var exchange = new Exchange(ExchangeFraming.EncodeRequest(request), TransportRequest.IsTypermedia(request.Kind));
             using var cancellation = _state.Update(() =>
             {
                if(_closed != null) return default;
@@ -127,7 +140,9 @@ sealed class NamedPipeClientConnection : IAsyncDisposable
    internal PeerExchangeFailedException BeforeSendingFailure() => _state.Read(() =>
       PeerExchangeFailedException.BeforeSending($"Could not send to {_address}: {_closed!.Message}", _closed));
 
-   internal bool CanReconnect => _state.Read(() => _closed is not (FileNotFoundException or UnauthorizedAccessException or InvalidDataException or ObjectDisposedException));
+   ///<summary>Whether a replacement connection to the same address could work where this one ended. Not when no server<br/>
+   /// is at the address, when the server refuses or does not speak the protocol, or when this client was disposed.</summary>
+   internal bool CanReconnect => _state.Read(() => _closed is not (NoServerAtTheAddressException or UnauthorizedAccessException or InvalidDataException or ObjectDisposedException));
 
    void Abandon(Exchange exchange, CancellationToken token) => _state.Update(() =>
    {
@@ -145,23 +160,27 @@ sealed class NamedPipeClientConnection : IAsyncDisposable
       exchange.Answer.TrySetException(new RemoteCallCanceledException(claimed, token));
    });
 
+   ///<summary>The stream, once <see cref="OpenStreamAsync"/> has opened it: what the reader and the writer converse over.</summary>
+   Stream OpenedStream => _state.Read(() => _stream)._assert().NotNull();
+
    async Task WriteFramesAsync()
    {
+      var stream = OpenedStream;
       var token = _lifetime.Token;
       while(true)
       {
          var frame = await _state.UpdateWhenAsync(() => _cancellations.Count != 0 || (_waitingToWrite.Count != 0 && (_lastId < ulong.MaxValue || _inFlight.Count == 0)), ClaimNextFrame, token).caf();
          if(frame.Encoded is null)
-            await NamedPipeFraming.WriteCancellationAsync(_stream, frame.Id, token).caf();
+            await ExchangeFraming.WriteCancellationAsync(stream, frame.Id, token).caf();
          else
-            await frame.Encoded.WriteAsync(_stream, frame.Id, token).caf();
+            await frame.Encoded.WriteAsync(stream, frame.Id, token).caf();
       }
    }
 
-   (ulong Id, NamedPipeFraming.EncodedFrame? Encoded) ClaimNextFrame()
+   (ulong Id, ExchangeFraming.EncodedFrame? Encoded) ClaimNextFrame()
    {
       if(_cancellations.TryDequeue(out var cancellation)) return (cancellation, null);
-      if(_lastId == ulong.MaxValue) throw new IOException("The pipe exhausted its exchange ids and drained its outstanding replies.");
+      if(_lastId == ulong.MaxValue) throw new IOException("The connection exhausted its exchange ids and drained its outstanding replies.");
       var next = _waitingToWrite.First!.Value;
       _waitingToWrite.RemoveFirst();
       next.WaitingNode = null;
@@ -172,12 +191,13 @@ sealed class NamedPipeClientConnection : IAsyncDisposable
 
    async Task ReadRepliesAsync()
    {
+      var stream = OpenedStream;
       while(true)
       {
-         var (id, reply) = await NamedPipeFraming.ReadResponseAsync(_stream, _lifetime.Token).caf();
+         var (id, reply) = await ExchangeFraming.ReadResponseAsync(stream, _lifetime.Token).caf();
          _state.Update(() =>
          {
-            if(!_inFlight.Remove(id, out var exchange)) throw new InvalidDataException($"No outstanding pipe request has exchange id {id}.");
+            if(!_inFlight.Remove(id, out var exchange)) throw new InvalidDataException($"No outstanding request has exchange id {id}.");
             exchange.Answer.TrySetResult(reply);
             _slots!.Release();
          });
@@ -186,17 +206,19 @@ sealed class NamedPipeClientConnection : IAsyncDisposable
 
    public async ValueTask DisposeAsync()
    {
-      Close(new ObjectDisposedException(nameof(NamedPipeEndpointTransportClient)));
+      Close(new ObjectDisposedException(nameof(FramedConnectionEndpointTransportClient)));
       await _conversation.caf();
       _lifetime.Dispose();
    }
 
    void Close(Exception cause)
    {
+      Stream? stream = null;
       if(!_state.Update(() =>
       {
          if(_closed != null) return false;
          _closed = cause;
+         stream = _stream;
          _ready.TrySetResult(false);
          foreach(var exchange in _waitingToWrite) End(exchange, mayHaveExecuted: false);
          foreach(var exchange in _inFlight.Values) End(exchange, mayHaveExecuted: true);
@@ -209,7 +231,7 @@ sealed class NamedPipeClientConnection : IAsyncDisposable
 
       _retired(this);
       _lifetime.Cancel();
-      _stream.Dispose();
+      stream?.Dispose();
       _closeSignaled.TrySetResult();
 
       void End(Exchange exchange, bool mayHaveExecuted)
@@ -220,9 +242,9 @@ sealed class NamedPipeClientConnection : IAsyncDisposable
       }
    }
 
-   sealed class Exchange(NamedPipeFraming.EncodedFrame frame, bool isTypermedia)
+   sealed class Exchange(ExchangeFraming.EncodedFrame frame, bool isTypermedia)
    {
-      internal NamedPipeFraming.EncodedFrame Frame { get; } = frame;
+      internal ExchangeFraming.EncodedFrame Frame { get; } = frame;
       internal bool IsTypermedia { get; } = isTypermedia;
       internal TaskCompletionSource<TransportResponse?> Answer { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
       internal LinkedListNode<Exchange>? WaitingNode { get; set; }

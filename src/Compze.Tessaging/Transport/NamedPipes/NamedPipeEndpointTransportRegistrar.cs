@@ -2,6 +2,7 @@ using Compze.Tessaging._internal.Transport;
 using Compze.DependencyInjection.Abstractions;
 
 using Compze.DependencyInjection;
+using Compze.Tessaging._private.Transport.FramedConnections;
 using Compze.Tessaging._private.Transport.NamedPipes;
 using Compze.Tessaging._private.Transport;
 
@@ -28,7 +29,7 @@ public static class NamedPipeEndpointTransportRegistrar
          //review-naming: NamedPipeEndpointTransportClient parallels AspNetCoreEndpointTransportClient.
          return @this.IsRegistered<IEndpointTransportClient>()
                    ? @this
-                   : @this.Register(Singleton.For<IEndpointTransportClient>().CreatedBy(() => new NamedPipeEndpointTransportClient()));
+                   : @this.Register(Singleton.For<IEndpointTransportClient>().CreatedBy(() => new FramedConnectionEndpointTransportClient(new NamedPipeConnectionOpener())));
       }
    }
 

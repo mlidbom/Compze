@@ -7,7 +7,7 @@ local, before sending could begin, or a complete refusal from the endpoint that 
 receiver admits the call, a deadline, cancellation, broken connection or lost answer can all leave the caller
 uncertain. The navigator sends each post once. The application decides whether and where to make another post.
 
-Give each call one absolute deadline and one cancellation token. Let the handler observe both. Put the decision to
+Give each call one deadline and one cancellation token. Let the handler observe both. Put the decision to
 admit or refuse in the shared dispatcher, with separate lifetimes for remote calls and loopback. Keep the exactly-once sender's
 obligation alive until the inbox acknowledges durable admission.
 
@@ -69,11 +69,14 @@ serialization errors retain their own diagnostics.
   `TypermediaClient.Navigator` still reports either routing error immediately. A caller repeating a refused post
   resolves the route again. An explicit-address client can call `ConnectAsync` for the successor with the same
   `EndpointId`. Each attempt chooses exactly one handler.
-- **At the receiver.** Read the same UTC instant, reject an expired call before admission and arm a local timer for
-  its remaining time. Link expiry, observed caller disconnect and forced endpoint stop into one token. A normal
-  stop allows an admitted call to finish. Across machines a receiver's clock can run ahead or behind. The caller
-  still enforces its own budget, and a partition can delay notification at the receiver. The deadline bounds
-  waiting and signals cooperative work. It cannot interrupt arbitrary application code.
+- **At the receiver.** Read how long remained when the caller sent the call, and make the receiver's own instant of
+  it when the call arrives. Reject an expired call before admission and arm a local timer for its remaining time.
+  Link expiry, observed caller disconnect and forced endpoint stop into one token. A normal stop allows an admitted
+  call to finish. The receiver's clock need not agree with the caller's. The receiver does not count the time the
+  call was on its way. The caller still enforces its own budget, and a partition can delay notification at the
+  receiver. The deadline bounds waiting and signals cooperative work. It cannot interrupt arbitrary application code.
+  (Version 2 sent the caller's UTC instant, which a receiver whose clock was ahead refused as expired:
+  [version 3](multiplexed-named-pipe-transport.md#the-deadline).)
 - **Inside the handler.** Pass the call explicitly through `TransportRequestHandlerMap`,
   `TypermediaRequestHandlers` and all three paths through `TypermediaHandlerExecutor`. Initialize the scoped
   implementation of `IRemoteTypermediaCall` before resolving any handler dependency. A handler can obtain it from
@@ -140,8 +143,9 @@ before replying, the caller gets an unknown outcome. Re-advertisement alone prov
 
 ## Wire contract
 
-Version 2 uses the existing seven request kinds. A typermedia request (kind 3, 4 or 5) also carries its UTC
-deadline as a signed 64-bit Unix millisecond value. Kinds 1 and 2 retain the sender's `EndpointId`, sequence
+Version 2 uses the existing seven request kinds. A typermedia request (kind 3, 4 or 5) also carries its deadline:
+in version 2 as its UTC instant, a signed 64-bit Unix millisecond value, and since version 3 as the signed 64-bit
+count of milliseconds that remained when it was sent. Kinds 1 and 2 retain the sender's `EndpointId`, sequence
 number and declared predecessor. The `TessageId`, canonical type id, diagnostic payload type name and serialized
 body retain their meanings. Consumer types still go through Compze's serializer.
 
@@ -161,7 +165,8 @@ meaning of the admission decision above apply to either carrier. [Multiplexed na
 
 **HTTP.** Use versioned POST routes under `/compze/v2/`. Carry the deadline in `Compze-Deadline-Unix-Ms` alongside
 the existing envelope headers. Every v2 reply carries `Compze-Protocol: 2` and `Compze-Outcome` with the numeric
-code. Validate the code, status and complete body together. Error detail uses the existing problem-details
+code. (Version 3: the routes are under `/compze/v3/`, a reply carries `Compze-Protocol: 3`, and the deadline
+travels in `Compze-Deadline-Remaining-Ms`.) Validate the code, status and complete body together. Error detail uses the existing problem-details
 type/detail fields. A generic 503, gateway timeout, truncated result or malformed problem document after sending is
 unknown. A connection refusal proven to precede every possible application write means the request was never sent.
 Default to unknown where `HttpClient` hides the phase.
@@ -181,7 +186,8 @@ new HTTP client discovers only through the v2 route. An old server's 404 there y
 new HTTP server answers the seven legacy routes with a 426 problem document readable by the old client, before the
 admission gate. Neither version retries on the other's routes. An unmarked reply on a business call to a
 stale/reused HTTP address still gives the new caller an unknown outcome. Mixed peers may log discovery failures
-until all participants upgrade. Their durable backlogs wait.
+until all participants upgrade. Their durable backlogs wait. A version 3 server answers the routes of version 2
+as it does the legacy ones, and a version 3 pipe client declines a version 2 pipe address.
 
 ## Exactly-once delivery, step by step
 
@@ -275,7 +281,7 @@ forwarding lambda.
 | `NavigationSpecificationTessageExtensions.Navigate`, `NavigateAsync`, generic and void forms | Forward both arguments when executing a navigation through the navigator. An outcome describes the failing step. Earlier successful posts stay committed. |
 | `NavigationSpecificationTessageExtensions.PostOn<TResult>`, `GetOn<TResult>` | Forward both arguments on the direct tessage entry points. |
 | `TypermediaClient.ConnectAsync(EndpointAddress)` | Same signature. Use the same typed exchange failures for discovery. A failed discovery attempt installs no route and can be repeated safely. |
-| New `RemoteCallDeadline`, with constructors accepting a `TimeSpan` or `DateTimeOffset`, factories `Seconds` and `Minutes`, getter `Instant`, and value equality | Express a deadline as a duration from construction or an absolute instant and pass the same value onwards. Working sname for review. |
+| New `RemoteCallDeadline`, with constructors accepting a `TimeSpan` or `DateTimeOffset`, factories `Seconds` and `Minutes`, getter `Instant`, and value equality | Express a deadline as a duration from construction or an absolute instant and pass the same value onwards. Since version 3 the instant is one on the clock of the machine that holds it: a receiver makes its own. Working sname for review. |
 | New `RemoteCallCanceledException : OperationCanceledException`, with getter `bool MayHaveExecuted` | Preserve .NET cancellation while letting callers determine whether replay can duplicate work. Working sname for review. |
 | New `IRemoteTypermediaCall`, with getters `RemoteCallDeadline Deadline` and `CancellationToken CancellationToken` | A handler can see its effective instant and stop work, using its existing scope. |
 | New `TessageNotExecutedException` | Catch the whole class of safe-to-repeat attempts, including deadline expiry while waiting for capacity. |
@@ -295,6 +301,7 @@ classification and transport context are internal.
 |---|---|
 | Local `WaitAsync` only, or an application cancel tommand | The former leaves the receiver working. The latter requires an application protocol and can queue behind the call it must cancel. An exchange-addressed cancellation can pass waiting calls on the pipe. |
 | Relative timeout renewed at each hop | Easy to express on one host, but a route wait, a retry and a forwarded call can each spend the original budget. One absolute instant composes and makes clock skew visible. |
+| The caller's UTC instant on the wire, as version 2 had it | Simple, and equal on both sides. But what "makes clock skew visible" meant in use is that a receiver whose clock is ahead refuses calls as expired. Version 3 sends the time that remained at the send, and each machine keeps one instant of its own, so the budget still composes. The receiver does not count the time on the way. |
 | A bound navigator carrying a deadline, or deadline/token overloads for each handler registration | A bound navigator saves forwarding signatures at the price of another navigator lifetime and rules for rebinding. A scoped call interface already fits both handler registrars and dependency-taking overloads. |
 | Automatic failover, or receiver deduplication for every typermedia post | Automatic replay after uncertainty can duplicate effects. A deduplicated request/reply protocol needs durable result storage and a retention policy. The stopping refusal gives the caller the narrower proof it needs. |
 | Keep a refused best-effort tevent at the front | It could safely be sent on that proof, but stop, detach, reconnect, overflow and tracker accounting would all have to transfer ownership of the head. Retain today's explicit loss policy. |
@@ -343,6 +350,10 @@ Magnus approved implementation on topic 40. Compze's raigent forwarded these dec
 5. The accepted public snames are `TessageNotExecutedException`, `EndpointStoppingBeforeExecutionException`,
    `TessageHandlerFailedException`, `TessageOutcomeUnknownException` and `IRemoteTypermediaCall`.
    `RemoteCallDeadline` and `RemoteCallCanceledException` carry `review-naming:` for Magnus's pass.
+
+On 2026-12-02 Magnus decided that the deadline no longer travels as an instant (topic "TCP: a deadline needs the two
+machines' clocks to agree", and compze-owner-rep's topic on reconsidering it): "Clock skew is not a rare edge case I
+would not think, more like very common". Version 3 of the wire carries the time remaining.
 
 ## Independent review decisions, 2026-12-02
 

@@ -93,10 +93,11 @@ jobs:
       matrix:
         persistence: [SqliteMemory, Sqlite, PgSql, MySql, MsSql]
         serializer: [SystemTextJson]
-        transport: [AspNetCore, NamedPipes]
+        transport: [AspNetCore, NamedPipes, Tcp]
         include:
           - { persistence: SqliteMemory, serializer: Newtonsoft, transport: AspNetCore, configuration: Release }
           - { persistence: SqliteMemory, serializer: Newtonsoft, transport: NamedPipes }
+          - { persistence: SqliteMemory, serializer: Newtonsoft, transport: Tcp }
 
     name: "Test (${{ matrix.persistence }}:every DI container:${{ matrix.serializer }}:${{ matrix.transport }})"
 
@@ -181,7 +182,7 @@ jobs:
       matrix:
         persistence: [SqliteMemory, Sqlite]
         serializer: [SystemTextJson]
-        transport: [AspNetCore, NamedPipes]
+        transport: [AspNetCore, NamedPipes, Tcp]
 
     name: "Windows Test (${{ matrix.persistence }}:every DI container:${{ matrix.serializer }}:${{ matrix.transport }})"
 

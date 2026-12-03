@@ -4,6 +4,18 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.9.0-alpha
+
+- **A registry that reaches across machines** (`Compze.Hosting.AcrossMachines`): what `InterprocessEndpointRegistry` is on one machine, for endpoints that no shared file can reach.
+  - `EndpointRegistryServer.StartListeningAt(listenAt)` starts a server that keeps registries for processes on any number of machines. It listens at an IP address and a port; port 0 has the operating system pick one, which `ListensAt` tells.
+  - `NetworkEndpointRegistry.OpenOnServerAt(registryName, registryServerListensAt)` opens a registry on it by name. It is an `IEndpointRegistry` and an `IEndpointAddressAnnouncer`, so an endpoint participates in it as in any registry: `endpointBuilder.ParticipateIn(registry)`. Nothing but the server's address is configured.
+  - **What a process announces is in the registry for as long as its connection to the server lasts.** When the process ends, its addresses leave the registry at once; when its machine vanishes without closing anything, TCP keepalive ends the connection within about ten seconds. Every other process is told as it happens, so its routers reconcile at network latency.
+  - **Registries of different names share nothing but the server.** The name, with the server's address, is the boundary of an application suite.
+  - **The server need not be up first.** A registry opened while the server is not there lists nothing, keeps trying to reach it every second, and announces what was announced to it once it does. The same goes for a server that goes away and comes back.
+  - **The server authenticates nobody and encrypts nothing**, as the TCP transport: whatever can connect to it can announce an address in any registry it names, and read what the others announced.
+  - The endpoints converse over whatever transport they declare, such as the TCP transport of Compze.Tessaging (`TcpEndpointTransport(listenOn)`). The server is reached over TCP, and needs no ASP.NET Core.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.21.0-alpha (was 0.20.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.8.3-alpha
 
 - **Requires newer minor versions of other Compze packages:** Compze.Threading.Interprocess 0.15.0-alpha (was 0.14.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.

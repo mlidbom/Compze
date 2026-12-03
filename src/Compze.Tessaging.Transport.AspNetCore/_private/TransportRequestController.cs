@@ -61,7 +61,14 @@ class TransportRequestController : Controller
    [HttpPost("~/" + HttpConstants.Routes.Typermedia.TommandWithResult)]
    [HttpPost("~/" + HttpConstants.Routes.Typermedia.TommandNoResult)]
    [HttpPost("~/" + HttpConstants.Routes.EndpointInformation.Query)]
-   public IActionResult LegacyProtocol() => Problem(statusCode: StatusCodes.Status426UpgradeRequired, type: "UnsupportedProtocol", detail: "This endpoint speaks Compze transport version 2.");
+   [HttpPost("~/" + HttpConstants.VersionedRouteOfVersion2 + "/" + HttpConstants.Routes.Tessaging.Tevent)]
+   [HttpPost("~/" + HttpConstants.VersionedRouteOfVersion2 + "/" + HttpConstants.Routes.Tessaging.Tommand)]
+   [HttpPost("~/" + HttpConstants.VersionedRouteOfVersion2 + "/" + HttpConstants.Routes.Tessaging.BestEffortTevent)]
+   [HttpPost("~/" + HttpConstants.VersionedRouteOfVersion2 + "/" + HttpConstants.Routes.Typermedia.Tuery)]
+   [HttpPost("~/" + HttpConstants.VersionedRouteOfVersion2 + "/" + HttpConstants.Routes.Typermedia.TommandWithResult)]
+   [HttpPost("~/" + HttpConstants.VersionedRouteOfVersion2 + "/" + HttpConstants.Routes.Typermedia.TommandNoResult)]
+   [HttpPost("~/" + HttpConstants.VersionedRouteOfVersion2 + "/" + HttpConstants.Routes.EndpointInformation.Query)]
+   public IActionResult LegacyProtocol() => Problem(statusCode: StatusCodes.Status426UpgradeRequired, type: "UnsupportedProtocol", detail: $"This endpoint speaks Compze transport version {HttpConstants.ProtocolVersion}.");
 
    async Task DispatchAsync(TransportRequestKind kind)
    {
@@ -99,6 +106,10 @@ class TransportRequestController : Controller
 
    async Task<TransportRequest> ReadRequestAsync(TransportRequestKind kind)
    {
+      //Read before the body: the time remaining counts from when the call arrives.
+      RemoteCallDeadline? deadline = TransportRequest.IsTypermedia(kind)
+                                        ? RemoteCallDeadline.OfACallArrivingWith(long.Parse(Request.Headers[HttpConstants.Headers.DeadlineMillisecondsRemaining].Single()!, CultureInfo.InvariantCulture))
+                                        : null;
       var tessageId = new TessageId(Guid.Parse(Request.Headers[HttpConstants.Headers.TessageId][0]._assert().NotNull()));
       var payloadTypeIdString = Request.Headers[HttpConstants.Headers.PayLoadTypeId][0]._assert().NotNull();
       var payloadTypeName = Uri.UnescapeDataString(Request.Headers[HttpConstants.Headers.PayloadTypeName][0]._assert().NotNull());
@@ -106,10 +117,6 @@ class TransportRequestController : Controller
       using var reader = new StreamReader(HttpContext.Request.Body);
       var body = await reader.ReadToEndAsync(HttpContext.RequestAborted).caf();
       if(body.Length == 0) throw new InvalidDataException("A transport request requires a complete nonempty body.");
-      RemoteCallDeadline? deadline = TransportRequest.IsTypermedia(kind)
-                                   ? new RemoteCallDeadline(DateTimeOffset.FromUnixTimeMilliseconds(long.Parse(Request.Headers[HttpConstants.Headers.Deadline].Single()!, CultureInfo.InvariantCulture)))
-                                   : null;
-
       return new TransportRequest(kind, tessageId, payloadTypeIdString, payloadTypeName, body, ReadDeliveryStreamPosition(kind), deadline);
    }
 

@@ -7,3 +7,4 @@
 SqliteMemory:Microsoft:SystemTextJson:AspNetCore
 SqliteMemory:DryIoc:SystemTextJson:AspNetCore
 SqliteMemory:Microsoft:SystemTextJson:NamedPipes
+SqliteMemory:Microsoft:SystemTextJson:Tcp

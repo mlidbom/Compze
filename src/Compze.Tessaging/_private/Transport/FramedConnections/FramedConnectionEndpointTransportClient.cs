@@ -5,16 +5,23 @@ using Compze.Tessaging.Typermedia;
 using Compze.Threading;
 using Compze.Tessaging._internal.Transport;
 
-namespace Compze.Tessaging._private.Transport.NamedPipes;
+namespace Compze.Tessaging._private.Transport.FramedConnections;
 
-///<summary>Multiplexes exchanges to each peer address over a shared duplex connection. A new connection retains this<br/>
-/// client's identity so work still executing on the retired pipe counts towards the same receiver window.</summary>
-class NamedPipeEndpointTransportClient : IEndpointTransportClient, IAsyncDisposable
+///<summary>A framed-connection transport's implementation of <see cref="IEndpointTransportClient"/>: multiplexes exchanges<br/>
+/// to each peer address over a shared duplex connection, opened through the transport's <see cref="IConnectionOpener"/>.<br/>
+/// A new connection retains this client's identity so work still executing on the retired connection counts towards<br/>
+/// the same receiver window, and has a higher number than every connection before it, so that the receiver serves it<br/>
+/// in place of the one it replaces.</summary>
+class FramedConnectionEndpointTransportClient : IEndpointTransportClient, IAsyncDisposable
 {
+   readonly IConnectionOpener _opener;
    readonly IMonitor _monitor = IMonitor.New();
    readonly Guid _clientInstanceId = Guid.NewGuid();
-   readonly Dictionary<EndpointAddress, NamedPipeClientConnection> _connections = new();
+   readonly Dictionary<EndpointAddress, ClientConnection> _connections = new();
+   ulong _connectionsOpened;
    bool _disposed;
+
+   internal FramedConnectionEndpointTransportClient(IConnectionOpener opener) => _opener = opener;
 
    public async Task<string> SendAsync(TransportRequest request, EndpointAddress address, CancellationToken cancellationToken = default)
    {
@@ -35,11 +42,11 @@ class NamedPipeEndpointTransportClient : IEndpointTransportClient, IAsyncDisposa
       return response.ResultFor(request, address.ToString());
    }
 
-   NamedPipeClientConnection ConnectionFor(EndpointAddress address, NamedPipeClientConnection? retiredConnection = null)
+   ClientConnection ConnectionFor(EndpointAddress address, ClientConnection? retiredConnection = null)
    {
       if(_disposed) throw PeerExchangeFailedException.BeforeSending($"Cannot send to {address} after the transport client was disposed.");
       if(_connections.TryGetValue(address, out var existing) && existing != retiredConnection) return existing;
-      var connection = new NamedPipeClientConnection(address, _clientInstanceId, retired => _monitor.Locked(() =>
+      var connection = new ClientConnection(_opener, address, new ExchangeFraming.ClientIntroduction(_clientInstanceId, ++_connectionsOpened), retired => _monitor.Locked(() =>
       {
          if(_connections.GetValueOrDefault(address) == retired) _connections.Remove(address);
       }));

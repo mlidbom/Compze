@@ -8,6 +8,10 @@ Magnus approved topic 64 for implementation on 2026-12-02. The wire below is the
 the first version 2 implementation in increment 2. Its terminal outcomes, deadline and stopping refusal come from
 the approved [remote call design](remote-call-outcomes.md). HTTP keeps its request-scoped transport.
 
+The wire is at version 3 since 2026-12-02: [the last section](#version-3-a-client-numbers-its-connections-and-a-deadline-travels-as-the-time-remaining)
+says what changed, and holds where it differs from the sections before it. The transport-neutral classes are in
+`Compze.Tessaging._private.Transport.FramedConnections`, and TCP speaks the same wire.
+
 ## What this buys
 
 Today `NamedPipeClientConnectionPool` leases one of eight pipes through both the request write and the response
@@ -156,3 +160,113 @@ A socket file can survive a crashed process, so its presence alone proves nothin
 bounded connect for a present path. A failure during connect or handshake proves that no request was sent.
 [.NET pipe paths](https://github.com/dotnet/runtime/blob/release/11.0/src/libraries/System.IO.Pipes/src/System/IO/Pipes/PipeStream.Unix.cs) ·
 [.NET Unix client](https://github.com/dotnet/runtime/blob/release/11.0/src/libraries/System.IO.Pipes/src/System/IO/Pipes/NamedPipeClientStream.Unix.cs)
+
+## Version 3: a client numbers its connections, and a deadline travels as the time remaining
+
+Built 2026-12-02 on the branch tcp-protocol. Both changes were decided by compze-owner-rep on the tcp-protocol
+aigent's proposals, with Magnus's go on the topics "TCP: the first call after a machine comes back waits ten
+seconds" and "TCP: a deadline needs the two machines' clocks to agree". One version carries both, on named pipes,
+TCP and HTTP.
+
+### The wire
+
+- **The client's preface** is `CPZE`, byte 3, the 16-byte client instance id, then **the connection number**: uint64
+  little-endian, never zero, higher for each connection the client instance opens (`ExchangeFraming.ClientIntroduction`).
+  The server's acceptance is as in version 2 but for the version byte.
+- **A typermedia request's extension** is eight little-endian bytes of signed **milliseconds remaining** until the
+  call's deadline, where version 2 had the deadline's Unix milliseconds.
+- **A pipe's name** is `Compze.v3.<guid>`, made from the same constant as the version byte (`ExchangeFraming.Version`).
+- **HTTP** has its routes under `/compze/v3/`, answers with `Compze-Protocol: 3`, and carries the milliseconds
+  remaining in `Compze-Deadline-Remaining-Ms`, which replaces `Compze-Deadline-Unix-Ms`.
+
+**Mixed versions.** 0.19.0-alpha shipped version 2, and a changed version 2 would have met those peers as garbage.
+A client looks only for pipes of its own version, so a version 2 and a version 3 peer never connect over a pipe. A
+server closes a connection at the first byte of a preface that is not its own. HTTP answers a request on a route of
+version 2 with the 426 problem document that the unversioned routes get. No TCP transport was released with
+version 2.
+
+### The connection number
+
+**The fault.** Over a pipe both ends of a connection end together. Over TCP one end can outlive the other: whenever
+the server could not receive the client's close, because its machine was paused, cut off, or behind a firewall that
+dropped it. Measured in the across-machines lab 2026-12-02 with version 2: a guest was paused for 22 s, and the
+client's keepalive ended its connection meanwhile. After the resume the client's new connection reached the guest at
+once, but the first tuery took 10.7 s: the server still held the client instance's old connection, and only its own
+keepalive ended it. A connection's reader awaits the instance's reader slot (`ServerPeer.Reader`) before it writes
+the handshake's acceptance, and the client waits for that acceptance under its 10-second budget for opening and
+negotiating, so the run was a second from failing. ([The lab runs](../TODO/tcp-transport-and-discovery-across-machines.md))
+
+**What the reader slot protects, all of which stays.** The server can't tell a replacement from a straggler by the
+order they arrive in: a client can give a connection up while opening it and open another, and the first one's
+introduction can reach the server last. Only the client knows which is newer. So "the newest arrival ends the older
+connection" is unsafe. The slot protects:
+
+- **(a) Never two readers admitting for one client instance at once.** What the old connection's reader admits, it
+  admits before anything the new connection carries.
+- **(b) Best-effort dispatch waits for admitted best-effort work** (`ServerPeer._bestEffortExecuting`).
+- **(c) A straggler never displaces a live reader.**
+
+**The server** keeps, for each client instance, the highest connection number it has seen
+(`ServerPeer.TrySupersedeWith`).
+
+- **A connection with a higher number supersedes.** The server closes the connection it supersedes, under its
+  reader. That reader stops as it does when its client is gone: it signals the connection's running typermedia
+  calls, and releases the slot once it has left its read loop. The new connection takes the slot only then, so (a)
+  holds as before. The execution slots and (b) are not touched.
+- **A connection whose number is not higher is a straggler.** It is closed without an acceptance, and neither the
+  live connection nor the slot is touched: (c).
+- **A superseded connection that was itself still waiting for the slot** gets it in its turn, fails to write its
+  acceptance on its closed stream, and releases the slot to the one after it.
+- **The server forgets a client instance** when its last connection has ended and its last execution has exited, as
+  before, and its highest number with it. A straggler that arrives after that is served as a first connection.
+  Nothing live is displaced, and the client's next connection supersedes it.
+- **One connection per client instance and server** is what the numbering assumes, as the slot always did. A client
+  that reached one server through two addresses would have each of its connections supersede the other. An
+  endpoint has one address.
+
+**Exactly-once in order, walked through.** The inbox admits a tessage only when its high-water mark for the sender
+equals the predecessor the tessage declares, and acknowledges one at or below the mark as a copy. So order and
+deduplication never rested on which connection carried a tessage.
+
+- **Sequence N is read on connection A and admitted, and its acknowledgement is lost. A is superseded, and B sends
+  N again, then N+1.** The mark is at N: the second N is acknowledged as a copy and not handled again, and N+1 is
+  admitted.
+- **A is superseded in the middle of N's frame.** The reader never had a whole frame, so N was never admitted. B's
+  N is the first, and N+1 follows it.
+
+**Specified** on one machine, on named pipes and TCP, with a client played by hand that keeps the connection it
+replaces open: `Given_a_client_instance_whose_connection_an_endpoint_is_serving` (a higher, a lower and the same
+number, and two higher ones right after each other), `When_a_client_introduces_a_connection_that_an_endpoint_cannot_serve` (a version 2 preface, connection
+number zero), and `When_a_client_replaces_its_framed_connection_while_delivering_exactly_once_tommands` (the two
+cases above).
+
+### The deadline
+
+**The fault.** Version 2 sent the UTC instant of a call's deadline, and the receiver compared it with its own clock
+(`TransportRequestHandlerMap`, on every transport). A receiver whose clock was ahead of the caller's by more than a
+call's budget refused every such call as expired before it ran. One whose clock was behind signalled its handler
+late. Magnus, 2026-12-02: "Clock skew is not a rare edge case I would not think, more like very common".
+
+**What travels** is how many milliseconds remain until the deadline when the call is sent, rounded up, and zero once
+it has passed (`RemoteCallDeadline.MillisecondsRemaining`).
+
+- **A framed-connection transport reads it as it writes the frame** (`ExchangeFraming.EncodedFrame`), after any wait
+  for capacity and for the writer, beside the exchange id it fills in at the same moment.
+- **HTTP reads it as it builds the request**, before it connects. The time a connect takes is not counted.
+- **The receiver makes its own instant of it when the call arrives** (`RemoteCallDeadline.OfACallArrivingWith`): the
+  framed-connection transports when the reader has the whole frame, HTTP before it reads the body. A negative
+  time is an invalid frame. A time that would pass the last instant .NET can express gives that instant.
+- **Within a machine the deadline is still one instant.** A handler sees its own machine's instant
+  (`IRemoteTypermediaCall.Deadline`), and a call it forwards sends what is left of it, so a route wait, a retry and a
+  forwarded call still spend the one budget.
+
+**What it costs.** The receiver does not count the time a call was on its way, so its instant is later than the
+caller's by that much. Rounding up means it is never earlier. The caller enforces its own deadline as before.
+
+**Specified** on every transport: `When_a_typermedia_call_arrives_saying_how_long_remained_until_its_deadline`, with
+a caller played by hand, and `every_step_of_a_composed_navigation_receives_what_remains_of_the_one_budget_in_its_own_scope`.
+
+### Looked at afterwards, not changed with this
+
+The client's 10-second budget for opening and negotiating was within a second of failing in the lab with version 2.
+With version 3 the acceptance no longer waits for the old connection. The budget still deserves a look.

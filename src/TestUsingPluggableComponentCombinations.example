@@ -16,6 +16,12 @@ SqliteMemory:Microsoft:SystemTextJson:AspNetCore
 #Sqlite:Microsoft:SystemTextJson:NamedPipes
 SqliteMemory:Microsoft:SystemTextJson:NamedPipes
 
+#MsSql:Microsoft:SystemTextJson:Tcp
+#PgSql:Microsoft:SystemTextJson:Tcp
+#MySql:Microsoft:SystemTextJson:Tcp
+#Sqlite:Microsoft:SystemTextJson:Tcp
+SqliteMemory:Microsoft:SystemTextJson:Tcp
+
 #MsSql:Autofac:SystemTextJson:AspNetCore
 #PgSql:Autofac:SystemTextJson:AspNetCore
 #MySql:Autofac:SystemTextJson:AspNetCore
@@ -27,6 +33,12 @@ SqliteMemory:Microsoft:SystemTextJson:NamedPipes
 #MySql:Autofac:SystemTextJson:NamedPipes
 #Sqlite:Autofac:SystemTextJson:NamedPipes
 #SqliteMemory:Autofac:SystemTextJson:NamedPipes
+
+#MsSql:Autofac:SystemTextJson:Tcp
+#PgSql:Autofac:SystemTextJson:Tcp
+#MySql:Autofac:SystemTextJson:Tcp
+#Sqlite:Autofac:SystemTextJson:Tcp
+#SqliteMemory:Autofac:SystemTextJson:Tcp
 
 #MsSql:DryIoc:SystemTextJson:AspNetCore
 #PgSql:DryIoc:SystemTextJson:AspNetCore
@@ -40,6 +52,12 @@ SqliteMemory:Microsoft:SystemTextJson:NamedPipes
 #Sqlite:DryIoc:SystemTextJson:NamedPipes
 #SqliteMemory:DryIoc:SystemTextJson:NamedPipes
 
+#MsSql:DryIoc:SystemTextJson:Tcp
+#PgSql:DryIoc:SystemTextJson:Tcp
+#MySql:DryIoc:SystemTextJson:Tcp
+#Sqlite:DryIoc:SystemTextJson:Tcp
+#SqliteMemory:DryIoc:SystemTextJson:Tcp
+
 #MsSql:LightInject:SystemTextJson:AspNetCore
 #PgSql:LightInject:SystemTextJson:AspNetCore
 #MySql:LightInject:SystemTextJson:AspNetCore
@@ -51,3 +69,9 @@ SqliteMemory:Microsoft:SystemTextJson:NamedPipes
 #MySql:LightInject:SystemTextJson:NamedPipes
 #Sqlite:LightInject:SystemTextJson:NamedPipes
 #SqliteMemory:LightInject:SystemTextJson:NamedPipes
+
+#MsSql:LightInject:SystemTextJson:Tcp
+#PgSql:LightInject:SystemTextJson:Tcp
+#MySql:LightInject:SystemTextJson:Tcp
+#Sqlite:LightInject:SystemTextJson:Tcp
+#SqliteMemory:LightInject:SystemTextJson:Tcp

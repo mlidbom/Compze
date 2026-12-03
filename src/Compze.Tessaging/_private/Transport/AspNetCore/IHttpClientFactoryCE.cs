@@ -2,6 +2,7 @@ using System.Net.Sockets;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Tessaging._internal.Transport;
 
 namespace Compze.Tessaging._private.Transport.AspNetCore;
 
@@ -49,8 +50,8 @@ class HttpClientFactoryCE : IHttpClientFactoryCE
       //todo: Verify that keepalive ends an HTTP request to a machine that vanished, within about ten seconds rather than at
       //   the call's deadline (Magnus, 2026-12-02). One machine can't show it: its operating system answers the probes. The
       //   across-machines lab can, once its program serves over HTTP too and its guest is given the ASP.NET Core runtime:
-      //   hold its conversation over HTTP while the lab machine vanishes (C-VM-ConverseWhileTheLabMachineVanishes, on the
-      //   tcp-protocol branch, verifies it so for TCP).
+      //   hold its conversation over HTTP while the lab machine vanishes (C-VM-ConverseWhileTheLabMachineVanishes verifies
+      //   it so for TCP).
 #pragma warning disable CA2000 // The returned NetworkStream owns the socket and closes it when disposed, and the catch closes it if no stream came to: an ownership the analyzer cannot follow into NetworkStream.
       var socket = new Socket(SocketType.Stream, ProtocolType.Tcp);
 #pragma warning restore CA2000
