@@ -10,13 +10,11 @@ namespace Compze.Tessaging._private.Transport.Tcp;
 /// <see cref="TcpAddress"/>, and sets the connection up as <see cref="TcpConnection"/> describes.</summary>
 ///<remarks>It finds that no server is at the address, and throws a <see cref="NoServerAtTheAddressException"/>, in two<br/>
 /// ways. The connect is refused: the machine is there, and says that nothing listens at the port. Or nothing answers<br/>
-/// the connect within <see cref="PatienceForTheConnect"/>: the machine is paused, turned off or cut off from the<br/>
+/// the connect within <see cref="VanishedMachineDetection.PatienceForTheConnect"/>: the machine is paused, turned off or cut off from the<br/>
 /// network, or a firewall drops the connect. A TCP connect holds no thread while it waits, but the operating system<br/>
 /// waits far longer than the transport should before it gives up on one that nothing answers.</remarks>
 sealed class TcpConnectionOpener : IConnectionOpener
 {
-   static readonly TimeSpan PatienceForTheConnect = TimeSpan.FromSeconds(5);
-
    public async Task<Stream> OpenConnectionAsync(EndpointAddress address, CancellationToken cancellationToken) =>
 #pragma warning disable CA2000 // The socket is owned from here on by the stream StreamOver returns, which closes it when disposed, and StreamOver closes it itself if it fails: an ownership the analyzer cannot follow into NetworkStream.
       TcpConnection.StreamOver(await SocketConnectedToAsync(address, cancellationToken).caf());
@@ -29,14 +27,14 @@ sealed class TcpConnectionOpener : IConnectionOpener
       try
       {
          using var patienceOrCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-         patienceOrCancellation.CancelAfter(PatienceForTheConnect);
+         patienceOrCancellation.CancelAfter(VanishedMachineDetection.PatienceForTheConnect);
          await socket.ConnectAsync(serverListensAt, patienceOrCancellation.Token).caf();
          return socket;
       }
       catch(OperationCanceledException) when(!cancellationToken.IsCancellationRequested) //Our own patience ended the connect, not the caller.
       {
          socket.Dispose();
-         throw new NoServerAtTheAddressException($"Nothing answered at {address} within {PatienceForTheConnect.TotalSeconds:0} seconds.");
+         throw new NoServerAtTheAddressException($"Nothing answered at {address} within {VanishedMachineDetection.PatienceForTheConnect.TotalSeconds:0} seconds.");
       }
       catch(SocketException exception) when(exception.SocketErrorCode == SocketError.ConnectionRefused)
       {

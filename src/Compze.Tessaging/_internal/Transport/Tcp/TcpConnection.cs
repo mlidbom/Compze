@@ -1,4 +1,5 @@
 using System.Net.Sockets;
+using Compze.Tessaging._private.Transport;
 
 namespace Compze.Tessaging._internal.Transport.Tcp;
 
@@ -9,16 +10,10 @@ namespace Compze.Tessaging._internal.Transport.Tcp;
 /// someone waits for what it carries: the algorithm could only delay frames.</remarks>
 ///<remarks>Keepalive is what ends a connection whose peer disappeared without closing it: its machine was paused or<br/>
 /// turned off, or the network between them was cut. Nothing arrives then, and a read that waits for the peer's next frame<br/>
-/// is bounded by no timeout, because an exchange lasts as long as its handler runs. With keepalive the operating system<br/>
-/// probes a connection that has been silent for <see cref="SecondsOfSilenceBeforeTheFirstProbe"/> seconds, and fails it,<br/>
-/// and the read with it, once <see cref="UnansweredProbesBeforeTheConnectionFails"/> probes in a row went unanswered. A<br/>
-/// peer that is busy handling a request answers the probes: they are answered by its operating system, not by its handler.</remarks>
+/// is bounded by no timeout, because an exchange lasts as long as its handler runs. <see cref="VanishedMachineDetection"/><br/>
+/// says how soon the operating system then fails the connection, and the read with it.</remarks>
 static class TcpConnection
 {
-   const int SecondsOfSilenceBeforeTheFirstProbe = 5;
-   const int SecondsBetweenProbes = 1;
-   const int UnansweredProbesBeforeTheConnectionFails = 5;
-
    ///<summary>The connection over <paramref name="connectedSocket"/>, which the returned stream owns: disposing the<br/>
    /// stream closes the socket.</summary>
    internal static Stream StreamOver(Socket connectedSocket)
@@ -26,10 +21,7 @@ static class TcpConnection
       try
       {
          connectedSocket.NoDelay = true;
-         connectedSocket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true);
-         connectedSocket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveTime, SecondsOfSilenceBeforeTheFirstProbe);
-         connectedSocket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveInterval, SecondsBetweenProbes);
-         connectedSocket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveRetryCount, UnansweredProbesBeforeTheConnectionFails);
+         VanishedMachineDetection.TurnKeepaliveOn(connectedSocket);
          return new NetworkStream(connectedSocket, ownsSocket: true);
       }
       catch //Resource cleanup, not handling: no stream came to own the socket, so nothing else will close it.
