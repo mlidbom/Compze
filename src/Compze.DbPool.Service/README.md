@@ -6,8 +6,8 @@ providers.
 
 - **One owner per instance:** the service holds a lock on each instance, on a connection of its own, so a second service
   can't lend the same databases, on whatever address it reaches the instance.
-- **Reservations in memory:** a restarted service retires every database of its pool that it finds, never lends it again,
-  and drops each once nothing is connected to it. A test that holds one through the restart keeps it undisturbed.
+- **Reservations in memory:** a restarted service knows nothing of the reservations made before. It empties each database
+  of its pool that it finds and lends it again, even one a test still holds: restart it when no tests run.
 - **Ready databases:** a returned database is emptied in the background, so the next test is lent one already empty.
 - **Reservations end:** a database whose reservation ends before its pool returns it is never lent again, and is dropped
   once nothing is connected to it.

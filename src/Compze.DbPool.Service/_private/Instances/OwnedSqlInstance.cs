@@ -8,8 +8,8 @@ namespace Compze.DbPool.Service._private.Instances;
 
 ///<summary>A SQL instance the service lends databases on: it takes the instance's lock, and lends, takes back, empties and drops the pool's<br/>
 /// databases there for as long as it holds it. When it loses the lock with the ownership connection, it lends nothing until it has taken<br/>
-/// the lock again, and the tommands waiting meanwhile wait for that. Each time it takes the lock, it retires every database of the pool it<br/>
-/// finds, and lends only databases it creates from then on.</summary>
+/// the lock again, and the tommands waiting meanwhile wait for that. Each time it takes the lock, it knows nothing of the reservations made<br/>
+/// before: it resets each database of the pool it finds, and lends it again once empty.</summary>
 ///<remarks>Everything it does with what it keeps of the pools and databases, it does one piece of work at a time, on one task: what the<br/>
 /// pools ask, the outcome of each creation, reset and drop, and a tick each second. Creating, emptying and dropping databases runs on tasks<br/>
 /// of its own, beside it, so that no pool waits for a reset to reserve a database that is ready.</remarks>
@@ -22,7 +22,7 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
    static readonly TimeSpan BetweenAttemptsToTakeTheLock = TimeSpan.FromSeconds(2);
 
    ///<summary>How long a pool may stay open with no database reserved before the service forgets it: one whose process ended without<br/>
-   /// returning it would stay in the table for good otherwise.</summary>
+   /// returning it would stay in the service's memory for good otherwise.</summary>
    static readonly TimeSpan PoolsWithNothingReservedAreForgottenAfter = TimeSpan.FromDays(1);
 
    readonly ServedSqlInstance _instance;
@@ -97,7 +97,7 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
       {
          await DoAsync(work).caf();
       }
-#pragma warning disable CA1031 // The guard around one piece of the work, which the rest must outlive: the failure is logged, and since it may have come from the ownership connection, the ownership is given up and taken anew, with what the table holds read again.
+#pragma warning disable CA1031 // The guard around one piece of the work, which the rest must outlive: the failure is logged, and since it may have come from the ownership connection, the ownership is given up and taken anew.
       catch(Exception failure) when(!_stopping.IsCancellationRequested)
 #pragma warning restore CA1031
       {
@@ -180,7 +180,7 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
 #pragma warning restore CA2000
          _ownership = ownership;
          _dropsUnderWay.Clear();
-         this.Log().Info($"The DbPool service owns {_instance.Description} under the pool name '{_poolName}'. It retires the {ownership.Databases.Count()} databases of the pool it found there, and drops each once nothing is connected to it.");
+         this.Log().Info($"The DbPool service owns {_instance.Description} under the pool name '{_poolName}'. It resets the {ownership.Databases.Count()} databases of the pool it found there, and lends each again once empty.");
       }
 #pragma warning disable CA1031 // The guard around one attempt to take the lock: whatever it failed with is why the service doesn't own the instance, which a refusal tells, and it tries again.
       catch(Exception failure) when(!_stopping.IsCancellationRequested)
@@ -200,7 +200,7 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
 
    async Task LoseTheOwnershipAsync(Exception failure)
    {
-      this.Log().Error(failure, $"The DbPool service gives up its ownership of {_instance.Description}, and takes it again, retiring the databases it lent.");
+      this.Log().Error(failure, $"The DbPool service gives up its ownership of {_instance.Description}, and takes it again, resetting the databases it lent.");
       NotOwned($"it gave the lock up after {failure.GetType().Name}: {failure.Message}");
       if(_ownership is {} ownership)
       {

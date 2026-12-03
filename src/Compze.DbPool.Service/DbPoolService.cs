@@ -14,8 +14,8 @@ namespace Compze.DbPool.Service;
 /// lends their databases to the DbPools of every machine that can reach it. A pool finds it through the registry server it runs, at<br/>
 /// <see cref="RegistryServerListensAt"/>, whose port is the one address a pool is configured with.</summary>
 ///<remarks>It owns an instance by holding a lock there, on a connection of its own, so that no two services lend the same databases, on<br/>
-/// whatever addresses they reach the instance. It keeps the reservations in memory: a service that starts retires every database of its<br/>
-/// pool that it finds, never lending it again, and drops each once nothing is connected to it.</remarks>
+/// whatever addresses they reach the instance. It keeps the reservations in memory: a service that starts resets each database of its pool<br/>
+/// that it finds, and lends it again once empty, even one that a test still holds.</remarks>
 public sealed class DbPoolService : IAsyncDisposable
 {
    readonly EndpointRegistryServer _registryServer;
@@ -57,7 +57,7 @@ public sealed class DbPoolService : IAsyncDisposable
    public Task Stopped => _host.Stopped;
 
    ///<summary>Stops the service: its endpoint, its registry server, and its ownership of each instance, whose lock it releases. The<br/>
-   /// reservations stay in the instances' tables, for the next service to own them to honour.</summary>
+   /// databases stay on the instances, for the next service to own them to reset and lend.</summary>
    public async ValueTask DisposeAsync()
    {
       await _host.DisposeAsync().caf();

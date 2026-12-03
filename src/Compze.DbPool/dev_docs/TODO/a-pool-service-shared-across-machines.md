@@ -20,11 +20,13 @@ Built on the branch `dbpool-service`: `src/Compze.DbPool.Service` (the service, 
 - **Pool name** (`compze_dbpool` by default): the databases' name prefix, and the lock's name. Specifications run
   services of their own under unique names.
 - **Reservations in memory, no table on the server** (Magnus, 2026-12-03, topic `b0b85d390b3b44efa7696f850df98e8d`):
-  "I don't think we need to try to guarentee anything across restarts of the service." On taking the lock, at start or
-  after losing it, the service retires every database of its pool it finds, and drops each once nothing is connected to
-  it: a test holding one keeps it undisturbed. It names the databases it creates with the pool name, a stamp of when it
-  took the lock, and an id: `compze_dbpool_261203142005_000001`, so no restart lends a name again. "It is Rare(TM) in
-  production. It does not have to be fast". This replaced a reservation table written before each answer.
+  "I don't think we need to try to guarentee anything across restarts of the service." This replaced a reservation table
+  written before each answer.
+- **A restarted service reuses the databases it finds** (Magnus, 2026-12-03, same topic, "Yes please"). On taking the
+  lock, at start or after losing it, the service resets each database of its pool it finds and lends it again, even one a
+  test still holds. It names its databases with the pool name and an id, `compze_dbpool_000001`, and creates new ones with
+  ids after those it found. Retiring what it found instead, and creating every database anew, cost about 100 creates and
+  drops for each engine after each restart, and a full-suite failure: see the measurements.
 - **No request ids:** a pool holds one database per reservation name, so a retried reservation gets the same database.
   Returning a pool the service no longer knows answers as a return did.
 - **Held past its reservation:** the pool measures it by its own clock and throws on disposal, as before; the service
@@ -50,7 +52,7 @@ Preparing → Retired    on a failed reset or creation
 Retired   → dropped, and forgotten, once nothing is connected to it
 ```
 
-On taking the lock the service records as retired every database named as the pool's that it finds.
+On taking the lock the service records as needing a reset every database named as the pool's that it finds.
 
 ## Measured against the in-process pool, 2026-12-03
 
@@ -89,8 +91,7 @@ the table and asynchronous resets with no limit (**table, async**); reservations
   `When_an_endpoint_releases_its_server_database`, while the service created a new pool's databases and dropped the old
   ones, each drop waiting for a checkpoint of the whole server. The other, a Tessaging specification on SQL Server,
   `When_stopping_with_an_inbox_command_blocked_on_the_database_server`, timed out stopping an endpoint, cause unknown.
-  Whether a restarted service should reset and reuse the databases it finds, rather than retire them, is put to Magnus
-  on topic `b0b85d390b3b44efa7696f850df98e8d`.
+  This build retired the databases a restarted service found; the next resets and reuses them.
 - **MySQL's returns under the flood** took 346 ms with the table and asynchronous resets, and 2.3 ms in memory. That fits
   the guess that the table's commits waited behind the resets' DDL, which syncs InnoDB to disk hundreds of times.
 - **The in-process pool on threadripper's SQL Server** lists databases the server no longer has: each such reservation
@@ -111,6 +112,8 @@ the table and asynchronous resets with no limit (**table, async**); reservations
 - Reclaiming the legacy `Compze_DbPool_v1`–`v4` databases once nothing uses them.
 - Removing what the trial runs left on threadripper's servers: the databases of the pools `compze_dbpool_branch_trial`,
   `compze_dbpool_branch_trial_2` and `compze_dbpool_measure`, and the reservation tables they had before the table went.
+  The service doesn't take in those named with a stamp, as `compze_dbpool_measure_261203115810_000051`, which it named
+  them with before it reused what it found.
 
 **Later work** includes MSI/WinGet, Linux packaging and explicit renewal. Authenticated, encrypted transport
 is **required before use outside the trusted LAN** because replies carry SQL credentials. Persistent

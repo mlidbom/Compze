@@ -40,7 +40,8 @@ public sealed partial class DbPoolServiceConfiguration
    ///<summary>The master connection string of the SQL Server instance the service owns, or null for none: see <see cref="PostgreSql"/>.</summary>
    public string? MicrosoftSql { get; init; }
 
-   ///<summary>How many databases the service may create on each instance. Once that many exist and none is ready, a reservation waits for one.</summary>
+   ///<summary>How many databases of its pool the service may have on each instance. Once that many exist, those it found as it started<br/>
+   /// included, and none is ready, a reservation waits for one.</summary>
    public int MaximumNumberOfDatabases { get; init; } = 100;
 
    ///<summary>How long a pool's tommand waits for the service to own the instance, and a reservation for a database to be ready, before the<br/>

@@ -7,47 +7,33 @@ namespace Compze.DbPool.Service._private.Instances;
 
 ///<summary>The service's ownership of a SQL instance, for as long as it holds the lock: the ownership connection, which holds the lock, and<br/>
 /// the pools and databases of the ownership, which the service keeps in memory only. A new ownership knows nothing of an earlier one's<br/>
-/// reservations: it retires every database of the pool it finds, which it never lends again, and names the databases it creates with a<br/>
-/// stamp of its own, so that no name an earlier ownership lent is ever lent again.</summary>
+/// reservations: it resets each database of the pool it finds, and lends it again once empty.</summary>
 sealed class Ownership : IAsyncDisposable
 {
    readonly DbConnection _ownershipConnection;
    readonly string _poolName;
-   readonly string _stamp;
    readonly Dictionary<Guid, Pool> _pools = [];
    readonly Dictionary<long, PoolDatabase> _databases = [];
    long _lastDatabaseId;
 
-   Ownership(DbConnection ownershipConnection, int epoch, string poolName, string stamp)
+   Ownership(DbConnection ownershipConnection, int epoch, string poolName)
    {
       _ownershipConnection = ownershipConnection;
       Epoch = epoch;
       _poolName = poolName;
-      _stamp = stamp;
    }
 
-   ///<summary>The ownership the service has taken through <paramref name="ownershipConnection"/>, which holds the lock: it records as retired<br/>
-   /// each of <paramref name="namesOfTheInstancesDatabases"/> named as the pool's databases are.</summary>
+   ///<summary>The ownership the service has taken through <paramref name="ownershipConnection"/>, which holds the lock: it takes in, as needing<br/>
+   /// a reset, each of <paramref name="namesOfTheInstancesDatabases"/> named as the pool's databases are, and gives the databases it creates<br/>
+   /// ids after theirs.</summary>
    internal static Ownership TakenOver(DbConnection ownershipConnection, int epoch, string poolName, IReadOnlyList<string> namesOfTheInstancesDatabases)
    {
-      var namedAsThePoolsDatabasesAre = new Regex($"^{Regex.Escape(poolName)}_[0-9]{{12}}_[0-9]{{6}}$");
-      var namesOfThePoolsDatabases = namesOfTheInstancesDatabases.Where(name => namedAsThePoolsDatabasesAre.IsMatch(name)).ToList();
-      var ownership = new Ownership(ownershipConnection, epoch, poolName, StampNoneOf(namesOfThePoolsDatabases, poolName));
-      foreach(var name in namesOfThePoolsDatabases) ownership.Add(PoolDatabase.FoundRetired(ownership.NextDatabaseId(), name));
+      var ownership = new Ownership(ownershipConnection, epoch, poolName);
+      var namedAsThePoolsDatabasesAre = new Regex($"^{Regex.Escape(poolName)}_(?<id>[0-9]{{6,18}})$");
+      foreach(var name in namesOfTheInstancesDatabases)
+         if(namedAsThePoolsDatabasesAre.Match(name) is { Success: true } match)
+            ownership.TakeIn(PoolDatabase.Found(long.Parse(match.Groups["id"].Value, CultureInfo.InvariantCulture), name));
       return ownership;
-   }
-
-   ///<summary>The stamp of the databases the ownership creates: when it was taken, in UTC to the second, a second later for each stamp that<br/>
-   /// <paramref name="namesOfThePoolsDatabases"/> has already.</summary>
-   static string StampNoneOf(IReadOnlyList<string> namesOfThePoolsDatabases, string poolName)
-   {
-      var takenAt = DateTime.UtcNow;
-      while(true)
-      {
-         var stamp = takenAt.ToString("yyMMddHHmmss", CultureInfo.InvariantCulture);
-         if(!namesOfThePoolsDatabases.Any(name => name.StartsWith($"{poolName}_{stamp}_", StringComparison.Ordinal))) return stamp;
-         takenAt += TimeSpan.FromSeconds(1);
-      }
    }
 
    ///<summary>Which ownership of the instance by this service this is: it grows each time the service takes the lock, so that the outcome of<br/>
@@ -70,19 +56,20 @@ sealed class Ownership : IAsyncDisposable
    ///<summary>The databases that count against the most the service may create: those in service, not retired.</summary>
    internal int NumberOfDatabasesInService => Databases.Count(it => it.IsInService);
 
-   ///<summary>A database to create for the ownership, named with the pool name, the ownership's stamp and an id no database of the ownership<br/>
-   /// has had.</summary>
+   ///<summary>A database to create for the ownership, named with the pool name and an id after every one the ownership has known.</summary>
    internal PoolDatabase BeingCreated()
    {
-      var id = NextDatabaseId();
-      var database = PoolDatabase.BeingCreated(id, $"{_poolName}_{_stamp}_{id.ToString("000000", CultureInfo.InvariantCulture)}");
-      Add(database);
+      var id = _lastDatabaseId + 1;
+      var database = PoolDatabase.BeingCreated(id, $"{_poolName}_{id.ToString("000000", CultureInfo.InvariantCulture)}");
+      TakeIn(database);
       return database;
    }
 
-   long NextDatabaseId() => ++_lastDatabaseId;
-
-   void Add(PoolDatabase database) => _databases.Add(database.Id, database);
+   void TakeIn(PoolDatabase database)
+   {
+      _databases.Add(database.Id, database);
+      _lastDatabaseId = Math.Max(_lastDatabaseId, database.Id);
+   }
 
    internal void Update(PoolDatabase database) => _databases[database.Id] = database;
 

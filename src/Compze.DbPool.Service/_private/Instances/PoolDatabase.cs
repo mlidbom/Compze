@@ -21,10 +21,10 @@ sealed class PoolDatabase
    internal static PoolDatabase BeingCreated(long id, string name) =>
       new(id, name, PoolDatabaseState.Preparing, poolId: null, reservationName: null, reservedAt: null, reservedUntil: null);
 
-   ///<summary>A database of the pool that the service found on the instance as it took the lock: an earlier ownership's, which may still be in<br/>
-   /// use, so it is never lent again.</summary>
-   internal static PoolDatabase FoundRetired(long id, string name) =>
-      new(id, name, PoolDatabaseState.Retired, poolId: null, reservationName: null, reservedAt: null, reservedUntil: null);
+   ///<summary>A database of the pool that the service found on the instance as it took the lock: an earlier ownership's, which it empties<br/>
+   /// before lending it again, though a test may still hold it.</summary>
+   internal static PoolDatabase Found(long id, string name) =>
+      new(id, name, PoolDatabaseState.NeedsReset, poolId: null, reservationName: null, reservedAt: null, reservedUntil: null);
 
    internal long Id { get; }
    internal string Name { get; }
