@@ -1,4 +1,5 @@
 using Compze.Internals.SystemCE;
+using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Must;
 
 using Compze.Tests.Infrastructure;
@@ -140,6 +141,32 @@ public class MutexCE_specification : UniversalTestBase
          mutex.TakeLock().Dispose();
 
          callbackInvoked.Must().BeTrue();
+      }
+
+      [XF] public async Task a_failed_abandonment_callback_propagates_its_exception_and_releases_the_native_mutex()
+      {
+         var callbackFailure = new InvalidOperationException("The abandonment callback failed.");
+         using var mutex = IMutex.Local(Guid.NewGuid().ToString("N"), onAbandonedMutex: () => throw callbackFailure);
+         mutex.Abandon();
+
+         var acquiringThreadStaysAlive = IThreadGate.NewClosed(WaitTimeout.Seconds(10));
+         var acquiring = TaskCE.RunOnDedicatedThreadAsync(() =>
+         {
+            var failure = Record.Exception(() => mutex.TakeLock().Dispose());
+            acquiringThreadStaysAlive.AwaitPassThrough();
+            return failure;
+         });
+         try
+         {
+            await acquiringThreadStaysAlive.AwaitQueueLengthEqualToAsync(1);
+            using var acquired = mutex.TryTakeLock(LockTimeout.Zero);
+            acquired.Must().NotBeNull();
+         }
+         finally
+         {
+            acquiringThreadStaysAlive.Open();
+            Assert.Same(callbackFailure, await acquiring);
+         }
       }
 
       [XF] public void acquires_the_lock_successfully_after_abandonment()

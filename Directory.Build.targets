@@ -1,4 +1,19 @@
 <Project>
+  <!-- The build property CompzeDbPoolService for Compze's own projects, which reference Compze.DbPool.ServiceClient as a project,
+       and so get none of its package's build files: a project that references it as a package gets the same file twice, which
+       adds the same setting twice, harmlessly. -->
+  <Import Project="$(MSBuildThisFileDirectory)src/Compze.DbPool.ServiceClient/buildTransitive/Compze.DbPool.ServiceClient.targets" />
+  <!-- Compze's test projects reserve their databases from the DbPool service on threadripper, which owns the SQL Server, PostgreSQL
+       and MySQL the machines here test against. Not in CI, which runs a service of its own and can't reach threadripper, nor in a
+       project that names its own. Only test projects, which Microsoft.NET.Test.Sdk marks by the time this file is read: a packable
+       project or tool keeps it out of its runtimeconfig.json. -->
+  <!-- bug: By threadripper's IPv4 address, not its name: the name resolves first to IPv6 link-local addresses where a connect hangs, and
+       Compze.Tessaging's TcpConnection.Connect tries a name's addresses one after another within one patience of 5 seconds, so it
+       gives up before it reaches an address that answers, on threadripper itself too. Name the machine once the connect tries them
+       side by side. -->
+  <PropertyGroup Condition="'$(IsTestProject)' == 'true' And '$(GITHUB_ACTIONS)' != 'true' And '$(CompzeDbPoolService)' == ''">
+    <CompzeDbPoolService>192.168.0.11:7531</CompzeDbPoolService>
+  </PropertyGroup>
   <!-- Local dev pack: append timestamp suffix to avoid NuGet cache staleness.
        Set CompzeLocalPackSuffix via /p:CompzeLocalPackSuffix=dev.TIMESTAMP from C-Pack.
        This runs in .targets (after project evaluation) so $(Version) has the real project version.

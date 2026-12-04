@@ -91,6 +91,11 @@ PostgreSQL wrote 863 MB of WAL in run 3.
   went below zero in run 2; the server processes started count each connection, since PostgreSQL serves each in a process
   of its own on Windows.
 
+[Two full suites sharing the MySQL DbPool service](../../../Compze.DbPool.MySql/dev_docs/two-full-suites-sharing-the-mysql-dbpool-service.md)
+measured the cost of repeatedly rebuilding schemas on 2026-12-04. Limiting preparations to four eliminated 456 broken-connection
+failures from the unlimited run, but 50 cases then exceeded the wait for a ready database. Magnus kept resets unlimited and
+reserved the next concurrency decision for the workload that lends databases with their schemas.
+
 ## The design
 
 - **The pool hands out finished databases.** In tests, the domain database's registration has a branch of its own when

@@ -17,8 +17,6 @@ namespace Compze.DbPool.Service.InternalSpecifications.Finding;
 /// <see cref="DbPoolServiceNotFoundException"/>, whatever a reservation would wait for a database, and the message says what it found.</summary>
 public abstract class A_pool_whose_process_finds_no_DbPool_service : UniversalTestBase
 {
-   const string ServiceAddressVariable = "COMPOSABLE_DBPOOL_SERVICE";
-
    ///<summary>How long the first search for the service may take.</summary>
    static readonly TimeSpan PatienceWhileFindingTheService = TimeSpan.FromSeconds(5);
 
@@ -29,7 +27,7 @@ public abstract class A_pool_whose_process_finds_no_DbPool_service : UniversalTe
 
    protected TimeSpan HowLongItTook { get; private set; }
 
-   ///<summary>The value of <c>COMPOSABLE_DBPOOL_SERVICE</c> the pool's process looks for the service at.</summary>
+   ///<summary>What the project's setting <c>CompzeDbPoolService</c> names: where the pool's process looks for the service.</summary>
    protected abstract string WhereThePoolLooks { get; }
 
    ///<summary>A loopback address the services of the other specifications don't listen on. The process keeps its connection to each address<br/>
@@ -39,7 +37,7 @@ public abstract class A_pool_whose_process_finds_no_DbPool_service : UniversalTe
 
    protected override async Task InitializeAsyncInternal()
    {
-      Environment.SetEnvironmentVariable(ServiceAddressVariable, WhereThePoolLooks);
+      TheProjectsDbPoolServiceSetting.PointThePoolsAt(WhereThePoolLooks);
       _container = TestEnv.DIContainer.CreateTestingContainerBuilder()
                           ._mutate(it => _instance.RegisterTheProvider(it.Registrar.DbPool(TimeSpan.FromMinutes(2))))
                           .Build();
@@ -52,7 +50,7 @@ public abstract class A_pool_whose_process_finds_no_DbPool_service : UniversalTe
    protected override async Task DisposeAsyncInternal()
    {
       if(_container != null) await _container.DisposeAsync();
-      Environment.SetEnvironmentVariable(ServiceAddressVariable, null);
+      TheProjectsDbPoolServiceSetting.PutBack();
    }
 
    [PCT] public void the_message_says_how_to_start_a_service() => NotFound.Message.Must().Contain("compze-dbpool-service run");
@@ -79,7 +77,7 @@ public abstract class A_pool_whose_process_finds_no_DbPool_service : UniversalTe
       ///<summary>The top-level domain <c>.invalid</c> is reserved never to resolve (RFC 2606).</summary>
       protected override string WhereThePoolLooks => "no-dbpool-service-here.invalid:7531";
 
-      [PCT] public void it_is_told_that_the_name_doesnt_resolve() => NotFound.Message.Must().Contain($"the machine at {WhereThePoolLooks}, which COMPOSABLE_DBPOOL_SERVICE names, doesn't resolve");
+      [PCT] public void it_is_told_that_the_name_doesnt_resolve() => NotFound.Message.Must().Contain($"the machine at {WhereThePoolLooks}, which the project's setting CompzeDbPoolService names, doesn't resolve");
       [PCT] public void it_is_told_before_the_search_would_end() => HowLongItTook.Must().BeLessThan(PatienceWhileFindingTheService);
    }
 

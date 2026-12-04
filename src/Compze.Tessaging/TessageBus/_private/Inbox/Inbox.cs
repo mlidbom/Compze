@@ -1,4 +1,6 @@
 using Compze.Tessaging._private.EndpointCatalog;
+using Compze.Tessaging.TessageBus.AtLeastOnce;
+using Compze.Tessaging.TessageBus._private.AtLeastOnce;
 using Compze.Contracts;
 using Compze.Internals.SystemCE.TransactionsCE;
 using System.Transactions;
@@ -35,12 +37,17 @@ static class InboxRegistrar
 {
    internal static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(
+         Scoped.For<TommandAttemptScope>().CreatedBy(() => new TommandAttemptScope()),
+         Scoped.For<ITommandAttempt>().CreatedBy((TommandAttemptScope scope) => scope.Attempt),
+         Singleton.For<NonTransactionalTommandRunner>()
+                  .CreatedBy((ITessagingSqlLayer.IInboxSqlLayer sql, IScopeFactory scopes, InboxClock clock, EndpointId id, AdministrationTeventDispatcher administration, ITessagingSerializer serializer, TommandRunnerLockDomain lockDomain)
+                                => new NonTransactionalTommandRunner(sql, scopes, clock, id, administration, serializer, lockDomain)),
          Singleton.For<ITessageStorage>()
-                  .CreatedBy((ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointConfiguration configuration, AdministrationSettings administration, EndpointProcessLock processLock)
-                                => new InboxTessageStorage(sqlLayer, configuration.Id, administration, processLock)),
+                  .CreatedBy((ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointConfiguration configuration, InboxClock clock, EndpointProcessLock processLock)
+                                => new InboxTessageStorage(sqlLayer, configuration.Id, clock, processLock)),
          Singleton.For<HandlerExecutionEngine>()
-                  .CreatedBy((ITessagesInFlightTracker globalStateTracker, TessageHandlerExecutor executor, TessageHandlerRoster roster, IScopeFactory scopeFactory, ITessageStorage storage, ITaskRunner taskRunner, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, EndpointConfiguration configuration)
-                                => new HandlerExecutionEngine(globalStateTracker, executor, roster, scopeFactory, storage, taskRunner, retryPolicy, administrationTevents, configuration.Id)),
+                  .CreatedBy((ITessagesInFlightTracker globalStateTracker, TessageHandlerExecutor executor, TessageHandlerRoster roster, IScopeFactory scopeFactory, ITessageStorage storage, ITaskRunner taskRunner, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, EndpointConfiguration configuration, InboxClock clock)
+                                => new HandlerExecutionEngine(globalStateTracker, executor, roster, scopeFactory, storage, taskRunner, retryPolicy, administrationTevents, configuration.Id, clock)),
          //One registration for both services: a second registration handing out the same instance has the container
          //dispose it a second time, out of the order the components were created in.
          Singleton.For<IInbox, IInboxAdministration>()
@@ -73,6 +80,7 @@ static class InboxRegistrar
       this.Log().Info("Starting");
       _handlerExecutionEngine.Start();
       await _storage.StartAsync().caf();
+      await _handlerExecutionEngine.OpenTommandRunnerAsync(cancellationToken).caf();
       await ReEnqueueUnHandledTessagesAsync(cancellationToken).caf();
       _handlerExecutionEngine.StartAdmittingTessagesSentToItself();
       _republishingOfTheTessagesMarkedFailed.Start();
@@ -117,14 +125,14 @@ static class InboxRegistrar
 
    public Task ReceiveAsync(TransportTessage.InComing tessage) => _registrationOfArrivingTessages.RegisterAsync(tessage);
 
-   public void AdmitTommandSentToItself(IExactlyOnceTommand tommand)
+   public void AdmitTommandSentToItself(IAtLeastOnceTommand tommand)
    {
       var (admission, tessage) = BeginAdmitting(tommand);
       _storage.SaveTessageSentToItself(tessage);
       admission.TakeAPlaceInTheLine(tessage);
    }
 
-   public async Task AdmitTommandSentToItselfAsync(IExactlyOnceTommand tommand, CancellationToken cancellationToken)
+   public async Task AdmitTommandSentToItselfAsync(IAtLeastOnceTommand tommand, CancellationToken cancellationToken)
    {
       //Begun before the first await: the hooks must bind to the sender's unit of work even if the ambient has drifted in a continuation.
       var (admission, tessage) = BeginAdmitting(tommand);
@@ -134,7 +142,7 @@ static class InboxRegistrar
 
    ///<summary>Begins admitting <paramref name="tommand"/>, which the endpoint sends itself, in the sender's transaction: its<br/>
    /// admission, ended however that transaction does, and the tommand as the row that admits it holds it.</summary>
-   (HandlerExecutionEngine.Coordinator.AdmissionOfATessageSentToItself Admission, TransportTessage.InComing Tessage) BeginAdmitting(IExactlyOnceTommand tommand)
+   (HandlerExecutionEngine.Coordinator.AdmissionOfATessageSentToItself Admission, TransportTessage.InComing Tessage) BeginAdmitting(IAtLeastOnceTommand tommand)
    {
       var transaction = Transaction.Current._assert().NotNull();
       this.Log().Debug($"Admitting tommand {tommand.Id} ({tommand.GetType().Name}), sent by the endpoint to itself, to be handled once its sender commits");
@@ -147,6 +155,8 @@ static class InboxRegistrar
       //The handler gets the tommand as its row holds it, as it would after a restart, never the instance the sender holds.
       return (admission, new TransportTessage.InComing(_serializer.SerializeTessage(tommand), _typeMap.GetId(tommand.GetType()).CanonicalString, tommand.Id, _typeMap, _serializer));
    }
+
+   public Task CloseTommandRunnerAfterJoiningAsync() => _handlerExecutionEngine.CloseTommandRunnerAfterJoiningAsync();
 
    public Task StopAdmittingTessagesSentToItselfAsync() => _handlerExecutionEngine.StopAdmittingTessagesSentToItselfAsync();
 

@@ -26,7 +26,7 @@ interface ITessagingRouter
     Task StartMaintainingConnectionsAsync(IEndpointRegistry? endpointRegistry, EndpointAddress ownAddress, CancellationToken cancellationToken);
     void Stop();
     void StartDelivery();
-    Task StopDeliveryAsync();
+    Task StopDeliveryAsync(Action<string> reportStopPhase);
     ///<summary>The live connection to the endpoint whose current advertisement handles the tommand type<br/>
     /// <paramref name="tommandType"/> — null when no connected endpoint does. Deliberately liveness-only: a tommand binds to<br/>
     /// its one specific receiver at send time, preferring the live handler and falling back to the sole remembered one<br/>

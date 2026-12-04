@@ -55,8 +55,10 @@ ALTER SYSTEM SET lc_messages = 'C';
 SELECT pg_reload_conf();
 ```
 
-On each machine whose tests use it, set `COMPOSABLE_DBPOOL_SERVICE` to the service's machine and port, such as
-`threadripper:7531`. A test on the service's own machine finds it at port 7531 without it.
+A test project names the service's machine and port, such as `192.168.0.11:7531`, in its build property
+`CompzeDbPoolService`: see Compze.DbPool.ServiceClient's README. A test on the service's own machine finds it at port 7531
+without it. Name the machine by its IPv4 address: a machine's name can time out until Compze.Tessaging's TCP connect tries the
+addresses the name resolves to side by side.
 
 **The service authenticates nobody and encrypts nothing,** and its answers carry the SQL connection strings, credentials
 included. Run it only on a network where that is acceptable.
@@ -95,8 +97,9 @@ the machine and no fixed port:
    does: with it, MySqlConnector deadlocks the service as it stops while a MySQL statement is under way.
 4. **Wait for the address file.** Once the service runs, it writes the address there whole, such as `127.0.0.1:52817`, and
    deletes the file as it stops. If the process exits first, what it wrote to its standard output and error tells why.
-5. **Set `COMPOSABLE_DBPOOL_SERVICE` to that address** in the environment of the test processes. Nothing else on the client
-   side changes.
+5. **Build the test projects with that address as their `CompzeDbPoolService`,** as `dotnet test -p:CompzeDbPoolService=127.0.0.1:52817`
+   does: the build puts it in each test project's runtimeconfig.json. A run with `--no-build` keeps the address of the build
+   before it. Nothing else on the client side changes.
 6. **Close its standard input to stop it.** It stops and exits with 0. Your process ending closes the input too, so a
    service never outlives the run that started it. Killing it, its process tree under `dotnet tool run`, loses nothing
    either: the reservations were in its memory alone, the SQL server ends its lock with its connection, and the next service

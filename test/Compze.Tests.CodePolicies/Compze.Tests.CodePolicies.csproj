@@ -16,6 +16,7 @@
     <ProjectReference Include="..\Compze.DbPool.InternalSpecifications\Compze.DbPool.InternalSpecifications.csproj" />
     <ProjectReference Include="..\Compze.Tests.DbPoolService.ChildProcess.Internals\Compze.Tests.DbPoolService.ChildProcess.Internals.csproj" />
     <ProjectReference Include="..\Compze.DbPool.Service.InternalSpecifications\Compze.DbPool.Service.InternalSpecifications.csproj" />
+    <ProjectReference Include="..\Compze.DbPool.ServiceClient.Specifications\Compze.DbPool.ServiceClient.Specifications.csproj" />
     <ProjectReference Include="..\Compze.DbPool.Tests\Compze.DbPool.Tests.csproj" />
     <ProjectReference Include="..\Compze.DependencyInjection.MsDiCompliance\Compze.DependencyInjection.MsDiCompliance.csproj" />
     <ProjectReference Include="..\Compze.DependencyInjection.Specifications\Compze.DependencyInjection.Specifications.csproj" />

@@ -1,5 +1,10 @@
 using Compze.DbPool;
 using Compze.DependencyInjection.Abstractions;
+using Compze.DependencyInjection;
+using Compze.Abstractions.Configuration;
+using Microsoft.Data.SqlClient;
+using MySqlConnector;
+using Npgsql;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tests.Infrastructure.XUnit;
@@ -27,6 +32,38 @@ public static class CurrentTestsEndpointHost
    {
       var components = TestCasePluggableComponentsExtractor.ToPluggableComponents();
       return TestingEndpointHost.Create(rootContainer, registrar => components.Transport.RegisterEndpointTransport(registrar), PersistenceFor(components.SqlLayer));
+   }
+
+   ///<summary>Uses the supplied root's database reservations with a single pooled domain connection per server database.
+   /// SQLite uses its ordinary single-writer database. A second writer can complete only after the first released it.</summary>
+   public static TestingEndpointHost CreateWithOneConnectionPerServerDatabase(IDependencyInjectionContainer reservationRoot)
+   {
+      var components = TestCasePluggableComponentsExtractor.ToPluggableComponents();
+      if(components.SqlLayer is SqlLayer.Sqlite or SqlLayer.SqliteMemory) return Create(reservationRoot);
+
+      var builder = components.DiContainer.CreateTestingContainerBuilder();
+      components.Serializer.RegisterSerializers(builder.Registrar);
+      builder.Registrar.Register(Singleton.For<IConfigurationParameterProvider>().Instance(
+         new SingleConnectionDatabases(components.SqlLayer, reservationRoot.RootResolver.Resolve<global::Compze.DbPool.DbPool>())));
+      return TestingEndpointHost.Create(builder, registrar => components.Transport.RegisterEndpointTransport(registrar), PersistenceFor(components.SqlLayer));
+   }
+
+   sealed class SingleConnectionDatabases(SqlLayer layer, global::Compze.DbPool.DbPool reservations) : IConfigurationParameterProvider
+   {
+      readonly SqlLayer _layer = layer;
+      readonly global::Compze.DbPool.DbPool _reservations = reservations;
+
+      public string GetString(string parameterName, string? valueIfMissing = null)
+      {
+         var connectionString = _reservations.ConnectionStringFor(parameterName);
+         return _layer switch
+         {
+            SqlLayer.MsSql => new SqlConnectionStringBuilder(connectionString) { MinPoolSize = 0, MaxPoolSize = 1 }.ConnectionString,
+            SqlLayer.PgSql => new NpgsqlConnectionStringBuilder(connectionString) { MinPoolSize = 0, MaxPoolSize = 1 }.ConnectionString,
+            SqlLayer.MySql => new MySqlConnectionStringBuilder(connectionString) { MinimumPoolSize = 0, MaximumPoolSize = 1 }.ConnectionString,
+            _ => throw new ArgumentOutOfRangeException(nameof(_layer))
+         };
+      }
    }
 
    static Action<ExactlyOnceEndpointBuilder> PersistenceFor(SqlLayer layer) =>

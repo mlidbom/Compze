@@ -1,6 +1,8 @@
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
-using System.Diagnostics.CodeAnalysis;
 using Compze.Contracts;
+using Compze.DependencyInjection;
+using Compze.Tessaging.TessageBus._private.AtLeastOnce;
+using Compze.Tessaging.TessageTypes;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Tessaging.Administration._private.Tevents;
@@ -23,7 +25,7 @@ partial class Inbox
    {
       //refactor: Consider moving all tessage type specific responsibilities into the tessage class or other class. Probably create more subtypes so that no type checking is required. See also inbox.
       // ReSharper disable once ArrangeTypeMemberModifiers ReSharper is confused: a nested class is private without it, and the engine hands out an AdmissionOfATessageSentToItself.
-      internal partial class Coordinator(ITessagesInFlightTracker globalStateTracker, ITaskRunner taskRunner, ITessageStorage tessageStorage, IScopeFactory scopeFactory, TessageHandlerExecutor executor, TessageHandlerRoster roster, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, EndpointId endpointId) : IDisposable
+      internal partial class Coordinator(ITessagesInFlightTracker globalStateTracker, ITaskRunner taskRunner, ITessageStorage tessageStorage, IScopeFactory scopeFactory, TessageHandlerExecutor executor, TessageHandlerRoster roster, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, EndpointId endpointId, InboxClock clock) : IDisposable
       {
          readonly ITaskRunner _taskRunner = taskRunner;
          readonly TessageHandlerRoster _roster = roster;
@@ -33,11 +35,28 @@ partial class Inbox
          readonly RetryPolicy _retryPolicy = retryPolicy;
          readonly AdministrationTeventDispatcher _administrationTevents = administrationTevents;
          readonly EndpointId _endpointId = endpointId;
-         readonly IAwaitableThreadShared<NonThreadsafeImplementation> _implementation = IAwaitableThreadShared.New(new NonThreadsafeImplementation(globalStateTracker, endpointId));
+         readonly IAwaitableThreadShared<NonThreadsafeImplementation> _implementation = IAwaitableThreadShared.New(new NonThreadsafeImplementation(globalStateTracker, endpointId, clock));
 
          ///<summary>Cancelled when handling stops: it ends the wait for the next dispatchable tessage, and every wait of a<br/>
          /// tessage to be tried again.</summary>
          readonly CancellationTokenSource _stopping = new();
+
+         readonly InboxClock _clock = clock;
+
+         internal DateTime UtcNow => _clock.UtcNow;
+
+         NonTransactionalTommandRunner? _tommandRunner;
+         readonly CancellationTokenSource _stopTries = new();
+         Task _notifyingTries = Task.CompletedTask;
+         internal async Task OpenTommandRunnerAsync(CancellationToken stopping)
+         {
+            if(!_roster.HasNonTransactionalHandlers) return;
+            using var scope = _scopeFactory.BeginScope();
+            _tommandRunner = scope.Resolver.Resolve<NonTransactionalTommandRunner>();
+            await _tommandRunner.OpenAsync(stopping).caf();
+         }
+
+         internal Task CloseTommandRunnerAfterJoiningAsync() => _tommandRunner?.CloseAfterJoiningAsync() ?? Task.CompletedTask;
 
          internal bool IsStopping => _stopping.IsCancellationRequested;
 
@@ -45,9 +64,21 @@ partial class Inbox
          /// <see cref="OperationCanceledException"/> once handling has stopped (<see cref="StopAsync"/>).</summary>
          internal HandlerExecutionTask AwaitExecutableHandlerExecutionTask()
          {
-            HandlerExecutionTask? handlerExecutionTask = null;
-            _implementation.Await(implementation => implementation.TryGetDispatchableTessage(out handlerExecutionTask), _stopping.Token);
-            return handlerExecutionTask._assert().NotNull();
+            while(true)
+            {
+               var wakeAt = _implementation.Read(it => it.NextTimedWakeUtc);
+               HandlerExecutionTask? ready = null;
+               //Comparing the deadline under the lock closes the gap between reading it and starting the wait.
+               _implementation.TryUpdateWhen(
+                  it => (ready = it.FirstDispatchableTessage()) != null || it.NextTimedWakeUtc != wakeAt || _clock.HasReached(wakeAt),
+                  it =>
+                  {
+                     it.EnqueueDueWork();
+                     if(ready != null && !it.DispatchIfItsTimeHasCome(ready)) ready = null;
+                  },
+                  _stopping.Token, _clock.WaitUntil(wakeAt));
+               if(ready != null) return ready;
+            }
          }
 
          ///<summary>Drains dispatchable work and joins every try. Cancellation ends the wait for new work.<br/>
@@ -58,6 +89,7 @@ partial class Inbox
             try { await _implementation.AwaitAsync(implementation => implementation.IsDrained, cancellationToken).caf(); }
             catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {}
             await StopAsync().caf();
+            await _notifyingTries.caf();
          }
 
          Task? _notifyingHandlers;
@@ -83,8 +115,15 @@ partial class Inbox
          }
 
          ///<summary>Stops dispatch when the endpoint forces its stop. StopAsync subsequently joins the work.</summary>
-         internal CancellationTokenRegistration StopHandlingWhenCancelled(CancellationToken token) =>
-            token.Register(() => _ = StopDispatchingAsync());
+         internal CancellationTokenRegistration StopHandlingWhenCancelled(CancellationToken token)
+         {
+            _implementation.Update(it =>
+            {
+               it.StopDispatchingNonTransactionalTries();
+               _notifyingTries = _stopTries.CancelAsync();
+            });
+            return token.Register(() => _ = StopDispatchingAsync());
+         }
 
          internal void EnqueueTessageTask(TransportTessage.InComing tessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar) => _implementation.Update(implementation =>
          {
@@ -164,12 +203,21 @@ partial class Inbox
             implementation.EnqueueForHandling(NewHandlerExecutionTask(tessage, sender, failuresSoFar, sentByTheEndpointToItself: false));
          });
 
-         HandlerExecutionTask NewHandlerExecutionTask(TransportTessage.InComing tessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar, bool sentByTheEndpointToItself) =>
-            new(tessage, sender, failuresSoFar, InboxHandlingOf(tessage), sentByTheEndpointToItself, this, _taskRunner, _tessageStorage, _scopeFactory, _executor, _retryPolicy, _administrationTevents, _stopping.Token);
+         HandlerExecutionTask NewHandlerExecutionTask(TransportTessage.InComing tessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar, bool sentByTheEndpointToItself)
+         {
+            var type = tessage.TessageTypeId.Type;
+            var registration = _roster.NonTransactionalHandlerFor(type);
+            State.Assert(!typeof(IAtLeastOnceTommand).IsAssignableFrom(type) || typeof(IExactlyOnceTommand).IsAssignableFrom(type) || registration != null,
+                         () => $"Endpoint {_endpointId} owes handling of {type}, but has no compatible nontransactional registration. Restore its handler and restart this endpoint on its store.");
+            return new HandlerExecutionTask(tessage, sender, failuresSoFar, InboxHandlingOf(tessage), sentByTheEndpointToItself, this, _taskRunner, _tessageStorage,
+               _scopeFactory, _executor, _retryPolicy, _administrationTevents, registration, _stopping.Token);
+         }
 
          //Refactor: Switching should not be necessary. See also inbox.
          InboxHandlingChoices InboxHandlingOf(TransportTessage.InComing tessage) =>
-            tessage.TessageTypeEnum switch
+            tessage.TessageTypeId.Type == typeof(ScheduledTeventPublication)
+               ? InboxHandlingChoices.Chosen(HandlingOrder.None, transactionTimeout: null)
+               : tessage.TessageTypeEnum switch
             {
                TransportTessageType.ExactlyOnceTevent  => _roster.InboxHandlingOfTheTevent(tessage.TessageTypeId.Type),
                TransportTessageType.ExactlyOnceTommand => _roster.InboxHandlingOfTheTommand(tessage.TessageTypeId.Type),
@@ -185,21 +233,45 @@ partial class Inbox
 
          void RecordedFailedTry(HandlerExecutionTask queuedTessageInformation, Exception exception) => _implementation.Update(implementation => implementation.RecordedFailedTry(queuedTessageInformation, exception));
 
+         void TryAgainWhenDue(HandlerExecutionTask execution)
+            => _implementation.Update(it => it.TryAgainWhenDue(execution));
+
          void StartedWaitingToBeTriedAgain() => _implementation.Update(implementation => implementation.StartedWaitingToBeTriedAgain());
 
          void StoppedWaitingToBeTriedAgain() => _implementation.Update(implementation => implementation.StoppedWaitingToBeTriedAgain());
 
-         public void Dispose() => _stopping.Dispose();
+         internal void StartClock() => _clock.WakeOnChange(WakeForDueWork);
 
-         public class NonThreadsafeImplementation(ITessagesInFlightTracker globalStateTracker, EndpointId endpointId)
+         void WakeForDueWork() => _implementation.Update(it => it.EnqueueDueWork());
+
+         public void Dispose()
+         {
+            _clock.StopWakingOnChange(WakeForDueWork);
+            _stopTries.Dispose();
+            _stopping.Dispose();
+         }
+
+         public class NonThreadsafeImplementation(ITessagesInFlightTracker globalStateTracker, EndpointId endpointId, InboxClock clock)
          {
             const int MaxConcurrentlyExecutingHandlers = 20;
             readonly ITessagesInFlightTracker _globalStateTracker = globalStateTracker;
             readonly EndpointId _endpointId = endpointId;
+            readonly WorkAwaitingItsTime _workAwaitingItsTime = new(clock);
 
             readonly List<HandlerExecutionTask> _tessagesWaitingToExecute = [];
             readonly HashSet<HandlerExecutionTask> _executing = [];
             bool _dispatchingStopped;
+            bool _nonTransactionalTriesStopped;
+            int _runningNonTransactionalTries;
+            readonly Dictionary<NonTransactionalTommandRegistration, int> _triesByRegistration = [];
+
+            internal void StopDispatchingNonTransactionalTries() => _nonTransactionalTriesStopped = true;
+            int OrdinaryExecutions => ExecutingCount - _runningNonTransactionalTries;
+
+            bool HasCapacityFor(HandlerExecutionTask execution)
+               => execution.NonTransactionalHandler is {} registration
+                  ? !_nonTransactionalTriesStopped && _triesByRegistration.GetValueOrDefault(registration) < registration.MaximumConcurrentTries
+                  : OrdinaryExecutions < MaxConcurrentlyExecutingHandlers;
             int _waitingToBeTriedAgainCount;
 
             ///<summary>True while a tessage whose handlers keep their place in the order executes, waiting to be tried again<br/>
@@ -219,27 +291,28 @@ partial class Inbox
             /// tried again, and no waiting tessage can be dispatched until one of them is. A tessage that keeps its place in the<br/>
             /// order and waits to be tried again holds up the waiting tessages that keep theirs. A waiting tessage whose sender<br/>
             /// hasn't committed counts as one that can be dispatched: its sender's end makes it ready, or withdraws it.</summary>
-            internal bool IsDrained => ExecutingCount == _waitingToBeTriedAgainCount
-                                    && (ExecutingCount >= MaxConcurrentlyExecutingHandlers || _tessagesWaitingToExecute.All(IsHeldUpByTheExecutingTessageKeepingItsPlace));
+            internal bool IsDrained => RecoveryIsStillLoadingTheLine
+                                    || ExecutingCount == _waitingToBeTriedAgainCount
+                                       && _tessagesWaitingToExecute.All(it => !HasCapacityFor(it) || IsHeldUpByTheExecutingTessageKeepingItsPlace(it));
+
+            ///<summary>A recovered handler can send the endpoint a tommand or schedule a tevent. It may start only
+            /// once self-admission has opened behind the recovered rows. If recovery fails, none of them has started
+            /// and the next endpoint process recovers them.</summary>
+            bool RecoveryIsStillLoadingTheLine => _admissionOfTessagesSentToItself == AdmissionOfTessagesSentToItself.NotYetOpen;
             internal int WaitingCount => _tessagesWaitingToExecute.Count;
             internal int ExecutingCount => _executing.Count;
 
-            internal bool TryGetDispatchableTessage([NotNullWhen(true)] out HandlerExecutionTask? dispatchable)
+            internal bool DispatchIfItsTimeHasCome(HandlerExecutionTask ready)
             {
-               dispatchable = null!;
-               if(_dispatchingStopped || ExecutingCount >= MaxConcurrentlyExecutingHandlers)
+               //The clock may have moved backwards while a ready publication waited for a handling slot.
+               if(_workAwaitingItsTime.TryPostpone(ready))
                {
+                  _tessagesWaitingToExecute.Remove(ready);
+                  _globalStateTracker.DoneWith(ready.TransportTessage, _endpointId, exception: null);
                   return false;
                }
 
-               dispatchable = FirstDispatchableTessage();
-
-               if (dispatchable == null)
-               {
-                  return false;
-               }
-
-               Dispatching(dispatchable);
+               Dispatching(ready);
                return true;
             }
 
@@ -249,8 +322,9 @@ partial class Inbox
             /// be once no other such tessage executes, passing over every tessage the endpoint sent itself that keeps its place<br/>
             /// behind such a one whose sender hasn't committed: the endpoint's stream to itself is handled in the order its senders<br/>
             /// committed. Other streams don't wait for it.</remarks>
-            HandlerExecutionTask? FirstDispatchableTessage()
+            internal HandlerExecutionTask? FirstDispatchableTessage()
             {
+               if(RecoveryIsStillLoadingTheLine || _dispatchingStopped) return null;
                var aTessageSentToItselfKeepingItsPlaceAwaitsItsSendersCommit = false;
                foreach(var waiting in _tessagesWaitingToExecute)
                {
@@ -260,7 +334,7 @@ partial class Inbox
                      continue;
                   }
 
-                  if(!waiting.KeepsItsPlaceInTheOrder || ItsTurnHasCome(waiting)) return waiting;
+                  if(HasCapacityFor(waiting) && (!waiting.KeepsItsPlaceInTheOrder || ItsTurnHasCome(waiting))) return waiting;
                }
 
                return null;
@@ -275,8 +349,29 @@ partial class Inbox
             /// until the endpoint is done with it.</summary>
             internal void EnqueueForHandling(HandlerExecutionTask tessage)
             {
-               _globalStateTracker.EnqueuedForHandling(tessage.TransportTessage, _endpointId);
-               _tessagesWaitingToExecute.Add(tessage);
+               if(!_workAwaitingItsTime.TryPostpone(tessage)) EnqueueReady(tessage);
+            }
+
+            void EnqueueReady(HandlerExecutionTask execution)
+            {
+               _globalStateTracker.EnqueuedForHandling(execution.TransportTessage, _endpointId);
+               _tessagesWaitingToExecute.Add(execution);
+            }
+
+            internal DateTime? NextTimedWakeUtc => TakesTessagesSentToItselfIntoTheLine ? _workAwaitingItsTime.NextTimedWakeUtc : null;
+
+            internal void EnqueueDueWork()
+            {
+               if(TakesTessagesSentToItselfIntoTheLine) _workAwaitingItsTime.ReleaseDueWork(EnqueueReady);
+            }
+
+            internal void TryAgainWhenDue(HandlerExecutionTask execution)
+            {
+               StopExecuting(execution);
+               if(_workAwaitingItsTime.TryPostpone(execution))
+                  _globalStateTracker.DoneWith(execution.TransportTessage, _endpointId, exception: null);
+               else
+                  _tessagesWaitingToExecute.Add(execution); //An immediate retry stays in flight.
             }
 
             ///<summary>Takes a tessage the endpoint sent itself into the line, where it may not be dispatched before its sender<br/>
@@ -339,8 +434,11 @@ partial class Inbox
             {
                AdmissionsOfTessagesSentToItselfInProgress--;
                if(placeInTheLine == null) return;
-               _globalStateTracker.EnqueuedForHandling(placeInTheLine.TransportTessage, _endpointId);
                placeInTheLine.ItsSenderCommitted();
+               if(_workAwaitingItsTime.TryPostpone(placeInTheLine))
+                  _tessagesWaitingToExecute.Remove(placeInTheLine);
+               else
+                  _globalStateTracker.EnqueuedForHandling(placeInTheLine.TransportTessage, _endpointId);
             }
 
             ///<summary>The sender of a tessage the endpoint sent itself didn't commit: the tessage's row rolled back with it, and<br/>
@@ -382,6 +480,11 @@ partial class Inbox
             {
                this.Log().Debug($"Dispatching {dispatchable.TransportTessage.TessageTypeEnum} tessage {dispatchable.TessageId} (executing: {ExecutingCount + 1}, waiting: {_tessagesWaitingToExecute.Count})");
                _executing.Add(dispatchable);
+               if(dispatchable.NonTransactionalHandler is {} registration)
+               {
+                  _triesByRegistration[registration] = _triesByRegistration.GetValueOrDefault(registration) + 1;
+                  _runningNonTransactionalTries++;
+               }
                if(dispatchable.KeepsItsPlaceInTheOrder)
                {
                   State.Assert(!_aTessageKeepingItsPlaceExecutes);
@@ -401,6 +504,11 @@ partial class Inbox
             void StopExecuting(HandlerExecutionTask executing)
             {
                State.Assert(_executing.Remove(executing));
+               if(executing.NonTransactionalHandler is {} registration)
+               {
+                  _triesByRegistration[registration]--;
+                  _runningNonTransactionalTries--;
+               }
                if(executing.KeepsItsPlaceInTheOrder) _aTessageKeepingItsPlaceExecutes = false;
             }
          }

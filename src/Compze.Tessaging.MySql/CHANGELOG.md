@@ -4,9 +4,18 @@ All notable changes to Compze.Tessaging.MySql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.8.16-alpha
+
+- Persists nontransactional tommand runner ownership, attempts and retry decisions in the domain database.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.26.0-alpha (was 0.25.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+- **Internal:** numbers an exactly-once endpoint's tables when its domain database comes from a test database pool that sets the schemas up, and has the endpoint create its schema manager as it is built.
+
+## 0.8.15-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.3-alpha (was 0.11.2-alpha), Compze.Sql.MySql 0.10.4-alpha (was 0.10.3-alpha), Compze.Tessaging 0.25.2-alpha (was 0.25.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.8.14-alpha
 
-- **Internal:** numbers an exactly-once endpoint's tables when its domain database comes from a test database pool that sets the schemas up, and has the endpoint create its schema manager as it is built.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.25.1-alpha (was 0.25.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.8.13-alpha

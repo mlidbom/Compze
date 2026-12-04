@@ -4,9 +4,13 @@ All notable changes to Compze.Sql.Common will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.11.3-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Internals.SystemCE 0.18.1-internal (was 0.18.0-internal). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+- **Internal:** the test pool of a root's named domain databases numbers the exactly-once endpoints of each database, and takes the tables of the containers that use a database, when it sets the schemas up.
+
 ## 0.11.2-alpha
 
-- **Internal:** the test pool of a root's named domain databases numbers the exactly-once endpoints of each database, and takes the tables of the containers that use a database, when it sets the schemas up.
 - **Internal:** a connection pool's connection string comes from a source that an asynchronous open awaits, so that the SQL packages' first asynchronous use of a pooled test database awaits its reservation.
 
 ## 0.11.1-alpha

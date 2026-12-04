@@ -37,6 +37,15 @@ public interface IUnitOfWorkTeventPublisher
    /// with this form, so a participation handler of a taggregate's tevents is registered in its synchronous form.</remarks>
    void Publish(ITevent tevent);
 
+   ///<summary>Schedules a plain <see cref="IExactlyOnceTevent"/> in this exactly-once endpoint's inbox, in the caller's
+   /// unit of work. Once <paramref name="earliestHandlingTimeUtc"/> is due by the publisher's UTC clock, a new unit of
+   /// work publishes it to the subscribers then known. A stopped publisher publishes after it restarts.</summary>
+   void PublishAt(IExactlyOnceTevent tevent, DateTime earliestHandlingTimeUtc);
+
+   ///<summary>Awaits the scheduling write described by <see cref="PublishAt"/>. The caller's commit makes the schedule durable.
+   /// <paramref name="cancellationToken"/> applies to the scheduling write.</summary>
+   Task PublishAtAsync(IExactlyOnceTevent tevent, DateTime earliestHandlingTimeUtc, CancellationToken cancellationToken = default);
+
    ///<summary>Publishes <paramref name="tevent"/> per the delivery contract its type declares, awaiting participation and the<br/>
    /// durable outbox write an <see cref="IExactlyOnceTevent"/>'s contract demands. It runs participation handlers of either form.</summary>
    ///<param name="tevent">The tevent to publish.</param>

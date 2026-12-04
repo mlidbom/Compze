@@ -6,6 +6,7 @@ namespace Compze.Abstractions.Time.Testing;
 public sealed class ManualUtcTimeSource : IUtcTimeTimeSource
 {
    long _ticks;
+   internal event Action? Changed;
 
    public ManualUtcTimeSource(DateTime utcNow)
    {
@@ -21,6 +22,7 @@ public sealed class ManualUtcTimeSource : IUtcTimeTimeSource
       {
          Argument.Assert(value.Kind == DateTimeKind.Utc);
          Interlocked.Exchange(ref _ticks, value.TruncateToMicroseconds().Ticks);
+         Changed?.Invoke();
       }
    }
 }

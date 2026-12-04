@@ -5,7 +5,7 @@ using Compze.Contracts;
 namespace Compze.DbPool.ServiceClient._private;
 
 ///<summary>Where a DbPool service runs: the host and port of the registry server it runs, through which the PostgreSQL, MySQL and SQL Server<br/>
-/// pools find it, such as <c>threadripper:7531</c>: what the environment variable <c>COMPOSABLE_DBPOOL_SERVICE</c> names.</summary>
+/// pools find it, such as <c>192.168.0.11:7531</c>: what a <see cref="ConfiguredDbPoolService"/> names.</summary>
 sealed class DbPoolServiceAddress : IEquatable<DbPoolServiceAddress>
 {
    const int DefaultPort = 7531;
@@ -39,7 +39,7 @@ sealed class DbPoolServiceAddress : IEquatable<DbPoolServiceAddress>
       Contract.Argument.Assert(portStartsAt > 0 && int.TryParse(hostAndPort[(portStartsAt + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out _), () => NoAddress(hostAndPort));
       return At(hostAndPort[..portStartsAt], int.Parse(hostAndPort[(portStartsAt + 1)..], CultureInfo.InvariantCulture));
 
-      static string NoAddress(string hostAndPort) => $"'{hostAndPort}' is no address of a DbPool service: write it as host:port, such as threadripper:{DefaultPort}.";
+      static string NoAddress(string hostAndPort) => $"'{hostAndPort}' is no address of a DbPool service: write it as host:port, such as 192.168.0.11:{DefaultPort}.";
    }
 
    ///<summary>Where a service on this machine listens unless it is configured otherwise: <c>127.0.0.1:7531</c>.</summary>

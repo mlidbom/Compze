@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.Internals.Testing;
 using Compze.Internals.SystemCE;
@@ -72,7 +73,7 @@ public class When_stopping_with_an_inbox_command_blocked_on_the_database_server(
       var mark = await FailTheFirstTommandAsync();
       await using(var blocked = await ServerDatabaseCommandBlocker.HoldAsync(ReceiverConnectionString, sql => sql.ContainsOrdinal("FailedWrappedTeventTypeId = NULL")))
       {
-         var retry = ReceiversAdministration.ThisEndpoint.PostAsync(mark.Retry);
+         var retry = ReceiversAdministration.ThisEndpoint.PostAsync(mark.Retry._assert().NotNull());
          await blocked.AwaitBlockedAsync(Patience);
          await StopTheReceiverAsync(new CancellationToken(canceled: true)).WaitAsync(Patience);
          await InvokingAsync(() => retry).Must().ThrowAsync<OperationCanceledException>();
@@ -82,7 +83,7 @@ public class When_stopping_with_an_inbox_command_blocked_on_the_database_server(
       var remaining = (await FailedTessagesOfAsync(ReceiversAdministration)).FailedTessages.Single();
       remaining.MarkedFailedUtc.Must().Be(mark.MarkedFailedUtc);
       remaining.FailedTries.Must().Be(1);
-      await ReceiversAdministration.ThisEndpoint.PostAsync(remaining.Retry);
+      await ReceiversAdministration.ThisEndpoint.PostAsync(remaining.Retry._assert().NotNull());
       await HandledGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(15));
       HandledTommandNumbers.Must().SequenceEqual([2, 1]);
    }

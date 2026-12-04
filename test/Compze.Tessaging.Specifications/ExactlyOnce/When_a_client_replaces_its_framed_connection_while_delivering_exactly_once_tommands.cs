@@ -23,7 +23,7 @@ public abstract class When_a_client_replaces_its_framed_connection_while_deliver
    const byte ExactlyOnceTommand = 2;
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
 
-   readonly CancellationTokenSource _patience = new(TimeSpan.FromSeconds(30));
+   readonly CancellationTokenSource _patience = new();
    readonly Guid _clientInstance = Guid.NewGuid();
    readonly EndpointId _theHandPlayedSendersId = new(Guid.NewGuid());
    readonly NumberedExactlyOnceTommand _firstTommand = new(1);
@@ -48,6 +48,7 @@ public abstract class When_a_client_replaces_its_framed_connection_while_deliver
       await StartHostAsync();
       _tommandTypeId = Receiver.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(NumberedExactlyOnceTommand)).CanonicalString;
 
+      _patience.CancelAfter(TimeSpan.FromSeconds(30));
       _replacedConnection = await HandPlayedClientConnection.OpenToAsync(Receiver.Address!, Patience);
       await _replacedConnection.IntroduceAndBeAcceptedAsync(_clientInstance, connectionNumber: 1, Patience);
       await SayOfTheFirstTommandOnTheConnectionToBeReplacedAsync(_replacedConnection);

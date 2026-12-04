@@ -4,10 +4,27 @@ All notable changes to Compze.DbPool.ServiceClient will be documented in this fi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.5.0-alpha
+
+- **Removed `COMPOSABLE_DBPOOL_SERVICE`:** a pool reserves from the DbPool service its test project's build property `CompzeDbPoolService` names, else from the one on this machine. A breaking change, as an alpha's may be: where the variable named a service, the property names it instead, in the test projects or a `Directory.Build.props`. A harness that starts a service on a port the operating system picks passes its address to the build, as `dotnet test -p:CompzeDbPoolService=127.0.0.1:52817` does.
+- **A pool that sets the schemas up asks the DbPool service for each database with the tables its containers declared.** A service of version 0.3.4 or older lends it empty, and the pool creates the tables itself, in the test's process.
+
+## 0.4.0-alpha
+
+- **A test project names its DbPool service with the build property `CompzeDbPoolService`,** such as `<CompzeDbPoolService>threadripper:7531</CompzeDbPoolService>`, in its project file or a `Directory.Build.props`. This package's build file, in `buildTransitive`, puts it in the project's runtimeconfig.json, so a project that references the package through a provider gets it too. It goes before `COMPOSABLE_DBPOOL_SERVICE`, which goes before the service on the test's own machine. A setting that isn't host:port fails the pool's creation, naming where it came from.
+- A message about a DbPool service not found no longer says that a pool's registration named it: Compze.DbPool's registrations no longer can.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DbPool 0.10.0-alpha (was 0.9.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.3.2-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.26.0-alpha (was 0.25.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.3.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.25.2-alpha (was 0.25.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.3.0-alpha
 
-- **A pool that sets the schemas up asks the DbPool service for each database with the tables its containers declared.** A service of version 0.3.0 or older lends it empty, and the pool creates the tables itself, in the test's process.
-- A pool reserves from the DbPool service `COMPOSABLE_DBPOOL_SERVICE` names, or else from this machine's, as Compze.DbPool no longer has a registration that names one. A message about a service not found no longer says that a registration named it.
 - **A pool reserves from the DbPool service its registration names,** with Compze.DbPool's `DbPoolServiceAddress`, whatever `COMPOSABLE_DBPOOL_SERVICE` says. A message about a service not found says where its address came from: the registration, the variable, or this machine's default.
 - **A pool that finds no DbPool service on its own machine names the one installed there,** and how to start it: the Windows service `Compze.DbPool.Service`, with `Start-Service Compze.DbPool.Service` in an elevated prompt, or the scheduled task `Compze.DbPool.Service`, with `Start-ScheduledTask Compze.DbPool.Service`. `DbPoolServiceNotFoundException`'s message, and the message of a service gone for 30 seconds, say it before how to start any service.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.DbPool 0.9.0-alpha (was 0.8.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

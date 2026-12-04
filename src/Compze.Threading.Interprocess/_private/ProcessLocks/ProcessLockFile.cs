@@ -1,16 +1,20 @@
 namespace Compze.Threading.Interprocess._private.ProcessLocks;
 
 ///<summary>The file an <see cref="IProcessLock"/> is: <c>{name}.lock</c> in the lock's directory. Its holder keeps it open in a way that keeps every<br/>
-/// other holder out, and the operating system closes it when the holder's process dies. How a file keeps others out differs between Windows and<br/>
-/// the other systems, and with it where the holder writes what it holds the lock for.</summary>
+/// other holder out, and the operating system closes it when the holder's process dies. The holder describes itself in the adjacent <c>{name}.holder</c>.</summary>
 abstract class ProcessLockFile
 {
    internal static ProcessLockFile Named(string name, DirectoryInfo directory) =>
       OperatingSystem.IsWindows() ? new WindowsProcessLockFile(name, directory) : new UnixProcessLockFile(name, directory);
 
-   protected ProcessLockFile(string name, DirectoryInfo directory) => LockFilePath = Path.Combine(directory.FullName, $"{name}.lock");
+   protected ProcessLockFile(string name, DirectoryInfo directory)
+   {
+      LockFilePath = Path.Combine(directory.FullName, $"{name}.lock");
+      HolderDescriptionFilePath = Path.Combine(directory.FullName, $"{name}.holder");
+   }
 
    internal string LockFilePath { get; }
+   protected string HolderDescriptionFilePath { get; }
 
    ///<summary>Opens the file as its holder, and writes <paramref name="holderDescription"/> where those who wait read it: or returns null if another<br/>
    /// holder has it open.</summary>
@@ -39,6 +43,6 @@ abstract class ProcessLockFile
    ///<summary>Opens the file in the way that keeps every other holder out: or returns null if another holder has it open so.</summary>
    protected abstract FileStream? TryOpenAsItsHolder();
 
-   ///<summary>Writes, as the holder of <paramref name="lockFile"/>, what it holds the lock for, where those who wait read it.</summary>
+   ///<summary>Publishes the description after taking the lock, so waiters can read it independently of the holder.</summary>
    protected abstract void WriteTheHolderDescription(FileStream lockFile, string holderDescription);
 }

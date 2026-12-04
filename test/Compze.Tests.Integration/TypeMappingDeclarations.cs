@@ -10,6 +10,7 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
    public void Map(IAssemblyTypeMappingRegistrar map)
    {
       Sql.DocumentDb.MergedDocumentMappings.Declare(map);
+      Tessaging.LongOperations.ReloadTypeMappings.Declare(map);
       map.Map<Serialization.StreetAddress>("61757900-fd80-45c1-8c31-e33e1db5ab01")
          .Map<Serialization.CollectAtDepot>("61757900-fd80-45c1-8c31-e33e1db5ab02")
          .Map<Serialization.CrossBorderRoute>("d8cd9b72-2e95-41cd-a736-a6258ac6ef6b")

@@ -11,7 +11,7 @@ public class Given_an_unreadable_unversioned_endpoint_registry
    [XF] public void endpoints_discover_each_other_and_the_unversioned_registry_keeps_its_bytes()
    {
       var directory = Directory.CreateTempSubdirectory();
-      const string registryName = "EndpointRegistry";
+      var registryName = directory.Name;
       var unversionedRegistry = Path.Combine(directory.FullName, registryName + ".mmf");
       var unversionedRegistryWithANameEndingInTheVersion = Path.Combine(directory.FullName, registryName + "_v1.mmf");
       byte[] originalBytes = [1, 0, 0, 0, 0xff]; // The unversioned file holds a length followed by that many bytes.

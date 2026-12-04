@@ -5,8 +5,8 @@ function C-Start-DbPoolService {
     Starts this checkout's DbPool service in the background, for the tests of this machine to reserve their PostgreSQL, MySQL and SQL Server databases from
 
     .DESCRIPTION
-    The PostgreSQL, MySQL and SQL Server tests reserve their databases from a DbPool service: the one the environment variable
-    COMPOSABLE_DBPOOL_SERVICE names, as threadripper:7531, or the one on this machine at port 7531 when it isn't set. This starts
+    The PostgreSQL, MySQL and SQL Server tests reserve their databases from a DbPool service: the one each test project's build
+    property CompzeDbPoolService names, as threadripper:7531, or the one on this machine at port 7531 without it. This starts
     one on this machine, from this checkout's build (C-Build first), and returns once its registry server takes connections.
     C-Stop-DbPoolService stops it.
 

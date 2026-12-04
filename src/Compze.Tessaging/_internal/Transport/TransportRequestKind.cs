@@ -8,7 +8,8 @@ enum TransportRequestKind
 {
    ///<summary>An exactly-once tevent for the receiving endpoint's inbox. The response is an empty-payload acknowledgement written after the inbox has registered the tevent.</summary>
    ExactlyOnceTevent = 1,
-   ///<summary>An exactly-once tommand for the receiving endpoint's inbox. The response is an empty-payload acknowledgement written after the inbox has registered the tommand.</summary>
+   ///<summary>A tommand for the durable inbox stream. The receiver acknowledges exactly-once admission at this
+   /// wire position. Its registered method follows the transactional or nontransactional contract declared by the tommand type.</summary>
    ExactlyOnceTommand = 2,
    ///<summary>A typermedia tuery. The response payload is the serialized tuery result.</summary>
    TypermediaTuery = 3,
