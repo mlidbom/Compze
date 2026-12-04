@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## 0.2.2-alpha
 
 - **Built with Compze.DbPool.ServiceClient 0.2.1-alpha, Compze.Hosting 0.10.2-alpha and Compze.Tessaging 0.24.0-alpha,** which the tool carries. The service's announcement of its endpoint in its registry now needs no thread-pool thread. Nothing else changes for those who run it.
+- **`install-logon-task` and `uninstall-logon-task`:** the service as a scheduled task named `Compze.DbPool.Service` that starts when you log on, as you, with no window, and with no elevated prompt to install it. A master connection string may then use your Windows login. Its log goes to `service.log` beside its configuration file. Ending the task, as `Stop-ScheduledTask Compze.DbPool.Service` does, stops the service.
+- **`run --stop-when-stdin-closes` also stops when the console it reads ends,** as a console host with no window does when the scheduled task that ran it in one is ended.
 - **A service told to stop while one of its statements on SQL Server is under way stops cleanly,** with exit code 0. Each second it checks on SQL Server that it still holds its lock there; a stop that came during that check, or during an attempt to take the lock, crashed it: on Linux with exit code 134.
 
 ## 0.2.1-alpha

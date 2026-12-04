@@ -49,12 +49,12 @@ public sealed class TheSqlInstance
       HowLongAPoolWaits = howLongAPoolWaits
    };
 
-   ///<summary>The text of a configuration file of a service whose only instance is this one: listening on the loopback address, at a port<br/>
-   /// the operating system picks.</summary>
-   internal string ConfigurationFileOwningOnlyThis() => JsonSerializer.Serialize(new Dictionary<string, object>
+   ///<summary>The text of a configuration file of a service whose only instance is this one: listening on the loopback address, at<br/>
+   /// <paramref name="registryServerPort"/>, or at a port the operating system picks.</summary>
+   internal string ConfigurationFileOwningOnlyThis(int registryServerPort = 0) => JsonSerializer.Serialize(new Dictionary<string, object>
    {
       [nameof(DbPoolServiceConfiguration.ListenOn)] = IPAddress.Loopback.ToString(),
-      [nameof(DbPoolServiceConfiguration.RegistryServerPort)] = 0,
+      [nameof(DbPoolServiceConfiguration.RegistryServerPort)] = registryServerPort,
       [_layer switch
       {
          SqlLayer.PgSql => nameof(DbPoolServiceConfiguration.PostgreSql),

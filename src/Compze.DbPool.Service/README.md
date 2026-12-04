@@ -31,6 +31,18 @@ in an elevated prompt, with the configuration filled in. It registers the servic
 starts, and starts it; its log goes to `service.log` beside the configuration file. `uninstall-windows-service` stops it and
 removes the registration.
 
+**As a scheduled task that starts when you log on:** `compze-dbpool-service install-logon-task [--configuration <file>]`,
+in a prompt that needn't be elevated, with the configuration filled in. It registers a scheduled task named
+`Compze.DbPool.Service` that starts the service when you log on, as you, so a master connection string may use your Windows
+login (`Integrated Security=True`), and starts it. The service runs with no window, reading that file each time it starts,
+and its log goes to `service.log` beside the configuration file. Ending the task stops the service:
+`Stop-ScheduledTask Compze.DbPool.Service`, and `Start-ScheduledTask Compze.DbPool.Service` starts it again.
+`uninstall-logon-task` ends the task and removes it.
+
+The task runs the service in a console host with no window of its own, `conhost.exe --headless`: a console program that a
+scheduled task runs directly gets a window, which a hidden window style only minimizes where Windows Terminal is the default
+terminal. Ending the task ends that console host, and the service, finding its console gone, stops.
+
 Each master connection string's login must be allowed to create and drop databases. The tests connect with it too, so its
 host must be a name they can reach.
 
