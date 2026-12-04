@@ -211,9 +211,9 @@ sealed class DbPoolServiceConnection
    /// <c>threadripper:7531</c>, for a message to name.</summary>
    string RegistryServerAddress => _registryServerListensAt is DnsEndPoint byName ? $"{byName.Host}:{byName.Port}" : _registryServerListensAt.ToString()!;
 
-   string WhereTheAddressComesFrom => Environment.GetEnvironmentVariable(DbPoolServiceRegistry.AddressVariable) is { Length: > 0 }
-                                         ? $"which {DbPoolServiceRegistry.AddressVariable} names"
-                                         : $"this machine's default, as {DbPoolServiceRegistry.AddressVariable} isn't set";
+   static string WhereTheAddressComesFrom => Environment.GetEnvironmentVariable(DbPoolServiceRegistry.AddressVariable) is { Length: > 0 }
+                                                ? $"which {DbPoolServiceRegistry.AddressVariable} names"
+                                                : $"this machine's default, as {DbPoolServiceRegistry.AddressVariable} isn't set";
 
    static string HowToStartAService => $"The PostgreSQL, MySQL and SQL Server pools reserve their databases from a DbPool service: start one on this machine, as the .NET tool Compze.DbPool.Service does with 'compze-dbpool-service run', or point {DbPoolServiceRegistry.AddressVariable} at the machine and port of one, such as 'threadripper:7531'.";
 
