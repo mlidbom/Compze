@@ -96,6 +96,23 @@ public sealed class TheSqlInstance
    ///<summary>Adds a row to <paramref name="table"/>, which <see cref="StatementCreating"/> created.</summary>
    internal async Task InsertARowIntoAsync(string connectionString, string table) => await ExecuteAsync(connectionString, $"INSERT INTO {table} (id) VALUES (1)");
 
+   ///<summary>What identifies <paramref name="table"/> in its database's catalog, which a table created anew under the same name doesn't keep:<br/>
+   /// its object id on PostgreSQL and SQL Server, its InnoDB table id on MySQL.</summary>
+   internal async Task<string> IdentityOfAsync(string connectionString, string table)
+   {
+      await using var connection = ConnectionTo(connectionString);
+      await connection.OpenAsync();
+      await using var command = connection.CreateCommand();
+      command.CommandText = _layer switch
+      {
+         SqlLayer.PgSql => $"SELECT '{table}'::regclass::oid",
+         SqlLayer.MsSql => $"SELECT OBJECT_ID('{table}')",
+         SqlLayer.MySql => $"SELECT TABLE_ID FROM information_schema.INNODB_TABLES WHERE NAME = CONCAT(DATABASE(), '/', '{table}')",
+         _ => throw new ArgumentOutOfRangeException()
+      };
+      return Convert.ToString(await command.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture)!;
+   }
+
    ///<summary>How many rows <paramref name="table"/> holds.</summary>
    internal async Task<long> RowsInAsync(string connectionString, string table)
    {

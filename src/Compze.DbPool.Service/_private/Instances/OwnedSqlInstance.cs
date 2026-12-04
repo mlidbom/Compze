@@ -1,5 +1,6 @@
 using System.Data.Common;
 using System.Threading.Channels;
+using Compze.Contracts;
 using Compze.DbPool.Service._private.Engines;
 using Compze.DbPool.ServiceClient._internal.Protocol;
 using Compze.Internals.Logging;
@@ -137,6 +138,9 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
          case DatabaseReset reset:
             TakeIn(reset);
             break;
+         case DatabaseEmptied emptied:
+            TakeIn(emptied);
+            break;
          case DatabaseDropped dropped:
             TakeIn(dropped);
             break;
@@ -144,6 +148,7 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
 
       ServeTheWaiting();
       StartResets();
+      StartEmptyings();
    }
 
    async Task TickAsync()
@@ -284,9 +289,37 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
       InTheBackground(async () =>
       {
          if(makingItEmpty != null) await makingItEmpty(database.Name, _stopping.Token).caf();
-         if(!request.Schema.IsNone) await _instance.SetUpAsync(database.Name, request.Schema.Statements, _stopping.Token).caf();
-         return new DatabasePreparedForARequest(database.Id, epoch, request);
-      }, failure => new DatabasePreparedForARequest(database.Id, epoch, request, failure));
+         if(request.Schema.IsNone) return new DatabasePreparedForARequest(database.Id, epoch, request, DatabaseSetUp.None);
+         await _instance.SetUpAsync(database.Name, request.Schema.Statements, _stopping.Token).caf();
+         var setUp = new DatabaseSetUp(request.Schema, await _instance.CatalogOfAsync(database.Name, _stopping.Token).caf());
+         return new DatabasePreparedForARequest(database.Id, epoch, request, setUp);
+      }, failure => new DatabasePreparedForARequest(database.Id, epoch, request, DatabaseSetUp.None, failure));
+   }
+
+   ///<summary>Starts emptying each returned database that was set up with tables: if its catalog is still the one it had right after its<br/>
+   /// set-up, the service deletes its rows and keeps its tables, to lend it again with them; otherwise it resets it to no tables.</summary>
+   void StartEmptyings()
+   {
+      if(_ownership is not {} ownership) return;
+      foreach(var needsEmptying in ownership.Databases.Where(it => it.State == PoolDatabaseState.NeedsEmptying).ToList())
+      {
+         var beingPrepared = needsEmptying.BeingPrepared();
+         ownership.Update(beingPrepared);
+         var epoch = ownership.Epoch;
+         var catalogAfterTheSetUp = beingPrepared.SetUp.CatalogAfterwards._assert().NotNull();
+         InTheBackground(async () =>
+         {
+            var catalog = await _instance.CatalogOfAsync(beingPrepared.Name, _stopping.Token).caf();
+            if(!catalog.IsTheSameAs(catalogAfterTheSetUp))
+            {
+               await _instance.ResetDatabaseAsync(beingPrepared.Name, _stopping.Token).caf();
+               return DatabaseEmptied.ToNoTables(beingPrepared.Id, epoch, catalog.ChangesSince(catalogAfterTheSetUp));
+            }
+
+            await _instance.EmptyAsync(beingPrepared.Name, _stopping.Token).caf();
+            return DatabaseEmptied.KeepingItsTables(beingPrepared.Id, epoch);
+         }, failure => DatabaseEmptied.Failed(beingPrepared.Id, epoch, failure));
+      }
    }
 
    void StartResets()
@@ -329,7 +362,7 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
          return;
       }
 
-      var ready = database.MadeReady(request.Schema);
+      var ready = database.MadeReady(prepared.SetUp);
       if(_waiting.Contains(request) && request.TryReserve(this, ready, ownership))
          _waiting.Remove(request);
       else
@@ -346,8 +379,29 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
          ownership.Update(database.Retired());
       } else
       {
-         ownership.Update(database.MadeReady(Schema.None));
+         ownership.Update(database.MadeReady(DatabaseSetUp.None));
       }
+   }
+
+   void TakeIn(DatabaseEmptied emptied)
+   {
+      if(_ownership is not {} ownership || ownership.Epoch != emptied.Epoch) return;
+      if(ownership.DatabaseWithId(emptied.DatabaseId) is not { State: PoolDatabaseState.Preparing } database) return;
+      if(emptied.Failure is {} failure)
+      {
+         this.Log().Error(failure, $"Emptying {database} failed: it is retired.");
+         ownership.Update(database.Retired());
+         return;
+      }
+
+      if(emptied.KeptItsTables)
+      {
+         ownership.Update(database.MadeReady(database.SetUp));
+         return;
+      }
+
+      this.Log().Warning($"{database} was returned with tables other than it was set up with, so the service reset it to no tables: {string.Join("; ", emptied.ChangesToItsTables)}");
+      ownership.Update(database.MadeReady(DatabaseSetUp.None));
    }
 
    void TakeIn(DatabaseDropped dropped)

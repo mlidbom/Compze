@@ -52,7 +52,7 @@ sealed class Ownership : IAsyncDisposable
 
    ///<summary>A ready database set up with <paramref name="schema"/>, the one reserved last, whose files and the server's caches are most likely<br/>
    /// warm.</summary>
-   internal PoolDatabase? ReadyDatabaseSetUpWith(Schema schema) => ReadyDatabaseReservedLast(Databases.Where(it => it.SetUpWith.IsTheSameAs(schema)));
+   internal PoolDatabase? ReadyDatabaseSetUpWith(Schema schema) => ReadyDatabaseReservedLast(Databases.Where(it => it.SetUp.Schema.IsTheSameAs(schema)));
 
    ///<summary>A ready database, the one reserved last.</summary>
    internal PoolDatabase? ReadyDatabaseReservedLast() => ReadyDatabaseReservedLast(Databases);

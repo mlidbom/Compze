@@ -20,17 +20,21 @@ sealed partial class OwnedSqlInstance
    /// it, and setting it up with the request's <see cref="ReserveRequest.Schema"/>.</summary>
    sealed class DatabasePreparedForARequest : Work
    {
-      internal DatabasePreparedForARequest(long databaseId, int epoch, ReserveRequest forRequest, Exception? failure = null)
+      internal DatabasePreparedForARequest(long databaseId, int epoch, ReserveRequest forRequest, DatabaseSetUp setUp, Exception? failure = null)
       {
          DatabaseId = databaseId;
          Epoch = epoch;
          ForRequest = forRequest;
+         SetUp = setUp;
          Failure = failure;
       }
 
       internal long DatabaseId { get; }
       internal int Epoch { get; }
       internal ReserveRequest ForRequest { get; }
+
+      ///<summary>The request's schema, and the catalog the database had right after it was set up with it.</summary>
+      internal DatabaseSetUp SetUp { get; }
 
       ///<summary>What preparing it failed with, or null when it succeeded.</summary>
       internal Exception? Failure { get; }
@@ -50,6 +54,37 @@ sealed partial class OwnedSqlInstance
       internal int Epoch { get; }
 
       ///<summary>What resetting it failed with, or null when it succeeded.</summary>
+      internal Exception? Failure { get; }
+   }
+
+   ///<summary>The outcome of emptying a returned database that was set up with tables, under the ownership <see cref="Epoch"/>: emptied of its<br/>
+   /// rows, keeping its tables, or reset to no tables, since its tables had changed.</summary>
+   sealed class DatabaseEmptied : Work
+   {
+      DatabaseEmptied(long databaseId, int epoch, bool keptItsTables, IReadOnlyList<string> changesToItsTables, Exception? failure)
+      {
+         DatabaseId = databaseId;
+         Epoch = epoch;
+         KeptItsTables = keptItsTables;
+         ChangesToItsTables = changesToItsTables;
+         Failure = failure;
+      }
+
+      internal static DatabaseEmptied KeepingItsTables(long databaseId, int epoch) => new(databaseId, epoch, keptItsTables: true, [], failure: null);
+
+      internal static DatabaseEmptied ToNoTables(long databaseId, int epoch, IReadOnlyList<string> changesToItsTables) =>
+         new(databaseId, epoch, keptItsTables: false, changesToItsTables, failure: null);
+
+      internal static DatabaseEmptied Failed(long databaseId, int epoch, Exception failure) => new(databaseId, epoch, keptItsTables: false, [], failure);
+
+      internal long DatabaseId { get; }
+      internal int Epoch { get; }
+      internal bool KeptItsTables { get; }
+
+      ///<summary>How its catalog differed from the one it had right after its set-up, when it did.</summary>
+      internal IReadOnlyList<string> ChangesToItsTables { get; }
+
+      ///<summary>What emptying it failed with, or null when it succeeded.</summary>
       internal Exception? Failure { get; }
    }
 
@@ -152,7 +187,7 @@ sealed partial class OwnedSqlInstance
       /// meanwhile.</summary>
       internal bool TryReserve(OwnedSqlInstance instance, PoolDatabase database, Ownership ownership)
       {
-         Contract.State.Assert(database.SetUpWith.IsTheSameAs(Schema));
+         Contract.State.Assert(database.SetUp.Schema.IsTheSameAs(Schema));
          if(ownership.PoolWithId(_poolId) is not {} pool) return false;
          var reserved = database.ReservedFor(pool, _reservationName, DateTime.UtcNow);
          ownership.Update(reserved);
@@ -162,7 +197,7 @@ sealed partial class OwnedSqlInstance
       protected override DatabaseReserved RefusalSaying(string why) => DatabaseReserved.Refused(why);
    }
 
-   ///<summary>A pool's return of all its databases: each whose reservation hasn't ended is reset, each whose has is retired, and the pool is<br/>
+   ///<summary>A pool's return of all its databases: each whose reservation hasn't ended is emptied, each whose has is retired, and the pool is<br/>
    /// forgotten, so that nothing reserves under its id again. Returning a pool the service doesn't know, as one returned before, changes nothing.</summary>
    sealed class ReturnRequest : Request<PoolReturned>
    {
@@ -175,7 +210,7 @@ sealed partial class OwnedSqlInstance
          if(ownership.PoolWithId(_poolId) is not {} pool) return Answered(PoolReturned.Accepted());
          var now = DateTime.UtcNow;
          foreach(var reserved in ownership.Databases.Where(it => it.State == PoolDatabaseState.Reserved && it.PoolId == _poolId).ToList())
-            ownership.Update(reserved.ReservationHasEndedAt(now) ? reserved.Retired() : reserved.NeedingReset());
+            ownership.Update(reserved.ReservationHasEndedAt(now) ? reserved.Retired() : reserved.Returned());
          ownership.Forget(pool);
          return Answered(PoolReturned.Accepted());
       }

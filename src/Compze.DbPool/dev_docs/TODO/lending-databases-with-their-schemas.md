@@ -156,10 +156,16 @@ PostgreSQL wrote 863 MB of WAL in run 3.
 - **The DbPool service sets the database up** (increment 6a). The reservation (`ReserveDatabase.SchemaStatements`) carries
   the schema, which the service knows by its hash (`Schema`), and each database it lends keeps the schema it was set up
   with (`PoolDatabase.SetUpWith`). It lends a ready database set up with the same schema, else sets an empty one up, else
-  creates one, while it may, else empties one set up otherwise and sets it up. It still empties a returned database to
-  no tables, so for now it sets a database up anew for each reservation. A service of 0.3.0 or older lends the database
-  empty (`DatabaseReserved.HasTheSchemaAskedFor`), and the client sets it up itself, through the engine's own schema
-  manager.
+  creates one, while it may, else empties one set up otherwise and sets it up. A service of 0.3.0 or older lends the
+  database empty (`DatabaseReserved.HasTheSchemaAskedFor`), and the client sets it up itself, through the engine's own
+  schema manager.
+- **A returned database keeps its tables** (increment 6b). Right after a set-up, the service reads the database's catalog
+  (`DatabaseCatalog`: its objects, columns, indexes and constraints), and keeps it with the database (`DatabaseSetUp`):
+  SQL Server names an unnamed constraint differently in each database. When the database is returned, the service reads
+  the catalog again. If it is the same, it deletes every row, in the order the foreign keys need, and restarts the
+  sequences and identities on PostgreSQL and SQL Server (`ServedSqlInstance.EmptyAsync`). If not, it logs the changes and
+  resets the database to no tables, as before. MySQL's counters go on from where they were: restarting them is DDL,
+  which costs most of what emptying saves.
 
 ## Required with it
 
