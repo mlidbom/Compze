@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.14.0-alpha
+
+- **Breaking change.** Await taggregate store calls one at a time in each unit of work. An overlapping call now throws `InvalidOperationException`, and returning with a get for update still pending rolls back the transaction. Inside a synchronous taggregate store callback, including a participation handler, use `GetForUpdate` or `TryGetForUpdate`. The asynchronous forms throw there even for a taggregate already held.
+
 ## 0.13.0-alpha
 
 - **Breaking: a taggregate's tevents are published with Tessaging's synchronous `Publish`,** exactly-once tevents too. Before, an exactly-once tevent was published asynchronously and waited for, which needed a free thread-pool thread, and stalled while the pool was busy. Now every participation handler of a taggregate's tevents must be registered in its synchronous form: one registered in its asynchronous form fails the publish with an `InvalidOperationException` before any handler runs. **To upgrade,** register those handlers in their synchronous form. Work that must await can move to a deferred tommand handler, sent with the synchronous `IUnitOfWorkTommandSender.Send`, or to an observer.

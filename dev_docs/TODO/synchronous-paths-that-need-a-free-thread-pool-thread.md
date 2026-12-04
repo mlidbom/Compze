@@ -24,14 +24,11 @@ There are two kinds, and they need different defences:
     `f524b819fa394b3895c9023481a26c01`): a synchronous read or write of a socket that has gone non-blocking, as a
     database connection's does once anything used it asynchronously, sometimes completes only once a thread-pool thread
     handles the socket's event: a race in .NET's emulation of synchronous calls. Most such calls need no pool thread.
-    With every pool thread held, a provider connection that had run a command asynchronously ran 200 synchronous
-    commands one after the other in each of CI's twelve Linux runs per database server: no stall in 2,400 per server in
-    one CI run, one on PostgreSQL in the next. The tevent store's synchronous `GetForUpdate` showed it once on MySQL, and
-    a document db read once on PostgreSQL. A connection used only synchronously never stalled. Windows' synchronous
-    socket calls block for real, so it never shows there. The memory image state store's deck specification of
-    2026-11-25 showed it worst: forty synchronous units of work blocked their pool threads waiting for one deck, and the
-    one holding it waited 7–30 s (flake hunts 45522833144 and 45526777514). Keeping synchronous callers on connections of
-    their own would avoid it, outside transactions that mix the two kinds of call: judged not worth building now.
+    CI also observed the wait on PostgreSQL and SQL Server connections used only synchronously. Separate connection
+    pools therefore cannot guarantee progress. With inline socket completions and the socket event thread free,
+    synchronous commands finished with every worker held on all three servers. The
+    [Linux socket investigation](../synchronous-database-sockets-on-linux.md) records the cases, driver behavior
+    and consequences for applications.
 
 ## What there is, 2026-11-24
 

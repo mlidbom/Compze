@@ -360,10 +360,10 @@ included. By compze-owner-rep, the same day:
 
 ## What stays as it is
 
-- **On Linux, a synchronous call to a server database still waits for a pool thread to receive its answer,** once its
-  connection's socket has been used asynchronously: .NET's sockets, not Compze (topic `f524b819fa394b3895c9023481a26c01`).
-  This change removes Compze's own wait, and leaves that one, as every synchronous unit of work has it. The pool-held
-  specifications skip those combinations on Linux (`TheLinuxSocketRace`).
+- **On Linux, a synchronous call to a server database can still wait for a pool thread to receive its answer** under
+  .NET's default socket settings, even on a connection used only synchronously. The
+  [Linux socket investigation](../../../../dev_docs/synchronous-database-sockets-on-linux.md) explains when an
+  application can opt into inline socket completions. Topic `f524b819fa394b3895c9023481a26c01`.
 - **Deferred tommand handlers** run only in the endpoint's inbox, so no synchronous call runs one.
 - **Observers** run off the publisher's thread, after commit, and aren't touched.
 - **The `bug:` comments on `Outbox`** about the router stopping between the save and the commit stand as they are.
