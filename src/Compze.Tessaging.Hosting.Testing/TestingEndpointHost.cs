@@ -42,7 +42,10 @@ public class TestingEndpointHost : EndpointHost
       _ownsRootContainer = ownsRootContainer;
 
       _endpointRegistryDirectory = new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "TestingHostEndpointRegistries", Guid.NewGuid().ToString("N")))._mutate(it => it.Create());
-      _endpointRegistry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal("EndpointRegistry", _endpointRegistryDirectory);
+      _endpointRegistry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(EnvironmentForTheStudy(), _endpointRegistryDirectory);
+      string EnvironmentForTheStudy() => System.Environment.GetEnvironmentVariable("COMPZE_STOP_STUDY_ISOLATE") == "1"
+                                             ? _endpointRegistryDirectory.Name
+                                             : System.Environment.GetEnvironmentVariable("COMPZE_STOP_STUDY_ALIAS") ?? "EndpointRegistry";
       Environment = new TestingEndpointEnvironment(_tessagesInFlightTracker, _endpointRegistry, registerTransport, configureDomainDatabase);
    }
 

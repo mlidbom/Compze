@@ -115,7 +115,11 @@ class TessagingRouter : ITessagingRouter, IDisposable
       {
          try
          {
-            await TaskCE.RunOnDedicatedThreadAsync(() => _endpointRegistry!.AwaitPossibleMembershipChange(ReconcileLivenessInterval, _reconcileLoopCancellation.Token)).caf();
+            await TaskCE.RunOnDedicatedThreadAsync(() =>
+            {
+               Thread.SetData(Thread.GetNamedDataSlot("EndpointStopStudyOwner"), _configuration.Name);
+               _endpointRegistry!.AwaitPossibleMembershipChange(ReconcileLivenessInterval, _reconcileLoopCancellation.Token);
+            }).caf();
             if(_reconcileLoopCancellation.IsCancellationRequested) return;
             await ReconcileConnectionsAsync(_reconcileLoopCancellation.Token).caf();
          }
@@ -282,15 +286,59 @@ class TessagingRouter : ITessagingRouter, IDisposable
          connection.StartDelivery();
    });
 
-   public async Task StopDeliveryAsync()
+   static int _usedStopStudy;
+   static void AwaitTheUnrelatedHostTakingItsMutex(string alias)
    {
+      using var atWait = new ManualResetEventSlim();
+      using var tookLock = new ManualResetEventSlim();
+      using var resumedWait = new ManualResetEventSlim();
+      var maximumWait = TimeSpan.FromSeconds(4);
+      AppContext.SetData("EndpointStopStudyAtWait", (Action)(() =>
+      {
+         atWait.Set();
+         if(!tookLock.Wait(maximumWait)) throw new TimeoutException("The unrelated host did not acquire its mutex");
+         resumedWait.Set();
+      }));
+      try
+      {
+         if(!atWait.Wait(maximumWait)) throw new TimeoutException("The Receiver did not enter its membership wait");
+         new Thread(() =>
+         {
+            using var unrelatedRegistryMutex = new Mutex(false, @"Local\" + alias + "_v1");
+            if(!unrelatedRegistryMutex.WaitOne(maximumWait)) return;
+            try
+            {
+               Console.Error.WriteLine($"Study holder owns {alias}_v1 at {DateTime.Now:HH:mm:ss.fff} in PID {Environment.ProcessId}");
+               File.WriteAllText(Environment.GetEnvironmentVariable("COMPZE_STOP_STUDY_MARKER")!, Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+               tookLock.Set();
+               Thread.Sleep(TimeSpan.FromSeconds(8));
+            }
+            finally
+            {
+               unrelatedRegistryMutex.ReleaseMutex();
+               Console.Error.WriteLine($"Study holder released {alias}_v1 at {DateTime.Now:HH:mm:ss.fff}");
+            }
+         }) { IsBackground = true, Name = "Unrelated test host holding its registry mutex" }.Start();
+         if(!resumedWait.Wait(maximumWait)) throw new TimeoutException("The Receiver did not enter its wait while the other registry was busy");
+      }
+      finally { AppContext.SetData("EndpointStopStudyAtWait", null); }
+   }
+
+   public async Task StopDeliveryAsync(Action<string> reportStopPhase)
+   {
+      if(_configuration.Name == "Receiver" && Environment.GetEnvironmentVariable("COMPZE_STOP_STUDY_ALIAS") is {} alias &&
+         Interlocked.Exchange(ref _usedStopStudy, 1) == 0)
+         AwaitTheUnrelatedHostTakingItsMutex(alias);
+      reportStopPhase("cancelling connection reconciliation");
       await _reconcileLoopCancellation.CancelAsync().caf();
       //Join the reconcile loop before returning: a pass in flight holds the peer-registry advertisement transaction open
       //(ReconcileConnectionsAsync -> ConnectAsync -> RecordAdvertisementAsync), so stopping delivery must mean that transaction
       //has reached its terminal state - not merely that the loop was signalled. Awaited outside the monitor: a pass in flight
       //takes the monitor to finish, so joining while holding it would deadlock. Ordered before the connections are stopped so
       //their delivery threads are no longer blocked behind that transaction's locks when they are joined.
+      reportStopPhase("waiting for connection reconciliation to finish");
       if(_reconcileLoop is not null) await _reconcileLoop.caf();
+      reportStopPhase("signalling outgoing delivery streams to stop");
       var stoppingConnections = _monitor.Update(() =>
       {
          _deliveryStarted = false;
@@ -300,6 +348,7 @@ class TessagingRouter : ITessagingRouter, IDisposable
       });
       //Awaited outside the monitor, so the router's lookups don't wait for the send loops to wind down, and no thread is held
       //while they do.
+      reportStopPhase("waiting for outgoing delivery streams to finish");
       await Task.WhenAll(stoppingConnections.Select(connection => connection.AwaitDeliveryStoppedAsync())).caf();
    }
 
@@ -324,7 +373,7 @@ class TessagingRouter : ITessagingRouter, IDisposable
       var advertisement = new ResolvedAdvertisement(connection.EndpointInformation, _typeMap);
       advertisement.TeventSubscriptions.ForEach(subscription => _teventSubscriberRoutes.Add((subscription, connection)));
       advertisement.TypermediaTommands.Concat(advertisement.Tueries).ForEach(typermediaType => _typermediaHandlerRoutes.GetOrAdd(typermediaType, () => []).Add(connection));
-      advertisement.DurableTommands.ForEach(tommandType => _tommandHandlerRoutes.Add(tommandType, connection));
+      advertisement.ExactlyOnceTommands.ForEach(tommandType => _tommandHandlerRoutes.Add(tommandType, connection));
 
       _teventSubscriberRouteCache.Clear();
    }

@@ -94,6 +94,9 @@ public partial interface IAwaitableMutex
                // Release ALL nesting levels (including outer locks held by the caller),
                // analogous to Monitor.Wait() which releases all recursive lock levels.
                var depth = _mutex.ReleaseAllNestingLevels();
+               if(Thread.GetData(Thread.GetNamedDataSlot("EndpointStopStudyOwner")) is "Receiver" &&
+                  AppContext.GetData("EndpointStopStudyAtWait") is Action reachedTheWait)
+                  reachedTheWait();
 
                try
                {
