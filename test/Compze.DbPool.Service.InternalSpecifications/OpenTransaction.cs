@@ -1,6 +1,6 @@
 using System.Data.Common;
 
-namespace Compze.DbPool.Service.Specifications;
+namespace Compze.DbPool.Service.InternalSpecifications;
 
 ///<summary>A transaction left open on a connection of its own, holding its locks, until it is disposed: that rolls it back and closes the<br/>
 /// connection. Disposing it again does nothing.</summary>

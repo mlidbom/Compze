@@ -1,4 +1,5 @@
 using System.Net;
+using Compze.DbPool.Service._private.Instances;
 using Compze.DbPool.ServiceClient._internal;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 
@@ -62,8 +63,10 @@ sealed class RunCommand
       return new RunCommand(configurationFile, addressFile, stopsWhenStandardInputCloses);
    }
 
-   ///<summary>Runs the service until it is told to stop, or stops on a failure: returns the exit code of the program, 0 when it was told to.</summary>
-   internal async Task<int> RunAsync(string configurationToFillIn)
+   ///<summary>Runs the service of the pool <paramref name="poolName"/> until it is told to stop, or stops on a failure: returns the exit code of<br/>
+   /// the program, 0 when it was told to. The pool is the <see cref="DbPoolServiceConfiguration.DefaultPoolName"/>, but for a service the<br/>
+   /// specifications run as a child process.</summary>
+   internal async Task<int> RunAsync(string configurationToFillIn, string poolName)
    {
       if(!_configurationFile.Exists)
       {
@@ -74,9 +77,19 @@ sealed class RunCommand
       }
 
       _addressFile?.Delete();
+      DbPoolService service;
+      try
+      {
 #pragma warning disable CA2000 // Disposed through what caf() wraps it in, as the awaits of this program are made.
-      var service = await DbPoolService.StartAsync(DbPoolServiceConfiguration.FromFile(_configurationFile)).caf();
+         service = await DbPoolService.StartAsync(DbPoolServiceConfiguration.FromFile(_configurationFile, poolName)).caf();
 #pragma warning restore CA2000
+      }
+      catch(AnotherServiceOwnsTheInstanceException refused)
+      {
+         await Console.Error.WriteLineAsync($"The DbPool service didn't start. {refused.Message}").caf();
+         return 1;
+      }
+
       await using var _ = service.caf();
       try
       {

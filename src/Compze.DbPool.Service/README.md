@@ -4,8 +4,10 @@ The DbPool service: one process on a trusted network that owns a PostgreSQL, a M
 their empty databases to the tests of every machine there, through [Compze.DbPool](https://www.nuget.org/packages/Compze.DbPool)'s
 providers.
 
-- **One owner per instance:** the service holds a lock on each instance, on a connection of its own, so a second service
-  can't lend the same databases, on whatever address it reaches the instance.
+- **One service per instance:** the service holds a lock on each instance, on a connection of its own, so a second service
+  refuses to start, on whatever address it reaches the instance, and names the machine and process of the one that owns it.
+  A service killed a moment ago holds its lock until its server notices, so a service that starts waits up to 10 seconds
+  for the lock before it refuses.
 - **Reservations in memory:** a restarted service knows nothing of the reservations made before. It empties each database
   of its pool that it finds and lends it again, even one a test still holds: restart it when no tests run.
 - **Ready databases:** a returned database is emptied in the background, so the next test is lent one already empty.
@@ -21,7 +23,8 @@ compze-dbpool-service run
 
 The first run writes a configuration file to fill in, `%ProgramData%\Compze.DbPool.Service\configuration.json`: the address
 of the machine the tests connect to, the port of the service's registry server, and the master connection string of each SQL
-instance. A change takes a restart. `run --configuration <file>` reads another file.
+instance. A change takes a restart. `run --configuration <file>` reads another file. A property the file doesn't know is
+refused, rather than ignored: `PoolName`, which version 0.1.0 read, too.
 
 **As a Windows service that starts with Windows:** `compze-dbpool-service install-windows-service [--configuration <file>]`,
 in an elevated prompt, with the configuration filled in. It registers the service, which reads that file each time it
@@ -60,13 +63,13 @@ the machine and no fixed port:
    {
      "ListenOn": "127.0.0.1",
      "RegistryServerPort": 0,
-     "PoolName": "my_tests",
      "PostgreSql": "Host=localhost;Port=5433;Database=postgres;Username=postgres;Password=...;"
    }
    ```
 
    Port 0 has the operating system pick a free port, so two runs side by side don't collide. A loopback `ListenOn` keeps the
-   service to this machine: its registry server then listens on that address alone. Name only the engines you have.
+   service to this machine: its registry server then listens on that address alone. Name only the engines you have, and only
+   servers no other DbPool service owns: a second service on a server refuses to start.
 3. **Start it with its standard input redirected,** and keep that open for as long as the service should run:
 
    ```text

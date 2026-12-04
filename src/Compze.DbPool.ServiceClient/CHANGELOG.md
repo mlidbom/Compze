@@ -4,6 +4,11 @@ All notable changes to Compze.DbPool.ServiceClient will be documented in this fi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.2.0-alpha
+
+- **A missing DbPool service is told within a few seconds,** with the new `DbPoolServiceNotFoundException`, rather than after the 30 seconds a reservation waited before. The first time a process looks for the service, a name that doesn't resolve and nothing listening at the address fail at once, and a registry server that announces no DbPool service fails after 5 seconds. The message says which, and how to start a service. A consumer can catch it, to tell its users how to start the service it uses. Once the process has found the service, a restart of the service still fails no reservation for 30 seconds.
+- **Requires newer minor versions of other Compze packages:** Compze.Tessaging 0.23.0-alpha (was 0.22.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.1.0-alpha
 
 - Initial pre-release: how the PostgreSQL, MySQL and SQL Server providers of Compze.DbPool reserve their databases from a DbPool service, which `COMPOSABLE_DBPOOL_SERVICE` names, or which runs on the same machine at port 7531.

@@ -4,6 +4,10 @@ All notable changes to Compze.DbPool.MicrosoftSql will be documented in this fil
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.6.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DbPool.ServiceClient 0.2.0-alpha (was 0.1.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.6.0-alpha
 
 - **Breaking: the pools reserve their SQL Server databases from a DbPool service,** Compze.DbPool.Service, which owns the SQL Server instance and lends its databases to the pools of every machine that reaches it. A process finds the service at the machine and port in the environment variable `COMPOSABLE_DBPOOL_SERVICE`, such as `threadripper:7531`, or on its own machine at port 7531 when the variable isn't set. `COMPOSABLE_MSSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING` is no longer read: the service's configuration file holds the connection string.

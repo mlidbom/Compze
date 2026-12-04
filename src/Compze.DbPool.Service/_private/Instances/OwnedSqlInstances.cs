@@ -20,6 +20,10 @@ sealed class OwnedSqlInstances : IAsyncDisposable
       _byEngine = served.ToDictionary(it => it.Engine, it => new OwnedSqlInstance(it, configuration));
    }
 
+   ///<summary>Completes once the service owns each instance, or has found it unreachable for now: see <see cref="OwnedSqlInstance.Started"/>.</summary>
+   ///<exception cref="AnotherServiceOwnsTheInstanceException">Another service owns one of the instances.</exception>
+   internal Task StartedAsync() => Task.WhenAll(_byEngine.Values.Select(it => it.Started));
+
    internal Task<PoolOpened> OpenPoolAsync(OpenPool tommand) =>
       _byEngine.TryGetValue(tommand.Engine, out var instance) ? instance.OpenPoolAsync(tommand.ReservationLength) : Task.FromResult(PoolOpened.Refused(NoInstanceOf(tommand.Engine)));
 

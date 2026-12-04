@@ -69,7 +69,7 @@ static class AsAWindowsService
       protected override async Task ExecuteAsync(CancellationToken stoppingToken)
       {
 #pragma warning disable CA2000 // Disposed through what caf() wraps it in, as the awaits of this program are made.
-         var service = await DbPoolService.StartAsync(DbPoolServiceConfiguration.FromFile(_configurationFile)).caf();
+         var service = await DbPoolService.StartAsync(DbPoolServiceConfiguration.FromFile(_configurationFile, DbPoolServiceConfiguration.DefaultPoolName)).caf();
 #pragma warning restore CA2000
          await using var _ = service.caf();
          Console.WriteLine($"The DbPool service runs at {service.Address}.");
