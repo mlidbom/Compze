@@ -1,8 +1,10 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Sql.Common._internal;
 using Compze.Sql.Common._internal.ProcessLocks;
 using Compze.Sql.PostgreSql._internal;
 using Compze.Tessaging._internal.SqlLayer;
+using Compze.Tessaging.Endpoints;
 using Compze.TypeIdentifiers.Interning;
 using Compze.TypeIdentifiers.Interning.PostgreSql.Wiring;
 using Compze.Sql.PostgreSql.Wiring._internal;
@@ -15,6 +17,7 @@ public static class PgSqlTessagingRegistrar
    public static IComponentRegistrar PgSqlTessagingSqlLayer(this IComponentRegistrar registrar) =>
       registrar.PgSqlTypeIdInterner()
                .PgSqlDatabaseProcessLocks()
+               .NumberEndpointTablesWhenPooled((PooledDomainDatabase database, EndpointId endpoint) => database.NumberOfAnEndpointJoining(endpoint.Value))
                .PgSqlSchemaContribution((EndpointTableSet tables) => PgSqlInboxSqlLayer.SchemaCreationStatements(tables))
                .PgSqlSchemaContribution((EndpointTableSet tables) => PgSqlOutboxSqlLayer.SchemaCreationStatements(tables))
                .PgSqlSchemaContribution((EndpointTableSet tables) => PgSqlPeerRegistrySqlLayer.SchemaCreationStatements(tables))

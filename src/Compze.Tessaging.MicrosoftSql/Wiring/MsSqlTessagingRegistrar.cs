@@ -1,8 +1,10 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Sql.Common._internal;
 using Compze.Sql.Common._internal.ProcessLocks;
 using Compze.Sql.MicrosoftSql._internal;
 using Compze.Tessaging._internal.SqlLayer;
+using Compze.Tessaging.Endpoints;
 using Compze.TypeIdentifiers.Interning;
 using Compze.TypeIdentifiers.Interning.MicrosoftSql.Wiring;
 using Compze.Sql.MicrosoftSql.Wiring._internal;
@@ -15,6 +17,7 @@ public static class MsSqlTessagingRegistrar
    public static IComponentRegistrar MsSqlTessagingSqlLayer(this IComponentRegistrar registrar) =>
       registrar.MsSqlTypeIdInterner()
                .MsSqlDatabaseProcessLocks()
+               .NumberEndpointTablesWhenPooled((PooledDomainDatabase database, EndpointId endpoint) => database.NumberOfAnEndpointJoining(endpoint.Value))
                .MsSqlSchemaContribution((EndpointTableSet tables) => MsSqlInboxSqlLayer.SchemaCreationSql(tables))
                .MsSqlSchemaContribution((EndpointTableSet tables) => MsSqlOutboxSqlLayer.SchemaCreationSql(tables))
                .MsSqlSchemaContribution((EndpointTableSet tables) => MsSqlPeerRegistrySqlLayer.SchemaCreationSql(tables))

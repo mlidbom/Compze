@@ -94,6 +94,21 @@ On threadripper, alone, 16 workers for 30 s, each looping over a database of its
   names out from the number.
 - **SQLite goes without** (Magnus): in memory, creating a table costs microseconds.
 
+## How it is built
+
+- **The pool's root object knows each reservation's members.** `PooledDatabaseConnectionStrings`, the one object in the
+  root container that every clone container delegates to, numbers the endpoints of each reservation name as they ask,
+  from 1, remembering each by its endpoint id. Its scope is exactly the reservations' scope: hosts that share a root share
+  databases and numbers.
+- **A domain database drawn from the pool says so in its container.** The pool branch of `RegisterNamedDatabase` registers
+  the reservation's name with it. Each Tessaging provider's SQL layer registration, which sees both Compze.Sql.Common and
+  Compze.Tessaging, then tells the endpoint builder to number its tables. Compze.Tessaging itself references no SQL.
+- **The number is taken as the endpoint is built,** in the order the test registers its endpoints, not as they start, so
+  that a composition always yields the same table names, and so the same setups. The endpoint's name is still checked as
+  production checks it.
+- **Opting out is the root's:** a pool registered to leave schemas to their users neither numbers tables nor, from
+  increment 5, takes schemas with reservations. Every specification that opts out builds a root of its own already.
+
 ## Required with it
 
 - **Specifications of production's schema creation, on their own** (Magnus: "If we do this we need separate tests that

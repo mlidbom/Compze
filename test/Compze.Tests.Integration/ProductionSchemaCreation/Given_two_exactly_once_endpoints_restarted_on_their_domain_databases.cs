@@ -1,4 +1,5 @@
 using Compze.Abstractions;
+using Compze.DbPool;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DocumentDb.Wiring;
@@ -34,7 +35,7 @@ public class Given_two_exactly_once_endpoints_restarted_on_their_domain_database
 
    ///<summary>Holds the DbPool, so that the host started again reserves each endpoint the database it had.</summary>
    readonly IDependencyInjectionContainer _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                                                                   ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer())
+                                                                   ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer(TestDatabaseSchemas.CreatedByTheirUsers))
                                                                    .Build();
 
    readonly IThreadGate _secondHandlerGate = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "SecondHandler");

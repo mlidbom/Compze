@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Compze.DependencyInjection;
 using Compze.Internals.Testing;
 using Compze.Internals.SystemCE;
@@ -23,7 +24,7 @@ public class When_stopping_with_an_inbox_command_blocked_on_the_database_server(
    }
 
    [PCT] public Task a_cancelled_claim_consumes_no_try_and_the_successor_handles_both_tommands_in_order() =>
-      StopBeforeHandlingAsync(sql => sql.ContainsOrdinal("SELECT 1 FROM Receiver_InboxTessages"));
+      StopBeforeHandlingAsync(sql => Regex.IsMatch(sql, @"SELECT 1 FROM \w+_InboxTessages\b"));
 
    [PCT] public Task cancelling_the_provisional_success_write_leaves_the_handler_unentered_and_both_tommands_recover_in_order() =>
       StopBeforeHandlingAsync(sql => sql.ContainsOrdinal("UPDATE") && sql.ContainsOrdinal("SET Status ="));

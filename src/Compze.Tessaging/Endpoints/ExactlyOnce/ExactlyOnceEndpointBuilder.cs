@@ -73,9 +73,12 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    private protected override void RegisterTheTierMachinery()
    {
       //Computed eagerly, so an endpoint name that cannot key storage fails loud at build, not at first resolution.
-      Registrar.Register(Singleton.For<EndpointTableSet>().Instance(EndpointTableSet.For(Configuration)),
-                         Singleton.For<RetryPolicy>().Instance(_retryPolicy ?? ExactlyOnce.RetryPolicy.Default));
+      var tablesNamedAfterTheEndpoint = EndpointTableSet.For(Configuration);
+      Registrar.Register(Singleton.For<RetryPolicy>().Instance(_retryPolicy ?? ExactlyOnce.RetryPolicy.Default));
       _registerDomainDatabase!(Registrar);
+      Registrar.Register(Registrar.IsRegistered<EndpointTableNumbering>()
+                            ? Singleton.For<EndpointTableSet>().CreatedBy((EndpointTableNumbering numbering) => numbering.TableSetFor(Configuration))
+                            : Singleton.For<EndpointTableSet>().Instance(tablesNamedAfterTheEndpoint));
       Registrar.EndpointProcessLock()
                .Outbox()
                .Inbox()
@@ -85,5 +88,14 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    }
 
    internal ExactlyOnceEndpoint Build() =>
-      BuildEndpoint(container => new ExactlyOnceEndpoint(container, Configuration, AddressAnnouncers, EndpointRegistry));
+      BuildEndpoint(container =>
+      {
+         TakeTheTableSetNow(container);
+         return new ExactlyOnceEndpoint(container, Configuration, AddressAnnouncers, EndpointRegistry);
+      });
+
+   ///<summary>Has the endpoint's <see cref="EndpointTableSet"/> taken as the endpoint is built, rather than as it starts: a pool that<br/>
+   /// numbers the endpoints of a database (<see cref="EndpointTableNumbering"/>) then numbers them in the order they are built, which<br/>
+   /// a composition repeats every time, rather than in the order they happen to start.</summary>
+   static void TakeTheTableSetNow(IDependencyInjectionContainer container) => container.RootResolver.Resolve<EndpointTableSet>();
 }
