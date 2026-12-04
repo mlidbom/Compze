@@ -4,9 +4,12 @@ All notable changes to Compze.Teventive will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.14.0-alpha
+## 0.14.1-alpha
 
 - Taggregate tevents require immediate publication. Scheduling one with `IUnitOfWorkTeventPublisher.PublishAt` or `PublishAtAsync` is refused even when it also implements `IExactlyOnceTevent`.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging.Abstractions 0.14.0-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.14.0-alpha
 
 - **Breaking change.** Await taggregate store calls one at a time in each unit of work. An overlapping call now throws `InvalidOperationException`, and returning with a get for update still pending rolls back the transaction. Inside a synchronous taggregate store callback, including a participation handler, use `GetForUpdate` or `TryGetForUpdate`. The asynchronous forms throw there even for a taggregate already held.
 
