@@ -47,6 +47,16 @@ public class When_a_member_uses_JsonPropertyName : SerializerTest
       [JsonIgnore] public string Journey { get; } = $"{origin} to {destination}";
    }
 
+   sealed class Contact(string accountLabel, string? emailAddress)
+   {
+      [JsonPropertyName("emailAddress")] public string AccountLabel { get; } = accountLabel;
+      public bool ReceivedAnAddress { get; } = emailAddress != null;
+   }
+
+   [PCTSerializer] public void an_unmatched_constructor_parameter_colliding_with_another_members_JSON_spelling_is_refused() =>
+      Invoking(() => DocumentSerializer.Serialize(new Contact("current", null))).Must().Throw<InvalidOperationException>().Which.Message
+         .Must().Contain(typeof(Contact).FullName!).Contain("constructor parameter 'emailAddress'").Contain("JSON property 'emailAddress'").Contain("CLR member 'AccountLabel'");
+
    [PCTSerializer] public void a_JSON_spelling_matching_another_constructor_parameter_still_binds_to_its_own_CLR_member()
    {
       var route = new Route("Paris", "London");

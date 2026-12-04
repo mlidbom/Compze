@@ -19,6 +19,11 @@ static class DefaultsForConstructorParametersNoPropertyHolds
 
       foreach(var parameter in constructor.GetParameters().Where(it => !MatchesAProperty(typeInfo, it)))
       {
+         var collision = typeInfo.Properties.FirstOrDefault(it => string.Equals(it.Name, parameter.Name, StringComparison.OrdinalIgnoreCase));
+         if(collision?.AttributeProvider is MemberInfo member)
+            throw new InvalidOperationException($"On {typeInfo.Type.FullName}, constructor parameter '{parameter.Name}' has no matching CLR member "
+                                             + $"and collides with the JSON property '{collision.Name}' of CLR member '{member.Name}'.");
+
          var property = typeInfo.CreateJsonPropertyInfo(parameter.ParameterType, parameter.Name!);
          property.Get = null;
          property.Set = (_, _) => {};

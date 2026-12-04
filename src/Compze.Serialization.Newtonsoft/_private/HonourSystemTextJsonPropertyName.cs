@@ -23,7 +23,11 @@ sealed class HonourSystemTextJsonPropertyName : IJsonContractModifier
       if(renamedMember != null) return renamedMember;
 
       var byStoredName = members.GetClosestMatchProperty(parameter.Name!);
-      return byStoredName?.PropertyType == parameter.ParameterType && !RenamedBySystemTextJson(byStoredName) ? byStoredName : null;
+      if(byStoredName != null && RenamedBySystemTextJson(byStoredName))
+         throw new InvalidOperationException($"On {parameter.Member.DeclaringType!.FullName}, constructor parameter '{parameter.Name}' has no matching CLR member "
+                                          + $"and collides with the JSON property '{byStoredName.PropertyName}' of CLR member '{byStoredName.UnderlyingName}'.");
+
+      return byStoredName?.PropertyType == parameter.ParameterType ? byStoredName : null;
    }
 
    internal static bool RenamedBySystemTextJson(JsonProperty member) =>
