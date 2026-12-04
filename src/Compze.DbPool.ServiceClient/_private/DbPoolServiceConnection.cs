@@ -35,27 +35,26 @@ sealed class DbPoolServiceConnection
 
    static readonly TimeSpan PauseBeforeTryingAgain = TimeSpan.FromMilliseconds(200);
 
-   static readonly IThreadShared<Dictionary<string, DbPoolServiceConnection>> ConnectionsOfThisProcess = IThreadShared.New(new Dictionary<string, DbPoolServiceConnection>());
+   static readonly IThreadShared<Dictionary<DbPoolServiceAddress, DbPoolServiceConnection>> ConnectionsOfThisProcess = IThreadShared.New(new Dictionary<DbPoolServiceAddress, DbPoolServiceConnection>());
 
-   ///<summary>The connection to the service whose registry server listens at <paramref name="registryServerListensAt"/>.</summary>
-   internal static DbPoolServiceConnection To(EndPoint registryServerListensAt) => ConnectionsOfThisProcess.Locked(connections =>
+   ///<summary>The connection to the service at <paramref name="service"/>.</summary>
+   internal static DbPoolServiceConnection To(DbPoolServiceAddress service) => ConnectionsOfThisProcess.Locked(connections =>
    {
-      var key = registryServerListensAt.ToString()!;
-      if(!connections.TryGetValue(key, out var connection))
-         connections[key] = connection = new DbPoolServiceConnection(registryServerListensAt);
+      if(!connections.TryGetValue(service, out var connection))
+         connections[service] = connection = new DbPoolServiceConnection(service);
       return connection;
    });
 
-   readonly EndPoint _registryServerListensAt;
+   readonly DbPoolServiceAddress _service;
    readonly NetworkEndpointRegistry _registry;
    readonly TypermediaClient _client;
 
    readonly IThreadShared<ConnectedEndpoint> _connectedEndpoint = IThreadShared.New(new ConnectedEndpoint());
 
-   DbPoolServiceConnection(EndPoint registryServerListensAt)
+   DbPoolServiceConnection(DbPoolServiceAddress service)
    {
-      _registryServerListensAt = registryServerListensAt;
-      _registry = NetworkEndpointRegistry.OpenOnServerAt(DbPoolServiceRegistry.Name, registryServerListensAt);
+      _service = service;
+      _registry = NetworkEndpointRegistry.OpenOnServerAt(DbPoolServiceRegistry.Name, service.EndPoint);
       _client = TypermediaClient.Build(new MicrosoftContainerBuilder(),
                                        builder =>
                                        {
@@ -166,7 +165,7 @@ sealed class DbPoolServiceConnection
       using var socket = new Socket(SocketType.Stream, ProtocolType.Tcp);
       try
       {
-         TcpConnection.Connect(socket, _registryServerListensAt, search.TimeLeft, cancellationToken);
+         TcpConnection.Connect(socket, _service.EndPoint, search.TimeLeft, cancellationToken);
       }
       catch(SocketException failed) when(failed.SocketErrorCode is SocketError.HostNotFound or SocketError.NoData)
       {
@@ -207,28 +206,26 @@ sealed class DbPoolServiceConnection
       }
    }
 
-   ///<summary>The address of the registry server as it is written in <see cref="DbPoolServiceRegistry.AddressVariable"/>, such as<br/>
-   /// <c>threadripper:7531</c>, for a message to name.</summary>
-   string RegistryServerAddress => _registryServerListensAt is DnsEndPoint byName ? $"{byName.Host}:{byName.Port}" : _registryServerListensAt.ToString()!;
+   ///<summary>The address of the registry server as <see cref="DbPoolServiceAddress.Parse"/> reads it, such as <c>threadripper:7531</c>, for a<br/>
+   /// message to name.</summary>
+   string RegistryServerAddress => _service.ToString();
 
-   static string WhereTheAddressComesFrom => Environment.GetEnvironmentVariable(DbPoolServiceRegistry.AddressVariable) is { Length: > 0 }
-                                                ? $"which {DbPoolServiceRegistry.AddressVariable} names"
-                                                : $"this machine's default, as {DbPoolServiceRegistry.AddressVariable} isn't set";
+   ///<summary>Where the address comes from, for a message to name: the variable <see cref="DbPoolServiceRegistry.AddressVariable"/>, this<br/>
+   /// machine's default where that isn't set, or else a pool's registration.</summary>
+   string WhereTheAddressComesFrom => DbPoolServiceAddressVariable.Value switch
+   {
+      {} named when named.Equals(_service) => $"which {DbPoolServiceRegistry.AddressVariable} names",
+      null when _service.Equals(DbPoolServiceAddress.OnThisMachine) => $"this machine's default, as {DbPoolServiceRegistry.AddressVariable} isn't set",
+      _ => "which the DbPool's registration names"
+   };
 
    ///<summary>How to start a DbPool service: first the one installed on this machine, when the registry server is on this machine and a<br/>
    /// service is installed here (<see cref="InstalledDbPoolService"/>).</summary>
-   string HowToStartAService => TheRegistryServerIsOnThisMachine && InstalledDbPoolService.HowToStartTheOneOnThisMachine() is {} howToStartTheInstalledOne
+   string HowToStartAService => _service.IsOfThisMachine && InstalledDbPoolService.HowToStartTheOneOnThisMachine() is {} howToStartTheInstalledOne
                                    ? $"{howToStartTheInstalledOne} {HowToStartAnyService}"
                                    : HowToStartAnyService;
 
    static string HowToStartAnyService => $"The PostgreSQL, MySQL and SQL Server pools reserve their databases from a DbPool service: start one on this machine, as the .NET tool Compze.DbPool.Service does with 'compze-dbpool-service run', or point {DbPoolServiceRegistry.AddressVariable} at the machine and port of one, such as 'threadripper:7531'.";
-
-   bool TheRegistryServerIsOnThisMachine => _registryServerListensAt switch
-   {
-      IPEndPoint address => IPAddress.IsLoopback(address.Address),
-      DnsEndPoint address => address.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || address.Host.Equals(Environment.MachineName, StringComparison.OrdinalIgnoreCase),
-      _ => false
-   };
 
    ///<summary>A search for the service's endpoint in its registry. The first a connection makes ends within<br/>
    /// <see cref="PatienceWhileFindingTheService"/>, so that a service that doesn't run is told at once. One after the connection lost the<br/>

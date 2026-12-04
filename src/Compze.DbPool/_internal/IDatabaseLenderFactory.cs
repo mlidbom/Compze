@@ -4,6 +4,7 @@ namespace Compze.DbPool._internal;
 /// <c>PgSqlDbPoolSqlLayer()</c>, registers. It creates one <see cref="IDatabaseLender"/> for each pool.</summary>
 interface IDatabaseLenderFactory
 {
-   ///<summary>The lender of a pool whose reservations last <paramref name="reservationLength"/>.</summary>
-   IDatabaseLender CreateLender(TimeSpan reservationLength);
+   ///<summary>The lender of a pool whose reservations last <paramref name="reservationLength"/>, and which reserves from the DbPool service at<br/>
+   /// <paramref name="service"/>, or where the process finds it when that is null: a lender that uses no service ignores it.</summary>
+   IDatabaseLender CreateLender(TimeSpan reservationLength, DbPoolServiceAddress? service);
 }
