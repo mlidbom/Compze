@@ -11,9 +11,15 @@ Linux CI covers every DI container. The three servers run these specifications i
 
 | Surface | Operation | SQLite | PostgreSQL | MySQL | SQL Server |
 |---|---|---|---|---|---|
-| `The_DbPool` | the first `ConnectionStringFor` a name, reserving and resetting its database; a later one | passes | passes | passes | passes |
+| `The_DbPool` | the first `ConnectionStringFor` a reservation name, reserving and resetting its database | passes | stalls if the service connection must open | same | same |
+| `The_DbPool.after_a_first_ConnectionStringFor_a_reservation_name` | a later `ConnectionStringFor` the same reservation name | passes | passes | passes | passes |
 | `A_provider_connection_that_has_only_run_commands_synchronously` | two hundred synchronous commands, one after the other | no socket | passes | passes | passes |
 | `A_provider_connection_that_has_run_a_command_asynchronously` | the same | no socket | passes | passes | passes |
+
+**The first connection to the DbPool service needs a worker on Windows as well as Linux.** If the process has yet
+to connect, `DbPoolServiceConnection.TheServicesEndpoint` waits synchronously for asynchronous work. On Windows,
+the first PostgreSQL reservation waited 30 seconds with every worker held and finished 296 ms after release.
+The three server providers share this connection path. The specification stays enabled. Topic `2170db22a9a5477bb7c9b4ceeb41ee65`.
 
 After asynchronous setup, xUnit can enter the specification on the connection's socket event thread.
 `EveryThreadPoolThreadHeld.RunAsync` hands the hold to a worker so the event thread can receive the replies.
