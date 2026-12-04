@@ -1,4 +1,5 @@
 using Compze.Contracts;
+using Compze.DbPool.ServiceClient._internal;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 
 namespace Compze.DbPool.Service._private;
@@ -11,7 +12,7 @@ namespace Compze.DbPool.Service._private;
 /// reads that host's console as its standard input, finds it ended, and stops, as <c>run --stop-when-stdin-closes</c> does.</remarks>
 static class AsALogonTask
 {
-   internal const string TaskName = "Compze.DbPool.Service";
+   static string TaskName => InstalledDbPoolService.Name;
 
    static LogonTask TheTask => LogonTask.Named(TaskName);
 

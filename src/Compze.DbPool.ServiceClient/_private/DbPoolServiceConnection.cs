@@ -215,7 +215,20 @@ sealed class DbPoolServiceConnection
                                                 ? $"which {DbPoolServiceRegistry.AddressVariable} names"
                                                 : $"this machine's default, as {DbPoolServiceRegistry.AddressVariable} isn't set";
 
-   static string HowToStartAService => $"The PostgreSQL, MySQL and SQL Server pools reserve their databases from a DbPool service: start one on this machine, as the .NET tool Compze.DbPool.Service does with 'compze-dbpool-service run', or point {DbPoolServiceRegistry.AddressVariable} at the machine and port of one, such as 'threadripper:7531'.";
+   ///<summary>How to start a DbPool service: first the one installed on this machine, when the registry server is on this machine and a<br/>
+   /// service is installed here (<see cref="InstalledDbPoolService"/>).</summary>
+   string HowToStartAService => TheRegistryServerIsOnThisMachine && InstalledDbPoolService.HowToStartTheOneOnThisMachine() is {} howToStartTheInstalledOne
+                                   ? $"{howToStartTheInstalledOne} {HowToStartAnyService}"
+                                   : HowToStartAnyService;
+
+   static string HowToStartAnyService => $"The PostgreSQL, MySQL and SQL Server pools reserve their databases from a DbPool service: start one on this machine, as the .NET tool Compze.DbPool.Service does with 'compze-dbpool-service run', or point {DbPoolServiceRegistry.AddressVariable} at the machine and port of one, such as 'threadripper:7531'.";
+
+   bool TheRegistryServerIsOnThisMachine => _registryServerListensAt switch
+   {
+      IPEndPoint address => IPAddress.IsLoopback(address.Address),
+      DnsEndPoint address => address.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || address.Host.Equals(Environment.MachineName, StringComparison.OrdinalIgnoreCase),
+      _ => false
+   };
 
    ///<summary>A search for the service's endpoint in its registry. The first a connection makes ends within<br/>
    /// <see cref="PatienceWhileFindingTheService"/>, so that a service that doesn't run is told at once. One after the connection lost the<br/>

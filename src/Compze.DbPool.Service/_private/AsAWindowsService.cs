@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Compze.Contracts;
+using Compze.DbPool.ServiceClient._internal;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -10,7 +11,7 @@ namespace Compze.DbPool.Service._private;
 /// as <see cref="RunAsync"/>, with its configuration file named in the registration.</summary>
 static class AsAWindowsService
 {
-   internal const string ServiceName = "Compze.DbPool.Service";
+   static string ServiceName => InstalledDbPoolService.Name;
 
    ///<summary>Registers the service with the Service Control Manager to start with Windows, as LocalSystem, and starts it. Takes an elevated<br/>
    /// prompt. The configuration file must exist: the service reads it each time it starts.</summary>

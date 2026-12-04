@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.2.1-alpha
 
+- **A pool that finds no DbPool service on its own machine names the one installed there,** and how to start it: the Windows service `Compze.DbPool.Service`, with `Start-Service Compze.DbPool.Service` in an elevated prompt, or the scheduled task `Compze.DbPool.Service`, with `Start-ScheduledTask Compze.DbPool.Service`. `DbPoolServiceNotFoundException`'s message, and the message of a service gone for 30 seconds, say it before how to start any service.
 - **Fixed: a process's first reservation from a DbPool service needs no thread-pool thread.** Finding the service, with the check that its registry server answers and the wait for the registry to list it, and connecting to it waited for asynchronous work, so a test's first `ConnectionStringFor` stalled while the other tests kept every pool thread busy. All of it is synchronous now, and the first reservation completes with every pool thread held.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.24.0-alpha (was 0.23.0-alpha or newer). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
