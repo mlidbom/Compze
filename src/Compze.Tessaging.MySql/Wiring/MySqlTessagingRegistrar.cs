@@ -18,6 +18,7 @@ public static class MySqlTessagingRegistrar
       registrar.MySqlTypeIdInterner()
                .MySqlDatabaseProcessLocks()
                .NumberEndpointTablesWhenPooled((PooledDomainDatabase database, EndpointId endpoint) => database.NumberOfAnEndpointJoining(endpoint.Value))
+               .CreateTheSchemaManagerAsTheEndpointIsBuilt<MySqlSqlLayerSchemaManager>()
                .MySqlSchemaContribution((EndpointTableSet tables) => MySqlInboxSqlLayer.SchemaCreationSql(tables))
                .MySqlSchemaContribution((EndpointTableSet tables) => MySqlOutboxSqlLayer.SchemaCreationSql(tables))
                .MySqlSchemaContribution((EndpointTableSet tables) => MySqlPeerRegistrySqlLayer.SchemaCreationSql(tables))

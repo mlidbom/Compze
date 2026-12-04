@@ -12,6 +12,9 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Compze.DbPool.InternalSpecifications" />
+    <InternalsVisibleTo Include="Compze.DbPool.MicrosoftSql" />
+    <InternalsVisibleTo Include="Compze.DbPool.MySql" />
+    <InternalsVisibleTo Include="Compze.DbPool.PostgreSql" />
     <InternalsVisibleTo Include="Compze.DbPool.ServiceClient" />
     <InternalsVisibleTo Include="Compze.DbPool.Sqlite" />
   </ItemGroup>

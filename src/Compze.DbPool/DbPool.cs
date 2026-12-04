@@ -41,8 +41,20 @@ public partial class DbPool : StrictlyManagedResourceBase<DbPool>
    /// reservation. Other pools in the process keep theirs.</summary>
    public void SetLogLevel(LogLevel logLevel) => _reservations.Update(_ => _log = _log.WithLogLevel(logLevel));
 
+   ///<summary>Declares <paramref name="statements"/>, which create tables that a container using the database reserved for<br/>
+   /// <paramref name="reservationName"/> leaves to the pool, to the schema the pool sets the database up with as it reserves it.<br/>
+   /// Statements declared before are declared once. Once the database is reserved, its schema can't change: statements it lacks throw.</summary>
+   internal void DeclareSchema(string reservationName, IReadOnlyList<string> statements) =>
+      _reservations.Update(reservations =>
+      {
+         Contract.State.NotDisposed(Disposed, this);
+         reservations.For(reservationName).Declare(reservationName, statements);
+      });
+
    ///<summary>The connection string of the database this pool holds for <paramref name="reservationName"/>: reserved and emptied<br/>
    /// by the first call for the name, the same database on every later call.</summary>
+   ///<remarks>A pool that sets the schemas up, as test databases registered with <see cref="TestDatabaseSchemas.SetUpByThePool"/> do,<br/>
+   /// has the first call set the database up with the tables of the containers that use it.</remarks>
    ///<remarks>The first call for a name reserves and resets its database without holding the pool's lock, so calls for other names<br/>
    /// don't wait for it: a reset can take seconds on a busy server. Calls for the same name wait until its database is ready.</remarks>
    public string ConnectionStringFor(string reservationName, CancellationToken cancellationToken = default)
@@ -88,7 +100,7 @@ public partial class DbPool : StrictlyManagedResourceBase<DbPool>
       LentDatabase? lentDatabase = null;
       try
       {
-         lentDatabase = _lender.Lend(reservationName, _log, cancellationToken);
+         lentDatabase = _lender.Lend(reservationName, reservation.Schema, _log, cancellationToken);
          _log.Info($"Reserved pool database: {lentDatabase.Name}");
       }
       finally
@@ -103,7 +115,7 @@ public partial class DbPool : StrictlyManagedResourceBase<DbPool>
       LentDatabase? lentDatabase = null;
       try
       {
-         lentDatabase = await _lender.LendAsync(reservationName, _log, cancellationToken).caf();
+         lentDatabase = await _lender.LendAsync(reservationName, reservation.Schema, _log, cancellationToken).caf();
          _log.Info($"Reserved pool database: {lentDatabase.Name}");
       }
       finally

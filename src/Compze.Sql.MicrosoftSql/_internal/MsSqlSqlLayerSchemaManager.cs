@@ -34,13 +34,15 @@ class MsSqlSqlLayerSchemaManager
       _schemaCreationSql = string.Join($"{Environment.NewLine}{Environment.NewLine}", schemaCreationScripts);
    }
 
-   ///<summary>Creates the schema if this is the first call, or waits until the first call has, blocking the calling thread either way.</summary>
+   ///<summary>Creates the schema if this is the first call, or waits until the first call has, blocking the calling thread either way.<br/>
+   /// Does nothing when it has no statements to run, as when a test database pool sets the schema up.</summary>
    ///<remarks>Synchronous for every caller, the asynchronous SQL layers' too, which wait for it only once, as the database is first used:<br/>
    /// a call waiting for another's creation then blocks on a signal that the creating thread gives, and neither needs a free thread-pool<br/>
    /// thread. Blocking on an asynchronous creation instead needed one for each of its continuations, while many units of work at once<br/>
    /// could hold every pool thread, each blocked waiting for the creation.</remarks>
    public void EnsureSchemaInitialized()
    {
+      if(NothingToCreate) return;
       //todo: (Magnus, 2026-11-24) Restore asynchronous creation for the asynchronous callers, the Tessaging SQL layers, whose
       //   InitAsync now blocks its thread on this once. A synchronous caller must still never block on a creation that runs
       //   asynchronously: it would need a free thread-pool thread for each of the creation's continuations, the starvation described
@@ -60,4 +62,7 @@ class MsSqlSqlLayerSchemaManager
             }
          })));
    }
+
+   ///<summary>Whether it has no statements to run, as when a test database pool takes them to set the schema up.</summary>
+   bool NothingToCreate => _schemaCreationSql.Length == 0;
 }

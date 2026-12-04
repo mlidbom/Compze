@@ -91,12 +91,17 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    internal ExactlyOnceEndpoint Build() =>
       BuildEndpoint(container =>
       {
-         TakeTheTableSetNow(container);
+         TakeItsPlaceInItsDomainDatabaseNow(container);
          return new ExactlyOnceEndpoint(container, Configuration, AddressAnnouncers, EndpointRegistry);
       });
 
-   ///<summary>Has the endpoint's <see cref="EndpointTableSet"/> taken as the endpoint is built, rather than as it starts: a pool that<br/>
-   /// numbers the endpoints of a database (<see cref="EndpointTableNumbering"/>) then numbers them in the order they are built, which<br/>
-   /// a composition repeats every time, rather than in the order they happen to start.</summary>
-   static void TakeTheTableSetNow(IDependencyInjectionContainer container) => container.RootResolver.Resolve<EndpointTableSet>();
+   ///<summary>Has the endpoint take its place in its domain database as it is built, rather than as it starts: its <see cref="EndpointTableSet"/>,<br/>
+   /// and its <see cref="EndpointSchemaManager"/>. A test database pool then numbers the endpoints of a database (<see cref="EndpointTableNumbering"/>)<br/>
+   /// in the order they are built, which a composition repeats every time, rather than in the order they happen to start; and every<br/>
+   /// endpoint a test builds hands its tables to the pool before the first of them starts and reserves the database.</summary>
+   static void TakeItsPlaceInItsDomainDatabaseNow(IDependencyInjectionContainer container)
+   {
+      container.RootResolver.Resolve<EndpointTableSet>();
+      container.RootResolver.Resolve<EndpointSchemaManager>();
+   }
 }

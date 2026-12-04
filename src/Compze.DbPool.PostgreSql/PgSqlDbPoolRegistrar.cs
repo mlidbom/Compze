@@ -13,7 +13,7 @@ public static class PgSqlDbPoolRegistrar
    public static IComponentRegistrar PgSqlDbPoolSqlLayer(this IComponentRegistrar registrar)
    {
       //review-naming: PgSqlDbPoolSqlLayer names no SQL layer any more, since the service does what the layer did. Kept so that existing calls keep their meaning.
-      return DbPoolServiceLenders.RegisterWith(registrar, SqlEngine.PostgreSql, PgSqlDriverPools.Clear);
+      return DbPoolServiceLenders.RegisterWith(registrar, SqlEngine.PostgreSql, PgSqlDriverPools.Clear, PgSqlSchemaSetUp.Run);
    }
 
    extension(IComponentRegistrar @this)
@@ -52,6 +52,6 @@ public static class PgSqlDbPoolRegistrar
       PooledDatabaseConnectionStrings.Register<NpgsqlConnection, DbPool>(registrar, registerPool,
                                                      pool => reservationName => pool.ConnectionStringFor(reservationName),
                                                      pool => (reservationName, cancellationToken) => pool.ConnectionStringForAsync(reservationName, cancellationToken),
-                                                     setsUpTheSchemas: schemas == TestDatabaseSchemas.SetUpByThePool)
+                                                     declareSchemas: schemas == TestDatabaseSchemas.SetUpByThePool ? pool => pool.DeclareSchema : null)
                                      .PgSqlDbPoolSqlLayer();
 }

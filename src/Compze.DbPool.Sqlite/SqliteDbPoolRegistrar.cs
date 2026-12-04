@@ -32,6 +32,6 @@ public static class SqliteDbPoolRegistrar
       PooledDatabaseConnectionStrings.Register<SqliteConnection, DbPool>(registrar, registerPool,
                                                      pool => reservationName => pool.ConnectionStringFor(reservationName),
                                                      pool => (reservationName, cancellationToken) => pool.ConnectionStringForAsync(reservationName, cancellationToken),
-                                                     setsUpTheSchemas: false)
+                                                     declareSchemas: null)
                                      .SqliteDbPoolSqlLayer();
 }

@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.9.0-alpha
 
+- **`TestDatabaseSchemas`:** whether a server's test database pool sets up the schemas of the databases it reserves for a root's named domain databases, `SetUpByThePool`, the default of `PgSqlTestDatabases`, `MySqlTestDatabases` and `MsSqlTestDatabases`, or leaves them to their users, as production does, `CreatedByTheirUsers`. A pool that sets them up sets each database up as it reserves it, with the tables of every container that uses the database, which each declares to the pool before then: an exactly-once endpoint as it is built, another container as it creates its schema manager. A container that declares tables a database lacks after its reservation, such as an endpoint of a host started after another host started on the same database, throws, naming `CreatedByTheirUsers`.
 - **A pool's registration can name its DbPool service:** `DbPool(DbPoolServiceAddress service)` and `DbPool(TimeSpan reservationLength, DbPoolServiceAddress service)`, with `DbPoolServiceAddress.Parse("threadripper:7531")`, `DbPoolServiceAddress.At(host, port)` or `DbPoolServiceAddress.OnThisMachine`. Its PostgreSQL, MySQL and SQL Server pools then reserve from that service whatever `COMPOSABLE_DBPOOL_SERVICE` says, so an application can take the address from its own settings, and two pools in one process can use two services. Without it, a pool uses the variable, and else the service on its own machine, as before.
 
 ## 0.8.0-alpha

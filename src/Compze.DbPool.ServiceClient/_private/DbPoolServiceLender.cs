@@ -19,26 +19,39 @@ sealed class DbPoolServiceLender : IDatabaseLender
    readonly SqlEngine _engine;
    readonly TimeSpan _reservationLength;
    readonly Action<string> _clearDriverPools;
+   readonly Action<string, IReadOnlyList<string>> _setUpTheSchema;
    readonly IAwaitableThreadShared<PoolAtTheService> _pool = IAwaitableThreadShared.New(new PoolAtTheService());
 
-   internal DbPoolServiceLender(DbPoolServiceConnection service, SqlEngine engine, TimeSpan reservationLength, Action<string> clearDriverPools)
+   internal DbPoolServiceLender(DbPoolServiceConnection service, SqlEngine engine, TimeSpan reservationLength, Action<string> clearDriverPools,
+                                Action<string, IReadOnlyList<string>> setUpTheSchema)
    {
       _service = service;
       _engine = engine;
       _reservationLength = reservationLength;
       _clearDriverPools = clearDriverPools;
+      _setUpTheSchema = setUpTheSchema;
    }
 
-   public LentDatabase Lend(string reservationName, ILogger log, CancellationToken cancellationToken) =>
-      Lent(_service.Post(new ReserveDatabase(_engine, OpenedPoolId(cancellationToken), reservationName), cancellationToken), reservationName);
+   public LentDatabase Lend(string reservationName, DatabaseSchema schema, ILogger log, CancellationToken cancellationToken) =>
+      SetUp(Lent(_service.Post(new ReserveDatabase(_engine, OpenedPoolId(cancellationToken), reservationName), cancellationToken), reservationName), schema);
 
-   public async Task<LentDatabase> LendAsync(string reservationName, ILogger log, CancellationToken cancellationToken) =>
-      Lent(await _service.PostAsync(new ReserveDatabase(_engine, await OpenedPoolIdAsync(cancellationToken).caf(), reservationName), cancellationToken).caf(), reservationName);
+   public async Task<LentDatabase> LendAsync(string reservationName, DatabaseSchema schema, ILogger log, CancellationToken cancellationToken) =>
+      SetUp(Lent(await _service.PostAsync(new ReserveDatabase(_engine, await OpenedPoolIdAsync(cancellationToken).caf(), reservationName), cancellationToken).caf(), reservationName), schema);
 
    LentDatabase Lent(DatabaseReserved reserved, string reservationName)
    {
       _pool.Update(it => it.Lent.Add(new DatabaseLent(reserved, reservationName)));
       return new LentDatabase(reserved.DatabaseName, reserved.ConnectionString);
+   }
+
+   ///<summary>Creates the tables of <paramref name="schema"/> in the empty database the service lent, synchronously, as a schema manager<br/>
+   /// creates its tables at a database's first use.</summary>
+   LentDatabase SetUp(LentDatabase lent, DatabaseSchema schema)
+   {
+      //wip: The pool sets the schema up in the test's process, until the service lends databases set up already: schema lending,
+      //   increment 6 (src/Compze.DbPool/dev_docs/TODO/lending-databases-with-their-schemas.md).
+      if(schema != DatabaseSchema.None) _setUpTheSchema(lent.ConnectionString, schema.Statements);
+      return lent;
    }
 
    ///<summary>The identity of this pool at the service, which the first call opens the pool for, while the others wait for it.</summary>

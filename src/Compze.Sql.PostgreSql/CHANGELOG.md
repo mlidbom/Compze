@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.9.3-alpha
 
+- **Internal:** a schema manager whose domain database comes from a test database pool that sets the schemas up hands its statements to the pool as it is created, and has none left to run.
 - A synchronous command of more than one statement that Compze's own PostgreSQL code sends fails at once, naming the command. Npgsql sends a command's statements after the first from the thread pool, so such a command waited for a free pool thread, and stalled while the pool was busy, as the document db's writes did in Compze.DocumentDb.PostgreSql 0.4.9-alpha.
 
 ## 0.9.2-alpha

@@ -13,7 +13,7 @@ public static class MicrosoftSqlDbPoolRegistrar
    public static IComponentRegistrar MsSqlDbPoolSqlLayer(this IComponentRegistrar registrar)
    {
       //review-naming: MsSqlDbPoolSqlLayer names no SQL layer any more, since the service does what the layer did. Kept so that existing calls keep their meaning.
-      return DbPoolServiceLenders.RegisterWith(registrar, SqlEngine.MicrosoftSql, MsSqlDriverPools.Clear);
+      return DbPoolServiceLenders.RegisterWith(registrar, SqlEngine.MicrosoftSql, MsSqlDriverPools.Clear, MsSqlSchemaSetUp.Run);
    }
 
    extension(IComponentRegistrar @this)
@@ -52,6 +52,6 @@ public static class MicrosoftSqlDbPoolRegistrar
       PooledDatabaseConnectionStrings.Register<SqlConnection, DbPool>(registrar, registerPool,
                                                      pool => reservationName => pool.ConnectionStringFor(reservationName),
                                                      pool => (reservationName, cancellationToken) => pool.ConnectionStringForAsync(reservationName, cancellationToken),
-                                                     setsUpTheSchemas: schemas == TestDatabaseSchemas.SetUpByThePool)
+                                                     declareSchemas: schemas == TestDatabaseSchemas.SetUpByThePool ? pool => pool.DeclareSchema : null)
                                      .MsSqlDbPoolSqlLayer();
 }

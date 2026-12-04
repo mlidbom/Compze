@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.6.3-alpha
 
+- **Internal:** follows Compze.DbPool's declaration of schemas, which SQLite's pools never take: creating a SQLite table costs next to nothing.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.DbPool 0.9.0-alpha (was 0.8.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.6.2-alpha

@@ -11,4 +11,9 @@ sealed class PooledDomainDatabase(PooledDatabaseConnectionStrings pool, string r
    ///<summary>The number of the endpoint <paramref name="endpointId"/> among the endpoints that join this database, from 1, or null<br/>
    /// when the pool leaves the schema to the database's users: see <see cref="PooledDatabaseConnectionStrings.NumberOfAnEndpointJoining"/>.</summary>
    internal int? NumberOfAnEndpointJoining(Guid endpointId) => _pool.NumberOfAnEndpointJoining(_reservationName, endpointId);
+
+   ///<summary>Hands <paramref name="statements"/>, which create the tables of a container that uses this database, to the pool when it sets<br/>
+   /// the schema up, and returns those the container's schema manager runs itself: see<br/>
+   /// <see cref="PooledDatabaseConnectionStrings.StatementsLeftToTheContainer"/>.</summary>
+   internal IReadOnlyList<string> StatementsLeftToTheContainer(IReadOnlyList<string> statements) => _pool.StatementsLeftToTheContainer(_reservationName, statements);
 }

@@ -9,12 +9,12 @@ namespace Compze.Sql.Common._internal;
 ///<summary>The root test container's source of connection strings for named domain databases. Its SQL provider also
 /// identifies which domain database declarations may draw from the pool.</summary>
 sealed class PooledDatabaseConnectionStrings(Type connectionType, Func<string, string> connectionStringFor, Func<string, CancellationToken, Task<string>> connectionStringForAsync,
-                                             bool setsUpTheSchemas)
+                                             Action<string, IReadOnlyList<string>>? declareSchema)
 {
    readonly Type _connectionType = connectionType;
    readonly Func<string, string> _connectionStringFor = connectionStringFor;
    readonly Func<string, CancellationToken, Task<string>> _connectionStringForAsync = connectionStringForAsync;
-   readonly bool _setsUpTheSchemas = setsUpTheSchemas;
+   readonly Action<string, IReadOnlyList<string>>? _declareSchema = declareSchema;
    readonly IThreadShared<Dictionary<string, List<Guid>>> _endpointsJoiningEachReservation = IThreadShared.New(new Dictionary<string, List<Guid>>());
 
    ///<summary>The number of the endpoint <paramref name="endpointId"/> among the endpoints that join the database reserved for<br/>
@@ -23,7 +23,7 @@ sealed class PooledDatabaseConnectionStrings(Type connectionType, Func<string, s
    ///<remarks>An endpoint's tables named by its number rather than its name are named alike in every test, whatever its endpoints'<br/>
    /// names, so that the pool can set databases up for them ahead of demand.</remarks>
    internal int? NumberOfAnEndpointJoining(string reservationName, Guid endpointId) =>
-      _setsUpTheSchemas
+      SetsUpTheSchemas
          ? _endpointsJoiningEachReservation.Locked(it =>
          {
             var joined = it.GetOrAdd(reservationName, constructor: () => []);
@@ -31,6 +31,20 @@ sealed class PooledDatabaseConnectionStrings(Type connectionType, Func<string, s
             return joined.IndexOf(endpointId) + 1;
          })
          : null;
+
+   ///<summary>Hands <paramref name="statements"/>, which create the tables of a container that uses the database reserved for<br/>
+   /// <paramref name="reservationName"/>, to the pool, which sets the database up with them as it reserves it, and returns the statements<br/>
+   /// the container's schema manager runs itself: none then, and all of them when the pool leaves the schemas to the databases' users.</summary>
+   ///<remarks>The pool takes the statements of every container that uses the database before the reservation, and throws when a container<br/>
+   /// brings tables the database lacks after it.</remarks>
+   internal IReadOnlyList<string> StatementsLeftToTheContainer(string reservationName, IReadOnlyList<string> statements)
+   {
+      if(_declareSchema is not {} declareSchema) return statements;
+      declareSchema(reservationName, statements);
+      return [];
+   }
+
+   bool SetsUpTheSchemas => _declareSchema is not null;
 
    ///<summary>Looks up a name only for the engine whose pool the root selected.</summary>
    internal string For<TConnection>(string reservationName) where TConnection : DbConnection
@@ -77,13 +91,14 @@ sealed class PooledDatabaseConnectionStrings(Type connectionType, Func<string, s
    }
 
    ///<summary>Installs the pool in the root. Clones obtain the same lookup and reservations from that root.</summary>
-   ///<remarks>With <c>setsUpTheSchemas</c>, the pool sets the databases' schemas up, rather than leaving them to the databases' users, as<br/>
-   /// production does: see <see cref="NumberOfAnEndpointJoining"/>.</remarks>
+   ///<remarks>With <paramref name="declareSchemas"/>, by which the containers that use a database declare their tables to the pool, the pool sets<br/>
+   /// the databases' schemas up, rather than leaving them to the databases' users, as production does: see <see cref="StatementsLeftToTheContainer"/><br/>
+   /// and <see cref="NumberOfAnEndpointJoining"/>.</remarks>
    internal static IComponentRegistrar Register<TConnection, TPool>(IComponentRegistrar registrar,
                                                                      Action<IComponentRegistrar> registerPool,
                                                                      Func<TPool, Func<string, string>> connectionStrings,
                                                                      Func<TPool, Func<string, CancellationToken, Task<string>>> connectionStringsAsync,
-                                                                     bool setsUpTheSchemas)
+                                                                     Func<TPool, Action<string, IReadOnlyList<string>>>? declareSchemas)
       where TConnection : DbConnection
       where TPool : class
    {
@@ -94,6 +109,6 @@ sealed class PooledDatabaseConnectionStrings(Type connectionType, Func<string, s
       registerPool(registrar);
       return registrar.Register(Singleton.For<PooledDatabaseConnectionStrings>()
                                          .DelegateToParentServiceLocatorWhenCloning()
-                                         .CreatedBy((TPool pool) => new PooledDatabaseConnectionStrings(typeof(TConnection), connectionStrings(pool), connectionStringsAsync(pool), setsUpTheSchemas)));
+                                         .CreatedBy((TPool pool) => new PooledDatabaseConnectionStrings(typeof(TConnection), connectionStrings(pool), connectionStringsAsync(pool), declareSchemas?.Invoke(pool))));
    }
 }
