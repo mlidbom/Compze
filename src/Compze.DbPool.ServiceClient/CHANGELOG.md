@@ -4,10 +4,14 @@ All notable changes to Compze.DbPool.ServiceClient will be documented in this fi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.2.3-alpha
+## 0.3.0-alpha
 
 - **A pool reserves from the DbPool service its registration names,** with Compze.DbPool's `DbPoolServiceAddress`, whatever `COMPOSABLE_DBPOOL_SERVICE` says. A message about a service not found says where its address came from: the registration, the variable, or this machine's default.
 - **A pool that finds no DbPool service on its own machine names the one installed there,** and how to start it: the Windows service `Compze.DbPool.Service`, with `Start-Service Compze.DbPool.Service` in an elevated prompt, or the scheduled task `Compze.DbPool.Service`, with `Start-ScheduledTask Compze.DbPool.Service`. `DbPoolServiceNotFoundException`'s message, and the message of a service gone for 30 seconds, say it before how to start any service.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DbPool 0.9.0-alpha (was 0.8.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.2.3-alpha
+
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.25.1-alpha (was 0.25.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.2.2-alpha
