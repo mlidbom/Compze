@@ -45,7 +45,7 @@ sealed class BestEffortAttachment
 
    internal bool ConfirmSubscriber(Guid instance)
    {
-      if(instance == _peer.InstanceId) return _notices != null;
+      if(instance == _peer.SubscriptionNotifications?.InstanceId) return _notices != null;
       Interlocked.Exchange(ref _requiresRediscovery, 1);
       return false;
    }
@@ -54,15 +54,16 @@ sealed class BestEffortAttachment
 
    internal void Start(ITaskRunner tasks)
    {
+      if(_peer.SubscriptionNotifications is not {} support) return;
       var sending = Task.CompletedTask;
       var confirming = Task.CompletedTask;
       if(_notices != null)
       {
          NotifyDeliveryStartedOrResumed();
-         sending = tasks.RunAsync($"Notify subscriber {_peer.Id}", SendNoticesAsync);
+         sending = tasks.RunAsync($"Notify subscriber {_peer.Id}", () => SendNoticesAsync(support));
       }
-      if(_handlers.Expects(_peer.Id) && !_handlers.HasConfirmationFrom(_peer.Id, _peer.InstanceId))
-         confirming = tasks.RunAsync($"Confirm subscription with publisher {_peer.Id}", ConfirmSubscriberAsync);
+      if(_handlers.Expects(_peer.Id) && !_handlers.HasConfirmationFrom(_peer.Id, support.InstanceId))
+         confirming = tasks.RunAsync($"Confirm subscription with publisher {_peer.Id}", () => ConfirmSubscriberAsync(support));
       Stopped = Task.WhenAll(sending, confirming);
    }
 
@@ -73,7 +74,7 @@ sealed class BestEffortAttachment
       _notices.Writer.TryWrite(true);
    }
 
-   async Task SendNoticesAsync()
+   async Task SendNoticesAsync(SubscriptionNotificationSupport support)
    {
       try
       {
@@ -87,7 +88,7 @@ sealed class BestEffortAttachment
             {
                _stopping.ThrowIfCancellationRequested();
                var sending = Volatile.Read(ref _requested);
-               var notice = new DeliveryStartedOrResumedNotice(_localId, _handlers.InstanceId, _peer.InstanceId, _attachment, sending);
+               var notice = new DeliveryStartedOrResumedNotice(_localId, _handlers.InstanceId, support.InstanceId, _attachment, sending);
                if(await SubscriptionNotificationRetry.TryExchangeAsync(_transport, _address, notice, _stopping).caf())
                {
                   acknowledged = sending;
@@ -100,12 +101,12 @@ sealed class BestEffortAttachment
       catch(OperationCanceledException) when(_stopping.IsCancellationRequested) {}
    }
 
-   async Task ConfirmSubscriberAsync()
+   async Task ConfirmSubscriberAsync(SubscriptionNotificationSupport support)
    {
-      var request = new SubscriberConfirmationRequest(_localId, _handlers.InstanceId, _peer.InstanceId);
+      var request = new SubscriberConfirmationRequest(_localId, _handlers.InstanceId, support.InstanceId);
       try
       {
-         for(var failures = 0; !_handlers.HasConfirmationFrom(_peer.Id, _peer.InstanceId); failures++)
+         for(var failures = 0; !_handlers.HasConfirmationFrom(_peer.Id, support.InstanceId); failures++)
          {
             if(await SubscriptionNotificationRetry.TryExchangeAsync(_transport, _address, request, _stopping).caf()) return;
             await SubscriptionNotificationRetry.DelayAsync(failures, _stopping).caf();

@@ -6,8 +6,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.8.4-alpha
 
-- **Breaking wire change.** The HTTP routes use `/compze/v4/`. Version 4 carries publisher and subscriber instance identities and subscription notices. An incompatible request receives HTTP 426 before dispatch.
-
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.23.0-alpha (was 0.22.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.8.3-alpha

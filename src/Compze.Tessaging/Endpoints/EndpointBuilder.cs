@@ -373,15 +373,15 @@ public abstract class EndpointBuilder
       container.RootResolver.Resolve<ITypeMap>();
       //The one discovery question every endpoint serves: its answer is the endpoint's identity and its one advertisement -
       //the roster's projection, covering every tessage kind.
+      var advertised = ValidateRosterAndGetAdvertisedTypeIds(container.RootResolver.Resolve<TessageHandlerRoster>());
       var discovery = container.RootResolver.Resolve<EndpointInformationQueryExecutor>();
       var handlers = container.RootResolver.Resolve<SubscriptionNotificationHandlers>();
       var advertisement = new EndpointInformation(Configuration.Name, Configuration.Id,
-         [..container.RootResolver.Resolve<TessageHandlerRoster>().AdvertisedRemoteTessageTypeIds().Select(it => it.CanonicalString)],
-         handlers.InstanceId, [..handlers.Publishers]);
+         [..advertised.Select(it => it.CanonicalString)],
+         new SubscriptionNotificationSupport(handlers.InstanceId, [..handlers.Publishers]));
       discovery.RegisterQueryHandler<EndpointInformationQuery, EndpointInformation>((_, _) => advertisement);
       discovery.RegisterQueryHandler<DeliveryStartedOrResumedNotice, SubscriptionAcknowledgement>((notice, _) => handlers.Accept(notice));
       discovery.RegisterQueryHandler<SubscriberConfirmationRequest, SubscriptionAcknowledgement>((request, scope) => scope.Resolve<BestEffortAttachments>().Confirm(request));
-      AssertTheRosterIsSound(container.RootResolver.Resolve<TessageHandlerRoster>());
 
       return createEndpoint(container);
    }
@@ -393,7 +393,7 @@ public abstract class EndpointBuilder
    ///<summary>Roster soundness fails at build, not when the first peer queries: computing the advertisement asserts that<br/>
    /// every advertised type has a type-id mapping and gets a route on the peers' routers. The best-effort tier additionally<br/>
    /// asserts that no registered handler demands more than the endpoint delivers.</summary>
-   private protected virtual void AssertTheRosterIsSound(TessageHandlerRoster roster) => roster.AdvertisedRemoteTessageTypeIds();
+   private protected virtual ISet<TypeId> ValidateRosterAndGetAdvertisedTypeIds(TessageHandlerRoster roster) => roster.AdvertisedRemoteTessageTypeIds();
 
    ///<summary>The handler registrations of the endpoint's engine, for the registration surfaces only a tier has.</summary>
    private protected TessageHandlerRegistrations HandlerRegistrations => _engine.HandlerRegistrations;

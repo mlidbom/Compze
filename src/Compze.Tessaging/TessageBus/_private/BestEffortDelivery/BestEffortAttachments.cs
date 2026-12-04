@@ -22,7 +22,7 @@ sealed class BestEffortAttachments(EndpointConfiguration endpoint, SubscriptionN
    internal BestEffortAttachment Attach(EndpointInformation peer, EndpointAddress address, IEndpointInformationQueryTransport transport, ITaskRunner tasks, CancellationToken stopping) =>
       _monitor.Locked(() =>
       {
-         var interested = peer.PublishersOfInterest.Contains(_endpoint.Id);
+         var interested = peer.SubscriptionNotifications?.PublishersOfInterest.Contains(_endpoint.Id) == true;
          var number = interested ? _number + 1 : 0;
          var attachment = new BestEffortAttachment(_endpoint.Id, _handlers, peer, _typeMap, address, transport, number, stopping);
          _attached.Add(peer.Id, attachment);

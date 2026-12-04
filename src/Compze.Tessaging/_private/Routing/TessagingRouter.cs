@@ -226,7 +226,7 @@ class TessagingRouter : ITessagingRouter, IDisposable
       try
       {
          await connection.InitAsync(cancellationToken).caf();
-         if(previouslyInstalledAtAddress?.EndpointInformation.InstanceId == connection.EndpointInformation.InstanceId)
+         if(previouslyInstalledAtAddress?.EndpointInformation.HasSameAdvertisedIdentityAs(connection.EndpointInformation) == true)
          {
             // A delayed hint from a retired subscriber must not disturb the installed streams or discard their queued tail.
             await connection.DisposeAsync().caf();

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.Json.Nodes;
 using Compze.Internals.Testing;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tests.Infrastructure.Matrix;
@@ -9,17 +10,42 @@ namespace Compze.Tessaging.Specifications.BestEffort;
 /// specification drops a particular request or reply, keeping the advertised address for the next exchange.</summary>
 abstract class DeliveryRelay(EndpointAddress destination) : IAsyncDisposable
 {
-   internal enum Exchange { Other, BestEffortTevent, DeliveryStartedOrResumedNotice, ExactlyOnceTevent, ExactlyOnceTommand }
+   internal enum Exchange { Other, Advertisement, BestEffortTevent, DeliveryStartedOrResumedNotice, SubscriberConfirmation, ExactlyOnceTevent, ExactlyOnceTommand }
    internal enum At { Request, Reply }
    readonly CancellationTokenSource _stopping = new();
    protected CancellationToken Stopping => _stopping.Token;
    readonly ConcurrentDictionary<(Exchange, At), Interruption> _interruptions = [];
+   internal bool ServeLegacyAdvertisement { get; init; }
+   int _legacyAdvertisements;
+   internal int LegacyAdvertisements => Volatile.Read(ref _legacyAdvertisements);
+   int _notificationExchanges;
+   internal int NotificationExchanges => Volatile.Read(ref _notificationExchanges);
    internal EndpointAddress Destination { get; set; } = destination;
    internal abstract EndpointAddress Address { get; }
-   internal static async Task<DeliveryRelay> StartAsync(EndpointAddress destination) =>
+   internal static async Task<DeliveryRelay> StartAsync(EndpointAddress destination, bool serveLegacyAdvertisement = false) =>
       TestEnv.Transport == Compze.Tests.Infrastructure.Matrix.Transport.AspNetCore
-         ? await HttpDeliveryRelay.StartListeningAsync(destination)
-         : new FramedDeliveryRelay(destination);
+         ? await HttpDeliveryRelay.StartListeningAsync(destination, serveLegacyAdvertisement)
+         : new FramedDeliveryRelay(destination) { ServeLegacyAdvertisement = serveLegacyAdvertisement };
+
+   protected static Exchange DiscoveryQuery(string wireType) =>
+      wireType.Contains("e441c4e2-cc09-4331-9dd9-c9790e72987a", StringComparison.OrdinalIgnoreCase) ? Exchange.Advertisement
+      : wireType.Contains("d25a885a-b70e-48f8-92a5-26a959890986", StringComparison.OrdinalIgnoreCase) ? Exchange.DeliveryStartedOrResumedNotice
+      : wireType.Contains("d50306ec-267e-4af3-bb13-579fab51bfc9", StringComparison.OrdinalIgnoreCase) ? Exchange.SubscriberConfirmation
+      : Exchange.Other;
+
+   protected string LegacyAdvertisement(string json)
+   {
+      var advertisement = JsonNode.Parse(json)!.AsObject();
+      Xunit.Assert.NotNull(advertisement["SubscriptionNotifications"]);
+      var legacy = new JsonObject
+      {
+         ["Name"] = advertisement["Name"]!.DeepClone(),
+         ["Id"] = advertisement["Id"]!.DeepClone(),
+         ["HandledTessageTypes"] = advertisement["HandledTessageTypes"]!.DeepClone()
+      };
+      Interlocked.Increment(ref _legacyAdvertisements);
+      return legacy.ToJsonString();
+   }
 
    internal Interruption Interrupt(Exchange exchange, At at)
    {
@@ -30,6 +56,8 @@ abstract class DeliveryRelay(EndpointAddress destination) : IAsyncDisposable
 
    protected async Task<bool> DropAsync(Exchange exchange, At at, CancellationToken stopping)
    {
+      if(at == At.Request && exchange is Exchange.DeliveryStartedOrResumedNotice or Exchange.SubscriberConfirmation)
+         Interlocked.Increment(ref _notificationExchanges);
       if(!_interruptions.TryRemove((exchange, at), out var interruption)) return false;
       using var untilConnectionOrRelayStops = CancellationTokenSource.CreateLinkedTokenSource(stopping, Stopping);
       return await interruption.ShouldDropAsync(untilConnectionOrRelayStops.Token);

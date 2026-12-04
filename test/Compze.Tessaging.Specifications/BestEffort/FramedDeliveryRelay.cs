@@ -19,7 +19,7 @@ sealed class FramedDeliveryRelay : DeliveryRelay
    {
       if(FramedConnectionWire.IsSpokenOverANamedPipeInTheCurrentTest)
       {
-         _pipe = $"Compze.v4.{Guid.NewGuid():N}";
+         _pipe = $"Compze.v3.{Guid.NewGuid():N}";
          Address = new(new Uri($"compze.pipe://localhost/{_pipe}"));
       }
       else
@@ -90,6 +90,8 @@ sealed class FramedDeliveryRelay : DeliveryRelay
             if(request[sizeof(int)] != FramedConnectionWire.RequestFrame) continue;
             var reply = await ReadFrameAsync(server, stopping);
             if(await DropAsync(kind, At.Reply, stopping)) return;
+            if(ServeLegacyAdvertisement && kind == Exchange.Advertisement && reply[5] == FramedConnectionWire.Success)
+               reply = WithLegacyAdvertisement(reply);
             await client.WriteAsync(reply, stopping);
          }
       }
@@ -100,9 +102,22 @@ sealed class FramedDeliveryRelay : DeliveryRelay
       1 => Exchange.ExactlyOnceTevent,
       2 => Exchange.ExactlyOnceTommand,
       7 => Exchange.BestEffortTevent,
-      6 when Encoding.UTF8.GetString(frame).Contains("d25a885a", StringComparison.OrdinalIgnoreCase) => Exchange.DeliveryStartedOrResumedNotice,
+      6 => DiscoveryQuery(Encoding.UTF8.GetString(frame)),
       _ => Exchange.Other
    };
+
+   byte[] WithLegacyAdvertisement(byte[] response)
+   {
+      // The response header is followed by the empty extension block, then the length-prefixed UTF-8 payload.
+      var exchangeId = BinaryPrimitives.ReadUInt64LittleEndian(response.AsSpan(sizeof(int) + 2));
+      const int payloadStart = sizeof(int) + 2 + sizeof(ulong) + sizeof(ushort) + sizeof(int);
+      var legacy = LegacyAdvertisement(Encoding.UTF8.GetString(response, payloadStart, response.Length - payloadStart));
+      return FramedConnectionWire.Frame(2, FramedConnectionWire.Success, exchangeId, writer =>
+      {
+         writer.Write((ushort)0);
+         FramedConnectionWire.WriteString(writer, legacy);
+      });
+   }
 
    static async Task ForwardBytesAsync(Stream from, Stream to, int count, CancellationToken token)
    {

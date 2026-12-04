@@ -211,9 +211,11 @@ nobody takes the payload. Pin zero serializations with a getter the consumer can
 
 The fixed discovery exchange already carries a typed request and its matching response on every transport.
 `DeliveryStartedOrResumedNotice` and `SubscriberConfirmationRequest` use this exchange, with stable framework type IDs. This
-reuses the HTTP discovery route and the framed discovery request kind on named pipes and TCP. The discovery
-advertisement carries a fresh instance ID and the publisher IDs requested by that subscriber. All three
-transports negotiate protocol version 4. A version 3 peer is refused before dispatch.
+reuses the HTTP discovery route and the framed discovery request kind on named pipes and TCP. A capable endpoint advertises an optional `SubscriptionNotifications` object with its fresh instance ID
+and the publisher IDs requested by that subscriber. An empty set still advertises support for sending notices.
+Older endpoints omit the object and ignore it in an answer. Neither side sends notification traffic to a peer
+that has not advertised support. Ordinary delivery and tueries continue on wire version 3. The
+[wire-version rule](../WIP/multiplexed-named-pipe-transport.md#when-to-change-the-wire-version) applies to all three transports.
 
 `BestEffortAttachments` tracks installed routes and assigns the publication attachment number. Installing an
 interested attachment follows queue attachment and advertisement recording. The sender advances its

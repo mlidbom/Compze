@@ -23,9 +23,9 @@ sealed class HttpDeliveryRelay : DeliveryRelay
       _listener.Run(ForwardAsync);
    }
 
-   internal static async Task<HttpDeliveryRelay> StartListeningAsync(EndpointAddress destination)
+   internal static async Task<HttpDeliveryRelay> StartListeningAsync(EndpointAddress destination, bool serveLegacyAdvertisement)
    {
-      var relay = new HttpDeliveryRelay(destination);
+      var relay = new HttpDeliveryRelay(destination) { ServeLegacyAdvertisement = serveLegacyAdvertisement };
       await relay._listener.StartAsync();
       return relay;
    }
@@ -38,7 +38,7 @@ sealed class HttpDeliveryRelay : DeliveryRelay
          "best-effort-tevent" => Exchange.BestEffortTevent,
          "tevent" => Exchange.ExactlyOnceTevent,
          "tommand" => Exchange.ExactlyOnceTommand,
-         "query" when request.Headers["PayLoadTypeId"].ToString().Contains("d25a885a", StringComparison.OrdinalIgnoreCase) => Exchange.DeliveryStartedOrResumedNotice,
+         "query" => DiscoveryQuery(request.Headers["PayLoadTypeId"].ToString()),
          _ => Exchange.Other
       };
       using var body = new MemoryStream();
@@ -59,7 +59,9 @@ sealed class HttpDeliveryRelay : DeliveryRelay
       context.Response.StatusCode = (int)reply.StatusCode;
       foreach(var header in reply.Headers.Where(it => it.Key.StartsWith("Compze-", StringComparison.OrdinalIgnoreCase)))
          context.Response.Headers[header.Key] = header.Value.ToArray();
-      await reply.Content.CopyToAsync(context.Response.Body, context.RequestAborted);
+      if(ServeLegacyAdvertisement && kind == Exchange.Advertisement && reply.IsSuccessStatusCode)
+         await context.Response.WriteAsync(LegacyAdvertisement(await reply.Content.ReadAsStringAsync(context.RequestAborted)), context.RequestAborted);
+      else await reply.Content.CopyToAsync(context.Response.Body, context.RequestAborted);
    }
 
    protected override async Task StopListeningAsync()

@@ -11,17 +11,19 @@ namespace Compze.Tessaging._private.Transport.Advertisement;
 class EndpointInformation
 {
    [JsonConstructor]
-   public EndpointInformation(string name, EndpointId id, HashSet<string> handledTessageTypes, Guid instanceId, HashSet<EndpointId> publishersOfInterest)
+   public EndpointInformation(string name, EndpointId id, HashSet<string> handledTessageTypes, SubscriptionNotificationSupport? subscriptionNotifications = null)
    {
-      InstanceId = instanceId;
-      PublishersOfInterest = publishersOfInterest;
+      SubscriptionNotifications = subscriptionNotifications;
       Name = name;
       Id = id;
       HandledTessageTypes = handledTessageTypes;
    }
 
-   public Guid InstanceId { get; }
-   public HashSet<EndpointId> PublishersOfInterest { get; }
+   ///<summary>Absent from an older peer's advertisement. Its ordinary subscriptions still apply.</summary>
+   public SubscriptionNotificationSupport? SubscriptionNotifications { get; }
+
+   internal bool HasSameAdvertisedIdentityAs(EndpointInformation serving) =>
+      Id == serving.Id && SubscriptionNotifications?.InstanceId == serving.SubscriptionNotifications?.InstanceId;
    public string Name { get; private set; }
    public EndpointId Id { get; private set;}
    public HashSet<string> HandledTessageTypes { get; private set;}

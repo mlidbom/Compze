@@ -115,7 +115,7 @@ per registration. Several possible gaps can produce one notification. A notifica
 runs leaves another invocation pending. Compze logs a failed handler invocation and retries it. Endpoint shutdown
 cancels the handler's token and joins active invocations. Handlers must be safe to repeat.
 
-The publisher must discover and reach the subscriber. If the registry reuses an address across restarts without
+Both endpoints must support subscription notifications. An older endpoint continues to exchange ordinary tessages on wire version 3. The publisher must discover and reach the subscriber. If the registry reuses an address across restarts without
 exposing the departure, the subscriber must also discover the publisher so it can identify its new instance.
 
 For example, an invoice list can use the notification to read a **baseline**, the billing endpoint's authoritative
