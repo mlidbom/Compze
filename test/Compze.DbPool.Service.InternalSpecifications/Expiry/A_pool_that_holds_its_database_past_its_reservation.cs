@@ -2,7 +2,7 @@ using Compze.Must;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
 
-namespace Compze.DbPool.Service.Specifications.Expiry;
+namespace Compze.DbPool.Service.InternalSpecifications.Expiry;
 
 ///<summary>The service may create one database only, so a pool that reserves after the reservation ended would be given the database that<br/>
 /// pool held, were it not retired. The service's drop may wait minutes for a checkpoint of a busy PostgreSQL server, which the<br/>

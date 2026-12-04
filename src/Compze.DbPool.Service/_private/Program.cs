@@ -39,12 +39,17 @@ static class Program
                                         }
                                         """;
 
-   public static async Task<int> Main(string[] args)
+   public static Task<int> Main(string[] args) => RunAsync(args, DbPoolServiceConfiguration.DefaultPoolName);
+
+   ///<summary>Runs the command <paramref name="args"/> name, as <see cref="Main"/> does, for the pool <paramref name="poolName"/>: the<br/>
+   /// <see cref="DbPoolServiceConfiguration.DefaultPoolName"/>, but for a service the specifications run as a child process, through a program<br/>
+   /// of their own, so that it runs beside the service that owns the SQL instances. No configuration file or command line names a pool.</summary>
+   internal static async Task<int> RunAsync(string[] args, string poolName)
    {
       switch(args)
       {
          case ["run", .. var options] when RunCommand.Parse(options, DefaultConfigurationFile) is {} run:
-            return await run.RunAsync(ConfigurationToFillIn).caf();
+            return await run.RunAsync(ConfigurationToFillIn, poolName).caf();
          case ["install-windows-service"]:
             return await AsAWindowsService.InstallAsync(DefaultConfigurationFile).caf();
          case ["install-windows-service", "--configuration", var configurationFile]:
