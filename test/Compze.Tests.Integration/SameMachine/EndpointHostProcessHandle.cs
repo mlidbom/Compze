@@ -4,6 +4,7 @@ using System.Text;
 using Compze.Contracts;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
+using Compze.Tests.Infrastructure.Processes;
 using NCrunch.Framework;
 using Compze.Tests.SameMachine.EndpointHostProcess;
 //The unqualified name Program silently resolves to the entry point xUnit v3 generates into THIS test assembly, not to the endpoint host process's class.
@@ -124,15 +125,10 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
    {
       readonly StringBuilder _capturedText = new();
 
-      ///<summary>Reads <paramref name="stream"/> to its end, line by line, with blocking reads on a thread of its own.</summary>
-      ///<remarks>Not with <see cref="Process.BeginOutputReadLine"/>, whose reads complete on this process's thread pool. While a<br/>
-      /// specification holds or floods that pool, the process's console output would go unread, its writes to the console would<br/>
-      /// block once the pipe is full, and its handlers with them: a stall of the harness's own, not of what is specified.</remarks>
+      ///<summary>Reads <paramref name="stream"/> to its end, line by line, with blocking reads on a thread of its own<br/>
+      /// (<see cref="ChildProcessConsole"/>).</summary>
       internal void CaptureOnAThreadOfItsOwn(StreamReader stream, string name) =>
-         new Thread(() =>
-         {
-            while(stream.ReadLine() is {} line) Append(line);
-         }) { IsBackground = true, Name = $"The endpoint host process's {name}" }.Start();
+         ChildProcessConsole.ReadOnAThreadOfItsOwn(stream, $"The endpoint host process's {name}", Append);
 
       void Append(string line)
       {
