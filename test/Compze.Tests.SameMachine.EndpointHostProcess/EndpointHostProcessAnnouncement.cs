@@ -1,36 +1,29 @@
 using System.IO.Pipes;
 using Compze.Hosting.SameMachine;
-using Compze.Tessaging.Endpoints;
+using Compze.Internals.SystemCE;
 using Compze.Tessaging.Endpoints.Discovery;
 
 namespace Compze.Tests.SameMachine.EndpointHostProcess;
 
-///<summary>Holds the child endpoint's address out of the real <see cref="InterprocessEndpointRegistry"/> until the specification<br/>
-/// starts its exactly-once send. Connecting the pipe tells the specification that the child has finished starting its listener and database.</summary>
-public sealed class EndpointHostProcessAnnouncement : IEndpointAddressAnnouncer
+///<summary>Coordinates the exactly-once child process's publication in the shared <see cref="InterprocessEndpointRegistry"/>.<br/>
+/// Connecting the pipe tells the specification that the child has started its endpoint and can publish its listening address.</summary>
+public static class EndpointHostProcessAnnouncement
 {
-   readonly InterprocessEndpointRegistry _registry;
-   readonly DirectoryInfo _workDirectory;
-
-   internal EndpointHostProcessAnnouncement(InterprocessEndpointRegistry registry, DirectoryInfo workDirectory)
-   {
-      _registry = registry;
-      _workDirectory = workDirectory;
-   }
-
    ///<summary>The specification accepts the child's connection here and writes one byte when it may announce its address.</summary>
    public static NamedPipeServerStream OpenPermissionPipe(DirectoryInfo workDirectory) =>
       new(PipeName(workDirectory), PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
 
    static string PipeName(DirectoryInfo workDirectory) => $"{workDirectory.Name}-announce";
 
-   public void AnnounceEndpointAddress(EndpointId endpointId, EndpointAddress address)
+   ///<summary>The child publishes <paramref name="address"/> when the specification has started its send. Disposing the result retracts it.</summary>
+   internal static async Task<IDisposable> PublishWhenRequestedAsync(InterprocessEndpointRegistry registry, DirectoryInfo workDirectory, EndpointAddress address)
    {
-      using var permission = new NamedPipeClientStream(".", PipeName(_workDirectory), PipeDirection.In);
-      permission.Connect((int)TimeSpan.FromMinutes(1).TotalMilliseconds);
-      if(permission.ReadByte() == -1) throw new EndOfStreamException("The specification closed the announcement pipe before starting its send.");
-      _registry.AnnounceEndpointAddress(endpointId, address);
-   }
+      await using var permission = new NamedPipeClientStream(".", PipeName(workDirectory), PipeDirection.In, PipeOptions.Asynchronous);
+      await permission.ConnectAsync((int)TimeSpan.FromMinutes(1).TotalMilliseconds);
+      await permission.ReadExactlyAsync(new byte[1]);
 
-   public void RetractEndpointAddress(EndpointId endpointId) => _registry.RetractEndpointAddress(endpointId);
+      var endpointId = EndpointHostProcessEndpointIdentity.Id;
+      registry.AnnounceEndpointAddress(endpointId, address);
+      return new Disposable(() => registry.RetractEndpointAddress(endpointId));
+   }
 }

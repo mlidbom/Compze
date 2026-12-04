@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Runtime.Loader;
+using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
@@ -92,19 +93,17 @@ public static class Program
       var host = EndpointHost.Production.Create(ContainerBuilderWithTheGenericHostsIntegration);
       await using(host)
       {
-         switch(composition)
+         Endpoint endpoint = composition switch
          {
-            case ExactlyOnceTessagingComposition:
-               host.RegisterEndpoint(new ExactlyOnceTessagingEndpointDeclaration(), new ExactlyOnceTessagingEnvironment(registry, workDirectory, declareTheSerializer, declareTheTransport));
-               break;
-            case DatabaselessComposition:
-               host.RegisterEndpoint(new DatabaselessEndpointDeclaration(), new DatabaselessEnvironment(registry, declareTheSerializer, declareTheTransport));
-               break;
-            default:
-               throw new ArgumentOutOfRangeException(nameof(args), composition, $"Unknown composition argument. Pass {ExactlyOnceTessagingComposition} or {DatabaselessComposition}.");
-         }
+            ExactlyOnceTessagingComposition => host.RegisterEndpoint(new ExactlyOnceTessagingEndpointDeclaration(), new ExactlyOnceTessagingEnvironment(registry, workDirectory, declareTheSerializer, declareTheTransport)),
+            DatabaselessComposition => host.RegisterEndpoint(new DatabaselessEndpointDeclaration(), new DatabaselessEnvironment(registry, declareTheSerializer, declareTheTransport)),
+            _ => throw new ArgumentOutOfRangeException(nameof(args), composition, $"Unknown composition argument. Pass {ExactlyOnceTessagingComposition} or {DatabaselessComposition}.")
+         };
 
          await host.StartAsync();
+         using var announcement = endpoint is ExactlyOnceEndpoint
+                                     ? await EndpointHostProcessAnnouncement.PublishWhenRequestedAsync(registry, workDirectory, endpoint.Address._assert().NotNull())
+                                     : null;
 
          //The specification process owns this process's lifetime: it exits (or is killed) when the specifications are done,
          //and we follow — so a crashed test run leaves no orphaned endpoint host processes behind.
@@ -201,9 +200,8 @@ public static class Program
       _ => throw new ArgumentOutOfRangeException(nameof(transport), transport, $"Unknown transport argument. Pass {NamedPipesTransport}, {TcpTransport} or {AspNetCoreTransport}.")
    };
 
-   ///<summary>The environment of the exactly-once composition: the specification's transport and serializer, participation in the<br/>
-   /// shared registry, and a sqlite domain database in a file in the work directory, with its auxiliary databases beside it — no<br/>
-   /// configuration.</summary>
+   ///<summary>The exactly-once composition uses the specification's transport and serializer, discovers peers through the shared registry,<br/>
+   /// and keeps its SQLite domain database in the work directory. <see cref="EndpointHostProcessAnnouncement"/> publishes its address.</summary>
    class ExactlyOnceTessagingEnvironment : IEndpointEnvironment
    {
       readonly InterprocessEndpointRegistry _registry;
@@ -224,7 +222,6 @@ public static class Program
          _declareTheTransport(endpointBuilder);
          _declareTheSerializer(endpointBuilder);
          endpointBuilder.DiscoverEndpointsThrough(_registry);
-         endpointBuilder.AnnounceAddressTo(new EndpointHostProcessAnnouncement(_registry, _workDirectory));
       }
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
