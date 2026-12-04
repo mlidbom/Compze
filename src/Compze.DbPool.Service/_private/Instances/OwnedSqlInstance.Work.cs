@@ -1,6 +1,5 @@
 using Compze.Contracts;
 using Compze.DbPool.ServiceClient._internal.Protocol;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 
 namespace Compze.DbPool.Service._private.Instances;
 
@@ -57,32 +56,48 @@ sealed partial class OwnedSqlInstance
       internal Exception? Failure { get; }
    }
 
-   ///<summary>The outcome of emptying a returned database that was set up with tables, under the ownership <see cref="Epoch"/>: emptied of its<br/>
-   /// rows, keeping its tables, or reset to no tables, since its tables had changed.</summary>
-   sealed class DatabaseEmptied : Work
+   ///<summary>The outcome of checking the tables of the databases set up with tables that <see cref="ForRequest"/> returned, under the ownership<br/>
+   /// <see cref="Epoch"/>.</summary>
+   sealed class ReturnedDatabasesChecked : Work
    {
-      DatabaseEmptied(long databaseId, int epoch, bool keptItsTables, IReadOnlyList<string> changesToItsTables, Exception? failure)
+      internal ReturnedDatabasesChecked(ReturnRequest forRequest, int epoch, IReadOnlyList<TablesOfAReturnedDatabase> databases)
       {
-         DatabaseId = databaseId;
+         ForRequest = forRequest;
          Epoch = epoch;
-         KeptItsTables = keptItsTables;
-         ChangesToItsTables = changesToItsTables;
+         Databases = databases;
+      }
+
+      internal ReturnedDatabasesChecked(ReturnRequest forRequest, int epoch, Exception failure)
+      {
+         ForRequest = forRequest;
+         Epoch = epoch;
+         Databases = [];
          Failure = failure;
       }
 
-      internal static DatabaseEmptied KeepingItsTables(long databaseId, int epoch) => new(databaseId, epoch, keptItsTables: true, [], failure: null);
+      internal ReturnRequest ForRequest { get; }
+      internal int Epoch { get; }
 
-      internal static DatabaseEmptied ToNoTables(long databaseId, int epoch, IReadOnlyList<string> changesToItsTables) =>
-         new(databaseId, epoch, keptItsTables: false, changesToItsTables, failure: null);
+      ///<summary>Each database checked, and how its tables changed: none when the check failed.</summary>
+      internal IReadOnlyList<TablesOfAReturnedDatabase> Databases { get; }
 
-      internal static DatabaseEmptied Failed(long databaseId, int epoch, Exception failure) => new(databaseId, epoch, keptItsTables: false, [], failure);
+      ///<summary>What checking them failed with, or null when it succeeded.</summary>
+      internal Exception? Failure { get; }
+   }
+
+   ///<summary>The outcome of emptying a returned database whose tables are as it was set up, under the ownership <see cref="Epoch"/>: its rows<br/>
+   /// deleted and its tables kept.</summary>
+   sealed class DatabaseEmptied : Work
+   {
+      internal DatabaseEmptied(long databaseId, int epoch, Exception? failure = null)
+      {
+         DatabaseId = databaseId;
+         Epoch = epoch;
+         Failure = failure;
+      }
 
       internal long DatabaseId { get; }
       internal int Epoch { get; }
-      internal bool KeptItsTables { get; }
-
-      ///<summary>How its catalog differed from the one it had right after its set-up, when it did.</summary>
-      internal IReadOnlyList<string> ChangesToItsTables { get; }
 
       ///<summary>What emptying it failed with, or null when it succeeded.</summary>
       internal Exception? Failure { get; }
@@ -197,23 +212,55 @@ sealed partial class OwnedSqlInstance
       protected override DatabaseReserved RefusalSaying(string why) => DatabaseReserved.Refused(why);
    }
 
-   ///<summary>A pool's return of all its databases: each whose reservation hasn't ended is emptied, each whose has is retired, and the pool is<br/>
-   /// forgotten, so that nothing reserves under its id again. Returning a pool the service doesn't know, as one returned before, changes nothing.</summary>
+   ///<summary>A pool's return of all its databases: each whose reservation hasn't ended is taken back, each whose has is retired, and the pool<br/>
+   /// is forgotten, so that nothing reserves under its id again. Returning a pool the service doesn't know, as one returned before, changes<br/>
+   /// nothing.</summary>
+   ///<remarks>A database set up with tables must come back with them, as they were set up: the answer waits for the check of each such database,<br/>
+   /// and refuses the return, naming the changes, when a test changed them. That test broke the contract of the schema its pool declared, and<br/>
+   /// a reset would leave its test project slower than it could be with no one knowing why. The service resets such a database to no tables.</remarks>
    sealed class ReturnRequest : Request<PoolReturned>
    {
       readonly Guid _poolId;
 
       internal ReturnRequest(Guid poolId, DateTime deadline) : base(deadline) => _poolId = poolId;
 
+      ///<summary>The databases set up with tables that it returned, as they were while reserved, whose check the answer waits for: null until the<br/>
+      /// service has served it.</summary>
+      internal IReadOnlyList<PoolDatabase>? DatabasesBeingChecked { get; private set; }
+
       internal override bool TryServe(OwnedSqlInstance instance, Ownership ownership)
       {
+         if(DatabasesBeingChecked != null) return false;
          if(ownership.PoolWithId(_poolId) is not {} pool) return Answered(PoolReturned.Accepted());
          var now = DateTime.UtcNow;
+         var setUpWithTables = new List<PoolDatabase>();
          foreach(var reserved in ownership.Databases.Where(it => it.State == PoolDatabaseState.Reserved && it.PoolId == _poolId).ToList())
-            ownership.Update(reserved.ReservationHasEndedAt(now) ? reserved.Retired() : reserved.Returned());
+         {
+            var takenBack = reserved.ReservationHasEndedAt(now) ? reserved.Retired() : reserved.Returned();
+            ownership.Update(takenBack);
+            if(takenBack.State == PoolDatabaseState.BeingChecked) setUpWithTables.Add(reserved);
+         }
+
          ownership.Forget(pool);
-         return Answered(PoolReturned.Accepted());
+         if(setUpWithTables.Count == 0) return Answered(PoolReturned.Accepted());
+         DatabasesBeingChecked = setUpWithTables;
+         instance.StartChecking(this, setUpWithTables, ownership);
+         return false;
       }
+
+      ///<summary>Answers with what the check of the databases it returned found: refused when a test changed the tables of any.</summary>
+      internal void AnswerWith(IReadOnlyList<TablesOfAReturnedDatabase> databases)
+      {
+         var changed = databases.Where(it => !it.AreAsSetUp).ToList();
+         Answered(changed.Count == 0 ? PoolReturned.Accepted() : PoolReturned.Refused(WhyChangedTablesAreRefused(changed)));
+      }
+
+      ///<summary>Accepts the return with no check of the tables: the check failed, which the service logged, or the ownership it was under was lost,<br/>
+      /// and the ownership taken since resets every database it found.</summary>
+      internal void AcceptUnchecked() => Answered(PoolReturned.Accepted());
+
+      static string WhyChangedTablesAreRefused(IReadOnlyList<TablesOfAReturnedDatabase> changed) =>
+         $"A test changed the tables the service set up, as its pool declared them, in {string.Join(", and in ", changed)}. A database lent with its tables must come back with them, empty or not, and the service reset these to no tables. A test that changes the tables of its database needs a pool that leaves the schemas to the databases' users: TestDatabaseSchemas.CreatedByTheirUsers.";
 
       protected override PoolReturned RefusalSaying(string why) => PoolReturned.Refused(why);
    }

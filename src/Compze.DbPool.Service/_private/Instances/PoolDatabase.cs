@@ -55,11 +55,23 @@ sealed class PoolDatabase
       return new PoolDatabase(Id, Name, PoolDatabaseState.Reserved, SetUp, pool.Id, reservationName, now, now + pool.ReservationLength);
    }
 
-   ///<summary>Returned by its pool, before its reservation ended: one set up with tables needs emptying, an empty one a reset.</summary>
+   ///<summary>Returned by its pool, before its reservation ended: one set up with tables has its tables checked, an empty one needs a reset.</summary>
    internal PoolDatabase Returned()
    {
       Contract.State.Assert(State == PoolDatabaseState.Reserved);
-      var state = SetUp.Schema.IsNone ? PoolDatabaseState.NeedsReset : PoolDatabaseState.NeedsEmptying;
+      var state = SetUp.Schema.IsNone ? PoolDatabaseState.NeedsReset : PoolDatabaseState.BeingChecked;
+      return new PoolDatabase(Id, Name, state, SetUp, poolId: null, reservationName: null, ReservedAt, reservedUntil: null);
+   }
+
+   ///<summary>Checked as its pool returned it, and found with the tables it was set up with: emptying it of its rows makes it ready again.</summary>
+   internal PoolDatabase FoundAsItWasSetUp() => Checked(PoolDatabaseState.NeedsEmptying);
+
+   ///<summary>Checked as its pool returned it, and found with tables other than it was set up with: it is reset to no tables.</summary>
+   internal PoolDatabase FoundChanged() => Checked(PoolDatabaseState.NeedsReset);
+
+   PoolDatabase Checked(PoolDatabaseState state)
+   {
+      Contract.State.Assert(State == PoolDatabaseState.BeingChecked);
       return new PoolDatabase(Id, Name, state, SetUp, poolId: null, reservationName: null, ReservedAt, reservedUntil: null);
    }
 

@@ -161,7 +161,7 @@ reserved the next concurrency decision for the workload that lends databases wit
 - **The DbPool service sets the database up** (increment 6a). The reservation (`ReserveDatabase.SchemaStatements`) carries
   the schema, which the service knows by its hash (`Schema`), and each database it lends keeps the schema it was set up
   with (`PoolDatabase.SetUpWith`). It lends a ready database set up with the same schema, else sets an empty one up, else
-  creates one, while it may, else empties one set up otherwise and sets it up. A service of 0.3.0 or older lends the
+  creates one, while it may, else empties one set up otherwise and sets it up. A service of 0.3.4 or older lends the
   database empty (`DatabaseReserved.HasTheSchemaAskedFor`), and the client sets it up itself, through the engine's own
   schema manager.
 - **A returned database keeps its tables** (increment 6b). Right after a set-up, the service reads the database's catalog
@@ -171,6 +171,10 @@ reserved the next concurrency decision for the workload that lends databases wit
   sequences and identities on PostgreSQL and SQL Server (`ServedSqlInstance.EmptyAsync`). If not, it logs the changes and
   resets the database to no tables, as before. MySQL's counters go on from where they were: restarting them is DDL,
   which costs most of what emptying saves.
+- **A return with changed tables is refused** (increment 6d). The return's answer waits for the check of each database set
+  up with tables (`PoolDatabaseState.BeingChecked`): the service compares its catalog with the one after its set-up, then
+  empties it, or resets it and refuses the return, naming the reservation, the database and the changes. The check costs
+  the pool's disposal one read of each such database's catalog; the emptying stays in the background.
 
 ## Required with it
 

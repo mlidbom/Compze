@@ -60,11 +60,13 @@ public abstract class DbPoolServiceSpecification : UniversalTestBase
       return container.Resolve<DbPool>();
    }
 
-   ///<summary>Disposes the pools made so far, each of which returns its databases to the service.</summary>
+   ///<summary>Disposes the pools made so far, each of which returns its databases to the service. A return the service refuses throws, and<br/>
+   /// leaves no pool to return again as the specification ends.</summary>
    protected async Task ReturnThePoolsAsync()
    {
-      foreach(var container in _containers) await container.DisposeAsync();
+      var containers = _containers.ToList();
       _containers.Clear();
+      foreach(var container in containers) await container.DisposeAsync();
    }
 
    protected override async Task DisposeAsyncInternal()

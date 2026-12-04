@@ -9,8 +9,6 @@ sealed class DatabaseCatalog
 
    internal DatabaseCatalog(IEnumerable<string> lines) => _lines = [..lines.Order(StringComparer.Ordinal)];
 
-   internal bool IsTheSameAs(DatabaseCatalog other) => _lines.SequenceEqual(other._lines, StringComparer.Ordinal);
-
    ///<summary>The lines of this catalog that <paramref name="before"/> lacks, and those of <paramref name="before"/> that this one lacks, each<br/>
    /// prefixed as added or missing.</summary>
    internal IReadOnlyList<string> ChangesSince(DatabaseCatalog before) =>
