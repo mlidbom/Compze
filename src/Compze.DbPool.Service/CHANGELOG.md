@@ -4,6 +4,10 @@ All notable changes to Compze.DbPool.Service will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.2.2-alpha
+
+- **Built with Compze.DbPool.ServiceClient 0.2.1-alpha, Compze.Hosting 0.10.2-alpha and Compze.Tessaging 0.24.0-alpha,** which the tool carries. The service's announcement of its endpoint in its registry now needs no thread-pool thread. Nothing else changes for those who run it.
+
 ## 0.2.1-alpha
 
 - **A lent database's connections are no longer limited to ten,** on SQL Server, PostgreSQL and MySQL: the connection strings the service lends leave the pool's size to the driver, whose default of 100 is what production code gets. A test that used more than ten connections at once waited for one, and could deadlock its own pool.
