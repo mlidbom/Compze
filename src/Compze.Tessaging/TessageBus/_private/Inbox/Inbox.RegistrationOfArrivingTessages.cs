@@ -43,6 +43,8 @@ partial class Inbox
       {
          if(Volatile.Read(ref _failedRegistration) is {} failedRegistration) throw new TessageRefusedAfterAFailedRegistrationException(tessage, failedRegistration);
 
+         State.Assert(tessage.TessageTypeId.Type != typeof(ScheduledTeventPublication),
+                      () => "Only the publishing endpoint can schedule a tevent in its own inbox.");
          this.Log().Debug($"Receiving {tessage.TessageTypeEnum} tessage {tessage.TessageId}");
          var (result, forObservers) = await RegisterInStorageAsync(tessage).caf();
          switch(result)

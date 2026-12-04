@@ -1,4 +1,5 @@
 using Compze.TypeIdentifiers;
+using Compze.Tessaging.TessageBus._private.Inbox;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging._private.Transport.Advertisement;
 
@@ -13,5 +14,6 @@ class TessagingAssemblyTypeMapper : IAssemblyTypeMapper
 {
    public void Map(IAssemblyTypeMappingRegistrar map)
       => map.Map<EndpointInformationQuery>("e441c4e2-cc09-4331-9dd9-c9790e72987a")
+            .Map<ScheduledTeventPublication>("b8670b2f-ecd0-419e-887f-b31d06df2fb2")
             .Map<EndpointAddress>("f2a3b4c5-d6e7-4f80-91a2-b3c4d5e6f7a8");
 }

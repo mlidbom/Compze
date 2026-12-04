@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.13.0-alpha
 
+- `IUnitOfWorkTeventPublisher` exposes `PublishAt` and `PublishAtAsync` for scheduling plain exactly-once tevents within a unit of work. Implementers must supply both members.
+
 - **`IUnitOfWorkTommandSender.Send` and `IIndependentTommandSender.Send`:** the synchronous form of `SendAsync`, which sends an exactly-once tommand on the calling thread, by the same paths: see Compze.Tessaging's changelog. **Breaking for implementers:** a class implementing either interface must implement `Send`.
 - `IUnitOfWorkTeventPublisher.Publish` and `IIndependentTeventPublisher.Publish` document that they publish every kind of tevent, exactly-once tevents included, and run only participation handlers registered in their synchronous form.
 - **Requires newer minor versions of other Compze packages:** Compze.TypeIdentifiers 0.6.1-alpha (was 0.5.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.

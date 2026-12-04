@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.11.11-alpha
 
+- `UseInboxTimeSource` controls the endpoint clock for scheduled publications and failure marks. Moving a `ManualUtcTimeSource` makes due work eligible synchronously.
+
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.10.2-alpha (was 0.10.1-alpha), Compze.Tessaging 0.24.0-alpha (was 0.23.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.11.10-alpha

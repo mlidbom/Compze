@@ -25,12 +25,12 @@ partial class Inbox
       ITaskRunner taskRunner,
       RetryPolicy retryPolicy,
       AdministrationTeventDispatcher administrationTevents,
-      EndpointId endpointId) : IDisposable, IAsyncDisposable
+      EndpointId endpointId, InboxClock clock) : IDisposable, IAsyncDisposable
    {
       Task? _awaitDispatchableTessageLoop;
       bool _disposed;
 
-      readonly Coordinator _coordinator = new(globalStateTracker, taskRunner, storage, scopeFactory, executor, roster, retryPolicy, administrationTevents, endpointId);
+      readonly Coordinator _coordinator = new(globalStateTracker, taskRunner, storage, scopeFactory, executor, roster, retryPolicy, administrationTevents, endpointId, clock);
       readonly ITaskRunner _taskRunner = taskRunner;
 
       ///<summary>Enqueues a tessage <paramref name="sender"/> sent, for handling, behind every tessage enqueued before it.<br/>
@@ -84,6 +84,7 @@ partial class Inbox
       internal void Start()
       {
          this.Log().Info("Starting");
+         _coordinator.StartClock();
          _awaitDispatchableTessageLoop = _taskRunner.RunOnNamedThreadAsync(
             nameof(AwaitDispatchableTessageThreadLoop),
             AwaitDispatchableTessageThreadLoop,

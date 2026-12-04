@@ -1,4 +1,7 @@
 using Compze.DependencyInjection.Abstractions;
+using Compze.DependencyInjection;
+using Compze.Abstractions.Configuration;
+using System.Data.Common;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tests.Infrastructure.XUnit;
@@ -24,6 +27,30 @@ public static class CurrentTestsEndpointHost
    {
       var components = TestCasePluggableComponentsExtractor.ToPluggableComponents();
       return TestingEndpointHost.Create(rootContainer, registrar => components.Transport.RegisterEndpointTransport(registrar), PersistenceFor(components.SqlLayer));
+   }
+
+   ///<summary>Uses the supplied root's database reservations with a single pooled domain connection per server database.
+   /// SQLite uses its ordinary single-writer database. A second writer can complete only after the first released it.</summary>
+   public static TestingEndpointHost CreateWithOneConnectionPerServerDatabase(IDependencyInjectionContainer reservationRoot)
+   {
+      var components = TestCasePluggableComponentsExtractor.ToPluggableComponents();
+      if(components.SqlLayer is SqlLayer.Sqlite or SqlLayer.SqliteMemory) return Create(reservationRoot);
+
+      var builder = components.DiContainer.CreateTestingContainerBuilder();
+      components.Serializer.RegisterSerializers(builder.Registrar);
+      builder.Registrar.Register(Singleton.For<IConfigurationParameterProvider>().Instance(
+         new SingleConnectionDatabases(reservationRoot.RootResolver.Resolve<global::Compze.DbPool.DbPool>())));
+      return TestingEndpointHost.Create(builder, registrar => components.Transport.RegisterEndpointTransport(registrar), PersistenceFor(components.SqlLayer));
+   }
+
+   sealed class SingleConnectionDatabases(global::Compze.DbPool.DbPool reservations) : IConfigurationParameterProvider
+   {
+      public string GetString(string parameterName, string? valueIfMissing = null)
+      {
+         var settings = new DbConnectionStringBuilder { ConnectionString = reservations.ConnectionStringFor(parameterName) };
+         settings["Max Pool Size"] = 1;
+         return settings.ConnectionString;
+      }
    }
 
    static Action<ExactlyOnceEndpointBuilder> PersistenceFor(SqlLayer layer) =>

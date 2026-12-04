@@ -37,9 +37,10 @@ call's token can cancel the scheduling write. The caller's commit makes the sche
 version. The correct version and even whether the change is called for are known only when the taggregate changes.
 A taggregate can arrange a plain deadline tevent transactionally, then raise its own tevent when it handles that
 deadline. Some taggregate tevents also implement `IExactlyOnceTevent`. Reject them before writing the schedule.
-One way to enforce this without a dependency from Tessaging to Teventive is an immediate-publication marker in
-Tessaging.Abstractions inherited by `ITaggregateTevent`. Apply the check to the underlying tevent when wrapped.
-[Taggregate tevent contract](../../src/Compze.Teventive/Taggregates/Tevents/ITaggregateTevent.cs)
+An internal member on `ITevent` expresses this requirement. `ITaggregateTevent` supplies the implementation
+that requires immediate publication. The caller supplies the bare tevent. Ordinary publication supplies its
+default publisher wrapper and routes it when due.
+[Taggregate tevent contract](../../../Compze.Teventive/Taggregates/Tevents/ITaggregateTevent.cs)
 
 ## Two commits, one publication
 
@@ -64,28 +65,25 @@ local participation together. Its next try is another ordinary publication again
 Local observers see a successfully committed publication. Remote observers follow normal admission on their
 endpoint. The public tevent gets ordinary observation batching, failure and ordering behavior in both cases.
 Every remote receiver receives a normal exactly-once tevent. Its clock, inbox storage format, handling order and
-transport protocol need no scheduled-delivery capability. [Delivery guarantees](../../src/Compze.Tessaging/_docs/delivery-guarantees.md) · [Observing tevents](../../src/Compze.Tessaging/_docs/observing-tevents.md)
+transport protocol need no scheduled-delivery capability. [Delivery guarantees](../../_docs/delivery-guarantees.md) · [Observing tevents](../../_docs/observing-tevents.md)
 
 ## Publisher's clock and private inbox wait
 
-`IUtcTimeTimeSource` reads UTC. `ManualUtcTimeSource` lets a test change it. Today `UseFailureMarkTimeSource`
-only supplies timestamps for failure marks, and setting the manual source cannot wake the inbox. Use the same
-endpoint clock for failure marks and determining which work is due. Generalize the testing override so the test
-can install its manual clock on the publisher, and let changing that clock wake interested inboxes.
+`UseInboxTimeSource` selects the endpoint clock for both deadlines and failure marks. Setting the manual clock
+releases due work under the coordinator's lock before the setter returns. The coordinator keeps future private
+items in a priority queue outside its ready line. On a production clock, its existing dispatch thread waits for
+the earliest due time, with a one-minute bound to pick up wall-clock adjustments. A new earlier time or shutdown
+interrupts the wait. An empty queue needs no timed wake.
 
-For the first implementation, encode the due instant in the private item's serialized body and reuse the publisher's
-existing durable self-admission, startup scan, claim and mark. On startup, collect future private items separately
-from ordinary ready work. Keep them by earliest due time in memory and arm one interruptible wait for the nearest.
-A newly committed earlier item, a moved testing clock or shutdown wakes the wait. Subscribe before taking the
-snapshot used to arm it, or compare the wake generation when arming it. Otherwise a Friday deadline can sleep
-behind one for next month. Recheck the publisher's clock as the due handling is authorized. A backward clock
-adjustment can postpone a still-pending publication. Bound the timer recheck for pending work on production clocks
-that cannot signal forward adjustments. An empty schedule needs no periodic database scan.
+The private payload stores the UTC deadline and the serialized application tevent together with its mapped type.
+Recovering the due time does not invoke application deserialization. Every try deserializes a fresh copy.
+The conditional claim and ordinary publication commit together. Giving up leaves the private item in ordinary
+failed-tessage administration for retry.
 
 A nontransactional tommand's `RetryAfter` uses the **same private wait** on the endpoint that owns the failed try.
 Its work item is the original tommand. Its retry decision records the next eligible time there. A wake makes
 that tommand eligible again, with its identity and attempt history. The retry publishes no tevent and creates no
-second tommand. [Nontransactional handling](non-transactional-at-least-once-tommand-handlers.md)
+second tommand. [Nontransactional handling](../../../../dev_docs/WIP/non-transactional-at-least-once-tommand-handlers.md)
 
 ## Order, restarts and replacement
 
@@ -124,6 +122,8 @@ the usual local participation and outbox fan-out. Recovering a publisher reads i
 Keeping the due times in memory costs an entry per pending item and one armed wait per active inbox. Storing
 the due time in the private payload reuses the existing inbox storage on all four providers. Ordinary publishers
 and remote receivers incur no extra round trips or per-tevent timers. These are structural costs.
+
+Caller-supplied publisher wrappers remain outside this API. Overloads accepting `IPublisherTevent<IExactlyOnceTevent>` can be considered when a consumer needs to preserve an explicit wrapper.
 
 There is no cancel API. The subscriber checks its domain state when the tevent arrives. Recurrence, timed
 tommands, an independent scheduling publisher and scheduling a taggregate's future mutation are outside the design.

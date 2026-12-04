@@ -11,7 +11,10 @@ namespace Compze.Tessaging.TessageTypes;
 public interface ITessage;
 
 ///<summary>A type routed message that informs that something happened.</summary>
-public interface ITevent : ITessage;
+public interface ITevent : ITessage
+{
+   internal virtual bool RequiresImmediatePublication => false;
+}
 
 public interface IExactlyOneReceiverTessage : ITessage;
 

@@ -182,7 +182,7 @@ or repeated and do not advance a taggregate. This registration owns its policy. 
 `RetryPolicy` continues to govern ordered/transactional handlers, including the default five minutes of failing
 time while the endpoint can reach its database. An explicit `RetryAfter` here records an absolute UTC due time
 on the original tommand. The inbox uses the same private wait that the publishing endpoint uses for a scheduled
-tevent. On waking, the inbox retries this tommand without publishing anything. [Shared inbox clock and wait](tevents-at-a-set-time.md)
+tevent. On waking, the inbox retries this tommand without publishing anything. [Shared inbox clock and wait](../../src/Compze.Tessaging/dev_docs/DONE/tevents-at-a-set-time.md)
 
 ## Proving the previous run ended
 

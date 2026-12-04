@@ -1,6 +1,5 @@
 using Compze.Tessaging.TessageBus.Exceptions;
 using Compze.DependencyInjection;
-using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Endpoints;
 using Compze.Hosting;
 using Compze.Hosting.SameMachine;
@@ -11,7 +10,12 @@ using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.SameMachine.EndpointHostProcess;
+using Compze.Must;
 using Compze.Threading;
+using System.IO.Pipes;
+using System.Collections.Concurrent;
+using Compze.Tessaging;
+using Compze.DependencyInjection.Abstractions;
 using Compze.Threading.Testing;
 using Compze.xUnitMatrix;
 //The unqualified name Program silently resolves to the entry point xUnit v3 generates into THIS test assembly, not to the endpoint host process's class.
@@ -30,9 +34,11 @@ public class Given_a_separate_process_hosting_an_endpoint_discovered_through_a_s
 {
    readonly DirectoryInfo _workDirectory = null!;
    readonly InterprocessEndpointRegistry _registry = null!;
-   readonly EndpointHostProcessHandle _endpointHostProcess = null!;
+   EndpointHostProcessHandle _endpointHostProcess = null!;
    readonly IEndpointHost _specificationHost = null!;
    readonly ExactlyOnceEndpoint _specificationEndpoint = null!;
+   readonly ConcurrentQueue<TessageId> _publishedDeadlines = new();
+   readonly TaskCompletionSource _deadlineHandled = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly IThreadGate _replyTommandGate = IThreadGate.NewOpen(WaitTimeout.Seconds(1), "replyTommand");
 
    public Given_a_separate_process_hosting_an_endpoint_discovered_through_a_shared_interprocess_registry()
@@ -78,6 +84,14 @@ public class Given_a_separate_process_hosting_an_endpoint_discovered_through_a_s
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappedTypesFromAssemblyContaining<TommandSentToTheEndpointHostProcess>();
 
+      protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
+         .ForTevent((IScheduledDeadline deadline, IUnitOfWorkResolver scope) =>
+            scope.OnCommittedSuccessfully(() =>
+            {
+               _specification._publishedDeadlines.Enqueue(deadline.Id);
+               _specification._deadlineHandled.TrySetResult();
+            }));
+
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
          .ForTommand((TommandSentBackToTheSpecificationProcess _) => _specification._replyTommandGate.AwaitPassThroughAsync());
    }
@@ -112,6 +126,28 @@ public class Given_a_separate_process_hosting_an_endpoint_discovered_through_a_s
             await Task.Delay(100);
          }
       }
+   }
+
+   [PCT] public async Task a_publisher_killed_during_scheduled_publication_is_replaced_and_the_original_tevent_commits_once()
+   {
+      //A round trip establishes the child's knowledge of the subscriber before scheduling.
+      await _specificationEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new TommandSentToTheEndpointHostProcess());
+      await _replyTommandGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(30));
+
+      var deadline = new ScheduledDeadline();
+      using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+      using var gate = new NamedPipeServerStream(deadline.PublicationGateName, PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+      await _specificationEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new ScheduleDeadline(deadline));
+      await gate.WaitForConnectionAsync(timeout.Token);
+      await _endpointHostProcess.DisposeAsync();
+      gate.Disconnect();
+      _publishedDeadlines.ToArray().Must().BeEmpty();
+
+      _endpointHostProcess = EndpointHostProcessHandle.Start("EndpointRegistry", _workDirectory, EndpointHostProcessProgram.ExactlyOnceTessagingComposition);
+      await gate.WaitForConnectionAsync(timeout.Token);
+      await gate.WriteAsync(new byte[] { 1 }, timeout.Token);
+      await _deadlineHandled.Task.WaitAsync(timeout.Token);
+      _publishedDeadlines.ToArray().Must().SequenceEqual([deadline.Id]);
    }
 
    [PCT] public async Task a_tommand_sent_to_the_process_is_handled_there_and_its_reply_tommand_comes_back()

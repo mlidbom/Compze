@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.IO.Pipes;
 using System.Net;
 using System.Runtime.Loader;
 using Compze.DependencyInjection;
@@ -149,7 +150,19 @@ public static class Program
 
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
          .ForTommand(async (TommandSentToTheEndpointHostProcess _, IUnitOfWorkTommandSender unitOfWorkTommandSender) =>
-                        await unitOfWorkTommandSender.SendAsync(new TommandSentBackToTheSpecificationProcess()));
+                        await unitOfWorkTommandSender.SendAsync(new TommandSentBackToTheSpecificationProcess()))
+         .ForTommand((ScheduleDeadline schedule, IUnitOfWorkTeventPublisher publisher) => publisher.PublishAtAsync(schedule.Deadline, DateTime.UnixEpoch));
+
+      protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
+         .ForTevent<IScheduledDeadline>(WaitForTheSpecificationToAllowPublicationAsync);
+
+      static async Task WaitForTheSpecificationToAllowPublicationAsync(IScheduledDeadline deadline)
+      {
+         using var pipe = new NamedPipeClientStream(".", ((ScheduledDeadline)deadline).PublicationGateName, PipeDirection.In, PipeOptions.Asynchronous);
+         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+         await pipe.ConnectAsync(timeout.Token);
+         await pipe.ReadExactlyAsync(new byte[1], timeout.Token);
+      }
    }
 
    ///<summary>The database-less composition (<see cref="DatabaselessComposition"/>): guarantee-free distributed Tessaging plus<br/>
