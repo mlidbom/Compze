@@ -32,6 +32,8 @@ namespace Compze.Tests.Integration.SameMachine;
 /// tommand conversation crosses in both directions — no web stack, no database server, no configuration.</summary>
 public partial class Given_a_separate_process_hosting_an_endpoint_discovered_through_a_shared_interprocess_registry : UniversalTestBase
 {
+   //The parent needs its database during startup, the 90-second outside-work scenario and shutdown.
+   static readonly TimeSpan ParentDatabaseReservation = TimeSpan.FromMinutes(3);
    readonly DirectoryInfo _workDirectory = null!;
    readonly InterprocessEndpointRegistry _registry = null!;
    readonly IEndpointHost _specificationHost = null!;
@@ -49,7 +51,7 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       _registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(registryName, _workDirectory);
 
       _specificationHost = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder()
-                                                                       ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer()),
+                                                                       ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer(ParentDatabaseReservation)),
                                                           new EnvironmentParticipatingInTheSharedRegistry(_registry));
       _specificationEndpoint = _specificationHost.RegisterEndpoint(new SpecificationEndpointDeclaration(this));
    }

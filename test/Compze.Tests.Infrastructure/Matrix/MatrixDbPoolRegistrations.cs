@@ -15,12 +15,12 @@ public static class MatrixDbPoolRegistrations
    extension(IComponentRegistrar @this)
    {
       ///<summary>Installs the active row's serializers and database pool the first time a root needs pooled storage. Clones reuse that selection.</summary>
-      public IComponentRegistrar CurrentTestsDbPoolIfNotCloneContainer()
+      public IComponentRegistrar CurrentTestsDbPoolIfNotCloneContainer(TimeSpan? reservationLength = null)
       {
          if(@this.IsRegistered<global::Compze.DbPool.DbPool>()) return @this;
          Contract.State.Assert(!@this.IsClone, () => "Select the pool on the root before cloning.");
          @this.CurrentTestsSerializersIfNotClonedContainer();
-         return TestEnv.SqlLayer.RegisterDbPool(@this);
+         return TestEnv.SqlLayer.RegisterDbPool(@this, reservationLength);
       }
    }
 
@@ -28,13 +28,13 @@ public static class MatrixDbPoolRegistrations
    {
       /// <summary>Registers only the selected database pool, so deployments that share a test database
       /// can each compose a serializer with their own type mappings.</summary>
-      public IComponentRegistrar RegisterDbPool(IComponentRegistrar registrar) => @this switch
+      public IComponentRegistrar RegisterDbPool(IComponentRegistrar registrar, TimeSpan? reservationLength = null) => @this switch
       {
-         SqlLayer.MsSql => registrar.MsSqlTestDatabases(),
-         SqlLayer.MySql => registrar.MySqlTestDatabases(),
-         SqlLayer.PgSql => registrar.PgSqlTestDatabases(),
-         SqlLayer.Sqlite => registrar.SqliteTestDatabases(),
-         SqlLayer.SqliteMemory => registrar.SqliteMemoryTestDatabases(),
+         SqlLayer.MsSql => reservationLength is {} length ? registrar.MsSqlTestDatabases(length) : registrar.MsSqlTestDatabases(),
+         SqlLayer.MySql => reservationLength is {} length ? registrar.MySqlTestDatabases(length) : registrar.MySqlTestDatabases(),
+         SqlLayer.PgSql => reservationLength is {} length ? registrar.PgSqlTestDatabases(length) : registrar.PgSqlTestDatabases(),
+         SqlLayer.Sqlite => reservationLength is {} length ? registrar.SqliteTestDatabases(length) : registrar.SqliteTestDatabases(),
+         SqlLayer.SqliteMemory => reservationLength is {} length ? registrar.SqliteMemoryTestDatabases(length) : registrar.SqliteMemoryTestDatabases(),
          _ => throw new ArgumentOutOfRangeException(nameof(@this))
       };
    }
