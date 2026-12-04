@@ -282,15 +282,18 @@ class TessagingRouter : ITessagingRouter, IDisposable
          connection.StartDelivery();
    });
 
-   public async Task StopDeliveryAsync()
+   public async Task StopDeliveryAsync(Action<string> reportStopPhase)
    {
+      reportStopPhase("cancelling connection reconciliation");
       await _reconcileLoopCancellation.CancelAsync().caf();
       //Join the reconcile loop before returning: a pass in flight holds the peer-registry advertisement transaction open
       //(ReconcileConnectionsAsync -> ConnectAsync -> RecordAdvertisementAsync), so stopping delivery must mean that transaction
       //has reached its terminal state - not merely that the loop was signalled. Awaited outside the monitor: a pass in flight
       //takes the monitor to finish, so joining while holding it would deadlock. Ordered before the connections are stopped so
       //their delivery threads are no longer blocked behind that transaction's locks when they are joined.
+      reportStopPhase("waiting for connection reconciliation to finish");
       if(_reconcileLoop is not null) await _reconcileLoop.caf();
+      reportStopPhase("signalling outgoing delivery streams to stop");
       var stoppingConnections = _monitor.Update(() =>
       {
          _deliveryStarted = false;
@@ -300,6 +303,7 @@ class TessagingRouter : ITessagingRouter, IDisposable
       });
       //Awaited outside the monitor, so the router's lookups don't wait for the send loops to wind down, and no thread is held
       //while they do.
+      reportStopPhase("waiting for outgoing delivery streams to finish");
       await Task.WhenAll(stoppingConnections.Select(connection => connection.AwaitDeliveryStoppedAsync())).caf();
    }
 
