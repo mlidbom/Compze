@@ -47,9 +47,18 @@ sealed class ServiceAsAChildProcess : IAsyncDisposable
       foreach(var argument in new[] { TheServicesProgram(), poolName, "run", "--configuration", configurationFile, "--address-file", Path.Combine(folder.FullName, "address"), "--stop-when-stdin-closes" })
          startInfo.ArgumentList.Add(argument);
       var service = new ServiceAsAChildProcess(folder, Process.Start(startInfo)!);
-      service.KeepWhatItWrites();
-      service.Address = await service.AddressOnceWrittenAsync();
-      return service;
+      try
+      {
+         service.KeepWhatItWrites();
+         service.Address = await service.AddressOnceWrittenAsync();
+         return service;
+      }
+      catch
+      {
+         if(!service._process.HasExited) await service.KillAsync();
+         await service.DisposeAsync();
+         throw;
+      }
    }
 
    ///<summary>The service's program as the specifications run it, <c>Compze.Tests.DbPoolService.ChildProcess.Internals.dll</c>, in its project's own<br/>
