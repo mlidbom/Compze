@@ -210,14 +210,11 @@ sealed class DbPoolServiceConnection
    /// message to name.</summary>
    string RegistryServerAddress => _service.ToString();
 
-   ///<summary>Where the address comes from, for a message to name: the variable <see cref="DbPoolServiceRegistry.AddressVariable"/>, this<br/>
-   /// machine's default where that isn't set, or else a pool's registration.</summary>
-   string WhereTheAddressComesFrom => DbPoolServiceAddressVariable.Value switch
-   {
-      {} named when named.Equals(_service) => $"which {DbPoolServiceRegistry.AddressVariable} names",
-      null when _service.Equals(DbPoolServiceAddress.OnThisMachine) => $"this machine's default, as {DbPoolServiceRegistry.AddressVariable} isn't set",
-      _ => "which the DbPool's registration names"
-   };
+   ///<summary>Where the address comes from, for a message to name: the variable <see cref="DbPoolServiceRegistry.AddressVariable"/>, or this<br/>
+   /// machine's default where that isn't set.</summary>
+   string WhereTheAddressComesFrom => DbPoolServiceAddressVariable.Value is null
+                                         ? $"this machine's default, as {DbPoolServiceRegistry.AddressVariable} isn't set"
+                                         : $"which {DbPoolServiceRegistry.AddressVariable} names";
 
    ///<summary>How to start a DbPool service: first the one installed on this machine, when the registry server is on this machine and a<br/>
    /// service is installed here (<see cref="InstalledDbPoolService"/>).</summary>
