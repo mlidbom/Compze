@@ -64,7 +64,7 @@ build, including that fixture.
 | Unlimited | 456 | 0 | 12 | 2.02 s | 502 |
 | 8 | 1 | 37 | 14 | 0.62 s | 0 |
 | 4 | 0 | 50 | 2 | 0.35 s | 0 |
-| 2 | 0 | 63 | 2 | 0.21 s | 0 |
+| 2 | 0 | 63 | 2 | 0.22 s | 0 |
 
 Restricting preparations let the borrowers create tables much faster. At four, the slowest suite still took about
 a minute longer than at unlimited, and 50 cases hit the service's 30 s wait for a ready database. Each of the four
@@ -75,6 +75,7 @@ The stall recorder listed the two suite processes in each comparison. Across the
 processor use measured 10% at unlimited and 9% at four. The four-preparation run's borrowers reached the
 100-database inventory in its first minute. The first readiness refusal was reported after that inventory had
 already been created.
+
 ## Endpoint stop
 
 Separate private registry directories had shared one operating-system mutex because the testing hosts chose the
