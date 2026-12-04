@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.DependencyInjection;
@@ -69,7 +70,7 @@ public class Given_two_best_effort_endpoints_conversing_in_typermedia : Universa
          ._mutate(it => it.Register(Scoped.For<GreetingFlourisher>().CreatedBy(() => new GreetingFlourisher())));
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-         .ForTuery((GetTheAnswerTuery _) => new AnswerResource(answeredBy: Name));
+         .ForTuery((GetTheAnswerTuery _) => new AnswerResource(Name));
 
       protected override void RegisterTypermediaTommandHandlers(ITypermediaTommandHandlerRegistrar handle) => handle
          .ForTommand((RegisterGreetingTypermediaTommand tommand) => new GreetingRegisteredConfirmationResource(tommand.Greeting))
@@ -81,7 +82,7 @@ public class Given_two_best_effort_endpoints_conversing_in_typermedia : Universa
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync().caf();
 
-   [PCT] public void a_tuery_executed_on_one_endpoint_is_answered_by_the_endpoint_handling_its_type() =>
+   [PCT] public void a_remote_tuery_receives_the_answering_endpoints_identity_in_a_record_member_renamed_by_JsonPropertyName() =>
       NavigateFromTheAskingEndpoint(navigator => navigator.Get(new GetTheAnswerTuery()))
         .AnsweredBy.Must().Be(AnsweringEndpointDeclaration.Name);
 
@@ -109,10 +110,7 @@ public class Given_two_best_effort_endpoints_conversing_in_typermedia : Universa
 
    protected internal class TueryNoEndpointServes : Remotable.NonTransactional.Tueries.Tuery<AnswerResource>;
 
-   protected internal class AnswerResource(string answeredBy)
-   {
-      public string AnsweredBy { get; private set; } = answeredBy;
-   }
+   protected internal sealed record AnswerResource([property: JsonPropertyName("endpoint")] string AnsweredBy);
 
    protected internal class RegisterGreetingTypermediaTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand<GreetingRegisteredConfirmationResource>
    {
