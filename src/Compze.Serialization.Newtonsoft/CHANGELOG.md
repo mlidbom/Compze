@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.10.8-alpha
 
+- **Breaking change for members marked with System.Text.Json's `[JsonPropertyName]`.** Compze now writes and reads the JSON property specified by the attribute, including when a constructor restores the member. Earlier releases ignored the attribute. If the stored spelling changes, migrate existing JSON keys to the declared spelling before switching serializers or reading that data with the new release. `[RemovedMembers]` skips the old value and is appropriate only when it can be discarded.
+
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.23.0-alpha (was 0.22.0-alpha), Compze.Teventive 0.13.0-alpha (was 0.12.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.10.7-alpha

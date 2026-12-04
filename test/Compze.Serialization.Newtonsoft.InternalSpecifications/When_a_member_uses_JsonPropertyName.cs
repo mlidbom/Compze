@@ -1,0 +1,55 @@
+using System.Text.Json.Serialization;
+using Compze.Abstractions.Serialization;
+using Compze.Tests.Infrastructure.XUnit;
+using static Compze.Must.MustActions;
+
+namespace Compze.Serialization.Newtonsoft.InternalSpecifications;
+
+public class When_a_member_uses_JsonPropertyName : SerializerTest
+{
+   sealed record Account([property: JsonPropertyName("emailAddress")] string AccountLabel);
+
+   [PCTSerializer] public void only_the_declared_JSON_property_is_written() =>
+      DocumentSerializer.Serialize(new Account("ada@example.org")).Must().Be("""
+          {
+            "emailAddress": "ada@example.org"
+          }
+          """);
+
+   [PCTSerializer] public void the_CLR_spelling_is_refused_as_an_unknown_stored_member() =>
+      Invoking(() => DocumentSerializer.Deserialize<Account>("""{ "AccountLabel": "old" }""")).Must().Throw<Exception>()
+         .Which.Message.Must().Contain("""[RemovedMembers("AccountLabel")]""");
+
+   [RemovedMembers("AccountLabel")]
+   sealed record MigratedAccount([property: JsonPropertyName("emailAddress")] string AccountLabel);
+
+   [PCTSerializer] public void a_removed_stored_spelling_is_skipped_when_it_is_also_the_CLR_spelling() =>
+      DocumentSerializer.Deserialize<MigratedAccount>("""{ "emailAddress": "new", "AccountLabel": "old" }""").Must().Be(new MigratedAccount("new"));
+
+   [RemovedMembers("emailAddress")]
+   sealed record StillStoredAccount([property: JsonPropertyName("emailAddress")] string AccountLabel);
+
+   [RemovedMembers("ACCOUNTLABEL")]
+   sealed record AccountWithRetiredSpelling([property: JsonPropertyName("accountLabel")] string AccountLabel);
+
+   [PCTSerializer] public void a_removed_spelling_that_differs_only_by_case_cannot_overwrite_a_constructor_argument() =>
+      DocumentSerializer.Deserialize<AccountWithRetiredSpelling>("""{ "accountLabel": "current", "ACCOUNTLABEL": [1,2] }""")
+                        .Must().Be(new AccountWithRetiredSpelling("current"));
+
+   [PCTSerializer] public void declaring_the_current_JSON_spelling_removed_fails_when_building_the_contract() =>
+      Invoking(() => DocumentSerializer.Serialize(new StillStoredAccount("new"))).Must().Throw<Exception>()
+         .Which.ToString().Must().Contain("emailAddress").Contain("still has a member of that name");
+
+   sealed class Route(string origin, string destination)
+   {
+      [JsonPropertyName("Destination")] public string Origin { get; } = origin;
+      [JsonPropertyName("Origin")] public string Destination { get; } = destination;
+      [JsonIgnore] public string Journey { get; } = $"{origin} to {destination}";
+   }
+
+   [PCTSerializer] public void a_JSON_spelling_matching_another_constructor_parameter_still_binds_to_its_own_CLR_member()
+   {
+      var route = new Route("Paris", "London");
+      DocumentSerializer.Deserialize<Route>(DocumentSerializer.Serialize(route)).Journey.Must().Be(route.Journey);
+   }
+}

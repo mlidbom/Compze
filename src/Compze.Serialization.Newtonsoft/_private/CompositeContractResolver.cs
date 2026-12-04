@@ -26,4 +26,15 @@ class CompositeContractResolver : DefaultContractResolver
       _modifiers.ForEach(it => it.ModifyProperty(property, member, memberSerialization));
       return property;
    }
+
+   protected override IList<JsonProperty> CreateConstructorParameters(ConstructorInfo constructor, JsonPropertyCollection memberProperties)
+   {
+      var parameters = memberProperties.Any(HonourSystemTextJsonPropertyName.RenamedBySystemTextJson)
+                          ? constructor.GetParameters().Where(it => it.Name != null)
+                                       .Select(parameter => CreatePropertyFromConstructorParameter(HonourSystemTextJsonPropertyName.MemberFor(parameter, memberProperties), parameter))
+                                       .ToList()
+                          : base.CreateConstructorParameters(constructor, memberProperties);
+      HonourRemovedMembers.SkipRemovedConstructorArguments(constructor, parameters);
+      return parameters;
+   }
 }
