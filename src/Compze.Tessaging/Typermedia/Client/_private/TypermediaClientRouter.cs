@@ -55,16 +55,24 @@ class TypermediaClientRouter : ITypermediaClientRouter, IDisposable
    {
       AssertRunning();
       var endpointInformation = await _endpointDiscoveryQueryTransport.GetAsync(new EndpointInformationQuery(), endpointAddress, cancellationToken).caf();
-      var connection = new TypermediaConnection(endpointAddress, endpointInformation);
-
-      _monitor.Locked(() =>
-      {
-         var endpointId = connection.EndpointInformation.Id;
-         //The endpoint restarted at a new address (addresses are per-instance; identity is the EndpointId): replace the connection, and the rebuild below re-derives its routes.
-         _connections[endpointId] = connection;
-         RebuildRouteTables();
-      });
+      RouteTo(new TypermediaConnection(endpointAddress, endpointInformation));
    }
+
+   public void Connect(EndpointAddress endpointAddress, CancellationToken cancellationToken)
+   {
+      AssertRunning();
+      var endpointInformation = _endpointDiscoveryQueryTransport.Get(new EndpointInformationQuery(), endpointAddress, cancellationToken);
+      RouteTo(new TypermediaConnection(endpointAddress, endpointInformation));
+   }
+
+   ///<summary>Routes the typermedia types <paramref name="connection"/>'s endpoint advertises to it, in place of any earlier connection to<br/>
+   /// the same endpoint.</summary>
+   void RouteTo(TypermediaConnection connection) => _monitor.Locked(() =>
+   {
+      //The endpoint restarted at a new address (addresses are per-instance; identity is the EndpointId): replace the connection, and the rebuild below re-derives its routes.
+      _connections[connection.EndpointInformation.Id] = connection;
+      RebuildRouteTables();
+   });
 
    ///<summary>Re-derives the route tables from the current connections — membership changed, so routes derived from a replaced<br/>
    /// connection must not survive. Several connections advertising one type build a multi-entry route: a duplicate is a<br/>

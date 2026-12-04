@@ -17,6 +17,7 @@ partial class TessagingConnection : ITessagingInboxConnection, IDisposable, IAsy
 
    ///<summary>The address this connection delivers to — the endpoint's location when the connection was made; the endpoint's identity is <see cref="EndpointInformation"/>'s id.</summary>
    internal EndpointAddress RemoteAddress { get; }
+   internal bool TakeRediscoveryRequest() => _bestEffortStream.TakeRediscoveryRequest();
 
    readonly ITessagesInFlightTracker _tessagesInFlightTracker;
    readonly ITessagingSerializer _serializer;

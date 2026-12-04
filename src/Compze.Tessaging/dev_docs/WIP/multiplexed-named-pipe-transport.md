@@ -161,6 +161,19 @@ bounded connect for a present path. A failure during connect or handshake proves
 [.NET pipe paths](https://github.com/dotnet/runtime/blob/release/11.0/src/libraries/System.IO.Pipes/src/System/IO/Pipes/PipeStream.Unix.cs) ·
 [.NET Unix client](https://github.com/dotnet/runtime/blob/release/11.0/src/libraries/System.IO.Pipes/src/System/IO/Pipes/NamedPipeClientStream.Unix.cs)
 
+## When to change the wire version
+
+An addition that older peers can ignore keeps the wire version. A peer advertises an optional capability
+through discovery. Its absence means the capability is unavailable, and a caller sends the new requests
+only after the receiving peer has advertised support. Existing requests and results must work in both directions.
+A change to the meaning or framing of an existing exchange that an older peer cannot interpret increments the
+wire version across HTTP, TCP and named pipes together.
+
+[Subscription notifications](../DONE/best-effort-delivery-signals.md) use this rule. Two processes running
+the published 0.23.0-alpha Tessaging library and a notification-capable build exchanged tueries and tevents in
+both directions on all three transports using version 3. Only a pair that both advertised the capability received
+a delivery-start notification.
+
 ## Version 3: a client numbers its connections, and a deadline travels as the time remaining
 
 Built 2026-12-02 on the branch tcp-protocol. Both changes were decided by compze-owner-rep on the tcp-protocol

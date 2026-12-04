@@ -2,6 +2,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Must;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.BestEffort;
+using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.Typermedia.Client;
@@ -15,16 +16,20 @@ namespace Compze.Tessaging.Specifications.Typermedia;
 
 ///<summary>A pure client (<see cref="TypermediaClient"/>) whose caller gives up a connect while the peer it connects to<br/>
 /// withholds its advertisement, as an endpoint that hangs does.</summary>
-public class When_a_pure_client_cancels_a_connect_while_the_peer_withholds_its_advertisement : UniversalTestBase
+public abstract class When_a_pure_client_cancels_a_connect_while_the_peer_withholds_its_advertisement : UniversalTestBase
 {
    static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
 
    readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
-   readonly BestEffortEndpoint _endpoint;
-   readonly TypermediaClient _client = CurrentTestsTypermediaClient.Build(registrar => registrar.RequireTessagingSpecificationTypeMappings());
-   Task _cancelledConnect = Task.CompletedTask;
+   private protected BestEffortEndpoint Endpoint { get; }
+   private protected TypermediaClient Client { get; } = CurrentTestsTypermediaClient.Build(registrar => registrar.RequireTessagingSpecificationTypeMappings());
+   private protected Task CancelledConnect { get; private set; } = Task.CompletedTask;
 
-   public When_a_pure_client_cancels_a_connect_while_the_peer_withholds_its_advertisement() => _endpoint = _host.RegisterEndpoint(new GreetingEndpoint());
+   protected When_a_pure_client_cancels_a_connect_while_the_peer_withholds_its_advertisement() => Endpoint = _host.RegisterEndpoint(new GreetingEndpoint());
+
+   ///<summary>Starts the client's connect to <paramref name="peer"/>, which <paramref name="cancellation"/> cancels: a task that ends as<br/>
+   /// the connect does.</summary>
+   private protected abstract Task StartTheConnect(EndpointAddress peer, CancellationToken cancellation);
 
    protected override async Task InitializeAsyncInternal()
    {
@@ -32,26 +37,46 @@ public class When_a_pure_client_cancels_a_connect_while_the_peer_withholds_its_a
       using var patience = new CancellationTokenSource(Patience);
       await using var peer = PeerWithholdingItsAnswer.ListeningOnTheCurrentTestsTransport();
       using var cancellation = new CancellationTokenSource();
-      _cancelledConnect = _client.ConnectAsync(peer.Address, cancellation.Token);
+      CancelledConnect = StartTheConnect(peer.Address, cancellation.Token);
       await peer.AwaitARequestAsync(patience.Token);
       await cancellation.CancelAsync();
       //The specifications assert on the connect's status, which shows a connect still waiting as well as one that ended.
-      try { await _cancelledConnect.WaitAsync(patience.Token); }
+      try { await CancelledConnect.WaitAsync(patience.Token); }
       catch(OperationCanceledException) {}
    }
 
    protected override async Task DisposeAsyncInternal()
    {
-      await _client.DisposeAsync();
+      await Client.DisposeAsync();
       await _host.DisposeAsync();
    }
 
-   [PCT] public void the_connect_ends_cancelled_while_the_peer_still_withholds_its_advertisement() => _cancelledConnect.Status.Must().Be(TaskStatus.Canceled);
-
-   [PCT] public async Task the_client_then_connects_to_an_endpoint_and_navigates_it()
+   public class through_ConnectAsync : When_a_pure_client_cancels_a_connect_while_the_peer_withholds_its_advertisement
    {
-      await _client.ConnectAsync(_endpoint.Address!);
-      (await _client.Navigator.GetAsync(new GreetingTuery { Name = "Ada" })).Message.Must().Be("Hello Ada!");
+      private protected override Task StartTheConnect(EndpointAddress peer, CancellationToken cancellation) => Client.ConnectAsync(peer, cancellation);
+
+      [PCT] public void the_connect_ends_cancelled_while_the_peer_still_withholds_its_advertisement() => CancelledConnect.Status.Must().Be(TaskStatus.Canceled);
+
+      [PCT] public async Task the_client_then_connects_to_an_endpoint_and_navigates_it()
+      {
+         await Client.ConnectAsync(Endpoint.Address!);
+         (await Client.Navigator.GetAsync(new GreetingTuery { Name = "Ada" })).Message.Must().Be("Hello Ada!");
+      }
+   }
+
+   public class through_the_synchronous_Connect : When_a_pure_client_cancels_a_connect_while_the_peer_withholds_its_advertisement
+   {
+      ///<summary>The synchronous connect waits on a thread of its own, so that the specification can cancel it meanwhile.</summary>
+      private protected override Task StartTheConnect(EndpointAddress peer, CancellationToken cancellation) =>
+         Task.Factory.StartNew(() => Client.Connect(peer, cancellation), cancellation, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
+      [PCT] public void the_connect_ends_cancelled_while_the_peer_still_withholds_its_advertisement() => CancelledConnect.Status.Must().Be(TaskStatus.Canceled);
+
+      [PCT] public void the_client_then_connects_to_an_endpoint_and_navigates_it()
+      {
+         Client.Connect(Endpoint.Address!);
+         Client.Navigator.Get(new GreetingTuery { Name = "Ada" }).Message.Must().Be("Hello Ada!");
+      }
    }
 
    class GreetingEndpoint : BestEffortEndpointDeclaration<GreetingEndpoint>, IEndpointIdentity

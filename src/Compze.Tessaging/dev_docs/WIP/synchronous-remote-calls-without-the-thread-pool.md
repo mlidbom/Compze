@@ -55,6 +55,15 @@ the result and classifying a failure, is factored out, so that the two members d
 | `IEndpointTransportClient` | `SendAsync` | `Send`: `FramedConnectionEndpointTransportClient` and `HttpEndpointTransportClient` |
 | `ClientConnection` | `ExchangeAsync` | `ExchangeOnThisThread` |
 
+A pure client's connect got the same, on 2026-12-04 (topic `2170db22a9a5477bb7c9b4ceeb41ee65`), so that synchronous code that
+must connect before it navigates, such as the DbPool service's client inside a synchronous reservation, needs no pool thread
+either:
+
+| Layer | Asynchronous, unchanged | Synchronous, new |
+|---|---|---|
+| `TypermediaClient`, `ITypermediaClientRouter` | `ConnectAsync` | `Connect` |
+| `IEndpointInformationQueryTransport` | `GetAsync` | `Get`, sending the advertisement query through `IEndpointTransportClient.Send` |
+
 `RemoteCallLifetime` stays one class for both kinds of caller, and comes in two kinds of its own. `OfACall`, a call a
 caller makes: `PoolFreeTimer` ends it at its deadline, and ending it cancels its token synchronously, on the thread that
 ends it: the timer's, the caller's own cancel, or the endpoint's stop. Only Tessaging's own code registers on that token,

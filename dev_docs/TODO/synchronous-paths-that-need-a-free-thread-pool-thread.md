@@ -51,6 +51,11 @@ refuses an asynchronous one before any runs, in the local navigators, the publis
 `TaggregateUnitOfWork.Dispatch` lost its bridge, and `IUnitOfWorkTommandSender` got a synchronous `Send`. The design, as
 built, is `src/Compze.Tessaging/dev_docs/WIP/synchronous-calls-run-only-synchronous-handlers.md`.
 
+Fixed 2026-12-04 on branch `synchronous-typermedia-connect` (topic `2170db22a9a5477bb7c9b4ceeb41ee65`): a process's first
+reservation from a DbPool service. `TypermediaClient.Connect` connects a pure client with no pool thread over named pipes
+and TCP; `NetworkEndpointRegistry`'s client side connects and converses with blocking calls on threads of its own; and the
+DbPool service's client checks that the registry server answers with a blocking connect and connects with `Connect`.
+
 Synchronous waits on a task in library code, outside tests, that remain:
 
 - **The tessaging delivery streams,** `TessagingConnection.BestEffortDeliveryStream` and `.ExactlyOnceDeliveryStream`:

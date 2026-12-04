@@ -12,6 +12,10 @@ interface ITypermediaClientRouter : ITypermediaRouting
     /// types it advertises. Call once per known endpoint — a client may navigate several.</summary>
     Task ConnectAsync(EndpointAddress endpointAddress, CancellationToken cancellationToken);
 
+    ///<summary>Connects as <see cref="ConnectAsync"/> does, waiting on the calling thread for the endpoint's advertisement: over<br/>
+    /// named pipes and TCP it needs no thread-pool thread.</summary>
+    void Connect(EndpointAddress endpointAddress, CancellationToken cancellationToken);
+
     void Start();
     void Stop();
 }

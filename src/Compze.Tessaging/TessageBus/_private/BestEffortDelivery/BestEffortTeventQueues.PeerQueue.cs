@@ -13,7 +13,7 @@ namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 partial class BestEffortTeventQueues
 {
    ///<summary>One peer's ordered, in-memory queue of outgoing best-effort tessages. Publishes reserve a slot inside their<br/>
-   /// transaction (<see cref="ReserveSlot"/>) and append on commit (<see cref="Enqueue"/>); the peer's live connection's<br/>
+   /// transaction (<see cref="TryReserveSlot"/>) and append on commit (<see cref="Enqueue"/>); the peer's live connection's<br/>
    /// best-effort delivery stream dequeues one tessage at a time, keeping delivery in publish order. The queue outlives every<br/>
    /// connection to the peer, which is what lets tessages accumulate while the peer is down and drain when its next connection's<br/>
    /// delivery starts.</summary>
@@ -107,12 +107,17 @@ partial class BestEffortTeventQueues
       /// transaction, so a full queue fails the publish loud (<see cref="BestEffortTeventQueueOverflowException"/>): backpressure,<br/>
       /// never post-commit shedding. <see cref="Enqueue"/> converts the reservation on commit; a transaction that completes<br/>
       /// without committing releases it (<see cref="ReleaseReservation"/>).</summary>
-      internal void ReserveSlot() => _monitor.Locked(() =>
+      ///<returns>False for a detached peer declared not-queued-for. A successful reservation must be enqueued or released.</returns>
+      internal bool TryReserveSlot() => _monitor.Locked(() =>
       {
+         if(DeclinesTeventsWhileDetached) return false;
          if(_queue.Count + _reservedSlots >= MaximumQueuedTeventsPerPeer)
             throw new BestEffortTeventQueueOverflowException(PeerId);
          _reservedSlots++;
+         return true;
       });
+
+      bool DeclinesTeventsWhileDetached => QueueingDeclined && !_drainingStreamAttached;
 
       ///<summary>Releases a reservation whose transaction completed without committing — or whose publish failed after taking it.</summary>
       internal void ReleaseReservation() => _monitor.Locked(() =>
@@ -131,7 +136,7 @@ partial class BestEffortTeventQueues
          {
             State.Assert(_reservedSlots > 0, () => "Every enqueue converts a reservation its publish took; enqueueing with none reserved is a bookkeeping bug.");
             _reservedSlots--;
-            if(QueueingDeclined && !_drainingStreamAttached) return false;
+            if(DeclinesTeventsWhileDetached) return false;
             _queue.Enqueue(transportTessage);
             return true;
          });

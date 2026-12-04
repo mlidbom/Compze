@@ -4,6 +4,14 @@ All notable changes to Compze.Tessaging.MySql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.8.13-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.25.0-alpha (was 0.24.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.8.12-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.24.0-alpha (was 0.23.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.8.11-alpha
 
 - The synchronous `Publish` and `Send` of Compze.Tessaging write an exactly-once tevent's or tommand's outbox rows, and a tommand's admission to the endpoint's own inbox, with synchronous commands in the caller's transaction: the same rows, in the same order, as `PublishAsync` and `SendAsync`.

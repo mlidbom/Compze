@@ -7,6 +7,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
 using Compze.DependencyInjection.Microsoft.Extensions.Hosting;
 using Compze.Hosting;
+using Compze.Hosting.AcrossMachines;
 using Compze.Internals.Logging;
 using Compze.Hosting.SameMachine;
 using Compze.Serialization.Newtonsoft.Wiring;
@@ -25,7 +26,8 @@ using Compze.TypeIdentifiers.DependencyInjection;
 namespace Compze.Tests.SameMachine.EndpointHostProcess;
 
 ///<summary>A standalone process hosting one endpoint, discovered through an<br/>
-/// <see cref="InterprocessEndpointRegistry"/> — the counterpart process the multi-process specifications converse with. What<br/>
+/// <see cref="InterprocessEndpointRegistry"/> — the counterpart process the multi-process specifications converse with — or,<br/>
+/// given <see cref="RegistryServerMode"/>, a registry server of the registry across machines. What<br/>
 /// the endpoint speaks is the launching specification's choice, passed as the composition argument:<br/>
 /// <see cref="ExactlyOnceTessagingComposition"/> handles <see cref="TommandSentToTheEndpointHostProcess"/> by sending<br/>
 /// <see cref="TommandSentBackToTheSpecificationProcess"/> — proving discovery, exactly-once delivery, and reply across real process<br/>
@@ -59,6 +61,14 @@ public static class Program
    ///<summary>The transport argument selecting HTTP, served by ASP.NET Core: the name of the testing <c>Transport</c> it is.</summary>
    public const string AspNetCoreTransport = "AspNetCore";
 
+   ///<summary>The first argument that has the process host an <see cref="EndpointRegistryServer"/> rather than an endpoint, followed by<br/>
+   /// the work directory and the launching specification's process id: see <see cref="ServeARegistryUntilTheSpecificationProcessEndsAsync"/>.</summary>
+   public const string RegistryServerMode = "registry-server";
+
+   ///<summary>The file in the work directory that the registry server's address, such as <c>127.0.0.1:50123</c>, is written to<br/>
+   /// once it listens.</summary>
+   public const string RegistryServerAddressFileName = "registry-server-address";
+
    public static async Task<int> Main(string[] args)
    {
       MakeNCrunchInstrumentedDependenciesLoadable();
@@ -67,6 +77,9 @@ public static class Program
       //machinery narrates itself - each delivery, failure, and backoff - so a cross-process failure report tells this side's
       //whole story.
       CompzeLogger.LogLevel = LogLevel.Debug;
+
+      if(args is [RegistryServerMode, var workDirectoryOfTheServer, var processIdOfTheSpecification])
+         return await ServeARegistryUntilTheSpecificationProcessEndsAsync(new DirectoryInfo(workDirectoryOfTheServer), int.Parse(processIdOfTheSpecification, CultureInfo.InvariantCulture));
 
       var registryName = args[0];
       var workDirectory = new DirectoryInfo(args[1]); //Holds the registry's backing file and, for the exactly-once composition, this process's sqlite database files.
@@ -99,6 +112,23 @@ public static class Program
          await specificationProcess.WaitForExitAsync();
       }
 
+      return 0;
+   }
+
+   ///<summary>Hosts an <see cref="EndpointRegistryServer"/> on the loopback address, at a port the operating system picks, and writes<br/>
+   /// the address it listens at to <see cref="RegistryServerAddressFileName"/> in <paramref name="workDirectory"/>: for a<br/>
+   /// specification whose registry server must be served by another process's thread pool than its own, such as one that holds<br/>
+   /// every thread of its own pool. Serves until the specification process ends.</summary>
+   static async Task<int> ServeARegistryUntilTheSpecificationProcessEndsAsync(DirectoryInfo workDirectory, int specificationProcessId)
+   {
+      await using var server = EndpointRegistryServer.StartListeningAt(new IPEndPoint(IPAddress.Loopback, port: 0));
+      //Written whole under another name and then renamed, so that the specification never reads half of it.
+      var beingWritten = Path.Combine(workDirectory.FullName, RegistryServerAddressFileName + ".being-written");
+      await File.WriteAllTextAsync(beingWritten, server.ListensAt.ToString());
+      File.Move(beingWritten, Path.Combine(workDirectory.FullName, RegistryServerAddressFileName));
+
+      using var specificationProcess = Process.GetProcessById(specificationProcessId);
+      await specificationProcess.WaitForExitAsync();
       return 0;
    }
 
