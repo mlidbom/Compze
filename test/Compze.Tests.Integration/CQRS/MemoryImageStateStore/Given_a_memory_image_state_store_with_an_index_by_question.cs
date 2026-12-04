@@ -20,11 +20,13 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 ///<summary>Taggregate-references, and an index defined by the taggregates' state that reads its own unit of work's changes, in a<br/>
 /// memory image state store holding one vocab, "taberu". References and the index find their unit of work from the ambient transaction alone:<br/>
 /// the units of work here resolve only the updater they change the vocab through.</summary>
-public class Given_a_memory_image_state_store_with_an_index_by_question : UniversalTestBase
+public partial class Given_a_memory_image_state_store_with_an_index_by_question : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _container;
    IDependencyInjectionContainer Container => _container;
-   EntityId VocabId { get; } = new(Guid.NewGuid());
+   protected EntityId VocabId { get; } = new(Guid.NewGuid());
+
+   protected IMemoryImageStateStore MemoryImage => Container.RootResolver.Resolve<IMemoryImageStateStore>();
 
    protected Given_a_memory_image_state_store_with_an_index_by_question()
    {
@@ -37,7 +39,7 @@ public class Given_a_memory_image_state_store_with_an_index_by_question : Univer
       InUnitOfWorkWithItsUpdater(taggregates => taggregates.Add(StoredVocab.Create(VocabId, "taberu")));
    }
 
-   void InUnitOfWorkWithItsUpdater(Action<ITaggregateStoreUpdater> work) =>
+   protected void InUnitOfWorkWithItsUpdater(Action<ITaggregateStoreUpdater> work) =>
       Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
 
    ITaggregateStoreReader Reader => Container.RootResolver.Resolve<ITaggregateStoreReader>();
@@ -218,7 +220,7 @@ public class Given_a_memory_image_state_store_with_an_index_by_question : Univer
          Invoking(() => Container.ExecuteInIsolatedScope(scope => scope.Resolve<ITaggregateStoreUpdater>().GetForUpdate<StoredVocab>(VocabId))).Must().Throw<Exception>();
    }
 
-   public class when_measuring : Given_a_memory_image_state_store_with_an_index_by_question
+   public partial class when_measuring : Given_a_memory_image_state_store_with_an_index_by_question
    {
       [PCT] public void what_a_lookup_costs()
       {

@@ -49,7 +49,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
 
    ///<summary>Refuses a use of a store that is disposed: what it holds in memory may no longer be what its storage holds, since another memory<br/>
    /// image may hold the storage by now.</summary>
-   internal void AssertNotDisposed() =>
+   void AssertNotDisposed() =>
       State.Assert(!_isDisposed, () => "The memory image state store is disposed, as its container is, so it is used no more: another memory image may hold its storage by now, and what this one holds may no longer be what the storage holds.");
 
    public string Name => "the memory image state store";
@@ -96,13 +96,28 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
    ///<remarks>Enters the gate, so that a unit of work that begins during a load waits for it there.</remarks>
    public ITaggregateStoreSession NewSession(TaggregateUnitOfWork unitOfWork)
    {
+      AssertCanChangeStore();
       EnsureLoaded();
       return new MemoryImageStateStoreSession(this, unitOfWork, _gate);
    }
 
-   public ChangesFoundInStorage LoadFromStorage(Action? changeTheStorageFirst = null)
+   public TResult ConsistentRead<TResult>(Func<TResult> read)
+   {
+      CommittedTaggregates.AssertSynchronousCallback(read);
+      using var call = AmbientUnitOfWork?.Calls.BeginSynchronous();
+      EnsureLoaded();
+      return Committed.ConsistentRead(read);
+   }
+
+   internal void AssertCanChangeStore()
    {
       AssertNotDisposed();
+      State.Assert(!Committed.ThisThreadIsInAConsistentRead, () => "Only reads are allowed inside ConsistentRead.");
+   }
+
+   public ChangesFoundInStorage LoadFromStorage(Action? changeTheStorageFirst = null)
+   {
+      AssertCanChangeStore();
       State.Assert(Storage is not NoStorage,
                    () => "This memory image state store has no storage to reload from: it was composed without one, such as StoredInJsonFiles, so it keeps its taggregates in memory only, and a reload would remove every one of them.");
       State.Assert(!HasAmbientSession(), () => "A unit of work that has changed taggregates of the memory image state store can't reload it: the reload waits for every such unit of work to complete, this one included.");
@@ -132,7 +147,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
 
    public void WriteAllToStorage()
    {
-      AssertNotDisposed();
+      AssertCanChangeStore();
       State.Assert(Storage is not NoStorage,
                    () => "This memory image state store has no storage to write its taggregates to: it was composed without one, such as StoredInJsonFiles, so it keeps its taggregates in memory only.");
       State.Assert(!HasAmbientSession(), () => "A unit of work that has changed taggregates of the memory image state store can't have it write every taggregate anew: that waits for every such unit of work to complete, this one included.");
@@ -164,7 +179,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
    /// Allocates nothing.</summary>
    internal MemoryImageStateStoreSession? SessionOf(TaggregateUnitOfWork? unitOfWork) => (MemoryImageStateStoreSession?)unitOfWork?.ExistingSessionOf(this);
 
-   internal TaggregateUnitOfWork? AmbientUnitOfWork => _unitsOfWork.ForReading();
+   internal TaggregateUnitOfWork? AmbientUnitOfWork => Committed.ThisThreadIsInAConsistentRead ? null : _unitsOfWork.ForReading();
 
    bool HasAmbientSession()
    {
