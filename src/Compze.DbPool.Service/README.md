@@ -77,6 +77,10 @@ the machine and no fixed port:
    ```
 
    (`<folder>/compze-dbpool-service run …` for a tool path install.) Name an address file that doesn't exist yet.
+
+   Start it with the runtime's default socket completions. A parent that sets `DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS`
+   removes it from the child's environment, as `startInfo.Environment.Remove("DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS")`
+   does: with it, MySqlConnector deadlocks the service as it stops while a MySQL statement is under way.
 4. **Wait for the address file.** Once the service runs, it writes the address there whole, such as `127.0.0.1:52817`, and
    deletes the file as it stops. If the process exits first, what it wrote to its standard output and error tells why.
 5. **Set `COMPOSABLE_DBPOOL_SERVICE` to that address** in the environment of the test processes. Nothing else on the client
