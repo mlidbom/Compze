@@ -99,6 +99,21 @@ A unit of work that awaits while it holds taggregates, such as an asynchronous h
 
 [!code-csharp[](taggregate-stores.cs#getting-for-update-asynchronously)]
 
+### Synchronous database calls on Linux
+
+On Linux, a synchronous call to PostgreSQL, MySQL or SQL Server can occasionally wait for a .NET thread-pool worker
+to receive the database's reply. This can happen even on a connection used only synchronously. If every worker is
+busy, the caller can wait after the database has finished its work.
+
+If your synchronous workload needs those calls to finish with every worker busy, set
+`DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS=1` in the application's environment before starting it. This lets
+.NET's socket event thread wake the waiting caller directly.
+
+The setting affects every socket in the process. Code that resumes after asynchronous socket I/O can now run on a
+socket event thread. Keep blocking and CPU-intensive work off that thread. It delays other sockets served by the
+same thread, and waiting for I/O that needs that thread can deadlock. Measure the effect on your application's
+asynchronous traffic before enabling it in production. [Socket inline completions in .NET](https://learn.microsoft.com/en-us/dotnet/core/runtime-config/networking#socket-inline-completions)
+
 ## Reading taggregates
 
 [!code-csharp[](taggregate-stores.cs#reading)]

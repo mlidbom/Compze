@@ -4,6 +4,11 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.10.2-alpha
+
+- **Fixed: `NetworkEndpointRegistry` needs no thread-pool thread.** It connected to its registry server and conversed with it asynchronously, on the pool, so in a process whose pool threads were all busy, such as with synchronous callers waiting for what it lists, it listed nothing until a pool thread came free. It connects and converses with blocking calls now, on two threads of its own for each open registry, and comes to list the server's endpoints with every pool thread held. What it announces and lists, and how it reconnects, is as before. The registry server is served as before.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.24.0-alpha (was 0.23.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.10.1-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.23.0-alpha (was 0.22.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

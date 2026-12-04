@@ -3,6 +3,8 @@ using System.Runtime.ExceptionServices;
 using Compze.Contracts;
 using Compze.Internals.SystemCE.ThreadingCE;
 using Compze.Tests.Infrastructure.Diagnostics;
+using Compze.Tests.Infrastructure.Matrix;
+using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using static Compze.Contracts.Contract;
 using static Compze.SystemCE.UnitStatics;
@@ -14,7 +16,7 @@ namespace Compze.Tests.Infrastructure.Threading;
 /// A merely busy pool proves nothing of the kind, it only makes a hidden wait for a pool thread slower.</summary>
 ///<remarks>How it holds the pool: it lowers the pool's maximum number of worker threads to the number the pool has, so that<br/>
 /// the pool may add none, and blocks every one of them with a work item that waits until the call has finished. The call runs<br/>
-/// meanwhile on a thread of its own. The pool's I/O completions are handled on its worker threads, so they wait too.</remarks>
+/// meanwhile on a thread of its own.</remarks>
 ///<remarks>Holding the pool stalls everything else in the process that needs it, other tests included: a test class that uses<br/>
 /// it belongs to a collection whose parallelization is disabled.</remarks>
 public static class EveryThreadPoolThreadHeld
@@ -31,6 +33,10 @@ public static class EveryThreadPoolThreadHeld
    /// nothing, within <see cref="PatienceForACallThatNeedsNoPoolThread"/>.</summary>
    public static void Run(Action call) => Run(call, PatienceForACallThatNeedsNoPoolThread);
 
+   ///<summary>Hands the hold to a worker so the caller can release its thread while <paramref name="call"/> runs on a thread of its own.<br/>
+   /// Use this after asynchronous socket setup: the test may resume on the event thread that must receive the call's reply.</summary>
+   public static Task<TResult> RunAsync<TResult>(Func<TResult> call, CancellationToken cancellationToken) => Task.Run(() => Run(call), cancellationToken);
+
    ///<summary>Runs <paramref name="call"/> on a thread of its own while every thread-pool thread is held, and returns what it<br/>
    /// returned, or throws what it threw. Throws a <see cref="TimeoutException"/> when it hasn't finished within<br/>
    /// <paramref name="within"/>, saying where the call's thread waited then, what the pool looked like, and whether the call<br/>
@@ -40,6 +46,7 @@ public static class EveryThreadPoolThreadHeld
    /// would swamp the folder CI uploads.</remarks>
    public static TResult Run<TResult>(Func<TResult> call, TimeSpan within)
    {
+      RequireInlineSocketCompletionsForLinuxDatabaseServers();
       CallOnAThreadOfItsOwn<TResult> running;
       string poolWhileTheCallWasLate;
       FileInfo dumpWhileTheCallWasLate;
@@ -72,6 +79,14 @@ public static class EveryThreadPoolThreadHeld
       call();
       return unit;
    }, within);
+
+   static void RequireInlineSocketCompletionsForLinuxDatabaseServers()
+   {
+      if(OperatingSystem.IsLinux() && TestCasePluggableComponentsExtractor.TryExtractPluggableComponents()?.SqlLayer is SqlLayer.MsSql or SqlLayer.MySql or SqlLayer.PgSql)
+         State.Assert(Environment.GetEnvironmentVariable("DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS") == "1",
+                      () => "Run WithEveryThreadPoolThreadHeld server specifications in a separate test process started with DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS=1. " +
+                            "On Linux, synchronous database I/O can otherwise wait for one of the workers this fixture holds.");
+   }
 
    ///<summary>Every worker thread of the pool, blocked from when it is created until it is disposed.</summary>
    sealed class PoolHold : IDisposable

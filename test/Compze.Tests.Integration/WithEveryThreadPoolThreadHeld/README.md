@@ -9,22 +9,27 @@ call waited in.
   a test project holds the pool outside its `WithEveryThreadPoolThreadHeld` namespace, or when a specification here doesn't.
 - **One class per surface, one fact per operation.** A gap is a surface without a class, or an operation without a fact.
 - **A stall not yet fixed is skipped, naming its topic.**
-- **Run them:** `C-Test -Filter "FullyQualifiedName~WithEveryThreadPoolThreadHeld"`. Compze.DbPool.Tests has the DbPool's
-  and the database providers' own, in its namespace of the same name.
+- **Run both suites** with `C-Test -Filter "FullyQualifiedName~.WithEveryThreadPoolThreadHeld."`. The
+  [DbPool checklist](../../Compze.DbPool.Tests/WithEveryThreadPoolThreadHeld/README.md) covers the database providers' own
+  connections as well.
 
-## The checklist, 2026-12-03
+On Linux with PostgreSQL, MySQL or SQL Server, start the filtered test run with
+`DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS=1` in its environment. CI runs each suite in a test process of its own
+with that setting. The ordinary test processes, the DbPool service and the SQLite jobs use the runtime default.
 
-Linux: CI, every DI container, three transports. Windows: CI for SQLite; threadripper for the servers, with the Microsoft
-container and named pipes. "passes" means on both. SQLite covers SQLite in memory and in a file.
+## The checklist, 2026-12-04
+
+Linux CI covers every DI container and all three transports. Windows CI covers SQLite, and threadripper covers the
+servers. “passes” means on both operating systems. SQLite covers SQLite in memory and in a file.
 
 | Surface | Operation | SQLite | PostgreSQL | MySQL | SQL Server |
 |---|---|---|---|---|---|
 | `The_tevent_store`, on connections only synchronous calls have used | get for update and change, add, get, delete, read a history, stream the ids in creation order, stream every tevent | passes | passes | passes | passes |
-| `The_tevent_store`, on a connection an asynchronous unit of work has used | the same | passes | Windows passes; Linux skipped, see below | the same | the same |
+| `The_tevent_store`, on a connection an asynchronous unit of work has used | the same | passes | passes | passes | passes |
 | `The_tevent_store_with_a_migration_that_replaces_a_stored_tevent` | persist the migrations | passes | passes | passes | passes |
 | `The_document_db`, on connections only synchronous calls have used | get, get all, get those with given ids | passes | passes | passes | passes |
 | | save, get for update and change, delete | passes | passes since 2026-12-03; stalled before | passes | passes |
-| `The_document_db`, on a connection an asynchronous unit of work has used | the same | passes | Windows passes; Linux skipped, see below | the same | the same |
+| `The_document_db`, on a connection an asynchronous unit of work has used | the same | passes | passes | passes | passes |
 | `The_schema_creation_of_an_empty_domain_database` | the first unit of work, adding to the tevent store | passes | passes | passes | passes |
 | | the first unit of work, saving to the document db | passes | passes since 2026-12-03; stalled before | passes | passes |
 | `The_memory_image_state_store_kept_in_tables` | first load, creating the tables; first load and first read of the next memory image, taking the tables' lock | passes | passes | passes | passes |
@@ -39,6 +44,8 @@ container and named pipes. "passes" means on both. SQLite covers SQLite in memor
 | `The_remotable_typermedia_navigator_calling_another_process` | get, post with and without a result, navigate, a deadline passing, a cancel | passes | passes | passes | passes |
 | `The_remotable_typermedia_navigator_calling_its_own_endpoint`, with synchronous handlers | get, post with and without a result, a deadline passing, a cancel | passes since 2026-12-03; stalled before | the same | the same | the same |
 | `The_remotable_typermedia_navigator_calling_its_own_endpoint`, with handlers registered in their asynchronous forms | get, post with and without a result, each refused at once | passes since 2026-12-03; stalled before | the same | the same | the same |
+| `The_network_endpoint_registry` | open one on a registry server in another process, and list what another registry announced | passes | the same | the same | the same |
+| `The_typermedia_client_connecting_to_another_process` | a pure client's first `Connect`, which opens its connection | passes; HTTP skipped, see below | the same | the same | the same |
 
 ## The stalls and their causes
 
@@ -57,13 +64,13 @@ The stack each timeout named, and the topic each skip names:
 - **A taggregate's exactly-once tevent in a synchronous unit of work,** fixed 2026-12-03 in Compze.Tessaging and
   Compze.Teventive: `TaggregateUnitOfWork.Dispatch` waited for the asynchronous publish to the outbox. The synchronous
   `Publish` now writes the outbox with synchronous commands. Topic `1072e44eed7d471b9258b1dda96f180d`.
-- **Linux only, connections used asynchronously:** a synchronous call on such a socket now and then waits for a free pool
-  thread, a race in .NET's socket emulation (`TheLinuxSocketRace`). Once in a few thousand round trips in CI. A PostgreSQL
-  connection is such a socket from the start, since Npgsql connects with it non-blocking: DbPool's two hundred synchronous
-  commands on a connection used only synchronously stalled once, on 2026-12-04, and are skipped on Linux. The PostgreSQL rows
-  here that say "passes" on connections only synchronous calls have used make far fewer round trips, and can stall as rarely
-  on Linux. Topic
-  `f524b819fa394b3895c9023481a26c01`.
+- **A pure client's first `Connect` over HTTP:** .NET opens every new HTTP/1.1 connection on the pool
+  (`HttpConnectionPool.InjectNewHttp11ConnectionAsync`), and a first `Connect` opens one. Accepted for HTTP, so skipped
+  there; named pipes and TCP pass. Topic `274330df508746019883f3673acaf4b2`.
+- **Linux database sockets.** With the runtime default, a synchronous call on a server connection can wait for a worker
+  to receive its reply. CI observed this even on connections used only synchronously. Inline socket completions let the
+  socket event thread wake the caller. The [Linux socket investigation](../../../dev_docs/synchronous-database-sockets-on-linux.md)
+  records the driver behavior and the experiments. Topic `f524b819fa394b3895c9023481a26c01`.
 
 Where each stall was seen before it was skipped or fixed: the disposal and the exactly-once publishing in CI on Linux, the
 handlers that await on Windows with SQLite in memory. Their causes are in Compze's code, so they stall on either OS. The race

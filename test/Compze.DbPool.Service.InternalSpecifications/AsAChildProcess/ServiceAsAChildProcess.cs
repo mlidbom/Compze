@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
+using Compze.Tests.Infrastructure.Processes;
 
 namespace Compze.DbPool.Service.InternalSpecifications.AsAChildProcess;
 
@@ -63,12 +64,12 @@ sealed class ServiceAsAChildProcess : IAsyncDisposable
       return File.Exists(program) ? program : throw new FileNotFoundException($"The build output of the DbPool service's program for the specifications was not found at '{program}'. Building the solution produces it.");
    }
 
+   ///<summary>Keeps what the service writes to its console, read on threads of its own (<see cref="ChildProcessConsole"/>): a specification<br/>
+   /// that holds every thread of this process's pool must not keep the service from writing.</summary>
    void KeepWhatItWrites()
    {
-      _process.OutputDataReceived += (_, line) => { if(line.Data != null) _output.Enqueue(line.Data); };
-      _process.ErrorDataReceived += (_, line) => { if(line.Data != null) _output.Enqueue(line.Data); };
-      _process.BeginOutputReadLine();
-      _process.BeginErrorReadLine();
+      ChildProcessConsole.ReadOnAThreadOfItsOwn(_process.StandardOutput, "The DbPool service child process's standard output", _output.Enqueue);
+      ChildProcessConsole.ReadOnAThreadOfItsOwn(_process.StandardError, "The DbPool service child process's standard error", _output.Enqueue);
    }
 
    async Task<IPEndPoint> AddressOnceWrittenAsync()

@@ -160,5 +160,8 @@ public partial class When_delivery_is_interrupted
          }
          return await inner.GetAsync(query, address, cancellationToken);
       }
+
+      public TResult Get<TResult>(ITuery<TResult> query, EndpointAddress address, CancellationToken cancellationToken = default) where TResult : class =>
+         throw new NotSupportedException("An endpoint's discovery gets asynchronously: only a pure client's synchronous Connect gets synchronously.");
    }
 }
