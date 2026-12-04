@@ -62,7 +62,7 @@ sealed class ServedMsSqlInstance : ServedSqlInstance
       {
          try
          {
-            await ExecuteAsync(connection, $"USE [{databaseName}];{MsSqlDropAllObjects.AndSetReadCommittedSnapshotIsolationLevel}USE master;", cancellationToken).caf();
+            await ExecuteAsync(connection, string.Join(Environment.NewLine, $"USE [{databaseName}];", MsSqlDropAllObjects.AndSetReadCommittedSnapshotIsolationLevel, "USE master;"), cancellationToken).caf();
          }
          catch
          {

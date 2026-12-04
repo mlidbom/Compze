@@ -23,5 +23,5 @@ public class A_database_its_pool_returned : DbPoolServiceSpecification
 
    [PCT] public void is_lent_to_the_next_pool_that_reserves() => Instance.DatabaseNamed(_reservedNext).Must().Be(Instance.DatabaseNamed(_returned));
 
-   [PCT] public void no_session_of_the_service_is_left_connected_to_it_once_the_service_has_emptied_it() => _sessionsOfTheServiceConnectedToIt.Must().Be(0);
+   [PCT] public void no_session_of_the_service_is_left_connected_to_it_once_the_service_has_emptied_it() => _sessionsOfTheServiceConnectedToIt.Must().Be(0L);
 }
