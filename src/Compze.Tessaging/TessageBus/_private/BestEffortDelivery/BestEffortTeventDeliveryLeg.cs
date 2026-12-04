@@ -4,7 +4,6 @@ using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
-using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging.Peers._internal;
@@ -74,60 +73,55 @@ class BestEffortTeventDeliveryLeg : IBestEffortTeventDeliveryLeg
                              : [..peersAwaitingFirstContact.Union(_peerRegistry.SubscriberIdsFor(wrappedTevent))];
       if(subscriberIds.Count == 0) return;
 
-      //One envelope identity per publish, shared by every subscriber's delivery: it carries no dedup meaning on this leg
-      //(nothing is ever re-sent) and exists so in-flight tracking sees one tessage fanning out to many endpoints.
-      //Serialized here, at publish: a tevent that cannot be serialized fails the publish inside the caller's transaction.
+      var transaction = Transaction.Current._assert().NotNull();
+      var reservations = new List<BestEffortTeventQueues.PeerQueue>(subscriberIds.Count);
+      try
+      {
+         foreach(var subscriberId in subscriberIds)
+         {
+            var queue = _queues.For(subscriberId);
+            if(queue.TryReserveSlot()) reservations.Add(queue);
+         }
+         if(reservations.Count == 0) return;
+
+         var envelope = SerializeForDelivery(wrappedTevent);
+         this.Log().Debug($"Publishing best-effort tevent {envelope.TessageId} ({wrappedTevent.GetType().Name}) to {reservations.Count} subscriber peer(s)");
+         transaction.TransactionCompleted += (_, completion) =>
+         {
+            if(completion.Transaction._assert().NotNull().TransactionInformation.Status == TransactionStatus.Committed)
+               EnqueueOnCommit(envelope, reservations);
+            else
+               ReleaseReservations();
+         };
+      }
+      catch
+      {
+         ReleaseReservations();
+         throw;
+      }
+
+      void ReleaseReservations() => reservations.ForEach(it => it.ReleaseReservation());
+   }
+
+   TransportTessage.OutGoing SerializeForDelivery(IPublisherTevent<IRemotableTevent> wrappedTevent)
+   {
       var envelopeId = TessageId.New();
-      TransportTessage.OutGoing transportTessage;
-      try { transportTessage = TransportTessage.OutGoing.Create(wrappedTevent, envelopeId, _typeMap, _serializer); }
+      try { return TransportTessage.OutGoing.Create(wrappedTevent, envelopeId, _typeMap, _serializer); }
       catch(EncoderFallbackException cause)
       {
          var failure = new InvalidDataException($"Cannot publish best-effort tevent {envelopeId} ({wrappedTevent.Tevent.GetType().FullName}) because its wire representation cannot be encoded as UTF-8.", cause);
          Transaction.Current?.Rollback(failure);
          throw failure;
       }
-      this.Log().Debug($"Publishing best-effort tevent {envelopeId} ({wrappedTevent.GetType().Name}) to {subscriberIds.Count} subscriber peer(s)");
-
-      //Queue slots are reserved here, at publish, inside the caller's transaction, so a full queue fails the publish loud
-      //(BestEffortTeventQueueOverflowException) - backpressure, never post-commit shedding. Commit converts the reservations
-      //into queued tevents; a transaction completing any other way releases them.
-      var subscribers = ReserveASlotOnEverySubscribersQueue(subscriberIds);
-
-      //The publisher asserts the ambient transaction before routing any delivery leg, so a best-effort tevent is always published from within a unit of work: remote delivery happens on commit, never immediately.
-      var transaction = Transaction.Current._assert().NotNull();
-      transaction.OnCommittedSuccessfully(EnqueueOnEverySubscribersQueue);
-      transaction.OnCompletedWithoutCommitting(() => subscribers.ForEach(subscriber => subscriber.Queue.ReleaseReservation()));
-      return;
-
-      void EnqueueOnEverySubscribersQueue()
-      {
-         foreach(var subscriber in subscribers)
-         {
-            _tessagesInFlightTracker.QueuedForBestEffortDelivery(transportTessage, subscriber.Id);
-            //A not-queued-for peer's queue declines the tessage while no stream is draining it: published while such a peer is down, the tevent is simply gone - the declared opt-down.
-            if(!subscriber.Queue.Enqueue(transportTessage))
-               _tessagesInFlightTracker.DroppedBeforeDelivery(transportTessage, subscriber.Id);
-         }
-      }
    }
 
-   List<(EndpointId Id, BestEffortTeventQueues.PeerQueue Queue)> ReserveASlotOnEverySubscribersQueue(IReadOnlyList<EndpointId> subscriberIds)
+   void EnqueueOnCommit(TransportTessage.OutGoing envelope, List<BestEffortTeventQueues.PeerQueue> reservations)
    {
-      var reserved = new List<(EndpointId Id, BestEffortTeventQueues.PeerQueue Queue)>(subscriberIds.Count);
-      try
+      foreach(var queue in reservations)
       {
-         foreach(var subscriberId in subscriberIds)
-         {
-            var queue = _queues.For(subscriberId);
-            queue.ReserveSlot();
-            reserved.Add((subscriberId, queue));
-         }
-         return reserved;
-      }
-      catch //Resource cleanup, not handling: the failing publish must not leak the reservations it already took from the other subscribers' queues.
-      {
-         reserved.ForEach(subscriber => subscriber.Queue.ReleaseReservation());
-         throw;
+         _tessagesInFlightTracker.QueuedForBestEffortDelivery(envelope, queue.PeerId);
+         if(!queue.Enqueue(envelope))
+            _tessagesInFlightTracker.DroppedBeforeDelivery(envelope, queue.PeerId);
       }
    }
 }

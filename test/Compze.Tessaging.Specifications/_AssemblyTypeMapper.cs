@@ -35,6 +35,8 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
             .Map<RememberNumberTommand>("f27a061b-9e34-4c85-b1d0-58e63a2790cf")
             .Map<RememberNumberWithoutAnsweringTommand>("9800db1e-f283-47ca-9ec3-1964c17634df")
             .Map<Administration.TommandWhoseDeserializedIdentityCannotBeRead>("726d34a2-0115-4588-ba51-1ea080289435")
+            .Map<BestEffort.ICountedPublication>("6f666410-262b-40d2-8e55-24c1eed3e151")
+            .Map<BestEffort.CountedPublication>("35aa1fb9-e982-48d0-a6dc-90838a38e9ee")
             .Map<TessageBus.TeventWhoseSetterFails>("a09f7961-4552-4581-9e97-ecfb7ee8b7b3")
             .Map<NumberedExactlyOnceTommand>("5c9e1f74-3a28-4b6d-9e05-b7d41a26c83f")
             .Map<INumberedExactlyOnceTevent>("d4a91c6e-2f57-4b38-8e0d-93c5b17a6f24")
