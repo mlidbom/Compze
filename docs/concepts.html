@@ -108,7 +108,7 @@ including the kinds of registration added after they were written. <a href="../C
 defines them in full.</p>
 <h3 id="tommand">Tommand</h3>
 <p>A tessage that tells its one handler to do something: a type-routed command. Its sender either doesn't wait for it to
-be handled, the TessageBus's exactly-once tommands, or waits, and may get a result, Typermedia's tommands.
+be handled, as with a durable TessageBus tommand, or waits and may get a result, as with Typermedia's tommands.
 See <a href="../Compze/Tessaging/_docs/tessage-types.html#tommands-exactly-one-handler">Tessage types</a>.</p>
 <h3 id="tuery">Tuery</h3>
 <p>A tessage that asks its one handler a question, and changes nothing: a type-routed query. Its type declares the type
@@ -155,6 +155,22 @@ Typermedia. Start with <a href="../Compze/Tessaging/_docs/introduction.html">Tes
 <p>What lets tessages cross between the parts of a system that don't share a container: handlers of its own, a transport
 through which the other endpoints reach it, and an identity that stays the same across processes and restarts.
 See <a href="../Compze/Tessaging/_docs/endpoints.html">Endpoints</a>.</p>
+<h3 id="scheduled-tevent">Scheduled tevent</h3>
+<p>A plain exactly-once tevent an endpoint commits to publish once its UTC clock reaches a specified time. The
+publishing endpoint keeps it in its inbox until then. Publication selects the subscribers.
+<a href="../Compze/Tessaging/_docs/scheduled-tevents.html">Scheduled tevents</a></p>
+<h3 id="nontransactional-at-least-once-tommand-handler">Nontransactional at-least-once tommand handler</h3>
+<p>A method that acts outside a transaction after the receiving endpoint has durably claimed the tommand. A crash
+can repeat its outside action. Its result commits once. <a href="../Compze/Tessaging/_docs/nontransactional-tommand-handlers.html">Nontransactional tommand handlers</a></p>
+<h3 id="tommand-execution-policy">Tommand execution policy</h3>
+<p>The limits on concurrent tries and execution time, the decision after a failure, and the result to send when
+the handler gives up. <a href="../Compze/Tessaging/_docs/tommand-execution-policies.html">Tommand execution policies</a></p>
+<h3 id="tommand-attempt">Tommand attempt</h3>
+<p>One durably identified try of a nontransactional handler. Its identity lets the handler reconcile an earlier
+try with no committed outcome. <a href="../Compze/Tessaging/_docs/tommand-attempts.html">Tommand attempts</a></p>
+<h3 id="tommand-handler-result">Tommand handler result</h3>
+<p>The tevents and tommands the inbox dispatches in the transaction that completes a nontransactionally handled
+tommand. <a href="../Compze/Tessaging/_docs/tommand-handler-results.html">Tommand handler results</a></p>
 <h3 id="typermedia">Typermedia</h3>
 <p>APIs that are browsed much like a website. A typermedia API's tueries are its links, its tommands are its forms, and
 the resources they return carry the links and forms that lead on. Start with

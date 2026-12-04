@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Nontransactional at-least-once tommand handlers | Compze </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Nontransactional at-least-once tommand handlers | Compze ">
+      
+      
+      <link rel="icon" href="../../../favicon.ico">
+      <link rel="stylesheet" href="../../../public/docfx.min.css">
+      <link rel="stylesheet" href="../../../public/main.css">
+      <meta name="docfx:navrel" content="../../../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../../../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/mlidbom/Compze/blob/main/src/Websites/Website/Compze/Tessaging/_docs/nontransactional-tommand-handlers.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../../../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../../../index.html">
+            <img id="logo" class="svg" src="../../../logo.jpg" alt="Compze">
+            Compze
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="nontransactional-at-least-once-tommand-handlers">Nontransactional at-least-once tommand handlers</h1>
+
+<p>Use an at-least-once tommand for a step that affects something outside the domain database. For example, an
+operation can ask Git to delete a worktree and then report the deletion to the rest of the system.</p>
+<p>Declare the request as an <code>IAtLeastOnceTommand</code>. Send it through <code>IUnitOfWorkTommandSender</code> in the transaction
+that records the operation. An exactly-once endpoint binds the tommand to one receiver. A local send also waits
+for the sender's commit before the inbox runs it.</p>
+<p>Register a plain method and its execution policy on the endpoint that owns the work.</p>
+<pre><code class="lang-csharp">endpoint.RegisterNonTransactionalAtLeastOnceTommandHandlers(Worktree.RegisterTommandHandlers);
+
+static void RegisterTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRegistrar registrar) =&gt;
+   registrar.ForTommand&lt;DeleteWorktree, IGitWorktrees&gt;(Delete,
+      new TommandExecutionPolicy&lt;DeleteWorktree&gt;
+      {
+         CancelTryAfter = TimeSpan.FromMinutes(2),
+         MaximumConcurrentTries = 4,
+         RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.FromHours(1)),
+         OnGivingUp = (tommand, failure) =&gt;
+            new TommandHandlerResult(new WorktreeDeletionFailed(tommand.Id, failure.Message))
+      });
+
+static TommandHandlerResult Delete(DeleteWorktree tommand, IGitWorktrees worktrees)
+{
+   worktrees.DeleteIfPresent(tommand.Path);
+   return new TommandHandlerResult(new WorktreeDeleted(tommand.Id));
+}
+</code></pre>
+<p>The registration types are in <code>Compze.Tessaging.TessageBus.AtLeastOnce</code>. The built-in <code>RetryPolicy</code> is in
+<code>Compze.Tessaging.Endpoints.ExactlyOnce</code>. The endpoint declaration also provides the overridable
+<code>RegisterNonTransactionalAtLeastOnceTommandHandlers</code> method.</p>
+<p>The inbox commits a claim, then invokes the method in a fresh dependency scope. While the method runs, the
+inbox holds no transaction, pooled connection, row lock or ordinary handler slot for it. A synchronous method
+runs on a dedicated thread. An asynchronous method returns <code>Task&lt;TommandHandlerResult&gt;</code>. Ordinary tessages
+continue through their original ordered streams while the step runs.</p>
+<p>An outside action can happen before a crash that leaves no committed result. Make the action safe to repeat or
+reconcile it against an external receipt using the original tommand identity. The enclosing operation can send
+each next step from an exactly-once handler of the previous result. <a href="tommand-attempts.html">Tommand attempts</a>
+and <a href="tommand-handler-results.html">tommand handler results</a> describe the two sides of that boundary.</p>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/mlidbom/Compze/blob/main/src/Websites/Website/Compze/Tessaging/_docs/nontransactional-tommand-handlers.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

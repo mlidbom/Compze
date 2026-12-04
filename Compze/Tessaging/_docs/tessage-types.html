@@ -232,10 +232,8 @@ public class AccountClosed(Guid accountId) : IAccountClosed
 </table>
 <p><a href="delivery-guarantees.html">Delivery guarantees</a> says what each guarantee means in full.</p>
 <h2 id="tommands-exactly-one-handler">Tommands: exactly one handler</h2>
-<p>A tommand tells its one handler to do something. The tommand of the TessageBus is the exactly-once tommand: its
-handler's transactional effects commit exactly once, wherever the handler is, and the sender doesn't wait for it to be
-handled. The
-<code>Remotable.ExactlyOnce.Tommand</code> base class gives a tommand the <code>Id</code> its deduplication needs:</p>
+<p>A tommand tells its one handler to do something. An exactly-once tommand's transactional effects commit once.
+The <code>Remotable.ExactlyOnce.Tommand</code> base class supplies the identity used for deduplication.</p>
 <pre><code class="lang-csharp">public class CloseAccount(Guid accountId) : Remotable.ExactlyOnce.Tommand
 {
    public Guid AccountId { get; private set; } = accountId;
@@ -243,6 +241,9 @@ handled. The
 </code></pre>
 <p>It is sent through <code>IUnitOfWorkTommandSender</code> or <code>IIndependentTommandSender</code>, which exactly-once endpoints provide: see
 <a href="endpoints.html">Endpoints</a>.</p>
+<p>For a step that acts outside the database, declare an <code>IAtLeastOnceTommand</code> and give it a stable <code>TessageId</code>.
+The same senders admit it durably. Its outside method can run again and its result commits once.
+<a href="nontransactional-tommand-handlers.html">Nontransactional tommand handlers</a></p>
 <p>Typermedia has tommands of its own, whose callers wait for them to be handled, and may get a result: strictly-local
 tommands, executed in-process, and at-most-once typermedia tommands, executed by another endpoint: see
 <a href="../Typermedia/_docs/introduction.html">Typermedia</a>.</p>

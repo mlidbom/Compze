@@ -126,6 +126,16 @@
     },
     {
       "type": "Conceptual",
+      "source_relative_path": "Compze/Tessaging/_docs/nontransactional-tommand-handlers.md",
+      "output": {
+        ".html": {
+          "relative_path": "Compze/Tessaging/_docs/nontransactional-tommand-handlers.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
       "source_relative_path": "Compze/Tessaging/_docs/observing-tevents.md",
       "output": {
         ".html": {
@@ -156,6 +166,16 @@
     },
     {
       "type": "Conceptual",
+      "source_relative_path": "Compze/Tessaging/_docs/scheduled-tevents.md",
+      "output": {
+        ".html": {
+          "relative_path": "Compze/Tessaging/_docs/scheduled-tevents.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
       "source_relative_path": "Compze/Tessaging/_docs/tessage-types.md",
       "output": {
         ".html": {
@@ -173,6 +193,36 @@
         },
         ".json": {
           "relative_path": "Compze/Tessaging/_docs/toc.json"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
+      "source_relative_path": "Compze/Tessaging/_docs/tommand-attempts.md",
+      "output": {
+        ".html": {
+          "relative_path": "Compze/Tessaging/_docs/tommand-attempts.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
+      "source_relative_path": "Compze/Tessaging/_docs/tommand-execution-policies.md",
+      "output": {
+        ".html": {
+          "relative_path": "Compze/Tessaging/_docs/tommand-execution-policies.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
+      "source_relative_path": "Compze/Tessaging/_docs/tommand-handler-results.md",
+      "output": {
+        ".html": {
+          "relative_path": "Compze/Tessaging/_docs/tommand-handler-results.html"
         }
       },
       "version": ""

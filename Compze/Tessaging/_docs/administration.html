@@ -134,6 +134,8 @@ failed with.</li>
 can't give that place back. The inbox handles it as a tessage just received, and its retry policy starts over.</li>
 <li><strong>Retrying is safe to repeat.</strong> Posting a retry for a tessage that isn't marked failed any more, such as one retried
 already, does nothing.</li>
+<li>A terminally failed nontransactional at-least-once tommand exposes a null <code>Retry</code>. Its guaranteed failure result
+has already committed. Resume the domain operation by sending another tommand with a new identity.</li>
 <li><strong>Retry while the endpoint runs.</strong> A retry posted before the endpoint has started, or after its stop has ended, is
 refused.</li>
 <li><strong>Not within a transaction.</strong> As with every navigator of remote APIs, navigating within a transaction fails.</li>
