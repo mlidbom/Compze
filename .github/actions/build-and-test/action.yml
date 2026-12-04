@@ -115,9 +115,26 @@ runs:
         # The timeout is deliberately far above anything real - the whole solution runs in about three minutes and its
         # slowest single assembly executes in under a second - so it can only fire on a genuine hang, never a slow runner.
         # --results-directory collects every project's dump and sequence file in one place for the upload step below.
-        dotnet test Compze.AllProjects.slnx --configuration ${{ inputs.configuration }} --no-build -m:1 \
-                    --results-directory TestResults --logger trx --blame-hang --blame-hang-timeout 10min --blame-hang-dump-type full
-        test_exit=$?
+        run_tests() {
+          dotnet test --configuration ${{ inputs.configuration }} --no-build -m:1 \
+            --results-directory TestResults --logger trx --blame-hang --blame-hang-timeout 10min --blame-hang-dump-type full "$@"
+        }
+
+        test_exit=0
+        if [ "$RUNNER_OS" = Linux ] && grep -Eq '^(MsSql|PgSql|MySql):' src/TestUsingPluggableComponentCombinations; then
+          # A synchronous server call on Linux can need a worker to complete socket I/O. Only the specifications that
+          # hold every worker opt into inline socket completions. Their namespace is enforced by a code policy.
+          namespace=.WithEveryThreadPoolThreadHeld.
+          run_tests Compze.AllProjects.slnx --filter "FullyQualifiedName!~$namespace" || test_exit=$?
+          for specifications in test/*/WithEveryThreadPoolThreadHeld; do
+            test_project=${specifications%/*}
+            echo "Testing $test_project with every worker held and inline socket completions"
+            run_tests "$test_project" --filter "FullyQualifiedName~$namespace" \
+              --environment DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS=1 -- RunConfiguration.TreatNoTestsAsError=true || test_exit=$?
+          done
+        else
+          run_tests Compze.AllProjects.slnx || test_exit=$?
+        fi
 
         # A slow test that passes prints nothing of its own, so slowness goes unseen until a test fails for it: Windows' SQLite
         # user stories took 10-20 s now and then, unseen, until one held its databases past their reservation.

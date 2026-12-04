@@ -13,8 +13,6 @@ namespace Compze.DbPool.Tests.WithEveryThreadPoolThreadHeld;
 ///<summary>A connection of the database provider's own, to a database of the pool, which has opened and run a command synchronously only:<br/>
 /// what a synchronous path would get from a pool of synchronous callers' own. A physical connection of its own, outside the provider's<br/>
 /// pool, as <see cref="A_provider_connection_that_has_run_a_command_asynchronously"/>'s is.</summary>
-///<remarks>On Linux, .NET emulates the synchronous calls of a server connection used only synchronously too, as it does those of one<br/>
-/// used asynchronously: <see cref="TheLinuxSocketRace"/>. So the servers are skipped on Linux.</remarks>
 [Collection(nameof(NonParallelCollection))]
 public class A_provider_connection_that_has_only_run_commands_synchronously : DbPoolTestBase
 {
@@ -39,7 +37,6 @@ public class A_provider_connection_that_has_only_run_commands_synchronously : Db
    [PCT] public void it_runs_two_hundred_synchronous_commands_one_after_the_other()
    {
       if(TestEnv.SqlLayer is SqlLayer.Sqlite or SqlLayer.SqliteMemory) Assert.Skip("SQLite has no socket.");
-      TheLinuxSocketRace.SkipOnLinuxWhenTheDatabaseIsAServer();
       EveryThreadPoolThreadHeld.Run(() => ResultsOfSynchronousCommandsOneAfterTheOther(_connection!, SynchronousCommands))
                                .Must().Satisfy(results => results.Count == SynchronousCommands && results.All(it => "synchronously".Equals(it)));
    }
