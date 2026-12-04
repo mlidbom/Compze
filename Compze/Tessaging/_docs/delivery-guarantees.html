@@ -208,9 +208,37 @@ subscriber answers again: the tevents behind the lost one are delivered, in orde
 <ul>
 <li><strong><code>RequiredPeers</code>:</strong> endpoints this one requires. Everything published before a required endpoint is first met is
 held for it, so tevents aren't lost to the moments it takes the endpoints to find each other at startup.</li>
-<li><strong><code>PeersNotQueuedFor</code>:</strong> endpoints this one keeps nothing for. A tevent reaches such an endpoint only while it is
-connected.</li>
+<li><strong><code>PeersNotQueuedFor</code></strong> lists subscribers for which the publisher keeps nothing while they are away. A subscriber
+detached when the publisher reserves queue space misses that publication, even if it reconnects before commit.
+Detaching discards its unsent queue. A failed send discards the tevent in flight and its queued tail.</li>
 </ul>
+<p>The publisher reserves space before serializing. If every candidate declines, it skips serialization. Any number of
+accepting peers share one serialization inside the publishing transaction. Local handlers still participate.</p>
+<h2 id="refreshing-a-subscriber-after-a-gap">Refreshing a subscriber after a gap</h2>
+<p>The subscriber can register a handler for delivery starting or resuming from a particular publisher.
+Its first call confirms that the publisher installed this endpoint instance's advertised subscriptions and can
+deliver to it. Later calls signal that delivery resumed after tevents may have been lost. The publisher can
+report a gap even when its failed send was the last tevent it published. A transaction that selected its
+recipients before attachment and committed afterward can also cause a notification.</p>
+<p>Each registered handler runs in a fresh scope outside a transaction. Compze runs one invocation at a time
+per registration. Several possible gaps can produce one notification. A notification received while the handler
+runs leaves another invocation pending. Compze logs a failed handler invocation and retries it. Endpoint shutdown
+cancels the handler's token and joins active invocations. Handlers must be safe to repeat.</p>
+<p>Both endpoints must support subscription notifications. An older endpoint continues to exchange ordinary tessages on wire version 3. The publisher must discover and reach the subscriber. If the registry reuses an address across restarts without
+exposing the departure, the subscriber must also discover the publisher so it can identify its new instance.</p>
+<p>For example, an invoice list can use the notification to read a <strong>baseline</strong>, the billing endpoint's authoritative
+view of its current invoices.</p>
+<pre><code class="lang-csharp">protected override void Declare(BestEffortEndpointBuilder endpoint)
+{
+   endpoint.BestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom(
+      BillingEndpoint.Id,
+      (scope, stopping) =&gt; scope.Resolve&lt;IInvoiceList&gt;().RefreshFromBillingAsync(stopping));
+}
+</code></pre>
+<p>Ordinary tevents can arrive on either side of a read. If both carry a revision, apply only the newer state,
+including changes in collection membership. For unversioned resources, treat each tevent as a reason to reread and
+serialize those reads with the baseline read. Each application decides how to install its view. Handler failures
+and observer failures are reported by the receiving endpoint independently of these delivery notifications.</p>
 <h2 id="consistency-the-endpoint-is-the-boundary">Consistency: the endpoint is the boundary</h2>
 <p>After each unit of work an endpoint is consistent, not eventually consistent: what one tessage's handling changed in the
 endpoint has been changed in full, by the handlers of every tevent it published there, within the same transaction.
