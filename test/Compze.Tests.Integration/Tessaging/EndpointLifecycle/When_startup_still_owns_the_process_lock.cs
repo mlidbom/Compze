@@ -23,18 +23,20 @@ public class When_startup_still_owns_the_process_lock
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
       await using var root = builder.Build();
-      using var registry = new EndpointRegistryInATemporaryDirectory();
-      using var mutex = EndpointRegistryInATemporaryDirectory.OpenMutexIn(registry.Directory);
-      var environment = new EnvironmentWithRegistry(registry.Registry);
+      using var firstRegistry = new EndpointRegistryInATemporaryDirectory();
+      using var blockedRegistry = new EndpointRegistryInATemporaryDirectory();
+      using var mutex = EndpointRegistryInATemporaryDirectory.OpenMutexIn(blockedRegistry.Directory);
+      var environment = new EnvironmentWithRegistries(firstRegistry.Registry, blockedRegistry.Registry);
       var endpoint = new Discoverer().Build(root.CreateCloneContainerBuilder(), environment);
       await using var successor = new Discoverer().Build(root.CreateCloneContainerBuilder(), environment);
-      var holding = IThreadGate.NewClosed(WaitTimeout.Seconds(30));
+      var holding = IThreadGate.NewClosed(WaitTimeout.Infinite);
       var hold = Task.Run(() => mutex.Update(() => holding.AwaitPassThrough()));
-      await holding.AwaitQueueLengthEqualToAsync(1);
-      var startup = Task.Run(() => endpoint.StartAsync());
+      Task startup;
       try
       {
-         await endpoint.PollAwaitAsync(it => it.Address != null);
+         await holding.AwaitQueueLengthEqualToAsync(1, timeout: WaitTimeout.Seconds(30));
+         startup = Task.Run(() => endpoint.StartAsync());
+         await firstRegistry.Registry.PollAwaitAsync(it => it.ServerEndpointAddresses.Any());
          var timedOut = await InvokingAsync(() => endpoint.StopAsync(new CancellationToken(canceled: true)).WaitAsync(TimeSpan.FromSeconds(15))).Must().ThrowAsync<TimeoutException>();
          timedOut.Which.Message.Must().Contain("waiting for startup");
          await InvokingAsync(() => successor.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();
@@ -51,12 +53,14 @@ public class When_startup_still_owns_the_process_lock
       await successor.StartAsync();
    }
 
-   sealed class EnvironmentWithRegistry(IEndpointAddressAnnouncer registry) : IEndpointEnvironment
+   sealed class EnvironmentWithRegistries(IEndpointAddressAnnouncer firstRegistry, IEndpointAddressAnnouncer blockedRegistry) : IEndpointEnvironment
    {
-      readonly IEndpointAddressAnnouncer _registry = registry;
+      readonly IEndpointAddressAnnouncer _firstRegistry = firstRegistry;
+      readonly IEndpointAddressAnnouncer _blockedRegistry = blockedRegistry;
+
       public void Configure(EndpointBuilder builder)
       {
-         builder.AnnounceAddressTo(_registry);
+         builder.AnnounceAddressTo(_firstRegistry).AnnounceAddressTo(_blockedRegistry);
          builder.TransportProtocol(registrar => registrar.CurrentTestsEndpointTransport());
          builder.Serializer(registrar => registrar.CurrentTestsSerializersIfNotClonedContainer());
       }
