@@ -43,8 +43,8 @@ public class Given_two_exactly_once_endpoints_joined_to_one_domain_database : Un
                               .Build();
       _host = CurrentTestsEndpointHost.Create(_rootContainer);
 
-      _firstNeighbor = _host.RegisterEndpoint(new FirstNeighborEndpointDeclaration(_firstNeighborReplyHandlerGate), new EnvironmentJoiningTheNeighborsDomainDatabase(_host.Environment));
-      _secondNeighbor = _host.RegisterEndpoint(new SecondNeighborEndpointDeclaration(_secondNeighborHandlerGate), new EnvironmentJoiningTheNeighborsDomainDatabase(_host.Environment));
+      _firstNeighbor = _host.RegisterEndpoint(new FirstNeighborEndpointDeclaration(_firstNeighborReplyHandlerGate), new EnvironmentJoiningANamedDomainDatabase(_host.Environment, DomainDatabaseName));
+      _secondNeighbor = _host.RegisterEndpoint(new SecondNeighborEndpointDeclaration(_secondNeighborHandlerGate), new EnvironmentJoiningANamedDomainDatabase(_host.Environment, DomainDatabaseName));
    }
 
    class FirstNeighborEndpointDeclaration : ExactlyOnceEndpointDeclaration<FirstNeighborEndpointDeclaration>, IEndpointIdentity
@@ -91,21 +91,6 @@ public class Given_two_exactly_once_endpoints_joined_to_one_domain_database : Un
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
    }
 
-   ///<summary>The wrapped <see cref="IEndpointEnvironment"/> except that the endpoint joins the neighbors' shared domain<br/>
-   /// database (<see cref="DomainDatabaseName"/>) instead of one of its own — several endpoints storing<br/>
-   /// side by side in one domain database.</summary>
-   class EnvironmentJoiningTheNeighborsDomainDatabase : IEndpointEnvironment
-   {
-      readonly IEndpointEnvironment _environment;
-      internal EnvironmentJoiningTheNeighborsDomainDatabase(IEndpointEnvironment environment) => _environment = environment;
-
-      public void Configure(EndpointBuilder endpointBuilder) =>
-         _environment.Configure(endpointBuilder);
-
-      public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
-         endpointBuilder.ConfigurePersistence(registrar => registrar.CurrentTestsEndpointPersistence(connectionStringName: DomainDatabaseName));
-   }
-
    protected override async Task InitializeAsyncInternal() => await _host.StartAsync();
 
    protected override async Task DisposeAsyncInternal()
@@ -127,7 +112,7 @@ public class Given_two_exactly_once_endpoints_joined_to_one_domain_database : Un
    [PCT] public async Task a_third_endpoint_claiming_an_occupied_name_with_a_different_id_fails_loud_naming_the_collision()
    {
       var otherHost = CurrentTestsEndpointHost.Create(_rootContainer);
-      otherHost.RegisterEndpoint(new EndpointDeclarationClaimingTheFirstNeighborsName(), new EnvironmentJoiningTheNeighborsDomainDatabase(otherHost.Environment));
+      otherHost.RegisterEndpoint(new EndpointDeclarationClaimingTheFirstNeighborsName(), new EnvironmentJoiningANamedDomainDatabase(otherHost.Environment, DomainDatabaseName));
 
       var startFailure = (await InvokingAsync(async () => await otherHost.StartAsync()).Must().ThrowAsync<AggregateException>()).Which;
       startFailure.Flatten().InnerExceptions.Single().Message.Must()
@@ -140,7 +125,7 @@ public class Given_two_exactly_once_endpoints_joined_to_one_domain_database : Un
    [PCT] public async Task an_endpoint_reclaiming_its_id_under_a_new_name_fails_loud_naming_the_remembered_name()
    {
       var otherHost = CurrentTestsEndpointHost.Create(_rootContainer);
-      otherHost.RegisterEndpoint(new EndpointDeclarationReclaimingTheFirstNeighborsIdUnderANewName(), new EnvironmentJoiningTheNeighborsDomainDatabase(otherHost.Environment));
+      otherHost.RegisterEndpoint(new EndpointDeclarationReclaimingTheFirstNeighborsIdUnderANewName(), new EnvironmentJoiningANamedDomainDatabase(otherHost.Environment, DomainDatabaseName));
 
       var startFailure = (await InvokingAsync(async () => await otherHost.StartAsync()).Must().ThrowAsync<AggregateException>()).Which;
       startFailure.Flatten().InnerExceptions.Single().Message.Must()

@@ -43,10 +43,10 @@ public class Given_exactly_once_endpoints_joining_one_empty_domain_database_at_o
       _hosts = [..Enumerable.Range(0, 4).Select(_ => CurrentTestsEndpointHost.Create(_rootContainer))];
       _endpoints =
       [
-         _hosts[0].RegisterEndpoint(new FirstJoinerDeclaration(), new EnvironmentJoiningTheSharedDomainDatabase(_hosts[0].Environment)),
-         _hosts[1].RegisterEndpoint(new SecondJoinerDeclaration(), new EnvironmentJoiningTheSharedDomainDatabase(_hosts[1].Environment)),
-         _hosts[2].RegisterEndpoint(new ThirdJoinerDeclaration(), new EnvironmentJoiningTheSharedDomainDatabase(_hosts[2].Environment)),
-         _hosts[3].RegisterEndpoint(new FourthJoinerDeclaration(), new EnvironmentJoiningTheSharedDomainDatabase(_hosts[3].Environment))
+         _hosts[0].RegisterEndpoint(new FirstJoinerDeclaration(), new EnvironmentJoiningANamedDomainDatabase(_hosts[0].Environment, DomainDatabaseName)),
+         _hosts[1].RegisterEndpoint(new SecondJoinerDeclaration(), new EnvironmentJoiningANamedDomainDatabase(_hosts[1].Environment, DomainDatabaseName)),
+         _hosts[2].RegisterEndpoint(new ThirdJoinerDeclaration(), new EnvironmentJoiningANamedDomainDatabase(_hosts[2].Environment, DomainDatabaseName)),
+         _hosts[3].RegisterEndpoint(new FourthJoinerDeclaration(), new EnvironmentJoiningANamedDomainDatabase(_hosts[3].Environment, DomainDatabaseName))
       ];
    }
 
@@ -104,18 +104,5 @@ public class Given_exactly_once_endpoints_joining_one_empty_domain_database_at_o
    {
       public static string Name => "FourthJoiner";
       public static EndpointId Id { get; } = new(Guid.Parse("A00C38D2-D036-4FD9-9D80-A861305AEDE5"));
-   }
-
-   ///<summary>The host's environment, except that the endpoint joins the domain database the four share (<see cref="DomainDatabaseName"/>)<br/>
-   /// instead of one of its own.</summary>
-   class EnvironmentJoiningTheSharedDomainDatabase : IEndpointEnvironment
-   {
-      readonly IEndpointEnvironment _environment;
-      internal EnvironmentJoiningTheSharedDomainDatabase(IEndpointEnvironment environment) => _environment = environment;
-
-      public void Configure(EndpointBuilder endpointBuilder) => _environment.Configure(endpointBuilder);
-
-      public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
-         endpointBuilder.ConfigurePersistence(registrar => registrar.CurrentTestsEndpointPersistence(connectionStringName: DomainDatabaseName));
    }
 }
