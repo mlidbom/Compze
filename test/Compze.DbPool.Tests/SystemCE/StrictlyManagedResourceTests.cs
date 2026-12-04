@@ -18,16 +18,8 @@ public class StrictlyManagedResourceTests : UniversalTestBase
    {
       StrictlyManagedResources.SuppressLoggingWhileExecuting(() =>
                                                                 UncatchableExceptionsGatherer.TestingMonitor.Locked(() =>
-                                                                {
-                                                                   Unit.Invoke(() =>
-                                                                   {
-                                                                      _ = new StrictlyManagedResource<MyClass>();
-                                                                   });
-
-                                                                   Invoking(UncatchableExceptionsGatherer.ForceFullGcAllGenerationsAndWaitForFinalizersConsumeAndThrowAnyGatheredExceptions)
-                                                                     .Must().Throw<AggregateException>()
-                                                                     .Which.InnerExceptions.Must().HaveCount(1);
-                                                                }));
+                                                                   TheUncatchableExceptionsGathered.By(() => _ = new StrictlyManagedResource<MyClass>())
+                                                                                                   .Must().HaveCount(1)));
    }
 #pragma warning disable CA1812 // Avoid uninstantiated internal classes
    [UsedImplicitly] class MyClass : IStrictlyManagedResource
