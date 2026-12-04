@@ -4,6 +4,10 @@ All notable changes to Compze.Internals.SystemCE will be documented in this file
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.18.1-internal
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Threading 0.16.1-alpha (was 0.16.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.18.0-internal
 
 - **Breaking:** All four `Locked` and `LockedAsync` overloads on both `IAsyncLockCE` and `IThrowOnReentrancyAsyncLock` now accept an optional cancellation token for acquisition. `IAsyncLockCE.AsyncLockCE` is internal. Create locks through the interface factories.

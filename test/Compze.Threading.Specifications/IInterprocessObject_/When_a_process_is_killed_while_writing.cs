@@ -2,6 +2,7 @@ using System.IO.Pipes;
 using Compze.Must;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading.Interprocess.ResourceAccess;
+using Compze.Threading.Specifications.TestInfrastructure;
 using Compze.xUnitBDD;
 
 namespace Compze.Threading.Specifications.IInterprocessObject_;
@@ -43,7 +44,7 @@ public class When_a_process_is_killed_while_writing
          using var reopened = Open(directory);
          reopened.Read(it => it.Generation).Must().Be(committedGeneration);
       }
-      finally { directory.Delete(recursive: true); }
+      finally { await DirectoryUsedByAChildProcess.DeleteAsync(directory, Patience); }
    }
 
    [XF(Explicit = true)] public void write_the_replacement()

@@ -30,8 +30,8 @@ public partial interface IMutex : ICriticalSection, IDisposable
    ///<summary>Releases all nesting levels held by the current thread and returns the depth that was released. After this call, no thread holds the mutex. Used by <see cref="IAwaitableMutex"/> to implement condition-wait semantics analogous to <see cref="System.Threading.Monitor.Wait(object)"/>.</summary>
    internal int ReleaseAllNestingLevels();
 
-   ///<summary>Reacquires the mutex <paramref name="depth"/> times, restoring the nesting level to the state before a prior <see cref="ReleaseAllNestingLevels"/> call.</summary>
-   internal void ReacquireToNestingDepth(int depth, LockTimeout? timeout = null);
+   ///<summary>Restores the levels a condition wait released on behalf of its caller. If restoration fails, their scopes can only unwind.</summary>
+   internal void RestoreCallerLockLevels(int depth, LockTimeout timeout, CancellationToken waitCancellation);
 
    ///<summary>True if the current thread holds the mutex, at any nesting depth. <see cref="IAwaitableMutex"/>'s async condition waits assert that it doesn't:<br/>
    /// they can't release, while they wait, a lock their caller holds.</summary>

@@ -14,7 +14,7 @@ namespace Compze.Sql.Sqlite._private;
 ///<remarks>An in-memory database exists only in its own process, so its locks are in <see cref="LockDirectoryForDataSourcesWithNoDirectory"/>, named<br/>
 /// for the process too: identical connection strings in different processes name different databases, which must never contend. So are the<br/>
 /// locks of a <c>file:</c> URI data source, which isn't a path whose directory can be found, named for the URI as it is spelled.</remarks>
-///<remarks>The holder records itself in the lock's own file, as every <see cref="IProcessLock"/> does, rather than in a table: a write to the<br/>
+///<remarks>The <see cref="IProcessLock"/> records its holder beside the lock file. A write to the<br/>
 /// database would wait for SQLite's write lock, which a unit of work that takes a lock, as a memory image state store's first use may, could<br/>
 /// hold on the same database already. A live holder can't lose a file it holds open, so <c>onLostWhileHeld</c> is never called.</remarks>
 sealed class SqliteDatabaseProcessLocks : IDatabaseProcessLocks

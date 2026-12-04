@@ -4,6 +4,16 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.26.0-alpha
+
+- Nontransactional at-least-once tommand handlers run outside the inbox transaction. A committed claim identifies each try, and its result or terminal failure tessages commit together with the original tommand’s mark. Registrations control cancellation, concurrency and retries. `FailedTessage.Retry` is nullable for terminal outcomes.
+- An exactly-once endpoint can schedule a plain tevent with `IUnitOfWorkTeventPublisher.PublishAt` or `PublishAtAsync`. Its inbox publishes the tevent to the subscribers it remembers when the endpoint clock reaches the requested UTC time.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Abstractions 0.8.1-alpha (was 0.8.0-alpha or newer), Compze.Tessaging.Abstractions 0.14.0-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.25.2-alpha
+
+- A forced-stop timeout now identifies the operation the endpoint was waiting for, including address retraction, connection reconciliation, outgoing delivery streams or the outbox. The diagnostic also includes thread-pool state.
+
 ## 0.25.1-alpha
 
 - A remembered subscriber that queues while disconnected keeps best-effort tevents committed after its route retires. Since 0.5.0-alpha, when Compze began queueing for disconnected subscribers, a stopping stream could remove one of those tevents, losing it and freeing a queue slot too early. The reservation specification added in 0.25.0-alpha exposed the race.

@@ -42,7 +42,7 @@ public partial class Given_a_separate_process_hosting_a_typermedia_endpoint_disc
 
       _workDirectory = new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "MultiProcess", Guid.NewGuid().ToString()));
       _workDirectory.Create();
-      const string registryName = "EndpointRegistry";
+      var registryName = _workDirectory.Name;
       _registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(registryName, _workDirectory);
 
       _endpointHostProcess = EndpointHostProcessHandle.Start(registryName, _workDirectory, EndpointHostProcessProgram.DatabaselessComposition);

@@ -50,10 +50,11 @@ static class UnitOfWorkTommandSenderRegistrar
       _contextGuard = new CombinationUsageGuard(new SingleTransactionUsageGuard(this));
    }
 
-   public void Send(IExactlyOnceTommand tommand, CancellationToken cancellationToken = default)
+   public void Send(IAtLeastOnceTommand tommand, CancellationToken cancellationToken = default)
    {
       Argument.NotNull(tommand);
       _contextGuard.EnsureAccessValid();
+      AssertCanSend(tommand);
       cancellationToken.ThrowIfCancellationRequested();
       //The consistency law, as for SendAsync.
       if(_roster.DefersTheHandlingOf(tommand.GetType()))
@@ -73,10 +74,11 @@ static class UnitOfWorkTommandSenderRegistrar
       }
    }
 
-   public async Task SendAsync(IExactlyOnceTommand tommand, CancellationToken cancellationToken = default)
+   public async Task SendAsync(IAtLeastOnceTommand tommand, CancellationToken cancellationToken = default)
    {
       Argument.NotNull(tommand);
       _contextGuard.EnsureAccessValid();
+      AssertCanSend(tommand);
       //The consistency law: in-boundary is immediate and transactional, unless the handler's registration defers it. Because
       //the roster is fixed per endpoint instance, a given tommand type is always-inline or never-inline for this endpoint -
       //there is no per-send lottery.
@@ -96,4 +98,8 @@ static class UnitOfWorkTommandSenderRegistrar
          await _outbox.SendTransactionallyAsync(tommand, cancellationToken).caf();
       }
    }
+   static void AssertCanSend(IAtLeastOnceTommand tommand) =>
+      State.Assert(tommand is IExactlyOnceTommand || tommand is not IMustBeHandledTransactionally,
+                   () => $"{tommand.GetType()} requires transactional handling and must declare {nameof(IExactlyOnceTommand)}.");
+
 }

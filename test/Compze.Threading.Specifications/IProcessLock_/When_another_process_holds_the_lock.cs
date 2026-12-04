@@ -43,6 +43,16 @@ public class When_another_process_holds_the_lock : ProcessLockSpecification
       }
 
       [XF] public void the_lock_can_be_taken() => Holding(Lock.TryTake(Purpose, WaitTimeout.Seconds(10))).Must().NotBeNull();
+
+      [XF(Skip = "Windows shares a process lock file with ordinary readers.", SkipType = typeof(ProcessLockSpecification), SkipUnless = nameof(OnWindows))]
+      public void a_plain_Windows_reader_can_keep_reading_while_the_next_holder_takes_the_lock_and_is_named()
+      {
+         using var reader = File.OpenRead(Path.Combine(LockDirectory.FullName, $"{LockName}.lock"));
+         using var hold = Lock.Take(Purpose, WaitTimeout.Zero);
+         reader.ReadByte().Must().Be(-1);
+         AnotherInstanceOfTheLock().TryTake(Purpose, WaitTimeout.Zero).Must().BeNull();
+         Lock.LastHoldersDescription().Must().Contain($"process {Environment.ProcessId} (");
+      }
    }
 
    public class and_the_other_process_is_killed_while_TryTakeAsync_waits : When_another_process_holds_the_lock

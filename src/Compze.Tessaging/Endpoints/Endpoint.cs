@@ -233,21 +233,26 @@ public abstract partial class Endpoint : IEndpoint
       _router.StartDelivery();
    }
 
-   async Task StopSendingAsync()
+   async Task StopSendingAsync(Action<string> reportStopPhase)
    {
       if(!_isSending) return;
       this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) stopping sending");
       _isSending = false;
-      await _router.StopDeliveryAsync().caf();
+      await _router.StopDeliveryAsync(reportStopPhase).caf();
+      reportStopPhase("stopping its outbox");
       await StopTheDurableVerticalAsync().caf();
    }
 
-   Task RetractAddressAsync()
+   Task RetractAddressAsync(Action<string> reportStopPhase)
    {
       if(!_hasAnnounced) return Task.CompletedTask;
       this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) retracting address");
       _hasAnnounced = false;
-      _addressAnnouncers.ForEach(announcer => announcer.RetractEndpointAddress(Id));
+      foreach(var announcer in _addressAnnouncers)
+      {
+         reportStopPhase($"retracting its address in {announcer.GetType().Name}.{nameof(IEndpointAddressAnnouncer.RetractEndpointAddress)} on managed thread {Environment.CurrentManagedThreadId}");
+         announcer.RetractEndpointAddress(Id);
+      }
       return Task.CompletedTask;
    }
 

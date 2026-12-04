@@ -1,4 +1,5 @@
 using Compze.Tessaging.Administration;
+using Compze.Tessaging.TessageBus._private.AtLeastOnce;
 using System.Diagnostics;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -54,12 +55,15 @@ partial class Inbox
             /// execution began or when its last failed try was recorded. A<br/>
             /// <see cref="Stopwatch"/> timestamp.</summary>
             long _failingClockStartedAt;
+            TimeSpan _retryDelayBeforeThisTry;
 
             ///<summary>True once the next try is the one made as the tessage's retries run out: after it fails, the tessage is<br/>
             /// marked failed, however close to the limit the clock then reads. A wait ends a little early or late by the<br/>
             /// stopwatch, and the last try is decided, not measured.</summary>
             bool _theNextTryIsTheLast;
 
+            internal DateTime? EarliestHandlingTimeUtc { get; private set; }
+            internal NonTransactionalTommandRegistration? NonTransactionalHandler { get; }
             internal TessageId TessageId { get; }
 
             ///<summary>The endpoint that sent the tessage: the endpoint itself, for a tessage it sent itself.</summary>
@@ -86,6 +90,11 @@ partial class Inbox
 
             async Task ExecuteCoreAsync()
             {
+               if(NonTransactionalHandler is {} registration)
+               {
+                  await RunNonTransactionalTryAsync(registration).caf();
+                  return;
+               }
                _failingClockStartedAt = Stopwatch.GetTimestamp();
                try
                {
@@ -94,6 +103,26 @@ partial class Inbox
                catch(OperationCanceledException) when(_stopping.IsCancellationRequested)
                {
                   this.Log().Info($"Leaving tessage {TessageId} unhandled: the endpoint stopped handling while the tessage was being tried, or waited to be tried again. The recovery scan at the endpoint's next start enqueues it again, ahead of the tessages behind it.");
+                  _coordinator.LeftUnhandledAtStop(this);
+               }
+            }
+
+            async Task RunNonTransactionalTryAsync(NonTransactionalTommandRegistration registration)
+            {
+               var stopping = _coordinator._stopTries.Token;
+               try
+               {
+                  var outcome = await _coordinator._tommandRunner!.ExecuteAsync(TransportTessage, Sender, registration, stopping).caf();
+                  if(outcome.RetryAt is {} retryAt)
+                  {
+                     EarliestHandlingTimeUtc = retryAt;
+                     _coordinator.TryAgainWhenDue(this);
+                  }
+                  else if(outcome.TerminalFailure is {} failure) _coordinator.Failed(this, failure);
+                  else _coordinator.Succeeded(this);
+               }
+               catch(OperationCanceledException) when(stopping.IsCancellationRequested)
+               {
                   _coordinator.LeftUnhandledAtStop(this);
                }
             }
@@ -127,7 +156,17 @@ partial class Inbox
                      return;
                   }
 
-                  await WaitBeforeTryingAgainAsync(failure).caf();
+                  var delay = DelayBeforeTryingAgain(failure);
+                  if(EarliestHandlingTimeUtc is {} earliest)
+                  {
+                     _retryDelayBeforeThisTry = delay;
+                     //A clock rewind during a failed try can put even an immediate retry before the original deadline.
+                     var retryAt = _coordinator.UtcNow + delay;
+                     EarliestHandlingTimeUtc = retryAt > earliest ? retryAt : earliest;
+                     _coordinator.TryAgainWhenDue(this);
+                     return;
+                  }
+                  await WaitBeforeTryingAgainAsync(delay).caf();
                }
             }
 
@@ -173,19 +212,20 @@ partial class Inbox
             /// acknowledgement failed. A storage exception stops the endpoint with this tessage still at the head.</summary>
             async Task<bool> TryRecordFailedTryAsync(Exception failure)
             {
-               var failuresSoFar = _failuresSoFar.AndAFailedTryAfterFailingFor(_failuresSoFar.FailingTime + Stopwatch.GetElapsedTime(_failingClockStartedAt));
+               var failuresSoFar = _failuresSoFar.AndAFailedTryAfterFailingFor(_failuresSoFar.FailingTime + _retryDelayBeforeThisTry + Stopwatch.GetElapsedTime(_failingClockStartedAt));
                var details = HandlingFailure.Of(failure);
                _stopping.ThrowIfCancellationRequested();
                if(!await _tessageStorage.TryRecordFailedTryAsync(TransportTessage, details, failuresSoFar.FailingTime, _stopping).caf()) return false;
 
                _failuresSoFar = failuresSoFar;
+               _retryDelayBeforeThisTry = TimeSpan.Zero;
                _failingClockStartedAt = Stopwatch.GetTimestamp();
                _coordinator.RecordedFailedTry(this, failure);
                _administrationTevents.PublishTessageTryFailed(AsFailingTessage(), failure);
                return true;
             }
 
-            async Task WaitBeforeTryingAgainAsync(Exception failure)
+            TimeSpan DelayBeforeTryingAgain(Exception failure)
             {
                var delay = _handlerFailures.DelayAfterAnotherFailure();
                if(_retryPolicy.TimeLeftAfterFailingFor(_failuresSoFar.FailingTime) is {} timeLeft && timeLeft <= delay)
@@ -195,6 +235,11 @@ partial class Inbox
                }
 
                this.Log().Warning(failure, $"Handling tessage {TessageId}, sent by endpoint {Sender}, failed. It is tried again in {delay}: {_failuresSoFar.FailedTries} tries of it have failed, for {_failuresSoFar.FailingTime}, and the endpoint's retry policy is {_retryPolicy}.");
+               return delay;
+            }
+
+            async Task WaitBeforeTryingAgainAsync(TimeSpan delay)
+            {
                _coordinator.StartedWaitingToBeTriedAgain();
                try
                {
@@ -222,12 +267,13 @@ partial class Inbox
             FailingTessage AsFailingTessage() =>
                new(TessageId, Sender, TransportTessage.TessageTypeId.Type, TransportTessage.DeserializedApplicationTessage, _failuresSoFar.FailedTries, _failuresSoFar.FailingTime);
 
-            internal HandlerExecutionTask(TransportTessage.InComing transportTessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar, InboxHandlingChoices inboxHandling, bool sentByTheEndpointToItself, Coordinator coordinator, ITaskRunner taskRunner, ITessageStorage tessageStorage, IScopeFactory scopeFactory, TessageHandlerExecutor executor, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, CancellationToken stopping)
+            internal HandlerExecutionTask(TransportTessage.InComing transportTessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar, InboxHandlingChoices inboxHandling, bool sentByTheEndpointToItself, Coordinator coordinator, ITaskRunner taskRunner, ITessageStorage tessageStorage, IScopeFactory scopeFactory, TessageHandlerExecutor executor, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, NonTransactionalTommandRegistration? nonTransactionalHandler, CancellationToken stopping)
             {
                TessageId = transportTessage.TessageId;
                TransportTessage = transportTessage;
                Sender = sender;
-               KeepsItsPlaceInTheOrder = inboxHandling.Order == HandlingOrder.AsAdmitted;
+               NonTransactionalHandler = nonTransactionalHandler;
+               KeepsItsPlaceInTheOrder = nonTransactionalHandler == null && inboxHandling.Order == HandlingOrder.AsAdmitted;
                _transactionTimeout = inboxHandling.TransactionTimeout;
                IsSentByTheEndpointToItself = sentByTheEndpointToItself;
                AwaitsItsSendersCommit = sentByTheEndpointToItself;
@@ -240,7 +286,12 @@ partial class Inbox
                _retryPolicy = retryPolicy;
                _administrationTevents = administrationTevents;
                _stopping = stopping;
-               _tessageTask = CreateTessageTask();
+               if(transportTessage.TessageTypeId.Type == typeof(ScheduledTeventPublication))
+               {
+                  EarliestHandlingTimeUtc = ((ScheduledTeventPublication)transportTessage.DeserializeTessageAndCacheForNextCall()).EarliestHandlingTimeUtc;
+                  _tessageTask = (publication, unitOfWork, cancellationToken) => ((ScheduledTeventPublication)publication).PublishWithinAsync(unitOfWork, cancellationToken);
+               }
+               else _tessageTask = CreateTessageTask();
             }
 
             //Refactor: Switching should not be necessary. See also inbox.

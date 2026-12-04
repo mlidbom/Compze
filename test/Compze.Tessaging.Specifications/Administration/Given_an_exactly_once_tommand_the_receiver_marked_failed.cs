@@ -1,3 +1,4 @@
+using Compze.Contracts;
 using Compze.Abstractions;
 using Compze.Internals.SystemCE.ReflectionCE;
 using Compze.Must;
@@ -53,7 +54,7 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
    ITessageTryFailed TheFailedTryTheReceiverObserved => AdministrationTeventsTheReceiverObserved.OfType<ITessageTryFailed>().Single();
    ITessageMarkedFailed TheMarkTheReceiverObserved => AdministrationTeventsTheReceiverObserved.OfType<ITessageMarkedFailed>().Single();
 
-   protected async Task RetryTheFailedTommandAsync() => await ReceiversAdministration.ThisEndpoint.PostAsync(TheFailedTommand.Retry);
+   protected async Task RetryTheFailedTommandAsync() => await ReceiversAdministration.ThisEndpoint.PostAsync(TheFailedTommand.Retry._assert().NotNull());
 
    [PCT] public void the_receiver_lists_one_failed_tessage() => _receiversFailedTessages.FailedTessages.Must().HaveCount(1);
    [PCT] public void on_its_last_page() => _receiversFailedTessages.Next.Must().BeNull();

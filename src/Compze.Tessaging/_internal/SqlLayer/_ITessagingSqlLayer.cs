@@ -74,7 +74,7 @@ interface ITessagingSqlLayer
       RefusedAwaitingItsPredecessor
    }
 
-   public interface IInboxSqlLayer
+   public interface IInboxSqlLayer : ITommandExecutionSqlLayer
    {
       //todo:urgent: The inbox table has no index on Status, so every query that picks its rows by status reads the whole table:
       //   the recovery scan at each start (GetUnHandledTessagesAsync), each page of the tessages marked failed

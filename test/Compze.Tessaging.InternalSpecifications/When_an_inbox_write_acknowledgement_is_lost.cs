@@ -52,7 +52,7 @@ public class When_an_inbox_write_acknowledgement_is_lost
       var serializer = resolver.Resolve<ITessagingSerializer>();
       await using var engine = new Inbox.HandlerExecutionEngine(new NullOpTessagesInFlightTracker(), resolver.Resolve<TessageHandlerExecutor>(),
          resolver.Resolve<TessageHandlerRoster>(), resolver.Resolve<IScopeFactory>(), storage, runner,
-         RetryPolicy.GiveUpAfter(TimeSpan.Zero), administration, Receiver.Id);
+         RetryPolicy.GiveUpAfter(TimeSpan.Zero), administration, Receiver.Id, resolver.Resolve<InboxClock>());
       await using var inbox = new Inbox(engine, storage, resolver.Resolve<TeventObservationDispatcher>(), administration, runner, map, serializer, resolver.Resolve<FatalFailures>(), resolver.Resolve<EndpointConfiguration>());
       await inbox.StartAsync(CancellationToken.None);
       var sender = new EndpointId(Guid.NewGuid());

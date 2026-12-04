@@ -13,8 +13,12 @@
 # transport are what a job is named after because the failures of July to November 2026 followed them, and the operating
 # system, but not the DI container.
 #
-# There is deliberately no concurrency group: a push never supersedes an in-flight run of the same branch, so every pushed
-# commit is verified on its own rather than being cancelled by whatever was pushed next.
+# A new run of a work branch cancels that branch's earlier run still under way: a commit pushed again soon after is rarely
+# worth its own verification, and the superseded run would only delay the next one in GitHub's queue (Magnus, 2026-12-04,
+# topic 52a81d1d62814429958fc0b92236bdce). main's runs are never cancelled, so every commit on main is verified. A commit
+# whose test jobs were skipped because another branch's run covered it is left unverified if that run is cancelled; the
+# release gate (Assert-CiPassedForCommit) demands a passed run, so such a commit can't be released without one, and a
+# manual run (workflow_dispatch) verifies it.
 #
 # Branches named flake-hunt/** are left out: such a branch exists to reproduce one intermittent failure with the flake-hunt
 # workflow (flake-hunt.yml), whose runners the full matrix would otherwise queue behind on every push of the hunt.
@@ -33,6 +37,12 @@ on:
 
 permissions:
   contents: read
+
+# Each run of main gets a group of its own: a shared group would let GitHub cancel a pending main run, even without
+# cancel-in-progress, when a newer one queues behind it.
+concurrency:
+  group: ci-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   # Skips the test jobs when an earlier CI run covers this commit, and has passed or is still running. Two cases make up

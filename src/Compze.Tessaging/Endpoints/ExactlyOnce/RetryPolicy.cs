@@ -1,4 +1,7 @@
 using Compze.Contracts;
+using Compze.Tessaging.TessageBus.AtLeastOnce;
+using Compze.Tessaging.TessageBus._private.TessageHandling;
+using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Endpoints.ExactlyOnce;
 
@@ -15,7 +18,7 @@ namespace Compze.Tessaging.Endpoints.ExactlyOnce;
 /// runs and can reach its database. It carries across restarts. Neither the time the endpoint is down counts, nor the time its<br/>
 /// own database is unreachable: then it is the endpoint that is failing, not the tessage. As the policy gives up, the last try<br/>
 /// is made. The delays between the tries are the endpoint's to choose: they begin short and grow.</remarks>
-public sealed class RetryPolicy
+public sealed class RetryPolicy : IRetryPolicy<IAtLeastOnceTommand>
 {
    readonly TimeSpan? _failingTimeAllowed;
 
@@ -42,6 +45,13 @@ public sealed class RetryPolicy
    ///<summary>How long a tessage whose handling has failed for <paramref name="failingTime"/> may go on failing before its<br/>
    /// retries run out; null for <see cref="RetryForever"/>.</summary>
    internal TimeSpan? TimeLeftAfterFailingFor(TimeSpan failingTime) => _failingTimeAllowed - failingTime;
+
+   ITommandRetryDecision IRetryPolicy<IAtLeastOnceTommand>.AfterFailure(IAtLeastOnceTommand tommand, IFailedTommandAttempt failedTry)
+   {
+      if(GivesUpAfterFailingFor(failedTry.FailingTime)) return ITommandRetryDecision.GiveUp;
+      var delay = HandlingRetrySchedule.DelayAfter(failedTry.FailedTries);
+      return ITommandRetryDecision.RetryAfter(TimeLeftAfterFailingFor(failedTry.FailingTime) is {} left && left < delay ? left : delay);
+   }
 
    public override string ToString() => _failingTimeAllowed is {} allowed ? $"giving up after {allowed} of retrying" : "retrying forever";
 }
