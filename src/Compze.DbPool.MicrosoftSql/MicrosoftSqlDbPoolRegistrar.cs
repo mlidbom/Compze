@@ -36,6 +36,16 @@ public static class MicrosoftSqlDbPoolRegistrar
       ///<param name="schemas">Whether the pool sets the databases' schemas up, or leaves them to their users, as production does.</param>
       public IComponentRegistrar MsSqlTestDatabases(TimeSpan reservationLength, TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool) =>
          RegisterTestDatabases(@this, registrar => registrar.DbPool(reservationLength), schemas);
+
+      ///<summary>Reserves databases for <paramref name="reservationLength"/> from their first use, from the DbPool service at <paramref name="service"/>,<br/>
+      /// whatever <c>COMPOSABLE_DBPOOL_SERVICE</c> says, as <see cref="DbPoolRegistrar.DbPool(IComponentRegistrar, TimeSpan, DbPoolServiceAddress)"/> does.</summary>
+      ///<remarks>Call on the root before any named domain database declaration. A later selection throws during registration. Dispose the root<br/>
+      /// after its clones.</remarks>
+      ///<param name="reservationLength">How long the pool reserves each database from its first use.</param>
+      ///<param name="service">The DbPool service the pool reserves from.</param>
+      ///<param name="schemas">Whether the pool sets the databases' schemas up, or leaves them to their users, as production does.</param>
+      public IComponentRegistrar MsSqlTestDatabases(TimeSpan reservationLength, DbPoolServiceAddress service, TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool) =>
+         RegisterTestDatabases(@this, registrar => registrar.DbPool(reservationLength, service), schemas);
    }
 
    static IComponentRegistrar RegisterTestDatabases(IComponentRegistrar registrar, Action<IComponentRegistrar> registerPool, TestDatabaseSchemas schemas) =>
