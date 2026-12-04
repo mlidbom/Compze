@@ -38,7 +38,7 @@ sealed class HttpDeliveryRelay : DeliveryRelay
          "best-effort-tevent" => Exchange.BestEffortTevent,
          "tevent" => Exchange.ExactlyOnceTevent,
          "tommand" => Exchange.ExactlyOnceTommand,
-         "query" when request.Headers["PayLoadTypeId"].ToString().Contains("d25a885a", StringComparison.OrdinalIgnoreCase) => Exchange.BaselineNotice,
+         "query" when request.Headers["PayLoadTypeId"].ToString().Contains("d25a885a", StringComparison.OrdinalIgnoreCase) => Exchange.DeliveryStartedOrResumedNotice,
          _ => Exchange.Other
       };
       using var body = new MemoryStream();

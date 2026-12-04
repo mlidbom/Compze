@@ -6,12 +6,12 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 
-static class BaselineRetry
+static class SubscriptionNotificationRetry
 {
    internal static Task DelayAsync(int failures, CancellationToken stopping) =>
       Task.Delay(TimeSpan.FromMilliseconds(100 << Math.Min(failures, 6)), stopping);
 
-   internal static async Task<bool> TryExchangeAsync(IEndpointInformationQueryTransport transport, EndpointAddress address, ITuery<BaselineAcknowledgement> request, CancellationToken stopping)
+   internal static async Task<bool> TryExchangeAsync(IEndpointInformationQueryTransport transport, EndpointAddress address, ITuery<SubscriptionAcknowledgement> request, CancellationToken stopping)
    {
       using var attempt = CancellationTokenSource.CreateLinkedTokenSource(stopping);
       attempt.CancelAfter(TimeSpan.FromSeconds(5));

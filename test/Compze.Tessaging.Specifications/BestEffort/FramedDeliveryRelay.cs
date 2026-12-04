@@ -100,7 +100,7 @@ sealed class FramedDeliveryRelay : DeliveryRelay
       1 => Exchange.ExactlyOnceTevent,
       2 => Exchange.ExactlyOnceTommand,
       7 => Exchange.BestEffortTevent,
-      6 when Encoding.UTF8.GetString(frame).Contains("d25a885a", StringComparison.OrdinalIgnoreCase) => Exchange.BaselineNotice,
+      6 when Encoding.UTF8.GetString(frame).Contains("d25a885a", StringComparison.OrdinalIgnoreCase) => Exchange.DeliveryStartedOrResumedNotice,
       _ => Exchange.Other
    };
 

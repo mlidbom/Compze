@@ -9,10 +9,10 @@ namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 
 ///<summary>The installed best-effort delivery attachments of this publisher instance. The attachment number lets a
 /// committed publish detect subscriptions installed since it selected its queues.</summary>
-sealed class BestEffortAttachments(EndpointConfiguration endpoint, BaselineReads reads, ITypeMap typeMap)
+sealed class BestEffortAttachments(EndpointConfiguration endpoint, SubscriptionNotificationHandlers handlers, ITypeMap typeMap)
 {
    readonly EndpointConfiguration _endpoint = endpoint;
-   readonly BaselineReads _reads = reads;
+   readonly SubscriptionNotificationHandlers _handlers = handlers;
    readonly ITypeMap _typeMap = typeMap;
    readonly IMonitor _monitor = IMonitor.New();
    readonly Dictionary<EndpointId, BestEffortAttachment> _attached = [];
@@ -22,9 +22,9 @@ sealed class BestEffortAttachments(EndpointConfiguration endpoint, BaselineReads
    internal BestEffortAttachment Attach(EndpointInformation peer, EndpointAddress address, IEndpointInformationQueryTransport transport, ITaskRunner tasks, CancellationToken stopping) =>
       _monitor.Locked(() =>
       {
-         var interested = peer.BaselinePublishers.Contains(_endpoint.Id);
+         var interested = peer.PublishersOfInterest.Contains(_endpoint.Id);
          var number = interested ? _number + 1 : 0;
-         var attachment = new BestEffortAttachment(_endpoint.Id, _reads, peer, _typeMap, address, transport, number, stopping);
+         var attachment = new BestEffortAttachment(_endpoint.Id, _handlers, peer, _typeMap, address, transport, number, stopping);
          _attached.Add(peer.Id, attachment);
          if(interested) Volatile.Write(ref _number, number);
          attachment.Start(tasks);
@@ -39,11 +39,11 @@ sealed class BestEffortAttachments(EndpointConfiguration endpoint, BaselineReads
       _monitor.Locked(() =>
       {
          foreach(var attachment in _attached.Values)
-            if(attachment.ActivatedSince(atPublication, wrapperType)) attachment.RequestBaseline();
+            if(attachment.ActivatedSince(atPublication, wrapperType)) attachment.NotifyDeliveryStartedOrResumed();
       });
    }
 
-   internal BaselineAcknowledgement Confirm(SubscriberConfirmationRequest request) => _monitor.Locked(() =>
-      new BaselineAcknowledgement(request.PublisherInstance == _reads.InstanceId && _attached.TryGetValue(request.Subscriber, out var attachment)
+   internal SubscriptionAcknowledgement Confirm(SubscriberConfirmationRequest request) => _monitor.Locked(() =>
+      new SubscriptionAcknowledgement(request.PublisherInstance == _handlers.InstanceId && _attached.TryGetValue(request.Subscriber, out var attachment)
                                && attachment.ConfirmSubscriber(request.SubscriberInstance)));
 }

@@ -133,14 +133,14 @@ sealed class BaselineTopology : IAsyncDisposable
          });
       protected override void Declare(BestEffortEndpointBuilder endpoint)
       {
-         endpoint.BestEffortSubscriptionNotifications.WhenBaselineIsRequiredFrom(Publisher.Id, _topology.ReadAsync);
+         endpoint.BestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom(Publisher.Id, _topology.ReadAsync);
          if(!_topology._registerOtherCallbacks) return;
-         endpoint.BestEffortSubscriptionNotifications.WhenBaselineIsRequiredFrom(Publisher.Id, async (scope, stopping) =>
+         endpoint.BestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom(Publisher.Id, async (scope, stopping) =>
          {
             var answer = await scope.Resolve<IRemotableTypermediaNavigator>().GetAsync(new TheAnswerTuery(), stopping);
             _topology.OtherRegistration.TrySetResult(answer.Value);
          });
-         endpoint.BestEffortSubscriptionNotifications.WhenBaselineIsRequiredFrom(new EndpointId(Guid.NewGuid()), (_, _) =>
+         endpoint.BestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom(new EndpointId(Guid.NewGuid()), (_, _) =>
          {
             _topology._unrelatedRegistration.TrySetResult();
             return Task.CompletedTask;

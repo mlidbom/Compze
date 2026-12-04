@@ -95,8 +95,38 @@ Two declarations adjust this for chosen endpoints:
 
 - **`RequiredPeers`:** endpoints this one requires. Everything published before a required endpoint is first met is
   held for it, so tevents aren't lost to the moments it takes the endpoints to find each other at startup.
-- **`PeersNotQueuedFor`:** endpoints this one keeps nothing for. A tevent reaches such an endpoint only while it is
-  connected.
+- **`PeersNotQueuedFor`** lists subscribers for which the publisher keeps nothing while they are away. A subscriber
+  detached when the publisher reserves queue space misses that publication, even if it reconnects before commit.
+  Detaching discards its unsent queue. A failed send discards the tevent in flight and its queued tail.
+
+The publisher reserves space before serializing. If every candidate declines, it skips serialization. Any number of
+accepting peers share one serialization inside the publishing transaction. Local handlers still participate.
+
+## Refreshing a subscriber after a gap
+
+The subscriber can register a handler for delivery starting or resuming from a particular publisher.
+Its first call confirms that the publisher installed this endpoint instance's advertised subscriptions and can
+deliver to it. Later calls signal that delivery resumed after tevents may have been lost. The publisher can
+report a gap even when its failed send was the last tevent it published. A transaction that selected its
+recipients before attachment and committed afterward can also cause a notification.
+
+Each registered handler runs in a fresh scope outside a transaction. Compze runs one invocation at a time
+per registration. Several possible gaps can produce one notification. A notification received while the handler
+runs leaves another invocation pending. Compze logs a failed handler invocation and retries it. Endpoint shutdown
+cancels the handler's token and joins active invocations. Handlers must be safe to repeat.
+
+The publisher must discover and reach the subscriber. If the registry reuses an address across restarts without
+exposing the departure, the subscriber must also discover the publisher so it can identify its new instance.
+
+For example, an invoice list can use the notification to read a **baseline**, the billing endpoint's authoritative
+view of its current invoices.
+
+[!code-csharp[](delivery-guarantees.cs#reading_a_baseline)]
+
+Ordinary tevents can arrive on either side of a read. If both carry a revision, apply only the newer state,
+including changes in collection membership. For unversioned resources, treat each tevent as a reason to reread and
+serialize those reads with the baseline read. Each application decides how to install its view. Handler failures
+and observer failures are reported by the receiving endpoint independently of these delivery notifications.
 
 ## Consistency: the endpoint is the boundary
 

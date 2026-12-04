@@ -14,7 +14,7 @@ namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 sealed class BestEffortAttachment
 {
    readonly EndpointId _localId;
-   readonly BaselineReads _reads;
+   readonly SubscriptionNotificationHandlers _handlers;
    readonly EndpointInformation _peer;
    readonly RememberedPeer? _subscriptions;
    readonly EndpointAddress _address;
@@ -25,11 +25,11 @@ sealed class BestEffortAttachment
    long _requested;
    int _requiresRediscovery;
 
-   internal BestEffortAttachment(EndpointId localId, BaselineReads reads, EndpointInformation peer, ITypeMap typeMap, EndpointAddress address,
+   internal BestEffortAttachment(EndpointId localId, SubscriptionNotificationHandlers handlers, EndpointInformation peer, ITypeMap typeMap, EndpointAddress address,
                                  IEndpointInformationQueryTransport transport, long attachment, CancellationToken stopping)
    {
       _localId = localId;
-      _reads = reads;
+      _handlers = handlers;
       _peer = peer;
       _address = address;
       _transport = transport;
@@ -58,15 +58,15 @@ sealed class BestEffortAttachment
       var confirming = Task.CompletedTask;
       if(_notices != null)
       {
-         RequestBaseline();
+         NotifyDeliveryStartedOrResumed();
          sending = tasks.RunAsync($"Notify subscriber {_peer.Id}", SendNoticesAsync);
       }
-      if(_reads.Expects(_peer.Id) && !_reads.HasConfirmationFrom(_peer.Id, _peer.InstanceId))
+      if(_handlers.Expects(_peer.Id) && !_handlers.HasConfirmationFrom(_peer.Id, _peer.InstanceId))
          confirming = tasks.RunAsync($"Confirm subscription with publisher {_peer.Id}", ConfirmSubscriberAsync);
       Stopped = Task.WhenAll(sending, confirming);
    }
 
-   internal void RequestBaseline()
+   internal void NotifyDeliveryStartedOrResumed()
    {
       if(_notices == null) return;
       Interlocked.Increment(ref _requested);
@@ -87,13 +87,13 @@ sealed class BestEffortAttachment
             {
                _stopping.ThrowIfCancellationRequested();
                var sending = Volatile.Read(ref _requested);
-               var notice = new BaselineNotice(_localId, _reads.InstanceId, _peer.InstanceId, _attachment, sending);
-               if(await BaselineRetry.TryExchangeAsync(_transport, _address, notice, _stopping).caf())
+               var notice = new DeliveryStartedOrResumedNotice(_localId, _handlers.InstanceId, _peer.InstanceId, _attachment, sending);
+               if(await SubscriptionNotificationRetry.TryExchangeAsync(_transport, _address, notice, _stopping).caf())
                {
                   acknowledged = sending;
                   failures = 0;
                }
-               else await BaselineRetry.DelayAsync(failures++, _stopping).caf();
+               else await SubscriptionNotificationRetry.DelayAsync(failures++, _stopping).caf();
             }
          }
       }
@@ -102,13 +102,13 @@ sealed class BestEffortAttachment
 
    async Task ConfirmSubscriberAsync()
    {
-      var request = new SubscriberConfirmationRequest(_localId, _reads.InstanceId, _peer.InstanceId);
+      var request = new SubscriberConfirmationRequest(_localId, _handlers.InstanceId, _peer.InstanceId);
       try
       {
-         for(var failures = 0; !_reads.HasConfirmationFrom(_peer.Id, _peer.InstanceId); failures++)
+         for(var failures = 0; !_handlers.HasConfirmationFrom(_peer.Id, _peer.InstanceId); failures++)
          {
-            if(await BaselineRetry.TryExchangeAsync(_transport, _address, request, _stopping).caf()) return;
-            await BaselineRetry.DelayAsync(failures, _stopping).caf();
+            if(await SubscriptionNotificationRetry.TryExchangeAsync(_transport, _address, request, _stopping).caf()) return;
+            await SubscriptionNotificationRetry.DelayAsync(failures, _stopping).caf();
          }
       }
       catch(OperationCanceledException) when(_stopping.IsCancellationRequested) {}

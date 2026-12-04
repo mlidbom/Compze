@@ -86,7 +86,7 @@ public class When_a_baseline_read_overlaps_exactly_once_delivery
       public static EndpointId Id { get; } = new(Guid.Parse("c6ada44c-e6e3-40af-90be-ed835515046e"));
       internal TaskCompletionSource BaselineStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint) =>
-         endpoint.BestEffortSubscriptionNotifications.WhenBaselineIsRequiredFrom(Sender.Id, (_, stopping) =>
+         endpoint.BestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom(Sender.Id, (_, stopping) =>
          {
             BaselineStarted.TrySetResult();
             return Task.Delay(Timeout.InfiniteTimeSpan, stopping);

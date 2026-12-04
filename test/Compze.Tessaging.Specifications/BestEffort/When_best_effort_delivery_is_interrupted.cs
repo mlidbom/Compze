@@ -51,7 +51,7 @@ public class When_best_effort_delivery_is_interrupted
       await using var topology = new BaselineTopology();
       await topology.StartAsync();
       await using var relay = await DeliveryRelay.StartAsync(topology.Receiving.Address!);
-      var startup = relay.Interrupt(Exchange.BaselineNotice, At.Reply);
+      var startup = relay.Interrupt(Exchange.DeliveryStartedOrResumedNotice, At.Reply);
       await topology.ConnectPublisherAsync(relay.Address);
       await startup.Arrived;
       startup.Forward();
@@ -59,20 +59,20 @@ public class When_best_effort_delivery_is_interrupted
       var releaseRead = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
       topology.DuringRead = (state, stopping) => state == 1 ? releaseRead.Task.WaitAsync(stopping) : Task.CompletedTask;
       var dataReply = relay.Interrupt(Exchange.BestEffortTevent, At.Reply);
-      var noticeReply = relay.Interrupt(Exchange.BaselineNotice, At.Reply);
+      var noticeReply = relay.Interrupt(Exchange.DeliveryStartedOrResumedNotice, At.Reply);
       await topology.PublishAsync(1);
       await dataReply.Arrived;
       (await topology.NextTeventAsync()).Must().Be(1);
       dataReply.Drop();
       (await topology.NextReadAsync()).Must().Be(1);
       await noticeReply.Arrived;
-      var repeatedNotice = relay.Interrupt(Exchange.BaselineNotice, At.Reply);
+      var repeatedNotice = relay.Interrupt(Exchange.DeliveryStartedOrResumedNotice, At.Reply);
       noticeReply.Drop();
       await repeatedNotice.Arrived;
       repeatedNotice.Forward();
 
       var secondLoss = relay.Interrupt(Exchange.BestEffortTevent, At.Request);
-      var followUpNotice = relay.Interrupt(Exchange.BaselineNotice, At.Reply);
+      var followUpNotice = relay.Interrupt(Exchange.DeliveryStartedOrResumedNotice, At.Reply);
       await topology.PublishAsync(2);
       await secondLoss.Arrived;
       secondLoss.Drop();
@@ -89,7 +89,7 @@ public class When_best_effort_delivery_is_interrupted
       await using var topology = new BaselineTopology();
       await topology.StartAsync();
       await using var relay = await DeliveryRelay.StartAsync(topology.Receiving.Address!);
-      var firstReply = relay.Interrupt(Exchange.BaselineNotice, At.Reply);
+      var firstReply = relay.Interrupt(Exchange.DeliveryStartedOrResumedNotice, At.Reply);
       await topology.Sending.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async work =>
       {
          await work.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new CountedPublication());
@@ -99,7 +99,7 @@ public class When_best_effort_delivery_is_interrupted
          topology.State = 1;
       });
       // The publisher now owes another read on this very attachment while its first exchange is still awaiting a reply.
-      var nextReply = relay.Interrupt(Exchange.BaselineNotice, At.Reply);
+      var nextReply = relay.Interrupt(Exchange.DeliveryStartedOrResumedNotice, At.Reply);
       firstReply.Forward();
       await nextReply.Arrived;
       nextReply.Forward();
@@ -138,7 +138,7 @@ public class When_best_effort_delivery_is_interrupted
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) =>
          handle.ForTevent((ICountedPublication _) => { Received.TrySetResult(); });
       protected override void Declare(BestEffortEndpointBuilder endpoint) =>
-         endpoint.BestEffortSubscriptionNotifications.WhenBaselineIsRequiredFrom(BaselineTopology.PublisherId, (_, _) =>
+         endpoint.BestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom(BaselineTopology.PublisherId, (_, _) =>
          {
             Interlocked.Increment(ref Baselines);
             FirstBaseline.TrySetResult();
@@ -170,20 +170,20 @@ public class When_best_effort_delivery_is_interrupted
       await using var topology = new BaselineTopology();
       await topology.StartAsync();
       await using var original = await DeliveryRelay.StartAsync(topology.Receiving.Address!);
-      var retiredReply = original.Interrupt(Exchange.BaselineNotice, At.Reply);
+      var retiredReply = original.Interrupt(Exchange.DeliveryStartedOrResumedNotice, At.Reply);
       await topology.ConnectPublisherAsync(original.Address);
       await retiredReply.Arrived;
       (await topology.NextReadAsync()).Must().Be(0);
 
       await topology.RestartSubscriberAsync();
       await using var successor = await DeliveryRelay.StartAsync(topology.Receiving.Address!);
-      var newReply = successor.Interrupt(Exchange.BaselineNotice, At.Reply);
+      var newReply = successor.Interrupt(Exchange.DeliveryStartedOrResumedNotice, At.Reply);
       await topology.ConnectPublisherAsync(successor.Address);
       await newReply.Arrived;
       (await topology.NextReadAsync()).Must().Be(0);
       retiredReply.Forward();
 
-      var retry = successor.Interrupt(Exchange.BaselineNotice, At.Reply);
+      var retry = successor.Interrupt(Exchange.DeliveryStartedOrResumedNotice, At.Reply);
       newReply.Drop();
       await retry.Arrived;
       retry.Forward();

@@ -6,15 +6,15 @@ namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 sealed class BestEffortSubscriptionDeclarations(Action assertStillComposing) : IBestEffortSubscriptionNotifications
 {
    readonly Action _assertStillComposing = assertStillComposing;
-   readonly List<(EndpointId Publisher, Func<IScopeResolver, CancellationToken, Task> Read)> _registrations = [];
+   readonly List<(EndpointId Publisher, Func<IScopeResolver, CancellationToken, Task> Handler)> _registrations = [];
 
-   public void WhenBaselineIsRequiredFrom(EndpointId publisher, Func<IScopeResolver, CancellationToken, Task> readBaseline)
+   public void OnDeliveryStartedOrResumedFrom(EndpointId publisher, Func<IScopeResolver, CancellationToken, Task> handler)
    {
       _assertStillComposing();
       ArgumentNullException.ThrowIfNull(publisher);
-      ArgumentNullException.ThrowIfNull(readBaseline);
-      _registrations.Add((publisher, readBaseline));
+      ArgumentNullException.ThrowIfNull(handler);
+      _registrations.Add((publisher, handler));
    }
 
-   internal BaselineReads Build(IScopeFactory scopes) => new(_registrations.ToLookup(it => it.Publisher, it => it.Read), scopes);
+   internal SubscriptionNotificationHandlers Build(IScopeFactory scopes) => new(_registrations.ToLookup(it => it.Publisher, it => it.Handler), scopes);
 }

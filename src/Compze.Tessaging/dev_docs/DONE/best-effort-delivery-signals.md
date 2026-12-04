@@ -1,11 +1,11 @@
 # When a best-effort subscriber needs to reread its publisher
 
-**Recommend one subscriber callback for both startup and recovery, registered by publisher.** Its first call tells the subscriber that the publisher has installed
+**A subscriber registers one callback for both startup and recovery, by publisher.** Its first call tells the subscriber that the publisher has installed
 its subscriptions and can deliver to it. A later call asks it to read again because its view may have missed a
 committed change. Both calls run the same application code. A publisher must be able to cause the second call even
 when the lost tevent was the last thing it will ever publish.
 
-The price is one small exchange per start or coalesced gap on a healthy path. An ordinary successful delivery carries
+An interested attachment sends a small acknowledged notice at startup or after a coalesced gap. A subscriber that discovers its publisher can also ask it to confirm the new subscriber instance. An ordinary successful delivery carries
 zero extra bytes. Closing the race with a transaction already in progress costs a comparison at commit, including a
 completion callback when a publish had no takers. Skipping serialization for those publishes is the largest measured
 opportunity in Cloyd's case.
@@ -14,9 +14,9 @@ For Cloyd, the baseline is the result of the topic-list tuery against the hub. R
 a missed snapshot would have added, and remove a list that disappeared. Compze knows when to ask for this read.
 Only Cloyd knows which resource to read and how to install the answer alongside incoming tevents.
 
-## What the two endpoints know today
+## Before baseline notifications
 
-These are the paths at `b3be1782f`. The two failure policies are materially different.
+These were the paths at `b3be1782f`. The two failure policies are materially different.
 
 | What happened at the publisher | What happens to best-effort tevents |
 |---|---|
@@ -25,9 +25,9 @@ These are the paths at `b3be1782f`. The two failure policies are materially diff
 | A required peer has never been met | Its queue holds everything. On first contact the advertised subscriptions select what to retain. An ordinary, previously unknown subscriber has no such queue of held publications. |
 | The publisher process ends | In-memory queues and any unsent evidence of a gap go with it. A publisher starting under the same `EndpointId` must establish delivery afresh. |
 
-[Delivery guarantees](../../src/Compze.Tessaging/_docs/delivery-guarantees.md) ·
-[BestEffortDeliveryStream](../../src/Compze.Tessaging/_private/Routing/TessagingConnection.BestEffortDeliveryStream.cs) ·
-[PeerQueue](../../src/Compze.Tessaging/TessageBus/_private/BestEffortDelivery/BestEffortTeventQueues.PeerQueue.cs)
+[Delivery guarantees](../../_docs/delivery-guarantees.md) ·
+[BestEffortDeliveryStream](../../_private/Routing/TessagingConnection.BestEffortDeliveryStream.cs) ·
+[PeerQueue](../../TessageBus/_private/BestEffortDelivery/BestEffortTeventQueues.PeerQueue.cs)
 
 Discovery runs independently in each direction. The subscriber serves an immutable roster of handlers, composed
 observers and subscriptions declared for dynamic observers. The publisher fetches its advertisement, resolves the
@@ -37,9 +37,9 @@ alone is too early for a subscriber in `PeersNotQueuedFor`. The subscriber can a
 publisher while the publisher has yet to discover the subscriber. `AwaitReadinessAsync` tests the conditions for
 outgoing tueries and tommands. It has no evidence about this reverse path.
 
-[TessageHandlerRoster](../../src/Compze.Tessaging/Engine/HandlerRegistration/TessageHandlerRoster.cs) ·
-[TessagingRouter](../../src/Compze.Tessaging/_private/Routing/TessagingRouter.cs) ·
-[Readiness and waiting sends](../../src/Compze.Tessaging/_docs/readiness-and-waiting-sends.md)
+[TessageHandlerRoster](../../Engine/HandlerRegistration/TessageHandlerRoster.cs) ·
+[TessagingRouter](../../_private/Routing/TessagingRouter.cs) ·
+[Readiness and waiting sends](../../_docs/readiness-and-waiting-sends.md)
 
 ## The public contract
 
@@ -50,29 +50,30 @@ Its work must be safe to repeat. Ordinary tevent subscriptions still specify whi
 ```csharp
 public interface IBestEffortSubscriptionNotifications
 {
-   void WhenBaselineIsRequiredFrom(
+   void OnDeliveryStartedOrResumedFrom(
       EndpointId publisher,
-      Func<IScopeResolver, CancellationToken, Task> readBaseline);
+      Func<IScopeResolver, CancellationToken, Task> handler);
 }
 
-// Proposed property on EndpointBuilder
+// Property on EndpointBuilder
 public IBestEffortSubscriptionNotifications BestEffortSubscriptionNotifications { get; }
 
 // Example in Cloyd's endpoint declaration. The application types are illustrative.
 protected override void Declare(BestEffortEndpointBuilder endpoint)
 {
-   endpoint.BestEffortSubscriptionNotifications.WhenBaselineIsRequiredFrom(
+   endpoint.BestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom(
       TopicsEndpoint.Id,
       (scope, stopping) => scope.Resolve<TopicLists>().RefreshFromHubAsync(stopping));
 }
 ```
 
-Each registration receives its own first call. Multiple losses may result in one reread. A lost acknowledgement or
-an uneventful reconnect may cause an extra read. The callback means “read the current state from this publisher”.
-It promises neither a count of lost tevents nor a position in an application history. It confirms the publisher has
-installed this subscriber incarnation's advertised subscriptions under the normal type-matching rules. The
-publisher can go away again before the tuery returns. Publishers
-do not declare a closed set of every tevent they might publish. A particular tevent may never be published.
+The event is delivery from this publisher to this endpoint starting, or resuming after tevents may have been lost.
+The first notification confirms that the publisher installed this subscriber instance's advertised subscriptions
+under the normal type-matching rules. A connection alone cannot establish that fact. A later notification can
+arrive on the same connection. Multiple gaps may be coalesced, and an uneventful reconnect can produce another
+invocation. The notification carries neither a count of lost tevents nor a position in an application history.
+Each registration runs its own handler in an isolated scope outside a transaction. Cloyd uses its handler to reread
+the authoritative topic lists. Other subscribers choose their own response.
 
 ### Need 1. Recover from loss, including the last tevent
 
@@ -113,8 +114,8 @@ this subscriber does its ordinary data delivery.
 Reachability and a successful authoritative read are the liveness assumptions. There is no promise to notify an
 endpoint while it is unreachable. Receiver handler rollback and application observer failures are separate from
 transport loss. In particular, `BestEffortTeventDirectDispatcher` reports a throwing handler locally and can still
-acknowledge the transport. This proposal covers uncertainty about **arrival**. It cannot certify that each consumer
-applied its updates. [Receiving best-effort tevents](../../src/Compze.Tessaging/TessageBus/_private/TessageHandling/Dispatching/BestEffortTeventDirectDispatcher.cs)
+acknowledge the transport. This contract covers uncertainty about **arrival**. It cannot certify that each consumer
+applied its updates. [Receiving best-effort tevents](../../TessageBus/_private/TessageHandling/Dispatching/BestEffortTeventDirectDispatcher.cs)
 
 | Loss option | Steady cost per publish / delivery | Recovery and trade-off |
 |---|---|---|
@@ -172,8 +173,7 @@ A full collection needs revisions that also cover membership and deletions. Scop
 issues them across a restart. Without such a contract, a correct simple consumer treats a tevent as an invalidation
 of the resource it affects. Run one authoritative read at a time, retaining a pending reread when a tevent or a
 notice arrives during it. A gap invalidates the whole view from that publisher. Directly replacing values from
-unversioned tevents and concurrent tuery results has no general freshness guarantee. Choosing a per-topic revision
-or a scoped reread is a tooling decision. The measured full list was about 8.3 MB.
+unversioned tevents and concurrent tuery results has no general freshness guarantee. Cloyd chose to treat the tevent as an invalidation and reread the resource. The measured full list was about 8.3 MB.
 
 ## Check for a taker before serializing
 
@@ -191,8 +191,8 @@ the explicit rollback for invalid UTF-8. Commit converts accepted reservations a
 opt-out, with balanced in-flight tracking. Type-closure checks, local participation and observation continue through
 their normal paths. A peer can still fail immediately after being judged a taker.
 
-**Observable timing choice.** Today a remembered peer detached at `ReserveSlot` can attach before `Enqueue` and
-receive that very tevent. With the recommendation, a peer that declines at reservation gets no copy of that
+**Publish-time admission.** Previously, a remembered peer detached at reservation could attach before enqueue and
+receive that tevent. A peer that declines at reservation now gets no copy of that
 publication, even if it attaches before commit. An interested view gets a baseline covering that commit. This
 narrows the opt-out peer's opportunity to get a particular tevent. Preserving that opportunity even when it was
 the only destination would require keeping a wire-ready copy or moving serialization failure out of the publish.
@@ -202,25 +202,31 @@ publish API or public connection predicate.
 The tooling measured 150 publishes per size after disconnect with System.Text.Json on named pipes in
 `0.23.0-alpha`. All 450 serialized. Median **whole Publish** times on an already-built resource were 91 µs
 (1.7 KB), 354 µs (9.9 KB) and 3.17 ms (75 KB). Separate construction medians were 1.23, 7.11 and 14.35 µs.
-These are observations of today's path. Post-change time and allocations still need measurement. Eligibility adds
+These were the consumer measurements before this change. The paired measurements below use the same three resources. Eligibility adds
 one condition inside each existing candidate's reservation. The transaction-completion check still costs work when
 nobody takes the payload. Pin zero serializations with a getter the consumer can count.
-[BestEffortTeventDeliveryLeg](../../src/Compze.Tessaging/TessageBus/_private/BestEffortDelivery/BestEffortTeventDeliveryLeg.cs)
+[BestEffortTeventDeliveryLeg](../../TessageBus/_private/BestEffortDelivery/BestEffortTeventDeliveryLeg.cs)
 
 ## Transports and the exactly-once boundary
 
-Use one internal control request kind and handler in the shared Tessaging transport. HTTP needs a client route and a
-controller action. Named pipes and TCP share `ExchangeFraming` and dispatch the kind through
-`TransportRequestHandlerMap`. Use a fixed, nonempty framework control body, bounded attempts and endpoint stop
-cancellation. Keep callbacks off the transport execution path. Version the new wire contract coherently for HTTP
-and framed negotiation. An incompatible peer must never report successful readiness. A framed transport may replace
-its underlying connection for a request it knows it never wrote. A TCP reconnect, pipe open or HTTP request is
-insufficient evidence that the publisher installed the current subscriptions.
-[TransportRequestKind](../../src/Compze.Tessaging/_internal/Transport/TransportRequestKind.cs) ·
-[HTTP client](../../src/Compze.Tessaging/_private/Transport/AspNetCore/HttpEndpointTransportClient.cs) ·
-[HTTP controller](../../src/Compze.Tessaging.Transport.AspNetCore/_private/TransportRequestController.cs) ·
-[Framed client](../../src/Compze.Tessaging/_private/Transport/FramedConnections/FramedConnectionEndpointTransportClient.cs) ·
-[ExchangeFraming](../../src/Compze.Tessaging/_private/Transport/FramedConnections/ExchangeFraming.cs)
+The fixed discovery exchange already carries a typed request and its matching response on every transport.
+`DeliveryStartedOrResumedNotice` and `SubscriberConfirmationRequest` use this exchange, with stable framework type IDs. This
+reuses the HTTP discovery route and the framed discovery request kind on named pipes and TCP. The discovery
+advertisement carries a fresh instance ID and the publisher IDs requested by that subscriber. All three
+transports negotiate protocol version 4. A version 3 peer is refused before dispatch.
+
+`BestEffortAttachments` tracks installed routes and assigns the publication attachment number. Installing an
+interested attachment follows queue attachment and advertisement recording. The sender advances its
+acknowledgement only to the number it sent. Each attempt has five seconds. Failed attempts back off from
+100 ms to 6.4 seconds. A subscriber accepts a notice only for its instance and a declared publisher, then
+marks each registration pending. Acknowledgement is independent of the application's read. Actual read
+failures are logged and retried with the same backoff.
+
+A subscriber that discovers its publisher can request confirmation for its fresh instance. A mismatch flags the
+installed route for ordinary discovery. On the next pass the publisher consults its registry and fetches the
+advertisement. If the serving instance still matches the installed one, the publisher keeps its existing
+streams and their queues. This matters when an old confirmation request arrives late. A verified replacement
+retires the previous connection before its successor starts.
 
 An `IExactlyOnceTevent` continues to select the outbox leg. The sender binds the receiver and assigns its sequence
 inside the transaction. Each attempt declares its predecessor to the receiver's inbox. A lost reply after durable
@@ -230,13 +236,14 @@ recognizes the duplicate. Later tevents and tommands keep their place. Replacing
 handler cannot take over that row. The notice uses no outbox row, sequence, predecessor, inbox admission or handling
 slot in that stream. Its acknowledgement changes only its own attachment's state. A blocked reread or control
 retry cannot hold an exactly-once head. There is no cross-tier ordering contract.
-[RemoteDelivery](../../src/Compze.Tessaging/TessageBus/_private/UnitOfWorkTeventPublisher.RemoteDelivery.cs) ·
-[ExactlyOnceDeliveryStream](../../src/Compze.Tessaging/_private/Routing/TessagingConnection.ExactlyOnceDeliveryStream.cs)
+[RemoteDelivery](../../TessageBus/_private/UnitOfWorkTeventPublisher.RemoteDelivery.cs) ·
+[ExactlyOnceDeliveryStream](../../_private/Routing/TessagingConnection.ExactlyOnceDeliveryStream.cs)
 
 ## Black-box specifications
 
-Use real endpoint declarations, public publishers, tueries, handlers and the proposed registration. Use a gated
-public `IEndpointRegistry` to expose discovery independently in each direction. For a missing request or reply,
+Use real endpoint declarations, public publishers, tueries, handlers and baseline registrations. Independent
+instances of `InterprocessEndpointRegistry` control discovery in each direction. Public tuery readiness witnesses
+when the publisher installs or retires each route. For a missing request or reply,
 place a controllable relay in front of the real listener and leave its announced address in the registry. Drive the
 same scenarios with `[PCT]` on AspNetCore, named pipes and TCP. Gate at observed requests, public handlers, reads
 and commits. A sleep or inspection of `PeerQueue` cannot establish these interleavings.
@@ -254,25 +261,44 @@ and commits. A sleep or inspection of `PeerQueue` cannot establish these interle
 | Fill an eligible queue, fail serialization after reserving on several queues, and detach between reservation and commit. | The eligible full queue fails the publish naming the peer. Failed and rolled-back publishes leave room for subsequent valid publishes. Detached opt-out peers get no copy on that commit. |
 | Keep a control request or callback pending while sending interleaved exactly-once tommands and tevents. Lose a durable admission reply, restart the sender, and exercise receiver replacement. | Transactional effects commit once and in the original per-pair commit order for handlers keeping their place. The original receiver alone handles its bound rows. |
 
-## Implementation order and decisions for review
+## Implementation and verification
 
-1. Implement eligible reservations and pre-serialization cleanup. Pin the publish-time admission choice, overflow,
-   rollback, mixed destinations and serialization counts. Measure the previous and new paths with the same payloads.
-2. Introduce the declared subscriber callback, live advertisement interest and acknowledged start notice across all
-   three transports. Include the commit-time check and the overlapping-transaction specification in this increment.
-3. Record and retry notices at both failure policies. Exercise idle recovery, overlapping losses, restart, lost
-   acknowledgements, callback failure and shutdown. Run the existing exactly-once ordering and replacement coverage
-   alongside the mixed-tier specification.
-4. Update the public delivery and readiness pages with the shipped contract. Measure stable connected fan-out,
-   no-taker transactions and repeated recovery separately. Cloyd can then replace its first HTTP stream with
-   the baseline callback and topic tevents.
+1. Queue admission happens at publication. The queue checks its opt-out and capacity under one lock. Reserving,
+   serialization and installing the transaction completion handler share one cleanup path. Detached opt-out peers
+   miss that publication even if they return before commit.
+2. Every committed best-effort publication checks the attachment number it read before recipient selection,
+   including a publication with zero takers. A zero-taker completion retains the wrapper type and number.
+   Resolving the wire payload remains inside the publishing transaction for any number of actual takers.
+3. A lost send requests a baseline after the opt-out queue has discarded its tail, or after the retaining
+   queue's probe succeeds. The notice retries independently. A publisher restart and a fresh subscriber
+   instance each establish their own obligation.
+4. The public contract is in [Delivery guarantees](../../_docs/delivery-guarantees.md) and
+   [Readiness and waiting sends](../../_docs/readiness-and-waiting-sends.md).
 
-The two choices for Compze review are the earlier admission decision for a detached opt-out peer and the commit
-callback on the zero-taker path for a general transactional baseline. The latter can be omitted only with a weaker
-contract for state committed after an early recipient selection. Cloyd's separate decision is how its topic resources
-establish freshness when a baseline and a snapshot overlap. Durable replay, a global subscription barrier, a
-catalogue of producers, per-tevent gap counts and an atomic snapshot-plus-stream API are outside this proposal.
+The public specifications use independent discovery registries, committed effects observed by handlers, and a
+relay in front of the real subscriber. They control delivery or loss of individual requests and replies over
+ASP.NET Core, named pipes and TCP. A blocked application callback can overlap a lost durable admission reply,
+a sender restart and discovery of a different receiver advertising the same handler.
 
-The design request and measurements are on Cloyd topics `58d89563372f43d78778da4e6f35c529`,
-`2ca857aec06e4420bf04f3b076598361`, `ea0f2e361e5d419082fab99441f8ba5f`,
-`c1cbb80c76be4cf3a3669cffe92be6e0`.
+The design request and consumer measurements are recorded on Cloyd topics `58d89563372f43d78778da4e6f35c529`,
+`2ca857aec06e4420bf04f3b076598361`, `ea0f2e361e5d419082fab99441f8ba5f` and `c1cbb80c76be4cf3a3669cffe92be6e0`.
+
+## Measurements on threadripper
+
+The same named-pipe consumer ran on the unchanged publisher, after queue admission moved ahead of serialization,
+and with the subscriber's handler registered for delivery starting or resuming. Each run used Microsoft DI and System.Text.Json.
+The three already-built Cloyd topic resources occupy 1,721, 9,875 and 75,385 bytes in the consumer's JSON.
+Each size had 150 independent publishes with one connected subscriber, then 150 after it disconnected.
+The connected loop awaited each delivery outside the timer. The time covers the call to publish, including its
+unit of work. Allocations cover the publishing thread. Medians discard the first 20 iterations of each series.
+A counted wire-visible getter measures serialization across all 150 iterations.
+
+The recovery measurement uses two live endpoints and a relay. It loses one best-effort data request before it
+reaches the subscriber, leaves the registry alone, and times from releasing that failed request until the
+registered callback reads the committed number through the publisher's tuery. The publisher stays quiet until
+the subscriber has read the number. Each queue policy and transport has three warmups and twenty measured gaps.
+
+Before admission changed, the disconnected subscriber caused 150 serializations at each size. The median
+publishing-thread allocations were 24,216, 60,824 and 267,368 bytes respectively. Median publish times were
+222.8, 1,014.3 and 6,137.3 microseconds on the Threadripper. Its processors and the resource sizes differ from
+those of a general subscriber deployment.

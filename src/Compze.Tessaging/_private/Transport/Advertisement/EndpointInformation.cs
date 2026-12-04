@@ -11,17 +11,17 @@ namespace Compze.Tessaging._private.Transport.Advertisement;
 class EndpointInformation
 {
    [JsonConstructor]
-   public EndpointInformation(string name, EndpointId id, HashSet<string> handledTessageTypes, Guid instanceId, HashSet<EndpointId> baselinePublishers)
+   public EndpointInformation(string name, EndpointId id, HashSet<string> handledTessageTypes, Guid instanceId, HashSet<EndpointId> publishersOfInterest)
    {
       InstanceId = instanceId;
-      BaselinePublishers = baselinePublishers;
+      PublishersOfInterest = publishersOfInterest;
       Name = name;
       Id = id;
       HandledTessageTypes = handledTessageTypes;
    }
 
    public Guid InstanceId { get; }
-   public HashSet<EndpointId> BaselinePublishers { get; }
+   public HashSet<EndpointId> PublishersOfInterest { get; }
    public string Name { get; private set; }
    public EndpointId Id { get; private set;}
    public HashSet<string> HandledTessageTypes { get; private set;}
