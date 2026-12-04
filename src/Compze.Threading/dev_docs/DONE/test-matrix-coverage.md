@@ -14,7 +14,7 @@ The matrix row selects the public factory a consumer would use. The specificatio
 
 A caller can open another instance of a system mutex, and a thread can die holding it. `Async_condition_waits.On_an_IAwaitableMutex` therefore exercises inter-instance notification and abandoned-holder detection on both mutex rows. An in-process monitor has no corresponding scenario. The allocation specifications in `IMonitor_.Creating_a_monitor` measure the two public monitor factories. `IMonitor` and `IAwaitableMonitor` each have one implementation.
 
-The two cancellation and outer-lock restoration fixtures that prompted the audit are tracked separately on topic `169b7d612f474eb1bb1777707ef8c879`. The audit left them to the work already under way there.
+The cancellation and outer-lock restoration work that prompted the audit is tracked separately on topic `169b7d612f474eb1bb1777707ef8c879`. The audit left them to the work already under way there.
 
 ## Shared-state contracts
 
@@ -39,3 +39,8 @@ Only `IInterprocessObject<T>` promises a stored value that different processes c
 - `IAsyncLockCE` and `IThrowOnReentrancyAsyncLock` are separate public interfaces with one implementation each. Each specifies cancellation, exclusion and release after exceptions. They deliberately differ on reentry by the holding flow. `Compze.Threading.Testing.Specifications` likewise exercises the single implementations of `IThreadGate` and `IGatedCodeSection`, and the concrete `TestingTaskRunner`.
 
 The newly shared named-mutex specifications exposed one production defect. A rejected mutex name left the signal file open in both `IAwaitableMutex` scopes on Windows. The constructor now disposes the signal when acquiring the system mutex fails, and propagates the original exception.
+
+
+## Synchronous operations with every worker held
+
+The [pool-held checklist](../../../../test/Compze.Threading.Specifications/WithEveryThreadPoolThreadHeld/README.md) lists the surfaces, operations and matrix rows. It includes the synchronous condition notification specification from the cancellation work. These specifications exposed a separate defect in `TestingTaskRunner.Dispose`. Its timeout depended on a free worker even for an actor on a dedicated thread.

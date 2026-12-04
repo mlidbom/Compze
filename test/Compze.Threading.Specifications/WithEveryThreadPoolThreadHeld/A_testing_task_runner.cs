@@ -67,6 +67,7 @@ public class A_testing_task_runner
       {
          var runner = TestingTaskRunner.WithTimeout(TimeSpan.FromSeconds(15));
          var disposer = Thread.CurrentThread;
+         var aboutToDispose = IThreadGate.NewOpen(WaitTimeout.Seconds(15));
          var releaseFirstRegistered = IThreadGate.NewClosed(WaitTimeout.Seconds(15));
          runner.Start(FailAfterRelease);
          var firstToFail = runner.RunAsync(FailOnceDisposeWaits);
@@ -76,6 +77,7 @@ public class A_testing_task_runner
             catch(InvalidOperationException failure) when(failure == firstFailure) {}
             finally { releaseFirstRegistered.Open(); }
          });
+         aboutToDispose.AwaitPassThrough();
          try { return Record.Exception(runner.Dispose); }
          finally { releaser.WaitUnwrappingException(); }
 
@@ -87,6 +89,7 @@ public class A_testing_task_runner
 
          void FailOnceDisposeWaits()
          {
+            aboutToDispose.AwaitPassedThroughCountEqualTo(1);
             SpinWait.SpinUntil(() => disposer.ThreadState.HasFlag(ThreadState.WaitSleepJoin), TimeSpan.FromSeconds(5)).Must().BeTrue();
             throw firstFailure;
          }

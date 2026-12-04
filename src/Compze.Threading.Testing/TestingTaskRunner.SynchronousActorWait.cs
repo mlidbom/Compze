@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 
 namespace Compze.Threading.Testing;
 
@@ -22,9 +23,16 @@ public sealed partial class TestingTaskRunner
                var remaining = milliseconds == Timeout.Infinite ? Timeout.Infinite : Math.Max(0, milliseconds - (long)Stopwatch.GetElapsedTime(began).TotalMilliseconds);
                // WaitOne accepts at most int.MaxValue milliseconds at a time. The task owns its handle.
                if(!((IAsyncResult)actor.Task).AsyncWaitHandle.WaitOne((int)Math.Min(int.MaxValue, remaining)) && remaining <= int.MaxValue)
+               {
+                  _ = ObserveActorsAfterTimeoutAsync(actors);
                   throw new TimeoutException();
+               }
             }
          }
       }
+
+      ///<summary>Disposal has already timed out. Observe the actors’ eventual exceptions even when the caller never disposes again.</summary>
+      static async Task ObserveActorsAfterTimeoutAsync(Actor[] actors) =>
+         await Task.WhenAll(actors.Select(it => it.Task)).caf(ConfigureAwaitOptions.SuppressThrowing);
    }
 }
