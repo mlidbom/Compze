@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Compze.Abstractions.Serialization;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
@@ -36,6 +38,14 @@ public class When_reading_a_stored_member_the_type_doesnt_have : SerializerTest
 
    [PCTSerializer] public void that_a_base_type_names_as_removed_the_member_is_skipped_and_the_rest_read() =>
       DocumentSerializer.Deserialize<GiftOrder>("""{ "Total": 100, "Discount": 30, "Recipient": "Kana" }""").Recipient.Must().Be("Kana");
+
+   [PCTSerializer] public void a_removed_spelling_leaves_a_JsonElement_constructor_parameter_bound_to_its_current_JsonPropertyName() =>
+      DocumentSerializer.Deserialize<RenamedDetails>("""{ "DETAILS": [1, 2], "details": { "total": 100 } }""")
+                        .Details.GetProperty("total").GetInt32().Must().Be(100);
+
+   [RemovedMembers("DETAILS")]
+   [method: JsonConstructor]
+   readonly record struct RenamedDetails([property: JsonPropertyName("details")] JsonElement Details);
 
    [PCTSerializer] public void a_member_the_type_names_as_removed_is_not_written() =>
       DocumentSerializer.Serialize(new OrderThatDroppedItsDiscount { Total = 100 }).Must().Satisfy(it => !it.Contains("Discount", StringComparison.Ordinal));

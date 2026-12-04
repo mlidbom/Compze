@@ -25,6 +25,7 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
          .Map<Serialization.DeliveryTevent>("4cec2ed9-2c40-498e-a48d-fbe17afe9fa2")
          .Map<Serialization.IDeliveryBooked>("b8030093-757f-4185-aec2-56dcc6677c48")
          .Map<Serialization.DeliveryBooked>("14f0feee-dadd-4b1f-adc2-e64eef29fef9")
+         .Map<Sql.DocumentDb.When_a_stored_record_uses_JsonPropertyName.Account>("c2ba9be4-e13a-4240-b223-25b211abc18d")
          .Map<Sql.DocumentDb.When_a_document_holds_System_Text_Json.Document>("13eb717a-2d97-4878-a0d8-cfcb09a1c9a7")
          .Map<Sql.DocumentDb.When_a_document_holds_a_type_converted_to_and_from_text.Document>("79f3e5b3-cdbc-47c0-aa73-379df4f86e3d")
          .Map<Sql.DocumentDb.When_a_document_holds_a_type_converted_to_and_from_text.RowId>("809dd89a-4803-4f41-920e-d43daff1ae95")
