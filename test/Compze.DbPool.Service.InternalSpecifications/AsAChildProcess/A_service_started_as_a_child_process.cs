@@ -1,7 +1,7 @@
 using Compze.Must;
 using Compze.Tests.Infrastructure.XUnit;
 
-namespace Compze.DbPool.Service.Specifications.AsAChildProcess;
+namespace Compze.DbPool.Service.InternalSpecifications.AsAChildProcess;
 
 ///<summary>A consumer that installs no service runs one as a child process of its own, over its own SQL server, as it runs that server: it<br/>
 /// writes the service's configuration to a file, with port 0 for the operating system to pick, names a file for the service to write its<br/>
@@ -22,7 +22,7 @@ public class A_service_started_as_a_child_process : DbPoolServiceSpecification
    /// of this process at the address it writes.</summary>
    async Task<ServiceAsAChildProcess> StartAChildServiceAsync()
    {
-      var service = await ServiceAsAChildProcess.StartAsync(Instance.ConfigurationFileOwningOnlyThis(PoolName));
+      var service = await ServiceAsAChildProcess.StartAsync(PoolName, Instance.ConfigurationFileOwningOnlyThis());
       _services.Add(service);
       PointThePoolsAt(service.Address);
       return service;

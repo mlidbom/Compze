@@ -2,11 +2,12 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
 
-namespace Compze.DbPool.Service.Specifications.AsAChildProcess;
+namespace Compze.DbPool.Service.InternalSpecifications.AsAChildProcess;
 
 ///<summary>A DbPool service run as a child process of the specification's, as a consumer that installs no service runs one over its own SQL<br/>
-/// server: the service's program, from the specification's output, started with<br/>
-/// <c>run --configuration &lt;file&gt; --address-file &lt;file&gt; --stop-when-stdin-closes</c>, its standard input kept open until it should stop.</summary>
+/// server: the service's program, started with <c>run --configuration &lt;file&gt; --address-file &lt;file&gt; --stop-when-stdin-closes</c>, its<br/>
+/// standard input kept open until it should stop. It runs as Compze.Tests.DbPoolService.ChildProcess.Internals runs it, for the specification's<br/>
+/// own pool, beside the service that owns the SQL instance.</summary>
 sealed class ServiceAsAChildProcess : IAsyncDisposable
 {
    static readonly TimeSpan PatienceWithAStartOrAStop = TimeSpan.FromMinutes(1);
@@ -27,8 +28,9 @@ sealed class ServiceAsAChildProcess : IAsyncDisposable
    ///<summary>The address the service wrote to its address file: what <c>COMPOSABLE_DBPOOL_SERVICE</c> points pools at.</summary>
    internal IPEndPoint Address { get; private set; } = null!;
 
-   ///<summary>Starts the service with <paramref name="configuration"/> as its configuration file, and waits for it to write its address.</summary>
-   internal static async Task<ServiceAsAChildProcess> StartAsync(string configuration)
+   ///<summary>Starts the service of the pool <paramref name="poolName"/> with <paramref name="configuration"/> as its configuration file, and<br/>
+   /// waits for it to write its address.</summary>
+   internal static async Task<ServiceAsAChildProcess> StartAsync(string poolName, string configuration)
    {
       var folder = Directory.CreateTempSubdirectory("dbpool-service-as-a-child-process-");
       var configurationFile = Path.Combine(folder.FullName, "configuration.json");
@@ -41,7 +43,7 @@ sealed class ServiceAsAChildProcess : IAsyncDisposable
          UseShellExecute = false,
          CreateNoWindow = true
       };
-      foreach(var argument in new[] { TheServicesProgram(), "run", "--configuration", configurationFile, "--address-file", Path.Combine(folder.FullName, "address"), "--stop-when-stdin-closes" })
+      foreach(var argument in new[] { TheServicesProgram(), poolName, "run", "--configuration", configurationFile, "--address-file", Path.Combine(folder.FullName, "address"), "--stop-when-stdin-closes" })
          startInfo.ArgumentList.Add(argument);
       var service = new ServiceAsAChildProcess(folder, Process.Start(startInfo)!);
       service.KeepWhatItWrites();
@@ -49,15 +51,16 @@ sealed class ServiceAsAChildProcess : IAsyncDisposable
       return service;
    }
 
-   ///<summary><c>Compze.DbPool.Service.dll</c> in the service project's own output folder, as a tool package carries it with its own<br/>
-   /// dependencies. The copy in this project's output can't run: this project takes some of the service's dependencies from the ASP.NET Core<br/>
-   /// shared framework, so the build copies them nowhere here, and the service's dependency file names them. The service's output folder is<br/>
-   /// this one with the service project's folder in place of this project's.</summary>
+   ///<summary>The service's program as the specifications run it, <c>Compze.Tests.DbPoolService.ChildProcess.Internals.dll</c>, in its project's own<br/>
+   /// output folder, where its build put the service with every dependency it has, as a tool package carries them. A copy in this project's<br/>
+   /// output can't run: this project takes some of the service's dependencies from the ASP.NET Core shared framework, so the build copies<br/>
+   /// them nowhere here, and the service's dependency file names them. That output folder is this one with the program's project folder in<br/>
+   /// place of this project's.</summary>
    static string TheServicesProgram()
    {
-      var program = Path.Combine(AppContext.BaseDirectory.Replace(Path.Combine("test", "Compze.DbPool.Service.Specifications"), Path.Combine("src", "Compze.DbPool.Service"), StringComparison.Ordinal),
-                                 "Compze.DbPool.Service.dll");
-      return File.Exists(program) ? program : throw new FileNotFoundException($"The DbPool service's build output was not found at '{program}'. Building the solution produces it.");
+      const string programsProject = "Compze.Tests.DbPoolService.ChildProcess.Internals";
+      var program = Path.Combine(AppContext.BaseDirectory.Replace("Compze.DbPool.Service.InternalSpecifications", programsProject, StringComparison.Ordinal), $"{programsProject}.dll");
+      return File.Exists(program) ? program : throw new FileNotFoundException($"The build output of the DbPool service's program for the specifications was not found at '{program}'. Building the solution produces it.");
    }
 
    void KeepWhatItWrites()

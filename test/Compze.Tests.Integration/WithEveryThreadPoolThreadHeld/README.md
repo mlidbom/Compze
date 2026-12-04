@@ -58,7 +58,11 @@ The stack each timeout named, and the topic each skip names:
   Compze.Teventive: `TaggregateUnitOfWork.Dispatch` waited for the asynchronous publish to the outbox. The synchronous
   `Publish` now writes the outbox with synchronous commands. Topic `1072e44eed7d471b9258b1dda96f180d`.
 - **Linux only, connections used asynchronously:** a synchronous call on such a socket now and then waits for a free pool
-  thread, a race in .NET's socket emulation (`TheLinuxSocketRace`). Once in a few thousand round trips in CI. Topic
+  thread, a race in .NET's socket emulation (`TheLinuxSocketRace`). Once in a few thousand round trips in CI. A PostgreSQL
+  connection is such a socket from the start, since Npgsql connects with it non-blocking: DbPool's two hundred synchronous
+  commands on a connection used only synchronously stalled once, on 2026-12-04, and are skipped on Linux. The PostgreSQL rows
+  here that say "passes" on connections only synchronous calls have used make far fewer round trips, and can stall as rarely
+  on Linux. Topic
   `f524b819fa394b3895c9023481a26c01`.
 
 Where each stall was seen before it was skipped or fixed: the disposal and the exactly-once publishing in CI on Linux, the

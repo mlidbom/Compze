@@ -21,6 +21,10 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
    static readonly TimeSpan BetweenTicks = TimeSpan.FromSeconds(1);
    static readonly TimeSpan BetweenAttemptsToTakeTheLock = TimeSpan.FromSeconds(2);
 
+   ///<summary>How long a service that starts tries to take the lock of an instance that another service holds, before it refuses to start: a<br/>
+   /// service killed a moment ago holds it until its server has noticed that its connection ended.</summary>
+   static readonly TimeSpan PatienceWithAnotherOwnerAtTheStart = TimeSpan.FromSeconds(10);
+
    ///<summary>How long a pool may stay open with no database reserved before the service forgets it: one whose process ended without<br/>
    /// returning it would stay in the service's memory for good otherwise.</summary>
    static readonly TimeSpan PoolsWithNothingReservedAreForgottenAfter = TimeSpan.FromDays(1);
@@ -37,6 +41,8 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
    readonly Task _doingTheWork;
    readonly Task _ticking;
    readonly List<Task> _backgroundWork = [];
+   readonly DateTime _createdAt = DateTime.UtcNow;
+   readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
    //What follows is read and changed by the task that does the work alone.
    Ownership? _ownership;
@@ -59,6 +65,11 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
 
    ///<summary>The name of the lock on the instance that makes one service the owner of the pool's databases there.</summary>
    string LockName => $"Compze.DbPool:{_poolName}";
+
+   ///<summary>Completes once the service owns the instance, or once it has failed to reach it, as when its server hasn't started yet: then it<br/>
+   /// goes on trying in the background. Fails with <see cref="AnotherServiceOwnsTheInstanceException"/> when another service holds the<br/>
+   /// instance's lock throughout <see cref="PatienceWithAnotherOwnerAtTheStart"/>.</summary>
+   internal Task Started => _started.Task;
 
    internal Task<PoolOpened> OpenPoolAsync(TimeSpan reservationLength) => AskAsync(new OpenPoolRequest(reservationLength, DeadlineOfATommand()));
 
@@ -88,6 +99,7 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
       finally
       {
          _waiting.ForEach(request => request.Refuse("The DbPool service stopped."));
+         _started.TrySetCanceled();
       }
    }
 
@@ -168,8 +180,11 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
          await ownershipConnection.OpenAsync(_stopping.Token).caf();
          if(!await _instance.TryTakeTheLockAsync(ownershipConnection, LockName, _stopping.Token).caf())
          {
-            NotOwned($"another DbPool service holds the lock '{LockName}' on it");
+            var sessionHoldingTheLock = await _instance.DescriptionOfTheSessionHoldingTheLockAsync(ownershipConnection, LockName, _stopping.Token).caf();
             await ownershipConnection.DisposeAsync().caf();
+            NotOwned($"another DbPool service holds the lock '{LockName}' on it: {sessionHoldingTheLock}");
+            if(DateTime.UtcNow - _createdAt >= PatienceWithAnotherOwnerAtTheStart)
+               _started.TrySetException(new AnotherServiceOwnsTheInstanceException(_instance.Description, LockName, sessionHoldingTheLock, PatienceWithAnotherOwnerAtTheStart));
             return;
          }
 
@@ -181,6 +196,7 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
          _ownership = ownership;
          _dropsUnderWay.Clear();
          this.Log().Info($"The DbPool service owns {_instance.Description} under the pool name '{_poolName}'. It resets the {ownership.Databases.Count()} databases of the pool it found there, and lends each again once empty.");
+         _started.TrySetResult();
       }
 #pragma warning disable CA1031 // The guard around one attempt to take the lock: whatever it failed with is why the service doesn't own the instance, which a refusal tells, and it tries again.
       catch(Exception failure) when(!_stopping.IsCancellationRequested)
@@ -188,6 +204,7 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
       {
          NotOwned($"{failure.GetType().Name}: {failure.Message}");
          await ownershipConnection.DisposeAsync().caf();
+         _started.TrySetResult(); //The instance is unreachable for now, as when its server hasn't started: the service starts, and goes on trying.
       }
    }
 

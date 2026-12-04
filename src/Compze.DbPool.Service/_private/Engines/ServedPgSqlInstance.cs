@@ -19,7 +19,7 @@ sealed class ServedPgSqlInstance : ServedSqlInstance
    internal override string Description => new NpgsqlConnectionStringBuilder(MasterConnectionString) is var builder ? $"PostgreSQL at {builder.Host}:{builder.Port}" : "";
 
    internal override DbConnection NewOwnershipConnection(string lockName) =>
-      new NpgsqlConnection(new NpgsqlConnectionStringBuilder(MasterConnectionString) { Pooling = false, KeepAlive = 5, ApplicationName = lockName }.ConnectionString);
+      new NpgsqlConnection(new NpgsqlConnectionStringBuilder(MasterConnectionString) { Pooling = false, KeepAlive = 5, ApplicationName = NameOfTheOwnershipConnection(lockName) }.ConnectionString);
 
    protected override DbConnection NewUnpooledConnection(string? databaseName) =>
       new NpgsqlConnection(new NpgsqlConnectionStringBuilder(MasterConnectionString)._mutate(it =>
@@ -33,6 +33,18 @@ sealed class ServedPgSqlInstance : ServedSqlInstance
 
    ///<summary>An advisory lock is known by a number: the first eight bytes of the SHA-256 hash of the lock's name.</summary>
    static long AdvisoryLockKeyOf(string lockName) => BitConverter.ToInt64(SHA256.HashData(Encoding.UTF8.GetBytes(lockName)), 0);
+
+   ///<summary><c>pg_locks</c> shows an advisory lock's number in two halves, the high one as its <c>classid</c> and the low one as its <c>objid</c>.</summary>
+   protected override string SqlThatSelectsTheSessionHoldingTheLock(string lockName)
+   {
+      var key = AdvisoryLockKeyOf(lockName);
+      return $"""
+              SELECT activity.application_name, COALESCE(host(activity.client_addr), 'a local socket of the server')
+              FROM pg_locks locks JOIN pg_stat_activity activity ON activity.pid = locks.pid
+              WHERE locks.locktype = 'advisory' AND locks.granted AND locks.objsubid = 1
+                AND locks.classid = '{(uint)(key >> 32)}'::oid AND locks.objid = '{(uint)key}'::oid
+              """;
+   }
 
    internal override string ConnectionStringFor(string databaseName) =>
       new NpgsqlConnectionStringBuilder(MasterConnectionString) { Database = databaseName, MinPoolSize = 1, MaxPoolSize = 10, ConnectionIdleLifetime = 10 }.ConnectionString;
