@@ -1,5 +1,6 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Tessaging._private.SqlLayer;
 using Compze.Tessaging.Endpoints;
 
 namespace Compze.Tessaging._internal.SqlLayer;

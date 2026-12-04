@@ -1,6 +1,7 @@
+using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.Endpoints;
 
-namespace Compze.Tessaging._internal.SqlLayer;
+namespace Compze.Tessaging._private.SqlLayer;
 
 ///<summary>The numbers a test database pool gives the exactly-once endpoints that join one of its databases, by which their tables<br/>
 /// are named instead of by the endpoints' names (<see cref="EndpointTableSet.Numbered"/>). A Tessaging provider's SQL layer registers it<br/>
