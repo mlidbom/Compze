@@ -1,42 +1,62 @@
-using System.Text;
+using System.Runtime.Versioning;
 
 namespace Compze.Threading.Interprocess._private.ProcessLocks;
 
-///<summary>A process lock's file on Windows. Its holder has it open for writing and shares it only for reading, which keeps out every other holder,<br/>
-/// as each opens it the same way, but no reader that shares it for writing, as those who wait do. A reader that doesn't, such as a virus scanner<br/>
-/// or an indexer that opens it so, keeps holders out for as long as it reads. The holder writes in the file itself what it holds the lock for, and<br/>
-/// those who wait read it there.</summary>
+///<summary>A Windows holder locks one byte beyond the lock file's contents. Its handle only needs read access, so ordinary readers<br/>
+/// can keep the file open throughout a hand-over. Sharing for reading also excludes earlier Compze holders, which open the same file for writing.</summary>
+[SupportedOSPlatform("windows")]
 sealed class WindowsProcessLockFile : ProcessLockFile
 {
-   ///<summary>The <see cref="Exception.HResult"/> of the <see cref="IOException"/> for a file that another handle has open in a way that keeps ours<br/>
-   /// out: <c>ERROR_SHARING_VIOLATION</c>.</summary>
+   const long OwnershipByte = long.MaxValue - 1;
+   const int LockViolation = unchecked((int)0x80070021);
    const int SharingViolation = unchecked((int)0x80070020);
 
    internal WindowsProcessLockFile(string name, DirectoryInfo directory) : base(name, directory) {}
 
    protected override FileStream? TryOpenAsItsHolder()
    {
+      FileStream? file = null;
       try
       {
-         return new FileStream(LockFilePath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
+         file = File.Open(LockFilePath, FileMode.OpenOrCreate, FileAccess.Read, FileShare.Read);
+         file.Lock(OwnershipByte, 1);
+         var heldFile = file;
+         file = null;
+         return heldFile;
+      }
+      catch(IOException exception) when(exception.HResult is LockViolation or SharingViolation)
+      {
+         return null;
+      }
+      finally
+      {
+         file?.Dispose();
+      }
+   }
+
+   protected override void WriteTheHolderDescription(FileStream lockFile, string holderDescription) =>
+      WriteHolderDescriptionFile(new EarlierWindowsLockFileContents(lockFile).SidecarFor(holderDescription));
+
+   internal override string? LastHoldersDescription()
+   {
+      if(!File.Exists(LockFilePath)) return null;
+
+      using var file = OpenUnlessAnEarlierHolderIsWriting();
+      if(file != null) return new EarlierWindowsLockFileContents(file).LastDescription(ReadHolderDescriptionFile());
+
+      using var earlierHoldersFile = File.Open(LockFilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+      return EarlierWindowsLockFileContents.DescriptionIn(earlierHoldersFile);
+   }
+
+   FileStream? OpenUnlessAnEarlierHolderIsWriting()
+   {
+      try
+      {
+         return File.Open(LockFilePath, FileMode.Open, FileAccess.Read, FileShare.Read);
       }
       catch(IOException exception) when(exception.HResult == SharingViolation)
       {
          return null;
       }
-   }
-
-   protected override void WriteTheHolderDescription(FileStream lockFile, string holderDescription)
-   {
-      lockFile.SetLength(0);
-      lockFile.Write(Encoding.UTF8.GetBytes(holderDescription));
-      lockFile.Flush();
-   }
-
-   internal override string? LastHoldersDescription()
-   {
-      if(!File.Exists(LockFilePath)) return null; //No holder has taken the lock yet. Nothing deletes the file once made, so it can't vanish before it is read.
-      using var reader = new StreamReader(new FileStream(LockFilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)); //Sharing it for writing, as its holder has it open for writing.
-      return reader.ReadToEnd() is { Length: > 0 } holderDescription ? holderDescription : null;
    }
 }

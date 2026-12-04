@@ -57,6 +57,11 @@ of a deadlock. A `Take` that gives up says what the lock is held for, by which p
 `TryTake(purpose, WaitTimeout.Zero)` answers at once. The lock is a file in the directory, which its holder keeps open,
 and a wait tries it every 50 milliseconds: it isn't fair, nor reentrant.
 
+On Windows an ordinary reader can keep `{name}.lock` open while the holder changes. Ownership comes from an OS
+byte-range lock. Read `LastHoldersDescription()` for diagnostics. It reads `{name}.holder` and understands the
+description an earlier Windows version wrote in `{name}.lock`. Both versions exclude each other. An earlier
+version can report an outdated or missing description for a current holder.
+
 ### `IProcessShared<T>` / `IAwaitableProcessShared<T>`
 
 Pair a shared object with a cross-process mutex to coordinate access to an external resource — a file, a port,

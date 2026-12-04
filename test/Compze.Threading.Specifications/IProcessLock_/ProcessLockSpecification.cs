@@ -8,6 +8,8 @@ namespace Compze.Threading.Specifications.IProcessLock_;
 /// uses, in a temporary directory of its own. Teardown releases the holds taken through <see cref="Holding"/> and deletes the directory.</summary>
 public abstract class ProcessLockSpecification : UniversalTestBase
 {
+   public static bool OnWindows => OperatingSystem.IsWindows();
+
    ///<summary>How long a specification waits for something that should happen: only a broken implementation takes this long.</summary>
    protected static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
@@ -41,7 +43,7 @@ public abstract class ProcessLockSpecification : UniversalTestBase
       await base.DisposeAsyncInternal();
    }
 
-   ///<summary>Windows can still report a sharing violation deleting the lock file after the child has exited.
+   ///<summary>Windows can still report a sharing violation deleting the lock file after the child has exited. A reader can share it for reading without sharing it for deletion.
    /// Give the open handle time to close. A persistent sharing violation reaches xUnit with its file path.</summary>
    async Task DeleteLockDirectoryAsync()
    {
