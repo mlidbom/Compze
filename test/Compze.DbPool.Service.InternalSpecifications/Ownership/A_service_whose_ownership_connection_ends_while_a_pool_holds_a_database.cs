@@ -1,7 +1,7 @@
 using Compze.Must;
 using Compze.Tests.Infrastructure.XUnit;
 
-namespace Compze.DbPool.Service.Specifications.Ownership;
+namespace Compze.DbPool.Service.InternalSpecifications.Ownership;
 
 ///<summary>The service holds its lock on the instance on a connection of its own, its ownership connection. The SQL server ends that connection's<br/>
 /// session here, as it would on a restart, a network failure or an administrator's kill. Having taken the lock again, the service knows<br/>

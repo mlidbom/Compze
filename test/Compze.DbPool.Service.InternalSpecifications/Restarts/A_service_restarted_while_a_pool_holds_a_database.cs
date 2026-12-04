@@ -1,7 +1,7 @@
 using Compze.Must;
 using Compze.Tests.Infrastructure.XUnit;
 
-namespace Compze.DbPool.Service.Specifications.Restarts;
+namespace Compze.DbPool.Service.InternalSpecifications.Restarts;
 
 ///<summary>The restarted service listens at the same registry server port, and its endpoint elsewhere: the pools find it again through the<br/>
 /// registry. It knows nothing of the reservations made before: it resets each database of the pool it finds, the held one too, and lends it<br/>

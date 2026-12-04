@@ -10,9 +10,13 @@ Linux: CI, every DI container. Windows: CI for SQLite; threadripper for the serv
 | Surface | Operation | SQLite | PostgreSQL | MySQL | SQL Server |
 |---|---|---|---|---|---|
 | `The_DbPool` | the first `ConnectionStringFor` a name, reserving and resetting its database; a later one | passes | passes | passes | passes |
-| `A_provider_connection_that_has_only_run_commands_synchronously` | two hundred synchronous commands, one after the other | no socket | passes | passes | passes |
+| `A_provider_connection_that_has_only_run_commands_synchronously` | two hundred synchronous commands, one after the other | no socket | Windows passes; Linux skipped | passes | passes |
 | `A_provider_connection_that_has_run_a_command_asynchronously` | the same | no socket | Windows passes; Linux skipped | the same | the same |
 
 **Linux skips the connection that ran a command asynchronously:** a synchronous call on its socket now and then waits for a
 free pool thread, a race in .NET's socket emulation (`TheLinuxSocketRace`). It showed once in 2,400 commands on PostgreSQL,
 in one CI run of two. Topic `f524b819fa394b3895c9023481a26c01`.
+
+**Linux skips PostgreSQL's connection that ran commands synchronously only, too:** Npgsql connects with the socket
+non-blocking, and setting it blocking again leaves .NET emulating it on Linux, as it does a socket used asynchronously. The
+race stalled it once, in CI run 47237308248 on 2026-12-04.

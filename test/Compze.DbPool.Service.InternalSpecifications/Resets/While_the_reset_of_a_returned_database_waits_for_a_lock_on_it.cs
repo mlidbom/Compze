@@ -1,7 +1,7 @@
 using Compze.Must;
 using Compze.Tests.Infrastructure.XUnit;
 
-namespace Compze.DbPool.Service.Specifications.Resets;
+namespace Compze.DbPool.Service.InternalSpecifications.Resets;
 
 ///<summary>A pool returns its database while a connection that outlived the pool, as a test's leaked one may, holds a lock on a table in it, in<br/>
 /// a transaction left open: the service's reset of the database waits for the lock. The service may create two databases.</summary>

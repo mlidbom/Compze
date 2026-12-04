@@ -15,7 +15,7 @@ sealed class ServedMySqlInstance : ServedSqlInstance
    internal override string Description => new MySqlConnectionStringBuilder(MasterConnectionString) is var builder ? $"MySQL at {builder.Server}:{builder.Port}" : "";
 
    internal override DbConnection NewOwnershipConnection(string lockName) =>
-      new MySqlConnection(new MySqlConnectionStringBuilder(MasterConnectionString) { Pooling = false, Keepalive = 5, ApplicationName = lockName }.ConnectionString);
+      new MySqlConnection(new MySqlConnectionStringBuilder(MasterConnectionString) { Pooling = false, Keepalive = 5, ApplicationName = NameOfTheOwnershipConnection(lockName) }.ConnectionString);
 
    protected override DbConnection NewUnpooledConnection(string? databaseName)
    {
@@ -26,8 +26,17 @@ sealed class ServedMySqlInstance : ServedSqlInstance
 
    protected override string SqlThatTriesToTakeTheLock(string lockName) => $"SELECT COALESCE(GET_LOCK('{lockName}', 0), 0)";
 
+   ///<summary>The connection's name is the <c>program_name</c> attribute the driver sends as it connects, which the performance schema keeps.</summary>
+   protected override string SqlThatSelectsTheSessionHoldingTheLock(string lockName) => $"""
+                                                                                SELECT (SELECT attributes.ATTR_VALUE FROM performance_schema.session_connect_attrs attributes
+                                                                                        WHERE attributes.PROCESSLIST_ID = processes.ID AND attributes.ATTR_NAME = 'program_name'),
+                                                                                       processes.HOST
+                                                                                FROM information_schema.PROCESSLIST processes
+                                                                                WHERE processes.ID = IS_USED_LOCK('{lockName}')
+                                                                                """;
+
    internal override string ConnectionStringFor(string databaseName) =>
-      new MySqlConnectionStringBuilder(MasterConnectionString) { Database = databaseName, MinimumPoolSize = 1, MaximumPoolSize = 10, ConnectionLifeTime = 10 }.ConnectionString;
+      new MySqlConnectionStringBuilder(MasterConnectionString) { Database = databaseName, MinimumPoolSize = 1, ConnectionLifeTime = 10 }.ConnectionString;
 
    internal override async Task CreateEmptyDatabaseAsync(string databaseName, CancellationToken cancellationToken) => await ResetDatabaseAsync(databaseName, cancellationToken).caf();
 
