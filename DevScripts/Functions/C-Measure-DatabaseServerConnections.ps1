@@ -10,6 +10,7 @@ function C-Measure-DatabaseServerConnections {
     .PARAMETER CountServerWork
     Also counts what the servers did for the command, and writes it beside the CSV as a .summary.md, which it prints: the
     physical connections each server started, from its own counters, so that none is missed however short it lived; the
+    writes each made durable, by its own counters too: PostgreSQL's WAL, MySQL's fsyncs, SQL Server's log flushes; the
     most clients it had at once; and, for a server on this machine, the processes of its program that started and the
     processor time they used, with the whole machine's. On Windows, PostgreSQL serves each connection in a process of its
     own, which is what makes a physical connection expensive there. The times of the servers' processes are read every
