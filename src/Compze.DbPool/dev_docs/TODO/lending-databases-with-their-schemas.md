@@ -108,6 +108,12 @@ On threadripper, alone, 16 workers for 30 s, each looping over a database of its
   production checks it.
 - **Opting out is the root's:** a pool registered to leave schemas to their users neither numbers tables nor, from
   increment 5, takes schemas with reservations. Every specification that opts out builds a root of its own already.
+- **Planned for increment 5: an endpoint declares its database's schema as it is built,** as it takes its number, rather
+  than in a first step of `EndpointHost.StartAsync`: a test builds all its endpoints before it starts any, so every
+  declaration comes before the reservation, and the host needs no change. A container that is no endpoint declares as
+  its schema manager is created, before its first connection. A declaration after the reservation, from an endpoint
+  built later on a database another host already uses, fails loud, naming the opt-out. At first the pool runs the
+  declared statements as it reserves, and the schema managers do nothing; increment 6 moves that into the service.
 
 ## Required with it
 
