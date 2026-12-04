@@ -37,79 +37,108 @@ receiver. Check the concrete tessage contract when routing as well as when regis
 with the handled type. An endpoint claiming a type cannot silently weaken its delivery. Existing inline and
 deferred transactional handlers continue to take `IExactlyOnceTommand`.
 
-Following `RegisterDeferredTommandHandlers`, the exactly-once endpoint declaration gets
-`RegisterNonTransactionalAtLeastOnceTommandHandlers`, and its builder gets the corresponding registration callback.
-Only this tier owns a durable inbox. The registration has two delegate forms. This sketch omits factory bodies
-and spells out the shared types once.
+### The domain registers a method and its execution policy
+
+Magnus accepted this shape in entry 16 of `8af19babb6f64cf1a21602a7a59dd802`. In entry 17
+tessaging-and-taggregates confirmed that it fits all eight tooling operations. The exactly-once endpoint builder
+hands the registrar to the domain type. The declaration also exposes `RegisterNonTransactionalAtLeastOnceTommandHandlers`
+alongside `RegisterDeferredTommandHandlers`.
 
 ```csharp
-public interface INonTransactionalAtLeastOnceTommandHandlerRegistrar
+endpoint.RegisterNonTransactionalAtLeastOnceTommandHandlers(Worktree.RegisterTommandHandlers);
+
+class Worktree
 {
-    void ForTommand<TTommand>(
-        Func<TTommand, ITommandAttempt, IScopeFactory, CancellationToken, IReadOnlyList<IAtLeastOnceTessage>> handler,
-        Func<TTommand, IFailedTommandAttempt, ITommandRetryDecision> retryPolicy,
-        TimeSpan attemptTimeout, int maximumConcurrentAttempts) where TTommand : IAtLeastOnceTommand;
+    internal static void RegisterTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRegistrar registrar) =>
+        registrar.ForTommand<DeleteWorktree, IGitWorktrees>(
+            Delete,
+            new TommandExecutionPolicy<DeleteWorktree>
+            {
+                CancelTryAfter = 2.Minutes(),
+                MaximumConcurrentTries = 4,
+                RetryPolicy = RetryPolicy.GiveUpAfter(1.Hours()),
+                OnGivingUp = (tommand, failure) =>
+                    new TommandHandlerResult(new WorktreeDeletionFailed(tommand.Id, failure.Message))
+            });
 
-    void ForTommand<TTommand>(
-        Func<TTommand, ITommandAttempt, IScopeFactory, CancellationToken, Task<IReadOnlyList<IAtLeastOnceTessage>>> handler,
-        Func<TTommand, IFailedTommandAttempt, ITommandRetryDecision> retryPolicy,
-        TimeSpan attemptTimeout, int maximumConcurrentAttempts) where TTommand : IAtLeastOnceTommand;
+    static TommandHandlerResult Delete(DeleteWorktree tommand, IGitWorktrees worktrees)
+    {
+        worktrees.Delete(tommand.Path);
+        return new TommandHandlerResult(new WorktreeDeleted(tommand.Id));
+    }
 }
+```
 
+Here `IGitWorktrees.Delete` must recognize a deletion that an earlier try already performed. If the step needs
+to reconcile a particular previous try, it requests `ITommandAttempt` as another dependency. Each of the tooling's
+step classes can itself be the handler's one dependency.
+
+**Registration and execution.** The `ForTommand` overloads take exactly two arguments, the handler method and a
+`TommandExecutionPolicy<TTommand>`. Follow the existing registrar's typed-dependency overloads, including the
+tommand-only form. Resolve the requested dependencies in the try's fresh, nontransactional scope. A synchronous
+handler returns `TommandHandlerResult` and runs on a dedicated thread for its entire call. A typing step takes
+and releases its thread-owned claim there. Resume inbox completion on its worker after the call has joined.
+An asynchronous handler returns `Task<TommandHandlerResult>` and the inbox awaits it. The try keeps its scope
+alive until all work the handler owns has ended. A process it intentionally started can survive it and needs a
+receipt. [Existing registrar overloads](../../src/Compze.Tessaging/TessageBus/IExactlyOnceTommandHandlerRegistrarCE.cs)
+
+**The execution policy** is set once at registration. Its four properties describe different decisions.
+
+| Property on `TommandExecutionPolicy<TTommand>` | Contract |
+|---|---|
+| `TimeSpan CancelTryAfter` | Positive, finite execution time for one try. At the limit Compze requests cancellation. A live handler retains its place against the concurrency limit until it actually ends. |
+| `int MaximumConcurrentTries` | Positive, registration-wide limit across tommands. Take capacity before claiming a row. A full registration leaves unrelated registrations and ordinary inbox traffic free to progress. A retry delay or a parent waiting for a child uses no place. |
+| `IRetryPolicy<TTommand> RetryPolicy` | Examines the tommand and its recorded failed try. Chooses a delay before another try or gives up. Consumers may implement the interface. `RetryPolicy.GiveUpAfter(1.Hours())` supplies the usual growing delays and failing-time budget. |
+| `Func<TTommand, HandlingFailure, TommandHandlerResult>? OnGivingUp` | Constructs the terminal domain result from the tommand and the recorded failure. Called only when the retry policy gives up. An omitted callback means an empty result. |
+
+`HandlingOrder.None` is intrinsic to the registration. The retry interface accepts the tommand and the recorded failure.
+
+```csharp
+public interface IRetryPolicy<in TTommand> where TTommand : IAtLeastOnceTommand
+{
+    ITommandRetryDecision AfterFailure(TTommand tommand, IFailedTommandAttempt failedTry);
+}
+```
+
+The built-in `RetryPolicy` can implement `IRetryPolicy<IAtLeastOnceTommand>` once, and a consumer can write
+an `IRetryPolicy<DeleteWorktree>` for that tommand alone. The policy decision has two forms, `ITommandRetryDecision.RetryAfter(delay)` and
+`ITommandRetryDecision.GiveUp`. The latter hands terminal result construction to `OnGivingUp`. A failed try
+exposes its number, failed-try count, failing time, timeout indication and persisted `HandlingFailure` so policy
+code can make the same decision after a restart. Today's sealed `RetryPolicy` supplies the time budget and the
+inbox implements the growing delay. Expose that existing behavior behind the interface so a consumer can replace
+it without duplicating it in the framework. [Current retry policy](../../src/Compze.Tessaging/Endpoints/ExactlyOnce/RetryPolicy.cs)
+
+**The result.** A `TommandHandlerResult` holds zero or more `IExactlyOnceTevent`s to publish and
+`IAtLeastOnceTommand`s to send. Its constructor accepts these in order, as in the one-tevent example. They share
+`IAtLeastOnceTessage`. Validate that each item belongs to exactly one supported kind and has an identity before
+dispatch. The caller hands the result to Compze on return. Compze traverses it in the supplied order, and an
+output tommand's own contract governs its handling. The same result type serves success and `OnGivingUp`.
+
+**The optional attempt dependency.** A handler that takes `ITommandAttempt` can read its current identity,
+the identity of the previous try that began without a recorded outcome, and the token cancelled by stop or timeout.
+A try's identity consists of the tommand's stable `TessageId` and its try number, starting at one. Use the stable
+tommand identity if an outside host deduplicates a request across tries. Use the specific try identity if the
+host looks up a receipt for that try. A retry still checks what happened when an earlier try *reported* failure
+after making its outside change.
+
+```csharp
 public interface ITommandAttempt
 {
-    long Number { get; }
-    long? PreviousAttemptWithoutOutcome { get; }
+    TommandAttemptId Id { get; } // Id.TommandId and Id.Number
+    TommandAttemptId? PreviousAttemptWithoutOutcome { get; }
+    CancellationToken CancellationToken { get; }
+    void RecordAtOnce(IStrictlyLocalTommand record);
+    Task RecordAtOnceAsync(IStrictlyLocalTommand record);
 }
-
-public interface IFailedTommandAttempt
-{
-    long Number { get; }
-    int FailedTries { get; }
-    HandlingFailure Failure { get; }
-    bool TimedOut { get; }
-}
-
-// Static factories on ITommandRetryDecision
-ITommandRetryDecision.RetryAfter(TimeSpan delay)
-ITommandRetryDecision.GiveUp(IReadOnlyList<IAtLeastOnceTessage> tessages)
 ```
 
-For example, the tooling can register its synchronous step and choose its own retry budget.
-
-```csharp
-handle.ForTommand<TakeTheStartStep>(
-    TakeTheStartStepOnThisThread,
-    (step, failed) => failed.FailedTries < 3 && CanRetryTheStart(failed)
-        ? ITommandRetryDecision.RetryAfter(TimeSpan.FromMinutes(1))
-        : ITommandRetryDecision.GiveUp([new StartStepNeedsAttention(step.StartId, failed.Failure.Message)]),
-    attemptTimeout: TimeSpan.FromMinutes(2),
-    maximumConcurrentAttempts: 4);
-```
-
-* **Identity.** The tommand's `TessageId` is stable across runs. Its pair with `Number`, starting at one, identifies this particular
-  attempt. A host that deduplicates requests needs the stable step key across attempts. A host that supports
-  looking up individual attempts can also use the preceding attempt number. In either case a retry checks what
-  happened, including when a previous run threw after making its outside change.
-* **Result.** Return zero or more `IExactlyOnceTevent`s to publish or `IAtLeastOnceTommand`s to send. These
-  share the existing `IAtLeastOnceTessage`. Validate that each item belongs to exactly one supported kind and
-  has an identity before dispatch. Ordinary best-effort tevents and Typermedia calls cannot be returned as
-  guaranteed outcomes. Traverse the supplied list in order without sorting. The caller hands it over at return.
-  An output tommand's own contract governs its handling. Remote tevents follow remembered subscriptions, and
-  local tevent handlers participate in the completion transaction as usual.
-* **Execution.** Call the synchronous delegate on a dedicated thread for its entire invocation. A tooling step
-  acquires, uses and releases its thread-owned typing claim there. Resume inbox completion on its worker after
-  the call has joined. Invoke the asynchronous delegate normally and await its full task. The handler joins
-  every action it owns before returning. A process it intentionally started can survive it and needs a receipt.
-* **Short units of work.** `IScopeFactory` is the receiving endpoint's. For example, under its typing claim,
-  the handler can use `ExecuteUnitOfWork` to commit `ItsRequestBegins`, close that scope, then ask the host.
-  No run-wide `IUnitOfWorkResolver` is supplied. The application decides when its evidence becomes true. A
-  short transaction opened for the marker must finish before the handler waits on outside work.
-* **Limits.** Choose a positive, finite timeout and a positive concurrency limit per registration. Take capacity
-  before claiming a row. A saturated registration leaves rows durable and allows other registrations and ordinary
-  inbox traffic to progress. A sync run costs a thread, an async run can release its thread while awaiting.
-  Both retain one place against their own registration until the invocation actually ends. Waiting for a retry
-  or a child consumes none. `HandlingOrder.None` is intrinsic to this registration.
+For example, immediately before asking a host to start an aigent, the step can call
+`attempt.RecordAtOnce(new NoteThatItsRequestBegins(start.Id))` under its typing claim. The call executes the
+recording tommand in its own short unit of work, using the endpoint's independent local navigator and the try's
+token. The commit is confirmed before control returns to the step. An exception or cancellation propagates to
+the step. The record survives a later crash independently of the final result. Code with other short units of
+work can use its ordinary domain dependencies. A unit of work opened for evidence must end before the step
+waits on outside work. [Independent local navigator](../../src/Compze.Tessaging/Typermedia/IIndependentLocalTypermediaNavigator.cs)
 
 ## What commits
 
@@ -122,10 +151,10 @@ mark would lose the work on a crash. [Current inbox handling](../../src/Compze.T
 |---|---|
 | Admitted, optionally awaiting a retry instant | The receiver has the original body, sender and identity. An eligible row whose registration has capacity can start. |
 | Attempt began | Under proven ownership, lock the eligible row, check its state, advance the attempt number, record owner generation and start, then commit. Invoke only after confirming the commit. This records permission to run even if a crash precedes the first instruction. |
-| Success | In a new unit of work, lock and match the original row, generation and attempt. Route the full returned list and mark succeeded atomically. A conditional update affecting no matching attempt cannot publish anything. |
+| Success | In a new unit of work, lock and match the original row, generation and attempt. Route every tessage in the returned `TommandHandlerResult` and mark succeeded atomically. A conditional update affecting no matching attempt cannot publish anything. |
 | A try failed | After an exception, store `HandlingFailure`, the attempt number, failure time, timeout indication and incremented `FailedTries` once. The durable state now awaits a policy decision. A timed-out invocation must also be quiescent before work can resume. |
 | Retry | Run the registered policy on the committed failure. For `RetryAfter`, store failure time plus the nonnegative delay and the decision against that attempt. On recovery an already-past instant is eligible immediately. The next claim advances the number. |
-| Give up | In one new unit of work conditionally consume the pending decision, publish/send the returned tessages and mark the original failed. An empty result still records the failure. No automatic replay follows. |
+| Give up | `OnGivingUp` constructs the `TommandHandlerResult`. In one new unit of work conditionally consume the pending decision, route the result's tessages and mark the original failed. An empty result still records the failure. No automatic replay follows. |
 
 Use the ordinary scoped publisher and sender in the completion unit of work. For a remote recipient the result
 is a bound outbox row. A local ordinary tommand or tevent can run transactionally inline. A local deferred or
@@ -144,9 +173,10 @@ has the result of a rolled-back completion, retry that completion. If the proces
 Endpoint/storage errors do not consume the handler's retry budget. Surface a broken completion or invalid policy
 as an endpoint failure with the row recoverable. Never mark the input completed just to get past a failing output.
 
-**Custom policy.** Call it outside a transaction, with persisted failure information. It must be repeatable and
-side-effect free. A crash before its decision commits may call it again. Store the retry decision or atomically
-commit its give-up outputs. A broken policy leaves the known failure awaiting a decision after repair. Use
+**Custom policy.** Call the retry policy and, on give-up, the terminal result factory outside a transaction, with
+persisted failure information. Both must be repeatable and side-effect free. A crash before the decision commits
+can repeat either call. Store the next eligible time or atomically commit the failed mark and the result from
+`OnGivingUp`. A broken policy or result factory leaves the recorded failure recoverable after repair. Use
 `ITessageTryFailed` to log tries and `ITessageMarkedFailed` for administration. These observations can be missed
 or repeated and do not advance a taggregate. This registration owns its policy. The existing endpoint-wide
 `RetryPolicy` continues to govern ordered/transactional handlers, including the default five minutes of failing
@@ -156,9 +186,13 @@ tevent. On waking, the inbox retries this tommand without publishing anything. [
 
 ## Proving the previous run ended
 
-**Keep safety on a database disconnect and on a publish hand-over.** The existing endpoint process lock uses a
-database session on server engines. That session can disappear while live application code still types on its
-machine. An expired heartbeat, an elapsed timeout, a new SQL generation or a cancelled token cannot prove the
+**On one machine, a successor cannot start a try of a tommand while the old process may still be running its
+previous try.** During a normal publish the new hub starts its endpoint only after the old one releases its
+endpoint process lock. The old hub also waits for its steps before exiting. Those are two separate moments.
+If the old process can still type between them, the new endpoint must wait for proof that the old try has
+ended. The existing endpoint process lock uses a database session on server engines. That session can disappear
+while live application code still types on its machine. An expired heartbeat, an elapsed timeout, a new SQL
+generation or a cancelled token cannot prove the
 old delegate has returned. A generation prevents stale database writes. It cannot stop a keystroke.
 
 Recommend one OS-owned `IProcessLock` for this endpoint's nontransactional execution on the same machine, shared
@@ -195,10 +229,12 @@ must find or await that job, use an idempotent request, or return an uncertain r
 
 ### A stopped run and a timed-out run
 
-* **Stop cuts the run short.** Stop wins before a failure or completion is authorized. Signal the token, disregard
-  a late return and keep “began” recoverable until the run actually ends. The next attempt gets a new number and
-  the previous number to reconcile. The failed-try count stays unchanged. A hard crash with no durable outcome
-  is likewise uncertain and does not manufacture a failed try. Repeated process deaths can therefore advance
+* **Stop cuts the run short.** When stop wins, cancel the try's token and disarm its `CancelTryAfter` timer.
+  Disregard a late return and keep “began” recoverable until the run actually ends. Charge no failed try or retry
+  budget. The successor gets the previous try's identity to reconcile, a new try number and the **full**
+  `CancelTryAfter` interval from its own invocation. Time spent in the interrupted try or in shutdown is never
+  carried into that interval. A hard crash with no durable outcome is likewise uncertain and does not manufacture
+  a failed try. Repeated process deaths can therefore advance
   the attempt number without exhausting a policy based on failed tries. The step can stop on repeated uncertainty.
 * **The attempt timeout wins.** Start measuring elapsed time at invocation, after claiming capacity and confirming
   the claim. Cancel at the limit. Record one timeout failure for this attempt and exclude a late success, even if
@@ -228,10 +264,10 @@ must find or await that job, use an idempotent request, or return an uncertain r
    aigent's first run after a lost reply is uncertain. In that case return a domain outcome asking for human
    attention rather than starting again on an assumption. Git can often answer a different question conclusively,
    such as whether the intended worktree still exists. Keep these decisions in the steps.
-4. On success the handler returns the success tevent. On a safe transient block the custom policy retries after
-   a delay. A permanent domain refusal can be returned as a domain outcome at once. For an unexpected error that
-   exhausts its retries the policy returns the failure tevent. Its guaranteed delivery is what stops the operation
-   for Magnus, even across a crash immediately after the failed mark.
+4. On success the handler returns a `TommandHandlerResult` containing the success tevent. On a safe transient
+   block the retry policy chooses a delay. A permanent domain refusal can be returned as a domain outcome at
+   once. When retries are exhausted, `OnGivingUp` returns the failure tevent in a `TommandHandlerResult`.
+   Its guaranteed delivery stops the operation for Magnus, even across a crash immediately after the failed mark.
 5. A transactional handler loads the parent for update and matches the expected child and step. If still waiting,
    it records the outcome and sends the next step, or records a stopped operation, reason and the actions Magnus
    can take. A deadline or stale result finding another stage has no effect. Magnus can resume the stopped step
@@ -287,8 +323,10 @@ durable observations establish order, a movable test clock advances deadlines, a
    runs enter concurrently, each sees no ambient transaction. While both remain inside, an ordinary handler
    commits and each run commits a begins record visible to another unit of work. Only then release them. Run
    the equivalent against SQLite's one writer. This distinguishes release from moving the wait to a spare pool.
-2. **Registration and execution.** A synchronous step takes and releases a thread-owned claim on its dedicated
-   thread. An async step suspends and later commits. Flood one registration with more tommands than its limit.
+2. **Registration and execution.** Register a plain synchronous method with its domain dependency and execution
+   policy. It takes and releases a thread-owned claim on its dedicated thread. Register an asynchronous method
+   that also requests `ITommandAttempt`, suspends and records a fact through `RecordAtOnceAsync`. Verify a fresh
+   scoped dependency in the next try. Flood one registration with more tommands than `MaximumConcurrentTries`.
    Measure peak active invocations from the handlers, prove a second registration and ordered traffic progress,
    and prove a timed-out live invocation still occupies capacity. Reject conflicting contracts at registration.
 3. **Atomic result.** Return a local tevent and two remote outputs. Fail the completion using a throwing local
@@ -298,14 +336,19 @@ durable observations establish order, a movable test clock advances deadlines, a
 4. **Crash and hand-over.** Kill a process after the external host accepted the step and before completion.
    Its successor sees a new attempt number and the exact missing outcome, adopts the one receipt and commits
    one result. Also exercise an ambiguous host and observe a visible stop. In a graceful/forced hand-over
-   keep the old delegate alive past cancellation. Start the successor, then gate its external entry against
-   the old invocation's exit. Assert zero overlap even after a timeout/DB-session disconnect. With a distinct
-   lock domain and unclosed generation, observe refusal. With a cleanly closed generation, allow takeover.
-5. **Retry and stop.** A stop during a gated run spends zero failed tries. A timed-out run spends exactly one.
-   Test stop-first and timeout-first, including a late return, repeated restart during a delay, a policy that
-   throws, and a crash between failure recording and policy decision. Move the endpoint's clock and observe
-   exactly one eligible next attempt. An ordered barrier proceeds during the delay. A terminal failure survives
-   another restart without repeating its domain tevent. Have Magnus's resume tommand start a fresh request.
+   keep the old delegate alive past cancellation. Start the successor while the old invocation is still gated.
+   The test's shared outside resource records entry/exit in both processes. Release the old invocation, then
+   require its exit before the successor's entry. Assert zero overlap even after a timeout or the loss of the
+   database session. With a distinct lock domain and unclosed generation, observe refusal. With a cleanly closed
+   generation, allow takeover.
+5. **Retry and stop.** With `CancelTryAfter = 2.Minutes()`, force stop one second short of the limit. Advance time
+   during shutdown. The successor gets another full two minutes. Only its eventual timeout is a failed try.
+   Verify the ready-made `RetryPolicy.GiveUpAfter(...)` and a consumer policy choosing a delay from the recorded
+   failure, then giving up. No `OnGivingUp` result is delivered for a retry or endpoint stop. Cover timeout-first,
+   late return, repeated restart during a delay, a throwing policy or terminal result factory, and a crash between
+   failure recording and policy decision. Advance the clock and observe one eligible next try. An ordered barrier
+   proceeds during the delay. A terminal failure survives another restart with one committed domain tevent.
+   Have Magnus's resume tommand start a fresh request.
 6. **Order and identity.** Commit ordinary/long/ordinary to the same peer. Deliver again after deliberately
    losing the arrival reply. Record both ordinary effects in order, and the long step's one committed result.
    Reverse the completion order of two independent steps and check the receiver sees their outputs in that
