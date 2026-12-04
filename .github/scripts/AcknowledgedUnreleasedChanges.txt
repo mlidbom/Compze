@@ -12,6 +12,7 @@
 # lines. .github/scripts/lib/UnreleasedChanges.ps1 reads the file.
 
 Compze.Contracts 802538dae31fc677f483961e54c7a740a7186173 Comments only: the checks of several values at once were removed and then restored unchanged, with a comment saying why they stay. Before that, LangVersion moved to src/Directory.Build.props, with the same value: latest.
+Compze.DbPool e910f0f81319487c798ea366bebb6bb5dbedd7ef A documentation comment of DbPoolRegistrar no longer names COMPOSABLE_DBPOOL_SERVICE, which the client stopped reading: no code changed.
 Compze.Sql.Sqlite b6bf415a65666129d219872c7aeb935524c5991c Only the private SqliteDatabaseProcessLocks remarks changed to describe where IProcessLock stores its holder description.
 Compze.Underscore 802538dae31fc677f483961e54c7a740a7186173 Comments only, on the BCL ConfigureAwait(false) calls. Before that, LangVersion moved to src/Directory.Build.props, with the same value: latest, and NoWarn CS1591 was dropped, which changes only the build's warnings.
 Compze.Unit 802538dae31fc677f483961e54c7a740a7186173 Comments only, on the BCL ConfigureAwait(false) calls. Before that, LangVersion moved to src/Directory.Build.props, with the same value: latest.
