@@ -300,7 +300,35 @@ reaches the subscriber, leaves the registry alone, and times from releasing that
 registered callback reads the committed number through the publisher's tuery. The publisher stays quiet until
 the subscriber has read the number. Each queue policy and transport has three warmups and twenty measured gaps.
 
-Before admission changed, the disconnected subscriber caused 150 serializations at each size. The median
-publishing-thread allocations were 24,216, 60,824 and 267,368 bytes respectively. Median publish times were
-222.8, 1,014.3 and 6,137.3 microseconds on the Threadripper. Its processors and the resource sizes differ from
-those of a general subscriber deployment.
+### Publishing to one subscriber
+
+Each cell gives median publish time in microseconds followed by median bytes allocated on the publishing
+thread. The three builds were `52a48fc0d` before the change, `ccc40120c` with eligible reservations, and
+`9e17f194a` with the full notification contract. They ran consecutively in separate processes during the same
+isolated turn on threadripper.
+
+| Subscriber | Resource bytes | Before (µs / B) | Eligible reservations (µs / B) | Notifications (µs / B) |
+|---|---:|---:|---:|---:|
+| Detached opt-out | 1,721 | 265.0 / 24,216 | 46.5 / 6,304 | 31.4 / 6,592 |
+| Detached opt-out | 9,875 | 865.2 / 60,824 | 47.3 / 6,304 | 30.6 / 6,592 |
+| Detached opt-out | 75,385 | 7,707.1 / 267,368 | 51.4 / 6,304 | 31.0 / 6,592 |
+| Connected | 1,721 | 257.6 / 24,168 | 253.2 / 23,744 | 203.7 / 23,800 |
+| Connected | 9,875 | 584.5 / 60,776 | 655.4 / 60,352 | 474.3 / 60,408 |
+| Connected | 75,385 | 4,468.6 / 267,320 | 4,934.8 / 266,896 | 4,497.6 / 266,952 |
+
+The disconnected subscriber accounted for 450 serializations before the change and zero in both later builds.
+Connected delivery serialized once on every publish in every build. The notification check added 288 bytes per
+detached publish against the eligible-reservations build and 56 bytes per connected publish. These timings
+include an entire independent unit of work. They do not isolate the CPU cost of the comparison at commit.
+
+### Recovering a quiet subscriber
+
+| Transport | Opt-out median (ms) | Opt-out p95 (ms) | Retained queue median (ms) | Retained queue p95 (ms) |
+|---|---:|---:|---:|---:|
+| ASP.NET Core | 4.48 | 9.45 | 515.65 | 521.33 |
+| Named pipes | 5.02 | 6.54 | 516.49 | 520.19 |
+| TCP | 6.31 | 10.39 | 513.31 | 517.89 |
+
+An opt-out queue requests the notification as soon as it accounts for the lost tevents. A retaining queue
+waits for its first recovery probe, which starts after 500 ms. Each of the 120 measured gaps converged with
+no subsequent publish.
