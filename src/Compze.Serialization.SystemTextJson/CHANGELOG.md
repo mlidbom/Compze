@@ -4,12 +4,19 @@ All notable changes to Compze.Serialization.SystemTextJson will be documented in
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.3.10-alpha
+## 0.3.12-alpha
+
+- When a constructor parameter without a corresponding CLR member has the same spelling as another member's JSON property, ignoring case, the exception identifies the type, parameter and CLR member. Rename the parameter to keep receiving its default.
+- **Breaking change.** If two live JSON properties differ only by case and only one supplies a constructor argument, both Compze serializers refuse the type and identify the two members. Give either property a distinct stored spelling to preserve both values.
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.14.0-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.3.11-alpha
 
 - Fixed reading and writing records whose constructor-bound members use `[JsonPropertyName]` to select a different JSON property name.
 - A removed JSON property can share the CLR spelling of a constructor-bound `JsonElement`. Its old value is skipped and the current JSON property supplies the constructor argument.
-- When a constructor parameter without a corresponding CLR member has the same spelling as another member's JSON property, ignoring case, the exception identifies the type, parameter and CLR member. Rename the parameter to keep receiving its default.
-- **Breaking change.** If two live JSON properties differ only by case and only one supplies a constructor argument, both Compze serializers refuse the type and identify the two members. Give either property a distinct stored spelling to preserve both values.
+
+## 0.3.10-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.23.0-alpha (was 0.22.0-alpha), Compze.Teventive 0.13.0-alpha (was 0.12.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 

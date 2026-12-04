@@ -1,3 +1,5 @@
+using Compze.Teventive.TaggregateStores._internal;
+
 namespace Compze.Teventive._internal;
 
 ///<summary>What a taggregate store needs of a taggregate beyond <see cref="ITaggregate"/>: to make an instance it serves to readers<br/>
@@ -9,6 +11,13 @@ interface ITaggregateStoreInternals
    ///<summary>Ends this instance's restore from a snapshot, once its restoring code has returned: its entity collections take no more<br/>
    /// entities without their created tevents.</summary>
    void EndTheRestore();
+
+   ///<summary>The unit of work holding this mutable instance, for entering its store call before a publish changes the instance.
+   /// Cleared when the store releases it.</summary>
+   TaggregateUnitOfWork? UnitOfWork { set; }
+
+   ///<summary>Forgets the tevents already dispatched and now committed by the memory image state store.</summary>
+   void AcceptCommittedTevents();
 
    ///<summary>From now on, publishing on this instance throws.</summary>
    void MakeReadOnly();

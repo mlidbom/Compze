@@ -42,9 +42,11 @@ sealed class TaggregateIndex<TTaggregate, TKey> : ITaggregateIndex<TTaggregate, 
 
    public IReadOnlyCollection<ITaggregateReference<TTaggregate>> Lookup(TKey key)
    {
+      var unitOfWork = _store.AmbientUnitOfWork;
+      using var call = unitOfWork?.Calls.BeginSynchronous();
       _store.EnsureLoaded();
       if(!_committedReferencesByKey.TryGetValue(key, out var committed)) committed = [];
-      if(_store.AmbientSession is not {} session || !session.HoldsAny<TTaggregate>()) return committed;
+      if(_store.SessionOf(unitOfWork) is not {} session || !session.HoldsAny<TTaggregate>()) return committed;
       return AsTheUnitOfWorkLeftThem(committed, key, session);
    }
 

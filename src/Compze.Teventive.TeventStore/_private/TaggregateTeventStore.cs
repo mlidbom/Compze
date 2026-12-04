@@ -39,7 +39,9 @@ sealed class TaggregateTeventStore : ITaggregateStore
    ///<summary>Inside a unit of work that holds the taggregate, its instance. Otherwise one built from its history, read only.</summary>
    public bool TryGet<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate
    {
-      if(AmbientSession is {} session && session.TryGetHeld(id, out var held))
+      var unitOfWork = _unitsOfWork.ForReading();
+      using var call = unitOfWork?.Calls.BeginSynchronous();
+      if(unitOfWork?.ExistingSessionOf(this) is TeventStoreSession session && session.TryGetHeld(id, out var held))
       {
          taggregate = held == null ? null : AsRequested<TTaggregate>(held);
          return taggregate != null;
@@ -57,6 +59,7 @@ sealed class TaggregateTeventStore : ITaggregateStore
    /// deletions.</summary>
    public IReadOnlyCollection<ITaggregateReference<TTaggregate>> ReferencesToAll<TTaggregate>() where TTaggregate : class, ITaggregate
    {
+      using var call = _unitsOfWork.ForReading()?.Calls.BeginSynchronous();
       var deleted = TeventStore.IdsOfDeletedTaggregates();
       return [..TeventStore.StreamTaggregateIdsInCreationOrder(TeventsTellingApartTheHistoriesOf(ClassToBuildAs(typeof(TTaggregate))))
                            .Where(id => !deleted.Contains(id))
@@ -158,7 +161,4 @@ sealed class TaggregateTeventStore : ITaggregateStore
       State.Assert(taggregate is TTaggregate, () => $"Taggregate {taggregate.Id} is a {taggregate.GetType().FullName}, not a {typeof(TTaggregate).FullName}.");
       return (TTaggregate)taggregate;
    }
-
-   ///<summary>This store's session in the unit of work of the ambient transaction, if that unit of work has needed the store yet.</summary>
-   TeventStoreSession? AmbientSession => (TeventStoreSession?)_unitsOfWork.Ambient?.ExistingSessionOf(this);
 }

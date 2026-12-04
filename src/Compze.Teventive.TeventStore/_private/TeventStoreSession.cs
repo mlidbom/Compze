@@ -55,7 +55,8 @@ sealed class TeventStoreSession : ITaggregateStoreSession
       if(TryGetHeld(id, out var held)) return held == null ? null : TaggregateTeventStore.AsRequested<TTaggregate>(held);
 
       //Read with the database's update lock, as in TryGetForUpdate, waiting for it holding no thread.
-      return HoldTheInstanceFrom<TTaggregate>(id, await _store.TeventStore.GetTaggregateHistoryForUpdateAsync(id).caf());
+      var history = await _store.TeventStore.GetTaggregateHistoryForUpdateAsync(id, _unitOfWork.Calls).caf();
+      return _unitOfWork.Calls.InSynchronousCallback(() => HoldTheInstanceFrom<TTaggregate>(id, history));
    }
 
    ///<summary>The taggregate <paramref name="id"/> built from <paramref name="history"/>, which this unit of work now holds, or null if the<br/>
@@ -65,7 +66,7 @@ sealed class TeventStoreSession : ITaggregateStoreSession
       var taggregate = _store.InstanceFrom<TTaggregate>(history);
       if(taggregate == null) return null;
 
-      _heldTaggregates.Add(id, taggregate);
+      Hold(id, taggregate);
       FollowTheTeventStreamOf(taggregate);
       return taggregate;
    }
@@ -81,7 +82,7 @@ sealed class TeventStoreSession : ITaggregateStoreSession
 
       //Held before its tevents are written and dispatched, so that a handler that gets it meanwhile gets this instance. A tevent a
       //handler publishes on it meanwhile stays uncommitted, and is written and dispatched after those, in the order published.
-      _heldTaggregates.Add(taggregate.Id, taggregate);
+      Hold(taggregate.Id, taggregate);
       for(; tevents.Any(); tevents = TakeTheUncommittedTeventsOf(taggregate)) WriteAndDispatch(tevents);
       FollowTheTeventStreamOf(taggregate);
 
@@ -91,6 +92,12 @@ sealed class TeventStoreSession : ITaggregateStoreSession
    ///<summary>Writes and dispatches each tevent <paramref name="taggregate"/> publishes from now on, as it hands it out.</summary>
    void FollowTheTeventStreamOf(ITaggregate taggregate) =>
       _teventStreamSubscriptions.Add(taggregate.TeventStream.Subscribe(tevent => WriteAndDispatch([WithIdentity(tevent)])));
+
+   void Hold(EntityId id, ITaggregate taggregate)
+   {
+      _heldTaggregates.Add(id, taggregate);
+      ((ITaggregateStoreInternals)taggregate).UnitOfWork = _unitOfWork;
+   }
 
    void WriteAndDispatch(IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> tevents)
    {
@@ -127,5 +134,9 @@ sealed class TeventStoreSession : ITaggregateStoreSession
 
    public void Rollback() {} //The database rolls the writes back with the transaction.
 
-   public void Complete() => _teventStreamSubscriptions.ForEach(it => it.Dispose());
+   public void Complete()
+   {
+      _teventStreamSubscriptions.ForEach(it => it.Dispose());
+      foreach(var held in _heldTaggregates.Values) ((ITaggregateStoreInternals)held).UnitOfWork = null;
+   }
 }

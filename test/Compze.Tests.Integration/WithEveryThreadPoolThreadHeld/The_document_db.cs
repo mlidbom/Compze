@@ -42,29 +42,17 @@ public class The_document_db : UniversalTestBase
 
    protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();
 
-   ///<summary>Runs <paramref name="call"/> with every thread-pool thread held, unless the context skips it: see<br/>
-   /// <see cref="SkipWhereTheLinuxSocketRaceCanStallIt"/>.</summary>
-   TResult RunWithEveryThreadPoolThreadHeld<TResult>(Func<TResult> call)
-   {
-      SkipWhereTheLinuxSocketRaceCanStallIt();
-      return EveryThreadPoolThreadHeld.Run(call);
-   }
-
-   ///<summary>Skips the current specification where <see cref="TheLinuxSocketRace"/> can stall it: where an asynchronous unit of<br/>
-   /// work has used the connection, on Linux.</summary>
-   protected virtual void SkipWhereTheLinuxSocketRaceCanStallIt() {}
-
    string NameOfTheDogASynchronousReadGets() =>
-      RunWithEveryThreadPoolThreadHeld(() => _container.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<Dog>(_dog.Id).Name));
+      EveryThreadPoolThreadHeld.Run(() => _container.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<Dog>(_dog.Id).Name));
 
    IReadOnlyList<string> NamesOfTheDogsASynchronousBulkReadGets() =>
-      RunWithEveryThreadPoolThreadHeld(() => _container.ExecuteInIsolatedScope(scope => scope.DocumentDbBulkReader().GetAll<Dog>().Select(it => it.Name).ToList()));
+      EveryThreadPoolThreadHeld.Run(() => _container.ExecuteInIsolatedScope(scope => scope.DocumentDbBulkReader().GetAll<Dog>().Select(it => it.Name).ToList()));
 
    IReadOnlyList<string> NamesOfTheDogsASynchronousReadOfTheirIdsGets() =>
-      RunWithEveryThreadPoolThreadHeld(() => _container.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().GetAll<Dog>([_dog.Id]).Select(it => it.Name).ToList()));
+      EveryThreadPoolThreadHeld.Run(() => _container.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().GetAll<Dog>([_dog.Id]).Select(it => it.Name).ToList()));
 
    string NameOfTheNewDogASynchronousUnitOfWorkSavesAndGets() =>
-      RunWithEveryThreadPoolThreadHeld(() => _container.ExecuteUnitOfWork(unitOfWork =>
+      EveryThreadPoolThreadHeld.Run(() => _container.ExecuteUnitOfWork(unitOfWork =>
       {
          var newDog = new Dog { Name = NameOfANewDog };
          unitOfWork.DocumentDbUpdater().Save(newDog);
@@ -72,7 +60,7 @@ public class The_document_db : UniversalTestBase
       }));
 
    string NameOfTheDogASynchronousUnitOfWorkGetsForUpdateAndChanges() =>
-      RunWithEveryThreadPoolThreadHeld(() => _container.ExecuteUnitOfWork(unitOfWork =>
+      EveryThreadPoolThreadHeld.Run(() => _container.ExecuteUnitOfWork(unitOfWork =>
       {
          var dog = unitOfWork.DocumentDbUpdater().GetForUpdate<Dog>(_dog.Id);
          dog.Name = NewNameOfTheDog;
@@ -80,7 +68,7 @@ public class The_document_db : UniversalTestBase
       }));
 
    IReadOnlyList<Guid> IdsOfTheDogsAfterASynchronousUnitOfWorkDeletesTheDog() =>
-      RunWithEveryThreadPoolThreadHeld(() =>
+      EveryThreadPoolThreadHeld.Run(() =>
       {
          _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.DocumentDbUpdater().Delete<Dog>(_dog.Id));
          return _container.ExecuteInIsolatedScope(scope => scope.DocumentDbBulkReader().GetAllIds<Dog>().ToList());
@@ -103,8 +91,6 @@ public class The_document_db : UniversalTestBase
    [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
    public class on_a_connection_an_asynchronous_unit_of_work_has_used : The_document_db
    {
-      protected override void SkipWhereTheLinuxSocketRaceCanStallIt() => TheLinuxSocketRace.SkipOnLinuxWhenTheDatabaseIsAServer();
-
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();

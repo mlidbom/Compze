@@ -36,7 +36,7 @@ sealed class ServedMySqlInstance : ServedSqlInstance
                                                                                 """;
 
    internal override string ConnectionStringFor(string databaseName) =>
-      new MySqlConnectionStringBuilder(MasterConnectionString) { Database = databaseName, MinimumPoolSize = 1, MaximumPoolSize = 10, ConnectionLifeTime = 10 }.ConnectionString;
+      new MySqlConnectionStringBuilder(MasterConnectionString) { Database = databaseName, MinimumPoolSize = 1, ConnectionLifeTime = 10 }.ConnectionString;
 
    internal override async Task CreateEmptyDatabaseAsync(string databaseName, CancellationToken cancellationToken) => await ResetDatabaseAsync(databaseName, cancellationToken).caf();
 
