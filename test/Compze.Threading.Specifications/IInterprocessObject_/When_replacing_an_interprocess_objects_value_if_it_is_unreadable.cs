@@ -1,3 +1,4 @@
+using Compze.Threading.Specifications.TestInfrastructure;
 using System.Diagnostics;
 using System.Text;
 using Compze.Must;
@@ -6,7 +7,6 @@ using Compze.Threading.Exceptions;
 using Compze.Threading.Interprocess.ResourceAccess;
 using Compze.Threading.ResourceAccess;
 using Compze.Threading.Specifications.IInterprocessObject_.TestInfrastructure;
-using Compze.xUnitBDD;
 using Xunit;
 using static Compze.Must.MustActions;
 
@@ -32,7 +32,7 @@ public class When_replacing_an_interprocess_objects_value_if_it_is_unreadable : 
 
    IInterprocessObject<SharedObject> Opened(IInterprocessObjectSerializer<SharedObject> serializer)
    {
-      var opened = IInterprocessObject.NewLocal(_directory.Name, serializer, () => new SharedObject(), MaxBytes, _directory);
+      var opened = InterprocessObjectInScope.Open(MutexScopeMatrixAttribute.Current, _directory.Name, serializer, () => new SharedObject(), MaxBytes, _directory);
       _instances.Add(opened);
       return opened;
    }
@@ -52,9 +52,9 @@ public class When_replacing_an_interprocess_objects_value_if_it_is_unreadable : 
          _keptIn = replacer.ReplaceIfUnreadable(new SharedObject { Name = "Replacement" });
       }
 
-      [XF] public void it_returns_null_as_it_writes_nothing() => _keptIn.Must().BeNull();
-      [XF] public void no_file_is_added_to_the_directory() => FilesInTheDirectory().Must().SequenceEqual(_filesBefore);
-      [XF] public void another_instance_reads_the_value_the_content_held() => AnInstance().Read(it => it.Name).Must().Be("Previous");
+      [MutexScopeMatrix] public void it_returns_null_as_it_writes_nothing() => _keptIn.Must().BeNull();
+      [MutexScopeMatrix] public void no_file_is_added_to_the_directory() => FilesInTheDirectory().Must().SequenceEqual(_filesBefore);
+      [MutexScopeMatrix] public void another_instance_reads_the_value_the_content_held() => AnInstance().Read(it => it.Name).Must().Be("Previous");
    }
 
    public class and_a_build_that_keeps_another_form_wrote_its_content : When_replacing_an_interprocess_objects_value_if_it_is_unreadable
@@ -73,7 +73,7 @@ public class When_replacing_an_interprocess_objects_value_if_it_is_unreadable : 
          _bytesOfTheFileTheReadFailureNames = File.ReadAllBytes(_readFailure.FilePath);
       }
 
-      [XF] public void the_read_failure_names_a_file_in_the_objects_directory() => Path.GetDirectoryName(_readFailure.FilePath).Must().Be(_directory.FullName);
+      [MutexScopeMatrix] public void the_read_failure_names_a_file_in_the_objects_directory() => Path.GetDirectoryName(_readFailure.FilePath).Must().Be(_directory.FullName);
 
       public class and_an_instance_replaces_it : and_a_build_that_keeps_another_form_wrote_its_content
       {
@@ -81,10 +81,10 @@ public class When_replacing_an_interprocess_objects_value_if_it_is_unreadable : 
 
          public and_an_instance_replaces_it() => _keptIn = _replacer.ReplaceIfUnreadable(new SharedObject { Name = "Replacement" });
 
-         [XF] public void it_returns_the_path_of_a_new_file_in_the_objects_directory() => Path.GetDirectoryName(_keptIn).Must().Be(_directory.FullName);
-         [XF] public void that_file_holds_the_bytes_of_the_file_the_read_failure_named() => File.ReadAllBytes(_keptIn!).Must().SequenceEqual(_bytesOfTheFileTheReadFailureNames);
-         [XF] public void the_replacing_instance_reads_the_replacement() => _replacer.Read(it => it.Name).Must().Be("Replacement");
-         [XF] public void another_instance_reads_the_replacement() => AnInstance().Read(it => it.Name).Must().Be("Replacement");
+         [MutexScopeMatrix] public void it_returns_the_path_of_a_new_file_in_the_objects_directory() => Path.GetDirectoryName(_keptIn).Must().Be(_directory.FullName);
+         [MutexScopeMatrix] public void that_file_holds_the_bytes_of_the_file_the_read_failure_named() => File.ReadAllBytes(_keptIn!).Must().SequenceEqual(_bytesOfTheFileTheReadFailureNames);
+         [MutexScopeMatrix] public void the_replacing_instance_reads_the_replacement() => _replacer.Read(it => it.Name).Must().Be("Replacement");
+         [MutexScopeMatrix] public void another_instance_reads_the_replacement() => AnInstance().Read(it => it.Name).Must().Be("Replacement");
 
          public class and_the_other_build_and_then_the_instance_replace_it_again : and_an_instance_replaces_it
          {
@@ -101,11 +101,11 @@ public class When_replacing_an_interprocess_objects_value_if_it_is_unreadable : 
                _keptTheSecondTime = _replacer.ReplaceIfUnreadable(new SharedObject { Name = "Replacement again" });
             }
 
-            [XF] public void each_replacement_kept_a_file_of_its_own() => new[] { _keptIn, _keptByTheOtherBuild, _keptTheSecondTime }.Distinct().Must().HaveCount(3);
-            [XF] public void the_first_kept_file_still_holds_what_it_kept() => File.ReadAllBytes(_keptIn!).Must().SequenceEqual(_bytesOfTheFileTheReadFailureNames);
-            [XF] public void the_other_builds_kept_file_still_holds_what_it_kept() => File.ReadAllBytes(_keptByTheOtherBuild!).Must().SequenceEqual(_bytesTheOtherBuildKept);
-            [XF] public void the_last_kept_file_holds_the_other_builds_replacement() => File.ReadAllBytes(_keptTheSecondTime!).Must().SequenceEqual(_bytesOfTheOtherBuildsReplacement);
-            [XF] public void another_instance_reads_the_last_replacement() => AnInstance().Read(it => it.Name).Must().Be("Replacement again");
+            [MutexScopeMatrix] public void each_replacement_kept_a_file_of_its_own() => new[] { _keptIn, _keptByTheOtherBuild, _keptTheSecondTime }.Distinct().Must().HaveCount(3);
+            [MutexScopeMatrix] public void the_first_kept_file_still_holds_what_it_kept() => File.ReadAllBytes(_keptIn!).Must().SequenceEqual(_bytesOfTheFileTheReadFailureNames);
+            [MutexScopeMatrix] public void the_other_builds_kept_file_still_holds_what_it_kept() => File.ReadAllBytes(_keptByTheOtherBuild!).Must().SequenceEqual(_bytesTheOtherBuildKept);
+            [MutexScopeMatrix] public void the_last_kept_file_holds_the_other_builds_replacement() => File.ReadAllBytes(_keptTheSecondTime!).Must().SequenceEqual(_bytesOfTheOtherBuildsReplacement);
+            [MutexScopeMatrix] public void another_instance_reads_the_last_replacement() => AnInstance().Read(it => it.Name).Must().Be("Replacement again");
          }
       }
 
@@ -119,8 +119,8 @@ public class When_replacing_an_interprocess_objects_value_if_it_is_unreadable : 
             Invoking(() => _replacer.ReplaceIfUnreadable(new SharedObject { Name = new string('x', MaxBytes) })).Must().Throw<InvalidOperationException>();
          }
 
-         [XF] public void no_file_is_added_to_the_directory() => FilesInTheDirectory().Must().SequenceEqual(_filesBefore);
-         [XF] public void the_other_build_reads_what_it_wrote() => _ofTheOtherBuild.Read(it => it.Name).Must().Be("Of the other build");
+         [MutexScopeMatrix] public void no_file_is_added_to_the_directory() => FilesInTheDirectory().Must().SequenceEqual(_filesBefore);
+         [MutexScopeMatrix] public void the_other_build_reads_what_it_wrote() => _ofTheOtherBuild.Read(it => it.Name).Must().Be("Of the other build");
       }
 
       public class and_another_instance_fails_to_read_it_too : and_a_build_that_keeps_another_form_wrote_its_content
@@ -146,11 +146,11 @@ public class When_replacing_an_interprocess_objects_value_if_it_is_unreadable : 
                _keptByTheSecond = _secondToFail.ReplaceIfUnreadable(new SharedObject { Name = "Of the second" });
             }
 
-            [XF] public void the_first_returns_the_path_of_a_file_that_holds_the_bytes_the_reads_failed_on() => File.ReadAllBytes(_keptByTheFirst!).Must().SequenceEqual(_bytesOfTheFileTheReadFailureNames);
-            [XF] public void the_second_returns_null_as_it_writes_nothing() => _keptByTheSecond.Must().BeNull();
-            [XF] public void the_file_the_first_returned_is_the_only_file_added_to_the_directory() => FilesInTheDirectory().Must().SequenceEqual(_filesBefore.Append(_keptByTheFirst!).Order());
-            [XF] public void the_second_reads_the_value_the_first_wrote() => _secondToFail.Read(it => it.Name).Must().Be("Of the first");
-            [XF] public void another_instance_reads_the_value_the_first_wrote() => AnInstance().Read(it => it.Name).Must().Be("Of the first");
+            [MutexScopeMatrix] public void the_first_returns_the_path_of_a_file_that_holds_the_bytes_the_reads_failed_on() => File.ReadAllBytes(_keptByTheFirst!).Must().SequenceEqual(_bytesOfTheFileTheReadFailureNames);
+            [MutexScopeMatrix] public void the_second_returns_null_as_it_writes_nothing() => _keptByTheSecond.Must().BeNull();
+            [MutexScopeMatrix] public void the_file_the_first_returned_is_the_only_file_added_to_the_directory() => FilesInTheDirectory().Must().SequenceEqual(_filesBefore.Append(_keptByTheFirst!).Order());
+            [MutexScopeMatrix] public void the_second_reads_the_value_the_first_wrote() => _secondToFail.Read(it => it.Name).Must().Be("Of the first");
+            [MutexScopeMatrix] public void another_instance_reads_the_value_the_first_wrote() => AnInstance().Read(it => it.Name).Must().Be("Of the first");
          }
       }
    }
@@ -169,9 +169,9 @@ public class When_replacing_an_interprocess_objects_value_if_it_is_unreadable : 
          _keptIn = replacer.ReplaceIfUnreadable(new SharedObject { Name = "Replacement" });
       }
 
-      [XF] public void it_returns_null_as_it_writes_nothing() => _keptIn.Must().BeNull();
-      [XF] public void no_file_is_added_to_the_directory() => FilesInTheDirectory().Must().SequenceEqual(_filesBefore);
-      [XF] public void an_instance_opened_afterwards_creates_it_again_with_its_default_value() => AnInstance().Read(it => it.Name).Must().Be("Default");
+      [MutexScopeMatrix] public void it_returns_null_as_it_writes_nothing() => _keptIn.Must().BeNull();
+      [MutexScopeMatrix] public void no_file_is_added_to_the_directory() => FilesInTheDirectory().Must().SequenceEqual(_filesBefore);
+      [MutexScopeMatrix] public void an_instance_opened_afterwards_creates_it_again_with_its_default_value() => AnInstance().Read(it => it.Name).Must().Be("Default");
    }
 
    public class and_an_instance_on_another_thread_holds_the_objects_mutex : When_replacing_an_interprocess_objects_value_if_it_is_unreadable
@@ -203,14 +203,14 @@ public class When_replacing_an_interprocess_objects_value_if_it_is_unreadable : 
          base.DisposeInternal();
       }
 
-      [XF] public void a_replacement_given_a_short_lock_timeout_throws_a_TakeLockTimeoutException_once_that_timeout_expires()
+      [MutexScopeMatrix] public void a_replacement_given_a_short_lock_timeout_throws_a_TakeLockTimeoutException_once_that_timeout_expires()
       {
          var replacing = Stopwatch.StartNew();
          Invoking(() => _replacer.ReplaceIfUnreadable(new SharedObject { Name = "Replacement" }, timeout: LockTimeout.Milliseconds(50))).Must().Throw<TakeLockTimeoutException>();
          replacing.Elapsed.Must().BeLessThan(LockTimeout.Default.Value / 4);
       }
 
-      [XF] public void a_replacement_whose_cancellation_token_is_cancelled_throws_an_OperationCanceledException() =>
+      [MutexScopeMatrix] public void a_replacement_whose_cancellation_token_is_cancelled_throws_an_OperationCanceledException() =>
          Invoking(() => _replacer.ReplaceIfUnreadable(new SharedObject { Name = "Replacement" }, new CancellationToken(canceled: true))).Must().Throw<OperationCanceledException>();
 
       sealed class HoldersProgress
@@ -255,8 +255,8 @@ public class When_replacing_an_interprocess_objects_value_if_it_is_unreadable : 
       static IEnumerable<string> NamesTheBuildsWrote() =>
          Enumerable.Range(0, RoundsOfReplacements).SelectMany(round => new[] { $"Of the other build {round}", $"Of this build {round}" }).Prepend("Default");
 
-      [XF] public void every_replacement_writes_as_it_finds_the_form_of_the_other_build() => _keptFiles.Must().Satisfy(it => it.All(keptFile => keptFile != null));
-      [XF] public void every_read_finds_a_complete_value_one_of_the_builds_wrote() => _namesRead.Except(NamesTheBuildsWrote()).Must().BeEmpty();
+      [MutexScopeMatrix] public void every_replacement_writes_as_it_finds_the_form_of_the_other_build() => _keptFiles.Must().Satisfy(it => it.All(keptFile => keptFile != null));
+      [MutexScopeMatrix] public void every_read_finds_a_complete_value_one_of_the_builds_wrote() => _namesRead.Except(NamesTheBuildsWrote()).Must().BeEmpty();
 
       static List<string> ReadUntilTheReplacingEnds(IInterprocessObject<SharedObject> reader, Action afterTheFirstRead, CancellationToken replacingEnded)
       {

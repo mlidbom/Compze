@@ -19,17 +19,32 @@ partial class IAwaitableSharedMatrixAttribute
       Implementation CurrentImplementation => (Implementation)MatrixCombination.Current.DimensionValues[0];
 
       public IAwaitableShared<SharedTestValue> Create(SharedTestValue shared, LockTimeout? lockTimeout = null, WaitTimeout? waitTimeout = null)
+         => Create(shared, UniqueName(), lockTimeout, waitTimeout);
+
+      public (IAwaitableShared<SharedTestValue> First, IAwaitableShared<SharedTestValue> Second) CreateTwoUsingTheSameLock(LockTimeout lockTimeout)
+      {
+         if(CurrentImplementation == Implementation.Monitor)
+         {
+            var monitor = IAwaitableMonitor.New(lockTimeout);
+            return (IAwaitableThreadShared.New(new SharedTestValue(), monitor), IAwaitableThreadShared.New(new SharedTestValue(), monitor));
+         }
+
+         var name = UniqueName();
+         return (Create(new SharedTestValue(), name, lockTimeout, null), Create(new SharedTestValue(), name, lockTimeout, null));
+      }
+
+      IAwaitableShared<SharedTestValue> Create(SharedTestValue shared, string name, LockTimeout? lockTimeout, WaitTimeout? waitTimeout)
       {
          return CurrentImplementation switch
          {
             Implementation.Monitor => IAwaitableThreadShared.New(shared, lockTimeout, waitTimeout),
-            Implementation.GlobalMutex => IAwaitableProcessShared.Global(UniqueName(), TestDirectory, shared, lockTimeout, waitTimeout)
+            Implementation.GlobalMutex => IAwaitableProcessShared.Global(name, TestDirectory, shared, lockTimeout, waitTimeout)
                                                                         ._tap(_disposables.Add),
-            Implementation.LocalMutex => IAwaitableProcessShared.Local(UniqueName(), TestDirectory, shared, lockTimeout, waitTimeout)
+            Implementation.LocalMutex => IAwaitableProcessShared.Local(name, TestDirectory, shared, lockTimeout, waitTimeout)
                                                                        ._tap(_disposables.Add),
-            Implementation.GlobalInterprocessObject => IInterprocessObject.NewGlobal(UniqueName(), IInterprocessObjectSerializer.Json<SharedTestValue>(), () => shared, maxBytes: 4 * 1024, TestDirectory, lockTimeout: lockTimeout, waitTimeout: waitTimeout)
+            Implementation.GlobalInterprocessObject => IInterprocessObject.NewGlobal(name, IInterprocessObjectSerializer.Json<SharedTestValue>(), () => shared, maxBytes: 4 * 1024, TestDirectory, lockTimeout: lockTimeout, waitTimeout: waitTimeout)
                                                                                                ._tap(_interprocessObjects.Add),
-            Implementation.LocalInterprocessObject => IInterprocessObject.NewLocal(UniqueName(), IInterprocessObjectSerializer.Json<SharedTestValue>(), () => shared, maxBytes: 4 * 1024, TestDirectory, lockTimeout: lockTimeout, waitTimeout: waitTimeout)
+            Implementation.LocalInterprocessObject => IInterprocessObject.NewLocal(name, IInterprocessObjectSerializer.Json<SharedTestValue>(), () => shared, maxBytes: 4 * 1024, TestDirectory, lockTimeout: lockTimeout, waitTimeout: waitTimeout)
                                                                                               ._tap(_interprocessObjects.Add),
             _ => throw new ArgumentOutOfRangeException()
          };

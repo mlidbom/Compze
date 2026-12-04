@@ -66,11 +66,12 @@ public class IAwaitableShared_specification : UniversalTestBase
 
    public class Update_with_Action : IAwaitableShared_specification
    {
-      [IAwaitableSharedMatrix] public void executes_the_action_with_the_shared_value()
+      [IAwaitableSharedMatrix] public void subsequent_reads_observe_the_updated_value()
       {
          var shared = _factory.Create(new SharedTestValue());
          shared.Update(v => v.Items.Add(42));
-         shared.Read(v => v.Items.Count).Must().Be(1);
+         shared.Read(v => v.Items.ToArray()).Must().SequenceEqual([42]);
+         shared.Read(v => v.Items.ToArray()).Must().SequenceEqual([42]);
       }
    }
 
@@ -97,12 +98,43 @@ public class IAwaitableShared_specification : UniversalTestBase
       shared.Update(_ => {}, timeout: LockTimeout.Seconds(10));
    }
 
-   static void AssertAllAccessMethodsFailsWhileGateIsClosedAllSucceedAfterOpeningGate(IAwaitableShared<SharedTestValue> shared, IThreadGate insideLock)
+   static void AssertAccessFailsWhileHeldAndSucceedsAfterRelease(IAwaitableShared<SharedTestValue> shared, IThreadGate insideLock)
    {
-      AssertAllAccessMethodsFail(shared);
-      insideLock.Open();
+      try { AssertAllAccessMethodsFail(shared); }
+      finally { insideLock.Open(); }
       insideLock.AwaitPassedThroughCountEqualTo(1);
       AssertAllAccessMethodsSucceed(shared);
+   }
+
+   public class While_an_update_holds_the_lock : IAwaitableShared_specification
+   {
+      [IAwaitableSharedMatrix] public void a_read_and_an_update_waiting_on_the_same_instance_enter_after_release()
+      {
+         var shared = _factory.Create(new SharedTestValue(), LockTimeout.Seconds(30));
+         VerifyWaitingReadAndUpdateEnterAfterRelease(shared, shared);
+      }
+
+      [IAwaitableSharedMatrix] public void a_read_and_an_update_waiting_on_another_instance_using_the_same_lock_enter_after_release()
+      {
+         var (holder, contender) = _factory.CreateTwoUsingTheSameLock(LockTimeout.Seconds(30));
+         VerifyWaitingReadAndUpdateEnterAfterRelease(holder, contender);
+      }
+
+      void VerifyWaitingReadAndUpdateEnterAfterRelease(IAwaitableShared<SharedTestValue> holder, IAwaitableShared<SharedTestValue> contender)
+      {
+         var entered = IThreadGate.NewOpen(WaitTimeout.Seconds(10));
+         holder.Update(_ =>
+         {
+            var before = contender.CriticalSection.ContentionCount;
+            _runner.Start(() => contender.Read(_ => entered.AwaitPassThrough()),
+                          () => contender.Update(_ => entered.AwaitPassThrough()));
+
+            SpinWait.SpinUntil(() => contender.CriticalSection.ContentionCount >= before + 2, 10.Seconds()).Must().BeTrue();
+            entered.PassedThrough.Count.Must().Be(0);
+         });
+
+         entered.AwaitPassedThroughCountEqualTo(2);
+      }
    }
 
    public class No_other_thread_can_access_the_the_shared_data : IAwaitableShared_specification
@@ -115,7 +147,7 @@ public class IAwaitableShared_specification : UniversalTestBase
          _runner.Start(() => accessMethodUnderTest(shared, insideLock));
          insideLock.AwaitQueueLengthEqualTo(1);
 
-         AssertAllAccessMethodsFailsWhileGateIsClosedAllSucceedAfterOpeningGate(shared, insideLock);
+         AssertAccessFailsWhileHeldAndSucceedsAfterRelease(shared, insideLock);
       }
 
       [IAwaitableSharedMatrix] public void while_Read_Func_holds_the_lock() =>
@@ -347,11 +379,18 @@ public class IAwaitableShared_specification : UniversalTestBase
 
    public class CriticalSection_property : IAwaitableShared_specification
    {
+      [IAwaitableSharedMatrix] public void uses_the_lock_and_wait_timeouts_specified_at_creation()
+      {
+         var shared = _factory.Create(new SharedTestValue(), LockTimeout.Seconds(7), WaitTimeout.Seconds(11));
+         shared.CriticalSection.LockTimeout.Must().Be(LockTimeout.Seconds(7));
+         shared.CriticalSection.WaitTimeout.Must().Be(WaitTimeout.Seconds(11));
+      }
+
       [IAwaitableSharedMatrix] public void exposes_ContentionCount()
       {
          var shared = _factory.Create(new SharedTestValue());
 
-         using(shared.CriticalSection.TakeUpdateLock()) {}
+         shared.Update(_ => {});
 
          shared.CriticalSection.ContentionCount.Must().Be(0L);
       }
