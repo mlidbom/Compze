@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 - The tool includes Compze.DbPool.ServiceClient 0.2.3-alpha, Compze.Hosting 0.10.4-alpha and Compze.Tessaging 0.25.1-alpha. The bundled Tessaging patch keeps a retiring delivery stream from losing a disconnected subscriber's queued tevent.
 
+- **A service told to stop while one of its statements on SQL Server is under way stops cleanly,** with exit code 0. Each second it checks on SQL Server that it still holds its lock there; a stop that came during that check, or during an attempt to take the lock, crashed it: on Linux with exit code 134.
+- **The README says to start a child service with the runtime's default socket completions:** a parent that sets `DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS` removes it from the child's environment, since with it MySqlConnector deadlocks the service as it stops while a MySQL statement is under way.
+
 ## 0.2.3-alpha
 
 - The tool includes Compze.DbPool.ServiceClient 0.2.2-alpha, Compze.Hosting 0.10.3-alpha and Compze.Tessaging 0.25.0-alpha. Its endpoint continues to use wire version 3.
