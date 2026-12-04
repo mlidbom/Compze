@@ -4,9 +4,12 @@ All notable changes to Compze.DbPool.Service will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.2.0-alpha
+## 0.2.1-alpha
 
 - **A lent database's connections are no longer limited to ten,** on SQL Server, PostgreSQL and MySQL: the connection strings the service lends leave the pool's size to the driver, whose default of 100 is what production code gets. A test that used more than ten connections at once waited for one, and could deadlock its own pool.
+
+## 0.2.0-alpha
+
 - **Breaking: a configuration file can't name a pool.** `PoolName` is no longer read, and a file that has it is refused, as is any property the file doesn't know, rather than ignored: remove it. Every service lends the one pool, whose databases are named `compze_dbpool_000001` and on; the databases of another pool name stay on the servers, and may be dropped.
 - **A second service on a SQL instance refuses to start,** naming the machine and process of the service that owns the instance. It tries to take the instance's lock for 10 seconds first, since a service killed a moment ago holds it until its server notices. A service that can't reach an instance as it starts, as when its server hasn't started yet, still starts, and goes on trying.
 
