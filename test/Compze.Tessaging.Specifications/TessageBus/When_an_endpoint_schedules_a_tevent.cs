@@ -31,7 +31,8 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
    readonly ConcurrentQueue<int> _remote = new();
    readonly TaskCompletionSource _remoteHandledTwo = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource _failedTry = new(TaskCreationOptions.RunContinuationsAsynchronously);
-   bool _rewindDuringPublication;
+   Action<INumberedExactlyOnceTevent, IUnitOfWorkResolver>? _duringParticipation;
+   RetryPolicy? _retryPolicy;
    TestingEndpointHost _host = null!;
    ExactlyOnceEndpoint _publisher = null!;
    ExactlyOnceEndpoint _subscriber = null!;
@@ -120,7 +121,12 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
    {
       await StartSubscriberAsync();
       var due = Start.AddHours(1);
-      _rewindDuringPublication = true;
+      _duringParticipation = (_, _) =>
+      {
+         _duringParticipation = null;
+         _clock.UtcNow = Start;
+         throw new RollBackTheScheduleException();
+      };
       await InPublishingUnitOfWork(publisher => publisher.PublishAtAsync(new NumberedExactlyOnceTevent(2), due));
       _clock.UtcNow = due;
       await _failedTry.Task.WaitAsync(TimeSpan.FromSeconds(30));
@@ -136,6 +142,30 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
       await _host.DisposeAsync();
       _local.ToArray().Must().SequenceEqual([2]);
       _remote.ToArray().Must().SequenceEqual([2]);
+   }
+
+   [PCT] public async Task an_overdue_publication_can_itself_schedule_another_tevent_during_recovery_with_no_retries()
+   {
+      var due = Start.AddHours(1);
+      await InPublishingUnitOfWork(async publisher =>
+      {
+         await publisher.PublishAtAsync(new NumberedExactlyOnceTevent(1), due);
+         //Recovery must admit the whole backlog before handling the first publication.
+         for(var number = 3; number <= 66; number++)
+            await publisher.PublishAtAsync(new NumberedExactlyOnceTevent(number), due.AddDays(1));
+      });
+      await _host.DisposeAsync();
+      _clock.UtcNow = due;
+
+      _retryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero);
+      _duringParticipation = (tevent, scope) =>
+      {
+         if(tevent.Number == 1) scope.Resolve<IUnitOfWorkTeventPublisher>().PublishAt(new NumberedExactlyOnceTevent(2), due);
+      };
+      BuildHost();
+      await _publisher.StartAsync();
+      await _host.DisposeAsync();
+      _local.ToArray().Must().SequenceEqual([1, 2]);
    }
 
    [PCT] public async Task more_future_publications_than_inbox_slots_leave_ordinary_publication_and_shutdown_free_to_finish()
@@ -169,10 +199,7 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
    void Participate(INumberedExactlyOnceTevent tevent, IUnitOfWorkResolver scope)
    {
       scope.OnCommittedSuccessfully(() => _local.Enqueue(tevent.Number));
-      if(!_rewindDuringPublication) return;
-      _rewindDuringPublication = false;
-      _clock.UtcNow = Start;
-      throw new RollBackTheScheduleException();
+      _duringParticipation?.Invoke(tevent, scope);
    }
 
    sealed class RollBackTheScheduleException : Exception;
@@ -181,6 +208,7 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
    {
       public static string Name => "ScheduledTeventPublisher";
       public static EndpointId Id { get; } = new(Guid.Parse("54a26665-d492-4bfc-aae7-b4b030ddc976"));
+      protected override RetryPolicy? RetryPolicy => specification._retryPolicy;
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.UseInboxTimeSource(specification._clock);
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle

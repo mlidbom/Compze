@@ -248,8 +248,14 @@ partial class Inbox
             /// tried again, and no waiting tessage can be dispatched until one of them is. A tessage that keeps its place in the<br/>
             /// order and waits to be tried again holds up the waiting tessages that keep theirs. A waiting tessage whose sender<br/>
             /// hasn't committed counts as one that can be dispatched: its sender's end makes it ready, or withdraws it.</summary>
-            internal bool IsDrained => ExecutingCount == _waitingToBeTriedAgainCount
-                                    && (ExecutingCount >= MaxConcurrentlyExecutingHandlers || _tessagesWaitingToExecute.All(IsHeldUpByTheExecutingTessageKeepingItsPlace));
+            internal bool IsDrained => RecoveryIsStillLoadingTheLine
+                                    || ExecutingCount == _waitingToBeTriedAgainCount
+                                       && (ExecutingCount >= MaxConcurrentlyExecutingHandlers || _tessagesWaitingToExecute.All(IsHeldUpByTheExecutingTessageKeepingItsPlace));
+
+            ///<summary>A recovered handler can send the endpoint a tommand or schedule a tevent. It may start only
+            /// once self-admission has opened behind the recovered rows. If recovery fails, none of them has started
+            /// and the next endpoint process recovers them.</summary>
+            bool RecoveryIsStillLoadingTheLine => _admissionOfTessagesSentToItself == AdmissionOfTessagesSentToItself.NotYetOpen;
             internal int WaitingCount => _tessagesWaitingToExecute.Count;
             internal int ExecutingCount => _executing.Count;
 
@@ -275,7 +281,7 @@ partial class Inbox
             /// committed. Other streams don't wait for it.</remarks>
             internal HandlerExecutionTask? FirstDispatchableTessage()
             {
-               if(_dispatchingStopped || ExecutingCount >= MaxConcurrentlyExecutingHandlers) return null;
+               if(RecoveryIsStillLoadingTheLine || _dispatchingStopped || ExecutingCount >= MaxConcurrentlyExecutingHandlers) return null;
                var aTessageSentToItselfKeepingItsPlaceAwaitsItsSendersCommit = false;
                foreach(var waiting in _tessagesWaitingToExecute)
                {
