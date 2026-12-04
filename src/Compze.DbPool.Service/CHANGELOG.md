@@ -4,6 +4,10 @@ All notable changes to Compze.DbPool.Service will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.2.4-alpha
+
+- The tool includes Compze.DbPool.ServiceClient 0.2.3-alpha, Compze.Hosting 0.10.4-alpha and Compze.Tessaging 0.25.1-alpha. The bundled Tessaging patch keeps a retiring delivery stream from losing a disconnected subscriber's queued tevent.
+
 ## 0.2.3-alpha
 
 - The tool includes Compze.DbPool.ServiceClient 0.2.2-alpha, Compze.Hosting 0.10.3-alpha and Compze.Tessaging 0.25.0-alpha. Its endpoint continues to use wire version 3.
