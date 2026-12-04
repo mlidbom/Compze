@@ -7,7 +7,10 @@ using Newtonsoft.Json.Serialization;
 
 namespace Compze.Serialization.Newtonsoft._private;
 
-static class RenamingAndNonPublicMembersSupportingJsonSettings
+///<summary>Newtonsoft's read and write settings for a Compze serializer. Each caches contracts across all containers.</summary>
+///<remarks>Only the writer installs <see cref="RefuseUnsupportedSystemTextJsonConverters"/>. Newtonsoft refuses even to read
+/// arrays and read-only lists if their contracts have a callback for writing.</remarks>
+sealed class RenamingAndNonPublicMembersSupportingJsonSettings
 {
    ///<summary>The rules every one of Compze's serializers writes and reads a consumer's types by.</summary>
    static IJsonContractModifier[] ForEveryConsumersType(IContractResolver resolver) =>
@@ -31,26 +34,27 @@ static class RenamingAndNonPublicMembersSupportingJsonSettings
       new ReadTypeConvertedValuesFromText()
    ];
 
-   static readonly JsonSerializerSettings Default =
-      new()
-      {
-         CheckAdditionalContent = true,
-         TypeNameHandling = TypeNameHandling.Auto,
-         ConstructorHandling = ConstructorHandling.AllowNonPublicDefaultConstructor,
-         ContractResolver = new CompositeContractResolver(ForEveryConsumersType)
-      };
+   RenamingAndNonPublicMembersSupportingJsonSettings(params IJsonContractModifier[] storageRules)
+   {
+      ForReading = Settings(resolver => [..ForEveryConsumersType(resolver).Where(it => it is not RefuseUnsupportedSystemTextJsonConverters), ..storageRules]);
+      ForWriting = Settings(resolver => [..ForEveryConsumersType(resolver), ..storageRules]);
+   }
 
-   public static readonly JsonSerializerSettings DocumentDb = Default;
+   static JsonSerializerSettings Settings(Func<IContractResolver, IJsonContractModifier[]> rules) => new()
+   {
+      CheckAdditionalContent = true,
+      TypeNameHandling = TypeNameHandling.Auto,
+      ConstructorHandling = ConstructorHandling.AllowNonPublicDefaultConstructor,
+      ContractResolver = new CompositeContractResolver(rules)
+   };
 
-   public static readonly JsonSerializerSettings Tessaging = Default;
+   internal JsonSerializerSettings ForReading { get; }
+   internal JsonSerializerSettings ForWriting { get; }
 
-   public static readonly JsonSerializerSettings Typermedia = Default;
-
-   public static readonly JsonSerializerSettings TaggregateSnapshots = Default;
-
-   public static readonly JsonSerializerSettings TeventStore =
-      new(Default)
-      {
-         ContractResolver = new CompositeContractResolver(resolver => [..ForEveryConsumersType(resolver), new IgnoreTaggregateTeventDeclaredPropertiesBecauseTheyAreAlreadyStoredInSql()])
-      };
+   static readonly RenamingAndNonPublicMembersSupportingJsonSettings Default = new();
+   internal static readonly RenamingAndNonPublicMembersSupportingJsonSettings DocumentDb = Default;
+   internal static readonly RenamingAndNonPublicMembersSupportingJsonSettings Tessaging = Default;
+   internal static readonly RenamingAndNonPublicMembersSupportingJsonSettings Typermedia = Default;
+   internal static readonly RenamingAndNonPublicMembersSupportingJsonSettings TaggregateSnapshots = Default;
+   internal static readonly RenamingAndNonPublicMembersSupportingJsonSettings TeventStore = new(new IgnoreTaggregateTeventDeclaredPropertiesBecauseTheyAreAlreadyStoredInSql());
 }

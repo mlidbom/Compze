@@ -6,13 +6,12 @@ using Compze.Tessaging.TessageTypes;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Teventive.TeventStore.Abstractions._internal;
 using Compze.TypeIdentifiers.DependencyInjection;
-using Newtonsoft.Json;
 
 namespace Compze.Serialization.Newtonsoft._private.TeventStore;
 
 class NewtonsoftTeventStoreSerializer : ITeventStoreSerializer
 {
-   public static readonly JsonSerializerSettings JsonSettings = RenamingAndNonPublicMembersSupportingJsonSettings.TeventStore;
+   internal static readonly RenamingAndNonPublicMembersSupportingJsonSettings JsonSettings = RenamingAndNonPublicMembersSupportingJsonSettings.TeventStore;
 
    readonly RenamingSupportingJsonSerializer _serializer;
 
