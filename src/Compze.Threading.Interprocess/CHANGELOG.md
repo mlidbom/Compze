@@ -6,11 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.16.2-alpha
 
+- If opening an `IAwaitableMutex` fails after its signal file was opened, both `Local` and `Global` now release the file before propagating the exception. On Windows the caller can immediately delete the directory.
 - **On Windows a plain reader of an `IProcessLock` file can stay open while another process takes the lock.** The holder opens `{name}.lock` for reading and takes an OS byte-range lock. Its description now lives in `{name}.holder`, as on Unix. Earlier and current Windows holders still exclude each other. An earlier version reads only the old description in `{name}.lock` and may report a previous holder or no description.
 
 ## 0.16.1-alpha
 
-- If opening an `IAwaitableMutex` fails after its signal file was opened, both `Local` and `Global` now release the file before propagating the exception. On Windows the caller can immediately delete the directory.
 - Cancelling a synchronous `IAwaitableMutex` condition wait lets a caller that entered without a lock leave while another thread or process still holds the mutex. A caller that entered with locks regains those levels before receiving cancellation.
 - Restoring the caller's lock levels is bounded by `LockTimeout`. If restoration times out, `TakeLockTimeoutException` identifies that wait. If restoration is interrupted, `ThreadInterruptedException` propagates. In either case, the caller has lost its locks and can unwind the old scopes safely, even after a fresh acquisition.
 - If the abandonment callback throws while `IMutex` is acquiring an abandoned mutex, the mutex is released and the original exception propagates.
