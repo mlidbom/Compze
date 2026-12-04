@@ -223,7 +223,8 @@ public static class Program
       {
          _declareTheTransport(endpointBuilder);
          _declareTheSerializer(endpointBuilder);
-         endpointBuilder.ParticipateIn(_registry);
+         endpointBuilder.DiscoverEndpointsThrough(_registry);
+         endpointBuilder.AnnounceAddressTo(new EndpointHostProcessAnnouncement(_registry, _workDirectory));
       }
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>

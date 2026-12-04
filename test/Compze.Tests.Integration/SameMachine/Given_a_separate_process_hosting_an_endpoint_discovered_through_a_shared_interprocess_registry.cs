@@ -1,3 +1,5 @@
+using System.IO.Pipes;
+using Compze.Must;
 using Compze.Tessaging.TessageBus.Exceptions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -31,6 +33,7 @@ public class Given_a_separate_process_hosting_an_endpoint_discovered_through_a_s
    readonly DirectoryInfo _workDirectory = null!;
    readonly InterprocessEndpointRegistry _registry = null!;
    readonly EndpointHostProcessHandle _endpointHostProcess = null!;
+   readonly NamedPipeServerStream _announcementPermission;
    readonly IEndpointHost _specificationHost = null!;
    readonly ExactlyOnceEndpoint _specificationEndpoint = null!;
    readonly IThreadGate _replyTommandGate = IThreadGate.NewOpen(WaitTimeout.Seconds(1), "replyTommand");
@@ -43,6 +46,7 @@ public class Given_a_separate_process_hosting_an_endpoint_discovered_through_a_s
       var registryName = _workDirectory.Name;
       _registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(registryName, _workDirectory);
 
+      _announcementPermission = EndpointHostProcessAnnouncement.OpenPermissionPipe(_workDirectory);
       _endpointHostProcess = EndpointHostProcessHandle.Start(registryName, _workDirectory, EndpointHostProcessProgram.ExactlyOnceTessagingComposition);
 
       _specificationHost = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder()
@@ -85,15 +89,24 @@ public class Given_a_separate_process_hosting_an_endpoint_discovered_through_a_s
    protected override async Task InitializeAsyncInternal()
    {
       await _specificationHost.StartAsync();
+      await _endpointHostProcess.AwaitReadyToAnnounceAsync(_announcementPermission);
    }
 
    protected override async Task DisposeAsyncInternal()
    {
-      await _specificationHost.DisposeAsync();
-      await _endpointHostProcess.DisposeAsync();
-      _registry.Delete();
-      _registry.Dispose();
-      await DeleteWorkDirectoryRetryingWhileTheKilledProcessesFileLocksRelease();
+      try
+      {
+         await using(_announcementPermission)
+         await using(_endpointHostProcess)
+         {
+            await _specificationHost.DisposeAsync();
+         }
+      }
+      finally
+      {
+         using(_registry) _registry.Delete();
+         await DeleteWorkDirectoryRetryingWhileTheKilledProcessesFileLocksRelease();
+      }
    }
 
    ///<summary>The killed process's memory-mapped file sections can outlive its exit by a moment, so the recursive delete retries briefly.<br/>
@@ -116,14 +129,13 @@ public class Given_a_separate_process_hosting_an_endpoint_discovered_through_a_s
 
    [PCT] public async Task a_tommand_sent_to_the_process_is_handled_there_and_its_reply_tommand_comes_back()
    {
-      //The send is a waiting send: the tommand's handler has never been met until this endpoint's reconciliation discovers
-      //the endpoint host process - which is still starting up - and the exactly-once cold-start bind waits that discovery out
-      //within the endpoint's handler-availability patience, then binds. (The hand-rolled retry-on-no-handler loop this
-      //replaced is exactly the pattern waiting sends exist to dissolve.) The catch only enriches an exhausted wait with the
-      //process's fate and console output - the diagnosis a cross-process failure needs - and rethrows.
+      //The child is listening and its database is ready. This send can bind only after the child announces to the shared registry.
       try
       {
-         await _specificationEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new TommandSentToTheEndpointHostProcess());
+         var send = _specificationEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new TommandSentToTheEndpointHostProcess());
+         send.IsCompletedSuccessfully.Must().BeFalse();
+         await _announcementPermission.WriteAsync(new byte[] { 1 });
+         await send;
       }
       catch(NoHandlerForTessageTypeException notDiscoveredWithinPatience)
       {
