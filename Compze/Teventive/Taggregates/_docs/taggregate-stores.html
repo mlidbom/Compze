@@ -253,7 +253,18 @@ of the caller's own.</li>
    var user = await unitOfWork.Resolve&lt;ITaggregateStoreUpdater&gt;().GetForUpdateAsync&lt;User&gt;(userId);
    user.ChangeEmail(&quot;countess@example.com&quot;);
 });
-</code></pre><h2 id="reading-taggregates">Reading taggregates</h2>
+</code></pre><h3 id="synchronous-database-calls-on-linux">Synchronous database calls on Linux</h3>
+<p>On Linux, a synchronous call to PostgreSQL, MySQL or SQL Server can occasionally wait for a .NET thread-pool worker
+to receive the database's reply. This can happen even on a connection used only synchronously. If every worker is
+busy, the caller can wait after the database has finished its work.</p>
+<p>If your synchronous workload needs those calls to finish with every worker busy, set
+<code>DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS=1</code> in the application's environment before starting it. This lets
+.NET's socket event thread wake the waiting caller directly.</p>
+<p>The setting affects every socket in the process. Code that resumes after asynchronous socket I/O can now run on a
+socket event thread. Keep blocking and CPU-intensive work off that thread. It delays other sockets served by the
+same thread, and waiting for I/O that needs that thread can deadlock. Measure the effect on your application's
+asynchronous traffic before enabling it in production. <a href="https://learn.microsoft.com/en-us/dotnet/core/runtime-config/networking#socket-inline-completions">Socket inline completions in .NET</a></p>
+<h2 id="reading-taggregates">Reading taggregates</h2>
 <pre><code class="lang-csharp">var taggregates = container.RootResolver.Resolve&lt;ITaggregateStoreReader&gt;();
 var user = taggregates.Get&lt;User&gt;(userId);
 //user.Email is &quot;ada.lovelace@example.com&quot;. Calling user.ChangeEmail(...) would throw: the instance is read only.
