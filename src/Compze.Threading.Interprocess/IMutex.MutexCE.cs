@@ -95,7 +95,13 @@ public partial interface IMutex
          }
          catch(AbandonedMutexException)
          {
-            _onAbandonedMutex?.Invoke();
+            //WaitOne transferred the abandoned mutex to this thread. A callback failure leaves no lock scope to release it.
+            try { _onAbandonedMutex?.Invoke(); }
+            catch
+            {
+               _mutex.ReleaseMutex();
+               throw;
+            }
             acquired = true;
          }
 
