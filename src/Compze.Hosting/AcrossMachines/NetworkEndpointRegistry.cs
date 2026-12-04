@@ -147,7 +147,7 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
 #pragma warning restore CA2000
       try
       {
-         TcpConnection.Connect(socket, _registryServerListensAt, _disposing.Token);
+         TcpConnection.Connect(socket, _registryServerListensAt, VanishedMachineDetection.PatienceForTheConnect, _disposing.Token);
       }
       catch //Resource cleanup, not handling: the socket never connected, so it is handed to nobody and nothing else will close it.
       {

@@ -28,7 +28,7 @@ sealed class TcpConnectionOpener : IConnectionOpener
       var socket = new Socket(serverListensAt.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
       try
       {
-         TcpConnection.Connect(socket, serverListensAt, cancellationToken);
+         TcpConnection.Connect(socket, serverListensAt, VanishedMachineDetection.PatienceForTheConnect, cancellationToken);
          return socket;
       }
       catch(SocketException exception) when(exception.SocketErrorCode == SocketError.ConnectionRefused)

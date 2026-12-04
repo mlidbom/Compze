@@ -10,7 +10,7 @@ call waited in.
 - **One class per surface, one fact per operation.** A gap is a surface without a class, or an operation without a fact.
 - **A stall not yet fixed is skipped, naming its topic.**
 - **Run them:** `C-Test -Filter "FullyQualifiedName~WithEveryThreadPoolThreadHeld"`. Compze.DbPool.Tests has the DbPool's
-  and the database providers' own, in its namespace of the same name.
+  and the database providers' own, in its namespace of the same name, and lists the DbPool service's.
 
 ## The checklist, 2026-12-03
 

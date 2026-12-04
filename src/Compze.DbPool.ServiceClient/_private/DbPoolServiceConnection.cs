@@ -9,6 +9,7 @@ using Compze.Internals.Logging;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Serialization.SystemTextJson.Wiring;
+using Compze.Tessaging._internal.Transport.Tcp;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Transport.Tcp;
@@ -129,12 +130,8 @@ sealed class DbPoolServiceConnection
    EndpointAddress TheServicesEndpoint(CancellationToken cancellationToken)
    {
       if(_connectedEndpoint.Locked(it => it.Address) is {} connectedTo) return connectedTo;
-      var search = new Search(_connectedEndpoint.Locked(it => it.ServiceWasFound));
-      //review: synchronous waits on the asynchronous connects: a pool's reservations are synchronous, as DbPool.ConnectionStringFor is. They
-      //   wait once for each process, and once more each time the service has restarted.
-      if(search.IsTheFirst) AssertTheRegistryServerAnswersAsync(search, cancellationToken).WaitUnwrappingException();
-      var endpoint = TheServicesEndpointOnceTheRegistryListsIt(search, cancellationToken);
-      _client.ConnectAsync(endpoint, cancellationToken).WaitUnwrappingException();
+      var endpoint = TheServicesEndpointFoundThroughItsRegistry(cancellationToken);
+      _client.Connect(endpoint, cancellationToken);
       _connectedEndpoint.Locked(it => it.ConnectedTo(endpoint));
       return endpoint;
    }
@@ -142,26 +139,34 @@ sealed class DbPoolServiceConnection
    async Task<EndpointAddress> TheServicesEndpointAsync(CancellationToken cancellationToken)
    {
       if(_connectedEndpoint.Locked(it => it.Address) is {} connectedTo) return connectedTo;
-      var search = new Search(_connectedEndpoint.Locked(it => it.ServiceWasFound));
-      if(search.IsTheFirst) await AssertTheRegistryServerAnswersAsync(search, cancellationToken).caf();
-      //The registry's wait for its membership to change is synchronous: it waits on a thread of its own, as Tessaging's router waits on it.
-      var endpoint = await TaskCE.RunOnDedicatedThreadAsync(() => TheServicesEndpointOnceTheRegistryListsIt(search, cancellationToken)).caf();
+      //Finding the service is synchronous, a blocking connect and the registry's wait for its membership to change: it waits on a thread of
+      //its own, as Tessaging's router waits on the registry.
+      var endpoint = await TaskCE.RunOnDedicatedThreadAsync(() => TheServicesEndpointFoundThroughItsRegistry(cancellationToken)).caf();
       await _client.ConnectAsync(endpoint, cancellationToken).caf();
       _connectedEndpoint.Locked(it => it.ConnectedTo(endpoint));
       return endpoint;
    }
 
+   ///<summary>The address of the service's endpoint, once the service's registry lists it. The first search a connection makes asserts that<br/>
+   /// the registry server answers first (<see cref="AssertTheRegistryServerAnswers"/>). Needs no thread-pool thread, as a pool's<br/>
+   /// reservations are synchronous, as <see cref="Compze.DbPool.DbPool.ConnectionStringFor"/> is.</summary>
+   EndpointAddress TheServicesEndpointFoundThroughItsRegistry(CancellationToken cancellationToken)
+   {
+      var search = new Search(_connectedEndpoint.Locked(it => it.ServiceWasFound));
+      if(search.IsTheFirst) AssertTheRegistryServerAnswers(search, cancellationToken);
+      return TheServicesEndpointOnceTheRegistryListsIt(search, cancellationToken);
+   }
+
    ///<summary>Connects to the service's registry server, and lets go at once: the registry tells nothing of a server it can't connect to but<br/>
    /// that it lists no endpoints, so this tells a missing service at once. Throws <see cref="DbPoolServiceNotFoundException"/> when the<br/>
    /// server's name doesn't resolve, nothing listens at its address, or nothing answers before <paramref name="search"/> ends.</summary>
-   async Task AssertTheRegistryServerAnswersAsync(Search search, CancellationToken cancellationToken)
+   ///<remarks>The connect is a blocking one, which needs no thread-pool thread (<see cref="TcpConnection.Connect"/>).</remarks>
+   void AssertTheRegistryServerAnswers(Search search, CancellationToken cancellationToken)
    {
       using var socket = new Socket(SocketType.Stream, ProtocolType.Tcp);
-      using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-      patience.CancelAfter(search.TimeLeft);
       try
       {
-         await socket.ConnectAsync(_registryServerListensAt, patience.Token).caf();
+         TcpConnection.Connect(socket, _registryServerListensAt, search.TimeLeft, cancellationToken);
       }
       catch(SocketException failed) when(failed.SocketErrorCode is SocketError.HostNotFound or SocketError.NoData)
       {
@@ -175,7 +180,7 @@ sealed class DbPoolServiceConnection
       {
          throw new DbPoolServiceNotFoundException($"No DbPool service was found: connecting to {RegistryServerAddress}, {WhereTheAddressComesFrom}, failed: {failed.Message} {HowToStartAService}", failed);
       }
-      catch(OperationCanceledException timedOut) when(!cancellationToken.IsCancellationRequested)
+      catch(TimeoutException timedOut)
       {
          throw new DbPoolServiceNotFoundException($"No DbPool service was found: nothing answered at {RegistryServerAddress}, {WhereTheAddressComesFrom}, within {PatienceWhileFindingTheService.TotalSeconds} seconds: the machine is off or out of reach, or a firewall drops the connection. {HowToStartAService}", timedOut);
       }
