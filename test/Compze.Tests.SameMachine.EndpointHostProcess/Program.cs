@@ -81,7 +81,20 @@ public static class Program
    /// once it listens.</summary>
    public const string RegistryServerAddressFileName = "registry-server-address";
 
+   /// <summary>The line the outside worker writes once its endpoint has started and announced itself.</summary>
+   public const string OutsideWorkerStarted = "Outside worker started";
+
    public static async Task<int> Main(string[] args)
+   {
+      try { return await RunAsync(args); }
+      catch(AggregateException exception)
+      {
+         await Console.Error.WriteLineAsync(exception.ToString());
+         return 1;
+      }
+   }
+
+   static async Task<int> RunAsync(string[] args)
    {
       MakeNCrunchInstrumentedDependenciesLoadable();
 
@@ -126,6 +139,7 @@ public static class Program
          if(composition != OutsideWorkComposition) await specificationProcess.WaitForExitAsync();
          else
          {
+            await Console.Out.WriteLineAsync(OutsideWorkerStarted);
             //An application can outlive a reported fatal endpoint stop while a handler is joining.
             Task? stopping = null;
             while(await Console.In.ReadLineAsync() == "begin-stop") stopping ??= endpoint.StopAsync();
