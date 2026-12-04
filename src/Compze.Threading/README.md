@@ -112,6 +112,11 @@ class WorkTracker
 
 > **CRITICAL:** The `*When` methods (`TakeReadLockWhen`, `TakeUpdateLockWhen`, `ReadWhen`, `UpdateWhen`, `Await`, etc.) **release the lock while waiting** for a condition, just like `Monitor.Wait`. When the condition is met, the lock is reacquired before the method returns. This means that if you hold the lock and call a waiting method, other threads can acquire the lock during the wait. All `IAwaitableCriticalSection` implementations — including `IAwaitableMonitor` and `IAwaitableMutex` — share this behavior.
 
+A cancelled synchronous wait restores exactly the lock levels the caller held on entry. With no outer lock, the caller can leave
+while another thread still holds the critical section. If restoring outer locks times out or is interrupted, the caller has lost
+those locks. Unwind the old scopes before using the protected state again. Disposing them leaves fresh acquisitions alone.
+A lost update scope still wakes waiters on changes it made. A lost read scope wakes none.
+
 #### Async condition waits hold no thread while they wait
 
 `TryAwaitAsync`, `ReadWhenAsync`, `UpdateWhenAsync` and `TryUpdateWhenAsync` are the condition waits for async code. While the

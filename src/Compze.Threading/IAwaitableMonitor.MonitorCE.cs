@@ -8,26 +8,36 @@ namespace Compze.Threading;
 
 public partial interface IAwaitableMonitor
 {
-#pragma warning disable CA1001 //By creating the locks only once in the constructor usages become zero-allocation operations.
+#pragma warning disable CA1001 // The read and update scopes release their caller's lock. The monitor reuses them between acquisitions and owns no disposable resource.
    // ReSharper disable once ArrangeTypeMemberModifiers A false positive on partial types nested in an interface: without private, MonitorCE would be public, a nested type's default in an interface.
-   private partial class MonitorCE : IAwaitableMonitor, IMonitor, ILockInternals
+   private partial class MonitorCE : IAwaitableMonitor, IMonitor, ILockInternals, MonitorCE.IUpdateLockOwner
 #pragma warning restore CA1001
    {
-      public ILock TakeLock(CancellationToken cancellationToken = default, LockTimeout? timeout = null) => TakeLock(_readLock, timeout, cancellationToken);
-      public IReadLock TakeReadLock(CancellationToken cancellationToken = default, LockTimeout? timeout = null) => TakeLock(_readLock, timeout, cancellationToken);
-      public IUpdateLock TakeUpdateLock(CancellationToken cancellationToken = default, LockTimeout? timeout = null) => TakeLock(_updateLock, timeout, cancellationToken);
+      public ILock TakeLock(CancellationToken cancellationToken = default, LockTimeout? timeout = null) => (ILock)TakeReadLock(cancellationToken, timeout);
+
+      public IReadLock TakeReadLock(CancellationToken cancellationToken = default, LockTimeout? timeout = null)
+      {
+         Enter(timeout ?? LockTimeout, cancellationToken);
+         return _readLock;
+      }
+
+      public IUpdateLock TakeUpdateLock(CancellationToken cancellationToken = default, LockTimeout? timeout = null)
+      {
+         Enter(timeout ?? LockTimeout, cancellationToken);
+         return _updateLock;
+      }
 
       public IReadLock TakeReadLockWhen(Func<bool> condition, CancellationToken cancellationToken = default, WaitTimeout? waitTimeout = null, LockTimeout? lockTimeout = null) =>
-         TakeLockWhen(condition, _readLock, waitTimeout, lockTimeout, cancellationToken);
+         TryTakeReadLockWhen(condition, cancellationToken, waitTimeout, lockTimeout) ?? throw new AwaitingConditionTimeoutException();
 
       public IUpdateLock TakeUpdateLockWhen(Func<bool> condition, CancellationToken cancellationToken = default, WaitTimeout? waitTimeout = null, LockTimeout? lockTimeout = null) =>
-         TakeLockWhen(condition, _updateLock, waitTimeout, lockTimeout, cancellationToken);
+         TryTakeUpdateLockWhen(condition, cancellationToken, waitTimeout, lockTimeout) ?? throw new AwaitingConditionTimeoutException();
 
       public IReadLock? TryTakeReadLockWhen(Func<bool> condition, CancellationToken cancellationToken = default, WaitTimeout? waitTimeout = null, LockTimeout? lockTimeout = null) =>
-         TryTakeLockWhen(condition, _readLock, waitTimeout, lockTimeout, cancellationToken);
+         TryEnterWhen(condition, waitTimeout ?? WaitTimeout, lockTimeout ?? LockTimeout, cancellationToken) ? _readLock : null;
 
       public IUpdateLock? TryTakeUpdateLockWhen(Func<bool> condition, CancellationToken cancellationToken = default, WaitTimeout? waitTimeout = null, LockTimeout? lockTimeout = null) =>
-         TryTakeLockWhen(condition, _updateLock, waitTimeout, lockTimeout, cancellationToken);
+         TryEnterWhen(condition, waitTimeout ?? WaitTimeout, lockTimeout ?? LockTimeout, cancellationToken) ? _updateLock : null;
 
       public LockTimeout LockTimeout { get; }
       public WaitTimeout WaitTimeout { get; }
@@ -37,8 +47,8 @@ public partial interface IAwaitableMonitor
 
       readonly ThinMonitorWrapper _monitor = new();
 
-      readonly ReadLock _readLock;
-      readonly UpdateLock _updateLock;
+      ReadLock _readLock;
+      UpdateLock _updateLock;
 
       static readonly WaitTimeout DefaultTimeToWaitForStackTrace = WaitTimeout.Seconds(10);
 
@@ -46,9 +56,7 @@ public partial interface IAwaitableMonitor
 
       ImmutableArray<TakeMonitorLockTimeoutException> _timeoutExceptionsOnOtherThreads = [];
 
-      ///<summary>The signal the next update-lock release completes, waking the async condition waits waiting for it. Null while none waits.<br/>
-      /// It is created only when an async wait needs one, so a monitor nobody awaits asynchronously pays for nothing but this field.<br/>
-      /// Guarded by the lock.</summary>
+      ///<summary>Waiters snapshot this task under the monitor. The next update completes it and wakes everyone waiting for that change.</summary>
       TaskCompletionSource? _nextUpdate;
 
       public MonitorCE(LockTimeout? lockTimeout = null, WaitTimeout? waitTimeout = null)
@@ -60,63 +68,9 @@ public partial interface IAwaitableMonitor
          _stackTraceFetchTimeout = DefaultTimeToWaitForStackTrace;
       }
 
-      THeldLock TakeLock<THeldLock>(THeldLock heldLock, LockTimeout? lockTimeout, CancellationToken cancellationToken) where THeldLock : class
+      void Enter(LockTimeout timeout, CancellationToken cancellationToken)
       {
-         var effectiveLockTimeout = lockTimeout ?? LockTimeout;
-         return _monitor.TryTakeLock(effectiveLockTimeout, cancellationToken)
-                   ? heldLock
-                   : throw RegisterTimeoutException(effectiveLockTimeout);
-      }
-
-      THeldLock TakeLockWhen<THeldLock>(Func<bool> condition, THeldLock heldLock, WaitTimeout? waitTimeout, LockTimeout? lockTimeout, CancellationToken cancellationToken) where THeldLock : class, IDisposable =>
-         TryTakeLockWhen(condition, heldLock, waitTimeout, lockTimeout, cancellationToken) ?? throw new AwaitingConditionTimeoutException();
-
-      THeldLock? TryTakeLockWhen<THeldLock>(Func<bool> condition, THeldLock heldLock, WaitTimeout? waitTimeout, LockTimeout? lockTimeout, CancellationToken cancellationToken) where THeldLock : class, IDisposable
-      {
-         var effectiveWaitTimeout = waitTimeout ?? WaitTimeout;
-
-         var wait = StartedWait.Begin(effectiveWaitTimeout);
-
-         TakeLock(heldLock, lockTimeout, cancellationToken);
-         // When the token is cancelled, PulseAll wakes any thread blocked in Monitor.Wait so it can observe the cancellation.
-         var wakeWaitingThreadsOnCancellation = cancellationToken.CanBeCanceled
-                                                   ? cancellationToken.Register(_monitor.AcquireLockAndNotifyWaitingThreads)
-                                                   : default;
-         try
-         {
-            if(effectiveWaitTimeout.IsInfinite)
-            {
-               while(!condition())
-               {
-                  cancellationToken.ThrowIfCancellationRequested();
-                  _monitor.ReleaseLockAndReacquireItOnPulseOrTimeout(WaitTimeout.Infinite);
-               }
-            } else
-            {
-               while(!condition())
-               {
-                  cancellationToken.ThrowIfCancellationRequested();
-                  if(wait.HasExpired)
-                  {
-                     heldLock.Dispose();
-                     return null;
-                  }
-
-                  _monitor.ReleaseLockAndReacquireItOnPulseOrTimeout(wait.TimeRemaining);
-               }
-            }
-         }
-         catch
-         {
-            ReleaseLock();
-            throw;
-         }
-         finally
-         {
-            wakeWaitingThreadsOnCancellation.Unregister(); //Dispose would cause a deadlock in certain situations (test verified) so we use Unregister.
-         }
-
-         return heldLock;
+         if(!_monitor.TryTakeLock(timeout, cancellationToken)) throw RegisterTimeoutException(timeout);
       }
 
       void ReleaseLock()
@@ -125,16 +79,15 @@ public partial interface IAwaitableMonitor
          _monitor.ReleaseLock();
       }
 
-      void ReleaseUpdateLock()
+      void IUpdateLockOwner.ReleaseUpdateLock()
       {
-         _monitor.NotifyWaitingThreadsAboutUpdates();
-         NotifyAsyncWaitsAboutUpdates();
+         NotifyWaitersAboutUpdate();
          ReleaseLock();
       }
 
-      Exception RegisterTimeoutException(LockTimeout timedOutAfter)
+      Exception RegisterTimeoutException(LockTimeout timedOutAfter, string operation = "")
       {
-         var exception = new TakeMonitorLockTimeoutException(timedOutAfter, _stackTraceFetchTimeout);
+         var exception = new TakeMonitorLockTimeoutException(timedOutAfter, _stackTraceFetchTimeout, operation);
          ImmutableInterlocked.Update(ref _timeoutExceptionsOnOtherThreads, static (registered, newlyRegistered) => registered.Add(newlyRegistered), exception);
          return exception;
       }

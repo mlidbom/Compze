@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.16.1-alpha
 
+- Cancelling or interrupting a synchronous `IAwaitableMonitor` condition wait lets a caller that entered without locks leave while another thread still holds the monitor. A caller that entered with locks regains exactly those levels before observing cancellation. If restoration times out or is interrupted, the caller has lost its locks and can safely unwind its old scopes.
 - Removed the unused internal `LockDisposer` type. The public API is unchanged.
 
 ## 0.16.0-alpha

@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.16.1-alpha
 
+- If restoring outer locks after a `Thread.Interrupt` times out, `TakeLockTimeoutException` now identifies the interrupted condition wait in its diagnosis.
+- Disposing a lost update scope now wakes waiters on changes it made before its condition wait. The scope leaves fresh acquisitions alone.
 - Cancelling a synchronous `IAwaitableMutex` condition wait lets a caller that entered without a lock leave while another thread or process still holds the mutex. A caller that entered with locks regains those levels before receiving cancellation.
 - Restoring the caller's lock levels is bounded by `LockTimeout`. If restoration times out, `TakeLockTimeoutException` identifies that wait. If restoration is interrupted, `ThreadInterruptedException` propagates. In either case, the caller has lost its locks and can unwind the old scopes safely, even after a fresh acquisition.
 - If the abandonment callback throws while `IMutex` is acquiring an abandoned mutex, the mutex is released and the original exception propagates.
