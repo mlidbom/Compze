@@ -61,6 +61,28 @@ public abstract class When_a_taggregate_publishes_an_exactly_once_tevent : Unive
       }
    }
 
+   public class with_a_synchronous_participation_handler_getting_the_order_for_update : When_a_taggregate_publishes_an_exactly_once_tevent
+   {
+      protected override void RegisterTheParticipationHandler(IExactlyOnceTeventHandlerRegistrar handle) =>
+         handle.ForTevent((IOrderTevent.IPlaced placed, IUnitOfWorkResolver unitOfWork) =>
+         {
+            var updater = unitOfWork.TaggregateStoreUpdater();
+            var id = placed.TaggregateId;
+            Invoking(() => { _ = updater.GetForUpdateAsync<Order>(id); }).Must().Throw<InvalidOperationException>()
+               .Which.Message.Must().Contain("GetForUpdate or TryGetForUpdate");
+            Invoking(() => { _ = updater.TryGetForUpdateAsync<Order>(id); }).Must().Throw<InvalidOperationException>()
+               .Which.Message.Must().Contain("GetForUpdate or TryGetForUpdate");
+            updater.GetForUpdate<Order>(id).Id.Must().Be(id);
+            HandlerRuns++;
+         });
+
+      [PCT] public void both_asynchronous_gets_are_refused_at_the_call_and_the_synchronous_get_returns_the_order()
+      {
+         PlaceAnOrder();
+         HandlerRuns.Must().Be(1);
+      }
+   }
+
    public class with_a_participation_handler_registered_in_its_asynchronous_form : When_a_taggregate_publishes_an_exactly_once_tevent
    {
       protected override void RegisterTheParticipationHandler(IExactlyOnceTeventHandlerRegistrar handle) =>

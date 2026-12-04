@@ -19,6 +19,9 @@ namespace Compze.Hosting.AcrossMachines;
 ///<remarks>It keeps one connection to the server, in the background, for as long as it lives. What the process announces<br/>
 /// is in the registry while that connection lasts, so the process's end, or its machine vanishing, takes its addresses<br/>
 /// out of the registry: see <see cref="EndpointRegistryServer"/>.</remarks>
+///<remarks>It connects and converses with blocking calls only, on two threads of its own, one receiving and one sending, so that<br/>
+/// it needs no thread-pool thread: it comes to list the server's endpoints while every thread of the pool is busy, such as<br/>
+/// with synchronous callers that wait for what it lists.</remarks>
 ///<remarks>While it has no connection to the server it lists nothing, since nothing then tells which endpoints are up, and<br/>
 /// it keeps trying to connect. That is also how it starts: it can be opened, and announced to, before the server exists.<br/>
 /// Once connected it announces everything that was announced to it, and lists what the server tells it. A router waiting<br/>
@@ -44,7 +47,7 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
    {
       _registryName = registryName;
       _registryServerListensAt = registryServerListensAt;
-      _participating = Task.Run(ParticipateUntilDisposedAsync);
+      _participating = TaskCE.RunOnDedicatedThreadAsync(ParticipateUntilDisposed);
    }
 
    ///<summary>The addresses of every endpoint announced in the registry by a process the server is connected to. None while<br/>
@@ -77,18 +80,28 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
    public async ValueTask DisposeAsync()
    {
       if(_disposing.IsCancellationRequested) return; //Disposed before.
-      await _disposing.CancelAsync().caf();
+      await _disposing.CancelAsync().caf(); //Closes the connection, or the socket being connected: the registry's threads may be blocked in either.
       await _participating.caf();
       _disposing.Dispose();
    }
 
-   async Task ParticipateUntilDisposedAsync()
+   ///<summary>Converses with the server, on the registry's thread, until the registry is disposed: connects, converses over the<br/>
+   /// connection until it ends, and connects again after a pause, for as long as it lives.</summary>
+   void ParticipateUntilDisposed()
    {
       while(!_disposing.IsCancellationRequested)
       {
          try
          {
-            await ParticipateOverOneConnectionAsync().caf();
+            ParticipateOverOneConnection();
+         }
+         catch(OperationCanceledException) when(_disposing.IsCancellationRequested) //This registry is being disposed.
+         {
+            return;
+         }
+         catch(ObjectDisposedException) when(_disposing.IsCancellationRequested) //Disposing this registry closed the connection under a send or a receive.
+         {
+            return;
          }
          catch(SocketException noConnection) //Nothing listens at the address, or the network has no way to it.
          {
@@ -98,83 +111,76 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
          {
             NoteThatTheServerIsNotThere($"the connection ended: {connectionEnded.Message}");
          }
-         catch(OperationCanceledException) when(!_disposing.IsCancellationRequested) //The patience for the connect ran out: the server's machine is not there, or a firewall drops the connect.
+         catch(TimeoutException) //Nothing answered the connect: the server's machine is not there, or a firewall drops the connect.
          {
             NoteThatTheServerIsNotThere($"nothing answered a connect within {VanishedMachineDetection.PatienceForTheConnect.TotalSeconds:0} seconds");
          }
-         catch(OperationCanceledException) when(_disposing.IsCancellationRequested) //This registry is being disposed.
-         {
-            return;
-         }
 
-         await PauseBeforeTheNextAttemptToConnectAsync().caf();
+         _disposing.Token.WaitHandle.WaitOne(PauseBetweenAttemptsToConnect);
       }
    }
 
    ///<summary>Connects to the server and converses with it until the connection ends, or this registry is disposed.<br/>
    /// The membership is what the server tells for as long as the conversation lasts, and nothing after it.</summary>
-   async Task ParticipateOverOneConnectionAsync()
+   void ParticipateOverOneConnection()
    {
-      using var socket = new Socket(SocketType.Stream, ProtocolType.Tcp); //Closed when this method ends, however it ends. Once connected, the connection over it closes it too, which a socket does not mind.
-      await ConnectToTheServerAsync(socket).caf();
-      var connection = new RegistryConnection(TcpConnection.StreamOver(socket));
+      using var connection = new RegistryConnection(StreamConnectedToTheServer());
+      using var closeOnDisposal = _disposing.Token.Register(connection.Dispose); //Ends a blocking read or write under way.
       try
       {
-         await connection.SendRegistryNameAsync(_registryName, _disposing.Token).caf();
+         connection.SendRegistryName(_registryName);
          NoteThatTheServerIsThere();
-         await RegistryConnection.RunBothDirectionsUntilEitherEndsAsync(sending: connectionEnds => SendAnnouncementsWheneverTheyChangeAsync(connection, connectionEnds),
-                                                                         receiving: connectionEnds => ReceiveMembershipAsync(connection, connectionEnds),
-                                                                         _disposing.Token).caf();
+         connection.RunBothDirectionsUntilEitherEnds(sending: connectionEnds => SendAnnouncementsWheneverTheyChange(connection, connectionEnds),
+                                                     receiving: connectionEnds => ReceiveMembership(connection, connectionEnds),
+                                                     _disposing.Token);
       }
       finally
       {
          _participation.Update(it => it.MembershipIsNoLongerKnown());
-         await connection.DisposeAsync().caf();
       }
    }
 
-   async Task ConnectToTheServerAsync(Socket socket)
+   Stream StreamConnectedToTheServer()
    {
-      using var patienceOrDisposal = CancellationTokenSource.CreateLinkedTokenSource(_disposing.Token);
-      patienceOrDisposal.CancelAfter(VanishedMachineDetection.PatienceForTheConnect);
-      await socket.ConnectAsync(_registryServerListensAt, patienceOrDisposal.Token).caf();
+#pragma warning disable CA2000 // The stream StreamOver returns owns the socket from then on, and closes it when disposed; the catch closes it if no stream came to own it: an ownership the analyzer cannot follow into NetworkStream.
+      var socket = new Socket(SocketType.Stream, ProtocolType.Tcp);
+#pragma warning restore CA2000
+      try
+      {
+         TcpConnection.Connect(socket, _registryServerListensAt, VanishedMachineDetection.PatienceForTheConnect, _disposing.Token);
+      }
+      catch //Resource cleanup, not handling: the socket never connected, so it is handed to nobody and nothing else will close it.
+      {
+         socket.Dispose();
+         throw;
+      }
+      return TcpConnection.StreamOver(socket);
    }
 
-   async Task SendAnnouncementsWheneverTheyChangeAsync(RegistryConnection connection, CancellationToken connectionEnds)
+   void SendAnnouncementsWheneverTheyChange(RegistryConnection connection, CancellationToken connectionEnds)
    {
       long? versionSent = null;
       while(!connectionEnds.IsCancellationRequested)
-         versionSent = await SendAnnouncementsOnceTheyAreOfAnotherVersionThanAsync(versionSent, connection, connectionEnds).caf();
+         versionSent = SendAnnouncementsOnceTheyAreOfAnotherVersionThan(versionSent, connection, connectionEnds);
    }
 
    ///<summary>Waits until what this process announces is of another version than <paramref name="versionSent"/>, sends it,<br/>
    /// and returns the version it sent. Sends at once when nothing was sent before.</summary>
-   async Task<long> SendAnnouncementsOnceTheyAreOfAnotherVersionThanAsync(long? versionSent, RegistryConnection connection, CancellationToken connectionEnds)
+   long SendAnnouncementsOnceTheyAreOfAnotherVersionThan(long? versionSent, RegistryConnection connection, CancellationToken connectionEnds)
    {
-      var (announcements, version) = await _participation.ReadWhenAsync(it => it.AnnouncementsVersion != versionSent,
-                                                                        it => (it.Announcements, it.AnnouncementsVersion),
-                                                                        connectionEnds).caf();
-      await connection.SendAnnouncementsAsync(announcements, connectionEnds).caf();
+      var (announcements, version) = _participation.ReadWhen(it => it.AnnouncementsVersion != versionSent,
+                                                             it => (it.Announcements, it.AnnouncementsVersion),
+                                                             connectionEnds);
+      connection.SendAnnouncements(announcements);
       return version;
    }
 
-   async Task ReceiveMembershipAsync(RegistryConnection connection, CancellationToken connectionEnds)
+   void ReceiveMembership(RegistryConnection connection, CancellationToken connectionEnds)
    {
       while(!connectionEnds.IsCancellationRequested)
       {
-         var membership = await connection.ReceiveAnnouncementsAsync(connectionEnds).caf();
+         var membership = connection.ReceiveAnnouncements();
          _participation.Update(it => it.MembershipIs(membership));
-      }
-   }
-
-   async Task PauseBeforeTheNextAttemptToConnectAsync()
-   {
-      try
-      {
-         await Task.Delay(PauseBetweenAttemptsToConnect, _disposing.Token).caf();
-      }
-      catch(OperationCanceledException) //This registry is being disposed, which the caller's loop sees.
-      {
       }
    }
 

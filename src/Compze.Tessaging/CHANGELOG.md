@@ -4,11 +4,15 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.23.0-alpha
+## 0.24.0-alpha
 
 - `EndpointBuilder.BestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom` registers a handler for best-effort delivery from a publisher starting or resuming after tevents may have been lost. Both endpoint tiers support the notification.
 - Best-effort publication serializes once for all accepting queues and skips serialization when none accepts. A detached `PeersNotQueuedFor` subscriber misses the publication even if it returns before commit.
 - Notifications require support on both endpoints. Existing version 3 peers continue serving tueries and delivering tevents over HTTP, named pipes and TCP.
+
+- **`TypermediaClient.Connect(endpointAddress, cancellationToken)`** connects as `ConnectAsync` does, waiting on the calling thread, for synchronous code that must connect before it navigates. Over named pipes and TCP it needs no thread-pool thread, as the synchronous calls don't: it connects while every pool thread is busy, where a synchronous wait on `ConnectAsync` waited for one to be free. Over HTTP it needs one when it opens a new connection, which .NET does on the pool.
+
+## 0.23.0-alpha
 
 - **Breaking: a synchronous call runs only handlers registered in their synchronous form.** `Execute` of `ILocalTypermediaNavigatorSession` and `IIndependentLocalTypermediaNavigator`, `Publish` of the tevent publishers, `Send` of the tommand senders for a tommand handled within the send, and `Get` and `Post` of `IRemotableTypermediaNavigator` for a type the endpoint serves itself run the handler on the calling thread. Meeting a handler registered in its asynchronous form, one that returns a `Task`, they now throw an `InvalidOperationException` before any handler runs, naming the tessage and the asynchronous call. Before, they waited for the handler's task, which needed a free thread-pool thread, and stalled while the pool was busy. **To upgrade,** for each call that throws, register the handler in its synchronous form, or make the asynchronous call: `ExecuteAsync`, `PublishAsync`, `SendAsync`, `GetAsync` or `PostAsync`. An asynchronous call runs handlers of either form, as before.
   - A taggregate publishes its tevents with `Publish`, so every participation handler of a taggregate's tevents must be registered in its synchronous form.

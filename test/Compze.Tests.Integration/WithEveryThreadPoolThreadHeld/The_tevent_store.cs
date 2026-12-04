@@ -41,20 +41,8 @@ public class The_tevent_store : UniversalTestBase
 
    protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();
 
-   ///<summary>Runs <paramref name="call"/> with every thread-pool thread held, unless the context skips it: see<br/>
-   /// <see cref="SkipWhereTheLinuxSocketRaceCanStallIt"/>.</summary>
-   TResult RunWithEveryThreadPoolThreadHeld<TResult>(Func<TResult> call)
-   {
-      SkipWhereTheLinuxSocketRaceCanStallIt();
-      return EveryThreadPoolThreadHeld.Run(call);
-   }
-
-   ///<summary>Skips the current specification where <see cref="TheLinuxSocketRace"/> can stall it: where an asynchronous unit of<br/>
-   /// work has used the connection, on Linux.</summary>
-   protected virtual void SkipWhereTheLinuxSocketRaceCanStallIt() {}
-
    string EmailOfTheUserASynchronousUnitOfWorkGetsForUpdateAndChanges() =>
-      RunWithEveryThreadPoolThreadHeld(() => _container.ExecuteUnitOfWork(unitOfWork =>
+      EveryThreadPoolThreadHeld.Run(() => _container.ExecuteUnitOfWork(unitOfWork =>
       {
          var user = unitOfWork.TaggregateStoreUpdater().GetForUpdate<User>(_userId);
          user.ChangeEmail(EmailChangedWithThePoolHeld);
@@ -62,30 +50,30 @@ public class The_tevent_store : UniversalTestBase
       }));
 
    string EmailOfAUserASynchronousUnitOfWorkAdds() =>
-      RunWithEveryThreadPoolThreadHeld(() => _container.ExecuteUnitOfWork(unitOfWork =>
+      EveryThreadPoolThreadHeld.Run(() => _container.ExecuteUnitOfWork(unitOfWork =>
          User.Register(unitOfWork.TaggregateStoreUpdater(), EmailOfAUserAddedWithThePoolHeld, "password", EntityId.New()).Email));
 
    string EmailOfTheUserASynchronousUnitOfWorkGets() =>
-      RunWithEveryThreadPoolThreadHeld(() => _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().Get<User>(_userId).Email));
+      EveryThreadPoolThreadHeld.Run(() => _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().Get<User>(_userId).Email));
 
    ///<summary>The types of the tevents in the user's history after a synchronous unit of work deletes it, which the call reads too.</summary>
    IReadOnlyList<string> TeventTypesInTheUsersHistoryAfterASynchronousUnitOfWorkDeletesIt() =>
-      RunWithEveryThreadPoolThreadHeld(() =>
+      EveryThreadPoolThreadHeld.Run(() =>
       {
          _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<User>(_userId).Delete());
          return TeventTypesInTheUsersHistory();
       });
 
-   IReadOnlyList<string> TeventTypesInTheUsersHistoryASynchronousReadReturns() => RunWithEveryThreadPoolThreadHeld(TeventTypesInTheUsersHistory);
+   IReadOnlyList<string> TeventTypesInTheUsersHistoryASynchronousReadReturns() => EveryThreadPoolThreadHeld.Run(TeventTypesInTheUsersHistory);
 
    IReadOnlyList<string> TeventTypesInTheUsersHistory() =>
       [.._container.RootResolver.Resolve<ITeventStoreReader>().GetHistory(_userId).Select(it => it.Tevent.GetType().Name)];
 
    IReadOnlyList<EntityId> TaggregateIdsASynchronousStreamInCreationOrderReturns() =>
-      RunWithEveryThreadPoolThreadHeld(() => _container.ExecuteInIsolatedScope(scope => scope.TeventStore().StreamTaggregateIdsInCreationOrder().ToList()));
+      EveryThreadPoolThreadHeld.Run(() => _container.ExecuteInIsolatedScope(scope => scope.TeventStore().StreamTaggregateIdsInCreationOrder().ToList()));
 
    IReadOnlyList<string> TeventTypesASynchronousStreamOfEveryTeventReturns() =>
-      RunWithEveryThreadPoolThreadHeld(() => _container.ExecuteInIsolatedScope(scope => scope.TeventStore().ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize()
+      EveryThreadPoolThreadHeld.Run(() => _container.ExecuteInIsolatedScope(scope => scope.TeventStore().ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize()
                                                                                                     .Select(it => it.Tevent.GetType().Name)
                                                                                                     .ToList()));
 
@@ -121,8 +109,6 @@ public class The_tevent_store : UniversalTestBase
    public class on_a_connection_an_asynchronous_unit_of_work_has_used : The_tevent_store
    {
       const string EmailChangedAsynchronously = "changed-asynchronously@example.com";
-
-      protected override void SkipWhereTheLinuxSocketRaceCanStallIt() => TheLinuxSocketRace.SkipOnLinuxWhenTheDatabaseIsAServer();
 
       protected override async Task InitializeAsyncInternal()
       {

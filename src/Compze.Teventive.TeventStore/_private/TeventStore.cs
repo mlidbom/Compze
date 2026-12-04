@@ -8,6 +8,7 @@ using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
 using Compze.Teventive.Taggregates.Tevents;
+using Compze.Teventive.TaggregateStores._internal;
 using Compze.Teventive.TeventStore.Abstractions._internal;
 using Compze.Teventive.TeventStore.Abstractions._internal.SqlLayer.Abstractions;
 using Compze.Teventive.TeventStore.Abstractions;
@@ -57,14 +58,14 @@ namespace Compze.Teventive.TeventStore._private;
    public IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> GetTaggregateHistory(EntityId id) => ReadTheHistoryOf(id, takeWriteLock: false).WrappedTevents;
 
    ///<summary>As <see cref="GetTaggregateHistoryForUpdate"/>, waiting for the taggregate's lock in the database, and reading, holding no thread.</summary>
-   internal async Task<IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>>> GetTaggregateHistoryForUpdateAsync(EntityId id)
+   internal async Task<IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>>> GetTaggregateHistoryForUpdateAsync(EntityId id, TaggregateStoreCalls calls)
    {
       _sqlLayer.SetupSchemaIfDatabaseUnInitialized();
       while(true)
       {
          var cachedTaggregateHistory = _cache.Get(id);
-         var newHistoryFromSqlLayer = await GetTaggregateTeventsForUpdateFromSqlLayerAsync(id, cachedTaggregateHistory.MaxSeenInsertedVersion).caf();
-         if(TheHistoryOf(id, cachedTaggregateHistory, newHistoryFromSqlLayer) is {} history) return history.WrappedTevents;
+         var rows = await _sqlLayer.GetTaggregateHistoryForUpdateAsync(id, cachedTaggregateHistory.MaxSeenInsertedVersion).caf();
+         if(calls.InSynchronousCallback(() => TheHistoryOf(id, cachedTaggregateHistory, HydrateTevents(rows))) is {} history) return history.WrappedTevents;
       }
    }
 
@@ -135,19 +136,10 @@ namespace Compze.Teventive.TeventStore._private;
    }
 
    TaggregateTeventWithRefactoringInformation[] GetTaggregateTeventsFromSqlLayer(EntityId taggregateId, bool takeWriteLock, int startAfterInsertedVersion = 0)
-      =>
-      [
-         .. _sqlLayer.GetTaggregateHistory(taggregateId: taggregateId,
-                                           startAfterInsertedVersion: startAfterInsertedVersion,
-                                           takeWriteLock: takeWriteLock)
-                     .Select(it => new TaggregateTeventWithRefactoringInformation(HydrateTevent(it), it.StorageInformation))
-      ];
+      => HydrateTevents(_sqlLayer.GetTaggregateHistory(taggregateId, takeWriteLock: takeWriteLock, startAfterInsertedVersion: startAfterInsertedVersion));
 
-   async Task<TaggregateTeventWithRefactoringInformation[]> GetTaggregateTeventsForUpdateFromSqlLayerAsync(EntityId taggregateId, int startAfterInsertedVersion) =>
-   [
-      .. (await _sqlLayer.GetTaggregateHistoryForUpdateAsync(taggregateId, startAfterInsertedVersion).caf())
-        .Select(it => new TaggregateTeventWithRefactoringInformation(HydrateTevent(it), it.StorageInformation))
-   ];
+   TaggregateTeventWithRefactoringInformation[] HydrateTevents(IEnumerable<TeventDataRow> rows) =>
+      [..rows.Select(it => new TaggregateTeventWithRefactoringInformation(HydrateTevent(it), it.StorageInformation))];
 
    static bool IsRefactoringTevent(TaggregateTeventWithRefactoringInformation tevent) => tevent.StorageInformation.RefactoringInformation != null;
 

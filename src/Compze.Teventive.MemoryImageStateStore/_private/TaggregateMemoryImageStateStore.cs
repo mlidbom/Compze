@@ -72,8 +72,10 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
    ///<summary>Inside a unit of work, the taggregate as it left it: its copy, or none when it deleted it. Otherwise the committed instance.</summary>
    public bool TryGet<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate
    {
+      var unitOfWork = AmbientUnitOfWork;
+      using var call = unitOfWork?.Calls.BeginSynchronous();
       EnsureLoaded();
-      var found = AmbientSession is {} session && session.TryGetHeld(id, out var held) ? held : Committed.InstanceOf(id);
+      var found = SessionOf(unitOfWork) is {} session && session.TryGetHeld(id, out var held) ? held : Committed.InstanceOf(id);
       if(found == null)
       {
          taggregate = null;
@@ -103,7 +105,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
       AssertNotDisposed();
       State.Assert(Storage is not NoStorage,
                    () => "This memory image state store has no storage to reload from: it was composed without one, such as StoredInJsonFiles, so it keeps its taggregates in memory only, and a reload would remove every one of them.");
-      State.Assert(AmbientSession == null, () => "A unit of work that has changed taggregates of the memory image state store can't reload it: the reload waits for every such unit of work to complete, this one included.");
+      State.Assert(!HasAmbientSession(), () => "A unit of work that has changed taggregates of the memory image state store can't reload it: the reload waits for every such unit of work to complete, this one included.");
       return _gate.WhileNoUnitOfWorkIsOpen(() =>
       {
          changeTheStorageFirst?.Invoke();
@@ -133,7 +135,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
       AssertNotDisposed();
       State.Assert(Storage is not NoStorage,
                    () => "This memory image state store has no storage to write its taggregates to: it was composed without one, such as StoredInJsonFiles, so it keeps its taggregates in memory only.");
-      State.Assert(AmbientSession == null, () => "A unit of work that has changed taggregates of the memory image state store can't have it write every taggregate anew: that waits for every such unit of work to complete, this one included.");
+      State.Assert(!HasAmbientSession(), () => "A unit of work that has changed taggregates of the memory image state store can't have it write every taggregate anew: that waits for every such unit of work to complete, this one included.");
       _gate.WhileNoUnitOfWorkIsOpen(() => _loadingMonitor.Locked(() =>
       {
          if(!_hasLoaded) LoadEverything();
@@ -147,10 +149,12 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
    /// Otherwise the committed ones.</summary>
    public IReadOnlyCollection<ITaggregateReference<TTaggregate>> ReferencesToAll<TTaggregate>() where TTaggregate : class, ITaggregate
    {
+      var unitOfWork = AmbientUnitOfWork;
+      using var call = unitOfWork?.Calls.BeginSynchronous();
       EnsureLoaded();
       //Enumerated, not read through Values, which takes every lock of the dictionary and copies every taggregate of every class.
       var committedIds = Committed.Instances.Where(it => it.Value is TTaggregate).Select(it => it.Key);
-      var ids = AmbientSession is {} session
+      var ids = SessionOf(unitOfWork) is {} session
                    ? committedIds.Where(id => !session.Holds(id)).Concat(session.HeldInstancesOf<TTaggregate>().Select(it => it.Id))
                    : committedIds;
       return [..ids.Select(Reference<TTaggregate>)];
@@ -158,7 +162,16 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
 
    ///<summary>This store's session in the unit of work of the ambient transaction, if that unit of work has needed the store yet.<br/>
    /// Allocates nothing.</summary>
-   internal MemoryImageStateStoreSession? AmbientSession => (MemoryImageStateStoreSession?)_unitsOfWork.Ambient?.ExistingSessionOf(this);
+   internal MemoryImageStateStoreSession? SessionOf(TaggregateUnitOfWork? unitOfWork) => (MemoryImageStateStoreSession?)unitOfWork?.ExistingSessionOf(this);
+
+   internal TaggregateUnitOfWork? AmbientUnitOfWork => _unitsOfWork.ForReading();
+
+   bool HasAmbientSession()
+   {
+      var unitOfWork = AmbientUnitOfWork;
+      using var call = unitOfWork?.Calls.BeginSynchronous();
+      return SessionOf(unitOfWork) != null;
+   }
 
    internal SnapshotableTaggregateClass DeclaredClassOf(Type taggregateClass)
    {

@@ -37,9 +37,9 @@ sealed class ServedMsSqlInstance : ServedSqlInstance
                                                                                               WHERE locks.request_session_id = sessions.session_id AND locks.resource_type = 'APPLICATION' AND locks.request_status = 'GRANT')
                                                                                 """;
 
-   ///<summary>With a pool of ten connections, as the databases on PostgreSQL and MySQL have: a test that exhausts the pool exhausts it on all three.</summary>
+   ///<summary>With the driver's pool of up to 100 connections, as production code gets, and as the databases on PostgreSQL and MySQL have.</summary>
    internal override string ConnectionStringFor(string databaseName) =>
-      new SqlConnectionStringBuilder(MasterConnectionString) { InitialCatalog = databaseName, MaxPoolSize = 10 }.ConnectionString;
+      new SqlConnectionStringBuilder(MasterConnectionString) { InitialCatalog = databaseName }.ConnectionString;
 
    internal override async Task CreateEmptyDatabaseAsync(string databaseName, CancellationToken cancellationToken)
    {
