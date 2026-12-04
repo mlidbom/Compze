@@ -3,6 +3,7 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
+using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Must;
 using Compze.Tessaging.Engine.Wiring;
 using Compze.Teventive.MemoryImageStateStore;
@@ -10,6 +11,9 @@ using Compze.Teventive.MemoryImageStateStore.Testing;
 using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
+using Compze.Threading;
+using Compze.Threading.Testing;
+using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -22,14 +26,17 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
    readonly DirectoryInfo _folder = new(Path.Combine(Path.GetTempPath(), "compze-state-store-files-in-memory", Guid.NewGuid().ToString("N")));
    readonly IDependencyInjectionContainer _store;
 
-   protected Given_a_memory_image_state_store_whose_files_are_on_a_file_system_in_memory()
+   protected Given_a_memory_image_state_store_whose_files_are_on_a_file_system_in_memory(Action<MemoryImageStateStoreBuilder>? declareIndexes = null)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
-                                                 .Taggregate(() => new StoredSentence())
-                                                 .StoredInJsonFiles(_folder, files => files.OnAFileSystemInMemory()
-                                                                                                .FolderOf<StoredVocab>("vocab")
-                                                                                                .FolderOf<StoredSentence>("sentences")));
+      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store =>
+      {
+         store.Taggregate(() => new StoredVocab()).Taggregate(() => new StoredSentence())
+              .StoredInJsonFiles(_folder, files => files.OnAFileSystemInMemory()
+                                                        .FolderOf<StoredVocab>("vocab")
+                                                        .FolderOf<StoredSentence>("sentences"));
+         declareIndexes?.Invoke(store);
+      });
       builder.Registrar.LocalTessagingEngine(_ => {});
       _store = builder.Build();
    }
@@ -52,6 +59,23 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
 
    protected override async Task DisposeAsyncInternal() => await _store.DisposeAsync();
 
+   public class when_a_reload_cannot_file_a_vocab_in_its_second_index() : Given_a_memory_image_state_store_whose_files_are_on_a_file_system_in_memory(
+      store => store.Index<StoredVocab, string>(it => [it.Question]).Index<StoredVocab, char>(it => [it.Question[0]]))
+   {
+      [PCT] public void a_consistent_read_still_sees_the_previous_vocab_and_both_previous_indexes()
+      {
+         InUnitOfWork(updater => updater.Add(StoredVocab.Create(VocabId, "taberu")));
+         Files.WriteAllText(VocabFile, SerializedVocab(VocabId, "", ""));
+         Invoking(() => Reload()).Must().Throw<IndexOutOfRangeException>();
+
+         var byQuestion = _store.RootResolver.Resolve<ITaggregateIndex<StoredVocab, string>>();
+         var byFirstLetter = _store.RootResolver.Resolve<ITaggregateIndex<StoredVocab, char>>();
+         var store = _store.RootResolver.Resolve<IMemoryImageStateStore>();
+         store.ConsistentRead(() => (Reader.Get<StoredVocab>(VocabId).Question, byQuestion.Lookup("taberu").Single().Id,
+                                     byFirstLetter.Lookup('t').Single().Id, byQuestion.Lookup("").Count)).Must().Be(("taberu", VocabId, VocabId, 0));
+      }
+   }
+
    public class after_a_unit_of_work_adds_a_vocab : Given_a_memory_image_state_store_whose_files_are_on_a_file_system_in_memory
    {
       public after_a_unit_of_work_adds_a_vocab() => InUnitOfWork(taggregates => taggregates.Add(StoredVocab.Create(VocabId, "taberu")));
@@ -61,6 +85,34 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
       [PCT] public void the_vocabs_file_holds_exactly_what_compzes_serializer_makes_of_its_snapshot() => Files.ReadAllText(VocabFile).Must().Be(SerializedVocab(VocabId, "taberu", ""));
 
       [PCT] public void nothing_is_written_to_the_disk() => Directory.Exists(_folder.FullName).Must().BeFalse();
+
+      [PCT] public async Task a_reload_installs_the_changed_file_only_after_a_consistent_read_returns()
+      {
+         var store = _store.RootResolver.Resolve<IMemoryImageStateStore>();
+         Files.WriteAllText(VocabFile, SerializedVocab(VocabId, "taberu", "to eat"));
+         var loadStarted = IThreadGate.NewClosed(WaitTimeout.Seconds(10));
+         var loadReturned = IThreadGate.NewOpen(WaitTimeout.Seconds(10));
+         var reloading = TaskCE.RunOnDedicatedThreadAsync(() =>
+         {
+            store.LoadFromStorage(() => loadStarted.AwaitPassThrough());
+            loadReturned.AwaitPassThrough();
+         });
+         try
+         {
+            await loadStarted.AwaitQueueLengthEqualToAsync(1);
+            store.ConsistentRead(() =>
+            {
+               loadStarted.Open().AwaitPassedThroughCountEqualTo(1);
+               loadReturned.TryAwaitPassedThroughCountEqualTo(1, WaitTimeout.Milliseconds(100)).Must().BeFalse();
+               return Reader.Get<StoredVocab>(VocabId).Meaning;
+            }).Must().Be("");
+         } finally
+         {
+            loadStarted.Open();
+            await reloading;
+         }
+         Reader.Get<StoredVocab>(VocabId).Meaning.Must().Be("to eat");
+      }
 
       public class and_the_store_reloads : after_a_unit_of_work_adds_a_vocab
       {
