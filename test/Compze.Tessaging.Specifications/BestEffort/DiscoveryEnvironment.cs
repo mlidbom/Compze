@@ -15,5 +15,6 @@ sealed class DiscoveryEnvironment(ControlledEndpointDiscovery? registry = null) 
       if(_registry != null) builder.DiscoverEndpointsThrough(_registry.Registry);
    }
 
-   public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder builder) => throw new NotSupportedException();
+   public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder builder) =>
+      builder.ConfigurePersistence(it => it.CurrentTestsEndpointPersistence(builder.Configuration.Id.ToString()));
 }

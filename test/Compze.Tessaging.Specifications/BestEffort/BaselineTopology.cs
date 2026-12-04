@@ -18,6 +18,7 @@ namespace Compze.Tessaging.Specifications.BestEffort;
 ///<summary>Two independently discovering endpoints. Each baseline callback reads the publisher through its public tuery.</summary>
 sealed class BaselineTopology : IAsyncDisposable
 {
+   internal static EndpointId PublisherId => Publisher.Id;
    internal static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
    internal ControlledEndpointDiscovery PublisherDiscovery { get; } = new();
    internal ControlledEndpointDiscovery SubscriberDiscovery { get; } = new();
@@ -28,15 +29,41 @@ sealed class BaselineTopology : IAsyncDisposable
    internal TaskCompletionSource<int> OtherRegistration { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource _unrelatedRegistration = new(TaskCreationOptions.RunContinuationsAsynchronously);
    internal Task UnrelatedRegistration => _unrelatedRegistration.Task;
-   internal BestEffortEndpoint Sending { get; }
-   internal BestEffortEndpoint Receiving { get; }
+   internal BestEffortEndpoint Sending { get; private set; }
+   internal BestEffortEndpoint Receiving { get; private set; }
    internal volatile int State;
    internal Func<int, CancellationToken, Task>? DuringRead { get; set; }
 
-   internal BaselineTopology(bool queueWhileDown = false)
+   readonly bool _queueWhileDown;
+   readonly bool _registerOtherCallbacks;
+   int _failNextBaselineTuery;
+   internal TaskCompletionSource FailedBaselineTuery { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   internal void FailTheNextBaselineTuery() => Interlocked.Exchange(ref _failNextBaselineTuery, 1);
+
+   internal BaselineTopology(bool queueWhileDown = false, bool registerOtherCallbacks = true)
    {
-      Sending = new Publisher(this, queueWhileDown).Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment(PublisherDiscovery));
-      Receiving = new Subscriber(this).Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment(SubscriberDiscovery));
+      _queueWhileDown = queueWhileDown;
+      _registerOtherCallbacks = registerOtherCallbacks;
+      Sending = BuildPublisher();
+      Receiving = BuildSubscriber();
+   }
+
+   BestEffortEndpoint BuildPublisher() => new Publisher(this, _queueWhileDown).Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment(PublisherDiscovery));
+   BestEffortEndpoint BuildSubscriber() => new Subscriber(this).Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment(SubscriberDiscovery));
+
+   internal async Task RestartPublisherAsync()
+   {
+      await Sending.DisposeAsync();
+      Sending = BuildPublisher();
+      await Sending.StartAsync();
+      await SubscriberDiscovery.DiscoverAsync(Receiving, new ControlledEndpointDiscovery.Peer(Sending, typeof(TheAnswerTuery)));
+   }
+
+   internal async Task RestartSubscriberAsync()
+   {
+      await Receiving.DisposeAsync();
+      Receiving = BuildSubscriber();
+      await Receiving.StartAsync();
    }
 
    internal async Task StartAsync()
@@ -81,7 +108,15 @@ sealed class BaselineTopology : IAsyncDisposable
       protected override IReadOnlyList<EndpointId> PeersNotQueuedFor => _queueWhileDown ? [] : [Subscriber.Id];
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) =>
-         handle.ForTuery((TheAnswerTuery _) => new NumberResource { Value = _topology.State });
+         handle.ForTuery((TheAnswerTuery _) =>
+         {
+            if(Interlocked.Exchange(ref _topology._failNextBaselineTuery, 0) == 1)
+            {
+               _topology.FailedBaselineTuery.TrySetResult();
+               throw new InvalidOperationException("The publisher could not read the baseline.");
+            }
+            return new NumberResource { Value = _topology.State };
+         });
    }
 
    sealed class Subscriber(BaselineTopology topology) : BestEffortEndpointDeclaration<Subscriber>, IEndpointIdentity
@@ -99,6 +134,7 @@ sealed class BaselineTopology : IAsyncDisposable
       protected override void Declare(BestEffortEndpointBuilder endpoint)
       {
          endpoint.BestEffortSubscriptionNotifications.WhenBaselineIsRequiredFrom(Publisher.Id, _topology.ReadAsync);
+         if(!_topology._registerOtherCallbacks) return;
          endpoint.BestEffortSubscriptionNotifications.WhenBaselineIsRequiredFrom(Publisher.Id, async (scope, stopping) =>
          {
             var answer = await scope.Resolve<IRemotableTypermediaNavigator>().GetAsync(new TheAnswerTuery(), stopping);
