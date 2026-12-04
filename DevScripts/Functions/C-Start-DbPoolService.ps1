@@ -20,10 +20,6 @@ function C-Start-DbPoolService {
     .PARAMETER Port
     The port of the service's registry server: 7531, where the tests find a service on their own machine, unless given
 
-    .PARAMETER PoolName
-    The name the service's databases go by on each SQL instance: compze_dbpool unless given. Two services with the same pool
-    name can't own the same instance at once.
-
     .PARAMETER ListenOn
     The IP address of this machine the service's endpoint listens on: 127.0.0.1 unless given
 
@@ -35,7 +31,6 @@ function C-Start-DbPoolService {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Starts a development process that C-Stop-DbPoolService stops')]
     param(
         [int]$Port = 7531,
-        [string]$PoolName = 'compze_dbpool',
         [string]$ListenOn = '127.0.0.1'
     )
 
@@ -55,7 +50,6 @@ function C-Start-DbPoolService {
     [ordered]@{
         ListenOn           = $ListenOn
         RegistryServerPort = $Port
-        PoolName           = $PoolName
         PostgreSql         = $masterConnectionString.PostgreSql
         MySql              = $masterConnectionString.MySql
         MicrosoftSql       = $masterConnectionString.MicrosoftSql

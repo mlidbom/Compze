@@ -3,7 +3,7 @@ using Compze.Must;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
 
-namespace Compze.DbPool.Service.Specifications.Lending;
+namespace Compze.DbPool.Service.InternalSpecifications.Lending;
 
 public class A_pool_reserving_from_the_service : DbPoolServiceSpecification
 {

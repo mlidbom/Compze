@@ -15,7 +15,7 @@ sealed class ServedMsSqlInstance : ServedSqlInstance
    internal override string Description => $"SQL Server at {new SqlConnectionStringBuilder(MasterConnectionString).DataSource}";
 
    internal override DbConnection NewOwnershipConnection(string lockName) =>
-      new SqlConnection(new SqlConnectionStringBuilder(MasterConnectionString) { Pooling = false, InitialCatalog = "master", ApplicationName = lockName }.ConnectionString);
+      new SqlConnection(new SqlConnectionStringBuilder(MasterConnectionString) { Pooling = false, InitialCatalog = "master", ApplicationName = NameOfTheOwnershipConnection(lockName) }.ConnectionString);
 
    protected override DbConnection NewUnpooledConnection(string? databaseName) =>
       new SqlConnection(new SqlConnectionStringBuilder(MasterConnectionString) { Pooling = false, InitialCatalog = databaseName ?? "master", ApplicationName = "Compze.DbPool.Service" }.ConnectionString);
@@ -25,6 +25,17 @@ sealed class ServedMsSqlInstance : ServedSqlInstance
                                                                 EXEC @result = sp_getapplock @Resource = '{lockName}', @LockMode = 'Exclusive', @LockOwner = 'Session', @LockTimeout = 0, @DbPrincipal = 'public';
                                                                 SELECT CASE WHEN @result >= 0 THEN 1 ELSE 0 END;
                                                                 """;
+
+   ///<summary>An application lock shows its name only cut short and hashed, so the session is found by the name of its connection, among those<br/>
+   /// that hold an application lock: the lock's name, followed by the machine and process of a service of this version, or alone for a<br/>
+   /// service of version 0.1.0.</summary>
+   protected override string SqlThatSelectsTheSessionHoldingTheLock(string lockName) => $"""
+                                                                                SELECT sessions.program_name, sessions.host_name
+                                                                                FROM sys.dm_exec_sessions sessions
+                                                                                WHERE (sessions.program_name = '{lockName}' OR sessions.program_name LIKE '{lockName} on %')
+                                                                                  AND EXISTS (SELECT 1 FROM sys.dm_tran_locks locks
+                                                                                              WHERE locks.request_session_id = sessions.session_id AND locks.resource_type = 'APPLICATION' AND locks.request_status = 'GRANT')
+                                                                                """;
 
    ///<summary>With a pool of ten connections, as the databases on PostgreSQL and MySQL have: a test that exhausts the pool exhausts it on all three.</summary>
    internal override string ConnectionStringFor(string databaseName) =>

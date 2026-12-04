@@ -1,4 +1,4 @@
-namespace Compze.DbPool.Service.Specifications;
+namespace Compze.DbPool.Service.InternalSpecifications;
 
 ///<summary>A session of a SQL instance, which a connection to it has: its id, by which the server ends it, and when it began, since a server may<br/>
 /// give a later session the id of an ended one.</summary>
