@@ -7,7 +7,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## 0.6.6-alpha
 
 - **`PgSqlTestDatabases` takes a `TestDatabaseSchemas`,** in each of its overloads: by default `SetUpByThePool`, with which the pool sets up the schemas of the databases it reserves, and an exactly-once endpoint's tables are named by its number in its database, such as `E1_InboxTessages`, rather than by its name. `CreatedByTheirUsers` leaves both as production has them, for the specifications of what production does.
-- **`PgSqlTestDatabases(TimeSpan reservationLength, DbPoolServiceAddress service)`:** a root's named domain databases reserved from the DbPool service at that address, whatever `COMPOSABLE_DBPOOL_SERVICE` says, as `DbPool(TimeSpan, DbPoolServiceAddress)` does for a pool of one's own. A root that selects its test databases can then name its service, as a test suite with a service of its own does.
 - **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.9.0-alpha (was 0.8.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.DbPool.ServiceClient 0.3.0-alpha (was 0.2.3-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 

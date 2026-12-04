@@ -10,15 +10,6 @@ than on this package: its one public type is the exception below.
 The environment variable `COMPOSABLE_DBPOOL_SERVICE` names the machine the service runs on, and the port of its registry
 server, such as `threadripper:7531`. Without it, the tests look for a service on their own machine, at port 7531.
 
-An application that keeps the address in its own settings names it in the pool's registration, which then reserves from that
-service whatever the variable says:
-
-```csharp
-var service = DbPoolServiceAddress.Parse(settings.DbPoolService);
-root.Registrar.DbPool(service)
-              .PgSqlDbPoolSqlLayer();
-```
-
 When no service is found on the test's own machine and one is installed there, as the Windows service or the scheduled task
 `Compze.DbPool.Service`, the message says how to start it.
 
