@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.25.1-alpha
 
+- An endpoint whose build fails disposes the container it built. Before, a build that failed once its container was built, such as on a handler whose tessages no peer can route, left the container undisposed.
 - A remembered subscriber that queues while disconnected keeps best-effort tevents committed after its route retires. Since 0.5.0-alpha, when Compze began queueing for disconnected subscribers, a stopping stream could remove one of those tevents, losing it and freeing a queue slot too early. The reservation specification added in 0.25.0-alpha exposed the race.
 
 ## 0.25.0-alpha
