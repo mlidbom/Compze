@@ -58,6 +58,39 @@ On threadripper, alone, 16 workers for 30 s, each looping over a database of its
   depends on a use numbering its rows from 1: to be found out when the service empties databases (increment 6).
 - **Not measured:** the service's emptying from the catalog, which the measurements did from a list of the tables.
 
+### Full test runs before schema lending, measured 2026-12-04
+
+On threadripper, alone, with the DbPool service 0.3.0-alpha, at dbpool-service's 04b283908 (main's ca8395aa4 and the
+`TestDatabases` overloads that name a service): `C-Test -All -NoBuild` on `PgSql`, `MySql` and `MsSql` with
+`Microsoft:SystemTextJson:AspNetCore`, under `C-Measure-DatabaseServerConnections -CountServerWork`, three times. Then two
+`MySql` suites at once, from two checkouts, as two aigents' runs would be, twice. Its durable-writes column came after the
+first two runs. Summaries: [schema-lending-measurements-2026-12-04](../schema-lending-measurements-2026-12-04).
+
+| Run | Clock | PostgreSQL processes started | PostgreSQL processor-s | MySQL connections | MySQL processor-s | MySQL fsyncs | SQL Server logins | SQL Server processor-s | SQL Server log flushes | Machine processor-s | Failed |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 1 | 723 s | 4,703 | 637 | 3,603 | 378 | | 3,349 | 1,095 | | 5,948 | 1, of the stop class |
+| 2 | 751 s | 4,625 | 636 | 3,613 | 373 | | 3,362 | 1,090 | | 5,968 | 1, of the stop class |
+| 3 | 708 s | 4,669 | 623 | 3,615 | 385 | 274,161 | 3,366 | 1,092 | 52,142 | 5,602 | none |
+
+PostgreSQL wrote 863 MB of WAL in run 3.
+
+| Two MySQL suites at once | Clock | MySQL connections | Most MySQL clients | MySQL processor-s | MySQL fsyncs | Machine processor-s | Failed |
+|---|---:|---:|---:|---:|---:|---:|---|
+| 1 | 970 s | 8,537 | 175 | 844 | | 4,849 | 13 in one suite |
+| 2 | 950 s | 8,455 | 187 | 874 | 507,603 | 4,808 | 27 in one suite |
+
+- **MySQL is bound by its disk syncs.** One suite, beside the other two servers' suites, made 274,161, about 390 a second.
+  Two suites at once made 507,603 in 950 s, about 530 a second: each ran at about half its rate alone, and specifications
+  that wait on time failed, all Tessaging's and AccountManagement's, where the runs alone failed one or none.
+- **The runs alone agree:** each server's processor time within 3%, the clock within 6%.
+- **Not seen:** the second suite's failures in each pair. The script stopped at the first suite's failure before reading
+  the second's, so a pair failed more than the table says.
+- **The stop class:** `When_stopping_with_an_inbox_command_blocked_on_the_database_server`, fixed on endpoint-stop-latency's
+  branch.
+- **PostgreSQL's connections:** `pg_stat_database` forgets the sessions of a database dropped during the run, so its count
+  went below zero in run 2; the server processes started count each connection, since PostgreSQL serves each in a process
+  of its own on Windows.
+
 ## The design
 
 - **The pool hands out finished databases.** In tests, the domain database's registration has a branch of its own when
