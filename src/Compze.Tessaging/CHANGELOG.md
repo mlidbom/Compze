@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.25.0-alpha
 
+- A remembered subscriber that queues while disconnected keeps best-effort tevents committed after its route retires. Previously, a stopping delivery stream could remove one of those tevents, losing it and freeing a queue slot too early.
+
 - `EndpointBuilder.BestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom` registers a handler for best-effort delivery from a publisher starting or resuming after tevents may have been lost. Both endpoint tiers support the notification.
 - Best-effort publication serializes once for all accepting queues and skips serialization when none accepts. A detached `PeersNotQueuedFor` subscriber misses the publication even if it returns before commit.
 - Notifications require support on both endpoints. Existing version 3 peers continue serving tueries and delivering tevents over HTTP, named pipes and TCP.
