@@ -6,6 +6,9 @@ interface ITommandExecutionSqlLayer
 {
    Task<string?> LockAndReadRunnerAsync(CancellationToken cancellationToken);
    Task WriteRunnerAsync(string state, bool creating, CancellationToken cancellationToken);
+   ///<summary>Removes the recovery state in the transaction that succeeds the tommand. Its completed inbox row
+   /// retains the deduplication identity.</summary>
+   Task ForgetSucceededAttemptAsync(TessageId id, CancellationToken cancellationToken);
    Task<string?> ReadAttemptAsync(TessageId id, CancellationToken cancellationToken);
    Task WriteAttemptAsync(TessageId id, string state, bool creating, CancellationToken cancellationToken);
 }

@@ -31,6 +31,15 @@ partial class SqliteInboxSqlLayer
       Contract.State.Assert(written == 1);
    }
 
+   public async Task ForgetSucceededAttemptAsync(TessageId id, CancellationToken cancellationToken)
+   {
+      var removed = await _connectionFactory.UseCommandAsync(async command =>
+         await command.SetCommandText($"DELETE FROM {_tables.TommandAttempts} WHERE TommandId = @TommandId")
+                      .AddMediumTextParameter("TommandId", id.ToString())
+                      .ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
+      Contract.State.Assert(removed == 1);
+   }
+
    public async Task<string?> ReadAttemptAsync(TessageId id, CancellationToken cancellationToken) =>
       await _connectionFactory.UseCommandAsync(async command =>
          (string?)await command.SetCommandText($"SELECT StateData FROM {_tables.TommandAttempts} WHERE TommandId = @TommandId")

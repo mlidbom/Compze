@@ -23,7 +23,7 @@ namespace Compze.Tessaging._private.Transport.Advertisement;
 class ResolvedAdvertisement
 {
    readonly List<Type> _teventSubscriptions = [];
-   readonly HashSet<Type> _exactlyOnceTommands = [];
+   readonly HashSet<Type> _durableTommands = [];
    readonly HashSet<Type> _typermediaTommands = [];
    readonly HashSet<Type> _tueries = [];
 
@@ -53,7 +53,7 @@ class ResolvedAdvertisement
          {
             State.Assert(tessageType.Is<IAtLeastOnceTommand>(),
                          () => $"Endpoint {advertiser} advertises the tessage type {tessageType.FullName}, which no route can serve: TessageBus tommands require durable delivery ({nameof(IAtLeastOnceTommand)} — see src/Compze.Tessaging/dev_docs/tevent-delivery-model.md). Every advertised type must get a route — a subscription must never be silently dropped.");
-            _exactlyOnceTommands.Add(tessageType);
+            _durableTommands.Add(tessageType);
          }
       }
    }
@@ -61,8 +61,8 @@ class ResolvedAdvertisement
    ///<summary>The advertised tevent subscriptions this process maps: wrapper types, each matching every published wrapper assignable to it.</summary>
    internal IReadOnlyList<Type> TeventSubscriptions => _teventSubscriptions;
 
-   ///<summary>The advertised exactly-once tommand types this process maps.</summary>
-   internal IReadOnlySet<Type> ExactlyOnceTommands => _exactlyOnceTommands;
+   ///<summary>The advertised durable TessageBus tommand types this process maps.</summary>
+   internal IReadOnlySet<Type> DurableTommands => _durableTommands;
 
    ///<summary>The advertised typermedia tommand types this process maps.</summary>
    internal IReadOnlySet<Type> TypermediaTommands => _typermediaTommands;
@@ -76,5 +76,5 @@ class ResolvedAdvertisement
    ///<summary>Whether the advertisement handles the single-handler type <paramref name="tessageType"/>: an exactly-once tommand,<br/>
    /// a typermedia tommand or a tuery, matched exactly.</summary>
    internal bool HandlesSingleHandlerType(Type tessageType) =>
-      _exactlyOnceTommands.Contains(tessageType) || _typermediaTommands.Contains(tessageType) || _tueries.Contains(tessageType);
+      _durableTommands.Contains(tessageType) || _typermediaTommands.Contains(tessageType) || _tueries.Contains(tessageType);
 }

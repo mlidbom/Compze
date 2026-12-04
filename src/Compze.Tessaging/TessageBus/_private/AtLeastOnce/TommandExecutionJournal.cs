@@ -69,6 +69,7 @@ sealed class TommandExecutionJournal(ITessagingSqlLayer.IInboxSqlLayer sql, Tomm
             ? await _sql.MarkAsFailedAsync(input.TessageId, input.TessageTypeId, null, utc, CancellationToken.None).caf()
             : await _sql.MarkAsSucceededAsync(input.TessageId, CancellationToken.None).caf();
          State.Assert(count == 1);
+         if(markedFailedUtc == null) await _sql.ForgetSucceededAttemptAsync(input.TessageId, CancellationToken.None).caf();
       });
    }
 

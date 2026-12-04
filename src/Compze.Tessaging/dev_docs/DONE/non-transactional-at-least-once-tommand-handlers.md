@@ -305,8 +305,8 @@ admitted in completion-transaction commit order. Local participating effects sha
 | Application-owned durable worker | Can give the same guarantees if the consumer builds and verifies ownership, crash recovery, outbox atomicity and retry administration. The tooling would need those mechanisms across eight operation kinds. |
 
 **Outside the design** are a workflow engine, compensating actions, distributed exactly-once external effects,
-permanent attempt archives, guaranteed diagnostic log delivery and a general-purpose scheduler. Store only the
-state required to recover the current step, its last failure and counters. No per-call policy or ownership work is
+permanent attempt archives, guaranteed diagnostic log delivery and a general-purpose scheduler. A success removes
+the attempt state in its own completion transaction. A terminal failure retains its last failure and counters. No per-call policy or ownership work is
 needed for ordinary transactional handlers. No performance measurements are claimed.
 
 ## Black-box specifications

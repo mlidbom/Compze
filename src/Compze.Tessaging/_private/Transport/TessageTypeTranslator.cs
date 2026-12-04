@@ -11,6 +11,7 @@ static class TessageTypeTranslator
          return Transport.TransportTessageType.ExactlyOnceTevent;
       if(tessageType.Is<IPublisherTevent<IRemotableTevent>>()) //After the exactly-once check: an exactly-once wrapper matches this too, so order encodes "best-effort is remotable minus exactly-once".
          return Transport.TransportTessageType.BestEffortTevent;
+      //Both contracts use the same deduplicated stream. The concrete tommand type determines its handling after admission.
       if(tessageType.Is<IAtLeastOnceTommand>())
          return Transport.TransportTessageType.ExactlyOnceTommand;
       throw new ArgumentOutOfRangeException();
