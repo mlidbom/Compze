@@ -18,13 +18,15 @@ sealed class DbPoolServiceLender : IDatabaseLender
    readonly DbPoolServiceConnection _service;
    readonly SqlEngine _engine;
    readonly TimeSpan _reservationLength;
+   readonly Func<string, string> _borrowersConnectionString;
    readonly IAwaitableThreadShared<PoolAtTheService> _pool = IAwaitableThreadShared.New(new PoolAtTheService());
 
-   internal DbPoolServiceLender(DbPoolServiceConnection service, SqlEngine engine, TimeSpan reservationLength)
+   internal DbPoolServiceLender(DbPoolServiceConnection service, SqlEngine engine, TimeSpan reservationLength, Func<string, string> borrowersConnectionString)
    {
       _service = service;
       _engine = engine;
       _reservationLength = reservationLength;
+      _borrowersConnectionString = borrowersConnectionString;
    }
 
    public LentDatabase Lend(string reservationName, ILogger log, CancellationToken cancellationToken) =>
@@ -36,7 +38,7 @@ sealed class DbPoolServiceLender : IDatabaseLender
    LentDatabase Lent(DatabaseReserved reserved, string reservationName)
    {
       _pool.Update(it => it.Lent.Add(new DatabaseLent(reserved, reservationName)));
-      return new LentDatabase(reserved.DatabaseName, reserved.ConnectionString);
+      return new LentDatabase(reserved.DatabaseName, _borrowersConnectionString(reserved.ConnectionString));
    }
 
    ///<summary>The identity of this pool at the service, which the first call opens the pool for, while the others wait for it.</summary>
@@ -117,11 +119,9 @@ sealed class DbPoolServiceLender : IDatabaseLender
       internal DatabaseLent(DatabaseReserved reserved, string reservationName)
       {
          _databaseName = reserved.DatabaseName;
-         ConnectionString = reserved.ConnectionString;
          _reservationName = reservationName;
       }
 
-      internal string ConnectionString { get; }
       internal TimeSpan HeldFor => _heldFor.Elapsed;
       internal ReservationHeldPastItsEnd HeldPastItsEnd() => new(_databaseName, _reservationName, HeldFor);
    }

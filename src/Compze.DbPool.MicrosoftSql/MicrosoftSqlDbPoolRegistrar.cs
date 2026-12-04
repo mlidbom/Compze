@@ -13,7 +13,8 @@ public static class MicrosoftSqlDbPoolRegistrar
    public static IComponentRegistrar MsSqlDbPoolSqlLayer(this IComponentRegistrar registrar)
    {
       //review-naming: MsSqlDbPoolSqlLayer names no SQL layer any more, since the service does what the layer did. Kept so that existing calls keep their meaning.
-      return DbPoolServiceLenders.RegisterWith(registrar, SqlEngine.MicrosoftSql);
+      //SqlClient closes idle connections after 4 to 8 minutes, and has no setting for it: the lent string is the borrower's.
+      return DbPoolServiceLenders.RegisterWith(registrar, SqlEngine.MicrosoftSql, lentConnectionString => lentConnectionString);
    }
 
    extension(IComponentRegistrar @this)

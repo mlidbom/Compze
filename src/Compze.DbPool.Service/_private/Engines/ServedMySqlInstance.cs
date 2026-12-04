@@ -33,11 +33,9 @@ sealed class ServedMySqlInstance : ServedSqlInstance
                                                                                 WHERE processes.ID = IS_USED_LOCK('{lockName}')
                                                                                 """;
 
-   ///<summary>Keeps no idle connection for longer than about 10 seconds: a test process returning a database closes none of its connections<br/>
-   /// to it, so that its next test reuses them, and the driver closes those left idle. Not by their age, as <c>ConnectionLifeTime</c> would, which<br/>
-   /// closes a connection as it is returned once it is older, however busy.</summary>
+   ///<summary>The master connection string, to the database: the settings of a borrower's driver pool are the borrower's.</summary>
    internal override string ConnectionStringFor(string databaseName) =>
-      new MySqlConnectionStringBuilder(MasterConnectionString) { Database = databaseName, MinimumPoolSize = 0, ConnectionIdleTimeout = 10 }.ConnectionString;
+      new MySqlConnectionStringBuilder(MasterConnectionString) { Database = databaseName }.ConnectionString;
 
    internal override async Task CreateEmptyDatabaseAsync(string databaseName, CancellationToken cancellationToken) => await ResetDatabaseAsync(databaseName, cancellationToken).caf();
 

@@ -1,5 +1,6 @@
 using Compze.Sql.Common._internal;
 using MySqlConnector;
+using Compze.DbPool.MySql._private;
 using Compze.DbPool.ServiceClient._internal;
 using Compze.DependencyInjection.Abstractions;
 
@@ -13,7 +14,7 @@ public static class MySqlDbPoolRegistrar
    public static IComponentRegistrar MySqlDbPoolSqlLayer(this IComponentRegistrar registrar)
    {
       //review-naming: MySqlDbPoolSqlLayer names no SQL layer any more, since the service does what the layer did. Kept so that existing calls keep their meaning.
-      return DbPoolServiceLenders.RegisterWith(registrar, SqlEngine.MySql);
+      return DbPoolServiceLenders.RegisterWith(registrar, SqlEngine.MySql, MySqlBorrowersConnectionString.From);
    }
 
    extension(IComponentRegistrar @this)

@@ -1,5 +1,6 @@
 using Compze.Sql.Common._internal;
 using Npgsql;
+using Compze.DbPool.PostgreSql._private;
 using Compze.DbPool.ServiceClient._internal;
 using Compze.DependencyInjection.Abstractions;
 
@@ -13,7 +14,7 @@ public static class PgSqlDbPoolRegistrar
    public static IComponentRegistrar PgSqlDbPoolSqlLayer(this IComponentRegistrar registrar)
    {
       //review-naming: PgSqlDbPoolSqlLayer names no SQL layer any more, since the service does what the layer did. Kept so that existing calls keep their meaning.
-      return DbPoolServiceLenders.RegisterWith(registrar, SqlEngine.PostgreSql);
+      return DbPoolServiceLenders.RegisterWith(registrar, SqlEngine.PostgreSql, PgSqlBorrowersConnectionString.From);
    }
 
    extension(IComponentRegistrar @this)

@@ -37,8 +37,7 @@ sealed class ServedMsSqlInstance : ServedSqlInstance
                                                                                               WHERE locks.request_session_id = sessions.session_id AND locks.resource_type = 'APPLICATION' AND locks.request_status = 'GRANT')
                                                                                 """;
 
-   ///<summary>With the driver's pool of up to 100 connections, as production code gets, and as the databases on PostgreSQL and MySQL have.<br/>
-   /// SqlClient closes idle connections after 4 to 8 minutes, and has no setting for it.</summary>
+   ///<summary>The master connection string, to the database: the settings of a borrower's driver pool are the borrower's.</summary>
    internal override string ConnectionStringFor(string databaseName) =>
       new SqlConnectionStringBuilder(MasterConnectionString) { InitialCatalog = databaseName }.ConnectionString;
 
