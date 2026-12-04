@@ -7,15 +7,14 @@ abstract class ProcessLockFile
    internal static ProcessLockFile Named(string name, DirectoryInfo directory) =>
       OperatingSystem.IsWindows() ? new WindowsProcessLockFile(name, directory) : new UnixProcessLockFile(name, directory);
 
-   readonly string _holderDescriptionFilePath;
-
    protected ProcessLockFile(string name, DirectoryInfo directory)
    {
       LockFilePath = Path.Combine(directory.FullName, $"{name}.lock");
-      _holderDescriptionFilePath = Path.Combine(directory.FullName, $"{name}.holder");
+      HolderDescriptionFilePath = Path.Combine(directory.FullName, $"{name}.holder");
    }
 
    internal string LockFilePath { get; }
+   protected string HolderDescriptionFilePath { get; }
 
    ///<summary>Opens the file as its holder, and writes <paramref name="holderDescription"/> where those who wait read it: or returns null if another<br/>
    /// holder has it open.</summary>
@@ -39,26 +38,11 @@ abstract class ProcessLockFile
    }
 
    ///<summary>What the last holder wrote of what it holds the lock for: null if no holder has written it yet.</summary>
-   internal virtual string? LastHoldersDescription() => ReadHolderDescriptionFile();
-
-   protected string? ReadHolderDescriptionFile()
-   {
-      if(!File.Exists(_holderDescriptionFilePath)) return null;
-      using var reader = new StreamReader(File.Open(_holderDescriptionFilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
-      return reader.ReadToEnd();
-   }
+   internal abstract string? LastHoldersDescription();
 
    ///<summary>Opens the file in the way that keeps every other holder out: or returns null if another holder has it open so.</summary>
    protected abstract FileStream? TryOpenAsItsHolder();
 
    ///<summary>Publishes the description after taking the lock, so waiters can read it independently of the holder.</summary>
    protected abstract void WriteTheHolderDescription(FileStream lockFile, string holderDescription);
-
-   protected void WriteHolderDescriptionFile(string contents)
-   {
-      //The OS lock serializes writers. Readers can finish with the previous description while this one replaces it whole.
-      var pending = _holderDescriptionFilePath + ".pending";
-      File.WriteAllText(pending, contents);
-      File.Move(pending, _holderDescriptionFilePath, overwrite: true);
-   }
 }
