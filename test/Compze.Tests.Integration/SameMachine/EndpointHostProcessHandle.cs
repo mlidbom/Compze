@@ -51,7 +51,7 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
       //live in this test process's base directory but not in the endpoint host process's dependency closure. The endpoint host process
       //resolves them from the directory this variable names - see Program.MakeNCrunchInstrumentedDependenciesLoadable in its project.
       if(NCrunchEnvironment.NCrunchIsResident()) startInfo.Environment[EndpointHostProcessProgram.NCrunchRuntimeAssemblyDirectoryVariableName] = AppContext.BaseDirectory;
-      _process = Process.Start(startInfo)!;
+      _process = ChildServiceProcess.Start(startInfo);
       _standardOutput.CaptureOnAThreadOfItsOwn(_process.StandardOutput, "standard output");
       _standardError.CaptureOnAThreadOfItsOwn(_process.StandardError, "standard error");
    }
