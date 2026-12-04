@@ -42,5 +42,7 @@ partial class SqliteInboxSqlLayer
            PRIMARY KEY ( {Admissions.SenderEndpointId} )
        );
 
+       CREATE TABLE IF NOT EXISTS {tables.TommandRunner} (RunnerKey int PRIMARY KEY, StateData text NOT NULL);
+       CREATE TABLE IF NOT EXISTS {tables.TommandAttempts} (TommandId text PRIMARY KEY, StateData text NOT NULL);
        """;
 }

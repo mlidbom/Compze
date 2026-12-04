@@ -1,6 +1,7 @@
 using Compze.Tessaging.Engine._private;
 using Compze.Tessaging.Validation._internal;
 using Compze.Contracts;
+using Compze.Tessaging.TessageBus._private.AtLeastOnce;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ReflectionCE;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
@@ -25,6 +26,7 @@ sealed class TessageHandlerRegistrations
 
    readonly List<TeventHandlerRegistration> _teventHandlers = [];
    readonly List<TeventObserverRegistration> _teventObservers = [];
+   readonly Dictionary<Type, NonTransactionalTommandRegistration> _nonTransactionalTommands = [];
    readonly Dictionary<Type, VoidTommandHandlerRegistration> _voidTommandHandlers = new();
    readonly Dictionary<Type, TessageHandlerRoster.TommandHandlerWithResult> _tommandHandlersWithResults = new();
    readonly Dictionary<Type, TessageHandlerWithResult<ITuery, IScopeResolver, object>> _tueryHandlers = new();
@@ -79,6 +81,16 @@ sealed class TessageHandlerRegistrations
    internal void AddDeferredTommandHandler<TTommand>(TessageHandler<TTommand, IUnitOfWorkResolver> handler, HandlingOrder order, TimeSpan? transactionTimeout) where TTommand : IExactlyOnceTommand =>
       _monitor.Locked(() => AddTheVoidTommandHandler(handler, isDeferred: true, InboxHandlingChoices.Chosen(order, transactionTimeout)));
 
+   internal void AddNonTransactionalTommandHandler<TTommand>(NonTransactionalTommandRegistration handler) where TTommand : IAtLeastOnceTommand =>
+      _monitor.Locked(() =>
+      {
+         AssertRosterIsNotYetBuilt();
+         TessageInspector.AssertValid<TTommand>();
+         AssertSingleHandlerKindIsUnregistered(_voidTommandHandlers, typeof(TTommand));
+         AssertSingleHandlerKindIsUnregistered(_nonTransactionalTommands, typeof(TTommand));
+         _nonTransactionalTommands.Add(typeof(TTommand), handler);
+      });
+
    void AddTheVoidTommandHandler<TTommand>(TessageHandler<TTommand, IUnitOfWorkResolver> handler, bool isDeferred, InboxHandlingChoices inboxHandling) where TTommand : ITommand
    {
       AssertRosterIsNotYetBuilt();
@@ -87,6 +99,7 @@ sealed class TessageHandlerRegistrations
                    () => $"{typeof(TTommand)} expects a result. You must register a handler that returns its result.");
       AssertSingleHandlerKindIsUnregistered(_voidTommandHandlers, typeof(TTommand));
 
+      AssertSingleHandlerKindIsUnregistered(_nonTransactionalTommands, typeof(TTommand));
       _voidTommandHandlers.Add(typeof(TTommand),
                                new VoidTommandHandlerRegistration(handler.Taking<ITommand>(tommand => (TTommand)tommand), isDeferred, inboxHandling));
    }
@@ -125,6 +138,7 @@ sealed class TessageHandlerRegistrations
                                       teventObservers: [.._teventObservers],
                                       isTheEngineOfAnEndpoint: _isTheEngineOfAnEndpoint,
                                       teventTypesSubscribedForDynamicObservers: [.._teventTypesSubscribedForDynamicObservers],
+                                      nonTransactionalTommands: new Dictionary<Type, NonTransactionalTommandRegistration>(_nonTransactionalTommands),
                                       voidTommandHandlers: new Dictionary<Type, VoidTommandHandlerRegistration>(_voidTommandHandlers),
                                       tommandHandlersWithResults: new Dictionary<Type, TessageHandlerRoster.TommandHandlerWithResult>(_tommandHandlersWithResults),
                                       tueryHandlers: new Dictionary<Type, TessageHandlerWithResult<ITuery, IScopeResolver, object>>(_tueryHandlers),

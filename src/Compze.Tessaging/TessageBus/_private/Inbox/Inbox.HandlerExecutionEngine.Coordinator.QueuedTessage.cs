@@ -1,4 +1,5 @@
 using Compze.Tessaging.Administration;
+using Compze.Tessaging.TessageBus._private.AtLeastOnce;
 using System.Diagnostics;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -62,6 +63,7 @@ partial class Inbox
             bool _theNextTryIsTheLast;
 
             internal DateTime? EarliestHandlingTimeUtc { get; private set; }
+            internal NonTransactionalTommandRegistration? NonTransactionalHandler { get; }
             internal TessageId TessageId { get; }
 
             ///<summary>The endpoint that sent the tessage: the endpoint itself, for a tessage it sent itself.</summary>
@@ -88,6 +90,11 @@ partial class Inbox
 
             async Task ExecuteCoreAsync()
             {
+               if(NonTransactionalHandler is {} registration)
+               {
+                  await RunNonTransactionalTryAsync(registration).caf();
+                  return;
+               }
                _failingClockStartedAt = Stopwatch.GetTimestamp();
                try
                {
@@ -96,6 +103,26 @@ partial class Inbox
                catch(OperationCanceledException) when(_stopping.IsCancellationRequested)
                {
                   this.Log().Info($"Leaving tessage {TessageId} unhandled: the endpoint stopped handling while the tessage was being tried, or waited to be tried again. The recovery scan at the endpoint's next start enqueues it again, ahead of the tessages behind it.");
+                  _coordinator.LeftUnhandledAtStop(this);
+               }
+            }
+
+            async Task RunNonTransactionalTryAsync(NonTransactionalTommandRegistration registration)
+            {
+               var stopping = _coordinator._stopTries.Token;
+               try
+               {
+                  var outcome = await _coordinator._tommandRunner!.ExecuteAsync(TransportTessage, Sender, registration, stopping).caf();
+                  if(outcome.RetryAt is {} retryAt)
+                  {
+                     EarliestHandlingTimeUtc = retryAt;
+                     _coordinator.TryAgainWhenDue(this);
+                  }
+                  else if(outcome.TerminalFailure is {} failure) _coordinator.Failed(this, failure);
+                  else _coordinator.Succeeded(this);
+               }
+               catch(OperationCanceledException) when(stopping.IsCancellationRequested)
+               {
                   _coordinator.LeftUnhandledAtStop(this);
                }
             }
@@ -240,12 +267,13 @@ partial class Inbox
             FailingTessage AsFailingTessage() =>
                new(TessageId, Sender, TransportTessage.TessageTypeId.Type, TransportTessage.DeserializedApplicationTessage, _failuresSoFar.FailedTries, _failuresSoFar.FailingTime);
 
-            internal HandlerExecutionTask(TransportTessage.InComing transportTessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar, InboxHandlingChoices inboxHandling, bool sentByTheEndpointToItself, Coordinator coordinator, ITaskRunner taskRunner, ITessageStorage tessageStorage, IScopeFactory scopeFactory, TessageHandlerExecutor executor, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, CancellationToken stopping)
+            internal HandlerExecutionTask(TransportTessage.InComing transportTessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar, InboxHandlingChoices inboxHandling, bool sentByTheEndpointToItself, Coordinator coordinator, ITaskRunner taskRunner, ITessageStorage tessageStorage, IScopeFactory scopeFactory, TessageHandlerExecutor executor, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, NonTransactionalTommandRegistration? nonTransactionalHandler, CancellationToken stopping)
             {
                TessageId = transportTessage.TessageId;
                TransportTessage = transportTessage;
                Sender = sender;
-               KeepsItsPlaceInTheOrder = inboxHandling.Order == HandlingOrder.AsAdmitted;
+               NonTransactionalHandler = nonTransactionalHandler;
+               KeepsItsPlaceInTheOrder = nonTransactionalHandler == null && inboxHandling.Order == HandlingOrder.AsAdmitted;
                _transactionTimeout = inboxHandling.TransactionTimeout;
                IsSentByTheEndpointToItself = sentByTheEndpointToItself;
                AwaitsItsSendersCommit = sentByTheEndpointToItself;

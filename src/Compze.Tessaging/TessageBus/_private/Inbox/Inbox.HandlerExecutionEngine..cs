@@ -81,6 +81,9 @@ partial class Inbox
          catch(ObjectDisposedException) when(_coordinator.IsStopping) {}
       }
 
+      internal Task OpenTommandRunnerAsync(CancellationToken stopping) => _coordinator.OpenTommandRunnerAsync(stopping);
+      internal Task CloseTommandRunnerAfterJoiningAsync() => _coordinator.CloseTommandRunnerAfterJoiningAsync();
+
       internal void Start()
       {
          this.Log().Info("Starting");

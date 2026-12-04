@@ -25,8 +25,8 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
    ///<summary>Launches the endpoint host process hosting <paramref name="composition"/> (one of <see cref="EndpointHostProcessProgram"/>'s<br/>
    /// composition arguments), participating in the interprocess registry named <paramref name="registryName"/> whose backing file<br/>
    /// lives in <paramref name="workDirectory"/>. It speaks the serializer and the transport this specification runs on.</summary>
-   internal static EndpointHostProcessHandle Start(string registryName, DirectoryInfo workDirectory, string composition) =>
-      new($"{registryName} \"{workDirectory.FullName}\" {Environment.ProcessId} {composition} {TestEnv.Serializer} {TestEnv.Transport}");
+   internal static EndpointHostProcessHandle Start(string registryName, DirectoryInfo workDirectory, string composition, DirectoryInfo? accountDirectory = null, string? reservedPostgres = null) =>
+      new($"{registryName} \"{workDirectory.FullName}\" {Environment.ProcessId} {composition} {TestEnv.Serializer} {TestEnv.Transport}", accountDirectory: accountDirectory, reservedPostgres: reservedPostgres);
 
    ///<summary>Launches the endpoint host process hosting a registry server of the registry across machines<br/>
    /// (<see cref="EndpointHostProcessProgram.RegistryServerMode"/>), which writes the address it listens at to a file in<br/>
@@ -37,16 +37,23 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
    ///<summary>Where the registry server writes its address, for a process that hosts one.</summary>
    readonly DirectoryInfo? _registryServerWritesItsAddressIn;
 
-   EndpointHostProcessHandle(string arguments, DirectoryInfo? registryServerWritesItsAddressIn = null)
+   EndpointHostProcessHandle(string arguments, DirectoryInfo? registryServerWritesItsAddressIn = null, DirectoryInfo? accountDirectory = null, string? reservedPostgres = null)
    {
       _registryServerWritesItsAddressIn = registryServerWritesItsAddressIn;
       var startInfo = new ProcessStartInfo("dotnet", $"\"{EndpointHostProcessDll()}\" {arguments}")
                       {
                          UseShellExecute = false,
                          CreateNoWindow = true,
+                         RedirectStandardInput = true,
                          RedirectStandardOutput = true,
                          RedirectStandardError = true
                       };
+      if(reservedPostgres != null) startInfo.Environment[EndpointHostProcessProgram.ReservedPostgresDatabaseVariable] = reservedPostgres;
+      if(accountDirectory != null)
+      {
+         accountDirectory.Create();
+         startInfo.Environment[OperatingSystem.IsWindows() ? "LOCALAPPDATA" : "XDG_DATA_HOME"] = accountDirectory.FullName;
+      }
       //Under NCrunch the endpoint host process's dependencies are coverage-instrumented and call into NCrunch runtime assemblies that
       //live in this test process's base directory but not in the endpoint host process's dependency closure. The endpoint host process
       //resolves them from the directory this variable names - see Program.MakeNCrunchInstrumentedDependenciesLoadable in its project.
@@ -89,9 +96,23 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
       {_standardError}
       """;
 
+   internal async Task<int> WaitForExitAsync(CancellationToken cancellationToken)
+   {
+      await _process.WaitForExitAsync(cancellationToken);
+      return _process.ExitCode;
+   }
+
+   internal Task RequestOutsideWorkStopAsync() => _process.StandardInput.WriteLineAsync("begin-stop");
+
+   internal async Task StopOutsideWorkCleanlyAsync(CancellationToken cancellationToken)
+   {
+      await _process.StandardInput.WriteLineAsync("stop");
+      if(await WaitForExitAsync(cancellationToken) != 0) throw new InvalidOperationException(ConsoleOutput);
+   }
+
    public async ValueTask DisposeAsync()
    {
-      _process.Kill(entireProcessTree: true);
+      if(!_process.HasExited) _process.Kill(entireProcessTree: true);
       await _process.WaitForExitAsync();
       _process.Dispose();
    }

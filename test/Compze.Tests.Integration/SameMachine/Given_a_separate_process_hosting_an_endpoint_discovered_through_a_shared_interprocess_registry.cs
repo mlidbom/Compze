@@ -30,7 +30,7 @@ namespace Compze.Tests.Integration.SameMachine;
 ///<summary>The same-machine story end to end, across REAL process boundaries: a separate OS process hosts an endpoint over named<br/>
 /// pipes, both processes discover each other through a shared <see cref="InterprocessEndpointRegistry"/>, and an exactly-once<br/>
 /// tommand conversation crosses in both directions — no web stack, no database server, no configuration.</summary>
-public class Given_a_separate_process_hosting_an_endpoint_discovered_through_a_shared_interprocess_registry : UniversalTestBase
+public partial class Given_a_separate_process_hosting_an_endpoint_discovered_through_a_shared_interprocess_registry : UniversalTestBase
 {
    readonly DirectoryInfo _workDirectory = null!;
    readonly InterprocessEndpointRegistry _registry = null!;
@@ -125,6 +125,53 @@ public class Given_a_separate_process_hosting_an_endpoint_discovered_through_a_s
          {
             await Task.Delay(100);
          }
+      }
+   }
+
+   [PCT] public async Task an_interrupted_outside_step_recovers_on_its_original_lock_domain_and_a_clean_stop_allows_a_different_domain()
+   {
+      using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+      var originalAccount = _workDirectory.CreateSubdirectory("original-account");
+      var differentAccount = _workDirectory.CreateSubdirectory("different-account");
+      await ReplaceProcessAsync(originalAccount);
+
+      var step = new ExternalStepInTheHostProcess();
+      using var receipt = new NamedPipeServerStream(step.ReceiptPipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+      await _specificationEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(step);
+      (await ReadTryAsync(receipt)).Must().Be((1, 0));
+      //This host accepted the original request. Kill the worker before returning that receipt.
+      await ReplaceProcessAsync(differentAccount);
+      receipt.Disconnect();
+      (await _endpointHostProcess.WaitForExitAsync(timeout.Token)).Must().NotBe(0);
+      _endpointHostProcess.ConsoleOutput.Must().Contain("unclosed tommand runner generation");
+      _endpointHostProcess.ConsoleOutput.Must().Contain("original machine-local directory");
+
+      await ReplaceProcessAsync(originalAccount);
+      (await ReadTryAsync(receipt)).Must().Be((2, 1));
+      await receipt.WriteAsync(new byte[] { 1 }, timeout.Token);
+      await _replyTommandGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(30));
+
+      await _endpointHostProcess.StopOutsideWorkCleanlyAsync(timeout.Token);
+      await ReplaceProcessAsync(differentAccount);
+      var next = new ExternalStepInTheHostProcess();
+      using var nextReceipt = new NamedPipeServerStream(next.ReceiptPipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+      await _specificationEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(next);
+      (await ReadTryAsync(nextReceipt)).Must().Be((1, 0));
+      await nextReceipt.WriteAsync(new byte[] { 1 }, timeout.Token);
+      await _replyTommandGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(30));
+
+      async Task ReplaceProcessAsync(DirectoryInfo account)
+      {
+         await _endpointHostProcess.DisposeAsync();
+         _endpointHostProcess = EndpointHostProcessHandle.Start("EndpointRegistry", _workDirectory, EndpointHostProcessProgram.OutsideWorkComposition, account);
+      }
+
+      async Task<(int Number, int Previous)> ReadTryAsync(NamedPipeServerStream pipe)
+      {
+         await pipe.WaitForConnectionAsync(timeout.Token);
+         var tries = new byte[sizeof(int) * 2];
+         await pipe.ReadExactlyAsync(tries, timeout.Token);
+         return (BitConverter.ToInt32(tries, 0), BitConverter.ToInt32(tries, sizeof(int)));
       }
    }
 

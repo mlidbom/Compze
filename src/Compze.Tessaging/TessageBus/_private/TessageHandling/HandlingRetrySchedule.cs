@@ -12,12 +12,13 @@ class HandlingRetrySchedule
    int _failuresInARow;
 
    ///<summary>Counts one more failure in a row, and answers how long to wait before trying again.</summary>
-   internal TimeSpan DelayAfterAnotherFailure()
-   {
-      _failuresInARow++;
-      if(_failuresInARow < TriesAtOnce) return TimeSpan.Zero;
+   internal TimeSpan DelayAfterAnotherFailure() => DelayAfter(++_failuresInARow);
 
-      var doublings = Math.Min(_failuresInARow - TriesAtOnce, 10);
+   internal static TimeSpan DelayAfter(int failedTries)
+   {
+      if(failedTries < TriesAtOnce) return TimeSpan.Zero;
+
+      var doublings = Math.Min(failedTries - TriesAtOnce, 10);
       var delay = FirstDelay * (1 << doublings);
       return delay < LongestDelay ? delay : LongestDelay;
    }

@@ -11,9 +11,9 @@ commit. Its successor then sees an attempt that began with no committed outcome 
 Compze can prove that the earlier delegate has ended. Only the application can establish what a host, Git or a
 harness already did. Independent short units of work committed by the handler survive such a crash too.
 
-Design proposal for Magnus's handler registration on `8af19babb6f64cf1a21602a7a59dd802`. The current deferred
+Implementation of Magnus's handler registration on `8af19babb6f64cf1a21602a7a59dd802`. The current deferred
 handler design explains why putting a long action inside today's handling transaction ties up the connection.
-[Current delivery guarantees](../../src/Compze.Tessaging/_docs/delivery-guarantees.md) · [Deferred handlers and self-admission](../../src/Compze.Tessaging/dev_docs/DONE/durable-multi-step-work-on-one-endpoint.md)
+[Current delivery guarantees](../../_docs/delivery-guarantees.md) · [Deferred handlers and self-admission](durable-multi-step-work-on-one-endpoint.md)
 
 ## What the two ends declare
 
@@ -80,7 +80,7 @@ handler returns `TommandHandlerResult` and runs on a dedicated thread for its en
 and releases its thread-owned claim there. Resume inbox completion on its worker after the call has joined.
 An asynchronous handler returns `Task<TommandHandlerResult>` and the inbox awaits it. The try keeps its scope
 alive until all work the handler owns has ended. A process it intentionally started can survive it and needs a
-receipt. [Existing registrar overloads](../../src/Compze.Tessaging/TessageBus/IExactlyOnceTommandHandlerRegistrarCE.cs)
+receipt. [Existing registrar overloads](../../TessageBus/IExactlyOnceTommandHandlerRegistrarCE.cs)
 
 **The execution policy** is set once at registration. Its four properties describe different decisions.
 
@@ -106,7 +106,7 @@ an `IRetryPolicy<DeleteWorktree>` for that tommand alone. The policy decision ha
 exposes its number, failed-try count, failing time, timeout indication and persisted `HandlingFailure` so policy
 code can make the same decision after a restart. Today's sealed `RetryPolicy` supplies the time budget and the
 inbox implements the growing delay. Expose that existing behavior behind the interface so a consumer can replace
-it without duplicating it in the framework. [Current retry policy](../../src/Compze.Tessaging/Endpoints/ExactlyOnce/RetryPolicy.cs)
+it without duplicating it in the framework. [Current retry policy](../../Endpoints/ExactlyOnce/RetryPolicy.cs)
 
 **The result.** A `TommandHandlerResult` holds zero or more `IExactlyOnceTevent`s to publish and
 `IAtLeastOnceTommand`s to send. Its constructor accepts these in order, as in the one-tevent example. They share
@@ -138,14 +138,14 @@ recording tommand in its own short unit of work, using the endpoint's independen
 token. The commit is confirmed before control returns to the step. An exception or cancellation propagates to
 the step. The record survives a later crash independently of the final result. Code with other short units of
 work can use its ordinary domain dependencies. A unit of work opened for evidence must end before the step
-waits on outside work. [Independent local navigator](../../src/Compze.Tessaging/Typermedia/IIndependentLocalTypermediaNavigator.cs)
+waits on outside work. [Independent local navigator](../../Typermedia/IIndependentLocalTypermediaNavigator.cs)
 
 ## What commits
 
 Today's `TryHandleAsync` calls `TryClaimForHandlingAsync`, writes a provisional `MarkAsSucceededAsync`, and invokes
 the handler inside one unit of work. On PostgreSQL the claim is a `SELECT … FOR UPDATE` on the unhandled row.
 The new handler needs two separate commits on a successful run. Merely moving the invoke after today's success
-mark would lose the work on a crash. [Current inbox handling](../../src/Compze.Tessaging/TessageBus/_private/Inbox/Inbox.HandlerExecutionEngine.Coordinator.QueuedTessage.cs)
+mark would lose the work on a crash. [Current inbox handling](../../TessageBus/_private/Inbox/Inbox.HandlerExecutionEngine.Coordinator.QueuedTessage.cs)
 
 | Durable state or transition | Who can do what next |
 |---|---|
@@ -163,7 +163,7 @@ participation and send local work down the wrong path. Participation belongs to 
 itself be short. Its failure rolls back **all** effects and the mark, including rows written for earlier outputs.
 Today's terminal failure writer opens its own transaction. Introduce a write that joins this completion unit of
 work. An administration notice fired after a separate failed mark cannot provide the guarantee.
-[Existing outbox](../../src/Compze.Tessaging/TessageBus/_private/Outbox/Outbox..cs) · [Existing storage transactions](../../src/Compze.Tessaging/TessageBus/_private/Inbox/Inbox.TessageStorage.cs)
+[Existing outbox](../../TessageBus/_private/Outbox/Outbox..cs) · [Existing storage transactions](../../TessageBus/_private/Inbox/Inbox.TessageStorage.cs)
 
 **Uncertain database acknowledgement.** Reacquire the specific row under a locking read after the old write has
 settled. Match attempt and durable state. If success or failure committed, its outputs committed with it. If a
@@ -182,7 +182,7 @@ or repeated and do not advance a taggregate. This registration owns its policy. 
 `RetryPolicy` continues to govern ordered/transactional handlers, including the default five minutes of failing
 time while the endpoint can reach its database. An explicit `RetryAfter` here records an absolute UTC due time
 on the original tommand. The inbox uses the same private wait that the publishing endpoint uses for a scheduled
-tevent. On waking, the inbox retries this tommand without publishing anything. [Shared inbox clock and wait](../../src/Compze.Tessaging/dev_docs/DONE/tevents-at-a-set-time.md)
+tevent. On waking, the inbox retries this tommand without publishing anything. [Shared inbox clock and wait](tevents-at-a-set-time.md)
 
 ## Proving the previous run ended
 
@@ -195,12 +195,14 @@ while live application code still types on its machine. An expired heartbeat, an
 generation or a cancelled token cannot prove the
 old delegate has returned. A generation prevents stale database writes. It cannot stop a keystroke.
 
-Recommend one OS-owned `IProcessLock` for this endpoint's nontransactional execution on the same machine, shared
-by its registrations. One hold covers all its active delegates, including their cancellation cleanup. Keep its
-lifetime independent of the database session. Use a stable, machine-local directory accessible across deployments
-and process identities, with a persistent lock-domain identifier. The lock key includes the logical store and
-`EndpointId`. Every successor must use the same lock namespace. A copied directory or a shared database alone
-cannot certify that. [Endpoint process lock](../../src/Compze.Tessaging/_private/EndpointCatalog/EndpointProcessLock.cs) · [Machine-local process lock](../../src/Compze.Threading.Interprocess/IProcessLock.cs)
+One OS-owned `IProcessLock` covers the active delegates on the endpoint. Its key includes the endpoint id and the
+permanent id of its runner row in the domain database. The default directory is `Compze/TommandRunners` under the
+account's local application data. A persistent random identifier distinguishes lock domains. Windows supplies its
+MachineGuid and Linux supplies its machine id when available. A different machine id or domain on an unclosed
+generation fails startup with the prior owner and recovery instructions. The OS lock proves exclusion on one machine.
+A restored copy of the directory, or a cloned machine running concurrently with the original, is unsupported. A
+container needs the original persistent volume to recover automatically. A configurable shared directory stays out
+until a consumer needs it. [Deploying and restarting a worker](../../_docs/tommand-attempts.md#deploying-and-restarting-a-worker)
 
 1. A process must own the endpoint, then acquire the OS hold before opening a durable generation for these
    registrations. In a short transaction record its lock-domain identifier and fresh generation. When recovering
@@ -275,12 +277,9 @@ must find or await that job, use an idempotent request, or return an uncertain r
    operation. Keep the stable business key for any outside action that still needs reconciliation. The original
    failure and its domain outcome remain facts.
 
-**Administration choice.** Today's `FailedTessage.Retry` can reopen a failed row. For this handler, that would
-allow a later success for the same tommand after its terminal failure tevent had already reached the parent.
-Recommend an absent `Retry` action on this kind's failed resource (make it nullable), and enforce that rule at the
-receiver even for a stale administration tommand. Domain resume creates a fresh request. Existing transactional
-failures retain the action. An alternative is to allow explicit retry cycles and make every consumer distinguish
-multiple terminal outcomes for one tommand. [Current failed resource](../../src/Compze.Tessaging/Administration/FailedTessage.cs)
+**Terminal outcomes.** `FailedTessage.Retry` is absent on a terminally failed nontransactional tommand.
+The receiver also refuses to reopen it. The domain can resume by sending a fresh request. Transactional failures
+retain their retry action. [Failed resource](../../Administration/FailedTessage.cs)
 
 ## Delivery order, cost and alternatives
 
@@ -356,23 +355,20 @@ durable observations establish order, a movable test clock advances deadlines, a
    receiver's store may complete its outstanding step. Also cover local send rollback and a sender crash after
    commit. None of these specifications reads an inbox row to establish success.
 
-## Implementation order and decisions
+## As built
 
-1. Specify the weaker tommand contract, registry compatibility, both sending paths and refusal to downgrade an
-   `IExactlyOnceTommand`. Reuse the ordered transport stream and self-admission.
-2. Implement the durable claim, regular and dedicated-thread invocation, atomic completion and bounded dispatch.
-   Introduce ownership and hand-over with this increment, before making external execution available. Gate it
-   with real process death, rollback and the single-connection specification.
-3. Implement stop arbitration, elapsed time limits, durable failure decisions, the shared private due-time wait
-   and atomic terminal failure. Verify uncertain acknowledgements and recovery across all SQL layers.
-4. Run the reload end to end, including an unconfirmed start, a late deadline, a stopped stage and domain resume.
-   Document the contracts and cost at their public entry points.
+The same ordered admission stream carries both kinds of tommand. The declared application type identifies the
+handling contract. A separate set of registrations participates in advertisement and in routing tommands to the
+endpoint's own inbox. The coordinator counts outside invocations against each registration and joins them at stop.
+Both delayed retries and scheduled tevents use its priority queue.
 
-**Decisions for Magnus**
+Each SQL layer stores the runner generation and the attempt transitions in endpoint-prefixed tables. A claim
+or completion locks the generation and original unhandled inbox row. When a completion loses its reply, a locking
+read distinguishes the committed outcome from a rollback. A rollback can repeat completion with the original
+serialized output tessages. A repeated failure leaves the row recoverable and faults the endpoint. The outside
+delegate is joined before its registration place or machine-local OS hold is released.
 
-1. May a sender declare the weaker `IAtLeastOnceTommand` contract for these steps? I recommend it, to keep
-   `IExactlyOnceTommand`'s promise of transactional handling.
-2. Is automatic crash recovery within the same machine-local lock domain sufficient for the first release?
-   I recommend yes. Moving an unclean owner across machines needs stronger fencing than Tessaging has today.
-3. After the guaranteed terminal failure, should resume belong exclusively to the waiting domain operation?
-   I recommend a new tommand on resume and keeping the old failed tommand terminal.
+The black-box suite uses the same server-domain pool capped at one physical connection, or SQLite's single writer,
+for the inbox and independent evidence records. The process specifications kill a worker, test refusal under a
+different lock domain, and sever the PostgreSQL advisory lock connection while a delegate still holds an external
+resource. Another process can own the database lock but must wait for that delegate or its process to end.

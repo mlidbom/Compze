@@ -7,6 +7,8 @@ using Compze.Tessaging.TessageBus._private.Inbox;
 using Compze.Tessaging.TessageBus._private.Outbox;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.TessageBus;
+using Compze.Tessaging.TessageBus.AtLeastOnce;
+using Compze.Tessaging.TessageBus._private.AtLeastOnce;
 using Compze.Tessaging.TessageBus._private;
 
 namespace Compze.Tessaging.Endpoints.ExactlyOnce;
@@ -44,6 +46,15 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
       //review-naming: RegisterDeferredTessageBusHandlers, after Magnus's choice of Deferred (2026-11-27).
       AssertStillComposing();
       HandlerRegistrar.RunCallback<DeferredTessageBusHandlerRegistrar>(new(HandlerRegistrations), register);
+      return this;
+   }
+
+   ///<summary>Registers handlers whose outside work runs after a short committed claim. Their returned tessages commit
+   /// together with the inbox outcome.</summary>
+   public ExactlyOnceEndpointBuilder RegisterNonTransactionalAtLeastOnceTommandHandlers(Action<INonTransactionalAtLeastOnceTommandHandlerRegistrar> register)
+   {
+      AssertStillComposing();
+      HandlerRegistrar.RunCallback<NonTransactionalTommandHandlerRegistrar>(new(HandlerRegistrations), register);
       return this;
    }
 

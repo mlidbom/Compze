@@ -12,6 +12,14 @@
   href: delivery-guarantees.md
 - name: Scheduled tevents
   href: scheduled-tevents.md
+- name: Nontransactional tommand handlers
+  href: nontransactional-tommand-handlers.md
+- name: Tommand execution policies
+  href: tommand-execution-policies.md
+- name: Tommand attempts
+  href: tommand-attempts.md
+- name: Tommand handler results
+  href: tommand-handler-results.md
 - name: Processes on one machine
   href: on-one-machine.md
 - name: Readiness and waiting sends

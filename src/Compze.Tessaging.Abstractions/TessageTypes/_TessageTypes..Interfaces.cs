@@ -105,7 +105,11 @@ public interface IAtMostOnceTypermediaTommand<out TResult> : IAtMostOnceTypermed
 public interface IExactlyOnceTessage : IMustBeSentAndHandledTransactionally, IAtMostOnceTessage, IAtLeastOnceTessage;
 
 public interface IExactlyOnceTevent : IRemotableTevent, IExactlyOnceTessage;
-public interface IExactlyOnceTommand : IRemotableTommand, IExactlyOnceTessage;
+///<summary>A tommand delivered durably to one receiver. Its handler may run again after an interrupted try.
+/// Its transactional result commits once.</summary>
+public interface IAtLeastOnceTommand : IRemotableTommand, IAtLeastOnceTessage, IMustBeSentTransactionally;
+
+public interface IExactlyOnceTommand : IAtLeastOnceTommand, IExactlyOnceTessage;
 
 ///<summary>
 /// Distinguishes tevents from each other by who published them.

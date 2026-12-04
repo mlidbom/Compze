@@ -51,8 +51,8 @@ class ResolvedAdvertisement
             _tueries.Add(tessageType);
          } else
          {
-            State.Assert(tessageType.Is<IExactlyOnceTommand>(),
-                         () => $"Endpoint {advertiser} advertises the tessage type {tessageType.FullName}, which no route can serve: TessageBus tommands route exactly-once only ({nameof(IExactlyOnceTommand)} — see src/Compze.Tessaging/dev_docs/tevent-delivery-model.md). Every advertised type must get a route — a subscription must never be silently dropped.");
+            State.Assert(tessageType.Is<IAtLeastOnceTommand>(),
+                         () => $"Endpoint {advertiser} advertises the tessage type {tessageType.FullName}, which no route can serve: TessageBus tommands require durable delivery ({nameof(IAtLeastOnceTommand)} — see src/Compze.Tessaging/dev_docs/tevent-delivery-model.md). Every advertised type must get a route — a subscription must never be silently dropped.");
             _exactlyOnceTommands.Add(tessageType);
          }
       }

@@ -129,13 +129,13 @@ partial class HandlerAvailability : IHandlerAvailability
    /// exactly one live route.</summary>
    bool AHandlerIsAvailableFor(Type tessageType) =>
       _roster.HandlesTheSingleHandlerType(tessageType)
-      || (tessageType.Is<IExactlyOnceTommand>()
+      || (tessageType.Is<IAtLeastOnceTommand>()
              ? _router.LiveConnectionToHandlerFor(tessageType) != null || _peerRegistry.HandlerIdsFor(tessageType).Count == 1
              : _router.TypermediaRoutesFor(tessageType).Count == 1);
 
    string DescribeUnavailabilityOf(Type tessageType)
    {
-      if(!tessageType.Is<IExactlyOnceTommand>() && _router.TypermediaRoutesFor(tessageType) is { Count: > 1 } ambiguousRoutes)
+      if(!tessageType.Is<IAtLeastOnceTommand>() && _router.TypermediaRoutesFor(tessageType) is { Count: > 1 } ambiguousRoutes)
          return $"{tessageType.GetFullNameCompilable()} (more than one connected endpoint advertises it: {string.Join(", ", ambiguousRoutes.Select(route => route.HandlerEndpointId))})";
 
       var rememberedHandlerIds = _peerRegistry.HandlerIdsFor(tessageType);

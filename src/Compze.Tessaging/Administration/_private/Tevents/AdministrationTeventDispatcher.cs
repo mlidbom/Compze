@@ -55,6 +55,10 @@ sealed partial class AdministrationTeventDispatcher
    internal void PublishTessageMarkedFailed(FailingTessage tessage, DateTime markedFailedUtc, Exception lastFailure) =>
       Publish(markedFailedUtc, () => TessageMarkedFailed.Of(_endpointId, tessage, markedFailedUtc, lastFailure));
 
+   ///<summary>Publishes the terminal failure a retry policy has just decided from the recorded failure.</summary>
+   internal void PublishTessageMarkedFailed(FailingTessage tessage, DateTime markedFailedUtc, HandlingFailure lastFailure) =>
+      Publish(markedFailedUtc, () => TessageMarkedFailed.Of(_endpointId, tessage, markedFailedUtc, lastFailure));
+
    ///<summary>Whether anything observes the endpoint's administration tevents: when nothing does, nothing is worth reading to<br/>
    /// publish one.</summary>
    internal bool HasObservers => _observerQueues.Count > 0;

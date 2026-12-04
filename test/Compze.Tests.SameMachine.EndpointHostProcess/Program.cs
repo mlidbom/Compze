@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Compze.Tessaging.TessageBus.AtLeastOnce;
 using System.Globalization;
 using System.IO.Pipes;
 using System.Net;
@@ -19,6 +20,9 @@ using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.Sqlite.Wiring;
+using Compze.Abstractions.Configuration;
+using Compze.Sql.PostgreSql.Wiring;
+using Compze.Tessaging.PostgreSql.Wiring;
 using Compze.Tessaging.Transport.AspNetCore;
 using Compze.Tessaging.Transport.NamedPipes;
 using Compze.Tessaging.Transport.Tcp;
@@ -41,6 +45,9 @@ namespace Compze.Tests.SameMachine.EndpointHostProcess;
 public static class Program
 {
    ///<summary>The composition argument selecting the full exactly-once Tessaging pipeline on a sqlite database — the exactly-once tommand conversation.</summary>
+   public const string OutsideWorkComposition = "OutsideWork";
+   public const string ReservedPostgresDatabaseVariable = "COMPZE_SPECIFICATION_RESERVED_POSTGRES_DATABASE";
+
    public const string ExactlyOnceTessagingComposition = "ExactlyOnceTessaging";
 
    ///<summary>The composition argument selecting the database-less endpoint: guarantee-free distributed Tessaging plus distributed<br/>
@@ -93,10 +100,14 @@ public static class Program
       var host = EndpointHost.Production.Create(ContainerBuilderWithTheGenericHostsIntegration);
       await using(host)
       {
+         ExactlyOnceEndpoint? worker = null;
          switch(composition)
          {
             case ExactlyOnceTessagingComposition:
                host.RegisterEndpoint(new ExactlyOnceTessagingEndpointDeclaration(), new ExactlyOnceTessagingEnvironment(registry, workDirectory, declareTheSerializer, declareTheTransport));
+               break;
+            case OutsideWorkComposition:
+               worker = host.RegisterEndpoint(new OutsideWorkEndpoint(workDirectory), new ExactlyOnceTessagingEnvironment(registry, workDirectory, declareTheSerializer, declareTheTransport));
                break;
             case DatabaselessComposition:
                host.RegisterEndpoint(new DatabaselessEndpointDeclaration(), new DatabaselessEnvironment(registry, declareTheSerializer, declareTheTransport));
@@ -110,7 +121,14 @@ public static class Program
          //The specification process owns this process's lifetime: it exits (or is killed) when the specifications are done,
          //and we follow — so a crashed test run leaves no orphaned endpoint host processes behind.
          using var specificationProcess = Process.GetProcessById(specificationProcessId);
-         await specificationProcess.WaitForExitAsync();
+         if(worker == null) await specificationProcess.WaitForExitAsync();
+         else
+         {
+            //An application can outlive a reported fatal endpoint stop while a handler is joining.
+            Task? stopping = null;
+            while(await Console.In.ReadLineAsync() == "begin-stop") stopping ??= worker.StopAsync();
+            if(stopping != null) await stopping;
+         }
       }
 
       return 0;
@@ -162,6 +180,35 @@ public static class Program
          using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
          await pipe.ConnectAsync(timeout.Token);
          await pipe.ReadExactlyAsync(new byte[1], timeout.Token);
+      }
+   }
+
+   sealed class OutsideWorkEndpoint(DirectoryInfo workDirectory) : ExactlyOnceTessagingEndpointDeclaration
+   {
+      readonly DirectoryInfo _workDirectory = workDirectory;
+      protected override void RegisterNonTransactionalAtLeastOnceTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRegistrar registrar) =>
+         registrar.ForTommand<ExternalStepInTheHostProcess, ITommandAttempt>(GetReceipt, new TommandExecutionPolicy<ExternalStepInTheHostProcess>
+         {
+            CancelTryAfter = TimeSpan.FromMinutes(2),
+            MaximumConcurrentTries = 1,
+            RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero)
+         });
+
+      TommandHandlerResult GetReceipt(ExternalStepInTheHostProcess step, ITommandAttempt attempt)
+      {
+         //The external resource is shared by the old worker and its replacement. Overlap fails the actual try.
+         using var externalResource = new FileStream(Path.Combine(_workDirectory.FullName, $"{step.Id}.external"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+         using var pipe = new NamedPipeClientStream(".", step.ReceiptPipe, PipeDirection.InOut);
+         pipe.Connect(30_000);
+         using var writer = new BinaryWriter(pipe, System.Text.Encoding.UTF8, leaveOpen: true);
+         writer.Write(attempt.Id.Number);
+         writer.Write(attempt.PreviousAttemptWithoutOutcome?.Number ?? 0);
+         writer.Flush();
+         using var tellOfCancellation = attempt.CancellationToken.Register(() =>
+            File.WriteAllText(Path.Combine(_workDirectory.FullName, $"{step.Id}.stopping"), "cancelled"));
+         //The external host can keep a receipt for this stable request even if this process dies here.
+         if(pipe.ReadByte() != 1) throw new IOException("The external host did not confirm the step.");
+         return new TommandHandlerResult(new TommandSentBackToTheSpecificationProcess());
       }
    }
 
@@ -239,8 +286,20 @@ public static class Program
          endpointBuilder.ParticipateIn(_registry);
       }
 
-      public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
-         endpointBuilder.SqliteDomainDatabase(new FileInfo(Path.Combine(_workDirectory.FullName, EndpointHostProcessEndpointIdentity.Name + ".sqlite")));
+      public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder)
+      {
+         if(Environment.GetEnvironmentVariable(ReservedPostgresDatabaseVariable) is {} reserved)
+            endpointBuilder.ConfigurePersistence(registrar => registrar
+               .Register(Singleton.For<IConfigurationParameterProvider>().Instance(new ReservedDatabase(reserved)))
+               .PgSqlDomainDatabase("outside-step").PgSqlTessagingSqlLayer());
+         else endpointBuilder.SqliteDomainDatabase(new FileInfo(Path.Combine(_workDirectory.FullName, EndpointHostProcessEndpointIdentity.Name + ".sqlite")));
+      }
+
+      sealed class ReservedDatabase(string connectionString) : IConfigurationParameterProvider
+      {
+         readonly string _connectionString = connectionString;
+         public string GetString(string parameterName, string? valueIfMissing = null) => _connectionString;
+      }
    }
 
    ///<summary>The environment of the database-less composition: the specification's transport and serializer, and participation in<br/>

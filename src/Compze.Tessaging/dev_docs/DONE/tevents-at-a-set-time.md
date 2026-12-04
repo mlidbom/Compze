@@ -83,7 +83,7 @@ failed-tessage administration for retry.
 A nontransactional tommand's `RetryAfter` uses the **same private wait** on the endpoint that owns the failed try.
 Its work item is the original tommand. Its retry decision records the next eligible time there. A wake makes
 that tommand eligible again, with its identity and attempt history. The retry publishes no tevent and creates no
-second tommand. [Nontransactional handling](../../../../dev_docs/WIP/non-transactional-at-least-once-tommand-handlers.md)
+second tommand. [Nontransactional handling](non-transactional-at-least-once-tommand-handlers.md)
 
 ## Order, restarts and replacement
 

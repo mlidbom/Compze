@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.13.0-alpha
 
+- `IAtLeastOnceTommand` declares durable sending with a handler whose outside work can repeat. `IExactlyOnceTommand` inherits it and retains transactional handling. The independent and unit-of-work tommand senders take the wider type. Implementers must update those parameter types.
+
 - `IUnitOfWorkTeventPublisher` exposes `PublishAt` and `PublishAtAsync` for scheduling plain exactly-once tevents within a unit of work. Implementers must supply both members.
 
 - **`IUnitOfWorkTommandSender.Send` and `IIndependentTommandSender.Send`:** the synchronous form of `SendAsync`, which sends an exactly-once tommand on the calling thread, by the same paths: see Compze.Tessaging's changelog. **Breaking for implementers:** a class implementing either interface must implement `Send`.

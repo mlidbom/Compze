@@ -84,6 +84,7 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
    public void Map(IAssemblyTypeMappingRegistrar map) =>
       map.Map<TommandSentToTheEndpointHostProcess>("6f6a2f4e-90a2-40ec-a9c9-3f5b9d0d13c8")
          .Map<TommandSentBackToTheSpecificationProcess>("2c19b90b-93cd-4a0a-a4bd-4a19a11c7d29")
+         .Map<ExternalStepInTheHostProcess>("3369020e-f5db-4a63-ad74-606c2baf4ac6")
          .Map<ScheduleDeadline>("9e1d114e-4824-4bd0-8784-0f5557e44c92")
          .Map<IScheduledDeadline>("3d19854e-9951-46cf-aedf-bd086f8f97fa")
          .Map<ScheduledDeadline>("0fae4a0f-711a-4cdc-918e-dbb56dc91f34")

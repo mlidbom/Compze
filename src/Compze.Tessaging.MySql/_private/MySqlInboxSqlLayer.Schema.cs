@@ -54,5 +54,7 @@ partial class MySqlInboxSqlLayer
        DEFAULT CHARACTER SET = utf8mb4;
 
 
+       CREATE TABLE IF NOT EXISTS {tables.TommandRunner} (RunnerKey int PRIMARY KEY, StateData longtext NOT NULL);
+       CREATE TABLE IF NOT EXISTS {tables.TommandAttempts} (TommandId {MySqlGuidType} PRIMARY KEY, StateData longtext NOT NULL);
        """;
 }

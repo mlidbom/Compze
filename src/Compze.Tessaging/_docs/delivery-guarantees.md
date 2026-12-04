@@ -26,6 +26,11 @@ Which way a tevent reaches a handler is decided like this:
 Every way delivers a remote tevent on commit: a tevent whose publisher's transaction rolls back reaches no other
 endpoint.
 
+A nontransactional at-least-once tommand uses the same durable admission stream as exactly-once tessages.
+Its outside work gives up its place in handling order. Later ordered tessages can finish while it runs, and its
+committed result takes its place in the output streams when the completion commits.
+[Nontransactional tommand handlers](nontransactional-tommand-handlers.md)
+
 ## Exactly-once delivery
 
 An exactly-once tevent or tommand is written to the sending endpoint's outbox within the sender's transaction, so it is

@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.24.0-alpha
 
+- Nontransactional at-least-once tommand handlers run outside the inbox transaction. A committed claim identifies each try, and its result or terminal failure tessages commit together with the original tommand’s mark. Registrations control cancellation, concurrency and retries. `FailedTessage.Retry` is nullable for terminal outcomes.
+
 - An exactly-once endpoint can schedule a plain tevent with `IUnitOfWorkTeventPublisher.PublishAt` or `PublishAtAsync`. Its inbox publishes the tevent to the subscribers it remembers when the endpoint clock reaches the requested UTC time.
 
 - **`TypermediaClient.Connect(endpointAddress, cancellationToken)`** connects as `ConnectAsync` does, waiting on the calling thread, for synchronous code that must connect before it navigates. Over named pipes and TCP it needs no thread-pool thread, as the synchronous calls don't: it connects while every pool thread is busy, where a synchronous wait on `ConnectAsync` waited for one to be free. Over HTTP it needs one when it opens a new connection, which .NET does on the pool.

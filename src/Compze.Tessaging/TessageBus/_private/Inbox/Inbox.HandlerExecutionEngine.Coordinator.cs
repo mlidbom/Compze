@@ -1,5 +1,8 @@
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Contracts;
+using Compze.DependencyInjection;
+using Compze.Tessaging.TessageBus._private.AtLeastOnce;
+using Compze.Tessaging.TessageTypes;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Tessaging.Administration._private.Tevents;
@@ -42,6 +45,19 @@ partial class Inbox
 
          internal DateTime UtcNow => _clock.UtcNow;
 
+         NonTransactionalTommandRunner? _tommandRunner;
+         readonly CancellationTokenSource _stopTries = new();
+         Task _notifyingTries = Task.CompletedTask;
+         internal async Task OpenTommandRunnerAsync(CancellationToken stopping)
+         {
+            if(!_roster.HasNonTransactionalHandlers) return;
+            using var scope = _scopeFactory.BeginScope();
+            _tommandRunner = scope.Resolver.Resolve<NonTransactionalTommandRunner>();
+            await _tommandRunner.OpenAsync(stopping).caf();
+         }
+
+         internal Task CloseTommandRunnerAfterJoiningAsync() => _tommandRunner?.CloseAfterJoiningAsync() ?? Task.CompletedTask;
+
          internal bool IsStopping => _stopping.IsCancellationRequested;
 
          ///<summary>Waits for the next tessage that may be dispatched, and dispatches it; throws an<br/>
@@ -73,6 +89,7 @@ partial class Inbox
             try { await _implementation.AwaitAsync(implementation => implementation.IsDrained, cancellationToken).caf(); }
             catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {}
             await StopAsync().caf();
+            await _notifyingTries.caf();
          }
 
          Task? _notifyingHandlers;
@@ -98,8 +115,15 @@ partial class Inbox
          }
 
          ///<summary>Stops dispatch when the endpoint forces its stop. StopAsync subsequently joins the work.</summary>
-         internal CancellationTokenRegistration StopHandlingWhenCancelled(CancellationToken token) =>
-            token.Register(() => _ = StopDispatchingAsync());
+         internal CancellationTokenRegistration StopHandlingWhenCancelled(CancellationToken token)
+         {
+            _implementation.Update(it =>
+            {
+               it.StopDispatchingNonTransactionalTries();
+               _notifyingTries = _stopTries.CancelAsync();
+            });
+            return token.Register(() => _ = StopDispatchingAsync());
+         }
 
          internal void EnqueueTessageTask(TransportTessage.InComing tessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar) => _implementation.Update(implementation =>
          {
@@ -179,8 +203,15 @@ partial class Inbox
             implementation.EnqueueForHandling(NewHandlerExecutionTask(tessage, sender, failuresSoFar, sentByTheEndpointToItself: false));
          });
 
-         HandlerExecutionTask NewHandlerExecutionTask(TransportTessage.InComing tessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar, bool sentByTheEndpointToItself) =>
-            new(tessage, sender, failuresSoFar, InboxHandlingOf(tessage), sentByTheEndpointToItself, this, _taskRunner, _tessageStorage, _scopeFactory, _executor, _retryPolicy, _administrationTevents, _stopping.Token);
+         HandlerExecutionTask NewHandlerExecutionTask(TransportTessage.InComing tessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar, bool sentByTheEndpointToItself)
+         {
+            var type = tessage.TessageTypeId.Type;
+            var registration = _roster.NonTransactionalHandlerFor(type);
+            State.Assert(!typeof(IAtLeastOnceTommand).IsAssignableFrom(type) || typeof(IExactlyOnceTommand).IsAssignableFrom(type) || registration != null,
+                         () => $"Endpoint {_endpointId} owes handling of {type}, but has no compatible nontransactional registration. Restore its handler and restart this endpoint on its store.");
+            return new HandlerExecutionTask(tessage, sender, failuresSoFar, InboxHandlingOf(tessage), sentByTheEndpointToItself, this, _taskRunner, _tessageStorage,
+               _scopeFactory, _executor, _retryPolicy, _administrationTevents, registration, _stopping.Token);
+         }
 
          //Refactor: Switching should not be necessary. See also inbox.
          InboxHandlingChoices InboxHandlingOf(TransportTessage.InComing tessage) =>
@@ -216,6 +247,7 @@ partial class Inbox
          public void Dispose()
          {
             _clock.StopWakingOnChange(WakeForDueWork);
+            _stopTries.Dispose();
             _stopping.Dispose();
          }
 
@@ -229,6 +261,17 @@ partial class Inbox
             readonly List<HandlerExecutionTask> _tessagesWaitingToExecute = [];
             readonly HashSet<HandlerExecutionTask> _executing = [];
             bool _dispatchingStopped;
+            bool _nonTransactionalTriesStopped;
+            int _runningNonTransactionalTries;
+            readonly Dictionary<NonTransactionalTommandRegistration, int> _triesByRegistration = [];
+
+            internal void StopDispatchingNonTransactionalTries() => _nonTransactionalTriesStopped = true;
+            int OrdinaryExecutions => ExecutingCount - _runningNonTransactionalTries;
+
+            bool HasCapacityFor(HandlerExecutionTask execution)
+               => execution.NonTransactionalHandler is {} registration
+                  ? !_nonTransactionalTriesStopped && _triesByRegistration.GetValueOrDefault(registration) < registration.MaximumConcurrentTries
+                  : OrdinaryExecutions < MaxConcurrentlyExecutingHandlers;
             int _waitingToBeTriedAgainCount;
 
             ///<summary>True while a tessage whose handlers keep their place in the order executes, waiting to be tried again<br/>
@@ -250,7 +293,7 @@ partial class Inbox
             /// hasn't committed counts as one that can be dispatched: its sender's end makes it ready, or withdraws it.</summary>
             internal bool IsDrained => RecoveryIsStillLoadingTheLine
                                     || ExecutingCount == _waitingToBeTriedAgainCount
-                                       && (ExecutingCount >= MaxConcurrentlyExecutingHandlers || _tessagesWaitingToExecute.All(IsHeldUpByTheExecutingTessageKeepingItsPlace));
+                                       && _tessagesWaitingToExecute.All(it => !HasCapacityFor(it) || IsHeldUpByTheExecutingTessageKeepingItsPlace(it));
 
             ///<summary>A recovered handler can send the endpoint a tommand or schedule a tevent. It may start only
             /// once self-admission has opened behind the recovered rows. If recovery fails, none of them has started
@@ -281,7 +324,7 @@ partial class Inbox
             /// committed. Other streams don't wait for it.</remarks>
             internal HandlerExecutionTask? FirstDispatchableTessage()
             {
-               if(RecoveryIsStillLoadingTheLine || _dispatchingStopped || ExecutingCount >= MaxConcurrentlyExecutingHandlers) return null;
+               if(RecoveryIsStillLoadingTheLine || _dispatchingStopped) return null;
                var aTessageSentToItselfKeepingItsPlaceAwaitsItsSendersCommit = false;
                foreach(var waiting in _tessagesWaitingToExecute)
                {
@@ -291,7 +334,7 @@ partial class Inbox
                      continue;
                   }
 
-                  if(!waiting.KeepsItsPlaceInTheOrder || ItsTurnHasCome(waiting)) return waiting;
+                  if(HasCapacityFor(waiting) && (!waiting.KeepsItsPlaceInTheOrder || ItsTurnHasCome(waiting))) return waiting;
                }
 
                return null;
@@ -437,6 +480,11 @@ partial class Inbox
             {
                this.Log().Debug($"Dispatching {dispatchable.TransportTessage.TessageTypeEnum} tessage {dispatchable.TessageId} (executing: {ExecutingCount + 1}, waiting: {_tessagesWaitingToExecute.Count})");
                _executing.Add(dispatchable);
+               if(dispatchable.NonTransactionalHandler is {} registration)
+               {
+                  _triesByRegistration[registration] = _triesByRegistration.GetValueOrDefault(registration) + 1;
+                  _runningNonTransactionalTries++;
+               }
                if(dispatchable.KeepsItsPlaceInTheOrder)
                {
                   State.Assert(!_aTessageKeepingItsPlaceExecutes);
@@ -456,6 +504,11 @@ partial class Inbox
             void StopExecuting(HandlerExecutionTask executing)
             {
                State.Assert(_executing.Remove(executing));
+               if(executing.NonTransactionalHandler is {} registration)
+               {
+                  _triesByRegistration[registration]--;
+                  _runningNonTransactionalTries--;
+               }
                if(executing.KeepsItsPlaceInTheOrder) _aTessageKeepingItsPlaceExecutes = false;
             }
          }

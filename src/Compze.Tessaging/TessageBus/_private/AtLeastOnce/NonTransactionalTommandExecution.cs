@@ -1,0 +1,103 @@
+using Compze.Contracts;
+using Compze.DependencyInjection;
+using Compze.DependencyInjection.Abstractions;
+using Compze.Internals.Logging;
+using Compze.Internals.SystemCE;
+using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Tessaging.Administration;
+using Compze.Tessaging.Administration._private.Tevents;
+using Compze.Tessaging.Endpoints;
+using Compze.Tessaging.TessageBus.AtLeastOnce;
+using Compze.Tessaging.TessageTypes;
+using Compze.Tessaging.Typermedia;
+using Compze.Tessaging._private.Transport;
+using Outcome = Compze.Tessaging.TessageBus._private.AtLeastOnce.NonTransactionalTommandRunner.Outcome;
+
+namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
+
+///<summary>Runs a claimed tommand in its own scope, joins the invocation, and settles its durable outcome.
+/// A timeout is recorded even if the cancelled delegate still holds up its registration and the endpoint's stop.</summary>
+sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runner, TransportTessage.InComing input,
+                                              EndpointId sender, NonTransactionalTommandRegistration registration)
+{
+   readonly NonTransactionalTommandRunner _runner = runner;
+   readonly TransportTessage.InComing _input = input;
+   readonly EndpointId _sender = sender;
+   readonly IAtLeastOnceTommand _tommand = runner.ReadTommand(input);
+   readonly NonTransactionalTommandRegistration _registration = registration;
+
+   internal async Task<Outcome> RunClaimedTryAsync(TommandExecutionJournal.Claim claim, CancellationToken stopping)
+   {
+      stopping.ThrowIfCancellationRequested();
+      var tommand = _tommand;
+      using var scope = _runner.Scopes.BeginScope();
+      var lifetime = new TommandTryLifetime(_runner.Clock, _registration.CancelTryAfter, stopping);
+      try
+      {
+         var id = new TommandAttemptId(tommand.Id, claim.State.Number);
+         var previous = claim.PreviousWithoutOutcome is {} number ? new TommandAttemptId(tommand.Id, number) : null;
+         scope.Resolver.Resolve<TommandAttemptScope>().Begin(new TommandAttempt(id, previous,
+            scope.Resolver.Resolve<IIndependentLocalTypermediaNavigator>(), lifetime.Token));
+         var invocation = _registration.InvokeAsync(tommand, scope.Resolver, lifetime);
+         var end = await lifetime.Ended.caf();
+         if(end == TommandTryLifetime.End.TimedOut)
+            return await SettleTimeoutAsync(claim.State, invocation, lifetime, stopping).caf();
+
+         await ((Task)invocation).caf(ConfigureAwaitOptions.SuppressThrowing);
+         if(end == TommandTryLifetime.End.Stopped) throw new OperationCanceledException(stopping);
+         if(end == TommandTryLifetime.End.Returned && !invocation.IsCompletedSuccessfully)
+         {
+            var exception = invocation.Exception?.InnerException ?? (Exception)new TaskCanceledException(invocation);
+            var failure = await RecordFailureAsync(claim.State, exception, lifetime, timedOut: false).caf();
+            return await DecideAfterFailureAsync(failure, exception, stopping).caf();
+         }
+
+         //A binding failure here faults the endpoint and leaves the claim recoverable. Only a consumer method's failure uses the policy.
+         var result = (await invocation.caf())._assert().NotNull();
+         await _runner.Journal.CompleteAsync(_input, claim.State, result, markedFailedUtc: null).caf();
+         return new Outcome();
+      }
+      finally { await lifetime.DisposeAsync().caf(); }
+   }
+
+   async Task<Outcome> SettleTimeoutAsync(AttemptState begun, Task invocation, TommandTryLifetime lifetime, CancellationToken stopping)
+   {
+      var timeout = new TimeoutException($"Try {begun.Number} of tommand {_input.TessageId} exceeded {_registration.CancelTryAfter}. The endpoint is joining the cancelled handler before any new try.");
+      this.Log().Warning(timeout, timeout.Message);
+      AttemptState failure;
+      try { failure = await RecordFailureAsync(begun, timeout, lifetime, timedOut: true).caf(); }
+      finally { await invocation.caf(ConfigureAwaitOptions.SuppressThrowing); }
+      return await DecideAfterFailureAsync(failure, timeout, stopping).caf();
+   }
+
+   async Task<AttemptState> RecordFailureAsync(AttemptState begun, Exception exception, TommandTryLifetime lifetime, bool timedOut)
+   {
+      var failure = begun.Failed(HandlingFailure.Of(exception), lifetime.Elapsed, lifetime.EndedUtc, timedOut);
+      await _runner.Journal.RecordFailureAsync(_input.TessageId, begun, failure).caf();
+      _runner.Administration.PublishTessageTryFailed(Description(failure), exception);
+      return failure;
+   }
+
+   internal async Task<Outcome> DecideAfterFailureAsync(AttemptState failure, Exception? originalException, CancellationToken stopping)
+   {
+      stopping.ThrowIfCancellationRequested();
+      //The policy sees the original input even if the failed handler changed its copy; the same input is available after a restart.
+      var tommand = _runner.ReadTommand(_input);
+      var decision = _registration.AfterFailure(tommand, failure.FailureOf(tommand.Id));
+      if(decision.Delay is {} delay)
+      {
+         var retry = failure.RetryAfter(delay);
+         await _runner.Journal.RetryAsync(tommand.Id, failure, retry).caf();
+         return new Outcome(retry.DueUtc);
+      }
+
+      var lastFailure = failure.LastFailure;
+      var result = _registration.OnGivingUp(tommand, lastFailure)._assert().NotNull();
+      var utc = _runner.Clock.UtcNow.TruncateToMicroseconds();
+      await _runner.Journal.CompleteAsync(_input, failure, result, utc).caf();
+      _runner.Administration.PublishTessageMarkedFailed(Description(failure), utc, lastFailure);
+      return new Outcome(terminalFailure: originalException ?? new InvalidOperationException(lastFailure.ToString()));
+   }
+
+   FailingTessage Description(AttemptState failed) => new(_input.TessageId, _sender, _input.TessageTypeId.Type, _tommand, failed.FailedTries, failed.FailingTime);
+}
