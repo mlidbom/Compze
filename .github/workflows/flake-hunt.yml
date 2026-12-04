@@ -19,14 +19,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [sync-only, after-async, integration]
+        runner: [1, 2]
+        inline: ['1']
         os: [ubuntu-latest]
-        persistence: [PgSql, MySql]
+        persistence: [PgSql, MySql, MsSql]
         di: [every]
         serializer: [SystemTextJson]
         transport: [AspNetCore]
 
-    name: "Inline, ${{ matrix.suite }} on ${{ matrix.os }} (${{ matrix.persistence }}:${{ matrix.di }}:${{ matrix.serializer }}:${{ matrix.transport }})"
+    name: "Inline ${{ matrix.inline }}, hunt ${{ matrix.runner }} on ${{ matrix.os }} (${{ matrix.persistence }}:${{ matrix.di }}:${{ matrix.serializer }}:${{ matrix.transport }})"
 
     services:
       postgres:
@@ -70,7 +71,7 @@ jobs:
       COMPOSABLE_MSSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING: ${{ matrix.persistence == 'MsSql' && 'Data Source=localhost;Initial Catalog=master;User Id=sa;Password=Development!1;TrustServerCertificate=True;' || '' }}
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       DOTNET_NOLOGO: "true"
-      RUNS_PER_RUNNER: "16"
+      RUNS_PER_RUNNER: "12"
 
     steps:
       - uses: actions/checkout@v7
@@ -127,27 +128,31 @@ jobs:
       - name: Hunt
         env:
           COMPZE_TEST_LINUX_SOCKET_RACE: "1"
-          DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS: "1"
+          DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS: ${{ matrix.inline }}
         run: |
           dotnet --info
           nproc
           failures=0
-          case "${{ matrix.suite }}" in
-            sync-only) suite=Compze.DbPool.Tests; filter='FullyQualifiedName~A_provider_connection_that_has_only_run_commands_synchronously'; expected=4 ;;
-            after-async) suite=Compze.DbPool.Tests; filter='FullyQualifiedName~A_provider_connection_that_has_run_a_command_asynchronously'; expected=4 ;;
-            integration) suite=Compze.Tests.Integration; filter='FullyQualifiedName~WithEveryThreadPoolThreadHeld&FullyQualifiedName~on_a_connection_an_asynchronous_unit_of_work_has_used'; expected=52 ;;
-          esac
           for run in $(seq 1 "$RUNS_PER_RUNNER"); do
-            results="TestResults/$run/$suite"
-            dotnet test -maxCpuCount:8 "test/$suite/$suite.csproj" --no-build --configuration Debug --filter "$filter" \
-              --results-directory "$results" --logger 'trx;LogFileName=cases.trx' --blame-hang --blame-hang-timeout 60s --blame-hang-dump-type full \
-              || failures=$((failures + 1))
-            python3 - "$results/cases.trx" "$expected" <<'PYTHON' || exit 1
+            for suite in Compze.DbPool.Tests Compze.Tests.Integration; do
+              if [ "$suite" = Compze.DbPool.Tests ]; then
+                filter='FullyQualifiedName~WithEveryThreadPoolThreadHeld.A_provider_connection_'
+                expected=8
+              else
+                filter='FullyQualifiedName~WithEveryThreadPoolThreadHeld&FullyQualifiedName~on_a_connection_an_asynchronous_unit_of_work_has_used'
+                expected=52
+              fi
+              results="TestResults/$run/$suite"
+              dotnet test -maxCpuCount:8 "test/$suite/$suite.csproj" --no-build --configuration Debug --filter "$filter" \
+                --results-directory "$results" --logger 'trx;LogFileName=cases.trx' --blame-hang --blame-hang-timeout 60s --blame-hang-dump-type full \
+                || failures=$((failures + 1))
+              python3 - "$results/cases.trx" "$expected" <<'PYTHON' || exit 1
           import sys, xml.etree.ElementTree as ET
           rows = ET.parse(sys.argv[1]).findall('.//{*}UnitTestResult')
           assert len(rows) == int(sys.argv[2]), (sys.argv[1], len(rows))
           assert all(row.get('outcome') in ('Passed', 'Failed') for row in rows), sys.argv[1]
           PYTHON
+            done
           done
           echo "$failures test invocations failed."
           test "$failures" -eq 0
@@ -160,7 +165,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: trx-${{ matrix.persistence }}-${{ matrix.suite }}
+          name: trx-${{ matrix.persistence }}-inline-${{ matrix.inline }}-runner-${{ matrix.runner }}
           path: TestResults/**/*.trx
           if-no-files-found: warn
           retention-days: 7

@@ -40,11 +40,13 @@ public class A_provider_connection_that_has_run_a_command_asynchronously : DbPoo
       base.DisposeInternal();
    }
 
-   [PCT] public void it_runs_two_hundred_synchronous_commands_one_after_the_other()
+   [PCT] public async Task it_runs_two_hundred_synchronous_commands_one_after_the_other()
    {
       if(TestEnv.SqlLayer is SqlLayer.Sqlite or SqlLayer.SqliteMemory) Assert.Skip("SQLite has no socket.");
       TheLinuxSocketRace.SkipOnLinuxWhenTheDatabaseIsAServer();
-      EveryThreadPoolThreadHeld.Run(() => ResultsOfSynchronousCommandsOneAfterTheOther(_connection!, SynchronousCommands))
-                               .Must().Satisfy(results => results.Count == SynchronousCommands && results.All(it => "synchronously".Equals(it)));
+      // Asynchronous setup can resume xUnit on the connection's socket event thread. Release it before holding the pool.
+      var results = await Task.Run(() => EveryThreadPoolThreadHeld.Run(() => ResultsOfSynchronousCommandsOneAfterTheOther(_connection!, SynchronousCommands)),
+                                   TestContext.Current.CancellationToken);
+      results.Must().Satisfy(it => it.Count == SynchronousCommands && it.All(result => "synchronously".Equals(result)));
    }
 }
