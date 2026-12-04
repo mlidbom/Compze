@@ -102,6 +102,9 @@ On threadripper, alone, 16 workers for 30 s, each looping over a database of its
 - **Specifications that keep production's table names:** with numbers in the tests, only they cover the endpoint name in
   identifiers, such as the length cap.
 
+Both are written, in [ProductionSchemaCreation](../../../../test/Compze.Tests.Integration/ProductionSchemaCreation/README.md),
+which also names those elsewhere that are to opt out.
+
 ## Open
 
 - **Numbering in production too:** an endpoint can't be renamed today, since its name keys its tables, and the endpoint
