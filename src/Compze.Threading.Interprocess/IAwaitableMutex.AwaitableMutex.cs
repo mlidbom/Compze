@@ -33,9 +33,17 @@ public partial interface IAwaitableMutex
             onAbandonedMutex?.Invoke();
          };
 
-         _mutex = global
-                     ? IMutex.Global(name, lockTimeout, wrappedOnAbandonedMutex)
-                     : IMutex.Local(name, lockTimeout, wrappedOnAbandonedMutex);
+         try
+         {
+            _mutex = global
+                        ? IMutex.Global(name, lockTimeout, wrappedOnAbandonedMutex)
+                        : IMutex.Local(name, lockTimeout, wrappedOnAbandonedMutex);
+         }
+         catch
+         {
+            _signal.Dispose();
+            throw;
+         }
 
          WaitTimeout = waitTimeout ?? WaitTimeout.Default;
       }
