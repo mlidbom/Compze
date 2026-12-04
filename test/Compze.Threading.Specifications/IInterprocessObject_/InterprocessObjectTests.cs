@@ -1,9 +1,9 @@
+using Compze.Threading.Specifications.TestInfrastructure;
 using Compze.Threading.Specifications.IInterprocessObject_.TestInfrastructure;
 using Compze.Must;
 
 using Compze.Tests.Infrastructure;
 using Compze.Threading.Interprocess.ResourceAccess;
-using Compze.xUnitBDD;
 
 namespace Compze.Threading.Specifications.IInterprocessObject_;
 
@@ -14,9 +14,9 @@ public class InterprocessObjectTests : UniversalTestBase
    protected override void DisposeInternal() => _directory.Delete(recursive: true);
 
    IInterprocessObject<SharedObject> Open() =>
-      IInterprocessObject.NewGlobal(_directory.Name, new SharedObjectSerializer(), () => new SharedObject(), maxBytes: 4 * 1024, _directory);
+      InterprocessObjectInScope.Open(MutexScopeMatrixAttribute.Current, _directory.Name, new SharedObjectSerializer(), () => new SharedObject(), maxBytes: 4 * 1024, _directory);
 
-   [XF] public void Two_instances_with_same_name_share_data()
+   [MutexScopeMatrix] public void Two_instances_with_same_name_share_data()
    {
       using var shared1 = Open();
       using var shared2 = Open();
@@ -30,7 +30,7 @@ public class InterprocessObjectTests : UniversalTestBase
       shared2.Read(it => it.Name.Must().Be("Updated"));
    }
 
-   [XF] public void Once_all_instances_are_disposed_data_is_retained()
+   [MutexScopeMatrix] public void Once_all_instances_are_disposed_data_is_retained()
    {
       var writtenName = Guid.NewGuid().ToString();
       using(var writer = Open())
@@ -40,7 +40,7 @@ public class InterprocessObjectTests : UniversalTestBase
       reopened.Read(it => it.Name).Must().Be(writtenName);
    }
 
-   [XF] public void After_Delete_a_new_instance_with_the_same_name_gets_the_default_value()
+   [MutexScopeMatrix] public void After_Delete_a_new_instance_with_the_same_name_gets_the_default_value()
    {
       using var shared = Open();
 
