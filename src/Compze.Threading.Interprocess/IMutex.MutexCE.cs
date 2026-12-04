@@ -1,5 +1,5 @@
 using Compze.Threading.Interprocess._private.Exceptions;
-using Compze.Threading._internal.Utilities;
+using Compze.Contracts;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
@@ -18,12 +18,9 @@ public partial interface IMutex
       readonly Mutex _mutex;
       public LockTimeout LockTimeout { get; }
       readonly Action? _onAbandonedMutex;
-#pragma warning disable CA2213
-      readonly LockDisposer _lockDisposer;
-#pragma warning restore CA2213
       readonly IMonitor _timeoutMonitor = IMonitor.New();
       long _contentionCount;
-      readonly ThreadLocal<int> _nestingDepth = new();
+      readonly ThreadLocal<Ownership> _ownership;
 
       static readonly WaitTimeout DefaultTimeToWaitForStackTrace = WaitTimeout.Seconds(1);
       WaitTimeout _stackTraceFetchTimeout = DefaultTimeToWaitForStackTrace;
@@ -55,12 +52,12 @@ public partial interface IMutex
             _mutex = new(initiallyOwned: false, name: Name);
          }
 
-         _lockDisposer = new LockDisposer(ReleaseLock);
+         _ownership = new ThreadLocal<Ownership>(() => new Ownership(ReleaseLock));
       }
 
       public long ContentionCount => Interlocked.Read(ref _contentionCount);
 
-      public ILock TakeLock(CancellationToken cancellationToken = default, LockTimeout? timeout = null) => TryTakeLock(timeout, cancellationToken) ?? throw RegisterTimeoutException();
+      public ILock TakeLock(CancellationToken cancellationToken = default, LockTimeout? timeout = null) => TryTakeLock(timeout, cancellationToken) ?? throw RegisterTimeoutException(timeout ?? LockTimeout);
 
       static readonly TimeSpan CancellationPollingInterval = TimeSpan.FromSeconds(1);
 
@@ -102,8 +99,10 @@ public partial interface IMutex
             acquired = true;
          }
 
-         if(acquired) _nestingDepth.Value++;
-         return acquired ? _lockDisposer : null;
+         if(!acquired) return null;
+         var ownership = _ownership.Value!;
+         ownership.Depth++;
+         return ownership;
       }
 
       ///<summary>The scope of a global mutex outside Windows: shared by the processes of every user, in every session.</summary>
@@ -121,36 +120,53 @@ public partial interface IMutex
          return MutexAcl.Create(initiallyOwned: false, name, out _, security);
       }
 
-      void ReleaseLock()
+      void ReleaseLock(Ownership ownership)
       {
+         State.Assert(ReferenceEquals(_ownership.Value, ownership));
          UpdateAnyRegisteredTimeoutExceptions();
-         _nestingDepth.Value--;
          _mutex.ReleaseMutex();
+         ownership.Depth--;
       }
 
       public int ReleaseAllNestingLevels()
       {
-         var depth = _nestingDepth.Value;
+         var ownership = _ownership.Value!;
+         var depth = ownership.Depth;
          UpdateAnyRegisteredTimeoutExceptions();
          for(var i = 0; i < depth; i++)
             _mutex.ReleaseMutex();
-         _nestingDepth.Value = 0;
+         ownership.Depth = 0;
          return depth;
       }
 
-      public void ReacquireToNestingDepth(int depth, LockTimeout? timeout = null)
+      public void RestoreCallerLockLevels(int depth, LockTimeout timeout, CancellationToken waitCancellation)
       {
-         for(var i = 0; i < depth; i++)
-            TakeLock(timeout: timeout);
+         if(depth == 0) return;
+         var ownership = _ownership.Value!;
+         try
+         {
+            for(var level = 0; level < depth; level++)
+               if(TryTakeLock(timeout) == null)
+                  throw RegisterTimeoutException(timeout, waitCancellation.IsCancellationRequested
+                                                            ? " while restoring the caller's lock levels after a cancelled condition wait"
+                                                            : " while restoring the caller's lock levels after a condition wait");
+         }
+         catch
+         {
+            if(ownership.Depth > 0) ReleaseAllNestingLevels();
+            ownership.LostDuringRestoration = true;
+            _ownership.Value = new Ownership(ReleaseLock);
+            throw;
+         }
       }
 
-      public bool IsHeldByTheCurrentThread => _nestingDepth.Value > 0;
+      public bool IsHeldByTheCurrentThread => _ownership.Value!.Depth > 0;
 
       IReadOnlyList<TakeMutexLockTimeoutException> _timeOutExceptionsOnOtherThreads = new List<TakeMutexLockTimeoutException>();
 
-      Exception RegisterTimeoutException() => _timeoutMonitor.Locked(() =>
+      Exception RegisterTimeoutException(LockTimeout timeout, string operation = "") => _timeoutMonitor.Locked(() =>
       {
-         var exception = new TakeMutexLockTimeoutException(LockTimeout, _stackTraceFetchTimeout);
+         var exception = new TakeMutexLockTimeoutException(timeout, _stackTraceFetchTimeout, operation);
          Interlocked.Exchange(ref _timeOutExceptionsOnOtherThreads, [.._timeOutExceptionsOnOtherThreads, exception]);
          return exception;
       });
@@ -176,7 +192,7 @@ public partial interface IMutex
       public void Dispose()
       {
          _mutex.Dispose();
-         _nestingDepth.Dispose();
+         _ownership.Dispose();
       }
    }
 }

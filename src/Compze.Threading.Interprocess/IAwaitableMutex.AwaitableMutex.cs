@@ -73,8 +73,7 @@ public partial interface IAwaitableMutex
 
          var wait = StartedWait.Begin(effectiveWaitTimeout);
 
-         // Take the lock (reentrant if caller already holds it)
-         var mutexLock = _mutex.TakeLock(cancellationToken, effectiveLockTimeout);
+         ILock? mutexLock = _mutex.TakeLock(cancellationToken, effectiveLockTimeout);
          try
          {
             while(!condition())
@@ -91,44 +90,43 @@ public partial interface IAwaitableMutex
                // Snapshot the signal baseline while holding the lock — any signal raised after this point will be visible to TryAwait.
                var baseline = _signal.Snapshot();
 
-               // Release ALL nesting levels (including outer locks held by the caller),
-               // analogous to Monitor.Wait() which releases all recursive lock levels.
-               var depth = _mutex.ReleaseAllNestingLevels();
+               var callerLockLevels = _mutex.ReleaseAllNestingLevels() - 1;
+               mutexLock = null;
                if(Thread.GetData(Thread.GetNamedDataSlot("EndpointStopStudyOwner")) is "Receiver" &&
                   AppContext.GetData("EndpointStopStudyAtWait") is Action reachedTheWait)
                   reachedTheWait();
-
                try
                {
-                  while(!_signal.TryAwait(wait.TimeRemainingButNoMoreThan(AbandonedMutexCheckInterval), ref baseline, wait, cancellationToken))
-                  {
-                     // On expiry, go back to evaluating the condition once more before giving up, as the monitor's waits do: a wait that times out has seen its condition false.
-                     if(wait.HasExpired) break;
-
-                     // Probe the mutex to detect abandoned-mutex scenarios (triggers AbandonedMutexException → callback raises signal)
-                     _mutex.TryTakeLock(LockTimeout.Zero, cancellationToken)?.Dispose();
-                  }
+                  AwaitTheSignalProbingForAnAbandonedMutex(baseline, wait, cancellationToken);
                }
-               catch
+               finally
                {
-                  // Mirror Monitor.Wait() semantics: always reacquire the lock before letting exceptions propagate.
-                  // This ensures callers' using blocks can dispose locks without hitting "mutex not owned" errors.
-                  _mutex.ReacquireToNestingDepth(depth, effectiveLockTimeout);
-                  throw;
+                  //Restore the caller's outstanding scopes before delivering cancellation. A failed restoration invalidates them.
+                  _mutex.RestoreCallerLockLevels(callerLockLevels, effectiveLockTimeout, cancellationToken);
                }
 
-               // Signal received, or the wait expired — reacquire to full depth (including our level) and re-check condition
-               _mutex.ReacquireToNestingDepth(depth, effectiveLockTimeout);
+               //Only a continuing wait needs its own lock again, to recheck the condition after a signal or expiry.
+               cancellationToken.ThrowIfCancellationRequested();
+               mutexLock = _mutex.TakeLock(cancellationToken, effectiveLockTimeout);
             }
          }
          catch
          {
-            mutexLock.Dispose();
+            mutexLock?.Dispose();
             throw;
          }
 
          // Condition is true while holding the lock
          return isUpdate ? new UpdateLockDisposer(_signal, mutexLock) : (IReadLock)mutexLock;
+      }
+
+      void AwaitTheSignalProbingForAnAbandonedMutex(long baseline, StartedWait wait, CancellationToken cancellationToken)
+      {
+         while(!_signal.TryAwait(wait.TimeRemainingButNoMoreThan(AbandonedMutexCheckInterval), ref baseline, wait, cancellationToken))
+         {
+            if(wait.HasExpired) return;
+            _mutex.TryTakeLock(LockTimeout.Zero, cancellationToken)?.Dispose();
+         }
       }
 
       public Task<bool> TryAwaitAsync(Func<bool> condition, CancellationToken cancellationToken = default, WaitTimeout? waitTimeout = null, LockTimeout? lockTimeout = null) =>
@@ -200,15 +198,16 @@ public partial interface IAwaitableMutex
          _mutex.Dispose();
       }
 
-      class UpdateLockDisposer(InterprocessSignal signal, IDisposable mutexLock) : IUpdateLock
+      class UpdateLockDisposer(InterprocessSignal signal, ILock mutexLock) : IUpdateLock
       {
 #pragma warning disable CA2213
          readonly InterprocessSignal _signal = signal;
 #pragma warning restore CA2213
-         readonly IDisposable _mutexLock = mutexLock;
+         readonly IMutex.Ownership _mutexLock = (IMutex.Ownership)mutexLock;
 
          public void Dispose()
          {
+            if(_mutexLock.LostDuringRestoration) return;
             _signal.Raise();
             _mutexLock.Dispose();
          }
