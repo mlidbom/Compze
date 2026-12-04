@@ -34,7 +34,7 @@ public class A_service_run_by_a_logon_task : DbPoolServiceSpecification
                                                          ServiceAsAChildProcess.TheDotnetHost,
                                                          [ServiceAsAChildProcess.TheServicesProgram(), PoolName, "logon-task", "--configuration", configuration]);
       if(registered != 0) throw new InvalidOperationException($"schtasks.exe failed to register or start the task, with exit code {registered}.");
-      if(await SessionHoldingTheLockOnceAsync(it => it != null) == null) throw new TimeoutException($"The task's service didn't own the instance within {PatienceWithAStartOrAStop}. It wrote:{Environment.NewLine}{await WhatTheLogSaysAsync()}");
+      await TheServiceRunsAsync();
       PointThePoolsAt(new IPEndPoint(IPAddress.Loopback, registryServerPort));
       _reserved = await NewPool().ConnectionStringForAsync("reserved from the service the task runs");
    }
@@ -54,7 +54,7 @@ public class A_service_run_by_a_logon_task : DbPoolServiceSpecification
       Instance.DatabaseNamed(_reserved).Must().Satisfy(it => it.StartsWith($"{PoolName}_", StringComparison.Ordinal));
 
    [PCT] public async Task what_it_writes_goes_to_service_log_beside_its_configuration_file() =>
-      (await WhatTheLogSaysAsync()).Must().Satisfy(it => it.Contains("The DbPool service runs", StringComparison.Ordinal));
+      (await WhatTheLogSaysAsync()).Must().Satisfy(it => it.Contains(TheLineOfAServiceThatRuns, StringComparison.Ordinal));
 
    public class once_the_task_is_ended : A_service_run_by_a_logon_task
    {
@@ -70,6 +70,19 @@ public class A_service_run_by_a_logon_task : DbPoolServiceSpecification
 
       [PCT] public void the_service_has_released_its_lock_on_the_instance() => _sessionHoldingTheLock.Must().BeNull();
    }
+
+   ///<summary>Waits until the service writes that it runs, as it does once it owns the instance and has announced its endpoint in its registry.</summary>
+   async Task TheServiceRunsAsync()
+   {
+      var deadline = DateTime.UtcNow + PatienceWithAStartOrAStop;
+      while(!(await WhatTheLogSaysAsync()).Contains(TheLineOfAServiceThatRuns, StringComparison.Ordinal))
+      {
+         if(DateTime.UtcNow > deadline) throw new TimeoutException($"The task's service didn't write that it runs within {PatienceWithAStartOrAStop}. It wrote:{Environment.NewLine}{await WhatTheLogSaysAsync()}");
+         await Task.Delay(TimeSpan.FromMilliseconds(250));
+      }
+   }
+
+   const string TheLineOfAServiceThatRuns = "The DbPool service runs";
 
    ///<summary>The session holding the lock of the pool once <paramref name="condition"/> holds for it, or when <see cref="PatienceWithAStartOrAStop"/><br/>
    /// has run out.</summary>
