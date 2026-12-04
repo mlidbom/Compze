@@ -45,9 +45,9 @@ static class TransportTessage
                var tevent = wrapper.Tevent;
                State.Assert(TessageId == tevent.Id);
                _wrappedTevent = tevent;
-            } else if(deserialized is IAtMostOnceTessage atMostOnce)
+            } else if(deserialized is ITessageWithIdentity identified)
             {
-               State.Assert(TessageId == atMostOnce.Id);
+               State.Assert(TessageId == identified.Id);
             }
             _tessage = deserialized;
          }

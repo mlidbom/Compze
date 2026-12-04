@@ -1,0 +1,326 @@
+using System.Collections.Concurrent;
+using Compze.Abstractions.Time.Testing;
+using Compze.Contracts.Exceptions;
+using Compze.DependencyInjection;
+using Compze.DependencyInjection.Abstractions;
+using Compze.Internals.Testing;
+using Compze.Must;
+using Compze.Tessaging.Administration;
+using Compze.Tessaging.Endpoints;
+using Compze.Tessaging.Endpoints.ExactlyOnce;
+using Compze.Tessaging.Hosting.Testing;
+using Compze.Tessaging.Specifications.ExactlyOnce;
+using Compze.Tessaging.TessageBus;
+using Compze.Tests.Infrastructure;
+using Compze.Tests.Infrastructure.Matrix;
+using Compze.Tests.Infrastructure.XUnit;
+using Compze.Underscore;
+using static Compze.Must.MustActions;
+
+#pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
+
+namespace Compze.Tessaging.Specifications.TessageBus;
+
+public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
+{
+   static readonly DateTime Start = new(2031, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+   readonly ManualUtcTimeSource _clock = new(Start);
+   readonly ManualUtcTimeSource _subscriberClock = new(Start);
+   readonly ConcurrentQueue<TessageId> _locallyObserved = new();
+   readonly ConcurrentQueue<TessageId> _remotelyObserved = new();
+   readonly TaskCompletionSource _publishedTwo = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly TaskCompletionSource _subscriberServingAgain = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly IDependencyInjectionContainer _root = TestEnv.DIContainer.CreateTestingContainerBuilder()
+      ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer()).Build();
+   readonly ConcurrentQueue<int> _local = new();
+   readonly ConcurrentQueue<int> _remote = new();
+   readonly TaskCompletionSource _remoteHandledTwo = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly TaskCompletionSource _failedTry = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   Action<INumberedExactlyOnceTevent, IUnitOfWorkResolver>? _duringParticipation;
+   RetryPolicy? _retryPolicy;
+   TestingEndpointHost _host = null!;
+   ExactlyOnceEndpoint _publisher = null!;
+   ExactlyOnceEndpoint _subscriber = null!;
+
+   protected override async Task InitializeAsyncInternal()
+   {
+      BuildHost();
+      await _publisher.StartAsync();
+   }
+
+   void BuildHost()
+   {
+      _host = CurrentTestsEndpointHost.CreateWithOneConnectionPerServerDatabase(_root);
+      _publisher = _host.RegisterEndpoint(new Publisher(this));
+      _subscriber = _host.RegisterEndpoint(new Subscriber(this));
+   }
+
+   async Task StartSubscriberAsync()
+   {
+      await _subscriber.StartAsync();
+      await _host.AwaitEndpointsHaveMetEachOtherAsync();
+   }
+
+   Task InPublishingUnitOfWork(Func<IUnitOfWorkTeventPublisher, Task> work) =>
+      _publisher.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(it => work(it.Resolve<IUnitOfWorkTeventPublisher>()));
+
+   void ScheduleSynchronously(int number, DateTime earliest) =>
+      _publisher.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(it =>
+         it.Resolve<IUnitOfWorkTeventPublisher>().PublishAt(new NumberedExactlyOnceTevent(number), earliest));
+
+   [PCT] public async Task it_publishes_to_a_subscriber_that_joined_after_scheduling_at_the_first_clock_reading_that_reaches_the_requested_tick()
+   {
+      var due = Start.AddHours(1).AddTicks(1);
+      ScheduleSynchronously(3, Start.AddDays(1));
+      await InPublishingUnitOfWork(publisher => publisher.PublishAtAsync(new NumberedExactlyOnceTevent(2), due));
+      await StartSubscriberAsync();
+      _clock.UtcNow = due; //The manual clock truncates to a microsecond, one tick short.
+      await InPublishingUnitOfWork(publisher => publisher.PublishAsync(new NumberedExactlyOnceTevent(1)));
+      _local.ToArray().Must().SequenceEqual([1]);
+      _clock.UtcNow = due.AddMicroseconds(1);
+      await _host.DisposeAsync(); //Waits for the publication and the resulting deliveries.
+      _local.ToArray().Must().SequenceEqual([1, 2]);
+      _remote.ToArray().Must().SequenceEqual([1, 2]);
+   }
+
+   [PCT] public async Task a_rolled_back_schedule_is_absent_and_a_committed_schedule_survives_the_publisher_being_down_at_its_due_time()
+   {
+      await StartSubscriberAsync();
+      await InvokingAsync(() => InPublishingUnitOfWork(async publisher =>
+      {
+         await publisher.PublishAtAsync(new NumberedExactlyOnceTevent(1), Start.AddMinutes(1));
+         throw new RollBackTheScheduleException();
+      })).Must().ThrowAsync<RollBackTheScheduleException>();
+      await InPublishingUnitOfWork(publisher => publisher.PublishAtAsync(new NumberedExactlyOnceTevent(2), Start.AddMinutes(1)));
+      await _host.DisposeAsync();
+      _clock.UtcNow = Start.AddDays(1);
+      _local.ToArray().Must().BeEmpty();
+      _remote.ToArray().Must().BeEmpty();
+
+      BuildHost();
+      await _host.StartAsync();
+      await _host.AwaitEndpointsHaveMetEachOtherAsync();
+      //A remembered subscriber can still be reconnecting and loading its outbox backlog.
+      await _remoteHandledTwo.Task.WaitAsync(TimeSpan.FromSeconds(30));
+      await _host.DisposeAsync();
+      _local.ToArray().Must().SequenceEqual([2]);
+      _remote.ToArray().Must().SequenceEqual([2]);
+   }
+
+   [PCT] public async Task passing_the_deadline_while_the_scheduling_transaction_is_open_cannot_publish_until_it_commits()
+   {
+      await StartSubscriberAsync();
+      await InPublishingUnitOfWork(async publisher =>
+      {
+         await publisher.PublishAtAsync(new NumberedExactlyOnceTevent(1), Start.AddMinutes(1));
+         _clock.UtcNow = Start.AddMinutes(2);
+         _local.ToArray().Must().BeEmpty();
+         _remote.ToArray().Must().BeEmpty();
+      });
+      await _host.DisposeAsync();
+      _local.ToArray().Must().SequenceEqual([1]);
+      _remote.ToArray().Must().SequenceEqual([1]);
+   }
+
+   [PCT] public async Task a_failed_publication_retries_after_its_original_deadline_if_the_clock_moved_backwards_during_participation()
+   {
+      await StartSubscriberAsync();
+      var due = Start.AddHours(1);
+      _duringParticipation = (_, _) =>
+      {
+         _duringParticipation = null;
+         _clock.UtcNow = Start;
+         throw new RollBackTheScheduleException();
+      };
+      await InPublishingUnitOfWork(publisher => publisher.PublishAtAsync(new NumberedExactlyOnceTevent(2), due));
+      _clock.UtcNow = due;
+      await _failedTry.Task.WaitAsync(TimeSpan.FromSeconds(30));
+      await _host.DisposeAsync();
+      _local.ToArray().Must().BeEmpty();
+      _remote.ToArray().Must().BeEmpty();
+
+      BuildHost();
+      await _host.StartAsync();
+      await _host.AwaitEndpointsHaveMetEachOtherAsync();
+      _clock.UtcNow = due;
+      await _remoteHandledTwo.Task.WaitAsync(TimeSpan.FromSeconds(30));
+      await _host.DisposeAsync();
+      _local.ToArray().Must().SequenceEqual([2]);
+      _remote.ToArray().Must().SequenceEqual([2]);
+   }
+
+   [PCT] public async Task an_overdue_publication_can_itself_schedule_another_tevent_during_recovery_with_no_retries()
+   {
+      var due = Start.AddHours(1);
+      await InPublishingUnitOfWork(async publisher =>
+      {
+         await publisher.PublishAtAsync(new NumberedExactlyOnceTevent(1), due);
+         //Recovery must admit the whole backlog before handling the first publication.
+         for(var number = 3; number <= 66; number++)
+            await publisher.PublishAtAsync(new NumberedExactlyOnceTevent(number), due.AddDays(1));
+      });
+      await _host.DisposeAsync();
+      _clock.UtcNow = due;
+
+      _retryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero);
+      _duringParticipation = (tevent, scope) =>
+      {
+         if(tevent.Number == 1) scope.Resolve<IUnitOfWorkTeventPublisher>().PublishAt(new NumberedExactlyOnceTevent(2), due);
+      };
+      BuildHost();
+      await _publisher.StartAsync();
+      await _host.DisposeAsync();
+      _local.ToArray().Must().SequenceEqual([1, 2]);
+   }
+
+   [PCT] public async Task more_future_publications_than_inbox_slots_leave_ordinary_publication_and_shutdown_free_to_finish()
+   {
+      await StartSubscriberAsync();
+      await InPublishingUnitOfWork(async publisher =>
+      {
+         for(var number = 3; number <= 27; number++)
+            await publisher.PublishAtAsync(new NumberedExactlyOnceTevent(number), Start.AddDays(1));
+      });
+      await InPublishingUnitOfWork(publisher => publisher.PublishAsync(new NumberedExactlyOnceTevent(2)));
+      await _remoteHandledTwo.Task.WaitAsync(TimeSpan.FromSeconds(30));
+      await _host.DisposeAsync();
+      _local.ToArray().Must().SequenceEqual([2]);
+      _remote.ToArray().Must().SequenceEqual([2]);
+   }
+
+   [PCT] public async Task a_remembered_subscriber_offline_at_publication_receives_the_original_tevent_once_when_it_returns()
+   {
+      await StartSubscriberAsync();
+      var deadline = new NumberedExactlyOnceTevent(2);
+      await InPublishingUnitOfWork(publisher => publisher.PublishAtAsync(deadline, Start.AddDays(1)));
+      await _subscriber.StopAsync();
+      _clock.UtcNow = Start.AddDays(1);
+      await _publishedTwo.Task.WaitAsync(TimeSpan.FromSeconds(30));
+      _remote.ToArray().Must().BeEmpty();
+
+      _subscriber = _host.RegisterEndpoint(new Subscriber(this));
+      await _subscriber.StartAsync();
+      await _remoteHandledTwo.Task.WaitAsync(TimeSpan.FromSeconds(30));
+      await _host.DisposeAsync();
+      _locallyObserved.ToArray().Must().SequenceEqual([deadline.Id]);
+      _remotelyObserved.ToArray().Must().SequenceEqual([deadline.Id]);
+   }
+
+   [PCT] public async Task a_subscriber_that_renounced_before_publication_receives_only_tevents_published_after_it_subscribes_again()
+   {
+      await StartSubscriberAsync();
+      await InPublishingUnitOfWork(publisher => publisher.PublishAtAsync(new NumberedExactlyOnceTevent(2), Start.AddDays(1)));
+      await _subscriber.StopAsync();
+      var renounced = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+      var replacement = _host.RegisterEndpoint(new SubscriberWithoutTheSubscription(renounced));
+      await replacement.StartAsync();
+      var sender = _publisher.ServiceLocator.Resolve<IIndependentTommandSender>();
+      //Only the new advertisement serves this tommand. Its receipt witnesses the publisher learning the renunciation.
+      await sender.SendAsync(new NumberedExactlyOnceTommand(1));
+      await renounced.Task.WaitAsync(TimeSpan.FromSeconds(30));
+      _clock.UtcNow = Start.AddDays(1);
+      await _publishedTwo.Task.WaitAsync(TimeSpan.FromSeconds(30));
+      await replacement.StopAsync();
+
+      _subscriber = _host.RegisterEndpoint(new Subscriber(this));
+      await _subscriber.StartAsync();
+      await sender.SendAsync(new DeferredStep(1));
+      await _subscriberServingAgain.Task.WaitAsync(TimeSpan.FromSeconds(30));
+      await InPublishingUnitOfWork(publisher => publisher.PublishAsync(new NumberedExactlyOnceTevent(3)));
+      await _host.DisposeAsync();
+      _remote.ToArray().Must().SequenceEqual([3]);
+   }
+
+   [PCT] public async Task equal_deadlines_publish_each_original_identity_once_by_the_publishers_clock()
+   {
+      await StartSubscriberAsync();
+      var first = new NumberedExactlyOnceTevent(2);
+      var second = new NumberedExactlyOnceTevent(3);
+      await InPublishingUnitOfWork(async publisher =>
+      {
+         await publisher.PublishAtAsync(first, Start.AddHours(1));
+         await publisher.PublishAtAsync(second, Start.AddHours(1));
+      });
+      _subscriberClock.UtcNow = Start.AddDays(1);
+      var ordinary = new NumberedExactlyOnceTevent(4);
+      await InPublishingUnitOfWork(publisher => publisher.PublishAsync(ordinary));
+      _local.ToArray().Must().SequenceEqual([4]);
+      _clock.UtcNow = Start.AddHours(1);
+      await _host.DisposeAsync();
+      _local.Order().ToArray().Must().SequenceEqual([2, 3, 4]);
+      _remote.Order().ToArray().Must().SequenceEqual([2, 3, 4]);
+      _locallyObserved.Select(it => it.Value).Order().ToArray().Must().SequenceEqual(new[] { first.Id.Value, second.Id.Value, ordinary.Id.Value }.Order());
+      _remotelyObserved.Select(it => it.Value).Order().ToArray().Must().SequenceEqual(new[] { first.Id.Value, second.Id.Value, ordinary.Id.Value }.Order());
+   }
+
+   [PCT] public async Task a_non_UTC_time_is_refused_in_the_scheduling_unit_of_work()
+   {
+      await InvokingAsync(() => InPublishingUnitOfWork(publisher =>
+         publisher.PublishAtAsync(new NumberedExactlyOnceTevent(1), DateTime.SpecifyKind(Start, DateTimeKind.Unspecified))))
+         .Must().ThrowAsync<ArgumentAssertionFailedException>();
+   }
+
+   protected override async Task DisposeAsyncInternal()
+   {
+      try { await _host.DisposeAsync(); }
+      finally { await _root.DisposeAsync(); }
+   }
+
+   void Participate(INumberedExactlyOnceTevent tevent, IUnitOfWorkResolver scope)
+   {
+      scope.OnCommittedSuccessfully(() =>
+      {
+         _local.Enqueue(tevent.Number);
+         if(tevent.Number == 2) _publishedTwo.TrySetResult();
+      });
+      _duringParticipation?.Invoke(tevent, scope);
+   }
+
+   sealed class RollBackTheScheduleException : Exception;
+
+   sealed class Publisher(When_an_endpoint_schedules_a_tevent specification) : ExactlyOnceEndpointDeclaration<Publisher>, IEndpointIdentity
+   {
+      public static string Name => "ScheduledTeventPublisher";
+      public static EndpointId Id { get; } = new(Guid.Parse("54a26665-d492-4bfc-aae7-b4b030ddc976"));
+      protected override RetryPolicy? RetryPolicy => specification._retryPolicy;
+      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.UseInboxTimeSource(specification._clock);
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
+      protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
+         .ForTevent<INumberedExactlyOnceTevent>(specification.Participate);
+      protected override void ObserveTevents(ITeventObservationRegistrar observe) => observe
+         .ForTevent<INumberedExactlyOnceTevent>(tevent => specification._locallyObserved.Enqueue(tevent.Id));
+      protected override void ObserveAdministrationTevents(IAdministrationTeventObservationRegistrar observe) => observe
+         .ForTevent((ITessageTryFailed _, IScopeResolver _) =>
+         {
+            specification._failedTry.TrySetResult();
+            return Task.CompletedTask;
+         });
+   }
+
+   sealed class SubscriberWithoutTheSubscription(TaskCompletionSource renounced) : ExactlyOnceEndpointDeclaration<Subscriber>
+   {
+      readonly TaskCompletionSource _renounced = renounced;
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
+      protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
+         .ForTommand((NumberedExactlyOnceTommand _, IUnitOfWorkResolver scope) => scope.OnCommittedSuccessfully(() => _renounced.TrySetResult()));
+   }
+
+   sealed class Subscriber(When_an_endpoint_schedules_a_tevent specification) : ExactlyOnceEndpointDeclaration<Subscriber>, IEndpointIdentity
+   {
+      public static string Name => "ScheduledTeventSubscriber";
+      public static EndpointId Id { get; } = new(Guid.Parse("d24f30ea-d1bc-47cf-8c37-1560bc479527"));
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
+      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.UseInboxTimeSource(specification._subscriberClock);
+      protected override void ObserveTevents(ITeventObservationRegistrar observe) => observe
+         .ForTevent<INumberedExactlyOnceTevent>(tevent => specification._remotelyObserved.Enqueue(tevent.Id));
+      protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
+         .ForTommand((DeferredStep _, IUnitOfWorkResolver scope) => scope.OnCommittedSuccessfully(() => specification._subscriberServingAgain.TrySetResult()));
+      protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
+         .ForTevent((INumberedExactlyOnceTevent tevent, IUnitOfWorkResolver scope) =>
+            scope.OnCommittedSuccessfully(() =>
+            {
+               specification._remote.Enqueue(tevent.Number);
+               if(tevent.Number == 2) specification._remoteHandledTwo.TrySetResult();
+            }));
+   }
+}

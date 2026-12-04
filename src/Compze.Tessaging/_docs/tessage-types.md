@@ -57,15 +57,17 @@ choose none of it:
 
 ## Tommands: exactly one handler
 
-A tommand tells its one handler to do something. The tommand of the TessageBus is the exactly-once tommand: its
-handler's transactional effects commit exactly once, wherever the handler is, and the sender doesn't wait for it to be
-handled. The
-`Remotable.ExactlyOnce.Tommand` base class gives a tommand the `Id` its deduplication needs:
+A tommand tells its one handler to do something. An exactly-once tommand's transactional effects commit once.
+The `Remotable.ExactlyOnce.Tommand` base class supplies the identity used for deduplication.
 
 [!code-csharp[](tessage-types.cs#tommand)]
 
 It is sent through `IUnitOfWorkTommandSender` or `IIndependentTommandSender`, which exactly-once endpoints provide: see
 [Endpoints](endpoints.md).
+
+For a step that acts outside the database, declare an `IAtLeastOnceTommand` and give it a stable `TessageId`.
+The same senders admit it durably. Its outside method can run again and its result commits once.
+[Nontransactional tommand handlers](nontransactional-tommand-handlers.md)
 
 Typermedia has tommands of its own, whose callers wait for them to be handled, and may get a result: strictly-local
 tommands, executed in-process, and at-most-once typermedia tommands, executed by another endpoint: see

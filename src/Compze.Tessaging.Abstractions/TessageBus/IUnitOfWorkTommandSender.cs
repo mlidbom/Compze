@@ -9,6 +9,9 @@ namespace Compze.Tessaging.TessageBus;
 ///<remarks>Both forms send every exactly-once tommand, the same way: <see cref="Send"/> on the calling thread, for a caller that is<br/>
 /// synchronous, such as a participation handler of a taggregate's tevents, and <see cref="SendAsync"/> holding no thread while it<br/>
 /// awaits. They differ in the inline handler they run: <see cref="Send"/> runs only one registered in its synchronous form.</remarks>
+///<remarks>An <see cref="IAtLeastOnceTommand"/> with a nontransactional handler is always admitted
+/// durably, including on the sending endpoint itself. Its method can repeat after interruption. Its returned
+/// tessages commit together with completion of the original tommand.</remarks>
 public interface IUnitOfWorkTommandSender
 {
    ///<summary>Sends <paramref name="tommand"/> within the caller's unit of work, exactly-once, as <see cref="SendAsync"/> does, on the<br/>
@@ -22,9 +25,9 @@ public interface IUnitOfWorkTommandSender
    ///<param name="tommand">The tommand to send.</param>
    ///<param name="cancellationToken">Gives up the send while it waits for a receiver, or before it writes its row: it then throws an<br/>
    /// <see cref="OperationCanceledException"/>, and the sender's unit of work rolls back.</param>
-   void Send(IExactlyOnceTommand tommand, CancellationToken cancellationToken = default);
+   void Send(IAtLeastOnceTommand tommand, CancellationToken cancellationToken = default);
 
-   ///<summary>Sends <paramref name="tommand"/> within the caller's unit of work, exactly-once. A tommand whose handler is in<br/>
+   ///<summary>Sends <paramref name="tommand"/> within the caller's unit of work under its declared handling contract. A tommand whose handler is in<br/>
    /// this endpoint's own roster executes inline in the caller's execution (the consistency law), unless the handler is<br/>
    /// deferred: then the endpoint's own inbox stores it inside the caller's transaction, and handles it in a unit of work of<br/>
    /// its own once the caller has committed. Any other joins the ambient transaction through the endpoint's outbox — a durable<br/>
@@ -33,5 +36,5 @@ public interface IUnitOfWorkTommandSender
    ///<param name="cancellationToken">The inline handler, the wait for a receiver, and the outbox write or deferred inbox admission honour<br/>
    /// this token. Cancellation during persistence throws an <see cref="OperationCanceledException"/> and rolls back the sender's<br/>
    /// unit of work. Once the send returns, delivery follows the outcome of that unit of work independently of this token.</param>
-   Task SendAsync(IExactlyOnceTommand tommand, CancellationToken cancellationToken = default);
+   Task SendAsync(IAtLeastOnceTommand tommand, CancellationToken cancellationToken = default);
 }

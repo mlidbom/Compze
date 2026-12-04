@@ -106,44 +106,44 @@ partial class Outbox : IOutbox
       });
    }
 
-   public void SendTransactionally(IExactlyOnceTommand exactlyOnceTommand, CancellationToken cancellationToken)
+   public void SendTransactionally(IAtLeastOnceTommand tommand, CancellationToken cancellationToken)
    {
-      var transaction = TheTransactionToSendWithin(exactlyOnceTommand);
-      var receiverId = _handlerAvailability.AwaitBindableReceiverOf(exactlyOnceTommand.GetType(), cancellationToken);
-      var (saved, assignedSequenceNumbers) = _storage.SaveTessage(exactlyOnceTommand, exactlyOnceTommand.Id, [receiverId]);
-      EnqueueAtTheCommitOf(transaction, exactlyOnceTommand, receiverId, saved, assignedSequenceNumbers);
+      var transaction = TheTransactionToSendWithin(tommand);
+      var receiverId = _handlerAvailability.AwaitBindableReceiverOf(tommand.GetType(), cancellationToken);
+      var (saved, assignedSequenceNumbers) = _storage.SaveTessage(tommand, tommand.Id, [receiverId]);
+      EnqueueAtTheCommitOf(transaction, tommand, receiverId, saved, assignedSequenceNumbers);
    }
 
-   public async Task SendTransactionallyAsync(IExactlyOnceTommand exactlyOnceTommand, CancellationToken cancellationToken)
+   public async Task SendTransactionallyAsync(IAtLeastOnceTommand tommand, CancellationToken cancellationToken)
    {
       //Captured before the first await: the commit hook must bind to the caller's unit of work even if the ambient has drifted in a continuation.
-      var transaction = TheTransactionToSendWithin(exactlyOnceTommand);
-      var receiverId = await _handlerAvailability.AwaitBindableReceiverOfAsync(exactlyOnceTommand.GetType(), cancellationToken).caf();
-      var (saved, assignedSequenceNumbers) = await _storage.SaveTessageAsync(exactlyOnceTommand, exactlyOnceTommand.Id, [receiverId], cancellationToken).caf();
-      EnqueueAtTheCommitOf(transaction, exactlyOnceTommand, receiverId, saved, assignedSequenceNumbers);
+      var transaction = TheTransactionToSendWithin(tommand);
+      var receiverId = await _handlerAvailability.AwaitBindableReceiverOfAsync(tommand.GetType(), cancellationToken).caf();
+      var (saved, assignedSequenceNumbers) = await _storage.SaveTessageAsync(tommand, tommand.Id, [receiverId], cancellationToken).caf();
+      EnqueueAtTheCommitOf(transaction, tommand, receiverId, saved, assignedSequenceNumbers);
    }
 
-   ///<summary>The caller's transaction, which sending <paramref name="exactlyOnceTommand"/> writes its rows within.</summary>
-   Transaction TheTransactionToSendWithin(IExactlyOnceTommand exactlyOnceTommand)
+   ///<summary>The caller's transaction, which sending <paramref name="tommand"/> writes its rows within.</summary>
+   Transaction TheTransactionToSendWithin(IAtLeastOnceTommand tommand)
    {
       var transaction = Transaction.Current._assert().NotNull();
-      this.Log().Debug($"Will send tommand if transaction succeeds: {exactlyOnceTommand.Id} ({exactlyOnceTommand.GetType().Name})");
+      this.Log().Debug($"Will send tommand if transaction succeeds: {tommand.Id} ({tommand.GetType().Name})");
       return transaction;
    }
 
    ///<summary>Has the saved tommand enqueued, when <paramref name="transaction"/> commits, on the live connection to<br/>
    /// <paramref name="receiverId"/>, the receiver it was bound to, if that is still the live handler, at the sequence number it was<br/>
    /// assigned.</summary>
-   void EnqueueAtTheCommitOf(Transaction transaction, IExactlyOnceTommand exactlyOnceTommand, EndpointId receiverId, TransportTessage.OutGoing saved, IReadOnlyDictionary<EndpointId, long> assignedSequenceNumbers) =>
+   void EnqueueAtTheCommitOf(Transaction transaction, IAtLeastOnceTommand tommand, EndpointId receiverId, TransportTessage.OutGoing saved, IReadOnlyDictionary<EndpointId, long> assignedSequenceNumbers) =>
       transaction.OnCommittedSuccessfully(() =>
       {
          //Registration precedes delivery start and the stream's backlog read. A commit that missed the route is
          //in that read; a commit that sees it enqueues now. Both offers collapse by sequence on the bound receiver.
          //bug: When the endpoint's stop stops the router between the save and the commit, LiveConnectionToHandlerFor throws
          //   here, after the commit, as SubscriberConnectionsFor does for a published tevent: see the EnqueueAtTheCommitOf of a tevent.
-         var liveConnection = _tessagingRouter.LiveConnectionToHandlerFor(exactlyOnceTommand.GetType());
+         var liveConnection = _tessagingRouter.LiveConnectionToHandlerFor(tommand.GetType());
          if(liveConnection == null || !liveConnection.EndpointInformation.Id.Equals(receiverId)) return;
-         this.Log().Debug($"OnCommittedSuccessfully: Delivering tommand {exactlyOnceTommand.Id} to endpoint {receiverId}");
+         this.Log().Debug($"OnCommittedSuccessfully: Delivering tommand {tommand.Id} to endpoint {receiverId}");
          liveConnection.EnqueueForExactlyOnceDelivery(saved.AtSequence(assignedSequenceNumbers[receiverId]));
       });
 

@@ -2,7 +2,6 @@ using System.IO.Pipes;
 using Compze.Must;
 using Compze.Tessaging.TessageBus.Exceptions;
 using Compze.DependencyInjection;
-using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Endpoints;
 using Compze.Hosting;
 using Compze.Hosting.SameMachine;
@@ -14,6 +13,9 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.SameMachine.EndpointHostProcess;
 using Compze.Threading;
+using System.Collections.Concurrent;
+using Compze.Tessaging;
+using Compze.DependencyInjection.Abstractions;
 using Compze.Threading.Testing;
 using Compze.xUnitMatrix;
 //The unqualified name Program silently resolves to the entry point xUnit v3 generates into THIS test assembly, not to the endpoint host process's class.
@@ -28,14 +30,16 @@ namespace Compze.Tests.Integration.SameMachine;
 ///<summary>The same-machine story end to end, across REAL process boundaries: a separate OS process hosts an endpoint over named<br/>
 /// pipes, both processes discover each other through a shared <see cref="InterprocessEndpointRegistry"/>, and an exactly-once<br/>
 /// tommand conversation crosses in both directions — no web stack, no database server, no configuration.</summary>
-public class Given_a_separate_process_hosting_an_endpoint_discovered_through_a_shared_interprocess_registry : UniversalTestBase
+public partial class Given_a_separate_process_hosting_an_endpoint_discovered_through_a_shared_interprocess_registry : UniversalTestBase
 {
    readonly DirectoryInfo _workDirectory = null!;
    readonly InterprocessEndpointRegistry _registry = null!;
-   readonly EndpointHostProcessHandle _endpointHostProcess = null!;
+   EndpointHostProcessHandle _endpointHostProcess = null!;
    readonly NamedPipeServerStream _announcementPermission;
    readonly IEndpointHost _specificationHost = null!;
    readonly ExactlyOnceEndpoint _specificationEndpoint = null!;
+   readonly ConcurrentQueue<TessageId> _publishedDeadlines = new();
+   readonly TaskCompletionSource _deadlineHandled = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly IThreadGate _replyTommandGate = IThreadGate.NewOpen(WaitTimeout.Seconds(1), "replyTommand");
 
    public Given_a_separate_process_hosting_an_endpoint_discovered_through_a_shared_interprocess_registry()
@@ -47,7 +51,7 @@ public class Given_a_separate_process_hosting_an_endpoint_discovered_through_a_s
       _registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(registryName, _workDirectory);
 
       _announcementPermission = EndpointHostProcessAnnouncement.OpenPermissionPipe(_workDirectory);
-      _endpointHostProcess = EndpointHostProcessHandle.Start(registryName, _workDirectory, EndpointHostProcessProgram.ExactlyOnceTessagingComposition);
+      _endpointHostProcess = EndpointHostProcessHandle.Start(registryName, _workDirectory, EndpointHostProcessProgram.ExactlyOnceWithDelayedAnnouncement);
 
       _specificationHost = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder()
                                                                        ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer()),
@@ -81,6 +85,14 @@ public class Given_a_separate_process_hosting_an_endpoint_discovered_through_a_s
       internal SpecificationEndpointDeclaration(Given_a_separate_process_hosting_an_endpoint_discovered_through_a_shared_interprocess_registry specification) => _specification = specification;
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappedTypesFromAssemblyContaining<TommandSentToTheEndpointHostProcess>();
+
+      protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
+         .ForTevent((IScheduledDeadline deadline, IUnitOfWorkResolver scope) =>
+            scope.OnCommittedSuccessfully(() =>
+            {
+               _specification._publishedDeadlines.Enqueue(deadline.Id);
+               _specification._deadlineHandled.TrySetResult();
+            }));
 
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
          .ForTommand((TommandSentBackToTheSpecificationProcess _) => _specification._replyTommandGate.AwaitPassThroughAsync());
@@ -125,6 +137,76 @@ public class Given_a_separate_process_hosting_an_endpoint_discovered_through_a_s
             await Task.Delay(100);
          }
       }
+   }
+
+   [PCT] public async Task an_interrupted_outside_step_recovers_on_its_original_lock_domain_and_a_clean_stop_allows_a_different_domain()
+   {
+      using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+      var originalAccount = _workDirectory.CreateSubdirectory("original-account");
+      var differentAccount = _workDirectory.CreateSubdirectory("different-account");
+      await ReplaceProcessAsync(originalAccount);
+
+      var step = new ExternalStepInTheHostProcess();
+      using var receipt = new NamedPipeServerStream(step.ReceiptPipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+      await _specificationEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(step);
+      (await ReadTryAsync(receipt)).Must().Be((1, 0));
+      //This host accepted the original request. Kill the worker before returning that receipt.
+      await ReplaceProcessAsync(differentAccount);
+      receipt.Disconnect();
+      (await _endpointHostProcess.WaitForExitAsync(timeout.Token)).Must().NotBe(0);
+      _endpointHostProcess.ConsoleOutput.Must().Contain("unclosed tommand runner generation");
+      _endpointHostProcess.ConsoleOutput.Must().Contain("original machine-local directory");
+
+      await ReplaceProcessAsync(originalAccount);
+      (await ReadTryAsync(receipt)).Must().Be((2, 1));
+      await receipt.WriteAsync(new byte[] { 1 }, timeout.Token);
+      await _replyTommandGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(30));
+
+      await _endpointHostProcess.StopOutsideWorkCleanlyAsync(timeout.Token);
+      await ReplaceProcessAsync(differentAccount);
+      var next = new ExternalStepInTheHostProcess();
+      using var nextReceipt = new NamedPipeServerStream(next.ReceiptPipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+      await _specificationEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(next);
+      (await ReadTryAsync(nextReceipt)).Must().Be((1, 0));
+      await nextReceipt.WriteAsync(new byte[] { 1 }, timeout.Token);
+      await _replyTommandGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(30));
+
+      async Task ReplaceProcessAsync(DirectoryInfo account)
+      {
+         await _endpointHostProcess.DisposeAsync();
+         _endpointHostProcess = EndpointHostProcessHandle.Start(_workDirectory.Name, _workDirectory, EndpointHostProcessProgram.OutsideWorkComposition, account);
+      }
+
+      async Task<(int Number, int Previous)> ReadTryAsync(NamedPipeServerStream pipe)
+      {
+         await pipe.WaitForConnectionAsync(timeout.Token);
+         var tries = new byte[sizeof(int) * 2];
+         await pipe.ReadExactlyAsync(tries, timeout.Token);
+         return (BitConverter.ToInt32(tries, 0), BitConverter.ToInt32(tries, sizeof(int)));
+      }
+   }
+
+   [PCT] public async Task a_publisher_killed_during_scheduled_publication_is_replaced_and_the_original_tevent_commits_once()
+   {
+      //A round trip establishes the child's knowledge of the subscriber before scheduling.
+      await _announcementPermission.WriteAsync(new byte[] { 1 });
+      await _specificationEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new TommandSentToTheEndpointHostProcess());
+      await _replyTommandGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(30));
+
+      var deadline = new ScheduledDeadline();
+      using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+      using var gate = new NamedPipeServerStream(deadline.PublicationGateName, PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+      await _specificationEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new ScheduleDeadline(deadline));
+      await gate.WaitForConnectionAsync(timeout.Token);
+      await _endpointHostProcess.DisposeAsync();
+      gate.Disconnect();
+      _publishedDeadlines.ToArray().Must().BeEmpty();
+
+      _endpointHostProcess = EndpointHostProcessHandle.Start(_workDirectory.Name, _workDirectory, EndpointHostProcessProgram.ExactlyOnceTessagingComposition);
+      await gate.WaitForConnectionAsync(timeout.Token);
+      await gate.WriteAsync(new byte[] { 1 }, timeout.Token);
+      await _deadlineHandled.Task.WaitAsync(timeout.Token);
+      _publishedDeadlines.ToArray().Must().SequenceEqual([deadline.Id]);
    }
 
    [PCT] public async Task a_tommand_sent_to_the_process_is_handled_there_and_its_reply_tommand_comes_back()

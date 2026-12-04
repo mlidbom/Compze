@@ -12,6 +12,7 @@ namespace Compze.Tessaging.TessageBus._private.Inbox;
 interface IInbox : IInboxAdministration
 {
    Task StartAsync(CancellationToken cancellationToken);
+   Task CloseTommandRunnerAfterJoiningAsync();
 
    ///<summary>Registers <paramref name="tessage"/>, which arrived for the endpoint, and takes it into the handling order unless the<br/>
    /// inbox has it already. Throws a <see cref="TessageRefusedByTheInboxException"/> when it refuses the tessage without<br/>
@@ -25,11 +26,11 @@ interface IInbox : IInboxAdministration
    ///<remarks>Refused before the inbox has started, since what the endpoint's previous process left unhandled must take its<br/>
    /// place in the line first, being older, and once the endpoint's stop has ended (<see cref="StopAdmittingTessagesSentToItselfAsync"/>),<br/>
    /// since its next process may then own the inbox. One sent once the stop has begun is admitted, and waits for the next start.</remarks>
-   Task AdmitTommandSentToItselfAsync(IExactlyOnceTommand tommand, CancellationToken cancellationToken);
+   Task AdmitTommandSentToItselfAsync(IAtLeastOnceTommand tommand, CancellationToken cancellationToken);
 
    ///<summary>The synchronous form of <see cref="AdmitTommandSentToItselfAsync"/>: the same admission, its row written by synchronous<br/>
    /// commands on the calling thread.</summary>
-   void AdmitTommandSentToItself(IExactlyOnceTommand tommand);
+   void AdmitTommandSentToItself(IAtLeastOnceTommand tommand);
 
    ///<summary>Refuses the tommands the endpoint sends itself from now on (<see cref="AdmitTommandSentToItselfAsync"/>), and waits<br/>
    /// for those being admitted until their senders' transactions end. Called as the endpoint's stop ends, before it releases<br/>

@@ -1,6 +1,7 @@
 using Compze.Tessaging.Engine._private;
 using Compze.Tessaging.Engine.HandlerRegistration._private;
 using Compze.Contracts;
+using Compze.Tessaging.TessageBus._private.AtLeastOnce;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ReflectionCE;
 using Compze.Tessaging.TessageBus;
@@ -22,6 +23,7 @@ namespace Compze.Tessaging.Engine.HandlerRegistration;
 public class TessageHandlerRoster
 {
    readonly IReadOnlyList<TeventHandlerRegistration> _teventHandlers;
+   readonly IReadOnlyDictionary<Type, NonTransactionalTommandRegistration> _nonTransactionalTommands;
    readonly IReadOnlyDictionary<Type, VoidTommandHandlerRegistration> _voidTommandHandlers;
    readonly IReadOnlyDictionary<Type, TommandHandlerWithResult> _tommandHandlersWithResults;
    readonly IReadOnlyDictionary<Type, TessageHandlerWithResult<ITuery, IScopeResolver, object>> _tueryHandlers;
@@ -35,6 +37,7 @@ public class TessageHandlerRoster
                                  IReadOnlyList<TeventObserverRegistration> teventObservers,
                                  bool isTheEngineOfAnEndpoint,
                                  IReadOnlyList<Type> teventTypesSubscribedForDynamicObservers,
+                                 IReadOnlyDictionary<Type, NonTransactionalTommandRegistration> nonTransactionalTommands,
                                  IReadOnlyDictionary<Type, VoidTommandHandlerRegistration> voidTommandHandlers,
                                  IReadOnlyDictionary<Type, TommandHandlerWithResult> tommandHandlersWithResults,
                                  IReadOnlyDictionary<Type, TessageHandlerWithResult<ITuery, IScopeResolver, object>> tueryHandlers,
@@ -45,6 +48,7 @@ public class TessageHandlerRoster
       TeventObserverRegistrations = teventObservers;
       IsTheEngineOfAnEndpoint = isTheEngineOfAnEndpoint;
       TeventTypesSubscribedForDynamicObservers = teventTypesSubscribedForDynamicObservers;
+      _nonTransactionalTommands = nonTransactionalTommands;
       _voidTommandHandlers = voidTommandHandlers;
       _tommandHandlersWithResults = tommandHandlersWithResults;
       _tueryHandlers = tueryHandlers;
@@ -112,12 +116,15 @@ public class TessageHandlerRoster
    /// tommand sender asks to honor the consistency law: an in-roster tommand executes inline, in the sender's execution,<br/>
    /// unless its handler is deferred (<see cref="DefersTheHandlingOf"/>), and only a tommand whose handler lives elsewhere<br/>
    /// crosses the endpoint boundary through delivery machinery.</summary>
-   internal bool HandlesTommand(Type tommandType) => _voidTommandHandlers.ContainsKey(tommandType) || _tommandHandlersWithResults.ContainsKey(tommandType);
+   internal bool HandlesTommand(Type tommandType) => _nonTransactionalTommands.ContainsKey(tommandType) || _voidTommandHandlers.ContainsKey(tommandType) || _tommandHandlersWithResults.ContainsKey(tommandType);
+
+   internal NonTransactionalTommandRegistration? NonTransactionalHandlerFor(Type type) => _nonTransactionalTommands.GetValueOrDefault(type);
+   internal bool HasNonTransactionalHandlers => _nonTransactionalTommands.Count > 0;
 
    ///<summary>Whether the handler of the tommand type <paramref name="tommandType"/> is deferred: it never runs in its sender's<br/>
    /// unit of work, since the endpoint's inbox runs it in one of its own once the sender has committed — see<br/>
    /// <see cref="IDeferredTommandHandlerRegistrar"/>.</summary>
-   internal bool DefersTheHandlingOf(Type tommandType) => _voidTommandHandlers.TryGetValue(tommandType, out var registration) && registration.IsDeferred;
+   internal bool DefersTheHandlingOf(Type tommandType) => _nonTransactionalTommands.ContainsKey(tommandType) || _voidTommandHandlers.TryGetValue(tommandType, out var registration) && registration.IsDeferred;
 
    ///<summary>How the endpoint's inbox handles the tommands of the type <paramref name="tommandType"/>, as their handler's<br/>
    /// registration chose. A tommand with no handler is handled as by default: each try of its handling fails with the<br/>
@@ -153,7 +160,7 @@ public class TessageHandlerRoster
 
       var tommandTypes = _voidTommandHandlers.Keys.Where(tommandType => tommandType.Is<IExactlyOnceTommand>());
 
-      return [..tommandTypes.Concat(teventTypes)];
+      return [..tommandTypes.Concat(_nonTransactionalTommands.Keys).Concat(teventTypes)];
    }
 
    ISet<TypeId> ComputeHandledRemoteTessageBusTypeIds()
@@ -177,7 +184,7 @@ public class TessageHandlerRoster
       State.Assert(unroutableTommandTypes.Length == 0,
                    () => $"These registered remotable tommand handler types would be advertised, but no route can ever serve them - a remotable tommand is either exactly-once TessageBus ({nameof(IExactlyOnceTommand)}) or at-most-once typermedia ({nameof(IAtMostOnceTypermediaTommand)}): {string.Join(", ", unroutableTommandTypes.Select(it => it.FullName))}.");
 
-      var handledTypes = handledTommandTypes
+      var handledTypes = handledTommandTypes.Concat(_nonTransactionalTommands.Keys)
                         .Concat(handledTeventTypes)
                         .ToHashSet();
 

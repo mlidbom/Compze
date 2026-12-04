@@ -339,7 +339,7 @@ class TessagingRouter : ITessagingRouter, IDisposable
       var advertisement = new ResolvedAdvertisement(connection.EndpointInformation, _typeMap);
       advertisement.TeventSubscriptions.ForEach(subscription => _teventSubscriberRoutes.Add((subscription, connection)));
       advertisement.TypermediaTommands.Concat(advertisement.Tueries).ForEach(typermediaType => _typermediaHandlerRoutes.GetOrAdd(typermediaType, () => []).Add(connection));
-      advertisement.ExactlyOnceTommands.ForEach(tommandType => _tommandHandlerRoutes.Add(tommandType, connection));
+      advertisement.DurableTommands.ForEach(tommandType => _tommandHandlerRoutes.Add(tommandType, connection));
 
       _teventSubscriberRouteCache.Clear();
    }

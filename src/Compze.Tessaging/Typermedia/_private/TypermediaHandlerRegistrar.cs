@@ -57,6 +57,6 @@ sealed class TypermediaHandlerRegistrar : HandlerRegistrar, ITypermediaHandlerRe
    }
 
    static void AssertTommandIsANavigatedKind<TTommand>() where TTommand : ITommand =>
-      State.Assert(!typeof(TTommand).Is<IExactlyOnceTommand>(),
-                   () => $"{typeof(TTommand).FullName} is an exactly-once tommand: it is sent through the bus, not navigated, so its handler is the bus's. Register it through {nameof(LocalTessagingEngineBuilder.RegisterTessageBusHandlers)}.");
+      State.Assert(!typeof(TTommand).Is<IAtLeastOnceTommand>(),
+                   () => $"{typeof(TTommand).FullName} is a TessageBus tommand: it is sent through the bus, not navigated, so its handler is the bus's. Register it through {nameof(LocalTessagingEngineBuilder.RegisterTessageBusHandlers)}.");
 }

@@ -1,5 +1,6 @@
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.TessageBus;
+using Compze.Tessaging.TessageBus.AtLeastOnce;
 
 namespace Compze.Tessaging.Endpoints.ExactlyOnce;
 
@@ -30,6 +31,9 @@ public abstract class ExactlyOnceEndpointDeclaration<TIdentity> : EndpointDeclar
    ///<summary>Override to register tevent subscriptions demanding exactly-once delivery — see <see cref="IExactlyOnceTeventHandlerRegistrar"/>.</summary>
    protected virtual void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) {}
 
+   ///<summary>Registers methods that run outside a transaction and return the tessages their completion commits.</summary>
+   protected virtual void RegisterNonTransactionalAtLeastOnceTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRegistrar registrar) {}
+
    ///<summary>The general override: everything the specific registration overrides do not cover — store integrations (a tevent store's<br/>
    /// <c>RegisterTeventStore</c>, a document db's <c>RegisterDocumentDb</c>) and any wiring this base never knows about —<br/>
    /// declared over the endpoint's full <see cref="ExactlyOnceEndpointBuilder"/>.</summary>
@@ -49,6 +53,7 @@ public abstract class ExactlyOnceEndpointDeclaration<TIdentity> : EndpointDeclar
          RegisterExactlyOnceTeventHandlers(handle.ExactlyOnceTevents);
       });
       builder.RegisterDeferredTessageBusHandlers(RegisterDeferredTommandHandlers);
+      builder.RegisterNonTransactionalAtLeastOnceTommandHandlers(RegisterNonTransactionalAtLeastOnceTommandHandlers);
       Declare(builder);
       return builder.Build();
    }
