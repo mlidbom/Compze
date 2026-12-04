@@ -17,10 +17,9 @@ sealed class HonourSystemTextJsonPropertyName : IJsonContractModifier
    /// Newtonsoft to inherit that member's JSON spelling, converter and other settings.</summary>
    internal static JsonProperty? MemberFor(ParameterInfo parameter, JsonPropertyCollection members)
    {
-      var renamedMember = members.FirstOrDefault(it => it.PropertyType == parameter.ParameterType
-                                                    && string.Equals(it.UnderlyingName, parameter.Name, StringComparison.OrdinalIgnoreCase)
-                                                    && RenamedBySystemTextJson(it));
-      if(renamedMember != null) return renamedMember;
+      var clrMember = members.FirstOrDefault(it => it.PropertyType == parameter.ParameterType
+                                                && string.Equals(it.UnderlyingName, parameter.Name, StringComparison.OrdinalIgnoreCase));
+      if(clrMember != null) return clrMember;
 
       var byStoredName = members.GetClosestMatchProperty(parameter.Name!);
       if(byStoredName != null && RenamedBySystemTextJson(byStoredName))
@@ -32,4 +31,16 @@ sealed class HonourSystemTextJsonPropertyName : IJsonContractModifier
 
    internal static bool RenamedBySystemTextJson(JsonProperty member) =>
       member.PropertyName != member.UnderlyingName && member.AttributeProvider!.GetAttributes(typeof(JsonPropertyNameAttribute), inherit: true).Count != 0;
+
+   ///<summary>Newtonsoft tries the constructor parameters before the other members, even when only the other member is an exact match.</summary>
+   internal static void RefuseCaseOnlyCollisionWithAConstructorParameter(ConstructorInfo constructor, JsonPropertyCollection members, IList<JsonProperty> parameters)
+   {
+      foreach(var other in members.Where(it => !it.Ignored && !parameters.Any(parameter => parameter.PropertyName == it.PropertyName)))
+      {
+         var collision = parameters.FirstOrDefault(it => string.Equals(it.PropertyName, other.PropertyName, StringComparison.OrdinalIgnoreCase));
+         if(collision == null || members.GetProperty(collision.PropertyName!, StringComparison.Ordinal) is not { Ignored: false } bound) continue;
+         throw new InvalidOperationException($"On {constructor.DeclaringType!.FullName}, CLR members '{bound.UnderlyingName}' and '{other.UnderlyingName}' "
+                                          + $"use JSON properties '{bound.PropertyName}' and '{other.PropertyName}' differing only by case, but only '{bound.UnderlyingName}' is constructor-bound.");
+      }
+   }
 }

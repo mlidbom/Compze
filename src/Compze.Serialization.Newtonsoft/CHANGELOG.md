@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 - **Breaking change for members marked with System.Text.Json's `[JsonPropertyName]`.** Compze now writes and reads the JSON property specified by the attribute, including when a constructor restores the member. Earlier releases ignored the attribute. If the stored spelling changes, migrate existing JSON keys to the declared spelling before switching serializers or reading that data with the new release. `[RemovedMembers]` skips the old value and is appropriate only when it can be discarded.
 - A constructor parameter without a corresponding CLR member must have a spelling distinct from another member's JSON property, ignoring case. The exception identifies both declarations so the parameter can be renamed.
+- If two live JSON properties differ only by case and only one supplies a constructor argument, both Compze serializers refuse the type and identify the two members. Give either property a distinct stored spelling to preserve both values.
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.23.0-alpha (was 0.22.0-alpha), Compze.Teventive 0.13.0-alpha (was 0.12.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 

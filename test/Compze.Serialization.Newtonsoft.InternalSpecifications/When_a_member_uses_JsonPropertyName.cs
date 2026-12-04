@@ -9,6 +9,15 @@ public class When_a_member_uses_JsonPropertyName : SerializerTest
 {
    sealed record Account([property: JsonPropertyName("emailAddress")] string AccountLabel);
 
+   sealed record MixedLabels(string Label)
+   {
+      [JsonPropertyName("label")] public string Other { get; init; } = "";
+   }
+
+   [PCTSerializer] public void JSON_properties_differing_only_in_case_are_refused_if_only_one_supplies_a_constructor_argument() =>
+      Invoking(() => DocumentSerializer.Serialize(new MixedLabels("first") { Other = "second" })).Must().Throw<InvalidOperationException>().Which.Message
+         .Must().Contain(typeof(MixedLabels).FullName!).Contain("CLR members 'Label' and 'Other'").Contain("JSON properties 'Label' and 'label'");
+
    [PCTSerializer] public void only_the_declared_JSON_property_is_written() =>
       DocumentSerializer.Serialize(new Account("ada@example.org")).Must().Be("""
           {
@@ -45,6 +54,35 @@ public class When_a_member_uses_JsonPropertyName : SerializerTest
       [JsonPropertyName("Destination")] public string Origin { get; } = origin;
       [JsonPropertyName("Origin")] public string Destination { get; } = destination;
       [JsonIgnore] public string Journey { get; } = $"{origin} to {destination}";
+   }
+
+   sealed class Labels(string label, string other)
+   {
+      public string Label { get; } = label;
+      [JsonPropertyName("label")] public string Other { get; } = other;
+   }
+
+   [PCTSerializer] public void JSON_properties_differing_only_in_case_bind_to_their_respective_CLR_members()
+   {
+      var labels = new Labels("first", "second");
+      var restored = DocumentSerializer.Deserialize<Labels>(DocumentSerializer.Serialize(labels));
+      restored.Label.Must().Be("first");
+      restored.Other.Must().Be("second");
+   }
+
+   [RemovedMembers("ACCOUNTLABEL")]
+   sealed class AccountWithPrivateDefaultConstructor
+   {
+      AccountWithPrivateDefaultConstructor() {}
+      public AccountWithPrivateDefaultConstructor(string accountLabel) => AccountLabel = "public constructor: " + accountLabel;
+      [JsonPropertyName("accountLabel")] public string AccountLabel { get; private set; } = "";
+   }
+
+   [PCTSerializer] public void a_removed_spelling_leaves_the_private_default_constructor_in_use()
+   {
+      var account = new AccountWithPrivateDefaultConstructor("original");
+      var restored = DocumentSerializer.Deserialize<AccountWithPrivateDefaultConstructor>(DocumentSerializer.Serialize(account));
+      restored.AccountLabel.Must().Be(account.AccountLabel);
    }
 
    sealed class Contact(string accountLabel, string? emailAddress)

@@ -17,6 +17,7 @@ static class DefaultsForConstructorParametersNoPropertyHolds
    {
       if(typeInfo.Kind != JsonTypeInfoKind.Object || typeInfo.CreateObject != null || TheConstructorReadThrough(typeInfo.Type) is not {} constructor) return;
 
+      RefuseCaseOnlyCollisionWithAConstructorParameter(typeInfo);
       foreach(var parameter in constructor.GetParameters().Where(it => !MatchesAProperty(typeInfo, it)))
       {
          var collision = typeInfo.Properties.FirstOrDefault(it => string.Equals(it.Name, parameter.Name, StringComparison.OrdinalIgnoreCase));
@@ -28,6 +29,20 @@ static class DefaultsForConstructorParametersNoPropertyHolds
          property.Get = null;
          property.Set = (_, _) => {};
          typeInfo.Properties.Add(property);
+      }
+   }
+
+   ///<summary>Both serializers refuse two live JSON properties differing only by case when only one supplies a constructor argument.
+   /// Newtonsoft would pass both values to the constructor.</summary>
+   static void RefuseCaseOnlyCollisionWithAConstructorParameter(JsonTypeInfo typeInfo)
+   {
+      var live = typeInfo.Properties.Where(it => it.Get != null || it.Set != null).ToArray();
+      foreach(var other in live.Where(it => it.AssociatedParameter == null))
+      {
+         var bound = live.FirstOrDefault(it => it.AssociatedParameter != null && string.Equals(it.Name, other.Name, StringComparison.OrdinalIgnoreCase));
+         if(bound?.AttributeProvider is not MemberInfo boundMember || other.AttributeProvider is not MemberInfo otherMember) continue;
+         throw new InvalidOperationException($"On {typeInfo.Type.FullName}, CLR members '{boundMember.Name}' and '{otherMember.Name}' "
+                                          + $"use JSON properties '{bound.Name}' and '{other.Name}' differing only by case, but only '{boundMember.Name}' is constructor-bound.");
       }
    }
 
