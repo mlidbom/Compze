@@ -53,6 +53,7 @@ public static partial class ProductionComponentSubstitutionPolicy
       typeof(Tessaging.TessageTypes.ITessage),                        // every tevent, tommand and tuery
       typeof(Abstractions.IEntity),                                   // taggregates and the entities within them
       typeof(Teventive.Taggregates.BaseClasses.Shared.SharedTomponent<>), // the components shared between taggregates
+      typeof(Tessaging.TessageBus.AtLeastOnce.IRetryPolicy<>),        // the domain decides when to retry its own outside work
       typeof(Tessaging.Endpoints.IEndpointEnvironment),               // what an endpoint's surroundings supply: transport, serializer, databases
       typeof(Tessaging.Endpoints.EndpointDeclaration<>),              // what an endpoint is: its identity and its handlers
       typeof(Tessaging.Endpoints.IEndpointIdentity),                  // an endpoint's name and id

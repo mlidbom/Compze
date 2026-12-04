@@ -66,6 +66,7 @@ public class TestingEndpointHost : EndpointHost
       {
          if(_configureDomainDatabase is null)
             throw new InvalidOperationException($"Hosting exactly-once endpoint {endpointBuilder.Configuration.Id} requires a database binding. Pass configureDomainDatabase to TestingEndpointHost.Create.");
+         endpointBuilder.UseTestDirectoryForTommandRunnerLocks(new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "TommandRunners")));
          _configureDomainDatabase(endpointBuilder);
       }
    }

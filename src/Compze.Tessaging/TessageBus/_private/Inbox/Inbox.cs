@@ -40,8 +40,8 @@ static class InboxRegistrar
          Scoped.For<TommandAttemptScope>().CreatedBy(() => new TommandAttemptScope()),
          Scoped.For<ITommandAttempt>().CreatedBy((TommandAttemptScope scope) => scope.Attempt),
          Singleton.For<NonTransactionalTommandRunner>()
-                  .CreatedBy((ITessagingSqlLayer.IInboxSqlLayer sql, IScopeFactory scopes, InboxClock clock, EndpointId id, AdministrationTeventDispatcher administration, ITessagingSerializer serializer)
-                                => new NonTransactionalTommandRunner(sql, scopes, clock, id, administration, serializer)),
+                  .CreatedBy((ITessagingSqlLayer.IInboxSqlLayer sql, IScopeFactory scopes, InboxClock clock, EndpointId id, AdministrationTeventDispatcher administration, ITessagingSerializer serializer, TommandRunnerLockDomain lockDomain)
+                                => new NonTransactionalTommandRunner(sql, scopes, clock, id, administration, serializer, lockDomain)),
          Singleton.For<ITessageStorage>()
                   .CreatedBy((ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointConfiguration configuration, InboxClock clock, EndpointProcessLock processLock)
                                 => new InboxTessageStorage(sqlLayer, configuration.Id, clock, processLock)),

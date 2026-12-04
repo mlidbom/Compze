@@ -8,6 +8,7 @@ using Compze.Tessaging.TessageBus._private.Outbox;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageBus.AtLeastOnce;
+using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.TessageBus._private.AtLeastOnce;
 using Compze.Tessaging.TessageBus._private;
 
@@ -23,6 +24,13 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
 {
    Action<IComponentRegistrar>? _registerDomainDatabase;
    ExactlyOnce.RetryPolicy? _retryPolicy;
+   TommandRunnerLockDomain _tommandRunnerLockDomain = new();
+
+   internal void UseTestDirectoryForTommandRunnerLocks(DirectoryInfo directory)
+   {
+      AssertStillComposing();
+      _tommandRunnerLockDomain = new TommandRunnerLockDomain(directory);
+   }
 
    internal ExactlyOnceEndpointBuilder(IContainerBuilder containerBuilder, EndpointConfiguration configuration) : base(containerBuilder, configuration) {}
 
@@ -85,6 +93,9 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    {
       //Computed eagerly, so an endpoint name that cannot key storage fails loud at build, not at first resolution.
       Registrar.Register(Singleton.For<EndpointTableSet>().Instance(EndpointTableSet.For(Configuration)),
+                         Singleton.For<TommandRunnerLockDomain>().Instance(_tommandRunnerLockDomain),
+                         Singleton.For<TommandAttemptRecorder>().CreatedBy((IIndependentLocalTypermediaNavigator navigator) =>
+                            new TommandAttemptRecorder(navigator.Execute, navigator.ExecuteAsync)),
                          Singleton.For<RetryPolicy>().Instance(_retryPolicy ?? ExactlyOnce.RetryPolicy.Default));
       _registerDomainDatabase!(Registrar);
       Registrar.EndpointProcessLock()

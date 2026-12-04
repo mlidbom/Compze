@@ -13,9 +13,10 @@ namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 ///<summary>The right to run outside work for this endpoint and store. The machine-local lock covers the whole
 /// lifetime of every delegate. The durable generation fences database transitions, including after a lost
 /// database session. A generation closed after joining the delegates can be replaced on any machine.</summary>
-sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, EndpointId endpointId)
+sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, EndpointId endpointId, TommandRunnerLockDomain lockDomain)
 {
    readonly ITessagingSqlLayer.IInboxSqlLayer _storage = storage;
+   readonly TommandRunnerLockDomain _lockDomain = lockDomain;
    readonly EndpointId _endpointId = endpointId;
    readonly Guid _generation = Guid.NewGuid();
    IProcessLockHold? _hold;
@@ -34,14 +35,9 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
          return fresh;
       }).caf();
 
-      var accountDirectory = OperatingSystem.IsWindows() ? Environment.GetEnvironmentVariable("LOCALAPPDATA") : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-      State.Assert(accountDirectory != null && Path.IsPathFullyQualified(accountDirectory),
-                   () => "The account running this endpoint needs a persistent local application data directory for its tommand runner.");
-      var directory = Directory.CreateDirectory(Path.Combine(accountDirectory!, "Compze", "TommandRunners"));
-      var domain = await ReadLockDomainAsync(directory, cancellationToken).caf();
-      var machine = OperatingSystem.IsWindows()
-         ? Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography", "MachineGuid", null) as string
-         : OperatingSystem.IsLinux() && File.Exists("/etc/machine-id") ? (await File.ReadAllTextAsync("/etc/machine-id", cancellationToken).caf()).Trim() : null;
+      var directory = _lockDomain.Directory();
+      var domain = await TommandRunnerLockDomain.ReadIdAsync(directory, cancellationToken).caf();
+      var machine = await TommandRunnerLockDomain.MachineIdAsync(cancellationToken).caf();
       var processLock = IProcessLock.New($"{_endpointId}-{initial.StoreId:N}", directory);
       var hold = await processLock.TakeAsync($"running at-least-once tommands of endpoint {_endpointId}", WaitTimeout.Infinite, cancellationToken).caf();
       try
@@ -93,18 +89,6 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
 
    Task WriteAsync(Ownership owner, bool creating, CancellationToken cancellationToken) =>
       _storage.WriteRunnerAsync(JsonSerializer.Serialize(owner), creating, cancellationToken);
-
-   static async Task<Guid> ReadLockDomainAsync(DirectoryInfo directory, CancellationToken cancellationToken)
-   {
-      using var hold = await IProcessLock.New("lock-domain", directory).TakeAsync("initializing the tommand runner lock domain", WaitTimeout.Infinite, cancellationToken).caf();
-      var file = Path.Combine(directory.FullName, "lock-domain.id");
-      if(File.Exists(file)) return Guid.Parse(await File.ReadAllTextAsync(file, cancellationToken).caf());
-      var id = Guid.NewGuid();
-      var temporary = Path.Combine(directory.FullName, $"{id:N}.tmp");
-      await File.WriteAllTextAsync(temporary, id.ToString("D"), cancellationToken).caf();
-      File.Move(temporary, file);
-      return id;
-   }
 
    sealed class Ownership(Guid storeId, Guid? domain, Guid? generation, string? location, string? machine)
    {

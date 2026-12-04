@@ -9,7 +9,6 @@ using Compze.Tessaging.Administration._private.Tevents;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.TessageBus.AtLeastOnce;
 using Compze.Tessaging.TessageTypes;
-using Compze.Tessaging.Typermedia;
 using Compze.Tessaging._private.Transport;
 using Outcome = Compze.Tessaging.TessageBus._private.AtLeastOnce.NonTransactionalTommandRunner.Outcome;
 
@@ -37,7 +36,7 @@ sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runn
          var id = new TommandAttemptId(tommand.Id, claim.State.Number);
          var previous = claim.PreviousWithoutOutcome is {} number ? new TommandAttemptId(tommand.Id, number) : null;
          scope.Resolver.Resolve<TommandAttemptScope>().Begin(new TommandAttempt(id, previous,
-            scope.Resolver.Resolve<IIndependentLocalTypermediaNavigator>(), lifetime.Token));
+            scope.Resolver.Resolve<TommandAttemptRecorder>(), lifetime.Token));
          var invocation = _registration.InvokeAsync(tommand, scope.Resolver, lifetime);
          var end = await lifetime.Ended.caf();
          if(end == TommandTryLifetime.End.TimedOut)
