@@ -151,7 +151,8 @@ commit its give-up outputs. A broken policy leaves the known failure awaiting a 
 or repeated and do not advance a taggregate. This registration owns its policy. The existing endpoint-wide
 `RetryPolicy` continues to govern ordered/transactional handlers, including the default five minutes of failing
 time while the endpoint can reach its database. An explicit `RetryAfter` here records an absolute UTC due time
-that can pass while the endpoint is down. [Shared inbox clock and wait](tevents-at-a-set-time.md)
+on the original tommand. The inbox uses the same private wait that the publishing endpoint uses for a scheduled
+tevent. On waking, the inbox retries this tommand without publishing anything. [Shared inbox clock and wait](tevents-at-a-set-time.md)
 
 ## Proving the previous run ended
 
@@ -213,8 +214,10 @@ must find or await that job, use an idempotent request, or return an uncertain r
 ## A reload, from request to outcome
 
 1. An exactly-once handler creates the reload taggregate, records the stage and child identity, sends the start
-   step through `IUnitOfWorkTommandSender`, and schedules the deadline tevent. All commit together. The parent
-   holds no connection, typing claim or inbox slot while it waits.
+   step through `IUnitOfWorkTommandSender`, and schedules a plain deadline tevent in the publishing endpoint's
+   own inbox. These writes commit together. Once due, a separate unit of work publishes the deadline to the
+   subscribers known then. If the publisher is down, publication waits for its return. The parent holds no
+   connection, typing claim or inbox slot while it waits.
 2. The start's synchronous handler obtains the typing claim. In a short independent unit of work it records
    `ItsRequestBegins` immediately before asking the place. If the host accepts and the hub dies before recording
    the answer, this marker proves it *might* have asked. On takeover the new delegate reads the marker and checks
