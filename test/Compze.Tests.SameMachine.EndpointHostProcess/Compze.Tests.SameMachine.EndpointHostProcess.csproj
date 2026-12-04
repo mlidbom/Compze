@@ -63,6 +63,13 @@
   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' != 'true'">
     <ProjectReference Include="..\..\src\Compze.Tessaging\Compze.Tessaging.csproj" />
   </ItemGroup>
+  <!-- Compze.Tessaging.PostgreSql — flex reference -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_PostgreSql)' == 'true'">
+    <PackageReference Include="Compze.Tessaging.PostgreSql" Version="*-*" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_PostgreSql)' != 'true'">
+    <ProjectReference Include="..\..\src\Compze.Tessaging.PostgreSql\Compze.Tessaging.PostgreSql.csproj" />
+  </ItemGroup>
   <!-- Compze.Tessaging.Sqlite — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Sqlite)' == 'true'">
     <PackageReference Include="Compze.Tessaging.Sqlite" Version="*-*" />

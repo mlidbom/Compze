@@ -1,0 +1,13 @@
+using Compze.Tessaging.Administration;
+
+namespace Compze.Tessaging.TessageBus.AtLeastOnce;
+
+///<summary>The committed failure on which the retry policy decides, including failures from before a restart.</summary>
+public interface IFailedTommandAttempt
+{
+   TommandAttemptId Id { get; }
+   int FailedTries { get; }
+   TimeSpan FailingTime { get; }
+   bool TimedOut { get; }
+   HandlingFailure Failure { get; }
+}

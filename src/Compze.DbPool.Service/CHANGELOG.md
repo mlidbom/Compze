@@ -4,6 +4,10 @@ All notable changes to Compze.DbPool.Service will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.3.2-alpha
+
+- The service tool bundles Compze.Tessaging 0.26.0-alpha and Compze.Threading.Interprocess 0.16.2-alpha, including the Windows process-lock correction.
+
 ## 0.3.1-alpha
 
 - The service tool bundles Compze.Tessaging 0.25.2-alpha and Compze.Threading.Interprocess 0.16.1-alpha, bringing more specific endpoint stop diagnostics and the mutex cancellation fixes to the service.

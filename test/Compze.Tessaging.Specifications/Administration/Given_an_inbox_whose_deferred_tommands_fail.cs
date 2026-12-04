@@ -1,3 +1,4 @@
+using Compze.Contracts;
 using Compze.Abstractions.Time.Testing;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -76,7 +77,7 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
       typed.FailedTessages.Select(it => it.Tessage.Number).Must().SequenceEqual(Enumerable.Range(0, 100));
 
       _clock.UtcNow = FirstMark.AddMinutes(1);
-      await Administration.PostAsync(typed.FailedTessages[0].Retry);
+      await Administration.PostAsync(typed.FailedTessages[0].Retry._assert().NotNull());
       await AwaitMarkAsync(oldest.Id);
       var next = await Administration.GetAsync(typed.Next!);
       next.FailedTessages.Select(it => it.Tessage.Number).Must().SequenceEqual([100, 101, 0]);

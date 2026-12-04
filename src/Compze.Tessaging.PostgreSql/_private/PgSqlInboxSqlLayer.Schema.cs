@@ -10,6 +10,8 @@ partial class PgSqlInboxSqlLayer
 
    public static IReadOnlyList<string> SchemaCreationStatements(EndpointTableSet tables) =>
    [
+      $"CREATE TABLE IF NOT EXISTS {tables.TommandRunner} (RunnerKey int PRIMARY KEY, StateData text NOT NULL)",
+      $"CREATE TABLE IF NOT EXISTS {tables.TommandAttempts} (TommandId uuid PRIMARY KEY, StateData text NOT NULL)",
       $"""
        CREATE TABLE IF NOT EXISTS {tables.InboxTessages}
        (

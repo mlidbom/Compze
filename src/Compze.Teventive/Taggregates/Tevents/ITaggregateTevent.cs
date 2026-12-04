@@ -12,6 +12,8 @@ public interface ITaggregateTevent<out TTeventInterface> : IPublisherTevent<TTev
 /// processes declares its guarantee, such as <see cref="IExactlyOnceTevent"/>.</remarks>
 public interface ITaggregateTevent : ITevent
 {
+   bool ITevent.RequiresImmediatePublication => true;
+
    ///<summary>The version this tevent gave its taggregate: see <see cref="ITaggregate.Version"/>.</summary>
    ///<remarks>In a tevent store's history it counts the taggregate's tevents, so with <see cref="TaggregateId"/> it is unique. A taggregate<br/>
    /// that a memory image state store keeps counts from 1 again at each load, so across loads two of its tevents can carry the same.</remarks>

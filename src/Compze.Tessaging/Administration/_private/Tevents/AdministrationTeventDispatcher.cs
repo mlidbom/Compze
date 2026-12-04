@@ -4,6 +4,8 @@ using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging._private.SystemCE.ThreadingCE;
 using Compze.Threading;
+using Compze.Tessaging.TessageBus._private.Inbox;
+using Compze.Internals.SystemCE;
 
 namespace Compze.Tessaging.Administration._private.Tevents;
 
@@ -18,7 +20,7 @@ namespace Compze.Tessaging.Administration._private.Tevents;
 /// serves the observers their scopes (<see cref="StopAsync"/>).</remarks>
 sealed partial class AdministrationTeventDispatcher
 {
-   readonly AdministrationSettings _settings;
+   readonly InboxClock _clock;
 
    readonly EndpointId _endpointId;
    readonly IReadOnlyList<ObserverQueue> _observerQueues;
@@ -27,13 +29,13 @@ sealed partial class AdministrationTeventDispatcher
 
    internal static void RegisterWith(IComponentRegistrar registrar, IReadOnlyList<AdministrationTeventObserver> observers) =>
       registrar.Register(Singleton.For<AdministrationTeventDispatcher>()
-                                  .CreatedBy((EndpointId endpointId, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITaskRunner taskRunner, AdministrationSettings settings)
-                                                => new AdministrationTeventDispatcher(endpointId, observers, scopeFactory, backgroundExceptionReporter, taskRunner, settings)));
+                                  .CreatedBy((EndpointId endpointId, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITaskRunner taskRunner, AdministrationSettings settings, InboxClock clock)
+                                                => new AdministrationTeventDispatcher(endpointId, observers, scopeFactory, backgroundExceptionReporter, taskRunner, settings, clock)));
 
-   AdministrationTeventDispatcher(EndpointId endpointId, IReadOnlyList<AdministrationTeventObserver> observers, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITaskRunner taskRunner, AdministrationSettings settings)
+   AdministrationTeventDispatcher(EndpointId endpointId, IReadOnlyList<AdministrationTeventObserver> observers, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITaskRunner taskRunner, AdministrationSettings settings, InboxClock clock)
    {
       _endpointId = endpointId;
-      _settings = settings;
+      _clock = clock;
       _observerQueues = [..observers.Select(observer => new ObserverQueue(observer, endpointId, scopeFactory, backgroundExceptionReporter, taskRunner, settings.TeventQueueCapacity))];
       _published = new DroppingDispatchQueue<Func<IAdministrationTevent>>("Administration tevent publishing", settings.TeventQueueCapacity, HandToItsObserversAsync,
                                                                           tellOfWhatWasDropped: readFromUtc =>
@@ -46,11 +48,15 @@ sealed partial class AdministrationTeventDispatcher
 
    ///<summary>Publishes that a try of <paramref name="tessage"/> failed with <paramref name="failure"/>: <see cref="ITessageTryFailed"/>.</summary>
    internal void PublishTessageTryFailed(FailingTessage tessage, Exception failure) =>
-      Publish(_settings.UtcNow, () => TessageTryFailed.Of(_endpointId, tessage, failure));
+      Publish(_clock.UtcNow.TruncateToMicroseconds(), () => TessageTryFailed.Of(_endpointId, tessage, failure));
 
    ///<summary>Publishes that <paramref name="tessage"/> was marked failed at <paramref name="markedFailedUtc"/>, its last try having<br/>
    /// failed with <paramref name="lastFailure"/>: <see cref="ITessageMarkedFailed"/>.</summary>
    internal void PublishTessageMarkedFailed(FailingTessage tessage, DateTime markedFailedUtc, Exception lastFailure) =>
+      Publish(markedFailedUtc, () => TessageMarkedFailed.Of(_endpointId, tessage, markedFailedUtc, lastFailure));
+
+   ///<summary>Publishes the terminal failure a retry policy has just decided from the recorded failure.</summary>
+   internal void PublishTessageMarkedFailed(FailingTessage tessage, DateTime markedFailedUtc, HandlingFailure lastFailure) =>
       Publish(markedFailedUtc, () => TessageMarkedFailed.Of(_endpointId, tessage, markedFailedUtc, lastFailure));
 
    ///<summary>Whether anything observes the endpoint's administration tevents: when nothing does, nothing is worth reading to<br/>

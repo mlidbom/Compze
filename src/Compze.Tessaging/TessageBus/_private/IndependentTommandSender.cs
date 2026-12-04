@@ -27,13 +27,13 @@ static class IndependentTommandSenderRegistrar
 
    IndependentTommandSender(IScopeFactory scopeFactory) => _scopeFactory = scopeFactory;
 
-   public void Send(IExactlyOnceTommand tommand, CancellationToken cancellationToken = default)
+   public void Send(IAtLeastOnceTommand tommand, CancellationToken cancellationToken = default)
    {
       AssertStandsOutsideAnyAmbientTransaction();
       _scopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTommandSender>().Send(tommand, cancellationToken));
    }
 
-   public async Task SendAsync(IExactlyOnceTommand tommand, CancellationToken cancellationToken = default)
+   public async Task SendAsync(IAtLeastOnceTommand tommand, CancellationToken cancellationToken = default)
    {
       AssertStandsOutsideAnyAmbientTransaction();
       await _scopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork => await unitOfWork.Resolve<IUnitOfWorkTommandSender>().SendAsync(tommand, cancellationToken).caf()).caf();

@@ -404,7 +404,8 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
                                 {TessageTable.MarkedFailedUtc} = NULL,
                                 {TessageTable.FailingTimeMilliseconds} = 0
                         WHERE {TessageTable.TessageId} = @{TessageTable.TessageId}
-                            AND {TessageTable.Status} = {(int)InboxTessageStatus.Failed};
+                            AND {TessageTable.Status} = {(int)InboxTessageStatus.Failed}
+                            AND NOT EXISTS (SELECT 1 FROM {_tables.TommandAttempts} WHERE TommandId = @{TessageTable.TessageId});
                         """)
                    .AddParameter(TessageTable.TessageId, tessageId.Value)
                    .ExecutePreparedNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();

@@ -22,7 +22,9 @@ public class FailedTessage
       FailingTime = failed.FailingTime;
       MarkedFailedUtc = failed.MarkedFailedUtc;
       LastFailure = new HandlingFailure(failed.ExceptionType, failed.ExceptionMessage, failed.ExceptionStackTrace);
-      Retry = new RetryFailedTessage(endpoint, Id);
+      var type = failed.TypeId.Type;
+      if(!typeof(IAtLeastOnceTommand).IsAssignableFrom(type) || typeof(IExactlyOnceTommand).IsAssignableFrom(type))
+         Retry = new RetryFailedTessage(endpoint, Id);
    }
 
    public TessageId Id { get; }
@@ -50,6 +52,7 @@ public class FailedTessage
 
    ///<summary>The tommand that retries the tessage, if it is still marked failed: the inbox makes it unhandled again, and handles<br/>
    /// it as it does a tessage just received, its retry policy starting over, out of the order its sender sent it in. Posting<br/>
-   /// it while the tessage isn't marked failed, as once it has been retried, does nothing.</summary>
-   public IAdministrationTommand Retry { get; }
+   /// it while the tessage isn't marked failed, as once it has been retried, does nothing. A terminally failed
+   /// nontransactional tommand has already committed its failure outcome and exposes no retry action.</summary>
+   public IAdministrationTommand? Retry { get; }
 }
