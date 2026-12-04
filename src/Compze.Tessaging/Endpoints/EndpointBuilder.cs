@@ -66,6 +66,11 @@ public abstract class EndpointBuilder
 
    readonly List<IEndpointAddressAnnouncer> _addressAnnouncers = [];
    readonly List<EndpointId> _requiredPeers = [];
+   readonly BestEffortSubscriptionDeclarations _baselineSubscriptions;
+
+   ///<summary>Registers local reads of a publisher's authoritative state when best-effort delivery starts or a tevent may have been lost.</summary>
+   public IBestEffortSubscriptionNotifications BestEffortSubscriptionNotifications => _baselineSubscriptions;
+
    readonly List<EndpointId> _peersNotQueuedFor = [];
    readonly AdministrationSettings _administration = new();
    readonly List<AdministrationTeventObserver> _administrationTeventObservers = [];
@@ -78,6 +83,7 @@ public abstract class EndpointBuilder
 
    private protected EndpointBuilder(IContainerBuilder containerBuilder, EndpointConfiguration configuration)
    {
+      _baselineSubscriptions = new(AssertStillComposing);
       _containerBuilder = containerBuilder;
       Configuration = configuration;
    }
@@ -336,7 +342,7 @@ public abstract class EndpointBuilder
                .PeerMemory()
                .TessagingTransport()
                .HandlerAvailability()
-               .BestEffortTeventDelivery(_requiredPeers, _peersNotQueuedFor)
+               .BestEffortTeventDelivery(_requiredPeers, _peersNotQueuedFor, _baselineSubscriptions)
                .TessagingTransportMessagePoster()
                .BestEffortTessagingRequestHandlers();
 
@@ -367,9 +373,14 @@ public abstract class EndpointBuilder
       container.RootResolver.Resolve<ITypeMap>();
       //The one discovery question every endpoint serves: its answer is the endpoint's identity and its one advertisement -
       //the roster's projection, covering every tessage kind.
-      new EndpointInformationQueryRegistrarWithDependencyInjectionSupport(container.RootResolver.Resolve<EndpointInformationQueryExecutor>())
-        .ForQuery((EndpointInformationQuery _, TessageHandlerRoster roster, EndpointConfiguration configuration) =>
-                     new EndpointInformation([.. roster.AdvertisedRemoteTessageTypeIds()], configuration));
+      var discovery = container.RootResolver.Resolve<EndpointInformationQueryExecutor>();
+      var reads = container.RootResolver.Resolve<BaselineReads>();
+      var advertisement = new EndpointInformation(Configuration.Name, Configuration.Id,
+         [..container.RootResolver.Resolve<TessageHandlerRoster>().AdvertisedRemoteTessageTypeIds().Select(it => it.CanonicalString)],
+         reads.InstanceId, [..reads.Publishers]);
+      discovery.RegisterQueryHandler<EndpointInformationQuery, EndpointInformation>((_, _) => advertisement);
+      discovery.RegisterQueryHandler<BaselineNotice, BaselineAcknowledgement>((notice, _) => reads.Accept(notice));
+      discovery.RegisterQueryHandler<SubscriberConfirmationRequest, BaselineAcknowledgement>((request, scope) => scope.Resolve<BestEffortAttachments>().Confirm(request));
       AssertTheRosterIsSound(container.RootResolver.Resolve<TessageHandlerRoster>());
 
       return createEndpoint(container);

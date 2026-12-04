@@ -8,7 +8,7 @@ static class HttpConstants
 {
    ///<summary>The version of the wire contract that this transport speaks. The framed-connection transports say the same<br/>
    /// number in their preface (<c>ExchangeFraming.Version</c>): a change to what a request or a response carries changes both.</summary>
-   public const string ProtocolVersion = "3";
+   public const string ProtocolVersion = "4";
    public static readonly int ProtocolVersionNumber = int.Parse(ProtocolVersion, CultureInfo.InvariantCulture);
 
    ///<summary>What the route of every request of this version begins with.</summary>

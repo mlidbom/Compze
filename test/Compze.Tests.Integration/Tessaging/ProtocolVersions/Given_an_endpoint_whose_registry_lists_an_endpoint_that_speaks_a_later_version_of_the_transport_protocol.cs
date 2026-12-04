@@ -19,8 +19,8 @@ using static Compze.Tests.Integration.Hosting.Given_two_best_effort_endpoints_co
 
 namespace Compze.Tests.Integration.Tessaging.ProtocolVersions;
 
-///<summary>An endpoint discovers its peers through a registry that lists an endpoint of version 4 of the transport<br/>
-/// protocol, where the endpoint itself speaks version 3. Version 4 is one that no Compze speaks yet, so that endpoint is<br/>
+///<summary>An endpoint discovers its peers through a registry that lists an endpoint of version 5 of the transport<br/>
+/// protocol, where the endpoint itself speaks version 4. Version 5 is one that no Compze speaks yet, so that endpoint is<br/>
 /// simulated (<see cref="SimulatedEndpointOfALaterProtocolVersion"/>).</summary>
 ///<remarks>The endpoint cannot ask such a peer what it serves, so it passes it over. Whatever the peer serves is then<br/>
 /// missing, and a call that waits for a handler of it ends as one for a type that nothing serves. What that failure<br/>
@@ -64,6 +64,6 @@ public class Given_an_endpoint_whose_registry_lists_an_endpoint_that_speaks_a_la
    [PCT] public async Task navigating_a_typermedia_type_that_nothing_it_met_serves_fails_naming_the_endpoint_it_passed_over_the_version_each_of_the_two_speaks_and_which_to_upgrade() =>
       (await InvokingAsync(() => _navigatingEndpoint.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new TueryNoEndpointServes()))
             .Must().ThrowAsync<NoHandlerForTypermediaTypeException>())
-     .Which.Message.Must().Contain($"The endpoint at {_endpointOfTheLaterVersion.Address.Uri} speaks version 4 of Compze's transport protocol and this process speaks version 3.")
+     .Which.Message.Must().Contain($"The endpoint at {_endpointOfTheLaterVersion.Address.Uri} speaks version 5 of Compze's transport protocol and this process speaks version 4.")
      .Contain("Upgrade the Compze packages of this process, which speaks the older version.");
 }

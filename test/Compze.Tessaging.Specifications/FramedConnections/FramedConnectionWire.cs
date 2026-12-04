@@ -26,8 +26,8 @@ static class FramedConnectionWire
    ///<summary>How many bytes a client's introduction is: its 16-byte instance id, then its connection number.</summary>
    internal const int IntroductionLength = 16 + sizeof(ulong);
 
-   ///<summary>What either side of a connection says first: <c>CPZE</c> and the version of the wire, which is 3.</summary>
-   internal static byte[] Preface => PrefaceOfVersion(3);
+   ///<summary>What either side of a connection says first: <c>CPZE</c> and the version of the wire, which is 4.</summary>
+   internal static byte[] Preface => PrefaceOfVersion(4);
 
    ///<summary>The preface of a peer that speaks <paramref name="version"/> of the wire: every version has <c>CPZE</c> and<br/>
    /// its number for one.</summary>

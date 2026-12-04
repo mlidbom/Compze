@@ -8,7 +8,7 @@ using Compze.Tessaging._internal.Transport;
 
 namespace Compze.Tessaging._private.Transport.FramedConnections;
 
-///<summary>Version 3 of the multiplexed protocol the framed-connection transports, named pipes and TCP, speak over their<br/>
+///<summary>Version 4 of the multiplexed protocol the framed-connection transports, named pipes and TCP, speak over their<br/>
 /// connections.<br/>
 /// The length of a frame includes its direction, kind or outcome,<br/>
 /// extension length, extensions and payload. The stream is reusable only after a complete exchange.</summary>
@@ -18,7 +18,7 @@ static partial class ExchangeFraming
 {
    ///<summary>The version of the protocol: the byte that ends each side's preface. Two peers of different versions refuse<br/>
    /// each other, and each learns the other's version from its preface (<see cref="ReadPeersVersionAsync"/>).</summary>
-   internal const byte Version = 3;
+   internal const byte Version = 4;
    const byte RequestFrame = 1;
    const byte ResponseFrame = 2;
    const byte CancellationFrame = 3;

@@ -1,0 +1,49 @@
+using Compze.Tessaging.Endpoints;
+using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tessaging._private.Transport.Advertisement;
+using Compze.Threading;
+using Compze.TypeIdentifiers;
+using Compze.Tessaging._private.SystemCE.ThreadingCE;
+
+namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;
+
+///<summary>The installed best-effort delivery attachments of this publisher instance. The attachment number lets a
+/// committed publish detect subscriptions installed since it selected its queues.</summary>
+sealed class BestEffortAttachments(EndpointConfiguration endpoint, BaselineReads reads, ITypeMap typeMap)
+{
+   readonly EndpointConfiguration _endpoint = endpoint;
+   readonly BaselineReads _reads = reads;
+   readonly ITypeMap _typeMap = typeMap;
+   readonly IMonitor _monitor = IMonitor.New();
+   readonly Dictionary<EndpointId, BestEffortAttachment> _attached = [];
+   long _number;
+   internal long Number => Volatile.Read(ref _number);
+
+   internal BestEffortAttachment Attach(EndpointInformation peer, EndpointAddress address, IEndpointInformationQueryTransport transport, ITaskRunner tasks, CancellationToken stopping) =>
+      _monitor.Locked(() =>
+      {
+         var interested = peer.BaselinePublishers.Contains(_endpoint.Id);
+         var number = interested ? _number + 1 : 0;
+         var attachment = new BestEffortAttachment(_endpoint.Id, _reads, peer, _typeMap, address, transport, number, stopping);
+         _attached.Add(peer.Id, attachment);
+         if(interested) Volatile.Write(ref _number, number);
+         attachment.Start(tasks);
+         return attachment;
+      });
+
+   internal void Detach(EndpointId peer) => _monitor.Locked(() => _attached.Remove(peer));
+
+   internal void CheckNewSubscribersOnCommit(long atPublication, Type wrapperType)
+   {
+      if(atPublication == Number) return;
+      _monitor.Locked(() =>
+      {
+         foreach(var attachment in _attached.Values)
+            if(attachment.ActivatedSince(atPublication, wrapperType)) attachment.RequestBaseline();
+      });
+   }
+
+   internal BaselineAcknowledgement Confirm(SubscriberConfirmationRequest request) => _monitor.Locked(() =>
+      new BaselineAcknowledgement(request.PublisherInstance == _reads.InstanceId && _attached.TryGetValue(request.Subscriber, out var attachment)
+                               && attachment.ConfirmSubscriber(request.SubscriberInstance)));
+}

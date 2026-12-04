@@ -75,7 +75,7 @@ public abstract class When_a_typermedia_call_arrives_saying_how_long_remained_un
       content.Headers.Add("PayLoadTypeId", typeId);
       content.Headers.Add("PayloadTypeName", nameof(GreetingTuery));
       content.Headers.Add("Compze-Deadline-Remaining-Ms", _millisecondsTheCallSaysRemained.ToString(CultureInfo.InvariantCulture));
-      using var response = await http.PostAsync(new Uri(_endpoint.Address!.Uri, "compze/v3/internal/rpc/tuery"), content, _patience.Token);
+      using var response = await http.PostAsync(new Uri(_endpoint.Address!.Uri, "compze/v4/internal/rpc/tuery"), content, _patience.Token);
       return byte.Parse(response.Headers.GetValues("Compze-Outcome").Single(), CultureInfo.InvariantCulture);
    }
 

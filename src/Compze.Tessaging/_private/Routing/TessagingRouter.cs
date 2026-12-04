@@ -148,12 +148,15 @@ class TessagingRouter : ITessagingRouter, IDisposable
       desiredAddresses.Remove(_ownAddress!);
       ForgetEndpointsOfAnotherProtocolVersionThatLeftTheRegistry(desiredAddresses);
 
-      var (addressesToConnect, connectionsToDrop) = _monitor.Read<(List<EndpointAddress>, List<TessagingConnection>)>(() =>
+      var (addressesToConnect, connectionsToDrop) = _monitor.Read<(List<(EndpointAddress, TessagingConnection?)>, List<TessagingConnection>)>(() =>
       {
          if(_stopped) return ([], []);
-         var connectedAddresses = _connections.Values.Select(connection => connection.RemoteAddress).ToHashSet();
-         return ([..desiredAddresses.Where(address => !connectedAddresses.Contains(address))],
-                 [.._connections.Values.Where(connection => !desiredAddresses.Contains(connection.RemoteAddress))]);
+         var byAddress = _connections.Values.ToDictionary(it => it.RemoteAddress);
+         List<(EndpointAddress, TessagingConnection?)> toDiscover = [];
+         foreach(var address in desiredAddresses)
+            if(!byAddress.TryGetValue(address, out var current) || current.TakeRediscoveryRequest())
+               toDiscover.Add((address, current));
+         return (toDiscover, [.._connections.Values.Where(it => !desiredAddresses.Contains(it.RemoteAddress))]);
       });
 
       //An endpoint whose address left the registry is gone (stopped, or crashed and pruned by liveness). Its undelivered
@@ -162,11 +165,11 @@ class TessagingRouter : ITessagingRouter, IDisposable
       foreach(var connection in connectionsToDrop)
          await DropConnectionAsync(connection).caf();
 
-      foreach(var address in addressesToConnect)
+      foreach(var (address, current) in addressesToConnect)
       {
          try
          {
-            await ConnectAsync(address, cancellationToken).caf();
+            await ConnectAsync(address, current, cancellationToken).caf();
          }
          //Topology churn, not a bug: a listed address may have just crashed (the liveness filter has not pruned it yet) or not
          //be listening yet, or the endpoint there failed answering, which is that endpoint's to handle. The next pass retries;
@@ -212,7 +215,7 @@ class TessagingRouter : ITessagingRouter, IDisposable
       await connection.RetireAsync(_fatalFailures).caf();
    }
 
-   async Task ConnectAsync(EndpointAddress remoteEndpointAddress, CancellationToken cancellationToken)
+   async Task ConnectAsync(EndpointAddress remoteEndpointAddress, TessagingConnection? previouslyInstalledAtAddress, CancellationToken cancellationToken)
    {
 #pragma warning disable CA2000//We are passing this disposable into a collection that we track disposal for
       var connection = new TessagingConnection(_tessagesInFlightTracker, remoteEndpointAddress, _serializer, _transportMessagePoster, _endpointDiscoveryQueryTransport, _bestEffortStreamFactory, _exactlyOnceStreamFactory, _taskRunner);
@@ -223,6 +226,12 @@ class TessagingRouter : ITessagingRouter, IDisposable
       try
       {
          await connection.InitAsync(cancellationToken).caf();
+         if(previouslyInstalledAtAddress?.EndpointInformation.InstanceId == connection.EndpointInformation.InstanceId)
+         {
+            // A delayed hint from a retired subscriber must not disturb the installed streams or discard their queued tail.
+            await connection.DisposeAsync().caf();
+            return;
+         }
 
          //A peer is another endpoint, and our own address never enters a reconciliation pass - so an answer claiming our
          //identity means another process is running under this endpoint's EndpointId: a misconfiguration that must fail loud,
@@ -230,6 +239,8 @@ class TessagingRouter : ITessagingRouter, IDisposable
          State.Assert(connection.EndpointInformation.Id != _configuration.Id,
                       () => $"The endpoint at {remoteEndpointAddress.Uri} answered discovery with this endpoint's own identity ({_configuration.Id}): another process is running under this endpoint's EndpointId, and an endpoint runs in exactly one process at a time.");
          await _peerRegistry.RecordAdvertisementAsync(connection.EndpointInformation, cancellationToken).caf();
+         if(previouslyInstalledAtAddress != null)
+            await DropConnectionAsync(previouslyInstalledAtAddress).caf();
       }
       catch
       {

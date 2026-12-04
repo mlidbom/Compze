@@ -99,6 +99,7 @@ public abstract partial class Endpoint
          var failuresBeforeJoining = failures.Count;
          try
          {
+            await PhaseAsync("stopping subscriber baseline reads", () => _endpoint.ServiceLocator.Resolve<Compze.Tessaging.TessageBus._private.BestEffortDelivery.BaselineReads>().StopAsync()).caf();
             await PhaseAsync("draining admitted remote executions", handlers.AwaitRemoteExecutionsAsync).caf();
             await PhaseAsync("stopping outgoing delivery streams", _endpoint.StopSendingAsync).caf();
             await PhaseAsync("stopping its transport", _endpoint.StopListeningAsync).caf();
