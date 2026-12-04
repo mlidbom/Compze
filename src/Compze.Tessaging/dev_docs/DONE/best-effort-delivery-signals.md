@@ -1,8 +1,8 @@
-# When a best-effort subscriber needs to reread its publisher
+# When best-effort tevent delivery starts or resumes
 
 **A subscriber registers one callback for both startup and recovery, by publisher.** Its first call tells the subscriber that the publisher has installed
-its subscriptions and can deliver to it. A later call asks it to read again because its view may have missed a
-committed change. Both calls run the same application code. A publisher must be able to cause the second call even
+its subscriptions and can deliver to it. A later call tells it that delivery resumed after it may have missed a
+committed tevent. Both calls run the same application code. A publisher must be able to cause the second call even
 when the lost tevent was the last thing it will ever publish.
 
 An interested attachment sends a small acknowledged notice at startup or after a coalesced gap. A subscriber that discovers its publisher can also ask it to confirm the new subscriber instance. An ordinary successful delivery carries
@@ -11,10 +11,10 @@ completion callback when a publish had no takers. Skipping serialization for tho
 opportunity in Cloyd's case.
 
 For Cloyd, the baseline is the result of the topic-list tuery against the hub. Reading it can restore a topic that
-a missed snapshot would have added, and remove a list that disappeared. Compze knows when to ask for this read.
+a missed snapshot would have added, and remove a list that disappeared. Cloyd uses the delivery notification to schedule this read.
 Only Cloyd knows which resource to read and how to install the answer alongside incoming tevents.
 
-## Before baseline notifications
+## Before delivery notifications
 
 These were the paths at `b3be1782f`. The two failure policies are materially different.
 
@@ -82,8 +82,8 @@ IDs for which it has registered callbacks in its live endpoint information. This
 instance. It adds no domain tevent subscription and makes no peer required. A publisher with no such request from
 this subscriber does its ordinary data delivery.
 
-1. Attach, reattach and publisher restart each require a baseline for the interested pair. On a failed data send
-   record that a new baseline is due **after** accounting for the in-flight tevent and any discarded tail. For a
+1. Attach, reattach and publisher restart each require a notification for the interested pair. On a failed data send
+   record that a new notification is due **after** accounting for the in-flight tevent and any discarded tail. For a
    queue that retains the tail, send the notice when its existing probe succeeds or the replacement attaches.
    For a peer in `PeersNotQueuedFor`, schedule the control request immediately. Its successful exchange demonstrates
    the forward path works again, even if the application publishes nothing else. Disconnected drops are covered
@@ -103,10 +103,10 @@ this subscriber does its ordinary data delivery.
    assigning a distinct subscriber address on each start. Re-fetch the advertisement and replace a stale route
    through ordinary reconciliation. The publisher verifies registry membership and the served instance before confirming. The subscriber's ability to
    reach the publisher by itself can never produce a notification.
-4. Acknowledge once the subscriber has marked each matching registration as needing a read. Coalesce locally in a
-   pending flag per registration. Take and clear it **before** starting the callback. A notice during a read leaves
-   another read pending. Duplicate notices can be acknowledged again. A delayed hint may cause a redundant refresh
-   but cannot clear another incarnation's pending work. Report a callback failure, keep the read pending and retry
+4. Acknowledge once the subscriber has marked each matching handler for invocation. Coalesce locally in a
+   pending flag per registration. Take and clear it **before** starting the callback. A notice received while a handler is running leaves
+   another invocation pending. Duplicate notices can be acknowledged again. A delayed hint may cause a redundant refresh
+   but cannot clear another incarnation's pending work. Report a callback failure, keep the invocation pending and retry
    with backoff. Stop cancels and joins the work while its scope is still usable. No router lock, transport execution
    slot or sending transaction waits for the application tuery. A subscriber crash loses its local flag and its next
    start requests a fresh baseline.
@@ -140,7 +140,7 @@ peer was skipped before serialization. Comparing only the two endpoints' startup
 Record a publisher-wide number that advances on each interested attachment becoming eligible. Read it **before**
 selecting recipients for a best-effort publish. On successful commit, after converting the reservations, compare it
 with the current number. Even a publish with zero takers needs this completion check. When the number changed,
-request another baseline for currently attached, interested peers activated since that read whose subscriptions
+request another notification for currently attached, interested peers activated since that read whose subscriptions
 match the published wrapper type. Use the same queue and subscription eligibility as fan-out. A false positive for
 a peer that already received the data costs at most a coalesced read. Use the committed wrapper **type** for this
 check, so a no-taker publish need not retain the tevent or its resource.
@@ -221,8 +221,8 @@ that has not advertised support. Ordinary delivery and tueries continue on wire 
 interested attachment follows queue attachment and advertisement recording. The sender advances its
 acknowledgement only to the number it sent. Each attempt has five seconds. Failed attempts back off from
 100 ms to 6.4 seconds. A subscriber accepts a notice only for its instance and a declared publisher, then
-marks each registration pending. Acknowledgement is independent of the application's read. Actual read
-failures are logged and retried with the same backoff.
+marks each registration pending. Acknowledgement is independent of the application's handler. Compze logs and retries a failed
+handler with the same backoff.
 
 A subscriber that discovers its publisher can request confirmation for its fresh instance. A mismatch flags the
 installed route for ordinary discovery. On the next pass the publisher consults its registry and fetches the
@@ -271,7 +271,7 @@ and commits. A sleep or inspection of `PeerQueue` cannot establish these interle
 2. Every committed best-effort publication checks the attachment number it read before recipient selection,
    including a publication with zero takers. A zero-taker completion retains the wrapper type and number.
    Resolving the wire payload remains inside the publishing transaction for any number of actual takers.
-3. A lost send requests a baseline after the opt-out queue has discarded its tail, or after the retaining
+3. A lost send requests a notification after the opt-out queue has discarded its tail, or after the retaining
    queue's probe succeeds. The notice retries independently. A publisher restart and a fresh subscriber
    instance each establish their own obligation.
 4. The public contract is in [Delivery guarantees](../../_docs/delivery-guarantees.md) and
@@ -320,6 +320,21 @@ The disconnected subscriber accounted for 450 serializations before the change a
 Connected delivery serialized once on every publish in every build. The notification check added 288 bytes per
 detached publish against the eligible-reservations build and 56 bytes per connected publish. These timings
 include an entire independent unit of work. They do not isolate the CPU cost of the comparison at commit.
+
+### Publishing to two connected subscribers
+
+A second isolated comparison published each resource 150 times to two subscribers with distinct endpoint IDs.
+The loop waited for the matching tevent at both subscribers before the next publish. Both notification handlers
+were registered and confirmed in the new build. The timer for publishing stopped before waiting for either delivery.
+
+| Resource bytes | Before publish (µs / B) | With notifications (µs / B) | Both subscribers received it, before / after (median µs) |
+|---:|---:|---:|---:|
+| 1,721 | 218.2 / 24,616 | 212.3 / 24,160 | 583.8 / 566.3 |
+| 9,875 | 493.5 / 61,224 | 536.2 / 60,768 | 1,074.1 / 1,131.0 |
+| 75,385 | 4,747.4 / 267,768 | 5,062.8 / 267,312 | 7,365.3 / 7,921.1 |
+
+Each build serialized 450 times for 900 deliveries. In this comparison the medium and large resources took
+longer to publish with notifications enabled, while all three sizes allocated 456 fewer bytes per publish.
 
 ### Recovering a quiet subscriber
 
