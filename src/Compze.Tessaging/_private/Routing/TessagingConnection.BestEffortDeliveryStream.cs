@@ -23,9 +23,14 @@ partial class TessagingConnection
       {
          readonly BestEffortTeventQueues _queues;
 
-         internal Factory(BestEffortTeventQueues queues) => _queues = queues;
+         readonly BestEffortAttachments _attachments;
+         internal Factory(BestEffortTeventQueues queues, BestEffortAttachments attachments)
+         {
+            _queues = queues;
+            _attachments = attachments;
+         }
 
-         internal BestEffortDeliveryStream CreateFor(TessagingConnection connection) => new(connection, _queues);
+         internal BestEffortDeliveryStream CreateFor(TessagingConnection connection) => new(connection, _queues, _attachments);
       }
 
       readonly TessagingConnection _connection;
@@ -34,8 +39,13 @@ partial class TessagingConnection
       Task? _sendLoop;
       int _consecutiveProbeFailures;
 
-      BestEffortDeliveryStream(TessagingConnection connection, BestEffortTeventQueues queues)
+      readonly BestEffortAttachments _attachments;
+      BestEffortAttachment? _attachment;
+      internal bool TakeRediscoveryRequest() => _attachment?.TakeRediscoveryRequest() == true;
+
+      BestEffortDeliveryStream(TessagingConnection connection, BestEffortTeventQueues queues, BestEffortAttachments attachments)
       {
+         _attachments = attachments;
          _connection = connection;
          _queues = queues;
       }
@@ -53,6 +63,7 @@ partial class TessagingConnection
          //Attaching from inside the loop instead made the queue start accepting only once a freshly spawned BelowNormal thread
          //got scheduled, and a not-queued-for peer's tevents published in that window were dropped with the connection live.
          _peerQueue.AttachDrainingStream();
+         _attachment = _attachments.Attach(_connection.EndpointInformation, _connection.RemoteAddress, _connection._endpointDiscoveryQueryTransport, _connection._taskRunner, _connection._cancellationSource.Token);
          _sendLoop = _connection._taskRunner.RunOnNamedThreadAsync($"BestEffortDelivery-{_connection.EndpointInformation.Id.Value:N}", SendLoop, ThreadPriority.BelowNormal);
       }
 
@@ -64,6 +75,7 @@ partial class TessagingConnection
       /// reached by the connection ending instead of by a send failing.</remarks>
       internal void DetachFromThePeersQueue()
       {
+         _attachments.Detach(_connection.EndpointInformation.Id);
          _peerQueue.DetachDrainingStream();
          if(!_peerQueue.QueueingDeclined) return;
 
@@ -76,7 +88,7 @@ partial class TessagingConnection
       }
 
       ///<summary>Joins the actual send loop. The router bounds a connection drop and the endpoint bounds a stop attempt.</summary>
-      internal Task AwaitSendLoopTerminationAsync() => _sendLoop ?? Task.CompletedTask;
+      internal Task AwaitSendLoopTerminationAsync() => Task.WhenAll(_sendLoop ?? Task.CompletedTask, _attachment?.Stopped ?? Task.CompletedTask);
 
       void SendLoop()
       {
@@ -135,6 +147,7 @@ partial class TessagingConnection
          _connection._tessagesInFlightTracker.DroppedBeforeDelivery(failedTessage, _connection.EndpointInformation.Id);
          foreach(var dropped in droppedBehindFailed)
             _connection._tessagesInFlightTracker.DroppedBeforeDelivery(dropped, _connection.EndpointInformation.Id);
+         _attachment!.NotifyDeliveryStartedOrResumed();
       }
 
       ///<summary>Pause-stream-whole: the failed tessage was in flight at the failure moment — the one intrinsically ambiguous<br/>
@@ -159,6 +172,7 @@ partial class TessagingConnection
 #pragma warning disable VSTHRD002 // On the delivery stream's own named thread (RunOnNamedThreadAsync): the wait holds no thread-pool thread.
                _connection._endpointDiscoveryQueryTransport.GetAsync(new EndpointInformationQuery(), _connection.RemoteAddress, _connection._cancellationSource.Token).GetAwaiter().GetResult();
 #pragma warning restore VSTHRD002
+               _attachment!.NotifyDeliveryStartedOrResumed();
                this.Log().Info($"Endpoint {_connection.EndpointInformation.Id} answered the probe; best-effort delivery resumes with the queued remainder.");
                return;
             }

@@ -30,7 +30,7 @@ sealed class ServiceAsAChildProcess : IAsyncDisposable
    internal IPEndPoint Address { get; private set; } = null!;
 
    ///<summary>Starts the service of the pool <paramref name="poolName"/> with <paramref name="configuration"/> as its configuration file, and<br/>
-   /// waits for it to write its address.</summary>
+   /// waits for it to write its address. <see cref="ChildServiceProcess.Start"/> supplies the child's normal socket completions.</summary>
    internal static async Task<ServiceAsAChildProcess> StartAsync(string poolName, string configuration)
    {
       var folder = Directory.CreateTempSubdirectory("dbpool-service-as-a-child-process-");

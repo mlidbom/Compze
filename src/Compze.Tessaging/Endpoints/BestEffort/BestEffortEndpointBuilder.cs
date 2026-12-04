@@ -1,4 +1,5 @@
 using Compze.Contracts;
+using Compze.TypeIdentifiers;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Administration._private;
 using Compze.Tessaging.Engine.HandlerRegistration;
@@ -23,12 +24,12 @@ public sealed class BestEffortEndpointBuilder : EndpointBuilder
    /// for a tessage type whose declared contract demands exactly-once delivery could never be honored: advertising it would<br/>
    /// pull exactly-once traffic the endpoint must refuse, stalling every sender's in-order delivery to it — and silently<br/>
    /// downgrading the guarantee instead is data loss dressed as success.</summary>
-   private protected override void AssertTheRosterIsSound(TessageHandlerRoster roster)
+   private protected override ISet<TypeId> ValidateRosterAndGetAdvertisedTypeIds(TessageHandlerRoster roster)
    {
       var typesDemandingExactlyOnceDelivery = roster.RegisteredTypesDemandingExactlyOnceDelivery();
       State.Assert(typesDemandingExactlyOnceDelivery.Count == 0,
                    () => $"This best-effort endpoint wires no exactly-once delivery machinery — no inbox to persist, dedup, and retry with — but handlers are registered for tessage types whose declared contract demands it: {string.Join(", ", typesDemandingExactlyOnceDelivery.Select(it => it.FullName))}. A subscription takes the tessage type's full declared guarantee (observation included: observing a remote exactly-once tevent still requires receiving it exactly-once), and an endpoint that cannot honor a guarantee must not advertise for it. Declare an exactly-once endpoint instead, or handle tessage types that declare no exactly-once contract.");
 
-      base.AssertTheRosterIsSound(roster);
+      return base.ValidateRosterAndGetAdvertisedTypeIds(roster);
    }
 }

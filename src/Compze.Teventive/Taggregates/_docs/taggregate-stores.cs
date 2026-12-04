@@ -159,6 +159,7 @@ static class TaggregateStoresExample
                       .NewtonsoftTaggregateSnapshotSerializer()
                       .MemoryImageStateStore(store => store
                          .Taggregate(User.Empty)
+                         .Index<User, string>(user => [user.Email])
                          .StoredInJsonFiles(folder, files => files.FolderOf<User>("users")))
                       .LocalTessagingEngine(UserHandlers.Declare);
 
@@ -232,6 +233,21 @@ static class TaggregateStoresExample
       //found is false: no store holds a user with that id.
       #endregion
       return (user.Email, found);
+   }
+
+   internal static (string Email, EntityId[] UsersWithTheSameEmail) ConsistentRead(IDependencyInjectionContainer container, EntityId userId)
+   {
+      #region consistent-read
+      var store = container.RootResolver.Resolve<IMemoryImageStateStore>();
+      var users = container.RootResolver.Resolve<ITaggregateStoreReader>();
+      var usersByEmail = container.RootResolver.Resolve<ITaggregateIndex<User, string>>();
+
+      return store.ConsistentRead(() =>
+      {
+         var email = users.Get<User>(userId).Email;
+         return (email, usersByEmail.Lookup(email).Select(it => it.Id).ToArray());
+      });
+      #endregion
    }
 
    internal static ITaggregateReference<User> Reference(IDependencyInjectionContainer container, EntityId userId)

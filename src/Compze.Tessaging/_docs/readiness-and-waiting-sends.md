@@ -51,6 +51,12 @@ handler-availability patience, or as long as its `patience` argument says, then 
 the wait sooner, such as when an orchestrator's readiness probe gives up: the endpoint goes on running, and readiness can
 be awaited again.
 
+A publisher's ability to deliver tevents to this subscriber is a separate readiness condition.
+Register `BestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom` on the subscriber. Its first call confirms
+that the publisher has installed this subscriber's subscriptions and attached its best-effort delivery stream.
+Both endpoints must support the notification. A tuery can already succeed in the other direction before that happens. The same registration handles a subsequent
+gap. [Refreshing a subscriber after a gap](delivery-guarantees.md#refreshing-a-subscriber-after-a-gap).
+
 Readiness is the readiness probe an orchestrator calls, and the place to give up on a misconfigured deployment once, at
 startup, rather than through every call that times out. It covers startup; waiting sends cover the moments of a
 restart, later.

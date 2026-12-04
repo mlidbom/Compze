@@ -1,7 +1,5 @@
 using System.Text.Json.Serialization;
-using Compze.Tessaging._private.Transport.Advertisement;
 using Compze.Tessaging.Endpoints;
-using Compze.TypeIdentifiers;
 
 // ReSharper disable UnusedAutoPropertyAccessor.Global serilization requires it
 
@@ -12,17 +10,20 @@ namespace Compze.Tessaging._private.Transport.Advertisement;
 /// A plain wire shape serialized by the fixed <see cref="EndpointInformationQuerySerializer"/> format.</summary>
 class EndpointInformation
 {
-   internal EndpointInformation(IEnumerable<TypeId> advertisedTessageTypeIds, EndpointConfiguration configuration)
-      : this(configuration.Name, configuration.Id, [..advertisedTessageTypeIds.Select(id => id.CanonicalString)]) {}
-
    [JsonConstructor]
-   public EndpointInformation(string name, EndpointId id, HashSet<string> handledTessageTypes)
+   public EndpointInformation(string name, EndpointId id, HashSet<string> handledTessageTypes, SubscriptionNotificationSupport? subscriptionNotifications = null)
    {
+      SubscriptionNotifications = subscriptionNotifications;
       Name = name;
       Id = id;
       HandledTessageTypes = handledTessageTypes;
    }
 
+   ///<summary>Absent from an older peer's advertisement. Its ordinary subscriptions still apply.</summary>
+   public SubscriptionNotificationSupport? SubscriptionNotifications { get; }
+
+   internal bool HasSameAdvertisedIdentityAs(EndpointInformation serving) =>
+      Id == serving.Id && SubscriptionNotifications?.InstanceId == serving.SubscriptionNotifications?.InstanceId;
    public string Name { get; private set; }
    public EndpointId Id { get; private set;}
    public HashSet<string> HandledTessageTypes { get; private set;}
