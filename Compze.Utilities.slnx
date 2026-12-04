@@ -11,6 +11,7 @@
     <Project Path="test/Compze.Tests.DbPoolService.ChildProcess.Internals/Compze.Tests.DbPoolService.ChildProcess.Internals.csproj" />
     <Project Path="test/Compze.DbPool.Service.InternalSpecifications/Compze.DbPool.Service.InternalSpecifications.csproj" />
     <Project Path="src/Compze.DbPool.ServiceClient/Compze.DbPool.ServiceClient.csproj" />
+    <Project Path="test/Compze.DbPool.ServiceClient.Specifications/Compze.DbPool.ServiceClient.Specifications.csproj" />
   </Folder>
 
 </Solution>

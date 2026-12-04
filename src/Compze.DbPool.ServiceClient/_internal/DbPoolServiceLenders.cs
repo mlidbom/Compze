@@ -6,7 +6,7 @@ using Compze.DependencyInjection.Abstractions;
 namespace Compze.DbPool.ServiceClient._internal;
 
 ///<summary>The <see cref="IDatabaseLenderFactory"/> of the PostgreSQL, MySQL and SQL Server providers: their pools reserve their databases<br/>
-/// from the DbPool service <see cref="DbPoolServiceAddressVariable"/> names, or else from this machine's.</summary>
+/// from the DbPool service of this process: <see cref="ConfiguredDbPoolService"/>.</summary>
 sealed class DbPoolServiceLenders : IDatabaseLenderFactory
 {
    ///<summary>Registers the lenders of pools on <paramref name="engine"/>. <paramref name="clearDriverPools"/> clears this process's driver<br/>
@@ -26,5 +26,5 @@ sealed class DbPoolServiceLenders : IDatabaseLenderFactory
    }
 
    public IDatabaseLender CreateLender(TimeSpan reservationLength) =>
-      new DbPoolServiceLender(DbPoolServiceConnection.To(DbPoolServiceAddressVariable.OrTheDefault), _engine, reservationLength, _clearDriverPools);
+      new DbPoolServiceLender(DbPoolServiceConnection.To(ConfiguredDbPoolService.OfThisProcess), _engine, reservationLength, _clearDriverPools);
 }

@@ -55,8 +55,9 @@ ALTER SYSTEM SET lc_messages = 'C';
 SELECT pg_reload_conf();
 ```
 
-On each machine whose tests use it, set `COMPOSABLE_DBPOOL_SERVICE` to the service's machine and port, such as
-`threadripper:7531`. A test on the service's own machine finds it at port 7531 without it.
+A test project names the service's machine and port, such as `threadripper:7531`, in its build property
+`CompzeDbPoolService`, or a machine whose tests all use it sets `COMPOSABLE_DBPOOL_SERVICE`: see Compze.DbPool.ServiceClient's
+README. A test on the service's own machine finds it at port 7531 without either.
 
 **The service authenticates nobody and encrypts nothing,** and its answers carry the SQL connection strings, credentials
 included. Run it only on a network where that is acceptable.

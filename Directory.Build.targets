@@ -1,4 +1,8 @@
 <Project>
+  <!-- The build property CompzeDbPoolService for Compze's own projects, which reference Compze.DbPool.ServiceClient as a project,
+       and so get none of its package's build files: a project that references it as a package gets the same file twice, which
+       adds the same setting twice, harmlessly. -->
+  <Import Project="$(MSBuildThisFileDirectory)src/Compze.DbPool.ServiceClient/buildTransitive/Compze.DbPool.ServiceClient.targets" />
   <!-- Local dev pack: append timestamp suffix to avoid NuGet cache staleness.
        Set CompzeLocalPackSuffix via /p:CompzeLocalPackSuffix=dev.TIMESTAMP from C-Pack.
        This runs in .targets (after project evaluation) so $(Version) has the real project version.

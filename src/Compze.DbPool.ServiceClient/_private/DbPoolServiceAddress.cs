@@ -5,7 +5,7 @@ using Compze.Contracts;
 namespace Compze.DbPool.ServiceClient._private;
 
 ///<summary>Where a DbPool service runs: the host and port of the registry server it runs, through which the PostgreSQL, MySQL and SQL Server<br/>
-/// pools find it, such as <c>threadripper:7531</c>: what the environment variable <c>COMPOSABLE_DBPOOL_SERVICE</c> names.</summary>
+/// pools find it, such as <c>threadripper:7531</c>: what a <see cref="ConfiguredDbPoolService"/> names.</summary>
 sealed class DbPoolServiceAddress : IEquatable<DbPoolServiceAddress>
 {
    const int DefaultPort = 7531;

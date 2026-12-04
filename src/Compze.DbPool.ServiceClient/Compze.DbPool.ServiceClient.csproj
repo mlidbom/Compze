@@ -10,6 +10,9 @@
     <InternalsVisibleTo Include="Compze.DbPool.PostgreSql" />
     <InternalsVisibleTo Include="Compze.DbPool.Service" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="buildTransitive/Compze.DbPool.ServiceClient.targets" Pack="true" PackagePath="buildTransitive/" />
+  </ItemGroup>
   <!-- Compze.DbPool — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_DbPool)' == 'true'">
     <PackageReference Include="Compze.DbPool" Version="*-*" />

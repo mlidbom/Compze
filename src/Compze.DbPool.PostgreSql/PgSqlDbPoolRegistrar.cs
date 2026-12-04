@@ -8,8 +8,9 @@ namespace Compze.DbPool.PostgreSql;
 
 public static class PgSqlDbPoolRegistrar
 {
-   ///<summary>Has the pools of this container reserve PostgreSQL databases from the DbPool service this process finds at the address in the<br/>
-   /// environment variable <c>COMPOSABLE_DBPOOL_SERVICE</c>, or on this machine when it isn't set.</summary>
+   ///<summary>Has the pools of this container reserve PostgreSQL databases from the DbPool service the test project's build property<br/>
+   /// <c>CompzeDbPoolService</c> names, such as <c>threadripper:7531</c>, else the environment variable <c>COMPOSABLE_DBPOOL_SERVICE</c>, else the<br/>
+   /// one on this machine.</summary>
    public static IComponentRegistrar PgSqlDbPoolSqlLayer(this IComponentRegistrar registrar)
    {
       //review-naming: PgSqlDbPoolSqlLayer names no SQL layer any more, since the service does what the layer did. Kept so that existing calls keep their meaning.

@@ -37,24 +37,28 @@ sealed class DbPoolServiceConnection
 
    static readonly IThreadShared<Dictionary<DbPoolServiceAddress, DbPoolServiceConnection>> ConnectionsOfThisProcess = IThreadShared.New(new Dictionary<DbPoolServiceAddress, DbPoolServiceConnection>());
 
-   ///<summary>The connection to the service at <paramref name="service"/>.</summary>
-   internal static DbPoolServiceConnection To(DbPoolServiceAddress service) => ConnectionsOfThisProcess.Locked(connections =>
+   ///<summary>The connection to the service <paramref name="service"/> names.</summary>
+   internal static DbPoolServiceConnection To(ConfiguredDbPoolService service) => ConnectionsOfThisProcess.Locked(connections =>
    {
-      if(!connections.TryGetValue(service, out var connection))
-         connections[service] = connection = new DbPoolServiceConnection(service);
+      if(!connections.TryGetValue(service.Address, out var connection))
+         connections[service.Address] = connection = new DbPoolServiceConnection(service);
       return connection;
    });
 
    readonly DbPoolServiceAddress _service;
+
+   ///<summary>Where the address comes from, for a message to name: see <see cref="ConfiguredDbPoolService.WhereItComesFrom"/>.</summary>
+   readonly string _whereTheAddressComesFrom;
    readonly NetworkEndpointRegistry _registry;
    readonly TypermediaClient _client;
 
    readonly IThreadShared<ConnectedEndpoint> _connectedEndpoint = IThreadShared.New(new ConnectedEndpoint());
 
-   DbPoolServiceConnection(DbPoolServiceAddress service)
+   DbPoolServiceConnection(ConfiguredDbPoolService service)
    {
-      _service = service;
-      _registry = NetworkEndpointRegistry.OpenOnServerAt(DbPoolServiceRegistry.Name, service.EndPoint);
+      _service = service.Address;
+      _whereTheAddressComesFrom = service.WhereItComesFrom;
+      _registry = NetworkEndpointRegistry.OpenOnServerAt(DbPoolServiceRegistry.Name, _service.EndPoint);
       _client = TypermediaClient.Build(new MicrosoftContainerBuilder(),
                                        builder =>
                                        {
@@ -169,19 +173,19 @@ sealed class DbPoolServiceConnection
       }
       catch(SocketException failed) when(failed.SocketErrorCode is SocketError.HostNotFound or SocketError.NoData)
       {
-         throw new DbPoolServiceNotFoundException($"No DbPool service was found: the name of the machine at {RegistryServerAddress}, {WhereTheAddressComesFrom}, doesn't resolve. {HowToStartAService}", failed);
+         throw new DbPoolServiceNotFoundException($"No DbPool service was found: the name of the machine at {RegistryServerAddress}, {_whereTheAddressComesFrom}, doesn't resolve. {HowToStartAService}", failed);
       }
       catch(SocketException failed) when(failed.SocketErrorCode == SocketError.ConnectionRefused)
       {
-         throw new DbPoolServiceNotFoundException($"No DbPool service was found: nothing listens at {RegistryServerAddress}, {WhereTheAddressComesFrom}. {HowToStartAService}", failed);
+         throw new DbPoolServiceNotFoundException($"No DbPool service was found: nothing listens at {RegistryServerAddress}, {_whereTheAddressComesFrom}. {HowToStartAService}", failed);
       }
       catch(SocketException failed)
       {
-         throw new DbPoolServiceNotFoundException($"No DbPool service was found: connecting to {RegistryServerAddress}, {WhereTheAddressComesFrom}, failed: {failed.Message} {HowToStartAService}", failed);
+         throw new DbPoolServiceNotFoundException($"No DbPool service was found: connecting to {RegistryServerAddress}, {_whereTheAddressComesFrom}, failed: {failed.Message} {HowToStartAService}", failed);
       }
       catch(TimeoutException timedOut)
       {
-         throw new DbPoolServiceNotFoundException($"No DbPool service was found: nothing answered at {RegistryServerAddress}, {WhereTheAddressComesFrom}, within {PatienceWhileFindingTheService.TotalSeconds} seconds: the machine is off or out of reach, or a firewall drops the connection. {HowToStartAService}", timedOut);
+         throw new DbPoolServiceNotFoundException($"No DbPool service was found: nothing answered at {RegistryServerAddress}, {_whereTheAddressComesFrom}, within {PatienceWhileFindingTheService.TotalSeconds} seconds: the machine is off or out of reach, or a firewall drops the connection. {HowToStartAService}", timedOut);
       }
    }
 
@@ -198,7 +202,7 @@ sealed class DbPoolServiceConnection
             if(listed.Count > 1)
                throw new DbPoolServiceUnreachableException($"The registry server at {RegistryServerAddress} lists {listed.Count} endpoints in the registry '{DbPoolServiceRegistry.Name}', where only a DbPool service's endpoint should be: {string.Join(", ", listed)}.");
             if(search.IsTheFirst)
-               throw new DbPoolServiceNotFoundException($"No DbPool service was found: a registry server answers at {RegistryServerAddress}, {WhereTheAddressComesFrom}, but no DbPool service announced itself there within {PatienceWhileFindingTheService.TotalSeconds} seconds. The service there may have failed to start, or the server is another program's. {HowToStartAService}");
+               throw new DbPoolServiceNotFoundException($"No DbPool service was found: a registry server answers at {RegistryServerAddress}, {_whereTheAddressComesFrom}, but no DbPool service announced itself there within {PatienceWhileFindingTheService.TotalSeconds} seconds. The service there may have failed to start, or the server is another program's. {HowToStartAService}");
             throw new DbPoolServiceUnreachableException($"The DbPool service found through the registry server at {RegistryServerAddress} has been gone from it for {PatienceWithAnUnreachableService.TotalSeconds} seconds: the server is unreachable, or the service's endpoint isn't announced there. {HowToStartAService}");
          }
 
@@ -210,19 +214,13 @@ sealed class DbPoolServiceConnection
    /// message to name.</summary>
    string RegistryServerAddress => _service.ToString();
 
-   ///<summary>Where the address comes from, for a message to name: the variable <see cref="DbPoolServiceRegistry.AddressVariable"/>, or this<br/>
-   /// machine's default where that isn't set.</summary>
-   string WhereTheAddressComesFrom => DbPoolServiceAddressVariable.Value is null
-                                         ? $"this machine's default, as {DbPoolServiceRegistry.AddressVariable} isn't set"
-                                         : $"which {DbPoolServiceRegistry.AddressVariable} names";
-
    ///<summary>How to start a DbPool service: first the one installed on this machine, when the registry server is on this machine and a<br/>
    /// service is installed here (<see cref="InstalledDbPoolService"/>).</summary>
    string HowToStartAService => _service.IsOfThisMachine && InstalledDbPoolService.HowToStartTheOneOnThisMachine() is {} howToStartTheInstalledOne
                                    ? $"{howToStartTheInstalledOne} {HowToStartAnyService}"
                                    : HowToStartAnyService;
 
-   static string HowToStartAnyService => $"The PostgreSQL, MySQL and SQL Server pools reserve their databases from a DbPool service: start one on this machine, as the .NET tool Compze.DbPool.Service does with 'compze-dbpool-service run', or point {DbPoolServiceRegistry.AddressVariable} at the machine and port of one, such as 'threadripper:7531'.";
+   static string HowToStartAnyService => $"The PostgreSQL, MySQL and SQL Server pools reserve their databases from a DbPool service: start one on this machine, as the .NET tool Compze.DbPool.Service does with 'compze-dbpool-service run', or name the machine and port of one, such as 'threadripper:7531', in the test project's build property {ConfiguredDbPoolService.ProjectSetting} or in {DbPoolServiceRegistry.AddressVariable}.";
 
    ///<summary>A search for the service's endpoint in its registry. The first a connection makes ends within<br/>
    /// <see cref="PatienceWhileFindingTheService"/>, so that a service that doesn't run is told at once. One after the connection lost the<br/>
