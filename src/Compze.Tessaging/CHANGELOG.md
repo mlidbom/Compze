@@ -4,11 +4,13 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.24.0-alpha
+## 0.25.0-alpha
 
 - `EndpointBuilder.BestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom` registers a handler for best-effort delivery from a publisher starting or resuming after tevents may have been lost. Both endpoint tiers support the notification.
 - Best-effort publication serializes once for all accepting queues and skips serialization when none accepts. A detached `PeersNotQueuedFor` subscriber misses the publication even if it returns before commit.
 - Notifications require support on both endpoints. Existing version 3 peers continue serving tueries and delivering tevents over HTTP, named pipes and TCP.
+
+## 0.24.0-alpha
 
 - **`TypermediaClient.Connect(endpointAddress, cancellationToken)`** connects as `ConnectAsync` does, waiting on the calling thread, for synchronous code that must connect before it navigates. Over named pipes and TCP it needs no thread-pool thread, as the synchronous calls don't: it connects while every pool thread is busy, where a synchronous wait on `ConnectAsync` waited for one to be free. Over HTTP it needs one when it opens a new connection, which .NET does on the pool.
 
