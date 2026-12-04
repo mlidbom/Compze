@@ -7,7 +7,7 @@ namespace Compze.Tessaging._internal.Transport.AspNetCore;
 static class HttpConstants
 {
    ///<summary>The version of the wire contract that this transport speaks. The framed-connection transports say the same<br/>
-   /// number in their preface (<c>ExchangeFraming.Version</c>): a change to what a request or a response carries changes both.</summary>
+   /// number in their preface (<c>ExchangeFraming.Version</c>): incompatible changes increment both. Optional extensions that older peers can ignore retain the version.</summary>
    public const string ProtocolVersion = "3";
    public static readonly int ProtocolVersionNumber = int.Parse(ProtocolVersion, CultureInfo.InvariantCulture);
 

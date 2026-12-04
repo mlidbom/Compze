@@ -2,7 +2,7 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <Nullable>enable</Nullable>
-    <Version>0.2.2-alpha</Version>
+    <Version>0.2.3-alpha</Version>
     <Description>The DbPool service: one process on a trusted network that owns the PostgreSQL, MySQL and SQL Server instances it is configured with, and lends their empty test databases to the DbPools of every machine there, over Compze's Tessaging. A .NET tool, run in the foreground, as a Windows service, or as a scheduled task that starts when its user logs on.</Description>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>compze-dbpool-service</ToolCommandName>

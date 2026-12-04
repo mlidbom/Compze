@@ -51,6 +51,25 @@ and its snapshot:
 with whatever else the unit of work writes to the database. Declared with no storage, with only `Taggregate(...)`, the
 store keeps its taggregates in memory only.
 
+## Reading taggregates and indexes from one committed state
+
+A commit can change several taggregates and move them between index keys. To read values that must agree,
+use `IMemoryImageStateStore.ConsistentRead`. Here the user's email and the ids filed under it come from the same
+committed state, even if a unit of work is changing emails as the query runs.
+
+[!code-csharp[](taggregate-stores.cs#consistent-read)]
+
+Inside a unit of work the callback sees committed state, including for taggregates the unit of work has added, changed
+or deleted. After the callback, ordinary reads see the unit of work's own changes again.
+
+Commits and reloads wait to install their changes while the callback runs. Keep it short and synchronous.
+Read references and materialize queries on the calling thread, then sort, format or send the result after returning.
+A committed instance keeps its state. Reading a reference again looks up the current instance.
+
+If a callback holds up installation of an irrevocable commit past the lock timeout (normally two minutes),
+the process stops with the lock diagnostic. The transaction has already committed. On restart, a store kept in files or
+tables reloads the committed state from storage. A read or reload that times out waiting for the monitor throws.
+
 ## Its limits
 
 - **One memory image at a time.** Its first load takes the storage's lock, and holds it until the container is disposed.

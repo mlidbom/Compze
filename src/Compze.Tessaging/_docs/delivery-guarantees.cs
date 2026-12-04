@@ -4,6 +4,7 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
+using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
 using Compze.TypeIdentifiers.DependencyInjection;
@@ -26,6 +27,26 @@ class BillingEndpoint : ExactlyOnceEndpointDeclaration<BillingEndpoint>, IEndpoi
       .RequireMappedTypesFromAssemblyContaining<RegisterAccount>();
 }
 #endregion
+
+interface IInvoiceList
+{
+   Task RefreshFromBillingAsync(CancellationToken stopping);
+}
+
+class InvoiceListEndpoint : BestEffortEndpointDeclaration<InvoiceListEndpoint>, IEndpointIdentity
+{
+   public static string Name => "Invoice list";
+   public static EndpointId Id { get; } = new(Guid.Parse("f7ec4770-4779-4efe-a82f-86cc4869ca29"));
+
+   #region reading_a_baseline
+   protected override void Declare(BestEffortEndpointBuilder endpoint)
+   {
+      endpoint.BestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom(
+         BillingEndpoint.Id,
+         (scope, stopping) => scope.Resolve<IInvoiceList>().RefreshFromBillingAsync(stopping));
+   }
+   #endregion
+}
 
 #region deferring_a_tommand_handler
 public class SendWelcomeEmail(Guid accountId, string email) : Remotable.ExactlyOnce.Tommand

@@ -4,9 +4,13 @@ All notable changes to Compze.DbPool.MicrosoftSql will be documented in this fil
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.6.2-alpha
+## 0.6.3-alpha
 
 - **A pool that returns its databases no longer closes this process's connections to them,** so that the next pool in the process to borrow one reuses them. The driver closes a connection once it has been idle for 10 seconds on PostgreSQL and MySQL, and keeps none open for good, whatever service lent the database; SqlClient closes one after 4 to 8 minutes. A full Compze run on the three servers started 28% fewer PostgreSQL sessions, 38% fewer MySQL connections and 61% fewer SQL Server logins, with more connections open at its peak.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DbPool.ServiceClient 0.2.2-alpha (was 0.2.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.6.2-alpha
+
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.DbPool.ServiceClient 0.2.1-alpha (was 0.2.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.6.1-alpha

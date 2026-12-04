@@ -67,7 +67,7 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
 
    public bool TryGetForUpdate<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate
    {
-      _store.AssertNotDisposed();
+      _store.AssertCanChangeStore();
       if(_heldTaggregates.TryGetValue(id, out var held))
       {
          taggregate = held.IsDeleted ? null : AsRequested<TTaggregate>(held.Taggregate);
@@ -81,7 +81,7 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
 
    public async Task<TTaggregate?> TryGetForUpdateAsync<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate
    {
-      _store.AssertNotDisposed();
+      _store.AssertCanChangeStore();
       if(_heldTaggregates.TryGetValue(id, out var held)) return held.IsDeleted ? null : AsRequested<TTaggregate>(held.Taggregate);
 
       await HoldUpdateLockAsync(id).caf(); //Held also when the store holds no such taggregate, as in TryGetForUpdate.
@@ -102,7 +102,7 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
 
    public void Add(ITaggregate taggregate)
    {
-      _store.AssertNotDisposed();
+      _store.AssertCanChangeStore();
       _store.DeclaredClassOf(taggregate.GetType());
       State.Assert(taggregate.Version > 0, () => $"{taggregate.GetType().Name} has published no tevent, so it has no id: there is nothing to add.");
       State.Assert(!_heldTaggregates.ContainsKey(taggregate.Id), () => $"Taggregate {taggregate.Id} is already in this unit of work.");
