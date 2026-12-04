@@ -30,8 +30,11 @@ sealed class UnixProcessLockFile : ProcessLockFile
    protected override void WriteTheHolderDescription(FileStream lockFile, string holderDescription)
    {
       AssertThatTheFileKeepsASecondHolderOut();
-      WriteHolderDescriptionFile(holderDescription);
+      File.WriteAllText(HolderDescriptionFilePath, holderDescription);
    }
+
+   internal override string? LastHoldersDescription() =>
+      File.Exists(HolderDescriptionFilePath) ? File.ReadAllText(HolderDescriptionFilePath) : null;
 
    ///<summary>Asserts that this holder, having opened the lock file, can't open it again. .NET locks nothing, and says nothing, when its file<br/>
    /// locking is turned off, by the <c>DOTNET_SYSTEM_IO_DISABLEFILELOCKING</c> environment variable or the <c>System.IO.DisableFileLocking</c><br/>

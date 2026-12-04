@@ -11,7 +11,10 @@ sealed class WindowsProcessLockFile : ProcessLockFile
    const int LockViolation = unchecked((int)0x80070021);
    const int SharingViolation = unchecked((int)0x80070020);
 
-   internal WindowsProcessLockFile(string name, DirectoryInfo directory) : base(name, directory) {}
+   readonly WindowsProcessLockHolderDescriptionFile _holderDescriptionFile;
+
+   internal WindowsProcessLockFile(string name, DirectoryInfo directory) : base(name, directory) =>
+      _holderDescriptionFile = new WindowsProcessLockHolderDescriptionFile(HolderDescriptionFilePath);
 
    protected override FileStream? TryOpenAsItsHolder()
    {
@@ -35,17 +38,17 @@ sealed class WindowsProcessLockFile : ProcessLockFile
    }
 
    protected override void WriteTheHolderDescription(FileStream lockFile, string holderDescription) =>
-      WriteHolderDescriptionFile(new EarlierWindowsLockFileContents(lockFile).SidecarFor(holderDescription));
+      _holderDescriptionFile.Write(lockFile, holderDescription);
 
    internal override string? LastHoldersDescription()
    {
       if(!File.Exists(LockFilePath)) return null;
 
       using var file = OpenUnlessAnEarlierHolderIsWriting();
-      if(file != null) return new EarlierWindowsLockFileContents(file).LastDescription(ReadHolderDescriptionFile());
+      if(file != null) return _holderDescriptionFile.LastDescription(file);
 
       using var earlierHoldersFile = File.Open(LockFilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-      return EarlierWindowsLockFileContents.DescriptionIn(earlierHoldersFile);
+      return WindowsProcessLockHolderDescriptionFile.ReadEarlierVersionsDescription(earlierHoldersFile);
    }
 
    FileStream? OpenUnlessAnEarlierHolderIsWriting()
