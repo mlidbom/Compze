@@ -4,6 +4,10 @@ All notable changes to Compze.DbPool.Sqlite will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.6.3-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DbPool 0.9.0-alpha (was 0.8.0-alpha), Compze.Sql.Common 0.11.3-alpha (was 0.11.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.6.2-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.DbPool 0.8.0-alpha (was 0.6.0-alpha or newer), Compze.Sql.Common 0.11.2-alpha (was 0.11.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

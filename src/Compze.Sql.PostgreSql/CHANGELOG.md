@@ -4,9 +4,13 @@ All notable changes to Compze.Sql.PostgreSql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.9.3-alpha
+## 0.9.4-alpha
 
 - **Disposing a container closes this process's idle connections to its server database only when the database is the application's own,** named in its configuration, so that the application can drop it. To a database a test database pool lent, such as the DbPool's, they stay open for the next container in the process that borrows it, until the driver closes them for being idle: reusing them saves a login each, which on SQL Server 2025 costs the server about 200 ms of processor time with a password login.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.3-alpha (was 0.11.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.9.3-alpha
+
 - A synchronous command of more than one statement that Compze's own PostgreSQL code sends fails at once, naming the command. Npgsql sends a command's statements after the first from the thread pool, so such a command waited for a free pool thread, and stalled while the pool was busy, as the document db's writes did in Compze.DocumentDb.PostgreSql 0.4.9-alpha.
 
 ## 0.9.2-alpha
