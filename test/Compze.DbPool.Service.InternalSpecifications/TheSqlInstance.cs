@@ -96,21 +96,35 @@ public sealed class TheSqlInstance
    ///<summary>Adds a row to <paramref name="table"/>, which <see cref="StatementCreating"/> created.</summary>
    internal async Task InsertARowIntoAsync(string connectionString, string table) => await ExecuteAsync(connectionString, $"INSERT INTO {table} (id) VALUES (1)");
 
-   ///<summary>What identifies <paramref name="table"/> in its database's catalog, which a table created anew under the same name doesn't keep:<br/>
-   /// its object id on PostgreSQL and SQL Server, its InnoDB table id on MySQL.</summary>
+   ///<summary>What identifies <paramref name="table"/> in its database's catalog, which a table created anew under the same name after this<br/>
+   /// returns doesn't keep: its object id on PostgreSQL and SQL Server, the second it was created in on MySQL.</summary>
+   ///<remarks>MySQL's table id is in <c>information_schema.INNODB_TABLES</c>, which a query reads whole, for every database of the instance:<br/>
+   /// in a full test run it waited past its 30-second timeout behind the other pools' creating and dropping of tables. Its creation time is<br/>
+   /// read for this table alone, and is a whole second: so that a table created anew is created in a later second, this returns once the<br/>
+   /// server's clock has passed the second of the creation.</remarks>
    internal async Task<string> IdentityOfAsync(string connectionString, string table)
    {
       await using var connection = ConnectionTo(connectionString);
       await connection.OpenAsync();
       await using var command = connection.CreateCommand();
+      if(_layer == SqlLayer.MySql) return await CreationSecondOfAsync();
       command.CommandText = _layer switch
       {
          SqlLayer.PgSql => $"SELECT '{table}'::regclass::oid",
          SqlLayer.MsSql => $"SELECT OBJECT_ID('{table}')",
-         SqlLayer.MySql => $"SELECT TABLE_ID FROM information_schema.INNODB_TABLES WHERE NAME = CONCAT(DATABASE(), '/', '{table}')",
          _ => throw new ArgumentOutOfRangeException()
       };
       return Convert.ToString(await command.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture)!;
+
+      async Task<string> CreationSecondOfAsync()
+      {
+         command.CommandText = $"SELECT CREATE_TIME, CREATE_TIME = NOW() FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '{table}'";
+         await using var reader = await command.ExecuteReaderAsync();
+         Assert.True(await reader.ReadAsync(), $"The database has no table {table}.");
+         var created = reader.GetDateTime(0).ToString("O", System.Globalization.CultureInfo.InvariantCulture);
+         if(reader.GetBoolean(1)) await Task.Delay(TimeSpan.FromSeconds(1));
+         return created;
+      }
    }
 
    ///<summary>How many rows <paramref name="table"/> holds.</summary>
