@@ -19,13 +19,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [1, 2]
+        runner: [1]
         inline: ['1']
         os: [ubuntu-latest]
         persistence: [PgSql, MySql, MsSql]
         di: [every]
         serializer: [SystemTextJson]
-        transport: [AspNetCore]
+        transport: [Tcp]
 
     name: "Inline ${{ matrix.inline }}, hunt ${{ matrix.runner }} on ${{ matrix.os }} (${{ matrix.persistence }}:${{ matrix.di }}:${{ matrix.serializer }}:${{ matrix.transport }})"
 
@@ -71,7 +71,6 @@ jobs:
       COMPOSABLE_MSSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING: ${{ matrix.persistence == 'MsSql' && 'Data Source=localhost;Initial Catalog=master;User Id=sa;Password=Development!1;TrustServerCertificate=True;' || '' }}
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       DOTNET_NOLOGO: "true"
-      RUNS_PER_RUNNER: "12"
 
     steps:
       - uses: actions/checkout@v7
@@ -132,30 +131,25 @@ jobs:
         run: |
           dotnet --info
           nproc
-          failures=0
-          for run in $(seq 1 "$RUNS_PER_RUNNER"); do
-            for suite in Compze.DbPool.Tests Compze.Tests.Integration; do
-              if [ "$suite" = Compze.DbPool.Tests ]; then
-                filter='FullyQualifiedName~WithEveryThreadPoolThreadHeld.A_provider_connection_'
-                expected=8
-              else
-                filter='FullyQualifiedName~WithEveryThreadPoolThreadHeld&FullyQualifiedName~on_a_connection_an_asynchronous_unit_of_work_has_used'
-                expected=52
-              fi
-              results="TestResults/$run/$suite"
-              dotnet test -maxCpuCount:8 "test/$suite/$suite.csproj" --no-build --configuration Debug --filter "$filter" \
-                --results-directory "$results" --logger 'trx;LogFileName=cases.trx' --blame-hang --blame-hang-timeout 60s --blame-hang-dump-type full \
-                || failures=$((failures + 1))
-              python3 - "$results/cases.trx" "$expected" <<'PYTHON' || exit 1
+          run_cases() {
+            local suite="$1" filter="$2" results="$3"
+            dotnet test -maxCpuCount:8 "test/$suite/$suite.csproj" --no-build --configuration Debug --filter "$filter" \
+              --results-directory "TestResults/$results" --logger 'trx;LogFileName=cases.trx' --blame-hang --blame-hang-timeout 60s --blame-hang-dump-type full
+          }
+          if [ "${{ matrix.persistence }}" = "MySql" ]; then
+            for run in $(seq 1 16); do
+              run_cases Compze.Tests.Integration 'FullyQualifiedName~WithEveryThreadPoolThreadHeld.The_publishing_of_a_taggregates_exactly_once_tevents' "publishing/$run"
+              python3 - "TestResults/publishing/$run/cases.trx" <<'PYTHON'
           import sys, xml.etree.ElementTree as ET
           rows = ET.parse(sys.argv[1]).findall('.//{*}UnitTestResult')
-          assert len(rows) == int(sys.argv[2]), (sys.argv[1], len(rows))
-          assert all(row.get('outcome') in ('Passed', 'Failed') for row in rows), sys.argv[1]
+          assert len(rows) == 4 and all(r.get('outcome') == 'Passed' for r in rows), sys.argv[1]
+          assert any('MySql:DryIoc:SystemTextJson:Tcp' in r.get('testName') for r in rows)
           PYTHON
             done
+          fi
+          for suite in Compze.DbPool.Tests Compze.Tests.Integration; do
+            run_cases "$suite" 'FullyQualifiedName~WithEveryThreadPoolThreadHeld' "$suite"
           done
-          echo "$failures test invocations failed."
-          test "$failures" -eq 0
 
       - if: failure()
         uses: ./.github/actions/analyze-dumps
