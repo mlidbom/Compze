@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
 using Compze.Tests.Infrastructure.Processes;
+using Xunit;
 
 namespace Compze.DbPool.Service.InternalSpecifications.AsAChildProcess;
 
@@ -16,11 +17,13 @@ sealed class ServiceAsAChildProcess : IAsyncDisposable
    readonly DirectoryInfo _folder;
    readonly Process _process;
    readonly ConcurrentQueue<string> _output = new();
+   readonly Task _whatItWroteIsAllRead;
 
    ServiceAsAChildProcess(DirectoryInfo folder, Process process)
    {
       _folder = folder;
       _process = process;
+      _whatItWroteIsAllRead = KeepWhatItWrites();
    }
 
    ///<summary>The file the service writes its address to once it runs, and deletes as it stops.</summary>
@@ -47,7 +50,6 @@ sealed class ServiceAsAChildProcess : IAsyncDisposable
       foreach(var argument in new[] { TheServicesProgram(), poolName, "run", "--configuration", configurationFile, "--address-file", Path.Combine(folder.FullName, "address"), "--stop-when-stdin-closes" })
          startInfo.ArgumentList.Add(argument);
       var service = new ServiceAsAChildProcess(folder, Process.Start(startInfo)!);
-      service.KeepWhatItWrites();
       service.Address = await service.AddressOnceWrittenAsync();
       return service;
    }
@@ -65,12 +67,10 @@ sealed class ServiceAsAChildProcess : IAsyncDisposable
    }
 
    ///<summary>Keeps what the service writes to its console, read on threads of its own (<see cref="ChildProcessConsole"/>): a specification<br/>
-   /// that holds every thread of this process's pool must not keep the service from writing.</summary>
-   void KeepWhatItWrites()
-   {
-      ChildProcessConsole.ReadOnAThreadOfItsOwn(_process.StandardOutput, "The DbPool service child process's standard output", _output.Enqueue);
-      ChildProcessConsole.ReadOnAThreadOfItsOwn(_process.StandardError, "The DbPool service child process's standard error", _output.Enqueue);
-   }
+   /// that holds every thread of this process's pool must not keep the service from writing. Completes once both streams have ended.</summary>
+   Task KeepWhatItWrites() =>
+      Task.WhenAll(ChildProcessConsole.ReadOnAThreadOfItsOwn(_process.StandardOutput, "The DbPool service child process's standard output", _output.Enqueue),
+                   ChildProcessConsole.ReadOnAThreadOfItsOwn(_process.StandardError, "The DbPool service child process's standard error", _output.Enqueue));
 
    async Task<IPEndPoint> AddressOnceWrittenAsync()
    {
@@ -86,11 +86,13 @@ sealed class ServiceAsAChildProcess : IAsyncDisposable
 
    string WhatItWrote => string.Join(Environment.NewLine, _output);
 
-   ///<summary>Closes the service's standard input, as its parent ending does too, and returns its exit code once it has exited.</summary>
+   ///<summary>Closes the service's standard input, as its parent ending does too, and returns its exit code once it has exited. When that<br/>
+   /// isn't 0, what the service wrote goes to the specification's output, where a failure shows it: such as the exception that ended it.</summary>
    internal async Task<int> CloseItsStandardInputAndAwaitItsExitAsync()
    {
       _process.StandardInput.Close();
       await AwaitItsExitAsync();
+      if(_process.ExitCode != 0) TestContext.Current.TestOutputHelper?.WriteLine($"The DbPool service exited with exit code {_process.ExitCode}. It wrote:{Environment.NewLine}{WhatItWrote}");
       return _process.ExitCode;
    }
 
@@ -101,10 +103,12 @@ sealed class ServiceAsAChildProcess : IAsyncDisposable
       await AwaitItsExitAsync();
    }
 
+   ///<summary>Waits until the service has exited, and what it wrote has all been read.</summary>
    async Task AwaitItsExitAsync()
    {
       using var patience = new CancellationTokenSource(PatienceWithAStartOrAStop);
       await _process.WaitForExitAsync(patience.Token);
+      await _whatItWroteIsAllRead.WaitAsync(patience.Token);
    }
 
    ///<summary>Stops the service as its parent normally does, by closing its standard input, unless it has ended already.</summary>

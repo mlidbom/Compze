@@ -8,10 +8,16 @@ namespace Compze.Tests.Infrastructure.Processes;
 public static class ChildProcessConsole
 {
    ///<summary>Hands each line <paramref name="stream"/> carries to <paramref name="eachLine"/>, on a thread of its own named<br/>
-   /// <paramref name="threadName"/>, until the stream ends, as it does when the child process exits.</summary>
-   public static void ReadOnAThreadOfItsOwn(StreamReader stream, string threadName, Action<string> eachLine) =>
+   /// <paramref name="threadName"/>, until the stream ends, as it does when the child process exits. The task it returns completes once<br/>
+   /// the stream has ended and its last line has been handed on: the child's exit alone doesn't mean that what it wrote last has been read.</summary>
+   public static Task ReadOnAThreadOfItsOwn(StreamReader stream, string threadName, Action<string> eachLine)
+   {
+      var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
       new Thread(() =>
       {
          while(stream.ReadLine() is {} line) eachLine(line);
+         ended.SetResult();
       }) { IsBackground = true, Name = threadName }.Start();
+      return ended.Task;
+   }
 }
