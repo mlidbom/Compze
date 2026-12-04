@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.3.1-alpha
 
+- The service tool bundles Compze.Tessaging 0.25.2-alpha and Compze.Threading.Interprocess 0.16.1-alpha, bringing more specific endpoint stop diagnostics and the mutex cancellation fixes to the service.
 
 ## 0.3.0-alpha
 
