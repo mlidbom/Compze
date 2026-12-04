@@ -20,6 +20,10 @@ namespace Compze.Teventive.TaggregateStores;
 ///<remarks><b>A publish that fails rolls the unit of work back,</b> even when the code that published catches the exception: an applier,<br/>
 /// a participation handler or an invariant of the taggregate that throws leaves its state untrustworthy, so the unit of work refuses<br/>
 /// to commit, and rolls back.</remarks>
+///<remarks>Await taggregate store calls one at a time in each unit of work. An overlapping call throws an
+/// <see cref="InvalidOperationException"/> before accessing the unit of work's taggregates.<br/>
+/// A synchronous store callback, such as a participation handler, uses <see cref="GetForUpdate{TTaggregate}"/> or
+/// <see cref="TryGetForUpdate{TTaggregate}"/>. Both asynchronous forms throw there. Separate units of work may run concurrently.</remarks>
 ///<remarks>A taggregate is deleted by publishing a tevent that implements <see cref="Taggregates.Tevents.ITaggregateDeletedTevent"/>,<br/>
 /// from one of its own methods, as any other change is made. From then on the unit of work no longer finds it, and when the unit of<br/>
 /// work commits it leaves its store.</remarks>

@@ -8,8 +8,8 @@ using Compze.Contracts;
 
 namespace Compze.Teventive.TaggregateStores._internal;
 
-///<summary>What the taggregate stores do together in one unit of work: there is one for each transaction that gets a taggregate<br/>
-/// for update. It holds each store's <see cref="ITaggregateStoreSession"/>, and dispatches the tevents their taggregates publish<br/>
+///<summary>Coordinates the taggregate stores used by one unit of work. Its <see cref="Calls"/> guard begins with the first read or update.<br/>
+/// At the first update it enlists in the transaction. It holds each store's <see cref="ITaggregateStoreSession"/> and dispatches the tevents their taggregates publish<br/>
 /// through <see cref="IUnitOfWorkTeventPublisher"/> as each publish cascade ends, so participation handlers run synchronously,<br/>
 /// inside the transaction, and what they publish is dispatched as it's published. When the transaction prepares, each session<br/>
 /// prepares its write, and when the transaction commits, each makes it.</summary>
@@ -19,7 +19,9 @@ sealed class TaggregateUnitOfWork : VolatileTransactionParticipant
 {
    readonly IUnitOfWorkResolver _unitOfWork;
    readonly Dictionary<ITaggregateStore, ITaggregateStoreSession> _sessions = new();
+   readonly List<ITaggregateStoreSession> _sessionsThatBeganPreparing = [];
    bool _hasPrepared;
+   internal TaggregateStoreCalls Calls { get; } = new();
 
    ///<summary>Begins the taggregate unit of work of the ambient transaction, which <paramref name="unitOfWork"/> began.<br/>
    /// <paramref name="ended"/> runs when the transaction has completed.</summary>
@@ -27,13 +29,14 @@ sealed class TaggregateUnitOfWork : VolatileTransactionParticipant
    {
       _unitOfWork = unitOfWork;
       var transaction = Transaction.Current._assert().NotNull();
-      EnsureEnlistedInAnyAmbientTransaction();
-
       //Completion comes after the commit or rollback notification, so the next unit of work to take a lock finds the committed instance.
       transaction.TransactionCompleted += (_, _) =>
       {
          ended();
-         foreach(var session in _sessions.Values) session.Complete();
+         Calls.CompleteWhenIdle(() =>
+         {
+            foreach(var session in _sessions.Values) session.Complete();
+         });
       };
    }
 
@@ -45,6 +48,8 @@ sealed class TaggregateUnitOfWork : VolatileTransactionParticipant
    {
       AssertHasNotPrepared();
       if(_sessions.TryGetValue(store, out var session)) return session;
+      //A read participates in the call guard. The transaction enlists the stores in their original prepare order, at the first update.
+      if(_sessions.Count == 0) EnsureEnlistedInAnyAmbientTransaction();
       session = store.NewSession(this);
       _sessions.Add(store, session);
       return session;
@@ -59,13 +64,18 @@ sealed class TaggregateUnitOfWork : VolatileTransactionParticipant
       _unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(tevent);
    }
 
-   void AssertHasNotPrepared() =>
+   internal void AssertHasNotPrepared() =>
       State.Assert(!_hasPrepared, () => "This unit of work has prepared to commit its taggregates, so it changes no taggregate any more.");
 
    protected override void OnPrepare()
    {
+      using var preparing = Calls.BeginPrepare();
       AssertNoPublishHasFailed();
-      foreach(var session in _sessions.Values) session.Prepare();
+      foreach(var session in _sessions.Values)
+      {
+         _sessionsThatBeganPreparing.Add(session);
+         session.Prepare();
+      }
       _hasPrepared = true;
    }
 
@@ -76,11 +86,11 @@ sealed class TaggregateUnitOfWork : VolatileTransactionParticipant
 
    protected override void OnCommit()
    {
-      foreach(var session in _sessions.Values) session.Commit();
+      foreach(var session in _sessionsThatBeganPreparing) session.Commit();
    }
 
    protected override void OnRollback()
    {
-      foreach(var session in _sessions.Values) session.Rollback();
+      foreach(var session in _sessionsThatBeganPreparing) session.Rollback();
    }
 }
