@@ -88,6 +88,7 @@ void Worker(int number)
    using(var connection = new SqlConnection(new SqlConnectionStringBuilder(master.ConnectionString) { InitialCatalog = database }.ConnectionString))
    {
       connection.Open();
+      Execute(connection, SchemaCreation); //The first use's: a database that holds the tables, as every later reset finds it.
       while(clock.Elapsed < deadline)
       {
          var started = clock.Elapsed;
