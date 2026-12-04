@@ -17,10 +17,8 @@ A test project names the machine its service runs on, and the port of the servic
 ```
 
 This package's build file puts the setting in the project's `runtimeconfig.json`, so it goes wherever the test assembly goes,
-and a test project that references the package through a provider gets it too. Without it, the environment variable
-`COMPOSABLE_DBPOOL_SERVICE` names the service, for every process of the user or machine that sets it. Without either, the
-tests look for a service on their own machine, at port 7531. A setting that isn't `host:port` fails the pool's creation,
-naming where it came from.
+and a test project that references the package through a provider gets it too. Without it, the tests look for a service on
+their own machine, at port 7531. A setting that isn't `host:port` fails the pool's creation, naming where it came from.
 
 A setting committed to a repository applies on every machine that builds it, CI's too. Where CI runs a service of its own, set
 it only outside CI, such as with `Condition="'$(GITHUB_ACTIONS)' != 'true'"` on the property, or in a file each developer keeps

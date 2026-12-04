@@ -9,8 +9,7 @@ namespace Compze.DbPool.MySql;
 public static class MySqlDbPoolRegistrar
 {
    ///<summary>Has the pools of this container reserve MySQL databases from the DbPool service the test project's build property<br/>
-   /// <c>CompzeDbPoolService</c> names, such as <c>threadripper:7531</c>, else the environment variable <c>COMPOSABLE_DBPOOL_SERVICE</c>, else the<br/>
-   /// one on this machine.</summary>
+   /// <c>CompzeDbPoolService</c> names, such as <c>threadripper:7531</c>, else the one on this machine.</summary>
    public static IComponentRegistrar MySqlDbPoolSqlLayer(this IComponentRegistrar registrar)
    {
       //review-naming: MySqlDbPoolSqlLayer names no SQL layer any more, since the service does what the layer did. Kept so that existing calls keep their meaning.

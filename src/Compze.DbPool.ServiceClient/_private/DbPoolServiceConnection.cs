@@ -220,7 +220,7 @@ sealed class DbPoolServiceConnection
                                    ? $"{howToStartTheInstalledOne} {HowToStartAnyService}"
                                    : HowToStartAnyService;
 
-   static string HowToStartAnyService => $"The PostgreSQL, MySQL and SQL Server pools reserve their databases from a DbPool service: start one on this machine, as the .NET tool Compze.DbPool.Service does with 'compze-dbpool-service run', or name the machine and port of one, such as 'threadripper:7531', in the test project's build property {ConfiguredDbPoolService.ProjectSetting} or in {DbPoolServiceRegistry.AddressVariable}.";
+   static string HowToStartAnyService => $"The PostgreSQL, MySQL and SQL Server pools reserve their databases from a DbPool service: start one on this machine, as the .NET tool Compze.DbPool.Service does with 'compze-dbpool-service run', or name the machine and port of one, such as 'threadripper:7531', in the test project's build property {DbPoolServiceRegistry.ProjectSetting}.";
 
    ///<summary>A search for the service's endpoint in its registry. The first a connection makes ends within<br/>
    /// <see cref="PatienceWhileFindingTheService"/>, so that a service that doesn't run is told at once. One after the connection lost the<br/>

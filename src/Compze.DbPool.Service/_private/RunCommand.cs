@@ -29,8 +29,8 @@ sealed class RunCommand
                                        Runs the service in the foreground until stopped (Ctrl+C), as the configuration file says: by default
                                        %ProgramData%\Compze.DbPool.Service\configuration.json. Where the file doesn't exist, it writes one to fill in,
                                        and stops.
-                                       --address-file: once the service runs, it writes there the value of COMPOSABLE_DBPOOL_SERVICE that points
-                                           pools at it, such as 127.0.0.1:52817, and deletes the file as it stops. Name a file that doesn't exist yet.
+                                       --address-file: once the service runs, it writes there the value of a test project's CompzeDbPoolService that
+                                           points pools at it, such as 127.0.0.1:52817, and deletes the file as it stops. Name a file that doesn't exist yet.
                                        --stop-when-stdin-closes: it stops when its standard input ends, as when the process that started it closes
                                            it, or ends.
                                  """;
@@ -97,7 +97,7 @@ sealed class RunCommand
       try
       {
          await WriteTheAddressFileAsync(service.Address).caf();
-         Console.WriteLine($"The DbPool service runs: {DbPoolServiceRegistry.AddressVariable}={service.Address} points pools at it. {HowToStopIt}");
+         Console.WriteLine($"The DbPool service runs: <{DbPoolServiceRegistry.ProjectSetting}>{service.Address}</{DbPoolServiceRegistry.ProjectSetting}> in a test project points its pools at it. {HowToStopIt}");
          if(await Task.WhenAny(ToldToStopAsync(), service.Stopped).caf() != service.Stopped) return 0;
          await Console.Error.WriteLineAsync($"The DbPool service stopped on a failure: {service.Stopped.Exception}").caf();
          return 1;

@@ -16,8 +16,7 @@ using Xunit;
 namespace Compze.DbPool.ServiceClient.Specifications;
 
 ///<summary>A pool in this project, whose build property <c>CompzeDbPoolService</c> names its DbPool service: <see cref="TheProjectsSetting"/>,<br/>
-/// where nothing listens. The environment variable <c>COMPOSABLE_DBPOOL_SERVICE</c> names another machine meanwhile. SQLite's pools use no<br/>
-/// service.</summary>
+/// where nothing listens. SQLite's pools use no service.</summary>
 public abstract class A_pool_of_a_project_whose_setting_names_its_DbPool_service : UniversalTestBase
 {
    ///<summary>What this project's file sets <c>CompzeDbPoolService</c> to.</summary>
@@ -25,8 +24,6 @@ public abstract class A_pool_of_a_project_whose_setting_names_its_DbPool_service
 
    ///<summary>The name the setting goes by in the project's runtimeconfig.json.</summary>
    protected const string TheSettingsRuntimeName = "Compze.DbPool.Service";
-
-   const string ServiceAddressVariable = "COMPOSABLE_DBPOOL_SERVICE";
 
    IDependencyInjectionContainer? _container;
 
@@ -39,7 +36,6 @@ public abstract class A_pool_of_a_project_whose_setting_names_its_DbPool_service
    protected override async Task InitializeAsyncInternal()
    {
       if(TestEnv.SqlLayer is SqlLayer.Sqlite or SqlLayer.SqliteMemory) return;
-      Environment.SetEnvironmentVariable(ServiceAddressVariable, "no-dbpool-service-here.invalid:7531");
       if(SettingInPlaceOfTheProjects is {} setting) AppContext.SetData(TheSettingsRuntimeName, setting);
       Thrown = await CaughtAsync(async () =>
       {
@@ -53,7 +49,6 @@ public abstract class A_pool_of_a_project_whose_setting_names_its_DbPool_service
    protected override async Task DisposeAsyncInternal()
    {
       if(_container != null) await _container.DisposeAsync();
-      Environment.SetEnvironmentVariable(ServiceAddressVariable, null);
       if(SettingInPlaceOfTheProjects != null) AppContext.SetData(TheSettingsRuntimeName, TheProjectsSetting);
    }
 
@@ -108,7 +103,7 @@ public abstract class A_pool_of_a_project_whose_setting_names_its_DbPool_service
          AppContext.GetData(TheSettingsRuntimeName).Must().Be(TheProjectsSetting);
       }
 
-      [PCT] public void it_is_told_that_nothing_listens_at_the_address_the_setting_names_whatever_COMPOSABLE_DBPOOL_SERVICE_names()
+      [PCT] public void it_is_told_that_nothing_listens_at_the_address_the_setting_names()
       {
          SkipOnSqlite();
          TheThrown<DbPoolServiceNotFoundException>().Message.Must().Contain($"nothing listens at {TheProjectsSetting}, which the project's setting CompzeDbPoolService names");
