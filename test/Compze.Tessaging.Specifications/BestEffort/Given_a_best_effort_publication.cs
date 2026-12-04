@@ -7,6 +7,8 @@ using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageBus.Exceptions;
+using Compze.Tessaging.Typermedia;
+using Compze.Tessaging.Specifications.Typermedia;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
@@ -25,18 +27,18 @@ public class Given_a_best_effort_publication
       await using var sending = declaration.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment(discovery));
       await receiving.StartAsync();
       await sending.StartAsync();
-      await discovery.DiscoverAsync(receiving.Address!);
+      await discovery.DiscoverAsync(sending, new ControlledEndpointDiscovery.Peer(receiving, typeof(TheAnswerTuery)));
 
       var independent = sending.ServiceLocator.Resolve<IIndependentTeventPublisher>();
       await independent.PublishAsync(new CountedPublication { Number = 1 });
       (await subscriber.NextAsync()).Must().Be(1);
-      await discovery.DiscoverAsync();
+      await discovery.DiscoverAsync(sending);
 
       var detached = new CountedPublication { Number = 2 };
       await sending.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async work =>
       {
          await work.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(detached);
-         await discovery.DiscoverAsync(receiving.Address!);
+         await discovery.DiscoverAsync(sending, new ControlledEndpointDiscovery.Peer(receiving, typeof(TheAnswerTuery)));
       });
       detached.PayloadReads.Must().Be(0);
       declaration.LocalPublications.Must().Be(2);
@@ -45,10 +47,10 @@ public class Given_a_best_effort_publication
       await sending.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async work =>
       {
          await work.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(attached);
-         await discovery.DiscoverAsync();
+         await discovery.DiscoverAsync(sending);
       });
       attached.PayloadReads.Must().Be(1);
-      await discovery.DiscoverAsync(receiving.Address!);
+      await discovery.DiscoverAsync(sending, new ControlledEndpointDiscovery.Peer(receiving, typeof(TheAnswerTuery)));
       await independent.PublishAsync(new CountedPublication { Number = 4 });
       (await subscriber.NextAsync()).Must().Be(4);
    }
@@ -66,18 +68,18 @@ public class Given_a_best_effort_publication
       Publish(1);
       await ordinary.StartAsync();
       await optOut.StartAsync();
-      await discovery.DiscoverAsync(ordinary.Address!, optOut.Address!);
+      await discovery.DiscoverAsync(sending, new(ordinary, typeof(AddTuery)), new(optOut, typeof(TheAnswerTuery)));
       (await first.NextAsync()).Must().Be(1);
       Publish(2);
       (await first.NextAsync()).Must().Be(2);
       (await second.NextAsync()).Must().Be(2);
-      await discovery.DiscoverAsync();
+      await discovery.DiscoverAsync(sending);
       await sending.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async work =>
       {
          var publication = new CountedPublication { Number = 3 };
          await work.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(publication);
          publication.PayloadReads.Must().Be(1);
-         await discovery.DiscoverAsync(ordinary.Address!, optOut.Address!);
+         await discovery.DiscoverAsync(sending, new(ordinary, typeof(AddTuery)), new(optOut, typeof(TheAnswerTuery)));
       });
       (await first.NextAsync()).Must().Be(3);
       Publish(4);
@@ -102,9 +104,9 @@ public class Given_a_best_effort_publication
       await first.StartAsync();
       await second.StartAsync();
       await sending.StartAsync();
-      await discovery.DiscoverAsync(first.Address!);
-      await discovery.DiscoverAsync(first.Address!, second.Address!);
-      await discovery.DiscoverAsync(first.Address!);
+      await discovery.DiscoverAsync(sending, new ControlledEndpointDiscovery.Peer(first, typeof(TheAnswerTuery)));
+      await discovery.DiscoverAsync(sending, new(first, typeof(TheAnswerTuery)), new(second, typeof(AddTuery)));
+      await discovery.DiscoverAsync(sending, new ControlledEndpointDiscovery.Peer(first, typeof(TheAnswerTuery)));
 
       var scopes = sending.ServiceLocator.Resolve<IScopeFactory>();
       var failure = Xunit.Assert.ThrowsAny<Exception>(() => scopes.ExecuteUnitOfWork(work =>
@@ -120,7 +122,7 @@ public class Given_a_best_effort_publication
          var overflow = new CountedPublication();
          Invoking(() => publisher.Publish(overflow)).Must().Throw<BestEffortTeventQueueOverflowException>().Which.Message.Must().Contain(OrdinarySubscriber.Id.ToString());
          overflow.PayloadReads.Must().Be(0);
-         await discovery.DiscoverAsync(first.Address!, second.Address!);
+         await discovery.DiscoverAsync(sending, new(first, typeof(TheAnswerTuery)), new(second, typeof(AddTuery)));
          (await ordinary.NextAsync()).Must().Be(1);
          await publisher.PublishAsync(new CountedPublication());
          throw new RollBackThePublications();
@@ -164,12 +166,14 @@ public class Given_a_best_effort_publication
 
    sealed class OrdinarySubscriber : Subscriber<OrdinarySubscriber>, IEndpointIdentity
    {
+      protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle.ForTuery((AddTuery it) => new NumberResource { Value = it.Left + it.Right });
       public static string Name => nameof(OrdinarySubscriber);
       public static EndpointId Id { get; } = new(Guid.Parse("41e3e32e-63f7-4616-b827-35477b97930e"));
    }
 
    sealed class OptOutSubscriber : Subscriber<OptOutSubscriber>, IEndpointIdentity
    {
+      protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle.ForTuery((TheAnswerTuery _) => new NumberResource());
       public static string Name => nameof(OptOutSubscriber);
       public static EndpointId Id { get; } = new(Guid.Parse("88bd9864-c568-490f-8bbb-ebd9133b70e2"));
    }
