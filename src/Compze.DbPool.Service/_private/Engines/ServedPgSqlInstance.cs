@@ -47,7 +47,7 @@ sealed class ServedPgSqlInstance : ServedSqlInstance
    }
 
    internal override string ConnectionStringFor(string databaseName) =>
-      new NpgsqlConnectionStringBuilder(MasterConnectionString) { Database = databaseName, MinPoolSize = 1, MaxPoolSize = 10, ConnectionIdleLifetime = 10 }.ConnectionString;
+      new NpgsqlConnectionStringBuilder(MasterConnectionString) { Database = databaseName, MinPoolSize = 1, ConnectionIdleLifetime = 10 }.ConnectionString;
 
    internal override async Task CreateEmptyDatabaseAsync(string databaseName, CancellationToken cancellationToken)
    {
