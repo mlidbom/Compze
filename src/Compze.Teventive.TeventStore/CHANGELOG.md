@@ -4,6 +4,11 @@ All notable changes to Compze.Teventive.TeventStore will be documented in this f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.13.0-alpha
+
+- **Breaking change.** A unit of work now refuses overlapping taggregate store calls before they can change a held taggregate or write its tevents. Await each call before starting another. Use `GetForUpdate` or `TryGetForUpdate` inside synchronous callbacks, including participation handlers.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.14.0-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.12.1-alpha
 
 - **Requires newer minor versions of other Compze packages:** Compze.DocumentDb 0.6.0-alpha (was 0.5.0-alpha), Compze.Tessaging 0.23.0-alpha (was 0.21.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.

@@ -30,16 +30,39 @@ sealed class TaggregateStoreUpdater : ITaggregateStoreUpdater
    public TTaggregate GetForUpdate<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate =>
       TryGetForUpdate(id, out TTaggregate? taggregate) ? taggregate : throw new TaggregateNotFoundException(id);
 
-   public bool TryGetForUpdate<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate =>
-      SessionKeeping(typeof(TTaggregate)).TryGetForUpdate(id, out taggregate);
+   public bool TryGetForUpdate<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate
+   {
+      var unitOfWork = _unitsOfWork.AmbientBeginningIt();
+      using var call = unitOfWork.Calls.BeginSynchronous();
+      return unitOfWork.SessionOf(_routing.StoreKeeping(typeof(TTaggregate))).TryGetForUpdate(id, out taggregate);
+   }
 
-   public async Task<TTaggregate> GetForUpdateAsync<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate =>
-      await TryGetForUpdateAsync<TTaggregate>(id).caf() ?? throw new TaggregateNotFoundException(id);
+   public Task<TTaggregate> GetForUpdateAsync<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate
+   {
+      return RequireTaggregateAsync(TryGetForUpdateAsync<TTaggregate>(id));
 
-   public Task<TTaggregate?> TryGetForUpdateAsync<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate =>
-      SessionKeeping(typeof(TTaggregate)).TryGetForUpdateAsync<TTaggregate>(id);
+      async Task<TTaggregate> RequireTaggregateAsync(Task<TTaggregate?> lookup) => await lookup.caf() ?? throw new TaggregateNotFoundException(id);
+   }
 
-   public void Add(ITaggregate taggregate) => SessionKeeping(taggregate.GetType()).Add(taggregate);
+   public Task<TTaggregate?> TryGetForUpdateAsync<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate
+   {
+      var unitOfWork = _unitsOfWork.AmbientBeginningIt();
+      return GetForUpdateDuringCallAsync(unitOfWork.Calls.BeginAsynchronous());
 
-   ITaggregateStoreSession SessionKeeping(Type taggregateClass) => _unitsOfWork.AmbientBeginningIt().SessionOf(_routing.StoreKeeping(taggregateClass));
+      async Task<TTaggregate?> GetForUpdateDuringCallAsync(IDisposable call)
+      {
+         using(call)
+         {
+            var session = unitOfWork.Calls.InSynchronousCallback(() => unitOfWork.SessionOf(_routing.StoreKeeping(typeof(TTaggregate))));
+            return await session.TryGetForUpdateAsync<TTaggregate>(id).caf();
+         }
+      }
+   }
+
+   public void Add(ITaggregate taggregate)
+   {
+      var unitOfWork = _unitsOfWork.AmbientBeginningIt();
+      using var call = unitOfWork.Calls.BeginSynchronous();
+      unitOfWork.SessionOf(_routing.StoreKeeping(taggregate.GetType())).Add(taggregate);
+   }
 }

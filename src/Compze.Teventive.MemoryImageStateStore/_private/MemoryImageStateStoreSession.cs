@@ -85,7 +85,7 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
       if(_heldTaggregates.TryGetValue(id, out var held)) return held.IsDeleted ? null : AsRequested<TTaggregate>(held.Taggregate);
 
       await HoldUpdateLockAsync(id).caf(); //Held also when the store holds no such taggregate, as in TryGetForUpdate.
-      return HoldACopyOfTheCommitted<TTaggregate>(id);
+      return _unitOfWork.Calls.InSynchronousCallback(() => HoldACopyOfTheCommitted<TTaggregate>(id));
    }
 
    ///<summary>A copy of the committed taggregate <paramref name="id"/>, which this unit of work now holds, or null if the store holds no<br/>
@@ -132,6 +132,7 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
    void Hold(HeldTaggregate held, bool followingItsTeventStream = true)
    {
       _heldTaggregates.Add(held.Taggregate.Id, held);
+      ((ITaggregateStoreInternals)held.Taggregate).UnitOfWork = _unitOfWork;
       _classesHeld.Add(held.Taggregate.GetType());
       if(followingItsTeventStream) FollowTheTeventStreamOf(held);
    }
@@ -194,7 +195,7 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
       var write = _preparedWrite._assert().NotNull();
       write.Commit();
       var changed = _heldTaggregates.Values.Where(it => it is { IsChanged: true, WasAddedAndDeleted: false }).ToList();
-      foreach(var held in changed.Where(it => !it.IsDeleted)) held.Taggregate.Commit(_ => {}); //Its tevents were dispatched from its tevent stream: this only forgets them.
+      foreach(var held in changed.Where(it => !it.IsDeleted)) ((ITaggregateStoreInternals)held.Taggregate).AcceptCommittedTevents();
       _store.Committed.InstallACommit([..changed.Select(it => (it.Taggregate.Id, NewState: it.IsDeleted ? null : it.Taggregate))], _preparedIndexChanges);
    }
 
@@ -204,6 +205,7 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
    {
       _preparedWrite?.Complete();
       _teventStreamSubscriptions.ForEach(it => it.Dispose());
+      foreach(var held in _heldTaggregates.Values) ((ITaggregateStoreInternals)held.Taggregate).UnitOfWork = null;
    }
 
    ///<summary>A taggregate this unit of work holds: a copy got for update, or a new one added.</summary>

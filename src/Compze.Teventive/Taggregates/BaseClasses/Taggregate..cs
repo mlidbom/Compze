@@ -7,6 +7,7 @@ using Compze.Teventive._internal;
 using Compze.Teventive._private.Implementation;
 using Compze.Teventive.Taggregates.BaseClasses._private;
 using Compze.Teventive.Taggregates.Tevents;
+using Compze.Teventive.TaggregateStores._internal;
 using Compze.Teventive.Taggregates.Tevents._internal;
 
 namespace Compze.Teventive.Taggregates.BaseClasses;
@@ -55,6 +56,7 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
    int _reentrancyLevel;
    bool _applyingTevents;
    bool _isReadOnly;
+   TaggregateUnitOfWork? _unitOfWork;
 
    ///<summary>Whether this instance is being restored from a snapshot: from <see cref="RestoreIdentity"/> until the store that restores it<br/>
    /// has its restoring code return, or else until its first publish.</summary>
@@ -83,6 +85,9 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
 
    protected TTevent Publish<TTevent>(TTevent tevent) where TTevent : TTaggregateTeventImplementation
    {
+      var unitOfWork = _unitOfWork;
+      using var publishing = unitOfWork?.Calls.BeginSynchronous();
+      unitOfWork?.AssertHasNotPrepared();
       AssertCanBeChanged();
       try
       {
@@ -186,6 +191,8 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
    void ITeventiveInternals<TTaggregateTevent, TTaggregateTeventImplementation>.PublishInternal(TTaggregateTeventImplementation theTevent) => Publish(theTevent);
    TeventRouting ITeventiveInternals<TTaggregateTevent, TTaggregateTeventImplementation>.TeventAppliersInternal => TeventAppliers;
 
+   void ITaggregateStoreInternals.AcceptCommittedTevents() => _unCommittedTevents.Clear();
+   TaggregateUnitOfWork? ITaggregateStoreInternals.UnitOfWork { set => _unitOfWork = value; }
    void ITaggregateStoreInternals.MakeReadOnly() => _isReadOnly = true;
    void ITaggregateStoreInternals.EndTheRestore() => _isBeingRestored = false;
    bool ITeventiveInATaggregate.ItsTaggregateIsBeingRestored => _isBeingRestored && !_isReadOnly;
@@ -197,6 +204,9 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
 
    void ITaggregate.Commit(Action<IReadOnlyList<ITaggregateTevent<ITaggregateTevent>>> commitTevents)
    {
+      var unitOfWork = _unitOfWork;
+      using var call = unitOfWork?.Calls.BeginSynchronous();
+      unitOfWork?.AssertHasNotPrepared();
       //Taken out before they're handed over, so that a tevent published by whatever they're handed to stays uncommitted, for a
       //later commit, instead of being forgotten with them.
       List<ITaggregateTevent<ITaggregateTevent>> tevents = [.._unCommittedTevents];
