@@ -4,9 +4,12 @@ All notable changes to Compze.Threading.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.9.0-alpha
+## 0.9.1-alpha
 
 - Synchronous `TestingTaskRunner.Dispose` observes completed actors and enforces its timeout while every thread-pool worker is occupied. Dedicated actors can finish and their failures still reach the caller.
+
+## 0.9.0-alpha
+
 - **Breaking:** Gate condition waits, single-pass controls, gated executions and exclusive section access accept cancellation tokens. A cancelled visitor leaves the queue without counting as passed. The parameterless visitor methods remain available as callbacks.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.18.0-internal (was 0.17.0-internal), Compze.Threading 0.16.0-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 
