@@ -10,6 +10,8 @@ sealed class ServedMySqlInstance : ServedSqlInstance
 {
    internal ServedMySqlInstance(string masterConnectionString) : base(masterConnectionString) {}
 
+   internal override int MaximumConcurrentDatabasePreparations => 4;
+
    internal override SqlEngine Engine => SqlEngine.MySql;
 
    internal override string Description => new MySqlConnectionStringBuilder(MasterConnectionString) is var builder ? $"MySQL at {builder.Server}:{builder.Port}" : "";

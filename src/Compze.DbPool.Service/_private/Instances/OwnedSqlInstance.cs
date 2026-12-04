@@ -256,7 +256,7 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
    /// than it may create.</summary>
    bool TryToStartCreatingADatabaseFor(ReserveRequest request, Ownership ownership)
    {
-      if(ownership.NumberOfDatabasesInService >= _maximumNumberOfDatabases) return false;
+      if(ownership.NumberOfDatabasesInService >= _maximumNumberOfDatabases || AvailableDatabasePreparations(ownership) == 0) return false;
       var database = ownership.BeingCreated();
       var epoch = ownership.Epoch;
       InTheBackground(async () =>
@@ -267,10 +267,12 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
       return true;
    }
 
+   int AvailableDatabasePreparations(Ownership ownership) => _instance.MaximumConcurrentDatabasePreparations - ownership.Databases.Count(it => it.State == PoolDatabaseState.Preparing);
+
    void StartResets()
    {
       if(_ownership is not {} ownership) return;
-      foreach(var needsReset in ownership.Databases.Where(it => it.State == PoolDatabaseState.NeedsReset).ToList())
+      foreach(var needsReset in ownership.Databases.Where(it => it.State == PoolDatabaseState.NeedsReset).Take(AvailableDatabasePreparations(ownership)).ToList())
       {
          var beingPrepared = needsReset.BeingPrepared();
          ownership.Update(beingPrepared);

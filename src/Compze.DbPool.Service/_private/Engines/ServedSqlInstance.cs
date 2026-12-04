@@ -20,6 +20,8 @@ abstract class ServedSqlInstance
    ///<summary>A login that may create and drop databases, to the instance's master database.</summary>
    protected string MasterConnectionString { get; }
 
+   internal virtual int MaximumConcurrentDatabasePreparations => int.MaxValue;
+
    internal abstract SqlEngine Engine { get; }
 
    ///<summary>The instance as a log names it: its server and port, never its credentials.</summary>
