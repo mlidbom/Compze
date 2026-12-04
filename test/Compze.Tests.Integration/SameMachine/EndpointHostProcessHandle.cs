@@ -127,8 +127,13 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
 
       ///<summary>Reads <paramref name="stream"/> to its end, line by line, with blocking reads on a thread of its own<br/>
       /// (<see cref="ChildProcessConsole"/>).</summary>
-      internal void CaptureOnAThreadOfItsOwn(StreamReader stream, string name) =>
-         ChildProcessConsole.ReadOnAThreadOfItsOwn(stream, $"The endpoint host process's {name}", Append);
+      internal void CaptureOnAThreadOfItsOwn(StreamReader stream, string name)
+      {
+         //refactor: ThrowDescribingTheFailureIfTheProcessHasExited reads what was captured as soon as the process has exited, when what it
+         //   wrote last, such as the exception that ended it, may still be unread. It should await the task this discards first, as
+         //   ServiceAsAChildProcess in Compze.DbPool.Service.InternalSpecifications does; its callers that are synchronous would become async.
+         _ = ChildProcessConsole.ReadOnAThreadOfItsOwn(stream, $"The endpoint host process's {name}", Append);
+      }
 
       void Append(string line)
       {

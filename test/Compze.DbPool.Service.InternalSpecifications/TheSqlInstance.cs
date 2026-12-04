@@ -49,12 +49,12 @@ public sealed class TheSqlInstance
       HowLongAPoolWaits = howLongAPoolWaits
    };
 
-   ///<summary>The text of a configuration file of a service whose only instance is this one: listening on the loopback address, at a port<br/>
-   /// the operating system picks.</summary>
-   internal string ConfigurationFileOwningOnlyThis() => JsonSerializer.Serialize(new Dictionary<string, object>
+   ///<summary>The text of a configuration file of a service whose only instance is this one: listening on the loopback address, at<br/>
+   /// <paramref name="registryServerPort"/>, or at a port the operating system picks.</summary>
+   internal string ConfigurationFileOwningOnlyThis(int registryServerPort = 0) => JsonSerializer.Serialize(new Dictionary<string, object>
    {
       [nameof(DbPoolServiceConfiguration.ListenOn)] = IPAddress.Loopback.ToString(),
-      [nameof(DbPoolServiceConfiguration.RegistryServerPort)] = 0,
+      [nameof(DbPoolServiceConfiguration.RegistryServerPort)] = registryServerPort,
       [_layer switch
       {
          SqlLayer.PgSql => nameof(DbPoolServiceConfiguration.PostgreSql),
@@ -190,6 +190,27 @@ public sealed class TheSqlInstance
       await using var reader = await command.ExecuteReaderAsync();
       if(!await reader.ReadAsync() || await reader.IsDBNullAsync(0)) return null;
       return new SqlSession(Convert.ToInt64(reader.GetValue(0), System.Globalization.CultureInfo.InvariantCulture), reader.GetString(1));
+   }
+
+   ///<summary>How many sessions of the DbPool service, those of its connections but the ownership connection, are connected to<br/>
+   /// <paramref name="databaseName"/>.</summary>
+   internal async Task<long> NumberOfTheServicesSessionsConnectedToAsync(string databaseName)
+   {
+      await using var connection = ConnectionToTheMasterDatabase();
+      await connection.OpenAsync();
+      await using var command = connection.CreateCommand();
+      command.CommandText = _layer switch
+      {
+         SqlLayer.PgSql => $"SELECT count(*) FROM pg_stat_activity WHERE datname = '{databaseName}' AND application_name = 'Compze.DbPool.Service'",
+         SqlLayer.MySql => $"""
+                            SELECT COUNT(*) FROM information_schema.PROCESSLIST processes
+                            JOIN performance_schema.session_connect_attrs attributes ON attributes.PROCESSLIST_ID = processes.ID AND attributes.ATTR_NAME = 'program_name'
+                            WHERE processes.DB = '{databaseName}' AND attributes.ATTR_VALUE = 'Compze.DbPool.Service'
+                            """,
+         SqlLayer.MsSql => $"SELECT COUNT(*) FROM sys.dm_exec_sessions WHERE database_id = DB_ID('{databaseName}') AND program_name = 'Compze.DbPool.Service'",
+         _ => throw new ArgumentOutOfRangeException()
+      };
+      return Convert.ToInt64(await command.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture);
    }
 
    ///<summary>Has the SQL server end <paramref name="session"/>, and with it the connection whose session it is.</summary>

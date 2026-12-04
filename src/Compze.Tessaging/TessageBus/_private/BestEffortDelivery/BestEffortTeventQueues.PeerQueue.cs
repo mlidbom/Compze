@@ -153,10 +153,13 @@ partial class BestEffortTeventQueues
          return queued;
       });
 
-      ///<summary>The oldest queued tessage, removed from the queue — or null when the queue is empty. Removed before the send is<br/>
-      /// attempted, deliberately: nothing on the best-effort tier is ever re-sent (there is no receiver dedup to make a re-send<br/>
-      /// safe), so a tessage whose delivery attempt fails is gone — the one intrinsically ambiguous loss the tier accepts.</summary>
-      internal TransportTessage.OutGoing? TryDequeue() => _monitor.Locked(() => _queue.Count > 0 ? _queue.Dequeue() : null);
+      ///<summary>Removes the oldest tessage for the attached draining stream. Returns null when the queue is empty or the stream has detached.</summary>
+      ///<remarks>A send loop can pass its cancellation check before <see cref="DetachDrainingStream"/> and reach this method after
+      /// a new tevent has been queued. Checking attachment under the same monitor as removal leaves that tevent for the next stream.
+      /// The router joins the retiring stream before attaching its successor. Removal precedes the send because retrying a failed
+      /// best-effort tessage could deliver it twice.</remarks>
+      internal TransportTessage.OutGoing? TryDequeue() =>
+         _monitor.Locked(() => _drainingStreamAttached && _queue.TryDequeue(out var pending) ? pending : null);
 
       public void Dispose() => _enqueued.Dispose();
    }

@@ -51,11 +51,17 @@ public abstract class DbPoolServiceSpecification : UniversalTestBase
    ///<summary>Points the pools of this process at the service at <paramref name="serviceAddress"/>.</summary>
    protected static void PointThePoolsAt(IPEndPoint serviceAddress) => Environment.SetEnvironmentVariable(ServiceAddressVariable, serviceAddress.ToString());
 
-   ///<summary>A pool in a container of its own, whose reservations last <paramref name="reservationLength"/>, two minutes when not given.</summary>
-   protected DbPool NewPool(TimeSpan? reservationLength = null)
+   ///<summary>The address of the specification's service, as a pool's registration names it.</summary>
+   protected DbPoolServiceAddress TheServicesAddress => DbPoolServiceAddress.Parse(_service._assert().NotNull().Address.ToString());
+
+   ///<summary>A pool in a container of its own, whose reservations last <paramref name="reservationLength"/>, two minutes when not given, and<br/>
+   /// whose registration names the service at <paramref name="service"/>, or none, so that it reserves where <c>COMPOSABLE_DBPOOL_SERVICE</c> points.</summary>
+   protected DbPool NewPool(TimeSpan? reservationLength = null, DbPoolServiceAddress? service = null)
    {
       var container = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                             ._mutate(it => Instance.RegisterTheProvider(it.Registrar.DbPool(reservationLength ?? TimeSpan.FromMinutes(2))))
+                             ._mutate(it => Instance.RegisterTheProvider(service is null
+                                                                            ? it.Registrar.DbPool(reservationLength ?? TimeSpan.FromMinutes(2))
+                                                                            : it.Registrar.DbPool(reservationLength ?? TimeSpan.FromMinutes(2), service)))
                              .Build();
       _containers.Add(container);
       return container.Resolve<DbPool>();

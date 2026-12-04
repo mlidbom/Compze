@@ -21,13 +21,13 @@ sealed class ServedPgSqlInstance : ServedSqlInstance
    internal override DbConnection NewOwnershipConnection(string lockName) =>
       new NpgsqlConnection(new NpgsqlConnectionStringBuilder(MasterConnectionString) { Pooling = false, KeepAlive = 5, ApplicationName = NameOfTheOwnershipConnection(lockName) }.ConnectionString);
 
-   protected override DbConnection NewUnpooledConnection(string? databaseName) =>
-      new NpgsqlConnection(new NpgsqlConnectionStringBuilder(MasterConnectionString)._mutate(it =>
-      {
-         it.Pooling = false;
-         it.ApplicationName = "Compze.DbPool.Service";
-         if(databaseName != null) it.Database = databaseName;
-      }).ConnectionString);
+   protected override DbConnection NewConnectionToTheMasterDatabase() =>
+      new NpgsqlConnection(new NpgsqlConnectionStringBuilder(MasterConnectionString) { Pooling = true, ApplicationName = ApplicationNameOfTheServicesConnections }.ConnectionString);
+
+   ///<summary>A new connection to <paramref name="databaseName"/> that no driver pool shares: a PostgreSQL connection stays in the database it<br/>
+   /// connected to, and a pooled one would stay there idle, where a test may need to be the only one connected, as to drop it.</summary>
+   DbConnection NewUnpooledConnectionTo(string databaseName) =>
+      new NpgsqlConnection(new NpgsqlConnectionStringBuilder(MasterConnectionString) { Pooling = false, ApplicationName = ApplicationNameOfTheServicesConnections, Database = databaseName }.ConnectionString);
 
    protected override string SqlThatTriesToTakeTheLock(string lockName) => $"SELECT CASE WHEN pg_try_advisory_lock({AdvisoryLockKeyOf(lockName)}) THEN 1 ELSE 0 END";
 
@@ -52,11 +52,17 @@ sealed class ServedPgSqlInstance : ServedSqlInstance
    internal override async Task CreateEmptyDatabaseAsync(string databaseName, CancellationToken cancellationToken)
    {
       if(await ScalarOnMasterAsync($"SELECT count(*) FROM pg_database WHERE datname = '{databaseName}'", cancellationToken).caf() != 0) await ResetDatabaseAsync(databaseName, cancellationToken).caf();
-      else await ExecuteAsync(null, $"CREATE DATABASE {databaseName}", cancellationToken).caf();
+      else await ExecuteOnMasterAsync($"CREATE DATABASE {databaseName}", cancellationToken).caf();
    }
 
-   internal override async Task ResetDatabaseAsync(string databaseName, CancellationToken cancellationToken) =>
-      await ExecuteAsync(databaseName, """
+   ///<summary>Drops every schema of the database and creates <c>public</c> anew, on a connection to the database of its own.</summary>
+   internal override async Task ResetDatabaseAsync(string databaseName, CancellationToken cancellationToken)
+   {
+#pragma warning disable CA2000 // Disposed through what caf() wraps it in, as the awaits of this program are made.
+      var connection = NewUnpooledConnectionTo(databaseName);
+#pragma warning restore CA2000
+      await using(connection.caf())
+         await ExecuteAsync(connection, """
                             DO $$
                             DECLARE
                                dbRecord RECORD;
@@ -74,11 +80,12 @@ sealed class ServedPgSqlInstance : ServedSqlInstance
                                GRANT ALL ON SCHEMA public TO postgres;
                             END; $$;
                             """, cancellationToken).caf();
+   }
 
    internal override async Task<bool> TryDropUnusedDatabaseAsync(string databaseName, CancellationToken cancellationToken)
    {
       if(await ScalarOnMasterAsync($"SELECT count(*) FROM pg_stat_activity WHERE datname = '{databaseName}'", cancellationToken).caf() != 0) return false;
-      await ExecuteAsync(null, $"DROP DATABASE IF EXISTS {databaseName}", cancellationToken).caf();
+      await ExecuteOnMasterAsync($"DROP DATABASE IF EXISTS {databaseName}", cancellationToken).caf();
       return true;
    }
 
