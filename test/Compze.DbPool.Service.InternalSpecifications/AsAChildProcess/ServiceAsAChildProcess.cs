@@ -29,8 +29,16 @@ sealed class ServiceAsAChildProcess : IAsyncDisposable
    ///<summary>The address the service wrote to its address file: what <c>COMPOSABLE_DBPOOL_SERVICE</c> points pools at.</summary>
    internal IPEndPoint Address { get; private set; } = null!;
 
+   ///<summary>The .NET runtime's switch that completes socket operations on the thread that waits for sockets' events, rather than on the<br/>
+   /// thread pool: CI sets it for the specifications that hold every thread of this process's pool, and a child process would inherit it.</summary>
+   ///<remarks>The service runs as it does where it is installed, without it. With it, MySqlConnector deadlocks the service as it stops: the<br/>
+   /// continuation of a MySQL statement the stop cancelled runs on that thread, and finishes the query with a synchronous read of its socket,<br/>
+   /// which waits for that very thread. Seen in CI run 47288628887's dumps of the child: <c>SocketAsyncEngine.EventLoop</c>,<br/>
+   /// <c>MySqlDataReader.DisposeAsync</c>, <c>ServerSession.FinishQuerying</c>, a synchronous <c>SslStream.Read</c>.</remarks>
+   const string InlineSocketCompletionsVariable = "DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS";
+
    ///<summary>Starts the service of the pool <paramref name="poolName"/> with <paramref name="configuration"/> as its configuration file, and<br/>
-   /// waits for it to write its address.</summary>
+   /// waits for it to write its address. It runs without the <see cref="InlineSocketCompletionsVariable"/> of this process.</summary>
    internal static async Task<ServiceAsAChildProcess> StartAsync(string poolName, string configuration)
    {
       var folder = Directory.CreateTempSubdirectory("dbpool-service-as-a-child-process-");
@@ -46,6 +54,7 @@ sealed class ServiceAsAChildProcess : IAsyncDisposable
       };
       foreach(var argument in new[] { TheServicesProgram(), poolName, "run", "--configuration", configurationFile, "--address-file", Path.Combine(folder.FullName, "address"), "--stop-when-stdin-closes" })
          startInfo.ArgumentList.Add(argument);
+      startInfo.Environment.Remove(InlineSocketCompletionsVariable);
       var service = new ServiceAsAChildProcess(folder, Process.Start(startInfo)!);
       try
       {
