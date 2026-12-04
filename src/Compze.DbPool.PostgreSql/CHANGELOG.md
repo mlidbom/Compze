@@ -4,6 +4,10 @@ All notable changes to Compze.DbPool.PostgreSql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.6.9-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DbPool.ServiceClient 0.3.2-alpha (was 0.3.1-alpha), Compze.Sql.Common 0.11.4-alpha (was 0.11.3-alpha), Compze.Sql.PostgreSql 0.9.5-alpha (was 0.9.4-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.6.8-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.DbPool.ServiceClient 0.3.2-alpha (was 0.3.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

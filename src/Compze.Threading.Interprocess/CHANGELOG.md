@@ -4,10 +4,14 @@ All notable changes to Compze.Threading.Interprocess will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.16.2-alpha
+## 0.16.3-alpha
 
 - If restoring outer locks after a `Thread.Interrupt` times out, `TakeLockTimeoutException` now identifies the interrupted condition wait in its diagnosis.
 - Disposing a lost update scope now wakes waiters on changes it made before its condition wait. The scope leaves fresh acquisitions alone.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Threading 0.16.2-alpha (was 0.16.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.16.2-alpha
+
 - **On Windows a plain reader of an `IProcessLock` file can stay open while another process takes the lock.** The holder opens `{name}.lock` for reading and takes an OS byte-range lock. Its description now lives in `{name}.holder`, as on Unix. Earlier and current Windows holders still exclude each other. An earlier version reads only the old description in `{name}.lock` and may report a previous holder or no description.
 
 ## 0.16.1-alpha
