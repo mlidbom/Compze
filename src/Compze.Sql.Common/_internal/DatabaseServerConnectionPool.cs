@@ -24,6 +24,9 @@ abstract class DatabaseServerConnectionPool<TConnection, TCommand> : IDbConnecti
       _pool = new(() => DbConnectionPool<TConnection, TCommand>.ForConnectionString(ConnectionString, createConnection));
    }
 
+   ///<summary>Where its database comes from, which decides what disposing it does: see <see cref="ServerDatabaseOrigin"/>.</summary>
+   public ServerDatabaseOrigin Origin => _connectionStringSource.Origin;
+
    public string ConnectionString
    {
       get
@@ -63,11 +66,13 @@ abstract class DatabaseServerConnectionPool<TConnection, TCommand> : IDbConnecti
 
    protected abstract void ClearDriverPool(string connectionString);
 
+   ///<summary>Closes this process's idle connections to an application's own database, so that the application can drop it, and leaves<br/>
+   /// those to a database a test database pool lent for the pool's next borrower in the process: see <see cref="ServerDatabaseOrigin"/>.</summary>
    public void Dispose()
    {
       if(_disposed) return;
       //Resolving the string can reserve a test database. A container that never used its database has nothing to clear.
-      if(_connectionString != null) ClearPools();
+      if(Origin == ServerDatabaseOrigin.ApplicationConfiguration && _connectionString != null) ClearPools();
       _disposed = true;
    }
 

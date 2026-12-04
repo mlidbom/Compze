@@ -18,15 +18,13 @@ sealed class DbPoolServiceLender : IDatabaseLender
    readonly DbPoolServiceConnection _service;
    readonly SqlEngine _engine;
    readonly TimeSpan _reservationLength;
-   readonly Action<string> _clearDriverPools;
    readonly IAwaitableThreadShared<PoolAtTheService> _pool = IAwaitableThreadShared.New(new PoolAtTheService());
 
-   internal DbPoolServiceLender(DbPoolServiceConnection service, SqlEngine engine, TimeSpan reservationLength, Action<string> clearDriverPools)
+   internal DbPoolServiceLender(DbPoolServiceConnection service, SqlEngine engine, TimeSpan reservationLength)
    {
       _service = service;
       _engine = engine;
       _reservationLength = reservationLength;
-      _clearDriverPools = clearDriverPools;
    }
 
    public LentDatabase Lend(string reservationName, ILogger log, CancellationToken cancellationToken) =>
@@ -85,7 +83,6 @@ sealed class DbPoolServiceLender : IDatabaseLender
    {
       var (poolId, lent) = _pool.Read(it => (it.Id, it.Lent.ToList()));
       if(poolId is not {} id) return;
-      lent.ForEach(database => _clearDriverPools(database.ConnectionString));
       _service.Post(new ReturnPool(_engine, id), CancellationToken.None);
       var heldPastTheirReservations = lent.Where(database => database.HeldFor > _reservationLength).ToList();
       if(heldPastTheirReservations.Count != 0)

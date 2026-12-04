@@ -3,6 +3,11 @@
 Measured 2026-12-03 on threadripper, on the in-process DbPool of main `01a7b4784`, before the DbPool service. Branch
 `dbpool-without-clearing-pools`; topic b3e212d79d1f48058cd44c9623f85b58.
 
+**Done on main on 2026-12-04, branch `dbpool-service`:** (d), as the DbPool service's clients have it. A pool returning its
+databases clears nothing, a container's disposal clears only an application's own database (`ServerDatabaseOrigin`), and the
+connection strings the service lends prune idle connections after 10 s on PostgreSQL and MySQL. The resets, and the clearings
+before and after one, are the service's now, on its own connections.
+
 **Of the four clearings, one is needed as it is, one is needed only for an application's own databases, and two can go.**
 Without the two, and with idle connections pruned after 10 s instead of one kept in every pool for good, a full Compze run
 on the three servers started 28% fewer PostgreSQL sessions, 38% fewer MySQL connections and 61% fewer SQL Server logins,

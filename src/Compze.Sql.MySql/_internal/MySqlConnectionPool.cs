@@ -11,7 +11,7 @@ interface IMySqlConnectionPool : IDbConnectionPool<ICompzeMySqlConnection, MySql
    bool IDbConnectionPool<ICompzeMySqlConnection, MySqlCommand>.IsCommandCancellation(System.Data.Common.DbException failure) =>
       failure is MySqlException mysql && SqlExceptions.MySql.IsCommandCancellation(mysql);
 
-   static IMySqlConnectionPool CreateInstance(string connectionString) => CreateInstance(ConnectionStringSource.Immediate(() => connectionString));
+   static IMySqlConnectionPool CreateInstance(string connectionString) => CreateInstance(ConnectionStringSource.Configured(() => connectionString));
    static MySqlConnectionPool CreateInstance(ConnectionStringSource connectionStringSource) => new(connectionStringSource);
 
    ///<summary>The connection string identifying the database this pool serves — what a caller needs to open a dedicated,<br/>
@@ -26,11 +26,14 @@ interface IMySqlConnectionPool : IDbConnectionPool<ICompzeMySqlConnection, MySql
    ///<inheritdoc cref="DatabaseServerConnectionPool{TConnection,TCommand}.ClearPools"/>
    void ClearPools();
 
+   ///<inheritdoc cref="DatabaseServerConnectionPool{TConnection,TCommand}.Origin"/>
+   ServerDatabaseOrigin Origin { get; }
+
    ///<summary>A pool of its own on this pool's database, of at most <paramref name="maxPoolSize"/> connections, which the server shows as<br/>
    /// <paramref name="applicationName"/>'s: for operations that commit on their own and may run inside a unit of work, which no connection<br/>
    /// held by a unit of work may keep waiting. See <see cref="PoolsOfTheirOwn"/>.</summary>
    IMySqlConnectionPool APoolOfItsOwn(string applicationName, int maxPoolSize) =>
-      CreateInstance(ConnectionStringSource.Awaitable(() => ConnectionString, ConnectionStringAsync)
+      CreateInstance(ConnectionStringSource.Awaitable(() => ConnectionString, ConnectionStringAsync, Origin)
                                            .Derived(connectionString => PoolsOfTheirOwn.Record(connectionString,
                                                                                                new MySqlConnectionStringBuilder(connectionString) { ApplicationName = applicationName, MinimumPoolSize = 0, MaximumPoolSize = (uint)maxPoolSize }.ConnectionString)));
 

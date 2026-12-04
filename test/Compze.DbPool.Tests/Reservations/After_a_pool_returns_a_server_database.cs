@@ -11,27 +11,47 @@ using Xunit;
 
 namespace Compze.DbPool.Tests.Reservations;
 
+///<summary>A pool returns the server database it held, whose connection its borrower opened and closed: the driver keeps the connection in<br/>
+/// its pool, for the process's next borrower of the database, until it has been idle for the time the connection string the DbPool service<br/>
+/// lent allows, 10 seconds on PostgreSQL and MySQL.</summary>
 public class After_a_pool_returns_a_server_database : DbPoolTestBase
 {
-   [PCT] public async Task the_server_has_no_connection_left_from_its_borrower()
+   DbConnection? _observer;
+   string _database = "", _borrowersConnection = "";
+   HashSet<string> _connectionsRightAfterTheReturn = [];
+
+   protected override async Task InitializeAsyncInternal()
    {
       if(TestEnv.SqlLayer is SqlLayer.Sqlite or SqlLayer.SqliteMemory) Assert.Skip("SQLite has no database server.");
 
-      using var observer = CreateConnection(await Pool.ConnectionStringForAsync("observes the other pool's connections"));
-      await observer.OpenAsync(TestContext.Current.CancellationToken);
+      _observer = CreateConnection(await Pool.ConnectionStringForAsync("observes the other pool's connections"));
+      await _observer.OpenAsync(TestContext.Current.CancellationToken);
       await using var container = CreateContainer();
       var returningPool = container.Resolve<DbPool>();
-      using var borrower = CreateConnection(await returningPool.ConnectionStringForAsync("returned to the pool"));
-      var database = borrower.Database;
-      var borrowersConnection = OpenAndReturnConnection(borrower);
-      ConnectionsTo(database, observer).Must().Contain(borrowersConnection);
-
+      await using var borrower = CreateConnection(await returningPool.ConnectionStringForAsync("returned to the pool"));
+      _database = borrower.Database;
+      _borrowersConnection = OpenAndReturnConnection(borrower);
       returningPool.Dispose();
+      _connectionsRightAfterTheReturn = ConnectionsTo(_database, _observer);
+   }
 
-      //The driver closes the socket on return. Give the server time to observe the disconnect.
-      await borrowersConnection.PollAwaitAsync(it => !ConnectionsTo(database, observer).Contains(it),
-                                               cancellationToken: TestContext.Current.CancellationToken,
-                                               pollInterval: PollingInterval.Milliseconds(20), timeout: WaitTimeout.Seconds(5));
+   protected override async Task DisposeAsyncInternal()
+   {
+      if(_observer != null) await _observer.DisposeAsync(); //A specification skipped on SQLite opened none.
+      await base.DisposeAsyncInternal();
+   }
+
+   [PCT] public void the_borrowers_connection_is_still_open_for_the_next_borrower_in_the_process() =>
+      _connectionsRightAfterTheReturn.Must().Contain(_borrowersConnection);
+
+   [PCT] public async Task the_driver_closes_the_borrowers_connection_within_30_seconds_of_its_last_use()
+   {
+      if(TestEnv.SqlLayer is SqlLayer.MsSql) Assert.Skip("SqlClient closes idle connections after 4 to 8 minutes, and has no setting for it.");
+
+      //The driver closes an idle connection at its next pruning: Npgsql's every 10 seconds, MySqlConnector's every 5.
+      await _borrowersConnection.PollAwaitAsync(it => !ConnectionsTo(_database, _observer!).Contains(it),
+                                                cancellationToken: TestContext.Current.CancellationToken,
+                                                pollInterval: PollingInterval.Milliseconds(200), timeout: WaitTimeout.Seconds(30));
    }
 
    static string OpenAndReturnConnection(DbConnection borrower)

@@ -9,22 +9,16 @@ namespace Compze.DbPool.ServiceClient._internal;
 /// from the DbPool service their registration names, or else from the one <see cref="DbPoolServiceAddressVariable"/> names.</summary>
 sealed class DbPoolServiceLenders : IDatabaseLenderFactory
 {
-   ///<summary>Registers the lenders of pools on <paramref name="engine"/>. <paramref name="clearDriverPools"/> clears this process's driver<br/>
-   /// pools for a connection string the service lent, which a pool does with each one it returns.</summary>
-   internal static IComponentRegistrar RegisterWith(IComponentRegistrar registrar, SqlEngine engine, Action<string> clearDriverPools) =>
+   ///<summary>Registers the lenders of pools on <paramref name="engine"/>.</summary>
+   internal static IComponentRegistrar RegisterWith(IComponentRegistrar registrar, SqlEngine engine) =>
       registrar.Register(Singleton.For<IDatabaseLenderFactory>()
                                   .DelegateToParentServiceLocatorWhenCloning()
-                                  .CreatedBy(() => new DbPoolServiceLenders(engine, clearDriverPools)));
+                                  .CreatedBy(() => new DbPoolServiceLenders(engine)));
 
    readonly SqlEngine _engine;
-   readonly Action<string> _clearDriverPools;
 
-   DbPoolServiceLenders(SqlEngine engine, Action<string> clearDriverPools)
-   {
-      _engine = engine;
-      _clearDriverPools = clearDriverPools;
-   }
+   DbPoolServiceLenders(SqlEngine engine) => _engine = engine;
 
    public IDatabaseLender CreateLender(TimeSpan reservationLength, DbPoolServiceAddress? service) =>
-      new DbPoolServiceLender(DbPoolServiceConnection.To(service ?? DbPoolServiceAddressVariable.OrTheDefault), _engine, reservationLength, _clearDriverPools);
+      new DbPoolServiceLender(DbPoolServiceConnection.To(service ?? DbPoolServiceAddressVariable.OrTheDefault), _engine, reservationLength);
 }

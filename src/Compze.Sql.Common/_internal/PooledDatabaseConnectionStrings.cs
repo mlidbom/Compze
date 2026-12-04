@@ -24,7 +24,7 @@ sealed class PooledDatabaseConnectionStrings(Type connectionType, Func<string, s
    internal ConnectionStringSource SourceFor<TConnection>(string reservationName) where TConnection : DbConnection
    {
       AssertSupplies<TConnection>();
-      return ConnectionStringSource.Awaitable(() => _connectionStringFor(reservationName), cancellationToken => _connectionStringForAsync(reservationName, cancellationToken));
+      return ConnectionStringSource.Awaitable(() => _connectionStringFor(reservationName), cancellationToken => _connectionStringForAsync(reservationName, cancellationToken), ServerDatabaseOrigin.TestDatabasePool);
    }
 
    void AssertSupplies<TConnection>() where TConnection : DbConnection =>

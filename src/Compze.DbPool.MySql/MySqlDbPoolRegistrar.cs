@@ -1,6 +1,5 @@
 using Compze.Sql.Common._internal;
 using MySqlConnector;
-using Compze.DbPool.MySql._private;
 using Compze.DbPool.ServiceClient._internal;
 using Compze.DependencyInjection.Abstractions;
 
@@ -8,12 +7,13 @@ namespace Compze.DbPool.MySql;
 
 public static class MySqlDbPoolRegistrar
 {
-   ///<summary>Has the pools of this container reserve MySQL databases from the DbPool service this process finds at the address in the<br/>
-   /// environment variable <c>COMPOSABLE_DBPOOL_SERVICE</c>, or on this machine when it isn't set.</summary>
+   ///<summary>Has the pools of this container reserve MySQL databases from a DbPool service: the one the pool's registration names, as<br/>
+   /// <see cref="DbPoolRegistrar.DbPool(IComponentRegistrar, DbPoolServiceAddress)"/> does, or else the one the environment variable<br/>
+   /// <c>COMPOSABLE_DBPOOL_SERVICE</c> names, or else the one on this machine.</summary>
    public static IComponentRegistrar MySqlDbPoolSqlLayer(this IComponentRegistrar registrar)
    {
       //review-naming: MySqlDbPoolSqlLayer names no SQL layer any more, since the service does what the layer did. Kept so that existing calls keep their meaning.
-      return DbPoolServiceLenders.RegisterWith(registrar, SqlEngine.MySql, MySqlDriverPools.Clear);
+      return DbPoolServiceLenders.RegisterWith(registrar, SqlEngine.MySql);
    }
 
    extension(IComponentRegistrar @this)

@@ -46,8 +46,10 @@ sealed class ServedPgSqlInstance : ServedSqlInstance
               """;
    }
 
+   ///<summary>Keeps no idle connection for longer than 10 seconds: a test process returning a database closes none of its connections to<br/>
+   /// it, so that its next test reuses them, and the driver closes those left idle.</summary>
    internal override string ConnectionStringFor(string databaseName) =>
-      new NpgsqlConnectionStringBuilder(MasterConnectionString) { Database = databaseName, MinPoolSize = 1, ConnectionIdleLifetime = 10 }.ConnectionString;
+      new NpgsqlConnectionStringBuilder(MasterConnectionString) { Database = databaseName, MinPoolSize = 0, ConnectionIdleLifetime = 10 }.ConnectionString;
 
    internal override async Task CreateEmptyDatabaseAsync(string databaseName, CancellationToken cancellationToken)
    {

@@ -18,7 +18,7 @@ sealed class ServedMsSqlInstance : ServedSqlInstance
       new SqlConnection(new SqlConnectionStringBuilder(MasterConnectionString) { Pooling = false, InitialCatalog = "master", ApplicationName = NameOfTheOwnershipConnection(lockName) }.ConnectionString);
 
    protected override DbConnection NewConnectionToTheMasterDatabase() =>
-      new SqlConnection(new SqlConnectionStringBuilder(MasterConnectionString) { Pooling = true, InitialCatalog = "master", ApplicationName = ApplicationNameOfTheServicesConnections }.ConnectionString);
+      new SqlConnection(new SqlConnectionStringBuilder(MasterConnectionString) { Pooling = true, InitialCatalog = "master", ApplicationName = ApplicationNameOfTheServicesConnections, PoolBlockingPeriod = PoolBlockingPeriod.NeverBlock }.ConnectionString);
 
    protected override string SqlThatTriesToTakeTheLock(string lockName) => $"""
                                                                 DECLARE @result int;
@@ -37,7 +37,8 @@ sealed class ServedMsSqlInstance : ServedSqlInstance
                                                                                               WHERE locks.request_session_id = sessions.session_id AND locks.resource_type = 'APPLICATION' AND locks.request_status = 'GRANT')
                                                                                 """;
 
-   ///<summary>With the driver's pool of up to 100 connections, as production code gets, and as the databases on PostgreSQL and MySQL have.</summary>
+   ///<summary>With the driver's pool of up to 100 connections, as production code gets, and as the databases on PostgreSQL and MySQL have.<br/>
+   /// SqlClient closes idle connections after 4 to 8 minutes, and has no setting for it.</summary>
    internal override string ConnectionStringFor(string databaseName) =>
       new SqlConnectionStringBuilder(MasterConnectionString) { InitialCatalog = databaseName }.ConnectionString;
 
