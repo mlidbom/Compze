@@ -140,22 +140,8 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
       }
    }
 
-   Stream StreamConnectedToTheServer()
-   {
-#pragma warning disable CA2000 // The stream StreamOver returns owns the socket from then on, and closes it when disposed; the catch closes it if no stream came to own it: an ownership the analyzer cannot follow into NetworkStream.
-      var socket = new Socket(SocketType.Stream, ProtocolType.Tcp);
-#pragma warning restore CA2000
-      try
-      {
-         TcpConnection.Connect(socket, _registryServerListensAt, VanishedMachineDetection.PatienceForTheConnect, _disposing.Token);
-      }
-      catch //Resource cleanup, not handling: the socket never connected, so it is handed to nobody and nothing else will close it.
-      {
-         socket.Dispose();
-         throw;
-      }
-      return TcpConnection.StreamOver(socket);
-   }
+   Stream StreamConnectedToTheServer() =>
+      TcpConnection.StreamOver(TcpConnection.Connect(_registryServerListensAt, VanishedMachineDetection.PatienceForTheConnect, _disposing.Token));
 
    void SendAnnouncementsWheneverTheyChange(RegistryConnection connection, CancellationToken connectionEnds)
    {
