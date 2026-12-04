@@ -1,4 +1,5 @@
 using Compze.Tessaging.Endpoints;
+using Compze.DbPool;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure.Matrix;
@@ -22,7 +23,8 @@ namespace Compze.Tests.Integration.Tessaging;
 /// own prefixed table-set (<c>EndpointTableSet</c>) and sharing the domain-level tables — the endpoint catalog, the<br/>
 /// type-id interner — and they converse exactly-once through their prefixed outboxes and inboxes side by side in the one<br/>
 /// database. The catalog is also where the domain database's endpoint rules are enforced: a name only ever belongs to one<br/>
-/// endpoint, and an endpoint id never silently re-keys itself under a new name.</summary>
+/// endpoint, and an endpoint id never silently re-keys itself under a new name. Its endpoints join the database from hosts started<br/>
+/// at different times, so its pool leaves the schema to them, as production does.</summary>
 public class Given_two_exactly_once_endpoints_joined_to_one_domain_database : UniversalTestBase
 {
    const string DomainDatabaseName = "NeighborsDomainDatabase";
@@ -39,7 +41,7 @@ public class Given_two_exactly_once_endpoints_joined_to_one_domain_database : Un
       //The database pool lives in the root container, so every host sharing it resolves DomainDatabaseName to the one
       //domain database - including the extra hosts the catalog-rule specifications below start endpoints from.
       _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                              ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer())
+                              ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer(TestDatabaseSchemas.CreatedByTheirUsers))
                               .Build();
       _host = CurrentTestsEndpointHost.Create(_rootContainer);
 

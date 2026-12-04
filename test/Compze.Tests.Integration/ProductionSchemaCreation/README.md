@@ -18,8 +18,9 @@ Others elsewhere create schemas as production does too:
 - `Given_two_exactly_once_endpoints_joined_to_one_domain_database`, whose endpoints join a database from hosts started at
   different times.
 
-Every other specification's pool numbers Tessaging's tables, such as `E1_InboxTessages`, instead of naming them after
-their endpoints: see [lending databases with their schemas](../../../src/Compze.DbPool/dev_docs/TODO/lending-databases-with-their-schemas.md).
-These register their pools with `TestDatabaseSchemas.CreatedByTheirUsers`, which keeps the endpoints' names.
-
-wip: the pools are to set every other specification's schema up as well, and the same setting is to keep these out of it.
+Every other specification's pool sets its databases' schemas up as it reserves them, and numbers Tessaging's tables, such
+as `E1_InboxTessages`, instead of naming them after their endpoints: see
+[lending databases with their schemas](../../../src/Compze.DbPool/dev_docs/TODO/lending-databases-with-their-schemas.md).
+These register their pools with `TestDatabaseSchemas.CreatedByTheirUsers`, which leaves the schemas to the databases' users
+and keeps the endpoints' names. A specification of production's schema creation that doesn't would pass while specifying
+nothing of it.
