@@ -6,7 +6,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.11.2-alpha
 
-- **Disposing a container closes this process's idle connections to its server database only when the database is the application's own,** named in its configuration, so that the application can drop it. To a database a test database pool lent, such as the DbPool's, they stay open for the next container in the process that borrows it, until the driver closes them for being idle: reusing them saves a login each, which on SQL Server 2025 costs the server about 200 ms of processor time with a password login.
 - **Internal:** a connection pool's connection string comes from a source that an asynchronous open awaits, so that the SQL packages' first asynchronous use of a pooled test database awaits its reservation.
 
 ## 0.11.1-alpha

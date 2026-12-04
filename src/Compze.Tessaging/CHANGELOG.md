@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.25.1-alpha
+
+- A remembered subscriber that queues while disconnected keeps best-effort tevents committed after its route retires. Since 0.5.0-alpha, when Compze began queueing for disconnected subscribers, a stopping stream could remove one of those tevents, losing it and freeing a queue slot too early. The reservation specification added in 0.25.0-alpha exposed the race.
+
 ## 0.25.0-alpha
 
 - `EndpointBuilder.BestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom` registers a handler for best-effort delivery from a publisher starting or resuming after tevents may have been lost. Both endpoint tiers support the notification.

@@ -11,7 +11,7 @@ interface IPgSqlConnectionPool : IDbConnectionPool<ICompzeNpgsqlConnection, Npgs
       failure is PostgresException { SqlState: PostgresErrorCodes.QueryCanceled };
 
    public static IPgSqlConnectionPool CreateInstance(ConnectionStringSource connectionStringSource) => new PgSqlConnectionPool(connectionStringSource);
-   public static IPgSqlConnectionPool CreateInstance(string connectionString) => CreateInstance(ConnectionStringSource.Configured(() => connectionString));
+   public static IPgSqlConnectionPool CreateInstance(string connectionString) => CreateInstance(ConnectionStringSource.Immediate(() => connectionString));
 
    ///<summary>The connection string identifying the database this pool serves — what a caller needs to open a dedicated,<br/>
    /// long-held session against the same database, outside the pool's fresh-connection-per-operation model (the endpoint<br/>
@@ -25,14 +25,11 @@ interface IPgSqlConnectionPool : IDbConnectionPool<ICompzeNpgsqlConnection, Npgs
    ///<inheritdoc cref="DatabaseServerConnectionPool{TConnection,TCommand}.ClearPools"/>
    void ClearPools();
 
-   ///<inheritdoc cref="DatabaseServerConnectionPool{TConnection,TCommand}.Origin"/>
-   ServerDatabaseOrigin Origin { get; }
-
    ///<summary>A pool of its own on this pool's database, of at most <paramref name="maxPoolSize"/> connections, which the server shows as<br/>
    /// <paramref name="applicationName"/>'s: for operations that commit on their own and may run inside a unit of work, which no connection<br/>
    /// held by a unit of work may keep waiting. See <see cref="PoolsOfTheirOwn"/>.</summary>
    IPgSqlConnectionPool APoolOfItsOwn(string applicationName, int maxPoolSize) =>
-      CreateInstance(ConnectionStringSource.Awaitable(() => ConnectionString, ConnectionStringAsync, Origin)
+      CreateInstance(ConnectionStringSource.Awaitable(() => ConnectionString, ConnectionStringAsync)
                                            .Derived(connectionString => PoolsOfTheirOwn.Record(connectionString,
                                                                                                new NpgsqlConnectionStringBuilder(connectionString) { ApplicationName = applicationName, MinPoolSize = 0, MaxPoolSize = maxPoolSize }.ConnectionString)));
 

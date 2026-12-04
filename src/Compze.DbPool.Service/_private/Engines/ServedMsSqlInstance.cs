@@ -18,7 +18,7 @@ sealed class ServedMsSqlInstance : ServedSqlInstance
       new SqlConnection(new SqlConnectionStringBuilder(MasterConnectionString) { Pooling = false, InitialCatalog = "master", ApplicationName = NameOfTheOwnershipConnection(lockName) }.ConnectionString);
 
    protected override DbConnection NewConnectionToTheMasterDatabase() =>
-      new SqlConnection(new SqlConnectionStringBuilder(MasterConnectionString) { Pooling = true, InitialCatalog = "master", ApplicationName = ApplicationNameOfTheServicesConnections, PoolBlockingPeriod = PoolBlockingPeriod.NeverBlock }.ConnectionString);
+      new SqlConnection(new SqlConnectionStringBuilder(MasterConnectionString) { Pooling = true, InitialCatalog = "master", ApplicationName = ApplicationNameOfTheServicesConnections }.ConnectionString);
 
    protected override string SqlThatTriesToTakeTheLock(string lockName) => $"""
                                                                 DECLARE @result int;
@@ -37,7 +37,7 @@ sealed class ServedMsSqlInstance : ServedSqlInstance
                                                                                               WHERE locks.request_session_id = sessions.session_id AND locks.resource_type = 'APPLICATION' AND locks.request_status = 'GRANT')
                                                                                 """;
 
-   ///<summary>The master connection string, to the database: the settings of a borrower's driver pool are the borrower's.</summary>
+   ///<summary>With the driver's pool of up to 100 connections, as production code gets, and as the databases on PostgreSQL and MySQL have.</summary>
    internal override string ConnectionStringFor(string databaseName) =>
       new SqlConnectionStringBuilder(MasterConnectionString) { InitialCatalog = databaseName }.ConnectionString;
 

@@ -46,9 +46,8 @@ sealed class ServedPgSqlInstance : ServedSqlInstance
               """;
    }
 
-   ///<summary>The master connection string, to the database: the settings of a borrower's driver pool are the borrower's.</summary>
    internal override string ConnectionStringFor(string databaseName) =>
-      new NpgsqlConnectionStringBuilder(MasterConnectionString) { Database = databaseName }.ConnectionString;
+      new NpgsqlConnectionStringBuilder(MasterConnectionString) { Database = databaseName, MinPoolSize = 1, ConnectionIdleLifetime = 10 }.ConnectionString;
 
    internal override async Task CreateEmptyDatabaseAsync(string databaseName, CancellationToken cancellationToken)
    {

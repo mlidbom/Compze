@@ -9,23 +9,22 @@ namespace Compze.DbPool.ServiceClient._internal;
 /// from the DbPool service their registration names, or else from the one <see cref="DbPoolServiceAddressVariable"/> names.</summary>
 sealed class DbPoolServiceLenders : IDatabaseLenderFactory
 {
-   ///<summary>Registers the lenders of pools on <paramref name="engine"/>, which hand a test the connection string<br/>
-   /// <paramref name="borrowersConnectionString"/> makes of the one the service lent: with the settings of the driver's pool that bound how<br/>
-   /// many idle connections the process keeps, since a pool returning a database closes none of the process's connections to it.</summary>
-   internal static IComponentRegistrar RegisterWith(IComponentRegistrar registrar, SqlEngine engine, Func<string, string> borrowersConnectionString) =>
+   ///<summary>Registers the lenders of pools on <paramref name="engine"/>. <paramref name="clearDriverPools"/> clears this process's driver<br/>
+   /// pools for a connection string the service lent, which a pool does with each one it returns.</summary>
+   internal static IComponentRegistrar RegisterWith(IComponentRegistrar registrar, SqlEngine engine, Action<string> clearDriverPools) =>
       registrar.Register(Singleton.For<IDatabaseLenderFactory>()
                                   .DelegateToParentServiceLocatorWhenCloning()
-                                  .CreatedBy(() => new DbPoolServiceLenders(engine, borrowersConnectionString)));
+                                  .CreatedBy(() => new DbPoolServiceLenders(engine, clearDriverPools)));
 
    readonly SqlEngine _engine;
-   readonly Func<string, string> _borrowersConnectionString;
+   readonly Action<string> _clearDriverPools;
 
-   DbPoolServiceLenders(SqlEngine engine, Func<string, string> borrowersConnectionString)
+   DbPoolServiceLenders(SqlEngine engine, Action<string> clearDriverPools)
    {
       _engine = engine;
-      _borrowersConnectionString = borrowersConnectionString;
+      _clearDriverPools = clearDriverPools;
    }
 
    public IDatabaseLender CreateLender(TimeSpan reservationLength, DbPoolServiceAddress? service) =>
-      new DbPoolServiceLender(DbPoolServiceConnection.To(service ?? DbPoolServiceAddressVariable.OrTheDefault), _engine, reservationLength, _borrowersConnectionString);
+      new DbPoolServiceLender(DbPoolServiceConnection.To(service ?? DbPoolServiceAddressVariable.OrTheDefault), _engine, reservationLength, _clearDriverPools);
 }
