@@ -4,13 +4,9 @@ All notable changes to Compze.Sql.MicrosoftSql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.10.3-alpha
-
-- **Disposing a container closes this process's idle connections to its server database only when the database is the application's own,** named in its configuration, so that the application can drop it. To a database a test database pool lent, such as the DbPool's, they stay open for the next container in the process that borrows it, until the driver closes them for being idle: reusing them saves a login each, which on SQL Server 2025 costs the server about 200 ms of processor time with a password login.
-- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.3-alpha (was 0.11.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
-
 ## 0.10.2-alpha
 
+- **Disposing a container closes this process's idle connections to its server database only when the database is the application's own,** named in its configuration, so that the application can drop it. To a database a test database pool lent, such as the DbPool's, they stay open for the next container in the process that borrows it, until the driver closes them for being idle: reusing them saves a login each, which on SQL Server 2025 costs the server about 200 ms of processor time with a password login.
 - The first asynchronous use of a domain database that a test database pool supplies, as `MsSqlDomainDatabase` declares one under a root that pools test databases, awaits the pool's reservation with `DbPool.ConnectionStringForAsync`, rather than reserving synchronously on the caller's thread.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.2-alpha (was 0.11.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
