@@ -5,7 +5,7 @@ namespace Compze.Sql.MySql._private;
 ///<summary>The connection string every Compze connection to MySQL opens with: the configured one, with the settings Compze<br/>
 /// relies on applied.</summary>
 ///<remarks>MySqlConnector keys its connection pools by connection string, so whatever clears the pool Compze's connections<br/>
-/// use, as disposing a container does with <see cref="MySqlConnection.ClearPool"/> for an application's own database, must name the<br/>
+/// use, as the <c>DbPool</c> does with <see cref="MySqlConnection.ClearPool"/> before it drops a database, must name the<br/>
 /// pool by this string too.</remarks>
 static class CompzeMySqlConnectionString
 {

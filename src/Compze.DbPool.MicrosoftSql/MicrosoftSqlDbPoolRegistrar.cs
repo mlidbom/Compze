@@ -1,5 +1,6 @@
 using Compze.Sql.Common._internal;
 using Microsoft.Data.SqlClient;
+using Compze.DbPool.MicrosoftSql._private;
 using Compze.DbPool.ServiceClient._internal;
 using Compze.DependencyInjection.Abstractions;
 
@@ -7,14 +8,12 @@ namespace Compze.DbPool.MicrosoftSql;
 
 public static class MicrosoftSqlDbPoolRegistrar
 {
-   ///<summary>Has the pools of this container reserve SQL Server databases from a DbPool service: the one the pool's registration names, as<br/>
-   /// <see cref="DbPoolRegistrar.DbPool(IComponentRegistrar, DbPoolServiceAddress)"/> does, or else the one the environment variable<br/>
-   /// <c>COMPOSABLE_DBPOOL_SERVICE</c> names, or else the one on this machine.</summary>
+   ///<summary>Has the pools of this container reserve SQL Server databases from the DbPool service this process finds at the address in the<br/>
+   /// environment variable <c>COMPOSABLE_DBPOOL_SERVICE</c>, or on this machine when it isn't set.</summary>
    public static IComponentRegistrar MsSqlDbPoolSqlLayer(this IComponentRegistrar registrar)
    {
       //review-naming: MsSqlDbPoolSqlLayer names no SQL layer any more, since the service does what the layer did. Kept so that existing calls keep their meaning.
-      //SqlClient closes idle connections after 4 to 8 minutes, and has no setting for it: the lent string is the borrower's.
-      return DbPoolServiceLenders.RegisterWith(registrar, SqlEngine.MicrosoftSql, lentConnectionString => lentConnectionString);
+      return DbPoolServiceLenders.RegisterWith(registrar, SqlEngine.MicrosoftSql, MsSqlDriverPools.Clear);
    }
 
    extension(IComponentRegistrar @this)

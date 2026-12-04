@@ -33,9 +33,8 @@ sealed class ServedMySqlInstance : ServedSqlInstance
                                                                                 WHERE processes.ID = IS_USED_LOCK('{lockName}')
                                                                                 """;
 
-   ///<summary>The master connection string, to the database: the settings of a borrower's driver pool are the borrower's.</summary>
    internal override string ConnectionStringFor(string databaseName) =>
-      new MySqlConnectionStringBuilder(MasterConnectionString) { Database = databaseName }.ConnectionString;
+      new MySqlConnectionStringBuilder(MasterConnectionString) { Database = databaseName, MinimumPoolSize = 1, ConnectionLifeTime = 10 }.ConnectionString;
 
    internal override async Task CreateEmptyDatabaseAsync(string databaseName, CancellationToken cancellationToken) => await ResetDatabaseAsync(databaseName, cancellationToken).caf();
 
