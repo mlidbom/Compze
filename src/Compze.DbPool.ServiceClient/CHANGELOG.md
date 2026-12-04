@@ -4,6 +4,10 @@ All notable changes to Compze.DbPool.ServiceClient will be documented in this fi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.3.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.25.2-alpha (was 0.25.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.3.0-alpha
 
 - **A pool reserves from the DbPool service its registration names,** with Compze.DbPool's `DbPoolServiceAddress`, whatever `COMPOSABLE_DBPOOL_SERVICE` says. A message about a service not found says where its address came from: the registration, the variable, or this machine's default.

@@ -4,6 +4,9 @@ All notable changes to Compze.DbPool.Service will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.3.1-alpha
+
+
 ## 0.3.0-alpha
 
 - **The service logs in a few times in its life, rather than for each database it empties, creates or drops:** its statements run on pooled connections to the master database. On SQL Server, it empties a database on one, which goes into the database and back out, so that no idle session of the service stays in a database it lends. A password login to SQL Server 2025 costs the server about 200 ms of processor time, and the service's logins were a quarter of a test suite's. On PostgreSQL, which empties a database on a connection to it, that connection is still one of its own, closed once the database is empty.

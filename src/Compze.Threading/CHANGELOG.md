@@ -4,6 +4,10 @@ All notable changes to Compze.Threading will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.16.1-alpha
+
+- Removed the unused internal `LockDisposer` type. The public API is unchanged.
+
 ## 0.16.0-alpha
 
 - **Breaking:** `RunOnce.RunIfFirstCall` takes an optional cancellation token. A subsequent caller can abandon its wait while the first caller retains responsibility for the action.
