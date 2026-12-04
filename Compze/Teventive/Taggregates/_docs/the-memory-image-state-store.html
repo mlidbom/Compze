@@ -112,6 +112,7 @@ containerBuilder.Registrar
                 .NewtonsoftTaggregateSnapshotSerializer()
                 .MemoryImageStateStore(store =&gt; store
                    .Taggregate(User.Empty)
+                   .Index&lt;User, string&gt;(user =&gt; [user.Email])
                    .StoredInJsonFiles(folder, files =&gt; files.FolderOf&lt;User&gt;(&quot;users&quot;)))
                 .LocalTessagingEngine(UserHandlers.Declare);
 
@@ -152,6 +153,28 @@ and its snapshot:</p>
 .PostgreSql and .MySql have the others. The rows are written in the unit of work's database transaction, so they commit
 with whatever else the unit of work writes to the database. Declared with no storage, with only <code>Taggregate(...)</code>, the
 store keeps its taggregates in memory only.</p>
+<h2 id="reading-taggregates-and-indexes-from-one-committed-state">Reading taggregates and indexes from one committed state</h2>
+<p>A commit can change several taggregates and move them between index keys. To read values that must agree,
+use <code>IMemoryImageStateStore.ConsistentRead</code>. Here the user's email and the ids filed under it come from the same
+committed state, even if a unit of work is changing emails as the query runs.</p>
+<pre><code class="lang-csharp">var store = container.RootResolver.Resolve&lt;IMemoryImageStateStore&gt;();
+var users = container.RootResolver.Resolve&lt;ITaggregateStoreReader&gt;();
+var usersByEmail = container.RootResolver.Resolve&lt;ITaggregateIndex&lt;User, string&gt;&gt;();
+
+return store.ConsistentRead(() =&gt;
+{
+   var email = users.Get&lt;User&gt;(userId).Email;
+   return (email, usersByEmail.Lookup(email).Select(it =&gt; it.Id).ToArray());
+});
+</code></pre>
+<p>Inside a unit of work the callback sees committed state, including for taggregates the unit of work has added, changed
+or deleted. After the callback, ordinary reads see the unit of work's own changes again.</p>
+<p>Commits and reloads wait to install their changes while the callback runs. Keep it short and synchronous.
+Read references and materialize queries on the calling thread, then sort, format or send the result after returning.
+A committed instance keeps its state. Reading a reference again looks up the current instance.</p>
+<p>If a callback holds up installation of an irrevocable commit past the lock timeout (normally two minutes),
+the process stops with the lock diagnostic. The transaction has already committed. On restart, a store kept in files or
+tables reloads the committed state from storage. A read or reload that times out waiting for the monitor throws.</p>
 <h2 id="its-limits">Its limits</h2>
 <ul>
 <li><strong>One memory image at a time.</strong> Its first load takes the storage's lock, and holds it until the container is disposed.
