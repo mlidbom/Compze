@@ -35,7 +35,6 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
          .Map<Tessaging.MyTueryHandledOnlyByTheLateEndpoint>("4c7e19a3-d582-4b60-9f14-8a3d5e72c091")
          .Map<Tessaging.MyTommandHandledByTheSecondNeighbor>("a92c5e17-6b04-4d38-8f2a-31c7e9d05b46")
          .Map<Tessaging.MyReplyTommandHandledByTheFirstNeighbor>("d51f38c0-27a9-4e65-b3d8-94e0a6f172c5")
-         .Map<ProductionSchemaCreation.Given_exactly_once_endpoints_joining_one_empty_domain_database_at_once.TommandToTheReceiver>("57d93fa4-b3fb-49b8-a5b4-341089a58bec")
          .Map<ProductionSchemaCreation.Given_two_exactly_once_endpoints_restarted_on_their_domain_databases.TommandToTheSecond>("805addcc-3ba8-4635-8c4e-58b29f5dcf29")
          .Map<ProductionSchemaCreation.Given_two_exactly_once_endpoints_restarted_on_their_domain_databases.ReplyToTheFirst>("df567da4-1916-4e3d-a133-17381d05cff8")
          .Map<ProductionSchemaCreation.Given_two_exactly_once_endpoints_whose_names_are_at_the_28_character_cap.TommandToTheSecond>("fa1c3df9-c750-4601-89ce-c15135a97e54")
