@@ -133,6 +133,8 @@ sealed partial class OwnedSqlInstance
       ///<summary>Whether the service is creating a database for this request: it creates no other for it meanwhile.</summary>
       internal bool IsCreatingADatabase { get; set; }
 
+      readonly long _requestedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+
       internal override bool TryServe(OwnedSqlInstance instance, Ownership ownership)
       {
          if(ownership.PoolWithId(_poolId) == null) return Answered(DatabaseReserved.Refused($"No pool with the id {_poolId} is open: it was returned, or this service never opened it."));
@@ -148,6 +150,7 @@ sealed partial class OwnedSqlInstance
          if(ownership.PoolWithId(_poolId) is not {} pool) return false;
          var reserved = database.ReservedFor(pool, _reservationName, DateTime.UtcNow);
          ownership.Update(reserved);
+         instance.RecordReservationForComparison(_requestedAt);
          return Answered(new DatabaseReserved(reserved.Name, instance._instance.ConnectionStringFor(reserved.Name)));
       }
 

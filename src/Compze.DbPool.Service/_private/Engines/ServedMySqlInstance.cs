@@ -10,7 +10,7 @@ sealed class ServedMySqlInstance : ServedSqlInstance
 {
    internal ServedMySqlInstance(string masterConnectionString) : base(masterConnectionString) {}
 
-   internal override int MaximumConcurrentDatabasePreparations => 4;
+   internal override int MaximumConcurrentDatabasePreparations { get; } = int.Parse(Environment.GetEnvironmentVariable("COMPZE_MEASURE_MYSQL_PREPARATIONS") ?? "4", System.Globalization.CultureInfo.InvariantCulture);
 
    internal override SqlEngine Engine => SqlEngine.MySql;
 

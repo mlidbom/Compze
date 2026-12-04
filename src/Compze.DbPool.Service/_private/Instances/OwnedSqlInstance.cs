@@ -267,6 +267,25 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
       return true;
    }
 
+   readonly List<double> _measuredReservationMilliseconds = [];
+   long _firstMeasuredRequest;
+   long _lastMeasuredReservation;
+
+   void RecordReservationForComparison(long requestedAt)
+   {
+      if(_measuredReservationMilliseconds.Count == 0) _firstMeasuredRequest = requestedAt;
+      _lastMeasuredReservation = System.Diagnostics.Stopwatch.GetTimestamp();
+      _measuredReservationMilliseconds.Add(System.Diagnostics.Stopwatch.GetElapsedTime(requestedAt, _lastMeasuredReservation).TotalMilliseconds);
+   }
+
+   void ReportReservationComparison()
+   {
+      if(_measuredReservationMilliseconds.Count == 0) return;
+      var duration = System.Diagnostics.Stopwatch.GetElapsedTime(_firstMeasuredRequest, _lastMeasuredReservation);
+      var times = _measuredReservationMilliseconds.Order().ToArray();
+      Console.WriteLine(FormattableString.Invariant($"MEASURED RESERVATIONS count={times.Length} perMinute={times.Length / duration.TotalMinutes:F2} firstMs={_measuredReservationMilliseconds[0]:F2} medianMs={times[(times.Length-1)/2]:F2} p95Ms={times[(int)Math.Ceiling(times.Length * 0.95)-1]:F2} maxMs={times[^1]:F2}"));
+   }
+
    int AvailableDatabasePreparations(Ownership ownership) => _instance.MaximumConcurrentDatabasePreparations - ownership.Databases.Count(it => it.State == PoolDatabaseState.Preparing);
 
    void StartResets()
@@ -383,6 +402,7 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
       await _doingTheWork.caf();
       if(_ownership != null) await _ownership.DisposeAsync().caf(); //The work has ended, which alone reads and changes it.
       await Task.WhenAll(_backgroundWork).caf(ConfigureAwaitOptions.SuppressThrowing);
+      ReportReservationComparison();
       _stopping.Dispose();
    }
 }
