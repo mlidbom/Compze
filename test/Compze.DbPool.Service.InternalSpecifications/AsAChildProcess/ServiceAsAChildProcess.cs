@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
+using Compze.Tests.Infrastructure.Diagnostics;
 using Compze.Tests.Infrastructure.Processes;
 using Xunit;
 
@@ -39,7 +40,7 @@ sealed class ServiceAsAChildProcess : IAsyncDisposable
       var folder = Directory.CreateTempSubdirectory("dbpool-service-as-a-child-process-");
       var configurationFile = Path.Combine(folder.FullName, "configuration.json");
       await File.WriteAllTextAsync(configurationFile, configuration);
-      var startInfo = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
+      var startInfo = new ProcessStartInfo(TheDotnetHost)
       {
          RedirectStandardInput = true,
          RedirectStandardOutput = true,
@@ -54,12 +55,15 @@ sealed class ServiceAsAChildProcess : IAsyncDisposable
       return service;
    }
 
+   ///<summary>The .NET host that runs <see cref="TheServicesProgram"/>: the one that runs these specifications.</summary>
+   internal static string TheDotnetHost => Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet";
+
    ///<summary>The service's program as the specifications run it, <c>Compze.Tests.DbPoolService.ChildProcess.Internals.dll</c>, in its project's own<br/>
    /// output folder, where its build put the service with every dependency it has, as a tool package carries them. A copy in this project's<br/>
    /// output can't run: this project takes some of the service's dependencies from the ASP.NET Core shared framework, so the build copies<br/>
    /// them nowhere here, and the service's dependency file names them. That output folder is this one with the program's project folder in<br/>
    /// place of this project's.</summary>
-   static string TheServicesProgram()
+   internal static string TheServicesProgram()
    {
       const string programsProject = "Compze.Tests.DbPoolService.ChildProcess.Internals";
       var program = Path.Combine(AppContext.BaseDirectory.Replace("Compze.DbPool.Service.InternalSpecifications", programsProject, StringComparison.Ordinal), $"{programsProject}.dll");
@@ -103,11 +107,23 @@ sealed class ServiceAsAChildProcess : IAsyncDisposable
       await AwaitItsExitAsync();
    }
 
-   ///<summary>Waits until the service has exited, and what it wrote has all been read.</summary>
+   ///<summary>Waits until the service has exited, and what it wrote has all been read. A service that hasn't exited within<br/>
+   /// <see cref="PatienceWithAStartOrAStop"/> is dumped (<see cref="TestProcessDump"/>) while it still runs, then killed, so that it outlives<br/>
+   /// no specification, and the exception says what it wrote.</summary>
    async Task AwaitItsExitAsync()
    {
       using var patience = new CancellationTokenSource(PatienceWithAStartOrAStop);
-      await _process.WaitForExitAsync(patience.Token);
+      try
+      {
+         await _process.WaitForExitAsync(patience.Token);
+      }
+      catch(OperationCanceledException) when(patience.IsCancellationRequested)
+      {
+         var dump = TestProcessDump.WriteOfTheProcess(_process.Id, "DbPool service child process not exiting");
+         _process.Kill(entireProcessTree: true);
+         throw new TimeoutException($"The service didn't exit within {PatienceWithAStartOrAStop}. A dump of it, taken then, was written to: {dump.FullName}{Environment.NewLine}It wrote:{Environment.NewLine}{WhatItWrote}");
+      }
+
       await _whatItWroteIsAllRead.WaitAsync(patience.Token);
    }
 
