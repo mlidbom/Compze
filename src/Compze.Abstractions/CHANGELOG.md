@@ -4,6 +4,11 @@ All notable changes to Compze.Abstractions will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.8.1-alpha
+
+- Setting `ManualUtcTimeSource.UtcNow` wakes a Tessaging inbox configured to use that clock, so a test can advance directly to a scheduled publication or retry.
+- **Requires newer minor versions of other Compze packages:** Compze.TypeIdentifiers 0.6.1-alpha (was 0.5.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.8.0-alpha
 
 - `ManualUtcTimeSource` in `Compze.Abstractions.Time.Testing` supplies a UTC clock tests can set and workers can read across threads, with microsecond precision.

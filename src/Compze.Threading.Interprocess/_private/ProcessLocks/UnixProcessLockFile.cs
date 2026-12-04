@@ -12,10 +12,7 @@ sealed class UnixProcessLockFile : ProcessLockFile
    /// <c>EWOULDBLOCK</c>, which is 11 on Linux, and 35 on macOS and the BSDs.</summary>
    static readonly int WouldBlock = OperatingSystem.IsLinux() ? 11 : 35;
 
-   readonly string _holderDescriptionFilePath;
-
-   internal UnixProcessLockFile(string name, DirectoryInfo directory) : base(name, directory) =>
-      _holderDescriptionFilePath = Path.Combine(directory.FullName, $"{name}.holder");
+   internal UnixProcessLockFile(string name, DirectoryInfo directory) : base(name, directory) {}
 
    protected override FileStream? TryOpenAsItsHolder()
    {
@@ -33,11 +30,11 @@ sealed class UnixProcessLockFile : ProcessLockFile
    protected override void WriteTheHolderDescription(FileStream lockFile, string holderDescription)
    {
       AssertThatTheFileKeepsASecondHolderOut();
-      File.WriteAllText(_holderDescriptionFilePath, holderDescription);
+      File.WriteAllText(HolderDescriptionFilePath, holderDescription);
    }
 
    internal override string? LastHoldersDescription() =>
-      File.Exists(_holderDescriptionFilePath) ? File.ReadAllText(_holderDescriptionFilePath) : null;
+      File.Exists(HolderDescriptionFilePath) ? File.ReadAllText(HolderDescriptionFilePath) : null;
 
    ///<summary>Asserts that this holder, having opened the lock file, can't open it again. .NET locks nothing, and says nothing, when its file<br/>
    /// locking is turned off, by the <c>DOTNET_SYSTEM_IO_DISABLEFILELOCKING</c> environment variable or the <c>System.IO.DisableFileLocking</c><br/>

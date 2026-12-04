@@ -1,3 +1,4 @@
+using Compze.Contracts;
 using Compze.Internals.SystemCE;
 using Compze.Internals.Testing;
 using Compze.Must;
@@ -48,7 +49,7 @@ public class When_an_administration_call_held_by_the_database_server_is_cancelle
       using var cancellation = new CancellationTokenSource();
       await using(var blocked = await ServerDatabaseCommandBlocker.HoldAsync(ReceiverConnectionString, sql => sql.ContainsOrdinal("FailedWrappedTeventTypeId = NULL")))
       {
-         var retrying = ReceiversAdministration.ThisEndpoint.PostAsync(mark.Retry, cancellation.Token);
+         var retrying = ReceiversAdministration.ThisEndpoint.PostAsync(mark.Retry._assert().NotNull(), cancellation.Token);
          await blocked.AwaitBlockedAsync(Patience);
          await cancellation.CancelAsync();
          await InvokingAsync(() => retrying.WaitAsync(Patience)).Must().ThrowAsync<OperationCanceledException>();
@@ -56,7 +57,7 @@ public class When_an_administration_call_held_by_the_database_server_is_cancelle
       var remaining = (await FailedTessagesOfAsync(ReceiversAdministration)).FailedTessages.Single();
       new { remaining.Id, remaining.MarkedFailedUtc, remaining.FailedTries }.Must().DeepEqual(new { mark.Id, mark.MarkedFailedUtc, FailedTries = 1 });
 
-      await ReceiversAdministration.ThisEndpoint.PostAsync(remaining.Retry);
+      await ReceiversAdministration.ThisEndpoint.PostAsync(remaining.Retry._assert().NotNull());
       await HandledGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(15));
       HandledTommandNumbers.Must().SequenceEqual([2, 1]);
       await DisposeHostReportingTheFirstTommandsFailedTryAsync();

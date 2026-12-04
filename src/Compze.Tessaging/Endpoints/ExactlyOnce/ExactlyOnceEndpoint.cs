@@ -52,7 +52,11 @@ public class ExactlyOnceEndpoint : Endpoint
    private protected override async Task FinishProcessOwnershipAsync(bool writersJoined)
    {
       await _inbox.StopAdmittingTessagesSentToItselfAsync().caf();
-      if(writersJoined) await _processLock.ReleaseAsync().caf();
+      if(writersJoined)
+      {
+         await _inbox.CloseTommandRunnerAfterJoiningAsync().caf();
+         await _processLock.ReleaseAsync().caf();
+      }
    }
 
    ///<summary>The inbox listens and the outbox's durable storage initializes in the listening phase — before any endpoint in<br/>

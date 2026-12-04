@@ -1,0 +1,68 @@
+using Compze.Contracts;
+using Compze.DependencyInjection.Abstractions;
+using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Tessaging.Administration;
+using Compze.Tessaging.TessageBus.AtLeastOnce;
+using Compze.Tessaging.TessageTypes;
+
+namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
+
+///<summary>The method and execution policy registered for one concrete at-least-once tommand type.</summary>
+abstract class NonTransactionalTommandRegistration
+{
+   internal abstract int MaximumConcurrentTries { get; }
+   internal abstract TimeSpan CancelTryAfter { get; }
+   internal abstract Task<TommandHandlerResult> InvokeAsync(IAtLeastOnceTommand tommand, IScopeResolver scope, TommandTryLifetime lifetime);
+   internal abstract ITommandRetryDecision AfterFailure(IAtLeastOnceTommand tommand, IFailedTommandAttempt failure);
+   internal abstract TommandHandlerResult OnGivingUp(IAtLeastOnceTommand tommand, HandlingFailure failure);
+
+   internal static NonTransactionalTommandRegistration For<TTommand>(Func<TTommand, IScopeResolver, Func<TommandHandlerResult>> bind, TommandExecutionPolicy<TTommand> policy)
+      where TTommand : IAtLeastOnceTommand =>
+      new Registration<TTommand>(policy, (tommand, scope, lifetime) => TaskCE.RunOnDedicatedThreadAsync(() =>
+      {
+         try
+         {
+            var handler = bind(tommand, scope);
+            lifetime.BeginInvocation();
+            return handler();
+         }
+         finally { lifetime.Returned(); }
+      }));
+
+   internal static NonTransactionalTommandRegistration For<TTommand>(Func<TTommand, IScopeResolver, Func<Task<TommandHandlerResult>>> bind, TommandExecutionPolicy<TTommand> policy)
+      where TTommand : IAtLeastOnceTommand =>
+      new Registration<TTommand>(policy, (tommand, scope, lifetime) => Task.Run(async () =>
+      {
+         try
+         {
+            var handler = bind(tommand, scope);
+            lifetime.BeginInvocation();
+            return await handler().caf();
+         }
+         finally { lifetime.Returned(); }
+      }));
+
+   sealed class Registration<TTommand> : NonTransactionalTommandRegistration where TTommand : IAtLeastOnceTommand
+   {
+      readonly Func<TTommand, IScopeResolver, TommandTryLifetime, Task<TommandHandlerResult>> _invoke;
+      readonly TommandExecutionPolicy<TTommand> _policy;
+
+      internal Registration(TommandExecutionPolicy<TTommand> policy, Func<TTommand, IScopeResolver, TommandTryLifetime, Task<TommandHandlerResult>> invoke)
+      {
+         Argument.NotNull(policy);
+         Argument.NotNull(policy.RetryPolicy);
+         Argument.Assert(policy.MaximumConcurrentTries > 0 && policy.CancelTryAfter > TimeSpan.Zero);
+         Argument.Assert(!typeof(IMustBeHandledTransactionally).IsAssignableFrom(typeof(TTommand)),
+                         () => $"{typeof(TTommand)} requires transactional handling and cannot use a nontransactional handler.");
+         _invoke = invoke;
+         _policy = policy;
+      }
+
+      internal override int MaximumConcurrentTries => _policy.MaximumConcurrentTries;
+      internal override TimeSpan CancelTryAfter => _policy.CancelTryAfter;
+      internal override Task<TommandHandlerResult> InvokeAsync(IAtLeastOnceTommand tommand, IScopeResolver scope, TommandTryLifetime lifetime) => _invoke((TTommand)tommand, scope, lifetime);
+      internal override ITommandRetryDecision AfterFailure(IAtLeastOnceTommand tommand, IFailedTommandAttempt failure) => _policy.RetryPolicy.AfterFailure((TTommand)tommand, failure);
+      internal override TommandHandlerResult OnGivingUp(IAtLeastOnceTommand tommand, HandlingFailure failure)
+         => _policy.OnGivingUp is {} produce ? produce((TTommand)tommand, failure) : new TommandHandlerResult();
+   }
+}

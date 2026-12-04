@@ -1,0 +1,102 @@
+using System.IO.Pipes;
+using Compze.DependencyInjection;
+using Compze.Internals.Testing;
+using Compze.Must;
+using Compze.Tessaging.TessageBus;
+using Compze.Tests.Infrastructure.Matrix;
+using Compze.Tests.Infrastructure.XUnit;
+using Compze.Tests.SameMachine.EndpointHostProcess;
+using Compze.Threading;
+using Npgsql;
+using Xunit;
+using HostProcess = Compze.Tests.SameMachine.EndpointHostProcess.Program;
+
+#pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
+
+namespace Compze.Tests.Integration.SameMachine;
+
+public partial class Given_a_separate_process_hosting_an_endpoint_discovered_through_a_shared_interprocess_registry
+{
+   [PCT] public async Task a_new_worker_that_owns_the_database_session_still_waits_for_the_old_process_to_finish_its_outside_try()
+   {
+      Assert.SkipUnless(TestEnv.SqlLayer == SqlLayer.PgSql, "This hand-over severs PostgreSQL's advisory-lock session.");
+      var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
+      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
+      await using var poolRoot = builder.Build();
+      var database = await poolRoot.Resolve<DbPool.DbPool>().ConnectionStringForAsync("externally gated tommand worker");
+      using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(55));
+      var token = timeout.Token;
+      var account = _workDirectory.CreateSubdirectory("account");
+      var previousApplication = $"step-{Guid.NewGuid():N}";
+      var nextApplication = $"step-{Guid.NewGuid():N}";
+      await _endpointHostProcess.DisposeAsync();
+      _endpointHostProcess = StartWorker(previousApplication);
+      var step = new ExternalStepInTheHostProcess();
+      using var original = OpenReceiptPipe();
+      await _specificationEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(step);
+      await original.WaitForConnectionAsync(token);
+      (await ReadTryAsync(original)).Must().Be((1, 0));
+      using var successor = OpenReceiptPipe();
+      var successorConnecting = successor.WaitForConnectionAsync(token);
+
+      await using var control = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(database) { Pooling = false }.ConnectionString);
+      await control.OpenAsync(token);
+      //Both the selected backend and the termination belong to this unique test application in this reservation.
+      await using(var sever = control.CreateCommand())
+      {
+         sever.CommandText = $"SELECT pg_terminate_backend(pid) FROM ({LockHolders}) AS this_worker";
+         sever.Parameters.AddWithValue("application", previousApplication);
+         (await sever.ExecuteScalarAsync(token)).Must().Be(true);
+      }
+
+      //The old endpoint has cancelled the invocation, which deliberately stays alive until its receipt arrives.
+      using var cancellationWatch = new FileSystemWatcher(_workDirectory.FullName, $"{step.Id}.stopping");
+      var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+      cancellationWatch.Created += (_, _) => cancelled.TrySetResult();
+      cancellationWatch.EnableRaisingEvents = true;
+      await _endpointHostProcess.RequestOutsideWorkStopAsync();
+      if(!File.Exists(Path.Combine(_workDirectory.FullName, $"{step.Id}.stopping")))
+         await cancelled.Task.WaitAsync(token);
+      await using var next = StartWorker(nextApplication);
+      await using(var owner = control.CreateCommand())
+      {
+         owner.CommandText = $"SELECT EXISTS ({LockHolders})";
+         owner.Parameters.AddWithValue("application", nextApplication);
+         using var checkAgain = new PeriodicTimer(TimeSpan.FromMilliseconds(20));
+         while(await owner.ExecuteScalarAsync(token) is not true)
+         {
+            next.ThrowDescribingTheFailureIfTheProcessHasExited();
+            await checkAgain.WaitForNextTickAsync(token);
+         }
+      }
+
+      //The replacement has acquired actual database ownership. The original handler is still blocked inside its pipe read.
+      successorConnecting.IsCompleted.Must().BeFalse();
+      await original.WriteAsync(new byte[] { 1 }, token);
+      await successorConnecting;
+      (await ReadTryAsync(successor)).Must().Be((2, 1));
+      await successor.WriteAsync(new byte[] { 1 }, token);
+      await _replyTommandGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(30));
+      await next.StopOutsideWorkCleanlyAsync(token);
+
+      EndpointHostProcessHandle StartWorker(string application) =>
+         EndpointHostProcessHandle.Start(_workDirectory.Name, _workDirectory, HostProcess.OutsideWorkComposition, account,
+            new NpgsqlConnectionStringBuilder(database) { ApplicationName = application, MaxPoolSize = 1, MinPoolSize = 0 }.ConnectionString);
+      NamedPipeServerStream OpenReceiptPipe() => new(step.ReceiptPipe, PipeDirection.InOut, 2, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+
+      async Task<(int Number, int Previous)> ReadTryAsync(NamedPipeServerStream pipe)
+      {
+         var tries = new byte[sizeof(int) * 2];
+         await pipe.ReadExactlyAsync(tries, token);
+         return (BitConverter.ToInt32(tries, 0), BitConverter.ToInt32(tries, sizeof(int)));
+      }
+   }
+
+   const string LockHolders = """
+      SELECT DISTINCT a.pid
+      FROM pg_stat_activity a
+      JOIN pg_locks l ON a.pid = l.pid
+      WHERE a.datname = current_database() AND a.application_name = @application
+        AND l.locktype = 'advisory' AND l.granted
+      """;
+}

@@ -8,6 +8,8 @@ namespace Compze.Threading.Specifications.IProcessLock_;
 /// uses, in a temporary directory of its own. Teardown releases the holds taken through <see cref="Holding"/> and deletes the directory.</summary>
 public abstract class ProcessLockSpecification : UniversalTestBase
 {
+   public static bool OnWindows => OperatingSystem.IsWindows();
+
    ///<summary>How long a specification waits for something that should happen: only a broken implementation takes this long.</summary>
    protected static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 

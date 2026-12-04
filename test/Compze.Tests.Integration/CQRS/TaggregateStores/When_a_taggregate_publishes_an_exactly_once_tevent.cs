@@ -49,6 +49,14 @@ public abstract class When_a_taggregate_publishes_an_exactly_once_tevent : Unive
       protected override void RegisterTheParticipationHandler(IExactlyOnceTeventHandlerRegistrar handle) =>
          handle.ForTevent((IOrderTevent.IPlaced _) => HandlerRuns++);
 
+      [PCT] public void scheduling_the_orders_tevent_is_refused_before_any_handler_runs()
+      {
+         Invoking(() => _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(scope =>
+            scope.Resolve<IUnitOfWorkTeventPublisher>().PublishAt(new OrderTevent.Placed(EntityId.New()), DateTime.UtcNow)))
+            .Must().Throw<ArgumentException>().Which.Message.Must().Contain("taggregate tevent");
+         HandlerRuns.Must().Be(0);
+      }
+
       public class after_a_unit_of_work_places_an_order : with_a_participation_handler_registered_in_its_synchronous_form
       {
          protected override async Task InitializeAsyncInternal()

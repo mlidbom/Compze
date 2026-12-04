@@ -47,7 +47,7 @@ defines them in full.
 
 ### Tommand
 A tessage that tells its one handler to do something: a type-routed command. Its sender either doesn't wait for it to
-be handled, the TessageBus's exactly-once tommands, or waits, and may get a result, Typermedia's tommands.
+be handled, as with a durable TessageBus tommand, or waits and may get a result, as with Typermedia's tommands.
 See [Tessage types](~/Compze/Tessaging/_docs/tessage-types.md#tommands-exactly-one-handler).
 
 ### Tuery
@@ -107,6 +107,27 @@ Typermedia. Start with [Tessaging](~/Compze/Tessaging/_docs/introduction.md).
 What lets tessages cross between the parts of a system that don't share a container: handlers of its own, a transport
 through which the other endpoints reach it, and an identity that stays the same across processes and restarts.
 See [Endpoints](~/Compze/Tessaging/_docs/endpoints.md).
+
+### Scheduled tevent
+A plain exactly-once tevent an endpoint commits to publish once its UTC clock reaches a specified time. The
+publishing endpoint keeps it in its inbox until then. Publication selects the subscribers.
+[Scheduled tevents](~/Compze/Tessaging/_docs/scheduled-tevents.md)
+
+### Nontransactional at-least-once tommand handler
+A method that acts outside a transaction after the receiving endpoint has durably claimed the tommand. A crash
+can repeat its outside action. Its result commits once. [Nontransactional tommand handlers](~/Compze/Tessaging/_docs/nontransactional-tommand-handlers.md)
+
+### Tommand execution policy
+The limits on concurrent tries and execution time, the decision after a failure, and the result to send when
+the handler gives up. [Tommand execution policies](~/Compze/Tessaging/_docs/tommand-execution-policies.md)
+
+### Tommand attempt
+One durably identified try of a nontransactional handler. Its identity lets the handler reconcile an earlier
+try with no committed outcome. [Tommand attempts](~/Compze/Tessaging/_docs/tommand-attempts.md)
+
+### Tommand handler result
+The tevents and tommands the inbox dispatches in the transaction that completes a nontransactionally handled
+tommand. [Tommand handler results](~/Compze/Tessaging/_docs/tommand-handler-results.md)
 
 ### Typermedia
 APIs that are browsed much like a website. A typermedia API's tueries are its links, its tommands are its forms, and

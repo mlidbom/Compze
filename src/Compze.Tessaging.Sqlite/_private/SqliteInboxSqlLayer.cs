@@ -405,6 +405,7 @@ partial class SqliteInboxSqlLayer(ISqliteConnectionPool connectionFactory, Sqlit
                                 {TessageTable.FailingTimeMilliseconds} = 0
                         WHERE {TessageTable.TessageId} = @{TessageTable.TessageId}
                             AND {TessageTable.Status} = {(int)InboxTessageStatus.Failed}
+                            AND NOT EXISTS (SELECT 1 FROM {_tables.TommandAttempts} WHERE TommandId = @{TessageTable.TessageId})
                         """)
                    .AddMediumTextParameter(TessageTable.TessageId, tessageId.ToString())
                    .ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
