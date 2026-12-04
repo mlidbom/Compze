@@ -17,21 +17,36 @@ function C-Start-DbPoolService {
 
     It listens on this machine only (127.0.0.1) unless given -ListenOn, an address other machines can reach it at.
 
+    With -PoolName it runs beside a service that owns the same SQL instances, such as threadripper's installed one, touching
+    none of its databases: a pool of its own, whose databases' names start with the pool name, under a lock of its own. Give it
+    a -Port of its own too, and point the tests at it with the build property, as through the environment:
+    $env:CompzeDbPoolService = '127.0.0.1:7541'. Its databases stay on the instances when it stops: the next service of the
+    pool resets them as it starts.
+
     .PARAMETER Port
     The port of the service's registry server: 7531, where the tests find a service on their own machine, unless given
 
     .PARAMETER ListenOn
     The IP address of this machine the service's endpoint listens on: 127.0.0.1 unless given
 
+    .PARAMETER PoolName
+    The name of the service's pool of databases, rather than the one every installed service has: letters a-z, digits and
+    underscores, starting with a letter. The service then runs through the program of its specifications' child processes,
+    which names its pool.
+
     .EXAMPLE
     C-Start-DbPoolService; C-Test -Combinations 'PgSql:Microsoft:SystemTextJson:AspNetCore'; C-Stop-DbPoolService
+
+    .EXAMPLE
+    C-Start-DbPoolService -Port 7541 -PoolName schema_lending; $env:CompzeDbPoolService = '127.0.0.1:7541'; C-Test -All -Combinations 'PgSql:Microsoft:SystemTextJson:AspNetCore'; C-Stop-DbPoolService
     #>
     [CmdletBinding()]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '')]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Starts a development process that C-Stop-DbPoolService stops')]
     param(
         [int]$Port = 7531,
-        [string]$ListenOn = '127.0.0.1'
+        [string]$ListenOn = '127.0.0.1',
+        [string]$PoolName
     )
 
     $service = Get-DbPoolServiceOfThisCheckout
@@ -39,7 +54,8 @@ function C-Start-DbPoolService {
         $running = Get-Process -Id (Get-Content $service.ProcessIdFile) -ErrorAction SilentlyContinue
         if ($running) { throw "This checkout's DbPool service already runs, as process $($running.Id). C-Stop-DbPoolService stops it." }
     }
-    if (-not (Test-Path $service.Program)) { throw "There is no build of the DbPool service at $($service.Program): run C-Build first." }
+    $program = if ($PoolName) { $service.ProgramNamingItsPool } else { $service.Program }
+    if (-not (Test-Path $program)) { throw "There is no build of the DbPool service at $($program): run C-Build first." }
 
     New-Item -ItemType Directory -Force $service.Folder | Out-Null
     $masterConnectionString = @{
@@ -59,7 +75,8 @@ function C-Start-DbPoolService {
     $startInfo = [Diagnostics.ProcessStartInfo]::new('pwsh')
     $startInfo.UseShellExecute = $false
     $startInfo.CreateNoWindow = $true
-    $runTheService = "& dotnet '$($service.Program)' run --configuration '$($service.ConfigurationFile)' *> '$($service.LogFile)'"
+    $itsPool = if ($PoolName) { "'$PoolName' " } else { '' }
+    $runTheService = "& dotnet '$program' $($itsPool)run --configuration '$($service.ConfigurationFile)' *> '$($service.LogFile)'"
     foreach ($argument in @('-NoProfile', '-NonInteractive', '-Command', $runTheService)) { $startInfo.ArgumentList.Add($argument) }
     $process = [Diagnostics.Process]::Start($startInfo)
     Set-Content $service.ProcessIdFile $process.Id
@@ -78,6 +95,7 @@ function Get-DbPoolServiceOfThisCheckout {
     $folder = Join-Path ([IO.Path]::GetTempPath()) "Compze.DbPool.Service\$checkoutId"
     [PSCustomObject]@{
         Program           = Join-Path $script:CompzeRoot 'src\Compze.DbPool.Service\bin\Debug\net11.0\Compze.DbPool.Service.dll'
+        ProgramNamingItsPool = Join-Path $script:CompzeRoot 'test\Compze.Tests.DbPoolService.ChildProcess.Internals\bin\Debug\net11.0\Compze.Tests.DbPoolService.ChildProcess.Internals.dll'
         Folder            = $folder
         ConfigurationFile = Join-Path $folder 'configuration.json'
         LogFile           = Join-Path $folder 'service.log'
