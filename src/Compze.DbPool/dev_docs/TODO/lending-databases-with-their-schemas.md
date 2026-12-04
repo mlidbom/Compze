@@ -30,8 +30,33 @@ Run 2 was twice as slow throughout, with the same ratios, and threadripper was n
   makes it slower than creating the tables anew. `ALTER SEQUENCE RESTART` does the same; `setval` doesn't.
 - **A database is small:** the pool's PostgreSQL databases on threadripper were 8–15 MB each, its SQL Server databases 16
   MB, a few grown to 208 MB by their logs.
-- **Not measured:** MySQL, where every table is a file of its own as well, and SQL Server. Nor what share of a full run's
-  PostgreSQL time the schemas take: counting the tables the service drops in one run would tell.
+- **Not measured:** what share of a full run's PostgreSQL time the schemas take: counting the tables the service drops
+  in one run would tell.
+
+### MySQL and SQL Server, measured 2026-12-04
+
+On threadripper, alone, 16 workers for 30 s, each looping over a database of its own: the reset, a test's schema creation
+(15 tables, each behind its `IF NOT EXISTS`), and 5 commits. MySQL with
+[ddl_capacity.py](../../../Compze.DbPool.MySql/dev_docs/measuring-a-mysql-test-server/ddl_capacity.py), SQL Server with
+[sql-server-ddl-capacity.cs](../../../../dev_docs/Misc-Exploration/sql-server-ddl-capacity.cs); two runs of each:
+
+| Reset | Database uses/s | Disk syncs (MySQL) or log flushes (SQL Server) a use | Server processor time a use | Reset median | Schema creation median |
+|---|---|---|---|---|---|
+| MySQL: `DROP DATABASE`, `CREATE DATABASE` (the service's) | 5.3, 1.9 | 285, 304 | | 1.22 s, 3.06 s | 1.57 s, 4.50 s |
+| MySQL: `DELETE` from every table | 54.7, 37.5 | 11, 12 | | 0.02 s | 0.20 s, 0.22 s |
+| MySQL: `DELETE`, then `AUTO_INCREMENT = 1` of each counter | 15.6, 15.2 | 28, 29 | | 0.30 s, 0.27 s | 0.32 s, 0.35 s |
+| SQL Server: drop every object (the service's) | 72.8, 67.6 | 52, 53 | 167 ms, 177 ms | 0.086 s, 0.090 s | 0.042 s, 0.044 s |
+| SQL Server: `DELETE` from every table | 1,517, 1,433 | 6 | 8 ms, 7 ms | 0.003 s | 0.001 s |
+| SQL Server: `DELETE`, then `RESEED` of each identity | 1,535, 1,473 | 7 | 7 ms | 0.003 s | 0.001 s |
+
+- **The premise holds on both.** Emptying does 20 times the database uses a second on SQL Server, at a 24th of the
+  processor time, and 7 to 20 times on MySQL, at a 25th of the disk syncs. MySQL's drops vary from run to run with its
+  drive; its emptying doesn't.
+- **On MySQL, restarting the row counters costs most of the gain:** `ALTER TABLE … AUTO_INCREMENT` is DDL, at 17 more
+  syncs a use for the 4 counters, and leaves 3 to 8 times the service's throughput rather than 7 to 20. On SQL Server
+  `DBCC CHECKIDENT … RESEED` costs nothing measurable. So on MySQL, leave the counters running unless a specification
+  depends on a use numbering its rows from 1: to be found out when the service empties databases (increment 6).
+- **Not measured:** the service's emptying from the catalog, which the measurements did from a list of the tables.
 
 ## The design
 
