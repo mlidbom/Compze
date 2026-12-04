@@ -4,13 +4,15 @@
 # Int32.MaxValue measures the current unlimited behaviour. Four measures the proposed
 # shared limit on preparations. The service reports successful reservations per minute
 # and first, median, 95th-percentile and maximum wait. suites.csv records both outcomes.
+# -MaxParallelThreads controls the test classes each assembly may run concurrently.
 # The SQL data directory is private to the trial and is retained with the evidence.
 [CmdletBinding()]
 param(
    [Parameter(Mandatory)][string]$FirstCheckout,
    [Parameter(Mandatory)][string]$SecondCheckout,
    [Parameter(Mandatory)][int]$MaximumPreparations,
-   [Parameter(Mandatory)][string]$ResultsDirectory
+   [Parameter(Mandatory)][string]$ResultsDirectory,
+   [int]$MaxParallelThreads = 8
 )
 $ErrorActionPreference = 'Stop'
 $serviceProgram = (Resolve-Path './test/Compze.Tests.DbPoolService.ChildProcess.Internals/bin/Debug/net11.0/Compze.Tests.DbPoolService.ChildProcess.Internals.dll').Path
@@ -55,18 +57,18 @@ try {
       Start-Sleep -Milliseconds 100
    }
    $env:COMPOSABLE_DBPOOL_SERVICE = [IO.File]::ReadAllText($addressFile).Trim()
-   "Testing against private MySQL on port $port and the private DbPool service at $env:COMPOSABLE_DBPOOL_SERVICE, maximum preparations $MaximumPreparations."
+   "Testing against private MySQL on port $port and the private DbPool service at $env:COMPOSABLE_DBPOOL_SERVICE, maximum preparations $MaximumPreparations, classes per assembly $MaxParallelThreads."
    $jobs = foreach ($checkout in $first,$second) {
       $label = Split-Path $checkout -Leaf
-      Start-Job -Name $label -ArgumentList $checkout,$results,$label -ScriptBlock {
-         param($checkout,$results,$label)
+      Start-Job -Name $label -ArgumentList $checkout,$results,$label,$MaxParallelThreads -ScriptBlock {
+         param($checkout,$results,$label,$maxParallelThreads)
          Set-Location -LiteralPath $checkout
          Import-Module ./DevScripts/Compze.psm1 -DisableNameChecking
          $log = Join-Path $results "$label.log"
          $ErrorActionPreference = 'Stop'
          $started = Get-Date
          try {
-            C-Test -NoBuild -All -Combinations 'MySql:Microsoft:SystemTextJson:Tcp' -KeepResultsIn (Join-Path $results "$label-trx") *> $log
+            C-Test -NoBuild -All -MaxParallelThreads $maxParallelThreads -Combinations 'MySql:Microsoft:SystemTextJson:Tcp' -KeepResultsIn (Join-Path $results "$label-trx") *> $log
             $passed = $LASTEXITCODE -eq 0
          } catch {
             $_ | Out-String | Add-Content -LiteralPath $log
@@ -76,7 +78,7 @@ try {
       }
    }
    $outcomes = $jobs | Receive-Job -Wait -AutoRemoveJob
-   $outcomes | Select-Object Checkout,Passed,Started,Ended,Log | Export-Csv -NoTypeInformation -LiteralPath (Join-Path $results 'suites.csv')
+   $outcomes | Select-Object Checkout,Passed,Started,Ended,Log | Export-Csv -LiteralPath (Join-Path $results 'suites.csv')
    $outcomes | Select-Object Checkout,Passed,Started,Ended | Format-Table | Out-String
 } finally {
    try {
