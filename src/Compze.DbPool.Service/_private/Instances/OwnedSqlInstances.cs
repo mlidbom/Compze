@@ -27,8 +27,12 @@ sealed class OwnedSqlInstances : IAsyncDisposable
    internal Task<PoolOpened> OpenPoolAsync(OpenPool tommand) =>
       _byEngine.TryGetValue(tommand.Engine, out var instance) ? instance.OpenPoolAsync(tommand.ReservationLength) : Task.FromResult(PoolOpened.Refused(NoInstanceOf(tommand.Engine)));
 
-   internal Task<DatabaseReserved> ReserveAsync(ReserveDatabase tommand) =>
-      _byEngine.TryGetValue(tommand.Engine, out var instance) ? instance.ReserveAsync(tommand.PoolId, tommand.ReservationName, Schema.Of(tommand.SchemaStatements)) : Task.FromResult(DatabaseReserved.Refused(NoInstanceOf(tommand.Engine)));
+   internal Task<DatabaseReserved> ReserveAsync(ReserveDatabase tommand) => ReserveAsync(tommand.Engine, tommand.PoolId, tommand.ReservationName, Schema.None);
+
+   internal Task<DatabaseReserved> ReserveAsync(ReserveDatabaseWithSchema tommand) => ReserveAsync(tommand.Engine, tommand.PoolId, tommand.ReservationName, Schema.Of(tommand.SchemaStatements));
+
+   Task<DatabaseReserved> ReserveAsync(SqlEngine engine, Guid poolId, string reservationName, Schema schema) =>
+      _byEngine.TryGetValue(engine, out var instance) ? instance.ReserveAsync(poolId, reservationName, schema) : Task.FromResult(DatabaseReserved.Refused(NoInstanceOf(engine)));
 
    internal Task<PoolReturned> ReturnAsync(ReturnPool tommand) =>
       _byEngine.TryGetValue(tommand.Engine, out var instance) ? instance.ReturnAsync(tommand.PoolId) : Task.FromResult(PoolReturned.Refused(NoInstanceOf(tommand.Engine)));
