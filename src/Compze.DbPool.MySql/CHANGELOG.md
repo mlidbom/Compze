@@ -4,6 +4,15 @@ All notable changes to Compze.DbPool.MySql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.7.9-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DbPool.ServiceClient 0.5.0-alpha (was 0.4.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.7.8-alpha
+
+- **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.10.0-alpha (was 0.9.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DbPool.ServiceClient 0.4.0-alpha (was 0.3.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.7.7-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.DbPool.ServiceClient 0.3.2-alpha (was 0.3.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

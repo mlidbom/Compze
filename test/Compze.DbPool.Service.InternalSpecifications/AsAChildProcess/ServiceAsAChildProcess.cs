@@ -30,7 +30,7 @@ sealed class ServiceAsAChildProcess : IAsyncDisposable
    ///<summary>The file the service writes its address to once it runs, and deletes as it stops.</summary>
    internal FileInfo AddressFile => new(Path.Combine(_folder.FullName, "address"));
 
-   ///<summary>The address the service wrote to its address file: what <c>COMPOSABLE_DBPOOL_SERVICE</c> points pools at.</summary>
+   ///<summary>The address the service wrote to its address file: what a project's <c>CompzeDbPoolService</c> points pools at.</summary>
    internal IPEndPoint Address { get; private set; } = null!;
 
    ///<summary>Starts the service of the pool <paramref name="poolName"/> with <paramref name="configuration"/> as its configuration file, and<br/>

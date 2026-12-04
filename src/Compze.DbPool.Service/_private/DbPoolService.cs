@@ -65,7 +65,7 @@ sealed class DbPoolService : IAsyncDisposable
       }
    }
 
-   ///<summary>The address the pools reach the service at, which <c>COMPOSABLE_DBPOOL_SERVICE</c> points them at: the configured<br/>
+   ///<summary>The address the pools reach the service at, which a test project's build property <c>CompzeDbPoolService</c> points them at: the configured<br/>
    /// <see cref="DbPoolServiceConfiguration.ListenOn"/>, and the port of its registry server, the configured one, or the one the operating<br/>
    /// system picked for port 0.</summary>
    internal IPEndPoint Address => new(_listenOn, _registryServer.ListensAt.Port);
