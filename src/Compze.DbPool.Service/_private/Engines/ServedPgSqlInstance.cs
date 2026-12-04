@@ -82,6 +82,15 @@ sealed class ServedPgSqlInstance : ServedSqlInstance
                             """, cancellationToken).caf();
    }
 
+   ///<summary>Runs each statement as a command of its own, on a connection to the database of its own, as it empties one.</summary>
+   internal override async Task SetUpAsync(string databaseName, IReadOnlyList<string> statements, CancellationToken cancellationToken)
+   {
+#pragma warning disable CA2000 // Disposed through what caf() wraps it in, as the awaits of this program are made.
+      var connection = NewUnpooledConnectionTo(databaseName);
+#pragma warning restore CA2000
+      await using(connection.caf()) await ExecuteEachAsync(connection, statements, cancellationToken).caf();
+   }
+
    internal override async Task<bool> TryDropUnusedDatabaseAsync(string databaseName, CancellationToken cancellationToken)
    {
       if(await ScalarOnMasterAsync($"SELECT count(*) FROM pg_stat_activity WHERE datname = '{databaseName}'", cancellationToken).caf() != 0) return false;

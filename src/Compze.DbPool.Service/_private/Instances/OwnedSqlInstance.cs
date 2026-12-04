@@ -74,7 +74,7 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
 
    internal Task<PoolOpened> OpenPoolAsync(TimeSpan reservationLength) => AskAsync(new OpenPoolRequest(reservationLength, DeadlineOfATommand()));
 
-   internal Task<DatabaseReserved> ReserveAsync(Guid poolId, string reservationName) => AskAsync(new ReserveRequest(poolId, reservationName, DeadlineOfATommand()));
+   internal Task<DatabaseReserved> ReserveAsync(Guid poolId, string reservationName, Schema schema) => AskAsync(new ReserveRequest(poolId, reservationName, schema, DeadlineOfATommand()));
 
    internal Task<PoolReturned> ReturnAsync(Guid poolId) => AskAsync(new ReturnRequest(poolId, DeadlineOfATommand()));
 
@@ -131,8 +131,8 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
          case Tick:
             await TickAsync().caf();
             break;
-         case DatabaseCreated created:
-            TakeIn(created);
+         case DatabasePreparedForARequest prepared:
+            TakeIn(prepared);
             break;
          case DatabaseReset reset:
             TakeIn(reset);
@@ -260,19 +260,33 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
          ownership.Forget(forgotten);
    }
 
-   ///<summary>Starts creating a database for <paramref name="request"/>, which the service may still do: when none is ready, and fewer exist<br/>
-   /// than it may create.</summary>
-   bool TryToStartCreatingADatabaseFor(ReserveRequest request, Ownership ownership)
+   ///<summary>Starts preparing a database for <paramref name="request"/>, when none set up with its schema is ready: an empty one it sets up,<br/>
+   /// else a new one it creates and sets up, while fewer exist than it may create, else one set up otherwise, which it empties and sets up.</summary>
+   bool TryToStartPreparingADatabaseFor(ReserveRequest request, Ownership ownership)
    {
-      if(ownership.NumberOfDatabasesInService >= _maximumNumberOfDatabases) return false;
-      var database = ownership.BeingCreated();
+      if(ownership.ReadyDatabaseSetUpWith(Schema.None) is {} empty)
+         StartPreparing(empty.BeingPrepared(), request, ownership, makingItEmpty: null);
+      else if(ownership.NumberOfDatabasesInService < _maximumNumberOfDatabases)
+         StartPreparing(ownership.BeingCreated(), request, ownership, makingItEmpty: _instance.CreateEmptyDatabaseAsync);
+      else if(ownership.ReadyDatabaseReservedLast() is {} setUpOtherwise)
+         StartPreparing(setUpOtherwise.BeingPrepared(), request, ownership, makingItEmpty: _instance.ResetDatabaseAsync);
+      else
+         return false;
+      return true;
+   }
+
+   ///<summary>Has <paramref name="database"/> made empty by <paramref name="makingItEmpty"/>, unless it is empty already, and set up with the<br/>
+   /// schema of <paramref name="request"/>, in the background.</summary>
+   void StartPreparing(PoolDatabase database, ReserveRequest request, Ownership ownership, Func<string, CancellationToken, Task>? makingItEmpty)
+   {
+      ownership.Update(database);
       var epoch = ownership.Epoch;
       InTheBackground(async () =>
       {
-         await _instance.CreateEmptyDatabaseAsync(database.Name, _stopping.Token).caf();
-         return new DatabaseCreated(database.Id, epoch, request);
-      }, failure => new DatabaseCreated(database.Id, epoch, request, failure));
-      return true;
+         if(makingItEmpty != null) await makingItEmpty(database.Name, _stopping.Token).caf();
+         if(!request.Schema.IsNone) await _instance.SetUpAsync(database.Name, request.Schema.Statements, _stopping.Token).caf();
+         return new DatabasePreparedForARequest(database.Id, epoch, request);
+      }, failure => new DatabasePreparedForARequest(database.Id, epoch, request, failure));
    }
 
    void StartResets()
@@ -302,22 +316,24 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
       }
    }
 
-   void TakeIn(DatabaseCreated created)
+   void TakeIn(DatabasePreparedForARequest prepared)
    {
-      created.ForRequest.IsCreatingADatabase = false;
-      if(_ownership is not {} ownership || ownership.Epoch != created.Epoch) return;
-      if(ownership.DatabaseWithId(created.DatabaseId) is not { State: PoolDatabaseState.Preparing } database) return;
-      if(created.Failure is {} failure)
+      var request = prepared.ForRequest;
+      request.IsPreparingADatabase = false;
+      if(_ownership is not {} ownership || ownership.Epoch != prepared.Epoch) return;
+      if(ownership.DatabaseWithId(prepared.DatabaseId) is not { State: PoolDatabaseState.Preparing } database) return;
+      if(prepared.Failure is {} failure)
       {
-         this.Log().Error(failure, $"Creating {database} failed: it is retired.");
+         this.Log().Error(failure, $"Preparing {database} with {request.Schema} failed: it is retired.");
          ownership.Update(database.Retired());
          return;
       }
 
-      if(_waiting.Contains(created.ForRequest) && created.ForRequest.TryReserve(this, database, ownership))
-         _waiting.Remove(created.ForRequest);
+      var ready = database.MadeReady(request.Schema);
+      if(_waiting.Contains(request) && request.TryReserve(this, ready, ownership))
+         _waiting.Remove(request);
       else
-         ownership.Update(database.MadeReady());
+         ownership.Update(ready);
    }
 
    void TakeIn(DatabaseReset reset)
@@ -330,7 +346,7 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
          ownership.Update(database.Retired());
       } else
       {
-         ownership.Update(database.MadeReady());
+         ownership.Update(database.MadeReady(Schema.None));
       }
    }
 

@@ -53,16 +53,25 @@ sealed class ServedMsSqlInstance : ServedSqlInstance
                                    """, cancellationToken).caf();
    }
 
-   ///<summary>Empties the database on a connection to the master database, which goes into the database and back out, so that the pooled<br/>
-   /// session leaves it as it goes back to the pool. One that fails on the way leaves the pool, with every idle session of the pool.</summary>
-   internal override async Task ResetDatabaseAsync(string databaseName, CancellationToken cancellationToken)
+   ///<summary>Empties the database: see <see cref="ExecuteInTheDatabaseAsync"/>.</summary>
+   internal override Task ResetDatabaseAsync(string databaseName, CancellationToken cancellationToken) =>
+      ExecuteInTheDatabaseAsync(databaseName, MsSqlDropAllObjects.AndSetReadCommittedSnapshotIsolationLevel, cancellationToken);
+
+   ///<summary>Runs the statements as one batch, as a schema manager does: see <see cref="ExecuteInTheDatabaseAsync"/>.</summary>
+   internal override Task SetUpAsync(string databaseName, IReadOnlyList<string> statements, CancellationToken cancellationToken) =>
+      ExecuteInTheDatabaseAsync(databaseName, string.Join(Environment.NewLine, statements), cancellationToken);
+
+   ///<summary>Runs <paramref name="sql"/> in the database on a connection to the master database, which goes into the database and back out,<br/>
+   /// so that the pooled session leaves it as it goes back to the pool. One that fails on the way leaves the pool, with every idle session<br/>
+   /// of the pool.</summary>
+   async Task ExecuteInTheDatabaseAsync(string databaseName, string sql, CancellationToken cancellationToken)
    {
       var connection = (SqlConnection)NewConnectionToTheMasterDatabase();
       await using(connection.caf())
       {
          try
          {
-            await ExecuteAsync(connection, string.Join(Environment.NewLine, $"USE [{databaseName}];", MsSqlDropAllObjects.AndSetReadCommittedSnapshotIsolationLevel, "USE master;"), cancellationToken).caf();
+            await ExecuteAsync(connection, string.Join(Environment.NewLine, $"USE [{databaseName}];", sql, "USE master;"), cancellationToken).caf();
          }
          catch
          {

@@ -152,9 +152,14 @@ PostgreSQL wrote 863 MB of WAL in run 3.
 - **The pool keeps each reservation's schema** (`DbPool.Reservation.Schema`, a `DatabaseSchema`): each statement once, in
   the order first declared, so the tables that every endpoint's SQL layers share are created once. A declaration that
   adds statements once a call prepares the database fails loud, naming the opt-out; one that adds none, such as an
-  endpoint built again with its number, passes. The pool's lender sets the database up with the schema: for now the
-  DbPool service's client, in the test's process, through the engine's own schema manager. Increment 6 moves that into
-  the service.
+  endpoint built again with its number, passes.
+- **The DbPool service sets the database up** (increment 6a). The reservation (`ReserveDatabase.SchemaStatements`) carries
+  the schema, which the service knows by its hash (`Schema`), and each database it lends keeps the schema it was set up
+  with (`PoolDatabase.SetUpWith`). It lends a ready database set up with the same schema, else sets an empty one up, else
+  creates one, while it may, else empties one set up otherwise and sets it up. It still empties a returned database to
+  no tables, so for now it sets a database up anew for each reservation. A service of 0.3.0 or older lends the database
+  empty (`DatabaseReserved.HasTheSchemaAskedFor`), and the client sets it up itself, through the engine's own schema
+  manager.
 
 ## Required with it
 

@@ -33,25 +33,25 @@ sealed class DbPoolServiceLender : IDatabaseLender
    }
 
    public LentDatabase Lend(string reservationName, DatabaseSchema schema, ILogger log, CancellationToken cancellationToken) =>
-      SetUp(Lent(_service.Post(new ReserveDatabase(_engine, OpenedPoolId(cancellationToken), reservationName), cancellationToken), reservationName), schema);
+      Lent(_service.Post(new ReserveDatabase(_engine, OpenedPoolId(cancellationToken), reservationName, schema.Statements), cancellationToken), reservationName, schema);
 
    public async Task<LentDatabase> LendAsync(string reservationName, DatabaseSchema schema, ILogger log, CancellationToken cancellationToken) =>
-      SetUp(Lent(await _service.PostAsync(new ReserveDatabase(_engine, await OpenedPoolIdAsync(cancellationToken).caf(), reservationName), cancellationToken).caf(), reservationName), schema);
+      Lent(await _service.PostAsync(new ReserveDatabase(_engine, await OpenedPoolIdAsync(cancellationToken).caf(), reservationName, schema.Statements), cancellationToken).caf(), reservationName, schema);
 
-   LentDatabase Lent(DatabaseReserved reserved, string reservationName)
+   LentDatabase Lent(DatabaseReserved reserved, string reservationName, DatabaseSchema schema)
    {
       _pool.Update(it => it.Lent.Add(new DatabaseLent(reserved, reservationName)));
+      if(!reserved.HasTheSchemaAskedFor) SetUpWhatTheServiceDidnt(reserved, schema);
       return new LentDatabase(reserved.DatabaseName, reserved.ConnectionString);
    }
 
-   ///<summary>Creates the tables of <paramref name="schema"/> in the empty database the service lent, synchronously, as a schema manager<br/>
-   /// creates its tables at a database's first use.</summary>
-   LentDatabase SetUp(LentDatabase lent, DatabaseSchema schema)
+   ///<summary>Creates the tables of <paramref name="schema"/> in the empty database that a DbPool service of version 0.3.0 or older lent,<br/>
+   /// synchronously, as a schema manager creates its tables at a database's first use.</summary>
+   void SetUpWhatTheServiceDidnt(DatabaseReserved reserved, DatabaseSchema schema)
    {
-      //wip: The pool sets the schema up in the test's process, until the service lends databases set up already: schema lending,
-      //   increment 6 (src/Compze.DbPool/dev_docs/TODO/lending-databases-with-their-schemas.md).
-      if(schema != DatabaseSchema.None) _setUpTheSchema(lent.ConnectionString, schema.Statements);
-      return lent;
+      //todo: (dbpool-service, 2026-12-04) Remove, with the set-up each engine's registrar passes for it, once the DbPool services on this
+      //   machine and threadripper run a version that sets databases up, the first since 0.3.0: they are what this serves.
+      if(schema != DatabaseSchema.None) _setUpTheSchema(reserved.ConnectionString, schema.Statements);
    }
 
    ///<summary>The identity of this pool at the service, which the first call opens the pool for, while the others wait for it.</summary>

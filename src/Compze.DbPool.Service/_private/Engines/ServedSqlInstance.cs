@@ -74,6 +74,10 @@ abstract class ServedSqlInstance
    ///<summary>Empties the database.</summary>
    internal abstract Task ResetDatabaseAsync(string databaseName, CancellationToken cancellationToken);
 
+   ///<summary>Creates the tables of a pool's schema in the empty database <paramref name="databaseName"/>: runs <paramref name="statements"/>, in<br/>
+   /// their order.</summary>
+   internal abstract Task SetUpAsync(string databaseName, IReadOnlyList<string> statements, CancellationToken cancellationToken);
+
    ///<summary>Drops the database unless a connection to it is open: returns whether it no longer exists.</summary>
    internal abstract Task<bool> TryDropUnusedDatabaseAsync(string databaseName, CancellationToken cancellationToken);
 
@@ -116,6 +120,17 @@ abstract class ServedSqlInstance
       await connection.OpenAsync(cancellationToken).caf();
       using var command = CommandOn(connection, sql);
       await command.ExecuteNonQueryAsync(cancellationToken).caf();
+   }
+
+   ///<summary>Runs each of <paramref name="statements"/> as a command of its own on <paramref name="connection"/>, which it opens, in their order.</summary>
+   protected static async Task ExecuteEachAsync(DbConnection connection, IReadOnlyList<string> statements, CancellationToken cancellationToken)
+   {
+      await connection.OpenAsync(cancellationToken).caf();
+      foreach(var statement in statements)
+      {
+         using var command = CommandOn(connection, statement);
+         await command.ExecuteNonQueryAsync(cancellationToken).caf();
+      }
    }
 
    ///<summary>Runs <paramref name="sql"/> on the master database, and returns the number it selects.</summary>

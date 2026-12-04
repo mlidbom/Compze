@@ -1,3 +1,4 @@
+using Compze.Contracts;
 using Compze.DbPool.ServiceClient._internal.Protocol;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 
@@ -15,10 +16,11 @@ sealed partial class OwnedSqlInstance
       internal static readonly Tick Instance = new();
    }
 
-   ///<summary>The outcome of creating a database for <see cref="ForRequest"/>, under the ownership <see cref="Epoch"/>.</summary>
-   sealed class DatabaseCreated : Work
+   ///<summary>The outcome of preparing a database for <see cref="ForRequest"/>, under the ownership <see cref="Epoch"/>: creating it, or emptying<br/>
+   /// it, and setting it up with the request's <see cref="ReserveRequest.Schema"/>.</summary>
+   sealed class DatabasePreparedForARequest : Work
    {
-      internal DatabaseCreated(long databaseId, int epoch, ReserveRequest forRequest, Exception? failure = null)
+      internal DatabasePreparedForARequest(long databaseId, int epoch, ReserveRequest forRequest, Exception? failure = null)
       {
          DatabaseId = databaseId;
          Epoch = epoch;
@@ -30,7 +32,7 @@ sealed partial class OwnedSqlInstance
       internal int Epoch { get; }
       internal ReserveRequest ForRequest { get; }
 
-      ///<summary>What creating it failed with, or null when it succeeded.</summary>
+      ///<summary>What preparing it failed with, or null when it succeeded.</summary>
       internal Exception? Failure { get; }
    }
 
@@ -117,34 +119,40 @@ sealed partial class OwnedSqlInstance
       protected override PoolOpened RefusalSaying(string why) => PoolOpened.Refused(why);
    }
 
-   ///<summary>A pool's request for a database for a reservation name: the database already reserved for the pool under the name, else a<br/>
-   /// ready one, else one the service creates for it, else it waits for one.</summary>
+   ///<summary>A pool's request for a database for a reservation name, set up with <see cref="Schema"/>: the database already reserved for the pool<br/>
+   /// under the name, else a ready one set up with the schema, else one the service prepares for it, else it waits for one.</summary>
    sealed class ReserveRequest : Request<DatabaseReserved>
    {
       readonly Guid _poolId;
       readonly string _reservationName;
 
-      internal ReserveRequest(Guid poolId, string reservationName, DateTime deadline) : base(deadline)
+      internal ReserveRequest(Guid poolId, string reservationName, Schema schema, DateTime deadline) : base(deadline)
       {
          _poolId = poolId;
          _reservationName = reservationName;
+         Schema = schema;
       }
 
-      ///<summary>Whether the service is creating a database for this request: it creates no other for it meanwhile.</summary>
-      internal bool IsCreatingADatabase { get; set; }
+      ///<summary>The tables the pool asks for in the database.</summary>
+      internal Schema Schema { get; }
+
+      ///<summary>Whether the service is preparing a database for this request: it prepares no other for it meanwhile.</summary>
+      internal bool IsPreparingADatabase { get; set; }
 
       internal override bool TryServe(OwnedSqlInstance instance, Ownership ownership)
       {
          if(ownership.PoolWithId(_poolId) == null) return Answered(DatabaseReserved.Refused($"No pool with the id {_poolId} is open: it was returned, or this service never opened it."));
          if(ownership.DatabaseReservedFor(_poolId, _reservationName) is {} reserved) return Answered(new DatabaseReserved(reserved.Name, instance._instance.ConnectionStringFor(reserved.Name)));
-         if(ownership.ReadyDatabaseReservedLast() is {} ready) return TryReserve(instance, ready, ownership);
-         if(!IsCreatingADatabase) IsCreatingADatabase = instance.TryToStartCreatingADatabaseFor(this, ownership);
+         if(ownership.ReadyDatabaseSetUpWith(Schema) is {} ready) return TryReserve(instance, ready, ownership);
+         if(!IsPreparingADatabase) IsPreparingADatabase = instance.TryToStartPreparingADatabaseFor(this, ownership);
          return false;
       }
 
-      ///<summary>Reserves <paramref name="database"/>, ready or just created, for the pool, unless the pool was returned meanwhile.</summary>
+      ///<summary>Reserves <paramref name="database"/>, ready with the request's <see cref="Schema"/>, for the pool, unless the pool was returned<br/>
+      /// meanwhile.</summary>
       internal bool TryReserve(OwnedSqlInstance instance, PoolDatabase database, Ownership ownership)
       {
+         Contract.State.Assert(database.SetUpWith.IsTheSameAs(Schema));
          if(ownership.PoolWithId(_poolId) is not {} pool) return false;
          var reserved = database.ReservedFor(pool, _reservationName, DateTime.UtcNow);
          ownership.Update(reserved);

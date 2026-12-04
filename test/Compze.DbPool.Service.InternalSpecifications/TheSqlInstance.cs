@@ -88,7 +88,23 @@ public sealed class TheSqlInstance
       return connection.Database;
    }
 
-   internal async Task CreateTableAsync(string connectionString, string table) => await ExecuteAsync(connectionString, $"CREATE TABLE {table} (id int)");
+   internal async Task CreateTableAsync(string connectionString, string table) => await ExecuteAsync(connectionString, StatementCreating(table));
+
+   ///<summary>The statement that creates <paramref name="table"/>, with one column, <c>id</c>.</summary>
+   internal static string StatementCreating(string table) => $"CREATE TABLE {table} (id int)";
+
+   ///<summary>Adds a row to <paramref name="table"/>, which <see cref="StatementCreating"/> created.</summary>
+   internal async Task InsertARowIntoAsync(string connectionString, string table) => await ExecuteAsync(connectionString, $"INSERT INTO {table} (id) VALUES (1)");
+
+   ///<summary>How many rows <paramref name="table"/> holds.</summary>
+   internal async Task<long> RowsInAsync(string connectionString, string table)
+   {
+      await using var connection = ConnectionTo(connectionString);
+      await connection.OpenAsync();
+      await using var command = connection.CreateCommand();
+      command.CommandText = $"SELECT COUNT(*) FROM {table}";
+      return Convert.ToInt64(await command.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture);
+   }
 
    ///<summary>Whether the database <paramref name="connectionString"/> connects to has a table named <paramref name="table"/>.</summary>
    internal async Task<bool> HasTableAsync(string connectionString, string table)

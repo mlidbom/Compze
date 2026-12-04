@@ -50,6 +50,20 @@ sealed class ServedMySqlInstance : ServedSqlInstance
                                 CREATE DATABASE {databaseName};
                                 """, cancellationToken).caf();
 
+   ///<summary>Runs each script as a command of its own, on a connection to the database of its own.</summary>
+   internal override async Task SetUpAsync(string databaseName, IReadOnlyList<string> statements, CancellationToken cancellationToken)
+   {
+#pragma warning disable CA2000 // Disposed through what caf() wraps it in, as the awaits of this program are made.
+      var connection = NewUnpooledConnectionTo(databaseName);
+#pragma warning restore CA2000
+      await using(connection.caf()) await ExecuteEachAsync(connection, statements, cancellationToken).caf();
+   }
+
+   ///<summary>A new connection to <paramref name="databaseName"/> that no driver pool shares: a pooled one would stay in the database idle,<br/>
+   /// which keeps the service from dropping it once it is retired.</summary>
+   DbConnection NewUnpooledConnectionTo(string databaseName) =>
+      new MySqlConnection(new MySqlConnectionStringBuilder(MasterConnectionString) { Pooling = false, Database = databaseName, ApplicationName = ApplicationNameOfTheServicesConnections }.ConnectionString);
+
    ///<summary>Drops the database unless a connection to it is open. The drop waits for no lock longer than a few seconds: a connection opened<br/>
    /// since the count may hold one, and the drop is tried again later.</summary>
    internal override async Task<bool> TryDropUnusedDatabaseAsync(string databaseName, CancellationToken cancellationToken)
