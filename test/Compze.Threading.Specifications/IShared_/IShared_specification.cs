@@ -83,6 +83,12 @@ public class IShared_specification : UniversalTestBase
 
    public class CriticalSection_property : IShared_specification
    {
+      [ISharedMatrix] public void uses_the_lock_timeout_specified_at_creation()
+      {
+         var shared = _factory.Create(new object(), LockTimeout.Seconds(7));
+         shared.CriticalSection.LockTimeout.Must().Be(LockTimeout.Seconds(7));
+      }
+
       [ISharedMatrix] public void exposes_ContentionCount()
       {
          var shared = _factory.Create(new object());
