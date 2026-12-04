@@ -1,27 +1,8 @@
-# Flake hunt: reproduce an intermittent CI failure on demand. Runs ONE test project in ONE pluggable-component combination over
-# and over, on several runners at once, each run starting from the state of a fresh CI runner - so a failure CI shows once
-# in several pushes shows up within one push, together with the diagnostics CI collects: every dump analyzed in the log, and on
-# PostgreSQL the server's log of lock waits and slow statements, printed when the job's containers stop.
-#
-# To hunt a flake: create a branch named flake-hunt/<what is hunted>, set the hunt below - the combination in the matrix, the
-# test project and the number of runs in the env block - and push. Every push of the branch is one hunt. ci.yml ignores
-# flake-hunt/** branches, so a hunt does not also queue the full matrix ahead of its own runners. The persistence may be
-# PgSql or MsSql, whose servers run in service containers, or a SQLite one; di may be one container or "every".
-#
-# os in the matrix is the runner's operating system: ubuntu-latest, or windows-latest for a flake that CI shows only on Windows.
-# Service containers run only on Linux, so a hunt on Windows is a hunt on SQLite.
-#
-# RUNTIME_ASYNC in the env block says how the hunted code is compiled. "true", as everything is compiled since .NET 11, has
-# the runtime suspend and resume async methods. "false" has the compiler generate state machines instead, which is what
-# dumpasync needs to show where a stuck async operation is suspended: as of dotnet-dump 10.0.750501 it sees nothing compiled
-# with runtime async. A hunt with "false" runs differently compiled code, so a flake that depends on runtime async's timing
-# may not show in it.
-
 name: Flake hunt
 
 on:
   push:
-    branches: ['flake-hunt/**']
+    branches: ['flake-hunt/linux-socket-race']
 
 permissions:
   contents: read
@@ -38,14 +19,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [1, 2, 3, 4, 5, 6, 7, 8]
+        runner: [1, 2]
+        inline: ['0', '1']
         os: [ubuntu-latest]
-        persistence: [PgSql]
-        di: [LightInject]
+        persistence: [PgSql, MySql, MsSql]
+        di: [every]
         serializer: [SystemTextJson]
         transport: [AspNetCore]
 
-    name: "Hunt ${{ matrix.runner }} on ${{ matrix.os }} (${{ matrix.persistence }}:${{ matrix.di }}:${{ matrix.serializer }}:${{ matrix.transport }})"
+    name: "Inline ${{ matrix.inline }}, hunt ${{ matrix.runner }} on ${{ matrix.os }} (${{ matrix.persistence }}:${{ matrix.di }}:${{ matrix.serializer }}:${{ matrix.transport }})"
 
     services:
       postgres:
@@ -56,6 +38,17 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      mysql:
+        image: ${{ matrix.persistence == 'MySql' && 'mysql:8' || '' }}
+        env:
+          MYSQL_ROOT_PASSWORD: "Development!1"
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h localhost"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -73,15 +66,12 @@ jobs:
           --health-retries 10
 
     env:
-      HUNTED_TEST_PROJECT: test/Compze.Tessaging.InternalSpecifications/Compze.Tessaging.InternalSpecifications.csproj
-      RUNS_PER_RUNNER: "20"
-      SLOWEST_TESTS_PER_RUN: "3"
-      RUNTIME_ASYNC: "true"
       COMPOSABLE_MACHINE_SLOWNESS: "5.0"
       COMPOSABLE_PERFORMANCE_TESTS_STRESS_TEST_ONLY: "true"
       COMPOSABLE_MSSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING: ${{ matrix.persistence == 'MsSql' && 'Data Source=localhost;Initial Catalog=master;User Id=sa;Password=Development!1;TrustServerCertificate=True;' || '' }}
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       DOTNET_NOLOGO: "true"
+      RUNS_PER_RUNNER: "8"
 
     steps:
       - uses: actions/checkout@v7
@@ -107,58 +97,70 @@ jobs:
           # Where CI keeps them, for the reason .github/actions/build-and-test gives: the system's temp folder is on Windows' slow C:.
           echo "COMPOSABLE_SQLITE_DATABASE_POOL_BASE_DIRECTORY=$RUNNER_TEMP/CompzeDbPool/Sqlite" >> "$GITHUB_ENV"
 
-      - name: Build the hunted test project
-        run: dotnet build "$HUNTED_TEST_PROJECT" --configuration Debug -p:CompzeRuntimeAsync=$RUNTIME_ASYNC
+      - name: Build the specifications and the DbPool service
+        run: dotnet build -maxCpuCount:8 -lowPriority Compze.AllProjects.slnx --configuration Debug
+
+      - name: Start the DbPool service
+        shell: bash
+        run: |
+          # The PostgreSQL, MySQL and SQL Server tests reserve their databases from a DbPool service: at port 7531 of this
+          # machine, since COMPOSABLE_DBPOOL_SERVICE isn't set. It owns the server of each engine the combinations name, in the
+          # job's service containers, and runs in the background until the job ends. Its log is printed after the tests.
+          combinations=src/TestUsingPluggableComponentCombinations
+          instances=""
+          if grep -q '^PgSql:' "$combinations"; then instances="$instances\"PostgreSql\": \"Host=localhost;Database=postgres;Username=postgres;Password=Development!1;\", "; fi
+          if grep -q '^MySql:' "$combinations"; then instances="$instances\"MySql\": \"Server=localhost;Database=mysql;Uid=root;Pwd=Development!1;\", "; fi
+          if grep -q '^MsSql:' "$combinations"; then instances="$instances\"MicrosoftSql\": \"Data Source=localhost;Initial Catalog=master;User Id=sa;Password=Development!1;TrustServerCertificate=True;\", "; fi
+          if [ -z "$instances" ]; then
+            echo "The combinations name no SQL server: no DbPool service is needed."
+            exit 0
+          fi
+          printf '{ %s"ListenOn": "127.0.0.1", "RegistryServerPort": 7531 }\n' "$instances" > "$RUNNER_TEMP/dbpool-service.json"
+          nohup dotnet "src/Compze.DbPool.Service/bin/Debug/net11.0/Compze.DbPool.Service.dll" run --configuration "$RUNNER_TEMP/dbpool-service.json" > "$RUNNER_TEMP/dbpool-service.log" 2>&1 &
+          for attempt in $(seq 1 120); do
+            if (echo > /dev/tcp/127.0.0.1/7531) 2>/dev/null; then exit 0; fi
+            sleep 0.5
+          done
+          echo "The DbPool service took no connections within 60 seconds. Its log:"
+          cat "$RUNNER_TEMP/dbpool-service.log"
+          exit 1
 
       - name: Hunt
         env:
-          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          COMPZE_TEST_LINUX_SOCKET_RACE: "1"
+          DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS: ${{ matrix.inline }}
         run: |
-          set +e
+          dotnet --info
+          nproc
           failures=0
           for run in $(seq 1 "$RUNS_PER_RUNNER"); do
-            # The state of a fresh CI runner: no machine-wide DbPool state, test endpoint registries or SQLite pool databases (Compze
-            # keeps them under the local application data folder, the temp folder and the runner's temp folder), and - on
-            # PostgreSQL - no pool databases and a freshly started server.
-            if [ "$RUNNER_OS" = "Windows" ]; then
-              rm -rf "$(cygpath "$LOCALAPPDATA")/Compze" "$(cygpath "$TEMP")/Compze" "$(cygpath "$RUNNER_TEMP")/CompzeDbPool"
-            else
-              rm -rf ~/.local/share/Compze /tmp/Compze "$RUNNER_TEMP/CompzeDbPool"
-            fi
-            if [ "${{ matrix.persistence }}" = "PgSql" ]; then
-              for database in $(docker exec "$POSTGRES_CONTAINER" psql -U postgres -At -c "SELECT datname FROM pg_database WHERE datname LIKE 'compze_dbpool_%'"); do
-                docker exec "$POSTGRES_CONTAINER" psql -U postgres -q -c "DROP DATABASE \"$database\" WITH (FORCE)"
-              done
-              docker restart "$POSTGRES_CONTAINER" > /dev/null
-              until docker exec "$POSTGRES_CONTAINER" pg_isready -U postgres -q; do sleep 1; done
-            fi
-
-            dotnet test "$HUNTED_TEST_PROJECT" --configuration Debug --no-build --results-directory "TestResults/run-$run" --logger trx \
-                        --blame-hang --blame-hang-timeout 10min --blame-hang-dump-type full > "run-$run.log" 2>&1
-            if [ $? -eq 0 ]; then
-              echo "Run $run passed: $(grep -E 'Passed!' "run-$run.log")"
-            else
-              failures=$((failures + 1))
-              echo "::error::Run $run failed"
-              cat "run-$run.log"
-            fi
-            # A slow test that passes prints nothing of its own: the slowest of each run, with when they ran.
-            pwsh -NoProfile -File .github/scripts/Show-SlowestTests.ps1 -Directory "TestResults/run-$run" -Top "$SLOWEST_TESTS_PER_RUN"
+            for suite in Compze.DbPool.Tests Compze.Tests.Integration; do
+              if [ "$suite" = Compze.DbPool.Tests ]; then
+                filter='FullyQualifiedName~WithEveryThreadPoolThreadHeld.A_provider_connection_'
+                expected=8
+              else
+                filter='FullyQualifiedName~WithEveryThreadPoolThreadHeld&FullyQualifiedName~on_a_connection_an_asynchronous_unit_of_work_has_used'
+                expected=52
+              fi
+              results="TestResults/$run/$suite"
+              dotnet test -maxCpuCount:8 "test/$suite/$suite.csproj" --no-build --configuration Debug --filter "$filter" \
+                --results-directory "$results" --logger 'trx;LogFileName=cases.trx' --blame-hang --blame-hang-timeout 2min \
+                || failures=$((failures + 1))
+              python3 - "$results/cases.trx" "$expected" <<'PYTHON' || exit 1
+          import sys, xml.etree.ElementTree as ET
+          rows = ET.parse(sys.argv[1]).findall('.//{*}UnitTestResult')
+          assert len(rows) == int(sys.argv[2]), (sys.argv[1], len(rows))
+          assert all(row.get('outcome') in ('Passed', 'Failed') for row in rows), sys.argv[1]
+          PYTHON
+            done
           done
-          echo "$failures of $RUNS_PER_RUNNER runs failed."
-          [ "$failures" -eq 0 ]
+          echo "$failures test invocations failed."
+          test "$failures" -eq 0
 
-      - name: Analyze dumps
-        if: failure()
-        uses: ./.github/actions/analyze-dumps
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          directory: TestResults
-
-      - name: Upload dumps
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: dumps-hunt-${{ matrix.runner }}
-          path: TestResults/**
-          if-no-files-found: ignore
+          name: trx-${{ matrix.persistence }}-inline-${{ matrix.inline }}-runner-${{ matrix.runner }}
+          path: TestResults/**/*.trx
+          if-no-files-found: warn
           retention-days: 7

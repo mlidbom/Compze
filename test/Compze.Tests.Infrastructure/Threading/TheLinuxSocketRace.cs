@@ -20,6 +20,7 @@ public static class TheLinuxSocketRace
    /// with every thread-pool thread held, however its connection has been used.</summary>
    public static void SkipOnLinuxWhenTheDatabaseIsAServer()
    {
+      if(Environment.GetEnvironmentVariable("COMPZE_TEST_LINUX_SOCKET_RACE") == "1") return;
       if(OperatingSystem.IsLinux() && TestEnv.SqlLayer is SqlLayer.MsSql or SqlLayer.MySql or SqlLayer.PgSql)
          Assert.Skip($"On Linux, a synchronous call on a database server connection now and then waits for a free thread-pool thread: a race in .NET's socket emulation. Topic {Topic}.");
    }
