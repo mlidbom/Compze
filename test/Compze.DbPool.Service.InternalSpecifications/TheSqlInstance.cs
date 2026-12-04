@@ -192,6 +192,27 @@ public sealed class TheSqlInstance
       return new SqlSession(Convert.ToInt64(reader.GetValue(0), System.Globalization.CultureInfo.InvariantCulture), reader.GetString(1));
    }
 
+   ///<summary>How many sessions of the DbPool service, those of its connections but the ownership connection, are connected to<br/>
+   /// <paramref name="databaseName"/>.</summary>
+   internal async Task<long> NumberOfTheServicesSessionsConnectedToAsync(string databaseName)
+   {
+      await using var connection = ConnectionToTheMasterDatabase();
+      await connection.OpenAsync();
+      await using var command = connection.CreateCommand();
+      command.CommandText = _layer switch
+      {
+         SqlLayer.PgSql => $"SELECT count(*) FROM pg_stat_activity WHERE datname = '{databaseName}' AND application_name = 'Compze.DbPool.Service'",
+         SqlLayer.MySql => $"""
+                            SELECT COUNT(*) FROM information_schema.PROCESSLIST processes
+                            JOIN performance_schema.session_connect_attrs attributes ON attributes.PROCESSLIST_ID = processes.ID AND attributes.ATTR_NAME = 'program_name'
+                            WHERE processes.DB = '{databaseName}' AND attributes.ATTR_VALUE = 'Compze.DbPool.Service'
+                            """,
+         SqlLayer.MsSql => $"SELECT COUNT(*) FROM sys.dm_exec_sessions WHERE database_id = DB_ID('{databaseName}') AND program_name = 'Compze.DbPool.Service'",
+         _ => throw new ArgumentOutOfRangeException()
+      };
+      return Convert.ToInt64(await command.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture);
+   }
+
    ///<summary>Has the SQL server end <paramref name="session"/>, and with it the connection whose session it is.</summary>
    internal async Task EndAsync(SqlSession session) => await ExecuteOnTheMasterDatabaseAsync(_layer switch
    {

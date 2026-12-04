@@ -17,8 +17,8 @@ sealed class ServedMsSqlInstance : ServedSqlInstance
    internal override DbConnection NewOwnershipConnection(string lockName) =>
       new SqlConnection(new SqlConnectionStringBuilder(MasterConnectionString) { Pooling = false, InitialCatalog = "master", ApplicationName = NameOfTheOwnershipConnection(lockName) }.ConnectionString);
 
-   protected override DbConnection NewUnpooledConnection(string? databaseName) =>
-      new SqlConnection(new SqlConnectionStringBuilder(MasterConnectionString) { Pooling = false, InitialCatalog = databaseName ?? "master", ApplicationName = "Compze.DbPool.Service" }.ConnectionString);
+   protected override DbConnection NewConnectionToTheMasterDatabase() =>
+      new SqlConnection(new SqlConnectionStringBuilder(MasterConnectionString) { Pooling = true, InitialCatalog = "master", ApplicationName = ApplicationNameOfTheServicesConnections }.ConnectionString);
 
    protected override string SqlThatTriesToTakeTheLock(string lockName) => $"""
                                                                 DECLARE @result int;
@@ -46,20 +46,36 @@ sealed class ServedMsSqlInstance : ServedSqlInstance
       if(await ScalarOnMasterAsync($"SELECT COUNT(*) FROM sys.databases WHERE name = '{databaseName}'", cancellationToken).caf() != 0)
          await ResetDatabaseAsync(databaseName, cancellationToken).caf();
       else
-         await ExecuteAsync(null, $"""
+         await ExecuteOnMasterAsync($"""
                                    CREATE DATABASE [{databaseName}]
                                    ALTER DATABASE [{databaseName}] SET RECOVERY SIMPLE;
                                    ALTER DATABASE [{databaseName}] SET READ_COMMITTED_SNAPSHOT ON
                                    """, cancellationToken).caf();
    }
 
-   internal override async Task ResetDatabaseAsync(string databaseName, CancellationToken cancellationToken) =>
-      await ExecuteAsync(databaseName, MsSqlDropAllObjects.AndSetReadCommittedSnapshotIsolationLevel, cancellationToken).caf();
+   ///<summary>Empties the database on a connection to the master database, which goes into the database and back out, so that the pooled<br/>
+   /// session leaves it as it goes back to the pool. One that fails on the way leaves the pool, with every idle session of the pool.</summary>
+   internal override async Task ResetDatabaseAsync(string databaseName, CancellationToken cancellationToken)
+   {
+      var connection = (SqlConnection)NewConnectionToTheMasterDatabase();
+      await using(connection.caf())
+      {
+         try
+         {
+            await ExecuteAsync(connection, $"USE [{databaseName}];{MsSqlDropAllObjects.AndSetReadCommittedSnapshotIsolationLevel}USE master;", cancellationToken).caf();
+         }
+         catch
+         {
+            SqlConnection.ClearPool(connection);
+            throw;
+         }
+      }
+   }
 
    internal override async Task<bool> TryDropUnusedDatabaseAsync(string databaseName, CancellationToken cancellationToken)
    {
       if(await ScalarOnMasterAsync($"SELECT COUNT(*) FROM sys.dm_exec_sessions WHERE database_id = DB_ID('{databaseName}')", cancellationToken).caf() != 0) return false;
-      await ExecuteAsync(null, $"DROP DATABASE IF EXISTS [{databaseName}]", cancellationToken).caf();
+      await ExecuteOnMasterAsync($"DROP DATABASE IF EXISTS [{databaseName}]", cancellationToken).caf();
       return true;
    }
 

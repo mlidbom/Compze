@@ -17,12 +17,10 @@ sealed class ServedMySqlInstance : ServedSqlInstance
    internal override DbConnection NewOwnershipConnection(string lockName) =>
       new MySqlConnection(new MySqlConnectionStringBuilder(MasterConnectionString) { Pooling = false, Keepalive = 5, ApplicationName = NameOfTheOwnershipConnection(lockName) }.ConnectionString);
 
-   protected override DbConnection NewUnpooledConnection(string? databaseName)
-   {
-      var builder = new MySqlConnectionStringBuilder(MasterConnectionString) { Pooling = false, ApplicationName = "Compze.DbPool.Service" };
-      if(databaseName != null) builder.Database = databaseName;
-      return new MySqlConnection(builder.ConnectionString);
-   }
+   ///<summary>The driver resets a pooled session as it is taken from the pool again: session variables, such as the lock wait timeout a drop<br/>
+   /// sets, last no longer than the statements that set them.</summary>
+   protected override DbConnection NewConnectionToTheMasterDatabase() =>
+      new MySqlConnection(new MySqlConnectionStringBuilder(MasterConnectionString) { Pooling = true, ConnectionReset = true, ApplicationName = ApplicationNameOfTheServicesConnections }.ConnectionString);
 
    protected override string SqlThatTriesToTakeTheLock(string lockName) => $"SELECT COALESCE(GET_LOCK('{lockName}', 0), 0)";
 
@@ -47,7 +45,7 @@ sealed class ServedMySqlInstance : ServedSqlInstance
       //   disk. Dropping the tables instead, as the other engines drop their objects, is no faster; emptying them and keeping them, with
       //   DELETE, gave 23 times the database uses a second, and was declined: it would complicate the DbPool and the tests. All measured
       //   in src/Compze.DbPool.MySql/dev_docs/why-resets-take-seconds-on-mysql.md, when the test processes reset their databases.
-      await ExecuteAsync(null, $"""
+      await ExecuteOnMasterAsync($"""
                                 DROP DATABASE IF EXISTS {databaseName};
                                 CREATE DATABASE {databaseName};
                                 """, cancellationToken).caf();
@@ -57,7 +55,7 @@ sealed class ServedMySqlInstance : ServedSqlInstance
    internal override async Task<bool> TryDropUnusedDatabaseAsync(string databaseName, CancellationToken cancellationToken)
    {
       if(await ScalarOnMasterAsync($"SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE DB = '{databaseName}'", cancellationToken).caf() != 0) return false;
-      await ExecuteAsync(null, $"SET SESSION lock_wait_timeout = 5; DROP DATABASE IF EXISTS {databaseName};", cancellationToken).caf();
+      await ExecuteOnMasterAsync($"SET SESSION lock_wait_timeout = 5; DROP DATABASE IF EXISTS {databaseName};", cancellationToken).caf();
       return true;
    }
 
