@@ -20,9 +20,15 @@ public class After_a_pool_returns_a_server_database : DbPoolTestBase
    string _database = "", _borrowersConnection = "";
    HashSet<string> _connectionsRightAfterTheReturn = [];
 
+   static bool OnSqlite => TestEnv.SqlLayer is SqlLayer.Sqlite or SqlLayer.SqliteMemory;
+
+   ///<summary>Each specification skips SQLite in its own body: a skip here, in the initialization, leaves xUnit never disposing the<br/>
+   /// specification, and the pool its base class created is finalized undisposed.</summary>
+   static void SkipOnSqlite() => Assert.SkipWhen(OnSqlite, "SQLite has no database server.");
+
    protected override async Task InitializeAsyncInternal()
    {
-      if(TestEnv.SqlLayer is SqlLayer.Sqlite or SqlLayer.SqliteMemory) Assert.Skip("SQLite has no database server.");
+      if(OnSqlite) return;
 
       _observer = CreateConnection(await Pool.ConnectionStringForAsync("observes the other pool's connections"));
       await _observer.OpenAsync(TestContext.Current.CancellationToken);
@@ -41,11 +47,15 @@ public class After_a_pool_returns_a_server_database : DbPoolTestBase
       await base.DisposeAsyncInternal();
    }
 
-   [PCT] public void the_borrowers_connection_is_still_open_for_the_next_borrower_in_the_process() =>
+   [PCT] public void the_borrowers_connection_is_still_open_for_the_next_borrower_in_the_process()
+   {
+      SkipOnSqlite();
       _connectionsRightAfterTheReturn.Must().Contain(_borrowersConnection);
+   }
 
    [PCT] public async Task the_driver_closes_the_borrowers_connection_within_30_seconds_of_its_last_use()
    {
+      SkipOnSqlite();
       if(TestEnv.SqlLayer is SqlLayer.MsSql) Assert.Skip("SqlClient closes idle connections after 4 to 8 minutes, and has no setting for it.");
 
       //The driver closes an idle connection at its next pruning: Npgsql's every 10 seconds, MySqlConnector's every 5.
