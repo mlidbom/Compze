@@ -4,10 +4,14 @@ All notable changes to Compze.DbPool.ServiceClient will be documented in this fi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.3.2-alpha
+## 0.4.0-alpha
 
 - **A test project names its DbPool service with the build property `CompzeDbPoolService`,** such as `<CompzeDbPoolService>threadripper:7531</CompzeDbPoolService>`, in its project file or a `Directory.Build.props`. This package's build file, in `buildTransitive`, puts it in the project's runtimeconfig.json, so a project that references the package through a provider gets it too. It goes before `COMPOSABLE_DBPOOL_SERVICE`, which goes before the service on the test's own machine. A setting that isn't host:port fails the pool's creation, naming where it came from.
 - A message about a DbPool service not found no longer says that a pool's registration named it: Compze.DbPool's registrations no longer can.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DbPool 0.10.0-alpha (was 0.9.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.3.2-alpha
+
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.26.0-alpha (was 0.25.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.3.1-alpha

@@ -4,6 +4,10 @@ All notable changes to Compze.DbPool.Service will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.3.3-alpha
+
+- The service tool bundles Compze.DbPool 0.10.0-alpha and Compze.DbPool.ServiceClient 0.4.0-alpha. Its README says how a test project names the service it reserves from: the build property `CompzeDbPoolService`.
+
 ## 0.3.2-alpha
 
 - The service tool bundles Compze.Tessaging 0.26.0-alpha and Compze.Threading.Interprocess 0.16.2-alpha, including the Windows process-lock correction.

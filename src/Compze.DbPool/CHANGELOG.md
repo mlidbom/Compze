@@ -4,9 +4,12 @@ All notable changes to Compze.DbPool will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.10.0-alpha
+
+- **Removed `DbPool(DbPoolServiceAddress)`, `DbPool(TimeSpan, DbPoolServiceAddress)` and `DbPoolServiceAddress`,** which 0.9.0-alpha added: a pool's registration no longer names its DbPool service. Its PostgreSQL, MySQL and SQL Server databases come from the service the test project's build property `CompzeDbPoolService` names, which Compze.DbPool.ServiceClient 0.4.0-alpha brings, else from the one `COMPOSABLE_DBPOOL_SERVICE` names, else from the one on this machine. A breaking change, as an alpha's may be.
+
 ## 0.9.0-alpha
 
-- **Removed `DbPool(DbPoolServiceAddress)`, `DbPool(TimeSpan, DbPoolServiceAddress)` and `DbPoolServiceAddress`,** which 0.9.0-alpha added: a pool's registration no longer names its DbPool service. Its PostgreSQL, MySQL and SQL Server databases come from the service `COMPOSABLE_DBPOOL_SERVICE` names, or else from the one on this machine, as before 0.9.0-alpha. A breaking change, as an alpha's may be.
 - **A pool's registration can name its DbPool service:** `DbPool(DbPoolServiceAddress service)` and `DbPool(TimeSpan reservationLength, DbPoolServiceAddress service)`, with `DbPoolServiceAddress.Parse("threadripper:7531")`, `DbPoolServiceAddress.At(host, port)` or `DbPoolServiceAddress.OnThisMachine`. Its PostgreSQL, MySQL and SQL Server pools then reserve from that service whatever `COMPOSABLE_DBPOOL_SERVICE` says, so an application can take the address from its own settings, and two pools in one process can use two services. Without it, a pool uses the variable, and else the service on its own machine, as before.
 
 ## 0.8.0-alpha
