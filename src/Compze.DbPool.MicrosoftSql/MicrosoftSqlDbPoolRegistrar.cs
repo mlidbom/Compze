@@ -33,13 +33,6 @@ public static class MicrosoftSqlDbPoolRegistrar
       /// A later selection throws during registration. Dispose the root after its clones.</remarks>
       public IComponentRegistrar MsSqlTestDatabases(TimeSpan reservationLength) =>
          RegisterTestDatabases(@this, registrar => registrar.DbPool(reservationLength));
-
-      ///<summary>Reserves databases for <paramref name="reservationLength"/> from their first use, from the DbPool service at <paramref name="service"/>,<br/>
-      /// whatever <c>COMPOSABLE_DBPOOL_SERVICE</c> says, as <see cref="DbPoolRegistrar.DbPool(IComponentRegistrar, TimeSpan, DbPoolServiceAddress)"/> does.</summary>
-      ///<remarks>Call on the root before any named domain database declaration. A later selection throws during registration. Dispose the root<br/>
-      /// after its clones.</remarks>
-      public IComponentRegistrar MsSqlTestDatabases(TimeSpan reservationLength, DbPoolServiceAddress service) =>
-         RegisterTestDatabases(@this, registrar => registrar.DbPool(reservationLength, service));
    }
 
    static IComponentRegistrar RegisterTestDatabases(IComponentRegistrar registrar, Action<IComponentRegistrar> registerPool) =>
