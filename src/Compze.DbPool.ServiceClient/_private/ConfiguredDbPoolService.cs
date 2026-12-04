@@ -36,7 +36,7 @@ sealed class ConfiguredDbPoolService
       }
       catch(ArgumentException notAnAddress)
       {
-         throw new InvalidOperationException($"'{setting}', {whereItComesFrom}, is no address of a DbPool service: write it as host:port, such as threadripper:7531.", notAnAddress);
+         throw new InvalidOperationException($"'{setting}', {whereItComesFrom}, is no address of a DbPool service: write it as host:port, such as 192.168.0.11:7531.", notAnAddress);
       }
    }
 }

@@ -12,9 +12,12 @@ A test project names the machine its service runs on, and the port of the servic
 
 ```xml
 <PropertyGroup>
-  <CompzeDbPoolService>threadripper:7531</CompzeDbPoolService>
+  <CompzeDbPoolService>192.168.0.11:7531</CompzeDbPoolService>
 </PropertyGroup>
 ```
+
+Name the machine by its IPv4 address: a machine's name can time out until Compze.Tessaging's TCP connect tries the addresses the
+name resolves to side by side, rather than one after another.
 
 This package's build file puts the setting in the project's `runtimeconfig.json`, so it goes wherever the test assembly goes,
 and a test project that references the package through a provider gets it too. Without it, the tests look for a service on

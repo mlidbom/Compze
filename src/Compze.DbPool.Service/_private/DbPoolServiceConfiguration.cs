@@ -22,7 +22,7 @@ sealed partial class DbPoolServiceConfiguration
 
    ///<summary>The port the service's registry server listens at, on every address of this machine, or on <see cref="ListenOn"/> alone when<br/>
    /// it is a loopback address: with the machine's name, it is the one address a test process is configured with, as<br/>
-   /// <c>threadripper:7531</c> in a test project's build property <c>CompzeDbPoolService</c>. 7531 unless configured otherwise, where a test<br/>
+   /// <c>192.168.0.11:7531</c> in a test project's build property <c>CompzeDbPoolService</c>. 7531 unless configured otherwise, where a test<br/>
    /// process finds a service on its own machine when its project names none. Port 0 has the operating system pick a free one, which<br/>
    /// <see cref="DbPoolService.Address"/> tells.</summary>
    internal int RegistryServerPort { get; init; } = DbPoolServiceRegistry.DefaultPort;

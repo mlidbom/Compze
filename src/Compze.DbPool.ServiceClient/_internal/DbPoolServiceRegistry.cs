@@ -11,6 +11,6 @@ static class DbPoolServiceRegistry
    internal static int DefaultPort => 7531;
 
    ///<summary>The build property that points a test project's pools at a service: the machine and port of its registry server, such as<br/>
-   /// <c>threadripper:7531</c>.</summary>
+   /// <c>192.168.0.11:7531</c>.</summary>
    internal const string ProjectSetting = "CompzeDbPoolService";
 }

@@ -9,7 +9,7 @@ namespace Compze.DbPool.MicrosoftSql;
 public static class MicrosoftSqlDbPoolRegistrar
 {
    ///<summary>Has the pools of this container reserve SQL Server databases from the DbPool service the test project's build property<br/>
-   /// <c>CompzeDbPoolService</c> names, such as <c>threadripper:7531</c>, else the one on this machine.</summary>
+   /// <c>CompzeDbPoolService</c> names, such as <c>192.168.0.11:7531</c>, else the one on this machine.</summary>
    public static IComponentRegistrar MsSqlDbPoolSqlLayer(this IComponentRegistrar registrar)
    {
       //review-naming: MsSqlDbPoolSqlLayer names no SQL layer any more, since the service does what the layer did. Kept so that existing calls keep their meaning.

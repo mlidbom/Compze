@@ -55,9 +55,10 @@ ALTER SYSTEM SET lc_messages = 'C';
 SELECT pg_reload_conf();
 ```
 
-A test project names the service's machine and port, such as `threadripper:7531`, in its build property
+A test project names the service's machine and port, such as `192.168.0.11:7531`, in its build property
 `CompzeDbPoolService`: see Compze.DbPool.ServiceClient's README. A test on the service's own machine finds it at port 7531
-without it.
+without it. Name the machine by its IPv4 address: a machine's name can time out until Compze.Tessaging's TCP connect tries the
+addresses the name resolves to side by side.
 
 **The service authenticates nobody and encrypts nothing,** and its answers carry the SQL connection strings, credentials
 included. Run it only on a network where that is acceptable.
