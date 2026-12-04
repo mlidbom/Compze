@@ -30,20 +30,43 @@ public class A_service_run_by_a_logon_task : DbPoolServiceSpecification
       var configuration = Path.Combine(_folder.FullName, "configuration.json");
       await File.WriteAllTextAsync(configuration, Instance.ConfigurationFileOwningOnlyThis(registryServerPort));
       _task = LogonTask.Named($"Compze.DbPool.Service specification {PoolName}");
-      var registered = await _task.RegisterAndStartAsync("A DbPool service of a specification.",
-                                                         ServiceAsAChildProcess.TheDotnetHost,
-                                                         [ServiceAsAChildProcess.TheServicesProgram(), PoolName, "logon-task", "--configuration", configuration]);
-      if(registered != 0) throw new InvalidOperationException($"schtasks.exe failed to register or start the task, with exit code {registered}.");
-      await TheServiceRunsAsync();
-      PointThePoolsAt(new IPEndPoint(IPAddress.Loopback, registryServerPort));
-      _reserved = await NewPool().ConnectionStringForAsync("reserved from the service the task runs");
+      await RemovingTheTaskIfItFailsAsync(async () =>
+      {
+         var registered = await _task.RegisterAndStartAsync("A DbPool service of a specification.",
+                                                            ServiceAsAChildProcess.TheDotnetHost,
+                                                            [ServiceAsAChildProcess.TheServicesProgram(), PoolName, "logon-task", "--configuration", configuration]);
+         if(registered != 0) throw new InvalidOperationException($"schtasks.exe failed to register or start the task, with exit code {registered}.");
+         await TheServiceRunsAsync();
+         PointThePoolsAt(new IPEndPoint(IPAddress.Loopback, registryServerPort));
+         _reserved = await NewPool().ConnectionStringForAsync("reserved from the service the task runs");
+      });
+   }
+
+   ///<summary>Runs <paramref name="setUp"/>, the rest of a specification's setup once the task is registered, and ends and removes the task<br/>
+   /// if it fails: on threadripper a failed setup's task was left running, and a task left behind starts its service at every logon.</summary>
+   protected async Task RemovingTheTaskIfItFailsAsync(Func<Task> setUp)
+   {
+      try
+      {
+         await setUp();
+      }
+      catch
+      {
+         await EndAndDeleteTheTaskAsync();
+         throw;
+      }
+   }
+
+   async Task EndAndDeleteTheTaskAsync()
+   {
+      await _task.EndAsync();
+      await _task.DeleteAsync();
    }
 
    protected override async Task DisposeAsyncInternal()
    {
       await ReturnThePoolsAsync();
-      await _task.EndAsync();
-      await _task.DeleteAsync();
+      await EndAndDeleteTheTaskAsync();
       await SessionHoldingTheLockOnceAsync(it => it == null);
       await base.DisposeAsyncInternal();
       await TheLogClosedAsync();
@@ -63,9 +86,12 @@ public class A_service_run_by_a_logon_task : DbPoolServiceSpecification
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         await ReturnThePoolsAsync();
-         await _task.EndAsync();
-         _sessionHoldingTheLock = await SessionHoldingTheLockOnceAsync(it => it == null);
+         await RemovingTheTaskIfItFailsAsync(async () =>
+         {
+            await ReturnThePoolsAsync();
+            await _task.EndAsync();
+            _sessionHoldingTheLock = await SessionHoldingTheLockOnceAsync(it => it == null);
+         });
       }
 
       [PCT] public void the_service_has_released_its_lock_on_the_instance() => _sessionHoldingTheLock.Must().BeNull();
