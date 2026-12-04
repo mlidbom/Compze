@@ -36,5 +36,5 @@ static class DefaultsForConstructorParametersNoPropertyHolds
    }
 
    static bool MatchesAProperty(JsonTypeInfo typeInfo, ParameterInfo parameter) =>
-      typeInfo.Properties.Any(it => string.Equals(it.Name, parameter.Name, StringComparison.OrdinalIgnoreCase));
+      typeInfo.Properties.Any(it => string.Equals((it.AttributeProvider as MemberInfo)?.Name ?? it.Name, parameter.Name, StringComparison.OrdinalIgnoreCase));
 }

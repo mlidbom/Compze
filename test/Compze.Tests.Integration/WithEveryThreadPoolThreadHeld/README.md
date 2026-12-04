@@ -63,7 +63,11 @@ The stack each timeout named, and the topic each skip names:
   (`HttpConnectionPool.InjectNewHttp11ConnectionAsync`), and a first `Connect` opens one. Accepted for HTTP, so skipped
   there; named pipes and TCP pass. Topic `274330df508746019883f3673acaf4b2`.
 - **Linux only, connections used asynchronously:** a synchronous call on such a socket now and then waits for a free pool
-  thread, a race in .NET's socket emulation (`TheLinuxSocketRace`). Once in a few thousand round trips in CI. Topic
+  thread, a race in .NET's socket emulation (`TheLinuxSocketRace`). Once in a few thousand round trips in CI. A PostgreSQL
+  connection is such a socket from the start, since Npgsql connects with it non-blocking: DbPool's two hundred synchronous
+  commands on a connection used only synchronously stalled once, on 2026-12-04, and are skipped on Linux. The PostgreSQL rows
+  here that say "passes" on connections only synchronous calls have used make far fewer round trips, and can stall as rarely
+  on Linux. Topic
   `f524b819fa394b3895c9023481a26c01`.
 
 Where each stall was seen before it was skipped or fixed: the disposal and the exactly-once publishing in CI on Linux, the
