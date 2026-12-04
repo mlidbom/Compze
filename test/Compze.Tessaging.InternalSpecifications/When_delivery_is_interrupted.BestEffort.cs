@@ -41,7 +41,7 @@ public partial class When_delivery_is_interrupted
       await connection.InitAsync(CancellationToken.None);
       connection.StartDelivery();
       var queue = queues.For(Receiver.Id);
-      queue.ReserveSlot();
+      queue.TryReserveSlot().Must().BeTrue();
       queue.Enqueue(TransportTessage.OutGoing.Create(PublisherTevent.WrapTevent(new SequencedBestEffortTevent()), TessageId.New(), map, serializer)).Must().BeTrue();
       //The router's fatal-failure reporter is independent of the test hosts that provide the real transport.
       var fatal = new FatalFailures();
@@ -137,7 +137,7 @@ public partial class When_delivery_is_interrupted
       {
          var tevent = PublisherTevent.WrapTevent(new SequencedBestEffortTevent { SequenceNumber = number });
          var outgoing = TransportTessage.OutGoing.Create(tevent, TessageId.New(), map, serializer);
-         queue.ReserveSlot();
+         queue.TryReserveSlot().Must().BeTrue();
          tracker.QueuedForBestEffortDelivery(outgoing, Receiver.Id);
          queue.Enqueue(outgoing).Must().BeTrue();
       }

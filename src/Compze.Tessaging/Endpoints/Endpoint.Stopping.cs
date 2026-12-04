@@ -5,6 +5,7 @@ using Compze.DependencyInjection;
 using Compze.Tessaging.Administration._private.Tevents;
 using Compze.Tessaging.Engine._private;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Internals.SystemCE.ThreadingCE;
 using Compze.Threading;
 
 namespace Compze.Tessaging.Endpoints;
@@ -26,7 +27,7 @@ public abstract partial class Endpoint
       readonly TaskCompletionSource _attempt = new(TaskCreationOptions.RunContinuationsAsynchronously);
       Task _notifying = Task.CompletedTask;
       bool _finished;
-      volatile string _phase = "waiting for startup";
+      volatile string _phase = "waiting for its stopping work to start";
       //A retry gets the final outcome once both the public report and the independent writer joins are complete.
       internal Task Attempt => _endpoint.Stopped.IsCompleted && _endpoint.StoppingFinished.IsCompleted ? _endpoint.StoppingFinished : _attempt.Task;
       internal bool WaitingAfterTimeout => _attempt.Task.IsCompleted && !_endpoint.StoppingFinished.IsCompleted;
@@ -53,7 +54,7 @@ public abstract partial class Endpoint
             if(!work.IsCompleted)
             {
                _endpoint._requestHandlers.CloseLoopbackAdmission();
-               timeout = new TimeoutException($"Endpoint '{_endpoint._configuration.Name}' is still {_phase}, {FinalJoin} after forced stop. It retains its resources until that work ends.");
+               timeout = new TimeoutException($"Endpoint '{_endpoint._configuration.Name}' is still {_phase}, {FinalJoin} after forced stop. It retains its resources until that work ends. Thread pool: {ThreadPoolCE.DescribeState()}");
                _endpoint.Log().Critical(timeout, timeout.Message);
                _attempt.TrySetException(timeout);
                //A fatal failure can also arrive after an ordinary stop has already timed out.
@@ -84,6 +85,7 @@ public abstract partial class Endpoint
       async Task RunPhasesAsync()
       {
          var failures = new List<Exception>();
+         _phase = "registering cancellation for admitted calls and inbox handlers";
          var handlers = _endpoint._requestHandlers;
          Task signallingCalls = Task.CompletedTask;
          var calls = _abortDrain.Token.Register(() => signallingCalls = handlers.CancelAdmittedCallsAsync());
@@ -94,13 +96,14 @@ public abstract partial class Endpoint
          _phase = "waiting for startup";
          await _endpoint._lifecycleGate.WaitAsync().caf();
          _endpoint._lifecycleGate.Release();
-         await PhaseAsync("retracting its address", _endpoint.RetractAddressAsync).caf();
+         await PhaseAsync("retracting its address", () => _endpoint.RetractAddressAsync(ReportStopPhase)).caf();
          //An announcement failure is reported but says nothing about the lifetime of a writer.
          var failuresBeforeJoining = failures.Count;
          try
          {
+            await PhaseAsync("stopping subscription notification handlers", () => _endpoint.ServiceLocator.Resolve<Compze.Tessaging.TessageBus._private.BestEffortDelivery.SubscriptionNotificationHandlers>().StopAsync()).caf();
             await PhaseAsync("draining admitted remote executions", handlers.AwaitRemoteExecutionsAsync).caf();
-            await PhaseAsync("stopping outgoing delivery streams", _endpoint.StopSendingAsync).caf();
+            await PhaseAsync("stopping outgoing delivery streams", () => _endpoint.StopSendingAsync(ReportStopPhase)).caf();
             await PhaseAsync("stopping its transport", _endpoint.StopListeningAsync).caf();
             await PhaseAsync("draining its inbox", () => _endpoint.DrainTheInboxAsync(_abortDrain.Token)).caf();
             await PhaseAsync("draining administration tevents", () => _endpoint.ServiceLocator.Resolve<AdministrationTeventDispatcher>().StopAsync()).caf();
@@ -109,13 +112,17 @@ public abstract partial class Endpoint
          finally
          {
             await PhaseAsync("draining admitted loopback executions", handlers.CloseLoopbackAndDrainAsync).caf();
+            _phase = "unregistering cancellation for admitted calls";
             await calls.DisposeAsync().caf();
+            _phase = "unregistering cancellation for inbox handlers";
             await inbox.DisposeAsync().caf();
             await PhaseAsync("joining cancellation callbacks", () => signallingCalls).caf();
          }
          await PhaseAsync("joining durable admissions and settling process ownership", () => _endpoint.FinishProcessOwnershipAsync(failures.Count == failuresBeforeJoining)).caf();
          if(failures.Count == 1) ExceptionDispatchInfo.Throw(failures[0]);
          if(failures.Count != 0) throw new AggregateException(failures);
+
+         void ReportStopPhase(string description) => _phase = description;
 
          async Task PhaseAsync(string description, Func<Task> phase)
          {

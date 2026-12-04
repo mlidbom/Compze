@@ -85,6 +85,10 @@ sealed class DbPoolServiceLender : IDatabaseLender
    {
       var (poolId, lent) = _pool.Read(it => (it.Id, it.Lent.ToList()));
       if(poolId is not {} id) return;
+      //todo: (compze-owner-rep, 2026-12-04) Keeping the process's connections to a returned database, for its next borrower in the
+      //   process to reuse (2bc7702a0 and 7e9c4ad16, reverted in f67b0d6b6), comes back as a change of its own: bounded so that database
+      //   servers at their default connection limits suffice, which CI's (100 on PostgreSQL, 151 on MySQL) did not, proven in CI first,
+      //   and with a specification that runs against a server at its default limit, or one set low on purpose, so it can't regress silently.
       lent.ForEach(database => _clearDriverPools(database.ConnectionString));
       _service.Post(new ReturnPool(_engine, id), CancellationToken.None);
       var heldPastTheirReservations = lent.Where(database => database.HeldFor > _reservationLength).ToList();

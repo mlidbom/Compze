@@ -4,9 +4,17 @@ All notable changes to Compze.Threading.Interprocess will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.16.0-alpha
+## 0.16.1-alpha
 
 - **On Windows a plain reader of an `IProcessLock` file can stay open while another process takes the lock.** The holder opens `{name}.lock` for reading and takes an OS byte-range lock. Its description now lives in `{name}.holder`, as on Unix. Earlier and current Windows holders still exclude each other. An earlier version reads only the old description in `{name}.lock` and may report a previous holder or no description.
+
+- Cancelling a synchronous `IAwaitableMutex` condition wait lets a caller that entered without a lock leave while another thread or process still holds the mutex. A caller that entered with locks regains those levels before receiving cancellation.
+- Restoring the caller's lock levels is bounded by `LockTimeout`. If restoration times out, `TakeLockTimeoutException` identifies that wait. If restoration is interrupted, `ThreadInterruptedException` propagates. In either case, the caller has lost its locks and can unwind the old scopes safely, even after a fresh acquisition.
+- If the abandonment callback throws while `IMutex` is acquiring an abandoned mutex, the mutex is released and the original exception propagates.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Threading 0.16.1-alpha (was 0.16.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.16.0-alpha
+
 - **Breaking: `IInterprocessObject<T>.Replace` is `ReplaceIfUnreadable`, which writes only while the content can't be read.** Two processes that both failed to read the object could both call `Replace`, and the second overwrote what the first had just written. Under the object's mutex, `ReplaceIfUnreadable` writes nothing and returns null when the content can be read, so null always means nothing was written; otherwise it keeps the unreadable bytes beside the object's file, as `Replace` did, writes the value and returns the kept file's path. A deleted object holds nothing unreadable: it writes nothing and returns null, where `Replace` wrote the value. To write over content that can be read, update the object.
 
 ## 0.15.0-alpha

@@ -18,5 +18,5 @@ sealed class MachineWideDatabaseLenders : IDatabaseLenderFactory
 
    MachineWideDatabaseLenders(IDbPoolSqlLayer sqlLayer) => _sqlLayer = sqlLayer;
 
-   public IDatabaseLender CreateLender(TimeSpan reservationLength) => new MachineWideDatabaseLender(_sqlLayer, reservationLength);
+   public IDatabaseLender CreateLender(TimeSpan reservationLength, DbPoolServiceAddress? service) => new MachineWideDatabaseLender(_sqlLayer, reservationLength);
 }

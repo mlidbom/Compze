@@ -1,7 +1,9 @@
 using System.Diagnostics;
+using System.IO.Pipes;
 using System.Net;
 using System.Text;
 using Compze.Contracts;
+using Compze.Tests.Infrastructure.Diagnostics;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Tests.Infrastructure.Processes;
@@ -58,7 +60,7 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
       //live in this test process's base directory but not in the endpoint host process's dependency closure. The endpoint host process
       //resolves them from the directory this variable names - see Program.MakeNCrunchInstrumentedDependenciesLoadable in its project.
       if(NCrunchEnvironment.NCrunchIsResident()) startInfo.Environment[EndpointHostProcessProgram.NCrunchRuntimeAssemblyDirectoryVariableName] = AppContext.BaseDirectory;
-      _process = Process.Start(startInfo)!;
+      _process = ChildServiceProcess.Start(startInfo);
       _standardOutput.CaptureOnAThreadOfItsOwn(_process.StandardOutput, "standard output");
       _standardError.CaptureOnAThreadOfItsOwn(_process.StandardError, "standard error");
    }
@@ -71,7 +73,7 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
       throw new InvalidOperationException($"The endpoint host process exited prematurely with exit code {_process.ExitCode}.{Environment.NewLine}{ConsoleOutput}");
    }
 
-   static readonly TimeSpan PatienceWithTheStartOfARegistryServer = TimeSpan.FromSeconds(60);
+   static readonly TimeSpan PatienceWithStartup = TimeSpan.FromSeconds(60);
    static readonly TimeSpan PauseBetweenLooksForTheAddress = TimeSpan.FromMilliseconds(50);
 
    ///<summary>The address the registry server hosted by a process that <see cref="StartHostingARegistryServer"/> launched listens<br/>
@@ -79,14 +81,35 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
    internal IPEndPoint RegistryServerAddressOnceWritten()
    {
       var addressFile = new FileInfo(Path.Combine(_registryServerWritesItsAddressIn._assert().NotNull().FullName, EndpointHostProcessProgram.RegistryServerAddressFileName));
-      var deadline = DateTime.UtcNow + PatienceWithTheStartOfARegistryServer;
+      var deadline = DateTime.UtcNow + PatienceWithStartup;
       while(!File.Exists(addressFile.FullName))
       {
          ThrowDescribingTheFailureIfTheProcessHasExited();
-         if(DateTime.UtcNow > deadline) throw new TimeoutException($"The endpoint host process wrote no registry server address within {PatienceWithTheStartOfARegistryServer}.{Environment.NewLine}{ConsoleOutput}");
+         if(DateTime.UtcNow > deadline) throw new TimeoutException($"The endpoint host process wrote no registry server address within {PatienceWithStartup}.{Environment.NewLine}{ConsoleOutput}");
          Thread.Sleep(PauseBetweenLooksForTheAddress);
       }
       return IPEndPoint.Parse(File.ReadAllText(addressFile.FullName));
+   }
+
+   ///<summary>Waits for the exactly-once child to reach its announcement, or reports its exit or startup timeout with its console output.</summary>
+   internal async Task AwaitReadyToAnnounceAsync(NamedPipeServerStream permission)
+   {
+      using var patience = new CancellationTokenSource(PatienceWithStartup);
+      var ready = permission.WaitForConnectionAsync(patience.Token);
+      var exited = _process.WaitForExitAsync(patience.Token);
+      try
+      {
+         await Task.WhenAny(ready, exited);
+         ThrowDescribingTheFailureIfTheProcessHasExited();
+         await ready;
+      }
+      catch(OperationCanceledException) when(patience.IsCancellationRequested)
+      {
+         ThrowDescribingTheFailureIfTheProcessHasExited();
+         var dump = TestProcessDump.WriteOfTheProcess(_process.Id, "Endpoint host process before announcement");
+         throw new TimeoutException($"The endpoint host process did not reach address announcement within {PatienceWithStartup}. Its dump is at {dump.FullName}.{Environment.NewLine}{ConsoleOutput}");
+      }
+      finally { await patience.CancelAsync(); }
    }
 
    internal string ConsoleOutput => $"""
@@ -148,8 +171,13 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
 
       ///<summary>Reads <paramref name="stream"/> to its end, line by line, with blocking reads on a thread of its own<br/>
       /// (<see cref="ChildProcessConsole"/>).</summary>
-      internal void CaptureOnAThreadOfItsOwn(StreamReader stream, string name) =>
-         ChildProcessConsole.ReadOnAThreadOfItsOwn(stream, $"The endpoint host process's {name}", Append);
+      internal void CaptureOnAThreadOfItsOwn(StreamReader stream, string name)
+      {
+         //refactor: ThrowDescribingTheFailureIfTheProcessHasExited reads what was captured as soon as the process has exited, when what it
+         //   wrote last, such as the exception that ended it, may still be unread. It should await the task this discards first, as
+         //   ServiceAsAChildProcess in Compze.DbPool.Service.InternalSpecifications does; its callers that are synchronous would become async.
+         _ = ChildProcessConsole.ReadOnAThreadOfItsOwn(stream, $"The endpoint host process's {name}", Append);
+      }
 
       void Append(string line)
       {

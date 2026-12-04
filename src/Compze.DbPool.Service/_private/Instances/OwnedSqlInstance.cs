@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Threading.Channels;
 using Compze.DbPool.Service._private.Engines;
 using Compze.DbPool.ServiceClient._internal.Protocol;
@@ -96,6 +97,9 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
       catch(OperationCanceledException) when(_stopping.IsCancellationRequested) //How the loop is told that the service stops.
       {
       }
+      catch(DbException) when(_stopping.IsCancellationRequested) //How SqlClient tells it, when the stop cancels a statement of the work under way: "Operation cancelled by user."
+      {
+      }
       finally
       {
          _waiting.ForEach(request => request.Refuse("The DbPool service stopped."));
@@ -175,13 +179,13 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
       if(DateTime.UtcNow < _nextAttemptToTakeTheLock) return;
       _nextAttemptToTakeTheLock = DateTime.UtcNow + BetweenAttemptsToTakeTheLock;
       var ownershipConnection = _instance.NewOwnershipConnection(LockName);
+      Ownership? ownership = null;
       try
       {
          await ownershipConnection.OpenAsync(_stopping.Token).caf();
          if(!await _instance.TryTakeTheLockAsync(ownershipConnection, LockName, _stopping.Token).caf())
          {
             var sessionHoldingTheLock = await _instance.DescriptionOfTheSessionHoldingTheLockAsync(ownershipConnection, LockName, _stopping.Token).caf();
-            await ownershipConnection.DisposeAsync().caf();
             NotOwned($"another DbPool service holds the lock '{LockName}' on it: {sessionHoldingTheLock}");
             if(DateTime.UtcNow - _createdAt >= PatienceWithAnotherOwnerAtTheStart)
                _started.TrySetException(new AnotherServiceOwnsTheInstanceException(_instance.Description, LockName, sessionHoldingTheLock, PatienceWithAnotherOwnerAtTheStart));
@@ -191,7 +195,7 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
          var namesOfTheDatabases = await _instance.NamesOfDatabasesStartingWithAsync($"{_poolName}_", _stopping.Token).caf();
          _lastEpoch++;
 #pragma warning disable CA2000 // Kept as _ownership, which the work disposes when it loses the ownership and when the service stops.
-         var ownership = Ownership.TakenOver(ownershipConnection, _lastEpoch, _poolName, namesOfTheDatabases);
+         ownership = Ownership.TakenOver(ownershipConnection, _lastEpoch, _poolName, namesOfTheDatabases);
 #pragma warning restore CA2000
          _ownership = ownership;
          _dropsUnderWay.Clear();
@@ -203,8 +207,12 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
 #pragma warning restore CA1031
       {
          NotOwned($"{failure.GetType().Name}: {failure.Message}");
-         await ownershipConnection.DisposeAsync().caf();
          _started.TrySetResult(); //The instance is unreachable for now, as when its server hasn't started: the service starts, and goes on trying.
+      }
+      finally
+      {
+         //Another service holds the lock, or the attempt failed, or the service's stop cut it short, perhaps with the lock taken.
+         if(ownership == null) await ownershipConnection.DisposeAsync().caf();
       }
    }
 

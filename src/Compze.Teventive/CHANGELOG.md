@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.14.0-alpha
 
+- Taggregate tevents require immediate publication. Scheduling one with `IUnitOfWorkTeventPublisher.PublishAt` or `PublishAtAsync` is refused even when it also implements `IExactlyOnceTevent`.
+
 - **Breaking change.** Await taggregate store calls one at a time in each unit of work. An overlapping call now throws `InvalidOperationException`, and returning with a get for update still pending rolls back the transaction. Inside a synchronous taggregate store callback, including a participation handler, use `GetForUpdate` or `TryGetForUpdate`. The asynchronous forms throw there even for a taggregate already held.
 
 ## 0.13.0-alpha

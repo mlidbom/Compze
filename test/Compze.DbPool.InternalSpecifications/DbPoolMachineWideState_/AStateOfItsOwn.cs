@@ -6,16 +6,20 @@ namespace Compze.DbPool.InternalSpecifications.DbPoolMachineWideState_;
 /// own, which disposing it deletes.</summary>
 sealed class AStateOfItsOwn : IDisposable
 {
-   readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("compze-dbpool-specification-");
+   internal DirectoryInfo Directory { get; } = System.IO.Directory.CreateTempSubdirectory("compze-dbpool-specification-");
 
    internal AStateOfItsOwn(int maximumNumberOfDatabases, TimeSpan patienceWithNoFreeDatabase) =>
-      State = new DbPoolMachineWideState($"{nameof(AStateOfItsOwn)}_{Guid.NewGuid():N}", maximumNumberOfDatabases, patienceWithNoFreeDatabase, _directory);
+      State = OpenIn(Directory, maximumNumberOfDatabases, patienceWithNoFreeDatabase);
+
+   ///<summary>Opens the same <see cref="DbPoolMachineWideState"/> in a second process given the fixture's <see cref="Directory"/>.</summary>
+   internal static DbPoolMachineWideState OpenIn(DirectoryInfo directory, int maximumNumberOfDatabases, TimeSpan patienceWithNoFreeDatabase) =>
+      new(directory.Name, maximumNumberOfDatabases, patienceWithNoFreeDatabase, directory);
 
    internal DbPoolMachineWideState State { get; }
 
    public void Dispose()
    {
       State.Dispose();
-      _directory.Delete(recursive: true);
+      Directory.Delete(recursive: true);
    }
 }

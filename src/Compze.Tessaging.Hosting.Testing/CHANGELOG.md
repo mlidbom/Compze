@@ -4,9 +4,22 @@ All notable changes to Compze.Tessaging.Hosting.Testing will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.11.11-alpha
+## 0.11.14-alpha
 
 - `UseInboxTimeSource` controls the endpoint clock for scheduled publications and failure marks. Moving a `ManualUtcTimeSource` makes due work eligible synchronously.
+
+- Each `TestingEndpointHost` now uses its own registry mutex. Concurrent test hosts with separate registry files can announce and retract endpoint addresses independently.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.10.5-alpha (was 0.10.4-alpha), Compze.Tessaging 0.25.2-alpha (was 0.25.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.11.13-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.10.4-alpha (was 0.10.3-alpha), Compze.Tessaging 0.25.1-alpha (was 0.25.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.11.12-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.10.3-alpha (was 0.10.2-alpha), Compze.Tessaging 0.25.0-alpha (was 0.24.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.11.11-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.10.2-alpha (was 0.10.1-alpha), Compze.Tessaging 0.24.0-alpha (was 0.23.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 

@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO.Pipes;
 using System.Net;
 using System.Runtime.Loader;
+using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
@@ -44,9 +45,12 @@ namespace Compze.Tests.SameMachine.EndpointHostProcess;
 /// endpoint speaks the launching specification's transport and serializer, passed as the last two arguments.</summary>
 public static class Program
 {
-   ///<summary>The composition argument selecting the full exactly-once Tessaging pipeline on a sqlite database — the exactly-once tommand conversation.</summary>
+   ///<summary>A receiver for nontransactional tommands exercising crash recovery and process hand-over.</summary>
    public const string OutsideWorkComposition = "OutsideWork";
    public const string ReservedPostgresDatabaseVariable = "COMPZE_SPECIFICATION_RESERVED_POSTGRES_DATABASE";
+
+   ///<summary>An exactly-once endpoint whose address the specification asks it to publish after sending a tommand.</summary>
+   public const string ExactlyOnceWithDelayedAnnouncement = "ExactlyOnceWithDelayedAnnouncement";
 
    public const string ExactlyOnceTessagingComposition = "ExactlyOnceTessaging";
 
@@ -100,33 +104,31 @@ public static class Program
       var host = EndpointHost.Production.Create(ContainerBuilderWithTheGenericHostsIntegration);
       await using(host)
       {
-         ExactlyOnceEndpoint? worker = null;
-         switch(composition)
+         var delayAnnouncement = composition == ExactlyOnceWithDelayedAnnouncement;
+         var exactlyOnceEnvironment = new ExactlyOnceTessagingEnvironment(workDirectory, declareTheSerializer, declareTheTransport,
+                                                                         delayAnnouncement ? it => it.DiscoverEndpointsThrough(registry) : it => it.ParticipateIn(registry));
+         Endpoint endpoint = composition switch
          {
-            case ExactlyOnceTessagingComposition:
-               host.RegisterEndpoint(new ExactlyOnceTessagingEndpointDeclaration(), new ExactlyOnceTessagingEnvironment(registry, workDirectory, declareTheSerializer, declareTheTransport));
-               break;
-            case OutsideWorkComposition:
-               worker = host.RegisterEndpoint(new OutsideWorkEndpoint(workDirectory), new ExactlyOnceTessagingEnvironment(registry, workDirectory, declareTheSerializer, declareTheTransport));
-               break;
-            case DatabaselessComposition:
-               host.RegisterEndpoint(new DatabaselessEndpointDeclaration(), new DatabaselessEnvironment(registry, declareTheSerializer, declareTheTransport));
-               break;
-            default:
-               throw new ArgumentOutOfRangeException(nameof(args), composition, $"Unknown composition argument. Pass {ExactlyOnceTessagingComposition} or {DatabaselessComposition}.");
-         }
+            ExactlyOnceTessagingComposition or ExactlyOnceWithDelayedAnnouncement => host.RegisterEndpoint(new ExactlyOnceTessagingEndpointDeclaration(), exactlyOnceEnvironment),
+            OutsideWorkComposition => host.RegisterEndpoint(new OutsideWorkEndpoint(workDirectory), exactlyOnceEnvironment),
+            DatabaselessComposition => host.RegisterEndpoint(new DatabaselessEndpointDeclaration(), new DatabaselessEnvironment(registry, declareTheSerializer, declareTheTransport)),
+            _ => throw new ArgumentOutOfRangeException(nameof(args), composition, $"Unknown composition argument. Pass {ExactlyOnceTessagingComposition}, {ExactlyOnceWithDelayedAnnouncement}, {OutsideWorkComposition} or {DatabaselessComposition}.")
+         };
 
          await host.StartAsync();
+         using var announcement = delayAnnouncement
+                                     ? await EndpointHostProcessAnnouncement.PublishWhenRequestedAsync(registry, workDirectory, endpoint.Address._assert().NotNull())
+                                     : null;
 
          //The specification process owns this process's lifetime: it exits (or is killed) when the specifications are done,
          //and we follow — so a crashed test run leaves no orphaned endpoint host processes behind.
          using var specificationProcess = Process.GetProcessById(specificationProcessId);
-         if(worker == null) await specificationProcess.WaitForExitAsync();
+         if(composition != OutsideWorkComposition) await specificationProcess.WaitForExitAsync();
          else
          {
             //An application can outlive a reported fatal endpoint stop while a handler is joining.
             Task? stopping = null;
-            while(await Console.In.ReadLineAsync() == "begin-stop") stopping ??= worker.StopAsync();
+            while(await Console.In.ReadLineAsync() == "begin-stop") stopping ??= endpoint.StopAsync();
             if(stopping != null) await stopping;
          }
       }
@@ -261,19 +263,18 @@ public static class Program
       _ => throw new ArgumentOutOfRangeException(nameof(transport), transport, $"Unknown transport argument. Pass {NamedPipesTransport}, {TcpTransport} or {AspNetCoreTransport}.")
    };
 
-   ///<summary>The environment of the exactly-once composition: the specification's transport and serializer, participation in the<br/>
-   /// shared registry, and a sqlite domain database in a file in the work directory, with its auxiliary databases beside it — no<br/>
-   /// configuration.</summary>
+   ///<summary>The exactly-once composition uses the specification's transport and serializer, discovers peers through the shared registry,<br/>
+   /// and uses either its SQLite file or the reserved PostgreSQL database. The late-discovery specification controls publication through <see cref="EndpointHostProcessAnnouncement"/>.</summary>
    class ExactlyOnceTessagingEnvironment : IEndpointEnvironment
    {
-      readonly InterprocessEndpointRegistry _registry;
+      readonly Action<EndpointBuilder> _declareDiscovery;
       readonly DirectoryInfo _workDirectory;
       readonly Action<EndpointBuilder> _declareTheSerializer;
       readonly Action<EndpointBuilder> _declareTheTransport;
 
-      internal ExactlyOnceTessagingEnvironment(InterprocessEndpointRegistry registry, DirectoryInfo workDirectory, Action<EndpointBuilder> declareTheSerializer, Action<EndpointBuilder> declareTheTransport)
+      internal ExactlyOnceTessagingEnvironment(DirectoryInfo workDirectory, Action<EndpointBuilder> declareTheSerializer, Action<EndpointBuilder> declareTheTransport, Action<EndpointBuilder> declareDiscovery)
       {
-         _registry = registry;
+         _declareDiscovery = declareDiscovery;
          _workDirectory = workDirectory;
          _declareTheSerializer = declareTheSerializer;
          _declareTheTransport = declareTheTransport;
@@ -283,7 +284,7 @@ public static class Program
       {
          _declareTheTransport(endpointBuilder);
          _declareTheSerializer(endpointBuilder);
-         endpointBuilder.ParticipateIn(_registry);
+         _declareDiscovery(endpointBuilder);
       }
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder)

@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.8.0-alpha
 
+- Setting `ManualUtcTimeSource.UtcNow` wakes a Tessaging inbox configured to use that clock, so a test can advance directly to a scheduled publication or retry.
+
 - `ManualUtcTimeSource` in `Compze.Abstractions.Time.Testing` supplies a UTC clock tests can set and workers can read across threads, with microsecond precision.
 - `Option<T>` represents a value with `Some.Value` and absence with `None`. Return a value or `Option.None`, and match both cases in an exhaustive switch. Both serializers use the built-in type mappings for the cases.
 - **`EntityId.Parse` and `EntityId.TryParse` read a non-empty `Guid` from text.** `EntityId` implements `IParsable<EntityId>`, so ASP.NET Core minimal APIs can bind it from route and query strings.

@@ -63,6 +63,9 @@ sealed class RunCommand
       return new RunCommand(configurationFile, addressFile, stopsWhenStandardInputCloses);
    }
 
+   ///<summary>The command <c>run --configuration &lt;<paramref name="configurationFile"/>&gt; --stop-when-stdin-closes</c>.</summary>
+   internal static RunCommand UntilTheStandardInputEnds(FileInfo configurationFile) => new(configurationFile, addressFile: null, stopsWhenStandardInputCloses: true);
+
    ///<summary>Runs the service of the pool <paramref name="poolName"/> until it is told to stop, or stops on a failure: returns the exit code of<br/>
    /// the program, 0 when it was told to. The pool is the <see cref="DbPoolServiceConfiguration.DefaultPoolName"/>, but for a service the<br/>
    /// specifications run as a child process.</summary>
@@ -131,11 +134,22 @@ sealed class RunCommand
    }
 
    ///<summary>Completes when the standard input ends: it reads and discards what comes until then, on a thread of its own, since a console's<br/>
-   /// standard input can't be read asynchronously.</summary>
+   /// standard input can't be read asynchronously. A standard input that is the console of a console host that has ended, as when Windows<br/>
+   /// ends the scheduled task that ran the service in a console host with no window, ends too (<see cref="AsALogonTask"/>).</summary>
    static Task StandardInputEndedAsync() => TaskCE.RunOnDedicatedThreadAsync(() =>
    {
       using var standardInput = Console.OpenStandardInput();
       var discarded = new byte[256];
-      while(standardInput.Read(discarded) > 0) {}
+      try
+      {
+         while(standardInput.Read(discarded) > 0) {}
+      }
+      catch(IOException consoleHostEnded) when(consoleHostEnded.HResult == ErrorPipeNotConnected)
+      {
+      }
    });
+
+   ///<summary>Windows' <c>ERROR_PIPE_NOT_CONNECTED</c>, as an <see cref="IOException"/>'s <see cref="Exception.HResult"/>: "No process is on the<br/>
+   /// other end of the pipe." What a read of the console's input fails with once its console host has ended.</summary>
+   const int ErrorPipeNotConnected = unchecked((int)0x800700E9);
 }

@@ -80,7 +80,7 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       await next.StopOutsideWorkCleanlyAsync(token);
 
       EndpointHostProcessHandle StartWorker(string application) =>
-         EndpointHostProcessHandle.Start("EndpointRegistry", _workDirectory, HostProcess.OutsideWorkComposition, account,
+         EndpointHostProcessHandle.Start(_workDirectory.Name, _workDirectory, HostProcess.OutsideWorkComposition, account,
             new NpgsqlConnectionStringBuilder(database) { ApplicationName = application, MaxPoolSize = 1, MinPoolSize = 0 }.ConnectionString);
       NamedPipeServerStream OpenReceiptPipe() => new(step.ReceiptPipe, PipeDirection.InOut, 2, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
 

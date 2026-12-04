@@ -15,10 +15,12 @@ namespace Compze.DbPool;
 
 public partial class DbPool : StrictlyManagedResourceBase<DbPool>
 {
-   internal static IComponentRegistrar RegisterWith(IComponentRegistrar registrar, TimeSpan reservationLength) =>
+   ///<summary>Registers the pool, whose reservations last <paramref name="reservationLength"/>, and which reserves from the DbPool service at<br/>
+   /// <paramref name="service"/>, or where the process finds it when that is null, if its provider's lenders use a service.</summary>
+   internal static IComponentRegistrar RegisterWith(IComponentRegistrar registrar, TimeSpan reservationLength, DbPoolServiceAddress? service) =>
       registrar.Register(Singleton.For<DbPool>()
                                   .DelegateToParentServiceLocatorWhenCloning()
-                                  .CreatedBy((IDatabaseLenderFactory lenders) => new DbPool(lenders.CreateLender(reservationLength))));
+                                  .CreatedBy((IDatabaseLenderFactory lenders) => new DbPool(lenders.CreateLender(reservationLength, service))));
 
    ///<summary>Where the pool borrows its databases.</summary>
    readonly IDatabaseLender _lender;

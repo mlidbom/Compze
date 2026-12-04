@@ -124,7 +124,7 @@ public partial class When_delivery_is_interrupted
                                              IEndpointInformationQueryTransport discovery, BestEffortTeventQueues queues,
                                              Outbox.ITessageStorage? storage = null, ITessagesInFlightTracker? tracker = null) =>
       new(tracker ?? new NullOpTessagesInFlightTracker(), address, sender.ServiceLocator.Resolve<ITessagingSerializer>(), poster, discovery,
-          new TessagingConnection.BestEffortDeliveryStream.Factory(queues),
+          new TessagingConnection.BestEffortDeliveryStream.Factory(queues, sender.ServiceLocator.Resolve<BestEffortAttachments>()),
           storage == null ? null : new TessagingConnection.ExactlyOnceDeliveryStream.Factory(storage), sender.ServiceLocator.Resolve<ITaskRunner>());
 
    sealed class Posting(Func<TransportTessage.OutGoing, EndpointAddress, long?, CancellationToken, Task> post) : ITransportMessagePoster

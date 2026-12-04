@@ -1,0 +1,144 @@
+using System.Buffers.Binary;
+using System.IO.Pipes;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tessaging.Specifications.FramedConnections;
+
+namespace Compze.Tessaging.Specifications.BestEffort;
+
+sealed class FramedDeliveryRelay : DeliveryRelay
+{
+   readonly TcpListener? _tcp;
+   readonly string? _pipe;
+   readonly Task _listening;
+   internal override EndpointAddress Address { get; }
+
+   internal FramedDeliveryRelay(EndpointAddress destination) : base(destination)
+   {
+      if(FramedConnectionWire.IsSpokenOverANamedPipeInTheCurrentTest)
+      {
+         _pipe = $"Compze.v3.{Guid.NewGuid():N}";
+         Address = new(new Uri($"compze.pipe://localhost/{_pipe}"));
+      }
+      else
+      {
+         _tcp = new TcpListener(IPAddress.Loopback, 0);
+         _tcp.Start();
+         Address = new(new Uri($"compze.tcp://{_tcp.LocalEndpoint}"));
+      }
+      _listening = ListenAsync();
+   }
+
+   async Task ListenAsync()
+   {
+      var connections = new List<Task>();
+      try
+      {
+         while(!Stopping.IsCancellationRequested)
+         {
+            var client = await AcceptAsync(Stopping);
+            connections.Add(ForwardAsync(client, Stopping));
+         }
+      }
+      catch(OperationCanceledException) when(Stopping.IsCancellationRequested) {}
+      finally { await Task.WhenAll(connections); }
+   }
+
+   async Task<Stream> AcceptAsync(CancellationToken stopping)
+   {
+      if(_tcp != null) return new NetworkStream(await _tcp.AcceptSocketAsync(stopping), ownsSocket: true);
+      var pipe = new NamedPipeServerStream(_pipe!, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+      try { await pipe.WaitForConnectionAsync(stopping); return pipe; }
+      catch { await pipe.DisposeAsync(); throw; }
+   }
+
+   async Task ForwardAsync(Stream client, CancellationToken stopping)
+   {
+      await using var ownedClient = client;
+      try
+      {
+         var destination = Destination.Uri;
+         if(_tcp != null)
+         {
+            using var tcp = new TcpClient();
+            await tcp.ConnectAsync(IPAddress.Loopback, destination.Port, stopping);
+            await ForwardExchangesAsync(tcp.GetStream());
+         }
+         else
+         {
+            await using var pipe = new NamedPipeClientStream(".", destination.AbsolutePath.Trim('/'), PipeDirection.InOut, PipeOptions.Asynchronous);
+            await pipe.ConnectAsync(stopping);
+            await ForwardExchangesAsync(pipe);
+         }
+      }
+      catch(EndOfStreamException) {}
+      catch(IOException) when(stopping.IsCancellationRequested) {}
+      catch(OperationCanceledException) when(stopping.IsCancellationRequested) {}
+
+      async Task ForwardExchangesAsync(Stream server)
+      {
+         await ForwardBytesAsync(client, server, FramedConnectionWire.Preface.Length + FramedConnectionWire.IntroductionLength, stopping);
+         await ForwardBytesAsync(server, client, FramedConnectionWire.Preface.Length + sizeof(ushort), stopping);
+         while(true)
+         {
+            var request = await ReadFrameAsync(client, stopping);
+            var kind = KindOf(request);
+            if(await DropAsync(kind, At.Request, stopping)) return;
+            await server.WriteAsync(request, stopping);
+            if(request[sizeof(int)] != FramedConnectionWire.RequestFrame) continue;
+            var reply = await ReadFrameAsync(server, stopping);
+            if(await DropAsync(kind, At.Reply, stopping)) return;
+            if(ServeLegacyAdvertisement && kind == Exchange.Advertisement && reply[5] == FramedConnectionWire.Success)
+               reply = WithLegacyAdvertisement(reply);
+            await client.WriteAsync(reply, stopping);
+         }
+      }
+   }
+
+   static Exchange KindOf(byte[] frame) => frame[sizeof(int) + 1] switch
+   {
+      1 => Exchange.ExactlyOnceTevent,
+      2 => Exchange.ExactlyOnceTommand,
+      7 => Exchange.BestEffortTevent,
+      6 => DiscoveryQuery(Encoding.UTF8.GetString(frame)),
+      _ => Exchange.Other
+   };
+
+   byte[] WithLegacyAdvertisement(byte[] response)
+   {
+      // The response header is followed by the empty extension block, then the length-prefixed UTF-8 payload.
+      var exchangeId = BinaryPrimitives.ReadUInt64LittleEndian(response.AsSpan(sizeof(int) + 2));
+      const int payloadStart = sizeof(int) + 2 + sizeof(ulong) + sizeof(ushort) + sizeof(int);
+      var legacy = LegacyAdvertisement(Encoding.UTF8.GetString(response, payloadStart, response.Length - payloadStart));
+      return FramedConnectionWire.Frame(2, FramedConnectionWire.Success, exchangeId, writer =>
+      {
+         writer.Write((ushort)0);
+         FramedConnectionWire.WriteString(writer, legacy);
+      });
+   }
+
+   static async Task ForwardBytesAsync(Stream from, Stream to, int count, CancellationToken token)
+   {
+      var bytes = new byte[count];
+      await from.ReadExactlyAsync(bytes, token);
+      await to.WriteAsync(bytes, token);
+   }
+
+   static async Task<byte[]> ReadFrameAsync(Stream from, CancellationToken token)
+   {
+      var length = new byte[sizeof(int)];
+      await from.ReadExactlyAsync(length, token);
+      var frame = new byte[sizeof(int) + BinaryPrimitives.ReadInt32LittleEndian(length)];
+      length.CopyTo(frame, 0);
+      await from.ReadExactlyAsync(frame.AsMemory(sizeof(int)), token);
+      return frame;
+   }
+
+   protected override async Task StopListeningAsync()
+   {
+      try { await _listening; }
+      finally { _tcp?.Dispose(); }
+   }
+}

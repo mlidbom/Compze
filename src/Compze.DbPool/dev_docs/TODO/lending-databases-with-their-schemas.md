@@ -33,6 +33,11 @@ Run 2 was twice as slow throughout, with the same ratios, and threadripper was n
 - **Not measured:** MySQL, where every table is a file of its own as well, and SQL Server. Nor what share of a full run's
   PostgreSQL time the schemas take: counting the tables the service drops in one run would tell.
 
+[Two full suites sharing the MySQL DbPool service](../../../Compze.DbPool.MySql/dev_docs/two-full-suites-sharing-the-mysql-dbpool-service.md)
+measured the cost of repeatedly rebuilding schemas on 2026-12-04. Limiting preparations to four eliminated 456 broken-connection
+failures from the unlimited run, but 50 cases then exceeded the wait for a ready database. Magnus kept resets unlimited and
+reserved the next concurrency decision for the workload that lends databases with their schemas.
+
 ## The design
 
 - **The pool hands out finished databases.** In tests, the domain database's registration has a branch of its own when

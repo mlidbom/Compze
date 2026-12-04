@@ -4,6 +4,10 @@ All notable changes to Compze.DbPool will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.9.0-alpha
+
+- **A pool's registration can name its DbPool service:** `DbPool(DbPoolServiceAddress service)` and `DbPool(TimeSpan reservationLength, DbPoolServiceAddress service)`, with `DbPoolServiceAddress.Parse("threadripper:7531")`, `DbPoolServiceAddress.At(host, port)` or `DbPoolServiceAddress.OnThisMachine`. Its PostgreSQL, MySQL and SQL Server pools then reserve from that service whatever `COMPOSABLE_DBPOOL_SERVICE` says, so an application can take the address from its own settings, and two pools in one process can use two services. Without it, a pool uses the variable, and else the service on its own machine, as before.
+
 ## 0.8.0-alpha
 
 - **`DbPool.ConnectionStringForAsync`:** `ConnectionStringFor` for a caller that awaits it, which holds no thread while its database is reserved or prepared. Compze's asynchronous SQL code uses it for a test database's first asynchronous use.

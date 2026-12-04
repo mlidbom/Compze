@@ -23,6 +23,19 @@ namespace Compze.Teventive.MemoryImageStateStore;
 /// under way then, it throws, and the store keeps holding the storage until the process ends.</remarks>
 public interface IMemoryImageStateStore
 {
+   ///<summary>Reads taggregates and indexes from one committed state of this memory image. Even inside a unit of work,
+   /// <paramref name="read"/> sees the committed instances and index entries, including for taggregates the unit of work has changed.</summary>
+   ///<remarks>Use the usual <see cref="ITaggregateStoreReader"/>, <see cref="ITaggregateStoreBulkReader"/>,
+   /// <see cref="ITaggregateReference{TTaggregate}"/> and <see cref="ITaggregateIndex{TTaggregate,TKey}"/> on the calling thread.
+   /// Resolve references and materialize queries inside <paramref name="read"/>. A committed instance keeps the state it had there,
+   /// while reading a reference again looks up the current state.<br/>
+   /// Commits and reloads wait to install their changes until the callback returns. Keep it short: copy what the answer needs,
+   /// then build the answer afterwards. Only read in the callback. A callback declared to return a task or value task is refused before it runs.</remarks>
+   ///<remarks>If a callback prevents installation of an irrevocable commit for <see cref="LockTimeout.Default"/>, the process stops
+   /// with the lock's diagnostic: the transaction has committed and the memory image can no longer safely serve reads.
+   /// An ordinary read that times out waiting for the lock throws.</remarks>
+   TResult ConsistentRead<TResult>(Func<TResult> read);
+
    ///<summary>Loads every taggregate from the storage, and replaces the committed taggregates with what it loaded: the store's first<br/>
    /// load, when nothing has used the store yet, and otherwise a load again, as when a program other than this one has changed what the<br/>
    /// storage holds. Dispatches no tevent.<br/>

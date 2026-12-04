@@ -6,9 +6,10 @@ using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 namespace Compze.DbPool.Service._private.Engines;
 
 ///<summary>A SQL instance the service may own and lend databases on, as its engine has it done: the lock that makes the service its only<br/>
-/// owner, and creating, emptying and dropping the databases it lends. The service's own connections, but for<br/>
-/// the ownership connection, are opened for one statement each, with no driver pool, so that they leave no connection open to a database.<br/>
-/// Its SQL runs asynchronously, so that a statement the server takes long over holds no thread of the service's.</summary>
+/// owner, and creating, emptying and dropping the databases it lends. The service's own connections, but for the ownership connection, are<br/>
+/// to the master database, from a driver pool, so that they leave no connection open to a database it lends: but on PostgreSQL, which<br/>
+/// empties a database on a connection to it, of its own. Its SQL runs asynchronously, so that a statement the server takes long over holds no<br/>
+/// thread of the service's.</summary>
 abstract class ServedSqlInstance
 {
    ///<summary>How long a statement that creates, empties or drops a database may run: long enough for a server a test suite keeps busy,<br/>
@@ -79,13 +80,18 @@ abstract class ServedSqlInstance
    ///<summary>SQL that selects the name of every database on the instance.</summary>
    protected abstract string SelectTheNameOfEveryDatabase { get; }
 
-   ///<summary>A new connection that no driver pool shares, to <paramref name="databaseName"/>, or to the master database when it is null.</summary>
-   protected abstract DbConnection NewUnpooledConnection(string? databaseName);
+   ///<summary>A new connection to the master database, from the driver's pool of the service's own connections there, which the server shows<br/>
+   /// as the application <see cref="ApplicationNameOfTheServicesConnections"/>'s. So the service logs in a few times in its life, rather than<br/>
+   /// for each statement: a password login to SQL Server 2025 costs the server about 200 ms of processor time.</summary>
+   protected abstract DbConnection NewConnectionToTheMasterDatabase();
+
+   ///<summary>The name the server shows the service's own connections by, but for the ownership connection's.</summary>
+   protected const string ApplicationNameOfTheServicesConnections = "Compze.DbPool.Service";
 
    ///<summary>The names of the databases on the instance whose names start with <paramref name="prefix"/>.</summary>
    internal async Task<IReadOnlyList<string>> NamesOfDatabasesStartingWithAsync(string prefix, CancellationToken cancellationToken)
    {
-      var connection = NewUnpooledConnection(null);
+      var connection = NewConnectionToTheMasterDatabase();
       await using(connection.caf())
       {
          await connection.OpenAsync(cancellationToken).caf();
@@ -97,22 +103,25 @@ abstract class ServedSqlInstance
       }
    }
 
-   ///<summary>Runs <paramref name="sql"/> on <paramref name="databaseName"/>, or on the master database when it is null.</summary>
-   protected async Task ExecuteAsync(string? databaseName, string sql, CancellationToken cancellationToken)
+   ///<summary>Runs <paramref name="sql"/> on the master database.</summary>
+   protected async Task ExecuteOnMasterAsync(string sql, CancellationToken cancellationToken)
    {
-      var connection = NewUnpooledConnection(databaseName);
-      await using(connection.caf())
-      {
-         await connection.OpenAsync(cancellationToken).caf();
-         using var command = CommandOn(connection, sql);
-         await command.ExecuteNonQueryAsync(cancellationToken).caf();
-      }
+      var connection = NewConnectionToTheMasterDatabase();
+      await using(connection.caf()) await ExecuteAsync(connection, sql, cancellationToken).caf();
+   }
+
+   ///<summary>Runs <paramref name="sql"/> on <paramref name="connection"/>, which it opens.</summary>
+   protected static async Task ExecuteAsync(DbConnection connection, string sql, CancellationToken cancellationToken)
+   {
+      await connection.OpenAsync(cancellationToken).caf();
+      using var command = CommandOn(connection, sql);
+      await command.ExecuteNonQueryAsync(cancellationToken).caf();
    }
 
    ///<summary>Runs <paramref name="sql"/> on the master database, and returns the number it selects.</summary>
    protected async Task<long> ScalarOnMasterAsync(string sql, CancellationToken cancellationToken)
    {
-      var connection = NewUnpooledConnection(null);
+      var connection = NewConnectionToTheMasterDatabase();
       await using(connection.caf())
       {
          await connection.OpenAsync(cancellationToken).caf();

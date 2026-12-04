@@ -7,7 +7,6 @@ using Compze.Must;
 using Compze.Tests.Infrastructure;
 using Compze.Threading.Interprocess.ResourceAccess;
 using Compze.Threading.Testing;
-using Compze.Underscore;
 using Compze.xUnitBDD;
 
 // ReSharper disable ImplicitlyCapturedClosure
@@ -17,29 +16,22 @@ namespace Compze.Threading.Specifications.IInterprocessObject_;
 // NOTE: Most of the testing comes from the test matrices for <see cref="IAwaitableCriticalSection"/> in Compze.Threading.Specifications
 public class InterprocessObjectTests : UniversalTestBase
 {
-   static DirectoryInfo TestDirectory => new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "SharedObjects"))._mutate(it => it.Create());
-   readonly List<IInterprocessObject<SharedObject>> _created = [];
+   readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory();
 
-   protected override void DisposeInternal() => _created.ForEach(obj => obj.Delete());
+   protected override void DisposeInternal() => _directory.Delete(recursive: true);
 
-   IInterprocessObject<SharedObject> CreateAndDeleteFileWhenTestCompletes(string name)
-   {
-      var created = IInterprocessObject.NewGlobal(name, new SharedObjectSerializer(), () => new SharedObject(), maxBytes: 4 * 1024, TestDirectory);
-      _created.Add(created);
-      return created;
-   }
+   IInterprocessObject<SharedObject> Open() =>
+      IInterprocessObject.NewGlobal(_directory.Name, new SharedObjectSerializer(), () => new SharedObject(), maxBytes: 4 * 1024, _directory);
 
    [XF] public void Create()
    {
-      var name = Guid.NewGuid().ToString();
-      var shared = CreateAndDeleteFileWhenTestCompletes(name);
+      using var shared = Open();
       shared.Read(it => it.Name.Must().Be("Default"));
    }
 
    [XF] public void Create_update_and_get()
    {
-      var name = Guid.NewGuid().ToString();
-      var shared = CreateAndDeleteFileWhenTestCompletes(name);
+      using var shared = Open();
       shared.Read(it => it.Name.Must().Be("Default"));
 
       shared.Update(it => it.Name = "Updated");
@@ -51,9 +43,8 @@ public class InterprocessObjectTests : UniversalTestBase
 
    [XF] public void Two_instances_with_same_name_share_data()
    {
-      var name = Guid.NewGuid().ToString();
-      var shared1 = CreateAndDeleteFileWhenTestCompletes(name);
-      var shared2 = CreateAndDeleteFileWhenTestCompletes(name);
+      using var shared1 = Open();
+      using var shared2 = Open();
 
       shared1.Read(it => it.Name.Must().Be("Default"));
       shared2.Read(it => it.Name.Must().Be("Default"));
@@ -64,34 +55,26 @@ public class InterprocessObjectTests : UniversalTestBase
       shared2.Read(it => it.Name.Must().Be("Updated"));
    }
 
-   [XF] public void Once_all_instance_are_disposed_data_is_retained()
+   [XF] public void Once_all_instances_are_disposed_data_is_retained()
    {
-      const string name = "40BD77DF-7C32-4B28-9A49-DA2CE202CC4F";
-      var newName = Guid.NewGuid().ToString();
-      var shared = CreateAndDeleteFileWhenTestCompletes(name);
+      var writtenName = Guid.NewGuid().ToString();
+      using(var writer = Open())
+         writer.Update(it => it.Name = writtenName);
 
-      shared.Update(it => it.Name = newName);
-      shared.Read(it => it.Name.Must().Be(newName));
-      var shared2 = CreateAndDeleteFileWhenTestCompletes(name);
-      shared.Read(it => it.Name.Must().Be(newName));
-
-      shared2.Read(it => it.Name.Must().Be(newName));
-
-      shared = CreateAndDeleteFileWhenTestCompletes(name);
-      shared.Read(it => it.Name.Must().Be(newName));
+      using var reopened = Open();
+      reopened.Read(it => it.Name).Must().Be(writtenName);
    }
 
    [XF] public void After_Delete_a_new_instance_with_the_same_name_gets_the_default_value()
    {
-      var name = Guid.NewGuid().ToString();
-      var shared = CreateAndDeleteFileWhenTestCompletes(name);
+      using var shared = Open();
 
       shared.Update(it => it.Name = "Updated");
       shared.Read(it => it.Name.Must().Be("Updated"));
 
       shared.Delete();
 
-      var fresh = CreateAndDeleteFileWhenTestCompletes(name);
+      using var fresh = Open();
       fresh.Read(it => it.Name.Must().Be("Default"));
    }
 
@@ -112,9 +95,8 @@ public class InterprocessObjectTests : UniversalTestBase
          conflictingGetCopySectionOtherInstance
       ];
 
-      var name = Guid.NewGuid().ToString();
-      var shared1 = CreateAndDeleteFileWhenTestCompletes(name);
-      var shared2 = CreateAndDeleteFileWhenTestCompletes(name);
+      using var shared1 = Open();
+      using var shared2 = Open();
       // ReSharper disable AccessToDisposedClosure
       var tasks = Task.WhenAll(
          TaskCE.RunOnDedicatedThreadAsync(() => shared1.Update(_ => { updateGate.AwaitPassThrough(); })),

@@ -4,6 +4,15 @@ All notable changes to Compze.Teventive.MemoryImageStateStore will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.9.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Internals.SystemCE 0.18.1-internal (was 0.18.0-internal). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.9.0-alpha
+
+- `IMemoryImageStateStore.ConsistentRead` reads taggregates and indexes together from one committed state, including inside a unit of work. Commits and reloads wait while the synchronous callback runs. Holding up installation of an irrevocable commit past the lock timeout stops the process.
+- If an index cannot file a taggregate during a reload, the previous taggregates and all their index entries stay visible together.
+
 ## 0.8.0-alpha
 
 - **Breaking change.** A unit of work now refuses a second taggregate store call while a get for update is pending, including reads through references and indexes. Await each call before starting another. Use `GetForUpdate` or `TryGetForUpdate` inside synchronous callbacks, including snapshot restoration.
