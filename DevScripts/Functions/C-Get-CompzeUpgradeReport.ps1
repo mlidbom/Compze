@@ -20,23 +20,28 @@ function C-Get-CompzeUpgradeReport {
       as dotnet nuget why shows one, how to raise it, and whether Compze's release has checked the package that holds
       it, which was built against the older version, beside the newer one.
     - For each package the solution names a version for (references directly, or pins in Directory.Packages.props) and
-      that has a newer version: the other Compze packages the
-      upgrade brings along, calling out a patch that brings a minor version, the references to raise with it, and the
-      changelog sections in between as released, read at the release tags of this Compze checkout, so it fetches the
-      latest tags first. A Compze package requires an exact version of each Compze package whose internals it uses, so it
-      brings that one along at exactly its version, and the report names any the solution has newer versions of: NuGet
-      warns about such a pairing (NU1608), or refuses it (NU1107).
+      that has a newer version: the other Compze packages the upgrade brings along, calling out a patch that brings a
+      minor version, the references to raise with it, and the changelog sections in between as released. A Compze
+      package requires an exact version of each Compze package whose internals it uses, so it brings that one along at
+      exactly its version, and the report names any the solution has newer versions of: NuGet warns about such a pairing
+      (NU1608), or refuses it (NU1107).
     - For each such upgrade, also the Compze packages of the solution it leaves behind: those that depend on a package it
       raises, the upgraded one or one it brings along, and stay at a version built against an older version of it. For
       each, whether it may use that package's internals (an InternalsVisibleTo grant in that package's project); whether
-      a Compze release checked it beside the new version, as the post-release binding check checks the newest version of
-      each package in the release against the newest published version of every other package, on nuget.org or the
-      shared feed; and the version of it that the release of the upgrade's
-      version had, to upgrade it to as well. One that may use internals and no release checked is marked UNCHECKED, ON
+      a release checked it beside the new version: Compze's, as the post-release binding check checks the newest version
+      of each package in the release against the newest published version of every other package, on nuget.org or the
+      shared feed, or that of the repository the upgrade was released from, as DbPool's checks its family together; and
+      the version of it that the release of the upgrade's version had, to upgrade it to as well. One that may use
+      internals and no release checked is marked UNCHECKED, ON
       INTERNALS: that is what fails at run time. One whose version requires an exact version of what the upgrade raises,
       as Compze's packages released since they require exact versions do, says itself that it uses those internals: it is
       marked REQUIRES EXACT VERSIONS, and NuGet warns about it or refuses it. Read at the commit the upgrade's package
       records as its build, or, for an older release that records none, at its release tag.
+
+    It reads each upgrade's changelogs and projects in the repository that released the version, its release repository
+    (Get-CompzeReleaseRepositories), which the version's package names: this Compze checkout for the packages Compze
+    releases, and a clone of its own repository, under this checkout's obj folder, for a package released from there,
+    such as the DbPool family. It fetches each first, to have the latest release tags.
 
     What an upgrade breaks in the solution's code is not in the report: upgrade, and the build names it, once every
     project builds against the version it runs with, which transitive pinning makes sure of.
@@ -131,6 +136,8 @@ function C-Get-CompzeUpgradeReport {
 
     function DescribeWhyEveryReleaseDoesNotCheck([string]$PackageId, [string]$Version) {
         if (-not (TestIsNewestRelease $PackageId $Version)) { return "$PackageId $Version isn't its package's newest version" }
+        $otherReleaseRepository = $releaseRepositories | Where-Object { $_.PackageIds -contains $PackageId } | Select-Object -First 1
+        if ($otherReleaseRepository) { return "$PackageId is released from $($otherReleaseRepository.Url), and Compze's releases check only the packages Compze builds" }
         $retirement = FindRetirement $PackageId
         return "Compze no longer builds $PackageId$(if ($retirement) { ", which $($retirement.ReplacedBy) replaced" })"
     }
@@ -396,13 +403,77 @@ function C-Get-CompzeUpgradeReport {
             "Adds these Compze packages to projects that use it and don't use them yet:"
             foreach ($dependency in $addedAlong) { "  $($dependency.PackageId) $(FormatVersions $dependency.PackageId @($dependency.Floor)) or newer" }
         }
+        $release = ReadRelease $packageId $NewestRelease.Version $manifest
         if ($leftBehind.Count -gt 0) {
-            WriteLeftBehind $leftBehind $packageId $NewestRelease $manifest
+            WriteLeftBehind $leftBehind $release
         }
 
         ""
-        $revision = if ($manifest.RepositoryCommit) { $manifest.RepositoryCommit } else { "$packageId/v$($NewestRelease.Version)" }
-        WriteChanges $packageId $fromVersion $NewestRelease.Version $revision
+        WriteChanges $release $fromVersion
+    }
+
+    function ReadRelease([string]$PackageId, [string]$Version, $Manifest) {
+        # The release of a package version: its package's Manifest; its release Repository, the one the manifest names,
+        # fetched; and its BuildRevision, the revision of that repository that built it ($null when the report can't tell,
+        # which DescribeWhyNoBuildRevision says why).
+        $repository = FindReleaseRepository $Manifest
+        return [PSCustomObject]@{
+            PackageId     = $PackageId
+            Version       = $Version
+            Manifest      = $Manifest
+            Repository    = $repository
+            BuildRevision = FindBuildRevision $repository $PackageId $Version $Manifest
+        }
+    }
+
+    function FindReleaseRepository($Manifest) {
+        # The release repository (Get-CompzeReleaseRepositories) that built a version: the one its manifest's repository
+        # url names. Fetched first, once in the report's run. Every package the .NET SDK packs names its repository, and
+        # Get-CompzeReleaseRepositories lists each that releases Compze's packages.
+        if (-not $Manifest.RepositoryUrl) {
+            throw "C-Get-CompzeUpgradeReport: the package of $($Manifest.PackageId) $($Manifest.Version) names no repository, so the report can't tell which repository released it."
+        }
+        $repository = $releaseRepositories | Where-Object { (NormalizeRepositoryUrl $_.Url) -eq (NormalizeRepositoryUrl $Manifest.RepositoryUrl) } | Select-Object -First 1
+        if (-not $repository) {
+            throw "C-Get-CompzeUpgradeReport: $($Manifest.PackageId) $($Manifest.Version) was released from $($Manifest.RepositoryUrl), which Get-CompzeReleaseRepositories doesn't list: add it there, with how it tags its releases and where it keeps its changelogs."
+        }
+        FetchReleaseRepository $repository
+        return $repository
+    }
+
+    function NormalizeRepositoryUrl([string]$Url) {
+        # A manifest names Compze's repository https://github.com/mlidbom/Compze.git, and FlexRef's without the .git.
+        return ($Url.TrimEnd('/') -replace '\.git$', '').ToLowerInvariant()
+    }
+
+    function FetchReleaseRepository($Repository) {
+        # Brings the git directory the report reads the release repository from up to date, to have its latest release
+        # tags, once in the report's run: this Compze checkout's remotes, or the bare clone of another, cloned the first
+        # time.
+        if ($fetchedReleaseRepositories.Contains($Repository.Name)) { return }
+        $fetchedReleaseRepositories[$Repository.Name] = $true
+        if ($Repository.IsThisRepository) {
+            $fetchResult = git -C $Repository.GitDirectory fetch --all --tags --quiet 2>&1
+        } elseif (Test-Path -LiteralPath $Repository.GitDirectory) {
+            $fetchResult = git -C $Repository.GitDirectory fetch --prune --quiet origin '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*' 2>&1
+        } else {
+            $cloneResult = git clone --bare --quiet "$($Repository.Url).git" $Repository.GitDirectory 2>&1
+            if ($LASTEXITCODE -ne 0) { throw "C-Get-CompzeUpgradeReport: could not clone $($Repository.Url), which released a version the report reads, into $($Repository.GitDirectory).`n$cloneResult" }
+            return
+        }
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning "Could not fetch the latest release tags into $(DescribeGitDirectory $Repository), so the changelogs of its newest releases may be missing from the report.`n$fetchResult"
+        }
+    }
+
+    function DescribeGitDirectory($Repository) {
+        if ($Repository.IsThisRepository) { return "this Compze checkout" }
+        return "the clone of $($Repository.Url)"
+    }
+
+    function ExpandForPackage([string]$Template, [string]$PackageId, [string]$Version) {
+        # A release repository's ReleaseTag or ChangelogPaths entry for a package version.
+        return $Template.Replace('{PackageId}', $PackageId).Replace('{Version}', $Version)
     }
 
     function GetPackagesLeftBehind($UsedPackage, [string]$NewVersion, $UpgradedAlong, $RaisedGraphs) {
@@ -439,35 +510,35 @@ function C-Get-CompzeUpgradeReport {
         return @($leftBehind.Values | Sort-Object PackageId, { [semver]$_.Version })
     }
 
-    function WriteLeftBehind($LeftBehind, [string]$UpgradedPackageId, $NewestRelease, $Manifest) {
-        # What Compze's release checked of each package left behind, read at the commit it built the upgrade's version from:
-        # the release's own versions of the other packages, and the internals each grants (InternalsVisibleTo). The
-        # versions the upgrade brings along are that commit's too, since its dependency floors are the versions its
-        # dependencies had when it was packed.
-        $theRelease = "The release of $UpgradedPackageId $($NewestRelease.Version)"
+    function WriteLeftBehind($LeftBehind, $Release) {
+        # What the upgrade's release checked of each package left behind, read at the revision of its release repository
+        # that built the upgrade's version: the release's own versions of the other packages, and the internals each grants
+        # (InternalsVisibleTo). The versions the upgrade brings along from that repository are that revision's too, since
+        # its dependency floors are the versions its dependencies had when it was packed.
+        $repository = $Release.Repository
         ""
-        "Leaves behind these Compze packages of the solution, built against older versions of what it raises. Compze checks the packages in each release together with the newest published versions of the packages it leaves behind:"
-        $buildCommit = FindBuildCommit $UpgradedPackageId $NewestRelease.Version $Manifest
-        if (-not $buildCommit) {
+        "Leaves behind these Compze packages of the solution, built against older versions of what it raises. $($repository.ReleaseChecks):"
+        $buildRevision = $Release.BuildRevision
+        if (-not $buildRevision) {
             foreach ($package in $LeftBehind) { "  $(DescribeBuiltAgainst $package)." }
-            "  The report can't tell which commit built $UpgradedPackageId $($NewestRelease.Version): its package names none, and this Compze checkout has no tag $UpgradedPackageId/v$($NewestRelease.Version). So it can't tell which of them may use the internals of what it raises, nor whether a Compze release checked them beside it."
+            "  The report can't tell which commit built $($Release.PackageId) $($Release.Version): $(DescribeWhyNoBuildRevision $Release). So it can't tell which of them may use the internals of what it raises, nor whether a $($repository.Name) release checked them beside it."
             return
         }
-        $releaseCheckedThePackagesAgainstEachOther = TestCheckedThePackagesAgainstEachOther $buildCommit
-        ReadProjectsAtRevision @($LeftBehind | ForEach-Object { $_.PackageId; @($_.RaisedDependencies.Keys) }) $buildCommit
+        $releaseCheckedThePackagesAgainstEachOther = TestCheckedThePackagesAgainstEachOther $repository $buildRevision
+        ReadProjectsAtRevision $repository @($LeftBehind | ForEach-Object { $_.PackageId; @($_.RaisedDependencies.Keys) }) $buildRevision
         $checked = @()
         foreach ($package in $LeftBehind) {
             $raisedDependencies = @($package.RaisedDependencies.Values)
-            $atTheRelease = ReadProjectAtRevision $package.PackageId $buildCommit
+            $atTheRelease = ReadProjectAtRevision $repository $package.PackageId $buildRevision
             # A version released since Compze's packages require exact versions of the packages whose internals they use
             # says so itself: no need to infer it from the grants.
             $requiredExactly = @($raisedDependencies | Where-Object { $package.ExactVersionDependencies -contains $_.PackageId } | ForEach-Object { "$($_.PackageId) $($_.BuiltAgainst)" })
             if ($requiredExactly.Count -gt 0) {
                 "  REQUIRES EXACT VERSIONS: $(DescribeBuiltAgainst $package). It requires exactly $(JoinWithAnd $requiredExactly), whose internals it uses. With the upgrade, NuGet warns about it (NU1608), or refuses it (NU1107) where a project doesn't reference them directly, and it breaks at run time."
-                "    $(DescribeVersionThatPairs $package $atTheRelease $theRelease $releaseCheckedThePackagesAgainstEachOther)"
+                "    $(DescribeVersionThatPairs $package $atTheRelease $Release $releaseCheckedThePackagesAgainstEachOther)"
                 continue
             }
-            $grantingItsInternals = @($raisedDependencies | Where-Object { (ReadRaisedProjectAtItsBuild $_.PackageId $buildCommit).InternalsVisibleTo -contains $package.PackageId } | ForEach-Object { $_.PackageId })
+            $grantingItsInternals = @($raisedDependencies | Where-Object { (ReadRaisedProject $_ $Release).InternalsVisibleTo -contains $package.PackageId } | ForEach-Object { $_.PackageId })
             $internals = if ($grantingItsInternals.Count -gt 0) { "may use the internals of $(JoinWithAnd $grantingItsInternals) (InternalsVisibleTo)" } else { $null }
             $releaseHadThisVersion = $atTheRelease -and [semver]$atTheRelease.Version -eq [semver]$package.Version
             # Checked by the release, when it had this version; or by every release since the post-release binding check,
@@ -479,27 +550,29 @@ function C-Get-CompzeUpgradeReport {
                 continue
             }
             if ($internals) {
-                "  UNCHECKED, ON INTERNALS: $(DescribeBuiltAgainst $package), $internals, and no Compze release checked it beside $(DescribeRaisedTo $package). Expect it to fail at run time."
+                "  UNCHECKED, ON INTERNALS: $(DescribeBuiltAgainst $package), $internals, and no $($repository.Name) release checked it beside $(DescribeRaisedTo $package). Expect it to fail at run time."
             } else {
-                "  Unchecked, on public API only: $(DescribeBuiltAgainst $package), and no Compze release checked it beside $(DescribeRaisedTo $package)."
+                "  Unchecked, on public API only: $(DescribeBuiltAgainst $package), and no $($repository.Name) release checked it beside $(DescribeRaisedTo $package)."
             }
-            "    $(DescribeVersionThatPairs $package $atTheRelease $theRelease $releaseCheckedThePackagesAgainstEachOther)"
+            "    $(DescribeVersionThatPairs $package $atTheRelease $Release $releaseCheckedThePackagesAgainstEachOther)"
         }
         if ($checked.Count -gt 0) {
-            "  Checked beside it by Compze's release, at the versions the solution has: $($checked -join '; ')."
+            "  Checked beside it by $($repository.Name)'s release, at the versions the solution has: $($checked -join '; ')."
         }
     }
 
-    function DescribeVersionThatPairs($PackageLeftBehind, $ProjectAtTheRelease, [string]$TheRelease, [bool]$ReleaseCheckedThePackagesAgainstEachOther) {
+    function DescribeVersionThatPairs($PackageLeftBehind, $ProjectAtTheRelease, $Release, [bool]$ReleaseCheckedThePackagesAgainstEachOther) {
         # The version of a package left behind, and no release checked, that pairs with the upgrade: the one the release
         # of the upgrade's version had.
+        $theRelease = "The release of $($Release.PackageId) $($Release.Version)"
+        $itsReleases = "$($Release.Repository.Name)'s releases"
         $retirement = FindRetirement $PackageLeftBehind.PackageId
         if ($retirement) { return "It is retired, replaced by $($retirement.ReplacedBy), and no Compze release checks it any more: replace it." }
-        if (-not $ProjectAtTheRelease) { return "$TheRelease had no project $($PackageLeftBehind.PackageId), so the report knows no version of it that pairs with the upgrade." }
+        if (-not $ProjectAtTheRelease) { return "$theRelease had no project $($PackageLeftBehind.PackageId), so the report knows no version of it that pairs with the upgrade." }
         $versionAtTheRelease = FormatVersions $PackageLeftBehind.PackageId @($ProjectAtTheRelease.Version)
-        if ([semver]$ProjectAtTheRelease.Version -eq [semver]$PackageLeftBehind.Version) { return "$TheRelease had it at this version, but came before Compze's releases checked the packages against each other." }
-        if ($ReleaseCheckedThePackagesAgainstEachOther) { return "$TheRelease checked it at ${versionAtTheRelease}: upgrade it to that version too." }
-        return "$TheRelease had it at $versionAtTheRelease, though it came before Compze's releases checked the packages against each other: upgrade it to that version too."
+        if ([semver]$ProjectAtTheRelease.Version -eq [semver]$PackageLeftBehind.Version) { return "$theRelease had it at this version, but came before $itsReleases checked the packages against each other." }
+        if ($ReleaseCheckedThePackagesAgainstEachOther) { return "$theRelease checked it at ${versionAtTheRelease}: upgrade it to that version too." }
+        return "$theRelease had it at $versionAtTheRelease, though it came before $itsReleases checked the packages against each other: upgrade it to that version too."
     }
 
     function DescribeBuiltAgainst($PackageLeftBehind) {
@@ -510,67 +583,119 @@ function C-Get-CompzeUpgradeReport {
         return JoinWithAnd @($PackageLeftBehind.RaisedDependencies.Values | ForEach-Object { "$($_.PackageId) $(FormatVersions $_.PackageId @($_.RaisedTo))" })
     }
 
-    function FindBuildCommit([string]$PackageId, [string]$Version, $Manifest) {
-        # The commit Compze built the version from: the one its package records, or, for an older release that predates
-        # the record, its release tag. The record comes first because two release tags sit on a later commit than the
-        # one built: Compze.Internals.SystemCE/v0.13.0-internal and Compze.Sql.Common/v0.8.0-alpha, on 81f775b23, where
-        # 9f1109e17 built them. $null when this Compze checkout has neither.
-        $revision = if ($Manifest.RepositoryCommit) { $Manifest.RepositoryCommit } else { "$PackageId/v$Version" }
-        git -C $script:CompzeRoot rev-parse --verify --quiet "$revision^{commit}" | Out-Null
+    function FindBuildRevision($Repository, [string]$PackageId, [string]$Version, $Manifest) {
+        # The revision of its release repository that built the version: the commit its package records, or, for an older
+        # release that predates the record, its release tag. The record comes first because two of Compze's release tags
+        # sit on a later commit than the one built: Compze.Internals.SystemCE/v0.13.0-internal and
+        # Compze.Sql.Common/v0.8.0-alpha, on 81f775b23, where 9f1109e17 built them. $null when the repository has neither.
+        if ($Manifest.RepositoryCommit) { $revision = $Manifest.RepositoryCommit }
+        elseif ($Repository.ReleaseTag) { $revision = ExpandForPackage $Repository.ReleaseTag $PackageId $Version }
+        else { return $null }
+        git -C $Repository.GitDirectory rev-parse --verify --quiet "$revision^{commit}" | Out-Null
         if ($LASTEXITCODE -ne 0) { return $null }
         return $revision
     }
 
-    function TestCheckedThePackagesAgainstEachOther([string]$BuildCommit) {
-        # Whether a release from the commit ran the post-release binding check (.github/scripts/PostReleaseBindingCheck),
-        # which checks the newest version of every Compze package against the newest of every other: the releases from
-        # 2026-11-12 on.
-        if (-not $releasesThatCheckedThePackagesAgainstEachOther.ContainsKey($BuildCommit)) {
-            git -C $script:CompzeRoot cat-file -e "${BuildCommit}:.github/scripts/Invoke-PostReleaseBindingCheck.ps1" 2>$null
-            $releasesThatCheckedThePackagesAgainstEachOther[$BuildCommit] = $LASTEXITCODE -eq 0
-        }
-        return $releasesThatCheckedThePackagesAgainstEachOther[$BuildCommit]
+    function DescribeWhyNoBuildRevision($Release) {
+        $repository = $Release.Repository
+        if ($Release.Manifest.RepositoryCommit) { return "its package names commit $($Release.Manifest.RepositoryCommit), which $(DescribeGitDirectory $repository) doesn't have" }
+        if (-not $repository.ReleaseTag) { return "its package names no commit, and $($repository.Name) tags no releases" }
+        return "its package names no commit, and $(DescribeGitDirectory $repository) has no tag $(ExpandForPackage $repository.ReleaseTag $Release.PackageId $Release.Version)"
     }
 
-    function ReadRaisedProjectAtItsBuild([string]$PackageId, [string]$BuildCommit) {
-        # A raised package's project, which the commit that built the upgrade has: the upgraded package was built from it,
-        # and what it brings along are the versions its dependencies had there.
-        $project = ReadProjectAtRevision $PackageId $BuildCommit
-        if (-not $project) { throw "C-Get-CompzeUpgradeReport: the Compze checkout has no src/$PackageId/$PackageId.csproj at $BuildCommit, though the package was built there or the upgrade depends on it there." }
+    function TestCheckedThePackagesAgainstEachOther($Repository, [string]$BuildRevision) {
+        # Whether the release from the revision checked the packages it released against each other: whether the revision
+        # has the script of its release repository that checks them (PackagesCheckedTogetherBy). Compze's is the
+        # post-release binding check (.github/scripts/PostReleaseBindingCheck), which checks the newest version of every
+        # Compze package against the newest of every other: its releases from 2026-11-12 on.
+        if (-not $Repository.PackagesCheckedTogetherBy) { return $false }
+        $key = "$($Repository.Name)@$BuildRevision"
+        if (-not $releasesThatCheckedThePackagesAgainstEachOther.ContainsKey($key)) {
+            git -C $Repository.GitDirectory cat-file -e "${BuildRevision}:$($Repository.PackagesCheckedTogetherBy)" 2>$null
+            $releasesThatCheckedThePackagesAgainstEachOther[$key] = $LASTEXITCODE -eq 0
+        }
+        return $releasesThatCheckedThePackagesAgainstEachOther[$key]
+    }
+
+    function ReadRaisedProject($RaisedDependency, $Release) {
+        # A package the upgrade raises, as its project was at the version it raises it to. The revision that built the
+        # upgrade has it when one release repository releases both: the upgraded package was built there, and what it
+        # brings along from that repository are the versions its dependencies had there. One it brings along from another
+        # release repository, as the DbPool family brings Compze.Threading, is read where its own release built it.
+        $packageId = $RaisedDependency.PackageId
+        $project = ReadProjectAtRevision $Release.Repository $packageId $Release.BuildRevision
+        if ($project) { return $project }
+        $itsRelease = ReadRelease $packageId $RaisedDependency.RaisedTo (ReadReleaseManifest $packageId $RaisedDependency.RaisedTo)
+        if (-not $itsRelease.BuildRevision) {
+            throw "C-Get-CompzeUpgradeReport: $(DescribeGitDirectory $Release.Repository) has no src/$packageId/$packageId.csproj at $($Release.BuildRevision), which built $($Release.PackageId) $($Release.Version), and the report can't tell which commit built $packageId $($RaisedDependency.RaisedTo), which it raises: $(DescribeWhyNoBuildRevision $itsRelease)."
+        }
+        $project = ReadProjectAtRevision $itsRelease.Repository $packageId $itsRelease.BuildRevision
+        if (-not $project) { throw "C-Get-CompzeUpgradeReport: $(DescribeGitDirectory $itsRelease.Repository) has no src/$packageId/$packageId.csproj at $($itsRelease.BuildRevision), though it built $packageId $($RaisedDependency.RaisedTo)." }
         return $project
     }
 
-    function ReadProjectAtRevision([string]$PackageId, [string]$Revision) {
-        # A package's project at a revision of the Compze checkout, as an object with Version and InternalsVisibleTo: the
-        # assemblies it grants its internals to, which Compze's projects name in their csproj, each as its package is
-        # named. $null when Compze had no such project then.
-        ReadProjectsAtRevision @($PackageId) $Revision
-        return $projectsAtRevisions["$PackageId@$Revision"]
+    function ReadReleaseManifest([string]$PackageId, [string]$Version) {
+        # The manifest of a version: this machine's pending-release feed's, for a version only it has, else that of the
+        # public feed that has it.
+        if (TestIsOnlyInThePendingReleaseFeed $PackageId $Version) {
+            return $pendingReleaseFeedPackages | Where-Object { $_.PackageId -eq $PackageId -and $_.Version -eq $Version } | Select-Object -First 1
+        }
+        return Read-PublishedPackageManifest -PackageId $PackageId -Version $Version
     }
 
-    function ReadProjectsAtRevision($PackageIds, [string]$Revision) {
+    function ReadProjectAtRevision($Repository, [string]$PackageId, [string]$Revision) {
+        # A package's project at a revision of its release repository, as an object with Version and InternalsVisibleTo:
+        # the assemblies it grants its internals to, which the projects name in their csproj, each as its package is
+        # named. $null when the repository had no such project then.
+        ReadProjectsAtRevision $Repository @($PackageId) $Revision
+        return $projectsAtRevisions[(ProjectAtRevisionKey $Repository $PackageId $Revision)]
+    }
+
+    function ReadProjectsAtRevision($Repository, $PackageIds, [string]$Revision) {
         # Reads, for ReadProjectAtRevision, the projects it hasn't read yet at the revision, all through one git process:
         # one for each would cost more than the rest of the report. Each once, since the upgrades the report offers often
         # come from one release.
-        $unread = @($PackageIds | Sort-Object -Unique | Where-Object { -not $projectsAtRevisions.ContainsKey("$_@$Revision") })
+        #
+        # A project names its version, as Compze's do, or takes the one of its repository's Directory.Build.props, as the
+        # DbPool family's take the version they are released at together.
+        $unread = @($PackageIds | Sort-Object -Unique | Where-Object { -not $projectsAtRevisions.ContainsKey((ProjectAtRevisionKey $Repository $_ $Revision)) })
         if ($unread.Count -eq 0) { return }
-        $files = Read-CompzeFilesAtRevision -Revision $Revision -Path @($unread | ForEach-Object { "src/$_/$_.csproj" })
+        $files = Read-CompzeFilesAtRevision -Repository $Repository.GitDirectory -Revision $Revision -Path @(@($unread | ForEach-Object { "src/$_/$_.csproj" }) + 'Directory.Build.props')
         foreach ($packageId in $unread) {
             $projectLines = $files["src/$packageId/$packageId.csproj"]
-            $projectsAtRevisions["$packageId@$Revision"] = if ($null -eq $projectLines) { $null } else {
+            $projectsAtRevisions[(ProjectAtRevisionKey $Repository $packageId $Revision)] = if ($null -eq $projectLines) { $null } else {
                 [xml]$project = $projectLines -join "`n"
+                $version = $project.SelectSingleNode('//Version')
+                if ($null -eq $version -and $null -ne $files['Directory.Build.props']) { $version = ([xml]($files['Directory.Build.props'] -join "`n")).SelectSingleNode('//Version') }
+                if ($null -eq $version) { throw "C-Get-CompzeUpgradeReport: neither src/$packageId/$packageId.csproj nor Directory.Build.props names a Version in $(DescribeGitDirectory $Repository) at $Revision." }
                 [PSCustomObject]@{
-                    Version            = $project.SelectSingleNode('//Version').InnerText.Trim()
+                    Version            = $version.InnerText.Trim()
                     InternalsVisibleTo = @($project.SelectNodes('//InternalsVisibleTo[@Include]') | ForEach-Object { $_.GetAttribute('Include') })
                 }
             }
         }
     }
 
+    function ProjectAtRevisionKey($Repository, [string]$PackageId, [string]$Revision) {
+        return "$($Repository.Name):$PackageId@$Revision"
+    }
+
     function JoinWithAnd($Texts) {
         $all = @($Texts)
         if ($all.Count -le 1) { return $all -join '' }
         return "$($all[0..($all.Count - 2)] -join ', ') and $($all[-1])"
+    }
+
+    function JoinWithOr($Texts) {
+        $all = @($Texts)
+        if ($all.Count -le 1) { return $all -join '' }
+        return "$($all[0..($all.Count - 2)] -join ', ') or $($all[-1])"
+    }
+
+    function TestIsVersion([string]$Text) {
+        # Whether the text is a semantic version, as a changelog's "Unreleased" heading isn't.
+        $version = $null
+        return [System.Management.Automation.SemanticVersion]::TryParse($Text, [ref]$version)
     }
 
     function DescribeWhatToRaise($Dependency, [string]$UpgradedPackageId) {
@@ -600,19 +725,31 @@ function C-Get-CompzeUpgradeReport {
         return "The restore raises it by itself."
     }
 
-    function WriteChanges([string]$PackageId, [string]$FromVersion, [string]$Version, [string]$Revision) {
-        if ((Get-PackageIdsPublishedFromOtherRepositories) -contains $PackageId) {
-            "$PackageId is published from its own repository, so its changelog is there, not in Compze's."
+    function WriteChanges($Release, [string]$FromVersion) {
+        # The sections of the release repository's changelogs for the versions after the one the solution names, up to the
+        # release's, newest first, as the release's build revision has them.
+        $repository = $Release.Repository
+        if (-not $Release.BuildRevision) {
+            "The report can't tell which commit built $($Release.PackageId) $($Release.Version): $(DescribeWhyNoBuildRevision $Release). So it can't show what changed."
             return
         }
-        $changelogPath = "src/$PackageId/CHANGELOG.md"
-        $changelogLines = Read-CompzeFileAtRevision -Revision $Revision -Path $changelogPath
-        if ($null -eq $changelogLines) {
-            "The Compze checkout has no $changelogPath at $Revision, so the report can't show what changed."
+        if ($repository.ChangelogPaths.Count -eq 0) {
+            "$($repository.Name) keeps no changelog, so the report can't show what changed."
             return
         }
-        "Its changelog from $FromVersion to $Version, as released:"
-        foreach ($section in @(GetChangelogSections $changelogLines | Where-Object { ([semver]$_.Version -gt [semver]$FromVersion) -and ([semver]$_.Version -le [semver]$Version) })) {
+        $changelogPaths = @($repository.ChangelogPaths | ForEach-Object { ExpandForPackage $_ $Release.PackageId $Release.Version })
+        $changelogs = Read-CompzeFilesAtRevision -Repository $repository.GitDirectory -Revision $Release.BuildRevision -Path $changelogPaths
+        $changelogPathsFound = @($changelogPaths | Where-Object { $null -ne $changelogs[$_] })
+        if ($changelogPathsFound.Count -eq 0) {
+            "There is no $(JoinWithOr $changelogPaths) in $(DescribeGitDirectory $repository) at $($Release.BuildRevision), so the report can't show what changed."
+            return
+        }
+        $releasedFrom = if ($repository.IsThisRepository) { "" } else { " from $($repository.Url)" }
+        "Its changelog from $FromVersion to $($Release.Version), as released${releasedFrom}:"
+        $sections = @($changelogPathsFound | ForEach-Object { GetChangelogSections $changelogs[$_] } | Where-Object {
+            (TestIsVersion $_.Version) -and ([semver]$_.Version -gt [semver]$FromVersion) -and ([semver]$_.Version -le [semver]$Release.Version)
+        })
+        foreach ($section in @($sections | Sort-Object { [semver]$_.Version } -Descending)) {
             ""
             "## $($section.Version)"
             ""
@@ -631,11 +768,8 @@ function C-Get-CompzeUpgradeReport {
         return
     }
 
-    $fetchResult = git -C $script:CompzeRoot fetch --all --tags --quiet 2>&1
-    if ($LASTEXITCODE -ne 0) {
-        Write-Warning "Could not fetch the Compze checkout's latest release tags, so the changelogs of the newest releases may be missing from the report.`n$fetchResult"
-    }
-
+    $releaseRepositories = @(Get-CompzeReleaseRepositories)
+    $fetchedReleaseRepositories = @{}
     $retiredPackages = @(Get-RetiredNuGetPackageIds)
     $pendingReleaseFeedPackages = @(Get-PendingReleaseFeedPackages)
     # Read the shared feed first. Anything pruned while the report runs is already available on nuget.org.
