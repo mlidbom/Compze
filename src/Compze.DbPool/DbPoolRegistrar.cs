@@ -14,8 +14,7 @@ public static class DbPoolRegistrar
 
    ///<summary>Registers a <see cref="Compze.DbPool.DbPool"/>, which hands out empty databases for tests, as a singleton whose reservations each last<br/>
    /// <paramref name="reservationLength"/>. Its PostgreSQL, MySQL and SQL Server databases come from the DbPool service that the test project's<br/>
-   /// build property <c>CompzeDbPoolService</c> names, such as <c>threadripper:7531</c>, else the environment variable<br/>
-   /// <c>COMPOSABLE_DBPOOL_SERVICE</c>, else the one on this machine, at port 7531.</summary>
+   /// build property <c>CompzeDbPoolService</c> names, such as <c>192.168.0.11:7531</c>, else the one on this machine, at port 7531.</summary>
    ///<remarks>The first time a pool is asked for the database of a reservation name, by <see cref="Compze.DbPool.DbPool.ConnectionStringFor"/>,<br/>
    /// it reserves a database, and keeps it until the pool is disposed: for SQLite, one of the databases that every pool on the machine shares;<br/>
    /// for PostgreSQL, MySQL and SQL Server, one that the DbPool service lends, which the pools of every machine using it share. For the length of the<br/>

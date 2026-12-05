@@ -1,85 +1,46 @@
-# Threading Test Matrix Coverage
+# Threading specification coverage
 
-Matrix test attributes run each interface's contract tests against all implementations, eliminating test duplication.
+The matrix row selects the public factory a consumer would use. The specification then exercises the public interface that owns the guarantee. The interprocess specifications live in `test/Compze.Threading.Specifications` alongside their in-process counterparts.
 
-## Interface Hierarchy
+## Lock contracts
 
-### Lock / Critical Section
-
-```
-ILockInfo
-├── ICriticalSection                  (TakeLock — exclusive lock)
-│   ├── IMonitor                      (in-process)
-│   └── IMutex                        (cross-process, Global/Local)
-│
-├── IAwaitableCriticalSection         (TakeUpdateLock, TakeReadLock, TakeUpdateLockWhen)
-    ├── IAwaitableMonitor             (in-process)
-    └── IAwaitableMutex               (cross-process, Global/Local, signaling-based)
-```
-
-`ICriticalSection` and `IAwaitableCriticalSection` are **parallel branches** under `ILockInfo`, not parent-child.
-
-### Shared State
-
-```
-IShared<T>  ← wraps a T synchronized by an ICriticalSection
-├── IThreadShared<T>                  ← wraps IMonitor
-├── IProcessShared<T>                 ← wraps IMutex  (Global/Local)
-
-IAwaitableShared<T>  ← wraps a T synchronized by an IAwaitableCriticalSection
-├── IAwaitableThreadShared<T>         ← wraps IAwaitableMonitor
-├── IAwaitableProcessShared<T>        ← wraps IAwaitableMutex  (Global/Local)
-│   └── IInterprocessObject<T>        ← wraps IAwaitableMutex + MMF  (Global/Local)
-```
-
----
-
-## Matrix Attributes
-
-| Attribute | Values | Tests interface |
+| Public contract | Matrix and factory | What runs on its rows |
 |---|---|---|
-| `[ICriticalSectionMatrix]` | Monitor, GlobalMutex, LocalMutex | ICriticalSection |
-| `[IAwaitableCriticalSectionMatrix]` | Monitor, GlobalMutex, LocalMutex | IAwaitableCriticalSection |
-| `[ISharedMatrix]` | Monitor, GlobalMutex, LocalMutex | IShared\<T\> |
-| `[IAwaitableSharedMatrix]` | Monitor, GlobalMutex, LocalMutex, GlobalInterprocessObject, LocalInterprocessObject | IAwaitableShared\<T\> |
-| `[IAwaitableProcessSharedMatrix]` | GlobalMutex, LocalMutex, GlobalInterprocessObject, LocalInterprocessObject | IAwaitableProcessShared\<T\> |
+| `ICriticalSection` | `ICriticalSectionMatrixAttribute.Factory<TTest>` creates `IMonitor.New`, `IMutex.Local` and `IMutex.Global` | `Locked`, `TakeLock`, mutual exclusion, reentrancy, timeout diagnostics and thread interruption. `ICriticalSectionCancellationMatrixAttribute` also varies the cancellation mechanism. |
+| `IAwaitableCriticalSection` | `IAwaitableCriticalSectionMatrixAttribute.Factory<TTest>` creates `IAwaitableMonitor.New`, `IAwaitableMutex.Local` and `IAwaitableMutex.Global` | Read and update locks, condition waits, async waits, notification, timeouts, cancellation and thread interruption. `IAwaitableCriticalSectionCancellationMatrixAttribute` also varies the cancellation mechanism. |
+| `ICriticalSectionInfo` | Both critical-section matrices above | Both interfaces inherit the same `LockTimeout` and `ContentionCount` properties. Their specifications cover all six factory paths, using each interface’s own acquisition API to cause contention. There is no separate diagnostics matrix. |
+| `ILock`, `IReadLock`, `IUpdateLock` | The critical-section matrices that return the holds | Disposing a hold releases its level. Releasing an update lock wakes condition waiters. Releasing a read lock leaves them waiting. These holds have no independent factory or matrix. |
+| `IMutex` and `IAwaitableMutex` | `NamedMutexMatrixAttribute` varies the public mutex API and `MutexScope`. `MutexScopeMatrixAttribute` varies local/global for `IMutex.TryTakeLock`. | Scoped names, rejection of a backslash, same-name exclusion, disposal, abandonment with and without a callback, propagation of a callback failure and release afterwards. The global rows also check exclusion against a .NET mutex open to every user and session. |
 
-All factories use real user-facing factory methods (`IThreadShared.New()`, `IProcessShared.Global/Local()`, `IAwaitableThreadShared.New()`, `IAwaitableProcessShared.Global/Local()`, `MemoryPackInterprocessObject.NewGlobal/NewLocal()`).
+A caller can open another instance of a system mutex, and a thread can die holding it. `Async_condition_waits.On_an_IAwaitableMutex` therefore exercises inter-instance notification and abandoned-holder detection on both mutex rows. An in-process monitor has no corresponding scenario. The allocation specifications in `IMonitor_.Creating_a_monitor` measure the two public monitor factories. `IMonitor` and `IAwaitableMonitor` each have one implementation.
 
----
+The cancellation and outer-lock restoration work that prompted the audit is tracked separately on topic `169b7d612f474eb1bb1777707ef8c879`. The audit left them to the work already under way there.
 
-## Specification Coverage
+## Shared-state contracts
 
-| Interface | Specification | Attribute | What it tests |
-|---|---|---|---|
-| `ICriticalSection` | `ICriticalSection_specification` | `[ICriticalSectionMatrix]` | Locked, TakeLock, reentrancy, timeouts |
-| `ICriticalSection` | `ICriticalSection_ThreadInterrupt_specification` | `[ICriticalSectionMatrix]` | Thread interrupt during lock wait |
-| `ICriticalSection` | `DoubleCheckedLocking_specification.On_ICriticalSection` | `[ICriticalSectionMatrix]` | Double-checked locking pattern |
-| `IAwaitableCriticalSection` | `IAwaitableCriticalSection_specification` | `[IAwaitableCriticalSectionMatrix]` | TakeUpdateLock, TakeReadLock, TakeUpdateLockWhen, cursor-based waits |
-| `IAwaitableCriticalSection` | `IAwaitableCriticalSection_ThreadInterrupt_specification` | `[IAwaitableCriticalSectionMatrix]` | Thread interrupt during lock wait (all lock types) |
-| `IAwaitableCriticalSection` | `Async_condition_waits` (`TryAwaitAsync`, `TryUpdateWhenAsync`, `ReadWhenAsync`, `UpdateWhenAsync.with_a_func`/`with_an_action`) | `[IAwaitableCriticalSectionMatrix]` | The async condition waits: waking on updates and not on read locks, holding no thread (process thread count, and an update queued on the thread pool behind a thousand waits), timeouts, cancellation (by token only: no thread to interrupt), exceptions from the condition or action, the caller-holds-the-lock assertion, lock timeouts, sync and async waits woken by one update, false evaluations not waking each other |
-| `IAwaitableMutex` | `Async_condition_waits.On_an_IAwaitableMutex` | `[IAwaitableCriticalSectionMatrix]`, Monitor skipped | An update through another instance of the same system mutex, and a holder dying holding it, wake an async wait |
-| `IAwaitableCriticalSection` | `ContentionCount_specification` | `[IAwaitableCriticalSectionMatrix]` | Contention tracking |
-| `IAwaitableCriticalSection` | `DoubleCheckedLocking_specification.On_IAwaitableCriticalSection` | `[IAwaitableCriticalSectionMatrix]` | Double-checked locking pattern |
-| `IShared<T>` | `IShared_specification` | `[ISharedMatrix]` | Locked (Func/Action), mutual exclusion, CriticalSection property |
-| `IThreadShared<T>` | `IThreadShared_specification` | `[XF]` | Monitor property |
-| `IProcessShared<T>` | `IProcessShared_specification` | `[XF]` Global/Local | Mutex property (IsGlobal, Name, LockTimeout) — scope-specific assertions |
-| `IAwaitableShared<T>` | `IAwaitableShared_specification` | `[IAwaitableSharedMatrix]` | Read, Update, mutual exclusion, ReadWhen, TryReadWhen, UpdateWhen, TryUpdateWhen, Await, CriticalSection property |
-| `IAwaitableShared<T>` | `Async_condition_waits` (`ReadWhenAsync`, `UpdateWhenAsync.with_a_func`/`with_an_action`, `TryUpdateWhenAsync`, `TryAwaitAsync`, `AwaitAsync`) | `[IAwaitableSharedMatrix]` | The async condition waits: waking on an update, what the read or update returns, the update persisting in the shared object, timeouts, holding no thread |
-| `IAwaitableThreadShared<T>` | `IAwaitableThreadShared_specification` | `[XF]` | Monitor property |
-| `IAwaitableThreadShared<T>` | `ContentionCount_specification` | `[XF]` | Monitor contention tracking via shared wrapper |
-| `IAwaitableProcessShared<T>` | `IAwaitableProcessShared_specification` | `[IAwaitableProcessSharedMatrix]` | Mutex property (IsGlobal, Name, LockTimeout, WaitTimeout), IDisposable |
-| `IInterprocessObject<T>` | `InterprocessObjectTests` | `[XF]` | Persistence across dispose, data sharing (IAwaitableShared/IAwaitableProcessShared contracts covered by matrix specs above) |
+| Public contract | Matrix and factory | What runs on its rows |
+|---|---|---|
+| `IShared<T>` | `ISharedMatrixAttribute.Factory<TTest>` creates one thread-shared and two process-shared variants | `Locked`, exclusion, the exposed critical section and its configured lock timeout. |
+| `IAwaitableShared<T>` | `IAwaitableSharedMatrixAttribute.Factory<TTest>` creates a thread-shared value, both scopes of process-shared value, and both scopes of interprocess object | Reads, updates, condition waits and async waits, access to the updated value on successive reads, exclusion, contention and configured timeouts. For two wrappers using the same lock, the factory injects one monitor or opens the same named mutex. Reads and updates already waiting through either wrapper enter after release. |
+| `IThreadShared<T>` and `IAwaitableThreadShared<T>` | One implementation of each, exercised through their `New` overloads | The exposed monitor and injection of an existing monitor. Two awaitable wrappers given the same monitor observe its same contention count. |
+| `IProcessShared<T>` | `MutexScopeMatrixAttribute` selects `IProcessShared.Local` or `IProcessShared.Global` | `Mutex` exposes the critical section used by the wrapper, with the supplied name and scope. |
+| `IAwaitableProcessShared<T>` | `IAwaitableProcessSharedMatrixAttribute.Factory<TTest>` creates process-shared values and interprocess objects in both scopes | The exposed mutex, its scope and disposal. The inherited timeouts are covered by the five-row `IAwaitableShared<T>` matrix. |
+| `IInterprocessObject<T>` | `MutexScopeMatrixAttribute` and `InterprocessObjectInScope.Open` select `NewLocal` or `NewGlobal` | Visibility of the same stored value through another instance, retention after disposal, deletion, replacement of unreadable content, deserialization errors, JSON options, interrupted writes and read/update performance. The interrupted writer is a child process that opens the same scope as its surviving reader. |
 
-### Design decisions
+Only `IInterprocessObject<T>` promises a stored value that different processes can read. `IAwaitableProcessShared<T>` can also protect separate in-memory values with the same system mutex. Exclusion between wrappers therefore belongs on all five `IAwaitableShared<T>` rows. Persisted-value assertions belong on the two `IInterprocessObject<T>` rows.
 
-- **`IProcessShared_specification` uses `[XF]` with manual Global/Local classes**, not a matrix attribute. The remaining tests assert different values per scope (`Mutex.IsGlobal` true vs false, `Mutex.Name` prefix `Global\` vs `Local\`), so a matrix would require branching on variant — worse than explicit classes.
-- **`IInterprocessObject<T>`** has no dedicated matrix attribute. Its IAwaitableShared and IAwaitableProcessShared contracts are tested via `[IAwaitableSharedMatrix]` and `[IAwaitableProcessSharedMatrix]`, which both include InterprocessObject variants. `InterprocessObjectTests` covers interprocess-object-specific concerns only.
+`When_a_consumer_shares_a_value_type` uses compiler diagnostics to cover the reference-type constraint on the interfaces and their factories, including the two `IInterprocessObject` factories. A runtime matrix could only construct types that already compiled.
 
----
+## Other specifications examined
 
-## Testing Philosophy
+- `IProcessLock` has one public factory. Windows and Unix use different file-locking implementations selected by the OS. The same public process-lock specifications run on each OS in CI, including contention with a child process and release when the holder dies.
+- `Compze.Threading.InternalSpecifications` covers the private interprocess signal, its change counter and the shipping polling policy. Counter increments, signal baselines and the polling schedule are specific to those types. The other polling policies in the fixtures are test instruments.
+- `Compze.Threading.Tests` covers `RunOnce`, task exception aggregation and the behavior of the BCL’s `Monitor.Wait`. `LazyCE<T>`, `LockTimeout` and `WaitTimeout` each have their own concrete specifications.
+- `IAsyncLockCE` and `IThrowOnReentrancyAsyncLock` are separate public interfaces with one implementation each. Each specifies cancellation, exclusion and release after exceptions. They deliberately differ on reentry by the holding flow. `Compze.Threading.Testing.Specifications` likewise exercises the single implementations of `IThreadGate` and `IGatedCodeSection`, and the concrete `TestingTaskRunner`.
 
-**Test at the abstraction level, not the implementation level.** Every interface gets full contract tests against all implementations, regardless of whether the current implementation is a thin wrapper.
+The newly shared named-mutex specifications exposed one production defect. A rejected mutex name left the signal file open in both `IAwaitableMutex` scopes on Windows. The constructor now disposes the signal when acquiring the system mutex fails, and propagates the original exception.
 
-**No shortcuts based on implementation knowledge.** Even if `IShared.Locked()` currently delegates to `ICriticalSection.Locked()`, the `IShared` spec still tests locking behavior fully. Specs are contracts, not implementation audits.
+
+## Synchronous operations with every worker held
+
+The [pool-held checklist](../../../../test/Compze.Threading.Specifications/WithEveryThreadPoolThreadHeld/README.md) lists the surfaces, operations and matrix rows. It includes the synchronous condition notification specification from the cancellation work. These specifications exposed a separate defect in `TestingTaskRunner.Dispose`. Its timeout depended on a free worker even for an actor on a dedicated thread.

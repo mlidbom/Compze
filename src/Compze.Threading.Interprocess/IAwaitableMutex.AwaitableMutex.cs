@@ -33,9 +33,17 @@ public partial interface IAwaitableMutex
             onAbandonedMutex?.Invoke();
          };
 
-         _mutex = global
-                     ? IMutex.Global(name, lockTimeout, wrappedOnAbandonedMutex)
-                     : IMutex.Local(name, lockTimeout, wrappedOnAbandonedMutex);
+         try
+         {
+            _mutex = global
+                        ? IMutex.Global(name, lockTimeout, wrappedOnAbandonedMutex)
+                        : IMutex.Local(name, lockTimeout, wrappedOnAbandonedMutex);
+         }
+         catch
+         {
+            _signal.Dispose();
+            throw;
+         }
 
          WaitTimeout = waitTimeout ?? WaitTimeout.Default;
       }
@@ -92,14 +100,20 @@ public partial interface IAwaitableMutex
 
                var callerLockLevels = _mutex.ReleaseAllNestingLevels() - 1;
                mutexLock = null;
+               var interrupted = false;
                try
                {
                   AwaitTheSignalProbingForAnAbandonedMutex(baseline, wait, cancellationToken);
                }
+               catch(ThreadInterruptedException)
+               {
+                  interrupted = true;
+                  throw;
+               }
                finally
                {
                   //Restore the caller's outstanding scopes before delivering cancellation. A failed restoration invalidates them.
-                  _mutex.RestoreCallerLockLevels(callerLockLevels, effectiveLockTimeout, cancellationToken);
+                  _mutex.RestoreCallerLockLevels(callerLockLevels, effectiveLockTimeout, interrupted, cancellationToken);
                }
 
                //Only a continuing wait needs its own lock again, to recheck the condition after a signal or expiry.
@@ -200,11 +214,10 @@ public partial interface IAwaitableMutex
 #pragma warning disable CA2213
          readonly InterprocessSignal _signal = signal;
 #pragma warning restore CA2213
-         readonly IMutex.Ownership _mutexLock = (IMutex.Ownership)mutexLock;
+         readonly ILock _mutexLock = mutexLock;
 
          public void Dispose()
          {
-            if(_mutexLock.LostDuringRestoration) return;
             _signal.Raise();
             _mutexLock.Dispose();
          }

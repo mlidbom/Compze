@@ -29,8 +29,8 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       var account = _workDirectory.CreateSubdirectory("account");
       var previousApplication = $"step-{Guid.NewGuid():N}";
       var nextApplication = $"step-{Guid.NewGuid():N}";
-      await _endpointHostProcess.DisposeAsync();
-      _endpointHostProcess = StartWorker(previousApplication);
+      await using var previous = StartWorker(previousApplication);
+      await previous.AwaitOutsideWorkerStartupAsync(token);
       var step = new ExternalStepInTheHostProcess();
       using var original = OpenReceiptPipe();
       await _specificationEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(step);
@@ -54,7 +54,7 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
       cancellationWatch.Created += (_, _) => cancelled.TrySetResult();
       cancellationWatch.EnableRaisingEvents = true;
-      await _endpointHostProcess.RequestOutsideWorkStopAsync();
+      await previous.RequestOutsideWorkStopAsync();
       if(!File.Exists(Path.Combine(_workDirectory.FullName, $"{step.Id}.stopping")))
          await cancelled.Task.WaitAsync(token);
       await using var next = StartWorker(nextApplication);

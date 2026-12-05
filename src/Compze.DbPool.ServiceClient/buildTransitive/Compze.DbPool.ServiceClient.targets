@@ -1,9 +1,8 @@
 <Project>
   <!-- The DbPool service a project's PostgreSQL, MySQL and SQL Server pools reserve their databases from, named by the build
-       property CompzeDbPoolService as its machine and port, such as threadripper:7531: in a project file, or in a
+       property CompzeDbPoolService as its machine and port, such as 192.168.0.11:7531: in a project file, or in a
        Directory.Build.props for every project of a repository. This puts it in the project's runtimeconfig.json, where
-       Compze.DbPool.ServiceClient reads it. It goes before the environment variable COMPOSABLE_DBPOOL_SERVICE, which goes
-       before the service on the test's own machine. In buildTransitive, so that a test project that references the client
+       Compze.DbPool.ServiceClient reads it. Without it, the pools reserve from the service on the test's own machine. In buildTransitive, so that a test project that references the client
        through a provider, such as Compze.DbPool.PostgreSql, gets it too. -->
   <ItemGroup Condition="'$(CompzeDbPoolService)' != ''">
     <RuntimeHostConfigurationOption Include="Compze.DbPool.Service" Value="$(CompzeDbPoolService)" />

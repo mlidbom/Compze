@@ -4,6 +4,10 @@ All notable changes to Compze.DbPool.ServiceClient will be documented in this fi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.5.0-alpha
+
+- **Removed `COMPOSABLE_DBPOOL_SERVICE`:** a pool reserves from the DbPool service its test project's build property `CompzeDbPoolService` names, else from the one on this machine. A breaking change, as an alpha's may be: where the variable named a service, the property names it instead, in the test projects or a `Directory.Build.props`. A harness that starts a service on a port the operating system picks passes its address to the build, as `dotnet test -p:CompzeDbPoolService=127.0.0.1:52817` does.
+
 ## 0.4.0-alpha
 
 - **A test project names its DbPool service with the build property `CompzeDbPoolService`,** such as `<CompzeDbPoolService>threadripper:7531</CompzeDbPoolService>`, in its project file or a `Directory.Build.props`. This package's build file, in `buildTransitive`, puts it in the project's runtimeconfig.json, so a project that references the package through a provider gets it too. It goes before `COMPOSABLE_DBPOOL_SERVICE`, which goes before the service on the test's own machine. A setting that isn't host:port fails the pool's creation, naming where it came from.

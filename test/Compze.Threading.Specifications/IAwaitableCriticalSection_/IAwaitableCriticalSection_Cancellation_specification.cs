@@ -12,7 +12,7 @@ using Xunit;
 namespace Compze.Threading.Specifications.IAwaitableCriticalSection_;
 
 [Collection(nameof(NonParallelCollection))]
-public class IAwaitableCriticalSection_Cancellation_specification : UniversalTestBase
+public partial class IAwaitableCriticalSection_Cancellation_specification : UniversalTestBase
 {
    readonly IAwaitableCriticalSectionCancellationMatrixAttribute.CancellationFactory<IAwaitableCriticalSection_Cancellation_specification> _factory = new();
 

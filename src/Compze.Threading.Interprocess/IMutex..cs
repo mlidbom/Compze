@@ -31,7 +31,7 @@ public partial interface IMutex : ICriticalSection, IDisposable
    internal int ReleaseAllNestingLevels();
 
    ///<summary>Restores the levels a condition wait released on behalf of its caller. If restoration fails, their scopes can only unwind.</summary>
-   internal void RestoreCallerLockLevels(int depth, LockTimeout timeout, CancellationToken waitCancellation);
+   internal void RestoreCallerLockLevels(int depth, LockTimeout timeout, bool interrupted, CancellationToken waitCancellation);
 
    ///<summary>True if the current thread holds the mutex, at any nesting depth. <see cref="IAwaitableMutex"/>'s async condition waits assert that it doesn't:<br/>
    /// they can't release, while they wait, a lock their caller holds.</summary>

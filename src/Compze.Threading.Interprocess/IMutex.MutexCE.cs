@@ -1,4 +1,5 @@
 using Compze.Threading.Interprocess._private.Exceptions;
+using Compze.Threading.Exceptions;
 using Compze.Contracts;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -145,7 +146,7 @@ public partial interface IMutex
          return depth;
       }
 
-      public void RestoreCallerLockLevels(int depth, LockTimeout timeout, CancellationToken waitCancellation)
+      public void RestoreCallerLockLevels(int depth, LockTimeout timeout, bool interrupted, CancellationToken waitCancellation)
       {
          if(depth == 0) return;
          var ownership = _ownership.Value!;
@@ -153,9 +154,7 @@ public partial interface IMutex
          {
             for(var level = 0; level < depth; level++)
                if(TryTakeLock(timeout, CancellationToken.None) == null)
-                  throw RegisterTimeoutException(timeout, waitCancellation.IsCancellationRequested
-                                                            ? " while restoring the caller's lock levels after a cancelled condition wait"
-                                                            : " while restoring the caller's lock levels after a condition wait");
+                  throw RegisterTimeoutException(timeout, TakeLockTimeoutException.WhileRestoringCallerLocks(interrupted || waitCancellation.IsCancellationRequested));
          }
          catch
          {

@@ -11,8 +11,6 @@ namespace Compze.DbPool.Service.InternalSpecifications;
 /// of this process reserve from it, and when it ends, it drops everything the service left on the instance.</summary>
 public abstract class DbPoolServiceSpecification : UniversalTestBase
 {
-   const string ServiceAddressVariable = "COMPOSABLE_DBPOOL_SERVICE";
-
    readonly List<IDependencyInjectionContainer> _containers = [];
    readonly List<DbPoolService> _otherServices = [];
    DbPoolService? _service;
@@ -49,10 +47,10 @@ public abstract class DbPoolServiceSpecification : UniversalTestBase
       _otherServices.Add(await DbPoolService.StartAsync(Instance.ConfigurationOwningOnlyThis(PoolName, registryServerPort: 0, MaximumNumberOfDatabases, HowLongAPoolWaits)));
 
    ///<summary>Points the pools of this process at the service at <paramref name="serviceAddress"/>.</summary>
-   protected static void PointThePoolsAt(IPEndPoint serviceAddress) => Environment.SetEnvironmentVariable(ServiceAddressVariable, serviceAddress.ToString());
+   protected static void PointThePoolsAt(IPEndPoint serviceAddress) => TheProjectsDbPoolServiceSetting.PointThePoolsAt(serviceAddress.ToString());
 
    ///<summary>A pool in a container of its own, whose reservations last <paramref name="reservationLength"/>, two minutes when not given, and<br/>
-   /// which reserves where <c>COMPOSABLE_DBPOOL_SERVICE</c> points.</summary>
+   /// which reserves where <see cref="PointThePoolsAt"/> pointed the pools.</summary>
    protected DbPool NewPool(TimeSpan? reservationLength = null)
    {
       var container = TestEnv.DIContainer.CreateTestingContainerBuilder()
@@ -74,7 +72,7 @@ public abstract class DbPoolServiceSpecification : UniversalTestBase
       await ReturnThePoolsAsync();
       foreach(var other in _otherServices) await other.DisposeAsync();
       if(_service != null) await _service.DisposeAsync();
-      Environment.SetEnvironmentVariable(ServiceAddressVariable, null);
+      TheProjectsDbPoolServiceSetting.PutBack();
       await Instance.DropEverythingOfThePoolAsync(PoolName);
    }
 }

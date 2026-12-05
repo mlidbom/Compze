@@ -23,6 +23,8 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
    readonly Process _process;
    readonly CapturedConsoleStream _standardOutput = new();
    readonly CapturedConsoleStream _standardError = new();
+   readonly TaskCompletionSource _outsideWorkerStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly Task _consoleCaptured;
 
    ///<summary>Launches the endpoint host process hosting <paramref name="composition"/> (one of <see cref="EndpointHostProcessProgram"/>'s<br/>
    /// composition arguments), participating in the interprocess registry named <paramref name="registryName"/> whose backing file<br/>
@@ -61,8 +63,13 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
       //resolves them from the directory this variable names - see Program.MakeNCrunchInstrumentedDependenciesLoadable in its project.
       if(NCrunchEnvironment.NCrunchIsResident()) startInfo.Environment[EndpointHostProcessProgram.NCrunchRuntimeAssemblyDirectoryVariableName] = AppContext.BaseDirectory;
       _process = ChildServiceProcess.Start(startInfo);
-      _standardOutput.CaptureOnAThreadOfItsOwn(_process.StandardOutput, "standard output");
-      _standardError.CaptureOnAThreadOfItsOwn(_process.StandardError, "standard error");
+      _consoleCaptured = Task.WhenAll(
+         ChildProcessConsole.ReadOnAThreadOfItsOwn(_process.StandardOutput, "The endpoint host process's standard output", line =>
+         {
+            _standardOutput.Append(line);
+            if(line == EndpointHostProcessProgram.OutsideWorkerStarted) _outsideWorkerStarted.TrySetResult();
+         }),
+         ChildProcessConsole.ReadOnAThreadOfItsOwn(_process.StandardError, "The endpoint host process's standard error", _standardError.Append));
    }
 
    ///<summary>Every conversation failure should first call this: when the endpoint host process died, the conversation fails as<br/>
@@ -70,6 +77,8 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
    internal void ThrowDescribingTheFailureIfTheProcessHasExited()
    {
       if(!_process.HasExited) return;
+      //refactor: Synchronous callers can observe exit before the last console lines arrive. Await _consoleCaptured
+      //   when converting those callers to async. WaitForExitAsync and AwaitOutsideWorkerStartupAsync already do so.
       throw new InvalidOperationException($"The endpoint host process exited prematurely with exit code {_process.ExitCode}.{Environment.NewLine}{ConsoleOutput}");
    }
 
@@ -122,7 +131,20 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
    internal async Task<int> WaitForExitAsync(CancellationToken cancellationToken)
    {
       await _process.WaitForExitAsync(cancellationToken);
+      await _consoleCaptured.WaitAsync(cancellationToken);
       return _process.ExitCode;
+   }
+
+   internal async Task AwaitOutsideWorkerStartupAsync(CancellationToken cancellationToken)
+   {
+      var exited = _process.WaitForExitAsync(cancellationToken);
+      await Task.WhenAny(_outsideWorkerStarted.Task, exited);
+      cancellationToken.ThrowIfCancellationRequested();
+      if(_process.HasExited)
+      {
+         await _consoleCaptured.WaitAsync(cancellationToken);
+         ThrowDescribingTheFailureIfTheProcessHasExited();
+      }
    }
 
    internal Task RequestOutsideWorkStopAsync() => _process.StandardInput.WriteLineAsync("begin-stop");
@@ -137,6 +159,7 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
    {
       if(!_process.HasExited) _process.Kill(entireProcessTree: true);
       await _process.WaitForExitAsync();
+      await _consoleCaptured;
       _process.Dispose();
    }
 
@@ -169,17 +192,7 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
    {
       readonly StringBuilder _capturedText = new();
 
-      ///<summary>Reads <paramref name="stream"/> to its end, line by line, with blocking reads on a thread of its own<br/>
-      /// (<see cref="ChildProcessConsole"/>).</summary>
-      internal void CaptureOnAThreadOfItsOwn(StreamReader stream, string name)
-      {
-         //refactor: ThrowDescribingTheFailureIfTheProcessHasExited reads what was captured as soon as the process has exited, when what it
-         //   wrote last, such as the exception that ended it, may still be unread. It should await the task this discards first, as
-         //   ServiceAsAChildProcess in Compze.DbPool.Service.InternalSpecifications does; its callers that are synchronous would become async.
-         _ = ChildProcessConsole.ReadOnAThreadOfItsOwn(stream, $"The endpoint host process's {name}", Append);
-      }
-
-      void Append(string line)
+      internal void Append(string line)
       {
          lock(_capturedText) _capturedText.AppendLine(line);
       }

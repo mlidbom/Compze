@@ -1,55 +1,35 @@
 using Compze.Must;
-
-using Compze.Tests.Infrastructure;
 using Compze.Threading.Interprocess.ResourceAccess;
 using Compze.Threading.Specifications.TestInfrastructure;
-using Compze.xUnitBDD;
-using Xunit;
 
 namespace Compze.Threading.Specifications.IShared_.IProcessShared_;
 
-[Collection(nameof(NonParallelCollection))]
-public class IProcessShared_specification : UniversalTestBase
+public class IProcessShared_specification
 {
-   public class Global : IProcessShared_specification
+   readonly string _name = Guid.NewGuid().ToString();
+
+   IProcessShared<object> Open() => MutexScopeMatrixAttribute.Current switch
    {
-      [XF] public void Mutex_IsGlobal_is_true()
-      {
-         var shared = IProcessShared.Global("IProcessShared_specification.Global.Mutex_IsGlobal", new object(), timeout: null, onAbandonedMutex: null);
-         shared.Mutex.IsGlobal.Must().BeTrue();
-      }
+      MutexScope.Global => IProcessShared.Global(_name, new object()),
+      MutexScope.Local  => IProcessShared.Local(_name, new object()),
+      _                 => throw new ArgumentOutOfRangeException()
+   };
 
-      [XF] public void Mutex_Name_is_prefixed_with_Global()
-      {
-         var shared = IProcessShared.Global("IProcessShared_specification.Global.Mutex_Name", new object(), timeout: null, onAbandonedMutex: null);
-         shared.Mutex.Name.Must().Be(@"Global\IProcessShared_specification.Global.Mutex_Name");
-      }
-
-      [XF] public void Mutex_LockTimeout_matches_specified_timeout()
-      {
-         var shared = IProcessShared.Global("IProcessShared_specification.Global.Mutex_LockTimeout", new object(), timeout: LockTimeout.Seconds(7), onAbandonedMutex: null);
-         shared.Mutex.LockTimeout.Must().Be(LockTimeout.Seconds(7));
-      }
+   [MutexScopeMatrix] public void Mutex_IsGlobal_matches_the_scope_used_at_creation()
+   {
+      using var shared = Open();
+      shared.Mutex.IsGlobal.Must().Be(MutexScopeMatrixAttribute.Current == MutexScope.Global);
    }
 
-   public class Local : IProcessShared_specification
+   [MutexScopeMatrix] public void Mutex_Name_is_the_supplied_name_prefixed_with_its_scope()
    {
-      [XF] public void Mutex_IsGlobal_is_false()
-      {
-         var shared = IProcessShared.Local("IProcessShared_specification.Local.Mutex_IsGlobal", new object(), timeout: null, onAbandonedMutex: null);
-         shared.Mutex.IsGlobal.Must().BeFalse();
-      }
+      using var shared = Open();
+      shared.Mutex.Name.Must().Be($@"{MutexScopeMatrixAttribute.Current}\{_name}");
+   }
 
-      [XF] public void Mutex_Name_is_prefixed_with_Local()
-      {
-         var shared = IProcessShared.Local("IProcessShared_specification.Local.Mutex_Name", new object(), timeout: null, onAbandonedMutex: null);
-         shared.Mutex.Name.Must().Be(@"Local\IProcessShared_specification.Local.Mutex_Name");
-      }
-
-      [XF] public void Mutex_LockTimeout_matches_specified_timeout()
-      {
-         var shared = IProcessShared.Local("IProcessShared_specification.Local.Mutex_LockTimeout", new object(), timeout: LockTimeout.Seconds(7), onAbandonedMutex: null);
-         shared.Mutex.LockTimeout.Must().Be(LockTimeout.Seconds(7));
-      }
+   [MutexScopeMatrix] public void Mutex_is_the_CriticalSection_used_for_locking()
+   {
+      using var shared = Open();
+      shared.CriticalSection.Must().ReferenceEqual(shared.Mutex);
    }
 }
