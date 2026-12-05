@@ -2,6 +2,7 @@ using System.IO.Pipes;
 using Compze.Contracts;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tessaging._private.SystemCE.ThreadingCE;
 using Compze.Tessaging._private.Transport.FramedConnections;
 
 namespace Compze.Tessaging._private.Transport.NamedPipes;
@@ -11,13 +12,19 @@ namespace Compze.Tessaging._private.Transport.NamedPipes;
 ///<remarks>A fixed set of listening instances stays ready to accept: a pipe accepts one connection per instance, so each<br/>
 /// instance that accepts a connection hands it off to be served and is at once replaced by a new instance. No instance ever<br/>
 /// waits on a handler, so every one of them stays ready to accept even under a burst of clients.</remarks>
+///<remarks>Each instance's loop is a task of the endpoint's <see cref="ITaskRunner"/>, so a failure that ends one other than the<br/>
+/// stop is the endpoint's fatal failure (<see cref="FatalFailures"/>): the endpoint stops at once, with that failure, rather than<br/>
+/// go on with one listening instance fewer, unnoticed, until it accepts no connection at all.</remarks>
 sealed class NamedPipeConnectionListener : IConnectionListener
 {
    static readonly int ListeningInstanceCount = Math.Max(Environment.ProcessorCount * 2, 8);
 
+   readonly ITaskRunner _taskRunner;
    readonly string _pipeName = NamedPipeAddress.NewUniquePipeName();
    readonly CancellationTokenSource _cancellationSource = new();
    Task[]? _listenerLoops;
+
+   internal NamedPipeConnectionListener(ITaskRunner taskRunner) => _taskRunner = taskRunner;
 
    ///<summary>Fixed at construction, although listening starts at <see cref="StartListening"/>: the pipe's name is this<br/>
    /// listener's own choice. The listening instances exist once <see cref="StartListening"/> returns, so an address<br/>
@@ -27,7 +34,18 @@ sealed class NamedPipeConnectionListener : IConnectionListener
    public void StartListening(Action<Stream> serveConnection)
    {
       State.Assert(_listenerLoops is null);
-      _listenerLoops = Enumerable.Range(0, ListeningInstanceCount).Select(_ => ListenerLoopAsync(CreateListeningInstance(), serveConnection)).ToArray();
+      _listenerLoops = [..Enumerable.Range(0, ListeningInstanceCount).Select(_ => ListenOnANewInstanceAsync(serveConnection))];
+   }
+
+   ///<summary>Opens a new listening instance, which is waiting for a client when this returns, and runs its loop until the<br/>
+   /// listener stops. The task runner reports a failure that ends the loop.</summary>
+   ///<remarks>The loop begins on the calling thread rather than on one of the task runner's, so that the instance's wait has<br/>
+   /// begun before its address can be published. A client that connects to an instance before its wait begins, and closes<br/>
+   /// at once, fails the wait.</remarks>
+   Task ListenOnANewInstanceAsync(Action<Stream> serveConnection)
+   {
+      var listenerLoop = ListenerLoopAsync(CreateListeningInstance(), serveConnection);
+      return _taskRunner.RunAsync($"Accepting connections on the pipe {_pipeName}", () => listenerLoop);
    }
 
    public async Task StopListeningAsync()
@@ -53,12 +71,11 @@ sealed class NamedPipeConnectionListener : IConnectionListener
          {
             try
             {
-               //review: a wait that fails while the listener is not stopping ends this instance's loop, and the listener has one
-               //   listening instance fewer from then on; the failure shows only when it stops. Windows documents one such failure
-               //   that concerns one client alone: a client that connects to an instance and closes its end before the instance
-               //   waits, here between CreateListeningInstance and this call, fails ConnectNamedPipe with ERROR_NO_DATA, which .NET
-               //   throws as an IOException. Never seen. The TCP listener's counterpart, a connection reset before it was accepted,
-               //   was seen and is skipped (TcpConnection.AcceptSkippingResetConnectionsAsync).
+               //Windows documents one failure of this wait that concerns one client alone: a client that connects to an instance
+               //and closes its end before the instance waits, here between CreateListeningInstance and this call, fails
+               //ConnectNamedPipe with ERROR_NO_DATA, which .NET throws as an IOException. It stops the endpoint, as every failure
+               //that ends the loop does. Never seen. If it is, skip it as the TCP listener skips its counterpart, a connection
+               //reset before it was accepted (TcpConnection.AcceptSkippingResetConnectionsAsync).
                await instance.WaitForConnectionAsync(_cancellationSource.Token).caf();
             }
 #pragma warning disable CA1031 //The filter makes this narrow: only while stopping — the canceled wait / disposed listener is the shutdown signal itself, not a failure.
