@@ -45,7 +45,9 @@ function GetNuGetOrgRestorableVersionsMap($PackageNames) {
     # lowercase and in ascending semver order (as nuget.org returns them); an empty array for a package nuget.org lacks.
     #
     # Reads nuget.org's package content index (the v3 flat container), which is where restore itself downloads from.
-    # A freshly pushed version appears there only once nuget.org has validated and indexed it.
+    # A freshly pushed version appears there only once nuget.org has validated and indexed it. Even then, an edge server of
+    # nuget.org's CDN may serve a package's list without it for a while, as GetVersionsNuGetOrgServes says: that function
+    # tells whether nuget.org serves a version, beyond doubt.
     #
     # Fails when nuget.org can't be reached or answers with an error, rather than reporting the package as unpublished.
     # Queries in parallel.
@@ -63,6 +65,40 @@ function GetNuGetOrgRestorableVersionsMap($PackageNames) {
     $versionsByPackageName = @{}
     foreach ($result in $results) { $versionsByPackageName[$result.Name] = $result.Versions }
     return $versionsByPackageName
+}
+
+function GetVersionsNuGetOrgServes($Packages) {
+    # Those of the versions, objects with PackageName and Version, whose nupkg nuget.org serves, which is what a restore
+    # downloads.
+    #
+    # Asks for each version's own nupkg, which nuget.org's CDN never answers out of date: it caches no answer that a file is
+    # missing, and a version's files never change. It can answer out of date with a package's list of versions, which
+    # GetNuGetOrgRestorableVersionsMap reads: an edge server may serve the list without a version for a while after
+    # nuget.org lists it, while others serve it fresh, and neither a query string nor a request header gets past that cache.
+    # On 2026-12-05 C-SimulateRelease found a version on neither public feed just after prune removed it from the shared
+    # feed, and the list read again seconds later had it.
+    #
+    # Asks twice more, 10 seconds apart, for the versions it didn't find, in case an edge server answers out of date
+    # anyway: a version nuget.org lacks costs 20 seconds. Fails when nuget.org answers with an error.
+    $nuGetOrgPackageBaseAddress = $script:NuGetOrgPackageBaseAddress
+    $served = @()
+    $notFound = @($Packages)
+    foreach ($attempt in 1..3) {
+        if ($notFound.Count -eq 0) { break }
+        if ($attempt -gt 1) { Start-Sleep -Seconds 10 }
+        $answers = @($notFound | ForEach-Object -Parallel {
+            $ProgressPreference = 'SilentlyContinue'
+            $id = $_.PackageName.ToLowerInvariant()
+            $version = $_.Version.ToLowerInvariant()
+            $uri = "$($using:nuGetOrgPackageBaseAddress)$id/$version/$id.$version.nupkg"
+            $response = Invoke-WebRequest -Uri $uri -Method Head -SkipHttpErrorCheck -TimeoutSec 30
+            if ($response.StatusCode -ne 200 -and $response.StatusCode -ne 404) { throw "$uri returned $($response.StatusCode)" }
+            [PSCustomObject]@{ Package = $_; IsServed = $response.StatusCode -eq 200 }
+        } -ThrottleLimit 20)
+        $served += @($answers | Where-Object IsServed | ForEach-Object Package)
+        $notFound = @($answers | Where-Object { -not $_.IsServed } | ForEach-Object Package)
+    }
+    return $served
 }
 
 function ReadSharedFeedVersionsMap {
