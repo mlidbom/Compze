@@ -1,4 +1,4 @@
-using Compze.Tests.Infrastructure.XUnit;
+
 
 // ReSharper disable UnusedAutoPropertyAccessor.Global
 // ReSharper disable MemberCanBePrivate.Global

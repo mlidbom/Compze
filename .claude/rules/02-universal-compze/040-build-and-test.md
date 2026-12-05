@@ -61,7 +61,7 @@ there rather than a throwaway project. A size that must not grow is specified as
   copies it into each test project's output, which is what the tests read: after editing it, build again. A run with
   `-NoBuild` or `--no-build` silently uses the combinations of the last build.
 - Format: `PersistenceLayer:DIContainer:Transport` (one combination per line, `#` to comment out)
-- Default active combinations: `SqliteMemory:Microsoft` with each transport: `AspNetCore`, `NamedPipes` and `Tcp`. CI
+- Default active combinations: `SqliteMemory:Microsoft` with each transport: `NamedPipes` and `Tcp`. CI
   tests every pair of pluggable components: `.github/scripts/lib/CiTestJobs.ps1` says how.
 
 ## Testing policy

@@ -1,7 +1,4 @@
 using System.Collections.Concurrent;
-using System.Text;
-using System.Transactions;
-using static Compze.Must.MustActions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting;
@@ -14,7 +11,6 @@ using Compze.Must;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.TessageBus;
-using Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;

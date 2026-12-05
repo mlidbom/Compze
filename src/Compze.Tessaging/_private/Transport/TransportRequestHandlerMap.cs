@@ -7,14 +7,13 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.TypeIdentifiers;
 using Compze.Tessaging._private.Transport.Advertisement;
-using Compze.Tessaging._private.Transport;
 
-namespace Compze.Tessaging._internal.Transport;
+namespace Compze.Tessaging._private.Transport;
 
 ///<summary>Everything the endpoint's transport server serves: the union of every communication style's contributed request<br/>
 /// handlers (<see cref="ITransportRequestHandlerContribution"/>), plus the <see cref="TransportRequestKind.EndpointDiscoveryQuery"/><br/>
 /// handler — which the map supplies itself, because every endpoint answers discovery no matter what it speaks. One handler per<br/>
-/// <see cref="TransportRequestKind"/>; the named-pipe and ASP.NET Core transport servers both dispatch through this one map.</summary>
+/// <see cref="TransportRequestKind"/>; the named-pipe and TCP transport servers both dispatch through this one map.</summary>
 sealed class TransportRequestHandlerMap : IDisposable
 {
    public static void RegisterWith(IComponentRegistrar registrar) =>

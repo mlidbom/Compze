@@ -1,6 +1,5 @@
 using Compze.Abstractions;
 using Compze.Tessaging;
-using Compze.Tests.Infrastructure.XUnit;
 using JetBrains.Annotations;
 
 // ReSharper disable UnusedAutoPropertyAccessor.Global

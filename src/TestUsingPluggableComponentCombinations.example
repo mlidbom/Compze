@@ -3,12 +3,6 @@
 #Format is PersistenceLayer:DIContainer:Transport. Comment out the ones you do not want with #.
 #Empty/Whitespace lines are ignored
 
-#MsSql:Microsoft:AspNetCore
-#PgSql:Microsoft:AspNetCore
-#MySql:Microsoft:AspNetCore
-#Sqlite:Microsoft:AspNetCore
-SqliteMemory:Microsoft:AspNetCore
-
 #MsSql:Microsoft:NamedPipes
 #PgSql:Microsoft:NamedPipes
 #MySql:Microsoft:NamedPipes
@@ -20,12 +14,6 @@ SqliteMemory:Microsoft:NamedPipes
 #MySql:Microsoft:Tcp
 #Sqlite:Microsoft:Tcp
 SqliteMemory:Microsoft:Tcp
-
-#MsSql:Autofac:AspNetCore
-#PgSql:Autofac:AspNetCore
-#MySql:Autofac:AspNetCore
-#Sqlite:Autofac:AspNetCore
-#SqliteMemory:Autofac:AspNetCore
 
 #MsSql:Autofac:NamedPipes
 #PgSql:Autofac:NamedPipes

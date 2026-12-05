@@ -1,11 +1,9 @@
 using System.Collections.Concurrent;
 using Compze.Tessaging.Endpoints;
-using Compze.Tessaging.Endpoints.Discovery;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting;
 using Compze.Hosting.SameMachine;
-using Compze.Underscore;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Internals.Testing;

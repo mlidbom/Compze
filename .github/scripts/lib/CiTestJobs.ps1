@@ -20,10 +20,10 @@
 #     Linux, and each new value of a component multiplied that; every pair took 32, and a new value adds next to nothing.
 #     Magnus, 2026-12-05, topic 614ccecc243d4a5083d91d27f58b3488: "Go for the quick fix right away please", meaning this
 #     and the next. The measurements: dev_docs/ci-matrix-repetition. Since Compze dropped DryIoc and LightInject, the same
-#     day (topic 4a831db160a2428ea3f79264dad43fb2), and its Newtonsoft serializer, so that the serializer is no pluggable
-#     component any more, one combination in each job tests every pair: 21 in all.
+#     day (topic 4a831db160a2428ea3f79264dad43fb2), its Newtonsoft serializer, so that the serializer is no pluggable
+#     component any more, and its HTTP transport, one combination in each job tests every pair: 14 in all.
 #   - One job on each operating system runs every test project: on Linux the Release job, and on Windows SqliteMemory with
-#     AspNetCore. The others run only the test projects with [PCT] tests (Get-TestProjectsWithPctTests.ps1). A test outside
+#     NamedPipes. The others run only the test projects with [PCT] tests (Get-TestProjectsWithPctTests.ps1). A test outside
 #     [PCT] can't reach the job's pluggable components, so it runs the same in every job, and each job ran every one of
 #     them until 2026-12-05. A partial run that leaves out the job of an operating system that runs every test project has
 #     the first job it chose for that operating system run them instead.
@@ -59,28 +59,21 @@ function TextOfCiCombination($Combination) {
 }
 
 function GetTheFullCiMatrix {
-    NewCiTestJob Linux SqliteMemory AspNetCore Microsoft -Configuration Release -RunsEveryTestProject
-    NewCiTestJob Linux SqliteMemory NamedPipes Autofac
+    NewCiTestJob Linux SqliteMemory NamedPipes Microsoft -Configuration Release -RunsEveryTestProject
     NewCiTestJob Linux SqliteMemory Tcp Autofac
-    NewCiTestJob Linux Sqlite AspNetCore Autofac
-    NewCiTestJob Linux Sqlite NamedPipes Microsoft
+    NewCiTestJob Linux Sqlite NamedPipes Autofac
     NewCiTestJob Linux Sqlite Tcp Microsoft
-    NewCiTestJob Linux PgSql AspNetCore Autofac
     NewCiTestJob Linux PgSql NamedPipes Microsoft
     NewCiTestJob Linux PgSql Tcp Autofac
-    NewCiTestJob Linux MySql AspNetCore Microsoft
-    NewCiTestJob Linux MySql NamedPipes Microsoft
-    NewCiTestJob Linux MySql Tcp Autofac
-    NewCiTestJob Linux MsSql AspNetCore Microsoft
-    NewCiTestJob Linux MsSql NamedPipes Autofac
-    NewCiTestJob Linux MsSql Tcp Microsoft
+    NewCiTestJob Linux MySql NamedPipes Autofac
+    NewCiTestJob Linux MySql Tcp Microsoft
+    NewCiTestJob Linux MsSql NamedPipes Microsoft
+    NewCiTestJob Linux MsSql Tcp Autofac
 
-    NewCiTestJob Windows SqliteMemory AspNetCore Microsoft -RunsEveryTestProject
-    NewCiTestJob Windows SqliteMemory NamedPipes Autofac
-    NewCiTestJob Windows SqliteMemory Tcp Microsoft
-    NewCiTestJob Windows Sqlite AspNetCore Autofac
-    NewCiTestJob Windows Sqlite NamedPipes Microsoft
-    NewCiTestJob Windows Sqlite Tcp Autofac
+    NewCiTestJob Windows SqliteMemory NamedPipes Microsoft -RunsEveryTestProject
+    NewCiTestJob Windows SqliteMemory Tcp Autofac
+    NewCiTestJob Windows Sqlite NamedPipes Autofac
+    NewCiTestJob Windows Sqlite Tcp Microsoft
 }
 
 # Throws, naming them, when the full matrix leaves out a pair of components on an operating system: any two of a
@@ -94,7 +87,7 @@ function AssertEveryPairIsTested {
         $values = @{
             Persistence = @($jobs | ForEach-Object Persistence | Select-Object -Unique)
             Container   = 'Microsoft', 'Autofac'
-            Transport   = 'AspNetCore', 'NamedPipes', 'Tcp'
+            Transport   = 'NamedPipes', 'Tcp'
         }
         for ($first = 0; $first -lt $dimensions.Count; $first++) {
             for ($second = $first + 1; $second -lt $dimensions.Count; $second++) {

@@ -64,7 +64,7 @@ on:
         required: false
         default: ""
       transports:
-        description: "Transports, of AspNetCore, NamedPipes, Tcp. Empty: every one."
+        description: "Transports, of NamedPipes, Tcp. Empty: both."
         required: false
         default: ""
       operating-systems:

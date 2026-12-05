@@ -4,7 +4,6 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tests.Infrastructure;
-using Compze.Tests.Infrastructure.XUnit;
 using Compze.Teventive.TeventStore.Abstractions._internal;
 using Compze.TypeIdentifiers.DependencyInjection;
 

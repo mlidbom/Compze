@@ -83,7 +83,7 @@ function C-Test {
     .PARAMETER Combinations
     Runs the tests on these combinations of pluggable components instead of those in
     src/TestUsingPluggableComponentCombinations: one or more, each written as a line of that file, such as
-    'MsSql:Microsoft:NamedPipes'. A * stands for every value of its dimension: '*:Microsoft:Newtonsoft:AspNetCore'.
+    'MsSql:Microsoft:NamedPipes'. A * stands for every value of its dimension: '*:Microsoft:NamedPipes'.
 
     The tests read the copy of that file that the build puts in each test project's output folder. So after building, it
     writes the combinations into every copy, and once the run is over restores each copy to exactly what it was, also when

@@ -1,5 +1,3 @@
-using Compze.Tests.Infrastructure.XUnit;
-
 namespace Compze.Serialization.SystemTextJson.InternalSpecifications;
 
 ///<summary>A struct whose values are kept in a private setter and a get-only auto-property reads back whole: each value is set in the<br/>

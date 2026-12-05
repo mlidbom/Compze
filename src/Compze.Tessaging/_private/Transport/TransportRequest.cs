@@ -1,14 +1,14 @@
 
 using Compze.Internals.SystemCE.ReflectionCE;
+using Compze.Tessaging._internal.Transport;
 using Compze.TypeIdentifiers;
 using Compze.Tessaging.Typermedia;
 
-namespace Compze.Tessaging._internal.Transport;
+namespace Compze.Tessaging._private.Transport;
 
 ///<summary>One request sent to an endpoint's transport server (<see cref="IEndpointTransportServer"/>): the transport-level envelope<br/>
 /// (<see cref="Kind"/>, <see cref="TessageId"/>, <see cref="PayloadTypeIdString"/>) plus the serialized tessage <see cref="Body"/>.<br/>
-/// The framed-connection transports, named pipes and TCP, carry it as a framed message; HTTP carries the same information in<br/>
-/// its route, headers and request body.</summary>
+/// The framed-connection transports, named pipes and TCP, carry it as a framed message.</summary>
 class TransportRequest
 {
    ///<summary>Which kind of conversation this request opens; the server dispatches to the handler registered for it.</summary>

@@ -3,7 +3,6 @@
 #Format is PersistenceLayer:DIContainer:Transport. Comment out the ones you do not want with #.
 #Empty/Whitespace lines are ignored
 
-SqliteMemory:Microsoft:AspNetCore
-SqliteMemory:Autofac:AspNetCore
 SqliteMemory:Microsoft:NamedPipes
+SqliteMemory:Autofac:NamedPipes
 SqliteMemory:Microsoft:Tcp

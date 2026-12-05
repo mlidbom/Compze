@@ -1,4 +1,3 @@
-using Compze.DbPool;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection;
 using Compze.Abstractions.Configuration;

@@ -3,7 +3,6 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging._private.Transport;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
-using Compze.Tessaging._internal.Transport;
 using Compze.Tessaging.Engine._private;
 using Compze.Tessaging.Engine.HandlerRegistration;
 using Compze.Tessaging.TessageTypes;

@@ -1,5 +1,3 @@
-using Compze.Tests.Infrastructure.XUnit;
-
 namespace Compze.Serialization.SystemTextJson.InternalSpecifications;
 
 ///<summary>Text is written as it reads, so that stored files read and diff as text, Japanese included: only what Compze's serializers<br/>

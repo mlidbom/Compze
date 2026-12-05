@@ -4,7 +4,6 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Common.Serialization;
 using Compze.Tests.Infrastructure;
-using Compze.Tests.Infrastructure.XUnit;
 using Compze.TypeIdentifiers.DependencyInjection;
 
 namespace Compze.Serialization.SystemTextJson.InternalSpecifications;

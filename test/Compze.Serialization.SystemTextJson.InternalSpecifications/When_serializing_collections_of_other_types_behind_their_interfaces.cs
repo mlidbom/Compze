@@ -1,4 +1,3 @@
-using Compze.Tests.Infrastructure.XUnit;
 using JetBrains.Annotations;
 using Pack = Compze.Serialization.SystemTextJson.InternalSpecifications.When_serializing_values_behind_an_interface_that_arent_written_as_objects.Pack;
 using Dog = Compze.Serialization.SystemTextJson.InternalSpecifications.When_serializing_collections_behind_their_interfaces.Dog;

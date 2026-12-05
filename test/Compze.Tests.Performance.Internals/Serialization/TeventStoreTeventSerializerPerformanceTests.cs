@@ -7,7 +7,6 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE;
-using Compze.Internals.SystemCE.LinqCE;
 using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Teventive.TeventStore.Abstractions._internal;
 

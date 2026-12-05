@@ -2,7 +2,6 @@ using System.Linq.Expressions;
 using BenchmarkDotNet.Attributes;
 using Compze.Abstractions;
 using Compze.Contracts;
-using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
 using Compze.Serialization.SystemTextJson.Wiring;

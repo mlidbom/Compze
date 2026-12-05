@@ -1,4 +1,3 @@
-using Compze.Tests.Infrastructure.XUnit;
 using JetBrains.Annotations;
 using static Compze.Must.MustActions;
 

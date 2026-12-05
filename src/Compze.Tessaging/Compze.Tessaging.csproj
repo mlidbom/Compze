@@ -9,7 +9,6 @@
     <Description>Messaging infrastructure for the Compze framework including command, query, and event handling.</Description>
   </PropertyGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="Compze.Tessaging.Transport.AspNetCore" />
     <InternalsVisibleTo Include="Compze.Hosting" />
     <InternalsVisibleTo Include="Compze.Tessaging.Hosting.Testing" />
     <InternalsVisibleTo Include="Compze.Tessaging.MicrosoftSql" />

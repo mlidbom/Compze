@@ -4,7 +4,6 @@ using Compze.Hosting;
 using Compze.Hosting.Configuration;
 using Compze.Must;
 using Compze.Serialization.SystemTextJson.Wiring;
-using Compze.Tessaging;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Sqlite.Wiring;

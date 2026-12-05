@@ -392,7 +392,7 @@ effort; today the testing host's tessages-in-flight tracker serves the need for 
 Composition choices are parameters and strategies, not plugins:
 
 - **The tier** — best-effort or exactly-once endpoint (or no endpoint at all: just the engine).
-- **The transport protocol** — named pipes or ASP.NET Core; a strategy behind the one transport server and
+- **The transport protocol** — named pipes or TCP; a strategy behind the one transport server and
   client.
 - **The domain database an exactly-once endpoint joins** — which engine backs it; typed so the pairing is
   routed by the compiler (`SqliteDomainDatabase(...)` and kin).
@@ -419,7 +419,7 @@ wait where an application wants it paid, waiting sends absorb the churn windows,
 - **Configured** — the network deployment: the endpoint listens where it is told — a stable hostname and
   port, DNS, a load balancer — and discovery is a fixed address list or whatever registry the environment
   provides. No firewall rule ever chases a random port. **Not built yet** (2026-11-24): every transport on main
-  listens on a generated address, the ASP.NET Core one on `http://127.0.0.1:0`; the work toward it is
+  listens on a generated address; the work toward it is
   [TCP transport and discovery across machines](TODO/tcp-transport-and-discovery-across-machines.md).
 
 Topology is continuous convergence either way: every router continuously reconciles its connections

@@ -1,9 +1,9 @@
 using Compze.Tessaging._private.Transport.Advertisement;
 
-namespace Compze.Tessaging._internal.Transport;
+namespace Compze.Tessaging._private.Transport;
 
-///<summary>Which kind of conversation a <see cref="TransportRequest"/> opens — carried by the framed-connection transports, named pipes and TCP, as the request's kind field,<br/>
-/// and by HTTP as the per-kind route. The receiving server dispatches to the handler registered for the kind.</summary>
+///<summary>Which kind of conversation a <see cref="TransportRequest"/> opens — carried by the framed-connection transports, named pipes and TCP, as the request's kind field.<br/>
+/// The receiving server dispatches to the handler registered for the kind.</summary>
 enum TransportRequestKind
 {
    ///<summary>An exactly-once tevent for the receiving endpoint's inbox. The response is an empty-payload acknowledgement written after the inbox has registered the tevent.</summary>

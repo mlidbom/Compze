@@ -3,7 +3,6 @@ using Compze.TypeIdentifiers;
 using Compze.DependencyInjection;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Tessaging._internal.Transport;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging.Typermedia._internal;
@@ -19,7 +18,7 @@ static class TypermediaTransportServerRegistrar
 }
 
 ///<summary>Typermedia's contribution to the endpoint's transport server: serves remote clients' tueries and tommands through the<br/>
-/// <see cref="TypermediaHandlerExecutor"/> — served identically over named pipes and HTTP. It also serves the synchronous calls to the<br/>
+/// <see cref="TypermediaHandlerExecutor"/> — served identically over named pipes and TCP. It also serves the synchronous calls to the<br/>
 /// types the endpoint serves itself, on the calling thread (<see cref="ExecuteSynchronously"/>).</summary>
 class TypermediaRequestHandlers : ITransportRequestHandlerContribution
 {

@@ -1,4 +1,3 @@
-using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
 
 // ReSharper disable UnusedAutoPropertyAccessor.Global

@@ -1,7 +1,5 @@
 using Compze.Abstractions;
 
-using Compze.Tests.Infrastructure.XUnit;
-
 // ReSharper disable UnusedAutoPropertyAccessor.Local
 
 // ReSharper disable UnusedMember.Global

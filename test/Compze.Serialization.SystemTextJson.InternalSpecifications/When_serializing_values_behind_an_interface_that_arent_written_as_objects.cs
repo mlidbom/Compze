@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Compze.Tests.Infrastructure.XUnit;
 using JetBrains.Annotations;
 using static Compze.Must.MustActions;
 using Dog = Compze.Serialization.SystemTextJson.InternalSpecifications.When_serializing_collections_behind_their_interfaces.Dog;

@@ -1,7 +1,5 @@
 using Compze.Serialization.SystemTextJson.InternalSpecifications.OriginalTypes;
 
-using Compze.Tests.Infrastructure.XUnit;
-
 // ReSharper disable UnusedMember.Global
 
 // ReSharper disable MemberCanBePrivate.Global

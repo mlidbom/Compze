@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.12.3-alpha
 
+- **Documentation: a test's transport is named pipes or TCP,** since Compze no longer supports Compze.Tessaging.Transport.AspNetCore. Nothing else changes.
 - **The README names Compze.Sql.PostgreSql.Testing** for `PgSqlTestDatabases()`, which moved there from Compze.DbPool.PostgreSql.
 
 ## 0.12.2-alpha

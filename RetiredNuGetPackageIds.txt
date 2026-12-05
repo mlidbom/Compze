@@ -54,9 +54,9 @@ Compze.Typermedia.Hosting.Testing                   -> Compze.Tessaging.Hosting.
 
 # ── One transport serves every feature, under its truthful name (d2151a326 and 494aa7200, 2026-07) ──
 Compze.Internals.Transport                          -> Compze.Tessaging
-Compze.Internals.Transport.AspNet                   -> Compze.Tessaging.Transport.AspNetCore
-Compze.Tessaging.Hosting.AspNetCore                 -> Compze.Tessaging.Transport.AspNetCore
-Compze.Typermedia.Hosting.AspNetCore                -> Compze.Tessaging.Transport.AspNetCore
+Compze.Internals.Transport.AspNet                   -> Compze.Tessaging.Transport.AspNetCore, itself retired since: the named-pipe and TCP transports in Compze.Tessaging
+Compze.Tessaging.Hosting.AspNetCore                 -> Compze.Tessaging.Transport.AspNetCore, itself retired since: the named-pipe and TCP transports in Compze.Tessaging
+Compze.Typermedia.Hosting.AspNetCore                -> Compze.Tessaging.Transport.AspNetCore, itself retired since: the named-pipe and TCP transports in Compze.Tessaging
 
 # ── IInterprocessObject extends IAwaitableProcessShared, so it moved into Compze.Threading.Interprocess (2026-11-26) ──
 Compze.InterprocessObject                           -> Compze.Threading.Interprocess
@@ -73,3 +73,6 @@ Compze.DependencyInjection.LightInject.Extensions.Hosting -> none: Compze.Depend
 
 # ── Compze has one serializer, on System.Text.Json (Magnus, 2026-12-05, topic 4a831db160a2428ea3f79264dad43fb2) ──
 Compze.Serialization.Newtonsoft                     -> Compze.Serialization.SystemTextJson
+
+# ── Compze's transports are named pipes and TCP (Magnus, 2026-12-05, topic 4a831db160a2428ea3f79264dad43fb2) ──
+Compze.Tessaging.Transport.AspNetCore               -> none: the named-pipe and TCP transports in Compze.Tessaging

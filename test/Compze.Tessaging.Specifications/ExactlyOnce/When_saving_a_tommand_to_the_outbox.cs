@@ -1,4 +1,3 @@
-using System.Text;
 using System.Transactions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;

@@ -1,8 +1,7 @@
 using Compze.Tessaging.Typermedia;
 using System.Text;
-using Compze.Tessaging._private.Transport;
 
-namespace Compze.Tessaging._internal.Transport;
+namespace Compze.Tessaging._private.Transport;
 
 enum TransportOutcome : byte
 {
@@ -53,7 +52,7 @@ sealed class TransportResponse
          //for an unexpected invalid success payload. Preserve an existing failure outcome when its diagnostic is invalid.
          var outcome = Outcome == TransportOutcome.Success ? TransportOutcome.OutcomeUnknown : Outcome;
          return encode(Failure(outcome, typeof(EncoderFallbackException).FullName!,
-            "The receiver could not encode its result or failure details as UTF-8 (EncoderFallbackException)."));
+                               "The receiver could not encode its result or failure details as UTF-8 (EncoderFallbackException)."));
       }
    }
 
@@ -71,12 +70,12 @@ sealed class TransportResponse
                      """;
       Exception failure = Outcome switch
       {
-         TransportOutcome.HandlerFailed => new TessageHandlerFailedException(details),
+         TransportOutcome.HandlerFailed           => new TessageHandlerFailedException(details),
          TransportOutcome.StoppingBeforeExecution => new EndpointStoppingBeforeExecutionException(details),
-         TransportOutcome.ExpiredBeforeExecution => new TessageNotExecutedException(details, new TimeoutException("The deadline expired before execution.")),
-         TransportOutcome.RefusedBeforeExecution => new TessageNotExecutedException(details),
-         TransportOutcome.OutcomeUnknown => new TessageOutcomeUnknownException(details, FailureType == DeadlineExpired ? new TimeoutException(Detail) : null),
-         _ => throw new InvalidDataException($"Unsupported transport outcome {Outcome}.")
+         TransportOutcome.ExpiredBeforeExecution  => new TessageNotExecutedException(details, new TimeoutException("The deadline expired before execution.")),
+         TransportOutcome.RefusedBeforeExecution  => new TessageNotExecutedException(details),
+         TransportOutcome.OutcomeUnknown          => new TessageOutcomeUnknownException(details, FailureType == DeadlineExpired ? new TimeoutException(Detail) : null),
+         _                                        => throw new InvalidDataException($"Unsupported transport outcome {Outcome}.")
       };
       throw new PeerExchangeFailedException(failure);
    }

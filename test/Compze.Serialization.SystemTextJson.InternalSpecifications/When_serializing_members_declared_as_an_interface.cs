@@ -1,5 +1,4 @@
 using Compze.Serialization.SystemTextJson.InternalSpecifications.OriginalTypes;
-using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Serialization.SystemTextJson.InternalSpecifications;
 

@@ -1,5 +1,3 @@
-using Compze.Tessaging._internal.Transport;
-
 namespace Compze.Tessaging._private.Transport;
 
 ///<summary>Executes an admitted transport request on the calling thread, as <see cref="TransportRequestHandler"/> does asynchronously:<br/>

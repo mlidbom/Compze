@@ -2,9 +2,7 @@ using System.Buffers.Binary;
 using System.IO.Pipes;
 using System.Net;
 using System.Net.Sockets;
-using Compze.Internals.Testing;
 using Compze.Tessaging.Endpoints.Discovery;
-using Compze.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tessaging.Specifications.FramedConnections;
 

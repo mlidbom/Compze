@@ -42,7 +42,7 @@ jobs:
         os: [ubuntu-latest]
         persistence: [PgSql]
         di: [Microsoft]
-        transport: [AspNetCore]
+        transport: [NamedPipes]
 
     name: "Hunt ${{ matrix.runner }} on ${{ matrix.os }} (${{ matrix.persistence }}:${{ matrix.di }}:${{ matrix.transport }})"
 

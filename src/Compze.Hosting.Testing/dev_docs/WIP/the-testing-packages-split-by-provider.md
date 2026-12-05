@@ -1,5 +1,8 @@
 # Let a test choose its providers in code
 
+> **Compze dropped its HTTP transport, Compze.Tessaging.Transport.AspNetCore, on 2026-12-05** (Magnus, topic
+> `4a831db160a2428ea3f79264dad43fb2`). What this document says of HTTP and ASP.NET Core is history.
+
 **Design and implementation for Magnus · 1 December 2026 · based on Compze `5af7b5474`**
 
 Give each existing `Compze.DbPool.<provider>` package one registration for using its pool as the source of named domain databases. A PostgreSQL specification can then use its ordinary Microsoft container builder, call `PgSqlTestDatabases`, and run the very same `PgSqlDomainDatabase` declaration as production. Its two direct package choices are `Compze.DependencyInjection.Microsoft` and `Compze.DbPool.PostgreSql`. It can do this without a hosting package, a serializer, a transport, xUnit, or a matrix file.

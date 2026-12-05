@@ -6,7 +6,7 @@ using Compze.Tessaging._private.Transport.FramedConnections;
 namespace Compze.Tessaging._private.Transport.NamedPipes;
 
 ///<summary>The named-pipe transport's <see cref="EndpointAddress"/> scheme: <c>compze.pipe://localhost/&lt;pipe-name&gt;</c>.<br/>
-/// A pipe name is generated fresh per server start — the same-machine analog of the HTTP transport's dynamically allocated ports.</summary>
+/// A pipe name is generated fresh per server start — the same-machine analog of the TCP transport's dynamically allocated ports.</summary>
 static class NamedPipeAddress
 {
    ///<summary>The URI scheme identifying an address served by the named-pipe transport.</summary>

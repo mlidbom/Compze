@@ -1,11 +1,9 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Tessaging._private.Transport;
-using Compze.Tessaging._private.Transport.Advertisement;
 using Compze.TypeIdentifiers;
 using Compze.TypeIdentifiers.DependencyInjection;
 
-namespace Compze.Tessaging._internal.Transport.Advertisement;
+namespace Compze.Tessaging._private.Transport.Advertisement;
 
 static class EndpointInformationQueryTransportRegistrar
 {

@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
-using Compze.Internals.Testing;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection;
 using Compze.Must;
@@ -125,8 +124,6 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
 
    [PCT] public async Task a_shared_framed_connection_preserves_other_calls_and_reuses_all_slots_after_an_unencodable_reply()
    {
-      Xunit.Assert.SkipUnless(TheTransportIsAFramedConnectionTransport, "Exercises the shared framed connection.");
-
       var held = _client.Navigator.GetAsync(new GreetingTuery { Name = "held" });
       try
       {

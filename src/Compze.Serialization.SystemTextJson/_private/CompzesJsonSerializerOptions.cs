@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
-using Compze.Abstractions;
 using Compze.TypeIdentifiers;
 
 namespace Compze.Serialization.SystemTextJson._private;

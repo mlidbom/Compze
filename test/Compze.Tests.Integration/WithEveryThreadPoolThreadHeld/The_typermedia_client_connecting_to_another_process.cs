@@ -40,8 +40,6 @@ public class The_typermedia_client_connecting_to_another_process : Given_a_separ
 
    [PCT] public void a_synchronous_Connect_opens_a_connection_to_the_endpoint_there_and_routes_the_tueries_it_advertises_to_it()
    {
-      Assert.SkipWhen(TestEnv.Transport == Transport.AspNetCore,
-                      "Over HTTP, .NET opens every new connection on the thread pool, which a first Connect needs: accepted for HTTP, topic 274330df508746019883f3673acaf4b2.");
       EveryThreadPoolThreadHeld.Run(() =>
                                 {
                                    _client.Connect(_endpointHostProcessAddress);

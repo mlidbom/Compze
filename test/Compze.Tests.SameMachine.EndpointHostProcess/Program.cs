@@ -8,7 +8,6 @@ using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
-using Compze.DependencyInjection.Microsoft.Extensions.Hosting;
 using Compze.Hosting;
 using Compze.Hosting.AcrossMachines;
 using Compze.Internals.Logging;
@@ -23,7 +22,6 @@ using Compze.Tessaging.Sqlite.Wiring;
 using Compze.Abstractions.Configuration;
 using Compze.Sql.PostgreSql.Wiring;
 using Compze.Tessaging.PostgreSql.Wiring;
-using Compze.Tessaging.Transport.AspNetCore;
 using Compze.Tessaging.Transport.NamedPipes;
 using Compze.Tessaging.Transport.Tcp;
 using Compze.TypeIdentifiers.DependencyInjection;
@@ -62,9 +60,6 @@ public static class Program
 
    ///<summary>The transport argument selecting TCP, on the loopback address: the name of the testing <c>Transport</c> it is.</summary>
    public const string TcpTransport = "Tcp";
-
-   ///<summary>The transport argument selecting HTTP, served by ASP.NET Core: the name of the testing <c>Transport</c> it is.</summary>
-   public const string AspNetCoreTransport = "AspNetCore";
 
    ///<summary>The first argument that has the process host an <see cref="EndpointRegistryServer"/> rather than an endpoint, followed by<br/>
    /// the work directory and the launching specification's process id: see <see cref="ServeARegistryUntilTheSpecificationProcessEndsAsync"/>.</summary>
@@ -106,7 +101,7 @@ public static class Program
       var declareTheTransport = TheTransportDeclarationFor(args[4]);
 
       using var registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(registryName, workDirectory);
-      var host = EndpointHost.Production.Create(ContainerBuilderWithTheGenericHostsIntegration);
+      var host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder());
       await using(host)
       {
          var delayAnnouncement = composition == ExactlyOnceWithDelayedAnnouncement;
@@ -157,15 +152,6 @@ public static class Program
       using var specificationProcess = Process.GetProcessById(specificationProcessId);
       await specificationProcess.WaitForExitAsync();
       return 0;
-   }
-
-   ///<summary>A container builder that can also build the child container of a generic host, which the ASP.NET Core transport's<br/>
-   /// server runs in.</summary>
-   static MicrosoftContainerBuilder ContainerBuilderWithTheGenericHostsIntegration()
-   {
-      var containerBuilder = new MicrosoftContainerBuilder(new ComponentRegistrar());
-      MicrosoftChildContainerHostIntegration.RegisterWith(containerBuilder.Registrar);
-      return containerBuilder;
    }
 
    ///<summary>The exactly-once composition (<see cref="ExactlyOnceTessagingComposition"/>): handles<br/>
@@ -256,8 +242,7 @@ public static class Program
    {
       NamedPipesTransport => endpointBuilder => endpointBuilder.NamedPipeEndpointTransport(),
       TcpTransport => endpointBuilder => endpointBuilder.TcpEndpointTransport(listenOn: IPAddress.Loopback),
-      AspNetCoreTransport => endpointBuilder => endpointBuilder.AspNetCoreEndpointTransport(),
-      _ => throw new ArgumentOutOfRangeException(nameof(transport), transport, $"Unknown transport argument. Pass {NamedPipesTransport}, {TcpTransport} or {AspNetCoreTransport}.")
+      _ => throw new ArgumentOutOfRangeException(nameof(transport), transport, $"Unknown transport argument. Pass {NamedPipesTransport} or {TcpTransport}.")
    };
 
    ///<summary>The exactly-once composition uses the specification's transport, discovers peers through the shared registry,<br/>
