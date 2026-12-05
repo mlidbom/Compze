@@ -3,7 +3,7 @@
 function Read-CompzeFilesAtRevision {
     <#
     .SYNOPSIS
-    Reads files of this Compze checkout as they were at a revision, a release tag or a commit, all through one git process
+    Reads files of this Compze checkout, or of the clone of another of Compze's release repositories, as they were at a revision, a release tag or a commit, all through one git process
 
     .DESCRIPTION
     One git cat-file --batch reads them all, where a git process for each file costs tens of milliseconds more.
@@ -17,21 +17,26 @@ function Read-CompzeFilesAtRevision {
     .PARAMETER Path
     The files' paths from the repository root, such as src/Compze.Tessaging/CHANGELOG.md.
 
+    .PARAMETER Repository
+    The git directory to read: this Compze checkout unless given, or the GitDirectory of another release repository
+    (Get-CompzeReleaseRepositories).
+
     .OUTPUTS
     Hashtable from each path to the file's lines: $null for a path where the revision has no file, and for every path
-    when the revision doesn't exist in this checkout.
+    when the revision doesn't exist in the repository.
     #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)]
         [string]$Revision,
         [Parameter(Mandatory = $true)]
-        [string[]]$Path
+        [string[]]$Path,
+        [string]$Repository = $script:CompzeRoot
     )
 
     $utf8 = [System.Text.UTF8Encoding]::new($false)
     $startInfo = [System.Diagnostics.ProcessStartInfo]::new('git')
-    foreach ($argument in @('-C', $script:CompzeRoot, 'cat-file', '--batch')) { $startInfo.ArgumentList.Add($argument) }
+    foreach ($argument in @('-C', $Repository, 'cat-file', '--batch')) { $startInfo.ArgumentList.Add($argument) }
     $startInfo.RedirectStandardInput = $true
     $startInfo.RedirectStandardOutput = $true
     $startInfo.RedirectStandardError = $true
@@ -46,7 +51,7 @@ function Read-CompzeFilesAtRevision {
         $git.StandardInput.Close()
         $reading.Wait()
         $git.WaitForExit()
-        if ($git.ExitCode -ne 0) { throw "git cat-file --batch failed in $($script:CompzeRoot):`n$($errorOutput.Result)" }
+        if ($git.ExitCode -ne 0) { throw "git cat-file --batch failed in ${Repository}:`n$($errorOutput.Result)" }
     } finally {
         $git.Dispose()
     }
