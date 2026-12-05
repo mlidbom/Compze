@@ -3,10 +3,10 @@
 # published: a consumer, its CI and this machine can restore it.
 #
 # The shared feed serves a version minutes after its release's merge to main. nuget.org serves it once it has validated
-# and indexed it: typically 5 to 20 minutes after the push, at times an hour. Then Create Releases' prune job removes it
-# from the shared feed. So the two together hold every published version, and the release preparation and the release's
-# checks compare against what either has: against nuget.org alone, a release prepared while nuget.org indexes the one
-# before compares against stale versions.
+# and indexed it: typically 5 to 20 minutes after the push, at times an hour. A week after nuget.org lists it, the daily
+# prune workflow of mlidbom/nuget-feed removes it from the shared feed. So the two together hold every published version,
+# and the release preparation and the release's checks compare against what either has: against nuget.org alone, a
+# release prepared while nuget.org indexes the one before compares against stale versions.
 #
 # Used by the release scripts and by DevScripts. DevScripts dot-sources this file into an interactive PowerShell session,
 # so nothing in it may call exit.
@@ -37,8 +37,10 @@ function GetNuGetOrgVersionsMap($PackageNames, $OnSharedFeed) {
     # $OnSharedFeed as ReadSharedFeedVersionsMap returns it, has, but whose own file nuget.org serves
     # (GetVersionsNuGetOrgServes).
     #
-    # Just after prune removes a version from the shared feed, nuget.org's CDN may still serve a list that lacks it, and
-    # every check that compares against what is published would take the version before it for the newest, or refuse. The
+    # nuget.org's CDN may serve a list that lacks a version nuget.org serves (GetVersionsNuGetOrgServes says why). When the
+    # shared feed lacks it too, every check that compares against what is published would take the version before it for
+    # the newest, or refuse. That happened while prune removed a version from the shared feed as soon as nuget.org listed
+    # it. Since 2026-12-05 prune waits a week after nuget.org lists a version, which leaves the CDN time to catch up. The
     # release tags name the versions to ask about because every published version has one: Create Releases tags a version
     # once the shared feed serves it, before prune can remove it. So this reads git tags (ReadReleaseTaggedVersionsMap). A
     # tagged version that no feed has costs 20 seconds, and the release refuses while there is one (ReleaseSelection.ps1).
@@ -160,7 +162,8 @@ function ReadSharedFeedVersionsMap {
 function GetPublishedPackageFileUris([string]$PackageId, [string]$Version, [ValidateSet('nupkg', 'nuspec')][string]$File) {
     # Where the nupkg or the manifest (the .nuspec) of a published version is, in the order to try: the shared feed's, then
     # nuget.org's. When the shared feed lacks the version, nuget.org has it: either it was published before the shared feed
-    # was, or prune removed it once nuget.org served it. Both feeds lay their files out as NuGet's package content API does.
+    # was, or prune removed it a week after nuget.org listed it. Both feeds lay their files out as NuGet's package content
+    # API does.
     $id = $PackageId.ToLowerInvariant()
     $normalizedVersion = $Version.ToLowerInvariant()
     $fileName = if ($File -eq 'nupkg') { "$id.$normalizedVersion.nupkg" } else { "$id.nuspec" }
