@@ -3,9 +3,15 @@ using System.Buffers.Binary;
 namespace Compze.Threading.Interprocess.ResourceAccess._private;
 
 ///<summary>The committed bytes of an <see cref="IInterprocessObject{T}"/>. Its mutex serializes access, including first creation and deletion.</summary>
+///<remarks>The file holds <see cref="Format"/>, then the length of the content, then the content, padded to the object's capacity.</remarks>
 sealed class InterprocessObjectFile
 {
-   const int HeaderSize = sizeof(int);
+   ///<summary>The first four bytes of every file this version writes, which say what format the rest is in.<br/>
+   /// Earlier versions wrote the length of the content there, and lock the file by another mutex, so the two must never share a file.<br/>
+   /// The format is negative, which an earlier version refuses as the length of the content, and this version refuses a file that begins<br/>
+   /// with anything else.</summary>
+   const int Format = -2;
+   const int HeaderSize = 2 * sizeof(int);
    readonly int _maxBytes;
    readonly string _stagingPath;
    internal string FilePath { get; }
@@ -26,10 +32,12 @@ sealed class InterprocessObjectFile
    internal byte[] Read()
    {
       using var file = File.Open(FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-      if(file.Length < HeaderSize) throw InvalidContent("The length header is incomplete.");
+      if(file.Length < HeaderSize) throw InvalidContent("The header is incomplete.");
       Span<byte> header = stackalloc byte[HeaderSize];
       file.ReadExactly(header);
-      var length = BinaryPrimitives.ReadInt32LittleEndian(header);
+      var format = BinaryPrimitives.ReadInt32LittleEndian(header);
+      if(format != Format) throw InvalidContent(WhyThisVersionCannotReadTheFormat(format));
+      var length = BinaryPrimitives.ReadInt32LittleEndian(header[sizeof(int)..]);
       if(length < 0 || length > file.Length - HeaderSize) throw InvalidContent($"The file holds {file.Length - HeaderSize} bytes after its header, which declares {length}.");
       var content = new byte[length];
       file.ReadExactly(content);
@@ -37,6 +45,12 @@ sealed class InterprocessObjectFile
    }
 
    InterprocessObjectDeserializationException InvalidContent(string reason) => new(FilePath, new InvalidDataException(reason));
+
+   static string WhyThisVersionCannotReadTheFormat(int format) =>
+      format >= 0
+         ? "The file doesn't begin with its format: an earlier version of Compze.Threading.Interprocess wrote it, or it is no interprocess object's file. "
+         + "A process of an earlier version locks the file by another mutex, so the two can't share it: give this version's object a file of its own."
+         : $"The file is in format {format}, which this version of Compze.Threading.Interprocess can't read.";
 
    ///<summary>Publishes the complete value in one same-directory rename. A process that dies during the write leaves the previous commit readable.</summary>
    internal void Write(byte[] content, bool overwrite = true)
@@ -63,7 +77,8 @@ sealed class InterprocessObjectFile
       File.Delete(_stagingPath); // A killed writer can leave its staging file owned by a different account.
       using var staging = File.Open(_stagingPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read | FileShare.Delete);
       Span<byte> header = stackalloc byte[HeaderSize];
-      BinaryPrimitives.WriteInt32LittleEndian(header, content.Length);
+      BinaryPrimitives.WriteInt32LittleEndian(header, Format);
+      BinaryPrimitives.WriteInt32LittleEndian(header[sizeof(int)..], content.Length);
       staging.Write(header);
       staging.Write(content);
       staging.SetLength((long)HeaderSize + _maxBytes);

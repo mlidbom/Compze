@@ -52,7 +52,7 @@ public class When_a_pool_cannot_read_the_reservations
 
       var file = Directory.GetFiles(isolatedDirectory, "*.mmf", SearchOption.AllDirectories).Single();
       var reservations = await File.ReadAllBytesAsync(file, TestContext.Current.CancellationToken);
-      byte[] unreadableReservation = [1, 0, 0, 0, 0xff]; // A MemoryPack null cannot stand for the pool's reservations.
+      byte[] unreadableReservation = [1, 0, 0, 0, 0xff]; // Not an interprocess object's file in this version's format, so no pool can read it.
       try
       {
          await File.WriteAllBytesAsync(file, unreadableReservation, TestContext.Current.CancellationToken);
