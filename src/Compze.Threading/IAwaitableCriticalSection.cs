@@ -33,6 +33,12 @@ namespace Compze.Threading;
 /// while it waits and takes it back before it returns, but an async wait may resume on another thread, which can do neither. The wait<br/>
 /// fails at once instead of waiting until its timeout for an update its own caller's lock prevents.
 ///</remarks>
+///<remarks>A cancelled synchronous condition wait returns ownership to the state the caller entered with. A caller that held no lock<br/>
+/// can receive cancellation while another thread still holds the critical section. A caller that held locks regains exactly those levels first.<br/>
+/// Restoration uses the wait's lock acquisition timeout. If restoration times out, <see cref="Exceptions.TakeLockTimeoutException"/> identifies<br/>
+/// the wait. If restoration is interrupted, <see cref="ThreadInterruptedException"/> propagates. In either case the caller has lost its locks.<br/>
+/// Unwind the old scopes before using the protected state again. Disposing them leaves subsequent acquisitions alone.<br/>
+/// A lost update scope still notifies condition waiters when disposed. A lost read scope wakes none.</remarks>
 public partial interface IAwaitableCriticalSection : ICriticalSectionInfo
 {
 #pragma warning disable CA1068 // Passing cancellation token around is standard practice in modern .NET while the timeout overrides are very rarely used. We don't want to force the common case to use named parameters.
@@ -82,8 +88,6 @@ public partial interface IAwaitableCriticalSection : ICriticalSectionInfo
 
    //rationale: No shared reads. Read locks are exclusive, though a read lock that lets several readers in at once is possible. It was weighed
    //(Magnus, 2026-11-14) and left out, until a profile shows read contention on a monitor, and then for a type of its own, for these reasons:
-   //- Condition waits would need machinery of their own. Monitor.Wait and Monitor.PulseAll work only with the exclusive Monitor, so shared
-   //  reads need another way to wait, synchronous and async: a rewrite of the core.
    //- An update nested in a read deadlocks once two readers try it at the same time, each waiting for the other to leave. Today the nesting
    //  works, since the lock is re-entrant, and code that creates a value lazily under a read lock relies on it. Shared reads would have to forbid
    //  it, with an assertion that fails at once, to stay safe by default.

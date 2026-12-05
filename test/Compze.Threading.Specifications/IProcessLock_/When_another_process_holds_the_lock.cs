@@ -48,7 +48,8 @@ public class When_another_process_holds_the_lock : ProcessLockSpecification
       public void a_plain_Windows_reader_can_keep_reading_while_the_next_holder_takes_the_lock_and_is_named()
       {
          using var reader = File.OpenRead(Path.Combine(LockDirectory.FullName, $"{LockName}.lock"));
-         using var hold = Lock.Take(Purpose, WaitTimeout.Zero);
+         //Windows can finish releasing a killed process's byte-range lock after the process has exited.
+         using var hold = Lock.Take(Purpose, WaitTimeout.Seconds(10));
          reader.ReadByte().Must().Be(-1);
          AnotherInstanceOfTheLock().TryTake(Purpose, WaitTimeout.Zero).Must().BeNull();
          Lock.LastHoldersDescription().Must().Contain($"process {Environment.ProcessId} (");

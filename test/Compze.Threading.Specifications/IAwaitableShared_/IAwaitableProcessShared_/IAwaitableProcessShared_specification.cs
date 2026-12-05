@@ -30,16 +30,10 @@ public class IAwaitableProcessShared_specification : UniversalTestBase
          shared.Mutex.Name.Must().StartWith(expectedPrefix);
       }
 
-      [IAwaitableProcessSharedMatrix] public void LockTimeout_matches_specified_timeout()
+      [IAwaitableProcessSharedMatrix] public void exposes_the_same_mutex_as_CriticalSection()
       {
-         var shared = _factory.Create(new SharedTestValue(), lockTimeout: LockTimeout.Seconds(7));
-         shared.Mutex.LockTimeout.Must().Be(LockTimeout.Seconds(7));
-      }
-
-      [IAwaitableProcessSharedMatrix] public void WaitTimeout_matches_specified_timeout()
-      {
-         var shared = _factory.Create(new SharedTestValue(), waitTimeout: WaitTimeout.Seconds(7));
-         shared.Mutex.WaitTimeout.Must().Be(WaitTimeout.Seconds(7));
+         var shared = _factory.Create(new SharedTestValue());
+         shared.CriticalSection.Must().Be(shared.Mutex);
       }
    }
 

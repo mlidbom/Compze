@@ -1,13 +1,13 @@
+using Compze.Threading.Specifications.TestInfrastructure;
 using Compze.Must;
 using Compze.Threading.Interprocess.ResourceAccess;
 using Compze.Threading.Specifications.IInterprocessObject_.TestInfrastructure;
-using Compze.xUnitBDD;
 
 namespace Compze.Threading.Specifications.IInterprocessObject_;
 
 public class When_deleting_a_shared_object
 {
-   [XF] public void an_instance_already_open_reads_the_new_default_after_the_object_is_deleted_and_created_again()
+   [MutexScopeMatrix] public void an_instance_already_open_reads_the_new_default_after_the_object_is_deleted_and_created_again()
    {
       var directory = Directory.CreateTempSubdirectory();
       try
@@ -23,7 +23,7 @@ public class When_deleting_a_shared_object
       finally { directory.Delete(recursive: true); }
    }
 
-   [XF] public void a_file_held_against_deletion_on_windows_reports_the_sharing_violation_and_keeps_its_value()
+   [MutexScopeMatrix] public void a_file_held_against_deletion_on_windows_reports_the_sharing_violation_and_keeps_its_value()
    {
       if(!OperatingSystem.IsWindows()) return;
       var directory = Directory.CreateTempSubdirectory();
@@ -40,5 +40,5 @@ public class When_deleting_a_shared_object
    }
 
    static IInterprocessObject<SharedObject> Open(DirectoryInfo directory) =>
-      IInterprocessObject.NewLocal(directory.Name, new SharedObjectSerializer(), () => new SharedObject(), 4096, directory);
+      InterprocessObjectInScope.Open(MutexScopeMatrixAttribute.Current, directory.Name, new SharedObjectSerializer(), () => new SharedObject(), 4096, directory);
 }

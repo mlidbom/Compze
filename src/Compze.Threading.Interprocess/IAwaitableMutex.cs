@@ -9,11 +9,7 @@ namespace Compze.Threading.Interprocess;
 /// Waiters poll for such changes eagerly as a wait starts, and back off as it grows, to at most 50 milliseconds apart: a trade of signal-detection latency against power draw.
 /// Must be disposed to release the underlying OS handle.
 /// </summary>
-///<remarks>A synchronous condition wait releases every level of this mutex while it waits. If the wait is cancelled, the calling thread<br/>
-/// regains any locks it held on entry before it observes cancellation. A caller that entered without a lock can leave a cancelled wait<br/>
-/// while another thread or process still holds the mutex.<br/>
-/// Restoration uses the wait's lock acquisition timeout. If restoration times out or is interrupted, the caller has lost its outer locks.<br/>
-/// Unwind those scopes before continuing to use the protected state. Disposing them leaves subsequent acquisitions alone.</remarks>
+///<remarks>The cancellation and lock restoration guarantees of <see cref="IAwaitableCriticalSection"/> apply across processes.</remarks>
 public partial interface IAwaitableMutex : IAwaitableCriticalSection, IDisposable
 {
    ///<summary>Returns an <see cref="IAwaitableMutex"/> that synchronizes across all processes and user login sessions on the machine.</summary>
