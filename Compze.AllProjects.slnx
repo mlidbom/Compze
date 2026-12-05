@@ -65,12 +65,6 @@
     <Project Path="test/Compze.TypeIdentifiers.Specifications/Compze.TypeIdentifiers.Specifications.csproj" />
   </Folder>
   <Folder Name="/Utilities/" />
-  <Folder Name="/Utilities/Compze.Must/">
-    <Project Path="src/Compze.Must/Compze.Must.csproj" />
-  </Folder>
-  <Folder Name="/Utilities/Compze.Must/Specifications/">
-    <Project Path="test/Compze.Must.Specifications/Compze.Must.Specifications.csproj" />
-  </Folder>
   <Folder Name="/Utilities/Compze.Threading/">
     <Project Path="src/Compze.Threading.Testing/Compze.Threading.Testing.csproj" />
     <Project Path="src/Compze.Threading/Compze.Threading.csproj" />

@@ -38,10 +38,9 @@ sealed class FramedConnectionServer : IAsyncDisposable
       return Task.CompletedTask;
    }
 
-   ///<summary>Stops accepting connections and ends the conversations on those it serves. When the listener's accepting had<br/>
-   /// ended on a failure, throws that failure once the server has stopped. A stop runs once, also when it fails: a later<br/>
-   /// stop, such as disposal's, does nothing, so it never touches the <see cref="TransportRequestHandlerMap"/> the endpoint's<br/>
-   /// container may have disposed by then.</summary>
+   ///<summary>Stops accepting connections and ends the conversations on those it serves. A stop runs once, also when it fails:<br/>
+   /// a later stop, such as disposal's, does nothing, so it never touches the <see cref="TransportRequestHandlerMap"/> the<br/>
+   /// endpoint's container may have disposed by then.</summary>
    public async Task StopAsync()
    {
       if(!_listening) return;
@@ -50,17 +49,10 @@ sealed class FramedConnectionServer : IAsyncDisposable
       await _handlers.AwaitRemoteExecutionsAsync().caf();
       await _cancellationSource.CancelAsync().caf();
 
-      try
-      {
-         await _listener.StopListeningAsync().caf();
-      }
-      finally
-      {
-         //The listener hands over no further connection, also when it throws the failure its accepting ended on, so there can
-         //be no new readers. A reader hands outstanding reply bytes to its connection's bounded write tail before signalling.
-         //Neither an endpoint resource nor stop waits on them.
-         await Task.WhenAll(_monitor.Locked(() => _connectionReaders.ToArray())).caf();
-      }
+      await _listener.StopListeningAsync().caf();
+      //The listener hands over no further connection, so there can be no new readers. A reader hands outstanding reply bytes
+      //to its connection's bounded write tail before signalling. Neither an endpoint resource nor stop waits on them.
+      await Task.WhenAll(_monitor.Locked(() => _connectionReaders.ToArray())).caf();
 
       this.Log().Info($"Transport server at {Address.Uri} stopped");
    }

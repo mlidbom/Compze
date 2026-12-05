@@ -63,7 +63,7 @@ function C-Prepare-Release {
     C-Prepare-Release -PackageId Compze.Tessaging -Patch
 
     .EXAMPLE
-    C-Prepare-Release -PatchPackageId Compze.Must, Compze.Hosting
+    C-Prepare-Release -PatchPackageId Compze.Abstractions, Compze.Hosting
     #>
     [CmdletBinding()]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '')]

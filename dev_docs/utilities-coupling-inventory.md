@@ -2,9 +2,10 @@
 
 > **Where the move stands, 2026-12-05:** step 1 is released. Contracts, Unit, Underscore and the xUnit family are in
 > mlidbom/Compze.Utilities with their history, and released from there (Contracts 0.7.3, Unit and Underscore 0.6.1-beta,
-> the xUnit family 0.13.0-beta). Compze takes them as packages: its shipped packages at the versions they already
-> depended on (Contracts 0.7.2, Unit and Underscore 0.6.0-beta), its tests at the xUnit family 0.13.0-beta. Steps 2 and 3
-> were done in the new repository, not in Compze. Must and the Threading family are next. The as-built record is in
+> the xUnit family 0.13.0-beta), and so is Must (0.13.0-alpha), which takes Compze.Threading from the feeds. Compze takes
+> them as packages: its shipped packages at the versions they already depended on (Contracts 0.7.2, Unit and Underscore
+> 0.6.0-beta), the rest at the newest. Steps 2 and 3, and Must's part of step 4, were done in the new repository, not in
+> Compze. The Threading family is next. The as-built record is in
 > `dev_docs/strategic/library-extraction-plan.md`; this mapping is kept as the analysis the move followed.
 
 **The release drag Magnus wants gone is one InternalsVisibleTo grant, and removing it needs no move.** Compze.Threading

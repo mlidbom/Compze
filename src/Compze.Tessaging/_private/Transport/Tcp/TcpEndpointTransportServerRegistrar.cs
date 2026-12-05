@@ -1,6 +1,7 @@
 using System.Net;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Tessaging._private.SystemCE.ThreadingCE;
 using Compze.Tessaging._private.Transport.FramedConnections;
 
 namespace Compze.Tessaging._private.Transport.Tcp;
@@ -18,5 +19,5 @@ static class TcpEndpointTransportServerRegistrar
          : registrar.Register(TransportRequestHandlerMap.RegisterWith)
                     .Register(
                        Singleton.For<IEndpointTransportServer>()
-                                .CreatedBy((TransportRequestHandlerMap handlerMap) => new FramedConnectionEndpointTransportServer(new TcpConnectionListener(listenOn), handlerMap)));
+                                .CreatedBy((TransportRequestHandlerMap handlerMap, ITaskRunner taskRunner) => new FramedConnectionEndpointTransportServer(new TcpConnectionListener(listenOn, taskRunner), handlerMap)));
 }
