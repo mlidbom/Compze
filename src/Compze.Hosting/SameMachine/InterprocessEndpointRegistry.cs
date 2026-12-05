@@ -24,9 +24,10 @@ namespace Compze.Hosting.SameMachine;
 public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICancellableEndpointRegistry, IDisposable
 {
    ///<summary>The version of the discovery format, part of the registry's file name. v2 is the first whose lock is named by its file: a process<br/>
-   /// of an earlier version takes another lock over the same file, so it must not share it. v3 is the first whose<br/>
-   /// <see cref="IInterprocessObject{T}"/> keeps its file mapped, in a format that the earlier versions refuse, as it refuses theirs.</summary>
-   const string FormatVersion = "v3";
+   /// of an earlier version takes another lock over the same file, so it must not share it.</summary>
+   ///<remarks>The file's name also holds the <see cref="IInterprocessObject.FileFormatVersion"/> of the Compze.Threading.Interprocess that the<br/>
+   /// process runs on, which versions of other file formats refuse: each file format has a registry of its own.</remarks>
+   const string FormatVersion = "v2";
    const int MaxRegistryBytes = 64 * 1024;
    readonly IInterprocessObject<RegistryState> _sharedState;
 
@@ -44,7 +45,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
    InterprocessEndpointRegistry(string registryName, DirectoryInfo directory)
    {
       Argument.Assert(IsAFileNameOnEverySystem(registryName), () => $@"A registry's name is part of its file's name, so it must be a file name, with neither '/' nor '\' in it: '{registryName}'.");
-      _sharedState = IInterprocessObject.NewGlobal(directory.CreateSubdirectory(nameof(InterprocessEndpointRegistry)).File($"{registryName}_{FormatVersion}.mmf"),
+      _sharedState = IInterprocessObject.NewGlobal(directory.CreateSubdirectory(nameof(InterprocessEndpointRegistry)).File($"{registryName}_{FormatVersion}_f{IInterprocessObject.FileFormatVersion}.mmf"),
                                                    new RegistryState.Serializer(),
                                                    createDefault: () => new RegistryState(),
                                                    MaxRegistryBytes);

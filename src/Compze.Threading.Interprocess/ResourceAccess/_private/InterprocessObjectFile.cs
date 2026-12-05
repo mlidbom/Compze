@@ -11,10 +11,15 @@ namespace Compze.Threading.Interprocess.ResourceAccess._private;
 /// needed bigger slots grew them, or the file was deleted, or replaced in a form this version can't map. It then maps the object's file again.</remarks>
 sealed partial class InterprocessObjectFile : IDisposable
 {
-   ///<summary>The first four bytes of every file this version writes, which say what format the rest is in.<br/>
-   /// Formats count down from -1, so that versions before the format existed, which wrote the length of the content there, read a<br/>
-   /// negative length, which they refuse. Version 0.17 wrote format -2: a single value, replaced by renaming a new file over the old one.</summary>
-   const int Format = -3;
+   ///<summary>The version of the format this version keeps the file in: see <see cref="IInterprocessObject.FileFormatVersion"/>. Format version 2,<br/>
+   /// of Compze.Threading.Interprocess 0.17 and 0.18, kept a single value, replaced by renaming a new file over the old one.</summary>
+   internal const int FormatVersion = 3;
+
+   ///<summary>The first four bytes of every file this version writes, which say what format the rest is in: <see cref="FormatVersion"/>, negated.<br/>
+   /// Versions before the format existed wrote the length of the content there, and lock the file by another mutex, so the two must never share<br/>
+   /// a file. The format is negative, which such a version refuses as the length of the content, and this version refuses a file that begins<br/>
+   /// with anything else.</summary>
+   const int Format = -FormatVersion;
 
    ///<summary>What <see cref="Delete"/> writes over <see cref="Format"/> in the file it has just deleted, through a handle it opened before:<br/>
    /// every instance that still has that file mapped then maps the object's file again at its next access.</summary>
@@ -144,8 +149,9 @@ sealed partial class InterprocessObjectFile : IDisposable
       {
          >= 0 => "The file doesn't begin with its format: an earlier version of Compze.Threading.Interprocess wrote it, or it is no interprocess object's file. "
                + "A process of an earlier version locks the file by another mutex, so the two can't share it: give this version's object a file of its own.",
-         > Format => $"The file is in format {format}, which an earlier version of Compze.Threading.Interprocess wrote, and this version can't read. "
-                   + "Processes of the two versions can't share the file: give this version's object a file of its own.",
-         _ => $"The file is in format {format}, which a later version of Compze.Threading.Interprocess wrote, and this version can't read."
+         > Format => $"The file is in format version {-format}, which an earlier version of Compze.Threading.Interprocess wrote, and this version, of format "
+                   + $"version {FormatVersion}, can't read: give this version's object a file of its own, such as one named by IInterprocessObject.FileFormatVersion.",
+         _ => $"The file is in format version {-format}, which a later version of Compze.Threading.Interprocess wrote, and this version, of format "
+            + $"version {FormatVersion}, can't read: give this version's object a file of its own, such as one named by IInterprocessObject.FileFormatVersion."
       };
 }

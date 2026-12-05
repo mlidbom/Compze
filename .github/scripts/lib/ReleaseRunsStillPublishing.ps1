@@ -4,8 +4,8 @@
 # own commit. From the shared-feed job on, ReleaseSelection.ps1 refuses too, by what the feeds and the tags show; before the
 # run publishes anything, only the run tells.
 #
-# A run's nuget-org, prune and website jobs don't count: no release waits for nuget.org (PublicFeeds.ps1), which nuget-org
-# pushes to and prune waits for, and a failed nuget-org job is rerun on its own. A dry run, a run of
+# A run's nuget-org and website jobs don't count: no release waits for nuget.org (PublicFeeds.ps1), which nuget-org pushes
+# to, and a failed nuget-org job is rerun on its own. A dry run, a run of
 # create-releases-dry-run.yml, publishes nothing, and isn't a run of publish-nuget.yml.
 #
 # Used by the Create Releases workflow's pack job (Assert-NoEarlierReleaseIsPublishing.ps1), and by C-Prepare-Release,

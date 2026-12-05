@@ -1,8 +1,17 @@
+using Compze.Threading.Interprocess.ResourceAccess._private;
+
 namespace Compze.Threading.Interprocess.ResourceAccess;
 
 ///<summary>Factory for creating <see cref="IInterprocessObject{T}"/> instances — strongly-typed objects shared across processes via files.</summary>
 public partial interface IInterprocessObject
 {
+   ///<summary>The version of the format this version of Compze.Threading.Interprocess keeps an object's file in. Versions of different formats<br/>
+   /// refuse each other's files, with an <see cref="InterprocessObjectDeserializationException"/>. So an object shared with applications built<br/>
+   /// against other versions gets a file named by it, such as <c>state_f{FileFormatVersion}.mmf</c>: each format then has a file of its own.</summary>
+   ///<remarks>It is read when the application runs, so it is the format of the version the application runs on, which may be newer than the<br/>
+   /// version it was built against. It changes only when the format does, not with every version.</remarks>
+   public static int FileFormatVersion => InterprocessObjectFile.FormatVersion;
+
    ///<summary>Creates a new <see cref="IInterprocessObject{T}"/> whose identity is <paramref name="file"/>, which holds its state: every process on the<br/>
    /// machine, whichever user's and in whichever login session, that opens an object over the same file shares it. The file's folder must exist.<br/>
    /// Different files are different objects.

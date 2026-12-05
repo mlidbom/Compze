@@ -9,7 +9,8 @@ A machine-wide or user-level source also works for local checkouts that inherit 
 ```
 
 With package source mapping, add the same pattern to both sources. A more specific pattern wins over a wildcard
-on another source, so an explicit `Compze.*` on only the shared feed would prevent restore after pruning.
+on another source, so an explicit `Compze.*` on only the shared feed would prevent restore once the shared feed prunes
+a version, a week after nuget.org lists it.
 Preserve existing patterns and substitute the actual source keys. For another publisher, use its package IDs.
 
 ```xml

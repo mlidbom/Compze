@@ -1,5 +1,7 @@
 using Autofac;
+using Autofac.Builder;
 using Compze.DependencyInjection.Abstractions;
+using Compze.DependencyInjection.Autofac._private;
 using Compze.Internals.SystemCE.LinqCE;
 
 namespace Compze.DependencyInjection.Autofac;
@@ -27,6 +29,7 @@ public sealed class AutofacContainerBuilder(IComponentRegistrar? registrar = nul
       _containerBuilder.Register(componentContext => (IScopeResolver)componentContext.Resolve<ScopeResolver>())
                        .As<IScopeResolver>()
                        .InstancePerLifetimeScope();
+      ComponentDisposal.RegisterIn(_containerBuilder);
 
       foreach(var registration in registrations)
       {
@@ -42,40 +45,53 @@ public sealed class AutofacContainerBuilder(IComponentRegistrar? registrar = nul
                                                                        .ExternallyOwned());
                } else
                {
-                  _containerBuilder.Register(componentContext => registration.InstantiationSpec.RunFactoryMethod(LifetimeStableResolver(componentContext, componentSetServiceTypes, singularServiceTypes)))
-                                   .As(serviceTypes)
-                                   .SingleInstance();
+                  RegisterComponentThatCompzeDisposes(componentContext => registration.InstantiationSpec.RunFactoryMethod(LifetimeStableResolver(componentContext, componentSetServiceTypes, singularServiceTypes)))
+                    .As(serviceTypes)
+                    .SingleInstance();
                }
 
                break;
             case Lifestyle.Scoped:
-               _containerBuilder.Register(componentContext =>
-                                {
-                                   if(!Options.AllowScopedResolutionFromRoot)
-                                   {
-                                      var currentScope = componentContext.Resolve<ILifetimeScope>();
-                                      if(currentScope.Tag is "root")
-                                         throw new InvalidOperationException(
-                                            $"Cannot resolve scoped service '{serviceTypes[0].FullName}' from the root container. "
-                                            + "Scoped services must be resolved within a scope. Call BeginScope() first, or set "
-                                            + "ContainerOptions.AllowScopedResolutionFromRoot to opt into the broken-by-design behavior.");
-                                   }
+               RegisterComponentThatCompzeDisposes(componentContext =>
+                  {
+                     if(!Options.AllowScopedResolutionFromRoot)
+                     {
+                        var currentScope = componentContext.Resolve<ILifetimeScope>();
+                        if(currentScope.Tag is "root")
+                           throw new InvalidOperationException(
+                              $"Cannot resolve scoped service '{serviceTypes[0].FullName}' from the root container. "
+                              + "Scoped services must be resolved within a scope. Call BeginScope() first, or set "
+                              + "ContainerOptions.AllowScopedResolutionFromRoot to opt into the broken-by-design behavior.");
+                     }
 
-                                   return registration.InstantiationSpec.RunFactoryMethod(componentContext.Resolve<ScopeResolver>());
-                                })
-                                .As(serviceTypes)
-                                .InstancePerLifetimeScope();
+                     return registration.InstantiationSpec.RunFactoryMethod(componentContext.Resolve<ScopeResolver>());
+                  })
+                 .As(serviceTypes)
+                 .InstancePerLifetimeScope();
                break;
             case Lifestyle.TrackedTransient:
-               _containerBuilder.Register(componentContext => registration.InstantiationSpec.RunFactoryMethod(LifetimeStableResolver(componentContext, componentSetServiceTypes, singularServiceTypes)))
-                                .As(serviceTypes)
-                                .InstancePerDependency();
+               RegisterComponentThatCompzeDisposes(componentContext => registration.InstantiationSpec.RunFactoryMethod(LifetimeStableResolver(componentContext, componentSetServiceTypes, singularServiceTypes)))
+                 .As(serviceTypes)
+                 .InstancePerDependency();
                break;
             default:
                throw new ArgumentOutOfRangeException(nameof(registration.Lifestyle), registration.Lifestyle, $"Unsupported lifestyle: {registration.Lifestyle}");
          }
       }
    }
+
+   ///<summary>
+   /// Registers a component that <paramref name="createComponent"/> creates, and that Compze, not Autofac, disposes when its lifetime<br/>
+   /// scope is disposed: through the scope's <see cref="ComponentDisposal"/>, which disposes them all even when some fail to dispose.
+   ///</summary>
+   IRegistrationBuilder<object, SimpleActivatorData, SingleRegistrationStyle> RegisterComponentThatCompzeDisposes(Func<IComponentContext, object> createComponent) =>
+      _containerBuilder.Register(componentContext =>
+                        {
+                           var component = createComponent(componentContext);
+                           ComponentDisposal.DisposeWithItsLifetimeScope(component, componentContext);
+                           return component;
+                        })
+                       .ExternallyOwned();
 
    // Wraps the Resolve of the owning ILifetimeScope, NOT of the IComponentContext. The context is only valid during the
    // current resolve operation, but a component may hold onto its IServiceResolver and resolve through it later — e.g. an

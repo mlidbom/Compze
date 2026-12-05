@@ -4,13 +4,18 @@ All notable changes to Compze.Threading.Interprocess will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.17.1-alpha
+## 0.18.0-alpha
 
 - **An interprocess object keeps its file mapped into memory for as long as an instance lives, so its reads and updates open no file.** Each read opened the file, and each update wrote a new file and renamed it over the old one. Where Windows Defender scans the folder, as it scans `%LOCALAPPDATA%`, each update and the read after it waited for a scan: 6 to 8 ms on a quiet machine, seconds under load. An update now writes the new value into the second of two slots in the file, then commits it in one 8-byte store, so a writer killed while writing still leaves the committed value.
-- **Breaking: an interprocess object's file is in a new format, -3, which version 0.17 refuses, as this version refuses 0.17's and the files of every earlier version,** with an `InterprocessObjectDeserializationException`. Processes of different versions can't share an object's file: give this version's objects files of their own, as Compze.Hosting does. `ReplaceIfUnreadable` replaces a file an earlier version wrote.
+- **Breaking: an interprocess object's file is in format version 3, which versions 0.17 and 0.18, of format version 2, refuse, as this version refuses theirs and the files of every earlier version,** with an `InterprocessObjectDeserializationException`. Processes of different format versions can't share an object's file: an object shared with applications built against other versions gets a file named by `IInterprocessObject.FileFormatVersion`, as Compze.Hosting's endpoint registry does. `ReplaceIfUnreadable` replaces a file an earlier version wrote.
 - **The file reserves room for two values of `maxBytes`, plus a 16-byte header,** where the committed file and the staged one reserved room for one each. An instance given a larger `maxBytes` than the file has room for grows the file, and the instances that have it open map it again.
 - **Another program that opens an object's file while an instance has it open must share it for reading and writing,** with `FileShare.ReadWrite`: `File.ReadAllBytes`, which doesn't, fails on Windows meanwhile.
 - **`{file}.pending` is written only when the object creates its file,** and when `ReplaceIfUnreadable` replaces a file in a format this version can't read.
+- **`IInterprocessObject.FileFormatVersion` is the version of the format this version keeps an interprocess object's file in: 2.** Versions of different formats refuse each other's files, so an object shared with applications built against other versions gets a file named by it, such as `state_f{FileFormatVersion}.mmf`. It is read when the application runs, so it is the format of the version the application runs on, which may be newer than the one it was built against. It changes only when the format does.
+- **An `InterprocessObjectDeserializationException` for a file of another format names that file's format version and this version's,** and says whether an earlier or a later version wrote it.
+
+## 0.17.1-alpha
+
 - **Awaits through `caf()` from Compze.Threading,** where it moved from Compze.Internals.SystemCE. Code of yours that calls `caf()` needs `using Compze.Threading.Tasks;` once this upgrade brings the new Compze.Internals.SystemCE. Nothing else changed.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.19.0-internal (was 0.18.3-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Threading 0.17.0-alpha (was 0.16.3-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

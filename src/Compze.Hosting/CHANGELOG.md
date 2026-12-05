@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.11.3-alpha
 
-- **An `InterprocessEndpointRegistry`'s file is of discovery format v3, `InterprocessEndpointRegistry/{name}_v3.mmf`,** where it was `{name}_v2.mmf`: Compze.Threading.Interprocess keeps an interprocess object's file in a new format, which its earlier versions refuse, as it refuses theirs. While processes move to this version, endpoints of the earlier version and of this one don't discover each other.
+- **An `InterprocessEndpointRegistry`'s file is named by the file format of the Compze.Threading.Interprocess the process runs on, `InterprocessEndpointRegistry/{name}_v2_f{IInterprocessObject.FileFormatVersion}.mmf`,** where it was `{name}_v2.mmf`: versions of Compze.Threading.Interprocess of different file formats refuse each other's files, and its file format is now 3. Endpoints whose processes run on different file formats don't discover each other, as while processes move to this version.
 - **When one of an `EndpointHost`'s endpoints stops on a failure, the critical log line the host writes about it carries that failure.** Before, the line said only that an endpoint had stopped on a failure.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.27.4-alpha (was 0.27.3-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
