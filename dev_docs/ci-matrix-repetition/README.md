@@ -3,6 +3,11 @@
 Measured 2026-12-05 for Magnus's question on topic 614ccecc243d4a5083d91d27f58b3488: how much of the full matrix's time is
 spent running the exact same tests again and again?
 
+**What came of it, the same day:** Magnus chose [his variant](#magnuss-variant-the-test-projects-without-pct-tests-once-on-each-operating-system)
+and [every pair of components](#every-pair-of-components-instead-of-every-combination) together, not the proposal below.
+`.github/scripts/lib/CiTestJobs.ps1` declares the matrix they made, and says why. This document measured the matrix as it
+was before them, of 24 jobs with every combination; the scripts beside it read that matrix's job and artifact names.
+
 **40% of a full run's test time, 114 of 289 runner-minutes, runs a test again with the same value of every pluggable
 component the test exercises.** Running each such case once would take a full run from 373 to about 246 runner-minutes
 (34% less), and its longest job from 25 to about 18.5 minutes. The proposal below does that without dropping any
