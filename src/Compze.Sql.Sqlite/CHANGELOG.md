@@ -7,11 +7,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## 0.11.4-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.4-alpha (was 0.11.3-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+- **Internal:** declares a named domain database to a test pool under its name, as the server packages do.
 
 ## 0.11.3-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.3-alpha (was 0.11.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
-- **Internal:** declares a named domain database to a test pool under its name, as the server packages do.
 
 ## 0.11.2-alpha
 

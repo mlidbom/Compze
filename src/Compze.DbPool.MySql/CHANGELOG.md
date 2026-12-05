@@ -7,11 +7,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## 0.7.10-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.4-alpha (was 0.11.3-alpha), Compze.Sql.MySql 0.10.5-alpha (was 0.10.4-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+- **`MySqlTestDatabases` takes a `TestDatabaseSchemas`,** in each of its overloads: by default `SetUpByThePool`, with which the pool sets up the schemas of the databases it reserves, and an exactly-once endpoint's tables are named by its number in its database, such as `E1_InboxTessages`, rather than by its name. `CreatedByTheirUsers` leaves both as production has them, for the specifications of what production does.
 
 ## 0.7.9-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.DbPool.ServiceClient 0.5.0-alpha (was 0.4.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
-- **`MySqlTestDatabases` takes a `TestDatabaseSchemas`,** in each of its overloads: by default `SetUpByThePool`, with which the pool sets up the schemas of the databases it reserves, and an exactly-once endpoint's tables are named by its number in its database, such as `E1_InboxTessages`, rather than by its name. `CreatedByTheirUsers` leaves both as production has them, for the specifications of what production does.
 
 ## 0.7.8-alpha
 
