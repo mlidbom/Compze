@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.9.6-alpha
 
+- **The refusal of a store whose lock's holder recorded nothing names the second cause:** besides a memory image that took the lock this instant, a record that is gone, as when the storage that kept it was emptied while the lock was held, such as a database that a pool emptied while a test still used it. It said only the first, which misled.
 - **For files, the store's process lock is opened over its file,** as Compze.Threading.Interprocess now opens one. The lock is where it was, `memory-image-state-store.lock` in the store's own folder, so a store of this version and one of an earlier version still exclude each other. Its holder records itself in `memory-image-state-store.lock.holder` beside it, where it was `memory-image-state-store.holder`.
 - **Requires newer minor versions of other Compze packages:** Compze.Threading.Interprocess 0.17.0-alpha (was 0.16.4-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 
