@@ -119,7 +119,8 @@ it: "The requested operation cannot be completed because the connection has been
 What that hunt left for the next one:
 
 - **The flake-hunt workflow runs on SQL Server** (persistence `MsSql`), and with `di: every` on the four DI containers in
-  one process, as each CI test job does.
+  one process, as each CI test job did until 2026-12-05, when CI went to every pair of components, one or two
+  combinations to a job (`.github/scripts/lib/CiTestJobs.ps1`).
 - **A probe for two users of one SQL Server physical connection,** on the branch `flake-hunt/mssql-garbage-probe-perf`:
   it listens to SqlClient's diagnostic events and reports two commands in progress at once on one `ClientConnectionId`,
   and a close while one is, with both commands' SQL, parameters, transactions and stacks. Two traps it hit: SqlClient

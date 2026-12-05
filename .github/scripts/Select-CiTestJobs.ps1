@@ -25,6 +25,7 @@ $ErrorActionPreference = "Stop"
 
 . "$PSScriptRoot/lib/CiTestJobs.ps1"
 
+AssertEveryPairIsTested
 $chosenJobs = @(SelectCiTestJobs $PersistenceLayers $Serializers $Transports $OperatingSystems $TestFilter)
 if ($chosenJobs.Count -eq 0) {
     throw "The choices choose no test job: no job of the full matrix has a persistence layer, serializer, transport and operating system that are each chosen. The database servers run on Linux only."
@@ -33,12 +34,13 @@ if ($chosenJobs.Count -eq 0) {
 function MatrixOf([string]$OperatingSystem) {
     $entries = @($chosenJobs | Where-Object OperatingSystem -eq $OperatingSystem | ForEach-Object {
         [ordered]@{
-            name          = NameOfCiTestJob $_
-            persistence   = $_.Persistence
-            serializer    = $_.Serializer
-            transport     = $_.Transport
-            configuration = $_.Configuration
-            'test-filter' = $_.TestFilter
+            name            = NameOfCiTestJob $_
+            persistence     = $_.Persistence
+            transport       = $_.Transport
+            combinations    = @($_.Combinations | ForEach-Object { TextOfCiCombination $_ }) -join "`n"
+            configuration   = $_.Configuration
+            'test-projects' = if ($_.RunsEveryTestProject) { 'every' } else { 'with-pct-tests' }
+            'test-filter'   = $_.TestFilter
         }
     })
     return ConvertTo-Json -InputObject $entries -Compress -Depth 3
@@ -59,7 +61,9 @@ else {
     Tell "This run tests part of the full matrix: $($chosenJobs.Count) of its $fullMatrixJobCount test jobs. A partial run never counts as the commit's verification: neither the release gate nor main's skip of a commit that an earlier run tested accepts it."
 }
 Tell ""
-$chosenJobNames | ForEach-Object { Tell "- $_" }
+Tell "The jobs marked so run every test project. The others run only the test projects with [PCT] tests, the only tests that depend on a job's pluggable components: lib/CiTestJobs.ps1 says why."
+Tell ""
+$chosenJobs | ForEach-Object { Tell "- $(NameOfCiTestJob $_)$(if ($_.RunsEveryTestProject) { ': every test project' })" }
 
 if ($env:GITHUB_OUTPUT) {
     "linux=$(MatrixOf Linux)" >> $env:GITHUB_OUTPUT

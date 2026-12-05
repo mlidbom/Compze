@@ -96,7 +96,8 @@ jobs:
         with:
           container-id: ${{ job.services.postgres.id }}
 
-      # di "every" tests the four DI containers in one test process, as each CI test job does.
+      # di "every" tests the four DI containers in one test process, as each CI test job did until 2026-12-05. A CI test job
+      # now has one or two combinations: .github/scripts/lib/CiTestJobs.ps1 lists them, to hunt as one job ran them.
       - name: Configure the hunted combination
         run: |
           if [ "${{ matrix.di }}" = "every" ]; then containers="Microsoft Autofac DryIoc LightInject"; else containers="${{ matrix.di }}"; fi
