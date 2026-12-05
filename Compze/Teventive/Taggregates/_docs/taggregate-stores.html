@@ -115,8 +115,7 @@ holds them all until the container is disposed.</li>
 container of the same process, is refused at its first load.</li>
 <li><strong>Several processes can share one tevent store's database.</strong> Each read asks the database for the tevents newer than
 its cache holds, so it reads what the other processes wrote. The database holds the update lock, so units of work in
-different processes wait for each other as two in one process do. On SQLite, a unit of work waits for another
-process's at most 5 seconds, then fails.</li>
+different processes wait for each other as two in one process do.</li>
 <li><strong>JSON files</strong> suit taggregates that people read, or that version control keeps: a file for each taggregate, holding
 its snapshot.</li>
 <li><strong>A database's tables</strong> suit a unit of work that also writes other data to the database, such as an exactly-once

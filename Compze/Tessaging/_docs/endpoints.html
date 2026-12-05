@@ -327,21 +327,18 @@ for every endpoint of a deployment:</p>
 <pre><code class="lang-csharp">class SameMachineEnvironment : IEndpointEnvironment
 {
    readonly InterprocessEndpointRegistry _registry;
-   readonly DirectoryInfo _dataDirectory;
 
-   public SameMachineEnvironment(InterprocessEndpointRegistry registry, DirectoryInfo dataDirectory)
-   {
-      _registry = registry;
-      _dataDirectory = dataDirectory;
-   }
+   public SameMachineEnvironment(InterprocessEndpointRegistry registry) =&gt; _registry = registry;
 
    public void Configure(EndpointBuilder endpointBuilder) =&gt; endpointBuilder
       .NamedPipeEndpointTransport()
       .SystemTextJsonSerializer()
       .ParticipateIn(_registry);
 
-   public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =&gt;
-      endpointBuilder.SqliteDomainDatabase(new FileInfo(Path.Combine(_dataDirectory.FullName, &quot;Accounts.sqlite&quot;)));
+   public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =&gt; endpointBuilder
+      .ConfigurePersistence(registrar =&gt; registrar.JSonAppConfigFileConfigurationParameterProvider()
+                                                  .PgSqlDomainDatabase(&quot;Accounts&quot;)
+                                                  .PgSqlTessagingSqlLayer());
 }
 </code></pre>
 <div class="NOTE">
@@ -353,19 +350,18 @@ ambiguous. <code>using EndpointBuilder = Compze.Tessaging.Endpoints.EndpointBuil
 environments.</p>
 <p>The domain database is the domain's, not the endpoint's: any number of exactly-once endpoints join one, each with tables
 of its own, and the database holds the domain's own data too, so that an endpoint's handlers change the domain and
-record their tessages in one transaction. The environment above declares it by its file, <code>Accounts.sqlite</code> in a data
-directory. On SQLite, the domain database keeps two databases of Compze's beside its file, <code>Accounts.PeerRegistry.sqlite</code>
-and <code>Accounts.TypeIdInterner.sqlite</code>. They belong to it, so back up, move and delete the three files together. A
-domain database can also be declared by the name of a connection string, which the container's
-<code>IConfigurationParameterProvider</code> gives: <code>SqliteDomainDatabase(&quot;Accounts&quot;)</code> then reaches the other two through the
-connection strings named <code>Accounts.PeerRegistry</code> and <code>Accounts.TypeIdInterner</code>.</p>
+record their tessages in one transaction. The environment above declares a PostgreSQL database by the name of its
+connection string, <code>Accounts</code>, which the container's <code>IConfigurationParameterProvider</code> gives:
+<code>JSonAppConfigFileConfigurationParameterProvider()</code> reads it from the <code>appSettings</code> section of <code>appsettings.json</code>.
+<code>PgSqlTessagingSqlLayer()</code> adds the endpoint's tables to it. Compze.Tessaging.MicrosoftSql and .MySql have the same for
+SQL Server and MySQL.</p>
 <h2 id="hosting">Hosting</h2>
 <p>An <code>EndpointHost</code> builds each registered declaration in its environment, on a new container builder from the factory
 it was given, and starts and disposes them together:</p>
 <pre><code class="lang-csharp">using var registry = InterprocessEndpointRegistry.OpenOrCreate(&quot;AccountsExample.EndpointRegistry&quot;, dataDirectory);
 
 await using var host = EndpointHost.Production.Create(() =&gt; new MicrosoftContainerBuilder(),
-                                                      new SameMachineEnvironment(registry, dataDirectory));
+                                                      new SameMachineEnvironment(registry));
 var accounts = host.RegisterEndpoint(new AccountsEndpoint());
 host.RegisterEndpoint(new WelcomeEmailsEndpoint());
 await host.StartAsync();

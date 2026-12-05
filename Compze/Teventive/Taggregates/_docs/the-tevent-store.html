@@ -119,8 +119,9 @@ so that type is mapped too.</li>
 <h2 id="composing-it">Composing it</h2>
 <pre><code class="lang-csharp">IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
 containerBuilder.Registrar
-                .SqliteDomainDatabase(new FileInfo(Path.Combine(dataDirectory.FullName, &quot;Users.sqlite&quot;)))
-                .SqliteTeventStoreSqlLayer()
+                .JSonAppConfigFileConfigurationParameterProvider()
+                .PgSqlDomainDatabase(&quot;Users&quot;)
+                .PgSqlTeventStoreSqlLayer()
                 .SystemTextJsonTeventStoreSerializer()
                 .RequireMappedTypesFromAssemblyContaining&lt;User&gt;()
                 .TeventStore(store =&gt; store.Taggregate&lt;User&gt;())
@@ -129,13 +130,13 @@ containerBuilder.Registrar
 var container = containerBuilder.Build();
 </code></pre>
 <ul>
-<li><strong>The domain database</strong> holds the histories: here a SQLite database in the file <code>Users.sqlite</code>, beside the tevent
-store's SQL layer for SQLite, <code>SqliteTeventStoreSqlLayer()</code>. Compze.Teventive.TeventStore.MicrosoftSql, .PostgreSql and .MySql have the
-layers for the other databases. <a href="../../../Tessaging/_docs/endpoints.html#the-environment">Endpoints</a> says more of the
-domain database.</li>
-<li><strong>The type-id interner</strong> stores each type identity once, and the rows refer to it by a number. The SQL layer registers
-it. On SQLite it has a database of its own, in a file beside the domain database's: <code>Users.TypeIdInterner.sqlite</code>. It
-belongs to the domain database, so back up, move and delete the two files together.</li>
+<li><strong>The domain database</strong> holds the histories: here a PostgreSQL database, declared by the name of its connection
+string, <code>Users</code>, which <code>JSonAppConfigFileConfigurationParameterProvider()</code> reads from the <code>appSettings</code> section of
+<code>appsettings.json</code>, beside the tevent store's SQL layer for PostgreSQL, <code>PgSqlTeventStoreSqlLayer()</code>.
+Compze.Teventive.TeventStore.MicrosoftSql and .MySql have the layers for SQL Server and MySQL.
+<a href="../../../Tessaging/_docs/endpoints.html#the-environment">Endpoints</a> says more of the domain database.</li>
+<li><strong>The type-id interner</strong> stores each type identity once, in the domain database's tables, and the rows refer to it by a
+number. The SQL layer registers it.</li>
 <li><strong><code>SystemTextJsonTeventStoreSerializer()</code></strong> serializes the tevents the store writes.</li>
 <li><strong>Its types are mapped.</strong> The store keeps each tevent's type by an identity that survives renaming and moving the type,
 as <a href="../../../Tessaging/_docs/endpoints.html#type-identities">Endpoints</a> explains for tessages.

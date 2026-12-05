@@ -218,10 +218,9 @@ static class IndexerProcess
 before the two have found each other are held for the desktop, and delivered once they have. For tommands and tueries
 sent before their handlers are found, see <a href="readiness-and-waiting-sends.html">Readiness and waiting sends</a>.</p>
 <h2 id="exactly-once-across-processes">Exactly-once across processes</h2>
-<p>Exactly-once endpoints need a domain database, and on one machine SQLite database files do with nothing to install:
-the <a href="endpoints.html#the-environment">environment on the Endpoints page</a> gives each its file in a data directory. An
-exactly-once endpoint runs in one process at a time, so two processes that share a domain database host different
-endpoints of it.</p>
+<p>Exactly-once endpoints need a domain database: the <a href="endpoints.html#the-environment">environment on the Endpoints page</a>
+declares one. An exactly-once endpoint runs in one process at a time, so two processes that share a domain database host
+different endpoints of it.</p>
 <h2 id="across-machines">Across machines</h2>
 <p>Named pipes, <code>NamedPipeEndpointTransport()</code>, reach endpoints on the same machine. TCP, <code>TcpEndpointTransport(listenOn)</code>,
 reaches endpoints on other machines too.</p>

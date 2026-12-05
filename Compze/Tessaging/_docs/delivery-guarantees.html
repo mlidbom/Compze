@@ -164,14 +164,13 @@ the order is kept, whatever that costs the tessages behind it.</li>
 endpoint handles its tessages as soon as it can, up to 20 at once, at the same time as anything else, whatever arrived
 before them, and one that keeps failing holds up nothing. Its handler then runs at the same time as the endpoint's
 other handlers, so what it shares with them in memory needs locking. A tevent gives up its place only when every
-handler it runs in the endpoint gives it up. On SQLite, whose one writer takes one transaction at a time, handlings
-still take turns: a tessage that gives up its place is handled while another waits to be tried again.</li>
+handler it runs in the endpoint gives it up.</li>
 <li><strong>A handler can have a longer transaction, or a shorter one:</strong> <code>transactionTimeout</code>, an argument of each handler verb,
 sets how long the transaction in which the endpoint handles one of its tessages may run, where it is 45 seconds by
 default. So a handler that waits a minute on something outside the database runs as any other. A handling whose
 transaction times out rolls back, and is tried again as any failing handling is. The timeout is at most .NET's
 <code>TransactionManager.MaximumTimeout</code>, 10 minutes unless the process raises it, and a tevent's handling gets the longest
-of its handlers'. A long transaction holds its locks while it runs: on SQLite, the one writer every other write waits for.</li>
+of its handlers'. A long transaction holds its locks while it runs.</li>
 <li><strong>A handler can be cancelled.</strong> A handler that takes a <code>CancellationToken</code>, after the unit of work, is handed the
 token of the execution it serves: for a tessage the endpoint received, one the endpoint's stop cancels; for a handler
 run within a send or a publish, the token given to <code>SendAsync</code> or <code>PublishAsync</code>. A try that a stop cancels doesn't

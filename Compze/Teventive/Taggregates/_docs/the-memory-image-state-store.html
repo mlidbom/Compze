@@ -141,16 +141,17 @@ and on which thread: otherwise the store loads at its first use, on that use's t
 <p>In the domain database's tables, a row for each taggregate holds its class, by the name declared for it,
 and its snapshot:</p>
 <pre><code class="lang-csharp">containerBuilder.Registrar
-                .SqliteDomainDatabase(databaseFile)
-                .SqliteMemoryImageStateStoreSqlLayer()
+                .JSonAppConfigFileConfigurationParameterProvider()
+                .PgSqlDomainDatabase(&quot;Users&quot;)
+                .PgSqlMemoryImageStateStoreSqlLayer()
                 .SystemTextJsonTaggregateSnapshotSerializer()
                 .MemoryImageStateStore(store =&gt; store
                    .Taggregate(User.Empty)
                    .StoredInTheDomainDatabase(rows =&gt; rows.ClassNamed&lt;User&gt;(&quot;user&quot;)))
                 .LocalTessagingEngine(UserHandlers.Declare);
 </code></pre>
-<p><code>SqliteMemoryImageStateStoreSqlLayer()</code> is the store's SQL for SQLite. Compze.Teventive.MemoryImageStateStore.MicrosoftSql,
-.PostgreSql and .MySql have the others. The rows are written in the unit of work's database transaction, so they commit
+<p><code>PgSqlMemoryImageStateStoreSqlLayer()</code> is the store's SQL for PostgreSQL. Compze.Teventive.MemoryImageStateStore.MicrosoftSql
+and .MySql have the others. The rows are written in the unit of work's database transaction, so they commit
 with whatever else the unit of work writes to the database. Declared with no storage, with only <code>Taggregate(...)</code>, the
 store keeps its taggregates in memory only.</p>
 <h2 id="reading-taggregates-and-indexes-from-one-committed-state">Reading taggregates and indexes from one committed state</h2>
