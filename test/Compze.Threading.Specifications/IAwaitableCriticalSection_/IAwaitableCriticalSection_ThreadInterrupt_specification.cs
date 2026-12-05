@@ -14,7 +14,7 @@ namespace Compze.Threading.Specifications.IAwaitableCriticalSection_;
 [Collection(nameof(NonParallelCollection))]
 public class IAwaitableCriticalSection_ThreadInterrupt_specification : UniversalTestBase
 {
-   readonly IAwaitableCriticalSectionMatrixAttribute.Factory<IAwaitableCriticalSection_ThreadInterrupt_specification> _factory = new();
+   readonly IAwaitableCriticalSectionMatrixAttribute.Factory _factory = new();
 
    protected override void DisposeInternal() => _factory.Dispose();
 

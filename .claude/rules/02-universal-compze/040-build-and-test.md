@@ -8,7 +8,7 @@
 ## Building
 
 ```powershell
-C-Build                  # Build the solution (preferred)
+C-Build                  # Build the solution (preferred); its last line counts the warnings in every project, compiled or not
 C-Build -Clean           # Deep clean then build
 dotnet build Compze.AllProjects.slnx  # Alternative: direct .NET CLI
 C-Build-Website          # Build the website with DocFX: fails, listing them, on any warning

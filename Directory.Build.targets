@@ -56,6 +56,15 @@
   <PropertyGroup Condition="'$(Configuration)' == 'Debug' And '$(CI)' != 'true'">
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
+  <!-- Each compile of a project writes the warnings it reported to a file beside the assembly it compiled: X.sarif beside
+       obj\Debug\net11.0\X.dll. MSBuild reports a project's warnings only in a build that compiles it, so a build in which a
+       project is up to date says nothing of the warnings its code holds: C-Build reads these files for the projects it
+       didn't compile. Every build writes them, Rider's too, so each tells of the last compile, whoever ran it. In SARIF 1.0,
+       which describes only the rules a compile reported: 2.1 describes every rule of every analyzer, half a megabyte for
+       each project. This runs in .targets, where the intermediate output path is known. -->
+  <PropertyGroup Condition="'$(ErrorLog)' == ''">
+    <ErrorLog>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', '$(TargetName).sarif')),version=1</ErrorLog>
+  </PropertyGroup>
   <!-- C-Test skips the test assemblies that are unchanged since they passed: it names them in CompzeTestAssembliesToSkip,
        joined with +, on the command line of the dotnet test it starts, and this target makes dotnet test pass over them.
        dotnet test runs the tests of each project in the solution whose IsTestProject is true when its VSTest target runs. -->

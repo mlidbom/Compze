@@ -2,11 +2,9 @@ using System.Collections.Concurrent;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting;
-using Compze.Hosting.SameMachine;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.SystemCE.LinqCE;
 using Compze.Threading.Tasks;
-using Compze.Underscore;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging._private.Routing;
@@ -17,6 +15,7 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using Compze.Threading.Testing;
+using Compze.Tests.Infrastructure.Hosting;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -40,9 +39,8 @@ namespace Compze.Tessaging.InternalSpecifications;
 public class Given_a_met_distributed_tessaging_subscriber_the_publisher_does_not_queue_tevents_for : UniversalTestBase
 {
    static readonly WaitTimeout HandlerTimeout = WaitTimeout.Seconds(30);
-   static DirectoryInfo TestDirectory => new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "EndpointRegistry"))._mutate(it => it.Create());
 
-   readonly InterprocessEndpointRegistry _registry;
+   readonly EndpointRegistryInATemporaryDirectory _registry = new();
    readonly IEndpointHost _publisherHost;
    readonly BestEffortEndpoint _publisherEndpoint;
    IEndpointHost _subscriberHost;
@@ -52,9 +50,8 @@ public class Given_a_met_distributed_tessaging_subscriber_the_publisher_does_not
 
    public Given_a_met_distributed_tessaging_subscriber_the_publisher_does_not_queue_tevents_for()
    {
-      _registry = InterprocessEndpointRegistry.OpenOrCreate(Guid.NewGuid().ToString(), TestDirectory);
 
-      _publisherHost = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), new EnvironmentParticipatingInTheSpecificationsRegistry(_registry));
+      _publisherHost = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), new EnvironmentParticipatingInTheSpecificationsRegistry(_registry.Registry));
       _publisherEndpoint = _publisherHost.RegisterEndpoint(new PublisherEndpointDeclaration());
 
       _subscriberHost = CreateSubscriberHost();
@@ -62,7 +59,7 @@ public class Given_a_met_distributed_tessaging_subscriber_the_publisher_does_not
 
    IEndpointHost CreateSubscriberHost()
    {
-      var host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), new EnvironmentParticipatingInTheSpecificationsRegistry(_registry));
+      var host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), new EnvironmentParticipatingInTheSpecificationsRegistry(_registry.Registry));
       host.RegisterEndpoint(new SubscriberEndpointDeclaration(this));
       return host;
    }
@@ -106,7 +103,6 @@ public class Given_a_met_distributed_tessaging_subscriber_the_publisher_does_not
    {
       await _publisherHost.DisposeAsync().caf();
       await _subscriberHost.DisposeAsync().caf();
-      _registry.Delete();
       _registry.Dispose();
    }
 
@@ -117,7 +113,7 @@ public class Given_a_met_distributed_tessaging_subscriber_the_publisher_does_not
       await _subscriberTeventHandlerGate.AwaitPassedThroughCountEqualToAsync(1);
 
       //Down, cleanly: the subscriber leaves the registry while still serving, then its host goes away.
-      _registry.RetractEndpointAddress(SubscriberEndpointDeclaration.Id);
+      _registry.Registry.RetractEndpointAddress(SubscriberEndpointDeclaration.Id);
       await AwaitThePublisherDisconnectedFromTheSubscriberAsync();
       await _subscriberHost.DisposeAsync();
 

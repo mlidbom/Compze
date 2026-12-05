@@ -11,13 +11,13 @@ using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.SameMachine.EndpointHostProcess;
-using Compze.xUnitMatrix;
 //The unqualified name Program silently resolves to the entry point xUnit v3 generates into THIS test assembly, not to the endpoint host process's class.
 using EndpointHostProcessProgram = Compze.Tests.SameMachine.EndpointHostProcess.Program;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 using Compze.TypeIdentifiers.DependencyInjection;
+using Compze.Tests.Infrastructure.FileSystem;
 
 namespace Compze.Tests.Integration.SameMachine;
 
@@ -29,22 +29,20 @@ namespace Compze.Tests.Integration.SameMachine;
 /// host process can require it by identity.</summary>
 public class Given_a_separate_process_hosting_a_distributed_tessaging_endpoint_discovered_through_a_shared_interprocess_registry : UniversalTestBase
 {
-   readonly DirectoryInfo _workDirectory = null!;
-   readonly InterprocessEndpointRegistry _registry = null!;
-   readonly EndpointHostProcessHandle _endpointHostProcess = null!;
-   readonly IEndpointHost _specificationHost = null!;
-   readonly BestEffortEndpoint _specificationEndpoint = null!;
+   readonly TemporaryDirectory _workDirectory = new();
+   readonly InterprocessEndpointRegistry _registry;
+   readonly EndpointHostProcessHandle _endpointHostProcess;
+   readonly IEndpointHost _specificationHost;
+   readonly BestEffortEndpoint _specificationEndpoint;
    readonly ManualResetEventSlim _replyTeventReceived = new();
 
    public Given_a_separate_process_hosting_a_distributed_tessaging_endpoint_discovered_through_a_shared_interprocess_registry()
    {
 
-      _workDirectory = new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "MultiProcess", Guid.NewGuid().ToString()));
-      _workDirectory.Create();
-      var registryName = _workDirectory.Name;
-      _registry = InterprocessEndpointRegistry.OpenOrCreate(registryName, _workDirectory);
+      var registryName = _workDirectory.Directory.Name;
+      _registry = InterprocessEndpointRegistry.OpenOrCreate(registryName, _workDirectory.Directory);
 
-      _endpointHostProcess = EndpointHostProcessHandle.Start(registryName, _workDirectory, EndpointHostProcessProgram.DatabaselessComposition);
+      _endpointHostProcess = EndpointHostProcessHandle.Start(registryName, _workDirectory.Directory, EndpointHostProcessProgram.DatabaselessComposition);
 
       _specificationHost = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(),
                                                           new EnvironmentParticipatingInTheSharedRegistry(_registry));
@@ -95,27 +93,8 @@ public class Given_a_separate_process_hosting_a_distributed_tessaging_endpoint_d
    {
       await _specificationHost.DisposeAsync();
       await _endpointHostProcess.DisposeAsync();
-      _registry.Delete();
       _registry.Dispose();
-      await DeleteWorkDirectoryRetryingWhileTheKilledProcessesFileLocksRelease();
-   }
-
-   ///<summary>The killed process's memory-mapped file sections can outlive its exit by a moment, so the recursive delete retries briefly.<br/>
-   /// Cleaning the OS temp directory is hygiene, not an assertion: if a lock outlasts the retries the directory is left for the OS.</summary>
-   async Task DeleteWorkDirectoryRetryingWhileTheKilledProcessesFileLocksRelease()
-   {
-      for(var attempt = 1; attempt <= 20; attempt++)
-      {
-         try
-         {
-            _workDirectory.Delete(recursive: true);
-            return;
-         }
-         catch(IOException)
-         {
-            await Task.Delay(100);
-         }
-      }
+      _workDirectory.Dispose();
    }
 
    [PCT] public void a_best_effort_tevent_published_here_before_discovery_is_handled_there_and_its_reply_tevent_comes_back()

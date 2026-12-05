@@ -4,6 +4,11 @@ All notable changes to Compze.Threading.Interprocess will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.18.0-alpha
+
+- **`IInterprocessObject.FileFormatVersion` is the version of the format this version keeps an interprocess object's file in: 2.** Versions of different formats refuse each other's files, so an object shared with applications built against other versions gets a file named by it, such as `state_f{FileFormatVersion}.mmf`. It is read when the application runs, so it is the format of the version the application runs on, which may be newer than the one it was built against. It changes only when the format does.
+- **An `InterprocessObjectDeserializationException` for a file of another format names that file's format version and this version's,** and says whether an earlier or a later version wrote it.
+
 ## 0.17.1-alpha
 
 - **Awaits through `caf()` from Compze.Threading,** where it moved from Compze.Internals.SystemCE. Code of yours that calls `caf()` needs `using Compze.Threading.Tasks;` once this upgrade brings the new Compze.Internals.SystemCE. Nothing else changed.

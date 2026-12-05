@@ -14,6 +14,7 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
+using Compze.Tests.Infrastructure.Hosting;
 
 namespace Compze.Tessaging.Specifications.Typermedia;
 
@@ -21,15 +22,14 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
 {
    static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
    readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
-   readonly InterprocessEndpointRegistry _announcements = InterprocessEndpointRegistry.OpenOrCreate(Guid.NewGuid().ToString(),
-      Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "EndpointRegistry")));
+   readonly EndpointRegistryInATemporaryDirectory _announcements = new();
    Server _server = null!;
    BestEffortEndpoint _endpoint = null!;
    TypermediaClient _client = null!;
 
    protected override async Task InitializeAsyncInternal()
    {
-      _server = new Server(_announcements);
+      _server = new Server(_announcements.Registry);
       _endpoint = _host.RegisterEndpoint(_server);
       await _host.StartAsync();
       _client = await CurrentTestsTypermediaClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings());
@@ -69,7 +69,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
          var address = _endpoint.Address!;
          var stopping = _endpoint.StopAsync();
          using var patience = new CancellationTokenSource(Patience);
-         while(_announcements.ServerEndpointAddresses.Contains(address))
+         while(_announcements.Registry.ServerEndpointAddresses.Contains(address))
             await Task.Delay(TimeSpan.FromMilliseconds(10), patience.Token);
          _server.ReleaseAll();
          var results = await Task.WhenAll(calls).WaitAsync(patience.Token);
@@ -84,15 +84,15 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
       var running = _client.Navigator.GetAsync(new GreetingTuery { Name = "admitted" });
       await _server.Call("admitted").Entered.Task.WaitAsync(Patience);
       var address = _endpoint.Address!;
-      _announcements.ServerEndpointAddresses.Contains(address).Must().BeTrue();
+      _announcements.Registry.ServerEndpointAddresses.Contains(address).Must().BeTrue();
       var stopping = _endpoint.StopAsync();
       try
       {
          using var patience = new CancellationTokenSource(Patience);
-         while(_announcements.ServerEndpointAddresses.Contains(address))
+         while(_announcements.Registry.ServerEndpointAddresses.Contains(address))
          {
             patience.Token.ThrowIfCancellationRequested();
-            _announcements.AwaitPossibleMembershipChange(TimeSpan.FromMilliseconds(100), patience.Token);
+            _announcements.Registry.AwaitPossibleMembershipChange(TimeSpan.FromMilliseconds(100), patience.Token);
          }
          var post = RegisterGreeterTommand.Create("Greta");
          await InvokingAsync(() => _client.Navigator.PostAsync(post)).Must().ThrowAsync<EndpointStoppingBeforeExecutionException>();

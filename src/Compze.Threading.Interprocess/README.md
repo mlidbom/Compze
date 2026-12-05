@@ -121,6 +121,11 @@ version together. An interprocess object's file begins with its format, which no
 refuses a file an earlier version wrote, so the two versions can't share an object's file, whatever file a consumer
 gives. A process lock's file is the lock in every version, so they exclude each other.
 
+`IInterprocessObject.FileFormatVersion` is the version of that format, which changes only when the format does. An
+object shared with applications built against other versions of Compze.Threading.Interprocess, such as a machine-wide
+state, gets a file named by it, such as `state_f{FileFormatVersion}.mmf`: each format then has a file of its own. It is
+read when the application runs, so it names the format of the version the application runs on.
+
 ### How a wait polls: signal latency against power
 
 Awaiting a cross-process condition polls a memory-mapped change counter, because .NET has no portable

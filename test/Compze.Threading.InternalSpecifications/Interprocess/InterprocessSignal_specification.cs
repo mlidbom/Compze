@@ -3,35 +3,38 @@ using Compze.Internals.SystemCE;
 using Compze.Must;
 
 using Compze.Tests.Infrastructure;
-using Compze.Threading.Interprocess;
 using Compze.Threading.InternalSpecifications.TestInfrastructure;
 using Compze.Threading.Testing;
-using Compze.Underscore;
 using Compze.xUnitBDD;
 using Xunit;
 using static Compze.Must.MustActions;
 using Compze.Threading._internal;
 using Compze.Threading.Interprocess._private;
+using Compze.Tests.Infrastructure.FileSystem;
 
 namespace Compze.Threading.InternalSpecifications.Interprocess;
 
 [Collection(nameof(NonParallelCollection))]
 public class InterprocessSignal_specification : UniversalTestBase
 {
-   static readonly DirectoryInfo TestDirectory = new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "Signals"))._mutate(it => it.Create());
-
+   readonly TemporaryDirectory _directory = new();
    readonly TestingTaskRunner _runner = new(10.Seconds());
-   readonly InterprocessSignal _signal = new(AUniqueFile());
+   readonly InterprocessSignal _signal;
    long _baseline;
 
-   public InterprocessSignal_specification() => _baseline = _signal.Snapshot();
+   public InterprocessSignal_specification()
+   {
+      _signal = new InterprocessSignal(AUniqueFile());
+      _baseline = _signal.Snapshot();
+   }
 
-   static FileInfo AUniqueFile() => new(Path.Combine(TestDirectory.FullName, $"{Guid.NewGuid()}.signal"));
+   FileInfo AUniqueFile() => _directory.File($"{Guid.NewGuid()}.signal");
 
    protected override void DisposeInternal()
    {
       _runner.Dispose();
       _signal.Dispose();
+      _directory.Dispose();
    }
 
    public class Construction : InterprocessSignal_specification

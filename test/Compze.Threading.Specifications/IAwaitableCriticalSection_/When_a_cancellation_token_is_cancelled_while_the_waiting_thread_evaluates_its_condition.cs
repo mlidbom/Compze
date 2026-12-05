@@ -20,7 +20,7 @@ namespace Compze.Threading.Specifications.IAwaitableCriticalSection_;
 [Collection(nameof(NonParallelCollection))]
 public class When_a_cancellation_token_is_cancelled_while_the_waiting_thread_evaluates_its_condition : UniversalTestBase
 {
-   readonly IAwaitableCriticalSectionMatrixAttribute.Factory<When_a_cancellation_token_is_cancelled_while_the_waiting_thread_evaluates_its_condition> _factory = new();
+   readonly IAwaitableCriticalSectionMatrixAttribute.Factory _factory = new();
 
    protected override void DisposeInternal() => _factory.Dispose();
 

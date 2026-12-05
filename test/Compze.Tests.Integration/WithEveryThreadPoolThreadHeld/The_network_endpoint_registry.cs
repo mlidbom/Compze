@@ -9,6 +9,7 @@ using Compze.Tests.Integration.AcrossMachines;
 using Compze.Tests.Integration.SameMachine;
 using Compze.xUnitBDD;
 using Xunit;
+using Compze.Tests.Infrastructure.FileSystem;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -23,7 +24,7 @@ public class The_network_endpoint_registry : UniversalTestBase
 {
    const string RegistryName = "the registry opened with the pool held";
 
-   readonly DirectoryInfo _workDirectory = Directory.CreateTempSubdirectory("network-endpoint-registry-with-the-pool-held-");
+   readonly TemporaryDirectory _workDirectory = new();
    readonly EndpointAddress _announcedAddress = new(new Uri("compze.tcp://192.0.2.1:1001/"));
    readonly List<NetworkEndpointRegistry> _registries = [];
    EndpointHostProcessHandle _registryServerProcess = null!;
@@ -32,7 +33,7 @@ public class The_network_endpoint_registry : UniversalTestBase
    protected override async Task InitializeAsyncInternal()
    {
       await base.InitializeAsyncInternal();
-      _registryServerProcess = EndpointHostProcessHandle.StartHostingARegistryServer(_workDirectory);
+      _registryServerProcess = EndpointHostProcessHandle.StartHostingARegistryServer(_workDirectory.Directory);
       _announcingRegistry = OpenTheRegistry();
       _announcingRegistry.AnnounceEndpointAddress(new EndpointId(Guid.NewGuid()), _announcedAddress);
       _announcingRegistry.AddressesListedOnceTheyAre(_announcedAddress); //By now the server has the announcement.
@@ -42,7 +43,7 @@ public class The_network_endpoint_registry : UniversalTestBase
    {
       foreach(var registry in _registries) await registry.DisposeAsync();
       await _registryServerProcess.DisposeAsync();
-      _workDirectory.Delete(recursive: true);
+      _workDirectory.Dispose();
       await base.DisposeAsyncInternal();
    }
 

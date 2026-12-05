@@ -3,9 +3,9 @@ using Compze.Must;
 using Compze.Tests.Infrastructure;
 using Compze.Threading.Interprocess.ResourceAccess;
 using Compze.Threading.Specifications.IInterprocessObject_.TestInfrastructure;
-using Compze.Threading.Specifications.TestInfrastructure;
 using Compze.xUnitBDD;
 using static Compze.Must.MustActions;
+using Compze.Tests.Infrastructure.FileSystem;
 
 namespace Compze.Threading.Specifications.IInterprocessObject_;
 
@@ -15,16 +15,16 @@ namespace Compze.Threading.Specifications.IInterprocessObject_;
 public class When_an_interprocess_object_and_an_earlier_version_open_one_file : UniversalTestBase
 {
    const int MaxBytes = 4096;
-   readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory();
+   readonly TemporaryDirectory _directory = new();
    readonly List<IDisposable> _instances = [];
 
    protected override void DisposeInternal()
    {
       _instances.ForEach(it => it.Dispose());
-      _directory.Delete(recursive: true);
+      _directory.Dispose();
    }
 
-   FileInfo TheFile => new(Path.Combine(_directory.FullName, "shared.mmf"));
+   FileInfo TheFile => _directory.File("shared.mmf");
 
    IInterprocessObject<SharedObject> AnInstance()
    {
@@ -65,5 +65,8 @@ public class When_an_interprocess_object_and_an_earlier_version_open_one_file : 
 
       [XF] public void an_earlier_version_reads_the_length_of_its_content_as_negative_which_it_refuses() =>
          BinaryPrimitives.ReadInt32LittleEndian(File.ReadAllBytes(TheFile.FullName)).Must().BeLessThan(0);
+
+      [XF] public void the_file_begins_with_its_FileFormatVersion_negated() =>
+         BinaryPrimitives.ReadInt32LittleEndian(File.ReadAllBytes(TheFile.FullName)).Must().Be(-IInterprocessObject.FileFormatVersion);
    }
 }

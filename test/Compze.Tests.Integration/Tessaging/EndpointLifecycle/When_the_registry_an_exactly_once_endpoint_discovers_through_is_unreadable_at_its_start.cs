@@ -2,9 +2,9 @@ using Compze.Must;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tests.Infrastructure.XUnit;
-using Compze.Tests.Integration.SameMachine;
 using Compze.Threading.Interprocess.ResourceAccess;
 using static Compze.Must.MustActions;
+using Compze.Tests.Infrastructure.Hosting;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 

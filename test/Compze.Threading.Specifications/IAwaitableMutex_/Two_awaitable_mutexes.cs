@@ -5,6 +5,7 @@ using Compze.Threading.Interprocess;
 using Compze.Threading.Specifications.TestInfrastructure;
 using Compze.xUnitBDD;
 using static Compze.Must.MustActions;
+using Compze.Tests.Infrastructure.FileSystem;
 
 namespace Compze.Threading.Specifications.IAwaitableMutex_;
 
@@ -14,7 +15,7 @@ public abstract class Two_awaitable_mutexes : UniversalTestBase
 {
    public static bool OnWindows => OperatingSystem.IsWindows();
 
-   protected DirectoryInfo TestDirectory { get; } = Directory.CreateTempSubdirectory();
+   protected TemporaryDirectory TestDirectory { get; } = new();
    IAwaitableMutex? _first;
    IAwaitableMutex? _second;
 
@@ -27,7 +28,7 @@ public abstract class Two_awaitable_mutexes : UniversalTestBase
       _second = IAwaitableMutex.Global(new FileInfo(secondPath));
    }
 
-   protected string InTheDirectory(params string[] path) => Path.Combine([TestDirectory.FullName, ..path]);
+   protected string InTheDirectory(params string[] path) => Path.Combine([TestDirectory.Directory.FullName, ..path]);
 
    ///<summary>Takes the second's update lock on this thread while another thread holds the first's, giving up at once if it can't.</summary>
    protected Action TakingTheSecondWhileAnotherThreadHoldsTheFirst() => () =>
@@ -40,15 +41,15 @@ public abstract class Two_awaitable_mutexes : UniversalTestBase
    {
       _first?.Dispose();
       _second?.Dispose();
-      TestDirectory.Delete(recursive: true);
+      TestDirectory.Dispose();
    }
 
    public class over_files_of_one_name_in_different_folders : Two_awaitable_mutexes
    {
       public over_files_of_one_name_in_different_folders()
       {
-         TestDirectory.CreateSubdirectory("first");
-         TestDirectory.CreateSubdirectory("second");
+         TestDirectory.Directory.CreateSubdirectory("first");
+         TestDirectory.Directory.CreateSubdirectory("second");
          OpenOver(InTheDirectory("first", "mutex"), InTheDirectory("second", "mutex"));
       }
 
@@ -65,7 +66,7 @@ public abstract class Two_awaitable_mutexes : UniversalTestBase
    {
       public over_a_file_in_a_subfolder_and_a_file_named_with_an_underscore_in_place_of_the_separator()
       {
-         TestDirectory.CreateSubdirectory("a");
+         TestDirectory.Directory.CreateSubdirectory("a");
          OpenOver(InTheDirectory("a", "b"), InTheDirectory("a_b"));
       }
 

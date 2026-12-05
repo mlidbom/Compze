@@ -15,7 +15,7 @@ public class A_condition_that_becomes_true_without_an_update_before_the_wait_tim
    static readonly WaitTimeout TheWaitTimeout = WaitTimeout.Milliseconds(300);
    static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
-   readonly IAwaitableCriticalSectionMatrixAttribute.Factory<A_condition_that_becomes_true_without_an_update_before_the_wait_timeout_expires> _factory = new();
+   readonly IAwaitableCriticalSectionMatrixAttribute.Factory _factory = new();
    readonly ManualResetEventSlim _theConditionHasBeenEvaluated = new();
    readonly IAwaitableCriticalSection _criticalSection;
    bool _conditionHolds;

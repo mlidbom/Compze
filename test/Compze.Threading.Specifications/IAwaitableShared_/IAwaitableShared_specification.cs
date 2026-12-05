@@ -15,7 +15,7 @@ namespace Compze.Threading.Specifications.IAwaitableShared_;
 [Collection(nameof(NonParallelCollection))]
 public class IAwaitableShared_specification : UniversalTestBase
 {
-   readonly IAwaitableSharedMatrixAttribute.Factory<IAwaitableShared_specification> _factory = new();
+   readonly IAwaitableSharedMatrixAttribute.Factory _factory = new();
    readonly TestingTaskRunner _runner = TestingTaskRunner.WithTimeout(30.Seconds());
 
    protected override void DisposeInternal()
