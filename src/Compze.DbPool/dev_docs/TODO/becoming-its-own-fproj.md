@@ -40,8 +40,10 @@ the files.
   state keeps it byte for byte, so an old and a new DbPool on one machine go on sharing their SQLite reservations.
 - **`caf()` is copied into DbPool,** with specifications of its own: a completed await continues where it is; an
   incomplete one whose task completes on a dedicated thread resumes on the thread pool. Each copy names the other.
-- **The leak collector and its failing check move into DbPool's own test runs;** Compze's test harness stops reading
-  it. A pool that was never disposed is still reported on standard error, in every process.
+- **A pool never disposed is reported on standard error;** with the AppContext switch
+  `Compze.DbPool.FailFastOnAPoolNeverDisposed`, which DbPool's test sprojs turn on, its finalizer ends the process instead,
+  saying where the pool was created. An assembly fixture, `FinalizersRunAtTheEndOfTheTestRun`, has the finalizers run
+  before a test run ends. Compze's test harness no longer reads DbPool's leaks. As built by `dbpool-drops-systemce`.
 - **Logging goes, simply:** the information and debug lines go; the three warnings (a SQLite reset redone, a lost
   connection to the service, a pool never disposed) go to standard error. `DbPool.SetLogLevel` goes.
 - **Contracts' assertions become the BCL's checks,** since the decisions name only the two Threading packages.
