@@ -29,23 +29,3 @@ reports a successful shared-feed restore. NuGet normally caches version lists fo
 bypasses that local HTTP cache. GitHub Pages also serves cached responses, so the workflow checks the public version
 index and runs an isolated restore before announcing availability. Nuget.org takes over after validation.
 Trial and migration builds retain their local feed. [NuGet HTTP cache](https://learn.microsoft.com/en-us/nuget/consume-packages/managing-the-global-packages-and-cache-folders#http-cache)
-
-## When nuget.deskmancer.com is down
-
-A restore that has to ask the feeds fails with NU1301 while the shared feed can't be reached. NuGet doesn't fall back
-to nuget.org for a source it can't reach. deskmancer-owner-rep found it on 2026-12-05, in a CI run that missed its
-package cache. A restore that finds every version it needs in the NuGet global packages folder succeeds, so a machine
-or a CI cache that already holds them restores as usual, with only NuGet's vulnerability audit warning that it couldn't
-read the feed (NU1900). With package source mapping, only the `Compze.*` packages are asked of the shared
-feed, but a solution that uses Compze restores some.
-
-During an outage, restore with `dotnet restore --ignore-failed-sources`, or pass `-p:RestoreIgnoreFailedSources=true`
-to a build or test that restores. NuGet then warns about the feed it can't reach (NU1801) and restores from nuget.org.
-A version only the shared feed has, one nuget.org hasn't served yet, still fails, with NU1102, until either feed
-serves it. Waiting for the feed to come back and rerunning the CI run is the other way.
-
-Use the switch for the outage, not for good. Left on while nuget.org is down, it would let NuGet take a newer version
-from the shared feed in place of a version it can't find, with no more than a warning (NU1603).
-[NU1301](https://learn.microsoft.com/en-us/nuget/reference/errors-and-warnings/nu1301) ·
-[NU1801](https://learn.microsoft.com/en-us/nuget/reference/errors-and-warnings/nu1801) ·
-[RestoreIgnoreFailedSources](https://learn.microsoft.com/en-us/nuget/reference/msbuild-targets#restore-properties)
