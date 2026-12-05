@@ -12,7 +12,7 @@ namespace Compze.Threading.Specifications.WithEveryThreadPoolThreadHeld;
 [Collection(nameof(NonParallelCollection))]
 public class A_synchronous_condition_wait : UniversalTestBase
 {
-   readonly IAwaitableCriticalSectionMatrixAttribute.Factory<A_synchronous_condition_wait> _factory = new();
+   readonly IAwaitableCriticalSectionMatrixAttribute.Factory _factory = new();
    protected override void DisposeInternal() => _factory.Dispose();
 
    [IAwaitableCriticalSectionMatrix] public async Task an_update_wakes_the_waiter_while_every_worker_is_still_held()

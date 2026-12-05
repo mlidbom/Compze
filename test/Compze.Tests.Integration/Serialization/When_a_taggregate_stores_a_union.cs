@@ -15,6 +15,7 @@ using Compze.Teventive.TeventStore.Sqlite.Wiring;
 using Compze.Teventive.TeventStore.Wiring;
 using Microsoft.Data.Sqlite;
 using static Compze.Must.MustActions;
+using Compze.Tests.Infrastructure.FileSystem;
 
 namespace Compze.Tests.Integration.Serialization;
 
@@ -22,10 +23,10 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
 {
    const string AddressId = "61757900-fd80-45c1-8c31-e33e1db5ab01, 0";
    const string DepotId = "61757900-fd80-45c1-8c31-e33e1db5ab02, 0";
-   readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("compze-union-");
+   readonly TemporaryDirectory _folder = new();
    readonly EntityId _address = EntityId.New();
    readonly EntityId _depot = EntityId.New();
-   FileInfo TeventDatabase => new(Path.Combine(_folder.FullName, "tevents.sqlite"));
+   FileInfo TeventDatabase => _folder.File("tevents.sqlite");
 
    [XF] public void replay_refuses_a_creation_tevent_missing_the_union_its_constructor_restores()
    {
@@ -137,7 +138,7 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
    {
       var builder = DIContainer.Microsoft.CreateTestingContainerBuilder();
       builder.Registrar.RequireIntegrationTestTypeMappings().SystemTextJsonTaggregateSnapshotSerializer().LocalTessagingEngine(_ => {}).MemoryImageStateStore(store => store.Taggregate(() => new Delivery())
-         .StoredInJsonFiles(_folder, files => files.FolderOf<Delivery>("deliveries")));
+         .StoredInJsonFiles(_folder.Directory, files => files.FolderOf<Delivery>("deliveries")));
       return builder.Build();
    }
 
@@ -151,7 +152,7 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
 
    protected override Task DisposeAsyncInternal()
    {
-      _folder.Delete(recursive: true);
+      _folder.Dispose();
       return Task.CompletedTask;
    }
 }

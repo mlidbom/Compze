@@ -1,12 +1,12 @@
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Endpoints;
-using Compze.Hosting.SameMachine;
 using Compze.Must;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
+using Compze.Tests.Infrastructure.Hosting;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -16,18 +16,16 @@ namespace Compze.Tests.Integration.SameMachine;
 /// act of its disposal — so the registry only ever lists addresses that are actually listening and fully ready.</summary>
 public class Given_a_started_exactly_once_tessaging_endpoint_with_an_interprocess_registry_announcer : UniversalTestBase
 {
-   static DirectoryInfo TestDirectory => new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "EndpointRegistry"))._mutate(it => it.Create());
 
-   readonly InterprocessEndpointRegistry _registry;
+   readonly EndpointRegistryInATemporaryDirectory _registry = new();
    readonly TestingEndpointHost _host;
    readonly ExactlyOnceEndpoint _endpoint;
    bool _hostDisposed;
 
    public Given_a_started_exactly_once_tessaging_endpoint_with_an_interprocess_registry_announcer()
    {
-      _registry = InterprocessEndpointRegistry.OpenOrCreate(Guid.NewGuid().ToString(), TestDirectory);
       _host = CurrentTestsEndpointHost.Create();
-      _endpoint = _host.RegisterEndpoint(new AnnouncingEndpointDeclaration(), new EnvironmentAlsoAnnouncingTo(_host.Environment, _registry));
+      _endpoint = _host.RegisterEndpoint(new AnnouncingEndpointDeclaration(), new EnvironmentAlsoAnnouncingTo(_host.Environment, _registry.Registry));
    }
 
    class AnnouncingEndpointDeclaration : ExactlyOnceEndpointDeclaration<AnnouncingEndpointDeclaration>, IEndpointIdentity
@@ -63,7 +61,6 @@ public class Given_a_started_exactly_once_tessaging_endpoint_with_an_interproces
    protected override async Task DisposeAsyncInternal()
    {
       await DisposeHostAsync();
-      _registry.Delete();
       _registry.Dispose();
    }
 
@@ -75,11 +72,11 @@ public class Given_a_started_exactly_once_tessaging_endpoint_with_an_interproces
    }
 
    [PCT] public void the_endpoints_address_is_announced_in_the_registry() =>
-      _registry.ServerEndpointAddresses.Single().Must().Be(_endpoint.Address);
+      _registry.Registry.ServerEndpointAddresses.Single().Must().Be(_endpoint.Address);
 
    [PCT] public async Task disposing_the_host_retracts_the_announced_address()
    {
       await DisposeHostAsync();
-      _registry.ServerEndpointAddresses.Must().BeEmpty();
+      _registry.Registry.ServerEndpointAddresses.Must().BeEmpty();
    }
 }

@@ -12,7 +12,7 @@ namespace Compze.Threading.Specifications;
 [Collection(nameof(NonParallelCollection))]
 public class ContentionCount_specification : UniversalTestBase
 {
-   readonly IAwaitableCriticalSectionMatrixAttribute.Factory<ContentionCount_specification> _factory = new();
+   readonly IAwaitableCriticalSectionMatrixAttribute.Factory _factory = new();
    readonly TestingTaskRunner _runner = new(30.Seconds());
 
    protected override void DisposeInternal()

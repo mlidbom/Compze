@@ -1,7 +1,6 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting;
-using Compze.Hosting.SameMachine;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;
@@ -15,6 +14,7 @@ using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.Hosting;
 using Compze.Tests.Integration.Tessaging.TypeMappings;
 using static Compze.Must.MustActions;
+using Compze.Tests.Infrastructure.Hosting;
 
 // ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
@@ -29,8 +29,7 @@ public class When_an_endpoint_receives_a_tevent_of_a_type_it_does_not_map : Univ
 {
    static readonly TimeSpan StoppingPatience = TimeSpan.FromSeconds(30);
 
-   static DirectoryInfo TestDirectory => new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "EndpointRegistry"))._mutate(it => it.Create());
-   readonly InterprocessEndpointRegistry _registry = InterprocessEndpointRegistry.OpenOrCreate(Guid.NewGuid().ToString(), TestDirectory);
+   readonly EndpointRegistryInATemporaryDirectory _registry = new();
 
    readonly IEndpointHost _host;
    readonly BestEffortEndpoint _endpoint;
@@ -39,7 +38,7 @@ public class When_an_endpoint_receives_a_tevent_of_a_type_it_does_not_map : Univ
    public When_an_endpoint_receives_a_tevent_of_a_type_it_does_not_map()
    {
       _host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(),
-                                             CurrentTestsBestEffortEnvironment.ParticipatingIn(_registry));
+                                             CurrentTestsBestEffortEnvironment.ParticipatingIn(_registry.Registry));
       _endpoint = _host.RegisterEndpoint(new SubscriberMappingOnlyTheCommonTestTypes());
       _publisher = _host.RegisterEndpoint(new PublisherMappingTheIntegrationTestTypes());
    }

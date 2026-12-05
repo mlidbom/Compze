@@ -6,17 +6,18 @@ using Compze.Threading.Interprocess.ResourceAccess;
 using Compze.Threading.Specifications.IInterprocessObject_.TestInfrastructure;
 using Xunit;
 using Compze.xUnitBDD;
+using Compze.Tests.Infrastructure.FileSystem;
 
 namespace Compze.Threading.Specifications.WithEveryThreadPoolThreadHeld;
 
 [Collection(nameof(NonParallelCollection))]
 public class An_interprocess_object : UniversalTestBase
 {
-   readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory();
-   protected override void DisposeInternal() => _directory.Delete(recursive: true);
+   readonly TemporaryDirectory _directory = new();
+   protected override void DisposeInternal() => _directory.Dispose();
 
    IInterprocessObject<SharedObject> Open(IInterprocessObjectSerializer<SharedObject> serializer) =>
-      InterprocessObjectIn.Open(_directory.Name, serializer, () => new SharedObject(), 4096, _directory);
+      InterprocessObjectIn.Open(_directory.Directory.Name, serializer, () => new SharedObject(), 4096, _directory.Directory);
 
    [XF] public void opening_and_disposing_an_instance_completes() => EveryThreadPoolThreadHeld.Run(() =>
    {

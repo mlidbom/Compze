@@ -2,16 +2,17 @@ using Compze.Internals.SystemCE.LinqCE;
 using Compze.Threading.Interprocess.ResourceAccess;
 using Compze.Threading.ResourceAccess;
 using Compze.Threading.Specifications.TestInfrastructure;
-using Compze.Underscore;
 using Compze.xUnitMatrix;
+using Compze.Tests.Infrastructure.FileSystem;
+using Compze.Underscore;
 
 namespace Compze.Threading.Specifications.IAwaitableShared_.Infrastructure;
 
 partial class IAwaitableSharedMatrixAttribute
 {
-   public class Factory<TTest> : IDisposable
+   public class Factory : IDisposable
    {
-      static DirectoryInfo TestDirectory => new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "SharedObjects"))._mutate(it => it.Create());
+      readonly TemporaryDirectory _directory = new();
       readonly List<IDisposable> _disposables = [];
       readonly List<IInterprocessObject<SharedTestValue>> _interprocessObjects = [];
 
@@ -46,13 +47,13 @@ partial class IAwaitableSharedMatrixAttribute
          };
       }
 
-      static FileInfo UniqueFile() => new(Path.Combine(TestDirectory.FullName, $"{typeof(TTest).FullName}.{Guid.NewGuid()}"));
+      FileInfo UniqueFile() => _directory.File(Guid.NewGuid().ToString("N"));
 
       public void Dispose()
       {
-         _interprocessObjects.ForEach(it => it.Delete());
          _disposables.Concat(_interprocessObjects)
                      .ForEach(it => it.Dispose());
+         _directory.Dispose();
       }
    }
 }

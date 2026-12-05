@@ -1,21 +1,21 @@
-using Compze.Threading.Specifications.TestInfrastructure;
 using Compze.Threading.Specifications.IInterprocessObject_.TestInfrastructure;
 using Compze.Must;
 
 using Compze.Tests.Infrastructure;
 using Compze.Threading.Interprocess.ResourceAccess;
 using Compze.xUnitBDD;
+using Compze.Tests.Infrastructure.FileSystem;
 
 namespace Compze.Threading.Specifications.IInterprocessObject_;
 
 public class InterprocessObjectTests : UniversalTestBase
 {
-   readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory();
+   readonly TemporaryDirectory _directory = new();
 
-   protected override void DisposeInternal() => _directory.Delete(recursive: true);
+   protected override void DisposeInternal() => _directory.Dispose();
 
    IInterprocessObject<SharedObject> Open() =>
-      InterprocessObjectIn.Open(_directory.Name, new SharedObjectSerializer(), () => new SharedObject(), maxBytes: 4 * 1024, _directory);
+      InterprocessObjectIn.Open(_directory.Directory.Name, new SharedObjectSerializer(), () => new SharedObject(), maxBytes: 4 * 1024, _directory.Directory);
 
    [XF] public void Two_instances_with_same_name_share_data()
    {

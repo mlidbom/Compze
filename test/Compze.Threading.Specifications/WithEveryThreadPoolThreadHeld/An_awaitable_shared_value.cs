@@ -13,7 +13,7 @@ namespace Compze.Threading.Specifications.WithEveryThreadPoolThreadHeld;
 [Collection(nameof(NonParallelCollection))]
 public class An_awaitable_shared_value : UniversalTestBase
 {
-   readonly IAwaitableSharedMatrixAttribute.Factory<An_awaitable_shared_value> _factory = new();
+   readonly IAwaitableSharedMatrixAttribute.Factory _factory = new();
    readonly IAwaitableShared<SharedTestValue> _shared;
 
    public An_awaitable_shared_value() => _shared = _factory.Create(new SharedTestValue(), LockTimeout.Seconds(15), WaitTimeout.Seconds(15));
