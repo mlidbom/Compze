@@ -54,7 +54,7 @@ class DbPoolMachineWideState : IDisposable
       _maximumNumberOfDatabases = maximumNumberOfDatabases;
       _patienceWithNoFreeDatabase = patienceWithNoFreeDatabase;
       _shared = IInterprocessObject.NewGlobal(
-         directory.File($"{uniqueName}_{FormatVersion}.mmf"),
+         new FileInfo(Path.Combine(directory.FullName, $"{uniqueName}_{FormatVersion}.mmf")),
          MemoryPackDbPoolStateSerializer.Instance,
          () => new DbPoolState(),
          maxBytes: maximumNumberOfDatabases * BytesForEachDatabase);
