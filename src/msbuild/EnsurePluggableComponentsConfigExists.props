@@ -1,6 +1,7 @@
 <Project>
-	<!-- Ensure TestUsingPluggableComponentCombinations exists by copying from example if needed -->
-	<Target Name="EnsurePluggableComponentsConfig" BeforeTargets="Build">
+	<!-- Ensure TestUsingPluggableComponentCombinations exists by copying from example if needed: before PrepareForBuild, since a test
+	     project copies it into its output folder in CoreBuild, which Build depends on and so runs before what runs before Build. -->
+	<Target Name="EnsurePluggableComponentsConfig" BeforeTargets="PrepareForBuild">
 		<PropertyGroup>
 			<PluggableComponentsConfig>$(MSBuildThisFileDirectory)..\TestUsingPluggableComponentCombinations</PluggableComponentsConfig>
 			<PluggableComponentsExample>$(MSBuildThisFileDirectory)..\TestUsingPluggableComponentCombinations.example</PluggableComponentsExample>
