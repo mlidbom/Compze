@@ -51,12 +51,20 @@
     <Error Condition="'@(_CompzeCompilerFeaturesOutsideTheHash)' != '' Or ('@(Compile)' != '' And '@(_CompzeHashedCompiledFiles)' == '')"
            Text="The SDK's hash of the compile inputs no longer holds the compiler's features, so a change to them, such as /p:CompzeRuntimeAsync=false, would leave the assemblies compiled as they were. Its private target _GenerateCompileDependencyCache, or its item CoreCompileCache, has changed: hook what replaced them in CompzeCompileAgainWhenTheCompilerFeaturesChange in Directory.Build.targets. See msbuild-compile-inputs-hash in dev_docs/hacks-and-fragile-ways.md." />
   </Target>
-  <!-- Local Debug builds leave the commit out of each assembly's informational version, where the SDK's Source Link puts it by
-       default, as in 0.7.2+e53968abf…: C-Test skips a test assembly whose inputs are unchanged since it passed, and the
-       commit would change every assembly at every commit. Release builds, which C-Pack packs, and CI builds keep it, so
-       every package still names the commit it was built from. This runs in .targets, where the configuration is known. -->
+  <!-- Local Debug builds compile nothing that names the commit, so that making a commit, or checking out another, compiles no
+       project again. The SDK's Source Link puts the commit in two places by default:
+       - In each assembly's informational version, as in 0.7.2+e53968abf…: C-Test skips a test assembly whose inputs are
+         unchanged since it passed, and the commit would change every assembly at every commit.
+       - In the Source Link file it hands the compiler, obj\Debug\net11.0\X.sourcelink.json, whose URLs name the commit and
+         which is an input of every compile: each commit made a build compile every project again, about 14 s against 5 s
+         for a build that compiles nothing (2026-12-05).
+       A local build's PDB needs no Source Link: its source files are on this machine. Release builds, which C-Pack packs, and
+       CI builds keep both, so every package still names the commit it was built from, and its PDB links to that commit's
+       source on GitHub. This runs in .targets, where the configuration is known; Source Link reads EnableSourceLink only
+       when its target runs. -->
   <PropertyGroup Condition="'$(Configuration)' == 'Debug' And '$(CI)' != 'true'">
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <EnableSourceLink>false</EnableSourceLink>
   </PropertyGroup>
   <!-- Each compile of a project writes the warnings it reported to a file beside the assembly it compiled: X.sarif beside
        obj\Debug\net11.0\X.dll. MSBuild reports a project's warnings only in a build that compiles it, so a build in which a
