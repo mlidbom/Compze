@@ -4,11 +4,15 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.27.5-alpha
+
+- **An endpoint whose transport stops accepting connections on a failure stops at once, as on every fatal failure: its `Stopped` task faults with that failure, so that its host sees it and can act, such as by restarting its process.** Before, the failure ended accepting unnoticed: an endpoint over TCP accepted no connection from then on, and one over named pipes accepted with one listening instance fewer for each such failure, until it was stopped, and only its stop threw the failure. An `EndpointHost` stops its other endpoints too, and its own `Stopped` task faults. A connection that its client reset before a TCP endpoint accepted it is still skipped, with a warning.
+- **Requires newer minor versions of other Compze packages:** Compze.Threading.Interprocess 0.18.0-alpha (was 0.17.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.27.4-alpha
 
 - **Disposing an endpoint whose stop failed throws the failure the stop ended on, together with every failure after it.** Before, a failure releasing the endpoint's resources, such as a component of its container failing to dispose, replaced the stop's failure, and the failures of the application's code on background threads, such as a throwing tevent observer's, were not thrown at all. The disposal now throws them together, the stop's first. A single failure is thrown as it is, as before.
 - **An endpoint whose transport had stopped accepting connections on a failure stops its transport once, and its stop and its disposal throw that failure.** Before, disposal stopped the transport again after the endpoint's container had disposed part of it, and with Microsoft's container threw an `ObjectDisposedException` in place of the failure. Such a failure ended a TCP endpoint's accepting on Windows before 0.27.2-alpha: a connection its client reset before the endpoint accepted it.
-- **An endpoint whose transport stops accepting connections on a failure stops at once, as on every fatal failure: its `Stopped` task faults with that failure, so that its host sees it and can act, such as by restarting its process.** Before, the failure ended accepting unnoticed: an endpoint over TCP accepted no connection from then on, and one over named pipes accepted with one listening instance fewer for each such failure, until it was stopped, and only its stop threw the failure. An `EndpointHost` stops its other endpoints too, and its own `Stopped` task faults. A connection that its client reset before a TCP endpoint accepted it is still skipped, with a warning.
 
 ## 0.27.3-alpha
 
