@@ -4,9 +4,9 @@
 #
 # The shared feed serves a version minutes after its release's merge to main. nuget.org serves it once it has validated
 # and indexed it: typically 5 to 20 minutes after the push, at times an hour. Then Create Releases' prune job removes it
-# from the shared feed. So the two together hold every published version, and what the release preparation and the
-# release's checks compare against is what both have: against nuget.org alone, a release prepared while nuget.org indexes
-# the one before compares against stale versions.
+# from the shared feed. So the two together hold every published version, and the release preparation and the release's
+# checks compare against what either has: against nuget.org alone, a release prepared while nuget.org indexes the one
+# before compares against stale versions.
 #
 # Used by the release scripts and by DevScripts. DevScripts dot-sources this file into an interactive PowerShell session,
 # so nothing in it may call exit.
