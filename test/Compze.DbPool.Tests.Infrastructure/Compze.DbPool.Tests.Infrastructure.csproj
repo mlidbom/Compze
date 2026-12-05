@@ -2,6 +2,10 @@
   <!-- DbPool's specification harness: each SQL layer in turn, child processes, and the fixture that holds every thread-pool
        thread. Copied from Compze.Tests.Infrastructure, so that DbPool's specifications build without Compze's harness and
        move with DbPool to a repository of its own. -->
+  <!-- todo:compze: Compze.xUnitMatrix 0.12.3-beta floors Compze.Internals.SystemCE at 0.17.0-internal, which pins Compze.Threading
+       to exactly 0.15.0-alpha, so this sproj's restore warns NU1608 beside the current Compze.Threading. Once Compze releases
+       Compze.xUnitMatrix with a current floor, the warning goes, with nothing to change here. The specification sprojs restore a
+       later SystemCE through Compze.Must, and don't warn. -->
   <PropertyGroup>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
