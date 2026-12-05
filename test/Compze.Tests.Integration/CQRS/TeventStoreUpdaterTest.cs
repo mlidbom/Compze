@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using System.Transactions;
 using Compze.Abstractions;
 using Compze.Abstractions.Time;
-using Compze.xUnitMatrix;
 using JetBrains.Annotations;
 using Compze.Tests.Infrastructure.Matrix;
 using static Compze.Hosting.Testing.Wiring.ContainerCloner;

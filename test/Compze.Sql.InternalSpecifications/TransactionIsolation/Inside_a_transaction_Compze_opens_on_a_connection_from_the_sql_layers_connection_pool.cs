@@ -1,4 +1,3 @@
-using System.Data;
 using Compze.DependencyInjection;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.SystemCE.TransactionsCE;
@@ -9,7 +8,6 @@ using Compze.Sql.MySql._internal;
 using Compze.Sql.PostgreSql._internal;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
-using Compze.xUnitMatrix;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 

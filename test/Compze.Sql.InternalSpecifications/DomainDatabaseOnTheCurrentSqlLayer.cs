@@ -8,7 +8,6 @@ using Compze.Sql.MySql._internal;
 using Compze.Sql.MySql.Wiring;
 using Compze.Sql.PostgreSql._internal;
 using Compze.Sql.PostgreSql.Wiring;
-using Compze.Tests.Infrastructure;
 
 namespace Compze.Sql.InternalSpecifications;
 

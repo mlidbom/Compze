@@ -2,7 +2,6 @@ using Compze.Tessaging.Typermedia.Client;
 using AccountManagement.API;
 using AccountManagement.Domain.Registration;
 using AccountManagement.UserStories.Scenarios;
-using Compze.xUnitMatrix;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Internals.Testing.Performance;

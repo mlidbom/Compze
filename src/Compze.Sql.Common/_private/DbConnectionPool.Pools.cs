@@ -4,7 +4,6 @@ using Compze.Threading.Tasks;
 using Compze.Threading;
 using Compze.Threading.ResourceAccess;
 using Compze.Internals.SystemCE.TransactionsCE;
-using Compze.Sql.Common._internal.Abstractions;
 
 // ReSharper disable StaticMemberInGenericType
 
