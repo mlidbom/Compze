@@ -37,7 +37,7 @@ $ServiceConfiguration = (Resolve-Path $ServiceConfiguration).Path
 
 function Get-TheReleaseBuildOf([string] $project) {
    $name = Split-Path $project -Leaf
-   dotnet build $project --configuration Release --nologo --verbosity quiet
+   dotnet build $project --configuration Release --nologo --verbosity quiet | Out-Host
    if ($LASTEXITCODE -ne 0) { throw "Building $name failed." }
    $built = Get-ChildItem (Join-Path $project 'bin/Release') -Recurse -Filter "$name.dll" | Select-Object -First 1
    if (-not $built) { throw "The build of $name produced no $name.dll under $project/bin/Release." }
