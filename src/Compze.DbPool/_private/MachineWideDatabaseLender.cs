@@ -8,7 +8,7 @@ using Compze.Threading.ResourceAccess;
 
 namespace Compze.DbPool._private;
 
-///<summary>The <see cref="IDatabaseLender"/> of a <see cref="DbPool"/> whose databases every pool on this machine shares: it reserves them in<br/>
+///<summary>The <see cref="IDatabaseLender"/> of a <see cref="IDbPool"/> whose databases every pool on this machine shares: it reserves them in<br/>
 /// the <see cref="DbPoolMachineWideState"/> and resets them in this process, through the pool's <see cref="IDbPoolSqlLayer"/>.</summary>
 sealed class MachineWideDatabaseLender : IDatabaseLender
 {

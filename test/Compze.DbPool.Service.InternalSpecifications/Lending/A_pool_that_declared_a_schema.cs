@@ -11,7 +11,7 @@ public class A_pool_that_declared_a_schema : DbPoolServiceSpecification
    const string ReservationName = "declared";
    const string Table = "declared_by_the_pool";
 
-   protected DbPool NewPoolDeclaringTheTable()
+   protected IDbPool NewPoolDeclaringTheTable()
    {
       var pool = NewPool();
       pool.DeclareSchema(ReservationName, [TheSqlInstance.StatementCreating(Table)]);

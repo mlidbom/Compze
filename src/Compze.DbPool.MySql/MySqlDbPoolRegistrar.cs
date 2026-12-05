@@ -39,7 +39,7 @@ public static class MySqlDbPoolRegistrar
    }
 
    static IComponentRegistrar RegisterTestDatabases(IComponentRegistrar registrar, Action<IComponentRegistrar> registerPool, TestDatabaseSchemas schemas) =>
-      PooledDatabaseConnectionStrings.Register<MySqlConnection, DbPool>(registrar, registerPool,
+      PooledDatabaseConnectionStrings.Register<MySqlConnection, IDbPool>(registrar, registerPool,
                                                      pool => reservationName => pool.ConnectionStringFor(reservationName),
                                                      pool => (reservationName, cancellationToken) => pool.ConnectionStringForAsync(reservationName, cancellationToken),
                                                      declareSchemas: schemas == TestDatabaseSchemas.SetUpByThePool ? pool => pool.DeclareSchema : null)

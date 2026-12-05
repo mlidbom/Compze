@@ -2,7 +2,7 @@ using Compze.Internals.Logging;
 
 namespace Compze.DbPool._internal;
 
-///<summary>Where one <see cref="DbPool"/> borrows its databases: it lends the pool a database for each reservation name, empty but for the<br/>
+///<summary>Where one <see cref="IDbPool"/> borrows its databases: it lends the pool a database for each reservation name, empty but for the<br/>
 /// tables of the <see cref="DatabaseSchema"/> the pool declared for it, and takes them all back when the pool is disposed. An<br/>
 /// <see cref="IDatabaseLenderFactory"/> creates one for each pool. Disposing it releases what it holds in this process, and takes nothing back.</summary>
 interface IDatabaseLender : IDisposable

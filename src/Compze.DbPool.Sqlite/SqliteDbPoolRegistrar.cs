@@ -29,7 +29,7 @@ public static class SqliteDbPoolRegistrar
    }
 
    static IComponentRegistrar RegisterTestDatabases(IComponentRegistrar registrar, Action<IComponentRegistrar> registerPool) =>
-      PooledDatabaseConnectionStrings.Register<SqliteConnection, DbPool>(registrar, registerPool,
+      PooledDatabaseConnectionStrings.Register<SqliteConnection, IDbPool>(registrar, registerPool,
                                                      pool => reservationName => pool.ConnectionStringFor(reservationName),
                                                      pool => (reservationName, cancellationToken) => pool.ConnectionStringForAsync(reservationName, cancellationToken),
                                                      declareSchemas: null)

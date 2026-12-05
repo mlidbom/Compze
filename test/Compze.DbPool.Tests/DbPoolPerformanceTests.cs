@@ -26,7 +26,7 @@ public class DbPoolPerformanceTests : DbPoolTestBase
          () =>
          {
             using var container = CreateContainer();
-            using var dbPool = container.Resolve<DbPool>();
+            using var dbPool = container.Resolve<IDbPool>();
             dbPool.SetLogLevel(LogLevel.Warning);
             dbPool.ConnectionStringFor(dbName);
          },
@@ -43,7 +43,7 @@ public class DbPoolPerformanceTests : DbPoolTestBase
          () =>
          {
             using var container = CreateContainer();
-            using var dbPool = container.Resolve<DbPool>();
+            using var dbPool = container.Resolve<IDbPool>();
             dbPool.SetLogLevel(LogLevel.Warning);
             dbPool.ConnectionStringFor(dbName);
          },
@@ -58,7 +58,7 @@ public class DbPoolPerformanceTests : DbPoolTestBase
          action: () =>
          {
             using var container = CreateContainer();
-            using var dbPool = container.Resolve<DbPool>();
+            using var dbPool = container.Resolve<IDbPool>();
             dbPool.SetLogLevel(LogLevel.Warning);
             dbPool.ConnectionStringFor(Guid.NewGuid().ToString());
          },
@@ -72,7 +72,7 @@ public class DbPoolPerformanceTests : DbPoolTestBase
          action: () =>
          {
             using var container = CreateContainer();
-            using var dbPool = container.Resolve<DbPool>();
+            using var dbPool = container.Resolve<IDbPool>();
             dbPool.SetLogLevel(LogLevel.Warning);
             dbPool.ConnectionStringFor(Guid.NewGuid().ToString());
          },
@@ -84,7 +84,7 @@ public class DbPoolPerformanceTests : DbPoolTestBase
    {
       var dbName = Guid.NewGuid().ToString();
       using var container = CreateContainer();
-      using var pool = container.Resolve<DbPool>();
+      using var pool = container.Resolve<IDbPool>();
       pool.SetLogLevel(LogLevel.Warning);
       pool.ConnectionStringFor(dbName);
 
@@ -100,7 +100,7 @@ public class DbPoolPerformanceTests : DbPoolTestBase
       var iterations = TestEnv.SqlLayer.ValueFor(msSql: 180, mySql: 24, pgSql: 300, sqlite: 180, sqliteMemory: 180);
 
       using var container = CreateContainer();
-      using var pool = container.Resolve<DbPool>();
+      using var pool = container.Resolve<IDbPool>();
       pool.SetLogLevel(LogLevel.Warning);
       var reservationName = Guid.NewGuid().ToString();
 

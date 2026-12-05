@@ -51,13 +51,13 @@ public abstract class DbPoolServiceSpecification : UniversalTestBase
 
    ///<summary>A pool in a container of its own, whose reservations last <paramref name="reservationLength"/>, two minutes when not given, and<br/>
    /// which reserves where <see cref="PointThePoolsAt"/> pointed the pools.</summary>
-   protected DbPool NewPool(TimeSpan? reservationLength = null)
+   protected IDbPool NewPool(TimeSpan? reservationLength = null)
    {
       var container = TestEnv.DIContainer.CreateTestingContainerBuilder()
                              ._mutate(it => Instance.RegisterTheProvider(it.Registrar.DbPool(reservationLength ?? TimeSpan.FromMinutes(2))))
                              .Build();
       _containers.Add(container);
-      return container.Resolve<DbPool>();
+      return container.Resolve<IDbPool>();
    }
 
    ///<summary>Disposes the pools made so far, each of which returns its databases to the service. A return the service refuses throws, and<br/>

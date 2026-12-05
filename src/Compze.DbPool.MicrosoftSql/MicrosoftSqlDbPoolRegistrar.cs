@@ -39,7 +39,7 @@ public static class MicrosoftSqlDbPoolRegistrar
    }
 
    static IComponentRegistrar RegisterTestDatabases(IComponentRegistrar registrar, Action<IComponentRegistrar> registerPool, TestDatabaseSchemas schemas) =>
-      PooledDatabaseConnectionStrings.Register<SqlConnection, DbPool>(registrar, registerPool,
+      PooledDatabaseConnectionStrings.Register<SqlConnection, IDbPool>(registrar, registerPool,
                                                      pool => reservationName => pool.ConnectionStringFor(reservationName),
                                                      pool => (reservationName, cancellationToken) => pool.ConnectionStringForAsync(reservationName, cancellationToken),
                                                      declareSchemas: schemas == TestDatabaseSchemas.SetUpByThePool ? pool => pool.DeclareSchema : null)

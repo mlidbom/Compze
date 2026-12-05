@@ -26,8 +26,8 @@ public class Two_pools_in_one_process_the_first_set_to_log_from_info_and_the_sec
 
    public Two_pools_in_one_process_the_first_set_to_log_from_info_and_the_second_after_it_to_log_only_warnings()
    {
-      var firstPool = _containerOfTheFirstPool.Resolve<DbPool>();
-      var secondPool = _containerOfTheSecondPool.Resolve<DbPool>();
+      var firstPool = _containerOfTheFirstPool.Resolve<IDbPool>();
+      var secondPool = _containerOfTheSecondPool.Resolve<IDbPool>();
       firstPool.SetLogLevel(LogLevel.Info);
       secondPool.SetLogLevel(LogLevel.Warning);
       CompzeLogger.Backend = _backend;

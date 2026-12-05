@@ -5,7 +5,7 @@ using Compze.Threading;
 
 namespace Compze.DbPool._private;
 
-///<summary>Which of the <see cref="DbPool"/>'s databases are reserved, and by whom,<br/>
+///<summary>Which of the <see cref="IDbPool"/>'s databases are reserved, and by whom,<br/>
 /// kept in an <see cref="IInterprocessObject{T}"/> that every process on this machine shares.</summary>
 class DbPoolMachineWideState : IDisposable
 {

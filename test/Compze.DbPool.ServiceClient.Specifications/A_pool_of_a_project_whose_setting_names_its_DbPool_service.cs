@@ -42,7 +42,7 @@ public abstract class A_pool_of_a_project_whose_setting_names_its_DbPool_service
          _container = TestEnv.DIContainer.CreateTestingContainerBuilder()
                              ._mutate(it => RegisterTheProvider(it.Registrar.DbPool(TimeSpan.FromMinutes(2))))
                              .Build();
-         await _container.Resolve<DbPool>().ConnectionStringForAsync("reserved where the project's setting points");
+         await _container.Resolve<IDbPool>().ConnectionStringForAsync("reserved where the project's setting points");
       });
    }
 

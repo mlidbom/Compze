@@ -7,17 +7,18 @@ using Compze.Internals.SystemCE;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Threading;
 using Compze.Threading.ResourceAccess;
-using Compze.DbPool._internal;
 
 #pragma warning disable CA1724 //I don't care that the class uses the same name as the namespace
 
-namespace Compze.DbPool;
+namespace Compze.DbPool._internal;
 
-public partial class DbPool : StrictlyManagedResourceBase<DbPool>
+///<summary>The one implementation of <see cref="IDbPool"/>: it reserves its databases from an <see cref="IDatabaseLender"/>, as each<br/>
+/// database's package creates it.</summary>
+sealed partial class DbPool : StrictlyManagedResourceBase<DbPool>, IDbPool
 {
    ///<summary>Registers the pool, whose reservations last <paramref name="reservationLength"/>.</summary>
    internal static IComponentRegistrar RegisterWith(IComponentRegistrar registrar, TimeSpan reservationLength) =>
-      registrar.Register(Singleton.For<DbPool>()
+      registrar.Register(Singleton.For<IDbPool>()
                                   .DelegateToParentServiceLocatorWhenCloning()
                                   .CreatedBy((IDatabaseLenderFactory lenders) => new DbPool(lenders.CreateLender(reservationLength))));
 
@@ -36,26 +37,18 @@ public partial class DbPool : StrictlyManagedResourceBase<DbPool>
 
    ILogger _log = CompzeLogger.For<DbPool>();
 
-   ///<summary>Sets the level from which this pool logs, such as <see cref="LogLevel.Warning"/> to leave out its log of each<br/>
-   /// reservation. Other pools in the process keep theirs.</summary>
+   ///<inheritdoc/>
    public void SetLogLevel(LogLevel logLevel) => _reservations.Update(_ => _log = _log.WithLogLevel(logLevel));
 
-   ///<summary>Declares <paramref name="statements"/>, which create tables that a container using the database reserved for<br/>
-   /// <paramref name="reservationName"/> leaves to the pool, to the schema the pool sets the database up with as it reserves it.<br/>
-   /// Statements declared before are declared once. Once the database is reserved, its schema can't change: statements it lacks throw.</summary>
-   internal void DeclareSchema(string reservationName, IReadOnlyList<string> statements) =>
+   ///<inheritdoc/>
+   public void DeclareSchema(string reservationName, IReadOnlyList<string> statements) =>
       _reservations.Update(reservations =>
       {
          Contract.State.NotDisposed(Disposed, this);
          reservations.For(reservationName).Declare(reservationName, statements);
       });
 
-   ///<summary>The connection string of the database this pool holds for <paramref name="reservationName"/>: reserved and emptied<br/>
-   /// by the first call for the name, the same database on every later call.</summary>
-   ///<remarks>A pool that sets the schemas up, as test databases registered with <see cref="TestDatabaseSchemas.SetUpByThePool"/> do,<br/>
-   /// has the first call set the database up with the tables of the containers that use it.</remarks>
-   ///<remarks>The first call for a name reserves and resets its database without holding the pool's lock, so calls for other names<br/>
-   /// don't wait for it: a reset can take seconds on a busy server. Calls for the same name wait until its database is ready.</remarks>
+   ///<inheritdoc/>
    public string ConnectionStringFor(string reservationName, CancellationToken cancellationToken = default)
    {
       cancellationToken.ThrowIfCancellationRequested();
@@ -73,8 +66,7 @@ public partial class DbPool : StrictlyManagedResourceBase<DbPool>
       return reservation.LentDatabase._assert().NotNull().ConnectionString;
    }
 
-   ///<summary><see cref="ConnectionStringFor"/>, for a caller that awaits it: while the database is reserved, or while another call prepares<br/>
-   /// it, the caller holds no thread. Through the DbPool service, a reservation is a call across the network.</summary>
+   ///<inheritdoc/>
    public async Task<string> ConnectionStringForAsync(string reservationName, CancellationToken cancellationToken = default)
    {
       cancellationToken.ThrowIfCancellationRequested();

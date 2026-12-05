@@ -24,13 +24,13 @@ public class Two_pools_in_one_process_one_with_a_short_reservation_length_and_on
 
    readonly IDependencyInjectionContainer _containerOfThePoolWithTheShortReservationLength = ContainerWithAPoolWhoseReservationsLast(ShortReservationLength);
    readonly IDependencyInjectionContainer _containerOfThePoolWithTheLongReservationLength = ContainerWithAPoolWhoseReservationsLast(LongReservationLength);
-   readonly DbPool _poolWithTheShortReservationLength;
-   readonly DbPool _poolWithTheLongReservationLength;
+   readonly IDbPool _poolWithTheShortReservationLength;
+   readonly IDbPool _poolWithTheLongReservationLength;
 
    public Two_pools_in_one_process_one_with_a_short_reservation_length_and_one_with_a_long_one()
    {
-      _poolWithTheShortReservationLength = _containerOfThePoolWithTheShortReservationLength.Resolve<DbPool>();
-      _poolWithTheLongReservationLength = _containerOfThePoolWithTheLongReservationLength.Resolve<DbPool>();
+      _poolWithTheShortReservationLength = _containerOfThePoolWithTheShortReservationLength.Resolve<IDbPool>();
+      _poolWithTheLongReservationLength = _containerOfThePoolWithTheLongReservationLength.Resolve<IDbPool>();
 
       _poolWithTheShortReservationLength.ConnectionStringFor(ShortReservationName);
       _poolWithTheLongReservationLength.ConnectionStringFor(LongReservationName);

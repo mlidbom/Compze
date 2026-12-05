@@ -23,7 +23,7 @@ public class When_cancelling_a_database_reservation : UniversalTestBase
       await using var contender = CreateSqlitePool();
       FillThePool(holder);
 
-      var pool = contender.Resolve<DbPool>();
+      var pool = contender.Resolve<IDbPool>();
       using var cancellation = new CancellationTokenSource();
       var started = IThreadGate.NewOpen(WaitTimeout.Seconds(10));
       var wait = TaskCE.RunOnDedicatedThreadAsync(() =>
@@ -48,7 +48,7 @@ public class When_cancelling_a_database_reservation : UniversalTestBase
    /// promptly and let that process finish.</summary>
    static void FillThePool(IDependencyInjectionContainer holder)
    {
-      var pool = holder.Resolve<DbPool>();
+      var pool = holder.Resolve<IDbPool>();
       var capacity = holder.Resolve<IDbPoolSqlLayer>().MaximumNumberOfDatabases;
       for(var index = 0; index < capacity; index++)
       {

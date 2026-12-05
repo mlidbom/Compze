@@ -20,11 +20,11 @@ public class A_pool_that_has_held_a_database_past_the_end_of_its_reservation : U
    readonly IDependencyInjectionContainer _container = DIContainer.Microsoft.CreateTestingContainerBuilder()
                                                                   ._mutate(it => it.Registrar.DbPool(ReservationLength).SqliteMemoryDbPoolSqlLayer())
                                                                   .Build();
-   readonly DbPool _pool;
+   readonly IDbPool _pool;
 
    public A_pool_that_has_held_a_database_past_the_end_of_its_reservation()
    {
-      _pool = _container.Resolve<DbPool>();
+      _pool = _container.Resolve<IDbPool>();
       _pool.ConnectionStringFor(ReservationName);
    }
 

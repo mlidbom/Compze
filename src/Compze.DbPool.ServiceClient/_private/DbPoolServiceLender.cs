@@ -9,7 +9,7 @@ using Compze.Threading.ResourceAccess;
 
 namespace Compze.DbPool.ServiceClient._private;
 
-///<summary>The <see cref="IDatabaseLender"/> of a <see cref="DbPool"/> that reserves its databases from the DbPool service: the service<br/>
+///<summary>The <see cref="IDatabaseLender"/> of a <see cref="IDbPool"/> that reserves its databases from the DbPool service: the service<br/>
 /// lends databases it has emptied already, and empties them again, in the background, once the pool returns them.</summary>
 sealed class DbPoolServiceLender : IDatabaseLender
 {

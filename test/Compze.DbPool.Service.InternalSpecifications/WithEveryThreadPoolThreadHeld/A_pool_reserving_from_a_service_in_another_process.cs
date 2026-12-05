@@ -9,7 +9,7 @@ namespace Compze.DbPool.Service.InternalSpecifications.WithEveryThreadPoolThread
 
 ///<summary>A pool of this process reserving from a DbPool service that runs as a child process, which serves it on its own pool: its<br/>
 /// first reservation, the process's first from that service, made while every thread-pool thread of this process is held<br/>
-/// (<see cref="EveryThreadPoolThreadHeld"/>), as a test's first <see cref="DbPool.ConnectionStringFor"/> may be made while the other<br/>
+/// (<see cref="EveryThreadPoolThreadHeld"/>), as a test's first <see cref="IDbPool.ConnectionStringFor"/> may be made while the other<br/>
 /// tests keep every pool thread busy. Finding the service through its registry, connecting to it and reserving need no pool thread.</summary>
 public class A_pool_reserving_from_a_service_in_another_process : DbPoolServiceSpecification
 {

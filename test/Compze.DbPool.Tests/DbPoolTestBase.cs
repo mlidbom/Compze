@@ -13,7 +13,7 @@ namespace Compze.DbPool.Tests;
 
 public abstract class DbPoolTestBase : UniversalTestBase
 {
-   protected DbPool Pool  { get; }
+   protected IDbPool Pool  { get; }
    protected override void DisposeInternal() => Pool.Dispose();
    readonly IDependencyInjectionContainer _container;
 
@@ -32,10 +32,10 @@ public abstract class DbPoolTestBase : UniversalTestBase
 
    protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();
 
-   protected DbPool ResolvePool() =>
-      _container.Resolve<DbPool>();
+   protected IDbPool ResolvePool() =>
+      _container.Resolve<IDbPool>();
 
-   protected static void UseConnection(string reservationName, DbPool pool, Action<DbConnection> func)
+   protected static void UseConnection(string reservationName, IDbPool pool, Action<DbConnection> func)
    {
       using var connection = CreateConnection(pool.ConnectionStringFor(reservationName));
       connection.Open();
@@ -43,7 +43,7 @@ public abstract class DbPoolTestBase : UniversalTestBase
    }
 
    ///<summary>Opens the ADO.NET provider's own connection type for the current <see cref="TestEnv.SqlLayer"/> — exactly what a<br/>
-   /// <see cref="DbPool"/> consumer does with the connection string the pool hands them.</summary>
+   /// <see cref="IDbPool"/> consumer does with the connection string the pool hands them.</summary>
    ///<summary>A connection, not yet open, to the database this pool holds for <paramref name="reservationName"/>, that the provider opens<br/>
    /// as a physical connection of its own and closes as it is disposed: nothing else ever uses it, nor does its pool keep it.</summary>
    protected DbConnection CreateConnectionOutsideTheProvidersPool(string reservationName) =>

@@ -2,7 +2,7 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.DbPool.ServiceClient._internal.Protocol;
 
-///<summary>Asks the DbPool service for a new pool on its <see cref="Engine"/> instance: the identity under which a <see cref="DbPool"/><br/>
+///<summary>Asks the DbPool service for a new pool on its <see cref="Engine"/> instance: the identity under which a <see cref="IDbPool"/><br/>
 /// reserves its databases there, each for <see cref="ReservationLength"/>. The service issues the identity, so no process can<br/>
 /// inherit another's reservations, as one with a reused process id could.</summary>
 sealed class OpenPool : Remotable.AtMostOnce.AtMostOnceTypermediaTommand<PoolOpened>

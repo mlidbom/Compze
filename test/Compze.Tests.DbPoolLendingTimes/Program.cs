@@ -1,8 +1,9 @@
 using System.Globalization;
+using Compze.DbPool;
 
 namespace Compze.Tests.DbPoolLendingTimes;
 
-///<summary>Measures how long a <see cref="Compze.DbPool.DbPool"/> takes to lend databases of one SQL engine, by whichever way this build's<br/>
+///<summary>Measures how long a <see cref="IDbPool"/> takes to lend databases of one SQL engine, by whichever way this build's<br/>
 /// provider reserves them, and prints the times. Run from two versions of the DbPool against the same SQL servers, it compares them.</summary>
 static class Program
 {

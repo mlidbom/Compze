@@ -1,6 +1,6 @@
-namespace Compze.DbPool;
+namespace Compze.DbPool._internal;
 
-public partial class DbPool
+partial class DbPool
 {
    ///<summary>The <see cref="Reservation"/>s of a <see cref="DbPool"/>, by reservation name.</summary>
    sealed class Reservations

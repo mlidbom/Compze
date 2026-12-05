@@ -1,6 +1,6 @@
 namespace Compze.DbPool._internal;
 
-///<summary>The schema a <see cref="DbPool"/> has a database set up with as it reserves it: the statements that create its tables, as the<br/>
+///<summary>The schema a <see cref="IDbPool"/> has a database set up with as it reserves it: the statements that create its tables, as the<br/>
 /// containers that use the database declared them to the pool, each once, in the order first declared.</summary>
 ///<remarks>A pool sets the schema up only when the containers that use its databases leave the creation of their tables to it, as a<br/>
 /// test pool's named domain databases do. Otherwise it stays <see cref="None"/>, and each container creates its tables itself.</remarks>

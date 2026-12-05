@@ -15,7 +15,7 @@ public class If_not_disposed_ : DbPoolTestBase
    [PCT] public void Register_uncatchable_exception() =>
       StrictlyManagedResources.SuppressLoggingWhileExecuting(() =>
                                                                 UncatchableExceptionsGatherer.TestingMonitor.Locked(() =>
-                                                                   TheUncatchableExceptionsGathered.By(() => _ = CreateContainer().Resolve<DbPool>())
+                                                                   TheUncatchableExceptionsGathered.By(() => _ = CreateContainer().Resolve<IDbPool>())
                                                                                                    .Must().HaveCount(1)));
 }
 

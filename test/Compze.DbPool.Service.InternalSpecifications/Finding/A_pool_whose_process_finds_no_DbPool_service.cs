@@ -41,7 +41,7 @@ public abstract class A_pool_whose_process_finds_no_DbPool_service : UniversalTe
       _container = TestEnv.DIContainer.CreateTestingContainerBuilder()
                           ._mutate(it => _instance.RegisterTheProvider(it.Registrar.DbPool(TimeSpan.FromMinutes(2))))
                           .Build();
-      var pool = _container.Resolve<DbPool>();
+      var pool = _container.Resolve<IDbPool>();
       var stopwatch = Stopwatch.StartNew();
       NotFound = (await InvokingAsync(() => pool.ConnectionStringForAsync("reserved where no service runs")).Must().ThrowAsync<DbPoolServiceNotFoundException>()).Which;
       HowLongItTook = stopwatch.Elapsed;

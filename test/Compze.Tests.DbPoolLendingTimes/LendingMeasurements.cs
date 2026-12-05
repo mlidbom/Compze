@@ -87,7 +87,7 @@ sealed class LendingMeasurements
    /// <paramref name="write"/> when given, as a test's first use of its database.</summary>
    void ReserveAndWrite(IDependencyInjectionContainer poolContainer, string reservationName, Durations reservation, Durations? write = null)
    {
-      var pool = poolContainer.Resolve<DbPool.DbPool>();
+      var pool = poolContainer.Resolve<DbPool.IDbPool>();
       var connectionString = reservation.Time(() => pool.ConnectionStringFor(reservationName));
       if(write is null) _engine.WriteTo(connectionString);
       else write.Time(() => _engine.WriteTo(connectionString));

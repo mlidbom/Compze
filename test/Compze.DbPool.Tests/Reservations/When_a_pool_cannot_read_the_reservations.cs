@@ -39,7 +39,7 @@ public class When_a_pool_cannot_read_the_reservations
       Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData).Must().Be(isolatedDirectory);
       await using var container = SqlitePool();
       await using var releasing = SqlitePool();
-      var pool = container.Resolve<DbPool>();
+      var pool = container.Resolve<IDbPool>();
       var heldDatabase = await pool.ConnectionStringForAsync("already held");
       await using var connection = new SqliteConnection(heldDatabase);
       await connection.OpenAsync(TestContext.Current.CancellationToken);
@@ -47,7 +47,7 @@ public class When_a_pool_cannot_read_the_reservations
       command.CommandText = "CREATE TABLE held_value AS SELECT 42 AS value";
       await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
       await connection.CloseAsync();
-      var poolReleasingItsReservation = releasing.Resolve<DbPool>();
+      var poolReleasingItsReservation = releasing.Resolve<IDbPool>();
       await poolReleasingItsReservation.ConnectionStringForAsync("to be released");
 
       var file = Directory.GetFiles(isolatedDirectory, "*.mmf", SearchOption.AllDirectories).Single();

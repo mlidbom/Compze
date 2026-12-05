@@ -73,7 +73,7 @@ sealed class DbPoolServiceConnection
    /// allows: posting one twice has the effect of posting it once. It gives up when the service stays unreachable for<br/>
    /// <see cref="PatienceWithAnUnreachableService"/>.</summary>
    ///<remarks>A pool's reservations and its return are no part of a transaction of its caller's, such as the one a test's first<br/>
-   /// <see cref="Compze.DbPool.DbPool.ConnectionStringFor"/> may run in: the tommand is posted with the ambient transaction suppressed, as Tessaging<br/>
+   /// <see cref="IDbPool.ConnectionStringFor"/> may run in: the tommand is posted with the ambient transaction suppressed, as Tessaging<br/>
    /// posts no tommand to another endpoint within one.</remarks>
    internal TAnswer Post<TAnswer>(IAtMostOnceTypermediaTommand<TAnswer> tommand, CancellationToken cancellationToken) where TAnswer : AnswerOfTheDbPoolService =>
       TransactionScopeCe.Execute(() => PostUntilAnswered(tommand, cancellationToken), TransactionScopeOption.Suppress);
@@ -154,7 +154,7 @@ sealed class DbPoolServiceConnection
 
    ///<summary>The address of the service's endpoint, once the service's registry lists it. The first search a connection makes asserts that<br/>
    /// the registry server answers first (<see cref="AssertTheRegistryServerAnswers"/>). Needs no thread-pool thread, as a pool's<br/>
-   /// reservations are synchronous, as <see cref="Compze.DbPool.DbPool.ConnectionStringFor"/> is.</summary>
+   /// reservations are synchronous, as <see cref="IDbPool.ConnectionStringFor"/> is.</summary>
    EndpointAddress TheServicesEndpointFoundThroughItsRegistry(CancellationToken cancellationToken)
    {
       var search = new Search(_connectedEndpoint.Locked(it => it.ServiceWasFound));

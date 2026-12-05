@@ -1,9 +1,8 @@
 using Compze.Contracts;
-using Compze.DbPool._internal;
 
-namespace Compze.DbPool;
+namespace Compze.DbPool._internal;
 
-public partial class DbPool
+partial class DbPool
 {
    ///<summary>
    /// The database a <see cref="DbPool"/> holds for one reservation name: borrowed from the pool's lender by the first
