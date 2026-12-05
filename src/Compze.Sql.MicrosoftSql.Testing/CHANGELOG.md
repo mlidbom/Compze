@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.1.4-alpha
 
+- **Built against DbPool 0.16.0-alpha, whose service takes back a pool's databases as soon as the process holding the pool ends,** however it ends, rather than once their reservations lapse. Its client needs a DbPool service of 0.16.0-alpha or later: update the one your tests reserve their databases from (`compze-dbpool-service`) with this upgrade. [DbPool's changelog](https://github.com/mlidbom/Compze.DbPool/blob/main/CHANGELOG.md).
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.MicrosoftSql 0.10.9-alpha (was 0.10.8-alpha), Compze.Sql.Testing 0.1.4-alpha (was 0.1.3-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.1.3-alpha
