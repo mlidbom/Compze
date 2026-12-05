@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 - **Fixed:** on Windows, opening a file database in WAL mode failed with SQLite's `disk I/O error` while a process that had just exited still mapped its shared-memory file, `{database}-shm`, as Windows lets a killed process's mapping outlive it for a moment. An endpoint's replacement, starting right after its previous process was killed, could fail to start. The open now waits that mapping out, for up to 30 seconds.
 - **Fixed:** a failure to set `journal_mode=WAL` or `synchronous=NORMAL` as a connection to a file database opened went unseen. It now fails the open.
+- **A domain database's process locks are opened over their files,** as Compze.Threading.Interprocess now opens one. Each lock file is where it was, `CompzeDatabaseProcessLock_<hash>.lock`, so processes of this version and earlier ones still exclude each other. A holder records itself in `<lock file>.holder` beside it, where it was `CompzeDatabaseProcessLock_<hash>.holder`.
 
 ## 0.11.7-alpha
 
