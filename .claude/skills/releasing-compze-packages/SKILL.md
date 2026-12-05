@@ -12,8 +12,11 @@ Magnus gave standing approval on 2026-12-02, topic `b205074208c54f1289c06957e6bb
 The haigent prepares and verifies the release on its branch. `compze-owner-rep` reviews the exact commit and gives the go
 for its fast-forward to main and release. A merge with no releasable packages publishes nothing.
 
-While the binding check downloads packages left behind from nuget.org alone, `compze-owner-rep` starts the next
-Compze release after nuget.org lists the preceding release. Consumers can upgrade from the shared feed during that wait.
+No release waits for nuget.org. What is published is what either public feed has, nuget.org or the shared feed
+(`.github/scripts/lib/PublicFeeds.ps1`), and the preparation and the release's checks compare against that. The next
+release starts once the preceding one has finished publishing: its `shared-feed` and `nuget-org` jobs have succeeded, so
+the shared feed serves its versions and their release tags exist. Until then `C-SimulateRelease` and Create Releases
+refuse, naming the versions, and a preparation would take the preceding release's packages for its own.
 
 ## Prepare after the last merge of main
 
@@ -67,7 +70,7 @@ release notes on nuget.org.
 - The workflow builds Release, runs `C-Pack -CI -NoBuild`, selects the releasable packages and validates their changelogs,
   dependency floors, exact versions and runtime binding. One artifact supplies the same nupkg bytes to both publishing jobs.
 - `shared-feed` succeeds after an isolated NuGet restore from the public feed returns the original bytes of every version. Tell `compze-owner-rep` immediately
-  so it can notify consumers. Their machines and CI can restore at this point. [Consumer configuration](../../../dev_docs/consumer-nuget-sources.md)
+  so it can notify consumers, and when `nuget-org` has succeeded too, so that the next release can start. Their machines and CI can restore at this point. [Consumer configuration](../../../dev_docs/consumer-nuget-sources.md)
 - `nuget-org` uses Trusted Publishing and creates the GitHub releases at the built commit. `prune` waits for nuget.org to
   list and serve every released version before removing those versions from the shared feed. A failed check leaves them
   restorable there. On a partial failure, rerun the failed jobs of the same workflow run so they reuse its packed artifact.
