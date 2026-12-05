@@ -55,5 +55,5 @@ function C-Publish-ToPendingReleaseFeed {
     $ErrorActionPreference = 'Stop'
 
     Assert-NoReleaseIsPublishing 'C-Publish-ToPendingReleaseFeed'
-    Invoke-PendingReleasePublication -Replace:$Replace
+    Invoke-PendingReleasePublication -Command 'C-Publish-ToPendingReleaseFeed' -Replace:$Replace
 }

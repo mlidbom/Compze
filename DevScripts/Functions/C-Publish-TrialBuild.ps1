@@ -29,7 +29,7 @@ function C-Publish-TrialBuild {
     Invoke-WithTrialBuildLock $Label {
         param($series)
         $number = $series.LastNumber + 1
-        Invoke-PendingReleasePublication -TrialVersionSuffix "-0.$($Label.ToLowerInvariant()).$number" -RecordTrialNumber {
+        Invoke-PendingReleasePublication -Command 'C-Publish-TrialBuild' -TrialVersionSuffix "-0.$($Label.ToLowerInvariant()).$number" -RecordTrialNumber {
             Save-TrialBuildNumber $series.SequenceFile $number
         }
     }
