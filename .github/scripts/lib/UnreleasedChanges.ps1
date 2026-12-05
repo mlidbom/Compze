@@ -1,18 +1,23 @@
-# Unreleased changes: changes to a package's shipped files since the release of the version it is at. A release that
-# doesn't release the package leaves them behind: consumers keep the released version, and a package released beside it
-# that needs what changed fails against it. So C-Prepare-Release, C-SimulateRelease and the Create Releases workflow
-# (Invoke-ReleaseChecks.ps1) refuse while a package has unreleased changes, unless the changes are acknowledged:
-# recorded in AcknowledgedUnreleasedChanges.txt as shipping nothing a consumer sees, such as comments only, which
-# C-Acknowledge-UnreleasedChanges does.
+# Unreleased changes: changes to what a package ships since the release of the version it is at: to its shipped files, and
+# to its shipped dependencies. A release that doesn't release the package leaves them behind: consumers keep the released
+# version, and a package released beside it that needs what changed fails against it. So C-Prepare-Release,
+# C-SimulateRelease and the Create Releases workflow (Invoke-ReleaseChecks.ps1) refuse while a package has unreleased
+# changes, unless the changes are acknowledged: recorded in AcknowledgedUnreleasedChanges.txt as shipping nothing a
+# consumer sees, such as comments only, which C-Acknowledge-UnreleasedChanges does. C-Get-PackagesChangedSinceTheirRelease
+# lists them by the same functions.
 #
 # A package's shipped files are those of its project folder, src/<PackageId>, but for its CHANGELOG.md and its _docs and
-# dev_docs folders, which its package doesn't ship.
+# dev_docs folders, which its package doesn't ship. Its shipped dependencies are what its nuspec says it depends on, as
+# MSBuild evaluates its project with the repository's build-wide files (ShippedDependencies.ps1): a version that
+# CompzePackagesFromOtherRepositories.props sets changes no file of the package's own.
 #
 # The functions read the clone of the repository that this file is in. DevScripts dot-sources this file into an
 # interactive PowerShell session, so nothing in it may call exit.
 
 $RepositoryRoot = git -C $PSScriptRoot rev-parse --show-toplevel
 $AcknowledgedUnreleasedChangesFile = '.github/scripts/AcknowledgedUnreleasedChanges.txt'
+
+. "$PSScriptRoot/ShippedDependencies.ps1"
 
 function GetPublishablePackagesUnderSrc {
     # Each packable project under src whose <Version> releases publish: its PackageId, its Version and its
@@ -37,6 +42,27 @@ function GetShippedFilesChangedSince($Package, [string]$Revision) {
     return SelectShippedFiles $Package @(git -C $RepositoryRoot -c core.quotePath=false diff --name-only $Revision HEAD -- $Package.ProjectFolder)
 }
 
+function GetUnreleasedChangesOfEachPackage($ReleasedPackages) {
+    # What each package ships that changed since its release. $ReleasedPackages: each with a Package, as
+    # GetPublishablePackagesUnderSrc returns it, its ReleaseTag, and ChangedSince, the revision its unreleased changes count
+    # from (GetUnreleasedChangesStart). A hashtable from the id of each package that has such changes to its ChangedFiles,
+    # the paths of its shipped files that changed since ChangedSince, and its ChangedDependencies, each change to its shipped
+    # dependencies since its release tag, as a line for a person to read. An acknowledgement covers changed files only: a
+    # changed dependency changes what the package's consumers restore, which is never nothing a consumer sees.
+    $releaseTagOfEachPackage = @{}
+    foreach ($released in $ReleasedPackages) { $releaseTagOfEachPackage[$released.Package.PackageId] = $released.ReleaseTag }
+    $dependencyChanges = GetShippedDependencyChangesSince $releaseTagOfEachPackage
+    $changes = @{}
+    foreach ($released in $ReleasedPackages) {
+        $packageId = $released.Package.PackageId
+        $changedFiles = @(GetShippedFilesChangedSince $released.Package $released.ChangedSince)
+        $changedDependencies = @(if ($dependencyChanges.ContainsKey($packageId)) { $dependencyChanges[$packageId] | ForEach-Object { FormatShippedDependencyChange $_ } })
+        if ($changedFiles.Count -eq 0 -and $changedDependencies.Count -eq 0) { continue }
+        $changes[$packageId] = [PSCustomObject]@{ ChangedFiles = $changedFiles; ChangedDependencies = $changedDependencies }
+    }
+    return $changes
+}
+
 function GetUnreleasedChangesStart([string]$ReleaseTag, $Acknowledgement) {
     # The revision a package's unreleased changes count from: its release tag, or the commit its changes are acknowledged
     # up to when that commit comes after the tag. When the tag comes after it, the package was released since, and the
@@ -54,40 +80,51 @@ function GetUnreleasedChangesStart([string]$ReleaseTag, $Acknowledgement) {
 function GetUnacknowledgedUnreleasedChanges([string[]]$PackagesBeingPrepared) {
     # The packages that the release would leave behind with unacknowledged changes: each package whose version has a
     # release tag, so that the release doesn't release it, and whose shipped files changed since the later of that tag and
-    # the commit its changes are acknowledged up to. $PackagesBeingPrepared are released all the same: C-Prepare-Release
-    # is about to bump their versions. Each with its PackageId, Version, ReleaseTag, ChangedSince (that tag or commit)
-    # and ChangedFiles.
+    # the commit its changes are acknowledged up to, or whose shipped dependencies changed since the tag.
+    # $PackagesBeingPrepared are released all the same: C-Prepare-Release is about to bump their versions. Each with its
+    # PackageId, Version, ReleaseTag, ChangedSince (the tag or the commit), ChangedFiles and ChangedDependencies
+    # (GetUnreleasedChangesOfEachPackage).
     $releaseTags = @(git -C $RepositoryRoot tag --list '*/v*')
     $acknowledgements = ReadUnreleasedChangeAcknowledgements
-    foreach ($package in GetPublishablePackagesUnderSrc) {
+    $releasedPackages = @(foreach ($package in GetPublishablePackagesUnderSrc) {
         if ($PackagesBeingPrepared -contains $package.PackageId) { continue }
         $releaseTag = "$($package.PackageId)/v$($package.Version)"
         if ($releaseTags -notcontains $releaseTag) { continue }
-        $changedSince = GetUnreleasedChangesStart $releaseTag $acknowledgements[$package.PackageId]
-        $changedFiles = @(GetShippedFilesChangedSince $package $changedSince)
-        if ($changedFiles.Count -eq 0) { continue }
+        [PSCustomObject]@{ Package = $package; ReleaseTag = $releaseTag; ChangedSince = GetUnreleasedChangesStart $releaseTag $acknowledgements[$package.PackageId] }
+    })
+    $changes = GetUnreleasedChangesOfEachPackage $releasedPackages
+    foreach ($released in $releasedPackages) {
+        if (-not $changes.ContainsKey($released.Package.PackageId)) { continue }
         [PSCustomObject]@{
-            PackageId    = $package.PackageId
-            Version      = $package.Version
-            ReleaseTag   = $releaseTag
-            ChangedSince = $changedSince
-            ChangedFiles = $changedFiles
+            PackageId           = $released.Package.PackageId
+            Version             = $released.Package.Version
+            ReleaseTag          = $released.ReleaseTag
+            ChangedSince        = $released.ChangedSince
+            ChangedFiles        = $changes[$released.Package.PackageId].ChangedFiles
+            ChangedDependencies = $changes[$released.Package.PackageId].ChangedDependencies
         }
     }
 }
 
 function FormatUnreleasedChangesRefusal($UnreleasedChanges) {
-    # Why the release is refused, naming each package and its changed files, and the two ways out.
-    $lines = @("These packages' shipped files changed since their release, and the release would leave them at their released version:")
+    # Why the release is refused, naming each package with its changed files and dependencies, and the two ways out.
+    $lines = @("What these packages ship changed since their release, and the release would leave them at their released version:")
     foreach ($change in $UnreleasedChanges) {
-        $since = if ($change.ChangedSince -eq $change.ReleaseTag) { $change.ReleaseTag } else { "$($change.ChangedSince.Substring(0, 12)), up to which its changes are acknowledged" }
-        $lines += "  $($change.PackageId) $($change.Version), changed since $($since):"
-        $lines += @($change.ChangedFiles | ForEach-Object { "    $_" })
+        $lines += "  $($change.PackageId) $($change.Version), released as $($change.ReleaseTag):"
+        if ($change.ChangedFiles.Count -gt 0) {
+            $since = if ($change.ChangedSince -eq $change.ReleaseTag) { 'the release' } else { "$($change.ChangedSince.Substring(0, 12)), up to which its changes are acknowledged" }
+            $lines += "    files changed since $($since):"
+            $lines += @($change.ChangedFiles | ForEach-Object { "      $_" })
+        }
+        if ($change.ChangedDependencies.Count -gt 0) {
+            $lines += "    dependencies changed since the release:"
+            $lines += @($change.ChangedDependencies | ForEach-Object { "      $_" })
+        }
     }
     $lines += "For each package, either:"
-    $lines += "  - release it: add an entry describing the change to its changelog, src/<PackageId>/CHANGELOG.md, and run C-Prepare-Release, which bumps its version;"
-    $lines += "  - or, when the change ships nothing a consumer sees, such as comments only, acknowledge it: C-Acknowledge-UnreleasedChanges <PackageId> -Reason '<why>'."
-    $lines += "    That records it in $AcknowledgedUnreleasedChangesFile, to commit with the release."
+    $lines += "  - release it: add an entry describing the change to its changelog, src/<PackageId>/CHANGELOG.md, and run C-Prepare-Release, which bumps its version. For a changed dependency, the entry names what the package now requires;"
+    $lines += "  - or, when its changed files ship nothing a consumer sees, such as comments only, acknowledge them: C-Acknowledge-UnreleasedChanges <PackageId> -Reason '<why>'."
+    $lines += "    That records it in $AcknowledgedUnreleasedChangesFile, to commit with the release. It doesn't cover changed dependencies: consumers restore what a package depends on, so only a release ships a change to it."
     return $lines -join "`n"
 }
 

@@ -18,6 +18,9 @@
     <PackageReference Include="Compze.Underscore" Version="$(CompzeUnderscoreVersion)" />
     <PackageReference Include="Compze.Unit" Version="$(CompzeUnitVersion)" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
+  </ItemGroup>
   <!-- Compze.Internals.Logging — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' == 'true'">
     <PackageReference Include="Compze.Internals.Logging" Version="*-*" />
@@ -31,12 +34,5 @@
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' != 'true'">
     <ProjectReference Include="..\Compze.Internals.SystemCE\Compze.Internals.SystemCE.csproj" />
-  </ItemGroup>
-  <!-- Compze.Threading — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Threading)' == 'true'">
-    <PackageReference Include="Compze.Threading" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Threading)' != 'true'">
-    <ProjectReference Include="..\Compze.Threading\Compze.Threading.csproj" />
   </ItemGroup>
 </Project>

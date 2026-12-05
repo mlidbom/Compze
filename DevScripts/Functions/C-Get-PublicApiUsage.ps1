@@ -51,7 +51,7 @@ function C-Get-PublicApiUsage {
     C-Get-PublicApiUsage -OutFile $env:TEMP\public-api-usage.md
 
     .EXAMPLE
-    C-Get-PublicApiUsage -Projects Compze.Threading* -MaxUsers 0 -NoBuild
+    C-Get-PublicApiUsage -Projects Compze.Tessaging* -MaxUsers 0 -NoBuild
     #>
     [CmdletBinding()]
     param(

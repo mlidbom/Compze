@@ -16,6 +16,10 @@ function C-Acknowledge-UnreleasedChanges {
     released, since only the changes after that commit count: C-Prepare-Release removes the line when it prepares the
     package's release.
 
+    It covers changed files only. Those checks also refuse while a package's shipped dependencies, what its nuspec says it
+    depends on, changed since its release tag, such as a version that CompzePackagesFromOtherRepositories.props sets, and no
+    acknowledgement covers that: consumers restore what a package depends on, so only a release ships a change to it.
+
     It only records: it prepares and checks nothing. Run C-Prepare-Release or C-SimulateRelease after it.
 
     .PARAMETER PackageId

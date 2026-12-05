@@ -127,7 +127,10 @@ public static class StopwatchCE
 
       public IReadOnlyList<TimeSpan> IndividualExecutionTimes { get; } = individualExecutionTimes;
 
-      public override string ToString() => $"""
+      public override string ToString()
+      {
+         //bug: the Average line shows Total, not Average. Compze.Utilities' copy, in its specification harness, shows Average.
+         return $"""
 
                                             {_description}
                                             Total: {Total.FormatReadable()}
@@ -140,5 +143,6 @@ public static class StopwatchCE
                                                 Sum:     {IndividualExecutionTimes.Sum().FormatReadable()}
 
                                             """;
+      }
    }
 }
