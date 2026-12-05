@@ -42,6 +42,11 @@ sealed class FramedConnectionServer : IAsyncDisposable
    {
       if(!_listening) return;
       //Disposal can also reach the transport after an earlier endpoint stopping phase failed.
+      //bug: a stop that fails past this point, as when the listener's accept loop had failed and StopListeningAsync rethrows
+      //   it, leaves _listening true. Endpoint.ReleaseResourcesOnceAsync then disposes the container, and _handlers with it,
+      //   before this server, whose DisposeAsync calls StopAsync again: CloseRemoteAdmission throws ObjectDisposedException,
+      //   and that is all the endpoint's disposer sees, not the failure the stop ended on. Seen 2026-12-05, before the TCP
+      //   listener skipped connections reset before they were accepted.
       _handlers.CloseRemoteAdmission();
       await _handlers.AwaitRemoteExecutionsAsync().caf();
       await _cancellationSource.CancelAsync().caf();
