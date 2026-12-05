@@ -4,11 +4,15 @@ All notable changes to Compze.Internals.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.5.1-alpha
+
+- **`TimeAsserter`'s turn between performance tests is a process lock opened over its file,** as Compze.Threading.Interprocess now opens one. The file is where it was, `Compze/Compze.TimeAsserter.PerformanceTestTurn.lock` in the temp directory, so performance tests of this version and earlier ones still take turns. Its holder records itself in `Compze.TimeAsserter.PerformanceTestTurn.lock.holder` beside it.
+- **Requires newer minor versions of other Compze packages:** Compze.Threading.Interprocess 0.17.0-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.5.0-alpha
 
 - **Breaking:** The synchronous and asynchronous `PollAwait` and `TryPollAwait` methods now accept cancellation before the polling interval. The four `TimeAsserter` execution methods accept cancellation after the description, for the wait for the performance-test turn and the pauses between tries.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.18.0-internal (was 0.17.0-internal), Compze.Threading 0.16.0-alpha (was 0.15.0-alpha), Compze.Threading.Interprocess 0.13.0-alpha (was 0.12.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
-- **`TimeAsserter`'s turn between performance tests is a process lock opened over its file,** as Compze.Threading.Interprocess now opens one. The file is where it was, `Compze/Compze.TimeAsserter.PerformanceTestTurn.lock` in the temp directory, so performance tests of this version and earlier ones still take turns. Its holder records itself in `Compze.TimeAsserter.PerformanceTestTurn.lock.holder` beside it.
 
 ## 0.4.2-alpha
 

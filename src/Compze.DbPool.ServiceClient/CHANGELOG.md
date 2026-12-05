@@ -4,6 +4,10 @@ All notable changes to Compze.DbPool.ServiceClient will be documented in this fi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.7.2-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DbPool 0.13.0-alpha (was 0.12.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.7.1-alpha
 
 - **A request leaves no connection waiting out its close:** the client aborts each connection once it has read the answer. A connection closed in the usual way kept its client port for two minutes on Windows, so some 130 requests a second from one machine to a service on that machine used up its ports, and connects failed with "Only one usage of each socket address".

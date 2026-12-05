@@ -4,13 +4,17 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.27.1-alpha
+
+- **The process locks of an endpoint's tommand runners are opened over their files,** as Compze.Threading.Interprocess now opens one. Each lock file is where it was, `lock-domain.lock` and `<endpoint id>-<store id>.lock`, so processes of this version and earlier ones still exclude each other. A holder records itself in `<lock file>.holder` beside it, where it was `<lock name>.holder`.
+- **Requires newer minor versions of other Compze packages:** Compze.Threading.Interprocess 0.17.0-alpha (was 0.16.4-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.27.0-alpha
 
 - **Compze no longer supports its HTTP transport: Compze.Tessaging.Transport.AspNetCore gets no further releases,** and its last version stays on nuget.org. Endpoints and pure clients speak named pipes, `NamedPipeEndpointTransport()`, or TCP, `TcpEndpointTransport(listenOn)`. The message that says an endpoint declares no transport names those two, and the documentation no longer mentions HTTP. Internal: the HTTP transport's client and its constants are gone, and so is its access to Compze.Tessaging's internals; what only it shared of the transport's machinery is private now.
 - **The messages that say an endpoint or a pure client declares no serializer name `SystemTextJsonSerializer()`, of Compze.Serialization.SystemTextJson,** since Compze no longer supports Compze.Serialization.Newtonsoft, and so do the documentation's examples. Internal: no access to its internals for Compze.Serialization.Newtonsoft.
 - **Internal: no check that what Compze's serializer writes of a tessage, a tevent or a typermedia result is valid UTF-16,** and no handling of a failure of it: System.Text.Json writes UTF-8 and replaces invalid text, so it always is. Only Newtonsoft could write a lone UTF-16 surrogate. The text of a failure that a reply carries, an exception's, is still checked. Nothing a consumer sees changes.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Abstractions 0.9.0-alpha (was 0.8.1-alpha), Compze.DependencyInjection 0.14.0-alpha (was 0.13.0-alpha), Compze.Tessaging.Abstractions 0.14.1-alpha (was 0.14.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
-- **The process locks of an endpoint's tommand runners are opened over their files,** as Compze.Threading.Interprocess now opens one. Each lock file is where it was, `lock-domain.lock` and `<endpoint id>-<store id>.lock`, so processes of this version and earlier ones still exclude each other. A holder records itself in `<lock file>.holder` beside it, where it was `<lock name>.holder`.
 
 ## 0.26.2-alpha
 

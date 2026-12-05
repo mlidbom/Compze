@@ -4,6 +4,11 @@ All notable changes to Compze.DbPool will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.13.0-alpha
+
+- **The machine-wide reservations are kept in format v5, and the pool's databases are named `Compze_DbPool_v5_…`:** the interprocess object they are kept in takes its lock by its file now, so a pool of an earlier version, as in an older checkout on the same machine, takes another lock over the same file. Pools of the two versions share neither the reservations nor the databases.
+- **Requires newer minor versions of other Compze packages:** Compze.Threading.Interprocess 0.17.0-alpha (was 0.16.3-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.12.0-alpha
 
 - **Removed `IDbPool.SetLogLevel`: DbPool no longer logs.** Its log of each reservation is gone. What it warned of, a pool never disposed and a SQLite database whose reset failed and was redone, it tells on standard error. A step toward DbPool's own fproj: Compze.DbPool no longer depends on Compze.Internals.Logging, Compze.Internals.SystemCE, Compze.Contracts or Compze.Underscore, only on Compze.Threading and Compze.Threading.Interprocess.
@@ -12,7 +17,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **The BCL's exceptions in place of Compze.Contracts':** a reservation length of zero or less throws an `ArgumentOutOfRangeException`, a disposed pool an `ObjectDisposedException`, and a schema declared after its database was reserved an `InvalidOperationException`.
 - **The pool is the interface `IDbPool`,** which each database's package creates, with no dependency injection container: `IDbPool.Sqlite()`, `IDbPool.SqliteMemory()`, `IDbPool.PgSql()`, `IDbPool.MySql()` and `IDbPool.MsSql()`, each taking an optional reservation length. `DeclareSchema` is public. A step toward DbPool's own fproj, with nothing from Compze but the Threading packages.
 - **Removed:** `DbPoolRegistrar.DbPool()`, which registered the pool in a container; `TestDatabaseSchemas`, now in Compze.Sql.Testing; and the public types of the SQLite providers' machinery, `IDbPoolSqlLayer`, `DbPoolDatabase` and `DbPoolState`. Compze.DbPool no longer depends on Compze.DependencyInjection.
-- **The machine-wide reservations are kept in format v5, and the pool's databases are named `Compze_DbPool_v5_…`:** the interprocess object they are kept in takes its lock by its file now, so a pool of an earlier version, as in an older checkout on the same machine, takes another lock over the same file. Pools of the two versions share neither the reservations nor the databases.
 
 ## 0.11.0-alpha
 

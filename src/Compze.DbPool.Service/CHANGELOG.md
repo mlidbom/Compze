@@ -4,6 +4,9 @@ All notable changes to Compze.DbPool.Service will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.5.2-alpha
+
+
 ## 0.5.1-alpha
 
 - **Waits for the client to end each connection,** for up to 5 seconds after it has written the answer, rather than closing it first, so that a connection leaves no TIME_WAIT keeping a client's port: with Compze.DbPool.ServiceClient 0.7.1-alpha or later, which aborts the connection once it has read the answer.
