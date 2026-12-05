@@ -298,9 +298,6 @@ function C-Test {
         # A test run fails when dotnet test does: also when a test process dies without reporting a failed test.
         $failedRuns = @($iterationResults | Where-Object { $_.ExitCode -ne 0 })
         $totalFailedTests = ($iterationResults | Measure-Object -Property Failed -Sum).Sum
-        if ($totalFailedTests -gt 0 -and $Iterations -eq 1) {
-            Show-FailedTestsSummary -FailedTests $allFailedTests
-        }
         if ($Filter -and ($iterationResults | Measure-Object -Property Executed -Sum).Sum -eq 0) {
             Write-CommandFailure -Command $PSCmdlet -Message "The filter $Filter matched no test."
         } elseif ($failedRuns.Count -gt 0) {
