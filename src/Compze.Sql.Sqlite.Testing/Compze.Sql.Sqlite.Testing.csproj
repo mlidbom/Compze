@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Nullable>enable</Nullable>
-    <Version>0.1.0-alpha</Version>
+    <Version>0.1.1-alpha</Version>
     <Description>Test databases from a DbPool for Compze's named SQLite domain databases: SqliteTestDatabases() and SqliteMemoryTestDatabases() have a root container and its clones use them.</Description>
   </PropertyGroup>
   <!-- Compze.DbPool — flex reference -->

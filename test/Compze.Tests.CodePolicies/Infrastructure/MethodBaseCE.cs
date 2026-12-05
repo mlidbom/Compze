@@ -52,12 +52,20 @@ static class MethodBaseCE
          return $"{typeItWasWrittenIn.FullName}.{memberItWasWrittenIn}";
       }
 
+      ///<summary>The method as a reader writes it: its type, its name and its parameters' types, such as<br/>
+      /// <c>Task&lt;Int32&gt;.ConfigureAwait(Boolean)</c>.</summary>
+      public string ReadableSignature() =>
+         $"{ReadableNameOf(@this.DeclaringType!)}.{@this.Name}({string.Join(", ", @this.GetParameters().Select(parameter => ReadableNameOf(parameter.ParameterType)))})";
+
       Type[]? GenericArgumentsOfItsType() => @this.DeclaringType is { IsGenericType: true } declaringType ? declaringType.GetGenericArguments() : null;
 
       Type[]? GenericArgumentsOfItself() => @this.IsGenericMethod ? @this.GetGenericArguments() : null;
    }
 
    static bool IsCompilerGenerated(string name) => name.StartsWithOrdinal("<");
+
+   static string ReadableNameOf(Type type) =>
+      type.IsGenericType ? $"{type.Name.Split('`')[0]}<{string.Join(", ", type.GetGenericArguments().Select(ReadableNameOf))}>" : type.Name;
 
    ///<summary>The name between the angle brackets that begin a compiler-generated name: <c>Dispose</c> for <c>&lt;Dispose&gt;b__3_0</c>, and<br/>
    /// for <c>&lt;&lt;Dispose&gt;b__3_0&gt;d</c>, the state machine of an async lambda. Empty for a type such as <c>&lt;&gt;c</c>, which holds<br/>

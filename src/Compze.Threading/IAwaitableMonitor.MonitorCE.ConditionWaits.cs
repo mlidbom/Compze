@@ -1,4 +1,5 @@
 using Compze.Threading._internal;
+using Compze.Threading.Tasks._private;
 
 namespace Compze.Threading;
 
@@ -29,9 +30,7 @@ public partial interface IAwaitableMonitor
             evaluationLock.Dispose();
             if(nextUpdate == null) return false;
             var callerLocks = SuspendCallerLocks();
-#pragma warning disable VSTHRD002 //rationale:violation-approved:Magnus-2026-12-04: The updating thread completes the notification itself. The synchronous waiter stays interruptible on its original thread even with every pool worker held.
-            try { nextUpdate.Wait(wait.TimeRemaining, cancellationToken); }
-#pragma warning restore VSTHRD002
+            try { nextUpdate.WaitUntilCompletedOrCancelled(wait.TimeRemaining, cancellationToken); }
             catch(Exception failure)
             {
                callerLocks?.Restore(this, lockTimeout, failure is ThreadInterruptedException, cancellationToken);
