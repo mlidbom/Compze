@@ -5,10 +5,17 @@ function GetPublishablePackages($Packages) {
 
 function GetPackagesToRelease($PublishablePackages) {
     # The packages a release publishes: the versions with no release tag yet, each with its changelog section.
-    # The release workflow and C-Publish-ToPendingReleaseFeed both select through here, so a version published
-    # locally ahead of nuget.org is exactly one the release will publish.
-    # Exits 1 when one of them has no changelog entry for its version (see GetAllReleaseDetails), and when the packages'
-    # exact-version dependencies refuse the release (see GetExactVersionDependencyFailures).
+    # The release workflow and C-Publish-ToPendingReleaseFeed both select through here, so a version published to the
+    # pending-release feed ahead of the public feeds is exactly one the release will publish.
+    # Exits 1 when an earlier release hasn't finished publishing (see GetEarlierReleasesNotFinishedPublishing), when one of
+    # them has no changelog entry for its version (see GetAllReleaseDetails), and when the packages' exact-version
+    # dependencies refuse the release (see GetExactVersionDependencyFailures).
+    $earlierReleasesNotFinishedPublishing = @(GetEarlierReleasesNotFinishedPublishing $PublishablePackages)
+    if ($earlierReleasesNotFinishedPublishing.Count -gt 0) {
+        Write-Host "`n::error::An earlier release hasn't finished publishing:" -ForegroundColor Red
+        foreach ($package in $earlierReleasesNotFinishedPublishing) { Write-Host "  - $package" -ForegroundColor Red }
+        exit 1
+    }
     $packagesToRelease = @(GetAllReleaseDetails @(PackagesWithNoMatchingReleaseTag $PublishablePackages))
     $exactVersionDependencyFailures = @(GetExactVersionDependencyFailures $PublishablePackages @($packagesToRelease | ForEach-Object { $_.PackageName }))
     if ($exactVersionDependencyFailures.Count -gt 0) {
@@ -17,4 +24,30 @@ function GetPackagesToRelease($PublishablePackages) {
         exit 1
     }
     return $packagesToRelease
+}
+
+function GetEarlierReleasesNotFinishedPublishing($PublishablePackages) {
+    # Why the packages show an earlier release that hasn't finished publishing, one message per package; none when every
+    # version with a release tag is published, and no version without one is.
+    #
+    # Create Releases publishes a release in two jobs that run at once: shared-feed, which publishes it to the shared feed,
+    # and nuget-org, which pushes each version to nuget.org and then tags it (GitHubReleases.ps1). The next release can
+    # start once both are done: it needn't wait for nuget.org to serve the versions, since the shared feed serves them
+    # meanwhile (PublicFeeds.ps1). Before then, the next release would go wrong:
+    # - a version published with no release tag yet, it would publish again, built from its own commit;
+    # - a version tagged and not yet published, it would check against the version before it, and compare with it.
+    # A release whose jobs failed part way leaves the same, until a rerun of its failed jobs finishes it. Before the earlier
+    # release has published anything, neither shows it: Create Releases' pack job refuses then
+    # (Assert-NoEarlierReleaseIsPublishing.ps1), and locally nothing does.
+    $publishedVersions = GetPublishedVersionsMap @($PublishablePackages | ForEach-Object { $_.PackageName })
+    foreach ($package in $PublishablePackages) {
+        $isTagged = TestTagExists $package.Tag
+        $isPublished = @($publishedVersions[$package.PackageName]) -contains $package.Version.ToLowerInvariant()
+        if ($isPublished -and -not $isTagged) {
+            "$($package.PackageName) $($package.Version) is published, but has no release tag $($package.Tag): wait for the nuget-org job of the release that published it, which tags it, or rerun the job if it failed. If that release is done, fetch its tags: git fetch --tags."
+        }
+        if ($isTagged -and -not $isPublished) {
+            "$($package.PackageName) $($package.Version) has its release tag, but neither public feed has it: wait for the shared-feed job of the release that tagged it, or rerun the job if it failed."
+        }
+    }
 }

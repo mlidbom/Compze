@@ -1,13 +1,13 @@
 # NOTE: Scripts that make changes should NOT log everything they do. They should only write output if something goes wrong.
 
-function Read-NuGetOrgPackageManifest {
+function Read-PublishedPackageManifest {
     <#
     .SYNOPSIS
-    Reads the id, version, build commit and Compze dependency floors of the package nuget.org serves for one version
+    Reads the id, version, build commit and Compze dependency floors of a published version: one on a public feed, nuget.org or the shared feed
 
     .DESCRIPTION
-    The implementation is the release scripts' own (.github/scripts/lib/PackageManifests.ps1), which says what a
-    dependency floor is.
+    The implementation is the release scripts' own (.github/scripts/lib/PackageManifests.ps1, which says what a dependency
+    floor is, and .github/scripts/lib/PublicFeeds.ps1, which says what the public feeds are).
 
     .OUTPUTS
     Object with PackageId, Version, RepositoryCommit ($null for an older release that predates the commit stamp),
@@ -22,6 +22,7 @@ function Read-NuGetOrgPackageManifest {
         [string]$Version
     )
 
+    . (Join-Path $script:CompzeRoot ".github/scripts/lib/PublicFeeds.ps1")
     . (Join-Path $script:CompzeRoot ".github/scripts/lib/PackageManifests.ps1")
-    return ReadNuGetOrgPackageManifest $PackageId $Version
+    return ReadPublishedPackageManifest $PackageId $Version
 }

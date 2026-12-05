@@ -15,7 +15,7 @@ $RepositoryRoot = git -C $PSScriptRoot rev-parse --show-toplevel
 $AcknowledgedUnreleasedChangesFile = '.github/scripts/AcknowledgedUnreleasedChanges.txt'
 
 function GetPublishablePackagesUnderSrc {
-    # Each packable project under src whose <Version> is published to nuget.org: its PackageId, its Version and its
+    # Each packable project under src whose <Version> releases publish: its PackageId, its Version and its
     # ProjectFolder, src/<PackageId>.
     foreach ($project in Get-ChildItem -Path (Join-Path $RepositoryRoot 'src') -Directory) {
         $projectFile = Join-Path $project.FullName "$($project.Name).csproj"
@@ -113,7 +113,7 @@ function AcknowledgeUnreleasedChanges([string[]]$PackageId, [string]$Reason) {
     }
     $publishablePackageIds = @(GetPublishablePackagesUnderSrc | ForEach-Object { $_.PackageId })
     foreach ($id in $PackageId) {
-        if ($publishablePackageIds -notcontains $id) { throw "Can't acknowledge unreleased changes to $($id): it isn't a package under src that is published to nuget.org." }
+        if ($publishablePackageIds -notcontains $id) { throw "Can't acknowledge unreleased changes to $($id): it isn't a package under src that releases publish." }
     }
     $head = git -C $RepositoryRoot rev-parse HEAD
     $acknowledgements = ReadUnreleasedChangeAcknowledgements
