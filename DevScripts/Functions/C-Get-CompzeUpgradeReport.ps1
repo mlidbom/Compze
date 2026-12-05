@@ -545,6 +545,9 @@ function C-Get-CompzeUpgradeReport {
             $releaseHadThisVersion = $atTheRelease -and [semver]$atTheRelease.Version -eq [semver]$package.Version
             # Checked by the release, when it had this version; or by every release since the post-release binding check,
             # which matters for a release from before it.
+            #todo: a Compze.Utilities release checks the newest published versions of Compze's packages, so a package left
+            #   behind at the version that was newest when the release ran was checked beside it, though the release repository
+            #   has no project of it; this reports it unchecked. Telling needs the version's publish time on the feeds.
             $everyReleaseChecksThem = (TestIsCheckedByEveryRelease $package.PackageId $package.Version) -and
                                       @($raisedDependencies | Where-Object { -not (TestIsCheckedByEveryRelease $_.PackageId $_.RaisedTo) }).Count -eq 0
             if (($releaseHadThisVersion -and $releaseCheckedThePackagesAgainstEachOther) -or $everyReleaseChecksThem) {
@@ -658,24 +661,36 @@ function C-Get-CompzeUpgradeReport {
         # one for each would cost more than the rest of the report. Each once, since the upgrades the report offers often
         # come from one release.
         #
-        # A project names its version, as Compze's do, or takes the one of its repository's Directory.Build.props, as the
-        # DbPool family's take the version they are released at together.
+        # A project names its version, as Compze's do; or takes its release family's, from the repository's
+        # ReleaseFamilies.props, as Compze.Utilities' do; or the one of its repository's Directory.Build.props, as the DbPool
+        # family's take the version they are released at together.
         $unread = @($PackageIds | Sort-Object -Unique | Where-Object { -not $projectsAtRevisions.ContainsKey((ProjectAtRevisionKey $Repository $_ $Revision)) })
         if ($unread.Count -eq 0) { return }
-        $files = Read-CompzeFilesAtRevision -Repository $Repository.GitDirectory -Revision $Revision -Path @(@($unread | ForEach-Object { "src/$_/$_.csproj" }) + 'Directory.Build.props')
+        $sharedFiles = @('Directory.Build.props') + @(if ($Repository.ReleaseFamilies) { 'ReleaseFamilies.props' })
+        $files = Read-CompzeFilesAtRevision -Repository $Repository.GitDirectory -Revision $Revision -Path @(@($unread | ForEach-Object { "src/$_/$_.csproj" }) + $sharedFiles)
         foreach ($packageId in $unread) {
             $projectLines = $files["src/$packageId/$packageId.csproj"]
             $projectsAtRevisions[(ProjectAtRevisionKey $Repository $packageId $Revision)] = if ($null -eq $projectLines) { $null } else {
                 [xml]$project = $projectLines -join "`n"
                 $version = $project.SelectSingleNode('//Version')
+                if ($null -eq $version) { $version = FindReleaseFamilyVersion $Repository $files $packageId }
                 if ($null -eq $version -and $null -ne $files['Directory.Build.props']) { $version = ([xml]($files['Directory.Build.props'] -join "`n")).SelectSingleNode('//Version') }
-                if ($null -eq $version) { throw "C-Get-CompzeUpgradeReport: neither src/$packageId/$packageId.csproj nor Directory.Build.props names a Version in $(DescribeGitDirectory $Repository) at $Revision." }
+                if ($null -eq $version) { throw "C-Get-CompzeUpgradeReport: neither src/$packageId/$packageId.csproj, ReleaseFamilies.props nor Directory.Build.props names a Version for $packageId in $(DescribeGitDirectory $Repository) at $Revision." }
                 [PSCustomObject]@{
                     Version            = $version.InnerText.Trim()
                     InternalsVisibleTo = @($project.SelectNodes('//InternalsVisibleTo[@Include]') | ForEach-Object { $_.GetAttribute('Include') })
                 }
             }
         }
+    }
+
+    function FindReleaseFamilyVersion($Repository, $Files, [string]$PackageId) {
+        # The Version element of ReleaseFamilies.props that the package's release family sets: <Version Condition="'$(ReleaseFamily)' == '<family>'">.
+        # $null for a repository without release families.
+        if (-not $Repository.ReleaseFamilies -or $null -eq $Files['ReleaseFamilies.props']) { return $null }
+        $family = $Repository.ReleaseFamilies[$PackageId]
+        $versions = ([xml]($Files['ReleaseFamilies.props'] -join "`n")).SelectNodes('//Version')
+        return $versions | Where-Object { $_.GetAttribute('Condition') -match "==\s*'$([regex]::Escape($family))'" } | Select-Object -First 1
     }
 
     function ProjectAtRevisionKey($Repository, [string]$PackageId, [string]$Revision) {
