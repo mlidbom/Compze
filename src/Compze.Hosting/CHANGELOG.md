@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.11.1-alpha
 
+- **When one of an `EndpointHost`'s endpoints stops on a failure, the critical log line the host writes about it carries that failure.** Before, the line said only that an endpoint had stopped on a failure.
 - **An `EndpointRegistryServer` goes on accepting connections past one that its client reset before the server accepted it.** On Windows, accepting such a connection fails, and the server stopped accepting at that failure: no registry opened on it from then on was served, until it was disposed. It now logs a warning and accepts the next connection. A connection waits to be accepted while the server's process is too busy to accept, and a client resets a connection when it aborts it.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.27.2-alpha (was 0.27.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 

@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.27.2-alpha
 
+- **Disposing an endpoint whose stop failed throws the failure the stop ended on, together with every failure after it.** Before, a failure releasing the endpoint's resources, such as a component of its container failing to dispose, replaced the stop's failure, and the failures of the application's code on background threads, such as a throwing tevent observer's, were not thrown at all. The disposal now throws them together, the stop's first. A single failure is thrown as it is, as before.
+- **An endpoint whose transport had stopped accepting connections on a failure stops its transport once, and its stop and its disposal throw that failure.** Before, disposal stopped the transport again after the endpoint's container had disposed part of it, and with Microsoft's container threw an `ObjectDisposedException` in place of the failure. Such a failure ended a TCP endpoint's accepting on Windows before 0.27.2-alpha: a connection its client reset before the endpoint accepted it.
 - **An endpoint listening over TCP goes on accepting connections past one that its client reset before the endpoint accepted it.** On Windows, accepting such a connection fails, and the endpoint stopped accepting at that failure: it served no one from then on, until it was stopped. It now logs a warning and accepts the next connection. A connection waits to be accepted while the endpoint's process is too busy to accept, and a client resets a connection when it aborts it.
 
 ## 0.27.1-alpha
