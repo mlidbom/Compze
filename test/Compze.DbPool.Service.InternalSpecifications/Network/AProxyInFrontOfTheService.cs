@@ -54,47 +54,59 @@ sealed class AProxyInFrontOfTheService : IAsyncDisposable
       {
          while(true)
          {
-            var pool = await _listener.AcceptSocketAsync(_stoppingToAccept.Token);
+            if(await TheNextConnectionAsync() is not {} pool) continue;
             _connections.Locked(it => it.Forwarding.Add(ForwardAsync(pool, it.LosesTheAnswerOfTheNext())));
          }
       }
       catch(OperationCanceledException) when(_stoppingToAccept.IsCancellationRequested) {}
    }
 
-   ///<summary>Forwards the pool's request to the service, and the service's answer to the pool, unless <paramref name="losesTheAnswer"/>. The<br/>
-   /// request is a message of the DbPool service's protocol: its length in 4 bytes, big-endian, then that many bytes. The service ends the<br/>
-   /// connection once it has answered.</summary>
+   ///<summary>The next connection of a pool, or null when the pool reset it while it waited to be accepted, as a pool does with a request it<br/>
+   /// gave up on while the proxy answered nothing: on Windows, accepting it then fails, as the service's listener knows too.</summary>
+   async Task<Socket?> TheNextConnectionAsync()
+   {
+      try
+      {
+         return await _listener.AcceptSocketAsync(_stoppingToAccept.Token);
+      }
+      catch(SocketException reset) when(reset.SocketErrorCode == SocketError.ConnectionReset)
+      {
+         return null;
+      }
+   }
+
+   ///<summary>Forwards the pool's request to the service, and the service's answer to the pool, unless <paramref name="losesTheAnswer"/>: each<br/>
+   /// a message of the DbPool service's protocol, its length in 4 bytes, big-endian, then that many bytes. It ends its connection to the<br/>
+   /// service as the pools' client does, by aborting it once it has the answer, which the service waits for.</summary>
    async Task ForwardAsync(Socket pool, bool losesTheAnswer)
    {
       await using var poolsConnection = new NetworkStream(pool, ownsSocket: true);
-      using var service = new TcpClient();
+      using var service = new Socket(SocketType.Stream, ProtocolType.Tcp);
+      service.LingerState = new LingerOption(enable: true, seconds: 0);
       await service.ConnectAsync(_service);
-      await using var servicesConnection = service.GetStream();
+      //A stream that owned the socket would shut it down as it is disposed, which ends the connection in the usual way, not by the abort.
+      await using var servicesConnection = new NetworkStream(service, ownsSocket: false);
       try
       {
-         await ForwardTheRequestAsync(poolsConnection, servicesConnection);
-         if(losesTheAnswer)
-         {
-            await servicesConnection.CopyToAsync(Stream.Null);
-            _connections.Locked(it => it.AnswersLost++);
-         } else
-         {
-            await servicesConnection.CopyToAsync(poolsConnection);
-         }
+         await servicesConnection.WriteAsync(await TheMessageFromAsync(poolsConnection));
+         var answer = await TheMessageFromAsync(servicesConnection);
+         if(losesTheAnswer) _connections.Locked(it => it.AnswersLost++);
+         else await poolsConnection.WriteAsync(answer);
       }
       catch(IOException) //A pool that gave up waiting, as while the proxy didn't answer, ended its connection: it gets no answer.
       {
       }
    }
 
-   static async Task ForwardTheRequestAsync(Stream from, Stream to)
+   ///<summary>The next message <paramref name="from"/> sends, its length included.</summary>
+   static async Task<byte[]> TheMessageFromAsync(Stream from)
    {
       var length = new byte[sizeof(int)];
       await from.ReadExactlyAsync(length);
-      var request = new byte[BinaryPrimitives.ReadInt32BigEndian(length)];
-      await from.ReadExactlyAsync(request);
-      await to.WriteAsync(length);
-      await to.WriteAsync(request);
+      var message = new byte[sizeof(int) + BinaryPrimitives.ReadInt32BigEndian(length)];
+      length.CopyTo(message, 0);
+      await from.ReadExactlyAsync(message.AsMemory(sizeof(int)));
+      return message;
    }
 
    public async ValueTask DisposeAsync()

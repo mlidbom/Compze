@@ -10,6 +10,15 @@ Compze.Threading.Interprocess alone, by their public APIs, from nuget, with vers
 take Compze.Must, Compze.xUnitBDD and Compze.Threading.Testing from nuget. Compze takes DbPool and its service from
 nuget, through one new package per database, which hold what is Compze.Sql's.
 
+## Where it stands
+
+- **Steps 1 to 3 released together, 2026-12-05** (Create Releases 47490903259): Compze.DbPool 0.12.0, the providers,
+  Compze.DbPool.ServiceClient 0.7.0, Compze.DbPool.Service 0.5.0, and Compze.Sql.Testing with its four database packages
+  at 0.1.0, all `-alpha`. Both machines' services run 0.5.0, their `RegistryServerPort` renamed `Port`.
+- **Next, a patch:** a connection per request left a TIME_WAIT each, which used up a machine's ports for a service on
+  that machine at some 130 requests a second. The client now aborts each connection once it has read the answer
+  (ServiceClient 0.7.1, Service 0.5.1). Then step 4.
+
 ## The steps
 
 Each step leaves both builds green and ships on its own. The first four happen in this repository; the fifth moves
@@ -146,10 +155,8 @@ reserved until the reservations lapse. An experiment's ~95 leaked pools blocked 
 
 ### Owed beside the steps
 
-- **The 39 GB of dead catalog rows in this machine's PostgreSQL pool databases** (`compze_dbpool_v4_*`), from
-  `why-autovacuum-stopped`, 2026-12-05: a PostgreSQL bug kept autovacuum out of them since about 2026-11-28. Once its
-  launcher fix is in and the current release is out, at a moment when no pool holds a database here, the service drops
-  those databases and recreates them on demand.
+- **Done, 2026-12-05 07:22Z: the 39 GB of the `compze_dbpool_v4_*` databases** on this machine's PostgreSQL, leftovers of
+  the in-process pools from before the service, which nothing used any more: dropped, all 100.
 
 ## What changes for whom
 

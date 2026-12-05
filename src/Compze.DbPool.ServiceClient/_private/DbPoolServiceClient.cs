@@ -110,7 +110,7 @@ sealed class DbPoolServiceClient
       using var cancellation = cancellationToken.Register(connection.Dispose); //Ends a blocking read or write, which no cancellation token reaches.
       try
       {
-         var wire = new DbPoolServiceWire(connection);
+         var wire = new DbPoolServiceWire(connection.Stream);
          wire.Write(request);
          return wire.ReadAnswer<TAnswer>();
       }
@@ -134,7 +134,7 @@ sealed class DbPoolServiceClient
       patienceForTheAnswer.CancelAfter(DbPoolServiceWire.PatienceForAnAnswer);
       try
       {
-         var wire = new DbPoolServiceWire(connection);
+         var wire = new DbPoolServiceWire(connection.Stream);
          await wire.WriteAsync(request, patienceForTheAnswer.Token).caf();
          return await wire.ReadAnswerAsync<TAnswer>(patienceForTheAnswer.Token).caf();
       }
@@ -156,7 +156,7 @@ sealed class DbPoolServiceClient
 
    ///<summary>A connection to the service over a blocking socket, whose reads and writes give up after<br/>
    /// <see cref="DbPoolServiceWire.PatienceForAnAnswer"/>: the operating system's own timeouts, which need no thread-pool thread to fire.</summary>
-   NetworkStream Connected(TimeSpan patience, CancellationToken cancellationToken)
+   ConnectionToTheService Connected(TimeSpan patience, CancellationToken cancellationToken)
    {
       Socket socket;
       try
@@ -182,7 +182,7 @@ sealed class DbPoolServiceClient
 
       socket.NoDelay = true;
       socket.ReceiveTimeout = socket.SendTimeout = (int)DbPoolServiceWire.PatienceForAnAnswer.TotalMilliseconds;
-      return new NetworkStream(socket, ownsSocket: true);
+      return new ConnectionToTheService(socket);
    }
 
    static ExchangeFailedException TheConnectFailed(string why, Exception cause) => new(ExchangeFailedException.Failure.TheConnect, why, cause);
