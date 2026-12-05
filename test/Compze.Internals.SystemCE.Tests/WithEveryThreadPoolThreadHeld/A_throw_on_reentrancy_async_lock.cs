@@ -1,5 +1,6 @@
 using Compze.Must;
 using Compze.Tests.Infrastructure.Threading;
+using Compze.Internals.SystemCE.Tests.ThreadingCE.Async;
 using Compze.Internals.SystemCE.ThreadingCE.Async;
 using Compze.Threading;
 using Compze.Threading.Testing;
@@ -7,7 +8,7 @@ using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.xUnitBDD;
 using Xunit;
 
-namespace Compze.Internals.SystemCE.Tests.ThreadingCE.Async;
+namespace Compze.Internals.SystemCE.Tests.WithEveryThreadPoolThreadHeld;
 
 [Collection(nameof(NonParallelCollection))]
 public class A_throw_on_reentrancy_async_lock

@@ -1,7 +1,7 @@
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Must;
 
-namespace Compze.Internals.SystemCE.Tests.ThreadingCE.Async;
+namespace Compze.Internals.SystemCE.Tests.WithEveryThreadPoolThreadHeld;
 
 ///<summary>For public operations with no contention counter, waits until the dedicated caller has actually blocked before releasing its holder.</summary>
 static class ABlockedCaller
