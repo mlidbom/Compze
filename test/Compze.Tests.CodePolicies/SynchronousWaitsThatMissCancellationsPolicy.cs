@@ -88,7 +88,7 @@ public static class SynchronousWaitsThatMissCancellationsPolicy
 
    ///<summary>Calls each synchronous wait that can miss its cancellation, for<br/>
    /// <see cref="It_finds_each_call_to_a_synchronous_wait_that_can_miss_its_cancellation"/>. Never run.</summary>
-#pragma warning disable VSTHRD002 // This code exists to call each synchronous wait the policy forbids, Task's among them, so that the policy's own test finds them; it never runs.
+#pragma warning disable VSTHRD002 //rationale:violation-approved:Magnus-2026-12-05: This code exists to call each synchronous wait the policy forbids, Task's among them, so that the policy's own test finds them; it never runs.
    static class CodeThatCallsEachWaitThatCanMissItsCancellation
    {
       internal static void WaitsForAManualResetEventSlim(ManualResetEventSlim manualResetEvent, CancellationToken cancellationToken)
