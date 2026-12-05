@@ -11,9 +11,10 @@
 #
 # A dependency that a ProjectReference gives at both revisions isn't compared: its version is the referenced package's
 # own, which that package's release raises, and a release of one package changes no other. One that a ProjectReference
-# gives at one revision and a PackageReference at the other is: when Compze took Compze.Contracts as a package from
-# another repository instead of as a project of its own, a package that went on requiring the version it was released with
-# changed nothing it ships.
+# gives at the revision and a PackageReference at HEAD, as when Compze took Compze.Threading as a package from another
+# repository instead of as a project of its own, is compared with the version the ProjectReference gave as the project
+# left: what its project file stated at the last revision that has it. The releases of the referenced package raised the
+# version until then, which changed no other package; since then, the PackageReference's version is the package's own.
 #
 # A revision is evaluated without checking it out: its MSBuild files, each .props and .targets file and the project files
 # under src, are extracted into a folder under the temporary folder. One MSBuild run evaluates every package asked about, at
@@ -62,11 +63,16 @@ function FormatShippedDependencyChange($Change) {
 function CompareShippedDependencies($Before, $After) {
     # The changes between two sets of a package's shipped dependencies, ordered by target framework and dependency. A
     # dependency that a ProjectReference gives in both sets isn't compared: its version is the referenced package's own.
+    # One that a ProjectReference gives before and a PackageReference after is compared with the version the
+    # ProjectReference gave as the project left.
     foreach ($key in @(@($Before.Keys) + @($After.Keys) | Sort-Object -Unique)) {
         $dependencyBefore = if ($Before.Contains($key)) { $Before[$key] } else { $null }
         $dependencyAfter = if ($After.Contains($key)) { $After[$key] } else { $null }
-        if ($dependencyBefore -and $dependencyAfter -and $dependencyBefore.Kind -eq 'ProjectReference' -and $dependencyAfter.Kind -eq 'ProjectReference') { continue }
-        $wasRequirement = if ($dependencyBefore) { $dependencyBefore.Requirement } else { $null }
+        $referencedAsAProjectBefore = $dependencyBefore -and $dependencyBefore.Kind -eq 'ProjectReference'
+        if ($referencedAsAProjectBefore -and $dependencyAfter -and $dependencyAfter.Kind -eq 'ProjectReference') { continue }
+        $wasRequirement = if (-not $dependencyBefore) { $null }
+                          elseif ($referencedAsAProjectBefore -and $dependencyAfter) { VersionOfTheProjectAsItLeft $dependencyBefore.Dependency }
+                          else { $dependencyBefore.Requirement }
         $nowRequirement = if ($dependencyAfter) { $dependencyAfter.Requirement } else { $null }
         if ($wasRequirement -ceq $nowRequirement) { continue }
         $dependency = if ($dependencyAfter) { $dependencyAfter } else { $dependencyBefore }
@@ -78,6 +84,25 @@ function CompareShippedDependencies($Before, $After) {
             Now             = $nowRequirement
         }
     }
+}
+
+function VersionOfTheProjectAsItLeft([string]$Project) {
+    # The version that a ProjectReference to the project, a package's under src, gave the dependency as the project left
+    # the repository: what its project file stated at the last revision that has it, HEAD or the parent of the commit that
+    # removed it.
+    $projectFile = "src/$Project/$Project.csproj"
+    git -C $RepositoryRoot cat-file -e "HEAD:$projectFile" 2>$null
+    $lastRevisionWithIt = if ($LASTEXITCODE -eq 0) { 'HEAD' } else { "$(git -C $RepositoryRoot log -1 --format=%H HEAD -- $projectFile)^1" }
+    $projectFileContent = @(git -C $RepositoryRoot show "$($lastRevisionWithIt):$projectFile") -join "`n"
+    if ($LASTEXITCODE -ne 0) { throw "Can't read $projectFile at $lastRevisionWithIt, the last revision that has it." }
+    return VersionStatedIn $projectFileContent "$projectFile at $lastRevisionWithIt"
+}
+
+function VersionStatedIn([string]$ProjectFileContent, [string]$ProjectFileDescription) {
+    # The version of the package that a project file states, which a ProjectReference to it gives the dependency.
+    $version = [regex]::Match($ProjectFileContent, '<Version>([^<]+)</Version>')
+    if (-not $version.Success) { throw "Can't tell the version of the package of $($ProjectFileDescription): it states none." }
+    return $version.Groups[1].Value
 }
 
 function ReadShippedDependencies($PackagesAtRevisions) {
@@ -176,11 +201,7 @@ function ConvertFromShippedDependencyItem($Item) {
     $requirement = switch ($Item.Kind) {
         'TargetFramework' { 'targeted' }
         'FrameworkReference' { 'referenced' }
-        'ProjectReference' {
-            $version = [regex]::Match([System.IO.File]::ReadAllText($Item.Identity), '<Version>([^<]+)</Version>')
-            if (-not $version.Success) { throw "Can't tell the version of the package that $($Item.MSBuildSourceProjectFile) references as a project: $($Item.Identity) states none." }
-            $version.Groups[1].Value
-        }
+        'ProjectReference' { VersionStatedIn ([System.IO.File]::ReadAllText($Item.Identity)) "$($Item.Identity), which $($Item.MSBuildSourceProjectFile) references as a project" }
         'PackageReference' {
             $metadata = @(foreach ($name in 'Version', 'IncludeAssets', 'ExcludeAssets', 'PrivateAssets') {
                 $value = $Item.PSObject.Properties[$name]
