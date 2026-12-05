@@ -39,34 +39,47 @@ public static class EveryThreadPoolThreadHeld
 
    ///<summary>Runs <paramref name="call"/> on a thread of its own while every thread-pool thread is held, and returns what it<br/>
    /// returned, or throws what it threw. Throws a <see cref="TimeoutException"/> when it hasn't finished within<br/>
-   /// <paramref name="within"/>, saying where the call's thread waited then, what the pool looked like, and whether the call<br/>
-   /// finished once the pool was released: if it did, it was waiting for a thread-pool thread.</summary>
+   /// <paramref name="within"/>, saying where the call's thread waited then, what the pool looked like, and when the call<br/>
+   /// finished: with the pool still held, so it was slow but needed no thread-pool thread, or only once the pool was released,<br/>
+   /// so it was waiting for a thread-pool thread.</summary>
    ///<remarks>Where the call's thread waited is read from a <see cref="TestProcessDump"/> written while the call was late and the<br/>
    /// pool still held. The dump is deleted once read: at about a hundred megabytes for each late call, the dumps of a run with many<br/>
    /// would swamp the folder CI uploads.</remarks>
+   ///<remarks>Writing the dump freezes the process for seconds, and a wait that ended meanwhile, such as a slow file open, lets its<br/>
+   /// thread go on only once the dump is written. So the pool stays held for <paramref name="within"/> more after the dump: a call<br/>
+   /// that finishes then needed no thread-pool thread, where releasing the pool at once would make it look as if it had.</remarks>
    public static TResult Run<TResult>(Func<TResult> call, TimeSpan within)
    {
       RequireInlineSocketCompletionsForLinuxDatabaseServers();
       CallOnAThreadOfItsOwn<TResult> running;
       string poolWhileTheCallWasLate;
       FileInfo dumpWhileTheCallWasLate;
+      string? howItFinishedWithThePoolStillHeld;
       using(new PoolHold())
       {
          running = new CallOnAThreadOfItsOwn<TResult>(call);
          if(running.TryAwaitFinishing(within)) return running.Outcome();
          poolWhileTheCallWasLate = ThreadPoolCE.DescribeState();
+         var dumping = Stopwatch.StartNew();
          dumpWhileTheCallWasLate = TestProcessDump.Write("a call late with every thread-pool thread held");
+         var writingTheDumpTook = dumping.Elapsed;
+         var dumpWritten = Stopwatch.StartNew();
+         howItFinishedWithThePoolStillHeld = running.TryAwaitFinishing(within)
+                                                ? $"It finished {dumpWritten.ElapsedMilliseconds} ms after the dump was written, which froze the process for "
+                                                + $"{writingTheDumpTook.TotalMilliseconds:F0} ms, with every thread-pool thread still held: it needed no thread-pool thread, but was that slow."
+                                                : null;
       }
 
       var released = Stopwatch.StartNew();
-      var whatHappenedOnceReleased = running.TryAwaitFinishing(within)
-                                        ? $"It finished {released.ElapsedMilliseconds} ms after the pool was released, so it was waiting for a thread-pool thread."
-                                        : $"It hadn't finished {within} after the pool was released either.";
+      var howItFinished = howItFinishedWithThePoolStillHeld
+                       ?? (running.TryAwaitFinishing(within)
+                              ? $"It hadn't finished {within} after the dump was written, with the pool still held. It finished {released.ElapsedMilliseconds} ms after the pool was released, so it was waiting for a thread-pool thread."
+                              : $"It hadn't finished {within} after the dump was written, with the pool still held, nor {within} after the pool was released.");
       var whereTheCallWaited = TestProcessDump.ManagedStackOfTheThreadIn(dumpWhileTheCallWasLate, running.ManagedThreadId);
       dumpWhileTheCallWasLate.Delete();
       throw new TimeoutException($"""
                                   The call did not finish within {within} while every thread-pool thread was held.
-                                  {whatHappenedOnceReleased}
+                                  {howItFinished}
                                   Where the call's thread waited, while it was late:
                                   {whereTheCallWaited}
                                   The thread pool when the call was late: {poolWhileTheCallWasLate}
