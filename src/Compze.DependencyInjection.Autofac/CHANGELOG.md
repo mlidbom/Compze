@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.6.3-alpha
 
+- **Disposing a container or a scope disposes every component it created, even when some of them fail to dispose, and then throws their failures,** as Compze.DependencyInjection.Microsoft does: one as itself, several as an `AggregateException` of them in the order they occurred. Before, the disposal stopped at the first component whose disposal threw, and left undisposed every component created before it. What is registered with Autofac directly rather than through Compze, such as the services `CompzeAutofacServiceProviderFactory` populates, Autofac still disposes itself, and its disposal still stops at the first of those that fails to dispose.
 - **Awaits through `caf()` from Compze.Threading,** where it moved from Compze.Internals.SystemCE. Code of yours that calls `caf()` needs `using Compze.Threading.Tasks;` once this upgrade brings the new Compze.Internals.SystemCE. Nothing else changed.
 - **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.14.1-alpha (was 0.12.0-alpha), Compze.Internals.SystemCE 0.19.0-internal (was 0.17.0-internal), Compze.Threading 0.17.0-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 
