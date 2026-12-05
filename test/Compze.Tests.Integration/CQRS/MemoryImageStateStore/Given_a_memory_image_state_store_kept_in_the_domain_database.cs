@@ -1,5 +1,6 @@
 using System.Transactions;
 using Compze.Abstractions;
+using Compze.DbPool;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure.Matrix;
@@ -15,6 +16,7 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Diagnostics;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
+using Compze.Sql.Testing;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -29,11 +31,17 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database : Univ
    const string DomainDatabase = "memory-image-state-store-in-tables";
 
    ///<summary>The container each memory image is a clone of: clones share its database of the test database pool. It never uses the store itself.</summary>
-   readonly IDependencyInjectionContainer _composition = BuildTheComposition();
+   readonly IDependencyInjectionContainer _composition;
 
    IDependencyInjectionContainer? _theMemoryImage;
 
    protected EntityId VocabId { get; } = new(Guid.NewGuid());
+
+   public Given_a_memory_image_state_store_kept_in_the_domain_database() : this(TestDatabaseSchemas.SetUpByThePool) {}
+
+   ///<summary>The memory images on a database whose test database pool sets its schema up, or leaves it to the memory images, as production<br/>
+   /// does, as <paramref name="schemas"/> says.</summary>
+   protected Given_a_memory_image_state_store_kept_in_the_domain_database(TestDatabaseSchemas schemas) => _composition = BuildTheComposition(schemas);
 
    ///<summary>The memory image started last, starting one if none is.</summary>
    protected IDependencyInjectionContainer TheMemoryImage => _theMemoryImage ??= _composition.CloneAndBuild();
@@ -47,11 +55,12 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database : Univ
    }
 
    ///<summary>Has the DbPool reserve the domain database, which it empties, before any memory image uses it.</summary>
-   protected void ReserveTheDomainDatabase() => _composition.Resolve<global::Compze.DbPool.DbPool>().ConnectionStringFor(DomainDatabase);
+   protected void ReserveTheDomainDatabase() => _composition.Resolve<global::Compze.DbPool.IDbPool>().ConnectionStringFor(DomainDatabase);
 
-   static IDependencyInjectionContainer BuildTheComposition()
+   static IDependencyInjectionContainer BuildTheComposition(TestDatabaseSchemas schemas)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
+      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer(schemas);
       builder.Registrar.RequireIntegrationTestTypeMappings();
       builder.Registrar.CurrentTestsDomainDatabaseWithTheMemoryImageStateStoresSqlLayer(DomainDatabase);
       builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())

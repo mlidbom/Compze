@@ -1,6 +1,4 @@
 using Compze.DbPool.Sqlite;
-using Compze.DependencyInjection;
-using Compze.DependencyInjection.Abstractions;
 using Compze.Must;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
@@ -37,9 +35,8 @@ public class When_a_pool_cannot_read_the_reservations
    {
       var isolatedDirectory = Environment.GetEnvironmentVariable(IsolatedDirectoryVariable) ?? throw new InvalidOperationException("Run this specification through its parent so its reservations are isolated.");
       Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData).Must().Be(isolatedDirectory);
-      await using var container = SqlitePool();
-      await using var releasing = SqlitePool();
-      var pool = container.Resolve<DbPool>();
+      using var pool = SqlitePool();
+      using var poolReleasingItsReservation = SqlitePool();
       var heldDatabase = await pool.ConnectionStringForAsync("already held");
       await using var connection = new SqliteConnection(heldDatabase);
       await connection.OpenAsync(TestContext.Current.CancellationToken);
@@ -47,7 +44,6 @@ public class When_a_pool_cannot_read_the_reservations
       command.CommandText = "CREATE TABLE held_value AS SELECT 42 AS value";
       await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
       await connection.CloseAsync();
-      var poolReleasingItsReservation = releasing.Resolve<DbPool>();
       await poolReleasingItsReservation.ConnectionStringForAsync("to be released");
 
       var file = Directory.GetFiles(isolatedDirectory, "*.mmf", SearchOption.AllDirectories).Single();
@@ -68,6 +64,5 @@ public class When_a_pool_cannot_read_the_reservations
       (await command.ExecuteScalarAsync(TestContext.Current.CancellationToken)).Must().Be(42L);
    }
 
-   static IDependencyInjectionContainer SqlitePool() => DIContainer.Microsoft.CreateTestingContainerBuilder()
-      ._mutate(it => it.Registrar.DbPool(TimeSpan.FromMinutes(2)).SqliteDbPoolSqlLayer()).Build();
+   static IDbPool SqlitePool() => IDbPool.Sqlite(TimeSpan.FromMinutes(2));
 }

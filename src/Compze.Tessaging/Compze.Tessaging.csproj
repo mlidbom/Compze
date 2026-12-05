@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Nullable>enable</Nullable>
-    <Version>0.26.0-alpha</Version>
+    <Version>0.26.2-alpha</Version>
     <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
     <NoWarn>CS1591</NoWarn>
     <!-- The code LibraryImport generates for the one Windows function the named-pipe transport calls is unsafe code. -->
@@ -11,7 +11,6 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Compze.Tessaging.Transport.AspNetCore" />
     <InternalsVisibleTo Include="Compze.Hosting" />
-    <InternalsVisibleTo Include="Compze.DbPool.ServiceClient" />
     <InternalsVisibleTo Include="Compze.Tessaging.Hosting.Testing" />
     <InternalsVisibleTo Include="Compze.Tessaging.MicrosoftSql" />
     <InternalsVisibleTo Include="Compze.Tessaging.MySql" />

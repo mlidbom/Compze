@@ -22,9 +22,10 @@ compze-dbpool-service run
 ```
 
 The first run writes a configuration file to fill in, `%ProgramData%\Compze.DbPool.Service\configuration.json`: the address
-of the machine the tests connect to, the port of the service's registry server, and the master connection string of each SQL
-instance. A change takes a restart. `run --configuration <file>` reads another file. A property the file doesn't know is
-refused, rather than ignored: `PoolName`, which version 0.1.0 read, too.
+of the machine the tests connect to, the port the service listens at, and the master connection string of each SQL instance.
+A change takes a restart. `run --configuration <file>` reads another file. A property the file doesn't know is refused,
+rather than ignored: `PoolName`, which version 0.1.0 read, and `RegistryServerPort`, which versions before 0.5.0 read for
+the port, too. Unless `ListenOn` is a loopback address, the service listens on every address of the machine, IPv6 and IPv4.
 
 **As a Windows service that starts with Windows:** `compze-dbpool-service install-windows-service [--configuration <file>]`,
 in an elevated prompt, with the configuration filled in. It registers the service, which reads that file each time it
@@ -57,8 +58,8 @@ SELECT pg_reload_conf();
 
 A test project names the service's machine and port, such as `192.168.0.11:7531`, in its build property
 `CompzeDbPoolService`: see Compze.DbPool.ServiceClient's README. A test on the service's own machine finds it at port 7531
-without it. Name the machine by its IPv4 address: a machine's name can time out until Compze.Tessaging's TCP connect tries the
-addresses the name resolves to side by side.
+without it. The pools talk to the service over a TCP protocol of their own, which names its version in each request: a
+service serves the Compze.DbPool.ServiceClient of its own release, and refuses an older or newer one, saying so.
 
 **The service authenticates nobody and encrypts nothing,** and its answers carry the SQL connection strings, credentials
 included. Run it only on a network where that is acceptable.
@@ -76,13 +77,13 @@ the machine and no fixed port:
    ```json
    {
      "ListenOn": "127.0.0.1",
-     "RegistryServerPort": 0,
+     "Port": 0,
      "PostgreSql": "Host=localhost;Port=5433;Database=postgres;Username=postgres;Password=...;"
    }
    ```
 
    Port 0 has the operating system pick a free port, so two runs side by side don't collide. A loopback `ListenOn` keeps the
-   service to this machine: its registry server then listens on that address alone. Name only the engines you have, and only
+   service to this machine: it then listens on that address alone. Name only the engines you have, and only
    servers no other DbPool service owns: a second service on a server refuses to start.
 3. **Start it with its standard input redirected,** and keep that open for as long as the service should run:
 

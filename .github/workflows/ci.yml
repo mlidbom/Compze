@@ -1,54 +1,108 @@
-# Push CI: on every push to any branch, build and run the full pluggable-component matrix (the build-and-test jobs), unless
-# an earlier CI run already covers the pushed commit.
+# CI: on each push to main, and when started by hand on any branch, build and run the tests of the pluggable-component
+# matrix (the test jobs), unless an earlier CI run already covers the commit.
 #
-# A CI run covers a commit when it is a run of that commit, or of a commit that differs from it only in files CI doesn't
-# test, such as documentation: .github/scripts/lib/CiCoverage.ps1 says which files. The first job looks for such a run, and
-# the test jobs are skipped when it finds one. So a push that changes nothing CI tests costs one short job, and so does a
-# commit that several branches share, pushed under one after the other.
+# A push to a work branch starts nothing. Several aigents push their branches as they go, and a full run of every push filled
+# all of GitHub's runners, so whoever wants a branch's results starts a run of its head:
+#   gh workflow run ci.yml --repo mlidbom/Compze --ref <branch>
+# Such as before a release, which the release gate requires, or to test what a local run can't, such as the other DI
+# containers. Magnus, 2026-12-05, topic 2584f97bd5a84eb18a9f133d6dcb08b9: "If you do not want and need the CI results, do
+# not check them, it is total waste". main receives only fast-forwards to commits that such a run verified, so its own run
+# finds that run and skips its test jobs.
 #
-# Each test job tests one persistence layer and transport with every DI container: four combinations in its combinations
-# file, and every test that uses pluggable components runs once for each. Until 2026-11-14 there was a job for each
-# combination. Each of them built the solution and ran the whole suite for the few tests that depend on the combination,
-# about 40 seconds of a 5-minute job, and a push waited 20 to 40 minutes for its 84 jobs. The persistence layer and the
-# transport are what a job is named after because the failures of July to November 2026 followed them, and the operating
-# system, but not the DI container.
+# A run started by hand may test part of the full matrix, chosen with the inputs below: one full run takes nearly all of
+# GitHub's runners (Magnus, 2026-12-05, same topic: "Not the full matrix always?"). The choices of jobs are lists separated
+# by commas, and one left out chooses every value. test-filter, a dotnet test --filter expression, narrows each job's tests.
+#   gh workflow run ci.yml --repo mlidbom/Compze --ref <branch> -f persistence-layers=PgSql -f transports=Tcp -f operating-systems=Linux
+#   gh workflow run ci.yml --repo mlidbom/Compze --ref <branch> -f operating-systems=Windows -f test-filter='FullyQualifiedName~Compze.Sql'
+#   - A partial run is enough to check what one part of the matrix shows: a change confined to one persistence layer or
+#     one transport, a flake in the combination it showed in, a fix of a test.
+#   - Only a full run verifies a commit. A release requires one, and so does main, which receives only verified commits.
+#     A partial run never counts as verification, whatever it tested: neither the release gate nor main's skip of a commit
+#     an earlier run tested accepts it. Its title in the Actions list starts with "Partial CI" and shows its choices.
+#     .github/scripts/lib/CiCoverage.ps1 says how the scripts tell it, and lib/CiTestJobs.ps1 declares the full matrix.
 #
-# A new run of a work branch cancels that branch's earlier run still under way: a commit pushed again soon after is rarely
-# worth its own verification, and the superseded run would only delay the next one in GitHub's queue (Magnus, 2026-12-04,
-# topic 52a81d1d62814429958fc0b92236bdce). main's runs are never cancelled, so every commit on main is verified. A commit
-# whose test jobs were skipped because another branch's run covered it is left unverified if that run is cancelled; the
-# release gate (Assert-CiPassedForCommit) demands a passed run, so such a commit can't be released without one, and a
-# manual run (workflow_dispatch) verifies it.
+# A CI run covers a commit when it is a full run of that commit, or of a commit that differs from it only in files CI
+# doesn't test, such as documentation: .github/scripts/lib/CiCoverage.ps1 says which files. The first job looks for such a
+# run, and the test jobs are skipped when it finds one. So a push that changes nothing CI tests costs one short job, and
+# so does a commit that several branches share, pushed under one after the other.
 #
-# Branches named flake-hunt/** are left out: such a branch exists to reproduce one intermittent failure with the flake-hunt
-# workflow (flake-hunt.yml), whose runners the full matrix would otherwise queue behind on every push of the hunt.
+# A new run of a work branch cancels that branch's earlier run with the same choices still under way: a branch started
+# again soon after is rarely worth its own verification, and the superseded run would only delay the next one in GitHub's
+# queue (Magnus, 2026-12-04, topic 52a81d1d62814429958fc0b92236bdce). A run with other choices goes on: a partial run
+# started for a flake doesn't cancel the full run of the branch's release. main's runs are never cancelled, so every
+# commit on main is verified. A commit whose test jobs were skipped because another branch's run covered it is left
+# unverified if that run is cancelled; the release gate (Assert-CiPassedForCommit) demands a passed run, so such a commit
+# can't be released without one, and a full manual run (workflow_dispatch) verifies it.
 #
-# Only the push trigger is used, deliberately: a pull_request trigger would double-verify every same-repo PR (once for
-# the push event, once for the PR event) and — because github.sha on a PR event is the ephemeral merge commit, not the
-# PR head — the first job below cannot tell that the pair is one commit. Every branch is already covered by push. Re-add pull_request
-# only if CI must run on fork PRs (a fork's push fires in the fork, not here).
+# No pull_request trigger, deliberately: it would double-verify a same-repo PR's head, and because github.sha on a PR
+# event is the ephemeral merge commit, not the PR head, the first job below cannot tell that the pair is one commit.
+# Re-add pull_request only if CI must run on fork PRs (a fork's push fires in the fork, not here).
 
 name: CI
 
+# A push's run keeps GitHub's title, its commit's message: a title of only whitespace leaves it. A run started by hand is
+# titled "Full CI", or "Partial CI" with its choices, each in brackets. The scripts that tell a partial run look for that
+# "Partial CI" (lib/CiCoverage.ps1).
+run-name: >-
+  ${{ github.event_name != 'workflow_dispatch' && ' '
+      || (inputs.persistence-layers || inputs.serializers || inputs.transports || inputs.operating-systems || inputs.test-filter)
+         && format('Partial CI{0}{1}{2}{3}{4}',
+                   inputs.persistence-layers && format(' [{0}]', inputs.persistence-layers) || '',
+                   inputs.serializers && format(' [{0}]', inputs.serializers) || '',
+                   inputs.transports && format(' [{0}]', inputs.transports) || '',
+                   inputs.operating-systems && format(' [{0}]', inputs.operating-systems) || '',
+                   inputs.test-filter && format(' [only the tests {0}]', inputs.test-filter) || '')
+      || 'Full CI' }}
+
 on:
   push:
-    branches: ['**', '!flake-hunt/**']
+    branches: [main]
   workflow_dispatch:
+    # Each chooses part of the full matrix; .github/scripts/Select-CiTestJobs.ps1 says how. All empty: the full matrix.
+    inputs:
+      persistence-layers:
+        description: "Persistence layers, separated by commas, of SqliteMemory, Sqlite, PgSql, MySql, MsSql. Empty: every one."
+        required: false
+        default: ""
+      serializers:
+        description: "Serializers, of SystemTextJson, Newtonsoft: each job then tests only its combinations with them. Empty: both."
+        required: false
+        default: ""
+      transports:
+        description: "Transports, of AspNetCore, NamedPipes, Tcp. Empty: every one."
+        required: false
+        default: ""
+      operating-systems:
+        description: "Operating systems, of Linux, Windows. Windows runs SqliteMemory and Sqlite only. Empty: both."
+        required: false
+        default: ""
+      test-filter:
+        description: "Runs only the tests that this dotnet test --filter expression matches, such as FullyQualifiedName~Compze.Sql. Empty: every test."
+        required: false
+        default: ""
 
 permissions:
   contents: read
 
 # Each run of main gets a group of its own: a shared group would let GitHub cancel a pending main run, even without
-# cancel-in-progress, when a newer one queues behind it.
+# cancel-in-progress, when a newer one queues behind it. A run of a work branch shares its group with the branch's runs
+# started with the same choices, and only with those.
 concurrency:
-  group: ci-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  group: >-
+    ci-${{ github.ref == 'refs/heads/main' && github.run_id
+           || format('{0} [{1}] [{2}] [{3}] [{4}] [{5}]', github.ref, inputs.persistence-layers, inputs.serializers,
+                     inputs.transports, inputs.operating-systems, inputs.test-filter) }}
   cancel-in-progress: true
 
 jobs:
-  # Skips the test jobs when an earlier CI run covers this commit, and has passed or is still running. Two cases make up
-  # nearly all of it: a push that changes only files CI doesn't test, and a commit that several branches share, pushed
-  # under one after the other. .github/scripts/Find-EarlierCiRunCoveringCommit.ps1 says how it decides, and why some run
-  # always tests.
+  # Chooses the run's test jobs, as a JSON array for each operating system's matrix: none when an earlier CI run covers
+  # this commit, otherwise those of the full matrix that the inputs choose (.github/scripts/Select-CiTestJobs.ps1), which
+  # with no inputs, as on a push, is all of it.
+  #
+  # An earlier CI run covers this commit when it is a full run that covers it, and has passed or is still running. Two
+  # cases make up nearly all of it: a push that changes only files CI doesn't test, and a commit that several branches
+  # share, pushed under one after the other. .github/scripts/Find-EarlierCiRunCoveringCommit.ps1 says how it decides, and
+  # why some run always tests.
   #
   # GitHub's own means can express neither case. A paths filter on the trigger looks at what one push changed, not at
   # whether what the commit has was tested, and it reads at most 300 changed files. A concurrency group can cancel the
@@ -56,32 +110,47 @@ jobs:
   #
   # A covering run that failed doesn't count, so a push after a failure tests again. To test a commit again without
   # pushing, run this workflow by hand: a manual run (workflow_dispatch) is a request to test, so it looks for nothing.
-  earlier-run-covering-this-commit:
-    name: Look for an earlier CI run that covers this commit
+  choose-the-test-jobs:
+    name: Choose the test jobs
     runs-on: ubuntu-latest
     permissions:
       actions: read
       contents: read
     outputs:
-      found: ${{ steps.look.outputs.found }}
+      linux: ${{ steps.choose.outputs.linux || '[]' }}
+      windows: ${{ steps.choose.outputs.windows || '[]' }}
     steps:
-      - if: github.event_name != 'workflow_dispatch'
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0     # The commit is compared with its ancestors ...
           filter: blob:none  # ... by which files differ, which takes no file contents.
           sparse-checkout: .github/scripts
 
       - id: look
+        name: Look for an earlier CI run that covers this commit
         if: github.event_name != 'workflow_dispatch'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: .github/scripts/Find-EarlierCiRunCoveringCommit.ps1 -Repository '${{ github.repository }}' -CommitSha '${{ github.sha }}' -RunId ${{ github.run_id }}
 
+      - id: choose
+        name: Choose the test jobs of the full matrix that the inputs choose
+        if: steps.look.outputs.found != 'true'
+        shell: pwsh
+        env:
+          PERSISTENCE_LAYERS: ${{ inputs.persistence-layers }}
+          SERIALIZERS: ${{ inputs.serializers }}
+          TRANSPORTS: ${{ inputs.transports }}
+          OPERATING_SYSTEMS: ${{ inputs.operating-systems }}
+          TEST_FILTER: ${{ inputs.test-filter }}
+        run: >-
+          .github/scripts/Select-CiTestJobs.ps1 -PersistenceLayers $env:PERSISTENCE_LAYERS -Serializers $env:SERIALIZERS
+          -Transports $env:TRANSPORTS -OperatingSystems $env:OPERATING_SYSTEMS -TestFilter $env:TEST_FILTER
+
   build-and-test:
-    needs: earlier-run-covering-this-commit
-    if: needs.earlier-run-covering-this-commit.outputs.found != 'true'
+    needs: choose-the-test-jobs
+    if: needs.choose-the-test-jobs.outputs.linux != '[]'
     runs-on: ubuntu-latest
 
     # The backstop, not the hang mechanism: --blame-hang (see the build-and-test action) is what catches a hung test, dumps its
@@ -90,26 +159,14 @@ jobs:
     # four to ten minutes, and a hang dump costs the ten-minute detection window plus writing the dump before the step fails.
     timeout-minutes: 30
 
-    # todo: Consider which combinations CI has to run for us to feel safe (Magnus, 2026-11-14). It runs every one: each
-    #   persistence layer with each DI container and each transport on Linux, and the Sqlite ones again on Windows. Four
-    #   to a job made the wait bearable, so this is no longer urgent, but each pluggable component added still
-    #   multiplies the work.
-    #   A place to start (Claude's suggestion, not decided): every pair of components together at least once, and the
-    #   full matrix only before a release. That is 26 combinations where three transports make 84.
-    # System.Text.Json, the default serializer, runs with every combination. Newtonsoft runs with SqliteMemory alone: the
-    # specifications of the serializers themselves, [PCTSerializer], run on both serializers in every job anyway.
+    # The full matrix, and why it is what it is, is declared in .github/scripts/lib/CiTestJobs.ps1, as are the jobs' names.
+    # Each job tests one persistence layer and transport, with one or two combinations of a DI container and a serializer.
     strategy:
       fail-fast: false
       matrix:
-        persistence: [SqliteMemory, Sqlite, PgSql, MySql, MsSql]
-        serializer: [SystemTextJson]
-        transport: [AspNetCore, NamedPipes, Tcp]
-        include:
-          - { persistence: SqliteMemory, serializer: Newtonsoft, transport: AspNetCore, configuration: Release }
-          - { persistence: SqliteMemory, serializer: Newtonsoft, transport: NamedPipes }
-          - { persistence: SqliteMemory, serializer: Newtonsoft, transport: Tcp }
+        include: ${{ fromJSON(needs.choose-the-test-jobs.outputs.linux) }}
 
-    name: "Test (${{ matrix.persistence }}:every DI container:${{ matrix.serializer }}:${{ matrix.transport }})"
+    name: ${{ matrix.name }}
 
     services:
       postgres:
@@ -165,23 +222,18 @@ jobs:
       - name: Build and Test
         uses: ./.github/actions/build-and-test
         with:
-          configuration: ${{ matrix.configuration || 'Debug' }}
-          dumps-artifact-label: ${{ matrix.persistence }}-${{ matrix.serializer }}-${{ matrix.transport }}
-          pluggable-components: |
-            ${{ matrix.persistence }}:Microsoft:${{ matrix.serializer }}:${{ matrix.transport }}
-            ${{ matrix.persistence }}:Autofac:${{ matrix.serializer }}:${{ matrix.transport }}
-            ${{ matrix.persistence }}:DryIoc:${{ matrix.serializer }}:${{ matrix.transport }}
-            ${{ matrix.persistence }}:LightInject:${{ matrix.serializer }}:${{ matrix.transport }}
+          configuration: ${{ matrix.configuration }}
+          test-filter: ${{ matrix.test-filter }}
+          test-projects: ${{ matrix.test-projects }}
+          dumps-artifact-label: ${{ matrix.persistence }}-${{ matrix.transport }}
+          pluggable-components: ${{ matrix.combinations }}
 
-  # Windows coverage for the container-free persistence layers. The DB engines run only on Linux because GitHub's service
-  # containers (postgres/mysql/mssql images) cannot be hosted on a Windows runner, but SqliteMemory and Sqlite need no
-  # container - so they run here to exercise the genuinely platform-divergent code CI otherwise never touches on Windows:
-  # the named-pipe transport (Win32 kernel pipes vs the Unix-domain-socket emulation on Linux), the Sqlite process lock's
-  # OS mutex, and Windows path / file-locking / line-ending handling. A separate job rather than an os matrix axis so the
-  # services block above stays off Windows entirely.
+  # Windows coverage for the container-free persistence layers, SqliteMemory and Sqlite: .github/scripts/lib/CiTestJobs.ps1
+  # says why. A separate job rather than an os matrix axis so the services block above stays off Windows entirely: GitHub's
+  # service containers can't run on a Windows runner.
   build-and-test-windows:
-    needs: earlier-run-covering-this-commit
-    if: needs.earlier-run-covering-this-commit.outputs.found != 'true'
+    needs: choose-the-test-jobs
+    if: needs.choose-the-test-jobs.outputs.windows != '[]'
     runs-on: windows-latest
 
     # Same backstop, same reasoning as the Linux job above.
@@ -190,11 +242,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        persistence: [SqliteMemory, Sqlite]
-        serializer: [SystemTextJson]
-        transport: [AspNetCore, NamedPipes, Tcp]
+        include: ${{ fromJSON(needs.choose-the-test-jobs.outputs.windows) }}
 
-    name: "Windows Test (${{ matrix.persistence }}:every DI container:${{ matrix.serializer }}:${{ matrix.transport }})"
+    name: ${{ matrix.name }}
 
     env:
       COMPOSABLE_MACHINE_SLOWNESS: "5.0"
@@ -208,10 +258,8 @@ jobs:
       - name: Build and Test
         uses: ./.github/actions/build-and-test
         with:
-          configuration: Debug
-          dumps-artifact-label: ${{ matrix.persistence }}-${{ matrix.serializer }}-${{ matrix.transport }}
-          pluggable-components: |
-            ${{ matrix.persistence }}:Microsoft:${{ matrix.serializer }}:${{ matrix.transport }}
-            ${{ matrix.persistence }}:Autofac:${{ matrix.serializer }}:${{ matrix.transport }}
-            ${{ matrix.persistence }}:DryIoc:${{ matrix.serializer }}:${{ matrix.transport }}
-            ${{ matrix.persistence }}:LightInject:${{ matrix.serializer }}:${{ matrix.transport }}
+          configuration: ${{ matrix.configuration }}
+          test-filter: ${{ matrix.test-filter }}
+          test-projects: ${{ matrix.test-projects }}
+          dumps-artifact-label: ${{ matrix.persistence }}-${{ matrix.transport }}
+          pluggable-components: ${{ matrix.combinations }}

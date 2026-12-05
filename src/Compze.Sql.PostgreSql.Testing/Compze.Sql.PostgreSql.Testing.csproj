@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <Version>0.1.0-alpha</Version>
+    <Description>Test databases from a DbPool for Compze's named PostgreSQL domain databases: PgSqlTestDatabases() has a root container and its clones use them.</Description>
+  </PropertyGroup>
+  <!-- Compze.DbPool — flex reference -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_DbPool)' == 'true'">
+    <PackageReference Include="Compze.DbPool" Version="*-*" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePackageReference_Compze_DbPool)' != 'true'">
+    <ProjectReference Include="..\Compze.DbPool\Compze.DbPool.csproj" />
+  </ItemGroup>
+  <!-- Compze.DbPool.PostgreSql — flex reference -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_DbPool_PostgreSql)' == 'true'">
+    <PackageReference Include="Compze.DbPool.PostgreSql" Version="*-*" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePackageReference_Compze_DbPool_PostgreSql)' != 'true'">
+    <ProjectReference Include="..\Compze.DbPool.PostgreSql\Compze.DbPool.PostgreSql.csproj" />
+  </ItemGroup>
+  <!-- Compze.DependencyInjection — flex reference -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">
+    <PackageReference Include="Compze.DependencyInjection" Version="*-*" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' != 'true'">
+    <ProjectReference Include="..\Compze.DependencyInjection\Compze.DependencyInjection.csproj" />
+  </ItemGroup>
+  <!-- Compze.Sql.PostgreSql — flex reference -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_PostgreSql)' == 'true'">
+    <PackageReference Include="Compze.Sql.PostgreSql" Version="*-*" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_PostgreSql)' != 'true'">
+    <ProjectReference Include="..\Compze.Sql.PostgreSql\Compze.Sql.PostgreSql.csproj" />
+  </ItemGroup>
+  <!-- Compze.Sql.Testing — flex reference -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Testing)' == 'true'">
+    <PackageReference Include="Compze.Sql.Testing" Version="*-*" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Testing)' != 'true'">
+    <ProjectReference Include="..\Compze.Sql.Testing\Compze.Sql.Testing.csproj" />
+  </ItemGroup>
+</Project>

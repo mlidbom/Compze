@@ -1,5 +1,6 @@
 using System.Data.Common;
 using Compze.Abstractions.Configuration;
+using Compze.DbPool;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
@@ -32,7 +33,7 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
       poolBuilder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
       await using(var poolContainer = poolBuilder.Build())
       {
-         var reservedDatabase = await poolContainer.Resolve<DbPool.DbPool>().ConnectionStringForAsync("database administration");
+         var reservedDatabase = await poolContainer.Resolve<DbPool.IDbPool>().ConnectionStringForAsync("database administration");
          _database = new ServerDatabase(reservedDatabase);
       }
 
@@ -71,7 +72,7 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
    }
 
    ///<summary>A database created exclusively for this case. Other test processes may still have idle connections to
-   /// a database previously released to the shared <see cref="DbPool.DbPool"/>, so the reservation only locates the server.</summary>
+   /// a database previously released to the shared <see cref="IDbPool"/>, so the reservation only locates the server.</summary>
    sealed class ServerDatabase : IDisposable
    {
       readonly string _name = $"disposal_{Guid.NewGuid():N}";

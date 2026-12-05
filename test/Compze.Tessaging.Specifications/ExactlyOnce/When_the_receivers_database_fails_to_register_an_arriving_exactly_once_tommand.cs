@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Compze.DependencyInjection;
 using Compze.Internals.SystemCE;
 using Compze.Must;
@@ -21,12 +22,12 @@ public class When_the_receivers_database_fails_to_register_an_arriving_exactly_o
    IReadOnlyList<string> _messagesOfWhatStoppedTheReceiver = [];
    IReadOnlyList<int> _tommandsHandledBeforeTheRestart = [];
 
-   string ReceiversConnectionString => Receiver.ServiceLocator.Resolve<DbPool.DbPool>().ConnectionStringFor(ReceiversId.ToString());
+   string ReceiversConnectionString => Receiver.ServiceLocator.Resolve<DbPool.IDbPool>().ConnectionStringFor(ReceiversId.ToString());
 
    protected override async Task InitializeAsyncInternal()
    {
       await StartHostAsync();
-      using(InjectedDatabaseCommandFailure.OfTheNextCommand(ReceiversConnectionString, sql => sql.ContainsOrdinal("INSERT INTO Receiver_InboxTessages")))
+      using(InjectedDatabaseCommandFailure.OfTheNextCommand(ReceiversConnectionString, sql => Regex.IsMatch(sql, @"INSERT INTO \w+_InboxTessages\b")))
       {
          //In one unit of work, so that the second is in the Sender's outbox before the first can stop the Receiver, and the
          //host with it.

@@ -1,6 +1,6 @@
 # The post-release binding check (see PostReleaseBindingCheck/README.md): fails when, once this release is out, the Compze
-# packages nuget.org serves would fail at runtime against each other. It checks the release's own build of each package
-# it publishes together with nuget.org's newest version of every other package.
+# packages the public feeds serve would fail at runtime against each other. It checks the release's own build of each
+# package it publishes together with the newest published version of every other package (lib/PublicFeeds.ps1).
 #
 # Used by Publish-NuGetWithReleases.ps1 (so by the Create Releases workflow and C-SimulateRelease), and by
 # C-Publish-ToPendingReleaseFeed, before either publishes anything.
@@ -28,39 +28,15 @@ $scriptDir = $PSScriptRoot
 . "$scriptDir/lib/ExactVersionDependencies.ps1"
 . "$scriptDir/lib/ReleaseDetails.ps1"
 . "$scriptDir/lib/ReleaseSelection.ps1"
-. "$scriptDir/lib/NuGetOrgVersions.ps1"
+. "$scriptDir/lib/PublicFeeds.ps1"
 
-function GetNuGetOrgNewestVersions($PackagesTheReleaseLeavesAsTheyAre) {
-    # For each package, the newest version nuget.org serves: what a consumer gets. A package with a release tag that
-    # nuget.org has no version of is a failed publish, which the release summary reports as NUGET MISSING; it can't be
-    # checked, so it's left out with a warning.
-    $versionsByPackageName = GetNuGetOrgRestorableVersionsMap @($PackagesTheReleaseLeavesAsTheyAre | ForEach-Object { $_.PackageName })
+function GetNewestPublishedVersions($PackagesTheReleaseLeavesAsTheyAre) {
+    # For each package, its newest published version: what a consumer gets. Each has one: GetPackagesToRelease refuses a
+    # release while a version with a release tag isn't published yet.
+    $versionsByPackageName = GetPublishedVersionsMap @($PackagesTheReleaseLeavesAsTheyAre | ForEach-Object { $_.PackageName })
     foreach ($package in $PackagesTheReleaseLeavesAsTheyAre) {
-        $versions = @($versionsByPackageName[$package.PackageName])
-        if ($versions.Count -eq 0) {
-            Write-Warning "Post-release binding check: $($package.PackageName) has a release tag, but nuget.org has no version of it, so the check leaves it out."
-            continue
-        }
-        [PSCustomObject]@{ PackageName = $package.PackageName; Version = $versions[-1] }
+        [PSCustomObject]@{ PackageName = $package.PackageName; Version = @($versionsByPackageName[$package.PackageName])[-1] }
     }
-}
-
-function SaveNuGetOrgNupkgs($Packages, [string]$Directory) {
-    # Downloads each package's nupkg from nuget.org's package content index, where restore downloads it from. Returns the paths.
-    $downloads = @($Packages | ForEach-Object {
-        $id = $_.PackageName.ToLowerInvariant()
-        $version = $_.Version.ToLowerInvariant()
-        [PSCustomObject]@{
-            Uri  = "https://api.nuget.org/v3-flatcontainer/$id/$version/$id.$version.nupkg"
-            Path = Join-Path $Directory "$id.$version.nupkg"
-        }
-    })
-    $downloads | ForEach-Object -Parallel {
-        $ErrorActionPreference = 'Stop'
-        $ProgressPreference = 'SilentlyContinue'
-        Invoke-WebRequest -Uri $_.Uri -OutFile $_.Path -TimeoutSec 60
-    } -ThrottleLimit 20
-    return @($downloads | ForEach-Object { $_.Path })
 }
 
 $publishablePackages = @(GetPublishablePackages @(GetPackagesFromNupkgFiles $NupkgsPath))
@@ -73,12 +49,10 @@ $packagesTheReleaseLeavesAsTheyAre = @($publishablePackages | Where-Object { $na
 $downloadDirectory = Join-Path ([IO.Path]::GetTempPath()) "compze-post-release-binding-check-$([guid]::NewGuid())"
 New-Item -ItemType Directory -Path $downloadDirectory | Out-Null
 try {
-    # todo: compze-owner-rep, 2026-12-02: before overlapping releases during nuget.org indexing, also check the newest
-    #   versions across both public feeds. The nuget.org-only mix below remains a separate consumer configuration.
-    $nuGetOrgNupkgs = @(SaveNuGetOrgNupkgs @(GetNuGetOrgNewestVersions $packagesTheReleaseLeavesAsTheyAre) $downloadDirectory)
+    $publishedNupkgs = @(SavePublishedNupkgs @(GetNewestPublishedVersions $packagesTheReleaseLeavesAsTheyAre) $downloadDirectory)
     $thisReleaseNupkgs = @($packagesToRelease | ForEach-Object { Join-Path $NupkgsPath "$($_.PackageName).$($_.Version).nupkg" })
 
-    & dotnet run --project (Join-Path $scriptDir "PostReleaseBindingCheck") --configuration Release --verbosity quiet -- --this-release @thisReleaseNupkgs --on-nuget-org @nuGetOrgNupkgs
+    & dotnet run --project (Join-Path $scriptDir "PostReleaseBindingCheck") --configuration Release --verbosity quiet -- --this-release @thisReleaseNupkgs --published @publishedNupkgs
     $checkExitCode = $LASTEXITCODE
 } finally {
     Remove-Item -LiteralPath $downloadDirectory -Recurse -Force

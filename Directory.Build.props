@@ -73,12 +73,22 @@
     <UsePackageReference_Compze_Sql_Common Condition="'$(UsePackageReference_Compze_Sql_Common)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Sql.Common.csproj|'))">true</UsePackageReference_Compze_Sql_Common>
     <!-- Compze.Sql.MicrosoftSql -->
     <UsePackageReference_Compze_Sql_MicrosoftSql Condition="'$(UsePackageReference_Compze_Sql_MicrosoftSql)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Sql.MicrosoftSql.csproj|'))">true</UsePackageReference_Compze_Sql_MicrosoftSql>
+    <!-- Compze.Sql.MicrosoftSql.Testing -->
+    <UsePackageReference_Compze_Sql_MicrosoftSql_Testing Condition="'$(UsePackageReference_Compze_Sql_MicrosoftSql_Testing)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Sql.MicrosoftSql.Testing.csproj|'))">true</UsePackageReference_Compze_Sql_MicrosoftSql_Testing>
     <!-- Compze.Sql.MySql -->
     <UsePackageReference_Compze_Sql_MySql Condition="'$(UsePackageReference_Compze_Sql_MySql)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Sql.MySql.csproj|'))">true</UsePackageReference_Compze_Sql_MySql>
+    <!-- Compze.Sql.MySql.Testing -->
+    <UsePackageReference_Compze_Sql_MySql_Testing Condition="'$(UsePackageReference_Compze_Sql_MySql_Testing)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Sql.MySql.Testing.csproj|'))">true</UsePackageReference_Compze_Sql_MySql_Testing>
     <!-- Compze.Sql.PostgreSql -->
     <UsePackageReference_Compze_Sql_PostgreSql Condition="'$(UsePackageReference_Compze_Sql_PostgreSql)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Sql.PostgreSql.csproj|'))">true</UsePackageReference_Compze_Sql_PostgreSql>
+    <!-- Compze.Sql.PostgreSql.Testing -->
+    <UsePackageReference_Compze_Sql_PostgreSql_Testing Condition="'$(UsePackageReference_Compze_Sql_PostgreSql_Testing)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Sql.PostgreSql.Testing.csproj|'))">true</UsePackageReference_Compze_Sql_PostgreSql_Testing>
     <!-- Compze.Sql.Sqlite -->
     <UsePackageReference_Compze_Sql_Sqlite Condition="'$(UsePackageReference_Compze_Sql_Sqlite)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Sql.Sqlite.csproj|'))">true</UsePackageReference_Compze_Sql_Sqlite>
+    <!-- Compze.Sql.Sqlite.Testing -->
+    <UsePackageReference_Compze_Sql_Sqlite_Testing Condition="'$(UsePackageReference_Compze_Sql_Sqlite_Testing)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Sql.Sqlite.Testing.csproj|'))">true</UsePackageReference_Compze_Sql_Sqlite_Testing>
+    <!-- Compze.Sql.Testing -->
+    <UsePackageReference_Compze_Sql_Testing Condition="'$(UsePackageReference_Compze_Sql_Testing)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Sql.Testing.csproj|'))">true</UsePackageReference_Compze_Sql_Testing>
     <!-- Compze.Tessaging -->
     <UsePackageReference_Compze_Tessaging Condition="'$(UsePackageReference_Compze_Tessaging)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Tessaging.csproj|'))">true</UsePackageReference_Compze_Tessaging>
     <!-- Compze.Tessaging.Abstractions -->

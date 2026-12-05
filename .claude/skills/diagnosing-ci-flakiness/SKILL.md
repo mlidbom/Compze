@@ -44,6 +44,11 @@ That local reproduction can fail where CI's succeeds: the 2026-11-12 case reprod
 `DOTNET_PROCESSOR_COUNT=1` included, and in 11% of Linux CI runs. When a flake won't reproduce locally, hunt it in CI
 rather than theorise further:
 
+- **A partial CI run** runs the CI test jobs of the combination a flake showed in, once, and leaves the rest of
+  GitHub's runners to others: `gh workflow run ci.yml --repo mlidbom/Compze --ref <branch> -f persistence-layers=PgSql
+  -f transports=Tcp -f operating-systems=Linux`, and `-f test-filter='FullyQualifiedName~<the test's class>'` to run
+  only its tests. It suits checking a fix, or a flake that shows often; `ci.yml`'s header lists the choices. It never
+  verifies a commit: a release, and main, need a full run, started with no choices.
 - **The flake-hunt workflow** (`.github/workflows/flake-hunt.yml`): push a branch named `flake-hunt/<what>` with the
   workflow's combination and test project set, and `HUNTED_TEST_FILTER` to run only the hunted tests of a big project.
   One push runs them 20 times on each of 8 runners, each run from a fresh runner's state, with a DbPool service when
@@ -127,7 +132,8 @@ it: "The requested operation cannot be completed because the connection has been
 What that hunt left for the next one:
 
 - **The flake-hunt workflow runs on SQL Server** (persistence `MsSql`), and with `di: every` on the four DI containers in
-  one process, as each CI test job does.
+  one process, as each CI test job did until 2026-12-05, when CI went to every pair of components, one or two
+  combinations to a job (`.github/scripts/lib/CiTestJobs.ps1`).
 - **A probe for two users of one SQL Server physical connection,** on the branch `flake-hunt/mssql-garbage-probe-perf`:
   it listens to SqlClient's diagnostic events and reports two commands in progress at once on one `ClientConnectionId`,
   and a close while one is, with both commands' SQL, parameters, transactions and stacks. Two traps it hit: SqlClient

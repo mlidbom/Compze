@@ -1,11 +1,14 @@
+using System.Text.Json.Serialization;
+
 namespace Compze.DbPool.ServiceClient._internal.Protocol;
 
 ///<summary>The answer to <see cref="ReturnPool"/>: that the service took the pool's databases back, or why it didn't.</summary>
 sealed class PoolReturned : AnswerOfTheDbPoolService
 {
-   internal static PoolReturned Accepted() => new();
+   [JsonConstructor]
+   PoolReturned(string? whyRefused) : base(whyRefused) {}
 
-   internal static PoolReturned Refused(string whyRefused) => new() { WhyRefused = whyRefused };
+   internal static PoolReturned Accepted() => new(whyRefused: null);
 
-   PoolReturned() {}
+   internal static PoolReturned Refused(string whyRefused) => new(whyRefused);
 }

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Compze.DbPool._internal;
 using MemoryPack;
 
 namespace Compze.DbPool._private;

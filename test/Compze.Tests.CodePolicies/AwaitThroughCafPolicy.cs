@@ -67,13 +67,25 @@ public static class AwaitThroughCafPolicy
       typeof(ValueTaskAwaitableResumingOnTheThreadPool<>)
    };
 
+   ///<summary>The full names of the copies of <see cref="CafsAwaitables"/> that Compze.DbPool keeps, internal to it, since it uses neither<br/>
+   /// Compze.Internals.SystemCE nor Compze.Threading's internal caf.</summary>
+   static readonly IReadOnlySet<string> DbPoolsCopiesOfCafsAwaitables = new HashSet<string>(StringComparer.Ordinal)
+   {
+      "Compze.DbPool._internal.Tasks.TaskAwaitableResumingOnTheThreadPool",
+      "Compze.DbPool._internal.Tasks.TaskAwaitableResumingOnTheThreadPool`1",
+      "Compze.DbPool._internal.Tasks.ValueTaskAwaitableResumingOnTheThreadPool",
+      "Compze.DbPool._internal.Tasks.ValueTaskAwaitableResumingOnTheThreadPool`1"
+   };
+
+   static bool IsOneOfCafsAwaitables(Type type) => CafsAwaitables.Contains(type) || DbPoolsCopiesOfCafsAwaitables.Contains(type.FullName!);
+
    static readonly IReadOnlySet<Type> TaskTypes = new HashSet<Type> { typeof(Task), typeof(Task<>), typeof(ValueTask), typeof(ValueTask<>) };
 
    const BindingFlags DeclaredByTheType = BindingFlags.DeclaredOnly | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
 
    static List<string> CallsToAConfigureAwaitThatCafReplacesIn(IEnumerable<Type> types) =>
    [
-      .. types.Where(type => !CafsAwaitables.Contains(type))
+      .. types.Where(type => !IsOneOfCafsAwaitables(type))
               .SelectMany(type => type.GetMethods(DeclaredByTheType).Concat<MethodBase>(type.GetConstructors(DeclaredByTheType)))
               .SelectMany(method => method.MethodsItsBodyCalls()
                                           .Where(IsAConfigureAwaitThatCafReplaces)

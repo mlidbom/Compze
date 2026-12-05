@@ -1,6 +1,5 @@
-using Compze.Contracts;
 using Compze.DbPool.ServiceClient._internal;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.DbPool._internal.Tasks;
 
 namespace Compze.DbPool.Service._private;
 
@@ -33,7 +32,7 @@ static class AsALogonTask
       }
 
       return await TheTask.RegisterAndStartAsync("The Compze DbPool service, which lends its SQL servers' empty databases to tests.",
-                                                 Environment.ProcessPath._assert().NotNull(),
+                                                 Environment.ProcessPath ?? throw new InvalidOperationException("This process has no path to run the logon task with."),
                                                  ["logon-task", "--configuration", configurationFile.FullName]).caf();
    }
 
@@ -48,7 +47,7 @@ static class AsALogonTask
    /// goes to <c>service.log</c> beside <paramref name="configurationFile"/>.</summary>
    internal static async Task<int> RunAsync(FileInfo configurationFile, string configurationToFillIn, string poolName)
    {
-      using var log = new StreamWriter(Path.Combine(configurationFile.DirectoryName._assert().NotNull(), "service.log"), append: true) { AutoFlush = true };
+      using var log = new StreamWriter(Path.Combine(configurationFile.DirectoryName ?? throw new ArgumentException($"{configurationFile.FullName} is in no folder.", nameof(configurationFile)), "service.log"), append: true) { AutoFlush = true };
       Console.SetOut(log);
       Console.SetError(log);
       return await RunCommand.UntilTheStandardInputEnds(configurationFile).RunAsync(configurationToFillIn, poolName).caf();

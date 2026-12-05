@@ -10,7 +10,10 @@ function C-Test-Commit {
     By default, builds the solution before running tests.
     Use -NoBuild to skip building (assumes already built).
     Use -Clean or -FullGitReset to clean and build before testing.
-    
+
+    When a test process crashes, shows after the run's summary what that test assembly's run wrote to standard output,
+    which says why, as C-Test does.
+
     Returns exit code 0 on success, 1 on failure.
     
     .PARAMETER FailureText
@@ -118,7 +121,7 @@ function C-Test-Commit {
             # Run tests
             $result = C-Run-TestRun -SolutionPath $script:CompzeSolutionPath
             
-            # A test process that died fails the run without reporting a failed test: count that run as one failure.
+            # A test process that crashed fails the run without reporting a failed test: count that run as one failure.
             $failuresInThisRun = if ($result.ExitCode -ne 0 -and $result.Failed -eq 0) { 1 } else { $result.Failed }
             $totalFailures += $failuresInThisRun
             
@@ -129,7 +132,8 @@ function C-Test-Commit {
             
             # Display iteration summary
             Show-TestIterationSummary -IterationNumber $i -TotalIterations $Iterations -Failed $result.Failed -Passed $result.Succeeded -Skipped $result.Skipped -Total $result.Executed -CumulativeFailures $totalFailures -ElapsedSeconds $result.ElapsedSeconds
-            
+            Show-OutputOfCrashedTestProcesses -TestAssemblyRuns $result.TestAssemblyRuns
+
             # Check for FailureText if specified
             if ($FailureText) {
                 $outputString = $result.TestOutput | Out-String

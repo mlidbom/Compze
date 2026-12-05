@@ -1,0 +1,17 @@
+namespace Compze.Sql.Testing;
+
+///<summary>Who creates the schemas of the databases a pool reserves for a root container's named domain databases, as registered by<br/>
+/// <c>PgSqlTestDatabases</c>, <c>MySqlTestDatabases</c> or <c>MsSqlTestDatabases</c>.</summary>
+public enum TestDatabaseSchemas
+{
+   ///<summary>The pool sets them up, as it reserves a database, with the tables of every container that uses the database, which each declares<br/>
+   /// before the reservation: an endpoint as it is built. An exactly-once endpoint's tables are named by its number in its database, such<br/>
+   /// as <c>E1_InboxTessages</c>, rather than by its name, so that the databases of most tests have one schema.</summary>
+   ///<remarks>A container that joins a database after it is reserved, such as an endpoint of a host started after another host started<br/>
+   /// on the database, throws as it declares tables the database lacks: such a test needs <see cref="CreatedByTheirUsers"/>.</remarks>
+   SetUpByThePool,
+
+   ///<summary>The databases' users create them, as in production, and an exactly-once endpoint's tables are named after it. For the<br/>
+   /// specifications of what production does.</summary>
+   CreatedByTheirUsers
+}

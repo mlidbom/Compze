@@ -1,6 +1,7 @@
-# A package's manifest (its .nuspec), read from a package file or from nuget.org, and the release notes written into a
+# A package's manifest (its .nuspec), read from a package file or from a public feed, and the release notes written into a
 # package file's manifest. Used by the release scripts and by DevScripts. DevScripts dot-sources this file into an
-# interactive PowerShell session, so nothing in it may call exit.
+# interactive PowerShell session, so nothing in it may call exit. Needs PublicFeeds.ps1 dot-sourced too, to read a
+# published version's manifest.
 
 function ConvertFromPackageManifestXml([string]$ManifestXml) {
     # Reads a package's id, version, the commit it was built from and its Compze dependency floors, out of the text of
@@ -54,11 +55,9 @@ function ReadNupkgManifest([string]$NupkgPath) {
     return ConvertFromPackageManifestXml $manifestXml
 }
 
-function ReadNuGetOrgPackageManifest([string]$PackageId, [string]$Version) {
-    # The manifest of the package nuget.org serves for one version (see ConvertFromPackageManifestXml).
-    $id = $PackageId.ToLowerInvariant()
-    $manifestXml = (Invoke-WebRequest -Uri "https://api.nuget.org/v3-flatcontainer/$id/$($Version.ToLowerInvariant())/$id.nuspec" -TimeoutSec 30).Content
-    return ConvertFromPackageManifestXml $manifestXml
+function ReadPublishedPackageManifest([string]$PackageId, [string]$Version) {
+    # The manifest of a published version, read from the public feed that has it (see ConvertFromPackageManifestXml).
+    return ConvertFromPackageManifestXml (ReadPublishedPackageManifestXml $PackageId $Version)
 }
 
 function WriteReleaseNotesIntoNupkg([string]$NupkgPath, [string]$ReleaseNotes) {

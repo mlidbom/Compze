@@ -2,17 +2,16 @@ using System.Data.Common;
 using System.Threading.Channels;
 using Compze.DbPool.Service._private.Engines;
 using Compze.DbPool.ServiceClient._internal.Protocol;
-using Compze.Internals.Logging;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.DbPool._internal.Tasks;
 
 namespace Compze.DbPool.Service._private.Instances;
 
 ///<summary>A SQL instance the service lends databases on: it takes the instance's lock, and lends, takes back, empties and drops the pool's<br/>
 /// databases there for as long as it holds it. When it loses the lock with the ownership connection, it lends nothing until it has taken<br/>
-/// the lock again, and the tommands waiting meanwhile wait for that. Each time it takes the lock, it knows nothing of the reservations made<br/>
+/// the lock again, and the requests waiting meanwhile wait for that. Each time it takes the lock, it knows nothing of the reservations made<br/>
 /// before: it resets each database of the pool it finds, and lends it again once empty.</summary>
 ///<remarks>Everything it does with what it keeps of the pools and databases, it does one piece of work at a time, on one task: what the<br/>
-/// pools ask, the outcome of each creation, reset and drop, and a tick each second. Creating, emptying and dropping databases runs on tasks<br/>
+/// pools ask, the outcome of each creation, check, reset and drop, and a tick each second. Creating, checking, emptying and dropping databases runs on tasks<br/>
 /// of its own, beside it, so that no pool waits for a reset to reserve a database that is ready.</remarks>
 sealed partial class OwnedSqlInstance : IAsyncDisposable
 {
@@ -34,9 +33,9 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
    readonly string _poolName;
    readonly int _maximumNumberOfDatabases;
 
-   ///<summary>How long a tommand waits for the service to own the instance, and a reservation for a database to be ready, before the service<br/>
+   ///<summary>How long a request waits for the service to own the instance, and a reservation for a database to be ready, before the service<br/>
    /// refuses it: <see cref="DbPoolServiceConfiguration.HowLongAPoolWaits"/>.</summary>
-   readonly TimeSpan _patienceOfATommand;
+   readonly TimeSpan _patienceOfARequest;
    readonly Channel<Work> _work = Channel.CreateUnbounded<Work>(new UnboundedChannelOptions { SingleReader = true });
    readonly CancellationTokenSource _stopping = new();
    readonly Task _doingTheWork;
@@ -58,7 +57,7 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
       _instance = instance;
       _poolName = configuration.PoolName;
       _maximumNumberOfDatabases = configuration.MaximumNumberOfDatabases;
-      _patienceOfATommand = configuration.HowLongAPoolWaits;
+      _patienceOfARequest = configuration.HowLongAPoolWaits;
       _work.Writer.TryWrite(Tick.Instance);
       _doingTheWork = Task.Run(DoTheWorkUntilStoppedAsync);
       _ticking = Task.Run(TickUntilStoppedAsync);
@@ -72,13 +71,13 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
    /// instance's lock throughout <see cref="PatienceWithAnotherOwnerAtTheStart"/>.</summary>
    internal Task Started => _started.Task;
 
-   internal Task<PoolOpened> OpenPoolAsync(TimeSpan reservationLength) => AskAsync(new OpenPoolRequest(reservationLength, DeadlineOfATommand()));
+   internal Task<PoolOpened> OpenPoolAsync(Guid poolId, TimeSpan reservationLength) => AskAsync(new OpenPoolRequest(poolId, reservationLength, DeadlineOfARequest()));
 
-   internal Task<DatabaseReserved> ReserveAsync(Guid poolId, string reservationName) => AskAsync(new ReserveRequest(poolId, reservationName, DeadlineOfATommand()));
+   internal Task<DatabaseReserved> ReserveAsync(Guid poolId, string reservationName, Schema schema) => AskAsync(new ReserveRequest(poolId, reservationName, schema, DeadlineOfARequest()));
 
-   internal Task<PoolReturned> ReturnAsync(Guid poolId) => AskAsync(new ReturnRequest(poolId, DeadlineOfATommand()));
+   internal Task<PoolReturned> ReturnAsync(Guid poolId) => AskAsync(new ReturnRequest(poolId, DeadlineOfARequest()));
 
-   DateTime DeadlineOfATommand() => DateTime.UtcNow + _patienceOfATommand;
+   DateTime DeadlineOfARequest() => DateTime.UtcNow + _patienceOfARequest;
 
    Task<TAnswer> AskAsync<TAnswer>(Request<TAnswer> request) where TAnswer : AnswerOfTheDbPoolService
    {
@@ -131,11 +130,17 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
          case Tick:
             await TickAsync().caf();
             break;
-         case DatabaseCreated created:
-            TakeIn(created);
+         case DatabasePreparedForARequest prepared:
+            TakeIn(prepared);
             break;
          case DatabaseReset reset:
             TakeIn(reset);
+            break;
+         case ReturnedDatabasesChecked check:
+            TakeIn(check);
+            break;
+         case DatabaseEmptied emptied:
+            TakeIn(emptied);
             break;
          case DatabaseDropped dropped:
             TakeIn(dropped);
@@ -144,6 +149,7 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
 
       ServeTheWaiting();
       StartResets();
+      StartEmptyings();
    }
 
    async Task TickAsync()
@@ -168,10 +174,10 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
    string WhyNotServed(Request request)
    {
       if(_ownership is not {} ownership) return $"The DbPool service doesn't own {_instance.Description} under the pool name '{_poolName}': {_whyNotOwned}.";
-      if(request is not ReserveRequest) return $"The DbPool service didn't get to it within {_patienceOfATommand.TotalSeconds} seconds.";
+      if(request is not ReserveRequest) return $"The DbPool service didn't get to it within {_patienceOfARequest.TotalSeconds} seconds.";
       var reserved = ownership.Databases.Where(it => it.State == PoolDatabaseState.Reserved).ToList();
       var pools = reserved.Select(it => it.PoolId).Distinct().Count();
-      return $"No database of {_instance.Description} was ready within {_patienceOfATommand.TotalSeconds} seconds: {reserved.Count} of the {_maximumNumberOfDatabases} the service may create were reserved, by {pools} {(pools == 1 ? "pool" : "pools")}, and the others were being reset or created. A pool that waits for a database keeps the ones it holds: when more tests hold databases at once than there are databases, run fewer at once.";
+      return $"No database of {_instance.Description} was ready within {_patienceOfARequest.TotalSeconds} seconds: {reserved.Count} of the {_maximumNumberOfDatabases} the service may create were reserved, by {pools} {(pools == 1 ? "pool" : "pools")}, and the others were being reset or created. A pool that waits for a database keeps the ones it holds: when more tests hold databases at once than there are databases, run fewer at once.";
    }
 
    async Task TryToTakeTheLockAsync()
@@ -199,7 +205,7 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
 #pragma warning restore CA2000
          _ownership = ownership;
          _dropsUnderWay.Clear();
-         this.Log().Info($"The DbPool service owns {_instance.Description} under the pool name '{_poolName}'. It resets the {ownership.Databases.Count()} databases of the pool it found there, and lends each again once empty.");
+         ServiceLog.Info($"The DbPool service owns {_instance.Description} under the pool name '{_poolName}'. It resets the {ownership.Databases.Count()} databases of the pool it found there, and lends each again once empty.");
          _started.TrySetResult();
       }
 #pragma warning disable CA1031 // The guard around one attempt to take the lock: whatever it failed with is why the service doesn't own the instance, which a refusal tells, and it tries again.
@@ -219,13 +225,13 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
    ///<summary>Logs why the service doesn't own the instance, when the reason changes: it tries again every few seconds.</summary>
    void NotOwned(string why)
    {
-      if(why != _whyNotOwned) this.Log().Warning($"The DbPool service doesn't own {_instance.Description} under the pool name '{_poolName}': {why}. It tries again every {BetweenAttemptsToTakeTheLock.TotalSeconds} seconds.");
+      if(why != _whyNotOwned) ServiceLog.Warning($"The DbPool service doesn't own {_instance.Description} under the pool name '{_poolName}': {why}. It tries again every {BetweenAttemptsToTakeTheLock.TotalSeconds} seconds.");
       _whyNotOwned = why;
    }
 
    async Task LoseTheOwnershipAsync(Exception failure)
    {
-      this.Log().Error(failure, $"The DbPool service gives up its ownership of {_instance.Description}, and takes it again, resetting the databases it lent.");
+      ServiceLog.Error(failure, $"The DbPool service gives up its ownership of {_instance.Description}, and takes it again, resetting the databases it lent.");
       NotOwned($"it gave the lock up after {failure.GetType().Name}: {failure.Message}");
       if(_ownership is {} ownership)
       {
@@ -248,7 +254,7 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
    {
       foreach(var ended in ownership.Databases.Where(it => it.ReservationHasEndedAt(now)).ToList())
       {
-         this.Log().Warning($"The reservation of {ended} ended at {ended.ReservedUntil:O}, before its pool returned it: the database is retired.");
+         ServiceLog.Warning($"The reservation of {ended} ended at {ended.ReservedUntil:O}, before its pool returned it: the database is retired.");
          ownership.Update(ended.Retired());
       }
    }
@@ -260,19 +266,69 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
          ownership.Forget(forgotten);
    }
 
-   ///<summary>Starts creating a database for <paramref name="request"/>, which the service may still do: when none is ready, and fewer exist<br/>
-   /// than it may create.</summary>
-   bool TryToStartCreatingADatabaseFor(ReserveRequest request, Ownership ownership)
+   ///<summary>Starts preparing a database for <paramref name="request"/>, when none set up with its schema is ready: an empty one it sets up,<br/>
+   /// else a new one it creates and sets up, while fewer exist than it may create, else one set up otherwise, which it empties and sets up.</summary>
+   bool TryToStartPreparingADatabaseFor(ReserveRequest request, Ownership ownership)
    {
-      if(ownership.NumberOfDatabasesInService >= _maximumNumberOfDatabases) return false;
-      var database = ownership.BeingCreated();
+      if(ownership.ReadyDatabaseSetUpWith(Schema.None) is {} empty)
+         StartPreparing(empty.BeingPrepared(), request, ownership, makingItEmpty: null);
+      else if(ownership.NumberOfDatabasesInService < _maximumNumberOfDatabases)
+         StartPreparing(ownership.BeingCreated(), request, ownership, makingItEmpty: _instance.CreateEmptyDatabaseAsync);
+      else if(ownership.ReadyDatabaseReservedLast() is {} setUpOtherwise)
+         StartPreparing(setUpOtherwise.BeingPrepared(), request, ownership, makingItEmpty: _instance.ResetDatabaseAsync);
+      else
+         return false;
+      return true;
+   }
+
+   ///<summary>Has <paramref name="database"/> made empty by <paramref name="makingItEmpty"/>, unless it is empty already, and set up with the<br/>
+   /// schema of <paramref name="request"/>, in the background.</summary>
+   void StartPreparing(PoolDatabase database, ReserveRequest request, Ownership ownership, Func<string, CancellationToken, Task>? makingItEmpty)
+   {
+      ownership.Update(database);
       var epoch = ownership.Epoch;
       InTheBackground(async () =>
       {
-         await _instance.CreateEmptyDatabaseAsync(database.Name, _stopping.Token).caf();
-         return new DatabaseCreated(database.Id, epoch, request);
-      }, failure => new DatabaseCreated(database.Id, epoch, request, failure));
-      return true;
+         if(makingItEmpty != null) await makingItEmpty(database.Name, _stopping.Token).caf();
+         if(request.Schema.IsNone) return new DatabasePreparedForARequest(database.Id, epoch, request, DatabaseSetUp.None);
+         await _instance.SetUpAsync(database.Name, request.Schema.Statements, _stopping.Token).caf();
+         var setUp = new DatabaseSetUp(request.Schema, await _instance.CatalogOfAsync(database.Name, _stopping.Token).caf());
+         return new DatabasePreparedForARequest(database.Id, epoch, request, setUp);
+      }, failure => new DatabasePreparedForARequest(database.Id, epoch, request, DatabaseSetUp.None, failure));
+   }
+
+   ///<summary>Starts checking the tables of the databases set up with tables that <paramref name="request"/> returned, <paramref name="returnedAsReserved"/><br/>
+   /// as they were while reserved: comparing each one's catalog with the one it had right after its set-up.</summary>
+   void StartChecking(ReturnRequest request, IReadOnlyList<PoolDatabase> returnedAsReserved, Ownership ownership)
+   {
+      var epoch = ownership.Epoch;
+      InTheBackground(async () =>
+      {
+         var databases = await Task.WhenAll(returnedAsReserved.Select(async database =>
+         {
+            var catalog = await _instance.CatalogOfAsync(database.Name, _stopping.Token).caf();
+            return new TablesOfAReturnedDatabase(database, catalog.ChangesSince(database.SetUp.CatalogAfterwards ?? throw new InvalidOperationException($"{database} is checked for changes to its tables, but was set up with none.")));
+         })).caf();
+         return new ReturnedDatabasesChecked(request, epoch, databases);
+      }, failure => new ReturnedDatabasesChecked(request, epoch, failure));
+   }
+
+   ///<summary>Starts emptying each returned database found with the tables it was set up with: the service deletes its rows and keeps its<br/>
+   /// tables, to lend it again with them.</summary>
+   void StartEmptyings()
+   {
+      if(_ownership is not {} ownership) return;
+      foreach(var needsEmptying in ownership.Databases.Where(it => it.State == PoolDatabaseState.NeedsEmptying).ToList())
+      {
+         var beingPrepared = needsEmptying.BeingPrepared();
+         ownership.Update(beingPrepared);
+         var epoch = ownership.Epoch;
+         InTheBackground(async () =>
+         {
+            await _instance.EmptyAsync(beingPrepared.Name, _stopping.Token).caf();
+            return new DatabaseEmptied(beingPrepared.Id, epoch);
+         }, failure => new DatabaseEmptied(beingPrepared.Id, epoch, failure));
+      }
    }
 
    void StartResets()
@@ -302,22 +358,24 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
       }
    }
 
-   void TakeIn(DatabaseCreated created)
+   void TakeIn(DatabasePreparedForARequest prepared)
    {
-      created.ForRequest.IsCreatingADatabase = false;
-      if(_ownership is not {} ownership || ownership.Epoch != created.Epoch) return;
-      if(ownership.DatabaseWithId(created.DatabaseId) is not { State: PoolDatabaseState.Preparing } database) return;
-      if(created.Failure is {} failure)
+      var request = prepared.ForRequest;
+      request.IsPreparingADatabase = false;
+      if(_ownership is not {} ownership || ownership.Epoch != prepared.Epoch) return;
+      if(ownership.DatabaseWithId(prepared.DatabaseId) is not { State: PoolDatabaseState.Preparing } database) return;
+      if(prepared.Failure is {} failure)
       {
-         this.Log().Error(failure, $"Creating {database} failed: it is retired.");
+         ServiceLog.Error(failure, $"Preparing {database} with {request.Schema} failed: it is retired.");
          ownership.Update(database.Retired());
          return;
       }
 
-      if(_waiting.Contains(created.ForRequest) && created.ForRequest.TryReserve(this, database, ownership))
-         _waiting.Remove(created.ForRequest);
+      var ready = database.MadeReady(prepared.SetUp);
+      if(_waiting.Contains(request) && request.TryReserve(this, ready, ownership))
+         _waiting.Remove(request);
       else
-         ownership.Update(database.MadeReady());
+         ownership.Update(ready);
    }
 
    void TakeIn(DatabaseReset reset)
@@ -326,19 +384,64 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
       if(ownership.DatabaseWithId(reset.DatabaseId) is not { State: PoolDatabaseState.Preparing } database) return;
       if(reset.Failure is {} failure)
       {
-         this.Log().Error(failure, $"Resetting {database} failed: it is retired.");
+         ServiceLog.Error(failure, $"Resetting {database} failed: it is retired.");
          ownership.Update(database.Retired());
       } else
       {
-         ownership.Update(database.MadeReady());
+         ownership.Update(database.MadeReady(DatabaseSetUp.None));
       }
+   }
+
+   void TakeIn(DatabaseEmptied emptied)
+   {
+      if(_ownership is not {} ownership || ownership.Epoch != emptied.Epoch) return;
+      if(ownership.DatabaseWithId(emptied.DatabaseId) is not { State: PoolDatabaseState.Preparing } database) return;
+      if(emptied.Failure is {} failure)
+      {
+         ServiceLog.Error(failure, $"Emptying {database} failed: it is retired.");
+         ownership.Update(database.Retired());
+      } else
+      {
+         ownership.Update(database.MadeReady(database.SetUp));
+      }
+   }
+
+   ///<summary>Has each database the check found with its tables as set up emptied, and each found changed reset, and answers the return. Under<br/>
+   /// an ownership lost since, it only accepts the return: the ownership taken since resets every database it found.</summary>
+   void TakeIn(ReturnedDatabasesChecked check)
+   {
+      var request = check.ForRequest;
+      _waiting.Remove(request);
+      if(_ownership is not {} ownership || ownership.Epoch != check.Epoch)
+      {
+         request.AcceptUnchecked();
+         return;
+      }
+
+      if(check.Failure is {} failure)
+      {
+         ServiceLog.Error(failure, "Checking the tables of the databases a pool returned failed: they are retired.");
+         foreach(var asReserved in request.DatabasesBeingChecked ?? throw new InvalidOperationException("A check of returned databases failed, but the return names none being checked."))
+            ownership.Update(ownership.TheDatabaseWithId(asReserved.Id).Retired());
+         request.AcceptUnchecked();
+         return;
+      }
+
+      foreach(var checkedDatabase in check.Databases)
+      {
+         var beingChecked = ownership.TheDatabaseWithId(checkedDatabase.AsReserved.Id);
+         if(!checkedDatabase.AreAsSetUp) ServiceLog.Warning($"A pool returned {checkedDatabase}. Its tables are other than it was set up with, so the service refused the return, and resets it to no tables.");
+         ownership.Update(checkedDatabase.AreAsSetUp ? beingChecked.FoundAsItWasSetUp() : beingChecked.FoundChanged());
+      }
+
+      request.AnswerWith(check.Databases);
    }
 
    void TakeIn(DatabaseDropped dropped)
    {
       if(_ownership is not {} ownership || ownership.Epoch != dropped.Epoch) return;
       _dropsUnderWay.Remove(dropped.DatabaseId);
-      if(dropped.Failure != null) this.Log().Warning(dropped.Failure, $"Dropping the retired database with id {dropped.DatabaseId} failed. The service tries again.");
+      if(dropped.Failure != null) ServiceLog.Warning(dropped.Failure, $"Dropping the retired database with id {dropped.DatabaseId} failed. The service tries again.");
       if(dropped.Dropped && ownership.DatabaseWithId(dropped.DatabaseId) is { State: PoolDatabaseState.Retired } database) ownership.Forget(database);
    }
 
@@ -378,7 +481,7 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
       }
    }
 
-   ///<summary>Stops lending, refuses the tommands still waiting, waits for the creations, resets and drops under way, which it cancels,<br/>
+   ///<summary>Stops lending, refuses the requests still waiting, waits for the creations, resets and drops under way, which it cancels,<br/>
    /// and ends the ownership connection, which releases the lock.</summary>
    public async ValueTask DisposeAsync()
    {

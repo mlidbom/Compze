@@ -1,3 +1,4 @@
+using Compze.DbPool;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection;
 using Compze.Abstractions.Configuration;
@@ -7,6 +8,7 @@ using Npgsql;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tests.Infrastructure.XUnit;
+using Compze.Sql.Testing;
 
 namespace Compze.Tests.Infrastructure.Matrix;
 
@@ -15,12 +17,14 @@ public static class CurrentTestsEndpointHost
 {
    //review-naming: CurrentTestsEndpointHost composes the testing host for one matrix case.
    ///<summary>Builds and owns a root configured for every endpoint of this matrix case.</summary>
-   public static TestingEndpointHost Create()
+   ///<param name="schemas">Whether the pool sets the databases' schemas up, or leaves them to their users, as production does: the<br/>
+   /// specifications of production's schema creation do the latter.</param>
+   public static TestingEndpointHost Create(TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool)
    {
       var components = TestCasePluggableComponentsExtractor.ToPluggableComponents();
       var builder = components.DiContainer.CreateTestingContainerBuilder();
       components.Serializer.RegisterSerializers(builder.Registrar);
-      components.SqlLayer.RegisterDbPool(builder.Registrar);
+      components.SqlLayer.RegisterDbPool(builder.Registrar, schemas);
       return TestingEndpointHost.Create(builder, registrar => components.Transport.RegisterEndpointTransport(registrar), PersistenceFor(components.SqlLayer));
    }
 
@@ -41,14 +45,14 @@ public static class CurrentTestsEndpointHost
       var builder = components.DiContainer.CreateTestingContainerBuilder();
       components.Serializer.RegisterSerializers(builder.Registrar);
       builder.Registrar.Register(Singleton.For<IConfigurationParameterProvider>().Instance(
-         new SingleConnectionDatabases(components.SqlLayer, reservationRoot.RootResolver.Resolve<global::Compze.DbPool.DbPool>())));
+         new SingleConnectionDatabases(components.SqlLayer, reservationRoot.RootResolver.Resolve<global::Compze.DbPool.IDbPool>())));
       return TestingEndpointHost.Create(builder, registrar => components.Transport.RegisterEndpointTransport(registrar), PersistenceFor(components.SqlLayer));
    }
 
-   sealed class SingleConnectionDatabases(SqlLayer layer, global::Compze.DbPool.DbPool reservations) : IConfigurationParameterProvider
+   sealed class SingleConnectionDatabases(SqlLayer layer, global::Compze.DbPool.IDbPool reservations) : IConfigurationParameterProvider
    {
       readonly SqlLayer _layer = layer;
-      readonly global::Compze.DbPool.DbPool _reservations = reservations;
+      readonly global::Compze.DbPool.IDbPool _reservations = reservations;
 
       public string GetString(string parameterName, string? valueIfMissing = null)
       {

@@ -7,7 +7,7 @@ using Xunit;
 
 namespace Compze.DbPool.Tests.WithEveryThreadPoolThreadHeld;
 
-///<summary>The pool's synchronous <see cref="DbPool.ConnectionStringFor"/>, run while every thread-pool thread is held<br/>
+///<summary>The pool's synchronous <see cref="IDbPool.ConnectionStringFor"/>, run while every thread-pool thread is held<br/>
 /// (<see cref="EveryThreadPoolThreadHeld"/>): a call that finishes needs no pool thread. One that waits for one stalls whenever the<br/>
 /// pool is busy, as it is under load, and a test's database reservation with it.</summary>
 [Collection(nameof(NonParallelCollection))]

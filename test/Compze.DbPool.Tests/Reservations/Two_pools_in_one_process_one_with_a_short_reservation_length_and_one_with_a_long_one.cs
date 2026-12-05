@@ -1,6 +1,4 @@
 using Compze.DbPool.Sqlite;
-using Compze.DependencyInjection;
-using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Must;
 using Compze.Tests.Infrastructure;
@@ -22,30 +20,21 @@ public class Two_pools_in_one_process_one_with_a_short_reservation_length_and_on
    const string ShortReservationName = "reserved by the pool with the short reservation length";
    const string LongReservationName = "reserved by the pool with the long reservation length";
 
-   readonly IDependencyInjectionContainer _containerOfThePoolWithTheShortReservationLength = ContainerWithAPoolWhoseReservationsLast(ShortReservationLength);
-   readonly IDependencyInjectionContainer _containerOfThePoolWithTheLongReservationLength = ContainerWithAPoolWhoseReservationsLast(LongReservationLength);
-   readonly DbPool _poolWithTheShortReservationLength;
-   readonly DbPool _poolWithTheLongReservationLength;
+   readonly IDbPool _poolWithTheShortReservationLength = IDbPool.SqliteMemory(ShortReservationLength);
+   readonly IDbPool _poolWithTheLongReservationLength = IDbPool.SqliteMemory(LongReservationLength);
 
    public Two_pools_in_one_process_one_with_a_short_reservation_length_and_one_with_a_long_one()
    {
-      _poolWithTheShortReservationLength = _containerOfThePoolWithTheShortReservationLength.Resolve<DbPool>();
-      _poolWithTheLongReservationLength = _containerOfThePoolWithTheLongReservationLength.Resolve<DbPool>();
-
       _poolWithTheShortReservationLength.ConnectionStringFor(ShortReservationName);
       _poolWithTheLongReservationLength.ConnectionStringFor(LongReservationName);
    }
 
-   protected override async Task DisposeAsyncInternal()
+   protected override Task DisposeAsyncInternal()
    {
-      await _containerOfThePoolWithTheShortReservationLength.DisposeAsync();
-      await _containerOfThePoolWithTheLongReservationLength.DisposeAsync();
+      _poolWithTheShortReservationLength.Dispose();
+      _poolWithTheLongReservationLength.Dispose();
+      return Task.CompletedTask;
    }
-
-   static IDependencyInjectionContainer ContainerWithAPoolWhoseReservationsLast(TimeSpan reservationLength) =>
-      DIContainer.Microsoft.CreateTestingContainerBuilder()
-                 ._mutate(it => it.Registrar.DbPool(reservationLength).SqliteMemoryDbPoolSqlLayer())
-                 .Build();
 
    public class after_each_has_held_its_database_past_the_end_of_the_short_reservation_length : Two_pools_in_one_process_one_with_a_short_reservation_length_and_one_with_a_long_one
    {

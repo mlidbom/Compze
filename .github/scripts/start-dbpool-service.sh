@@ -18,7 +18,7 @@ if [ -z "$instances" ]; then
   exit 0
 fi
 
-printf '{ %s"ListenOn": "127.0.0.1", "RegistryServerPort": 7531 }\n' "$instances" > "$RUNNER_TEMP/dbpool-service.json"
+printf '{ %s"ListenOn": "127.0.0.1", "Port": 7531 }\n' "$instances" > "$RUNNER_TEMP/dbpool-service.json"
 nohup dotnet "src/Compze.DbPool.Service/bin/$configuration/net11.0/Compze.DbPool.Service.dll" run --configuration "$RUNNER_TEMP/dbpool-service.json" >> "$RUNNER_TEMP/dbpool-service.log" 2>&1 &
 echo $! > "$RUNNER_TEMP/dbpool-service.pid"
 for attempt in $(seq 1 120); do

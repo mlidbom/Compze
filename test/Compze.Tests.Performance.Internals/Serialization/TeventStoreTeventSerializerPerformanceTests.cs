@@ -59,13 +59,13 @@ public class TeventStoreTeventSerializerPerformanceTests : UniversalTestBase
 
       //Warmup
       _teventSerializer.Deserialize(typeof(TaggregateTevent<TestTevent>), _teventSerializer.Serialize(wrappedTevents.First()));
-      JsonConvert.DeserializeObject<TaggregateTevent<TestTevent>>(JsonConvert.SerializeObject(wrappedTevents.First(), settings), settings);
+      JsonConvert.DeserializeObject<TaggregateTevent<TestTevent>>(JsonConvert.SerializeObject(wrappedTevents.First(), settings.ForWriting), settings.ForReading);
 
       var defaultSerializerPerformanceNumbers = StopwatchCE.TimeExecution(() =>
       {
-         var teventJson = wrappedTevents.Select(it => JsonConvert.SerializeObject(it, settings))
+         var teventJson = wrappedTevents.Select(it => JsonConvert.SerializeObject(it, settings.ForWriting))
                                  .ToList();
-         teventJson.ForEach(it => JsonConvert.DeserializeObject<TaggregateTevent<TestTevent>>(it, settings));
+         teventJson.ForEach(it => JsonConvert.DeserializeObject<TaggregateTevent<TestTevent>>(it, settings.ForReading));
       });
 
       var allowedTime = defaultSerializerPerformanceNumbers.MultiplyBy(allowedSlowdown).EnvMultiply(unoptimized: 1.2);

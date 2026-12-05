@@ -55,6 +55,8 @@ Fixed 2026-12-04 on branch `synchronous-typermedia-connect` (topic `2170db22a9a5
 reservation from a DbPool service. `TypermediaClient.Connect` connects a pure client with no pool thread over named pipes
 and TCP; `NetworkEndpointRegistry`'s client side connects and converses with blocking calls on threads of its own; and the
 DbPool service's client checks that the registry server answers with a blocking connect and connects with `Connect`.
+Since DbPool's own protocol (branch `dbpool-own-protocol`, 2026-12-05), the DbPool service's client uses neither: it
+connects, writes and reads with blocking sockets of its own.
 
 Synchronous waits on a task in library code, outside tests, that remain:
 

@@ -54,11 +54,15 @@ public static partial class TaskCE
    public static Task RunOnDedicatedThreadAsync(Action action) => RunOnDedicatedThreadAsync(action.ToFunc());
 
    ///<summary>Like <see cref="RunOnDedicatedThreadAsync(Action)"/>, for blocking work with a result.</summary>
-   public static Task<T> RunOnDedicatedThreadAsync<T>(Func<T> func) =>
-      Task.Factory.StartNew(func,
-                            CancellationToken.None,
-                            TaskCreationOptions.LongRunning | TaskCreationOptions.DenyChildAttach | TaskCreationOptions.RunContinuationsAsynchronously,
-                            TaskScheduler.Default);
+   public static Task<T> RunOnDedicatedThreadAsync<T>(Func<T> func)
+   {
+      //refactor: Compze.DbPool keeps a copy of this, DedicatedThread in Compze.DbPool._internal.Tasks, since it depends on no Compze package
+      //   but the Threading ones: a fix here is a fix there. Once Compze.Threading offers it publicly, DbPool's copy goes.
+      return Task.Factory.StartNew(func,
+                                   CancellationToken.None,
+                                   TaskCreationOptions.LongRunning | TaskCreationOptions.DenyChildAttach | TaskCreationOptions.RunContinuationsAsynchronously,
+                                   TaskScheduler.Default);
+   }
 
    ///<summary>Refuses async work at compile time: only the part of an async lambda before its first await would run on the<br/>
    /// dedicated thread, the rest on the thread pool, and the task returned would complete when that first part did.</summary>

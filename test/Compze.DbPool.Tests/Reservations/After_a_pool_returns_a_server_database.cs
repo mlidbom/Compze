@@ -20,7 +20,7 @@ public class After_a_pool_returns_a_server_database : DbPoolTestBase
       using var observer = CreateConnection(await Pool.ConnectionStringForAsync("observes the other pool's connections"));
       await observer.OpenAsync(TestContext.Current.CancellationToken);
       await using var container = CreateContainer();
-      var returningPool = container.Resolve<DbPool>();
+      var returningPool = container.Resolve<IDbPool>();
       using var borrower = CreateConnection(await returningPool.ConnectionStringForAsync("returned to the pool"));
       var database = borrower.Database;
       var borrowersConnection = OpenAndReturnConnection(borrower);

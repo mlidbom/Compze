@@ -24,7 +24,7 @@ public class A_pool_reserving_from_the_service : DbPoolServiceSpecification
       [PCT] public void the_first_name_was_given_the_same_database_again() => _firstAgain.Must().Be(_first);
    }
 
-   ///<summary>A test's first <see cref="DbPool.ConnectionStringFor"/> may come inside a transaction of its own, as when the code under test<br/>
+   ///<summary>A test's first <see cref="IDbPool.ConnectionStringFor"/> may come inside a transaction of its own, as when the code under test<br/>
    /// opens its first connection inside one. The reservation is no part of that transaction.</summary>
    public class whose_first_reservation_is_made_inside_a_transaction : A_pool_reserving_from_the_service
    {
@@ -69,7 +69,7 @@ public class A_pool_reserving_from_the_service : DbPoolServiceSpecification
    {
       Task<string> _reservation = Task.FromResult("");
       readonly CancellationTokenSource _reservationCancellation = new();
-      DbPool _holder = null!;
+      IDbPool _holder = null!;
       string _held = "";
 
       protected override int MaximumNumberOfDatabases => 1;
