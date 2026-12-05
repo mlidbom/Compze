@@ -271,7 +271,7 @@ specifications in `.github/scripts/PostReleaseBindingCheck.Specifications`, not 
 uses the internals of a released one is in the release, and the tool goes on checking references and type loading across
 the set. A check in it that the set satisfies every exact version would repeat (b) and (c), so I left it out.
 
-**`C-SimulateRelease` shows them:** `Publish-NuGetWithReleases.ps1 -DryRun` lists each package's exact-version dependencies
+**`C-SimulateRelease` shows them:** `Invoke-ReleaseChecks.ps1` lists each package's exact-version dependencies
 under its name.
 
 **The manifest reader must come first.** `ReadCompzeDependencyFloors` (`PackageManifests.ps1`) throws on any range today.

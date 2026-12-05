@@ -1,9 +1,8 @@
 # What the release says about each package it publishes: the package's changelog section for its version (see
 # Changelogs.ps1), which must state the dependency floors the version raises across a minor version (see
-# DependencyFloors.ps1) and the exact-version dependencies it changes (see ExactVersionDependencies.ps1), and, for a .NET
-# tool, the Compze packages it carries in other versions than before (see CarriedCompzePackages.ps1). Needs
-# Changelogs.ps1, PackageManifests.ps1, DependencyFloors.ps1, ExactVersionDependencies.ps1, CarriedCompzePackages.ps1 and
-# PublicFeeds.ps1 dot-sourced too.
+# DependencyFloors.ps1) and the exact-version dependencies it changes (see ExactVersionDependencies.ps1). Needs
+# Changelogs.ps1, PackageManifests.ps1, DependencyFloors.ps1, ExactVersionDependencies.ps1 and PublicFeeds.ps1
+# dot-sourced too.
 
 function GetReleaseDetails($Package) {
     # Finds the CHANGELOG.md for a package and extracts the section for its version.
@@ -25,10 +24,9 @@ function GetReleaseDetails($Package) {
 function FindDependencyLinesErrors($Package, $ReleaseDetails, $PublishedVersions) {
     # Why the changelog section's lines about the version's Compze dependencies, against the previous published version
     # (PublicFeeds.ps1), are missing or wrong; nothing when they are right. One line states the dependency floors the
-    # version raises across a minor version (DependencyFloors.ps1), one the exact-version dependencies it changes
-    # (ExactVersionDependencies.ps1), and one, for a .NET tool, the Compze packages it carries in other versions
-    # (CarriedCompzePackages.ps1). The first release of a package changes none, and then the section must have none of the
-    # lines.
+    # version raises across a minor version (DependencyFloors.ps1), the other the exact-version dependencies it changes
+    # (ExactVersionDependencies.ps1). The first release of a package changes neither, and then the section must have
+    # neither line.
     $previousVersion = @($PublishedVersions | Where-Object { [semver]$_ -lt [semver]$Package.Version }) | Select-Object -Last 1
     $previousManifest = if ($previousVersion) { ReadPublishedPackageManifest $Package.PackageName $previousVersion } else { $null }
     $manifest = ReadNupkgManifest $Package.NupkgPath
@@ -41,9 +39,6 @@ function FindDependencyLinesErrors($Package, $ReleaseDetails, $PublishedVersions
     FindDependencyLineError $section "which exact versions of the Compze packages whose internals it uses the version requires where $previously required others" `
         (FindExactVersionDependenciesLine $ReleaseDetails.ChangelogContent) `
         $(if ($previousManifest) { FormatExactVersionDependenciesLine @(GetExactVersionDependenciesChanged $previousManifest $manifest) } else { $null })
-    FindDependencyLineError $section "which Compze packages the tool carries in other versions than $previously did" `
-        (FindCarriedCompzePackagesLine $ReleaseDetails.ChangelogContent) `
-        (GetCarriedCompzePackagesLine $Package.NupkgPath $manifest $previousVersion)
 }
 
 function FindDependencyLineError([string]$Section, [string]$WhatTheLineStates, [string]$ActualLine, [string]$ExpectedLine) {
@@ -56,8 +51,7 @@ function FindDependencyLineError([string]$Section, [string]$WhatTheLineStates, [
 
 function GetAllReleaseDetails($Packages) {
     # Resolves changelogs for all packages. Fails if any are missing, or misstate the dependency floors their version
-    # raises across a minor version, the exact-version dependencies it changes, or the Compze packages a tool carries in
-    # other versions.
+    # raises across a minor version or the exact-version dependencies it changes.
     $errors = @()
     $result = @()
     $publishedVersionsByPackageName = GetPublishedVersionsMap @($Packages | ForEach-Object { $_.PackageName })

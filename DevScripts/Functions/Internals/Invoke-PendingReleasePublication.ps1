@@ -1,6 +1,6 @@
 function Invoke-PendingReleasePublication {
     [CmdletBinding()]
-    param([switch]$Replace, [string]$TrialVersionSuffix, [scriptblock]$RecordTrialNumber)
+    param([Parameter(Mandatory)][string]$Command, [switch]$Replace, [string]$TrialVersionSuffix, [scriptblock]$RecordTrialNumber)
 
     $ErrorActionPreference = 'Stop'
     $uncommittedChanges = @(git -C $script:CompzeRoot status --porcelain)
@@ -18,7 +18,7 @@ function Invoke-PendingReleasePublication {
         . (Join-Path $script:CompzeRoot ".github/scripts/lib/UnreleasedChanges.ps1")
         $unacknowledgedUnreleasedChanges = @(GetUnacknowledgedUnreleasedChanges)
         if ($unacknowledgedUnreleasedChanges.Count -gt 0) {
-            throw "C-Publish-ToPendingReleaseFeed refuses, and published nothing: $(FormatUnreleasedChangesRefusal $unacknowledgedUnreleasedChanges)"
+            throw "$Command refuses, and published nothing: $(FormatUnreleasedChangesRefusal $unacknowledgedUnreleasedChanges)"
         }
 
         C-Pack -CI
@@ -36,7 +36,7 @@ function Invoke-PendingReleasePublication {
             Pop-Location
         }
         if ($selectionExitCode -ne 0) {
-            throw "C-Publish-ToPendingReleaseFeed: the release would refuse these packages (see above), so nothing was published."
+            throw "${Command}: the release would refuse these packages (see above), so nothing was published."
         }
         if ($packagesToRelease.Count -eq 0) {
             Write-Host "Nothing to publish: every packed version already has a release tag."
@@ -54,7 +54,7 @@ function Invoke-PendingReleasePublication {
             Pop-Location
         }
         if ($bindingCheckExitCode -ne 0) {
-            throw "C-Publish-ToPendingReleaseFeed: the release would refuse these versions, since Compze packages would fail at runtime against each other (see above). Nothing was published."
+            throw "${Command}: the release would refuse these versions, since Compze packages would fail at runtime against each other (see above). Nothing was published."
         }
 
         # Decide for every package before publishing any, so a refusal publishes nothing.
@@ -83,7 +83,7 @@ function Invoke-PendingReleasePublication {
 
         $refused = @($publications | Where-Object { $_.IsChanged -and -not $Replace })
         if ($refused.Count -gt 0) {
-            throw ("C-Publish-ToPendingReleaseFeed: a version published here must be the code that ships, and " +
+            throw ("${Command}: a version published here must be the code that ships, and " +
                    "$(($refused | ForEach-Object { "$(($_.ChangedSources | ForEach-Object { "src/$_" }) -join ' and ') changed since commit $($_.PublishedFrom.Substring(0, 9)) published $($_.Package.PackageName) $($_.Package.Version) here" }) -join '; '). " +
                    "Bump the version, or rerun with -Replace to replace the published build on this machine. Nothing was published.")
         }
@@ -93,7 +93,7 @@ function Invoke-PendingReleasePublication {
             $globalPackagesDirectory = Get-NuGetGlobalPackagesDirectory
             foreach ($replacement in $replacements) {
                 if (-not (Remove-NuGetGlobalPackagesEntry -GlobalPackagesDirectory $globalPackagesDirectory -PackageId $replacement.Package.PackageName -Version $replacement.Package.Version)) {
-                    throw ("C-Publish-ToPendingReleaseFeed: not replacing $($replacement.Package.PackageName) $($replacement.Package.Version): its old build in the NuGet global packages folder is in use. " +
+                    throw ("${Command}: not replacing $($replacement.Package.PackageName) $($replacement.Package.Version): its old build in the NuGet global packages folder is in use. " +
                            "Run 'dotnet build-server shutdown' (and restart the IDE or NCrunch if they hold it), then rerun. Nothing was published.")
                 }
             }

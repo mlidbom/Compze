@@ -50,7 +50,7 @@ Every assembly in the set is checked against the other packages of the set:
 tool. It runs before anything is
 published:
 
-- in `Publish-NuGetWithReleases.ps1`, so in the Create Releases workflow and in `C-SimulateRelease`;
+- in `Invoke-ReleaseChecks.ps1`, so in the Create Releases workflow and in `C-SimulateRelease`;
 - in `C-Publish-ToPendingReleaseFeed`, since a consumer on this machine would get the same failures.
 
 To run it by hand: `dotnet run --project .github/scripts/PostReleaseBindingCheck -- --this-release <nupkg>... --published <nupkg>...`.

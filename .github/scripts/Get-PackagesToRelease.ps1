@@ -1,5 +1,5 @@
 # Lists the packages a release would publish from the packed nupkg files: the same selection
-# Publish-NuGetWithReleases.ps1 makes (see lib/ReleaseSelection.ps1). Used by C-Publish-ToPendingReleaseFeed.
+# Invoke-ReleaseChecks.ps1 makes (see lib/ReleaseSelection.ps1). Used by C-Publish-ToPendingReleaseFeed.
 #
 # Prerequisites: run from the repository root, after C-Pack -CI.
 # Exits 1 when a package to release has no changelog entry for its version, 0 otherwise. A script rather than a library:
@@ -23,7 +23,6 @@ $scriptDir = $PSScriptRoot
 . "$scriptDir/lib/PackageManifests.ps1"
 . "$scriptDir/lib/DependencyFloors.ps1"
 . "$scriptDir/lib/ExactVersionDependencies.ps1"
-. "$scriptDir/lib/CarriedCompzePackages.ps1"
 . "$scriptDir/lib/PublicFeeds.ps1"
 . "$scriptDir/lib/ReleaseDetails.ps1"
 . "$scriptDir/lib/ReleaseSelection.ps1"

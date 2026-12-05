@@ -5,10 +5,11 @@ function C-SimulateRelease {
     Simulates a release without publishing anything
 
     .DESCRIPTION
-    Packs all projects with real versions (C-Pack -CI), then runs the publish script
-    in dry-run mode. This shows exactly what would happen during a real release:
-    which packages are new, their changelog entries, the post-release binding check,
-    NuGet pushes, GitHub releases, and git tags — without actually doing any of it.
+    Packs all projects with real versions (C-Pack -CI), then runs the release's checks,
+    as Create Releases' pack job runs them before it publishes anything
+    (.github/scripts/Invoke-ReleaseChecks.ps1). This shows what the release would
+    publish: which packages are new, their changelog entries, and the post-release
+    binding check.
 
     The post-release binding check (.github/scripts/PostReleaseBindingCheck/README.md)
     stops the run, as it would stop the release, when the new packages and the newest
@@ -38,7 +39,7 @@ function C-SimulateRelease {
     Use -NoBuild to skip building when only iterating on changelogs or versions.
     Use -NoPack to skip both building and packing, using existing nupkg files.
     Use -NoSummary to skip the end-of-run summary table (which queries nuget.org).
-    Use -Verbose to show all details (NuGet push, assets, tags).
+    Use -Verbose to show each release's tag and the files it publishes too.
 
     The run ends with a summary table listing every package whose local version
     differs from its latest git tag or its latest version on nuget.org — useful
@@ -62,7 +63,7 @@ function C-SimulateRelease {
 
     .EXAMPLE
     C-SimulateRelease -Verbose
-    Shows full details including NuGet push targets, assets, and git tags.
+    Shows each release's tag and the files it publishes too.
     #>
     [CmdletBinding()]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '')]
@@ -89,7 +90,7 @@ function C-SimulateRelease {
     $extraParams = @{}
     if ($VerbosePreference -eq 'Continue') { $extraParams.Verbose = $true }
     if ($NoSummary) { $extraParams.NoSummary = $true }
-    & "$script:CompzeRoot/.github/scripts/Publish-NuGetWithReleases.ps1" -DryRun @extraParams
+    & "$script:CompzeRoot/.github/scripts/Invoke-ReleaseChecks.ps1" @extraParams
 
     if ($LASTEXITCODE -ne 0) { throw "C-SimulateRelease failed validation. See the release check above." }
 }

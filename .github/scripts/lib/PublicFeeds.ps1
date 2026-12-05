@@ -27,7 +27,34 @@ function GetPublishedVersionsMap($PackageNames) {
     # Reads the shared feed first: a version pruned from it meanwhile is one nuget.org serves already, by the time
     # nuget.org is read.
     $onSharedFeed = ReadSharedFeedVersionsMap
-    return MergePublishedVersions $PackageNames $onSharedFeed (GetNuGetOrgRestorableVersionsMap $PackageNames)
+    return MergePublishedVersions $PackageNames $onSharedFeed (GetNuGetOrgVersionsMap $PackageNames $onSharedFeed)
+}
+
+function GetNuGetOrgVersionsMap($PackageNames, $OnSharedFeed) {
+    # Returns a hashtable: package name -> the versions nuget.org serves, normalized, lowercase and in ascending semver
+    # order; an empty array for a package nuget.org lacks. Those nuget.org's list of the package's versions has
+    # (GetNuGetOrgRestorableVersionsMap), and each version with a release tag that neither that list nor the shared feed's,
+    # $OnSharedFeed as ReadSharedFeedVersionsMap returns it, has, but whose own file nuget.org serves
+    # (GetVersionsNuGetOrgServes).
+    #
+    # Just after prune removes a version from the shared feed, nuget.org's CDN may still serve a list that lacks it, and
+    # every check that compares against what is published would take the version before it for the newest, or refuse. The
+    # release tags name the versions to ask about because every published version has one: Create Releases tags a version
+    # once the shared feed serves it, before prune can remove it. So this reads git tags (ReadReleaseTaggedVersionsMap). A
+    # tagged version that no feed has costs 20 seconds, and the release refuses while there is one (ReleaseSelection.ps1).
+    # A version the shared feed has isn't asked about: nuget.org lacks it for minutes after every release.
+    # Test-PublishedVersionsAgainstStaleNuGetOrgLists.ps1 checks this against nuget.org.
+    $onNuGetOrg = GetNuGetOrgRestorableVersionsMap $PackageNames
+    $taggedVersions = ReadReleaseTaggedVersionsMap $PackageNames
+    $taggedButInNoList = @(foreach ($name in @($PackageNames | Sort-Object -Unique)) {
+        foreach ($version in @($taggedVersions[$name] | Where-Object { @($OnSharedFeed[$name]) -notcontains $_ -and @($onNuGetOrg[$name]) -notcontains $_ })) {
+            [PSCustomObject]@{ PackageName = $name; Version = $version }
+        }
+    })
+    foreach ($served in @(GetVersionsNuGetOrgServes $taggedButInNoList)) {
+        $onNuGetOrg[$served.PackageName] = @(@($onNuGetOrg[$served.PackageName]) + $served.Version | Sort-Object { [semver]$_ })
+    }
+    return $onNuGetOrg
 }
 
 function MergePublishedVersions($PackageNames, $OnSharedFeed, $OnNuGetOrg) {
@@ -45,7 +72,9 @@ function GetNuGetOrgRestorableVersionsMap($PackageNames) {
     # lowercase and in ascending semver order (as nuget.org returns them); an empty array for a package nuget.org lacks.
     #
     # Reads nuget.org's package content index (the v3 flat container), which is where restore itself downloads from.
-    # A freshly pushed version appears there only once nuget.org has validated and indexed it.
+    # A freshly pushed version appears there only once nuget.org has validated and indexed it. Even then, an edge server of
+    # nuget.org's CDN may serve a package's list without it for a while, as GetVersionsNuGetOrgServes says:
+    # GetNuGetOrgVersionsMap adds the versions such a list lacks.
     #
     # Fails when nuget.org can't be reached or answers with an error, rather than reporting the package as unpublished.
     # Queries in parallel.
@@ -62,6 +91,55 @@ function GetNuGetOrgRestorableVersionsMap($PackageNames) {
 
     $versionsByPackageName = @{}
     foreach ($result in $results) { $versionsByPackageName[$result.Name] = $result.Versions }
+    return $versionsByPackageName
+}
+
+function GetVersionsNuGetOrgServes($Packages) {
+    # Those of the versions, objects with PackageName and Version, whose nupkg nuget.org serves, which is what a restore
+    # downloads.
+    #
+    # Asks for each version's own nupkg, which nuget.org's CDN never answers out of date: it caches no answer that a file is
+    # missing, and a version's files never change. It can answer out of date with a package's list of versions, which
+    # GetNuGetOrgRestorableVersionsMap reads: an edge server may serve the list without a version for a while after
+    # nuget.org lists it, while others serve it fresh, and neither a query string nor a request header gets past that cache.
+    # On 2026-12-05 C-SimulateRelease found a version on neither public feed just after prune removed it from the shared
+    # feed, and the list read again seconds later had it.
+    #
+    # Asks twice more, 10 seconds apart, for the versions it didn't find, in case an edge server answers out of date
+    # anyway: a version nuget.org lacks costs 20 seconds. Fails when nuget.org answers with an error.
+    $nuGetOrgPackageBaseAddress = $script:NuGetOrgPackageBaseAddress
+    $served = @()
+    $notFound = @($Packages)
+    foreach ($attempt in 1..3) {
+        if ($notFound.Count -eq 0) { break }
+        if ($attempt -gt 1) { Start-Sleep -Seconds 10 }
+        $answers = @($notFound | ForEach-Object -Parallel {
+            $ProgressPreference = 'SilentlyContinue'
+            $id = $_.PackageName.ToLowerInvariant()
+            $version = $_.Version.ToLowerInvariant()
+            $uri = "$($using:nuGetOrgPackageBaseAddress)$id/$version/$id.$version.nupkg"
+            $response = Invoke-WebRequest -Uri $uri -Method Head -SkipHttpErrorCheck -TimeoutSec 30
+            if ($response.StatusCode -ne 200 -and $response.StatusCode -ne 404) { throw "$uri returned $($response.StatusCode)" }
+            [PSCustomObject]@{ Package = $_; IsServed = $response.StatusCode -eq 200 }
+        } -ThrottleLimit 20)
+        $served += @($answers | Where-Object IsServed | ForEach-Object Package)
+        $notFound = @($answers | Where-Object { -not $_.IsServed } | ForEach-Object Package)
+    }
+    return $served
+}
+
+function ReadReleaseTaggedVersionsMap($PackageNames) {
+    # Returns a hashtable: package name -> its versions with a release tag, <PackageName>/v<Version> (GitTagging.ps1),
+    # lowercase; an empty array for a package with none. Reads the tags of the clone of Compze that this file is in,
+    # whatever the current directory: DevScripts runs in other repositories too.
+    $versionsByPackageName = @{} # Case-insensitive, as NuGet package ids are.
+    foreach ($name in $PackageNames) { $versionsByPackageName[$name] = @() }
+    $tags = @(git -C $PSScriptRoot tag --list '*/v*')
+    if ($LASTEXITCODE -ne 0) { throw "git couldn't list the release tags of the clone at $PSScriptRoot." }
+    foreach ($tag in $tags) {
+        $name, $version = $tag -split '/v', 2
+        if ($versionsByPackageName.ContainsKey($name)) { $versionsByPackageName[$name] += $version.ToLowerInvariant() }
+    }
     return $versionsByPackageName
 }
 
@@ -90,24 +168,18 @@ function GetPublishedPackageFileUris([string]$PackageId, [string]$Version, [Vali
     return @("$($script:SharedFeedPackageBaseAddress)$path", "$($script:NuGetOrgPackageBaseAddress)$path")
 }
 
-function OpenPublishedPackageFile([string]$PackageId, [string]$Version, [ValidateSet('nupkg', 'nuspec')][string]$File) {
-    # The nupkg or the manifest (the .nuspec) of a published version, from the public feed that has it, as a stream of its
-    # bytes, downloaded into memory.
-    foreach ($uri in GetPublishedPackageFileUris $PackageId $Version $File) {
-        $response = Invoke-WebRequest -Uri $uri -SkipHttpErrorCheck -TimeoutSec 60
-        if ($response.StatusCode -eq 404) { continue }
-        if ($response.StatusCode -ne 200) { throw "$uri returned $($response.StatusCode)" }
-        return $response.RawContentStream
-    }
-    throw "Neither public feed has $PackageId $Version."
-}
-
 function ReadPublishedPackageManifestXml([string]$PackageId, [string]$Version) {
     # The text of the manifest (the .nuspec) of a published version, from the public feed that has it.
-    # Read as XML from the bytes: the shared feed serves a .nuspec as binary content, nuget.org as text.
-    $manifest = [xml]::new()
-    $manifest.Load((OpenPublishedPackageFile $PackageId $Version 'nuspec'))
-    return $manifest.OuterXml
+    foreach ($uri in GetPublishedPackageFileUris $PackageId $Version 'nuspec') {
+        $response = Invoke-WebRequest -Uri $uri -SkipHttpErrorCheck -TimeoutSec 30
+        if ($response.StatusCode -eq 404) { continue }
+        if ($response.StatusCode -ne 200) { throw "$uri returned $($response.StatusCode)" }
+        # Read as XML from the bytes: the shared feed serves a .nuspec as binary content, nuget.org as text.
+        $manifest = [xml]::new()
+        $manifest.Load($response.RawContentStream)
+        return $manifest.OuterXml
+    }
+    throw "Neither public feed has $PackageId $Version."
 }
 
 function SavePublishedNupkgs($Packages, [string]$Directory) {

@@ -18,9 +18,6 @@ function ConvertFromPackageManifestXml([string]$ManifestXml) {
     # 0.7.2 or newer. For each Compze package whose internals it uses, it names an exact version instead, [0.7.2], which
     # is that dependency's floor too: see ExactVersionDependencies.ps1. CompzeExactVersionDependencies maps the id of each
     # such dependency to its version. Older releases predate exact versions, so it may be empty.
-    #
-    # IsDotnetTool tells a .NET tool's package, such as Compze.DbPool.Service's: it carries the assemblies it was built
-    # with, its Compze dependencies' included, and its manifest names no dependencies.
     [xml]$manifest = $ManifestXml
     $metadata = $manifest.package.metadata
     # Selected rather than read as properties: under Set-StrictMode a missing element or attribute read as a property throws.
@@ -39,7 +36,6 @@ function ConvertFromPackageManifestXml([string]$ManifestXml) {
         RepositoryCommit               = $repositoryCommit
         CompzeDependencyFloors         = $floors
         CompzeExactVersionDependencies = $exactVersions
-        IsDotnetTool                   = $null -ne $metadata.SelectSingleNode("*[local-name()='packageTypes']/*[local-name()='packageType'][@name='DotnetTool']")
     }
 }
 

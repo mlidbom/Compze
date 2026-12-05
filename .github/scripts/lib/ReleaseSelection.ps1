@@ -40,6 +40,10 @@ function GetEarlierReleasesNotFinishedPublishing($PublishablePackages) {
     # A release whose jobs failed part way leaves the first, until a rerun of its failed jobs finishes it. Before the earlier
     # release has published anything, neither shows it: then Create Releases' pack job, C-Prepare-Release and
     # C-SimulateRelease refuse by what the earlier release's run shows (ReleaseRunsStillPublishing.ps1).
+    #
+    # What is published comes from GetPublishedVersionsMap, which asks nuget.org itself about a tagged version that neither
+    # feed's list has (PublicFeeds.ps1): just after prune, nuget.org's CDN may serve a list that lacks it. So a version
+    # reported here as tagged and on neither feed is missing from nuget.org.
     $publishedVersions = GetPublishedVersionsMap @($PublishablePackages | ForEach-Object { $_.PackageName })
     foreach ($package in $PublishablePackages) {
         $isTagged = TestTagExists $package.Tag

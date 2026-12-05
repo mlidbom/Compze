@@ -20,17 +20,14 @@ function Set-ReleaseDependencyLines($AwaitingRelease) {
     . (Join-Path $script:CompzeRoot ".github/scripts/lib/ExactVersionDependencies.ps1")
     . (Join-Path $script:CompzeRoot ".github/scripts/lib/PublicFeeds.ps1")
     . (Join-Path $script:CompzeRoot ".github/scripts/lib/PackageManifests.ps1")
-    . (Join-Path $script:CompzeRoot ".github/scripts/lib/CarriedCompzePackages.ps1")
     $publishedVersions = Get-PublishedVersions -PackageId @($AwaitingRelease | ForEach-Object { $_.PackageId })
     foreach ($package in $AwaitingRelease) {
         $previousVersion = @($publishedVersions[$package.PackageId] | Where-Object { [semver]$_ -lt [semver]$package.Version }) | Select-Object -Last 1
         if (-not $previousVersion) { continue }
         $previousManifest = ReadPublishedPackageManifest $package.PackageId $previousVersion
-        $nupkgPath = Join-Path $script:CompzeRoot "nupkgs/$($package.PackageId).$($package.Version).nupkg"
-        $manifest = ReadNupkgManifest $nupkgPath
+        $manifest = ReadNupkgManifest (Join-Path $script:CompzeRoot "nupkgs/$($package.PackageId).$($package.Version).nupkg")
         Set-DependencyLine $package $script:RaisedDependencyFloorsLineLead (FormatRaisedDependencyFloorsLine @(GetDependencyFloorsRaisedAcrossAMinorVersion $previousManifest $manifest))
         Set-DependencyLine $package $script:ExactVersionDependenciesLineLead (FormatExactVersionDependenciesLine @(GetExactVersionDependenciesChanged $previousManifest $manifest))
-        Set-DependencyLine $package $script:CarriedCompzePackagesLineLead (GetCarriedCompzePackagesLine $nupkgPath $manifest $previousVersion)
     }
 
 }
