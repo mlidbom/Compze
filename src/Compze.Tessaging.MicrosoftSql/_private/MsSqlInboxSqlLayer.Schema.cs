@@ -50,5 +50,9 @@ partial class MsSqlInboxSqlLayer
        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('{tables.InboxTessages}') AND name = 'IX_{tables.Prefix}_InboxFailedMarks')
            CREATE INDEX IX_{tables.Prefix}_InboxFailedMarks ON {tables.InboxTessages} ({Tessage.Status}, {Tessage.MarkedFailedUtc}, {Tessage.GeneratedId})
 
+       IF OBJECT_ID('{tables.TommandRunner}', 'U') IS NULL
+           CREATE TABLE {tables.TommandRunner} (RunnerKey int PRIMARY KEY, StateData nvarchar(max) NOT NULL);
+       IF OBJECT_ID('{tables.TommandAttempts}', 'U') IS NULL
+           CREATE TABLE {tables.TommandAttempts} (TommandId uniqueidentifier PRIMARY KEY, StateData nvarchar(max) NOT NULL);
        """;
 }

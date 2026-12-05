@@ -29,8 +29,8 @@ sealed class RunCommand
                                        Runs the service in the foreground until stopped (Ctrl+C), as the configuration file says: by default
                                        %ProgramData%\Compze.DbPool.Service\configuration.json. Where the file doesn't exist, it writes one to fill in,
                                        and stops.
-                                       --address-file: once the service runs, it writes there the value of COMPOSABLE_DBPOOL_SERVICE that points
-                                           pools at it, such as 127.0.0.1:52817, and deletes the file as it stops. Name a file that doesn't exist yet.
+                                       --address-file: once the service runs, it writes there the value of a test project's CompzeDbPoolService that
+                                           points pools at it, such as 127.0.0.1:52817, and deletes the file as it stops. Name a file that doesn't exist yet.
                                        --stop-when-stdin-closes: it stops when its standard input ends, as when the process that started it closes
                                            it, or ends.
                                  """;
@@ -63,6 +63,9 @@ sealed class RunCommand
       return new RunCommand(configurationFile, addressFile, stopsWhenStandardInputCloses);
    }
 
+   ///<summary>The command <c>run --configuration &lt;<paramref name="configurationFile"/>&gt; --stop-when-stdin-closes</c>.</summary>
+   internal static RunCommand UntilTheStandardInputEnds(FileInfo configurationFile) => new(configurationFile, addressFile: null, stopsWhenStandardInputCloses: true);
+
    ///<summary>Runs the service of the pool <paramref name="poolName"/> until it is told to stop, or stops on a failure: returns the exit code of<br/>
    /// the program, 0 when it was told to. The pool is the <see cref="DbPoolServiceConfiguration.DefaultPoolName"/>, but for a service the<br/>
    /// specifications run as a child process.</summary>
@@ -94,7 +97,7 @@ sealed class RunCommand
       try
       {
          await WriteTheAddressFileAsync(service.Address).caf();
-         Console.WriteLine($"The DbPool service runs: {DbPoolServiceRegistry.AddressVariable}={service.Address} points pools at it. {HowToStopIt}");
+         Console.WriteLine($"The DbPool service runs: <{DbPoolServiceRegistry.ProjectSetting}>{service.Address}</{DbPoolServiceRegistry.ProjectSetting}> in a test project points its pools at it. {HowToStopIt}");
          if(await Task.WhenAny(ToldToStopAsync(), service.Stopped).caf() != service.Stopped) return 0;
          await Console.Error.WriteLineAsync($"The DbPool service stopped on a failure: {service.Stopped.Exception}").caf();
          return 1;
@@ -131,11 +134,22 @@ sealed class RunCommand
    }
 
    ///<summary>Completes when the standard input ends: it reads and discards what comes until then, on a thread of its own, since a console's<br/>
-   /// standard input can't be read asynchronously.</summary>
+   /// standard input can't be read asynchronously. A standard input that is the console of a console host that has ended, as when Windows<br/>
+   /// ends the scheduled task that ran the service in a console host with no window, ends too (<see cref="AsALogonTask"/>).</summary>
    static Task StandardInputEndedAsync() => TaskCE.RunOnDedicatedThreadAsync(() =>
    {
       using var standardInput = Console.OpenStandardInput();
       var discarded = new byte[256];
-      while(standardInput.Read(discarded) > 0) {}
+      try
+      {
+         while(standardInput.Read(discarded) > 0) {}
+      }
+      catch(IOException consoleHostEnded) when(consoleHostEnded.HResult == ErrorPipeNotConnected)
+      {
+      }
    });
+
+   ///<summary>Windows' <c>ERROR_PIPE_NOT_CONNECTED</c>, as an <see cref="IOException"/>'s <see cref="Exception.HResult"/>: "No process is on the<br/>
+   /// other end of the pipe." What a read of the console's input fails with once its console host has ended.</summary>
+   const int ErrorPipeNotConnected = unchecked((int)0x800700E9);
 }

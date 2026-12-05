@@ -4,6 +4,39 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.26.2-alpha
+
+- An exactly-once endpoint whose domain database comes from a server's test database pool that sets the schemas up names its tables by its number in the database, from 1 in the order the endpoints are built, such as `E1_InboxTessages`, rather than by its name, and hands them to the pool as it is built: see Compze.DbPool's `TestDatabaseSchemas`. Production is unchanged.
+- An endpoint whose build fails disposes the container it built. Before, a build that failed once its container was built, such as on a handler whose tessages no peer can route, left the container undisposed.
+
+## 0.26.1-alpha
+
+- TCP clients can connect to a `compze.tcp://host:port` endpoint by machine name. If the first IP address does not answer, the client tries the next address while the first handshake is still pending. Name lookup and all attempts share one connect timeout and need no thread-pool thread.
+
+## 0.26.0-alpha
+
+- Nontransactional at-least-once tommand handlers run outside the inbox transaction. A committed claim identifies each try, and its result or terminal failure tessages commit together with the original tommand’s mark. Registrations control cancellation, concurrency and retries. `FailedTessage.Retry` is nullable for terminal outcomes.
+- An exactly-once endpoint can schedule a plain tevent with `IUnitOfWorkTeventPublisher.PublishAt` or `PublishAtAsync`. Its inbox publishes the tevent to the subscribers it remembers when the endpoint clock reaches the requested UTC time.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Abstractions 0.8.1-alpha (was 0.8.0-alpha or newer), Compze.Tessaging.Abstractions 0.14.0-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.25.2-alpha
+
+- A forced-stop timeout now identifies the operation the endpoint was waiting for, including address retraction, connection reconciliation, outgoing delivery streams or the outbox. The diagnostic also includes thread-pool state.
+
+## 0.25.1-alpha
+
+- A remembered subscriber that queues while disconnected keeps best-effort tevents committed after its route retires. Since 0.5.0-alpha, when Compze began queueing for disconnected subscribers, a stopping stream could remove one of those tevents, losing it and freeing a queue slot too early. The reservation specification added in 0.25.0-alpha exposed the race.
+
+## 0.25.0-alpha
+
+- `EndpointBuilder.BestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom` registers a handler for best-effort delivery from a publisher starting or resuming after tevents may have been lost. Both endpoint tiers support the notification.
+- Best-effort publication serializes once for all accepting queues and skips serialization when none accepts. A detached `PeersNotQueuedFor` subscriber misses the publication even if it returns before commit.
+- Notifications require support on both endpoints. Existing version 3 peers continue serving tueries and delivering tevents over HTTP, named pipes and TCP.
+
+## 0.24.0-alpha
+
+- **`TypermediaClient.Connect(endpointAddress, cancellationToken)`** connects as `ConnectAsync` does, waiting on the calling thread, for synchronous code that must connect before it navigates. Over named pipes and TCP it needs no thread-pool thread, as the synchronous calls don't: it connects while every pool thread is busy, where a synchronous wait on `ConnectAsync` waited for one to be free. Over HTTP it needs one when it opens a new connection, which .NET does on the pool.
+
 ## 0.23.0-alpha
 
 - **Breaking: a synchronous call runs only handlers registered in their synchronous form.** `Execute` of `ILocalTypermediaNavigatorSession` and `IIndependentLocalTypermediaNavigator`, `Publish` of the tevent publishers, `Send` of the tommand senders for a tommand handled within the send, and `Get` and `Post` of `IRemotableTypermediaNavigator` for a type the endpoint serves itself run the handler on the calling thread. Meeting a handler registered in its asynchronous form, one that returns a `Task`, they now throw an `InvalidOperationException` before any handler runs, naming the tessage and the asynchronous call. Before, they waited for the handler's task, which needed a free thread-pool thread, and stalled while the pool was busy. **To upgrade,** for each call that throws, register the handler in its synchronous form, or make the asynchronous call: `ExecuteAsync`, `PublishAsync`, `SendAsync`, `GetAsync` or `PostAsync`. An asynchronous call runs handlers of either form, as before.

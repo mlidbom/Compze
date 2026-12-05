@@ -12,7 +12,15 @@ public static class EndpointBuilderCE
       public void UseFailureMarkTimeSource(IUtcTimeTimeSource timeSource)
       {
          //review-naming: UseFailureMarkTimeSource fixes or advances an endpoint's clock for failure marks in a test.
-         @this.UseFailureMarkTimeSource(timeSource);
+         @this.UseInboxTimeSource(timeSource);
+      }
+
+      ///<summary>Sets the clock that decides when scheduled work is due and timestamps failures in this endpoint's inbox.
+      /// Moving a <see cref="Compze.Abstractions.Time.Testing.ManualUtcTimeSource"/> wakes the inbox before the setter returns.</summary>
+      public void UseInboxTimeSource(IUtcTimeTimeSource timeSource)
+      {
+         //review-naming: UseInboxTimeSource sets the clock for both scheduled work and failure marks.
+         @this.UseInboxTimeSource(timeSource);
       }
 
       ///<summary>Bounds each queue for publishing or observing administration tevents to <paramref name="capacity"/> items.</summary>

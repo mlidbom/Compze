@@ -15,7 +15,9 @@ interface ITaskRunner
    /// exception that escapes it is a fatal failure (<see cref="FatalFailures"/>).</summary>
    ///<remarks>When supplied, <paramref name="afterReportingFailure"/> runs once the fatal failure has been reported.
    /// Use it to release work the endpoint joins at stop, so the join cannot finish before it knows the cause.</remarks>
-   void Run(string taskName, Func<Task> asyncAction, Action? afterReportingFailure = null);
+   void Run(string taskName, Func<Task> asyncAction, Action? afterReportingFailure = null) => _ = RunAsync(taskName, asyncAction, afterReportingFailure);
+   ///<summary>Starts the tracked work and completes after its outcome has been reported.</summary>
+   Task RunAsync(string taskName, Func<Task> asyncAction, Action? afterReportingFailure = null);
    ///<summary>Runs <paramref name="threadLoop"/> on a thread of its own, named <paramref name="threadName"/>, and returns a task that<br/>
    /// completes when the thread ends, so the end can be awaited without holding a thread. The loop catches its own stop's<br/>
    /// cancellation; any exception that ends it, other than the interruption the task runner's disposal causes, is a fatal<br/>
@@ -39,13 +41,13 @@ static class TaskRunnerRegistrar
 
       TaskRunnerCore(FatalFailures fatalFailures) => _fatalFailures = fatalFailures;
 
-      public void Run(string taskName, Action action) => Run(taskName, () =>
+      public void Run(string taskName, Action action) => _ = RunAsync(taskName, () =>
       {
          action();
          return Task.CompletedTask;
       });
 
-      public void Run(string taskName, Func<Task> asyncAction, Action? afterReportingFailure = null)
+      public Task RunAsync(string taskName, Func<Task> asyncAction, Action? afterReportingFailure = null)
       {
          var task = TaskCE.RunAsync(async () =>
          {
@@ -64,6 +66,7 @@ static class TaskRunnerRegistrar
 
          _inProgressTasks.Update(it => it.Add(task));
          _ = task.ContinueWithAsync(_ => _inProgressTasks.Update(it => it.Remove(task))); //While surprising to me, completedTask and task are NOT the same object.
+         return task;
       }
 
       public Task RunOnNamedThreadAsync(string threadName, ThreadStart threadLoop, ThreadPriority priority = ThreadPriority.Normal)

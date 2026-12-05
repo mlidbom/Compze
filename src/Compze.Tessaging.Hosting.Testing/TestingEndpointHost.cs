@@ -42,7 +42,7 @@ public class TestingEndpointHost : EndpointHost
       _ownsRootContainer = ownsRootContainer;
 
       _endpointRegistryDirectory = new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "TestingHostEndpointRegistries", Guid.NewGuid().ToString("N")))._mutate(it => it.Create());
-      _endpointRegistry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal("EndpointRegistry", _endpointRegistryDirectory);
+      _endpointRegistry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(_endpointRegistryDirectory.Name, _endpointRegistryDirectory);
       Environment = new TestingEndpointEnvironment(_tessagesInFlightTracker, _endpointRegistry, registerTransport, configureDomainDatabase);
    }
 
@@ -66,6 +66,7 @@ public class TestingEndpointHost : EndpointHost
       {
          if(_configureDomainDatabase is null)
             throw new InvalidOperationException($"Hosting exactly-once endpoint {endpointBuilder.Configuration.Id} requires a database binding. Pass configureDomainDatabase to TestingEndpointHost.Create.");
+         endpointBuilder.UseTestDirectoryForTommandRunnerLocks(new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "TommandRunners")));
          _configureDomainDatabase(endpointBuilder);
       }
    }

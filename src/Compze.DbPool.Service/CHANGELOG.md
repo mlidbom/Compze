@@ -4,6 +4,54 @@ All notable changes to Compze.DbPool.Service will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.4.0-alpha
+
+- **Keeps the tables of a database returned as it was set up,** and deletes their rows, rather than dropping them: far less work for the server, MySQL's disk syncs above all. A database whose tables its borrower changed is reset to no tables, as every returned database was before, and the service refuses its return, naming the changes and the database's reservation name, so that the pool's disposal fails the test that changed them.
+- **Sets the databases it lends up with the tables a pool asks for,** which Compze.DbPool.ServiceClient sends with each reservation of a pool that sets the schemas up, from this version on. A database ready with the same tables is lent first. A pool of an older client asks for none, and gets an empty database, as before.
+
+## 0.3.5-alpha
+
+- The service tool bundles Compze.Tessaging 0.26.1-alpha, Compze.Hosting 0.10.7-alpha and Compze.DbPool.ServiceClient 0.5.1-alpha. These versions can connect by machine name when the first IP address does not answer and a later one does.
+
+## 0.3.4-alpha
+
+- The service tool bundles Compze.DbPool.ServiceClient 0.5.0-alpha. The line the service writes as it starts names the project setting that points pools at it, `<CompzeDbPoolService>…</CompzeDbPoolService>`, rather than `COMPOSABLE_DBPOOL_SERVICE`, which Compze.DbPool.ServiceClient no longer reads. Its README says how a harness that starts the service on a port the operating system picks passes the address to its test projects.
+
+## 0.3.3-alpha
+
+- The service tool bundles Compze.DbPool 0.10.0-alpha and Compze.DbPool.ServiceClient 0.4.0-alpha. Its README says how a test project names the service it reserves from: the build property `CompzeDbPoolService`.
+
+## 0.3.2-alpha
+
+- The service tool bundles Compze.Tessaging 0.26.0-alpha and Compze.Threading.Interprocess 0.16.2-alpha, including the Windows process-lock correction.
+
+## 0.3.1-alpha
+
+- The service tool bundles Compze.Tessaging 0.25.2-alpha and Compze.Threading.Interprocess 0.16.1-alpha, bringing more specific endpoint stop diagnostics and the mutex cancellation fixes to the service.
+
+## 0.3.0-alpha
+
+- **The service logs in a few times in its life, rather than for each database it empties, creates or drops:** its statements run on pooled connections to the master database. On SQL Server, it empties a database on one, which goes into the database and back out, so that no idle session of the service stays in a database it lends. A password login to SQL Server 2025 costs the server about 200 ms of processor time, and the service's logins were a quarter of a test suite's. On PostgreSQL, which empties a database on a connection to it, that connection is still one of its own, closed once the database is empty.
+- **`install-logon-task` and `uninstall-logon-task`:** the service as a scheduled task named `Compze.DbPool.Service` that starts when you log on, as you, with no window, and with no elevated prompt to install it. A master connection string may then use your Windows login. Its log goes to `service.log` beside its configuration file. Ending the task, as `Stop-ScheduledTask Compze.DbPool.Service` does, stops the service.
+- **`run --stop-when-stdin-closes` also stops when the console it reads ends,** as a console host with no window does when the scheduled task that ran it in one is ended.
+
+## 0.2.5-alpha
+
+- The tool includes Compze.DbPool.ServiceClient 0.2.3-alpha, Compze.Hosting 0.10.4-alpha and Compze.Tessaging 0.25.1-alpha. The bundled Tessaging patch keeps a retiring delivery stream from losing a disconnected subscriber's queued tevent.
+
+## 0.2.4-alpha
+
+- **A service told to stop while one of its statements on SQL Server is under way stops cleanly,** with exit code 0. Each second it checks on SQL Server that it still holds its lock there; a stop that came during that check, or during an attempt to take the lock, crashed it: on Linux with exit code 134.
+- **The README says to start a child service with the runtime's default socket completions:** a parent that sets `DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS` removes it from the child's environment, since with it MySqlConnector deadlocks the service as it stops while a MySQL statement is under way.
+
+## 0.2.3-alpha
+
+- The tool includes Compze.DbPool.ServiceClient 0.2.2-alpha, Compze.Hosting 0.10.3-alpha and Compze.Tessaging 0.25.0-alpha. Its endpoint continues to use wire version 3.
+
+## 0.2.2-alpha
+
+- **Built with Compze.DbPool.ServiceClient 0.2.1-alpha, Compze.Hosting 0.10.2-alpha and Compze.Tessaging 0.24.0-alpha,** which the tool carries. The service's announcement of its endpoint in its registry now needs no thread-pool thread. Nothing else changes for those who run it.
+
 ## 0.2.1-alpha
 
 - **A lent database's connections are no longer limited to ten,** on SQL Server, PostgreSQL and MySQL: the connection strings the service lends leave the pool's size to the driver, whose default of 100 is what production code gets. A test that used more than ten connections at once waited for one, and could deadlock its own pool.

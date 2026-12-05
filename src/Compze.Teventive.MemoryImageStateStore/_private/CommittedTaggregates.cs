@@ -1,7 +1,11 @@
 using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using Compze.Abstractions;
+using Compze.Contracts;
 using Compze.Teventive._internal;
 using Compze.Threading;
+using Compze.Threading.Exceptions;
+using static Compze.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore._private;
 
@@ -11,11 +15,36 @@ sealed class CommittedTaggregates
 {
    readonly IReadOnlyList<ITaggregateIndexMaintenance> _indexes;
    readonly IMonitor _installingMonitor = IMonitor.New();
+   volatile Thread? _threadInAConsistentRead;
+   bool _installingACommit;
 
    //Replaced whole by a load, so that a reader sees either what was committed before it or what it loaded.
    volatile ConcurrentDictionary<EntityId, ITaggregate> _instances = new();
 
    internal CommittedTaggregates(IReadOnlyList<ITaggregateIndexMaintenance> indexes) => _indexes = indexes;
+
+   internal bool ThisThreadIsInAConsistentRead => _threadInAConsistentRead == Thread.CurrentThread;
+
+   internal TResult ConsistentRead<TResult>(Func<TResult> read)
+   {
+      if(ThisThreadIsInAConsistentRead) return read();
+      using var locked = _installingMonitor.TakeLock();
+      State.Assert(!_installingACommit, () => "An index key's equality or hash code cannot call ConsistentRead during installation of the commit that is filing it.");
+      _threadInAConsistentRead = Thread.CurrentThread;
+      try { return read(); }
+      finally { _threadInAConsistentRead = null; }
+   }
+
+   internal static void AssertSynchronousCallback<TResult>(Func<TResult> read)
+   {
+      Argument.NotNull(read);
+      foreach(var callback in Delegate.EnumerateInvocationList(read))
+      {
+         var returnType = callback.Method.ReturnType;
+         Argument.Assert(!returnType.IsAssignableTo(typeof(Task)) && !returnType.IsDefined(typeof(AsyncMethodBuilderAttribute), inherit: false),
+                         () => "ConsistentRead requires a synchronous callback. Finish reading on the calling thread before returning.");
+      }
+   }
 
    internal ITaggregate? InstanceOf(EntityId id) => _instances.GetValueOrDefault(id);
 
@@ -28,9 +57,10 @@ sealed class CommittedTaggregates
    {
       var instances = new ConcurrentDictionary<EntityId, ITaggregate>(loaded.Select(it => KeyValuePair.Create(it.Id, it)));
       foreach(var taggregate in instances.Values) MakeReadOnly(taggregate);
+      var installIndexes = _indexes.Select(it => it.PrepareToFileExactly(loaded)).ToArray();
       _installingMonitor.Locked(() =>
       {
-         foreach(var index in _indexes) index.FileExactly(instances.Values);
+         foreach(var installIndex in installIndexes) installIndex();
          _instances = instances;
       });
    }
@@ -38,12 +68,26 @@ sealed class CommittedTaggregates
    ///<summary>Installs a unit of work's commit: each of <paramref name="changed"/> in its new state, or removed for a deleted one, and<br/>
    /// <paramref name="indexChanges"/>, which its prepare computed.</summary>
    ///<remarks>Unconditionally: the unit of work holds each taggregate's lock, so its commit is the newest of each.</remarks>
-   internal void InstallACommit(IReadOnlyList<(EntityId Id, ITaggregate? NewState)> changed, IReadOnlyList<IPreparedIndexChange> indexChanges) =>
-      _installingMonitor.Locked(() =>
+   internal void InstallACommit(IReadOnlyList<(EntityId Id, ITaggregate? NewState)> changed, IReadOnlyList<IPreparedIndexChange> indexChanges)
+   {
+      using var locked = TakeLockToInstallIrrevocableCommit();
+      _installingACommit = true;
+      try
       {
          foreach(var (id, newState) in changed) Install(id, newState);
          foreach(var indexChange in indexChanges) indexChange.Apply();
-      });
+      } finally { _installingACommit = false; }
+   }
+
+   ILock TakeLockToInstallIrrevocableCommit()
+   {
+      try { return _installingMonitor.TakeLock(); }
+      catch(TakeLockTimeoutException timeout)
+      {
+         Environment.FailFast("The memory image state store timed out installing an irrevocable commit. The process stops because the memory image is behind the committed state.", timeout);
+         throw;
+      }
+   }
 
    void Install(EntityId id, ITaggregate? newState)
    {

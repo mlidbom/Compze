@@ -4,6 +4,19 @@ All notable changes to Compze.Sql.PostgreSql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.9.6-alpha
+
+- **Internal:** a schema manager whose domain database comes from a test database pool that sets the schemas up hands its statements to the pool as it is created, and has none left to run.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.5-alpha (was 0.11.4-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.9.5-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.4-alpha (was 0.11.3-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.9.4-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.3-alpha (was 0.11.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.9.3-alpha
 
 - A synchronous command of more than one statement that Compze's own PostgreSQL code sends fails at once, naming the command. Npgsql sends a command's statements after the first from the thread pool, so such a command waited for a free pool thread, and stalled while the pool was busy, as the document db's writes did in Compze.DocumentDb.PostgreSql 0.4.9-alpha.

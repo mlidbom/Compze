@@ -1,7 +1,9 @@
+using Compze.Threading.Specifications.IInterprocessObject_.TestInfrastructure;
 using System.IO.Pipes;
 using Compze.Must;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading.Interprocess.ResourceAccess;
+using Compze.Threading.Specifications.TestInfrastructure;
 using Compze.xUnitBDD;
 
 namespace Compze.Threading.Specifications.IInterprocessObject_;
@@ -9,19 +11,20 @@ namespace Compze.Threading.Specifications.IInterprocessObject_;
 public class When_a_process_is_killed_while_writing
 {
    const string DirectoryVariable = "COMPZE_INTERRUPTED_WRITE_DIRECTORY";
+   const string ScopeVariable = "COMPZE_INTERRUPTED_WRITE_SCOPE";
    const int PayloadSize = 32 * 1024 * 1024;
    static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
-   [XF] public async Task every_surviving_reader_sees_a_complete_committed_value()
+   [MutexScopeMatrix] public async Task every_surviving_reader_sees_a_complete_committed_value()
    {
       var directory = Directory.CreateTempSubdirectory();
       try
       {
-         using var survivor = Open(directory);
+         using var survivor = Open(directory, MutexScopeMatrixAttribute.Current);
          survivor.Update(it => it.Generation = 1);
          await using var ready = new NamedPipeServerStream(directory.Name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
          await using var writer = ExplicitTestInAChildProcess.Start(typeof(When_a_process_is_killed_while_writing), nameof(write_the_replacement),
-                                                                   new Dictionary<string, string> { [DirectoryVariable] = directory.FullName });
+                                                                   new Dictionary<string, string> { [DirectoryVariable] = directory.FullName, [ScopeVariable] = MutexScopeMatrixAttribute.Current.ToString() });
          using var patience = new CancellationTokenSource(Patience);
          await ready.WaitForConnectionAsync(patience.Token);
          await ready.ReadExactlyAsync(new byte[1], patience.Token);
@@ -40,10 +43,10 @@ public class When_a_process_is_killed_while_writing
 
          var committedGeneration = survivor.Read(it => it.Generation);
          committedGeneration.Must().Satisfy(it => it == 1 || it == 2);
-         using var reopened = Open(directory);
+         using var reopened = Open(directory, MutexScopeMatrixAttribute.Current);
          reopened.Read(it => it.Generation).Must().Be(committedGeneration);
       }
-      finally { directory.Delete(recursive: true); }
+      finally { await DirectoryUsedByAChildProcess.DeleteAsync(directory, Patience); }
    }
 
    [XF(Explicit = true)] public void write_the_replacement()
@@ -51,13 +54,13 @@ public class When_a_process_is_killed_while_writing
       var directory = new DirectoryInfo(Environment.GetEnvironmentVariable(DirectoryVariable)!);
       using var ready = new NamedPipeClientStream(".", directory.Name, PipeDirection.InOut);
       ready.Connect((int)Patience.TotalMilliseconds);
-      using var shared = Open(directory, ready);
+      using var shared = Open(directory, Enum.Parse<MutexScope>(Environment.GetEnvironmentVariable(ScopeVariable)!), ready);
       shared.Update(it => it.Generation = 2);
       ready.ReadByte(); // The parent can have observed the commit after it finished.
    }
 
-   static IInterprocessObject<Value> Open(DirectoryInfo directory, Stream? ready = null) =>
-      IInterprocessObject.NewLocal(directory.Name, new Serializer(ready), () => new Value(), PayloadSize, directory);
+   static IInterprocessObject<Value> Open(DirectoryInfo directory, MutexScope scope, Stream? ready = null) =>
+      InterprocessObjectInScope.Open(scope, directory.Name, new Serializer(ready), () => new Value(), PayloadSize, directory);
 
    sealed class Value
    {

@@ -66,8 +66,8 @@ runs:
       shell: bash
       run: |
         # The PostgreSQL, MySQL and SQL Server tests reserve their databases from a DbPool service: at port 7531 of this
-        # machine, since COMPOSABLE_DBPOOL_SERVICE isn't set. It owns the server of each engine the combinations name, in the
-        # job's service containers, and runs in the background until the job ends. Its log is printed after the tests.
+        # machine, since no test project's CompzeDbPoolService names another in CI. It owns the server of each engine the
+        # combinations name, in the job's service containers, and runs in the background until the job ends. Its log is printed after the tests.
         combinations=src/TestUsingPluggableComponentCombinations
         instances=""
         if grep -q '^PgSql:' "$combinations"; then instances="$instances\"PostgreSql\": \"Host=localhost;Database=postgres;Username=postgres;Password=Development!1;\", "; fi

@@ -10,6 +10,7 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
    public void Map(IAssemblyTypeMappingRegistrar map)
    {
       Sql.DocumentDb.MergedDocumentMappings.Declare(map);
+      Tessaging.LongOperations.ReloadTypeMappings.Declare(map);
       map.Map<Serialization.StreetAddress>("61757900-fd80-45c1-8c31-e33e1db5ab01")
          .Map<Serialization.CollectAtDepot>("61757900-fd80-45c1-8c31-e33e1db5ab02")
          .Map<Serialization.CrossBorderRoute>("d8cd9b72-2e95-41cd-a736-a6258ac6ef6b")
@@ -36,6 +37,10 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
          .Map<Tessaging.MyTueryHandledOnlyByTheLateEndpoint>("4c7e19a3-d582-4b60-9f14-8a3d5e72c091")
          .Map<Tessaging.MyTommandHandledByTheSecondNeighbor>("a92c5e17-6b04-4d38-8f2a-31c7e9d05b46")
          .Map<Tessaging.MyReplyTommandHandledByTheFirstNeighbor>("d51f38c0-27a9-4e65-b3d8-94e0a6f172c5")
+         .Map<ProductionSchemaCreation.Given_two_exactly_once_endpoints_restarted_on_their_domain_databases.TommandToTheSecond>("805addcc-3ba8-4635-8c4e-58b29f5dcf29")
+         .Map<ProductionSchemaCreation.Given_two_exactly_once_endpoints_restarted_on_their_domain_databases.ReplyToTheFirst>("df567da4-1916-4e3d-a133-17381d05cff8")
+         .Map<ProductionSchemaCreation.Given_two_exactly_once_endpoints_whose_names_are_at_the_28_character_cap.TommandToTheSecond>("fa1c3df9-c750-4601-89ce-c15135a97e54")
+         .Map<ProductionSchemaCreation.Given_two_exactly_once_endpoints_whose_names_are_at_the_28_character_cap.ReplyToTheFirst>("8c0ed590-2517-4599-a552-ac6d765ca07d")
          .Map<CQRS.IMigratedBeforeUserRegisteredTevent>("3cd859f1-a710-46a6-b3e2-e6b251db6467")
          .Map<CQRS.IMigratedReplaceUserChangedPasswordTevent>("e2a8b2fb-c6b1-455b-a79b-e94b80b44604")
          .Map<CQRS.IUserChangedEmail>("3996caab-5f71-4dd5-878f-83a0100f354e")

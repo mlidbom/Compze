@@ -1,6 +1,9 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
+using Compze.Tests.Infrastructure.Diagnostics;
+using Compze.Tests.Infrastructure.Processes;
+using Xunit;
 
 namespace Compze.DbPool.Service.InternalSpecifications.AsAChildProcess;
 
@@ -15,27 +18,29 @@ sealed class ServiceAsAChildProcess : IAsyncDisposable
    readonly DirectoryInfo _folder;
    readonly Process _process;
    readonly ConcurrentQueue<string> _output = new();
+   readonly Task _whatItWroteIsAllRead;
 
    ServiceAsAChildProcess(DirectoryInfo folder, Process process)
    {
       _folder = folder;
       _process = process;
+      _whatItWroteIsAllRead = KeepWhatItWrites();
    }
 
    ///<summary>The file the service writes its address to once it runs, and deletes as it stops.</summary>
    internal FileInfo AddressFile => new(Path.Combine(_folder.FullName, "address"));
 
-   ///<summary>The address the service wrote to its address file: what <c>COMPOSABLE_DBPOOL_SERVICE</c> points pools at.</summary>
+   ///<summary>The address the service wrote to its address file: what a project's <c>CompzeDbPoolService</c> points pools at.</summary>
    internal IPEndPoint Address { get; private set; } = null!;
 
    ///<summary>Starts the service of the pool <paramref name="poolName"/> with <paramref name="configuration"/> as its configuration file, and<br/>
-   /// waits for it to write its address.</summary>
+   /// waits for it to write its address. <see cref="ChildServiceProcess.Start"/> supplies the child's normal socket completions.</summary>
    internal static async Task<ServiceAsAChildProcess> StartAsync(string poolName, string configuration)
    {
       var folder = Directory.CreateTempSubdirectory("dbpool-service-as-a-child-process-");
       var configurationFile = Path.Combine(folder.FullName, "configuration.json");
       await File.WriteAllTextAsync(configurationFile, configuration);
-      var startInfo = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
+      var startInfo = new ProcessStartInfo(TheDotnetHost)
       {
          RedirectStandardInput = true,
          RedirectStandardOutput = true,
@@ -45,31 +50,40 @@ sealed class ServiceAsAChildProcess : IAsyncDisposable
       };
       foreach(var argument in new[] { TheServicesProgram(), poolName, "run", "--configuration", configurationFile, "--address-file", Path.Combine(folder.FullName, "address"), "--stop-when-stdin-closes" })
          startInfo.ArgumentList.Add(argument);
-      var service = new ServiceAsAChildProcess(folder, Process.Start(startInfo)!);
-      service.KeepWhatItWrites();
-      service.Address = await service.AddressOnceWrittenAsync();
-      return service;
+      var service = new ServiceAsAChildProcess(folder, ChildServiceProcess.Start(startInfo));
+      try
+      {
+         service.Address = await service.AddressOnceWrittenAsync();
+         return service;
+      }
+      catch
+      {
+         if(!service._process.HasExited) await service.KillAsync();
+         await service.DisposeAsync();
+         throw;
+      }
    }
+
+   ///<summary>The .NET host that runs <see cref="TheServicesProgram"/>: the one that runs these specifications.</summary>
+   internal static string TheDotnetHost => Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet";
 
    ///<summary>The service's program as the specifications run it, <c>Compze.Tests.DbPoolService.ChildProcess.Internals.dll</c>, in its project's own<br/>
    /// output folder, where its build put the service with every dependency it has, as a tool package carries them. A copy in this project's<br/>
    /// output can't run: this project takes some of the service's dependencies from the ASP.NET Core shared framework, so the build copies<br/>
    /// them nowhere here, and the service's dependency file names them. That output folder is this one with the program's project folder in<br/>
    /// place of this project's.</summary>
-   static string TheServicesProgram()
+   internal static string TheServicesProgram()
    {
       const string programsProject = "Compze.Tests.DbPoolService.ChildProcess.Internals";
       var program = Path.Combine(AppContext.BaseDirectory.Replace("Compze.DbPool.Service.InternalSpecifications", programsProject, StringComparison.Ordinal), $"{programsProject}.dll");
       return File.Exists(program) ? program : throw new FileNotFoundException($"The build output of the DbPool service's program for the specifications was not found at '{program}'. Building the solution produces it.");
    }
 
-   void KeepWhatItWrites()
-   {
-      _process.OutputDataReceived += (_, line) => { if(line.Data != null) _output.Enqueue(line.Data); };
-      _process.ErrorDataReceived += (_, line) => { if(line.Data != null) _output.Enqueue(line.Data); };
-      _process.BeginOutputReadLine();
-      _process.BeginErrorReadLine();
-   }
+   ///<summary>Keeps what the service writes to its console, read on threads of its own (<see cref="ChildProcessConsole"/>): a specification<br/>
+   /// that holds every thread of this process's pool must not keep the service from writing. Completes once both streams have ended.</summary>
+   Task KeepWhatItWrites() =>
+      Task.WhenAll(ChildProcessConsole.ReadOnAThreadOfItsOwn(_process.StandardOutput, "The DbPool service child process's standard output", _output.Enqueue),
+                   ChildProcessConsole.ReadOnAThreadOfItsOwn(_process.StandardError, "The DbPool service child process's standard error", _output.Enqueue));
 
    async Task<IPEndPoint> AddressOnceWrittenAsync()
    {
@@ -85,11 +99,13 @@ sealed class ServiceAsAChildProcess : IAsyncDisposable
 
    string WhatItWrote => string.Join(Environment.NewLine, _output);
 
-   ///<summary>Closes the service's standard input, as its parent ending does too, and returns its exit code once it has exited.</summary>
+   ///<summary>Closes the service's standard input, as its parent ending does too, and returns its exit code once it has exited. When that<br/>
+   /// isn't 0, what the service wrote goes to the specification's output, where a failure shows it: such as the exception that ended it.</summary>
    internal async Task<int> CloseItsStandardInputAndAwaitItsExitAsync()
    {
       _process.StandardInput.Close();
       await AwaitItsExitAsync();
+      if(_process.ExitCode != 0) TestContext.Current.TestOutputHelper?.WriteLine($"The DbPool service exited with exit code {_process.ExitCode}. It wrote:{Environment.NewLine}{WhatItWrote}");
       return _process.ExitCode;
    }
 
@@ -100,10 +116,24 @@ sealed class ServiceAsAChildProcess : IAsyncDisposable
       await AwaitItsExitAsync();
    }
 
+   ///<summary>Waits until the service has exited, and what it wrote has all been read. A service that hasn't exited within<br/>
+   /// <see cref="PatienceWithAStartOrAStop"/> is dumped (<see cref="TestProcessDump"/>) while it still runs, then killed, so that it outlives<br/>
+   /// no specification, and the exception says what it wrote.</summary>
    async Task AwaitItsExitAsync()
    {
       using var patience = new CancellationTokenSource(PatienceWithAStartOrAStop);
-      await _process.WaitForExitAsync(patience.Token);
+      try
+      {
+         await _process.WaitForExitAsync(patience.Token);
+      }
+      catch(OperationCanceledException) when(patience.IsCancellationRequested)
+      {
+         var dump = TestProcessDump.WriteOfTheProcess(_process.Id, "DbPool service child process not exiting");
+         _process.Kill(entireProcessTree: true);
+         throw new TimeoutException($"The service didn't exit within {PatienceWithAStartOrAStop}. A dump of it, taken then, was written to: {dump.FullName}{Environment.NewLine}It wrote:{Environment.NewLine}{WhatItWrote}");
+      }
+
+      await _whatItWroteIsAllRead.WaitAsync(patience.Token);
    }
 
    ///<summary>Stops the service as its parent normally does, by closing its standard input, unless it has ended already.</summary>

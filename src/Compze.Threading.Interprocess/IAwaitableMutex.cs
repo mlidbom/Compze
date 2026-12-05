@@ -9,6 +9,7 @@ namespace Compze.Threading.Interprocess;
 /// Waiters poll for such changes eagerly as a wait starts, and back off as it grows, to at most 50 milliseconds apart: a trade of signal-detection latency against power draw.
 /// Must be disposed to release the underlying OS handle.
 /// </summary>
+///<remarks>The cancellation and lock restoration guarantees of <see cref="IAwaitableCriticalSection"/> apply across processes.</remarks>
 public partial interface IAwaitableMutex : IAwaitableCriticalSection, IDisposable
 {
    ///<summary>Returns an <see cref="IAwaitableMutex"/> that synchronizes across all processes and user login sessions on the machine.</summary>

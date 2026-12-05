@@ -11,11 +11,29 @@ public partial class DbPool
    /// other calls for the name wait for it to be ready.
    ///</summary>
    ///<remarks>Read and changed only under the pool's lock, except by the call preparing it: while <see cref="IsBeingPrepared"/>, no
-   /// other thread reads or changes it.</remarks>
+   /// other thread changes it.</remarks>
    sealed class Reservation
    {
       ///<summary>The database the lender lent for the name: null until a call has borrowed one, and while every call that tried failed.</summary>
       internal LentDatabase? LentDatabase { get; private set; }
+
+      ///<summary>The schema the lender sets the database up with as it lends it: what the containers using it declared before.</summary>
+      internal DatabaseSchema Schema { get; private set; } = DatabaseSchema.None;
+
+      ///<summary>Adds <paramref name="statements"/> to the <see cref="Schema"/>. Once a call prepares the database, its schema can't change:<br/>
+      /// statements it lacks then throw.</summary>
+      internal void Declare(string reservationName, IReadOnlyList<string> statements)
+      {
+         var lacking = Schema.Lacking(statements);
+         if(lacking.Count == 0) return;
+         Contract.State.Assert(LentDatabase is null && !IsBeingPrepared,
+                               () => $"""
+                             The database reserved for '{reservationName}' was set up with its schema as it was reserved, which lacks {lacking.Count} statements declared since, the first of them:
+                             {lacking[0]}
+                             A container that joins a database after the database is reserved, such as an endpoint of a host started later, needs a pool that leaves the schemas to the databases' users: TestDatabaseSchemas.CreatedByTheirUsers.
+                             """);
+         Schema = Schema.With(lacking);
+      }
 
       ///<summary>Whether a call is borrowing <see cref="LentDatabase"/> outside the pool's lock.</summary>
       internal bool IsBeingPrepared { get; private set; }

@@ -9,6 +9,7 @@ using Compze.Internals.Logging;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Serialization.SystemTextJson.Wiring;
+using Compze.Tessaging._internal.Transport.Tcp;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Transport.Tcp;
@@ -34,27 +35,30 @@ sealed class DbPoolServiceConnection
 
    static readonly TimeSpan PauseBeforeTryingAgain = TimeSpan.FromMilliseconds(200);
 
-   static readonly IThreadShared<Dictionary<string, DbPoolServiceConnection>> ConnectionsOfThisProcess = IThreadShared.New(new Dictionary<string, DbPoolServiceConnection>());
+   static readonly IThreadShared<Dictionary<DbPoolServiceAddress, DbPoolServiceConnection>> ConnectionsOfThisProcess = IThreadShared.New(new Dictionary<DbPoolServiceAddress, DbPoolServiceConnection>());
 
-   ///<summary>The connection to the service whose registry server listens at <paramref name="registryServerListensAt"/>.</summary>
-   internal static DbPoolServiceConnection To(EndPoint registryServerListensAt) => ConnectionsOfThisProcess.Locked(connections =>
+   ///<summary>The connection to the service <paramref name="service"/> names.</summary>
+   internal static DbPoolServiceConnection To(ConfiguredDbPoolService service) => ConnectionsOfThisProcess.Locked(connections =>
    {
-      var key = registryServerListensAt.ToString()!;
-      if(!connections.TryGetValue(key, out var connection))
-         connections[key] = connection = new DbPoolServiceConnection(registryServerListensAt);
+      if(!connections.TryGetValue(service.Address, out var connection))
+         connections[service.Address] = connection = new DbPoolServiceConnection(service);
       return connection;
    });
 
-   readonly EndPoint _registryServerListensAt;
+   readonly DbPoolServiceAddress _service;
+
+   ///<summary>Where the address comes from, for a message to name: see <see cref="ConfiguredDbPoolService.WhereItComesFrom"/>.</summary>
+   readonly string _whereTheAddressComesFrom;
    readonly NetworkEndpointRegistry _registry;
    readonly TypermediaClient _client;
 
    readonly IThreadShared<ConnectedEndpoint> _connectedEndpoint = IThreadShared.New(new ConnectedEndpoint());
 
-   DbPoolServiceConnection(EndPoint registryServerListensAt)
+   DbPoolServiceConnection(ConfiguredDbPoolService service)
    {
-      _registryServerListensAt = registryServerListensAt;
-      _registry = NetworkEndpointRegistry.OpenOnServerAt(DbPoolServiceRegistry.Name, registryServerListensAt);
+      _service = service.Address;
+      _whereTheAddressComesFrom = service.WhereItComesFrom;
+      _registry = NetworkEndpointRegistry.OpenOnServerAt(DbPoolServiceRegistry.Name, _service.EndPoint);
       _client = TypermediaClient.Build(new MicrosoftContainerBuilder(),
                                        builder =>
                                        {
@@ -122,19 +126,18 @@ sealed class DbPoolServiceConnection
 
    ///<summary>Whether <paramref name="exchangeFailed"/> says that the tommand may not have reached the service, or its answer didn't come back:<br/>
    /// the service may have restarted, and the tommand is posted again.</summary>
-   static bool IsALostExchange(Exception exchangeFailed) => exchangeFailed is TessageNotExecutedException or TessageOutcomeUnknownException;
+   ///<summary>Whether the exchange failed on the way, so that posting the tommand again may succeed. Not when the service doesn't advertise the<br/>
+   /// tommand: a service that predates it never will.</summary>
+   static bool IsALostExchange(Exception exchangeFailed) =>
+      exchangeFailed is TessageNotExecutedException and not NoHandlerForTypermediaTypeException or TessageOutcomeUnknownException;
 
    ///<summary>The address of the service's endpoint, connected to: the one the client is connected to, or, when it is connected to none, the<br/>
    /// one the service's registry lists, once it lists one.</summary>
    EndpointAddress TheServicesEndpoint(CancellationToken cancellationToken)
    {
       if(_connectedEndpoint.Locked(it => it.Address) is {} connectedTo) return connectedTo;
-      var search = new Search(_connectedEndpoint.Locked(it => it.ServiceWasFound));
-      //review: synchronous waits on the asynchronous connects: a pool's reservations are synchronous, as DbPool.ConnectionStringFor is. They
-      //   wait once for each process, and once more each time the service has restarted.
-      if(search.IsTheFirst) AssertTheRegistryServerAnswersAsync(search, cancellationToken).WaitUnwrappingException();
-      var endpoint = TheServicesEndpointOnceTheRegistryListsIt(search, cancellationToken);
-      _client.ConnectAsync(endpoint, cancellationToken).WaitUnwrappingException();
+      var endpoint = TheServicesEndpointFoundThroughItsRegistry(cancellationToken);
+      _client.Connect(endpoint, cancellationToken);
       _connectedEndpoint.Locked(it => it.ConnectedTo(endpoint));
       return endpoint;
    }
@@ -142,42 +145,49 @@ sealed class DbPoolServiceConnection
    async Task<EndpointAddress> TheServicesEndpointAsync(CancellationToken cancellationToken)
    {
       if(_connectedEndpoint.Locked(it => it.Address) is {} connectedTo) return connectedTo;
-      var search = new Search(_connectedEndpoint.Locked(it => it.ServiceWasFound));
-      if(search.IsTheFirst) await AssertTheRegistryServerAnswersAsync(search, cancellationToken).caf();
-      //The registry's wait for its membership to change is synchronous: it waits on a thread of its own, as Tessaging's router waits on it.
-      var endpoint = await TaskCE.RunOnDedicatedThreadAsync(() => TheServicesEndpointOnceTheRegistryListsIt(search, cancellationToken)).caf();
+      //Finding the service is synchronous, a blocking connect and the registry's wait for its membership to change: it waits on a thread of
+      //its own, as Tessaging's router waits on the registry.
+      var endpoint = await TaskCE.RunOnDedicatedThreadAsync(() => TheServicesEndpointFoundThroughItsRegistry(cancellationToken)).caf();
       await _client.ConnectAsync(endpoint, cancellationToken).caf();
       _connectedEndpoint.Locked(it => it.ConnectedTo(endpoint));
       return endpoint;
    }
 
+   ///<summary>The address of the service's endpoint, once the service's registry lists it. The first search a connection makes asserts that<br/>
+   /// the registry server answers first (<see cref="AssertTheRegistryServerAnswers"/>). Needs no thread-pool thread, as a pool's<br/>
+   /// reservations are synchronous, as <see cref="Compze.DbPool.DbPool.ConnectionStringFor"/> is.</summary>
+   EndpointAddress TheServicesEndpointFoundThroughItsRegistry(CancellationToken cancellationToken)
+   {
+      var search = new Search(_connectedEndpoint.Locked(it => it.ServiceWasFound));
+      if(search.IsTheFirst) AssertTheRegistryServerAnswers(search, cancellationToken);
+      return TheServicesEndpointOnceTheRegistryListsIt(search, cancellationToken);
+   }
+
    ///<summary>Connects to the service's registry server, and lets go at once: the registry tells nothing of a server it can't connect to but<br/>
    /// that it lists no endpoints, so this tells a missing service at once. Throws <see cref="DbPoolServiceNotFoundException"/> when the<br/>
    /// server's name doesn't resolve, nothing listens at its address, or nothing answers before <paramref name="search"/> ends.</summary>
-   async Task AssertTheRegistryServerAnswersAsync(Search search, CancellationToken cancellationToken)
+   ///<remarks>The connect is a blocking one, which needs no thread-pool thread (<see cref="TcpConnection.Connect"/>).</remarks>
+   void AssertTheRegistryServerAnswers(Search search, CancellationToken cancellationToken)
    {
-      using var socket = new Socket(SocketType.Stream, ProtocolType.Tcp);
-      using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-      patience.CancelAfter(search.TimeLeft);
       try
       {
-         await socket.ConnectAsync(_registryServerListensAt, patience.Token).caf();
+         using var connection = TcpConnection.Connect(_service.EndPoint, search.TimeLeft, cancellationToken);
       }
       catch(SocketException failed) when(failed.SocketErrorCode is SocketError.HostNotFound or SocketError.NoData)
       {
-         throw new DbPoolServiceNotFoundException($"No DbPool service was found: the name of the machine at {RegistryServerAddress}, {WhereTheAddressComesFrom}, doesn't resolve. {HowToStartAService}", failed);
+         throw new DbPoolServiceNotFoundException($"No DbPool service was found: the name of the machine at {RegistryServerAddress}, {_whereTheAddressComesFrom}, doesn't resolve. {HowToStartAService}", failed);
       }
       catch(SocketException failed) when(failed.SocketErrorCode == SocketError.ConnectionRefused)
       {
-         throw new DbPoolServiceNotFoundException($"No DbPool service was found: nothing listens at {RegistryServerAddress}, {WhereTheAddressComesFrom}. {HowToStartAService}", failed);
+         throw new DbPoolServiceNotFoundException($"No DbPool service was found: nothing listens at {RegistryServerAddress}, {_whereTheAddressComesFrom}. {HowToStartAService}", failed);
       }
       catch(SocketException failed)
       {
-         throw new DbPoolServiceNotFoundException($"No DbPool service was found: connecting to {RegistryServerAddress}, {WhereTheAddressComesFrom}, failed: {failed.Message} {HowToStartAService}", failed);
+         throw new DbPoolServiceNotFoundException($"No DbPool service was found: connecting to {RegistryServerAddress}, {_whereTheAddressComesFrom}, failed: {failed.Message} {HowToStartAService}", failed);
       }
-      catch(OperationCanceledException timedOut) when(!cancellationToken.IsCancellationRequested)
+      catch(TimeoutException timedOut)
       {
-         throw new DbPoolServiceNotFoundException($"No DbPool service was found: nothing answered at {RegistryServerAddress}, {WhereTheAddressComesFrom}, within {PatienceWhileFindingTheService.TotalSeconds} seconds: the machine is off or out of reach, or a firewall drops the connection. {HowToStartAService}", timedOut);
+         throw new DbPoolServiceNotFoundException($"No DbPool service was found: nothing answered at {RegistryServerAddress}, {_whereTheAddressComesFrom}, within {PatienceWhileFindingTheService.TotalSeconds} seconds: the machine is off or out of reach, or a firewall drops the connection. {HowToStartAService}", timedOut);
       }
    }
 
@@ -194,7 +204,7 @@ sealed class DbPoolServiceConnection
             if(listed.Count > 1)
                throw new DbPoolServiceUnreachableException($"The registry server at {RegistryServerAddress} lists {listed.Count} endpoints in the registry '{DbPoolServiceRegistry.Name}', where only a DbPool service's endpoint should be: {string.Join(", ", listed)}.");
             if(search.IsTheFirst)
-               throw new DbPoolServiceNotFoundException($"No DbPool service was found: a registry server answers at {RegistryServerAddress}, {WhereTheAddressComesFrom}, but no DbPool service announced itself there within {PatienceWhileFindingTheService.TotalSeconds} seconds. The service there may have failed to start, or the server is another program's. {HowToStartAService}");
+               throw new DbPoolServiceNotFoundException($"No DbPool service was found: a registry server answers at {RegistryServerAddress}, {_whereTheAddressComesFrom}, but no DbPool service announced itself there within {PatienceWhileFindingTheService.TotalSeconds} seconds. The service there may have failed to start, or the server is another program's. {HowToStartAService}");
             throw new DbPoolServiceUnreachableException($"The DbPool service found through the registry server at {RegistryServerAddress} has been gone from it for {PatienceWithAnUnreachableService.TotalSeconds} seconds: the server is unreachable, or the service's endpoint isn't announced there. {HowToStartAService}");
          }
 
@@ -202,15 +212,17 @@ sealed class DbPoolServiceConnection
       }
    }
 
-   ///<summary>The address of the registry server as it is written in <see cref="DbPoolServiceRegistry.AddressVariable"/>, such as<br/>
-   /// <c>threadripper:7531</c>, for a message to name.</summary>
-   string RegistryServerAddress => _registryServerListensAt is DnsEndPoint byName ? $"{byName.Host}:{byName.Port}" : _registryServerListensAt.ToString()!;
+   ///<summary>The address of the registry server as <see cref="DbPoolServiceAddress.Parse"/> reads it, such as <c>192.168.0.11:7531</c>, for a<br/>
+   /// message to name.</summary>
+   string RegistryServerAddress => _service.ToString();
 
-   string WhereTheAddressComesFrom => Environment.GetEnvironmentVariable(DbPoolServiceRegistry.AddressVariable) is { Length: > 0 }
-                                         ? $"which {DbPoolServiceRegistry.AddressVariable} names"
-                                         : $"this machine's default, as {DbPoolServiceRegistry.AddressVariable} isn't set";
+   ///<summary>How to start a DbPool service: first the one installed on this machine, when the registry server is on this machine and a<br/>
+   /// service is installed here (<see cref="InstalledDbPoolService"/>).</summary>
+   string HowToStartAService => _service.IsOfThisMachine && InstalledDbPoolService.HowToStartTheOneOnThisMachine() is {} howToStartTheInstalledOne
+                                   ? $"{howToStartTheInstalledOne} {HowToStartAnyService}"
+                                   : HowToStartAnyService;
 
-   static string HowToStartAService => $"The PostgreSQL, MySQL and SQL Server pools reserve their databases from a DbPool service: start one on this machine, as the .NET tool Compze.DbPool.Service does with 'compze-dbpool-service run', or point {DbPoolServiceRegistry.AddressVariable} at the machine and port of one, such as 'threadripper:7531'.";
+   static string HowToStartAnyService => $"The PostgreSQL, MySQL and SQL Server pools reserve their databases from a DbPool service: start one on this machine, as the .NET tool Compze.DbPool.Service does with 'compze-dbpool-service run', or name the machine and port of one, such as '192.168.0.11:7531', in the test project's build property {DbPoolServiceRegistry.ProjectSetting}.";
 
    ///<summary>A search for the service's endpoint in its registry. The first a connection makes ends within<br/>
    /// <see cref="PatienceWhileFindingTheService"/>, so that a service that doesn't run is told at once. One after the connection lost the<br/>

@@ -31,6 +31,7 @@ public static class SqliteMemoryDbPoolRegistrar
    static IComponentRegistrar RegisterTestDatabases(IComponentRegistrar registrar, Action<IComponentRegistrar> registerPool) =>
       PooledDatabaseConnectionStrings.Register<SqliteConnection, DbPool>(registrar, registerPool,
                                                      pool => reservationName => pool.ConnectionStringFor(reservationName),
-                                                     pool => (reservationName, cancellationToken) => pool.ConnectionStringForAsync(reservationName, cancellationToken))
+                                                     pool => (reservationName, cancellationToken) => pool.ConnectionStringForAsync(reservationName, cancellationToken),
+                                                     declareSchemas: null)
                                      .SqliteMemoryDbPoolSqlLayer();
 }

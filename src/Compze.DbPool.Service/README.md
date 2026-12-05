@@ -31,6 +31,18 @@ in an elevated prompt, with the configuration filled in. It registers the servic
 starts, and starts it; its log goes to `service.log` beside the configuration file. `uninstall-windows-service` stops it and
 removes the registration.
 
+**As a scheduled task that starts when you log on:** `compze-dbpool-service install-logon-task [--configuration <file>]`,
+in a prompt that needn't be elevated, with the configuration filled in. It registers a scheduled task named
+`Compze.DbPool.Service` that starts the service when you log on, as you, so a master connection string may use your Windows
+login (`Integrated Security=True`), and starts it. The service runs with no window, reading that file each time it starts,
+and its log goes to `service.log` beside the configuration file. Ending the task stops the service:
+`Stop-ScheduledTask Compze.DbPool.Service`, and `Start-ScheduledTask Compze.DbPool.Service` starts it again.
+`uninstall-logon-task` ends the task and removes it.
+
+The task runs the service in a console host with no window of its own, `conhost.exe --headless`: a console program that a
+scheduled task runs directly gets a window, which a hidden window style only minimizes where Windows Terminal is the default
+terminal. Ending the task ends that console host, and the service, finding its console gone, stops.
+
 Each master connection string's login must be allowed to create and drop databases. The tests connect with it too, so its
 host must be a name they can reach.
 
@@ -43,8 +55,9 @@ ALTER SYSTEM SET lc_messages = 'C';
 SELECT pg_reload_conf();
 ```
 
-On each machine whose tests use it, set `COMPOSABLE_DBPOOL_SERVICE` to the service's machine and port, such as
-`threadripper:7531`. A test on the service's own machine finds it at port 7531 without it.
+A test project names the service's machine and port, such as `192.168.0.11:7531`, in its build property
+`CompzeDbPoolService`: see Compze.DbPool.ServiceClient's README. A test on the service's own machine finds it at port 7531
+without it.
 
 **The service authenticates nobody and encrypts nothing,** and its answers carry the SQL connection strings, credentials
 included. Run it only on a network where that is acceptable.
@@ -77,10 +90,15 @@ the machine and no fixed port:
    ```
 
    (`<folder>/compze-dbpool-service run …` for a tool path install.) Name an address file that doesn't exist yet.
+
+   Start it with the runtime's default socket completions. A parent that sets `DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS`
+   removes it from the child's environment, as `startInfo.Environment.Remove("DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS")`
+   does: with it, MySqlConnector deadlocks the service as it stops while a MySQL statement is under way.
 4. **Wait for the address file.** Once the service runs, it writes the address there whole, such as `127.0.0.1:52817`, and
    deletes the file as it stops. If the process exits first, what it wrote to its standard output and error tells why.
-5. **Set `COMPOSABLE_DBPOOL_SERVICE` to that address** in the environment of the test processes. Nothing else on the client
-   side changes.
+5. **Build the test projects with that address as their `CompzeDbPoolService`,** as `dotnet test -p:CompzeDbPoolService=127.0.0.1:52817`
+   does: the build puts it in each test project's runtimeconfig.json. A run with `--no-build` keeps the address of the build
+   before it. Nothing else on the client side changes.
 6. **Close its standard input to stop it.** It stops and exits with 0. Your process ending closes the input too, so a
    service never outlives the run that started it. Killing it, its process tree under `dotnet tool run`, loses nothing
    either: the reservations were in its memory alone, the SQL server ends its lock with its connection, and the next service

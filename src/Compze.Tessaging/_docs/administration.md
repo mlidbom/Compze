@@ -36,6 +36,8 @@ resource holds the tueries and tommands that go on from it, such as the next pag
   can't give that place back. The inbox handles it as a tessage just received, and its retry policy starts over.
 - **Retrying is safe to repeat.** Posting a retry for a tessage that isn't marked failed any more, such as one retried
   already, does nothing.
+- A terminally failed nontransactional at-least-once tommand exposes a null `Retry`. Its guaranteed failure result
+  has already committed. Resume the domain operation by sending another tommand with a new identity.
 - **Retry while the endpoint runs.** A retry posted before the endpoint has started, or after its stop has ended, is
   refused.
 - **Not within a transaction.** As with every navigator of remote APIs, navigating within a transaction fails.

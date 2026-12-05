@@ -44,6 +44,8 @@ servers. “passes” means on both operating systems. SQLite covers SQLite in m
 | `The_remotable_typermedia_navigator_calling_another_process` | get, post with and without a result, navigate, a deadline passing, a cancel | passes | passes | passes | passes |
 | `The_remotable_typermedia_navigator_calling_its_own_endpoint`, with synchronous handlers | get, post with and without a result, a deadline passing, a cancel | passes since 2026-12-03; stalled before | the same | the same | the same |
 | `The_remotable_typermedia_navigator_calling_its_own_endpoint`, with handlers registered in their asynchronous forms | get, post with and without a result, each refused at once | passes since 2026-12-03; stalled before | the same | the same | the same |
+| `The_network_endpoint_registry` | open one on a registry server in another process, and list what another registry announced | passes | the same | the same | the same |
+| `The_typermedia_client_connecting_to_another_process` | a pure client's first `Connect`, which opens its connection | passes; HTTP skipped, see below | the same | the same | the same |
 
 ## The stalls and their causes
 
@@ -62,6 +64,9 @@ The stack each timeout named, and the topic each skip names:
 - **A taggregate's exactly-once tevent in a synchronous unit of work,** fixed 2026-12-03 in Compze.Tessaging and
   Compze.Teventive: `TaggregateUnitOfWork.Dispatch` waited for the asynchronous publish to the outbox. The synchronous
   `Publish` now writes the outbox with synchronous commands. Topic `1072e44eed7d471b9258b1dda96f180d`.
+- **A pure client's first `Connect` over HTTP:** .NET opens every new HTTP/1.1 connection on the pool
+  (`HttpConnectionPool.InjectNewHttp11ConnectionAsync`), and a first `Connect` opens one. Accepted for HTTP, so skipped
+  there; named pipes and TCP pass. Topic `274330df508746019883f3673acaf4b2`.
 - **Linux database sockets.** With the runtime default, a synchronous call on a server connection can wait for a worker
   to receive its reply. CI observed this even on connections used only synchronously. Inline socket completions let the
   socket event thread wake the caller. The [Linux socket investigation](../../../dev_docs/synchronous-database-sockets-on-linux.md)

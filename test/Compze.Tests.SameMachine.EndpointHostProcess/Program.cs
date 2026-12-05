@@ -1,12 +1,16 @@
 using System.Diagnostics;
+using Compze.Tessaging.TessageBus.AtLeastOnce;
 using System.Globalization;
+using System.IO.Pipes;
 using System.Net;
 using System.Runtime.Loader;
+using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
 using Compze.DependencyInjection.Microsoft.Extensions.Hosting;
 using Compze.Hosting;
+using Compze.Hosting.AcrossMachines;
 using Compze.Internals.Logging;
 using Compze.Hosting.SameMachine;
 using Compze.Serialization.Newtonsoft.Wiring;
@@ -17,6 +21,9 @@ using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.Sqlite.Wiring;
+using Compze.Abstractions.Configuration;
+using Compze.Sql.PostgreSql.Wiring;
+using Compze.Tessaging.PostgreSql.Wiring;
 using Compze.Tessaging.Transport.AspNetCore;
 using Compze.Tessaging.Transport.NamedPipes;
 using Compze.Tessaging.Transport.Tcp;
@@ -25,7 +32,8 @@ using Compze.TypeIdentifiers.DependencyInjection;
 namespace Compze.Tests.SameMachine.EndpointHostProcess;
 
 ///<summary>A standalone process hosting one endpoint, discovered through an<br/>
-/// <see cref="InterprocessEndpointRegistry"/> — the counterpart process the multi-process specifications converse with. What<br/>
+/// <see cref="InterprocessEndpointRegistry"/> — the counterpart process the multi-process specifications converse with — or,<br/>
+/// given <see cref="RegistryServerMode"/>, a registry server of the registry across machines. What<br/>
 /// the endpoint speaks is the launching specification's choice, passed as the composition argument:<br/>
 /// <see cref="ExactlyOnceTessagingComposition"/> handles <see cref="TommandSentToTheEndpointHostProcess"/> by sending<br/>
 /// <see cref="TommandSentBackToTheSpecificationProcess"/> — proving discovery, exactly-once delivery, and reply across real process<br/>
@@ -37,7 +45,13 @@ namespace Compze.Tests.SameMachine.EndpointHostProcess;
 /// endpoint speaks the launching specification's transport and serializer, passed as the last two arguments.</summary>
 public static class Program
 {
-   ///<summary>The composition argument selecting the full exactly-once Tessaging pipeline on a sqlite database — the exactly-once tommand conversation.</summary>
+   ///<summary>A receiver for nontransactional tommands exercising crash recovery and process hand-over.</summary>
+   public const string OutsideWorkComposition = "OutsideWork";
+   public const string ReservedPostgresDatabaseVariable = "COMPZE_SPECIFICATION_RESERVED_POSTGRES_DATABASE";
+
+   ///<summary>An exactly-once endpoint whose address the specification asks it to publish after sending a tommand.</summary>
+   public const string ExactlyOnceWithDelayedAnnouncement = "ExactlyOnceWithDelayedAnnouncement";
+
    public const string ExactlyOnceTessagingComposition = "ExactlyOnceTessaging";
 
    ///<summary>The composition argument selecting the database-less endpoint: guarantee-free distributed Tessaging plus distributed<br/>
@@ -59,7 +73,28 @@ public static class Program
    ///<summary>The transport argument selecting HTTP, served by ASP.NET Core: the name of the testing <c>Transport</c> it is.</summary>
    public const string AspNetCoreTransport = "AspNetCore";
 
+   ///<summary>The first argument that has the process host an <see cref="EndpointRegistryServer"/> rather than an endpoint, followed by<br/>
+   /// the work directory and the launching specification's process id: see <see cref="ServeARegistryUntilTheSpecificationProcessEndsAsync"/>.</summary>
+   public const string RegistryServerMode = "registry-server";
+
+   ///<summary>The file in the work directory that the registry server's address, such as <c>127.0.0.1:50123</c>, is written to<br/>
+   /// once it listens.</summary>
+   public const string RegistryServerAddressFileName = "registry-server-address";
+
+   /// <summary>The line the outside worker writes once its endpoint has started and announced itself.</summary>
+   public const string OutsideWorkerStarted = "Outside worker started";
+
    public static async Task<int> Main(string[] args)
+   {
+      try { return await RunAsync(args); }
+      catch(AggregateException exception)
+      {
+         await Console.Error.WriteLineAsync(exception.ToString());
+         return 1;
+      }
+   }
+
+   static async Task<int> RunAsync(string[] args)
    {
       MakeNCrunchInstrumentedDependenciesLoadable();
 
@@ -67,6 +102,9 @@ public static class Program
       //machinery narrates itself - each delivery, failure, and backoff - so a cross-process failure report tells this side's
       //whole story.
       CompzeLogger.LogLevel = LogLevel.Debug;
+
+      if(args is [RegistryServerMode, var workDirectoryOfTheServer, var processIdOfTheSpecification])
+         return await ServeARegistryUntilTheSpecificationProcessEndsAsync(new DirectoryInfo(workDirectoryOfTheServer), int.Parse(processIdOfTheSpecification, CultureInfo.InvariantCulture));
 
       var registryName = args[0];
       var workDirectory = new DirectoryInfo(args[1]); //Holds the registry's backing file and, for the exactly-once composition, this process's sqlite database files.
@@ -79,26 +117,53 @@ public static class Program
       var host = EndpointHost.Production.Create(ContainerBuilderWithTheGenericHostsIntegration);
       await using(host)
       {
-         switch(composition)
+         var delayAnnouncement = composition == ExactlyOnceWithDelayedAnnouncement;
+         var exactlyOnceEnvironment = new ExactlyOnceTessagingEnvironment(workDirectory, declareTheSerializer, declareTheTransport,
+                                                                         delayAnnouncement ? it => it.DiscoverEndpointsThrough(registry) : it => it.ParticipateIn(registry));
+         Endpoint endpoint = composition switch
          {
-            case ExactlyOnceTessagingComposition:
-               host.RegisterEndpoint(new ExactlyOnceTessagingEndpointDeclaration(), new ExactlyOnceTessagingEnvironment(registry, workDirectory, declareTheSerializer, declareTheTransport));
-               break;
-            case DatabaselessComposition:
-               host.RegisterEndpoint(new DatabaselessEndpointDeclaration(), new DatabaselessEnvironment(registry, declareTheSerializer, declareTheTransport));
-               break;
-            default:
-               throw new ArgumentOutOfRangeException(nameof(args), composition, $"Unknown composition argument. Pass {ExactlyOnceTessagingComposition} or {DatabaselessComposition}.");
-         }
+            ExactlyOnceTessagingComposition or ExactlyOnceWithDelayedAnnouncement => host.RegisterEndpoint(new ExactlyOnceTessagingEndpointDeclaration(), exactlyOnceEnvironment),
+            OutsideWorkComposition => host.RegisterEndpoint(new OutsideWorkEndpoint(workDirectory), exactlyOnceEnvironment),
+            DatabaselessComposition => host.RegisterEndpoint(new DatabaselessEndpointDeclaration(), new DatabaselessEnvironment(registry, declareTheSerializer, declareTheTransport)),
+            _ => throw new ArgumentOutOfRangeException(nameof(args), composition, $"Unknown composition argument. Pass {ExactlyOnceTessagingComposition}, {ExactlyOnceWithDelayedAnnouncement}, {OutsideWorkComposition} or {DatabaselessComposition}.")
+         };
 
          await host.StartAsync();
+         using var announcement = delayAnnouncement
+                                     ? await EndpointHostProcessAnnouncement.PublishWhenRequestedAsync(registry, workDirectory, endpoint.Address._assert().NotNull())
+                                     : null;
 
          //The specification process owns this process's lifetime: it exits (or is killed) when the specifications are done,
          //and we follow — so a crashed test run leaves no orphaned endpoint host processes behind.
          using var specificationProcess = Process.GetProcessById(specificationProcessId);
-         await specificationProcess.WaitForExitAsync();
+         if(composition != OutsideWorkComposition) await specificationProcess.WaitForExitAsync();
+         else
+         {
+            await Console.Out.WriteLineAsync(OutsideWorkerStarted);
+            //An application can outlive a reported fatal endpoint stop while a handler is joining.
+            Task? stopping = null;
+            while(await Console.In.ReadLineAsync() == "begin-stop") stopping ??= endpoint.StopAsync();
+            if(stopping != null) await stopping;
+         }
       }
 
+      return 0;
+   }
+
+   ///<summary>Hosts an <see cref="EndpointRegistryServer"/> on the loopback address, at a port the operating system picks, and writes<br/>
+   /// the address it listens at to <see cref="RegistryServerAddressFileName"/> in <paramref name="workDirectory"/>: for a<br/>
+   /// specification whose registry server must be served by another process's thread pool than its own, such as one that holds<br/>
+   /// every thread of its own pool. Serves until the specification process ends.</summary>
+   static async Task<int> ServeARegistryUntilTheSpecificationProcessEndsAsync(DirectoryInfo workDirectory, int specificationProcessId)
+   {
+      await using var server = EndpointRegistryServer.StartListeningAt(new IPEndPoint(IPAddress.Loopback, port: 0));
+      //Written whole under another name and then renamed, so that the specification never reads half of it.
+      var beingWritten = Path.Combine(workDirectory.FullName, RegistryServerAddressFileName + ".being-written");
+      await File.WriteAllTextAsync(beingWritten, server.ListensAt.ToString());
+      File.Move(beingWritten, Path.Combine(workDirectory.FullName, RegistryServerAddressFileName));
+
+      using var specificationProcess = Process.GetProcessById(specificationProcessId);
+      await specificationProcess.WaitForExitAsync();
       return 0;
    }
 
@@ -119,7 +184,48 @@ public static class Program
 
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
          .ForTommand(async (TommandSentToTheEndpointHostProcess _, IUnitOfWorkTommandSender unitOfWorkTommandSender) =>
-                        await unitOfWorkTommandSender.SendAsync(new TommandSentBackToTheSpecificationProcess()));
+                        await unitOfWorkTommandSender.SendAsync(new TommandSentBackToTheSpecificationProcess()))
+         .ForTommand((ScheduleDeadline schedule, IUnitOfWorkTeventPublisher publisher) => publisher.PublishAtAsync(schedule.Deadline, DateTime.UnixEpoch));
+
+      protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
+         .ForTevent<IScheduledDeadline>(WaitForTheSpecificationToAllowPublicationAsync);
+
+      static async Task WaitForTheSpecificationToAllowPublicationAsync(IScheduledDeadline deadline)
+      {
+         using var pipe = new NamedPipeClientStream(".", ((ScheduledDeadline)deadline).PublicationGateName, PipeDirection.In, PipeOptions.Asynchronous);
+         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+         await pipe.ConnectAsync(timeout.Token);
+         await pipe.ReadExactlyAsync(new byte[1], timeout.Token);
+      }
+   }
+
+   sealed class OutsideWorkEndpoint(DirectoryInfo workDirectory) : ExactlyOnceTessagingEndpointDeclaration
+   {
+      readonly DirectoryInfo _workDirectory = workDirectory;
+      protected override void RegisterNonTransactionalAtLeastOnceTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRegistrar registrar) =>
+         registrar.ForTommand<ExternalStepInTheHostProcess, ITommandAttempt>(GetReceipt, new TommandExecutionPolicy<ExternalStepInTheHostProcess>
+         {
+            CancelTryAfter = TimeSpan.FromMinutes(2),
+            MaximumConcurrentTries = 1,
+            RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero)
+         });
+
+      TommandHandlerResult GetReceipt(ExternalStepInTheHostProcess step, ITommandAttempt attempt)
+      {
+         //The external resource is shared by the old worker and its replacement. Overlap fails the actual try.
+         using var externalResource = new FileStream(Path.Combine(_workDirectory.FullName, $"{step.Id}.external"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+         using var pipe = new NamedPipeClientStream(".", step.ReceiptPipe, PipeDirection.InOut);
+         pipe.Connect(30_000);
+         using var writer = new BinaryWriter(pipe, System.Text.Encoding.UTF8, leaveOpen: true);
+         writer.Write(attempt.Id.Number);
+         writer.Write(attempt.PreviousAttemptWithoutOutcome?.Number ?? 0);
+         writer.Flush();
+         using var tellOfCancellation = attempt.CancellationToken.Register(() =>
+            File.WriteAllText(Path.Combine(_workDirectory.FullName, $"{step.Id}.stopping"), "cancelled"));
+         //The external host can keep a receipt for this stable request even if this process dies here.
+         if(pipe.ReadByte() != 1) throw new IOException("The external host did not confirm the step.");
+         return new TommandHandlerResult(new TommandSentBackToTheSpecificationProcess());
+      }
    }
 
    ///<summary>The database-less composition (<see cref="DatabaselessComposition"/>): guarantee-free distributed Tessaging plus<br/>
@@ -171,19 +277,18 @@ public static class Program
       _ => throw new ArgumentOutOfRangeException(nameof(transport), transport, $"Unknown transport argument. Pass {NamedPipesTransport}, {TcpTransport} or {AspNetCoreTransport}.")
    };
 
-   ///<summary>The environment of the exactly-once composition: the specification's transport and serializer, participation in the<br/>
-   /// shared registry, and a sqlite domain database in a file in the work directory, with its auxiliary databases beside it — no<br/>
-   /// configuration.</summary>
+   ///<summary>The exactly-once composition uses the specification's transport and serializer, discovers peers through the shared registry,<br/>
+   /// and uses either its SQLite file or the reserved PostgreSQL database. The late-discovery specification controls publication through <see cref="EndpointHostProcessAnnouncement"/>.</summary>
    class ExactlyOnceTessagingEnvironment : IEndpointEnvironment
    {
-      readonly InterprocessEndpointRegistry _registry;
+      readonly Action<EndpointBuilder> _declareDiscovery;
       readonly DirectoryInfo _workDirectory;
       readonly Action<EndpointBuilder> _declareTheSerializer;
       readonly Action<EndpointBuilder> _declareTheTransport;
 
-      internal ExactlyOnceTessagingEnvironment(InterprocessEndpointRegistry registry, DirectoryInfo workDirectory, Action<EndpointBuilder> declareTheSerializer, Action<EndpointBuilder> declareTheTransport)
+      internal ExactlyOnceTessagingEnvironment(DirectoryInfo workDirectory, Action<EndpointBuilder> declareTheSerializer, Action<EndpointBuilder> declareTheTransport, Action<EndpointBuilder> declareDiscovery)
       {
-         _registry = registry;
+         _declareDiscovery = declareDiscovery;
          _workDirectory = workDirectory;
          _declareTheSerializer = declareTheSerializer;
          _declareTheTransport = declareTheTransport;
@@ -193,11 +298,23 @@ public static class Program
       {
          _declareTheTransport(endpointBuilder);
          _declareTheSerializer(endpointBuilder);
-         endpointBuilder.ParticipateIn(_registry);
+         _declareDiscovery(endpointBuilder);
       }
 
-      public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
-         endpointBuilder.SqliteDomainDatabase(new FileInfo(Path.Combine(_workDirectory.FullName, EndpointHostProcessEndpointIdentity.Name + ".sqlite")));
+      public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder)
+      {
+         if(Environment.GetEnvironmentVariable(ReservedPostgresDatabaseVariable) is {} reserved)
+            endpointBuilder.ConfigurePersistence(registrar => registrar
+               .Register(Singleton.For<IConfigurationParameterProvider>().Instance(new ReservedDatabase(reserved)))
+               .PgSqlDomainDatabase("outside-step").PgSqlTessagingSqlLayer());
+         else endpointBuilder.SqliteDomainDatabase(new FileInfo(Path.Combine(_workDirectory.FullName, EndpointHostProcessEndpointIdentity.Name + ".sqlite")));
+      }
+
+      sealed class ReservedDatabase(string connectionString) : IConfigurationParameterProvider
+      {
+         readonly string _connectionString = connectionString;
+         public string GetString(string parameterName, string? valueIfMissing = null) => _connectionString;
+      }
    }
 
    ///<summary>The environment of the database-less composition: the specification's transport and serializer, and participation in<br/>

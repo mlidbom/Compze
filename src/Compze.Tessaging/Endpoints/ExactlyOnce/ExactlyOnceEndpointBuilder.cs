@@ -6,7 +6,11 @@ using Compze.Tessaging._private.EndpointCatalog;
 using Compze.Tessaging.TessageBus._private.Inbox;
 using Compze.Tessaging.TessageBus._private.Outbox;
 using Compze.Tessaging._internal.SqlLayer;
+using Compze.Tessaging._private.SqlLayer;
 using Compze.Tessaging.TessageBus;
+using Compze.Tessaging.TessageBus.AtLeastOnce;
+using Compze.Tessaging.Typermedia;
+using Compze.Tessaging.TessageBus._private.AtLeastOnce;
 using Compze.Tessaging.TessageBus._private;
 
 namespace Compze.Tessaging.Endpoints.ExactlyOnce;
@@ -21,6 +25,13 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
 {
    Action<IComponentRegistrar>? _registerDomainDatabase;
    ExactlyOnce.RetryPolicy? _retryPolicy;
+   TommandRunnerLockDomain _tommandRunnerLockDomain = new();
+
+   internal void UseTestDirectoryForTommandRunnerLocks(DirectoryInfo directory)
+   {
+      AssertStillComposing();
+      _tommandRunnerLockDomain = new TommandRunnerLockDomain(directory);
+   }
 
    internal ExactlyOnceEndpointBuilder(IContainerBuilder containerBuilder, EndpointConfiguration configuration) : base(containerBuilder, configuration) {}
 
@@ -44,6 +55,15 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
       //review-naming: RegisterDeferredTessageBusHandlers, after Magnus's choice of Deferred (2026-11-27).
       AssertStillComposing();
       HandlerRegistrar.RunCallback<DeferredTessageBusHandlerRegistrar>(new(HandlerRegistrations), register);
+      return this;
+   }
+
+   ///<summary>Registers handlers whose outside work runs after a short committed claim. Their returned tessages commit
+   /// together with the inbox outcome.</summary>
+   public ExactlyOnceEndpointBuilder RegisterNonTransactionalAtLeastOnceTommandHandlers(Action<INonTransactionalAtLeastOnceTommandHandlerRegistrar> register)
+   {
+      AssertStillComposing();
+      HandlerRegistrar.RunCallback<NonTransactionalTommandHandlerRegistrar>(new(HandlerRegistrations), register);
       return this;
    }
 
@@ -73,9 +93,15 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    private protected override void RegisterTheTierMachinery()
    {
       //Computed eagerly, so an endpoint name that cannot key storage fails loud at build, not at first resolution.
-      Registrar.Register(Singleton.For<EndpointTableSet>().Instance(EndpointTableSet.For(Configuration)),
+      var tablesNamedAfterTheEndpoint = EndpointTableSet.For(Configuration);
+      Registrar.Register(Singleton.For<TommandRunnerLockDomain>().Instance(_tommandRunnerLockDomain),
+                         Singleton.For<TommandAttemptRecorder>().CreatedBy((IIndependentLocalTypermediaNavigator navigator) =>
+                            new TommandAttemptRecorder(navigator.Execute, navigator.ExecuteAsync)),
                          Singleton.For<RetryPolicy>().Instance(_retryPolicy ?? ExactlyOnce.RetryPolicy.Default));
       _registerDomainDatabase!(Registrar);
+      Registrar.Register(Registrar.IsRegistered<EndpointTableNumbering>()
+                            ? Singleton.For<EndpointTableSet>().CreatedBy((EndpointTableNumbering numbering) => numbering.TableSetFor(Configuration))
+                            : Singleton.For<EndpointTableSet>().Instance(tablesNamedAfterTheEndpoint));
       Registrar.EndpointProcessLock()
                .Outbox()
                .Inbox()
@@ -85,5 +111,19 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    }
 
    internal ExactlyOnceEndpoint Build() =>
-      BuildEndpoint(container => new ExactlyOnceEndpoint(container, Configuration, AddressAnnouncers, EndpointRegistry));
+      BuildEndpoint(container =>
+      {
+         TakeItsPlaceInItsDomainDatabaseNow(container);
+         return new ExactlyOnceEndpoint(container, Configuration, AddressAnnouncers, EndpointRegistry);
+      });
+
+   ///<summary>Has the endpoint take its place in its domain database as it is built, rather than as it starts: its <see cref="EndpointTableSet"/>,<br/>
+   /// and its <see cref="EndpointSchemaManager"/>. A test database pool then numbers the endpoints of a database (<see cref="EndpointTableNumbering"/>)<br/>
+   /// in the order they are built, which a composition repeats every time, rather than in the order they happen to start; and every<br/>
+   /// endpoint a test builds hands its tables to the pool before the first of them starts and reserves the database.</summary>
+   static void TakeItsPlaceInItsDomainDatabaseNow(IDependencyInjectionContainer container)
+   {
+      container.RootResolver.Resolve<EndpointTableSet>();
+      container.RootResolver.Resolve<EndpointSchemaManager>();
+   }
 }

@@ -1,8 +1,12 @@
 using System.Diagnostics;
+using System.IO.Pipes;
+using System.Net;
 using System.Text;
 using Compze.Contracts;
+using Compze.Tests.Infrastructure.Diagnostics;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
+using Compze.Tests.Infrastructure.Processes;
 using NCrunch.Framework;
 using Compze.Tests.SameMachine.EndpointHostProcess;
 //The unqualified name Program silently resolves to the entry point xUnit v3 generates into THIS test assembly, not to the endpoint host process's class.
@@ -19,29 +23,53 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
    readonly Process _process;
    readonly CapturedConsoleStream _standardOutput = new();
    readonly CapturedConsoleStream _standardError = new();
+   readonly TaskCompletionSource _outsideWorkerStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly Task _consoleCaptured;
 
    ///<summary>Launches the endpoint host process hosting <paramref name="composition"/> (one of <see cref="EndpointHostProcessProgram"/>'s<br/>
    /// composition arguments), participating in the interprocess registry named <paramref name="registryName"/> whose backing file<br/>
-   /// lives in <paramref name="workDirectory"/>.</summary>
-   internal static EndpointHostProcessHandle Start(string registryName, DirectoryInfo workDirectory, string composition) => new(registryName, workDirectory, composition);
+   /// lives in <paramref name="workDirectory"/>. It speaks the serializer and the transport this specification runs on.</summary>
+   internal static EndpointHostProcessHandle Start(string registryName, DirectoryInfo workDirectory, string composition, DirectoryInfo? accountDirectory = null, string? reservedPostgres = null) =>
+      new($"{registryName} \"{workDirectory.FullName}\" {Environment.ProcessId} {composition} {TestEnv.Serializer} {TestEnv.Transport}", accountDirectory: accountDirectory, reservedPostgres: reservedPostgres);
 
-   EndpointHostProcessHandle(string registryName, DirectoryInfo workDirectory, string composition)
+   ///<summary>Launches the endpoint host process hosting a registry server of the registry across machines<br/>
+   /// (<see cref="EndpointHostProcessProgram.RegistryServerMode"/>), which writes the address it listens at to a file in<br/>
+   /// <paramref name="workDirectory"/>: see <see cref="RegistryServerAddressOnceWritten"/>.</summary>
+   internal static EndpointHostProcessHandle StartHostingARegistryServer(DirectoryInfo workDirectory) =>
+      new($"{EndpointHostProcessProgram.RegistryServerMode} \"{workDirectory.FullName}\" {Environment.ProcessId}", workDirectory);
+
+   ///<summary>Where the registry server writes its address, for a process that hosts one.</summary>
+   readonly DirectoryInfo? _registryServerWritesItsAddressIn;
+
+   EndpointHostProcessHandle(string arguments, DirectoryInfo? registryServerWritesItsAddressIn = null, DirectoryInfo? accountDirectory = null, string? reservedPostgres = null)
    {
-      //The serializer and transport arguments are the testing Serializer's and Transport's names: the process speaks what this specification runs on.
-      var startInfo = new ProcessStartInfo("dotnet", $"\"{EndpointHostProcessDll()}\" {registryName} \"{workDirectory.FullName}\" {Environment.ProcessId} {composition} {TestEnv.Serializer} {TestEnv.Transport}")
+      _registryServerWritesItsAddressIn = registryServerWritesItsAddressIn;
+      var startInfo = new ProcessStartInfo("dotnet", $"\"{EndpointHostProcessDll()}\" {arguments}")
                       {
                          UseShellExecute = false,
                          CreateNoWindow = true,
+                         RedirectStandardInput = true,
                          RedirectStandardOutput = true,
                          RedirectStandardError = true
                       };
+      if(reservedPostgres != null) startInfo.Environment[EndpointHostProcessProgram.ReservedPostgresDatabaseVariable] = reservedPostgres;
+      if(accountDirectory != null)
+      {
+         accountDirectory.Create();
+         startInfo.Environment[OperatingSystem.IsWindows() ? "LOCALAPPDATA" : "XDG_DATA_HOME"] = accountDirectory.FullName;
+      }
       //Under NCrunch the endpoint host process's dependencies are coverage-instrumented and call into NCrunch runtime assemblies that
       //live in this test process's base directory but not in the endpoint host process's dependency closure. The endpoint host process
       //resolves them from the directory this variable names - see Program.MakeNCrunchInstrumentedDependenciesLoadable in its project.
       if(NCrunchEnvironment.NCrunchIsResident()) startInfo.Environment[EndpointHostProcessProgram.NCrunchRuntimeAssemblyDirectoryVariableName] = AppContext.BaseDirectory;
-      _process = Process.Start(startInfo)!;
-      _standardOutput.CaptureOnAThreadOfItsOwn(_process.StandardOutput, "standard output");
-      _standardError.CaptureOnAThreadOfItsOwn(_process.StandardError, "standard error");
+      _process = ChildServiceProcess.Start(startInfo);
+      _consoleCaptured = Task.WhenAll(
+         ChildProcessConsole.ReadOnAThreadOfItsOwn(_process.StandardOutput, "The endpoint host process's standard output", line =>
+         {
+            _standardOutput.Append(line);
+            if(line == EndpointHostProcessProgram.OutsideWorkerStarted) _outsideWorkerStarted.TrySetResult();
+         }),
+         ChildProcessConsole.ReadOnAThreadOfItsOwn(_process.StandardError, "The endpoint host process's standard error", _standardError.Append));
    }
 
    ///<summary>Every conversation failure should first call this: when the endpoint host process died, the conversation fails as<br/>
@@ -49,7 +77,48 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
    internal void ThrowDescribingTheFailureIfTheProcessHasExited()
    {
       if(!_process.HasExited) return;
+      //refactor: Synchronous callers can observe exit before the last console lines arrive. Await _consoleCaptured
+      //   when converting those callers to async. WaitForExitAsync and AwaitOutsideWorkerStartupAsync already do so.
       throw new InvalidOperationException($"The endpoint host process exited prematurely with exit code {_process.ExitCode}.{Environment.NewLine}{ConsoleOutput}");
+   }
+
+   static readonly TimeSpan PatienceWithStartup = TimeSpan.FromSeconds(60);
+   static readonly TimeSpan PauseBetweenLooksForTheAddress = TimeSpan.FromMilliseconds(50);
+
+   ///<summary>The address the registry server hosted by a process that <see cref="StartHostingARegistryServer"/> launched listens<br/>
+   /// at, once it has written it.</summary>
+   internal IPEndPoint RegistryServerAddressOnceWritten()
+   {
+      var addressFile = new FileInfo(Path.Combine(_registryServerWritesItsAddressIn._assert().NotNull().FullName, EndpointHostProcessProgram.RegistryServerAddressFileName));
+      var deadline = DateTime.UtcNow + PatienceWithStartup;
+      while(!File.Exists(addressFile.FullName))
+      {
+         ThrowDescribingTheFailureIfTheProcessHasExited();
+         if(DateTime.UtcNow > deadline) throw new TimeoutException($"The endpoint host process wrote no registry server address within {PatienceWithStartup}.{Environment.NewLine}{ConsoleOutput}");
+         Thread.Sleep(PauseBetweenLooksForTheAddress);
+      }
+      return IPEndPoint.Parse(File.ReadAllText(addressFile.FullName));
+   }
+
+   ///<summary>Waits for the exactly-once child to reach its announcement, or reports its exit or startup timeout with its console output.</summary>
+   internal async Task AwaitReadyToAnnounceAsync(NamedPipeServerStream permission)
+   {
+      using var patience = new CancellationTokenSource(PatienceWithStartup);
+      var ready = permission.WaitForConnectionAsync(patience.Token);
+      var exited = _process.WaitForExitAsync(patience.Token);
+      try
+      {
+         await Task.WhenAny(ready, exited);
+         ThrowDescribingTheFailureIfTheProcessHasExited();
+         await ready;
+      }
+      catch(OperationCanceledException) when(patience.IsCancellationRequested)
+      {
+         ThrowDescribingTheFailureIfTheProcessHasExited();
+         var dump = TestProcessDump.WriteOfTheProcess(_process.Id, "Endpoint host process before announcement");
+         throw new TimeoutException($"The endpoint host process did not reach address announcement within {PatienceWithStartup}. Its dump is at {dump.FullName}.{Environment.NewLine}{ConsoleOutput}");
+      }
+      finally { await patience.CancelAsync(); }
    }
 
    internal string ConsoleOutput => $"""
@@ -59,10 +128,38 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
       {_standardError}
       """;
 
+   internal async Task<int> WaitForExitAsync(CancellationToken cancellationToken)
+   {
+      await _process.WaitForExitAsync(cancellationToken);
+      await _consoleCaptured.WaitAsync(cancellationToken);
+      return _process.ExitCode;
+   }
+
+   internal async Task AwaitOutsideWorkerStartupAsync(CancellationToken cancellationToken)
+   {
+      var exited = _process.WaitForExitAsync(cancellationToken);
+      await Task.WhenAny(_outsideWorkerStarted.Task, exited);
+      cancellationToken.ThrowIfCancellationRequested();
+      if(_process.HasExited)
+      {
+         await _consoleCaptured.WaitAsync(cancellationToken);
+         ThrowDescribingTheFailureIfTheProcessHasExited();
+      }
+   }
+
+   internal Task RequestOutsideWorkStopAsync() => _process.StandardInput.WriteLineAsync("begin-stop");
+
+   internal async Task StopOutsideWorkCleanlyAsync(CancellationToken cancellationToken)
+   {
+      await _process.StandardInput.WriteLineAsync("stop");
+      if(await WaitForExitAsync(cancellationToken) != 0) throw new InvalidOperationException(ConsoleOutput);
+   }
+
    public async ValueTask DisposeAsync()
    {
-      _process.Kill(entireProcessTree: true);
+      if(!_process.HasExited) _process.Kill(entireProcessTree: true);
       await _process.WaitForExitAsync();
+      await _consoleCaptured;
       _process.Dispose();
    }
 
@@ -95,17 +192,7 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
    {
       readonly StringBuilder _capturedText = new();
 
-      ///<summary>Reads <paramref name="stream"/> to its end, line by line, with blocking reads on a thread of its own.</summary>
-      ///<remarks>Not with <see cref="Process.BeginOutputReadLine"/>, whose reads complete on this process's thread pool. While a<br/>
-      /// specification holds or floods that pool, the process's console output would go unread, its writes to the console would<br/>
-      /// block once the pipe is full, and its handlers with them: a stall of the harness's own, not of what is specified.</remarks>
-      internal void CaptureOnAThreadOfItsOwn(StreamReader stream, string name) =>
-         new Thread(() =>
-         {
-            while(stream.ReadLine() is {} line) Append(line);
-         }) { IsBackground = true, Name = $"The endpoint host process's {name}" }.Start();
-
-      void Append(string line)
+      internal void Append(string line)
       {
          lock(_capturedText) _capturedText.AppendLine(line);
       }

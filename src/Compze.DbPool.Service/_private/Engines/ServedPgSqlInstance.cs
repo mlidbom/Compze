@@ -21,13 +21,13 @@ sealed class ServedPgSqlInstance : ServedSqlInstance
    internal override DbConnection NewOwnershipConnection(string lockName) =>
       new NpgsqlConnection(new NpgsqlConnectionStringBuilder(MasterConnectionString) { Pooling = false, KeepAlive = 5, ApplicationName = NameOfTheOwnershipConnection(lockName) }.ConnectionString);
 
-   protected override DbConnection NewUnpooledConnection(string? databaseName) =>
-      new NpgsqlConnection(new NpgsqlConnectionStringBuilder(MasterConnectionString)._mutate(it =>
-      {
-         it.Pooling = false;
-         it.ApplicationName = "Compze.DbPool.Service";
-         if(databaseName != null) it.Database = databaseName;
-      }).ConnectionString);
+   protected override DbConnection NewConnectionToTheMasterDatabase() =>
+      new NpgsqlConnection(new NpgsqlConnectionStringBuilder(MasterConnectionString) { Pooling = true, ApplicationName = ApplicationNameOfTheServicesConnections }.ConnectionString);
+
+   ///<summary>A new connection to <paramref name="databaseName"/> that no driver pool shares: a PostgreSQL connection stays in the database it<br/>
+   /// connected to, and a pooled one would stay there idle, where a test may need to be the only one connected, as to drop it.</summary>
+   DbConnection NewUnpooledConnectionTo(string databaseName) =>
+      new NpgsqlConnection(new NpgsqlConnectionStringBuilder(MasterConnectionString) { Pooling = false, ApplicationName = ApplicationNameOfTheServicesConnections, Database = databaseName }.ConnectionString);
 
    protected override string SqlThatTriesToTakeTheLock(string lockName) => $"SELECT CASE WHEN pg_try_advisory_lock({AdvisoryLockKeyOf(lockName)}) THEN 1 ELSE 0 END";
 
@@ -52,11 +52,17 @@ sealed class ServedPgSqlInstance : ServedSqlInstance
    internal override async Task CreateEmptyDatabaseAsync(string databaseName, CancellationToken cancellationToken)
    {
       if(await ScalarOnMasterAsync($"SELECT count(*) FROM pg_database WHERE datname = '{databaseName}'", cancellationToken).caf() != 0) await ResetDatabaseAsync(databaseName, cancellationToken).caf();
-      else await ExecuteAsync(null, $"CREATE DATABASE {databaseName}", cancellationToken).caf();
+      else await ExecuteOnMasterAsync($"CREATE DATABASE {databaseName}", cancellationToken).caf();
    }
 
-   internal override async Task ResetDatabaseAsync(string databaseName, CancellationToken cancellationToken) =>
-      await ExecuteAsync(databaseName, """
+   ///<summary>Drops every schema of the database and creates <c>public</c> anew, on a connection to the database of its own.</summary>
+   internal override async Task ResetDatabaseAsync(string databaseName, CancellationToken cancellationToken)
+   {
+#pragma warning disable CA2000 // Disposed through what caf() wraps it in, as the awaits of this program are made.
+      var connection = NewUnpooledConnectionTo(databaseName);
+#pragma warning restore CA2000
+      await using(connection.caf())
+         await ExecuteAsync(connection, """
                             DO $$
                             DECLARE
                                dbRecord RECORD;
@@ -74,11 +80,69 @@ sealed class ServedPgSqlInstance : ServedSqlInstance
                                GRANT ALL ON SCHEMA public TO postgres;
                             END; $$;
                             """, cancellationToken).caf();
+   }
+
+   ///<summary>On a connection to the database of its own, as it resets one.</summary>
+   protected override async Task InTheDatabaseAsync(string databaseName, Func<DbConnection, Task> work, CancellationToken cancellationToken)
+   {
+#pragma warning disable CA2000 // Disposed through what caf() wraps it in, as the awaits of this program are made.
+      var connection = NewUnpooledConnectionTo(databaseName);
+#pragma warning restore CA2000
+      await using(connection.caf())
+      {
+         await connection.OpenAsync(cancellationToken).caf();
+         await work(connection).caf();
+      }
+   }
+
+   ///<summary>SQL that is true where the schema named in <paramref name="column"/> is a user's, not PostgreSQL's own.</summary>
+   static string IsAUsersSchema(string column) => $"{column} NOT IN ('pg_catalog', 'information_schema') AND {column} !~ '^pg_(toast|temp)'";
+
+   protected override IReadOnlyList<string> QueriesSelectingTheCatalog { get; } =
+   [
+      $"""
+       SELECT 'relation', namespace.nspname, class.relname, class.relkind FROM pg_class class JOIN pg_namespace namespace ON namespace.oid = class.relnamespace
+       WHERE {IsAUsersSchema("namespace.nspname")}
+       """,
+      $"""
+       SELECT 'column', table_schema, table_name, column_name, data_type, is_nullable, column_default, is_identity FROM information_schema.columns
+       WHERE {IsAUsersSchema("table_schema")}
+       """,
+      $"""
+       SELECT 'constraint', namespace.nspname, constraints.conname, pg_get_constraintdef(constraints.oid)
+       FROM pg_constraint constraints JOIN pg_namespace namespace ON namespace.oid = constraints.connamespace
+       WHERE {IsAUsersSchema("namespace.nspname")}
+       """,
+      $"SELECT 'index', indexdef FROM pg_indexes WHERE {IsAUsersSchema("schemaname")}",
+      $"""
+       SELECT 'function', namespace.nspname, function.proname, pg_get_function_identity_arguments(function.oid)
+       FROM pg_proc function JOIN pg_namespace namespace ON namespace.oid = function.pronamespace
+       WHERE {IsAUsersSchema("namespace.nspname")}
+       """
+   ];
+
+   protected override string SelectTheTables { get; } = $"SELECT format('%I.%I', schemaname, tablename) FROM pg_tables WHERE {IsAUsersSchema("schemaname")}";
+
+   protected override string SelectTheForeignKeys => """
+                                                     SELECT format('%I.%I', referencing_namespace.nspname, referencing.relname),
+                                                            format('%I.%I', referenced_namespace.nspname, referenced.relname)
+                                                     FROM pg_constraint constraints
+                                                     JOIN pg_class referencing ON referencing.oid = constraints.conrelid
+                                                     JOIN pg_namespace referencing_namespace ON referencing_namespace.oid = referencing.relnamespace
+                                                     JOIN pg_class referenced ON referenced.oid = constraints.confrelid
+                                                     JOIN pg_namespace referenced_namespace ON referenced_namespace.oid = referenced.relnamespace
+                                                     WHERE constraints.contype = 'f'
+                                                     """;
+
+   ///<summary>Sets each sequence, an identity column's too, back to its start with <c>setval</c>. <c>ALTER SEQUENCE … RESTART</c> would give<br/>
+   /// it a new file, which costs as much as creating it.</summary>
+   protected override IReadOnlyList<string> StatementsRestartingTheRowNumbers { get; } =
+      [$"SELECT setval(format('%I.%I', schemaname, sequencename)::regclass, start_value, false) FROM pg_sequences WHERE {IsAUsersSchema("schemaname")}"];
 
    internal override async Task<bool> TryDropUnusedDatabaseAsync(string databaseName, CancellationToken cancellationToken)
    {
       if(await ScalarOnMasterAsync($"SELECT count(*) FROM pg_stat_activity WHERE datname = '{databaseName}'", cancellationToken).caf() != 0) return false;
-      await ExecuteAsync(null, $"DROP DATABASE IF EXISTS {databaseName}", cancellationToken).caf();
+      await ExecuteOnMasterAsync($"DROP DATABASE IF EXISTS {databaseName}", cancellationToken).caf();
       return true;
    }
 

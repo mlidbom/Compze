@@ -56,15 +56,16 @@ A PostgreSQL server on Windows wants `lc_messages = 'C'`, as the service's
 
 #### Using a service on another machine
 
-Set the address of its registry server, the machine's name and its port:
+A test project names the address of its service's registry server, the machine's name and its port, in its build property
+`CompzeDbPoolService`, and a `Directory.Build.props` names it for every project of a repository:
 
-```
-COMPOSABLE_DBPOOL_SERVICE=threadripper:7531
+```xml
+<CompzeDbPoolService>threadripper:7531</CompzeDbPoolService>
 ```
 
-Without it, the tests look for a service on this machine at port 7531. `C-Set-TestDatabaseServers -Computer <machine>` sets
-it, and the master connection strings to that machine's servers, once the service there answers;
-`C-Set-TestDatabaseServers -ThisMachine` removes them all.
+Without it, the tests look for a service on this machine at port 7531. `C-Set-TestDatabaseServers -Computer <machine>` points
+the master connection strings above at that machine's servers, for a service on this machine to own;
+`C-Set-TestDatabaseServers -ThisMachine` removes them.
 
 ### Test Databases
 

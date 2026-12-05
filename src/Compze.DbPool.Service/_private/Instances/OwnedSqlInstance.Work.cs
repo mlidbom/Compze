@@ -1,5 +1,5 @@
+using Compze.Contracts;
 using Compze.DbPool.ServiceClient._internal.Protocol;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 
 namespace Compze.DbPool.Service._private.Instances;
 
@@ -15,14 +15,16 @@ sealed partial class OwnedSqlInstance
       internal static readonly Tick Instance = new();
    }
 
-   ///<summary>The outcome of creating a database for <see cref="ForRequest"/>, under the ownership <see cref="Epoch"/>.</summary>
-   sealed class DatabaseCreated : Work
+   ///<summary>The outcome of preparing a database for <see cref="ForRequest"/>, under the ownership <see cref="Epoch"/>: creating it, or emptying<br/>
+   /// it, and setting it up with the request's <see cref="ReserveRequest.Schema"/>.</summary>
+   sealed class DatabasePreparedForARequest : Work
    {
-      internal DatabaseCreated(long databaseId, int epoch, ReserveRequest forRequest, Exception? failure = null)
+      internal DatabasePreparedForARequest(long databaseId, int epoch, ReserveRequest forRequest, DatabaseSetUp setUp, Exception? failure = null)
       {
          DatabaseId = databaseId;
          Epoch = epoch;
          ForRequest = forRequest;
+         SetUp = setUp;
          Failure = failure;
       }
 
@@ -30,7 +32,10 @@ sealed partial class OwnedSqlInstance
       internal int Epoch { get; }
       internal ReserveRequest ForRequest { get; }
 
-      ///<summary>What creating it failed with, or null when it succeeded.</summary>
+      ///<summary>The request's schema, and the catalog the database had right after it was set up with it.</summary>
+      internal DatabaseSetUp SetUp { get; }
+
+      ///<summary>What preparing it failed with, or null when it succeeded.</summary>
       internal Exception? Failure { get; }
    }
 
@@ -48,6 +53,53 @@ sealed partial class OwnedSqlInstance
       internal int Epoch { get; }
 
       ///<summary>What resetting it failed with, or null when it succeeded.</summary>
+      internal Exception? Failure { get; }
+   }
+
+   ///<summary>The outcome of checking the tables of the databases set up with tables that <see cref="ForRequest"/> returned, under the ownership<br/>
+   /// <see cref="Epoch"/>.</summary>
+   sealed class ReturnedDatabasesChecked : Work
+   {
+      internal ReturnedDatabasesChecked(ReturnRequest forRequest, int epoch, IReadOnlyList<TablesOfAReturnedDatabase> databases)
+      {
+         ForRequest = forRequest;
+         Epoch = epoch;
+         Databases = databases;
+      }
+
+      internal ReturnedDatabasesChecked(ReturnRequest forRequest, int epoch, Exception failure)
+      {
+         ForRequest = forRequest;
+         Epoch = epoch;
+         Databases = [];
+         Failure = failure;
+      }
+
+      internal ReturnRequest ForRequest { get; }
+      internal int Epoch { get; }
+
+      ///<summary>Each database checked, and how its tables changed: none when the check failed.</summary>
+      internal IReadOnlyList<TablesOfAReturnedDatabase> Databases { get; }
+
+      ///<summary>What checking them failed with, or null when it succeeded.</summary>
+      internal Exception? Failure { get; }
+   }
+
+   ///<summary>The outcome of emptying a returned database whose tables are as it was set up, under the ownership <see cref="Epoch"/>: its rows<br/>
+   /// deleted and its tables kept.</summary>
+   sealed class DatabaseEmptied : Work
+   {
+      internal DatabaseEmptied(long databaseId, int epoch, Exception? failure = null)
+      {
+         DatabaseId = databaseId;
+         Epoch = epoch;
+         Failure = failure;
+      }
+
+      internal long DatabaseId { get; }
+      internal int Epoch { get; }
+
+      ///<summary>What emptying it failed with, or null when it succeeded.</summary>
       internal Exception? Failure { get; }
    }
 
@@ -117,34 +169,40 @@ sealed partial class OwnedSqlInstance
       protected override PoolOpened RefusalSaying(string why) => PoolOpened.Refused(why);
    }
 
-   ///<summary>A pool's request for a database for a reservation name: the database already reserved for the pool under the name, else a<br/>
-   /// ready one, else one the service creates for it, else it waits for one.</summary>
+   ///<summary>A pool's request for a database for a reservation name, set up with <see cref="Schema"/>: the database already reserved for the pool<br/>
+   /// under the name, else a ready one set up with the schema, else one the service prepares for it, else it waits for one.</summary>
    sealed class ReserveRequest : Request<DatabaseReserved>
    {
       readonly Guid _poolId;
       readonly string _reservationName;
 
-      internal ReserveRequest(Guid poolId, string reservationName, DateTime deadline) : base(deadline)
+      internal ReserveRequest(Guid poolId, string reservationName, Schema schema, DateTime deadline) : base(deadline)
       {
          _poolId = poolId;
          _reservationName = reservationName;
+         Schema = schema;
       }
 
-      ///<summary>Whether the service is creating a database for this request: it creates no other for it meanwhile.</summary>
-      internal bool IsCreatingADatabase { get; set; }
+      ///<summary>The tables the pool asks for in the database.</summary>
+      internal Schema Schema { get; }
+
+      ///<summary>Whether the service is preparing a database for this request: it prepares no other for it meanwhile.</summary>
+      internal bool IsPreparingADatabase { get; set; }
 
       internal override bool TryServe(OwnedSqlInstance instance, Ownership ownership)
       {
          if(ownership.PoolWithId(_poolId) == null) return Answered(DatabaseReserved.Refused($"No pool with the id {_poolId} is open: it was returned, or this service never opened it."));
          if(ownership.DatabaseReservedFor(_poolId, _reservationName) is {} reserved) return Answered(new DatabaseReserved(reserved.Name, instance._instance.ConnectionStringFor(reserved.Name)));
-         if(ownership.ReadyDatabaseReservedLast() is {} ready) return TryReserve(instance, ready, ownership);
-         if(!IsCreatingADatabase) IsCreatingADatabase = instance.TryToStartCreatingADatabaseFor(this, ownership);
+         if(ownership.ReadyDatabaseSetUpWith(Schema) is {} ready) return TryReserve(instance, ready, ownership);
+         if(!IsPreparingADatabase) IsPreparingADatabase = instance.TryToStartPreparingADatabaseFor(this, ownership);
          return false;
       }
 
-      ///<summary>Reserves <paramref name="database"/>, ready or just created, for the pool, unless the pool was returned meanwhile.</summary>
+      ///<summary>Reserves <paramref name="database"/>, ready with the request's <see cref="Schema"/>, for the pool, unless the pool was returned<br/>
+      /// meanwhile.</summary>
       internal bool TryReserve(OwnedSqlInstance instance, PoolDatabase database, Ownership ownership)
       {
+         Contract.State.Assert(database.SetUp.Schema.IsTheSameAs(Schema));
          if(ownership.PoolWithId(_poolId) is not {} pool) return false;
          var reserved = database.ReservedFor(pool, _reservationName, DateTime.UtcNow);
          ownership.Update(reserved);
@@ -154,23 +212,55 @@ sealed partial class OwnedSqlInstance
       protected override DatabaseReserved RefusalSaying(string why) => DatabaseReserved.Refused(why);
    }
 
-   ///<summary>A pool's return of all its databases: each whose reservation hasn't ended is reset, each whose has is retired, and the pool is<br/>
-   /// forgotten, so that nothing reserves under its id again. Returning a pool the service doesn't know, as one returned before, changes nothing.</summary>
+   ///<summary>A pool's return of all its databases: each whose reservation hasn't ended is taken back, each whose has is retired, and the pool<br/>
+   /// is forgotten, so that nothing reserves under its id again. Returning a pool the service doesn't know, as one returned before, changes<br/>
+   /// nothing.</summary>
+   ///<remarks>A database set up with tables must come back with them, as they were set up: the answer waits for the check of each such database,<br/>
+   /// and refuses the return, naming the changes, when a test changed them. That test broke the contract of the schema its pool declared, and<br/>
+   /// a reset would leave its test project slower than it could be with no one knowing why. The service resets such a database to no tables.</remarks>
    sealed class ReturnRequest : Request<PoolReturned>
    {
       readonly Guid _poolId;
 
       internal ReturnRequest(Guid poolId, DateTime deadline) : base(deadline) => _poolId = poolId;
 
+      ///<summary>The databases set up with tables that it returned, as they were while reserved, whose check the answer waits for: null until the<br/>
+      /// service has served it.</summary>
+      internal IReadOnlyList<PoolDatabase>? DatabasesBeingChecked { get; private set; }
+
       internal override bool TryServe(OwnedSqlInstance instance, Ownership ownership)
       {
+         if(DatabasesBeingChecked != null) return false;
          if(ownership.PoolWithId(_poolId) is not {} pool) return Answered(PoolReturned.Accepted());
          var now = DateTime.UtcNow;
+         var setUpWithTables = new List<PoolDatabase>();
          foreach(var reserved in ownership.Databases.Where(it => it.State == PoolDatabaseState.Reserved && it.PoolId == _poolId).ToList())
-            ownership.Update(reserved.ReservationHasEndedAt(now) ? reserved.Retired() : reserved.NeedingReset());
+         {
+            var takenBack = reserved.ReservationHasEndedAt(now) ? reserved.Retired() : reserved.Returned();
+            ownership.Update(takenBack);
+            if(takenBack.State == PoolDatabaseState.BeingChecked) setUpWithTables.Add(reserved);
+         }
+
          ownership.Forget(pool);
-         return Answered(PoolReturned.Accepted());
+         if(setUpWithTables.Count == 0) return Answered(PoolReturned.Accepted());
+         DatabasesBeingChecked = setUpWithTables;
+         instance.StartChecking(this, setUpWithTables, ownership);
+         return false;
       }
+
+      ///<summary>Answers with what the check of the databases it returned found: refused when a test changed the tables of any.</summary>
+      internal void AnswerWith(IReadOnlyList<TablesOfAReturnedDatabase> databases)
+      {
+         var changed = databases.Where(it => !it.AreAsSetUp).ToList();
+         Answered(changed.Count == 0 ? PoolReturned.Accepted() : PoolReturned.Refused(WhyChangedTablesAreRefused(changed)));
+      }
+
+      ///<summary>Accepts the return with no check of the tables: the check failed, which the service logged, or the ownership it was under was lost,<br/>
+      /// and the ownership taken since resets every database it found.</summary>
+      internal void AcceptUnchecked() => Answered(PoolReturned.Accepted());
+
+      static string WhyChangedTablesAreRefused(IReadOnlyList<TablesOfAReturnedDatabase> changed) =>
+         $"A test changed the tables the service set up, as its pool declared them, in {string.Join(", and in ", changed)}. A database lent with its tables must come back with them, empty or not, and the service reset these to no tables. A test that changes the tables of its database needs a pool that leaves the schemas to the databases' users: TestDatabaseSchemas.CreatedByTheirUsers.";
 
       protected override PoolReturned RefusalSaying(string why) => PoolReturned.Refused(why);
    }

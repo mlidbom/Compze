@@ -1,4 +1,5 @@
 using Compze.Abstractions.Time;
+using Compze.Tessaging.TessageBus._private.Inbox;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Administration;
 using Compze.Tessaging.Administration._private;
@@ -66,8 +67,14 @@ public abstract class EndpointBuilder
 
    readonly List<IEndpointAddressAnnouncer> _addressAnnouncers = [];
    readonly List<EndpointId> _requiredPeers = [];
+   readonly BestEffortSubscriptionDeclarations _subscriptionDeclarations;
+
+   ///<summary>Registers local handlers for best-effort tevent delivery from a publisher starting or resuming.</summary>
+   public IBestEffortSubscriptionNotifications BestEffortSubscriptionNotifications => _subscriptionDeclarations;
+
    readonly List<EndpointId> _peersNotQueuedFor = [];
    readonly AdministrationSettings _administration = new();
+   readonly InboxClock _inboxClock = new();
    readonly List<AdministrationTeventObserver> _administrationTeventObservers = [];
    HandlerAvailabilityPatience _handlerAvailabilityPatience = Compze.Tessaging._private.HandlerAvailability.HandlerAvailabilityPatience.Default;
    bool _handlerAvailabilityPatienceDeclared;
@@ -78,6 +85,7 @@ public abstract class EndpointBuilder
 
    private protected EndpointBuilder(IContainerBuilder containerBuilder, EndpointConfiguration configuration)
    {
+      _subscriptionDeclarations = new(AssertStillComposing);
       _containerBuilder = containerBuilder;
       Configuration = configuration;
    }
@@ -270,11 +278,11 @@ public abstract class EndpointBuilder
       return this;
    }
 
-   internal void UseFailureMarkTimeSource(IUtcTimeTimeSource timeSource)
+   internal void UseInboxTimeSource(IUtcTimeTimeSource timeSource)
    {
       AssertStillComposing();
       Argument.NotNull(timeSource);
-      _administration.TimeSource = timeSource;
+      _inboxClock.TimeSource = timeSource;
    }
 
    internal void LimitAdministrationTeventQueuesTo(int capacity)
@@ -314,6 +322,7 @@ public abstract class EndpointBuilder
       Registrar.Register(Singleton.For<EndpointId>().Instance(Configuration.Id),
                          Singleton.For<EndpointConfiguration>().Instance(Configuration),
                          Singleton.For<AdministrationSettings>().Instance(_administration),
+                         Singleton.For<InboxClock>().Instance(_inboxClock),
                          Singleton.For<HandlerAvailabilityPatience>().Instance(_handlerAvailabilityPatience),
                          Singleton.For<ITessagesInFlightTracker>().Instance(_tessagesInFlightTracker ?? new NullOpTessagesInFlightTracker()));
 
@@ -336,7 +345,7 @@ public abstract class EndpointBuilder
                .PeerMemory()
                .TessagingTransport()
                .HandlerAvailability()
-               .BestEffortTeventDelivery(_requiredPeers, _peersNotQueuedFor)
+               .BestEffortTeventDelivery(_requiredPeers, _peersNotQueuedFor, _subscriptionDeclarations)
                .TessagingTransportMessagePoster()
                .BestEffortTessagingRequestHandlers();
 
@@ -362,15 +371,35 @@ public abstract class EndpointBuilder
       _composed = true;
 
       var container = _containerBuilder.Build();
+      try
+      {
+         return EndpointComposedIn(container, createEndpoint);
+      }
+      catch
+      {
+         container.Dispose();
+         throw;
+      }
+   }
+
+   ///<summary>The endpoint <paramref name="createEndpoint"/> creates in <paramref name="container"/>, once the endpoint's type map, roster and<br/>
+   /// advertisement have proven sound. A composition that fails leaves no endpoint to dispose the container, so its build does.</summary>
+   TBuiltEndpoint EndpointComposedIn<TBuiltEndpoint>(IDependencyInjectionContainer container, Func<IDependencyInjectionContainer, TBuiltEndpoint> createEndpoint) where TBuiltEndpoint : Endpoint
+   {
       //Compose the type map here, at composition, so a missing or contradicting type-mapping requirement fails while the
       //composition is still on the stack rather than when the endpoint first serializes something.
       container.RootResolver.Resolve<ITypeMap>();
       //The one discovery question every endpoint serves: its answer is the endpoint's identity and its one advertisement -
       //the roster's projection, covering every tessage kind.
-      new EndpointInformationQueryRegistrarWithDependencyInjectionSupport(container.RootResolver.Resolve<EndpointInformationQueryExecutor>())
-        .ForQuery((EndpointInformationQuery _, TessageHandlerRoster roster, EndpointConfiguration configuration) =>
-                     new EndpointInformation([.. roster.AdvertisedRemoteTessageTypeIds()], configuration));
-      AssertTheRosterIsSound(container.RootResolver.Resolve<TessageHandlerRoster>());
+      var advertised = ValidateRosterAndGetAdvertisedTypeIds(container.RootResolver.Resolve<TessageHandlerRoster>());
+      var discovery = container.RootResolver.Resolve<EndpointInformationQueryExecutor>();
+      var handlers = container.RootResolver.Resolve<SubscriptionNotificationHandlers>();
+      var advertisement = new EndpointInformation(Configuration.Name, Configuration.Id,
+         [..advertised.Select(it => it.CanonicalString)],
+         new SubscriptionNotificationSupport(handlers.InstanceId, [..handlers.Publishers]));
+      discovery.RegisterQueryHandler<EndpointInformationQuery, EndpointInformation>((_, _) => advertisement);
+      discovery.RegisterQueryHandler<DeliveryStartedOrResumedNotice, SubscriptionAcknowledgement>((notice, _) => handlers.Accept(notice));
+      discovery.RegisterQueryHandler<SubscriberConfirmationRequest, SubscriptionAcknowledgement>((request, scope) => scope.Resolve<BestEffortAttachments>().Confirm(request));
 
       return createEndpoint(container);
    }
@@ -382,7 +411,7 @@ public abstract class EndpointBuilder
    ///<summary>Roster soundness fails at build, not when the first peer queries: computing the advertisement asserts that<br/>
    /// every advertised type has a type-id mapping and gets a route on the peers' routers. The best-effort tier additionally<br/>
    /// asserts that no registered handler demands more than the endpoint delivers.</summary>
-   private protected virtual void AssertTheRosterIsSound(TessageHandlerRoster roster) => roster.AdvertisedRemoteTessageTypeIds();
+   private protected virtual ISet<TypeId> ValidateRosterAndGetAdvertisedTypeIds(TessageHandlerRoster roster) => roster.AdvertisedRemoteTessageTypeIds();
 
    ///<summary>The handler registrations of the endpoint's engine, for the registration surfaces only a tier has.</summary>
    private protected TessageHandlerRegistrations HandlerRegistrations => _engine.HandlerRegistrations;

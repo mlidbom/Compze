@@ -23,6 +23,7 @@ public static class MsSqlDomainDatabaseRegistrar
    public static IComponentRegistrar MsSqlDomainDatabase(this IComponentRegistrar registrar, string connectionStringName) =>
       PooledDatabaseConnectionStrings.RegisterNamedDatabase<IMsSqlConnectionPool, IConfigurationParameterProvider>(
          registrar,
+         connectionStringName,
          pooled => IMsSqlConnectionPool.CreateInstance(pooled.SourceFor<SqlConnection>(connectionStringName)),
          configuration => IMsSqlConnectionPool.CreateInstance(configuration.GetString(connectionStringName)));
 }

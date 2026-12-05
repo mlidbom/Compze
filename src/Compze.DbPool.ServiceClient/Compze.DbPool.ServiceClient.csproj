@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Nullable>enable</Nullable>
-    <Version>0.2.0-alpha</Version>
+    <Version>0.6.0-alpha</Version>
     <Description>How the PostgreSQL, MySQL and SQL Server providers of Compze.DbPool reserve their databases from a DbPool service on the network. Not for direct use: it has no public API.</Description>
   </PropertyGroup>
   <ItemGroup>
@@ -9,6 +9,9 @@
     <InternalsVisibleTo Include="Compze.DbPool.MySql" />
     <InternalsVisibleTo Include="Compze.DbPool.PostgreSql" />
     <InternalsVisibleTo Include="Compze.DbPool.Service" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="buildTransitive/Compze.DbPool.ServiceClient.targets" Pack="true" PackagePath="buildTransitive/" />
   </ItemGroup>
   <!-- Compze.DbPool — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_DbPool)' == 'true'">

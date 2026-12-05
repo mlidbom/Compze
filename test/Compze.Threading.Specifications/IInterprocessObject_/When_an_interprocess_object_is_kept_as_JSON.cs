@@ -1,26 +1,29 @@
+using Compze.Threading.Specifications.IInterprocessObject_.TestInfrastructure;
+using Compze.Threading.Specifications.TestInfrastructure;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Compze.Must;
 using Compze.Tests.Infrastructure;
 using Compze.Threading.Interprocess.ResourceAccess;
-using Compze.Underscore;
-using Compze.xUnitBDD;
 
 namespace Compze.Threading.Specifications.IInterprocessObject_;
 
 public class When_an_interprocess_object_is_kept_as_JSON : UniversalTestBase
 {
-   static DirectoryInfo TestDirectory => new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "SharedObjects"))._mutate(it => it.Create());
-   readonly string _name = Guid.NewGuid().ToString();
-   readonly List<Action> _deletions = [];
+   readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory();
+   readonly List<IDisposable> _instances = [];
 
-   protected override void DisposeInternal() => _deletions.ForEach(delete => delete());
+   protected override void DisposeInternal()
+   {
+      _instances.ForEach(it => it.Dispose());
+      _directory.Delete(recursive: true);
+   }
 
    /// <summary>An instance of the interprocess object, as each process that shares it creates one of its own.</summary>
    IInterprocessObject<T> AnInstance<T>(JsonSerializerOptions? options = null) where T : class, new()
    {
-      var created = IInterprocessObject.NewGlobal(_name, IInterprocessObjectSerializer.Json<T>(options), () => new T(), maxBytes: 4 * 1024, TestDirectory);
-      _deletions.Add(created.Delete);
+      var created = InterprocessObjectInScope.Open(MutexScopeMatrixAttribute.Current, _directory.Name, IInterprocessObjectSerializer.Json<T>(options), () => new T(), maxBytes: 4 * 1024, _directory);
+      _instances.Add(created);
       return created;
    }
 
@@ -33,7 +36,7 @@ public class When_an_interprocess_object_is_kept_as_JSON : UniversalTestBase
    {
       public and_an_instance_updates_it() => AnInstance<Named>().Update(it => it.Name = "Updated");
 
-      [XF] public void another_instance_reads_the_update() => AnInstance<Named>().Read(it => it.Name).Must().Be("Updated");
+      [MutexScopeMatrix] public void another_instance_reads_the_update() => AnInstance<Named>().Read(it => it.Name).Must().Be("Updated");
    }
 
    public class WithANumber
@@ -47,6 +50,6 @@ public class When_an_interprocess_object_is_kept_as_JSON : UniversalTestBase
 
       public and_an_instance_whose_options_allow_NaN_updates_a_number_to_NaN() => AnInstance<WithANumber>(AllowingNaN).Update(it => it.Number = double.NaN);
 
-      [XF] public void another_instance_with_the_same_options_reads_NaN() => AnInstance<WithANumber>(AllowingNaN).Read(it => it.Number).Must().Satisfy(double.IsNaN);
+      [MutexScopeMatrix] public void another_instance_with_the_same_options_reads_NaN() => AnInstance<WithANumber>(AllowingNaN).Read(it => it.Number).Must().Satisfy(double.IsNaN);
    }
 }

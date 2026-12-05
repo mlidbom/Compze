@@ -17,12 +17,16 @@ public static class TestProcessDump
    ///<summary>Writes a dump of this process, heap included, and returns the dump file. The start of <paramref name="whatHappened"/><br/>
    /// names the file, so a folder of dumps tells which failure each belongs to — only the start, since createdump refuses<br/>
    /// a path longer than Windows' 260 characters.</summary>
-   public static FileInfo Write(string whatHappened)
+   public static FileInfo Write(string whatHappened) => WriteOfTheProcess(Environment.ProcessId, whatHappened);
+
+   ///<summary>Like <see cref="Write"/>, of another .NET process of this user's, such as a child process of the test's that doesn't exit<br/>
+   /// when it should: what its threads were doing then.</summary>
+   public static FileInfo WriteOfTheProcess(int processId, string whatHappened)
    {
       var directory = Directory.CreateDirectory(Environment.GetEnvironmentVariable(DiagnosticsDirectoryVariable)
                                              ?? Path.Combine(Path.GetTempPath(), "Compze", "Tests", "Diagnostics"));
-      var dumpFile = new FileInfo(Path.Combine(directory.FullName, $"{FileNameSafe(whatHappened)}.pid{Environment.ProcessId}.{DateTime.UtcNow:yyyyMMddTHHmmssfff}.dmp"));
-      new DiagnosticsClient(Environment.ProcessId).WriteDump(DumpType.WithHeap, dumpFile.FullName);
+      var dumpFile = new FileInfo(Path.Combine(directory.FullName, $"{FileNameSafe(whatHappened)}.pid{processId}.{DateTime.UtcNow:yyyyMMddTHHmmssfff}.dmp"));
+      new DiagnosticsClient(processId).WriteDump(DumpType.WithHeap, dumpFile.FullName);
       return dumpFile;
    }
 

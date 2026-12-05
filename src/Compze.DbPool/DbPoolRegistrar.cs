@@ -10,10 +10,11 @@ public static class DbPoolRegistrar
    /// is registered, so that a test stopped at a breakpoint keeps its databases. <see cref="DbPool(IComponentRegistrar, TimeSpan)"/> says what<br/>
    /// a reservation is.</summary>
    public static IComponentRegistrar DbPool(this IComponentRegistrar registrar) =>
-      registrar.DbPool(System.Diagnostics.Debugger.IsAttached ? 10.Minutes() : 65.Seconds());
+      registrar.DbPool(DefaultReservationLength);
 
    ///<summary>Registers a <see cref="Compze.DbPool.DbPool"/>, which hands out empty databases for tests, as a singleton whose reservations each last<br/>
-   /// <paramref name="reservationLength"/>.</summary>
+   /// <paramref name="reservationLength"/>. Its PostgreSQL, MySQL and SQL Server databases come from the DbPool service that the test project's<br/>
+   /// build property <c>CompzeDbPoolService</c> names, such as <c>192.168.0.11:7531</c>, else the one on this machine, at port 7531.</summary>
    ///<remarks>The first time a pool is asked for the database of a reservation name, by <see cref="Compze.DbPool.DbPool.ConnectionStringFor"/>,<br/>
    /// it reserves a database, and keeps it until the pool is disposed: for SQLite, one of the databases that every pool on the machine shares;<br/>
    /// for PostgreSQL, MySQL and SQL Server, one that the DbPool service lends, which the pools of every machine using it share. For the length of the<br/>
@@ -26,4 +27,6 @@ public static class DbPoolRegistrar
       Contract.Argument.Assert(reservationLength > TimeSpan.Zero);
       return Compze.DbPool.DbPool.RegisterWith(registrar, reservationLength);
    }
+
+   static TimeSpan DefaultReservationLength => System.Diagnostics.Debugger.IsAttached ? 10.Minutes() : 65.Seconds();
 }

@@ -10,12 +10,11 @@ namespace Compze.Threading.Interprocess;
 ///<remarks>The lock is a file in the directory, <c>{name}.lock</c>, which a holder keeps open in a way that keeps every other holder out. A wait<br/>
 /// tries to open it every 50 milliseconds, so the lock isn't fair: whoever tries first after a release takes it. Nor is it reentrant: a second<br/>
 /// take waits for the first hold like any other, even in the same process, on the same thread.<br/>
-/// On Windows a holder shares the file for reading, and writes in it what it holds the lock for. A reader that shares the file for writing keeps no<br/>
-/// holder out; one that doesn't, such as a virus scanner or an indexer that opens it so, keeps holders out for as long as it reads, which delays a<br/>
-/// take that much. On Linux, macOS and the other Unix systems .NET locks the file with <c>flock</c>, which keeps out only those who also lock<br/>
-/// it, and locks every file it opens, so a waiter couldn't read the file: the holder writes what it holds the lock for in a file of its own beside<br/>
-/// it, named after the lock with the extension <c>.holder</c>. And since .NET's file locking can be turned off, and some file systems don't<br/>
-/// support <c>flock</c>, taking the lock there checks that the file keeps a second holder out, and throws if it doesn't.<br/>
+/// On Windows the holder opens the file for reading and locks one byte beyond its contents. An ordinary reader can read the entire file<br/>
+/// throughout a hand-over. Earlier Windows versions held the file open for writing. The two versions exclude each other in either order.<br/>
+/// On Unix .NET locks the file with <c>flock</c>. Taking the lock there checks that the file keeps a second holder out and throws if it<br/>
+/// cannot, for example when .NET file locking is disabled. On every platform the holder writes its description in <c>{name}.holder</c><br/>
+/// beside the lock file. An earlier Windows version reads only the description in <c>{name}.lock</c> and can miss the current holder's description.<br/>
 /// Nothing may delete the lock file while it can be held: on Unix a holder of a deleted file keeps out no one who creates it anew. So the directory<br/>
 /// must be one that nothing cleans of files in use, and <see cref="IProcessLock"/> never deletes the file.</remarks>
 public partial interface IProcessLock

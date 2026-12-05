@@ -35,15 +35,22 @@ public partial interface IAwaitableMonitor
 
          public bool IsHeldByTheCurrentThread => Monitor.IsEntered(this);
 
-         public void ReleaseLockAndReacquireItOnPulseOrTimeout(WaitTimeout timeout) => Monitor.Wait(this, timeout);
-
          public void ReleaseLock() => Monitor.Exit(this);
 
-         public void NotifyWaitingThreadsAboutUpdates() => Monitor.PulseAll(this); //All threads blocked on Monitor.Wait for this wrapper will now try and reacquire the lock
-
-         public void AcquireLockAndNotifyWaitingThreads()
+         public int ReleaseAllLevels()
          {
-            lock(this) Monitor.PulseAll(this);
+            var levels = 0;
+            do
+            {
+               Monitor.Exit(this);
+               levels++;
+            } while(Monitor.IsEntered(this));
+            return levels;
+         }
+
+         public void Reenter(int levels)
+         {
+            for(var level = 0; level < levels; level++) Monitor.Enter(this);
          }
       }
 #pragma warning restore CA2002

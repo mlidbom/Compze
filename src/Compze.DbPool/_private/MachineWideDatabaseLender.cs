@@ -1,3 +1,4 @@
+using Compze.Contracts;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemCE;
 using Compze.Internals.SystemCE.ReflectionCE;
@@ -30,8 +31,10 @@ sealed class MachineWideDatabaseLender : IDatabaseLender
    ///<summary>How long a reservation waits for a free database, when every database the SQL layer allows is reserved, before it gives up.</summary>
    static readonly TimeSpan PatienceWithNoFreeDatabase = 45.Seconds();
 
-   public LentDatabase Lend(string reservationName, ILogger log, CancellationToken cancellationToken)
+   ///<summary>Lends an empty database: SQLite's pools set no schema up, since creating a SQLite table costs next to nothing.</summary>
+   public LentDatabase Lend(string reservationName, DatabaseSchema schema, ILogger log, CancellationToken cancellationToken)
    {
+      Contract.Argument.Assert(schema == DatabaseSchema.None);
       var database = _reservedDatabases.Locked(it => it.GetValueOrDefault(reservationName)) ?? Reserve(reservationName, cancellationToken);
       cancellationToken.ThrowIfCancellationRequested();
       Reset(database, log, cancellationToken);
@@ -40,8 +43,8 @@ sealed class MachineWideDatabaseLender : IDatabaseLender
 
    ///<summary>Lends as <see cref="Lend"/> does, on the calling thread: the machine-wide state and the SQLite databases it lends are on this<br/>
    /// machine, and their locks and resets are synchronous.</summary>
-   public Task<LentDatabase> LendAsync(string reservationName, ILogger log, CancellationToken cancellationToken) =>
-      Task.FromResult(Lend(reservationName, log, cancellationToken));
+   public Task<LentDatabase> LendAsync(string reservationName, DatabaseSchema schema, ILogger log, CancellationToken cancellationToken) =>
+      Task.FromResult(Lend(reservationName, schema, log, cancellationToken));
 
    DbPoolDatabase Reserve(string reservationName, CancellationToken cancellationToken)
    {

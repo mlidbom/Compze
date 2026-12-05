@@ -1,4 +1,5 @@
 using Compze.Tessaging.Endpoints;
+using Compze.Tessaging.Endpoints.Discovery;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting;
@@ -30,18 +31,18 @@ namespace Compze.Tests.Integration.SameMachine;
 /// against the registry, never by a configured address.</summary>
 public partial class Given_a_separate_process_hosting_a_typermedia_endpoint_discovered_through_a_shared_interprocess_registry : UniversalTestBase
 {
-   readonly DirectoryInfo _workDirectory = null!;
-   readonly InterprocessEndpointRegistry _registry = null!;
-   readonly EndpointHostProcessHandle _endpointHostProcess = null!;
-   readonly IEndpointHost _specificationHost = null!;
-   readonly BestEffortEndpoint _specificationEndpoint = null!;
+   readonly DirectoryInfo _workDirectory;
+   readonly InterprocessEndpointRegistry _registry;
+   readonly EndpointHostProcessHandle _endpointHostProcess;
+   readonly IEndpointHost _specificationHost;
+   readonly BestEffortEndpoint _specificationEndpoint;
 
    public Given_a_separate_process_hosting_a_typermedia_endpoint_discovered_through_a_shared_interprocess_registry()
    {
 
       _workDirectory = new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "MultiProcess", Guid.NewGuid().ToString()));
       _workDirectory.Create();
-      const string registryName = "EndpointRegistry";
+      var registryName = _workDirectory.Name;
       _registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(registryName, _workDirectory);
 
       _endpointHostProcess = EndpointHostProcessHandle.Start(registryName, _workDirectory, EndpointHostProcessProgram.DatabaselessComposition);
@@ -79,6 +80,24 @@ public partial class Given_a_separate_process_hosting_a_typermedia_endpoint_disc
    protected override async Task InitializeAsyncInternal()
    {
       await _specificationHost.StartAsync();
+   }
+
+   static readonly TimeSpan PatienceWithTheStartOfTheEndpointHostProcess = TimeSpan.FromSeconds(60);
+
+   ///<summary>The address the endpoint host process announced in the shared registry, once it has: what a pure client that finds<br/>
+   /// the endpoint through the registry, as the DbPool service's client does, connects to.</summary>
+   private protected EndpointAddress AddressTheEndpointHostProcessAnnounced()
+   {
+      var deadline = DateTime.UtcNow + PatienceWithTheStartOfTheEndpointHostProcess;
+      while(!_registry.ServerEndpointAddresses.Any())
+      {
+         _endpointHostProcess.ThrowDescribingTheFailureIfTheProcessHasExited();
+         var timeLeft = deadline - DateTime.UtcNow;
+         if(timeLeft <= TimeSpan.Zero)
+            throw new TimeoutException($"The endpoint host process announced no address within {PatienceWithTheStartOfTheEndpointHostProcess}.{Environment.NewLine}{_endpointHostProcess.ConsoleOutput}");
+         _registry.AwaitPossibleMembershipChange(timeLeft, CancellationToken.None);
+      }
+      return _registry.ServerEndpointAddresses.Single();
    }
 
    protected override async Task DisposeAsyncInternal()

@@ -28,6 +28,7 @@ public static class MySqlDomainDatabaseRegistrar
    public static IComponentRegistrar MySqlDomainDatabase(this IComponentRegistrar registrar, string connectionStringName) =>
       PooledDatabaseConnectionStrings.RegisterNamedDatabase<IMySqlConnectionPool, IConfigurationParameterProvider>(
          registrar,
+         connectionStringName,
          pooled => IMySqlConnectionPool.CreateInstance(pooled.SourceFor<MySqlConnection>(connectionStringName)),
          configuration => IMySqlConnectionPool.CreateInstance(configuration.GetString(connectionStringName)));
 }

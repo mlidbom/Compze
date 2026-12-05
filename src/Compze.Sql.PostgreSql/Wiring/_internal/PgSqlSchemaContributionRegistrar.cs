@@ -1,5 +1,6 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Sql.Common._internal;
 using Compze.Sql.PostgreSql._internal;
 
 namespace Compze.Sql.PostgreSql.Wiring._internal;
@@ -31,17 +32,23 @@ static class PgSqlSchemaContributionRegistrar
          return @this.SchemaManagerOnTheFirstContribution();
       }
 
+      ///<summary>Registers the <see cref="PgSqlSqlLayerSchemaManager"/> once. When the container's domain database comes from a test database<br/>
+      /// pool that sets the schema up, the manager hands the contributed statements to the pool as it is created, and has none left to run.</summary>
       IComponentRegistrar SchemaManagerOnTheFirstContribution()
       {
          if(!@this.IsRegistered<PgSqlSqlLayerSchemaManager>())
          {
-            @this.Register(Singleton.For<PgSqlSqlLayerSchemaManager>()
-                                    .DelegateToParentServiceLocatorWhenCloning()
-                                    .CreatedBy((IPgSqlConnectionPool connectionPool, IComponentSet<_private.PgSqlSchemaContribution> contributions)
-                                                  => new PgSqlSqlLayerSchemaManager(connectionPool, [..contributions.SelectMany(it => it.SchemaCreationStatements)])));
+            var schemaManager = Singleton.For<PgSqlSqlLayerSchemaManager>().DelegateToParentServiceLocatorWhenCloning();
+            @this.Register(@this.IsRegistered<PooledDomainDatabase>()
+                              ? schemaManager.CreatedBy((IPgSqlConnectionPool connectionPool, IComponentSet<_private.PgSqlSchemaContribution> contributions, PooledDomainDatabase database)
+                                                           => new PgSqlSqlLayerSchemaManager(connectionPool, database.StatementsLeftToTheContainer(StatementsOf(contributions))))
+                              : schemaManager.CreatedBy((IPgSqlConnectionPool connectionPool, IComponentSet<_private.PgSqlSchemaContribution> contributions)
+                                                           => new PgSqlSqlLayerSchemaManager(connectionPool, StatementsOf(contributions))));
          }
 
          return @this;
       }
    }
+
+   static IReadOnlyList<string> StatementsOf(IComponentSet<_private.PgSqlSchemaContribution> contributions) => [..contributions.SelectMany(it => it.SchemaCreationStatements)];
 }

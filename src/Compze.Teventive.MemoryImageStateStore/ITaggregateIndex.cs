@@ -23,8 +23,8 @@ namespace Compze.Teventive.MemoryImageStateStore;
 /// the store is filed makes each such commit cost in proportion to what it files.</remarks>
 ///<remarks><b>For a moment during a commit, a lookup can disagree with the taggregates' state.</b> A commit makes the unit of work's<br/>
 /// instances the committed ones first, and files them under their new keys after. In between, a lookup outside the unit of work can<br/>
-/// find a taggregate under a key its new state no longer gives, or not yet find it under one it now gives. Code that must be sure<br/>
-/// checks the state of what it found.</remarks>
+/// find a taggregate under a key its new state no longer gives, or not yet find it under one it now gives.
+/// Use <see cref="IMemoryImageStateStore.ConsistentRead{TResult}"/> to read both the index and its taggregates from the same commit.</remarks>
 public interface ITaggregateIndex<out TTaggregate, in TKey> where TTaggregate : class, ITaggregate
 {
    ///<summary>The taggregates filed under <paramref name="key"/>, in no particular order.</summary>
