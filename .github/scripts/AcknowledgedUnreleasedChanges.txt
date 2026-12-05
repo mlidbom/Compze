@@ -12,7 +12,8 @@
 # lines. .github/scripts/lib/UnreleasedChanges.ps1 reads the file.
 
 Compze.Contracts 802538dae31fc677f483961e54c7a740a7186173 Comments only: the checks of several values at once were removed and then restored unchanged, with a comment saying why they stay. Before that, LangVersion moved to src/Directory.Build.props, with the same value: latest.
-Compze.Internals.SystemCE 8d2362d0d383a582a1b450edcd9782b6a3edcdd2 Comments only: refactor: comments naming the copy of caf and its awaitables that Compze.DbPool keeps.
-Compze.Threading 8d2362d0d383a582a1b450edcd9782b6a3edcdd2 Comments only: refactor: comments naming the copy of caf and its awaitables that Compze.DbPool keeps.
+Compze.Internals.SystemCE 09edd4af0e0f8e00dd7c2726b782915b7be58aac Nothing a consumer sees: comments naming the copies of caf and RunOnDedicatedThreadAsync that Compze.DbPool keeps, one expression body written as a block, and the friend grant to Compze.DbPool.ServiceClient, which no longer uses Tessaging, removed.
+Compze.Tessaging 09edd4af0e0f8e00dd7c2726b782915b7be58aac Nothing a consumer sees: comments naming the copies of caf and RunOnDedicatedThreadAsync that Compze.DbPool keeps, one expression body written as a block, and the friend grant to Compze.DbPool.ServiceClient, which no longer uses Tessaging, removed.
+Compze.Threading 09edd4af0e0f8e00dd7c2726b782915b7be58aac Nothing a consumer sees: comments naming the copies of caf and RunOnDedicatedThreadAsync that Compze.DbPool keeps, one expression body written as a block, and the friend grant to Compze.DbPool.ServiceClient, which no longer uses Tessaging, removed.
 Compze.Underscore 802538dae31fc677f483961e54c7a740a7186173 Comments only, on the BCL ConfigureAwait(false) calls. Before that, LangVersion moved to src/Directory.Build.props, with the same value: latest, and NoWarn CS1591 was dropped, which changes only the build's warnings.
 Compze.Unit 802538dae31fc677f483961e54c7a740a7186173 Comments only, on the BCL ConfigureAwait(false) calls. Before that, LangVersion moved to src/Directory.Build.props, with the same value: latest.
