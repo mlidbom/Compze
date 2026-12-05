@@ -119,7 +119,12 @@ Earlier versions named the mutex by a name the caller gave, so a process of an e
 never exclude each other: processes that share an awaitable mutex or an awaitable process-shared value move to this
 version together. An interprocess object's file begins with its format, which no earlier version can read, and it
 refuses a file an earlier version wrote, so the two versions can't share an object's file, whatever file a consumer
-gives. A process lock's file is the lock in every version, so they exclude each other.
+gives.
+
+`IInterprocessObject.FileFormatVersion` is the version of that format, which changes only when the format does. An
+object shared with applications built against other versions of Compze.Threading.Interprocess, such as a machine-wide
+state, gets a file named by it, such as `state_f{FileFormatVersion}.mmf`: each format then has a file of its own. It is
+read when the application runs, so it names the format of the version the application runs on. A process lock's file is the lock in every version, so they exclude each other.
 
 ### How a wait polls: signal latency against power
 

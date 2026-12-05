@@ -65,5 +65,8 @@ public class When_an_interprocess_object_and_an_earlier_version_open_one_file : 
 
       [XF] public void an_earlier_version_reads_the_length_of_its_content_as_negative_which_it_refuses() =>
          BinaryPrimitives.ReadInt32LittleEndian(File.ReadAllBytes(TheFile.FullName)).Must().BeLessThan(0);
+
+      [XF] public void the_file_begins_with_its_FileFormatVersion_negated() =>
+         BinaryPrimitives.ReadInt32LittleEndian(File.ReadAllBytes(TheFile.FullName)).Must().Be(-IInterprocessObject.FileFormatVersion);
    }
 }
