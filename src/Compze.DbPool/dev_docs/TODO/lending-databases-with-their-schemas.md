@@ -96,6 +96,46 @@ measured the cost of repeatedly rebuilding schemas on 2026-12-04. Limiting prepa
 failures from the unlimited run, but 50 cases then exceeded the wait for a ready database. Magnus kept resets unlimited and
 reserved the next concurrency decision for the workload that lends databases with their schemas.
 
+### Full test runs with schema lending, measured 2026-12-05
+
+**The suite takes half the time: 390–426 s against 800–814 s.** On threadripper, alone, at schema-lending's 635269ac8,
+`C-Test -All -NoBuild` on `PgSql`, `MySql` and `MsSql` with `Microsoft:SystemTextJson:AspNetCore`, under
+`C-Measure-DatabaseServerConnections -CountServerWork`, four times, alternating:
+
+- **a1, a2:** the installed service 0.3.4, which predates `ReserveDatabaseWithSchema`: the client creates the tables in
+  each database it reserves, and the service drops them on return, as before schema lending.
+- **b1, b2:** the branch's service, beside it (`C-Start-DbPoolService -Port 7541 -PoolName schema_lending`): it lends each
+  database with its tables, and empties it on return.
+
+Same commit, same 8,854 tests. Summaries: [schema-lending-measurements-2026-12-05](../schema-lending-measurements-2026-12-05).
+
+| Run | Clock | PostgreSQL processes started | PostgreSQL processor-s | PostgreSQL WAL | MySQL connections | MySQL processor-s | MySQL fsyncs | SQL Server logins | SQL Server processor-s | SQL Server log flushes | Machine processor-s | Failed |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| a1 | 814 s | 5,007 | 667 | 943 MB | 3,890 | 429 | 306,523 | 3,592 | 1,071 | 59,739 | 5,993 | 3 |
+| b1 | 426 s | 5,938 | 702 | 408 MB | 5,709 | 149 | 79,151 | 3,522 | 219 | 31,005 | 4,421 | none |
+| a2 | 800 s | 4,978 | 676 | 883 MB | 4,279 | 465 | 301,598 | 3,611 | 1,098 | 58,062 | 6,091 | none |
+| b2 | 390 s | 5,868 | 686 | 297 MB | 5,729 | 153 | 79,018 | 3,520 | 176 | 26,666 | 4,284 | none |
+
+- **SQL Server does a fifth of the work:** 176–219 processor-s against about 1,080, and half the log flushes.
+- **MySQL a third:** about 150 processor-s against 430–465, and a quarter of the fsyncs, which bound it before.
+- **PostgreSQL about the same processor time,** 686–702 against 667–676, with less than half the WAL: its time goes to
+  the process each connection starts, about 5,000–5,900 of them, not to the tables. Lending with schemas starts about 900
+  more a run, and MySQL counts about 1,400 more connections: probably the service's own, which read each database's catalog
+  after its set-up and at its return, and empty it. Not verified.
+- **The whole machine:** about 4,350 processor-s against 6,040, the tests' own included.
+- **a1's failures:** three specifications of process locks and endpoint stops, among them
+  `an_interrupted_outside_step_recovers_on_its_original_lock_domain_and_a_clean_stop_allows_a_different_domain`, which
+  long-operations' 9b5ff8fc0 fixes. None failed in a2, b1 or b2.
+- **Not comparable:** the "On DbPool databases" columns of the summaries, which count the databases of the installed
+  service's pool alone, so none of the b runs'.
+- **Against the runs before schema lending** (708–751 s, at 04b283908): the a runs are about 10% slower, at a later commit
+  with more specifications, whose client creates the tables at reservation rather than at each SQL layer's first use.
+
+**Setting databases up ahead of demand (increment 6c) is not worth it for now:** the runs that measure the lending as it
+is take half the time, and what 6c would save, a set-up on the path of a reservation that finds no database ready with its
+schema, is a fraction of that half. A measurement of how long reservations wait would say whether it is worth its
+complexity.
+
 ## The design
 
 - **The pool hands out finished databases.** In tests, the domain database's registration has a branch of its own when
