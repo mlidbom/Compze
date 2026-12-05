@@ -1,5 +1,4 @@
-using Compze.DependencyInjection;
-using Compze.DependencyInjection.Abstractions;
+using Compze.DbPool;
 
 namespace Compze.Tests.DbPoolLendingTimes;
 
@@ -52,17 +51,17 @@ sealed class LendingMeasurements
    {
       for(var round = 0; round < numberOfPools; round++)
       {
-         var container = _engine.NewPoolContainer();
-         ReserveAndWrite(container, "the only one", firstReservation);
-         _returningAPoolOfOneDatabase.Time(container.Dispose);
+         var pool = _engine.NewPool();
+         ReserveAndWrite(pool, "the only one", firstReservation);
+         _returningAPoolOfOneDatabase.Time(pool.Dispose);
       }
    }
 
    void ReserveManyDatabasesInOnePool()
    {
-      using var container = _engine.NewPoolContainer();
-      ReserveAndWrite(container, "the first", _aNewPoolsFirstReservation);
-      for(var round = 0; round < _options.Rounds; round++) ReserveAndWrite(container, $"later {round}", _aPoolsLaterReservation);
+      using var pool = _engine.NewPool();
+      ReserveAndWrite(pool, "the first", _aNewPoolsFirstReservation);
+      for(var round = 0; round < _options.Rounds; round++) ReserveAndWrite(pool, $"later {round}", _aPoolsLaterReservation);
    }
 
    void ReserveFromPoolsAtOnce()
@@ -76,18 +75,17 @@ sealed class LendingMeasurements
       {
          while(DateTime.UtcNow < deadline)
          {
-            var container = _engine.NewPoolContainer();
-            for(var database = 0; database < DatabasesOfAContendingPool; database++) ReserveAndWrite(container, $"database {database}", _aContendingReservation, _aContendingWrite);
-            _returningAContendingPool.Time(container.Dispose);
+            var pool = _engine.NewPool();
+            for(var database = 0; database < DatabasesOfAContendingPool; database++) ReserveAndWrite(pool, $"database {database}", _aContendingReservation, _aContendingWrite);
+            _returningAContendingPool.Time(pool.Dispose);
          }
       }
    }
 
    ///<summary>Reserves a database for <paramref name="reservationName"/> and writes to it: a connection opened and a table created, timed by<br/>
    /// <paramref name="write"/> when given, as a test's first use of its database.</summary>
-   void ReserveAndWrite(IDependencyInjectionContainer poolContainer, string reservationName, Durations reservation, Durations? write = null)
+   void ReserveAndWrite(IDbPool pool, string reservationName, Durations reservation, Durations? write = null)
    {
-      var pool = poolContainer.Resolve<DbPool.IDbPool>();
       var connectionString = reservation.Time(() => pool.ConnectionStringFor(reservationName));
       if(write is null) _engine.WriteTo(connectionString);
       else write.Time(() => _engine.WriteTo(connectionString));

@@ -1,32 +1,23 @@
 using Compze.Sql.Common._internal;
 using Microsoft.Data.SqlClient;
-using Compze.DbPool.MicrosoftSql._private;
-using Compze.DbPool.ServiceClient._internal;
+using Compze.Sql.MicrosoftSql._internal;
 using Compze.DependencyInjection.Abstractions;
 
 namespace Compze.DbPool.MicrosoftSql;
 
 public static class MicrosoftSqlDbPoolRegistrar
 {
-   ///<summary>Has the pools of this container reserve SQL Server databases from the DbPool service the test project's build property<br/>
-   /// <c>CompzeDbPoolService</c> names, such as <c>192.168.0.11:7531</c>, else the one on this machine.</summary>
-   public static IComponentRegistrar MsSqlDbPoolSqlLayer(this IComponentRegistrar registrar)
-   {
-      //review-naming: MsSqlDbPoolSqlLayer names no SQL layer any more, since the service does what the layer did. Kept so that existing calls keep their meaning.
-      return DbPoolServiceLenders.RegisterWith(registrar, SqlEngine.MicrosoftSql, MsSqlDriverPools.Clear);
-   }
-
    extension(IComponentRegistrar @this)
    {
       ///<summary>Reserves SQL Server databases for named domain database declarations in this root and its clones.
-      /// Uses the default reservation length of <see cref="DbPoolRegistrar.DbPool(IComponentRegistrar)"/>.</summary>
+      /// Uses the default reservation length of <c>IDbPool.MsSql()</c>.</summary>
       ///<remarks>Call on the root before any named domain database declaration, such as <see cref="Compze.Sql.MicrosoftSql.Wiring.MsSqlDomainDatabaseRegistrar.MsSqlDomainDatabase(IComponentRegistrar, string)"/>.
       /// A later selection throws during registration. Dispose the root after its clones.</remarks>
       ///<param name="schemas">Whether the pool sets the databases' schemas up, or leaves them to their users, as production does.</param>
       public IComponentRegistrar MsSqlTestDatabases(TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool)
       {
          //review-naming: MsSqlTestDatabases selects the pool supplying named domain databases.
-         return RegisterTestDatabases(@this, registrar => registrar.DbPool(), schemas);
+         return RegisterTestDatabases(@this, reservationLength: null, schemas);
       }
 
       ///<summary>Reserves databases for <paramref name="reservationLength"/> from their first use.</summary>
@@ -35,13 +26,16 @@ public static class MicrosoftSqlDbPoolRegistrar
       ///<param name="reservationLength">How long the pool reserves each database from its first use.</param>
       ///<param name="schemas">Whether the pool sets the databases' schemas up, or leaves them to their users, as production does.</param>
       public IComponentRegistrar MsSqlTestDatabases(TimeSpan reservationLength, TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool) =>
-         RegisterTestDatabases(@this, registrar => registrar.DbPool(reservationLength), schemas);
+         RegisterTestDatabases(@this, reservationLength, schemas);
    }
 
-   static IComponentRegistrar RegisterTestDatabases(IComponentRegistrar registrar, Action<IComponentRegistrar> registerPool, TestDatabaseSchemas schemas) =>
-      PooledDatabaseConnectionStrings.Register<SqlConnection, IDbPool>(registrar, registerPool,
+   static IComponentRegistrar RegisterTestDatabases(IComponentRegistrar registrar, TimeSpan? reservationLength, TestDatabaseSchemas schemas) =>
+      PooledDatabaseConnectionStrings.Register<SqlConnection, IDbPool>(registrar, () => IDbPool.MsSql(reservationLength, ClearCompzesPoolsOn),
                                                      pool => reservationName => pool.ConnectionStringFor(reservationName),
                                                      pool => (reservationName, cancellationToken) => pool.ConnectionStringForAsync(reservationName, cancellationToken),
-                                                     declareSchemas: schemas == TestDatabaseSchemas.SetUpByThePool ? pool => pool.DeclareSchema : null)
-                                     .MsSqlDbPoolSqlLayer();
+                                                     declareSchemas: schemas == TestDatabaseSchemas.SetUpByThePool ? pool => pool.DeclareSchema : null);
+
+   ///<summary>Closes this process's idle connections in the pools Compze keeps on the database of <paramref name="connectionString"/>: those of<br/>
+   /// the connection string Compze derives from it, and of its pools of their own.</summary>
+   static void ClearCompzesPoolsOn(string connectionString) => IMsSqlConnectionPool.CreateInstance(connectionString).ClearPools();
 }

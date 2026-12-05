@@ -26,13 +26,6 @@
   <ItemGroup Condition="'$(UsePackageReference_Compze_Contracts)' != 'true'">
     <ProjectReference Include="..\Compze.Contracts\Compze.Contracts.csproj" />
   </ItemGroup>
-  <!-- Compze.DependencyInjection — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">
-    <PackageReference Include="Compze.DependencyInjection" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' != 'true'">
-    <ProjectReference Include="..\Compze.DependencyInjection\Compze.DependencyInjection.csproj" />
-  </ItemGroup>
   <!-- Compze.Internals.Logging — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' == 'true'">
     <PackageReference Include="Compze.Internals.Logging" Version="*-*" />

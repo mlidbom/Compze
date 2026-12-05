@@ -4,10 +4,10 @@ using Compze.Internals.SystemCE;
 using JetBrains.Annotations;
 using MemoryPack;
 
-namespace Compze.DbPool;
+namespace Compze.DbPool._internal;
 
 [MemoryPackable]
-public partial class DbPoolDatabase
+partial class DbPoolDatabase
 {
    const string PoolDatabaseNamePrefix = $"Compze_DbPool_{DbPoolMachineWideState.FormatVersion}_";
 

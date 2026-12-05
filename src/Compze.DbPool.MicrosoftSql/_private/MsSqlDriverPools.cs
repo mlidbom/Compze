@@ -1,11 +1,14 @@
-using Compze.Sql.MicrosoftSql._internal;
+using Microsoft.Data.SqlClient;
 
 namespace Compze.DbPool.MicrosoftSql._private;
 
-///<summary>This process's pools of connections to a SQL Server database: SqlClient's, including pools Compze registered for operations<br/>
-/// that commit on their own.</summary>
+///<summary>This process's pool of connections to a SQL Server database, as the driver keeps it for the database's connection string.</summary>
 static class MsSqlDriverPools
 {
-   ///<summary>Closes the idle connections of every pool for <paramref name="connectionString"/>, as a pool does with each database it returns.</summary>
-   internal static void Clear(string connectionString) => IMsSqlConnectionPool.CreateInstance(connectionString).ClearPools();
+   ///<summary>Closes the idle connections of the driver's pool for <paramref name="connectionString"/>, as a pool does with each database it returns.</summary>
+   internal static void Clear(string connectionString)
+   {
+      using var connection = new SqlConnection(connectionString);
+      SqlConnection.ClearPool(connection);
+   }
 }

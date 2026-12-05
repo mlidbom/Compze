@@ -1,6 +1,4 @@
 using System.Net;
-using Compze.DependencyInjection;
-using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 
@@ -11,7 +9,7 @@ namespace Compze.DbPool.Service.InternalSpecifications;
 /// of this process reserve from it, and when it ends, it drops everything the service left on the instance.</summary>
 public abstract class DbPoolServiceSpecification : UniversalTestBase
 {
-   readonly List<IDependencyInjectionContainer> _containers = [];
+   readonly List<IDbPool> _pools = [];
    readonly List<DbPoolService> _otherServices = [];
    DbPoolService? _service;
    int _registryServerPort;
@@ -49,24 +47,23 @@ public abstract class DbPoolServiceSpecification : UniversalTestBase
    ///<summary>Points the pools of this process at the service at <paramref name="serviceAddress"/>.</summary>
    protected static void PointThePoolsAt(IPEndPoint serviceAddress) => TheProjectsDbPoolServiceSetting.PointThePoolsAt(serviceAddress.ToString());
 
-   ///<summary>A pool in a container of its own, whose reservations last <paramref name="reservationLength"/>, two minutes when not given, and<br/>
-   /// which reserves where <see cref="PointThePoolsAt"/> pointed the pools.</summary>
+   ///<summary>A pool whose reservations last <paramref name="reservationLength"/>, two minutes when not given, and which reserves where<br/>
+   /// <see cref="PointThePoolsAt"/> pointed the pools.</summary>
    protected IDbPool NewPool(TimeSpan? reservationLength = null)
    {
-      var container = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                             ._mutate(it => Instance.RegisterTheProvider(it.Registrar.DbPool(reservationLength ?? TimeSpan.FromMinutes(2))))
-                             .Build();
-      _containers.Add(container);
-      return container.Resolve<IDbPool>();
+      var pool = Instance.NewPool(reservationLength ?? TimeSpan.FromMinutes(2));
+      _pools.Add(pool);
+      return pool;
    }
 
    ///<summary>Disposes the pools made so far, each of which returns its databases to the service. A return the service refuses throws, and<br/>
    /// leaves no pool to return again as the specification ends.</summary>
-   protected async Task ReturnThePoolsAsync()
+   protected Task ReturnThePoolsAsync()
    {
-      var containers = _containers.ToList();
-      _containers.Clear();
-      foreach(var container in containers) await container.DisposeAsync();
+      var pools = _pools.ToList();
+      _pools.Clear();
+      foreach(var pool in pools) pool.Dispose();
+      return Task.CompletedTask;
    }
 
    protected override async Task DisposeAsyncInternal()

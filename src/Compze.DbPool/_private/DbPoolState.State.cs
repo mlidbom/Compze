@@ -1,13 +1,14 @@
 using System.Diagnostics.CodeAnalysis;
 using Compze.Contracts;
+using Compze.DbPool._internal;
 using Compze.Internals.SystemCE.LinqCE;
 using JetBrains.Annotations;
 using MemoryPack;
 
-namespace Compze.DbPool;
+namespace Compze.DbPool._private;
 
 [MemoryPackable]
-[UsedImplicitly] public partial class DbPoolState
+[UsedImplicitly] partial class DbPoolState
 {
    // ReSharper disable once MemberCanBePrivate.Global we'd like serialization to work please
    #pragma warning disable CA1002 //Well this needs to be serializable so the public list is acceptable

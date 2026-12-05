@@ -90,24 +90,27 @@ sealed class PooledDatabaseConnectionStrings(Type connectionType, Func<string, s
       internal static readonly NamedDatabaseUsingConfiguration Instance = new();
    }
 
-   ///<summary>Installs the pool in the root. Clones obtain the same lookup and reservations from that root.</summary>
+   ///<summary>Installs the pool <paramref name="createPool"/> creates in the root, the one pool of the root and its clones, which the root<br/>
+   /// disposes. Clones obtain the same lookup and reservations from that root.</summary>
    ///<remarks>With <paramref name="declareSchemas"/>, by which the containers that use a database declare their tables to the pool, the pool sets<br/>
    /// the databases' schemas up, rather than leaving them to the databases' users, as production does: see <see cref="StatementsLeftToTheContainer"/><br/>
    /// and <see cref="NumberOfAnEndpointJoining"/>.</remarks>
    internal static IComponentRegistrar Register<TConnection, TPool>(IComponentRegistrar registrar,
-                                                                     Action<IComponentRegistrar> registerPool,
+                                                                     Func<TPool> createPool,
                                                                      Func<TPool, Func<string, string>> connectionStrings,
                                                                      Func<TPool, Func<string, CancellationToken, Task<string>>> connectionStringsAsync,
                                                                      Func<TPool, Action<string, IReadOnlyList<string>>>? declareSchemas)
       where TConnection : DbConnection
-      where TPool : class
+      where TPool : class, IDisposable
    {
       State.Assert(!registrar.IsClone && !registrar.IsRegistered<TPool>(),
                    () => "Select one test database pool on the root before declaring named databases or creating clones.");
       State.Assert(!registrar.IsRegistered<NamedDatabaseUsingConfiguration>(),
                    () => "A named domain database already uses application configuration. Select the test database pool before declaring any named domain database.");
-      registerPool(registrar);
-      return registrar.Register(Singleton.For<PooledDatabaseConnectionStrings>()
+      return registrar.Register(Singleton.For<TPool>()
+                                         .DelegateToParentServiceLocatorWhenCloning()
+                                         .CreatedBy(createPool),
+                                Singleton.For<PooledDatabaseConnectionStrings>()
                                          .DelegateToParentServiceLocatorWhenCloning()
                                          .CreatedBy((TPool pool) => new PooledDatabaseConnectionStrings(typeof(TConnection), connectionStrings(pool), connectionStringsAsync(pool), declareSchemas?.Invoke(pool))));
    }

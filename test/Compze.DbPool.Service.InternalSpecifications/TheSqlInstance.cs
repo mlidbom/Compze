@@ -4,7 +4,6 @@ using System.Text.Json;
 using Compze.DbPool.MicrosoftSql;
 using Compze.DbPool.MySql;
 using Compze.DbPool.PostgreSql;
-using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure.Matrix;
 using Microsoft.Data.SqlClient;
 using MySqlConnector;
@@ -64,12 +63,12 @@ public sealed class TheSqlInstance
       }] = MasterConnectionString
    });
 
-   ///<summary>Registers the provider of this engine with <paramref name="registrar"/>, whose pools then reserve from the DbPool service.</summary>
-   internal IComponentRegistrar RegisterTheProvider(IComponentRegistrar registrar) => _layer switch
+   ///<summary>A pool of this engine's databases, reserved from the DbPool service, whose reservations last <paramref name="reservationLength"/>.</summary>
+   internal IDbPool NewPool(TimeSpan reservationLength) => _layer switch
    {
-      SqlLayer.PgSql => registrar.PgSqlDbPoolSqlLayer(),
-      SqlLayer.MySql => registrar.MySqlDbPoolSqlLayer(),
-      SqlLayer.MsSql => registrar.MsSqlDbPoolSqlLayer(),
+      SqlLayer.PgSql => IDbPool.PgSql(reservationLength),
+      SqlLayer.MySql => IDbPool.MySql(reservationLength),
+      SqlLayer.MsSql => IDbPool.MsSql(reservationLength),
       _ => throw new ArgumentOutOfRangeException()
    };
 

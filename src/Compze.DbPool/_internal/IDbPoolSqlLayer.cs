@@ -1,6 +1,8 @@
-namespace Compze.DbPool;
+namespace Compze.DbPool._internal;
 
-public interface IDbPoolSqlLayer
+///<summary>How the pools of a SQLite provider create, reset and delete the databases that every pool on this machine shares: the<br/>
+/// machine-wide state says which are reserved, and the layer does the rest, in the reserving pool's process.</summary>
+interface IDbPoolSqlLayer
 {
    void ResetDatabase(DbPoolDatabase db, CancellationToken cancellationToken);
 
@@ -19,10 +21,6 @@ public interface IDbPoolSqlLayer
    /// many processors, waits for them, and its tests time out.</remarks>
    int MaximumNumberOfDatabases
    {
-      get
-      {
-         //review-naming: chosen by Claude, 2026-11-27, for a public member of an alpha package.
-         return 100;
-      }
+      get => 100;
    }
 }

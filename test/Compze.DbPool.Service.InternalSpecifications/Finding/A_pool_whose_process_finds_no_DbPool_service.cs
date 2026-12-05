@@ -2,8 +2,6 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using Compze.DbPool.ServiceClient;
-using Compze.DependencyInjection;
-using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting.AcrossMachines;
 using Compze.Must;
 using Compze.Tests.Infrastructure;
@@ -21,7 +19,7 @@ public abstract class A_pool_whose_process_finds_no_DbPool_service : UniversalTe
    static readonly TimeSpan PatienceWhileFindingTheService = TimeSpan.FromSeconds(5);
 
    readonly TheSqlInstance _instance = TheSqlInstance.OfTheEngineTheSpecificationRunsOn();
-   IDependencyInjectionContainer? _container;
+   IDbPool? _pool;
 
    protected DbPoolServiceNotFoundException NotFound { get; private set; } = null!;
 
@@ -38,19 +36,17 @@ public abstract class A_pool_whose_process_finds_no_DbPool_service : UniversalTe
    protected override async Task InitializeAsyncInternal()
    {
       TheProjectsDbPoolServiceSetting.PointThePoolsAt(WhereThePoolLooks);
-      _container = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                          ._mutate(it => _instance.RegisterTheProvider(it.Registrar.DbPool(TimeSpan.FromMinutes(2))))
-                          .Build();
-      var pool = _container.Resolve<IDbPool>();
+      var pool = _pool = _instance.NewPool(TimeSpan.FromMinutes(2));
       var stopwatch = Stopwatch.StartNew();
       NotFound = (await InvokingAsync(() => pool.ConnectionStringForAsync("reserved where no service runs")).Must().ThrowAsync<DbPoolServiceNotFoundException>()).Which;
       HowLongItTook = stopwatch.Elapsed;
    }
 
-   protected override async Task DisposeAsyncInternal()
+   protected override Task DisposeAsyncInternal()
    {
-      if(_container != null) await _container.DisposeAsync();
+      _pool?.Dispose();
       TheProjectsDbPoolServiceSetting.PutBack();
+      return Task.CompletedTask;
    }
 
    [PCT] public void the_message_says_how_to_start_a_service() => NotFound.Message.Must().Contain("compze-dbpool-service run");

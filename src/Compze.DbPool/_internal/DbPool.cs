@@ -1,7 +1,5 @@
 using Compze.Contracts;
 using Compze.DbPool.SystemCE;
-using Compze.DependencyInjection;
-using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemCE;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
@@ -16,11 +14,18 @@ namespace Compze.DbPool._internal;
 /// database's package creates it.</summary>
 sealed partial class DbPool : StrictlyManagedResourceBase<DbPool>, IDbPool
 {
-   ///<summary>Registers the pool, whose reservations last <paramref name="reservationLength"/>.</summary>
-   internal static IComponentRegistrar RegisterWith(IComponentRegistrar registrar, TimeSpan reservationLength) =>
-      registrar.Register(Singleton.For<IDbPool>()
-                                  .DelegateToParentServiceLocatorWhenCloning()
-                                  .CreatedBy((IDatabaseLenderFactory lenders) => new DbPool(lenders.CreateLender(reservationLength))));
+   ///<summary>How long a pool's reservations last unless its creator says otherwise: 65 seconds, or 10 minutes when a debugger is attached as the<br/>
+   /// pool is created, so that a test stopped at a breakpoint keeps its databases.</summary>
+   internal static TimeSpan DefaultReservationLength => System.Diagnostics.Debugger.IsAttached ? 10.Minutes() : 65.Seconds();
+
+   ///<summary>A pool whose reservations last <paramref name="reservationLength"/>, else <see cref="DefaultReservationLength"/>, borrowing its<br/>
+   /// databases from the lender <paramref name="lenderFor"/> creates for that length: how each database's package creates its pools.</summary>
+   internal static IDbPool ReservingFrom(Func<TimeSpan, IDatabaseLender> lenderFor, TimeSpan? reservationLength)
+   {
+      var length = reservationLength ?? DefaultReservationLength;
+      Contract.Argument.Assert(length > TimeSpan.Zero);
+      return new DbPool(lenderFor(length));
+   }
 
    ///<summary>Where the pool borrows its databases.</summary>
    readonly IDatabaseLender _lender;

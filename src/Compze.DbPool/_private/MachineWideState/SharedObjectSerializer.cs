@@ -1,4 +1,5 @@
 using Compze.Contracts;
+using Compze.DbPool._internal;
 using Compze.Threading.Interprocess.ResourceAccess;
 using MemoryPack;
 

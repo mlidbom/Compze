@@ -1,3 +1,4 @@
+using Compze.DbPool._internal;
 using Compze.DbPool._private.MachineWideState;
 using Compze.Threading.Interprocess.ResourceAccess;
 using Compze.Internals.SystemCE.IOCE;

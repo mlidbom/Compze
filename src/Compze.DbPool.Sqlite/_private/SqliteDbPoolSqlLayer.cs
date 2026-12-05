@@ -1,6 +1,4 @@
 using Compze.DbPool._internal;
-using Compze.DependencyInjection;
-using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE;
 using Compze.Internals.SystemCE.IOCE;
 using Compze.Internals.SystemCE.LinqCE;
@@ -8,13 +6,12 @@ using Microsoft.Data.Sqlite;
 
 namespace Compze.DbPool.Sqlite._private;
 
-class SqliteDbPoolSqlLayer : IDbPoolSqlLayer
+///<summary>The <see cref="IDbPoolSqlLayer"/> of SQLite databases in files: one file for each, in the folder<br/>
+/// <c>COMPOSABLE_SQLITE_DATABASE_POOL_BASE_DIRECTORY</c> names, else in <c>CompzeDbPool/Sqlite</c> in the temporary folder.</summary>
+///<remarks>Its full type name keys the machine-wide state of its databases, so renaming it, or moving it to another namespace, would have an<br/>
+/// old and a new DbPool on one machine reserve the same databases apart.</remarks>
+sealed class SqliteDbPoolSqlLayer : IDbPoolSqlLayer
 {
-   public static IComponentRegistrar RegisterWith(IComponentRegistrar registrar) =>
-      MachineWideDatabaseLenders.RegisterWith(registrar.Register(Singleton.For<IDbPoolSqlLayer>()
-                                                                         .DelegateToParentServiceLocatorWhenCloning()
-                                                                         .CreatedBy(() => new SqliteDbPoolSqlLayer())));
-
    readonly DirectoryInfo _baseDirectory;
 
    // Without a unique name we can end up with another test re-creating a deleted database,
@@ -24,7 +21,7 @@ class SqliteDbPoolSqlLayer : IDbPoolSqlLayer
 
    const string DbDirectoryEnvironmentVariableName = "COMPOSABLE_SQLITE_DATABASE_POOL_BASE_DIRECTORY";
 
-   SqliteDbPoolSqlLayer()
+   internal SqliteDbPoolSqlLayer()
    {
       _baseDirectory = new DirectoryInfo(
          Environment.GetEnvironmentVariable(DbDirectoryEnvironmentVariableName)
