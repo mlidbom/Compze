@@ -26,7 +26,8 @@ function C-Run-TestRun {
     leaves it to xUnit. Ignored with SingleThreaded.
 
     .PARAMETER KeepResultsIn
-    Moves the run's TRX files into a folder of their own under this folder once counted, where by default they are deleted.
+    Moves the run's TRX files into a folder of their own under this folder once counted. By default they are deleted, unless
+    a test process crashed: then they are left in the folder they were written to, under the temporary folder.
 
     .PARAMETER Filter
     Runs only the tests that match this filter, passed to dotnet test --filter, such as "FullyQualifiedName~CQRS.TaggregateStores"
@@ -57,9 +58,13 @@ function C-Run-TestRun {
     - FailedTests: Array of failed test objects with FullName and DisplayName properties
     - AbortedRuns: Number of test assembly runs that aborted, which report no failed test
     - AssembliesWithNoTestHost: File names of the test assemblies that aborted because no test host could be found for them
-    - TestAssemblyRuns: For each test assembly that ran a test, its DLL's Path, in lower case as the results give it;
+    - TestAssemblyRuns: For each test assembly that ran a test or whose test process crashed, its DLL's Path, in lower case
+      as the results give it;
       whether it Passed: its test run completed, with no test failing and its test process alive to the end; how many
-      FailedTests it had; and the Errors its run reported, such as its test process dying
+      FailedTests it had; the Errors its run reported, such as a failed test or its test process crashing; whether its
+      TestProcessCrashed, which xUnit's adapter says in the run's output; the Output its run wrote to standard output, as
+      its TRX file holds it, such as why its test process crashed; and its ResultsFile, where its TRX file is kept, or
+      nothing when it was deleted
 
     .EXAMPLE
     $result = C-Run-TestRun -SolutionPath "C:\Dev\Compze\Compze.AllProjects.slnx"
@@ -124,6 +129,9 @@ function C-Run-TestRun {
     $skipped = 0
     $executed = 0
     
+    # The DLLs of the test assemblies dotnet test ran, as it says when it starts each.
+    $testAssemblyFiles = @($testOutput | ForEach-Object { if ("$_" -match '^Test run for (.+\.dll) \(\.NETCoreApp,Version=') { $Matches[1] } })
+
     # A TRX file's path is read literally: VSTest names a file whose name is taken with a suffix such as "[1]", which a wildcard
     # path would read as a character class.
     $testAssemblyRuns = @()
@@ -139,22 +147,50 @@ function C-Run-TestRun {
                 }
             }
             # Each TRX file holds one test assembly's run. Its outcome is Completed only when no test failed and the test process
-            # lived to the end: a test process that dies makes it Failed, though the console's summary for it may read Passed!
+            # lived to the end: a test process that crashes makes it Failed, though the console's summary for it may read Passed!
+            # A crashed test process shows in the console only as [FATAL ERROR] Xunit.Sdk.TestPipelineException; what it wrote
+            # before it ended, such as Environment.FailFast's message and stack, is in the TRX file's standard output.
+            $standardOutput = "$($results.TestRun.ResultSummary.Output.StdOut)".TrimEnd()
+            $output = if ($standardOutput) { @($standardOutput -split '\r?\n') } else { @() }
+            $testProcessCrashed = [bool]($output -match '^\[xUnit\.net [\d:.]+\]\s+Test process crashed with exit code ')
+            # A test definition's storage is the DLL's path. A test process that crashes before its first test's result leaves no
+            # test definition: then the path is that of the DLL dotnet test ran, of the assembly xUnit's adapter discovered tests in.
             $testDefinition = @($results.TestRun.TestDefinitions.UnitTest)[0]
-            if ($testDefinition) {
+            $path = if ($testDefinition) {
+                $testDefinition.storage
+            } elseif ($testProcessCrashed) {
+                $discoveredAssembly = @($output | ForEach-Object { if ($_ -match '^\[xUnit\.net [\d:.]+\]\s+Discovering:\s+(.+)$') { $Matches[1].Trim() } })[0]
+                $testAssemblyFile = @($testAssemblyFiles | Where-Object { [System.IO.Path]::GetFileNameWithoutExtension($_) -eq $discoveredAssembly })[0]
+                if (-not $testAssemblyFile) {
+                    throw "A test process crashed, and its test assembly, '$discoveredAssembly', is not among those dotnet test said it ran. Its run's results are in $($resultsFile.FullName)"
+                }
+                $testAssemblyFile.ToLowerInvariant()
+            }
+            if ($path) {
                 $testAssemblyRuns += [PSCustomObject]@{
-                    Path        = $testDefinition.storage
-                    Passed      = $results.TestRun.ResultSummary.outcome -eq 'Completed'
-                    FailedTests = @($results.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -notin 'Passed', 'NotExecuted' }).Count
-                    Errors      = @($results.TestRun.ResultSummary.RunInfos.RunInfo | Where-Object outcome -eq 'Error' | ForEach-Object Text)
+                    Path               = $path
+                    Passed             = $results.TestRun.ResultSummary.outcome -eq 'Completed'
+                    FailedTests        = @($results.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -notin 'Passed', 'NotExecuted' }).Count
+                    Errors             = @($results.TestRun.ResultSummary.RunInfos.RunInfo | Where-Object outcome -eq 'Error' | ForEach-Object Text)
+                    TestProcessCrashed = $testProcessCrashed
+                    Output             = $output
+                    ResultsFile        = $resultsFile.FullName
                 }
             }
         }
+
+        # A crashed test process's output is shown only in part when it is long, so the TRX files are then left where they are,
+        # for the rest of it.
         if ($KeepResultsIn) {
             New-Item -ItemType Directory -Force -Path $KeepResultsIn | Out-Null
             Copy-Item -LiteralPath $resultsDirectory -Destination $KeepResultsIn -Recurse
+            Remove-Item -LiteralPath $resultsDirectory -Recurse -Force
+            $keptResultsDirectory = Join-Path $KeepResultsIn (Split-Path -Leaf $resultsDirectory)
+            $testAssemblyRuns | ForEach-Object { $_.ResultsFile = Join-Path $keptResultsDirectory (Split-Path -Leaf $_.ResultsFile) }
+        } elseif (-not ($testAssemblyRuns | Where-Object TestProcessCrashed)) {
+            Remove-Item -LiteralPath $resultsDirectory -Recurse -Force
+            $testAssemblyRuns | ForEach-Object { $_.ResultsFile = $null }
         }
-        Remove-Item -LiteralPath $resultsDirectory -Recurse -Force
     }
 
     # An aborted test assembly run reports no failed test: its host couldn't start, or crashed.

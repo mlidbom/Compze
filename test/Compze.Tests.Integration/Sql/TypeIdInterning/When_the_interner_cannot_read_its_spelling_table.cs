@@ -1,4 +1,4 @@
-using Compze.DbPool.Sqlite;
+using Compze.Sql.Sqlite.Testing;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
@@ -33,7 +33,7 @@ public class When_the_interner_cannot_read_its_spelling_table
       var occupied = Guid.NewGuid();
       container.ExecuteUnitOfWork(scope => scope.Resolve<IDocumentDbUpdater>().Save(occupied, "stored by another type"));
 
-      using var connection = new SqliteConnection(container.Resolve<global::Compze.DbPool.DbPool>().ConnectionStringFor($"{database}.TypeIdInterner"));
+      using var connection = new SqliteConnection(container.Resolve<global::Compze.DbPool.IDbPool>().ConnectionStringFor($"{database}.TypeIdInterner"));
       connection.Open();
       using var command = connection.CreateCommand();
       command.CommandText = $"ALTER TABLE {TypeIdsTableSchema.Strings.TableName} RENAME TO UnavailableSpellings";

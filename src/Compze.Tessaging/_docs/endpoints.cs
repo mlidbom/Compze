@@ -6,7 +6,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
 using Compze.Hosting;
 using Compze.Hosting.SameMachine;
-using Compze.Serialization.Newtonsoft.Wiring;
+using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Sqlite.Wiring;
@@ -114,7 +114,7 @@ class SameMachineEnvironment : IEndpointEnvironment
 
    public void Configure(EndpointBuilder endpointBuilder) => endpointBuilder
       .NamedPipeEndpointTransport()
-      .NewtonsoftSerializer()
+      .SystemTextJsonSerializer()
       .ParticipateIn(_registry);
 
    public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
@@ -127,7 +127,7 @@ static class EndpointsExample
    internal static async Task RunAsync(DirectoryInfo dataDirectory)
    {
       #region hosting
-      using var registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal("AccountsExample.EndpointRegistry", dataDirectory);
+      using var registry = InterprocessEndpointRegistry.OpenOrCreate("AccountsExample.EndpointRegistry", dataDirectory);
 
       await using var host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder(),
                                                             new SameMachineEnvironment(registry, dataDirectory));

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Nullable>enable</Nullable>
-    <Version>0.5.9-alpha</Version>
+    <Version>0.5.14-alpha</Version>
     <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
     <NoWarn>CS1591</NoWarn>
     <Description>SQLite backend for the Compze document database: a SQLite IDocumentDbSqlLayer implementation for Compze.DocumentDb.</Description>

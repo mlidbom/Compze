@@ -3,7 +3,6 @@ using Compze.Internals.Logging;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Threading;
-using Compze.Tessaging._internal.Transport;
 
 namespace Compze.Tessaging._private.Transport.FramedConnections;
 

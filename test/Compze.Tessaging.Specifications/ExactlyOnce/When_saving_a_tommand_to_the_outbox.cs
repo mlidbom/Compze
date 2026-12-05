@@ -1,4 +1,3 @@
-using System.Text;
 using System.Transactions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -52,7 +51,7 @@ public class When_saving_a_tommand_to_the_outbox() : ExactlyOnceSenderAndReceive
    [PCT] public async Task a_MySql_query_interruption_arriving_as_the_caller_cancels_rolls_back_the_send_with_the_callers_token()
    {
       Xunit.Assert.SkipUnless(TestEnv.SqlLayer == SqlLayer.MySql, "This specification interrupts a MySqlConnector command.");
-      var connectionString = await Sender.ServiceLocator.Resolve<DbPool.DbPool>().ConnectionStringForAsync(SendersId.ToString());
+      var connectionString = await Sender.ServiceLocator.Resolve<DbPool.IDbPool>().ConnectionStringForAsync(SendersId.ToString());
       var sender = Sender.ServiceLocator.Resolve<IIndependentTommandSender>();
       var tommand = new NumberedExactlyOnceTommand(1);
       using var cancellation = new CancellationTokenSource();
@@ -76,7 +75,7 @@ public class When_saving_a_tommand_to_the_outbox() : ExactlyOnceSenderAndReceive
    [PCT] public async Task cancelling_while_an_external_SQLite_writer_holds_the_database_releases_the_send_before_the_writer()
    {
       Xunit.Assert.SkipUnless(TestEnv.SqlLayer is SqlLayer.Sqlite or SqlLayer.SqliteMemory, "SQLite's native writer lock.");
-      var pool = Sender.ServiceLocator.Resolve<DbPool.DbPool>();
+      var pool = Sender.ServiceLocator.Resolve<DbPool.IDbPool>();
       await using var writer = new SqliteConnection(await pool.ConnectionStringForAsync(SendersId.ToString()));
       await writer.OpenAsync();
       await using(var writerTransaction = await writer.BeginTransactionAsync())
@@ -103,18 +102,5 @@ public class When_saving_a_tommand_to_the_outbox() : ExactlyOnceSenderAndReceive
       });
       await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
       HandledTommandNumbers.Must().SequenceEqual([1]);
-   }
-
-   [PCT] public async Task a_serialized_body_that_cannot_be_encoded_in_UTF8_aborts_the_sending_transaction()
-   {
-      Xunit.Assert.SkipWhen(TestEnv.Serializer != Serializer.Newtonsoft, "Newtonsoft preserves the incomplete UTF-16 character in its serialized body.");
-      var tommand = new NumberedExactlyOnceTommand(1) { Note = char.ConvertFromUtf32(0x1F642)[..1] };
-      using var rollbackOnly = new TransactionScope(TransactionScopeOption.RequiresNew, new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted }, TransactionScopeAsyncFlowOption.Enabled);
-      var transaction = Transaction.Current!;
-      var failure = (await InvokingAsync(() => Sender.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(
-         unitOfWork => unitOfWork.Resolve<IUnitOfWorkTommandSender>().SendAsync(tommand))).Must().ThrowAsync<InvalidDataException>()).Which;
-      (failure.InnerException is EncoderFallbackException).Must().BeTrue();
-      failure.Message.Must().Contain(tommand.Id.ToString());
-      transaction.TransactionInformation.Status.Must().Be(TransactionStatus.Aborted);
    }
 }

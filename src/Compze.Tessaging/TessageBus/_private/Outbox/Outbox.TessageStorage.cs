@@ -4,7 +4,6 @@ using Compze.Internals.Logging;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging._private.Transport;
-using System.Text;
 using System.Transactions;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.TessageTypes;
@@ -54,21 +53,9 @@ partial class Outbox
          return (saved, sequences);
       }
 
-      ///<summary>The tessage as the outbox saves it and the wire carries it: when it can't be encoded as UTF-8, the caller's<br/>
-      /// transaction is rolled back with the failure, which is thrown.</summary>
-      TransportTessage.OutGoing TheWireRepresentationOf(ITessage tessage, TessageId dedupId)
-      {
-         try
-         {
-            return TransportTessage.OutGoing.Create(tessage, dedupId, _typeMap, _serializer);
-         }
-         catch(EncoderFallbackException cause)
-         {
-            var failure = new InvalidDataException($"Cannot save tessage {dedupId} ({tessage.GetType().FullName}) to the outbox because its wire representation cannot be encoded as UTF-8.", cause);
-            Transaction.Current?.Rollback(failure);
-            throw failure;
-         }
-      }
+      ///<summary>The tessage as the outbox saves it and the wire carries it.</summary>
+      TransportTessage.OutGoing TheWireRepresentationOf(ITessage tessage, TessageId dedupId) =>
+         TransportTessage.OutGoing.Create(tessage, dedupId, _typeMap, _serializer);
 
       public async Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken) =>
          await _sqlLayer.GetDeliveryStreamPredecessorSequenceNumberAsync(receiverId, sequenceNumber, cancellationToken).caf();

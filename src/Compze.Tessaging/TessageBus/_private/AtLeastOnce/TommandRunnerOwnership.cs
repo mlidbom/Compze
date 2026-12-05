@@ -38,7 +38,7 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
       var directory = _lockDomain.Directory();
       var domain = await TommandRunnerLockDomain.ReadIdAsync(directory, cancellationToken).caf();
       var machine = await TommandRunnerLockDomain.MachineIdAsync(cancellationToken).caf();
-      var processLock = IProcessLock.New($"{_endpointId}-{initial.StoreId:N}", directory);
+      var processLock = IProcessLock.New(new FileInfo(Path.Combine(directory.FullName, $"{_endpointId}-{initial.StoreId:N}.lock")));
       var hold = await processLock.TakeAsync($"running at-least-once tommands of endpoint {_endpointId}", WaitTimeout.Infinite, cancellationToken).caf();
       try
       {

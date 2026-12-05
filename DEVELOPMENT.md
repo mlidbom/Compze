@@ -34,16 +34,9 @@ the servers and lends their empty databases to the test processes of every machi
 
 #### Running a service on this machine
 
-Build, then start one in the background, and stop it when you're done:
-
-```powershell
-C-Build
-C-Start-DbPoolService
-C-Test -Combinations 'PgSql:Microsoft:SystemTextJson:AspNetCore'
-C-Stop-DbPoolService
-```
-
-It owns the servers these environment variables name, or this machine's with the development credentials when they aren't set:
+Install the DbPool service, a .NET tool, and run it, as its [README](https://github.com/mlidbom/Compze.DbPool/blob/main/src/Compze.DbPool.Service/README.md)
+says. DbPool's repository, [mlidbom/Compze.DbPool](https://github.com/mlidbom/Compze.DbPool), has the commands that start one from its build and
+upgrade an installed one. It owns the servers these environment variables name, or this machine's with the development credentials when they aren't set:
 
 ```
 COMPOSABLE_MSSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING   default: Data Source=localhost;Initial Catalog=master;Integrated Security=True;TrustServerCertificate=True;
@@ -52,11 +45,11 @@ COMPOSABLE_MYSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING   default: Server=localho
 ```
 
 A PostgreSQL server on Windows wants `lc_messages = 'C'`, as the service's
-[README](src/Compze.DbPool.Service/README.md) says, and C-Set-TestDatabaseServers' help.
+[README](https://github.com/mlidbom/Compze.DbPool/blob/main/src/Compze.DbPool.Service/README.md) says, and C-Set-TestDatabaseServers' help.
 
 #### Using a service on another machine
 
-A test project names the address of its service's registry server, the machine's name and its port, in its build property
+A test project names the address of its service, the machine's name and the port the service listens at, in its build property
 `CompzeDbPoolService`, and a `Directory.Build.props` names it for every project of a repository:
 
 ```xml

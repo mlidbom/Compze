@@ -1,16 +1,14 @@
-using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
-using Compze.DependencyInjection.Microsoft.Extensions.Hosting;
 using Compze.DocumentDb.MicrosoftSql.Wiring;
 using Compze.Hosting;
 using Compze.Hosting.Configuration;
 using Compze.Hosting.SameMachine;
-using Compze.Serialization.Newtonsoft.Wiring;
+using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Sql.MicrosoftSql.Wiring;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.MicrosoftSql.Wiring;
-using Compze.Tessaging.Transport.AspNetCore;
+using Compze.Tessaging.Transport.NamedPipes;
 using Compze.Tessaging.Typermedia.Client;
 using Compze.Teventive.TeventStore.MicrosoftSql.Wiring;
 using Compze.Underscore;
@@ -22,8 +20,8 @@ namespace AccountManagement.UI.MVC;
 
 //todo:urgent: Creating endpoints, starting them up, and connecting a client to them.... We need a fundamental restructuring to make this sane.
 ///<summary>The production composition of the AccountManagement system, all in this one process: the domain's two endpoints on<br/>
-/// an <see cref="EndpointHost"/> — each on its own Microsoft DI container, speaking the ASP.NET Core endpoint transport,<br/>
-/// serializing with Newtonsoft, joining the one MsSql domain database (connection string in appsettings.json) — and the MVC<br/>
+/// an <see cref="EndpointHost"/> — each on its own Microsoft DI container, speaking the named-pipe transport,<br/>
+/// serializing with Compze's serializer, joining the one MsSql domain database (connection string in appsettings.json) — and the MVC<br/>
 /// frontend navigating them as a pure <see cref="TypermediaClient"/>, exactly as it would from a separate process.</summary>
 public class Startup
 {
@@ -41,11 +39,11 @@ public class Startup
 
       //The same-machine endpoint registry through which the endpoints of this process discover each other - exactly as
       //endpoints in separate processes on this machine would.
-      _endpointRegistry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(
+      _endpointRegistry = InterprocessEndpointRegistry.OpenOrCreate(
          "AccountManagement",
          new DirectoryInfo(Path.Combine(Path.GetTempPath(), "AccountManagement", "EndpointRegistry"))._mutate(it => it.Create()));
 
-      _host = EndpointHost.Production.Create(CreateEndpointContainerBuilder, new ProductionEnvironment(_endpointRegistry));
+      _host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder(), new ProductionEnvironment(_endpointRegistry));
 
       _domainEndpoint = _host.RegisterEndpoint(new AccountManagementDomainEndpointDeclaration());
       _host.RegisterEndpoint(new AccountManagementStatisticsEndpointDeclaration());
@@ -55,21 +53,13 @@ public class Startup
       _client = TypermediaClient.Build(new MicrosoftContainerBuilder(),
                                        clientBuilder =>
                                        {
-                                          clientBuilder.ConfigureTransport(registrar => registrar.AspNetCoreEndpointTransportClient())
+                                          clientBuilder.ConfigureTransport(registrar => registrar.NamedPipeEndpointTransportClient())
                                                        .DeclareRequiredTypeMappings(registrar => registrar.RequireAccountManagementTypeMappings());
-                                          clientBuilder.NewtonsoftSerializer();
+                                          clientBuilder.SystemTextJsonSerializer();
                                        });
    }
 
-   static IContainerBuilder CreateEndpointContainerBuilder()
-   {
-      var containerBuilder = new MicrosoftContainerBuilder();
-      //The host integration lets the ASP.NET Core transport server use the endpoint's container as its service provider.
-      MicrosoftChildContainerHostIntegration.RegisterWith(containerBuilder.Registrar);
-      return containerBuilder;
-   }
-
-   ///<summary>The environment every endpoint of this composition runs in: the ASP.NET Core endpoint transport, Newtonsoft as<br/>
+   ///<summary>The environment every endpoint of this composition runs in: the named-pipe transport, Compze's serializer as<br/>
    /// the endpoint's one serializer and as the stores' persisted format, the MsSql domain database with its sql layers, the<br/>
    /// same-machine registry, and the configuration file the connection string is read from.</summary>
    class ProductionEnvironment : IEndpointEnvironment
@@ -80,11 +70,11 @@ public class Startup
 
       public void Configure(EndpointBuilder endpointBuilder) =>
          endpointBuilder
-            .AspNetCoreEndpointTransport()
-            .NewtonsoftSerializer()
+            .NamedPipeEndpointTransport()
+            .SystemTextJsonSerializer()
             .ParticipateIn(_endpointRegistry)
-            .RegisterComponents(registrar => registrar.NewtonsoftDocumentDbSerializer()
-                                                      .NewtonsoftTeventStoreSerializer()
+            .RegisterComponents(registrar => registrar.SystemTextJsonDocumentDbSerializer()
+                                                      .SystemTextJsonTeventStoreSerializer()
                                                       .JSonAppConfigFileConfigurationParameterProvider());
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>

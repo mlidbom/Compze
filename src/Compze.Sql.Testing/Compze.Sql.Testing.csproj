@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <Version>0.1.2-alpha</Version>
+    <Description>What Compze's SQL testing packages share: TestDatabaseSchemas, which says who sets up the schemas of the test databases a root container's named domain databases reserve from a DbPool. Use the package of your database, such as Compze.Sql.PostgreSql.Testing.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Compze.Sql.MicrosoftSql.Testing" />
+    <InternalsVisibleTo Include="Compze.Sql.MySql.Testing" />
+    <InternalsVisibleTo Include="Compze.Sql.PostgreSql.Testing" />
+    <InternalsVisibleTo Include="Compze.Sql.Sqlite.Testing" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Compze.DbPool" Version="0.14.0-alpha" />
+  </ItemGroup>
+  <!-- Compze.DependencyInjection — flex reference -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">
+    <PackageReference Include="Compze.DependencyInjection" Version="*-*" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' != 'true'">
+    <ProjectReference Include="..\Compze.DependencyInjection\Compze.DependencyInjection.csproj" />
+  </ItemGroup>
+  <!-- Compze.Sql.Common — flex reference -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' == 'true'">
+    <PackageReference Include="Compze.Sql.Common" Version="*-*" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' != 'true'">
+    <ProjectReference Include="..\Compze.Sql.Common\Compze.Sql.Common.csproj" />
+  </ItemGroup>
+</Project>

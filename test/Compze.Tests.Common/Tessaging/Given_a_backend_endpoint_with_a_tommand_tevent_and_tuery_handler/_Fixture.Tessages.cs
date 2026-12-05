@@ -75,7 +75,7 @@ public class MyCreateTaggregateTommand : Remotable.AtMostOnce.AtMostOnceTypermed
 
    public static MyCreateTaggregateTommand Create() => new(EntityId.New());
 
-   // ReSharper disable once MemberCanBeInternal — Serialized via Newtonsoft
+   // ReSharper disable once MemberCanBeInternal — Serialized by Compze's serializer
    public EntityId TaggregateId { get; set; }
 }
 

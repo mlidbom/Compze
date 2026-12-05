@@ -1,4 +1,3 @@
-using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 

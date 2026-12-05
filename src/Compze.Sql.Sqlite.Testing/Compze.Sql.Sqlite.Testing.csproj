@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <Version>0.1.2-alpha</Version>
+    <Description>Test databases from a DbPool for Compze's named SQLite domain databases: SqliteTestDatabases() and SqliteMemoryTestDatabases() have a root container and its clones use them.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Compze.DbPool" Version="0.14.0-alpha" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Compze.DbPool.Sqlite" Version="0.14.0-alpha" />
+  </ItemGroup>
+  <!-- Compze.DependencyInjection — flex reference -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">
+    <PackageReference Include="Compze.DependencyInjection" Version="*-*" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' != 'true'">
+    <ProjectReference Include="..\Compze.DependencyInjection\Compze.DependencyInjection.csproj" />
+  </ItemGroup>
+  <!-- Compze.Sql.Sqlite — flex reference -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Sqlite)' == 'true'">
+    <PackageReference Include="Compze.Sql.Sqlite" Version="*-*" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Sqlite)' != 'true'">
+    <ProjectReference Include="..\Compze.Sql.Sqlite\Compze.Sql.Sqlite.csproj" />
+  </ItemGroup>
+  <!-- Compze.Sql.Testing — flex reference -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Testing)' == 'true'">
+    <PackageReference Include="Compze.Sql.Testing" Version="*-*" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Testing)' != 'true'">
+    <ProjectReference Include="..\Compze.Sql.Testing\Compze.Sql.Testing.csproj" />
+  </ItemGroup>
+</Project>

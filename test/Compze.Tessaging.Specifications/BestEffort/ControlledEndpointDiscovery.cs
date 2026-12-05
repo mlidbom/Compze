@@ -10,7 +10,7 @@ namespace Compze.Tessaging.Specifications.BestEffort;
 /// advertised peer witnesses whether the discovering endpoint has installed or retired its route.</summary>
 sealed class ControlledEndpointDiscovery : IDisposable
 {
-   internal InterprocessEndpointRegistry Registry { get; } = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(
+   internal InterprocessEndpointRegistry Registry { get; } = InterprocessEndpointRegistry.OpenOrCreate(
       Guid.NewGuid().ToString(), Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "EndpointRegistry")));
    Peer[] _advertised = [];
 

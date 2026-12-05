@@ -19,8 +19,8 @@ public class Given_an_unreadable_unversioned_endpoint_registry
       {
          File.WriteAllBytes(unversionedRegistry, originalBytes);
          File.WriteAllBytes(unversionedRegistryWithANameEndingInTheVersion, originalBytes);
-         using var first = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(registryName, directory);
-         using var second = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(registryName, directory);
+         using var first = InterprocessEndpointRegistry.OpenOrCreate(registryName, directory);
+         using var second = InterprocessEndpointRegistry.OpenOrCreate(registryName, directory);
          var firstAddress = new EndpointAddress(new Uri("compze.pipe://localhost/first"));
          var secondAddress = new EndpointAddress(new Uri("compze.pipe://localhost/second"));
          first.AnnounceEndpointAddress(EndpointId.New(), firstAddress);

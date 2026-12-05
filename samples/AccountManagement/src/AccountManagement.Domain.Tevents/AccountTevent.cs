@@ -3,7 +3,6 @@ using CommunityToolkit.Diagnostics;
 using Compze.Abstractions;
 using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Teventive.Taggregates.Tevents;
-using Newtonsoft.Json;
 
 // ReSharper disable MemberHidesStaticFromOuterClass
 // ReSharper disable InconsistentNaming
@@ -21,7 +20,7 @@ public class AccountTevent : TaggregateTeventWithIdentity, IAccountTevent
    public class UserRegistered : AccountTevent, IAccountTevent.UserRegistered
    {
 #pragma warning disable IDE0051 // Remove unused private members
-      [JsonConstructor, System.Text.Json.Serialization.JsonConstructor] UserRegistered(Email email, Password password)
+      [System.Text.Json.Serialization.JsonConstructor] UserRegistered(Email email, Password password)
 #pragma warning restore IDE0051 // Remove unused private members
       {
          Email = email;

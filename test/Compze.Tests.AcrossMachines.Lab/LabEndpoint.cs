@@ -3,7 +3,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
 using Compze.Hosting;
 using Compze.Hosting.AcrossMachines;
-using Compze.Serialization.Newtonsoft.Wiring;
+using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
@@ -62,7 +62,7 @@ static class LabEndpoint
          });
    }
 
-   ///<summary>The lab endpoint's environment: the TCP transport listening on the address the program was given, Newtonsoft<br/>
+   ///<summary>The lab endpoint's environment: the TCP transport listening on the address the program was given, Compze's<br/>
    /// serialization, and participation in the lab registry when the program was given its registry server's address.</summary>
    class Environment : IEndpointEnvironment
    {
@@ -78,7 +78,7 @@ static class LabEndpoint
       public void Configure(EndpointBuilder endpointBuilder)
       {
          endpointBuilder.TcpEndpointTransport(_listenOn)
-                        .NewtonsoftSerializer();
+                        .SystemTextJsonSerializer();
          if(_registry != null) endpointBuilder.ParticipateIn(_registry);
       }
 

@@ -11,13 +11,12 @@ namespace Compze.Tests.Infrastructure.XUnit;
 public class PCTAttribute(
    [CallerFilePath] string? sourceFilePath = null,
    [CallerLineNumber] int sourceLineNumber = -1)
-   : MatrixTheoryAttribute<SqlLayer, DIContainer, Serializer, Transport>(
+   : MatrixTheoryAttribute<SqlLayer, DIContainer, Transport>(
       configurationFileName: "TestUsingPluggableComponentCombinations",
       sourceFilePath: sourceFilePath,
       sourceLineNumber: sourceLineNumber)
 {
    public static SqlLayer SqlLayer => CurrentDimensionValue1;
    public static DIContainer DIContainer => CurrentDimensionValue2;
-   public static Serializer Serializer => CurrentDimensionValue3;
-   public static Transport Transport => CurrentDimensionValue4;
+   public static Transport Transport => CurrentDimensionValue3;
 }

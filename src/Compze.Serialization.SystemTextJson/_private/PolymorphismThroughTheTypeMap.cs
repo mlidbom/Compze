@@ -6,7 +6,7 @@ namespace Compze.Serialization.SystemTextJson._private;
 
 ///<summary>Writes a value of a type other than the one a member, an item or a root declares with a <c>$type</c> holding the <see cref="TypeId"/><br/>
 /// the <see cref="ITypeMap"/> gives its type, never its .NET name, and reads it back as that type: so that a consumer can rename its types<br/>
-/// freely, as Compze's Newtonsoft serializer lets it. Through System.Text.Json's own polymorphism, for a declared class that has instances of<br/>
+/// freely. Through System.Text.Json's own polymorphism, for a declared class that has instances of<br/>
 /// its own, and for a declared interface or abstract class whose every value's type <see cref="TypesTheTypeMapLists"/> lists.<br/>
 /// <see cref="PolymorphismOfInterfacesAndAbstractClasses"/> has the other interfaces and abstract classes.</summary>
 ///<remarks>System.Text.Json's polymorphism needs every derived type of a declared type listed when it makes the declared type's contract,<br/>

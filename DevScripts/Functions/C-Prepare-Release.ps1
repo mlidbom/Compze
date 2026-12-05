@@ -14,11 +14,12 @@ function C-Prepare-Release {
     - The released section is restored to the text it was released with, from the release tag.
     - Then everything is packed (C-Pack -CI), and the section of every version awaiting release, prepared now or before,
       gets the lines the release requires: when the version raises Compze dependency floors across a minor version
-      (.github/scripts/lib/DependencyFloors.ps1 says why), and when it changes its exact-version dependencies
-      (.github/scripts/lib/ExactVersionDependencies.ps1). It loses a line that no longer holds. They are computed as the
-      release computes them, against the package's previous published version: the newest before it on nuget.org or the
-      shared feed, which serves a release minutes after its merge. A version prepared before its dependencies were gets its
-      lines then, so running the command again is safe.
+      (.github/scripts/lib/DependencyFloors.ps1 says why), when it changes its exact-version dependencies
+      (.github/scripts/lib/ExactVersionDependencies.ps1), and, for a .NET tool, whose package names no dependencies, when
+      it carries other versions of Compze packages (.github/scripts/lib/CarriedCompzePackages.ps1). It loses a line that
+      no longer holds. They are computed as the release computes them, against the package's previous published version:
+      the newest before it on nuget.org or the shared feed, which serves a release minutes after its merge. A version
+      prepared before its dependencies were gets its lines then, so running the command again is safe.
 
     A package whose top section gained nothing isn't prepared: a change no changelog entry describes isn't one to release.
     Neither is a package without a release tag at its version: a new package, or one already prepared.
@@ -35,6 +36,12 @@ function C-Prepare-Release {
     changed files. Either give the package a changelog entry, so that it is prepared, or, when its changes ship nothing a
     consumer sees, acknowledge them with C-Acknowledge-UnreleasedChanges, then run this again. Preparing a package's release
     removes its acknowledgement, which the release makes moot. With nothing to release, it reports that and refuses nothing.
+
+    It also refuses, before changing anything, while a Create Releases run hasn't finished publishing: until its
+    shared-feed and github-releases jobs are done, that release's versions are on no public feed or have no release tag,
+    and the preparation would take them for this release's own. Create Releases and C-SimulateRelease refuse by the same
+    check (.github/scripts/lib/ReleaseRunsStillPublishing.ps1). So the next release's preparation can start the moment the
+    preceding release is on main: this stops it only for those minutes, and says when to run it again.
 
     Returns what it prepared in this run: each package, its version before and after, and why it was prepared: its
     changelog, or the packages whose internals it uses. Review the changes with git diff, then run C-SimulateRelease, which
@@ -69,6 +76,7 @@ function C-Prepare-Release {
 
     $ErrorActionPreference = 'Stop'
 
+    Assert-NoReleaseIsPublishing 'C-Prepare-Release'
     Update-CompzeReleaseTags
     $release = Set-PackageReleaseVersions @PSBoundParameters
     if (-not $release) { return }

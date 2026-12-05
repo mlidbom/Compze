@@ -4,7 +4,7 @@ using System.Text.Json.Serialization.Metadata;
 
 namespace Compze.Serialization.SystemTextJson._private;
 
-///<summary>Leaves out a member that the BCL's <see cref="IgnoreDataMemberAttribute"/> marks, as Compze's Newtonsoft serializer does.<br/>
+///<summary>Leaves out a member that the BCL's <see cref="IgnoreDataMemberAttribute"/> marks.<br/>
 /// System.Text.Json honours its own <c>[JsonIgnore]</c> by itself.</summary>
 static class HonourIgnoreDataMember
 {

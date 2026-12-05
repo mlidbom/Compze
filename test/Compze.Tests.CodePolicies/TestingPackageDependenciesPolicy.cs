@@ -5,19 +5,13 @@ using Compze.xUnitBDD;
 namespace Compze.Tests.CodePolicies;
 
 ///<summary>A consumer restoring a neutral testing package must choose its own SQL, container, serialization and transport implementations.
-/// A DbPool provider is allowed the driver of the engine it supports. The DbPool service, which owns an instance of every engine, and its
-/// client, which the server providers share, are no providers.</summary>
+/// A DbPool provider package is one engine's: the DbPool service, which owns an instance of every engine, and its client, which the server
+/// providers share, are no providers.</summary>
 public static class TestingPackageDependenciesPolicy
 {
    [XF] public static void The_hosting_testing_packages_restore_no_concrete_providers() =>
       HostingTestingPackages.SelectMany(package => ForbiddenDependencyPaths(package, IsConcreteProvider))
         .Must().SequenceEqual(Array.Empty<string>());
-
-   [XF] public static void Each_database_pool_restores_only_its_own_engine() =>
-      CompzeRepository.LibraryProjectNames.Where(IsADbPoolProvider)
-                     .SelectMany(pool => ForbiddenDependencyPaths(pool, package =>
-                        SqlEngineOf(package) is {} engine && !engine.Equals(pool[DbPoolPrefix.Length..], StringComparison.OrdinalIgnoreCase)))
-                     .Must().SequenceEqual(Array.Empty<string>());
 
    const string DbPoolPrefix = "Compze.DbPool.";
    static readonly string[] DbPoolPackagesThatAreNoProviders = ["Compze.DbPool.Service", "Compze.DbPool.ServiceClient"];
@@ -29,7 +23,7 @@ public static class TestingPackageDependenciesPolicy
 
    static readonly HashSet<string> OtherImplementations = new(StringComparer.OrdinalIgnoreCase)
    {
-      "Microsoft.AspNetCore.App", "Newtonsoft.Json", "Autofac", "DryIoc", "DryIoc.dll", "LightInject", "Microsoft.Extensions.DependencyInjection"
+      "Microsoft.AspNetCore.App", "Autofac", "Microsoft.Extensions.DependencyInjection"
    };
 
    static readonly Dictionary<string, string> EngineByDriver = new(StringComparer.OrdinalIgnoreCase)

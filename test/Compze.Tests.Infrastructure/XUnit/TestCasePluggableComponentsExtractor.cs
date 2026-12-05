@@ -5,7 +5,7 @@ namespace Compze.Tests.Infrastructure.XUnit;
 static class TestCasePluggableComponentsExtractor
 {
    public static PluggableComponents ToPluggableComponents() =>
-      new(PCTAttribute.SqlLayer, PCTAttribute.DIContainer, PCTAttribute.Serializer, PCTAttribute.Transport);
+      new(PCTAttribute.SqlLayer, PCTAttribute.DIContainer, PCTAttribute.Transport);
 
    public static PluggableComponents? TryExtractPluggableComponents()
    {

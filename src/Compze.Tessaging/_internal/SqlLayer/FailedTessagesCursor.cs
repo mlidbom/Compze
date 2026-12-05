@@ -1,5 +1,4 @@
 using Compze.Contracts;
-using Compze.Internals.SystemCE;
 using Tessage = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.InboxTessageDatabaseSchemaStrings;
 
 namespace Compze.Tessaging._internal.SqlLayer;

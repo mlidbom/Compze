@@ -6,7 +6,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
 using Compze.Hosting;
 using Compze.Hosting.SameMachine;
-using Compze.Serialization.Newtonsoft.Wiring;
+using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
@@ -57,7 +57,7 @@ class DesktopSuiteEnvironment : IEndpointEnvironment
 
    public void Configure(EndpointBuilder endpointBuilder) => endpointBuilder
       .NamedPipeEndpointTransport()
-      .NewtonsoftSerializer()
+      .SystemTextJsonSerializer()
       .ParticipateIn(_registry);
 
    //Called only for exactly-once endpoints, and this suite has none: nothing in it is stored anywhere.
@@ -80,7 +80,7 @@ static class DesktopProcess
 {
    internal static async Task RunAsync(DirectoryInfo suiteDirectory, Task applicationExit)
    {
-      using var registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal("DesktopSuite.EndpointRegistry", suiteDirectory);
+      using var registry = InterprocessEndpointRegistry.OpenOrCreate("DesktopSuite.EndpointRegistry", suiteDirectory);
       await using var host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder(), new DesktopSuiteEnvironment(registry));
       host.RegisterEndpoint(new DesktopEndpointDeclaration());
       await host.StartAsync();
@@ -104,7 +104,7 @@ static class IndexerProcess
 {
    internal static async Task RunAsync(DirectoryInfo suiteDirectory, Task applicationExit)
    {
-      using var registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal("DesktopSuite.EndpointRegistry", suiteDirectory);
+      using var registry = InterprocessEndpointRegistry.OpenOrCreate("DesktopSuite.EndpointRegistry", suiteDirectory);
       await using var host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder(), new DesktopSuiteEnvironment(registry));
       var indexer = host.RegisterEndpoint(new IndexerEndpointDeclaration());
       await host.StartAsync();

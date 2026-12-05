@@ -49,11 +49,12 @@ What a Java participant would have to reproduce, none of it versioned or documen
 - **Bodies:** Newtonsoft, with `TypeNameHandling.Auto`, PascalCase, private setters and indented formatting. `$type`
   values are rewritten to canonical type ids.
 - **The registry** (`InterprocessEndpointRegistry`):
-  - The v1 registry file, `InterprocessEndpointRegistry/<name>_v1.mmf` under the configured directory, holds a 4-byte length header, then a `BinaryWriter` payload: a count, and per entry the
+  - The v2 registry file, `InterprocessEndpointRegistry/<name>_v2.mmf` under the configured directory, holds a 4-byte length header, then a `BinaryWriter` payload: a count, and per entry the
     Guid's bytes, a string with `BinaryWriter`'s 7-bit length prefix, an int32 process id and int64 UTC start ticks.
     The file holds at most 64 KB.
-  - It is locked by a Win32 named mutex, `Local\<name>_v1`.
-  - Readers poll a change counter in a `.signal` file.
+  - It is locked by a named mutex for every user and session, `Global\Compze.AwaitableMutex.<hash>`, where the hash is the SHA-256 of
+    the full path of its signal file, in capitals on Windows, as hexadecimal.
+  - Readers poll a change counter in its signal file, `<name>_v2.mmf.signal`.
   - A process counts as alive by its id and its start time, within 1 second.
 
 On the Java side, none of this is impossible:

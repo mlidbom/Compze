@@ -30,7 +30,7 @@ sealed class TommandRunnerLockDomain(DirectoryInfo? testingDirectory = null)
 
    internal static async Task<Guid> ReadIdAsync(DirectoryInfo directory, CancellationToken cancellationToken)
    {
-      using var hold = await IProcessLock.New("lock-domain", directory).TakeAsync("initializing the tommand runner lock domain", WaitTimeout.Infinite, cancellationToken).caf();
+      using var hold = await IProcessLock.New(new FileInfo(Path.Combine(directory.FullName, "lock-domain.lock"))).TakeAsync("initializing the tommand runner lock domain", WaitTimeout.Infinite, cancellationToken).caf();
       var file = Path.Combine(directory.FullName, "lock-domain.id");
       if(File.Exists(file)) return Guid.Parse(await File.ReadAllTextAsync(file, cancellationToken).caf());
       var id = Guid.NewGuid();

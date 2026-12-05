@@ -1,16 +1,14 @@
 using System.Collections.Concurrent;
 using Compze.Tessaging.Endpoints;
-using Compze.Tessaging.Endpoints.Discovery;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting;
 using Compze.Hosting.SameMachine;
-using Compze.Underscore;
 using Compze.Tests.Infrastructure.Matrix;
-using Compze.Serialization.Newtonsoft.Wiring;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Internals.Testing;
 using Compze.Must;
+using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tessaging;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Endpoints.BestEffort;
@@ -40,7 +38,7 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
    static readonly WaitTimeout HandlerTimeout = WaitTimeout.Seconds(30);
 
    static DirectoryInfo TestDirectory => new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "EndpointRegistry"))._mutate(it => it.Create());
-   readonly InterprocessEndpointRegistry _registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(Guid.NewGuid().ToString(), TestDirectory);
+   readonly InterprocessEndpointRegistry _registry = InterprocessEndpointRegistry.OpenOrCreate(Guid.NewGuid().ToString(), TestDirectory);
 
    readonly IEndpointHost _host;
    readonly BestEffortEndpoint _publisherEndpoint;
@@ -207,7 +205,7 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
    class EnvironmentDeclaringNoTransportProtocol : IEndpointEnvironment
    {
       public void Configure(EndpointBuilder endpointBuilder) =>
-         endpointBuilder.NewtonsoftSerializer();
+         endpointBuilder.SystemTextJsonSerializer();
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) {}
    }

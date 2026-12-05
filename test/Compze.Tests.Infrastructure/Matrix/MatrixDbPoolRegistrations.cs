@@ -1,11 +1,12 @@
 using Compze.Contracts;
 using Compze.DbPool;
-using Compze.DbPool.MicrosoftSql;
-using Compze.DbPool.MySql;
-using Compze.DbPool.PostgreSql;
-using Compze.DbPool.Sqlite;
+using Compze.Sql.MicrosoftSql.Testing;
+using Compze.Sql.MySql.Testing;
+using Compze.Sql.PostgreSql.Testing;
+using Compze.Sql.Sqlite.Testing;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
+using Compze.Sql.Testing;
 
 namespace Compze.Tests.Infrastructure.Matrix;
 
@@ -28,7 +29,7 @@ public static class MatrixDbPoolRegistrations
 
       IComponentRegistrar CurrentTestsDbPoolIfNotCloneContainer(TimeSpan? reservationLength, TestDatabaseSchemas schemas)
       {
-         if(@this.IsRegistered<global::Compze.DbPool.DbPool>()) return @this;
+         if(@this.IsRegistered<global::Compze.DbPool.IDbPool>()) return @this;
          Contract.State.Assert(!@this.IsClone, () => "Select the pool on the root before cloning.");
          @this.CurrentTestsSerializersIfNotClonedContainer();
          return TestEnv.SqlLayer.RegisterDbPool(@this, schemas, reservationLength);

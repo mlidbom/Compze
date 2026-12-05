@@ -5,8 +5,7 @@ namespace Compze.Serialization.SystemTextJson.Wiring;
 ///<summary>Registers Compze's System.Text.Json serializers, one for each of Compze's components that keeps or sends a consumer's types.</summary>
 ///<remarks>A consumer's <see cref="System.Text.Json.Serialization.JsonConverterAttribute"/> chooses the format. For JSON its converter<br/>
 /// handles directly, the converter owns type identification across renames and checking for unknown members. Nested values it delegates<br/>
-/// to the serializer with the supplied options still use Compze's type map and strict reading. Compze's Newtonsoft serializer refuses<br/>
-/// a write when it cannot honour the chosen converter.</remarks>
+/// to the serializer with the supplied options still use Compze's type map and strict reading.</remarks>
 public static class SystemTextJsonSerializerRegistrar
 {
    extension(IComponentRegistrar @this)

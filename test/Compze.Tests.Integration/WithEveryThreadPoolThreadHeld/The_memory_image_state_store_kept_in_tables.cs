@@ -10,6 +10,7 @@ using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 using Compze.xUnitMatrix;
 using Xunit;
+using Compze.Sql.Testing;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 

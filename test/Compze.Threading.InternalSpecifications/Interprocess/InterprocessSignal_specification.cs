@@ -21,10 +21,12 @@ public class InterprocessSignal_specification : UniversalTestBase
    static readonly DirectoryInfo TestDirectory = new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "Signals"))._mutate(it => it.Create());
 
    readonly TestingTaskRunner _runner = new(10.Seconds());
-   readonly InterprocessSignal _signal = new(Guid.NewGuid().ToString(), TestDirectory);
+   readonly InterprocessSignal _signal = new(AUniqueFile());
    long _baseline;
 
    public InterprocessSignal_specification() => _baseline = _signal.Snapshot();
+
+   static FileInfo AUniqueFile() => new(Path.Combine(TestDirectory.FullName, $"{Guid.NewGuid()}.signal"));
 
    protected override void DisposeInternal()
    {
@@ -34,14 +36,8 @@ public class InterprocessSignal_specification : UniversalTestBase
 
    public class Construction : InterprocessSignal_specification
    {
-      [XF] public void throws_ArgumentException_when_name_is_empty() =>
-         Invoking(() => new InterprocessSignal("", TestDirectory)).Must().Throw<ArgumentException>();
-
-      [XF] public void throws_ArgumentException_when_name_is_whitespace() =>
-         Invoking(() => new InterprocessSignal("   ", TestDirectory)).Must().Throw<ArgumentException>();
-
-      [XF] public void throws_DirectoryNotFoundException_when_directory_does_not_exist() =>
-         Invoking(() => new InterprocessSignal("test", new DirectoryInfo(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString())))).Must().Throw<DirectoryNotFoundException>();
+      [XF] public void throws_DirectoryNotFoundException_when_the_files_folder_does_not_exist() =>
+         Invoking(() => new InterprocessSignal(new FileInfo(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString(), "test.signal")))).Must().Throw<DirectoryNotFoundException>();
    }
 
    public class TryAwait : InterprocessSignal_specification
@@ -110,7 +106,7 @@ public class InterprocessSignal_specification : UniversalTestBase
    {
       [XF] public void a_poll_interval_longer_than_the_timeout_does_not_delay_the_timeout()
       {
-         using var slowPollingSignal = new InterprocessSignal(Guid.NewGuid().ToString(), TestDirectory, new FixedPollIntervalPolicy(TimeSpan.FromSeconds(10)));
+         using var slowPollingSignal = new InterprocessSignal(AUniqueFile(), new FixedPollIntervalPolicy(TimeSpan.FromSeconds(10)));
          var baseline = slowPollingSignal.Snapshot();
 
          var stopwatch = Stopwatch.StartNew();
@@ -120,7 +116,7 @@ public class InterprocessSignal_specification : UniversalTestBase
 
       [XF] public void cancellation_interrupts_a_poll_sleep_mid_interval()
       {
-         using var slowPollingSignal = new InterprocessSignal(Guid.NewGuid().ToString(), TestDirectory, new FixedPollIntervalPolicy(TimeSpan.FromSeconds(10)));
+         using var slowPollingSignal = new InterprocessSignal(AUniqueFile(), new FixedPollIntervalPolicy(TimeSpan.FromSeconds(10)));
          var localBaseline = slowPollingSignal.Snapshot();
          using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
 
@@ -132,7 +128,7 @@ public class InterprocessSignal_specification : UniversalTestBase
       [XF] public void elapsed_time_is_measured_from_the_start_of_the_whole_wait_so_backoff_spans_its_TryAwait_steps()
       {
          var recordingPolicy = new ElapsedWaitTimeRecordingPolicy();
-         using var signal = new InterprocessSignal(Guid.NewGuid().ToString(), TestDirectory, recordingPolicy);
+         using var signal = new InterprocessSignal(AUniqueFile(), recordingPolicy);
          var baseline = signal.Snapshot();
          var wholeWait = StartedWait.Begin(WaitTimeout.Infinite);
          Thread.Sleep(200);
@@ -162,13 +158,13 @@ public class InterprocessSignal_specification : UniversalTestBase
       }
    }
 
-   public class Two_instances_with_the_same_name : InterprocessSignal_specification
+   public class Two_instances_over_the_same_file : InterprocessSignal_specification
    {
       [XF] public void one_raises_the_other_detects()
       {
-         const string name = "InterprocessSignal_specification.TwoInstances.cross_detect";
-         using var raiser = new InterprocessSignal(name, TestDirectory);
-         using var waiter = new InterprocessSignal(name, TestDirectory);
+         var file = AUniqueFile();
+         using var raiser = new InterprocessSignal(file);
+         using var waiter = new InterprocessSignal(file);
 
          var waiterBaseline = waiter.Snapshot();
          raiser.Raise();

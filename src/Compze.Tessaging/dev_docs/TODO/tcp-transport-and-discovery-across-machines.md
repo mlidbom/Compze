@@ -1,5 +1,8 @@
 # A TCP transport and discovery across machines — todo (both are built; what is left is listed)
 
+> **Compze dropped its HTTP transport, Compze.Tessaging.Transport.AspNetCore, on 2026-12-05** (Magnus, topic
+> `4a831db160a2428ea3f79264dad43fb2`). What this document says of HTTP and ASP.NET Core is history.
+
 ## Status
 
 Investigated 2026-11-13 by reading the code, plus two measurements. Since then, on the branch `tcp-protocol`,

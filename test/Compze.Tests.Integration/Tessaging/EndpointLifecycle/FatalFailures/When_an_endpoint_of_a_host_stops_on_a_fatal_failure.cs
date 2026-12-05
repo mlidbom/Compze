@@ -30,7 +30,7 @@ public class When_an_endpoint_of_a_host_stops_on_a_fatal_failure : UniversalTest
    static readonly TimeSpan StoppingPatience = TimeSpan.FromSeconds(30);
 
    static DirectoryInfo TestDirectory => new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "EndpointRegistry"))._mutate(it => it.Create());
-   readonly InterprocessEndpointRegistry _registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(Guid.NewGuid().ToString(), TestDirectory);
+   readonly InterprocessEndpointRegistry _registry = InterprocessEndpointRegistry.OpenOrCreate(Guid.NewGuid().ToString(), TestDirectory);
 
    readonly IEndpointHost _host;
    readonly BestEffortEndpoint _otherEndpointOfTheHost;

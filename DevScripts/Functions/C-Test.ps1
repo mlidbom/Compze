@@ -29,9 +29,14 @@ function C-Test {
 
     Under -Filter, it runs only the test projects that can hold a test the filter matches: see -Filter.
 
+    When a test process crashes, such as by Environment.FailFast, the console shows only
+    [FATAL ERROR] Xunit.Sdk.TestPipelineException. So after the failed tests, it shows what that test assembly's run wrote
+    to standard output, which says why, such as FailFast's message and stack: with its middle cut when it is long, saying how
+    many lines were cut. The run's TRX files are then kept, and it says where.
+
     Sets $LASTEXITCODE to 0 on success and 1 on failure, and reports a failure as an error of its own, so that
     `pwsh -Command "...; C-Test"` exits 1 too. A test run fails when dotnet test does, which includes a test process
-    that died without reporting a failed test.
+    that crashed without reporting a failed test.
     
     .PARAMETER All
     Runs every test assembly, also those unchanged since they passed, which it skips by default
@@ -65,11 +70,12 @@ function C-Test {
     MySQL's DDL is bound by its syncs to disk, and its throughput stops rising at about 8 statements at once: with a test
     class per logical processor, the DbPool's resets of its databases take seconds, tests run past their reservations, and
     two runs at once exhaust the server's connections. Measured in
-    src/Compze.DbPool.MySql/dev_docs/why-resets-take-seconds-on-mysql.md (Magnus, 2026-11-27).
+    https://github.com/mlidbom/Compze.DbPool/blob/main/src/Compze.DbPool.MySql/dev_docs/why-resets-take-seconds-on-mysql.md (Magnus, 2026-11-27).
 
     .PARAMETER KeepResultsIn
     Keeps each test run's TRX files, the test results with each failure's message and stack trace, in a folder of its own
-    under this folder, where by default they are deleted once counted. A relative path is relative to the current folder.
+    under this folder. By default they are deleted once counted, unless a test process crashed: then they are left under
+    the temporary folder, and it says where. A relative path is relative to the current folder.
 
     .PARAMETER Iterations
     Run the test suite multiple times and display a summary of results across all iterations
@@ -77,7 +83,7 @@ function C-Test {
     .PARAMETER Combinations
     Runs the tests on these combinations of pluggable components instead of those in
     src/TestUsingPluggableComponentCombinations: one or more, each written as a line of that file, such as
-    'MsSql:Microsoft:Newtonsoft:AspNetCore'. A * stands for every value of its dimension: '*:Microsoft:Newtonsoft:AspNetCore'.
+    'MsSql:Microsoft:NamedPipes'. A * stands for every value of its dimension: '*:Microsoft:NamedPipes'.
 
     The tests read the copy of that file that the build puts in each test project's output folder. So after building, it
     writes the combinations into every copy, and once the run is over restores each copy to exactly what it was, also when
@@ -140,11 +146,11 @@ function C-Test {
     Runs the test suite 10 times and displays a summary of results
 
     .EXAMPLE
-    C-Test -Combinations 'PgSql:Microsoft:Newtonsoft:AspNetCore' -Filter "FullyQualifiedName~CQRS.TaggregateStores"
+    C-Test -Combinations 'PgSql:Microsoft:NamedPipes' -Filter "FullyQualifiedName~CQRS.TaggregateStores"
     Builds, then runs the taggregate store tests on PostgreSQL only
 
     .EXAMPLE
-    C-Test -NoBuild -Combinations 'MsSql:Microsoft:Newtonsoft:AspNetCore', 'MySql:Microsoft:Newtonsoft:AspNetCore'
+    C-Test -NoBuild -Combinations 'MsSql:Microsoft:NamedPipes', 'MySql:Microsoft:NamedPipes'
     Runs the tests, without building, on SQL Server and on MySQL
     #>
     [CmdletBinding()]
@@ -248,7 +254,8 @@ function C-Test {
             if ($result.Failed -gt 0 -and $result.FailedTests.Count -gt 0) {
                 Show-FailedTestsSummary -FailedTests $result.FailedTests
             }
-            
+            Show-OutputOfCrashedTestProcesses -TestAssemblyRuns $result.TestAssemblyRuns
+
             $iterationResults += $result
         }
 
@@ -295,13 +302,12 @@ function C-Test {
             }
         }
         
-        # A test run fails when dotnet test does: also when a test process dies without reporting a failed test.
+        # A test run fails when dotnet test does: also when a test process crashes without reporting a failed test.
         $failedRuns = @($iterationResults | Where-Object { $_.ExitCode -ne 0 })
         $totalFailedTests = ($iterationResults | Measure-Object -Property Failed -Sum).Sum
-        if ($totalFailedTests -gt 0 -and $Iterations -eq 1) {
-            Show-FailedTestsSummary -FailedTests $allFailedTests
-        }
-        if ($Filter -and ($iterationResults | Measure-Object -Property Executed -Sum).Sum -eq 0) {
+        # A test process that crashes in the first test it runs reports no test, though the filter matched it.
+        $aTestProcessCrashed = [bool]($iterationResults | ForEach-Object { $_.TestAssemblyRuns } | Where-Object TestProcessCrashed)
+        if ($Filter -and -not $aTestProcessCrashed -and ($iterationResults | Measure-Object -Property Executed -Sum).Sum -eq 0) {
             Write-CommandFailure -Command $PSCmdlet -Message "The filter $Filter matched no test."
         } elseif ($failedRuns.Count -gt 0) {
             Write-CommandFailure -Command $PSCmdlet -Message "$($failedRuns.Count) of $Iterations test run(s) failed, with $totalFailedTests failed test(s)$(Get-FailuresWithNoFailedTestDescription -TestRunResults $iterationResults)."

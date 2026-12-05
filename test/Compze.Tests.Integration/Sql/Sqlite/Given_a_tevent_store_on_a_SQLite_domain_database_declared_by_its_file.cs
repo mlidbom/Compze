@@ -4,7 +4,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;
-using Compze.Serialization.Newtonsoft.Wiring;
+using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Sql.Sqlite.Wiring;
 using Compze.Tessaging.Engine.Wiring;
 using Compze.Teventive.TaggregateStores;
@@ -37,7 +37,7 @@ public class Given_a_tevent_store_on_a_SQLite_domain_database_declared_by_its_fi
       builder.Registrar
              .SqliteDomainDatabase(DatabaseFile)
              .SqliteTeventStoreSqlLayer()
-             .NewtonsoftTeventStoreSerializer()
+             .SystemTextJsonTeventStoreSerializer()
              .RequireIntegrationTestTypeMappings()
              .TeventStore(store => store.Taggregate<MyAccount>())
              .LocalTessagingEngine(_ => {});

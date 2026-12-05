@@ -2,10 +2,6 @@ using Compze.Tests.Infrastructure.Matrix;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Autofac;
 using Compze.DependencyInjection.Autofac.Extensions.Hosting;
-using Compze.DependencyInjection.DryIoc;
-using Compze.DependencyInjection.DryIoc.Extensions.Hosting;
-using Compze.DependencyInjection.LightInject;
-using Compze.DependencyInjection.LightInject.Extensions.Hosting;
 using Compze.DependencyInjection.Microsoft;
 using Compze.DependencyInjection.Microsoft.Extensions.Hosting;
 using Compze.xUnitMatrix;
@@ -20,12 +16,26 @@ static class DependencyInjectionContainerFactory
    public static IContainerBuilder CreateContainerBuilder() =>
       CurrentDIContainer switch
       {
-         DIContainer.Microsoft      => new MicrosoftContainerBuilder(),
-         DIContainer.Autofac        => new AutofacContainerBuilder(),
-         DIContainer.DryIoc         => new DryIocContainerBuilder(),
-         DIContainer.LightInject    => new LightInjectContainerBuilder(),
-         _                          => throw new ArgumentOutOfRangeException()
+         DIContainer.Microsoft => new MicrosoftContainerBuilder(),
+         DIContainer.Autofac   => new AutofacContainerBuilder(),
+         _                     => throw new ArgumentOutOfRangeException()
       };
+
+   ///<summary>Registers <paramref name="builder"/>'s container's own <see cref="Compze.DependencyInjection.Extensions.Hosting.IChildContainerHostIntegration"/>.</summary>
+   public static void RegisterChildContainerHostIntegration(IContainerBuilder builder)
+   {
+      switch(builder)
+      {
+         case MicrosoftContainerBuilder:
+            MicrosoftChildContainerHostIntegration.RegisterWith(builder.Registrar);
+            break;
+         case AutofacContainerBuilder:
+            AutofacChildContainerHostIntegration.RegisterWith(builder.Registrar);
+            break;
+         default:
+            throw new ArgumentOutOfRangeException(nameof(builder));
+      }
+   }
 
    public static void UseAsServiceProviderFor(IContainerBuilder builder, IHostBuilder hostBuilder)
    {
@@ -36,12 +46,6 @@ static class DependencyInjectionContainerFactory
             break;
          case AutofacContainerBuilder autofacBuilder:
             hostBuilder.UseServiceProviderFactory(new CompzeAutofacServiceProviderFactory(autofacBuilder));
-            break;
-         case DryIocContainerBuilder dryIocBuilder:
-            hostBuilder.UseServiceProviderFactory(new CompzeDryIocServiceProviderFactory(dryIocBuilder));
-            break;
-         case LightInjectContainerBuilder lightInjectBuilder:
-            hostBuilder.UseServiceProviderFactory(new CompzeLightInjectServiceProviderFactory(lightInjectBuilder));
             break;
          default:
             throw new ArgumentOutOfRangeException(nameof(builder));

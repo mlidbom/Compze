@@ -1,5 +1,8 @@
 # Synchronous paths that silently need a free thread-pool thread
 
+> **Compze dropped its HTTP transport, Compze.Tessaging.Transport.AspNetCore, on 2026-12-05** (Magnus, topic
+> `4a831db160a2428ea3f79264dad43fb2`). What this document says of HTTP and ASP.NET Core is history.
+
 Put in the backlog by Magnus 2026-11-24. Not started.
 
 ## Why
@@ -55,6 +58,8 @@ Fixed 2026-12-04 on branch `synchronous-typermedia-connect` (topic `2170db22a9a5
 reservation from a DbPool service. `TypermediaClient.Connect` connects a pure client with no pool thread over named pipes
 and TCP; `NetworkEndpointRegistry`'s client side connects and converses with blocking calls on threads of its own; and the
 DbPool service's client checks that the registry server answers with a blocking connect and connects with `Connect`.
+Since DbPool's own protocol (branch `dbpool-own-protocol`, 2026-12-05), the DbPool service's client uses neither: it
+connects, writes and reads with blocking sockets of its own.
 
 Synchronous waits on a task in library code, outside tests, that remain:
 

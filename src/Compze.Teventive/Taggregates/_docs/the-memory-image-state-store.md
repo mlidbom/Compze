@@ -15,7 +15,7 @@ This page composes it for the `User` of [Taggregate stores](taggregate-stores.md
 - **A function that builds an empty instance,** declared where the store is composed: `User.Empty`.
 - **A snapshot that Compze's serializer can hold,** when the store keeps it in files or tables. A snapshot is a type of
   the user's own, so it is serialized as Compze serializes every type of a consumer's it keeps, by the serializer of
-  snapshots the container registers: `NewtonsoftTaggregateSnapshotSerializer()`. A polymorphic value in it is written
+  snapshots the container registers: `SystemTextJsonTaggregateSnapshotSerializer()`. A polymorphic value in it is written
   with the `TypeId` the type map gives its type, so that the type can be renamed freely, at the cost of one line mapping
   it. The snapshot type itself needs none. A stored member that the snapshot type doesn't have fails the load, naming
   it. A member removed from the type on purpose is named on it, with `[RemovedMembers("Discount")]`, and then skipped.

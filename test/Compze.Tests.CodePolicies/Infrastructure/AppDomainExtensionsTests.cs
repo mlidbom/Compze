@@ -1,4 +1,3 @@
-using Compze.Internals.SystemCE;
 using Compze.Must;
 
 using Compze.xUnitBDD;
@@ -15,10 +14,7 @@ public static class AppDomainExtensionsTests
          CompzeAssemblyLoader.EnsureAllCompzeAssembliesAreLoaded();
 
          var allTypes = AppDomain.CurrentDomain.AllCompzeTypes();
-         var compzeAssemblies = AppDomain.CurrentDomain
-                                      .GetAssemblies()
-                                      .Where(assembly => assembly.GetName().Name?.StartsWithOrdinal("Compze.") == true)
-                                      .ToList();
+         var compzeAssemblies = AppDomain.CurrentDomain.AllCompzeAssemblies();
 
          compzeAssemblies.Must().NotBeEmpty();
 

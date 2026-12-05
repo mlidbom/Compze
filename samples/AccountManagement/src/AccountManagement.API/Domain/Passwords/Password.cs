@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using Newtonsoft.Json;
 
 namespace AccountManagement.Domain.Passwords;
 
@@ -12,7 +11,7 @@ public partial class Password
    public byte[] GetSalt() => _salt;
 
 #pragma warning disable IDE0051 // Remove unused private members
-   [JsonConstructor, System.Text.Json.Serialization.JsonConstructor]Password(byte[] hash, byte[] salt)
+   [System.Text.Json.Serialization.JsonConstructor] Password(byte[] hash, byte[] salt)
    {
       _hash = hash;
       _salt = salt;

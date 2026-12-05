@@ -6,12 +6,6 @@
     <Project Path="src/Compze.DependencyInjection.Autofac/Compze.DependencyInjection.Autofac.csproj" />
     <Project Path="src/Compze.DependencyInjection.Microsoft/Compze.DependencyInjection.Microsoft.csproj" />
     <Project Path="src/Compze.Internals.Logging.Serilog/Compze.Internals.Logging.Serilog.csproj" />
-    <Project Path="src/Compze.DbPool/Compze.DbPool.csproj" />
-    <Project Path="src/Compze.DbPool.Service/Compze.DbPool.Service.csproj" />
-    <Project Path="test/Compze.Tests.DbPoolService.ChildProcess.Internals/Compze.Tests.DbPoolService.ChildProcess.Internals.csproj" />
-    <Project Path="test/Compze.DbPool.Service.InternalSpecifications/Compze.DbPool.Service.InternalSpecifications.csproj" />
-    <Project Path="src/Compze.DbPool.ServiceClient/Compze.DbPool.ServiceClient.csproj" />
-    <Project Path="test/Compze.DbPool.ServiceClient.Specifications/Compze.DbPool.ServiceClient.Specifications.csproj" />
   </Folder>
 
 </Solution>

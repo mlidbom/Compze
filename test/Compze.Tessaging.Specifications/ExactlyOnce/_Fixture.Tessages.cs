@@ -14,7 +14,6 @@ public class NumberedExactlyOnceTommand : Remotable.ExactlyOnce.Tommand
    public NumberedExactlyOnceTommand(int number) => Number = number;
 
    public int Number { get; set; }
-   public string? Note { get; set; }
 }
 
 ///<summary>An exactly-once tevent carrying its place in the order the specification publishes tevents in.</summary>

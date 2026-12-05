@@ -1,10 +1,8 @@
 using System.Text.RegularExpressions;
 using Compze.Contracts;
-using Compze.DependencyInjection;
 using Compze.Internals.Testing;
 using Compze.Internals.SystemCE;
 using Compze.Must;
-using Compze.Tessaging.Administration;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.Sql;

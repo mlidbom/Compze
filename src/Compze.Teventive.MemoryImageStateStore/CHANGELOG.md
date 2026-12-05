@@ -4,6 +4,21 @@ All notable changes to Compze.Teventive.MemoryImageStateStore will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.9.6-alpha
+
+- **For files, the store's process lock is opened over its file,** as Compze.Threading.Interprocess now opens one. The lock is where it was, `memory-image-state-store.lock` in the store's own folder, so a store of this version and one of an earlier version still exclude each other. Its holder records itself in `memory-image-state-store.lock.holder` beside it, where it was `memory-image-state-store.holder`.
+- **Requires newer minor versions of other Compze packages:** Compze.Threading.Interprocess 0.17.0-alpha (was 0.16.4-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.9.5-alpha
+
+- **Documentation: the serializer of snapshots the container registers is Compze.Serialization.SystemTextJson's `SystemTextJsonTaggregateSnapshotSerializer()`,** since Compze no longer supports Compze.Serialization.Newtonsoft. Nothing else changes.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.9.0-alpha (was 0.8.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.14.0-alpha (was 0.13.0-alpha), Compze.Teventive 0.15.0-alpha (was 0.14.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.9.4-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Internals.SystemCE 0.18.3-internal (was 0.18.2-internal). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.9.3-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Internals.SystemCE 0.18.2-internal (was 0.18.1-internal). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

@@ -1,0 +1,190 @@
+using Compze.Contracts;
+using Compze.Internals.Logging;
+using Compze.Tessaging.TessageBus._private.Inbox;
+using Compze.Tessaging.Typermedia._private;
+using Compze.DependencyInjection;
+using Compze.DependencyInjection.Abstractions;
+using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.TypeIdentifiers;
+using Compze.Tessaging._private.Transport.Advertisement;
+
+namespace Compze.Tessaging._private.Transport;
+
+///<summary>Everything the endpoint's transport server serves: the union of every communication style's contributed request<br/>
+/// handlers (<see cref="ITransportRequestHandlerContribution"/>), plus the <see cref="TransportRequestKind.EndpointDiscoveryQuery"/><br/>
+/// handler — which the map supplies itself, because every endpoint answers discovery no matter what it speaks. One handler per<br/>
+/// <see cref="TransportRequestKind"/>; the named-pipe and TCP transport servers both dispatch through this one map.</summary>
+sealed class TransportRequestHandlerMap : IDisposable
+{
+   public static void RegisterWith(IComponentRegistrar registrar) =>
+      registrar.Register(
+         Singleton.For<TransportRequestHandlerMap>()
+                  .CreatedBy((EndpointInformationQueryExecutor endpointDiscoveryQueryExecutor, ITypeMap typeMap, IComponentSet<ITransportRequestHandlerContribution> contributions)
+                                => new TransportRequestHandlerMap(endpointDiscoveryQueryExecutor, typeMap, contributions)));
+
+   readonly IReadOnlyDictionary<TransportRequestKind, TransportRequestHandler> _handlers;
+
+   TransportRequestHandlerMap(EndpointInformationQueryExecutor endpointDiscoveryQueryExecutor, ITypeMap typeMap, IEnumerable<ITransportRequestHandlerContribution> contributions)
+   {
+      var handlers = new Dictionary<TransportRequestKind, TransportRequestHandler>
+      {
+         [TransportRequestKind.EndpointDiscoveryQuery] = EndpointDiscoveryQueryHandler(endpointDiscoveryQueryExecutor, typeMap)
+      };
+
+      foreach(var contribution in contributions)
+      {
+         foreach(var (requestKind, handler) in contribution.RequestHandlers)
+         {
+            State.Assert(!handlers.ContainsKey(requestKind), () => $"Two contributions both claim to handle {requestKind} — every request kind has exactly one handler.");
+            handlers.Add(requestKind, handler);
+         }
+      }
+
+      _handlers = handlers;
+      ForcedStop = _stopCalls.Token;
+   }
+
+   readonly RequestAdmission _remote = new();
+   readonly RequestAdmission _loopback = new();
+   readonly CancellationTokenSource _admissionClosed = new();
+   readonly CancellationTokenSource _stopCalls = new();
+   internal CancellationToken AdmissionClosed => _admissionClosed.Token;
+   internal CancellationToken ForcedStop { get; }
+   internal Task CancelAdmittedCallsAsync() => _stopCalls.CancelAsync();
+
+   internal void CloseRemoteAdmission()
+   {
+      _remote.Close();
+      _admissionClosed.Cancel();
+   }
+
+   internal Task AwaitRemoteExecutionsAsync() => _remote.AwaitDrainedAsync();
+
+   internal void CloseLoopbackAdmission() => _loopback.Close();
+
+   internal Task CloseLoopbackAndDrainAsync()
+   {
+      CloseLoopbackAdmission();
+      return _loopback.AwaitDrainedAsync();
+   }
+
+   internal Task DispatchRemoteAsync(TransportRequest request, Func<TransportResponse, Task> reply, CancellationToken abandoned) =>
+      DispatchAsync(_remote, request, reply, abandoned);
+
+   internal Task DispatchLoopbackAsync(TransportRequest request, Func<TransportResponse, Task> reply, CancellationToken abandoned) =>
+      DispatchAsync(_loopback, request, reply, abandoned);
+
+   ///<summary>Executes <paramref name="request"/>, a synchronous call to a type this endpoint serves itself, on the calling thread with<br/>
+   /// <paramref name="execute"/>: through the same admission as <see cref="DispatchLoopbackAsync"/>, so that stopping the endpoint<br/>
+   /// drains it, with the same deadline, and answering the same responses.</summary>
+   internal TransportResponse DispatchLoopback(TransportRequest request, SynchronousTransportRequestHandler execute, CancellationToken abandoned)
+   {
+      if(!_loopback.TryAdmit()) return TransportResponse.Stopping;
+      try { return Execute(request, execute, abandoned); }
+      finally { _loopback.FinishedExecution(); }
+   }
+
+   TransportResponse Execute(TransportRequest request, SynchronousTransportRequestHandler handler, CancellationToken abandoned)
+   {
+      if(request.Deadline?.Instant <= DateTimeOffset.UtcNow) return TransportResponse.Expired;
+      try
+      {
+         if(request.Deadline is not {} deadline) return TransportResponse.Success(handler(request, null, ForcedStop));
+         if(abandoned.IsCancellationRequested) return TransportResponse.Failure(TransportOutcome.RefusedBeforeExecution, "Cancelled", "Call abandoned before execution.");
+         using var lifetime = RemoteCallLifetime.OfASynchronousExecution(deadline, abandoned, _stopCalls.Token);
+         try { return TransportResponse.Success(handler(request, lifetime, ForcedStop)); }
+         catch(OperationCanceledException) when(lifetime.DeadlineExpired)
+         {
+            return TransportResponse.DeadlineExpiredDuringExecution();
+         }
+      }
+#pragma warning disable CA1031 // An admitted request's failure is answered, as the asynchronous dispatch answers it.
+      catch(Exception exception)
+#pragma warning restore CA1031
+      {
+         return ResponseToTheFailureOf(request, exception);
+      }
+   }
+
+   async Task DispatchAsync(RequestAdmission admission, TransportRequest request, Func<TransportResponse, Task> reply, CancellationToken abandoned)
+   {
+      if(!admission.TryAdmit())
+      {
+         await reply(TransportResponse.Stopping).caf();
+         return;
+      }
+
+      Task writing;
+      try
+      {
+         var response = admission == _loopback
+                           ? await Task.Run(() => ExecuteAsync(request, abandoned), CancellationToken.None).caf()
+                           : await ExecuteAsync(request, abandoned).caf();
+         writing = reply(response);
+      }
+      finally { admission.FinishedExecution(); }
+
+      //The transport owns the write to completion or disconnect. A suspended reader cannot hold the endpoint drain.
+      await writing.caf();
+   }
+
+   async Task<TransportResponse> ExecuteAsync(TransportRequest request, CancellationToken abandoned)
+   {
+      if(request.Deadline?.Instant <= DateTimeOffset.UtcNow) return TransportResponse.Expired;
+      if(!_handlers.TryGetValue(request.Kind, out var handler))
+         return TransportResponse.Failure(TransportOutcome.RefusedBeforeExecution, "UnsupportedRequestKind", $"This endpoint does not serve {request.Kind}.");
+
+      try
+      {
+         if(request.Deadline is not {} deadline) return TransportResponse.Success(await handler(request, null, ForcedStop).caf());
+         if(abandoned.IsCancellationRequested) return TransportResponse.Failure(TransportOutcome.RefusedBeforeExecution, "Cancelled", "Call abandoned before execution.");
+         var lifetime = RemoteCallLifetime.OfAnExecution(deadline, abandoned, _stopCalls.Token);
+         try { return TransportResponse.Success(await handler(request, lifetime, ForcedStop).caf()); }
+         catch(OperationCanceledException) when(lifetime.DeadlineExpired)
+         {
+            return TransportResponse.DeadlineExpiredDuringExecution();
+         }
+         finally { await lifetime.DisposeAsync().caf(); }
+      }
+#pragma warning disable CA1031 // An admitted request's failure is answered to its caller.
+      catch(Exception exception)
+#pragma warning restore CA1031
+      {
+         return ResponseToTheFailureOf(request, exception);
+      }
+   }
+
+   ///<summary>The response to an admitted request whose execution threw <paramref name="exception"/>: refused before execution, the<br/>
+   /// handler's failure, or, without proof of a handler outcome, that uncertainty.</summary>
+   TransportResponse ResponseToTheFailureOf(TransportRequest request, Exception exception)
+   {
+      switch(exception)
+      {
+         case TypermediaRequestRefused refusal:
+            return TransportResponse.Failure(TransportOutcome.RefusedBeforeExecution, refusal.InnerException!);
+         case TypermediaHandlerFailure failure:
+            return TransportResponse.Failure(TransportOutcome.HandlerFailed, failure.InnerException!);
+         case TessageRefusedByTheInboxException refusal:
+            return TransportResponse.Failure(TransportOutcome.RefusedBeforeExecution, refusal);
+         default:
+            this.Log().Warning(exception, $"Exception serving {request.Kind}");
+            return TransportResponse.Failure(TransportOutcome.OutcomeUnknown, exception);
+      }
+   }
+
+   ///<summary>The server side of endpoint-discovery queries: deserializes the query from the fixed discovery format<br/>
+   /// (<see cref="EndpointInformationQuerySerializer"/>), executes it, and serializes the result back.</summary>
+   static TransportRequestHandler EndpointDiscoveryQueryHandler(EndpointInformationQueryExecutor executor, ITypeMap typeMap) =>
+      (request, _, _) =>
+      {
+         var queryType = typeMap.GetId(request.PayloadTypeIdString).Type;
+         var query = EndpointInformationQuerySerializer.DeserializeQuery(queryType, request.Body);
+         var result = executor.ExecuteQuery(query);
+         return Task.FromResult(EndpointInformationQuerySerializer.SerializeResult(result));
+      };
+   public void Dispose()
+   {
+      _admissionClosed.Dispose();
+      _stopCalls.Dispose();
+   }
+}

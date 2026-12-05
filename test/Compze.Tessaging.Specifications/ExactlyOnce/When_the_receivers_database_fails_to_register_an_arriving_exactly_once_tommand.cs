@@ -22,7 +22,7 @@ public class When_the_receivers_database_fails_to_register_an_arriving_exactly_o
    IReadOnlyList<string> _messagesOfWhatStoppedTheReceiver = [];
    IReadOnlyList<int> _tommandsHandledBeforeTheRestart = [];
 
-   string ReceiversConnectionString => Receiver.ServiceLocator.Resolve<DbPool.DbPool>().ConnectionStringFor(ReceiversId.ToString());
+   string ReceiversConnectionString => Receiver.ServiceLocator.Resolve<DbPool.IDbPool>().ConnectionStringFor(ReceiversId.ToString());
 
    protected override async Task InitializeAsyncInternal()
    {

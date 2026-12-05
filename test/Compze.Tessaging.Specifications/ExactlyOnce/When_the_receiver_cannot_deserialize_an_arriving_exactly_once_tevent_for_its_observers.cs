@@ -1,6 +1,5 @@
 using Compze.Internals.SystemCE;
 using Compze.Must;
-using Compze.Tessaging.Endpoints;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 

@@ -14,6 +14,7 @@ using Microsoft.Data.SqlClient;
 using MySqlConnector;
 using Npgsql;
 using Xunit;
+using Compze.Sql.Testing;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -59,7 +60,7 @@ public abstract class Given_two_exactly_once_endpoints_joining_one_database_of_a
          var sqlite => throw new ArgumentOutOfRangeException(nameof(sqlite), sqlite, "Only the servers' pools number the tables.")
       };
       using var connection = driver.CreateConnection()!;
-      connection.ConnectionString = _rootContainer.RootResolver.Resolve<DbPool.DbPool>().ConnectionStringFor(DomainDatabaseName);
+      connection.ConnectionString = _rootContainer.RootResolver.Resolve<DbPool.IDbPool>().ConnectionStringFor(DomainDatabaseName);
       connection.Open();
       using var command = connection.CreateCommand();
       command.CommandText = $"SELECT LOWER(TABLE_NAME) FROM INFORMATION_SCHEMA.TABLES WHERE {inThisDatabasesSchema} AND LOWER(TABLE_NAME) LIKE '%inboxtessages'";

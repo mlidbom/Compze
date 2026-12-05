@@ -4,9 +4,7 @@ partial class IAwaitableProcessSharedMatrixAttribute
 {
    public enum Implementation
    {
-      GlobalMutex,
-      LocalMutex,
-      GlobalInterprocessObject,
-      LocalInterprocessObject
+      AwaitableMutex,
+      InterprocessObject
    }
 }

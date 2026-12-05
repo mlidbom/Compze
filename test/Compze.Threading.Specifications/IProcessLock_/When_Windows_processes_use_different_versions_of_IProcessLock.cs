@@ -44,5 +44,5 @@ public class When_Windows_processes_use_different_versions_of_IProcessLock : Pro
    }
 
    FileStream TakeAsAnEarlierVersion() =>
-      File.Open(Path.Combine(LockDirectory.FullName, $"{LockName}.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
+      File.Open(LockFile.FullName, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
 }

@@ -7,12 +7,12 @@ This package provides two extensions for a test's dependency injection container
 
 ## Using pooled databases
 
-Reference `Compze.DbPool.PostgreSql` and the DI adapter the application uses. With Microsoft DI a specification can write:
+Reference `Compze.Sql.PostgreSql.Testing` and the DI adapter the application uses. With Microsoft DI a specification can write:
 
 ```csharp
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
-using Compze.DbPool.PostgreSql;
+using Compze.Sql.PostgreSql.Testing;
 using Compze.Sql.PostgreSql.Wiring;
 
 IContainerBuilder builder = new MicrosoftContainerBuilder();
@@ -24,7 +24,7 @@ hub.Registrar.PgSqlDomainDatabase("Hub");
 using var container = hub.Build();
 ```
 
-Select the pool before any named domain database declaration on that root. A late selection throws during registration. The production database declaration uses the root's reservation for `Hub`. Dispose the root after its clones. The other pool packages supply `MsSqlTestDatabases()`, `MySqlTestDatabases()`, `SqliteTestDatabases()` and `SqliteMemoryTestDatabases()`.
+Select the pool before any named domain database declaration on that root. A late selection throws during registration. The production database declaration uses the root's reservation for `Hub`. Dispose the root after its clones. The testing packages of the other databases, such as `Compze.Sql.MicrosoftSql.Testing`, supply `MsSqlTestDatabases()`, `MySqlTestDatabases()`, `SqliteTestDatabases()` and `SqliteMemoryTestDatabases()`.
 
 Endpoint tests can compose `TestingEndpointHost` in `Compze.Tessaging.Hosting.Testing` with their chosen transport, serializers and database.
 

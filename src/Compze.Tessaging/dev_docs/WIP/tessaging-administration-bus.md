@@ -1,5 +1,8 @@
 # Tessaging's administration bus: design
 
+> **Compze dropped its HTTP transport, Compze.Tessaging.Transport.AspNetCore, on 2026-12-05** (Magnus, topic
+> `4a831db160a2428ea3f79264dad43fb2`). What this document says of HTTP and ASP.NET Core is history.
+
 ## Status
 
 A design, begun 2026-11-27 by a helper of its own, as Magnus chose on topic 7 of the tessaging-deferred-handling helper.

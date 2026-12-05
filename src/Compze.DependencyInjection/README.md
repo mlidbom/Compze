@@ -108,8 +108,6 @@ dotnet add package Compze.DependencyInjection
 |---------|-------------|
 | [Compze.DependencyInjection.Microsoft](https://www.nuget.org/packages/Compze.DependencyInjection.Microsoft) | Microsoft DI integration |
 | [Compze.DependencyInjection.Autofac](https://www.nuget.org/packages/Compze.DependencyInjection.Autofac) | Autofac integration |
-| [Compze.DependencyInjection.DryIoc](https://www.nuget.org/packages/Compze.DependencyInjection.DryIoc) | DryIoc integration |
-| [Compze.DependencyInjection.LightInject](https://www.nuget.org/packages/Compze.DependencyInjection.LightInject) | LightInject integration |
 | [Compze.Utilities](https://www.nuget.org/packages/Compze.Utilities) | Core utilities |
 
 ## License

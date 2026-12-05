@@ -4,7 +4,6 @@ namespace Compze.Tests.Infrastructure.Matrix;
 public enum Transport
 {
    // ReSharper disable UnusedMember.Global values are referenced by name when the test-matrix configuration file is parsed
-   AspNetCore = 1,
    NamedPipes = 2,
    Tcp = 3
    // ReSharper restore UnusedMember.Global

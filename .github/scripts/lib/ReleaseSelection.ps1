@@ -30,24 +30,25 @@ function GetEarlierReleasesNotFinishedPublishing($PublishablePackages) {
     # Why the packages show an earlier release that hasn't finished publishing, one message per package; none when every
     # version with a release tag is published, and no version without one is.
     #
-    # Create Releases publishes a release in two jobs that run at once: shared-feed, which publishes it to the shared feed,
-    # and nuget-org, which pushes each version to nuget.org and then tags it (GitHubReleases.ps1). The next release can
-    # start once both are done: it needn't wait for nuget.org to serve the versions, since the shared feed serves them
-    # meanwhile (PublicFeeds.ps1). Before then, the next release would go wrong:
+    # Create Releases publishes a release to the shared feed in its shared-feed job, and then tags each version, creating
+    # its GitHub release, in its github-releases job (GitHubReleases.ps1). The next release can start once both are done:
+    # nothing waits for its nuget-org job, which pushes the versions to nuget.org meanwhile, since the shared feed serves
+    # them until nuget.org does (PublicFeeds.ps1). Before then, the next release would go wrong:
     # - a version published with no release tag yet, it would publish again, built from its own commit;
-    # - a version tagged and not yet published, it would check against the version before it, and compare with it.
-    # A release whose jobs failed part way leaves the same, until a rerun of its failed jobs finishes it. Before the earlier
-    # release has published anything, neither shows it: Create Releases' pack job refuses then
-    # (Assert-NoEarlierReleaseIsPublishing.ps1), and locally nothing does.
+    # - a version tagged and not yet published, it would check against the version before it, and compare with it. The
+    #   workflow tags a version only once the shared feed serves it, so only a tag made otherwise leaves this.
+    # A release whose jobs failed part way leaves the first, until a rerun of its failed jobs finishes it. Before the earlier
+    # release has published anything, neither shows it: then Create Releases' pack job, C-Prepare-Release and
+    # C-SimulateRelease refuse by what the earlier release's run shows (ReleaseRunsStillPublishing.ps1).
     $publishedVersions = GetPublishedVersionsMap @($PublishablePackages | ForEach-Object { $_.PackageName })
     foreach ($package in $PublishablePackages) {
         $isTagged = TestTagExists $package.Tag
         $isPublished = @($publishedVersions[$package.PackageName]) -contains $package.Version.ToLowerInvariant()
         if ($isPublished -and -not $isTagged) {
-            "$($package.PackageName) $($package.Version) is published, but has no release tag $($package.Tag): wait for the nuget-org job of the release that published it, which tags it, or rerun the job if it failed. If that release is done, fetch its tags: git fetch --tags."
+            "$($package.PackageName) $($package.Version) is published, but has no release tag $($package.Tag): wait for the github-releases job of the release that published it, which tags it, or rerun the job if it failed. If that release is done, fetch its tags: git fetch --tags."
         }
         if ($isTagged -and -not $isPublished) {
-            "$($package.PackageName) $($package.Version) has its release tag, but neither public feed has it: wait for the shared-feed job of the release that tagged it, or rerun the job if it failed."
+            "$($package.PackageName) $($package.Version) has its release tag, but neither public feed has it. Create Releases tags a version only once the shared feed serves it, and removes it from the shared feed only once nuget.org serves it: find out what made the tag, or removed the version, before releasing."
         }
     }
 }

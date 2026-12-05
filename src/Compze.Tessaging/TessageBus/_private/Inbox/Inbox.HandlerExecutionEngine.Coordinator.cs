@@ -13,7 +13,6 @@ using Compze.Tessaging.Engine.HandlerRegistration._private;
 using Compze.Tessaging.Engine._private;
 using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging._private.SystemCE.ThreadingCE;
-using Compze.Threading;
 using Compze.Threading.ResourceAccess;
 using Compze.Tessaging._private.Transport;
 

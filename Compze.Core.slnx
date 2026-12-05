@@ -103,18 +103,22 @@
       <Project Path="src/Compze.Internals.Testing/Compze.Internals.Testing.csproj" />
    </Folder>
    <Folder Name="/Compze.Internals/Serialization/">
-      <Project Path="src/Compze.Serialization.Newtonsoft/Compze.Serialization.Newtonsoft.csproj" />
       <Project Path="src/Compze.Serialization.SystemTextJson/Compze.Serialization.SystemTextJson.csproj" />
    </Folder>
    <Folder Name="/Compze.Internals/Serialization/Specifications/">
-      <Project Path="test/Compze.Serialization.Newtonsoft.InternalSpecifications/Compze.Serialization.Newtonsoft.InternalSpecifications.csproj" />
+      <Project Path="test/Compze.Serialization.SystemTextJson.InternalSpecifications/Compze.Serialization.SystemTextJson.InternalSpecifications.csproj" />
    </Folder>
    <Folder Name="/Compze.Internals/Sql/">
       <Project Path="src/Compze.Sql.Common/Compze.Sql.Common.csproj" />
+      <Project Path="src/Compze.Sql.Testing/Compze.Sql.Testing.csproj" />
       <Project Path="src/Compze.Sql.MicrosoftSql/Compze.Sql.MicrosoftSql.csproj" />
+      <Project Path="src/Compze.Sql.MicrosoftSql.Testing/Compze.Sql.MicrosoftSql.Testing.csproj" />
       <Project Path="src/Compze.Sql.MySql/Compze.Sql.MySql.csproj" />
+      <Project Path="src/Compze.Sql.MySql.Testing/Compze.Sql.MySql.Testing.csproj" />
       <Project Path="src/Compze.Sql.PostgreSql/Compze.Sql.PostgreSql.csproj" />
+      <Project Path="src/Compze.Sql.PostgreSql.Testing/Compze.Sql.PostgreSql.Testing.csproj" />
       <Project Path="src/Compze.Sql.Sqlite/Compze.Sql.Sqlite.csproj" />
+      <Project Path="src/Compze.Sql.Sqlite.Testing/Compze.Sql.Sqlite.Testing.csproj" />
    </Folder>
    <Folder Name="/Compze.Internals/Sql/Specifications/">
       <Project Path="test/Compze.Sql.InternalSpecifications/Compze.Sql.InternalSpecifications.csproj" />
@@ -127,7 +131,6 @@
    </Folder>
    <Folder Name="/Compze.Tessaging/">
       <Project Path="src/Compze.Tessaging.Abstractions/Compze.Tessaging.Abstractions.csproj" />
-      <Project Path="src/Compze.Tessaging.Transport.AspNetCore/Compze.Tessaging.Transport.AspNetCore.csproj" />
       <Project Path="src/Compze.Tessaging/Compze.Tessaging.csproj" />
    </Folder>
    <Folder Name="/Compze.Tessaging/Specifications/">
@@ -135,7 +138,6 @@
    </Folder>
    <Folder Name="/_Tests/">
       <Project Path="test/Compze.Tests.CodePolicies/Compze.Tests.CodePolicies.csproj" />
-      <Project Path="test/Compze.Tests.DbPoolLendingTimes/Compze.Tests.DbPoolLendingTimes.csproj" />
       <Project Path="test/Compze.Tests.Benchmarks/Compze.Tests.Benchmarks.csproj" />
       <Project Path="test/Compze.Tests.Common/Compze.Tests.Common.csproj" />
       <Project Path="test/Compze.Tests.Infrastructure/Compze.Tests.Infrastructure.csproj" />

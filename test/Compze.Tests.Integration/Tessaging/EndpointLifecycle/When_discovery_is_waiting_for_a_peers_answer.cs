@@ -26,7 +26,7 @@ public class When_discovery_is_waiting_for_a_peers_answer
 
    static async Task StopDuringDiscoveryAsync(bool duringStartup)
    {
-      using var registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(Guid.NewGuid().ToString(),
+      using var registry = InterprocessEndpointRegistry.OpenOrCreate(Guid.NewGuid().ToString(),
          Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "EndpointRegistry")));
       await using var endpoint = new Discoverer().Build(TestEnv.DIContainer.CreateTestingContainerBuilder(),
                                                          CurrentTestsBestEffortEnvironment.DiscoveringEndpointsThrough(registry));

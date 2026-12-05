@@ -21,7 +21,7 @@ public class When_discovery_or_delivery_is_blocked_on_the_database_server() : Ex
       return Task.CompletedTask;
    }
 
-   string SenderConnectionString => Sender.ServiceLocator.Resolve<DbPool.DbPool>().ConnectionStringFor(SendersId.ToString());
+   string SenderConnectionString => Sender.ServiceLocator.Resolve<DbPool.IDbPool>().ConnectionStringFor(SendersId.ToString());
 
    [PCT] public async Task stopping_before_the_advertisement_write_commits_leaves_the_peer_unknown_until_it_is_met_again()
    {

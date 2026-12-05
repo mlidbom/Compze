@@ -1,6 +1,5 @@
 using System.Text.RegularExpressions;
 using Compze.Internals.SystemCE;
-using Newtonsoft.Json;
 
 namespace AccountManagement.Domain;
 
@@ -12,11 +11,11 @@ namespace AccountManagement.Domain;
 public record Email
 {
    static readonly Regex BasicEmailValidationRegex = new(@"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,4}$");
-   [JsonProperty] public string StringValue { get; }
+   public string StringValue { get; }
 
    public override string ToString() => StringValue;
 
-   [JsonConstructor, System.Text.Json.Serialization.JsonConstructor] Email(string stringValue)
+   [System.Text.Json.Serialization.JsonConstructor] Email(string stringValue)
    {
       AssertIsValid(stringValue);
       StringValue = stringValue;

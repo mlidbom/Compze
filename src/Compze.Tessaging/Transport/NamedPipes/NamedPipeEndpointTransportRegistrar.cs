@@ -1,12 +1,10 @@
-using Compze.Tessaging._internal.Transport;
 using Compze.DependencyInjection.Abstractions;
 
 using Compze.DependencyInjection;
 using Compze.Tessaging._private.Transport.FramedConnections;
 using Compze.Tessaging._private.Transport.NamedPipes;
 using Compze.Tessaging._private.Transport;
-
-using Compze.Tessaging._internal.Transport.Advertisement;
+using Compze.Tessaging._private.Transport.Advertisement;
 
 namespace Compze.Tessaging.Transport.NamedPipes;
 
@@ -26,7 +24,7 @@ public static class NamedPipeEndpointTransportRegistrar
       ///<summary>Registers the client side of the named-pipe transport for a pure Typermedia client that connects to endpoints.</summary>
       public IComponentRegistrar NamedPipeEndpointTransportClient()
       {
-         //review-naming: NamedPipeEndpointTransportClient parallels AspNetCoreEndpointTransportClient.
+         //review-naming: NamedPipeEndpointTransportClient parallels TcpEndpointTransportClient.
          return @this.IsRegistered<IEndpointTransportClient>()
                    ? @this
                    : @this.Register(Singleton.For<IEndpointTransportClient>().CreatedBy(() => new FramedConnectionEndpointTransportClient(new NamedPipeConnectionOpener())));

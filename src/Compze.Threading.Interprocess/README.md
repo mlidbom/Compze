@@ -26,7 +26,7 @@ reacquires on signal, mirroring `Monitor.Wait` exactly. As far as we know, no ot
 full Monitor/condition-wait model over a cross-process mutex.
 
 ```csharp
-using var mutex = IAwaitableMutex.Global("MyResource", directory);
+using var mutex = IAwaitableMutex.Global(new FileInfo(Path.Combine(directory.FullName, "MyResource.signal")));
 using(mutex.TakeUpdateLockWhen(() => ResourceIsReady()))
 {
     // Exclusive across every process on the machine; the wait released the lock
@@ -45,21 +45,21 @@ holder instead: disposing the `IProcessLockHold` that taking it returns releases
 operating system releases it when the holder's process dies, so a crashed or killed process never leaves it held.
 
 ```csharp
-var sandboxTurn = IProcessLock.New("sandbox-turn", directory);
+var sandboxTurn = IProcessLock.New(new FileInfo(Path.Combine(directory.FullName, "sandbox-turn.lock")));
 using(await sandboxTurn.TakeAsync("running the sandbox specifications", WaitTimeout.Minutes(20)))
 {
-    // Every other process taking "sandbox-turn" in this directory waits until the hold is disposed.
+    // Every other process taking the lock over this file waits until the hold is disposed.
 }
 ```
 
 The wait is a `WaitTimeout`, not a `LockTimeout`: a holder may rightly hold it for minutes, so a long wait is no sign
 of a deadlock. A `Take` that gives up says what the lock is held for, by which process, and since when;
-`TryTake(purpose, WaitTimeout.Zero)` answers at once. The lock is a file in the directory, which its holder keeps open,
-and a wait tries it every 50 milliseconds: it isn't fair, nor reentrant.
+`TryTake(purpose, WaitTimeout.Zero)` answers at once. The lock is its file, which its holder keeps open, and a wait
+tries it every 50 milliseconds: it isn't fair, nor reentrant.
 
-On Windows an ordinary reader can keep `{name}.lock` open while the holder changes. Ownership comes from an OS
-byte-range lock. Read `LastHoldersDescription()` for diagnostics. It reads `{name}.holder` and understands the
-description an earlier Windows version wrote in `{name}.lock`. Both versions exclude each other. An earlier
+On Windows an ordinary reader can keep the lock file open while the holder changes. Ownership comes from an OS
+byte-range lock. Read `LastHoldersDescription()` for diagnostics. It reads `{file}.holder` and understands the
+description an earlier Windows version wrote in the lock file. Both versions exclude each other. An earlier
 version can report an outdated or missing description for a current holder.
 
 ### `IProcessShared<T>` / `IAwaitableProcessShared<T>`
@@ -76,7 +76,7 @@ process makes is visible to all the others at once, and the object survives the 
 - **Atomic updates:** every read and update holds the object's cross-process mutex. The writer stages the new value beside the file and renames it into place. A killed writer leaves either complete value available to readers.
 - **Directory access:** grant the participating processes permission to create and replace files in the chosen directory.
   Set data access restrictions on that directory so they also cover staged values and replacement files. During an
-  update there are two files, each reserving the configured capacity plus its four-byte header.
+  update there are two files, each reserving the configured capacity plus its eight-byte header.
 - **Waits for conditions:** the same condition waits as `IAwaitableMutex`, with the object loaded for each evaluation
   of the condition and saved after an update.
 - **Unreadable state:** `InterprocessObjectDeserializationException` reports the file, in `FilePath`, and the cause. The bytes remain available to a compatible reader.
@@ -89,13 +89,37 @@ process makes is visible to all the others at once, and the object survives the 
   one in MemoryPack's binary form.
 
 ```csharp
-using var visits = IInterprocessObject.NewGlobal("visits", IInterprocessObjectSerializer.Json<Visits>(), () => new Visits(),
-                                                 maxBytes: 4 * 1024, directory);
+using var visits = IInterprocessObject.NewGlobal(new FileInfo(Path.Combine(directory.FullName, "visits.json")),
+                                                 IInterprocessObjectSerializer.Json<Visits>(), () => new Visits(), maxBytes: 4 * 1024);
 visits.Update(it => it.Count++);
 ```
 
+It keeps more files beside its own, named after it: `{file}.signal`, the signal of its mutex, and `{file}.pending`, the
+value it stages before publishing it. Deleting the folder deletes them all.
+
 It came here from Compze.InterprocessObject, which is retired: its types are in the namespace
 `Compze.Threading.Interprocess.ResourceAccess` now.
+
+### The file is the identity
+
+`IAwaitableMutex`, `IAwaitableProcessShared<T>`, `IInterprocessObject<T>` and `IProcessLock` are each opened over a
+file, which is all that identifies them: every process on the machine that opens one over the same file shares it,
+whichever user's and in whichever login session, and different files share nothing. Two spellings of one path, such as
+a relative one and an absolute one, or on Windows one in other capitals, are one file. The mutex of an awaitable mutex
+is named by a hash of its file's full path; another path to the same file, through a link, a junction or a short 8.3
+name, is another mutex. A process lock is the file itself, so any path to it is the same lock.
+
+There are no variants scoped to a login session: whoever can reach the file shares it, so its lock must reach them
+all. Who can share a primitive is who can open its file, but any process on the machine can take the system mutex of
+an awaitable mutex, and so stall those who share it.
+
+Only `IMutex` and `IProcessShared<T>`, which keep no files, are identified by a name, `Global` or `Local`.
+
+Earlier versions named the mutex by a name the caller gave, so a process of an earlier version and one of this version
+never exclude each other: processes that share an awaitable mutex or an awaitable process-shared value move to this
+version together. An interprocess object's file begins with its format, which no earlier version can read, and it
+refuses a file an earlier version wrote, so the two versions can't share an object's file, whatever file a consumer
+gives. A process lock's file is the lock in every version, so they exclude each other.
 
 ### How a wait polls: signal latency against power
 

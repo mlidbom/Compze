@@ -1,8 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
-using Compze.Internals.Testing;
 using Compze.Tessaging.Endpoints.Discovery;
-using Compze.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tessaging.Specifications.BestEffort;
 
@@ -22,10 +20,8 @@ abstract class DeliveryRelay(EndpointAddress destination) : IAsyncDisposable
    internal int NotificationExchanges => Volatile.Read(ref _notificationExchanges);
    internal EndpointAddress Destination { get; set; } = destination;
    internal abstract EndpointAddress Address { get; }
-   internal static async Task<DeliveryRelay> StartAsync(EndpointAddress destination, bool serveLegacyAdvertisement = false) =>
-      TestEnv.Transport == Compze.Tests.Infrastructure.Matrix.Transport.AspNetCore
-         ? await HttpDeliveryRelay.StartListeningAsync(destination, serveLegacyAdvertisement)
-         : new FramedDeliveryRelay(destination) { ServeLegacyAdvertisement = serveLegacyAdvertisement };
+   internal static Task<DeliveryRelay> StartAsync(EndpointAddress destination, bool serveLegacyAdvertisement = false) =>
+      Task.FromResult<DeliveryRelay>(new FramedDeliveryRelay(destination) { ServeLegacyAdvertisement = serveLegacyAdvertisement });
 
    protected static Exchange DiscoveryQuery(string wireType) =>
       wireType.Contains("e441c4e2-cc09-4331-9dd9-c9790e72987a", StringComparison.OrdinalIgnoreCase) ? Exchange.Advertisement

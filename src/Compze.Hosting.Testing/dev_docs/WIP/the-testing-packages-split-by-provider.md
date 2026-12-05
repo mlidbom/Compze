@@ -1,5 +1,8 @@
 # Let a test choose its providers in code
 
+> **Compze dropped its HTTP transport, Compze.Tessaging.Transport.AspNetCore, on 2026-12-05** (Magnus, topic
+> `4a831db160a2428ea3f79264dad43fb2`). What this document says of HTTP and ASP.NET Core is history.
+
 **Design and implementation for Magnus · 1 December 2026 · based on Compze `5af7b5474`**
 
 Give each existing `Compze.DbPool.<provider>` package one registration for using its pool as the source of named domain databases. A PostgreSQL specification can then use its ordinary Microsoft container builder, call `PgSqlTestDatabases`, and run the very same `PgSqlDomainDatabase` declaration as production. Its two direct package choices are `Compze.DependencyInjection.Microsoft` and `Compze.DbPool.PostgreSql`. It can do this without a hosting package, a serializer, a transport, xUnit, or a matrix file.
@@ -128,7 +131,7 @@ Move the four enums, `PluggableComponents`, the dimension-specific `ValueFor` ex
 | Dimension | What the suite selects |
 |---|---|
 | `MsSql / MySql / PgSql / Sqlite / SqliteMemory` | The corresponding test-database method. In combined storage specs, use the same choice for the production domain database, DocumentDb, Tessaging and TeventStore registrations. Both SQLite modes use the same persistence registrars. A standalone storage container omits Tessaging persistence. |
-| `Microsoft / Autofac / DryIoc / LightInject` | The existing concrete container builder and its matching `*ChildContainerHostIntegration.RegisterWith` wherever the host needs it. A plain DI-only case can still build an empty container. |
+| `Microsoft / Autofac` | The existing concrete container builder and its matching `*ChildContainerHostIntegration.RegisterWith` wherever the host needs it. A plain DI-only case can still build an empty container. |
 | `SystemTextJson / Newtonsoft` | The corresponding existing registrations for Tessaging, Typermedia, DocumentDb, TeventStore and taggregate snapshots. The broad suite fixture installs that set **once on the root** when previously supplied through pool setup or an explicit serializer request. A pure client uses only its Typermedia serializer. `PCTSerializerAttribute` continues enumerating both serializers independently, with no four-column context. |
 | `AspNetCore / NamedPipes` | Use endpoint registration for servers and the client-only registration for pure clients. Preserve the current standalone client's JSON configuration registration if a fixture relies on it, using its container builder before `TypermediaClient.Build`. |
 

@@ -18,8 +18,7 @@ public partial class Given_a_separate_process_hosting_a_typermedia_endpoint_disc
    ///<summary>A synchronous remote call needs no thread-pool thread: it is sent, answered and finished on the calling thread. The<br/>
    /// endpoint host process, in a process of its own, serves it on its own pool.</summary>
    ///<remarks>The first call, made while the pool is free, waits out the discovery of the endpoint host process, which is the<br/>
-   /// router's background work, on the pool. Over HTTP it also opens the connection the synchronous calls use, which .NET opens<br/>
-   /// on the pool too: see <c>dev_docs/WIP/synchronous-remote-calls-without-the-thread-pool.md</c> in Compze.Tessaging.</remarks>
+   /// router's background work, on the pool.</remarks>
    public abstract class after_a_first_synchronous_tuery : Given_a_separate_process_hosting_a_typermedia_endpoint_discovered_through_a_shared_interprocess_registry
    {
       private protected IRemotableTypermediaNavigator Navigator { get; private set; } = null!;
@@ -31,8 +30,6 @@ public partial class Given_a_separate_process_hosting_a_typermedia_endpoint_disc
          MakeTheFirstSynchronousCall();
       }
 
-      ///<summary>Synchronous, not its asynchronous form, since over HTTP synchronous calls have connections of their own, which<br/>
-      /// this call opens while the pool is still free.</summary>
       void MakeTheFirstSynchronousCall() => Navigator.Get(new TueryAskedByTheSpecificationProcess());
 
       ///<summary>What stalled the DbPool service's synchronous reservations in CI: more synchronous calls at once than the pool has<br/>

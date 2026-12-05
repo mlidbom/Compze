@@ -1,14 +1,13 @@
 using AccountManagement.Domain;
 using Compze.Abstractions;
 using AccountManagement.Domain.Passwords;
-using Newtonsoft.Json;
 
 namespace AccountManagement.API;
 
 public partial class AccountResource
 {
 #pragma warning disable IDE0051 // Remove unused private members
-   [JsonConstructor, System.Text.Json.Serialization.JsonConstructor]AccountResource(EntityId id, Email email, Password password, AccountTommands tommands)
+   [System.Text.Json.Serialization.JsonConstructor] AccountResource(EntityId id, Email email, Password password, AccountTommands tommands)
 #pragma warning restore IDE0051 // Remove unused private members
    {
       Id = id;

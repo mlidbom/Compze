@@ -1,5 +1,8 @@
 # Remote typermedia calls during cancellation and endpoint handover
 
+> **Compze dropped its HTTP transport, Compze.Tessaging.Transport.AspNetCore, on 2026-12-05** (Magnus, topic
+> `4a831db160a2428ea3f79264dad43fb2`). What this document says of HTTP and ASP.NET Core is history.
+
 Approved by Magnus on 2026-12-01 for implementation. Topics 40, 42 and 46. Source baseline `1aa76c244`.
 
 **A caller may repeat an at-most-once post when Compze can prove its handler never started.** The proof is either
