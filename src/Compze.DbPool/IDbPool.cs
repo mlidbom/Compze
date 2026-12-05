@@ -1,5 +1,3 @@
-using Compze.Internals.Logging;
-
 namespace Compze.DbPool;
 
 ///<summary>A pool of empty databases for tests: each reservation name gets a database of its own, which the first call for the name<br/>
@@ -13,10 +11,6 @@ namespace Compze.DbPool;
 /// enough that the databases of a pool that is never disposed soon come back to the other pools.</remarks>
 public interface IDbPool : IDisposable
 {
-   ///<summary>Sets the level from which this pool logs, such as <see cref="LogLevel.Warning"/> to leave out its log of each<br/>
-   /// reservation. Other pools in the process keep theirs.</summary>
-   void SetLogLevel(LogLevel logLevel);
-
    ///<summary>Declares <paramref name="statements"/>, which create tables that the users of the database reserved for<br/>
    /// <paramref name="reservationName"/> leave to the pool, to the schema the pool sets the database up with as it reserves it.<br/>
    /// Statements declared before are declared once. Once the database is reserved, its schema can't change: statements it lacks throw.</summary>

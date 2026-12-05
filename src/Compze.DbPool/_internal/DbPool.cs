@@ -1,5 +1,4 @@
 using Compze.DbPool.SystemCE;
-using Compze.Internals.Logging;
 using Compze.DbPool._private.Tasks;
 using Compze.Threading;
 using Compze.Threading.ResourceAccess;
@@ -37,11 +36,6 @@ sealed partial class DbPool : StrictlyManagedResourceBase<DbPool>, IDbPool
 
    ///<summary>The pool's lock: held only to read and change the reservations, never while a database is reserved or reset.</summary>
    readonly IAwaitableThreadShared<Reservations> _reservations = IAwaitableThreadShared.New(new Reservations(), LockTimeout.Seconds(30));
-
-   ILogger _log = CompzeLogger.For<DbPool>();
-
-   ///<inheritdoc/>
-   public void SetLogLevel(LogLevel logLevel) => _reservations.Update(_ => _log = _log.WithLogLevel(logLevel));
 
    ///<inheritdoc/>
    public void DeclareSchema(string reservationName, IReadOnlyList<string> statements) =>
@@ -94,8 +88,7 @@ sealed partial class DbPool : StrictlyManagedResourceBase<DbPool>, IDbPool
       LentDatabase? lentDatabase = null;
       try
       {
-         lentDatabase = _lender.Lend(reservationName, reservation.Schema, _log, cancellationToken);
-         _log.Info($"Reserved pool database: {lentDatabase.Name}");
+         lentDatabase = _lender.Lend(reservationName, reservation.Schema, cancellationToken);
       }
       finally
       {
@@ -109,8 +102,7 @@ sealed partial class DbPool : StrictlyManagedResourceBase<DbPool>, IDbPool
       LentDatabase? lentDatabase = null;
       try
       {
-         lentDatabase = await _lender.LendAsync(reservationName, reservation.Schema, _log, cancellationToken).caf();
-         _log.Info($"Reserved pool database: {lentDatabase.Name}");
+         lentDatabase = await _lender.LendAsync(reservationName, reservation.Schema, cancellationToken).caf();
       }
       finally
       {
