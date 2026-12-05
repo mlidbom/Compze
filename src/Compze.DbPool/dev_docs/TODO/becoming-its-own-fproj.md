@@ -119,6 +119,13 @@ reserved until the reservations lapse. An experiment's ~95 leaked pools blocked 
 - **The likely way:** a connection the service watches, from DbPool's own protocol (step 3), which sees the process end
   as the connection closes.
 
+### Owed beside the steps
+
+- **The 39 GB of dead catalog rows in this machine's PostgreSQL pool databases** (`compze_dbpool_v4_*`), from
+  `why-autovacuum-stopped`, 2026-12-05: a PostgreSQL bug kept autovacuum out of them since about 2026-11-28. Once its
+  launcher fix is in and the current release is out, at a moment when no pool holds a database here, the service drops
+  those databases and recreates them on demand.
+
 ## What changes for whom
 
 - **Compze's tests,** DbPool's only consumer: the new adapter packages and their namespaces in place of
