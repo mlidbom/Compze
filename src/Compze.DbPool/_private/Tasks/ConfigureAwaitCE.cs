@@ -39,16 +39,16 @@ static class ConfigureAwaitCE
    ///<summary>Awaited, resumes on the thread pool without capturing the <see cref="SynchronizationContext"/>: see <see cref="ConfigureAwaitCE"/>.</summary>
    internal static ValueTaskAwaitableResumingOnTheThreadPool caf(this ValueTask @this)
    {
-      //review: the old extension method syntax, not an extension block as Compze's C# conventions ask, as in Compze.Internals.SystemCE's
-      //   ConfigureAwaitCE, where Magnus approved it on 2026-11-28: CA2012, which checks that a ValueTask is consumed, doesn't count a ValueTask
-      //   as passed on when it is the receiver of an extension block's method.
+      //rationale:violation-approved:Magnus-2026-12-05: the old extension method syntax, not an extension block as Compze's C# conventions ask,
+      //   as in Compze.Internals.SystemCE's ConfigureAwaitCE (approved 2026-11-28): CA2012, which checks that a ValueTask is consumed, doesn't
+      //   count a ValueTask as passed on when it is the receiver of an extension block's method.
       return new ValueTaskAwaitableResumingOnTheThreadPool(@this);
    }
 
    ///<summary>Awaited, resumes on the thread pool without capturing the <see cref="SynchronizationContext"/>: see <see cref="ConfigureAwaitCE"/>.</summary>
    internal static ValueTaskAwaitableResumingOnTheThreadPool<TResult> caf<TResult>(this ValueTask<TResult> @this)
    {
-      //review: the old extension method syntax: see the overload for ValueTask above.
+      //rationale:violation-approved:Magnus-2026-12-05: the old extension method syntax: see the overload for ValueTask above.
       return new ValueTaskAwaitableResumingOnTheThreadPool<TResult>(@this);
    }
 
