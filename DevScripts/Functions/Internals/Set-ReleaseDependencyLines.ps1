@@ -26,6 +26,10 @@ function Set-ReleaseDependencyLines($AwaitingRelease) {
         if (-not $previousVersion) { continue }
         $previousManifest = ReadPublishedPackageManifest $package.PackageId $previousVersion
         $manifest = ReadNupkgManifest (Join-Path $script:CompzeRoot "nupkgs/$($package.PackageId).$($package.Version).nupkg")
+        #bug: a .NET tool's package, such as Compze.DbPool.Service, lists no dependencies, as it carries what it uses, so
+        #   neither line below is ever written for it. A tool bumped only because it uses the internals of a package the
+        #   release releases gets an empty section, which the release's changelog check refuses. It needs a line of its own
+        #   saying what it is built with, as Compze.DbPool.Service 0.5.2-alpha's was written by hand (2026-12-05).
         Set-DependencyLine $package $script:RaisedDependencyFloorsLineLead (FormatRaisedDependencyFloorsLine @(GetDependencyFloorsRaisedAcrossAMinorVersion $previousManifest $manifest))
         Set-DependencyLine $package $script:ExactVersionDependenciesLineLead (FormatExactVersionDependenciesLine @(GetExactVersionDependenciesChanged $previousManifest $manifest))
     }
