@@ -14,6 +14,8 @@ public class A_pool_whose_service_stays_away : DbPoolServiceSpecification
    string _whyItFailed = "";
    TimeSpan _tookUntilItFailed;
 
+   public A_pool_whose_service_stays_away() => RunsInOneDIContainersRunAlone();
+
    protected override async Task InitializeAsyncInternal()
    {
       await base.InitializeAsyncInternal();

@@ -3,6 +3,7 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
+using Xunit;
 
 namespace Compze.DbPool.Service.InternalSpecifications;
 
@@ -51,6 +52,11 @@ public abstract class DbPoolServiceSpecification : UniversalTestBase
 
    ///<summary>Where the specification's service listens.</summary>
    protected IPEndPoint ServiceAddress => _service._assert().NotNull().Address;
+
+   ///<summary>Skips the specification but in one DI container's run: for a specification that waits out one of the client's patiences, in<br/>
+   /// which the DI container that made the pool plays no part.</summary>
+   protected static void RunsInOneDIContainersRunAlone() =>
+      Assert.SkipUnless(TestEnv.DIContainer == DIContainer.Microsoft, "It waits out a patience of the DbPool client, in which the DI container plays no part: the Microsoft container's run specifies it.");
 
    ///<summary>Starts a service that owns no SQL instance, and returns where it listens.</summary>
    protected async Task<IPEndPoint> StartAServiceOwningNoInstanceAsync()
