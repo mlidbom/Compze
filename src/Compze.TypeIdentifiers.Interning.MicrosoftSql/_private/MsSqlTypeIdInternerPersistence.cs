@@ -4,7 +4,6 @@ using Compze.Abstractions.Time;
 using Compze.Sql.Common._internal;
 using Compze.Sql.MicrosoftSql._internal;
 using Compze.Internals.SystemCE.TransactionsCE;
-using Microsoft.Data.SqlClient;
 using Types = Compze.TypeIdentifiers.Interning.TypeIdsTableSchema.Types;
 using Strings = Compze.TypeIdentifiers.Interning.TypeIdsTableSchema.Strings;
 using Names = Compze.TypeIdentifiers.Interning.TypeIdsTableSchema.Names;
@@ -21,7 +20,7 @@ partial class MsSqlTypeIdInternerPersistence(IMsSqlConnectionPool databasesConne
 
    ///<summary>The lock serializing the interner's writes across every process using the database: an application lock, held by a<br/>
    /// session of each write's own, which no pool keeps open: ending the session releases the lock.</summary>
-   readonly SessionScopedLock<ICompzeMsSqlConnection, SqlCommand> _writeLock = databasesConnectionPool.ASessionScopedLock(ApplicationNameOfItsConnections, TakeTheWriteLock);
+   readonly SessionScopedLock<ICompzeMsSqlConnection> _writeLock = databasesConnectionPool.ASessionScopedLock(ApplicationNameOfItsConnections, TakeTheWriteLock);
 
    ///<summary>The name the database server shows for the interner's connections.</summary>
    const string ApplicationNameOfItsConnections = "Compze type id interner";

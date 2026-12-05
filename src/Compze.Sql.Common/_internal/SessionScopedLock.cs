@@ -1,5 +1,6 @@
 using System.Transactions;
 using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.SystemCE;
 using Compze.Threading;
 
 namespace Compze.Sql.Common._internal;
@@ -16,28 +17,33 @@ namespace Compze.Sql.Common._internal;
 /// don't wait, release theirs with a command before their disposal returns: see <see cref="ProcessLocks.DatabaseServerProcessLocks"/>.</remarks>
 ///<remarks>This process's holders take turns before each opens its session, so that this process has at most one session that waits for<br/>
 /// the lock or holds it, however many of its threads want it at once.</remarks>
-sealed class SessionScopedLock<TConnection, TCommand>
-   where TConnection : IPoolableConnection, ICompzeDbConnection<TCommand>
-   where TCommand : DbCommand
+sealed class SessionScopedLock<TConnection> where TConnection : IPoolableConnection
 {
-   readonly IDbConnectionPool<TConnection, TCommand> _unpooledSessions;
+   readonly Func<string> _unpooledConnectionString;
+   readonly Func<string, TConnection> _connectionTo;
    readonly Action<TConnection> _takeTheLock;
    readonly IMonitor _turnsOfThisProcess = IMonitor.New();
 
-   ///<summary>The lock that <paramref name="takeTheLock"/> takes on a session that <paramref name="unpooledSessions"/> opens, each a session of its<br/>
-   /// own that ends as its connection is disposed.</summary>
-   internal SessionScopedLock(IDbConnectionPool<TConnection, TCommand> unpooledSessions, Action<TConnection> takeTheLock)
+   ///<summary>The lock that <paramref name="takeTheLock"/> takes on a connection that <paramref name="connectionTo"/> makes to<br/>
+   /// <paramref name="unpooledConnectionString"/>, a connection string that turns pooling off, so that the connection's disposal ends its session.</summary>
+   internal SessionScopedLock(Func<string> unpooledConnectionString, Func<string, TConnection> connectionTo, Action<TConnection> takeTheLock)
    {
-      _unpooledSessions = unpooledSessions;
+      _unpooledConnectionString = unpooledConnectionString;
+      _connectionTo = connectionTo;
       _takeTheLock = takeTheLock;
    }
 
    ///<summary>Runs <paramref name="work"/> on a session of its own that holds the lock, outside any ambient transaction, and then ends the<br/>
    /// session, releasing the lock.</summary>
    internal TResult Holding<TResult>(Func<TConnection, TResult> work) =>
-      _turnsOfThisProcess.Locked(() => TransactionScopeCe.Execute(() => _unpooledSessions.UseConnection(session =>
+      _turnsOfThisProcess.Locked(() => TransactionScopeCe.Execute(() =>
       {
+         using var session = _connectionTo(_unpooledConnectionString());
+         session.Open();
          _takeTheLock(session);
          return work(session);
-      }), TransactionScopeOption.Suppress));
+      }, TransactionScopeOption.Suppress));
+
+   ///<summary>As <see cref="Holding{TResult}"/>, for <paramref name="work"/> that returns nothing.</summary>
+   internal void Holding(Action<TConnection> work) => Holding(work.ToFunc());
 }

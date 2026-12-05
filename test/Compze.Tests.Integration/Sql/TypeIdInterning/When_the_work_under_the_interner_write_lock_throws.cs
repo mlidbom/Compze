@@ -54,17 +54,16 @@ public class When_the_work_under_the_interner_write_lock_throws : UniversalTestB
    {
       Exception _failure = null!;
 
-      protected override Task InitializeAsyncInternal()
+      protected override async Task InitializeAsyncInternal()
       {
          Xunit.Assert.SkipUnless(TestEnv.SqlLayer is SqlLayer.MsSql or SqlLayer.PgSql or SqlLayer.MySql, "SQLite's write lock is no database server session's.");
-         var connectionString = _container.Resolve<DbPool.IDbPool>().ConnectionStringFor(DatabaseName);
+         var connectionString = await _container.Resolve<DbPool.IDbPool>().ConnectionStringForAsync(DatabaseName);
          _failure = Invoking(() => Persistence.MutateUnderWriteLock<int>(session =>
          {
             ServerDatabaseSessions.EndEverySessionOn(connectionString);
             Invoking(() => session.CurrentNameOf(0)).Must().Throw<Exception>();
             throw new TheWorkFailed();
          })).Must().Throw<Exception>().Which;
-         return Task.CompletedTask;
       }
 
       [PCT] public void the_works_exception_surfaces() => _failure.Must().BeAssignableTo<TheWorkFailed>();
