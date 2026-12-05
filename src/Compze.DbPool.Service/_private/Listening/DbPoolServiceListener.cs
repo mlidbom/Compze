@@ -60,7 +60,7 @@ sealed class DbPoolServiceListener : IAsyncDisposable
       {
          while(true)
          {
-            var connection = await _listener.AcceptSocketAsync(_stopping.Token).caf();
+            if(await TheNextConnectionAsync().caf() is not {} connection) continue;
             _answering.RemoveAll(it => it.IsCompleted);
             _answering.Add(AnswerTheRequestOverAsync(connection));
          }
@@ -73,11 +73,29 @@ sealed class DbPoolServiceListener : IAsyncDisposable
       }
    }
 
-   ///<summary>How long the service waits for a client to end a connection once it has written the answer, before it closes the connection
+   ///<summary>The next connection a client makes, or null when the client reset it before the service accepted it: on Windows, accepting<br/>
+   /// it then fails, for that connection alone. A client resets a connection that it gives up on, as when no answer came in time, or its<br/>
+   /// reservation was cancelled, and one the service was too busy to accept meanwhile waits in the listening socket's queue.</summary>
+   ///<remarks>Seen with a proxy in front of the service, which accepted nothing while a pool gave up on its request: the next accept failed<br/>
+   /// with <see cref="SocketError.ConnectionReset"/> (10054). A loop that let it end would accept no more connections.</remarks>
+   async Task<Socket?> TheNextConnectionAsync()
+   {
+      try
+      {
+         return await _listener.AcceptSocketAsync(_stopping.Token).caf();
+      }
+      catch(SocketException reset) when(reset.SocketErrorCode == SocketError.ConnectionReset)
+      {
+         ServiceLog.Warning(reset, "A client reset a connection to the DbPool service before the service accepted it.");
+         return null;
+      }
+   }
+
+   ///<summary>How long the service waits for a client to end a connection once it has written the answer, before it closes the connection<br/>
    /// itself.</summary>
    static readonly TimeSpan PatienceWithTheClientsEnd = TimeSpan.FromSeconds(5);
 
-   ///<summary>Waits, for at most <see cref="PatienceWithTheClientsEnd"/>, for the client to end the connection, as a client does once it has
+   ///<summary>Waits, for at most <see cref="PatienceWithTheClientsEnd"/>, for the client to end the connection, as a client does once it has<br/>
    /// read the answer: so that the connection ends by the client's abort, which leaves no trace of it on either machine.</summary>
    ///<remarks>A connection the service closed first would wait out its close for two minutes on Windows, one on Linux, keeping the client's
    /// port for that time: a connection for each request, at some 130 requests a second from one machine, would use up its ports for the
