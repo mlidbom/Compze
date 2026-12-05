@@ -57,7 +57,7 @@ sealed partial class InterprocessObjectFile
       ///<summary>False once another process has deleted the mapped file, grown its slots, or replaced it with a file in another format: then the<br/>
       /// object's file must be mapped again.</summary>
       internal bool StillMapsTheObjectsFile =>
-         Volatile.Read(ref Unsafe.AsRef<int>(_start + FormatOffset)) == Format
+         Volatile.Read(ref Unsafe.AsRef<int>(_start)) == Format
       && Volatile.Read(ref Unsafe.AsRef<int>(_start + SlotCapacityOffset)) == _slotCapacity;
 
       internal byte[] CommittedContent()
@@ -65,7 +65,7 @@ sealed partial class InterprocessObjectFile
          var commit = TheCommit;
          if(!commit.FitsAFileWhoseSlotsHold(_slotCapacity))
             throw _objectFile.InvalidContent($"The header commits {commit}, but the file's slots hold {_slotCapacity} bytes each.");
-         return SlotSpan(commit.Slot)[..commit.Length].ToArray();
+         return [..SlotSpan(commit.Slot)[..commit.Length]];
       }
 
       ///<summary>Writes <paramref name="content"/> into the slot that doesn't hold the committed value, then commits it in one 8-byte store.</summary>
@@ -95,7 +95,7 @@ sealed partial class InterprocessObjectFile
          if(file.Length < HeaderSize) throw objectFile.InvalidContent("The header is incomplete.");
          Span<byte> header = stackalloc byte[HeaderSize];
          file.ReadExactly(header);
-         var format = BinaryPrimitives.ReadInt32LittleEndian(header[FormatOffset..]);
+         var format = BinaryPrimitives.ReadInt32LittleEndian(header);
          if(format != Format) throw objectFile.InvalidContent(WhyThisVersionCannotReadTheFormat(format));
          var slotCapacity = BinaryPrimitives.ReadInt32LittleEndian(header[SlotCapacityOffset..]);
          if(slotCapacity < 0 || file.Length < SizeOfAFileWhoseSlotsHold(slotCapacity))

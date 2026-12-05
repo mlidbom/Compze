@@ -2,7 +2,7 @@ using Compze.Must;
 using Compze.Tests.Infrastructure;
 using Compze.Threading.Interprocess.ResourceAccess;
 using Compze.Threading.Specifications.IInterprocessObject_.TestInfrastructure;
-using Compze.xUnitBDD;
+using JetBrains.Annotations;
 using Xunit;
 using static Compze.Must.MustActions;
 
@@ -58,17 +58,17 @@ public abstract class When_an_instance_given_a_larger_maxBytes_opens_an_object :
    [Fact] public void the_instance_given_the_smaller_maxBytes_cannot_write_a_value_larger_than_its_maxBytes() =>
       Invoking(() => _givenTheSmallerMaxBytes.Update(it => it.Name += "y")).Must().Throw<InvalidOperationException>();
 
-   public class after_no_updates : When_an_instance_given_a_larger_maxBytes_opens_an_object
+   [UsedImplicitly] public class after_no_updates : When_an_instance_given_a_larger_maxBytes_opens_an_object
    {
       public after_no_updates() : base(updatesThroughAnInstanceGivenTheSmallerMaxBytes: 0) {}
    }
 
-   public class after_one_update_through_an_instance_given_the_smaller_maxBytes : When_an_instance_given_a_larger_maxBytes_opens_an_object
+   [UsedImplicitly] public class after_one_update_through_an_instance_given_the_smaller_maxBytes : When_an_instance_given_a_larger_maxBytes_opens_an_object
    {
       public after_one_update_through_an_instance_given_the_smaller_maxBytes() : base(updatesThroughAnInstanceGivenTheSmallerMaxBytes: 1) {}
    }
 
-   public class after_two_updates_through_an_instance_given_the_smaller_maxBytes : When_an_instance_given_a_larger_maxBytes_opens_an_object
+   [UsedImplicitly] public class after_two_updates_through_an_instance_given_the_smaller_maxBytes : When_an_instance_given_a_larger_maxBytes_opens_an_object
    {
       public after_two_updates_through_an_instance_given_the_smaller_maxBytes() : base(updatesThroughAnInstanceGivenTheSmallerMaxBytes: 2) {}
    }

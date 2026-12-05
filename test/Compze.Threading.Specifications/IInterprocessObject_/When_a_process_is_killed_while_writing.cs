@@ -1,5 +1,5 @@
+using System.Diagnostics;
 using Compze.Threading.Specifications.IInterprocessObject_.TestInfrastructure;
-using System.IO.Pipes;
 using Compze.Must;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading.Interprocess.ResourceAccess;
@@ -11,7 +11,9 @@ namespace Compze.Threading.Specifications.IInterprocessObject_;
 public class When_a_process_is_killed_while_writing
 {
    const string DirectoryVariable = "COMPZE_INTERRUPTED_WRITE_DIRECTORY";
-   const int PayloadSize = 32 * 1024 * 1024;
+   ///<summary>The size of every generation but the default: each fills it with its number. A write over the committed value, rather than beside<br/>
+   /// it, then shows as a mix of two generations wherever the kill stops it. A copy this large doesn't write its first bytes first.</summary>
+   const int PayloadSize = 64 * 1024 * 1024;
    static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
    [XF] public async Task every_surviving_reader_sees_a_complete_committed_value()
@@ -21,14 +23,9 @@ public class When_a_process_is_killed_while_writing
       {
          using var survivor = Open(directory);
          survivor.Update(it => it.Generation = 1);
-         await using var ready = new NamedPipeServerStream(directory.Name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
-         await using var writer = ExplicitTestInAChildProcess.Start(typeof(When_a_process_is_killed_while_writing), nameof(write_the_replacement),
-                                                                   new Dictionary<string, string> { [DirectoryVariable] = directory.FullName });
-         using var patience = new CancellationTokenSource(Patience);
-         await ready.WaitForConnectionAsync(patience.Token);
-         await ready.ReadExactlyAsync(new byte[1], patience.Token);
-         await ready.WriteAsync(new byte[1], patience.Token); // The writer has serialized generation 2, and writes its 32 MB once it reads this.
-         await writer.KillAsync();
+         await using(var writer = ExplicitTestInAChildProcess.Start(typeof(When_a_process_is_killed_while_writing), nameof(write_generation_2_and_be_killed_while_writing_it),
+                                                                    new Dictionary<string, string> { [DirectoryVariable] = directory.FullName }))
+            (await writer.OutputOnceItExitsAsync(Patience)).Must().Satisfy(it => !it.Contains(ExplicitTestInAChildProcess.SummaryOfOnePassingTest, StringComparison.Ordinal));
 
          var committedGeneration = survivor.Read(it => it.Generation);
          committedGeneration.Must().Satisfy(it => it == 1 || it == 2);
@@ -38,43 +35,47 @@ public class When_a_process_is_killed_while_writing
       finally { await DirectoryUsedByAChildProcess.DeleteAsync(directory, Patience); }
    }
 
-   [XF(Explicit = true)] public void write_the_replacement()
+   [XF(Explicit = true)] public void write_generation_2_and_be_killed_while_writing_it()
    {
-      var directory = new DirectoryInfo(Environment.GetEnvironmentVariable(DirectoryVariable)!);
-      using var ready = new NamedPipeClientStream(".", directory.Name, PipeDirection.InOut);
-      ready.Connect((int)Patience.TotalMilliseconds);
-      using var shared = Open(directory, ready);
+      using var shared = Open(new DirectoryInfo(Environment.GetEnvironmentVariable(DirectoryVariable)!), killsThisProcessWhileGeneration2IsWritten: true);
+      shared.Update(it => it.Generation = 1); // Runs the code that writes a value once, so that compiling it takes none of the time before the kill.
       shared.Update(it => it.Generation = 2);
-      ready.ReadByte(); // Keeps the writer alive until the parent kills it, also when it finished writing first.
    }
 
-   static IInterprocessObject<Value> Open(DirectoryInfo directory, Stream? ready = null) =>
-      InterprocessObjectIn.Open(directory.Name, new Serializer(ready), () => new Value(), PayloadSize, directory);
+   static IInterprocessObject<Value> Open(DirectoryInfo directory, bool killsThisProcessWhileGeneration2IsWritten = false) =>
+      InterprocessObjectIn.Open(directory.Name, new Serializer(killsThisProcessWhileGeneration2IsWritten), () => new Value(), PayloadSize, directory);
 
    sealed class Value
    {
       internal byte Generation { get; set; }
    }
 
-   sealed class Serializer(Stream? ready) : IInterprocessObjectSerializer<Value>
+   sealed class Serializer : IInterprocessObjectSerializer<Value>
    {
-      readonly Stream? _ready = ready;
+      readonly bool _killsThisProcessWhileGeneration2IsWritten;
+
+      internal Serializer(bool killsThisProcessWhileGeneration2IsWritten) => _killsThisProcessWhileGeneration2IsWritten = killsThisProcessWhileGeneration2IsWritten;
+
       public byte[] Serialize(Value instance)
       {
-         if(instance.Generation != 2) return [instance.Generation];
-         var replacement = new byte[PayloadSize];
-         Array.Fill(replacement, instance.Generation);
-         _ready!.WriteByte(1);
-         _ready.ReadByte();
-         return replacement;
+         if(instance.Generation == 0) return [0];
+         var generation = new byte[PayloadSize];
+         Array.Fill(generation, instance.Generation);
+         if(_killsThisProcessWhileGeneration2IsWritten && instance.Generation == 2) KillThisProcessWhileItWrites();
+         return generation;
       }
 
       public Value Deserialize(byte[] data) => data switch
       {
          [0] => new Value(),
-         [1] => new Value { Generation = 1 },
-         _ when data.Length == PayloadSize && !data.AsSpan().ContainsAnyExcept((byte)2) => new Value { Generation = 2 },
+         _ when data.Length == PayloadSize && !data.AsSpan().ContainsAnyExcept(data[0]) => new Value { Generation = data[0] },
          _ => throw new InvalidDataException("A reader found a partially written generation.")
       };
+
+      ///<summary>Kills this process from a thread of its own, as the serializer hands over the generation. The process stops about 1.6 ms<br/>
+      /// later (measured on Magnus's machine), while the writer copies the 64 MB, which takes it 3 ms or more: a writer that wrote over the<br/>
+      /// committed value failed this specification in 4 runs of 5. A kill from another process takes longer to land: it missed the write in<br/>
+      /// each of twelve runs.</summary>
+      static void KillThisProcessWhileItWrites() => new Thread(() => Process.GetCurrentProcess().Kill()) { IsBackground = true }.Start();
    }
 }

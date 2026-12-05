@@ -20,7 +20,6 @@ sealed partial class InterprocessObjectFile : IDisposable
    /// every instance that still has that file mapped then maps the object's file again at its next access.</summary>
    const int FormatOfADeletedFile = 0;
 
-   const int FormatOffset = 0;
    const int SlotCapacityOffset = sizeof(int);
    const int CommitOffset = 2 * sizeof(int);
    const int HeaderSize = CommitOffset + sizeof(long);
@@ -119,7 +118,7 @@ sealed partial class InterprocessObjectFile : IDisposable
       File.Delete(_stagingPath); // A killed writer can leave its staging file owned by a different account.
       using var staging = File.Open(_stagingPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read | FileShare.Delete);
       Span<byte> header = stackalloc byte[HeaderSize];
-      BinaryPrimitives.WriteInt32LittleEndian(header[FormatOffset..], Format);
+      BinaryPrimitives.WriteInt32LittleEndian(header, Format);
       BinaryPrimitives.WriteInt32LittleEndian(header[SlotCapacityOffset..], _maxBytes);
       BinaryPrimitives.WriteInt64LittleEndian(header[CommitOffset..], new Commit(slot: 0, content.Length).Word);
       staging.Write(header);

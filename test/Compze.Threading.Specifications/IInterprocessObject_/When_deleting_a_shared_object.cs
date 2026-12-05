@@ -1,4 +1,3 @@
-using Compze.Threading.Specifications.TestInfrastructure;
 using Compze.Must;
 using Compze.Threading.Interprocess.ResourceAccess;
 using Compze.Threading.Specifications.IInterprocessObject_.TestInfrastructure;
@@ -13,7 +12,7 @@ public class When_deleting_a_shared_object
       var directory = Directory.CreateTempSubdirectory();
       try
       {
-         using var first = Open(directory);
+         var first = Open(directory);
          using var second = Open(directory);
          first.Update(it => it.Name = "Previous");
          second.Read(it => it.Name).Must().Be("Previous");
@@ -48,7 +47,7 @@ public class When_deleting_a_shared_object
       {
          using var shared = Open(directory);
          shared.Update(it => it.Name = "Previous");
-         using(var reader = directory.GetFiles("*.mmf").Single().Open(FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+         using(directory.GetFiles("*.mmf").Single().Open(FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
             MustActions.Invoking(shared.Delete).Must().Throw<IOException>();
          shared.Read(it => it.Name).Must().Be("Previous");
          shared.Delete();
