@@ -4,9 +4,13 @@ All notable changes to Compze.Must will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.12.0-alpha
+## 0.12.1-alpha
 
 - **Awaits through `caf()` from Compze.Threading,** where it moved from Compze.Internals.SystemCE. Code of yours that calls `caf()` needs `using Compze.Threading.Tasks;` once this upgrade brings the new Compze.Internals.SystemCE. Nothing else changed.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.19.0-internal (was 0.17.0-internal), Compze.Threading 0.17.0-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.12.0-alpha
+
 - **Fixed: failure messages now show a value's members in ordinal order in every culture.** Previously the current culture determined their order. In expected messages that show both properties starting with `A`–`Z` and fields starting with `_`, those properties now come before those fields.
 
 ## 0.11.0-alpha

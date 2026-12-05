@@ -4,6 +4,10 @@ All notable changes to Compze.TypeIdentifiers.Interning.Sqlite will be documente
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.6.12-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.8-alpha (was 0.11.7-alpha), Compze.Sql.Sqlite 0.11.10-alpha (was 0.11.9-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.6.11-alpha
 
 - **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.9.0-alpha (was 0.8.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.

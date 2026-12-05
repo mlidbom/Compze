@@ -4,10 +4,15 @@ All notable changes to Compze.Teventive.MemoryImageStateStore will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.9.7-alpha
+## 0.9.8-alpha
 
 - **Awaits through `caf()` from Compze.Threading,** where it moved from Compze.Internals.SystemCE. Code of yours that calls `caf()` needs `using Compze.Threading.Tasks;` once this upgrade brings the new Compze.Internals.SystemCE.
 - **No longer requires Compze.Internals.SystemCE's exact version:** it uses only Compze.Internals.SystemCE's public API, so a minimum version of it is enough.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.19.0-internal (was 0.18.3-internal), Compze.Threading 0.17.0-alpha (was 0.16.3-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.14.1-alpha (was 0.14.0-alpha), Compze.Teventive 0.15.1-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.9.7-alpha
+
 - **The refusal of a store whose lock's holder recorded nothing names the second cause:** besides a memory image that took the lock this instant, a record that is gone, as when the storage that kept it was emptied while the lock was held, such as a database that a pool emptied while a test still used it. It said only the first, which misled.
 
 ## 0.9.6-alpha

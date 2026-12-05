@@ -4,9 +4,14 @@ All notable changes to Compze.Threading.Interprocess will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.17.0-alpha
+## 0.17.1-alpha
 
 - **Awaits through `caf()` from Compze.Threading,** where it moved from Compze.Internals.SystemCE. Code of yours that calls `caf()` needs `using Compze.Threading.Tasks;` once this upgrade brings the new Compze.Internals.SystemCE. Nothing else changed.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.19.0-internal (was 0.18.3-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Threading 0.17.0-alpha (was 0.16.3-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.17.0-alpha
+
 - **Breaking: an awaitable mutex, an awaitable process-shared value, an interprocess object and a process lock are each opened over a `FileInfo`, which is all that identifies them,** in place of a name and a directory: `IAwaitableMutex.Global(file, …)`, `IAwaitableProcessShared.Global(file, shared, …)`, `IInterprocessObject.NewGlobal(file, serializer, createDefault, maxBytes, …)` and `IProcessLock.New(file)`. Every process on the machine that opens one over the same file shares it, and different files share nothing. Two spellings of one path, such as a relative one and an absolute one, or on Windows one in other capitals, are one file. Before, the mutex was named by the name alone, so one name in two directories was one lock with two signals; and an interprocess object's name became a file name by replacing what a file name can't hold with `_`, so `a\b` and `a_b` were one object.
 - **Breaking: the variants scoped to a login session are removed:** `IAwaitableMutex.Local`, `IAwaitableProcessShared.Local` and `IInterprocessObject.NewLocal`. Every process that can reach a file shares it, so a lock scoped to a login session, on Unix to a shell, was a second lock over the same file. `IAwaitableMutex.IsGlobal` and `IAwaitableMutex.Name` go with them. `IMutex` and `IProcessShared`, which keep no files, are unchanged.
 - **The files beside the one given:** an awaitable mutex's file is its signal. An interprocess object's file is its state, its signal is `{file}.signal`, and the value it stages before publishing it `{file}.pending`. A process lock's file is the lock, and its holder describes itself in `{file}.holder`, where it was `{name}.holder`.
