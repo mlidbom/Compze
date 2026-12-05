@@ -55,9 +55,11 @@ release notes on nuget.org.
 
 1. Commit the release preparation on the work branch. Run `C-Build` locally and check for zero warnings. On threadripper
    run `pwsh ~/.claude/src/run-on-threadripper.ps1 -Checkout <worktree> -Command 'Import-Module ./DevScripts/Compze.psm1 -DisableNameChecking; C-Test -All'`.
-2. Push the branch, then start CI on it: a push to a work branch starts none.
-   `gh workflow run ci.yml --repo mlidbom/Compze --ref <branch>`, then `gh run list --workflow ci.yml --commit <full-sha>`.
-   The CI matrix includes Release on Linux.
+2. Push the branch, then start a full CI run on it: a push to a work branch starts none.
+   `gh workflow run ci.yml --repo mlidbom/Compze --ref <branch>`, with no `-f` choices, then
+   `gh run list --workflow ci.yml --commit <full-sha>`. The CI matrix includes Release on Linux. A partial run, started
+   with choices to test part of the matrix, is for checking a change confined to one persistence layer or transport, or a
+   flake, along the way (`ci.yml`'s header says how); it never verifies a release, and the gate refuses it.
    Run `.github/scripts/Assert-CiPassedForCommit.ps1 -Repository mlidbom/Compze -CommitSha <full-sha>` to verify coverage.
    The gate checks that the covering run actually ran its test jobs and every job passed. Investigate CI failures with
    the diagnosing-ci-flakiness skill.
