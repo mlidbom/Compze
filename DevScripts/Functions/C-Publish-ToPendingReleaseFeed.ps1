@@ -14,6 +14,9 @@ function C-Publish-ToPendingReleaseFeed {
     (.github/scripts/Get-PackagesToRelease.ps1).
 
     A version published here must be the version that ships, so:
+    - It refuses while a Create Releases run hasn't finished publishing, as C-Prepare-Release and C-SimulateRelease do
+      (.github/scripts/lib/ReleaseRunsStillPublishing.ps1): until it has, that release's versions have no release tag, and
+      would be published here as this release's own, built from HEAD.
     - It packs what HEAD holds, in a temporary clean worktree of HEAD that it removes afterwards
       (Invoke-InCleanWorktreeOfHead), whatever the checkout's working tree holds. Uncommitted changes in the checkout
       don't stop it, and are not published: it warns that they exist. It builds the solution from scratch there.
@@ -51,5 +54,6 @@ function C-Publish-ToPendingReleaseFeed {
     # "nuget.org has not released it" or "has released it", and carry on deleting or publishing on that misreading.
     $ErrorActionPreference = 'Stop'
 
+    Assert-NoReleaseIsPublishing 'C-Publish-ToPendingReleaseFeed'
     Invoke-PendingReleasePublication -Replace:$Replace
 }

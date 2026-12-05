@@ -8,9 +8,9 @@
 # pushes to and prune waits for, and a failed nuget-org job is rerun on its own. A dry run, a run of
 # create-releases-dry-run.yml, publishes nothing, and isn't a run of publish-nuget.yml.
 #
-# Used by the Create Releases workflow's pack job (Assert-NoEarlierReleaseIsPublishing.ps1), and by C-Prepare-Release and
-# C-SimulateRelease. DevScripts dot-sources this file into an interactive PowerShell session, so nothing in it may call
-# exit. Needs gh, with read access to the repository's Actions (GH_TOKEN in a workflow).
+# Used by the Create Releases workflow's pack job (Assert-NoEarlierReleaseIsPublishing.ps1), and by C-Prepare-Release,
+# C-SimulateRelease and C-Publish-ToPendingReleaseFeed. DevScripts dot-sources this file into an interactive PowerShell
+# session, so nothing in it may call exit. Needs gh, with read access to the repository's Actions (GH_TOKEN in a workflow).
 
 function GetReleaseRunsStillPublishing([string]$Repository, [long]$CreatedBeforeRunId) {
     # A line for each of the repository's Create Releases runs that hasn't finished publishing, naming it and its unfinished
