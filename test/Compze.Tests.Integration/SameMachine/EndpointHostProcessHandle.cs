@@ -25,6 +25,7 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
    readonly CapturedConsoleStream _standardOutput = new();
    readonly CapturedConsoleStream _standardError = new();
    readonly TaskCompletionSource _outsideWorkerStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly TaskCompletionSource<string> _registryServerStoppedOnAFailure = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly Task _consoleCaptured;
 
    ///<summary>Launches the endpoint host process hosting <paramref name="composition"/> (one of <see cref="EndpointHostProcessProgram"/>'s<br/>
@@ -35,9 +36,10 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
 
    ///<summary>Launches the endpoint host process hosting a registry server of the registry across machines<br/>
    /// (<see cref="EndpointHostProcessProgram.RegistryServerMode"/>), which writes the address it listens at to a file in<br/>
-   /// <paramref name="workDirectory"/>: see <see cref="RegistryServerAddressOnceWritten"/>.</summary>
-   internal static EndpointHostProcessHandle StartHostingARegistryServer(DirectoryInfo workDirectory) =>
-      new($"{EndpointHostProcessProgram.RegistryServerMode} \"{workDirectory.FullName}\" {Environment.ProcessId}", workDirectory);
+   /// <paramref name="workDirectory"/>: see <see cref="RegistryServerAddressOnceWritten"/>. With <paramref name="filesItMayOpenOnceListening"/>,<br/>
+   /// on Linux, the process may open only about that many more files once its server listens, its sockets included.</summary>
+   internal static EndpointHostProcessHandle StartHostingARegistryServer(DirectoryInfo workDirectory, int? filesItMayOpenOnceListening = null) =>
+      new($"{EndpointHostProcessProgram.RegistryServerMode} \"{workDirectory.FullName}\" {Environment.ProcessId} {filesItMayOpenOnceListening}".TrimEnd(), workDirectory);
 
    ///<summary>Where the registry server writes its address, for a process that hosts one.</summary>
    readonly DirectoryInfo? _registryServerWritesItsAddressIn;
@@ -69,6 +71,8 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
          {
             _standardOutput.Append(line);
             if(line == EndpointHostProcessProgram.OutsideWorkerStarted) _outsideWorkerStarted.TrySetResult();
+            if(line.StartsWith(EndpointHostProcessProgram.RegistryServerStoppedOnAFailure, StringComparison.Ordinal))
+               _registryServerStoppedOnAFailure.TrySetResult(line[EndpointHostProcessProgram.RegistryServerStoppedOnAFailure.Length..]);
          }),
          ChildProcessConsole.ReadOnAThreadOfItsOwn(_process.StandardError, "The endpoint host process's standard error", _standardError.Append));
    }
@@ -100,6 +104,15 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
          Thread.Sleep(PauseBetweenLooksForTheAddress);
       }
       return IPEndPoint.Parse(File.ReadAllText(addressFile.FullName));
+   }
+
+   ///<summary>The full name of the type of what the registry server's <see cref="Compze.Hosting.AcrossMachines.EndpointRegistryServer.Stopped"/> task<br/>
+   /// failed with, once the process hosting it, which <see cref="StartHostingARegistryServer"/> launched, has said that the server<br/>
+   /// stopped on a failure.</summary>
+   internal async Task<string> TypeOfWhatStoppedTheRegistryServerAsync(CancellationToken patience)
+   {
+      await AwaitWhileItRunsAsync(_registryServerStoppedOnAFailure.Task.WaitAsync(patience), "say that its registry server stopped on a failure", patience);
+      return await _registryServerStoppedOnAFailure.Task;
    }
 
    ///<summary>Waits for the exactly-once child to reach its announcement, or reports its exit or startup timeout with its console output.</summary>

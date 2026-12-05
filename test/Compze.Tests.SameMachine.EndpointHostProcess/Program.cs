@@ -62,12 +62,17 @@ public static class Program
    public const string TcpTransport = "Tcp";
 
    ///<summary>The first argument that has the process host an <see cref="EndpointRegistryServer"/> rather than an endpoint, followed by<br/>
-   /// the work directory and the launching specification's process id: see <see cref="ServeARegistryUntilTheSpecificationProcessEndsAsync"/>.</summary>
+   /// the work directory and the launching specification's process id, and, on Linux, optionally by how many more files the process<br/>
+   /// may open once the server listens: see <see cref="ServeARegistryUntilTheSpecificationProcessEndsAsync"/>.</summary>
    public const string RegistryServerMode = "registry-server";
 
    ///<summary>The file in the work directory that the registry server's address, such as <c>127.0.0.1:50123</c>, is written to<br/>
    /// once it listens.</summary>
    public const string RegistryServerAddressFileName = "registry-server-address";
+
+   ///<summary>The start of the line the process writes when its registry server stopped on a failure: the line goes on with the<br/>
+   /// full name of the type of what <see cref="EndpointRegistryServer.Stopped"/> failed with.</summary>
+   public const string RegistryServerStoppedOnAFailure = "The registry server stopped on a failure: ";
 
    /// <summary>The line the outside worker writes once its endpoint has started and announced itself.</summary>
    public const string OutsideWorkerStarted = "Outside worker started";
@@ -92,8 +97,10 @@ public static class Program
       //whole story.
       CompzeLogger.LogLevel = LogLevel.Debug;
 
-      if(args is [RegistryServerMode, var workDirectoryOfTheServer, var processIdOfTheSpecification])
-         return await ServeARegistryUntilTheSpecificationProcessEndsAsync(new DirectoryInfo(workDirectoryOfTheServer), int.Parse(processIdOfTheSpecification, CultureInfo.InvariantCulture));
+      if(args is [RegistryServerMode, var workDirectoryOfTheServer, var processIdOfTheSpecification, .. var filesItMayOpenOnceListening])
+         return await ServeARegistryUntilTheSpecificationProcessEndsAsync(new DirectoryInfo(workDirectoryOfTheServer),
+                                                                          int.Parse(processIdOfTheSpecification, CultureInfo.InvariantCulture),
+                                                                          filesItMayOpenOnceListening is [var howMany] ? int.Parse(howMany, CultureInfo.InvariantCulture) : null);
 
       var registryName = args[0];
       var workDirectory = new DirectoryInfo(args[1]); //Holds the registry's backing file and, for the exactly-once composition, this process's sqlite database files.
@@ -141,17 +148,37 @@ public static class Program
    ///<summary>Hosts an <see cref="EndpointRegistryServer"/> on the loopback address, at a port the operating system picks, and writes<br/>
    /// the address it listens at to <see cref="RegistryServerAddressFileName"/> in <paramref name="workDirectory"/>: for a<br/>
    /// specification whose registry server must be served by another process's thread pool than its own, such as one that holds<br/>
-   /// every thread of its own pool. Serves until the specification process ends.</summary>
-   static async Task<int> ServeARegistryUntilTheSpecificationProcessEndsAsync(DirectoryInfo workDirectory, int specificationProcessId)
+   /// every thread of its own pool, or by a process that may open only a few more files (<paramref name="filesItMayOpenOnceListening"/>).<br/>
+   /// Serves until the specification process ends. When the server stops on a failure before that, writes<br/>
+   /// <see cref="RegistryServerStoppedOnAFailure"/> and goes on until the specification process ends, so that the specification sees<br/>
+   /// what the stopped server does while its process is still there.</summary>
+   static async Task<int> ServeARegistryUntilTheSpecificationProcessEndsAsync(DirectoryInfo workDirectory, int specificationProcessId, int? filesItMayOpenOnceListening)
    {
-      await using var server = EndpointRegistryServer.StartListeningAt(new IPEndPoint(IPAddress.Loopback, port: 0));
+      using var specificationProcess = Process.GetProcessById(specificationProcessId);
+      var specificationProcessEnds = specificationProcess.WaitForExitAsync();
+      var server = EndpointRegistryServer.StartListeningAt(new IPEndPoint(IPAddress.Loopback, port: 0));
+      if(filesItMayOpenOnceListening is {} howMany) //Before the address is written, so that no participant connects before.
+      {
+         if(!OperatingSystem.IsLinux()) throw new PlatformNotSupportedException("Only on Linux does this process limit how many files it may open.");
+         OpenFilesLimit.LowerToAllowOnly(howMany);
+      }
+
       //Written whole under another name and then renamed, so that the specification never reads half of it.
       var beingWritten = Path.Combine(workDirectory.FullName, RegistryServerAddressFileName + ".being-written");
       await File.WriteAllTextAsync(beingWritten, server.ListensAt.ToString());
       File.Move(beingWritten, Path.Combine(workDirectory.FullName, RegistryServerAddressFileName));
 
-      using var specificationProcess = Process.GetProcessById(specificationProcessId);
-      await specificationProcess.WaitForExitAsync();
+      await Task.WhenAny(server.Stopped, specificationProcessEnds);
+      if(server.Stopped.Exception is {} failure)
+      {
+         await Console.Out.WriteLineAsync(RegistryServerStoppedOnAFailure + failure.InnerException?.GetType().FullName);
+         await Console.Error.WriteLineAsync(failure.ToString());
+         await specificationProcessEnds;
+         return 0; //The server has stopped, and its disposal would throw the failure again.
+      }
+
+      await specificationProcessEnds;
+      await server.DisposeAsync();
       return 0;
    }
 
