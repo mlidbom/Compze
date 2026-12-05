@@ -20,6 +20,7 @@ on:
       - 'build/**'
       - 'nuget.config'
       - 'global.json'
+      - '!**/*.md' # Documentation: a package's README.md and CHANGELOG.md are read only when it is packed, and this packs nothing.
   workflow_dispatch:
 
 concurrency:
