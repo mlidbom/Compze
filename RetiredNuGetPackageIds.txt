@@ -39,7 +39,7 @@ Compze.Tessaging.Teventive.TeventStore.Sqlite       -> Compze.Teventive.TeventSt
 Compze.Tessaging.Teventive.TeventStore.Typermedia   -> Compze.Teventive.TeventStore.Typermedia
 
 # ── The Internals label must tell the truth: these are packages consumers compose with (968f46d8f, 2026-07-21) ──
-Compze.Internals.Serialization.Newtonsoft           -> Compze.Serialization.Newtonsoft
+Compze.Internals.Serialization.Newtonsoft           -> Compze.Serialization.Newtonsoft, itself retired since: Compze.Serialization.SystemTextJson
 Compze.Internals.Sql.Common                         -> Compze.Sql.Common
 Compze.Internals.Sql.MicrosoftSql                   -> Compze.Sql.MicrosoftSql
 Compze.Internals.Sql.MySql                          -> Compze.Sql.MySql
@@ -64,3 +64,12 @@ Compze.InterprocessObject.MemoryPack                -> Compze.Threading.Interpro
 
 # ── No code used the MemoryPack plugin, and the JSON serializer Compze.Threading.Interprocess comes with keeps an interprocess object too (2026-11-28) ──
 Compze.Threading.Interprocess.MemoryPack            -> none: IInterprocessObjectSerializer.Json<T>() in Compze.Threading.Interprocess, or a MemoryPack serializer of the consumer's own
+
+# ── Compze supports two DI containers, Microsoft's and Autofac (Magnus, 2026-12-05, topic 4a831db160a2428ea3f79264dad43fb2) ──
+Compze.DependencyInjection.DryIoc                   -> none: Compze.DependencyInjection.Microsoft or Compze.DependencyInjection.Autofac
+Compze.DependencyInjection.DryIoc.Extensions.Hosting -> none: Compze.DependencyInjection.Microsoft.Extensions.Hosting or Compze.DependencyInjection.Autofac.Extensions.Hosting
+Compze.DependencyInjection.LightInject              -> none: Compze.DependencyInjection.Microsoft or Compze.DependencyInjection.Autofac
+Compze.DependencyInjection.LightInject.Extensions.Hosting -> none: Compze.DependencyInjection.Microsoft.Extensions.Hosting or Compze.DependencyInjection.Autofac.Extensions.Hosting
+
+# ── Compze has one serializer, on System.Text.Json (Magnus, 2026-12-05, topic 4a831db160a2428ea3f79264dad43fb2) ──
+Compze.Serialization.Newtonsoft                     -> Compze.Serialization.SystemTextJson
