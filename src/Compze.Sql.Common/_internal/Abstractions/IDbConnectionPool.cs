@@ -69,5 +69,5 @@ interface IDbConnectionPool<out TConnection, out TCommand>
       UseConnection(connection => connection.UseCommand(action));
 
    async Task<TResult> UseCommandAsync<TResult>(Func<TCommand, Task<TResult>> action, CancellationToken cancellationToken = default) =>
-      await UseConnectionAsync(async connection => await connection.UseCommandAsync(action, cancellationToken).caf(), cancellationToken).caf();
+      await UseConnectionAsync(async connection => await connection.UseCommandAsync(action).caf(), cancellationToken).caf();
 }

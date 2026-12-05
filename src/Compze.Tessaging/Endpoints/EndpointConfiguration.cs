@@ -1,9 +1,8 @@
 namespace Compze.Tessaging.Endpoints;
 
-///<summary>An endpoint's identity and naming, fixed at registration: the human-readable <see cref="Name"/>, the durable <see cref="Id"/>, and the configuration key its connection string is read from.</summary>
+///<summary>An endpoint's identity and naming, fixed at registration: the human-readable <see cref="Name"/> and the durable <see cref="Id"/>.</summary>
 public class EndpointConfiguration(string name, EndpointId id)
 {
    internal string Name { get; } = name;
    public EndpointId Id { get; } = id;
-   public string ConnectionStringName { get; } = $"HostedEndpoint.{name}.ConnectionString";
 }

@@ -14,8 +14,6 @@ readonly struct ReadOrder : IComparable<ReadOrder>, IEquatable<ReadOrder>
    readonly BigInteger _integerPart;
    readonly BigInteger _fractionPart;
 
-   public long IntegerPart => (long)_integerPart;
-   public long FractionPart => (long)_fractionPart;
    public override string ToString() => $"{_integerPart}.{_fractionPart:D19}";
 
    public static readonly ReadOrder Zero = new(0, 0);
@@ -29,8 +27,6 @@ readonly struct ReadOrder : IComparable<ReadOrder>, IEquatable<ReadOrder>
    // Using unique values eliminates contention on the UNIQUE ReadOrder index during concurrent INSERTs.
    public static ReadOrder NextTemporaryPlaceholder() =>
       new(TemporaryPlaceholderIntegerPart, Interlocked.Increment(ref _temporaryPlaceholderCounter));
-
-   public static ReadOrder FromParts(long integerPart, long fractionPart) => new(integerPart, fractionPart);
 
    static readonly BigInteger MaxOffset = BigInteger.Parse("1".PadRight(IntegerDigits, '0'), CultureInfo.InvariantCulture);
 
