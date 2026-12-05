@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Nullable>enable</Nullable>
-    <Version>0.4.19-alpha</Version>
+    <Version>0.4.20-alpha</Version>
     <Description>Discontinued: this is its last version. Compze no longer supports SQLite: it runs one writer at a time, so it could never be a fully supported persistence layer. Use Compze.Teventive.MemoryImageStateStore.MicrosoftSql for SQL Server, Compze.Teventive.MemoryImageStateStore.PostgreSql for PostgreSQL or Compze.Teventive.MemoryImageStateStore.MySql for MySQL. The SQLite tables of Compze's memory image state store: SqliteMemoryImageStateStoreSqlLayer(), for a memory image state store kept in the tables of a SQLite domain database, which one memory image at a time uses.</Description>
     <PackageTags>compze;teventive;taggregates;memory-image;sqlite</PackageTags>
   </PropertyGroup>

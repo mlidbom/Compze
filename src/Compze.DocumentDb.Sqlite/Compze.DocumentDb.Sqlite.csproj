@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Nullable>enable</Nullable>
-    <Version>0.5.16-alpha</Version>
+    <Version>0.5.17-alpha</Version>
     <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
     <NoWarn>CS1591</NoWarn>
     <Description>Discontinued: this is its last version. Compze no longer supports SQLite: it runs one writer at a time, so it could never be a fully supported persistence layer. Use Compze.DocumentDb.MicrosoftSql for SQL Server, Compze.DocumentDb.PostgreSql for PostgreSQL or Compze.DocumentDb.MySql for MySQL. SQLite backend for the Compze document database: a SQLite IDocumentDbSqlLayer implementation for Compze.DocumentDb.</Description>
