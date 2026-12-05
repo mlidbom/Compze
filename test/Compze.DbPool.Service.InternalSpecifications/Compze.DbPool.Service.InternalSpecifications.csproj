@@ -21,6 +21,9 @@
     </PackageReference>
     <PackageReference Include="xunit.v3.mtp-off" Version="4.0.3" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Compze.DbPool.Tests.Infrastructure\Compze.DbPool.Tests.Infrastructure.csproj" />
+  </ItemGroup>
   <!-- Compze.DbPool.MicrosoftSql — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_DbPool_MicrosoftSql)' == 'true'">
     <PackageReference Include="Compze.DbPool.MicrosoftSql" Version="*-*" />
@@ -62,8 +65,5 @@
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReference_Compze_xUnitBDD)' != 'true'">
     <ProjectReference Include="..\..\src\Compze.xUnitBDD\Compze.xUnitBDD.csproj" />
-  </ItemGroup>
-  <ItemGroup>
-    <ProjectReference Include="..\Compze.DbPool.Tests.Infrastructure\Compze.DbPool.Tests.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

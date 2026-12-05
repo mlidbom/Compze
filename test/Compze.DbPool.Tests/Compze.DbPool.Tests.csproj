@@ -24,6 +24,9 @@
     <PackageReference Include="MySqlConnector" Version="2.6.1" />
     <PackageReference Include="Npgsql" Version="9.0.4" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Compze.DbPool.Tests.Infrastructure\Compze.DbPool.Tests.Infrastructure.csproj" />
+  </ItemGroup>
   <!-- Compze.DbPool — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_DbPool)' == 'true'">
     <PackageReference Include="Compze.DbPool" Version="*-*" />
@@ -79,8 +82,5 @@
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReference_Compze_xUnitBDD)' != 'true'">
     <ProjectReference Include="..\..\src\Compze.xUnitBDD\Compze.xUnitBDD.csproj" />
-  </ItemGroup>
-  <ItemGroup>
-    <ProjectReference Include="..\Compze.DbPool.Tests.Infrastructure\Compze.DbPool.Tests.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

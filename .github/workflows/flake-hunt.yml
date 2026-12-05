@@ -142,13 +142,10 @@ jobs:
           # Where CI keeps them, for the reason .github/actions/build-and-test gives: the system's temp folder is on Windows' slow C:.
           echo "COMPOSABLE_SQLITE_DATABASE_POOL_BASE_DIRECTORY=$RUNNER_TEMP/CompzeDbPool/Sqlite" >> "$GITHUB_ENV"
 
-      # A SQL server's tests reserve their databases from a DbPool service, which each run starts: see the Hunt step.
+      # A SQL server's tests reserve their databases from a DbPool service, the tool .config/dotnet-tools.json names, which each run
+      # starts: see the Hunt step.
       - name: Build the hunted test project
-        run: |
-          dotnet build "$HUNTED_TEST_PROJECT" --configuration Debug -p:CompzeRuntimeAsync=$RUNTIME_ASYNC
-          case "${{ matrix.persistence }}" in
-            PgSql|MySql|MsSql) dotnet build src/Compze.DbPool.Service/Compze.DbPool.Service.csproj --configuration Debug ;;
-          esac
+        run: dotnet build "$HUNTED_TEST_PROJECT" --configuration Debug -p:CompzeRuntimeAsync=$RUNTIME_ASYNC
 
       - name: Hunt
         env:
@@ -162,7 +159,7 @@ jobs:
             # The whole project, over and over in a test process of its own, until the hunt ends. Its failures are listed at the end.
             # It and the hunted runs share one DbPool service, started once: restarting it would fail the reservations of whichever
             # test process runs meanwhile.
-            bash .github/scripts/start-dbpool-service.sh Debug || exit 1
+            bash .github/scripts/start-dbpool-service.sh || exit 1
             (
               load_run=0
               while [ ! -f stop-the-load ]; do
@@ -195,7 +192,7 @@ jobs:
                 docker restart "$POSTGRES_CONTAINER" > /dev/null
                 until docker exec "$POSTGRES_CONTAINER" pg_isready -U postgres -q; do sleep 1; done
               fi
-              bash .github/scripts/start-dbpool-service.sh Debug || exit 1
+              bash .github/scripts/start-dbpool-service.sh || exit 1
             fi
 
             dotnet test "$HUNTED_TEST_PROJECT" --configuration Debug --no-build --results-directory "TestResults/run-$run" --logger trx \

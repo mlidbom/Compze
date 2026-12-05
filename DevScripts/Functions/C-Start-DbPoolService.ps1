@@ -7,7 +7,8 @@ function C-Start-DbPoolService {
     .DESCRIPTION
     The PostgreSQL, MySQL and SQL Server tests reserve their databases from a DbPool service: the one each test project's build
     property CompzeDbPoolService names, as threadripper:7531, or the one on this machine at port 7531 without it. This starts
-    one on this machine, from this checkout's build (C-Build first), and returns once it takes connections.
+    one on this machine, from this checkout's build of Compze.DbPool.slnx (dotnet build Compze.DbPool.slnx first: C-Build builds no
+    DbPool), and returns once it takes connections.
     C-Stop-DbPoolService stops it.
 
     It owns the SQL instances the master connection strings name, as the tests of this machine always found them: the
@@ -56,7 +57,7 @@ function C-Start-DbPoolService {
         if ($running) { throw "This checkout's DbPool service already runs, as process $($running.Id). C-Stop-DbPoolService stops it." }
     }
     $program = if ($PoolName) { $service.ProgramNamingItsPool } else { $service.Program }
-    if (-not (Test-Path $program)) { throw "There is no build of the DbPool service at $($program): run C-Build first." }
+    if (-not (Test-Path $program)) { throw "There is no build of the DbPool service at $($program): run dotnet build Compze.DbPool.slnx first." }
 
     New-Item -ItemType Directory -Force $service.Folder | Out-Null
     $masterConnectionString = @{

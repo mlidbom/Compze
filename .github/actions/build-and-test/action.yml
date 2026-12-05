@@ -72,8 +72,9 @@ runs:
 
     - name: Start the DbPool service
       shell: bash
-      # The PostgreSQL, MySQL and SQL Server tests reserve their databases from it: see the script. Its log is printed after the tests.
-      run: bash .github/scripts/start-dbpool-service.sh ${{ inputs.configuration }}
+      # The PostgreSQL, MySQL and SQL Server tests reserve their databases from it, the tool at the version .config/dotnet-tools.json
+      # names: see the script. Its log is printed after the tests.
+      run: bash .github/scripts/start-dbpool-service.sh
 
     - name: Test
       shell: bash
@@ -150,6 +151,8 @@ runs:
           if [ -n "$TEST_FILTER" ]; then no_tests_is_an_error=false; else no_tests_is_an_error=true; fi
           for specifications in test/*/WithEveryThreadPoolThreadHeld; do
             test_project=${specifications%/*}
+            # DbPool's, which Compze doesn't build, run in DbPool's own CI (.github/workflows/dbpool-ci.yml).
+            grep -q "\"$test_project/" Compze.AllProjects.slnx || continue
             runs_the_test_project "$test_project" || continue
             echo "Testing $test_project with every worker held and inline socket completions"
             run_tests "$test_project" --filter "$(filtered "FullyQualifiedName~$namespace")" \

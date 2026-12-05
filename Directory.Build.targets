@@ -1,8 +1,9 @@
 <Project>
-  <!-- The build property CompzeDbPoolService for Compze's own projects, which reference Compze.DbPool.ServiceClient as a project,
-       and so get none of its package's build files: a project that references it as a package gets the same file twice, which
-       adds the same setting twice, harmlessly. -->
-  <Import Project="$(MSBuildThisFileDirectory)src/Compze.DbPool.ServiceClient/buildTransitive/Compze.DbPool.ServiceClient.targets" />
+  <!-- The build property CompzeDbPoolService for DbPool's own projects, which reference Compze.DbPool.ServiceClient as a project in
+       Compze.DbPool.slnx, and so get none of its package's build files. Compze's projects take the client as a package, whose
+       buildTransitive folder holds the same file. -->
+  <Import Project="$(MSBuildThisFileDirectory)src/Compze.DbPool.ServiceClient/buildTransitive/Compze.DbPool.ServiceClient.targets"
+          Condition="'$(UsePackageReference_Compze_DbPool_ServiceClient)' != 'true'" />
   <!-- Compze's test projects reserve their databases from the DbPool service on threadripper, which owns the SQL Server, PostgreSQL
        and MySQL the machines here test against. Not in CI, which runs a service of its own and can't reach threadripper, nor in a
        project that names its own. Only test projects, which Microsoft.NET.Test.Sdk marks by the time this file is read: a packable

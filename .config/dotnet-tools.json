@@ -8,6 +8,13 @@
         "flexref"
       ],
       "rollForward": false
+    },
+    "compze.dbpool.service": {
+      "version": "0.5.1-alpha",
+      "commands": [
+        "compze-dbpool-service"
+      ],
+      "rollForward": false
     }
   }
 }

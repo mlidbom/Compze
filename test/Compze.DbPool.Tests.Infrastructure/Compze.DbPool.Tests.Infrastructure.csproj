@@ -15,9 +15,7 @@
   <!-- The SQL layers the specifications run on: TestUsingSqlLayers, made from its example by the first build, which every
        specification project that references this one gets a copy of in its output folder. -->
   <Target Name="EnsureTestUsingSqlLayersExists" BeforeTargets="PrepareForBuild">
-    <Copy SourceFiles="$(MSBuildThisFileDirectory)TestUsingSqlLayers.example"
-          DestinationFiles="$(MSBuildThisFileDirectory)TestUsingSqlLayers"
-          Condition="!Exists('$(MSBuildThisFileDirectory)TestUsingSqlLayers')" />
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)TestUsingSqlLayers.example" DestinationFiles="$(MSBuildThisFileDirectory)TestUsingSqlLayers" Condition="!Exists('$(MSBuildThisFileDirectory)TestUsingSqlLayers')" />
   </Target>
   <ItemGroup>
     <None Remove="TestUsingSqlLayers*" />
@@ -25,8 +23,18 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>
-  <ItemGroup>
+  <!-- Compze.Threading — flex reference -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Threading)' == 'true'">
+    <PackageReference Include="Compze.Threading" Version="*-*" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Threading)' != 'true'">
     <ProjectReference Include="..\..\src\Compze.Threading\Compze.Threading.csproj" />
+  </ItemGroup>
+  <!-- Compze.xUnitMatrix — flex reference -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_xUnitMatrix)' == 'true'">
+    <PackageReference Include="Compze.xUnitMatrix" Version="*-*" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePackageReference_Compze_xUnitMatrix)' != 'true'">
     <ProjectReference Include="..\..\src\Compze.xUnitMatrix\Compze.xUnitMatrix.csproj" />
   </ItemGroup>
 </Project>

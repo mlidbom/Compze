@@ -67,17 +67,7 @@ public static class AwaitThroughCafPolicy
       typeof(ValueTaskAwaitableResumingOnTheThreadPool<>)
    };
 
-   ///<summary>The full names of the copies of <see cref="CafsAwaitables"/> that Compze.DbPool keeps, internal to it, since it uses neither<br/>
-   /// Compze.Internals.SystemCE nor Compze.Threading's internal caf.</summary>
-   static readonly IReadOnlySet<string> DbPoolsCopiesOfCafsAwaitables = new HashSet<string>(StringComparer.Ordinal)
-   {
-      "Compze.DbPool._internal.Tasks.TaskAwaitableResumingOnTheThreadPool",
-      "Compze.DbPool._internal.Tasks.TaskAwaitableResumingOnTheThreadPool`1",
-      "Compze.DbPool._internal.Tasks.ValueTaskAwaitableResumingOnTheThreadPool",
-      "Compze.DbPool._internal.Tasks.ValueTaskAwaitableResumingOnTheThreadPool`1"
-   };
-
-   static bool IsOneOfCafsAwaitables(Type type) => CafsAwaitables.Contains(type) || DbPoolsCopiesOfCafsAwaitables.Contains(type.FullName!);
+   static bool IsOneOfCafsAwaitables(Type type) => CafsAwaitables.Contains(type);
 
    static readonly IReadOnlySet<Type> TaskTypes = new HashSet<Type> { typeof(Task), typeof(Task<>), typeof(ValueTask), typeof(ValueTask<>) };
 

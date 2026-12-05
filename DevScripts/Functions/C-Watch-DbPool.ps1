@@ -84,7 +84,7 @@ function C-Watch-DbPool {
     $dbPoolAssembly = Get-ChildItem (Join-Path $Checkout 'src\Compze.DbPool\bin\Debug\net*\Compze.DbPool.dll') -ErrorAction SilentlyContinue |
         Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if (-not $dbPoolAssembly) {
-        Write-Error "No Compze.DbPool.dll under $Checkout\src\Compze.DbPool\bin\Debug: build first, with C-Build."
+        Write-Error "No Compze.DbPool.dll under $Checkout\src\Compze.DbPool\bin\Debug: build first, with dotnet build Compze.DbPool.slnx."
         return
     }
 

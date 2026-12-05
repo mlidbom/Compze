@@ -4,9 +4,12 @@
 # src/TestUsingPluggableComponentCombinations name, in the job's service containers, and runs in the background until the job ends
 # or stop-dbpool-service.sh stops it. It logs to $RUNNER_TEMP/dbpool-service.log, appending, so a log of every start survives.
 #
-# Usage: start-dbpool-service.sh <configuration>, the configuration Compze.DbPool.Service was built in, such as Debug.
+# The service is the tool Compze.DbPool.Service, at the version .config/dotnet-tools.json names: Compze builds no DbPool. It runs
+# from the tool's package, not through dotnet tool run, which would run it in a child process of its own, out of reach of the
+# process id that stop-dbpool-service.sh stops.
+#
+# Usage: start-dbpool-service.sh
 set -e
-configuration="$1"
 
 combinations=src/TestUsingPluggableComponentCombinations
 instances=""
@@ -18,8 +21,13 @@ if [ -z "$instances" ]; then
   exit 0
 fi
 
+dotnet tool restore > /dev/null
+version=$(dotnet tool list --local | awk '$1 == "compze.dbpool.service" { print $2 }')
+program=$(ls "${NUGET_PACKAGES:-$HOME/.nuget/packages}/compze.dbpool.service/$version/tools/"*/any/Compze.DbPool.Service.dll | head -n 1)
+echo "The DbPool service $version: $program"
+
 printf '{ %s"ListenOn": "127.0.0.1", "Port": 7531 }\n' "$instances" > "$RUNNER_TEMP/dbpool-service.json"
-nohup dotnet "src/Compze.DbPool.Service/bin/$configuration/net11.0/Compze.DbPool.Service.dll" run --configuration "$RUNNER_TEMP/dbpool-service.json" >> "$RUNNER_TEMP/dbpool-service.log" 2>&1 &
+nohup dotnet "$program" run --configuration "$RUNNER_TEMP/dbpool-service.json" >> "$RUNNER_TEMP/dbpool-service.log" 2>&1 &
 echo $! > "$RUNNER_TEMP/dbpool-service.pid"
 for attempt in $(seq 1 120); do
   if (echo > /dev/tcp/127.0.0.1/7531) 2>/dev/null; then exit 0; fi
