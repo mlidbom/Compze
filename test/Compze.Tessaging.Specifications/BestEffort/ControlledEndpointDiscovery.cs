@@ -3,6 +3,7 @@ using Compze.Hosting.SameMachine;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Endpoints.Exceptions;
+using Compze.Tests.Infrastructure.Hosting;
 
 namespace Compze.Tessaging.Specifications.BestEffort;
 
@@ -10,8 +11,8 @@ namespace Compze.Tessaging.Specifications.BestEffort;
 /// advertised peer witnesses whether the discovering endpoint has installed or retired its route.</summary>
 sealed class ControlledEndpointDiscovery : IDisposable
 {
-   internal InterprocessEndpointRegistry Registry { get; } = InterprocessEndpointRegistry.OpenOrCreate(
-      Guid.NewGuid().ToString(), Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "EndpointRegistry")));
+   readonly EndpointRegistryInATemporaryDirectory _registry = new();
+   internal InterprocessEndpointRegistry Registry => _registry.Registry;
    Peer[] _advertised = [];
 
    internal sealed class Peer(Endpoint endpoint, Type tuery, EndpointAddress? via = null)
@@ -48,9 +49,5 @@ sealed class ControlledEndpointDiscovery : IDisposable
       }
    }
 
-   public void Dispose()
-   {
-      Registry.Delete();
-      Registry.Dispose();
-   }
+   public void Dispose() => _registry.Dispose();
 }

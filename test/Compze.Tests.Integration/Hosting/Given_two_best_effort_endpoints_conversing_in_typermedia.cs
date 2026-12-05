@@ -1,11 +1,8 @@
 using System.Text.Json.Serialization;
 using Compze.Tessaging.Endpoints;
-using Compze.Tessaging.Endpoints.Discovery;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting;
-using Compze.Hosting.SameMachine;
-using Compze.Underscore;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Threading.Tasks;
@@ -17,6 +14,7 @@ using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.TessageTypes;
 using static Compze.Must.MustActions;
+using Compze.Tests.Infrastructure.Hosting;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -35,8 +33,7 @@ namespace Compze.Tests.Integration.Hosting;
 ///</summary>
 public class Given_two_best_effort_endpoints_conversing_in_typermedia : UniversalTestBase
 {
-   static DirectoryInfo TestDirectory => new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "EndpointRegistry"))._mutate(it => it.Create());
-   readonly InterprocessEndpointRegistry _registry = InterprocessEndpointRegistry.OpenOrCreate(Guid.NewGuid().ToString(), TestDirectory);
+   readonly EndpointRegistryInATemporaryDirectory _registry = new();
 
    readonly IEndpointHost _host;
    readonly BestEffortEndpoint _askingEndpoint;
@@ -45,11 +42,11 @@ public class Given_two_best_effort_endpoints_conversing_in_typermedia : Universa
    public Given_two_best_effort_endpoints_conversing_in_typermedia()
    {
       _host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(),
-                                             CurrentTestsBestEffortEnvironment.DiscoveringEndpointsThrough(_registry));
+                                             CurrentTestsBestEffortEnvironment.DiscoveringEndpointsThrough(_registry.Registry));
 
       _askingEndpoint = _host.RegisterEndpoint(new AskingEndpointDeclaration());
       //The answering endpoint announces where it listens but declares no discovery: it is reachable, and navigates nowhere.
-      _answeringEndpoint = _host.RegisterEndpoint(new AnsweringEndpointDeclaration(), CurrentTestsBestEffortEnvironment.AnnouncingItsAddressTo(_registry));
+      _answeringEndpoint = _host.RegisterEndpoint(new AnsweringEndpointDeclaration(), CurrentTestsBestEffortEnvironment.AnnouncingItsAddressTo(_registry.Registry));
    }
 
    class AskingEndpointDeclaration : BestEffortEndpointDeclaration<AskingEndpointDeclaration>, IEndpointIdentity
@@ -80,7 +77,11 @@ public class Given_two_best_effort_endpoints_conversing_in_typermedia : Universa
 
    protected override async Task InitializeAsyncInternal() => await _host.StartAsync().caf();
 
-   protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync().caf();
+   protected override async Task DisposeAsyncInternal()
+   {
+      await _host.DisposeAsync().caf();
+      _registry.Dispose();
+   }
 
    [PCT] public void a_remote_tuery_receives_the_answering_endpoints_identity_in_a_record_member_renamed_by_JsonPropertyName() =>
       NavigateFromTheAskingEndpoint(navigator => navigator.Get(new GetTheAnswerTuery()))

@@ -3,7 +3,6 @@ using Compze.Tessaging.Endpoints;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting;
-using Compze.Hosting.SameMachine;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Threading.Tasks;
 using Compze.Internals.Testing;
@@ -20,6 +19,7 @@ using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using Compze.Threading.Testing;
 using static Compze.Must.MustActions;
+using Compze.Tests.Infrastructure.Hosting;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -37,8 +37,7 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
 {
    static readonly WaitTimeout HandlerTimeout = WaitTimeout.Seconds(30);
 
-   static DirectoryInfo TestDirectory => new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "EndpointRegistry"))._mutate(it => it.Create());
-   readonly InterprocessEndpointRegistry _registry = InterprocessEndpointRegistry.OpenOrCreate(Guid.NewGuid().ToString(), TestDirectory);
+   readonly EndpointRegistryInATemporaryDirectory _registry = new();
 
    readonly IEndpointHost _host;
    readonly BestEffortEndpoint _publisherEndpoint;
@@ -48,7 +47,7 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
    public Given_two_best_effort_endpoints()
    {
       _host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(),
-                                             CurrentTestsBestEffortEnvironment.ParticipatingIn(_registry));
+                                             CurrentTestsBestEffortEnvironment.ParticipatingIn(_registry.Registry));
 
       _publisherEndpoint = _host.RegisterEndpoint(new PublisherEndpointDeclaration());
       _host.RegisterEndpoint(new SubscriberEndpointDeclaration(this));
@@ -87,7 +86,11 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
 
    protected override async Task InitializeAsyncInternal() => await _host.StartAsync().caf();
 
-   protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync().caf();
+   protected override async Task DisposeAsyncInternal()
+   {
+      await _host.DisposeAsync().caf();
+      _registry.Dispose();
+   }
 
    [PCT] public async Task a_best_effort_tevent_published_on_one_endpoint_is_handled_on_the_other()
    {

@@ -1,9 +1,6 @@
-using Compze.DependencyInjection;
-using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Endpoints;
-using Compze.Tests.Integration.SameMachine;
 using Compze.Internals.Testing.Utilities.Awaiting;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
@@ -13,6 +10,7 @@ using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using Compze.Threading.Testing;
 using static Compze.Must.MustActions;
+using Compze.Tests.Infrastructure.Hosting;
 
 namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle;
 
