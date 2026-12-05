@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.7.0-alpha
 
+- **A reset that fails, and is redone by creating the database anew, is told of on standard error,** with the exception, in place of a warning in Compze's log.
 - **`IDbPool.Sqlite()` and `IDbPool.SqliteMemory()` create a pool,** of databases in files that every pool on the machine shares, or of in-memory databases, each with an optional reservation length.
 - **`SqliteTestDatabases()` and `SqliteMemoryTestDatabases()` moved to Compze.Sql.Sqlite.Testing,** and `SqliteDbPoolSqlLayer()` and `SqliteMemoryDbPoolSqlLayer()` are gone with the container registration. Compze.DbPool.Sqlite no longer depends on Compze.Sql.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.DbPool 0.12.0-alpha (was 0.11.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

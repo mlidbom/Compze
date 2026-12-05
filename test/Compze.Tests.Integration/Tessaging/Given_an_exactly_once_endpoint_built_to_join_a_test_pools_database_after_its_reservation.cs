@@ -1,4 +1,3 @@
-using Compze.Contracts.Exceptions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
@@ -54,15 +53,8 @@ public class Given_an_exactly_once_endpoint_built_to_join_a_test_pools_database_
       var thrown = Invoking(() => _secondHost.RegisterEndpoint(new BetaDeclaration(), new EnvironmentJoiningANamedDomainDatabase(_secondHost.Environment, DomainDatabaseName)))
                   .Must().Throw<Exception>().Which;
 
-      TheStateAssertionIn(thrown).Message.Must().Contain("TestDatabaseSchemas.CreatedByTheirUsers");
-   }
-
-   ///<summary>The assertion that failed, which a DI container may wrap in an exception of its own.</summary>
-   static StateAssertionFailedException TheStateAssertionIn(Exception thrown)
-   {
-      for(var exception = thrown; exception is not null; exception = exception.InnerException)
-         if(exception is StateAssertionFailedException assertion) return assertion;
-      throw new InvalidOperationException($"No {nameof(StateAssertionFailedException)} in what the build threw: {thrown}");
+      var whatThePoolThrewWithinWhatTheContainerWrappedItIn = thrown.GetBaseException();
+      whatThePoolThrewWithinWhatTheContainerWrappedItIn.Message.Must().Contain("TestDatabaseSchemas.CreatedByTheirUsers");
    }
 
    class AlphaDeclaration : ExactlyOnceEndpointDeclaration<AlphaDeclaration>, IEndpointIdentity

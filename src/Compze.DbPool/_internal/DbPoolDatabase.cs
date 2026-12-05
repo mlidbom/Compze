@@ -1,6 +1,5 @@
-using Compze.Contracts;
+using System.Globalization;
 using Compze.DbPool._private;
-using Compze.Internals.SystemCE;
 using JetBrains.Annotations;
 using MemoryPack;
 
@@ -20,6 +19,9 @@ partial class DbPoolDatabase
    ///<summary>The process this database is reserved in, while it is reserved.</summary>
    [MemoryPackInclude] internal ReservingProcess? ReservedInProcess { get; private set; }
 
+   ///<summary><see cref="ReservedInProcess"/>, of a database that is reserved, as every reserved database is in a process.</summary>
+   internal ReservingProcess ProcessItIsReservedIn => ReservedInProcess ?? throw new InvalidOperationException($"Database {Name} names no process it is reserved in: {this}");
+
    public string Name => $"{PoolDatabaseNamePrefix}{Id:0000}";
 
    [UsedImplicitly][MemoryPackConstructor]public DbPoolDatabase() { }
@@ -30,13 +32,13 @@ partial class DbPoolDatabase
 
    static int IdFromName(string name)
    {
-      var nameIndex = name.ReplaceOrdinal(PoolDatabaseNamePrefix, "");
-      return IntCE.ParseInvariant(nameIndex);
+      var nameIndex = name.Replace(PoolDatabaseNamePrefix, "", StringComparison.Ordinal);
+      return int.Parse(nameIndex, CultureInfo.InvariantCulture);
    }
 
    internal DbPoolDatabase Release()
    {
-      Contract.State.Assert(IsReserved);
+      if(!IsReserved) throw new InvalidOperationException($"Database {Name} isn't reserved, so it can't be released: {this}");
       IsReserved = false;
       ReservationName = string.Empty;
       ReservedByPoolId = null;
@@ -46,7 +48,7 @@ partial class DbPoolDatabase
 
    internal DbPoolDatabase Reserve(string reservationName, Guid poolId, TimeSpan reservationLength)
    {
-      Contract.State.Assert(!IsReserved);
+      if(IsReserved) throw new InvalidOperationException($"Database {Name} is reserved already, so it can't be reserved for '{reservationName}': {this}");
 
       IsReserved = true;
       ReservationName = reservationName;

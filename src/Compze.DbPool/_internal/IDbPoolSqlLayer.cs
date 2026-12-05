@@ -4,6 +4,11 @@ namespace Compze.DbPool._internal;
 /// machine-wide state says which are reserved, and the layer does the rest, in the reserving pool's process.</summary>
 interface IDbPoolSqlLayer
 {
+   ///<summary>The name of the <see cref="_private.DbPoolMachineWideState"/> that the pools of this layer reserve their databases in, on this<br/>
+   /// machine. Every DbPool version that lends the layer's databases must name it the same, or an older and a newer one would reserve the<br/>
+   /// same databases apart: so it never changes.</summary>
+   string MachineWideStateName { get; }
+
    void ResetDatabase(DbPoolDatabase db, CancellationToken cancellationToken);
 
    string ConnectionStringFor(DbPoolDatabase db);
@@ -19,8 +24,5 @@ interface IDbPoolSqlLayer
    ///<remarks>Each database the pools create stays, for later reservations to reuse: on a database server, each one takes the server's disk<br/>
    /// space for good. A test suite that holds more databases at once than this, such as one that runs many tests at once on a machine with<br/>
    /// many processors, waits for them, and its tests time out.</remarks>
-   int MaximumNumberOfDatabases
-   {
-      get => 100;
-   }
+   int MaximumNumberOfDatabases => 100;
 }

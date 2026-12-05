@@ -1,18 +1,15 @@
 using Compze.DbPool._internal;
-using Compze.Internals.SystemCE;
-using Compze.Internals.SystemCE.IOCE;
-using Compze.Internals.SystemCE.LinqCE;
 using Microsoft.Data.Sqlite;
 
 namespace Compze.DbPool.Sqlite._private;
 
 ///<summary>The <see cref="IDbPoolSqlLayer"/> of SQLite databases in files: one file for each, in the folder<br/>
 /// <c>COMPOSABLE_SQLITE_DATABASE_POOL_BASE_DIRECTORY</c> names, else in <c>CompzeDbPool/Sqlite</c> in the temporary folder.</summary>
-///<remarks>Its full type name names the file of the machine-wide state of its databases, and the databases' names don't hold it: renaming it, or<br/>
-/// moving it to another namespace, would give a new state file over the same databases, which an old and a new DbPool on one machine<br/>
-/// would then reserve with no exclusion. Raise <c>DbPoolMachineWideState.FormatVersion</c>, in Compze.DbPool, with any such change.</remarks>
 sealed class SqliteDbPoolSqlLayer : IDbPoolSqlLayer
 {
+   ///<summary>The full name this type had when the name of the machine-wide state was derived from it, which every DbPool version since has used.</summary>
+   public string MachineWideStateName => "Compze.DbPool.Sqlite._private.SqliteDbPoolSqlLayer";
+
    readonly DirectoryInfo _baseDirectory;
 
    // Without a unique name we can end up with another test re-creating a deleted database,
@@ -50,7 +47,9 @@ sealed class SqliteDbPoolSqlLayer : IDbPoolSqlLayer
       dbCreatingConnection.Open();
    }
 
-   FileInfo FileInfoFor(DbPoolDatabase db) => _baseDirectory.File($"{db.Name}_{_poolId}.db");
+   FileInfo FileInfoFor(DbPoolDatabase db) => FileInTheBaseDirectory($"{db.Name}_{_poolId}.db");
+
+   FileInfo FileInTheBaseDirectory(string name) => new(Path.Combine(_baseDirectory.FullName, name));
 
    // Deletes the database file together with the WAL sidecar files. A leftover -wal/-shm from a deleted database
    // would otherwise be recovered into the next database created with the same name, resurrecting stale data.
@@ -59,11 +58,14 @@ sealed class SqliteDbPoolSqlLayer : IDbPoolSqlLayer
    {
       var databaseFile = FileInfoFor(db);
       databaseFile.Delete();
-      _baseDirectory.File($"{databaseFile.Name}-wal").Delete();
-      _baseDirectory.File($"{databaseFile.Name}-shm").Delete();
+      FileInTheBaseDirectory($"{databaseFile.Name}-wal").Delete();
+      FileInTheBaseDirectory($"{databaseFile.Name}-shm").Delete();
    }
 
-   public void Dispose(IReadOnlyList<DbPoolDatabase> reservedDatabases) => reservedDatabases.ForEach(db => Delete(db, CancellationToken.None));
+   public void Dispose(IReadOnlyList<DbPoolDatabase> reservedDatabases)
+   {
+      foreach(var database in reservedDatabases) Delete(database, CancellationToken.None);
+   }
 
    void Delete(DbPoolDatabase db, CancellationToken cancellationToken)
    {
@@ -81,7 +83,7 @@ sealed class SqliteDbPoolSqlLayer : IDbPoolSqlLayer
          }
          catch(Exception ex)
          {
-            if(DateTime.UtcNow - startTime > 10.Seconds())
+            if(DateTime.UtcNow - startTime > TimeSpan.FromSeconds(10))
             {
                throw new Exception($"Failed to clean up database {FileInfoFor(db).FullName}", ex);
             }

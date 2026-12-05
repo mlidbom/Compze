@@ -2,7 +2,6 @@ using Compze.DependencyInjection;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Internals.Testing.Performance;
-using Compze.Internals.Logging;
 using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.DbPool.Tests;
@@ -27,7 +26,6 @@ public class DbPoolPerformanceTests : DbPoolTestBase
          {
             using var container = CreateContainer();
             using var dbPool = container.Resolve<IDbPool>();
-            dbPool.SetLogLevel(LogLevel.Warning);
             dbPool.ConnectionStringFor(dbName);
          },
          iterations: 5,
@@ -44,7 +42,6 @@ public class DbPoolPerformanceTests : DbPoolTestBase
          {
             using var container = CreateContainer();
             using var dbPool = container.Resolve<IDbPool>();
-            dbPool.SetLogLevel(LogLevel.Warning);
             dbPool.ConnectionStringFor(dbName);
          },
          iterations: 5,
@@ -59,7 +56,6 @@ public class DbPoolPerformanceTests : DbPoolTestBase
          {
             using var container = CreateContainer();
             using var dbPool = container.Resolve<IDbPool>();
-            dbPool.SetLogLevel(LogLevel.Warning);
             dbPool.ConnectionStringFor(Guid.NewGuid().ToString());
          },
          iterations: 5,
@@ -73,7 +69,6 @@ public class DbPoolPerformanceTests : DbPoolTestBase
          {
             using var container = CreateContainer();
             using var dbPool = container.Resolve<IDbPool>();
-            dbPool.SetLogLevel(LogLevel.Warning);
             dbPool.ConnectionStringFor(Guid.NewGuid().ToString());
          },
          iterations: 5,
@@ -85,7 +80,6 @@ public class DbPoolPerformanceTests : DbPoolTestBase
       var dbName = Guid.NewGuid().ToString();
       using var container = CreateContainer();
       using var pool = container.Resolve<IDbPool>();
-      pool.SetLogLevel(LogLevel.Warning);
       pool.ConnectionStringFor(dbName);
 
       TimeAsserter.Execute(
@@ -101,7 +95,6 @@ public class DbPoolPerformanceTests : DbPoolTestBase
 
       using var container = CreateContainer();
       using var pool = container.Resolve<IDbPool>();
-      pool.SetLogLevel(LogLevel.Warning);
       var reservationName = Guid.NewGuid().ToString();
 
       var connectionString = pool.ConnectionStringFor(reservationName);

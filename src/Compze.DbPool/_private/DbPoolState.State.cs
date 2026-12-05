@@ -1,7 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
-using Compze.Contracts;
 using Compze.DbPool._internal;
-using Compze.Internals.SystemCE.LinqCE;
 using JetBrains.Annotations;
 using MemoryPack;
 
@@ -38,19 +36,22 @@ namespace Compze.DbPool._private;
    ///<summary>Releases the reservations that have expired, and those of the processes that have exited.</summary>
    void ReleaseTheReservationsThatHaveEnded()
    {
-      var exitedProcesses = Reserved.Select(db => db.ReservedInProcess._assert().NotNull())
+      var exitedProcesses = Reserved.Select(db => db.ProcessItIsReservedIn)
                                     .Distinct()
                                     .Where(process => process.HasExited)
                                     .ToHashSet();
 
-      Reserved.Where(db => db.ReservationHasExpired || exitedProcesses.Contains(db.ReservedInProcess._assert().NotNull()))
+      Reserved.Where(db => db.ReservationHasExpired || exitedProcesses.Contains(db.ProcessItIsReservedIn))
               .ToList()
               .ForEach(db => db.Release());
    }
 
    IEnumerable<DbPoolDatabase> Reserved => Databases.Where(db => db.IsReserved);
 
-   public void ReleaseReservationsFor(Guid poolId) => DatabasesReservedBy(poolId).ForEach(db => db.Release());
+   public void ReleaseReservationsFor(Guid poolId)
+   {
+      foreach(var database in DatabasesReservedBy(poolId)) database.Release();
+   }
 
    public DateTime EarliestReservationExpiration => Reserved.Select(db => db.ReservationExpirationTime)
                                                             .DefaultIfEmpty(DateTime.MaxValue)

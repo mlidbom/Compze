@@ -2,7 +2,6 @@ using System.Diagnostics;
 using Compze.DbPool._internal;
 using Compze.DbPool.ServiceClient._internal.Protocol;
 using Compze.DbPool.ServiceClient._internal;
-using Compze.Internals.Logging;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Threading;
 using Compze.Threading.ResourceAccess;
@@ -30,7 +29,7 @@ sealed class DbPoolServiceLender : IDatabaseLender
    }
 
    ///<summary>Reserves a database for <paramref name="reservationName"/>, set up by the service with <paramref name="schema"/>.</summary>
-   public LentDatabase Lend(string reservationName, DatabaseSchema schema, ILogger log, CancellationToken cancellationToken)
+   public LentDatabase Lend(string reservationName, DatabaseSchema schema, CancellationToken cancellationToken)
    {
       var poolId = OpenedPoolId(cancellationToken);
       return Lent(schema == DatabaseSchema.None
@@ -40,7 +39,7 @@ sealed class DbPoolServiceLender : IDatabaseLender
    }
 
    ///<summary><see cref="Lend"/>, for a caller that awaits it.</summary>
-   public async Task<LentDatabase> LendAsync(string reservationName, DatabaseSchema schema, ILogger log, CancellationToken cancellationToken)
+   public async Task<LentDatabase> LendAsync(string reservationName, DatabaseSchema schema, CancellationToken cancellationToken)
    {
       var poolId = await OpenedPoolIdAsync(cancellationToken).caf();
       return Lent(schema == DatabaseSchema.None
