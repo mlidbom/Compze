@@ -1,7 +1,8 @@
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+﻿using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Must;
 using Compze.Threading.Exceptions;
 using Compze.Threading.Specifications.IAwaitableCriticalSection_.Infrastructure;
+using Compze.Threading.Specifications.TestInfrastructure;
 using Compze.Threading.Testing;
 using Xunit;
 
@@ -22,6 +23,12 @@ public partial class IAwaitableCriticalSection_Cancellation_specification
          [IAwaitableCriticalSectionCancellationMatrix] public Task while_waiting_for_an_update() => InspectOwnershipAfterCancellation(CancellationPoint.WaitingForASignal, callerLockLevels: 0);
          [IAwaitableCriticalSectionCancellationMatrix] public Task while_reacquiring_after_an_update() => InspectOwnershipAfterCancellation(CancellationPoint.ReacquiringAfterASignal, callerLockLevels: 0);
          [IAwaitableCriticalSectionCancellationMatrix] public Task while_reacquiring_after_the_wait_expires() => InspectOwnershipAfterCancellation(CancellationPoint.ReacquiringAfterExpiry, callerLockLevels: 0);
+         [IAwaitableCriticalSectionCancellationMatrix] public void at_any_moment_as_it_begins_waiting_for_an_update_it_leaves_promptly()
+         {
+            var criticalSection = _factory.Create(LockTimeout.Seconds(10));
+            CancellationRaces.EveryCallLeavesPromptlyWhenCancelledAsItBegins(_factory.CreateCancellationTrigger, _factory.ExpectedExceptionType,
+                                                                             token => criticalSection.TryAwait(() => false, token, WaitTimeout.Seconds(10)));
+         }
       }
 
       public class With_two_caller_locks : When_a_synchronous_condition_wait_is_cancelled
