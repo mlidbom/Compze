@@ -56,7 +56,8 @@
        - In each assembly's informational version, as in 0.7.2+e53968abf…: C-Test skips a test assembly whose inputs are
          unchanged since it passed, and the commit would change every assembly at every commit.
        - In the Source Link file it hands the compiler, obj\Debug\net11.0\X.sourcelink.json, whose URLs name the commit and
-         which is an input of every compile: each commit made a build compile every project again.
+         which is an input of every compile: each commit made a build compile every project again, about 14 s against 5 s
+         for a build that compiles nothing (2026-12-05).
        A local build's PDB needs no Source Link: its source files are on this machine. Release builds, which C-Pack packs, and
        CI builds keep both, so every package still names the commit it was built from, and its PDB links to that commit's
        source on GitHub. This runs in .targets, where the configuration is known; Source Link reads EnableSourceLink only
