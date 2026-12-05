@@ -73,6 +73,28 @@ sealed class DbPoolServiceListener : IAsyncDisposable
       }
    }
 
+   ///<summary>How long the service waits for a client to end a connection once it has written the answer, before it closes the connection
+   /// itself.</summary>
+   static readonly TimeSpan PatienceWithTheClientsEnd = TimeSpan.FromSeconds(5);
+
+   ///<summary>Waits, for at most <see cref="PatienceWithTheClientsEnd"/>, for the client to end the connection, as a client does once it has
+   /// read the answer: so that the connection ends by the client's abort, which leaves no trace of it on either machine.</summary>
+   ///<remarks>A connection the service closed first would wait out its close for two minutes on Windows, one on Linux, keeping the client's
+   /// port for that time: a connection for each request, at some 130 requests a second from one machine, would use up its ports for the
+   /// service. A client of an earlier version, which closes in the usual way, ends the wait as well.</remarks>
+   static async Task TheClientEndsTheConnectionAsync(NetworkStream connection)
+   {
+      using var patience = new CancellationTokenSource(PatienceWithTheClientsEnd);
+      var anyMoreBytes = new byte[1];
+      try
+      {
+         while(await connection.ReadAsync(anyMoreBytes, patience.Token).caf() != 0) {}
+      }
+      catch(Exception ended) when(ended is IOException or OperationCanceledException) //The client's abort resets the connection, which is how it ends it; or it kept the connection past the patience, and the service closes it.
+      {
+      }
+   }
+
    ///<summary>Reads the request that comes over <paramref name="connection"/>, and writes the answer to it: a refusal saying why, when the<br/>
    /// request can't be read, such as one of another version of the protocol. Each read and write gives up after<br/>
    /// <see cref="DbPoolServiceWire.PatienceForAnAnswer"/>, which the client waits no longer for.</summary>
@@ -98,6 +120,7 @@ sealed class DbPoolServiceListener : IAsyncDisposable
 
          using var patienceWithTheAnswer = new CancellationTokenSource(DbPoolServiceWire.PatienceForAnAnswer);
          await wire.WriteAsync(answer, patienceWithTheAnswer.Token).caf();
+         await TheClientEndsTheConnectionAsync(stream).caf();
       }
       catch(Exception ended) when(ended is IOException or OperationCanceledException) //The client went away, or kept silent, before its answer: a client makes its request again on a connection of its own.
       {
