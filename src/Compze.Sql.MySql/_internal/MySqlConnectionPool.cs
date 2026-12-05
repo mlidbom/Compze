@@ -34,6 +34,13 @@ interface IMySqlConnectionPool : IDbConnectionPool<ICompzeMySqlConnection, MySql
                                            .Derived(connectionString => PoolsOfTheirOwn.Record(connectionString,
                                                                                                new MySqlConnectionStringBuilder(connectionString) { ApplicationName = applicationName, MinimumPoolSize = 0, MaximumPoolSize = (uint)maxPoolSize }.ConnectionString)));
 
+   ///<summary>A lock that a session on this pool's database holds, which <paramref name="takeTheLock"/> takes, on sessions of its own that the<br/>
+   /// server shows as <paramref name="applicationName"/>'s: see <see cref="SessionScopedLock{TConnection,TCommand}"/>.</summary>
+   SessionScopedLock<ICompzeMySqlConnection, MySqlCommand> ASessionScopedLock(string applicationName, Action<ICompzeMySqlConnection> takeTheLock) =>
+      new(CreateInstance(ConnectionStringSource.Awaitable(() => ConnectionString, ConnectionStringAsync)
+                                               .Derived(connectionString => new MySqlConnectionStringBuilder(connectionString) { ApplicationName = applicationName, Pooling = false }.ConnectionString)),
+          takeTheLock);
+
    public sealed class MySqlConnectionPool(ConnectionStringSource configuredConnectionString)
       : DatabaseServerConnectionPool<ICompzeMySqlConnection, MySqlCommand>(configuredConnectionString.Derived(CompzeMySqlConnectionString.From), ICompzeMySqlConnection.Create), IMySqlConnectionPool
    {

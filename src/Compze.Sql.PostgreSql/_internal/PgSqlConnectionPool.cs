@@ -33,6 +33,13 @@ interface IPgSqlConnectionPool : IDbConnectionPool<ICompzeNpgsqlConnection, Npgs
                                            .Derived(connectionString => PoolsOfTheirOwn.Record(connectionString,
                                                                                                new NpgsqlConnectionStringBuilder(connectionString) { ApplicationName = applicationName, MinPoolSize = 0, MaxPoolSize = maxPoolSize }.ConnectionString)));
 
+   ///<summary>A lock that a session on this pool's database holds, which <paramref name="takeTheLock"/> takes, on sessions of its own that the<br/>
+   /// server shows as <paramref name="applicationName"/>'s: see <see cref="SessionScopedLock{TConnection,TCommand}"/>.</summary>
+   SessionScopedLock<ICompzeNpgsqlConnection, NpgsqlCommand> ASessionScopedLock(string applicationName, Action<ICompzeNpgsqlConnection> takeTheLock) =>
+      new(CreateInstance(ConnectionStringSource.Awaitable(() => ConnectionString, ConnectionStringAsync)
+                                               .Derived(connectionString => new NpgsqlConnectionStringBuilder(connectionString) { ApplicationName = applicationName, Pooling = false }.ConnectionString)),
+          takeTheLock);
+
    public sealed class PgSqlConnectionPool(ConnectionStringSource configuredConnectionString)
       : DatabaseServerConnectionPool<ICompzeNpgsqlConnection, NpgsqlCommand>(configuredConnectionString.Derived(CompzePgSqlConnectionString.From), ICompzeNpgsqlConnection.Create), IPgSqlConnectionPool
    {

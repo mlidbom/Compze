@@ -4,6 +4,7 @@ using Compze.Abstractions.Time;
 using Compze.Sql.Common._internal;
 using Compze.Sql.MySql._internal;
 using Compze.Internals.SystemCE.TransactionsCE;
+using MySqlConnector;
 using Types = Compze.TypeIdentifiers.Interning.TypeIdsTableSchema.Types;
 using Strings = Compze.TypeIdentifiers.Interning.TypeIdsTableSchema.Strings;
 using Names = Compze.TypeIdentifiers.Interning.TypeIdsTableSchema.Names;
@@ -12,21 +13,25 @@ namespace Compze.TypeIdentifiers.Interning.MySql._private;
 
 partial class MySqlTypeIdInternerPersistence(IMySqlConnectionPool databasesConnectionPool, MySqlSqlLayerSchemaManager schemaManager) : ITypeIdInternerPersistence
 {
-   ///<summary>The interner's pool of its own on the database, of at most <see cref="MaxConnectionsOfItsPool"/> connections: its probes,<br/>
-   /// mints and loads commit on their own, outside any ambient transaction, and run inside units of work, when a unit of work stores a<br/>
-   /// type new to the database. From the pool of the units of work, a unit of work that holds a taggregate's lock and mints would wait<br/>
-   /// for a connection while the units of work waiting for that lock hold every one: see <see cref="PoolsOfTheirOwn"/>.</summary>
-   readonly IMySqlConnectionPool _connectionPool = databasesConnectionPool.APoolOfItsOwn(ApplicationNameOfItsPool, MaxConnectionsOfItsPool);
+   ///<summary>The interner's pool of its own on the database, of at most <see cref="MaxConnectionsOfItsPool"/> connections: its probes<br/>
+   /// and loads run outside any ambient transaction, and inside units of work, when a unit of work stores a type new to the database.<br/>
+   /// From the pool of the units of work, a unit of work that holds a taggregate's lock and probes would wait for a connection while the<br/>
+   /// units of work waiting for that lock hold every one: see <see cref="PoolsOfTheirOwn"/>.</summary>
+   readonly IMySqlConnectionPool _connectionPool = databasesConnectionPool.APoolOfItsOwn(ApplicationNameOfItsConnections, MaxConnectionsOfItsPool);
 
-   ///<summary>The name the database server shows for the connections of the interner's pool.</summary>
-   const string ApplicationNameOfItsPool = "Compze type id interner";
+   ///<summary>The lock serializing the interner's writes across every process using the database: a named lock, held by a session of<br/>
+   /// each write's own, which no pool keeps open: ending the session releases the lock.</summary>
+   readonly SessionScopedLock<ICompzeMySqlConnection, MySqlCommand> _writeLock = databasesConnectionPool.ASessionScopedLock(ApplicationNameOfItsConnections, TakeTheWriteLock);
 
-   ///<summary>The size of the interner's pool: one connection holding the interner's write lock while it mints, and one for the probes<br/>
-   /// meanwhile.</summary>
+   ///<summary>The name the database server shows for the interner's connections.</summary>
+   const string ApplicationNameOfItsConnections = "Compze type id interner";
+
+   ///<summary>The size of the interner's pool: two connections, so that one probe needn't wait for another.</summary>
    const int MaxConnectionsOfItsPool = 2;
 
    readonly MySqlSqlLayerSchemaManager _schemaManager = schemaManager;
 
+   ///<summary>The name of <see cref="_writeLock"/>.</summary>
    const string LockResource = "Compze.TypeIdInterner.Write";
 
    public void EnsureInitialized() => _schemaManager.EnsureSchemaInitialized();
@@ -63,26 +68,18 @@ partial class MySqlTypeIdInternerPersistence(IMySqlConnectionPool databasesConne
    static int? NullableInt(object? scalar) => scalar is null or DBNull ? null : Convert.ToInt32(scalar, CultureInfo.InvariantCulture);
    static int NonNullInt(object? scalar) => Convert.ToInt32(scalar, CultureInfo.InvariantCulture);
 
-   public T MutateUnderWriteLock<T>(Func<IInternerWriteSession, T> work) => TransactionScopeCe.Execute(() =>
-      _connectionPool.UseConnection(connection =>
-      {
-         var lockResult = connection.UseCommand(command =>
-            NullableInt(command.SetCommandText("SELECT GET_LOCK(@resource, -1)")
-                   .AddVarcharParameter("resource", 64, LockResource)
-                   .ExecuteScalar()));
-         if(lockResult != 1) throw new InvalidOperationException($"Could not acquire the interner write lock '{LockResource}'. GET_LOCK returned {lockResult?.ToString(CultureInfo.InvariantCulture) ?? "NULL"}.");
-         try
-         {
-            return work(new WriteSession(connection));
-         }
-         finally
-         {
-            connection.UseCommand(command =>
-               command.SetCommandText("SELECT RELEASE_LOCK(@resource)")
-                      .AddVarcharParameter("resource", 64, LockResource)
-                      .ExecuteNonQuery());
-         }
-      }), TransactionScopeOption.Suppress);
+   public T MutateUnderWriteLock<T>(Func<IInternerWriteSession, T> work) => _writeLock.Holding(session => work(new WriteSession(session)));
+
+   static void TakeTheWriteLock(ICompzeMySqlConnection session)
+   {
+      //performance: MySQL's lock names are server-wide, so this lock serializes the interner writes of every database on the server,
+      //   not only this one's. MySqlDatabaseProcessLocks and MySqlSqlLayerSchemaManager scope their lock names with the database's.
+      var lockResult = session.UseCommand(command =>
+         NullableInt(command.SetCommandText("SELECT GET_LOCK(@resource, -1)")
+                            .AddVarcharParameter("resource", 64, LockResource)
+                            .ExecuteScalar()));
+      if(lockResult != 1) throw new InvalidOperationException($"Could not acquire the interner write lock '{LockResource}'. GET_LOCK returned {lockResult?.ToString(CultureInfo.InvariantCulture) ?? "NULL"}.");
+   }
 
    sealed class WriteSession(ICompzeMySqlConnection connection) : IInternerWriteSession
    {

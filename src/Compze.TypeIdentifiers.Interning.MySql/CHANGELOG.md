@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.4.15-alpha
 
+- **A write to the type-id tables that fails reports its own failure.** The interner held its write lock on a connection from its pool and released the lock with a command on that connection after the write. When the database server had ended the connection's session during the write, as an administrator or a test database pool resetting the database may, the release failed as well, and its error, "Connection must be Open; current state is Broken", replaced the write's. Each write now holds the lock on a connection of its own, outside any pool, and closing that connection ends the session, which releases the lock however the write went. So each write opens a connection, which the server shows as `Compze type id interner`'s, and a process has at most one such connection at a time.
 - **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.9.1-alpha (was 0.8.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.8-alpha (was 0.11.7-alpha), Compze.Sql.MySql 0.10.9-alpha (was 0.10.8-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 

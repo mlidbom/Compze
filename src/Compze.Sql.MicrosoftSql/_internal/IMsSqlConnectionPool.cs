@@ -35,6 +35,13 @@ interface IMsSqlConnectionPool : IDbConnectionPool<ICompzeMsSqlConnection, SqlCo
                                            .Derived(connectionString => PoolsOfTheirOwn.Record(connectionString,
                                                                                                new SqlConnectionStringBuilder(connectionString) { ApplicationName = applicationName, MinPoolSize = 0, MaxPoolSize = maxPoolSize }.ConnectionString)));
 
+   ///<summary>A lock that a session on this pool's database holds, which <paramref name="takeTheLock"/> takes, on sessions of its own that the<br/>
+   /// server shows as <paramref name="applicationName"/>'s: see <see cref="SessionScopedLock{TConnection,TCommand}"/>.</summary>
+   SessionScopedLock<ICompzeMsSqlConnection, SqlCommand> ASessionScopedLock(string applicationName, Action<ICompzeMsSqlConnection> takeTheLock) =>
+      new(CreateInstance(ConnectionStringSource.Awaitable(() => ConnectionString, ConnectionStringAsync)
+                                               .Derived(connectionString => new SqlConnectionStringBuilder(connectionString) { ApplicationName = applicationName, Pooling = false }.ConnectionString)),
+          takeTheLock);
+
    public sealed class MsSqlConnectionPool(ConnectionStringSource configuredConnectionString)
       : DatabaseServerConnectionPool<ICompzeMsSqlConnection, SqlCommand>(configuredConnectionString, ICompzeMsSqlConnection.Create), IMsSqlConnectionPool
    {
