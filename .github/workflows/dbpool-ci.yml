@@ -12,6 +12,14 @@ on:
       - 'test/Compze.Tests.DbPool*/**'
       - 'Compze.DbPool.slnx'
       - '.github/workflows/dbpool-ci.yml'
+      # The build files DbPool's build shares with Compze's while it is in this repository.
+      - 'Directory.Build.*'
+      - 'src/Directory.Build.*'
+      - 'test/Directory.Build.*'
+      - 'src/msbuild/**'
+      - 'build/**'
+      - 'nuget.config'
+      - 'global.json'
   workflow_dispatch:
 
 concurrency:
