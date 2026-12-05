@@ -44,6 +44,11 @@ That local reproduction can fail where CI's succeeds: the 2026-11-12 case reprod
 `DOTNET_PROCESSOR_COUNT=1` included, and in 11% of Linux CI runs. When a flake won't reproduce locally, hunt it in CI
 rather than theorise further:
 
+- **A partial CI run** runs the CI test jobs of the combination a flake showed in, once, and leaves the rest of
+  GitHub's runners to others: `gh workflow run ci.yml --repo mlidbom/Compze --ref <branch> -f persistence-layers=PgSql
+  -f transports=Tcp -f operating-systems=Linux`, and `-f test-filter='FullyQualifiedName~<the test's class>'` to run
+  only its tests. It suits checking a fix, or a flake that shows often; `ci.yml`'s header lists the choices. It never
+  verifies a commit: a release, and main, need a full run, started with no choices.
 - **The flake-hunt workflow** (`.github/workflows/flake-hunt.yml`): push a branch named `flake-hunt/<what>` with the
   workflow's combination and test project set, and one push runs that project 20 times on each of 8 runners, each run
   from a fresh runner's state. `ci.yml` skips such branches. `os` in its matrix picks Linux or Windows; on Windows it

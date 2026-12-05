@@ -9,6 +9,12 @@
 #   - The CI workflow tests a commit only when no earlier CI run covers it (Find-EarlierCiRunCoveringCommit.ps1).
 #   - The release gate accepts a commit when a CI run that covers it has passed (Assert-CiPassedForCommit.ps1).
 #
+# Only a run of the full matrix covers anything. A run started by hand may test part of it (lib/CiTestJobs.ps1), and such a
+# partial run counts for neither: it never passes, whatever it tested. It is told two ways. Its title starts with
+# "Partial CI", which ci.yml gives every run started by hand with choices, and which is known from the moment the run is
+# started. And its test jobs, once it has run them, are not those of the full matrix, which is checked by their names:
+# a run whose test jobs aren't the full matrix's hasn't passed, whatever its title says.
+#
 # The functions read the clone of the repository that this file is in. It must have the commits asked about, with their
 # history. They need gh, with read access to the repository's Actions (GH_TOKEN in a workflow).
 
@@ -37,6 +43,8 @@ $AncestorsLookedAtForTheSameToCi = 100
 
 $RepositoryRoot = git -C $PSScriptRoot rev-parse --show-toplevel
 
+. "$PSScriptRoot/CiTestJobs.ps1"
+
 function IsTestedByCi([string]$File) {
     foreach ($pattern in $FilesCiDoesNotTest) {
         if ($File -like $pattern) { return $false }
@@ -63,10 +71,11 @@ function GetCommitsTheSameToCiAs([string]$Commit) {
 
 function GetCiRunsOf([string]$Repository, [string]$Commit) {
     $lines = @(gh api "repos/$Repository/actions/workflows/ci.yml/runs?head_sha=$Commit&per_page=100" `
-                   --jq '.workflow_runs[] | [.id, .status, (.conclusion // ""), (.head_branch // ""), .html_url] | @tsv')
+                   --jq '.workflow_runs[] | [.id, .status, (.conclusion // ""), (.head_branch // ""), .html_url, .event, .display_title] | @tsv')
     foreach ($line in $lines) {
         $fields = $line -split "`t"
-        [PSCustomObject]@{ Id = [long]$fields[0]; Commit = $Commit; Status = $fields[1]; Conclusion = $fields[2]; Branch = $fields[3]; Url = $fields[4] }
+        [PSCustomObject]@{ Id = [long]$fields[0]; Commit = $Commit; Status = $fields[1]; Conclusion = $fields[2]; Branch = $fields[3]; Url = $fields[4]
+                           Event = $fields[5]; Title = $fields[6] }
     }
 }
 
@@ -83,14 +92,37 @@ function IsTestJob($Job) { $Job.Name -like 'Test (*' -or $Job.Name -like 'Window
 
 function IsStillRunning($Run) { $Run.Status -ne 'completed' }
 
-# $null when the run has passed: it ran its test jobs, and every one of its jobs succeeded. Otherwise why it hasn't.
-# A run's conclusion alone doesn't tell: a run that an earlier run covered skips its test jobs and still concludes success.
+# Whether the run was started by hand with choices, which ci.yml's run-name says in its title. Only such a run's title is
+# looked at: a push's run is titled with its commit's message, which may start with anything.
+function WasStartedAsAPartialRun($Run) { $Run.Event -eq 'workflow_dispatch' -and $Run.Title -like 'Partial CI*' }
+
+# $null when the test jobs that ran are exactly those of the full matrix (lib/CiTestJobs.ps1). Otherwise how they differ.
+function WhyTheTestJobsAreNotTheFullMatrix($TestJobsThatRan) {
+    $theFullMatrix = @(GetTheNamesOfTheFullCiMatrix)
+    $namesThatRan = @($TestJobsThatRan | ForEach-Object Name)
+    $missing = @($theFullMatrix | Where-Object { $_ -notin $namesThatRan })
+    $notInTheFullMatrix = @($namesThatRan | Where-Object { $_ -notin $theFullMatrix })
+    if ($missing.Count -eq 0 -and $notInTheFullMatrix.Count -eq 0) { return $null }
+    $why = "its test jobs are not the full matrix's, and only a full run counts as verification"
+    if ($missing.Count -gt 0) { $why += ". Of the full matrix's $($theFullMatrix.Count), it didn't run: $($missing -join '; ')" }
+    if ($notInTheFullMatrix.Count -gt 0) { $why += ". It ran, and the full matrix doesn't have: $($notInTheFullMatrix -join '; ')" }
+    return $why
+}
+
+# $null when the run has passed: it ran the test jobs of the full matrix, and every one of its jobs succeeded. Otherwise
+# why it hasn't. A run's conclusion alone doesn't tell: a run that an earlier run covered skips its test jobs and still
+# concludes success, and a partial run concludes success when the part it ran passed.
 function WhyTheRunHasNotPassed($Run, $Jobs) {
     if (IsStillRunning $Run) { return "still running" }
+    if (WasStartedAsAPartialRun $Run) {
+        return "is a partial run, started by hand to test part of the full matrix ('$($Run.Title)'), which never counts as verification"
+    }
     $testJobsThatRan = @($Jobs | Where-Object { (IsTestJob $_) -and $_.Conclusion -ne 'skipped' })
     if ($testJobsThatRan.Count -eq 0) {
         return "skipped its test jobs, as CI does when an earlier CI run covers the commit"
     }
+    $whyNotTheFullMatrix = WhyTheTestJobsAreNotTheFullMatrix $testJobsThatRan
+    if ($null -ne $whyNotTheFullMatrix) { return $whyNotTheFullMatrix }
     $jobsThatDidNotSucceed = @($Jobs | Where-Object { $_.Conclusion -ne 'success' })
     if ($jobsThatDidNotSucceed.Count -gt 0) {
         $listed = ($jobsThatDidNotSucceed | ForEach-Object { "$($_.Name): $($_.Conclusion)" }) -join "; "
