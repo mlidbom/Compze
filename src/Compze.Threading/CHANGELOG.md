@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.16.2-alpha
 
+- **A cancelled synchronous `IAwaitableMonitor` condition wait no longer, now and then, waits on until its wait timeout, which is infinite by default.** On .NET 11, it observed its cancellation token through `ManualResetEventSlim`, which misses a cancellation that comes just as it begins to wait.
+- **A `RunOnce.RunIfFirstCall` caller that waits for the first call no longer, now and then, misses its cancellation and waits until that call finishes,** for the same reason.
 - Cancelling or interrupting a synchronous `IAwaitableMonitor` condition wait lets a caller that entered without locks leave while another thread still holds the monitor. A caller that entered with locks regains exactly those levels before observing cancellation. If restoration times out or is interrupted, the caller has lost its locks and can safely unwind its old scopes.
 
 ## 0.16.1-alpha
