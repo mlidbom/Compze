@@ -1,8 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using System.Xml.Linq;
-using Compze.Contracts;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.DbPool._internal.Tasks;
 
 namespace Compze.DbPool.Service._private;
 
@@ -87,7 +86,7 @@ sealed class LogonTask
    {
       var startInfo = new ProcessStartInfo("schtasks.exe") { UseShellExecute = false, RedirectStandardOutput = !echoItsOutput, RedirectStandardError = !echoItsOutput };
       foreach(var argument in arguments) startInfo.ArgumentList.Add(argument);
-      using var schTasks = Process.Start(startInfo)._assert().NotNull();
+      using var schTasks = Process.Start(startInfo) ?? throw new InvalidOperationException("schtasks.exe didn't start.");
       if(!echoItsOutput) await Task.WhenAll(schTasks.StandardOutput.ReadToEndAsync(), schTasks.StandardError.ReadToEndAsync()).caf();
       await schTasks.WaitForExitAsync().caf();
       return schTasks.ExitCode;

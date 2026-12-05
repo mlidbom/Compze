@@ -1,5 +1,6 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Sql.Common._internal;
 using Compze.Sql.MySql._internal;
 
 namespace Compze.Sql.MySql.Wiring._internal;
@@ -31,17 +32,23 @@ static class MySqlSchemaContributionRegistrar
          return @this.SchemaManagerOnTheFirstContribution();
       }
 
+      ///<summary>Registers the <see cref="MySqlSqlLayerSchemaManager"/> once. When the container's domain database comes from a test database<br/>
+      /// pool that sets the schema up, the manager hands the contributed statements to the pool as it is created, and has none left to run.</summary>
       IComponentRegistrar SchemaManagerOnTheFirstContribution()
       {
          if(!@this.IsRegistered<MySqlSqlLayerSchemaManager>())
          {
-            @this.Register(Singleton.For<MySqlSqlLayerSchemaManager>()
-                                    .DelegateToParentServiceLocatorWhenCloning()
-                                    .CreatedBy((IMySqlConnectionPool connectionPool, IComponentSet<_private.MySqlSchemaContribution> contributions)
-                                                  => new MySqlSqlLayerSchemaManager(connectionPool, [..contributions.Select(it => it.SchemaCreationSql)])));
+            var schemaManager = Singleton.For<MySqlSqlLayerSchemaManager>().DelegateToParentServiceLocatorWhenCloning();
+            @this.Register(@this.IsRegistered<PooledDomainDatabase>()
+                              ? schemaManager.CreatedBy((IMySqlConnectionPool connectionPool, IComponentSet<_private.MySqlSchemaContribution> contributions, PooledDomainDatabase database)
+                                                           => new MySqlSqlLayerSchemaManager(connectionPool, database.StatementsLeftToTheContainer(StatementsOf(contributions))))
+                              : schemaManager.CreatedBy((IMySqlConnectionPool connectionPool, IComponentSet<_private.MySqlSchemaContribution> contributions)
+                                                           => new MySqlSqlLayerSchemaManager(connectionPool, StatementsOf(contributions))));
          }
 
          return @this;
       }
    }
+
+   static IReadOnlyList<string> StatementsOf(IComponentSet<_private.MySqlSchemaContribution> contributions) => [..contributions.Select(it => it.SchemaCreationSql)];
 }

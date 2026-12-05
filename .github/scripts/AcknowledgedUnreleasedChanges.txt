@@ -12,6 +12,6 @@
 # lines. .github/scripts/lib/UnreleasedChanges.ps1 reads the file.
 
 Compze.Contracts 802538dae31fc677f483961e54c7a740a7186173 Comments only: the checks of several values at once were removed and then restored unchanged, with a comment saying why they stay. Before that, LangVersion moved to src/Directory.Build.props, with the same value: latest.
-Compze.DbPool 5fba4270d297b48e85bf05033c39518d76107cc1 A documentation comment of DbPoolRegistrar names a DbPool service by its IPv4 address, 192.168.0.11:7531, rather than threadripper:7531: no code changed.
+Compze.Tessaging 09edd4af0e0f8e00dd7c2726b782915b7be58aac Nothing a consumer sees: comments naming the copies of caf and RunOnDedicatedThreadAsync that Compze.DbPool keeps, one expression body written as a block, and the friend grant to Compze.DbPool.ServiceClient, which no longer uses Tessaging, removed.
 Compze.Underscore 802538dae31fc677f483961e54c7a740a7186173 Comments only, on the BCL ConfigureAwait(false) calls. Before that, LangVersion moved to src/Directory.Build.props, with the same value: latest, and NoWarn CS1591 was dropped, which changes only the build's warnings.
 Compze.Unit 802538dae31fc677f483961e54c7a740a7186173 Comments only, on the BCL ConfigureAwait(false) calls. Before that, LangVersion moved to src/Directory.Build.props, with the same value: latest.

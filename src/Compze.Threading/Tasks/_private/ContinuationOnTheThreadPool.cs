@@ -5,6 +5,9 @@ namespace Compze.Threading.Tasks._private;
 /// <see cref="TaskAwaitableResumingOnTheThreadPool"/>, register their continuations through it.</summary>
 static class ContinuationOnTheThreadPool
 {
+   //refactor: Compze.DbPool keeps a copy of this class, in Compze.DbPool._private.Tasks, since Compze.Threading's caf and its awaitables'
+   //   constructors are internal: a fix here is a fix there. Once Compze.Threading offers caf publicly, DbPool's copy goes.
+
    static readonly Action<Action> Run = continuation => continuation();
 
    ///<summary>For <see cref="System.Runtime.CompilerServices.ICriticalNotifyCompletion.UnsafeOnCompleted"/>: the async method<br/>

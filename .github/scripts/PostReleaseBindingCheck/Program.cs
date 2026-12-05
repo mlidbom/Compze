@@ -14,7 +14,7 @@ static class Program
    static int Main(string[] arguments)
    {
       var commandLine = CommandLineArguments.Parse(arguments);
-      using var packageSet = PostReleasePackageSet.Load(commandLine.ThisReleaseNupkgs, commandLine.NuGetOrgNupkgs);
+      using var packageSet = PostReleasePackageSet.Load(commandLine.ThisReleaseNupkgs, commandLine.PublishedNupkgs);
       var failures = packageSet.FindBindingFailures();
       if(failures.Count == 0) return 0;
 

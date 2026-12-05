@@ -1,7 +1,7 @@
 using System.Net;
 using Compze.DbPool.Service._private.Instances;
 using Compze.DbPool.ServiceClient._internal;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.DbPool._internal.Tasks;
 
 namespace Compze.DbPool.Service._private;
 
@@ -97,7 +97,7 @@ sealed class RunCommand
       try
       {
          await WriteTheAddressFileAsync(service.Address).caf();
-         Console.WriteLine($"The DbPool service runs: <{DbPoolServiceRegistry.ProjectSetting}>{service.Address}</{DbPoolServiceRegistry.ProjectSetting}> in a test project points its pools at it. {HowToStopIt}");
+         Console.WriteLine($"The DbPool service runs: <{DbPoolServiceProjectSetting.Name}>{service.Address}</{DbPoolServiceProjectSetting.Name}> in a test project points its pools at it. {HowToStopIt}");
          if(await Task.WhenAny(ToldToStopAsync(), service.Stopped).caf() != service.Stopped) return 0;
          await Console.Error.WriteLineAsync($"The DbPool service stopped on a failure: {service.Stopped.Exception}").caf();
          return 1;
@@ -136,7 +136,7 @@ sealed class RunCommand
    ///<summary>Completes when the standard input ends: it reads and discards what comes until then, on a thread of its own, since a console's<br/>
    /// standard input can't be read asynchronously. A standard input that is the console of a console host that has ended, as when Windows<br/>
    /// ends the scheduled task that ran the service in a console host with no window, ends too (<see cref="AsALogonTask"/>).</summary>
-   static Task StandardInputEndedAsync() => TaskCE.RunOnDedicatedThreadAsync(() =>
+   static Task StandardInputEndedAsync() => DedicatedThread.RunAsync(() =>
    {
       using var standardInput = Console.OpenStandardInput();
       var discarded = new byte[256];

@@ -4,6 +4,18 @@ All notable changes to Compze.Tessaging.Hosting.Testing will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.12.3-alpha
+
+- **The README names Compze.Sql.PostgreSql.Testing** for `PgSqlTestDatabases()`, which moved there from Compze.DbPool.PostgreSql.
+
+## 0.12.2-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.10.8-alpha (was 0.10.7-alpha), Compze.Tessaging 0.26.2-alpha (was 0.26.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.12.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.10.7-alpha (was 0.10.6-alpha), Compze.Tessaging 0.26.1-alpha (was 0.26.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.12.0-alpha
 
 - `UseInboxTimeSource` controls the endpoint clock for scheduled publications and failure marks. Moving a `ManualUtcTimeSource` makes due work eligible synchronously.

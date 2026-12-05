@@ -1,11 +1,11 @@
 # The post-release binding check
 
-Fails a release when, once it is out, the Compze packages nuget.org serves would fail at runtime against each other.
+Fails a release when, once it is out, the Compze packages the public feeds serve would fail at runtime against each other.
 
 ## Why it exists
 
 A release publishes only the packages that changed. A consumer that upgrades them runs them together with the other Compze
-packages exactly as nuget.org has them. Nothing in Compze's own build runs that mix: the solution builds every package
+packages exactly as they were published. Nothing in Compze's own build runs that mix: the solution builds every package
 against the source of the others. So two kinds of break go unnoticed until a consumer meets them at runtime, as a
 `TypeLoadException`, `MissingMethodException` or `MemberAccessException`:
 
@@ -20,7 +20,9 @@ resolves either mix without a word.
 ## What it checks
 
 The *post-release package set*: for each Compze package, the newest version a consumer gets once the release is out.
-That's the release's own build of each package it publishes, and nuget.org's newest version of every other package.
+That's the release's own build of each package it publishes, and the newest published version of every other package:
+the newest on either public feed, nuget.org or the shared feed (`../lib/PublicFeeds.ps1`). The shared feed serves a
+release minutes after its merge, so the next release can start before nuget.org serves the one before it.
 Every assembly in the set is checked against the other packages of the set:
 
 - **References** (`Checks/ReferenceCheck.cs`): every type, method and field it uses in another package exists there, with
@@ -36,19 +38,22 @@ Every assembly in the set is checked against the other packages of the set:
 - **Behavior.** That a reference still resolves doesn't mean it still does the same thing. Logging 0.5.0-alpha also
   changed how a plain-text message reaches the backend; only tests catch that.
 - **Older versions.** Only the newest version of each package is checked: what a consumer that upgrades gets. A consumer
-  pinned to an older release of one package can still break.
+  pinned to an older release of one package can still break. So can a consumer that restores from nuget.org alone, without
+  the shared feed, in the minutes when nuget.org serves a release but not yet the one before it: it gets an older version
+  of a package of that earlier release beside the newer release.
 - **What is inherited through types outside the set**, such as `IDisposable`'s members, or a base class from another
   library. The check sees only the Compze packages.
 
 ## Where it runs
 
-`Invoke-PostReleaseBindingCheck.ps1` downloads nuget.org's builds and runs this tool. It runs before anything is
+`Invoke-PostReleaseBindingCheck.ps1` downloads the published builds, each from the public feed that has it, and runs this
+tool. It runs before anything is
 published:
 
 - in `Publish-NuGetWithReleases.ps1`, so in the Create Releases workflow and in `C-SimulateRelease`;
 - in `C-Publish-ToPendingReleaseFeed`, since a consumer on this machine would get the same failures.
 
-To run it by hand: `dotnet run --project .github/scripts/PostReleaseBindingCheck -- --this-release <nupkg>... --on-nuget-org <nupkg>...`.
+To run it by hand: `dotnet run --project .github/scripts/PostReleaseBindingCheck -- --this-release <nupkg>... --published <nupkg>...`.
 It is silent when the set binds, and otherwise prints each failure, grouped by the pair of packages it is between.
 
 ## When it fails

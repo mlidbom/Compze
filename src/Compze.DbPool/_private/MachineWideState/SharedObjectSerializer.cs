@@ -1,4 +1,4 @@
-using Compze.Contracts;
+using Compze.DbPool._internal;
 using Compze.Threading.Interprocess.ResourceAccess;
 using MemoryPack;
 
@@ -17,5 +17,6 @@ class MemoryPackDbPoolStateSerializer : IInterprocessObjectSerializer<DbPoolStat
 
    public byte[] Serialize(DbPoolState instance) => MemoryPackSerializer.Serialize(instance);
 
-   public DbPoolState Deserialize(byte[] data) => MemoryPackSerializer.Deserialize<DbPoolState>(data)._assert().NotNull();
+   public DbPoolState Deserialize(byte[] data) => MemoryPackSerializer.Deserialize<DbPoolState>(data)
+                                                ?? throw new InvalidDataException("The machine-wide state's file holds a null where the reservations should be.");
 }

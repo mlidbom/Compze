@@ -26,9 +26,9 @@ public class A_service_run_by_a_logon_task : DbPoolServiceSpecification
    protected override async Task InitializeAsyncInternal()
    {
       _folder = Directory.CreateTempSubdirectory("dbpool-service-run-by-a-logon-task-");
-      var registryServerPort = AFreePort();
+      var port = AFreePort();
       var configuration = Path.Combine(_folder.FullName, "configuration.json");
-      await File.WriteAllTextAsync(configuration, Instance.ConfigurationFileOwningOnlyThis(registryServerPort));
+      await File.WriteAllTextAsync(configuration, Instance.ConfigurationFileOwningOnlyThis(port));
       _task = LogonTask.Named($"Compze.DbPool.Service specification {PoolName}");
       await RemovingTheTaskIfItFailsAsync(async () =>
       {
@@ -37,7 +37,7 @@ public class A_service_run_by_a_logon_task : DbPoolServiceSpecification
                                                             [ServiceAsAChildProcess.TheServicesProgram(), PoolName, "logon-task", "--configuration", configuration]);
          if(registered != 0) throw new InvalidOperationException($"schtasks.exe failed to register or start the task, with exit code {registered}.");
          await TheServiceRunsAsync();
-         PointThePoolsAt(new IPEndPoint(IPAddress.Loopback, registryServerPort));
+         PointThePoolsAt(new IPEndPoint(IPAddress.Loopback, port));
          _reserved = await NewPool().ConnectionStringForAsync("reserved from the service the task runs");
       });
    }
@@ -97,7 +97,7 @@ public class A_service_run_by_a_logon_task : DbPoolServiceSpecification
       [PCT] public void the_service_has_released_its_lock_on_the_instance() => _sessionHoldingTheLock.Must().BeNull();
    }
 
-   ///<summary>Waits until the service writes that it runs, as it does once it owns the instance and has announced its endpoint in its registry.</summary>
+   ///<summary>Waits until the service writes that it runs, as it does once it owns the instance and listens.</summary>
    async Task TheServiceRunsAsync()
    {
       var deadline = DateTime.UtcNow + PatienceWithAStartOrAStop;

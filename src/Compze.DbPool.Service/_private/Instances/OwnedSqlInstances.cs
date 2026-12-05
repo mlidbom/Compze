@@ -1,12 +1,12 @@
 using Compze.DbPool.Service._private.Engines;
 using Compze.DbPool.ServiceClient._internal;
 using Compze.DbPool.ServiceClient._internal.Protocol;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.DbPool._internal.Tasks;
 
 namespace Compze.DbPool.Service._private.Instances;
 
-///<summary>The SQL instances a service owns, at most one of each <see cref="SqlEngine"/>, as its configuration names them: what the service's<br/>
-/// endpoint hands each tommand of a pool to.</summary>
+///<summary>The SQL instances a service owns, at most one of each <see cref="SqlEngine"/>, as its configuration names them: what answers each<br/>
+/// request of a pool, at the instance of the engine the request names.</summary>
 sealed class OwnedSqlInstances : IAsyncDisposable
 {
    readonly IReadOnlyDictionary<SqlEngine, OwnedSqlInstance> _byEngine;
@@ -24,14 +24,25 @@ sealed class OwnedSqlInstances : IAsyncDisposable
    ///<exception cref="AnotherServiceOwnsTheInstanceException">Another service owns one of the instances.</exception>
    internal Task StartedAsync() => Task.WhenAll(_byEngine.Values.Select(it => it.Started));
 
-   internal Task<PoolOpened> OpenPoolAsync(OpenPool tommand) =>
-      _byEngine.TryGetValue(tommand.Engine, out var instance) ? instance.OpenPoolAsync(tommand.ReservationLength) : Task.FromResult(PoolOpened.Refused(NoInstanceOf(tommand.Engine)));
+   ///<summary>The answer to <paramref name="request"/>, once the instance it names has served it, or refused it.</summary>
+   internal async Task<AnswerOfTheDbPoolService> AnswerAsync(DbPoolServiceRequest request) => request switch
+   {
+      OpenPool open           => await OpenPoolAsync(open).caf(),
+      ReserveDatabase reserve => await ReserveAsync(reserve).caf(),
+      ReturnPool @return      => await ReturnAsync(@return).caf(),
+      _                       => throw new ArgumentOutOfRangeException(nameof(request), request, "The DbPool service's protocol has three requests.")
+   };
 
-   internal Task<DatabaseReserved> ReserveAsync(ReserveDatabase tommand) =>
-      _byEngine.TryGetValue(tommand.Engine, out var instance) ? instance.ReserveAsync(tommand.PoolId, tommand.ReservationName) : Task.FromResult(DatabaseReserved.Refused(NoInstanceOf(tommand.Engine)));
+   Task<PoolOpened> OpenPoolAsync(OpenPool request) =>
+      _byEngine.TryGetValue(request.Engine, out var instance) ? instance.OpenPoolAsync(request.PoolId, request.ReservationLength) : Task.FromResult(PoolOpened.Refused(NoInstanceOf(request.Engine)));
 
-   internal Task<PoolReturned> ReturnAsync(ReturnPool tommand) =>
-      _byEngine.TryGetValue(tommand.Engine, out var instance) ? instance.ReturnAsync(tommand.PoolId) : Task.FromResult(PoolReturned.Refused(NoInstanceOf(tommand.Engine)));
+   Task<DatabaseReserved> ReserveAsync(ReserveDatabase request) =>
+      _byEngine.TryGetValue(request.Engine, out var instance)
+         ? instance.ReserveAsync(request.PoolId, request.ReservationName, Schema.Of(request.SchemaStatements))
+         : Task.FromResult(DatabaseReserved.Refused(NoInstanceOf(request.Engine)));
+
+   Task<PoolReturned> ReturnAsync(ReturnPool request) =>
+      _byEngine.TryGetValue(request.Engine, out var instance) ? instance.ReturnAsync(request.PoolId) : Task.FromResult(PoolReturned.Refused(NoInstanceOf(request.Engine)));
 
    static string NoInstanceOf(SqlEngine engine) => $"The DbPool service owns no {engine} instance: its configuration names none.";
 

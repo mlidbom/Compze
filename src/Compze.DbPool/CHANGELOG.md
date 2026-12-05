@@ -4,6 +4,20 @@ All notable changes to Compze.DbPool will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.12.0-alpha
+
+- **Removed `IDbPool.SetLogLevel`: DbPool no longer logs.** Its log of each reservation is gone. What it warned of, a pool never disposed and a SQLite database whose reset failed and was redone, it tells on standard error. A step toward DbPool's own fproj: Compze.DbPool no longer depends on Compze.Internals.Logging, Compze.Internals.SystemCE, Compze.Contracts or Compze.Underscore, only on Compze.Threading and Compze.Threading.Interprocess.
+- **A pool never disposed can end the process:** with the AppContext switch `Compze.DbPool.FailFastOnAPoolNeverDisposed` on, as a test project turns it on with `<RuntimeHostConfigurationOption Include="Compze.DbPool.FailFastOnAPoolNeverDisposed" Value="true" />`, a pool that the garbage collector finalizes undisposed ends the process through `Environment.FailFast`, saying where the pool was created. A test run then fails on a pool that a test left undisposed. Without it, the pool is told of on standard error, and the process goes on.
+- **Removed the `Compze.DbPool.SystemCE` namespace:** `IStrictlyManagedResource`, `StrictlyManagedResource<T>`, `StrictlyManagedResourceBase<T>` and `StrictlyManagedResources`, which DbPool used for its check of pools never disposed.
+- **The BCL's exceptions in place of Compze.Contracts':** a reservation length of zero or less throws an `ArgumentOutOfRangeException`, a disposed pool an `ObjectDisposedException`, and a schema declared after its database was reserved an `InvalidOperationException`.
+- **The pool is the interface `IDbPool`,** which each database's package creates, with no dependency injection container: `IDbPool.Sqlite()`, `IDbPool.SqliteMemory()`, `IDbPool.PgSql()`, `IDbPool.MySql()` and `IDbPool.MsSql()`, each taking an optional reservation length. `DeclareSchema` is public. A step toward DbPool's own fproj, with nothing from Compze but the Threading packages.
+- **Removed:** `DbPoolRegistrar.DbPool()`, which registered the pool in a container; `TestDatabaseSchemas`, now in Compze.Sql.Testing; and the public types of the SQLite providers' machinery, `IDbPoolSqlLayer`, `DbPoolDatabase` and `DbPoolState`. Compze.DbPool no longer depends on Compze.DependencyInjection.
+
+## 0.11.0-alpha
+
+- **`TestDatabaseSchemas`:** whether a server's test database pool sets up the schemas of the databases it reserves for a root's named domain databases, `SetUpByThePool`, the default of `PgSqlTestDatabases`, `MySqlTestDatabases` and `MsSqlTestDatabases`, or leaves them to their users, as production does, `CreatedByTheirUsers`. A pool that sets them up sets each database up as it reserves it, with the tables of every container that uses the database, which each declares to the pool before then: an exactly-once endpoint as it is built, another container as it creates its schema manager. A container that declares tables a database lacks after its reservation, such as an endpoint of a host started after another host started on the same database, throws, naming `CreatedByTheirUsers`.
+- **A test that changes the tables of a database the pool set up fails as its pool is disposed:** the DbPool service, from Compze.DbPool.Service 0.4.0-alpha on, refuses the return, naming the reservation, the database and the changes, and resets the database to no tables. A test that changes its tables on purpose needs `TestDatabaseSchemas.CreatedByTheirUsers`.
+
 ## 0.10.0-alpha
 
 - **Removed `DbPool(DbPoolServiceAddress)`, `DbPool(TimeSpan, DbPoolServiceAddress)` and `DbPoolServiceAddress`,** which 0.9.0-alpha added: a pool's registration no longer names its DbPool service. Its PostgreSQL, MySQL and SQL Server databases come from the service the test project's build property `CompzeDbPoolService` names, which Compze.DbPool.ServiceClient 0.4.0-alpha brings, else from the one `COMPOSABLE_DBPOOL_SERVICE` names, else from the one on this machine. A breaking change, as an alpha's may be.

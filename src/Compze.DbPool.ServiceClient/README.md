@@ -7,7 +7,7 @@ than on this package: its one public type is the exception below.
 
 ## Where the service is
 
-A test project names the machine its service runs on, and the port of the service's registry server, in the build property
+A test project names the machine its service runs on, and the port the service listens at, in the build property
 `CompzeDbPoolService`: in its project file, or in a `Directory.Build.props` for every project of a repository.
 
 ```xml
@@ -15,9 +15,6 @@ A test project names the machine its service runs on, and the port of the servic
   <CompzeDbPoolService>192.168.0.11:7531</CompzeDbPoolService>
 </PropertyGroup>
 ```
-
-Name the machine by its IPv4 address: a machine's name can time out until Compze.Tessaging's TCP connect tries the addresses the
-name resolves to side by side, rather than one after another.
 
 This package's build file puts the setting in the project's `runtimeconfig.json`, so it goes wherever the test assembly goes,
 and a test project that references the package through a provider gets it too. Without it, the tests look for a service on
@@ -33,10 +30,18 @@ When no service is found on the test's own machine and one is installed there, a
 ## When there is no service
 
 The first time a process looks for the service, a reservation that finds none fails within a few seconds with
-`DbPoolServiceNotFoundException`: at once when the machine's name doesn't resolve or nothing listens at the address, and
-after 5 seconds when a registry server answers there but no DbPool service announced itself in it. The message says which,
-and how to start a service. Catch it to tell your own users how to start the service you use. Once the process has found
-the service, it waits 30 seconds for one that restarts.
+`DbPoolServiceNotFoundException`: at once when the machine's name doesn't resolve, nothing listens at the address, or what
+answers there is no DbPool service of this version, and after 5 seconds when nothing answers the connect. The message says
+which, and how to start a service. Catch it to tell your own users how to start the service you use. Once the process has
+found the service, it waits 30 seconds for one that restarts.
+
+## The protocol
+
+A pool and its service talk over TCP: a connection for each request, which carries the request and the service's answer,
+each a JSON message after its length. Each request names its protocol version, and a client and a service of different
+versions refuse each other, saying so: upgrade this package and the service together. The synchronous reservation, as a
+test's first `ConnectionStringFor`, needs no thread-pool thread at all: it connects, writes and reads with blocking sockets,
+whose own timeouts end a wait for a service that stops answering.
 
 ## License
 

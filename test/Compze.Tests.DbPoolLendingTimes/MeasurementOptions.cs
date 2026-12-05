@@ -11,4 +11,7 @@ sealed class MeasurementOptions
 
    ///<summary>How long the pools of the measurement of lending under contention go on.</summary>
    internal TimeSpan Duration { get; set; } = TimeSpan.FromSeconds(30);
+
+   ///<summary>The DbPool service the pools reserve from, as <c>host:port</c>, or null for the one the program's build names.</summary>
+   internal string? DbPoolService { get; set; }
 }

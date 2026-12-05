@@ -1,4 +1,4 @@
-using Compze.DbPool.Sqlite;
+using Compze.Sql.Sqlite.Testing;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;

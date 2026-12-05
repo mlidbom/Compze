@@ -197,7 +197,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
    protected TessageId IdOfTheTommand(int tommandNumber) => _sentTommandIds[tommandNumber];
 
    ///<summary>The connection string of the Receiver's pooled database.</summary>
-   protected string ReceiverConnectionString => Receiver.ServiceLocator.Resolve<DbPool.DbPool>().ConnectionStringFor(ReceiversId.ToString());
+   protected string ReceiverConnectionString => Receiver.ServiceLocator.Resolve<DbPool.IDbPool>().ConnectionStringFor(ReceiversId.ToString());
 
    ///<summary>Has the Sender send two tommands, whose first's one try fails, and returns that tommand as the Receiver's<br/>
    /// administration lists it marked failed, once the Receiver has handled the second. For a Receiver whose retry policy<br/>

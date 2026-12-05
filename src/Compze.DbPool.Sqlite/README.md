@@ -4,6 +4,17 @@ Empty SQLite databases on demand for integration testing etc.
 
 SQLite support for [Compze.DbPool](https://www.nuget.org/packages/Compze.DbPool).
 
-## Named domain databases in tests
+## A pool
 
-`SqliteTestDatabases()` and `SqliteMemoryTestDatabases()` on the root registrar supplies pooled databases to named domain database declarations. Select the pool before declaring a named domain database. A late selection fails during registration. Pass a reservation length or use the pool's default. Clones reuse the root's reservations.
+`IDbPool.Sqlite()` creates a pool of SQLite databases in files, which every pool on the machine shares; `IDbPool.SqliteMemory()` one of
+in-memory databases. Each reservation name gets an empty database of its own; disposing the pool returns them.
+
+```csharp
+using Compze.DbPool;
+using Compze.DbPool.Sqlite;
+
+using var pool = IDbPool.SqliteMemory();
+var connectionString = pool.ConnectionStringFor("orders");
+```
+
+For Compze's named domain databases, use [Compze.Sql.Sqlite.Testing](https://www.nuget.org/packages/Compze.Sql.Sqlite.Testing).

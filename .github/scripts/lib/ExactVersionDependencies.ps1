@@ -14,7 +14,7 @@
 #   internals of one it releases.
 #
 # Used by the release scripts and by DevScripts. DevScripts dot-sources this file into an interactive PowerShell session,
-# so nothing in it may call exit. Needs PackageManifests.ps1, and for the checks NuGetOrgVersions.ps1, dot-sourced too.
+# so nothing in it may call exit. Needs PackageManifests.ps1, and for the checks PublicFeeds.ps1, dot-sourced too.
 
 $RepositoryRoot = git -C $PSScriptRoot rev-parse --show-toplevel
 $script:ExactVersionDependenciesLineLead = '- **Requires exact versions of the Compze packages whose internals it uses:**'
@@ -85,7 +85,7 @@ function FindExactVersionDependenciesLine([string]$ChangelogSection) {
 
 function GetExactVersionDependencyFailures($PublishablePackages, [string[]]$NamesOfPackagesToRelease) {
     # Why the packed packages' exact-version dependencies refuse the release, one message per failure; none when they hold.
-    # $PublishablePackages are the packed packages that are published to nuget.org, each with PackageName, Version and
+    # $PublishablePackages are the packed packages that releases publish, each with PackageName, Version and
     # NupkgPath; $NamesOfPackagesToRelease are those the release publishes.
     $manifests = @{}
     foreach ($package in $PublishablePackages) { $manifests[$package.PackageName] = ReadNupkgManifest $package.NupkgPath }
@@ -110,11 +110,11 @@ function GetExactVersionDependencyFailures($PublishablePackages, [string[]]$Name
         }
     }
 
-    # Each package the release publishes requires exact versions that the release publishes too, or that are nuget.org's
-    # newest: a consumer that takes the newest of each package would otherwise get NU1608.
+    # Each package the release publishes requires exact versions that the release publishes too, or that are the newest
+    # published (PublicFeeds.ps1): a consumer that takes the newest of each package would otherwise get NU1608.
     $releasedPackageIds = @($packageIds | Where-Object { $versionsOfTheRelease.ContainsKey($_) })
-    $requiredFromNuGetOrg = @($releasedPackageIds | ForEach-Object { $manifests[$_].CompzeExactVersionDependencies.Keys } | Where-Object { -not $versionsOfTheRelease.ContainsKey($_) } | Sort-Object -Unique)
-    $nuGetOrgVersions = if ($requiredFromNuGetOrg.Count -gt 0) { GetNuGetOrgRestorableVersionsMap $requiredFromNuGetOrg } else { @{} }
+    $requiredFromEarlierReleases = @($releasedPackageIds | ForEach-Object { $manifests[$_].CompzeExactVersionDependencies.Keys } | Where-Object { -not $versionsOfTheRelease.ContainsKey($_) } | Sort-Object -Unique)
+    $publishedVersions = if ($requiredFromEarlierReleases.Count -gt 0) { GetPublishedVersionsMap $requiredFromEarlierReleases } else { @{} }
     foreach ($packageId in $releasedPackageIds) {
         $exactVersionDependencies = $manifests[$packageId].CompzeExactVersionDependencies
         foreach ($dependencyId in $exactVersionDependencies.Keys) {
@@ -125,10 +125,10 @@ function GetExactVersionDependencyFailures($PublishablePackages, [string[]]$Name
                 }
                 continue
             }
-            $newestOnNuGetOrg = @($nuGetOrgVersions[$dependencyId]) | Select-Object -Last 1
-            if ($newestOnNuGetOrg -ne $version) {
-                $onNuGetOrg = if ($newestOnNuGetOrg) { "nuget.org's newest version of it is $newestOnNuGetOrg" } else { 'nuget.org has no version of it' }
-                "$packageId $($versionsOfTheRelease[$packageId]) requires exactly $dependencyId $version, which the release doesn't publish, and $onNuGetOrg. A version released moments ago may not be indexed yet: nuget.org takes 5 to 20 minutes, at times up to an hour."
+            $newestPublished = @($publishedVersions[$dependencyId]) | Select-Object -Last 1
+            if ($newestPublished -ne $version) {
+                $published = if ($newestPublished) { "its newest published version is $newestPublished" } else { 'neither public feed has a version of it' }
+                "$packageId $($versionsOfTheRelease[$packageId]) requires exactly $dependencyId $version, which the release doesn't publish, and $published."
             }
         }
     }

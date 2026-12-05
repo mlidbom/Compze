@@ -2,9 +2,6 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using Compze.DbPool.ServiceClient;
-using Compze.DependencyInjection;
-using Compze.DependencyInjection.Abstractions;
-using Compze.Hosting.AcrossMachines;
 using Compze.Must;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
@@ -21,7 +18,7 @@ public abstract class A_pool_whose_process_finds_no_DbPool_service : UniversalTe
    static readonly TimeSpan PatienceWhileFindingTheService = TimeSpan.FromSeconds(5);
 
    readonly TheSqlInstance _instance = TheSqlInstance.OfTheEngineTheSpecificationRunsOn();
-   IDependencyInjectionContainer? _container;
+   IDbPool? _pool;
 
    protected DbPoolServiceNotFoundException NotFound { get; private set; } = null!;
 
@@ -38,19 +35,17 @@ public abstract class A_pool_whose_process_finds_no_DbPool_service : UniversalTe
    protected override async Task InitializeAsyncInternal()
    {
       TheProjectsDbPoolServiceSetting.PointThePoolsAt(WhereThePoolLooks);
-      _container = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                          ._mutate(it => _instance.RegisterTheProvider(it.Registrar.DbPool(TimeSpan.FromMinutes(2))))
-                          .Build();
-      var pool = _container.Resolve<DbPool>();
+      var pool = _pool = _instance.NewPool(TimeSpan.FromMinutes(2));
       var stopwatch = Stopwatch.StartNew();
       NotFound = (await InvokingAsync(() => pool.ConnectionStringForAsync("reserved where no service runs")).Must().ThrowAsync<DbPoolServiceNotFoundException>()).Which;
       HowLongItTook = stopwatch.Elapsed;
    }
 
-   protected override async Task DisposeAsyncInternal()
+   protected override Task DisposeAsyncInternal()
    {
-      if(_container != null) await _container.DisposeAsync();
+      _pool?.Dispose();
       TheProjectsDbPoolServiceSetting.PutBack();
+      return Task.CompletedTask;
    }
 
    [PCT] public void the_message_says_how_to_start_a_service() => NotFound.Message.Must().Contain("compze-dbpool-service run");
@@ -81,25 +76,65 @@ public abstract class A_pool_whose_process_finds_no_DbPool_service : UniversalTe
       [PCT] public void it_is_told_before_the_search_would_end() => HowLongItTook.Must().BeLessThan(PatienceWhileFindingTheService);
    }
 
-   public class at_a_registry_server_where_no_service_announced_itself : A_pool_whose_process_finds_no_DbPool_service
+   ///<summary>Such as an HTTP server, or a DbPool service older than this client, which speaks another protocol.</summary>
+   public class at_a_listener_that_speaks_another_protocol : A_pool_whose_process_finds_no_DbPool_service
    {
-      EndpointRegistryServer? _registryServer;
+      AListenerThatSpeaksAnotherProtocol? _listener;
 
-      protected override string WhereThePoolLooks => $"{AnAddressNoServiceOfTheSpecificationsListensOn}:{_registryServer._assert().NotNull().ListensAt.Port}";
+      protected override string WhereThePoolLooks => $"{AnAddressNoServiceOfTheSpecificationsListensOn}:{_listener._assert().NotNull().Port}";
 
       protected override async Task InitializeAsyncInternal()
       {
-         _registryServer = EndpointRegistryServer.StartListeningAt(new IPEndPoint(AnAddressNoServiceOfTheSpecificationsListensOn, 0));
+         _listener = new AListenerThatSpeaksAnotherProtocol(AnAddressNoServiceOfTheSpecificationsListensOn);
          await base.InitializeAsyncInternal();
       }
 
       protected override async Task DisposeAsyncInternal()
       {
          await base.DisposeAsyncInternal();
-         if(_registryServer != null) await _registryServer.DisposeAsync();
+         if(_listener != null) await _listener.DisposeAsync();
       }
 
-      [PCT] public void it_is_told_that_no_service_announced_itself_there() => NotFound.Message.Must().Contain("no DbPool service announced itself there");
-      [PCT] public void it_is_told_once_the_search_ends() => HowLongItTook.Must().BeGreaterThanOrEqualTo(PatienceWhileFindingTheService - TimeSpan.FromMilliseconds(100));
+      [PCT] public void it_is_told_that_what_answers_there_is_no_DbPool_service() =>
+         NotFound.Message.Must().Contain($"what answers at {WhereThePoolLooks}, which the project's setting CompzeDbPoolService names, answered as no DbPool service of this version");
+      [PCT] public void it_is_told_before_the_search_would_end() => HowLongItTook.Must().BeLessThan(PatienceWhileFindingTheService);
+   }
+
+   ///<summary>Answers each connection as an HTTP server does a request it can't read: with a 400, whose first bytes no DbPool message starts with.</summary>
+   sealed class AListenerThatSpeaksAnotherProtocol : IAsyncDisposable
+   {
+      readonly TcpListener _listener;
+      readonly CancellationTokenSource _stopping = new();
+      readonly Task _answering;
+
+      internal AListenerThatSpeaksAnotherProtocol(IPAddress listenOn)
+      {
+         _listener = new TcpListener(listenOn, 0);
+         _listener.Start();
+         _answering = Task.Run(AnswerUntilStoppedAsync);
+      }
+
+      internal int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
+
+      async Task AnswerUntilStoppedAsync()
+      {
+         try
+         {
+            while(true)
+            {
+               using var connection = await _listener.AcceptSocketAsync(_stopping.Token);
+               await connection.SendAsync("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"u8.ToArray(), _stopping.Token);
+            }
+         }
+         catch(OperationCanceledException) when(_stopping.IsCancellationRequested) {}
+      }
+
+      public async ValueTask DisposeAsync()
+      {
+         await _stopping.CancelAsync();
+         await _answering;
+         _listener.Dispose();
+         _stopping.Dispose();
+      }
    }
 }

@@ -1,4 +1,5 @@
 using Compze.Abstractions;
+using Compze.DbPool;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DocumentDb.Wiring;
@@ -16,6 +17,7 @@ using Compze.Tests.Infrastructure.XUnit;
 using Compze.TypeIdentifiers.DependencyInjection;
 using Xunit;
 using static Compze.Hosting.Testing.Wiring.DummyConfigurationParameterProviderRegistrar;
+using Compze.Sql.Testing;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -23,7 +25,8 @@ namespace Compze.Tests.Integration.WithEveryThreadPoolThreadHeld;
 
 ///<summary>A domain database the DbPool has reserved and emptied, which a document db and a tevent store are declared on, and none has<br/>
 /// used: the first call to either creates the database's schema, each of its sql layers contributing its tables. Each first call runs<br/>
-/// while every thread-pool thread is held (<see cref="EveryThreadPoolThreadHeld"/>): a call that finishes needs no pool thread.</summary>
+/// while every thread-pool thread is held (<see cref="EveryThreadPoolThreadHeld"/>): a call that finishes needs no pool thread. The pool<br/>
+/// leaves the schema to its users, as production does, whose creation of it this specifies.</summary>
 [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
 public class The_schema_creation_of_an_empty_domain_database : UniversalTestBase
 {
@@ -38,6 +41,7 @@ public class The_schema_creation_of_an_empty_domain_database : UniversalTestBase
    public The_schema_creation_of_an_empty_domain_database()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
+      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer(TestDatabaseSchemas.CreatedByTheirUsers);
       builder.Registrar.CurrentTestsPluggableComponents(DomainDatabase)
              .TypeIdentifierMapper(registrar => registrar.RequireIntegrationTestTypeMappings())
              .DummyConfigurationParameterProvider()
@@ -45,7 +49,7 @@ public class The_schema_creation_of_an_empty_domain_database : UniversalTestBase
       builder.Registrar.DocumentDb();
       builder.Registrar.TeventStore(store => store.Taggregate<CQRS.User>());
       _container = builder.Build();
-      _container.Resolve<global::Compze.DbPool.DbPool>().ConnectionStringFor(DomainDatabase);
+      _container.Resolve<global::Compze.DbPool.IDbPool>().ConnectionStringFor(DomainDatabase);
    }
 
    protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();

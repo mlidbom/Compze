@@ -6,16 +6,19 @@
 # Sequence:
 #   1. Refuse when a package that the release doesn't release has shipped files that changed since its release tag, and the
 #      changes aren't acknowledged in AcknowledgedUnreleasedChanges.txt (lib/UnreleasedChanges.ps1)
-#   2. Detect which packages are new by checking for existing git tags ({PackageName}/v{Version})
-#   3. Validate that every new package has a CHANGELOG.md entry for its version, and that the entry states the dependency
-#      floors the version raises across a minor version over the previous version on nuget.org (lib/DependencyFloors.ps1)
+#   2. Refuse while an earlier release hasn't finished publishing: a version with a release tag that neither public feed
+#      has, or one on a public feed with no release tag (lib/ReleaseSelection.ps1). What is published is what nuget.org or
+#      the shared feed has (lib/PublicFeeds.ps1), so a release needn't wait for nuget.org to serve the one before it.
+#   3. Detect which packages are new by checking for existing git tags ({PackageName}/v{Version})
+#   4. Validate that every new package has a CHANGELOG.md entry for its version, and that the entry states the dependency
+#      floors the version raises across a minor version over the previous published version (lib/DependencyFloors.ps1)
 #      and the exact-version dependencies it changes (lib/ExactVersionDependencies.ps1); and that the packages' exact-version
 #      dependencies hold: each requires an exact version of exactly the packages whose internals it uses, each of those
-#      versions is published by the release or is nuget.org's newest, and no package the release leaves behind uses the
+#      versions is published by the release or is the newest published, and no package the release leaves behind uses the
 #      internals of one it publishes (lib/ExactVersionDependencies.ps1)
-#   4. Run the post-release binding check (Invoke-PostReleaseBindingCheck.ps1): the new packages and nuget.org's newest
+#   5. Run the post-release binding check (Invoke-PostReleaseBindingCheck.ps1): the new packages and the newest published
 #      version of every other package must not fail at runtime against each other
-#   5. For each new package: push to NuGet, create GitHub release, create and push git tag
+#   6. For each new package: push to NuGet, create GitHub release, create and push git tag
 #
 # Environment variables (set by the GitHub Actions workflow):
 #   NUGET_API_KEY  — short-lived nuget.org API key from the workflow's Trusted Publishing login step
@@ -47,7 +50,7 @@ $scriptDir = $PSScriptRoot
 . "$scriptDir/lib/ReleaseSelection.ps1"
 . "$scriptDir/lib/NuGetPublishing.ps1"
 . "$scriptDir/lib/GitHubReleases.ps1"
-. "$scriptDir/lib/NuGetOrgVersions.ps1"
+. "$scriptDir/lib/PublicFeeds.ps1"
 . "$scriptDir/lib/SummaryReport.ps1"
 . "$scriptDir/lib/UnreleasedChanges.ps1"
 

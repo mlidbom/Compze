@@ -1,3 +1,4 @@
+using System.Net;
 using Compze.Hosting.AcrossMachines;
 using Compze.Must;
 using Compze.Tessaging.Endpoints;
@@ -45,13 +46,19 @@ public class The_network_endpoint_registry : UniversalTestBase
       await base.DisposeAsyncInternal();
    }
 
-   NetworkEndpointRegistry OpenTheRegistry()
+   NetworkEndpointRegistry OpenTheRegistry(EndPoint? serverAddress = null)
    {
-      var registry = NetworkEndpointRegistry.OpenOnServerAt(RegistryName, _registryServerProcess.RegistryServerAddressOnceWritten());
+      var registry = NetworkEndpointRegistry.OpenOnServerAt(RegistryName, serverAddress ?? _registryServerProcess.RegistryServerAddressOnceWritten());
       _registries.Add(registry);
       return registry;
    }
 
    [XF] public void one_opened_while_the_pool_is_held_lists_an_address_another_announced() =>
       EveryThreadPoolThreadHeld.Run(() => OpenTheRegistry().AddressesListedOnceTheyAre(_announcedAddress)).Must().SequenceEqual([_announcedAddress]);
+
+   [XF] public void one_opened_by_host_name_while_the_pool_is_held_lists_an_address_another_announced()
+   {
+      var byName = new DnsEndPoint("localhost", _registryServerProcess.RegistryServerAddressOnceWritten().Port);
+      EveryThreadPoolThreadHeld.Run(() => OpenTheRegistry(byName).AddressesListedOnceTheyAre(_announcedAddress)).Must().SequenceEqual([_announcedAddress]);
+   }
 }

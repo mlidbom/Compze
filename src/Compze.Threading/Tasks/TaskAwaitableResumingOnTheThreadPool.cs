@@ -29,6 +29,9 @@ namespace Compze.Threading.Tasks;
 public readonly struct TaskAwaitableResumingOnTheThreadPool : ICriticalNotifyCompletion
 #pragma warning restore CA1815
 {
+   //refactor: Compze.DbPool keeps a copy of caf and of these awaitables, and of those beside them, in Compze.DbPool._internal.Tasks, since Compze.Threading's caf and its awaitables'
+   //   constructors are internal: a fix here is a fix there. Once Compze.Threading offers caf publicly, DbPool's copy goes.
+
    readonly ConfiguredTaskAwaitable.ConfiguredTaskAwaiter _awaiter;
 
    internal TaskAwaitableResumingOnTheThreadPool(Task task) => _awaiter = task.ConfigureAwait(continueOnCapturedContext: false).GetAwaiter();

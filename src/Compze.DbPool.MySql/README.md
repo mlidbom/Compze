@@ -4,6 +4,17 @@ Empty MySQL databases on demand for integration testing etc.
 
 MySQL support for [Compze.DbPool](https://www.nuget.org/packages/Compze.DbPool).
 
-## Named domain databases in tests
+## A pool
 
-`MySqlTestDatabases()` on the root registrar supplies pooled databases to named domain database declarations. Select the pool before declaring a named domain database. A late selection fails during registration. Pass a reservation length or use the pool's default. Clones reuse the root's reservations.
+`IDbPool.MySql()` creates a pool whose databases come from the DbPool service the test project's build property `CompzeDbPoolService`
+names, else the one on this machine. Each reservation name gets an empty database of its own; disposing the pool returns them.
+
+```csharp
+using Compze.DbPool;
+using Compze.DbPool.MySql;
+
+using var pool = IDbPool.MySql();
+var connectionString = pool.ConnectionStringFor("orders");
+```
+
+For Compze's named domain databases, use [Compze.Sql.MySql.Testing](https://www.nuget.org/packages/Compze.Sql.MySql.Testing).

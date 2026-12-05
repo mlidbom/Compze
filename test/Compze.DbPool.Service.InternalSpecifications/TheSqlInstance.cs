@@ -4,7 +4,6 @@ using System.Text.Json;
 using Compze.DbPool.MicrosoftSql;
 using Compze.DbPool.MySql;
 using Compze.DbPool.PostgreSql;
-using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure.Matrix;
 using Microsoft.Data.SqlClient;
 using MySqlConnector;
@@ -37,10 +36,10 @@ public sealed class TheSqlInstance
    };
 
    ///<summary>A configuration of a service whose only instance is this one.</summary>
-   internal DbPoolServiceConfiguration ConfigurationOwningOnlyThis(string poolName, int registryServerPort, int maximumNumberOfDatabases, TimeSpan howLongAPoolWaits) => new()
+   internal DbPoolServiceConfiguration ConfigurationOwningOnlyThis(string poolName, int port, int maximumNumberOfDatabases, TimeSpan howLongAPoolWaits) => new()
    {
       ListenOn = IPAddress.Loopback,
-      RegistryServerPort = registryServerPort,
+      Port = port,
       PoolName = poolName,
       PostgreSql = _layer == SqlLayer.PgSql ? MasterConnectionString : null,
       MySql = _layer == SqlLayer.MySql ? MasterConnectionString : null,
@@ -50,11 +49,11 @@ public sealed class TheSqlInstance
    };
 
    ///<summary>The text of a configuration file of a service whose only instance is this one: listening on the loopback address, at<br/>
-   /// <paramref name="registryServerPort"/>, or at a port the operating system picks.</summary>
-   internal string ConfigurationFileOwningOnlyThis(int registryServerPort = 0) => JsonSerializer.Serialize(new Dictionary<string, object>
+   /// <paramref name="port"/>, or at a port the operating system picks.</summary>
+   internal string ConfigurationFileOwningOnlyThis(int port = 0) => JsonSerializer.Serialize(new Dictionary<string, object>
    {
       [nameof(DbPoolServiceConfiguration.ListenOn)] = IPAddress.Loopback.ToString(),
-      [nameof(DbPoolServiceConfiguration.RegistryServerPort)] = registryServerPort,
+      [nameof(DbPoolServiceConfiguration.Port)] = port,
       [_layer switch
       {
          SqlLayer.PgSql => nameof(DbPoolServiceConfiguration.PostgreSql),
@@ -64,12 +63,12 @@ public sealed class TheSqlInstance
       }] = MasterConnectionString
    });
 
-   ///<summary>Registers the provider of this engine with <paramref name="registrar"/>, whose pools then reserve from the DbPool service.</summary>
-   internal IComponentRegistrar RegisterTheProvider(IComponentRegistrar registrar) => _layer switch
+   ///<summary>A pool of this engine's databases, reserved from the DbPool service, whose reservations last <paramref name="reservationLength"/>.</summary>
+   internal IDbPool NewPool(TimeSpan reservationLength) => _layer switch
    {
-      SqlLayer.PgSql => registrar.PgSqlDbPoolSqlLayer(),
-      SqlLayer.MySql => registrar.MySqlDbPoolSqlLayer(),
-      SqlLayer.MsSql => registrar.MsSqlDbPoolSqlLayer(),
+      SqlLayer.PgSql => IDbPool.PgSql(reservationLength),
+      SqlLayer.MySql => IDbPool.MySql(reservationLength),
+      SqlLayer.MsSql => IDbPool.MsSql(reservationLength),
       _ => throw new ArgumentOutOfRangeException()
    };
 
@@ -88,7 +87,54 @@ public sealed class TheSqlInstance
       return connection.Database;
    }
 
-   internal async Task CreateTableAsync(string connectionString, string table) => await ExecuteAsync(connectionString, $"CREATE TABLE {table} (id int)");
+   internal async Task CreateTableAsync(string connectionString, string table) => await ExecuteAsync(connectionString, StatementCreating(table));
+
+   ///<summary>The statement that creates <paramref name="table"/>, with one column, <c>id</c>.</summary>
+   internal static string StatementCreating(string table) => $"CREATE TABLE {table} (id int)";
+
+   ///<summary>Adds a row to <paramref name="table"/>, which <see cref="StatementCreating"/> created.</summary>
+   internal async Task InsertARowIntoAsync(string connectionString, string table) => await ExecuteAsync(connectionString, $"INSERT INTO {table} (id) VALUES (1)");
+
+   ///<summary>What identifies <paramref name="table"/> in its database's catalog, which a table created anew under the same name after this<br/>
+   /// returns doesn't keep: its object id on PostgreSQL and SQL Server, the second it was created in on MySQL.</summary>
+   ///<remarks>MySQL's table id is in <c>information_schema.INNODB_TABLES</c>, which a query reads whole, for every database of the instance:<br/>
+   /// in a full test run it waited past its 30-second timeout behind the other pools' creating and dropping of tables. Its creation time is<br/>
+   /// read for this table alone, and is a whole second: so that a table created anew is created in a later second, this returns once the<br/>
+   /// server's clock has passed the second of the creation.</remarks>
+   internal async Task<string> IdentityOfAsync(string connectionString, string table)
+   {
+      await using var connection = ConnectionTo(connectionString);
+      await connection.OpenAsync();
+      await using var command = connection.CreateCommand();
+      if(_layer == SqlLayer.MySql) return await CreationSecondOfAsync();
+      command.CommandText = _layer switch
+      {
+         SqlLayer.PgSql => $"SELECT '{table}'::regclass::oid",
+         SqlLayer.MsSql => $"SELECT OBJECT_ID('{table}')",
+         _ => throw new ArgumentOutOfRangeException()
+      };
+      return Convert.ToString(await command.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture)!;
+
+      async Task<string> CreationSecondOfAsync()
+      {
+         command.CommandText = $"SELECT CREATE_TIME, CREATE_TIME = NOW() FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '{table}'";
+         await using var reader = await command.ExecuteReaderAsync();
+         Assert.True(await reader.ReadAsync(), $"The database has no table {table}.");
+         var created = reader.GetDateTime(0).ToString("O", System.Globalization.CultureInfo.InvariantCulture);
+         if(reader.GetBoolean(1)) await Task.Delay(TimeSpan.FromSeconds(1));
+         return created;
+      }
+   }
+
+   ///<summary>How many rows <paramref name="table"/> holds.</summary>
+   internal async Task<long> RowsInAsync(string connectionString, string table)
+   {
+      await using var connection = ConnectionTo(connectionString);
+      await connection.OpenAsync();
+      await using var command = connection.CreateCommand();
+      command.CommandText = $"SELECT COUNT(*) FROM {table}";
+      return Convert.ToInt64(await command.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture);
+   }
 
    ///<summary>Whether the database <paramref name="connectionString"/> connects to has a table named <paramref name="table"/>.</summary>
    internal async Task<bool> HasTableAsync(string connectionString, string table)

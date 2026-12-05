@@ -36,13 +36,13 @@ public sealed class Package : IDisposable
    /// </summary>
    internal IReadOnlyList<AssemblyDefinition> Assemblies { get; }
 
-   /// <summary><c>Compze.Internals.Logging 0.5.0-alpha (this release)</c>, or <c>... (on nuget.org)</c>.</summary>
+   /// <summary><c>Compze.Internals.Logging 0.5.0-alpha (this release)</c>, or <c>... (published)</c>.</summary>
    public override string ToString() => $"{Id} {Version} ({OriginDescription})";
 
    string OriginDescription => Origin switch
    {
       PackageOrigin.ThisRelease => "this release",
-      PackageOrigin.NuGetOrg => "on nuget.org",
+      PackageOrigin.Published => "published",
       _ => throw new InvalidOperationException($"Unknown {nameof(PackageOrigin)}: {Origin}")
    };
 

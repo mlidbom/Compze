@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 using Compze.Tessaging._private.Transport;
+using Compze.Tessaging._private.Transport.Tcp;
 
 namespace Compze.Tessaging._internal.Transport.Tcp;
 
@@ -16,38 +17,47 @@ namespace Compze.Tessaging._internal.Transport.Tcp;
 /// says how soon the operating system then fails the connection, and the read with it.</remarks>
 static class TcpConnection
 {
-   ///<summary>Connects <paramref name="socket"/> to the server listening at <paramref name="serverListensAt"/> with a blocking<br/>
-   /// connect, which needs no thread-pool thread, and gives up when nothing answers within <paramref name="patience"/>, usually<br/>
-   /// <see cref="VanishedMachineDetection.PatienceForTheConnect"/>. The TCP transport's client connects so, and so do<br/>
-   /// Compze.Hosting's registry across machines and the DbPool service's client.</summary>
-   ///<remarks>Nothing uses the socket asynchronously, the connect included: on Linux, a socket once used asynchronously makes<br/>
-   /// even its synchronous calls wait for a pool thread. Disposing the socket is what ends the connect early, when the patience<br/>
-   /// runs out or <paramref name="cancellationToken"/> is cancelled: the way .NET's own <c>HttpConnectionPool</c> ends a<br/>
-   /// synchronous connect. The <see cref="PoolFreeTimer"/> keeps the patience. The caller disposes the socket when this throws.</remarks>
+   ///<summary>Returns a blocking socket connected to <paramref name="serverListensAt"/>, which the caller owns. Connecting<br/>
+   /// needs no thread-pool thread and gives up when nothing answers within <paramref name="patience"/>, usually<br/>
+   /// <see cref="VanishedMachineDetection.PatienceForTheConnect"/>. The TCP transport's client connects so, and so does<br/>
+   /// Compze.Hosting's registry across machines.</summary>
+   ///<remarks>For a host name, <see cref="TcpConnectByName"/> overlaps blocking connects so one unanswered address cannot<br/>
+   /// keep another from answering. The one <see cref="PoolFreeTimer"/> includes name resolution and all the attempts.</remarks>
    ///<exception cref="TimeoutException">Nothing answered the connect within the patience: the machine is paused, turned off or<br/>
    /// cut off from the network, or a firewall drops the connect.</exception>
    ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
    ///<exception cref="SocketException">The connect failed otherwise, such as when it was refused.</exception>
-   internal static void Connect(Socket socket, EndPoint serverListensAt, TimeSpan patience, CancellationToken cancellationToken)
+   internal static Socket Connect(EndPoint serverListensAt, TimeSpan patience, CancellationToken cancellationToken)
    {
       using var patienceOrCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-      Exception? endedEarly = null;
+      using var timer = PoolFreeTimer.Schedule(patience, patienceOrCancellation.Cancel);
       try
       {
-         using(PoolFreeTimer.Schedule(patience, patienceOrCancellation.Cancel))
-         using(patienceOrCancellation.Token.Register(socket.Dispose))
-            socket.Connect(serverListensAt);
+         patienceOrCancellation.Token.ThrowIfCancellationRequested();
+         if(serverListensAt is DnsEndPoint host) return TcpConnectByName.Connect(host, patienceOrCancellation.Token);
+         return ConnectToAddress(serverListensAt, patienceOrCancellation.Token);
       }
-      //Disposing the socket under a blocking connect makes it throw one of these two.
-      catch(Exception disposedUnderTheConnect) when(disposedUnderTheConnect is SocketException or ObjectDisposedException && patienceOrCancellation.IsCancellationRequested)
+      catch(Exception endedEarly) when(endedEarly is SocketException or ObjectDisposedException or OperationCanceledException && patienceOrCancellation.IsCancellationRequested)
       {
-         endedEarly = disposedUnderTheConnect;
+         cancellationToken.ThrowIfCancellationRequested();
+         throw new TimeoutException($"Nothing answered a connect to {serverListensAt} within {patience.TotalSeconds:0.#} seconds.", endedEarly);
       }
+   }
 
-      //Also when the patience ran out just as the connect succeeded: the socket may have been disposed by then.
-      if(!patienceOrCancellation.IsCancellationRequested) return;
-      cancellationToken.ThrowIfCancellationRequested();
-      throw new TimeoutException($"Nothing answered a connect to {serverListensAt} within {patience.TotalSeconds:0.#} seconds.", endedEarly);
+   static Socket ConnectToAddress(EndPoint address, CancellationToken cancellationToken)
+   {
+      var socket = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+      try
+      {
+         using(cancellationToken.Register(socket.Dispose)) socket.Connect(address);
+         cancellationToken.ThrowIfCancellationRequested(); //Cancellation may have closed the socket just as it connected.
+         return socket;
+      }
+      catch
+      {
+         socket.Dispose();
+         throw;
+      }
    }
 
    ///<summary>The connection over <paramref name="connectedSocket"/>, which the returned stream owns: disposing the<br/>

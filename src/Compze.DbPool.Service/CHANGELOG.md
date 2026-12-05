@@ -4,6 +4,23 @@ All notable changes to Compze.DbPool.Service will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.5.0-alpha
+
+- **Speaks a protocol of its own,** at its port, in place of Compze's Tessaging and the registry server it ran: TCP, a connection for each request, JSON, and the protocol's version in each request. A breaking change, as an alpha's may be: it serves the Compze.DbPool.ServiceClient of its own release, and refuses another, saying which version each speaks. Upgrade the service and the pools' client together.
+- **The configuration file's `RegistryServerPort` is `Port`.** A file that still names `RegistryServerPort` is refused, as any property the service doesn't know is: rename it.
+- **Listens on every address of its machine, IPv6 and IPv4,** unless `ListenOn` is a loopback address, so that a machine's name that resolves to its IPv6 addresses first connects at once.
+- The tool no longer bundles Compze.Tessaging, Compze.Hosting, Compze.Serialization.SystemTextJson, Compze.DependencyInjection.Microsoft, Compze.TypeIdentifiers.DependencyInjection or Compze.Sql's packages, and needs no ASP.NET Core runtime: it references the ADO.NET drivers itself.
+- The service tool bundles Compze.DbPool 0.12.0-alpha and Compze.DbPool.ServiceClient 0.7.0-alpha, which speak this protocol. The pools of an earlier client find no service here, and an earlier service none of this client's: upgrade both together.
+
+## 0.4.0-alpha
+
+- **Keeps the tables of a database returned as it was set up,** and deletes their rows, rather than dropping them: far less work for the server, MySQL's disk syncs above all. A database whose tables its borrower changed is reset to no tables, as every returned database was before, and the service refuses its return, naming the changes and the database's reservation name, so that the pool's disposal fails the test that changed them.
+- **Sets the databases it lends up with the tables a pool asks for,** which Compze.DbPool.ServiceClient sends with each reservation of a pool that sets the schemas up, from this version on. A database ready with the same tables is lent first. A pool of an older client asks for none, and gets an empty database, as before.
+
+## 0.3.5-alpha
+
+- The service tool bundles Compze.Tessaging 0.26.1-alpha, Compze.Hosting 0.10.7-alpha and Compze.DbPool.ServiceClient 0.5.1-alpha. These versions can connect by machine name when the first IP address does not answer and a later one does.
+
 ## 0.3.4-alpha
 
 - The service tool bundles Compze.DbPool.ServiceClient 0.5.0-alpha. The line the service writes as it starts names the project setting that points pools at it, `<CompzeDbPoolService>…</CompzeDbPoolService>`, rather than `COMPOSABLE_DBPOOL_SERVICE`, which Compze.DbPool.ServiceClient no longer reads. Its README says how a harness that starts the service on a port the operating system picks passes the address to its test projects.

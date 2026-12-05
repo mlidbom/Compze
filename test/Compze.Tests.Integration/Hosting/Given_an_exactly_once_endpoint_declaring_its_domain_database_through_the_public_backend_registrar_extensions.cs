@@ -1,7 +1,7 @@
-using Compze.DbPool.MicrosoftSql;
-using Compze.DbPool.MySql;
-using Compze.DbPool.PostgreSql;
-using Compze.DbPool.Sqlite;
+using Compze.Sql.MicrosoftSql.Testing;
+using Compze.Sql.MySql.Testing;
+using Compze.Sql.PostgreSql.Testing;
+using Compze.Sql.Sqlite.Testing;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Endpoints;

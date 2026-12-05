@@ -27,6 +27,7 @@ public static class SqliteDomainDatabaseRegistrar
    {
       PooledDatabaseConnectionStrings.RegisterNamedDatabase<DeclaredDatabase, IConfigurationParameterProvider>(
          registrar,
+         connectionStringName,
          pooled => DeclaredDatabase.ByConnectionStringName(connectionStringName, pooled.For<SqliteConnection>),
          configuration => DeclaredDatabase.ByConnectionStringName(connectionStringName, name => configuration.GetString(name)));
       return RegisterConnectionPool(registrar);

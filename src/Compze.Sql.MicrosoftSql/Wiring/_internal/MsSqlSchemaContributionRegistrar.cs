@@ -1,5 +1,6 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Sql.Common._internal;
 using Compze.Sql.MicrosoftSql._internal;
 
 namespace Compze.Sql.MicrosoftSql.Wiring._internal;
@@ -31,17 +32,23 @@ static class MsSqlSchemaContributionRegistrar
          return @this.SchemaManagerOnTheFirstContribution();
       }
 
+      ///<summary>Registers the <see cref="MsSqlSqlLayerSchemaManager"/> once. When the container's domain database comes from a test database<br/>
+      /// pool that sets the schema up, the manager hands the contributed statements to the pool as it is created, and has none left to run.</summary>
       IComponentRegistrar SchemaManagerOnTheFirstContribution()
       {
          if(!@this.IsRegistered<MsSqlSqlLayerSchemaManager>())
          {
-            @this.Register(Singleton.For<MsSqlSqlLayerSchemaManager>()
-                                    .DelegateToParentServiceLocatorWhenCloning()
-                                    .CreatedBy((IMsSqlConnectionPool connectionPool, IComponentSet<_private.MsSqlSchemaContribution> contributions)
-                                                  => new MsSqlSqlLayerSchemaManager(connectionPool, [..contributions.Select(it => it.SchemaCreationSql)])));
+            var schemaManager = Singleton.For<MsSqlSqlLayerSchemaManager>().DelegateToParentServiceLocatorWhenCloning();
+            @this.Register(@this.IsRegistered<PooledDomainDatabase>()
+                              ? schemaManager.CreatedBy((IMsSqlConnectionPool connectionPool, IComponentSet<_private.MsSqlSchemaContribution> contributions, PooledDomainDatabase database)
+                                                           => new MsSqlSqlLayerSchemaManager(connectionPool, database.StatementsLeftToTheContainer(StatementsOf(contributions))))
+                              : schemaManager.CreatedBy((IMsSqlConnectionPool connectionPool, IComponentSet<_private.MsSqlSchemaContribution> contributions)
+                                                           => new MsSqlSqlLayerSchemaManager(connectionPool, StatementsOf(contributions))));
          }
 
          return @this;
       }
    }
+
+   static IReadOnlyList<string> StatementsOf(IComponentSet<_private.MsSqlSchemaContribution> contributions) => [..contributions.Select(it => it.SchemaCreationSql)];
 }

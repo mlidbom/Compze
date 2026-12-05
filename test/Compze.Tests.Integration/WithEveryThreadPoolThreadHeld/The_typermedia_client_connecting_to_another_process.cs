@@ -49,4 +49,16 @@ public class The_typermedia_client_connecting_to_another_process : Given_a_separ
                                 })
                                .AnsweredBy.Must().Be(EndpointHostProcessEndpointIdentity.Name);
    }
+
+   [PCT] public void a_synchronous_TCP_Connect_by_host_name_routes_a_tuery_to_the_endpoint()
+   {
+      Assert.SkipUnless(TestEnv.Transport == Transport.Tcp, "This specification connects to a TCP endpoint by host name.");
+      var byName = new EndpointAddress(new UriBuilder(_endpointHostProcessAddress.Uri) { Host = "localhost" }.Uri);
+      EveryThreadPoolThreadHeld.Run(() =>
+                                {
+                                   _client.Connect(byName);
+                                   return _client.Navigator.Get(new TueryAskedByTheSpecificationProcess());
+                                })
+                               .AnsweredBy.Must().Be(EndpointHostProcessEndpointIdentity.Name);
+   }
 }
