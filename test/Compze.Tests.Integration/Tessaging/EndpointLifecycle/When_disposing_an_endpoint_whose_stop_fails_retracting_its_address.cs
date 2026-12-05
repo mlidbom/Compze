@@ -35,7 +35,7 @@ public class When_disposing_an_endpoint_whose_stop_fails_retracting_its_address 
                                                                               CurrentTestsBestEffortEnvironment.AnnouncingItsAddressTo(new AnnouncerFailingToRetract(_retractionFailure)));
       await _endpoint.StartAsync();
       if(ComponentDisposalFailure != null) _endpoint.ServiceLocator.Resolve<ComponentFailingToDispose>();
-      if(ObserverFailure != null) _endpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().Publish(new MySpecialGreetingRequestedTevent());
+      if(ObserverFailure != null) await _endpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new MySpecialGreetingRequestedTevent());
 
       DisposalFailure = (await InvokingAsync(() => _endpoint.DisposeAsync().AsTask()).Must().ThrowAsync<Exception>()).Which;
    }
