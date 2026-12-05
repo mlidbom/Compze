@@ -17,6 +17,9 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="9.0.23" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Compze.Threading.Interprocess" Version="$(CompzeThreadingInterprocessVersion)" />
+  </ItemGroup>
   <!-- Compze.Abstractions — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">
     <PackageReference Include="Compze.Abstractions" Version="*-*" />
@@ -30,12 +33,5 @@
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' != 'true'">
     <ProjectReference Include="..\Compze.Sql.Common\Compze.Sql.Common.csproj" />
-  </ItemGroup>
-  <!-- Compze.Threading.Interprocess — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Threading_Interprocess)' == 'true'">
-    <PackageReference Include="Compze.Threading.Interprocess" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Threading_Interprocess)' != 'true'">
-    <ProjectReference Include="..\Compze.Threading.Interprocess\Compze.Threading.Interprocess.csproj" />
   </ItemGroup>
 </Project>

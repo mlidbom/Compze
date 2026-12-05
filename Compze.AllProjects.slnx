@@ -65,17 +65,6 @@
     <Project Path="test/Compze.TypeIdentifiers.Specifications/Compze.TypeIdentifiers.Specifications.csproj" />
   </Folder>
   <Folder Name="/Utilities/" />
-  <Folder Name="/Utilities/Compze.Threading/">
-    <Project Path="src/Compze.Threading.Testing/Compze.Threading.Testing.csproj" />
-    <Project Path="src/Compze.Threading/Compze.Threading.csproj" />
-    <Project Path="src/Compze.Threading.Interprocess/Compze.Threading.Interprocess.csproj" />
-  </Folder>
-  <Folder Name="/Utilities/Compze.Threading/Specifications/">
-    <Project Path="test/Compze.Threading.InternalSpecifications/Compze.Threading.InternalSpecifications.csproj" />
-    <Project Path="test/Compze.Threading.Specifications/Compze.Threading.Specifications.csproj" />
-    <Project Path="test/Compze.Threading.Testing.Specifications/Compze.Threading.Testing.Specifications.csproj" />
-    <Project Path="test/Compze.Threading.Tests/Compze.Threading.Tests.csproj" />
-  </Folder>
   <Folder Name="/_Samples/" />
   <Folder Name="/_Samples/AccountManagement/">
     <Project Path="samples/AccountManagement/src/AccountManagement.API/AccountManagement.API.csproj" />

@@ -29,6 +29,9 @@
   <ItemGroup>
     <PackageReference Include="Compze.Must" Version="$(CompzeMustVersion)" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
+  </ItemGroup>
   <!-- Compze.DependencyInjection — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">
     <PackageReference Include="Compze.DependencyInjection" Version="*-*" />
@@ -63,12 +66,5 @@
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' != 'true'">
     <ProjectReference Include="..\..\src\Compze.Teventive\Compze.Teventive.csproj" />
-  </ItemGroup>
-  <!-- Compze.Threading — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Threading)' == 'true'">
-    <PackageReference Include="Compze.Threading" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Threading)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Threading\Compze.Threading.csproj" />
   </ItemGroup>
 </Project>

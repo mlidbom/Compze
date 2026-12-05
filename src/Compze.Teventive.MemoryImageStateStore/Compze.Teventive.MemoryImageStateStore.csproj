@@ -17,6 +17,10 @@
   <ItemGroup>
     <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Compze.Threading.Interprocess" Version="$(CompzeThreadingInterprocessVersion)" />
+    <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
+  </ItemGroup>
   <!-- Compze.Abstractions — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">
     <PackageReference Include="Compze.Abstractions" Version="*-*" />
@@ -51,19 +55,5 @@
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' != 'true'">
     <ProjectReference Include="..\Compze.Teventive\Compze.Teventive.csproj" />
-  </ItemGroup>
-  <!-- Compze.Threading — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Threading)' == 'true'">
-    <PackageReference Include="Compze.Threading" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Threading)' != 'true'">
-    <ProjectReference Include="..\Compze.Threading\Compze.Threading.csproj" />
-  </ItemGroup>
-  <!-- Compze.Threading.Interprocess — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Threading_Interprocess)' == 'true'">
-    <PackageReference Include="Compze.Threading.Interprocess" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Threading_Interprocess)' != 'true'">
-    <ProjectReference Include="..\Compze.Threading.Interprocess\Compze.Threading.Interprocess.csproj" />
   </ItemGroup>
 </Project>

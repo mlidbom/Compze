@@ -13,6 +13,13 @@
     <CompzeContractsVersion>0.7.3</CompzeContractsVersion>
     <CompzeUnitVersion>0.6.1-beta</CompzeUnitVersion>
     <CompzeUnderscoreVersion>0.6.1-beta</CompzeUnderscoreVersion>
+    <!-- The Threading family, at the versions its packages were released at from Compze, before they became one family: every
+         project of Compze's stays on them, its tests too, until Compze moves to the family as a release of its own. Its newer
+         releases leave Interprocess's exact requirement of Threading behind wherever Interprocess comes through another
+         package, such as DbPool or Compze.Hosting, so Compze's tests can't run them while its packages stay. -->
+    <CompzeThreadingVersion>0.17.0-alpha</CompzeThreadingVersion>
+    <CompzeThreadingInterprocessVersion>0.18.0-alpha</CompzeThreadingInterprocessVersion>
+    <CompzeThreadingTestingVersion>0.9.2-alpha</CompzeThreadingTestingVersion>
   </PropertyGroup>
   <!-- Compze's packages, the projects under src/, depend on Contracts, Unit and Underscore at the versions they were released
        with, so that a newer release of those releases no package of Compze's; a consumer that upgrades runs them against it, as
