@@ -4,6 +4,11 @@ All notable changes to Compze.xUnitMatrix will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.12.4-beta
+
+- **Built against the current Compze.Internals.SystemCE, 0.18.3-internal.** Its minimum was 0.17.0-internal, which requires exactly Compze.Threading 0.15.0-alpha, so a project that also references a later Compze.Threading got NuGet's warning NU1608, "Detected package version outside of dependency constraint". Nothing else changed.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.18.3-internal (was 0.17.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.12.3-beta
 
 - **Internal: built against Compze.Internals.SystemCE 0.17.0-internal, which no longer has `caf()` and its awaitables:** they moved to Compze.Threading. The previous version fails at runtime beside it, with a `TypeLoadException` or `MissingMethodException`. Nothing else changed.
