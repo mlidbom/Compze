@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.3.1-alpha
 
+- **Built against DbPool 0.19.0-alpha,** which drops Compze.DbPool.Sqlite and its machine-wide pools. Nothing a consumer of this package sees changed. [DbPool's changelog](https://github.com/mlidbom/Compze.DbPool/blob/main/CHANGELOG.md).
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.MicrosoftSql 0.10.10-alpha (was 0.10.9-alpha), Compze.Sql.Testing 0.2.1-alpha (was 0.2.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.3.0-alpha
