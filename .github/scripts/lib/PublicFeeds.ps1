@@ -11,8 +11,14 @@
 # Used by the release scripts and by DevScripts. DevScripts dot-sources this file into an interactive PowerShell session,
 # so nothing in it may call exit.
 
+# A feed's service index is what a NuGet.config names as its source. Its package base address is where it serves each
+# package's list of versions and each version's files, as NuGet's package content API lays them out.
+$script:NuGetOrgServiceIndex = 'https://api.nuget.org/v3/index.json'
 $script:NuGetOrgPackageBaseAddress = 'https://api.nuget.org/v3-flatcontainer/'
-$script:SharedFeedBaseAddress = 'https://nuget.deskmancer.com/'
+$script:SharedFeedServiceIndex = 'https://nuget.deskmancer.com/index.json'
+$script:SharedFeedPackageBaseAddress = 'https://nuget.deskmancer.com/flatcontainer/'
+# The index of the whole shared feed that Sleet, the tool that writes the feed, keeps beside it.
+$script:SharedFeedPackageIndex = 'https://nuget.deskmancer.com/sleet.packageindex.json'
 
 function GetPublishedVersionsMap($PackageNames) {
     # Returns a hashtable: package name -> its published versions, those on either public feed, normalized, lowercase and
@@ -63,10 +69,10 @@ function ReadSharedFeedVersionsMap {
     # Returns a hashtable: package name -> its versions on the shared feed, lowercase; every package the feed has, and none
     # when it is empty, as it is once nuget.org serves every release.
     #
-    # Reads the feed's Sleet package index, which lists the whole feed in one small response. GitHub Pages serves it, and
+    # Reads the feed's package index, which lists the whole feed in one small response. GitHub Pages serves it, and
     # caches each URL at its edge for 10 minutes, so the query string makes the URL one no earlier request cached: an index
     # cached before a release would lack the release.
-    $index = Invoke-WebRequest -Uri "$($script:SharedFeedBaseAddress)sleet.packageindex.json?as-of=$([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())" -TimeoutSec 30
+    $index = Invoke-WebRequest -Uri "$($script:SharedFeedPackageIndex)?as-of=$([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())" -TimeoutSec 30
     $packages = ($index.Content | ConvertFrom-Json -AsHashtable).packages
     $versionsByPackageName = @{} # Case-insensitive, as NuGet package ids are.
     foreach ($name in $packages.Keys) { $versionsByPackageName[$name] = @($packages[$name] | ForEach-Object { $_.ToLowerInvariant() }) }
@@ -81,7 +87,7 @@ function GetPublishedPackageFileUris([string]$PackageId, [string]$Version, [Vali
     $normalizedVersion = $Version.ToLowerInvariant()
     $fileName = if ($File -eq 'nupkg') { "$id.$normalizedVersion.nupkg" } else { "$id.nuspec" }
     $path = "$id/$normalizedVersion/$fileName"
-    return @("$($script:SharedFeedBaseAddress)flatcontainer/$path", "$($script:NuGetOrgPackageBaseAddress)$path")
+    return @("$($script:SharedFeedPackageBaseAddress)$path", "$($script:NuGetOrgPackageBaseAddress)$path")
 }
 
 function ReadPublishedPackageManifestXml([string]$PackageId, [string]$Version) {
