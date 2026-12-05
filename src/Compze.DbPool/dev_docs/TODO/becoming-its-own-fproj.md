@@ -73,6 +73,22 @@ the files.
   reads and writes blocking sockets whose receive and send timeouts, 45 seconds, end a wait for a service that stops
   answering. The service listens dual-stack (IPv6Any with `DualMode`) unless `ListenOn` is a loopback address. The
   configuration file's `RegistryServerPort` is `Port`: the machines' installed services need the rename as they are updated.
+- **Measured** on threadripper, alone, with `test/Compze.Tests.DbPoolLendingTimes/measure-against-a-service-of-its-own.ps1`:
+  a service of the pool `lending_times` beside the installed one, on threadripper's servers, the measurement on the same
+  machine, each run after one that left the pool's databases there. Medians in ms, Tessaging → own protocol: a new pool's
+  first reservation (an open and a reservation); a pool's later reservation; one of 16 pools reserving at once; returning 3
+  databases; reservations a second with 16 pools; the process's first reservation, once.
+
+  | | new pool's first | later | 16 at once | returning 3 | a second | process's first |
+  |---|---|---|---|---|---|---|
+  | PostgreSQL | 2.5 → 3.9 | 1.6 → 2.7 | 1.1 → 2.4 | 1.6 → 3.3 | 60.4 → 63.0 | 338 → 183 |
+  | MySQL | 1.4 → 2.9 | 1.1 → 1.8 | 0.9 → 2.2 | 2.4 → 3.4 | 85.9 → 85.5 | 170 → 116 |
+  | SQL Server | 1.5 → 5.1 | 0.8 → 2.2 | 0.9 → 2.6 | 1.7 → 3.2 | 46.5 → 47.4 | 149 → 106 |
+
+  Each exchange costs about 1 to 2 ms more than over Tessaging's lasting connection: a connection of its own, made on a
+  thread of its own. Throughput, which the writes to the databases bound, is unchanged, and the process's first reservation
+  is faster, with no registry to search. The machine's own loopback: across the network each exchange adds a TCP handshake,
+  which this didn't measure.
 
 ### 4. Compze takes DbPool and its service from nuget (2–3 days)
 
