@@ -197,3 +197,25 @@ of the test process's threads, from `ICpuSchedulingDataSource.ThreadActivity`: t
 and the thread that woke it (`ReadyThreadStack`). The opens waited in `WdFilter!MpAmPostCreate` → `MpDoScanFile`, woken
 by Defender's `MpAsyncScanWorkerThread`. Others waited in `Ntfs!NtfsConvertToNonresident` for 0.3 to 0.9 s, a
 synchronous write to a busy disk, as the object pads its staging file to its capacity.
+
+**When SQL Server is slow and the DbPool service's log says nothing, read SQL Server's plan cache.** For each statement
+it kept a plan of, `sys.dm_exec_query_stats` tells how often it ran, its slowest run and the processor time it used:
+
+```sql
+SELECT TOP 25 SUM(qs.execution_count) AS runs, MAX(qs.max_elapsed_time) / 1000 AS slowest_ms,
+       SUM(qs.total_worker_time) / 1000 AS processor_ms, MAX(qs.last_execution_time) AS last_run,
+       LEFT(MIN(SUBSTRING(st.text, qs.statement_start_offset / 2 + 1, 200)), 200) AS statement
+FROM sys.dm_exec_query_stats qs CROSS APPLY sys.dm_exec_sql_text(qs.sql_handle) st
+GROUP BY qs.query_hash ORDER BY SUM(qs.total_worker_time) DESC;
+```
+
+The 2026-12-05 case: a release gate on threadripper had five MsSql failures in Compze.Tests.Integration, all in
+`WithEveryThreadPoolThreadHeld`. Three failed at teardown, with `DbPoolServiceRefusedException: ... didn't get to it
+within 30 seconds`. Two timed out in SQL that needed no thread-pool thread. The service's log held only its tallies, and
+machine-stalls showed sqlservr on 15 to 25 of the 32 cores while the tooling's specifications ran beside the gate. The
+plan cache had the service's own search for the sessions holding locks in a returned database first: 12,000 s of
+processor time, up to 45 s a run. The service's restarts had planned that search for every database while the
+instance was quiet, and those kept plans listed every lock of the instance once for each of its user sessions. A
+return waits for the search whenever a session is still connected to its database. DbPool 0.17.1-alpha lists the
+locks once, and logs each request it refuses on a deadline as a warning. How to read the figures, and the case in full:
+DbPool's `src/Compze.DbPool.Service/dev_docs/what-the-services-sql-costs-a-sql-server.md`.
