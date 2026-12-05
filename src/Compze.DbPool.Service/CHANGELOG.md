@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.3.5-alpha
 
+- The service tool bundles Compze.Tessaging 0.26.1-alpha, Compze.Hosting 0.10.7-alpha and Compze.DbPool.ServiceClient 0.5.1-alpha. These versions can connect by machine name when the first IP address does not answer and a later one does.
 
 ## 0.3.4-alpha
 
