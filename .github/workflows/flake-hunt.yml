@@ -6,7 +6,7 @@
 # To hunt a flake: create a branch named flake-hunt/<what is hunted>, set the hunt below - the combination in the matrix, the
 # test project, a filter of its tests if any, and the number of runs in the env block - and push. Every push of the branch is
 # one hunt. ci.yml ignores flake-hunt/** branches, so a hunt does not also queue the full matrix ahead of its own runners. The
-# persistence may be PgSql or MsSql, whose servers run in service containers, or a SQLite one; di may be one container or "every".
+# persistence may be PgSql or MsSql, whose servers run in service containers, or PgSql on Windows; di may be one container or "every".
 #
 # One hunt at a time, on at most 8 runners: a hunt that starts while another is queued or under way fails at once, naming it,
 # and max-parallel keeps the rest of the account's runners for CI: several hunts at once are a logjam that keeps anything
@@ -18,7 +18,7 @@
 # project's load to show.
 #
 # os in the matrix is the runner's operating system: ubuntu-latest, or windows-latest for a flake that CI shows only on Windows.
-# Service containers run only on Linux, so a hunt on Windows is a hunt on SQLite.
+# Service containers run only on Linux, so a hunt on Windows is a hunt on the PostgreSQL that GitHub's Windows image has installed.
 #
 # RUNTIME_ASYNC in the env block says how the hunted code is compiled. "true", as everything is compiled since .NET 11, has
 # the runtime suspend and resume async methods. "false" has the compiler generate state machines instead, which is what
@@ -128,10 +128,13 @@ jobs:
         with:
           dotnet-version: '11.0.x'
 
-      - if: matrix.persistence == 'PgSql'
+      - if: matrix.os == 'ubuntu-latest' && matrix.persistence == 'PgSql'
         uses: ./.github/actions/postgresql-logs-lock-waits
         with:
           container-id: ${{ job.services.postgres.id }}
+
+      - if: matrix.os == 'windows-latest' && matrix.persistence == 'PgSql'
+        uses: ./.github/actions/postgresql-on-windows
 
       # di "every" tests both DI containers in one test process, as each CI test job tested every container until 2026-12-05.
       # A CI test job now has one combination: .github/scripts/lib/CiTestJobs.ps1 lists them, to hunt as one job ran them.
@@ -188,7 +191,14 @@ jobs:
               else
                 rm -rf ~/.local/share/Compze /tmp/Compze "$RUNNER_TEMP/CompzeDbPool"
               fi
-              if [ "${{ matrix.persistence }}" = "PgSql" ]; then
+              if [ "${{ matrix.persistence }}" = "PgSql" ] && [ "$RUNNER_OS" = "Windows" ]; then
+                postgresql_programs=$(cygpath "$PGBIN")
+                for database in $("$postgresql_programs/psql" -At -c "SELECT datname FROM pg_database WHERE datname LIKE 'compze_dbpool_%'" | tr -d '\r'); do
+                  "$postgresql_programs/psql" -q -c "DROP DATABASE \"$database\" WITH (FORCE)"
+                done
+                pwsh -NoProfile -Command "Restart-Service $POSTGRESQL_SERVICE"
+                until "$postgresql_programs/pg_isready" -q; do sleep 1; done
+              elif [ "${{ matrix.persistence }}" = "PgSql" ]; then
                 for database in $(docker exec "$POSTGRES_CONTAINER" psql -U postgres -At -c "SELECT datname FROM pg_database WHERE datname LIKE 'compze_dbpool_%'"); do
                   docker exec "$POSTGRES_CONTAINER" psql -U postgres -q -c "DROP DATABASE \"$database\" WITH (FORCE)"
                 done

@@ -21,8 +21,9 @@
 #     Magnus, 2026-12-05, topic 614ccecc243d4a5083d91d27f58b3488: "Go for the quick fix right away please", meaning this
 #     and the next. The measurements: dev_docs/ci-matrix-repetition. Since Compze dropped DryIoc and LightInject, the same
 #     day (topic 4a831db160a2428ea3f79264dad43fb2), its Newtonsoft serializer, so that the serializer is no pluggable
-#     component any more, and its HTTP transport, one combination in each job tests every pair: 14 in all.
-#   - One job on each operating system runs every test project: on Linux the Release job, and on Windows SqliteMemory with
+#     component any more, and its HTTP transport, one combination in each job tests every pair. Since it dropped SQLite
+#     too (topic 951281e7ff5a40c38209d6e6dc842746), that is 10 jobs: 6 on Linux and 4 on Windows.
+#   - One job on each operating system runs every test project: on Linux the Release job, and on Windows PgSql with
 #     NamedPipes. The others run only the test projects with [PCT] tests (Get-TestProjectsWithPctTests.ps1). A test outside
 #     [PCT] can't reach the job's pluggable components, so it runs the same in every job, and each job ran every one of
 #     them until 2026-12-05. A partial run that leaves out the job of an operating system that runs every test project has
@@ -31,10 +32,11 @@
 #     Each of them built the solution and ran the whole suite for the few tests that depend on the combination, about 40
 #     seconds of a 5-minute job, and a push waited 20 to 40 minutes for its 84 jobs. The persistence layer and the
 #     transport are what a job is named after because the failures of July to November 2026 followed them.
-#   - Windows runs the container-free persistence layers, SqliteMemory and Sqlite, to exercise the code that differs by
-#     platform and that CI otherwise never runs on Windows: the named-pipe transport (Win32 kernel pipes, against the
-#     Unix-domain-socket emulation on Linux), the Sqlite process lock's OS mutex, and Windows paths, file locking and line
-#     endings. The database servers run only on Linux, because GitHub's service containers can't run on a Windows runner.
+#   - Windows runs PostgreSQL, which GitHub's Windows image has installed, to exercise the code that differs by platform and
+#     that CI otherwise never runs on Windows: the named-pipe transport (Win32 kernel pipes, against the
+#     Unix-domain-socket emulation on Linux), and Windows paths, file locking and line endings. GitHub's service containers,
+#     in which the Linux jobs run their database servers, can't run on a Windows runner. Its four jobs test every pair of DI
+#     container and transport there. Until 2026-12-05 Windows ran Compze's SQLite layers, which needed no server.
 
 function NewCiTestJob([string]$OperatingSystem, [string]$Persistence, [string]$Transport, [string[]]$Containers,
                       [string]$Configuration = 'Debug', [switch]$RunsEveryTestProject) {
@@ -59,21 +61,17 @@ function TextOfCiCombination($Combination) {
 }
 
 function GetTheFullCiMatrix {
-    NewCiTestJob Linux SqliteMemory NamedPipes Microsoft -Configuration Release -RunsEveryTestProject
-    NewCiTestJob Linux SqliteMemory Tcp Autofac
-    NewCiTestJob Linux Sqlite NamedPipes Autofac
-    NewCiTestJob Linux Sqlite Tcp Microsoft
+    NewCiTestJob Linux MySql Tcp Microsoft -Configuration Release -RunsEveryTestProject
+    NewCiTestJob Linux MySql NamedPipes Autofac
     NewCiTestJob Linux PgSql NamedPipes Microsoft
     NewCiTestJob Linux PgSql Tcp Autofac
-    NewCiTestJob Linux MySql NamedPipes Autofac
-    NewCiTestJob Linux MySql Tcp Microsoft
     NewCiTestJob Linux MsSql NamedPipes Microsoft
     NewCiTestJob Linux MsSql Tcp Autofac
 
-    NewCiTestJob Windows SqliteMemory NamedPipes Microsoft -RunsEveryTestProject
-    NewCiTestJob Windows SqliteMemory Tcp Autofac
-    NewCiTestJob Windows Sqlite NamedPipes Autofac
-    NewCiTestJob Windows Sqlite Tcp Microsoft
+    NewCiTestJob Windows PgSql NamedPipes Microsoft -RunsEveryTestProject
+    NewCiTestJob Windows PgSql Tcp Autofac
+    NewCiTestJob Windows PgSql NamedPipes Autofac
+    NewCiTestJob Windows PgSql Tcp Microsoft
 }
 
 # Throws, naming them, when the full matrix leaves out a pair of components on an operating system: any two of a

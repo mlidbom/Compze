@@ -1,0 +1,22 @@
+name: PostgreSQL on Windows
+description: >-
+  Starts the PostgreSQL server that GitHub's Windows image has installed, for a job's DbPool service to own. GitHub's service
+  containers, in which the Linux jobs run their database servers, can't run on a Windows runner.
+
+runs:
+  using: composite
+  steps:
+    # The image installs PostgreSQL with its service disabled, and its superuser postgres with the password root, which PGUSER
+    # and PGPASSWORD name for its programs, in PGBIN. The tests' and the DbPool service's connection strings have the
+    # development password, as on Linux. lc_messages = 'C' spares each new connection's backend a walk of every Windows locale,
+    # which took about a third of PostgreSQL's processor time in Compze's specifications (Compze.DbPool.Service's README).
+    - name: Start PostgreSQL
+      shell: pwsh
+      run: |
+        $service = Get-Service postgresql-x64-*
+        Set-Service $service.Name -StartupType Manual
+        Start-Service $service.Name
+        & "$env:PGBIN/psql" -c "ALTER USER postgres PASSWORD 'Development!1'" -c "ALTER SYSTEM SET lc_messages = 'C'" -c "SELECT pg_reload_conf()"
+        if ($LASTEXITCODE -ne 0) { throw "psql failed with exit code $LASTEXITCODE." }
+        "PGPASSWORD=Development!1" >> $env:GITHUB_ENV
+        "POSTGRESQL_SERVICE=$($service.Name)" >> $env:GITHUB_ENV

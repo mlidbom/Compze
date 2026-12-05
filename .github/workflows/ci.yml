@@ -60,7 +60,7 @@ on:
     # Each chooses part of the full matrix; .github/scripts/Select-CiTestJobs.ps1 says how. All empty: the full matrix.
     inputs:
       persistence-layers:
-        description: "Persistence layers, separated by commas, of SqliteMemory, Sqlite, PgSql, MySql, MsSql. Empty: every one."
+        description: "Persistence layers, separated by commas, of PgSql, MySql, MsSql. Empty: every one."
         required: false
         default: ""
       transports:
@@ -68,7 +68,7 @@ on:
         required: false
         default: ""
       operating-systems:
-        description: "Operating systems, of Linux, Windows. Windows runs SqliteMemory and Sqlite only. Empty: both."
+        description: "Operating systems, of Linux, Windows. Windows runs PgSql only. Empty: both."
         required: false
         default: ""
       test-filter:
@@ -222,9 +222,9 @@ jobs:
           dumps-artifact-label: ${{ matrix.persistence }}-${{ matrix.transport }}
           pluggable-components: ${{ matrix.combinations }}
 
-  # Windows coverage for the container-free persistence layers, SqliteMemory and Sqlite: .github/scripts/lib/CiTestJobs.ps1
-  # says why. A separate job rather than an os matrix axis so the services block above stays off Windows entirely: GitHub's
-  # service containers can't run on a Windows runner.
+  # Windows coverage, on the PostgreSQL that GitHub's Windows image has installed: .github/scripts/lib/CiTestJobs.ps1 says why.
+  # A separate job rather than an os matrix axis so the services block above stays off Windows entirely: GitHub's service
+  # containers can't run on a Windows runner.
   build-and-test-windows:
     needs: choose-the-test-jobs
     if: needs.choose-the-test-jobs.outputs.windows != '[]'
@@ -248,6 +248,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+
+      - if: matrix.persistence == 'PgSql'
+        uses: ./.github/actions/postgresql-on-windows
 
       - name: Build and Test
         uses: ./.github/actions/build-and-test
