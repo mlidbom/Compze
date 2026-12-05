@@ -187,6 +187,27 @@ Each job of green run 47476105630, and estimated with only the cases no other jo
 - **A component-free test that depends on a job's servers** would run in one job only. None was found: no component-free
   test's time differed between the jobs in a way that its commit didn't explain.
 
+## Magnus's variant: the test projects without `[PCT]` tests once on each operating system
+
+Asked on the topic, 2026-12-05: leave `[PCT]` as it is, and run the tests that don't use it once on Linux and once on
+Windows, as a test solution of their own.
+
+- **Its effect:** 373 to about 300 runner-minutes, 20% less, and the longest job from 25.2 to 21.8 minutes; with two jobs
+  of their own for those tests, about 6 and 7 minutes each, about 306. The proposal above: 246, and 18.5.
+- **What it removes:** from 22 of the 24 jobs, the 25 test projects that hold no `[PCT]` test, 63 of the 289 test
+  minutes, and starting their test hosts. What it leaves: the 53 repeated minutes of `[PCT]` cases, and the 5 minutes of
+  component-free tests inside the 10 test projects that have `[PCT]` tests too.
+- **It loses no combination:** a test outside `[PCT]` can't reach the job's components. None of the 25 projects' tests
+  reserved a pool database or started a transport, and no test's time in them varied between jobs beyond what its
+  commit explained. The 38 tests outside `[PCT]` that do reserve a database or start a transport, of a kind they choose
+  themselves, such as a SQLite pool or named pipes, are all in the 10 mixed projects, so they would go on running in
+  every job.
+- **FlexRef decides how it can be built.** A solution that leaves out a source project makes its projects reference that
+  project's package, so its tests would test a released package instead of the commit. Either each solution holds every
+  source project and only the test projects are split between them, or every job builds `Compze.AllProjects.slnx` as
+  today and gives `dotnet test` only the test projects it should run. What leaving the 25 test projects out of the build
+  would save is unmeasured: at most their share of the 2.2-minute build.
+
 ## Further levers, each a decision of its own
 
 - **Every pair of components instead of every combination,** for the tests that exercise both persistence and transport:
