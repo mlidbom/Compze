@@ -4,9 +4,13 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.11.2-alpha
+## 0.11.3-alpha
 
 - **When one of an `EndpointHost`'s endpoints stops on a failure, the critical log line the host writes about it carries that failure.** Before, the line said only that an endpoint had stopped on a failure.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.27.4-alpha (was 0.27.3-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.11.2-alpha
+
 - **Awaits through `caf()` from Compze.Threading,** where it moved from Compze.Internals.SystemCE. Code of yours that calls `caf()` needs `using Compze.Threading.Tasks;` once this upgrade brings the new Compze.Internals.SystemCE. Nothing else changed.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.19.0-internal (was 0.18.3-internal), Compze.Threading 0.17.0-alpha (was 0.16.3-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.27.3-alpha (was 0.27.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
