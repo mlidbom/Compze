@@ -109,6 +109,16 @@ From `compze-owner-rep`, Magnus on topic `54e2094d5a4e4b208d4352eb8eeab117`, the
 - **Compze, beside it:** the memory image store's message for a missing holder row names the second cause, a holder
   row dropped with the tables. After the move these are two releases, one per repository.
 
+### 7. After the move: a pool's databases come back when its process ends
+
+From `compze-owner-rep`, 2026-12-05, topic `951a56cef2db409ba5066e20f77b16b2`: a process that ends keeps its databases
+reserved until the reservations lapse. An experiment's ~95 leaked pools blocked every SQL Server database for 30 minutes.
+
+- **The wish:** tie a pool to the process that opened it, and have the service take its databases back when that process
+  ends.
+- **The likely way:** a connection the service watches, from DbPool's own protocol (step 3), which sees the process end
+  as the connection closes.
+
 ## What changes for whom
 
 - **Compze's tests,** DbPool's only consumer: the new adapter packages and their namespaces in place of
