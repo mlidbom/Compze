@@ -148,7 +148,11 @@ public partial interface IInterprocessObject
             HoldsBytesThatCannotBeRead() ? _file.WriteKeepingTheCommittedBytes(content) : null;
       }
 
-      public void Dispose() => Mutex.Dispose();
+      public void Dispose()
+      {
+         _file.Dispose();
+         Mutex.Dispose();
+      }
 
       bool HoldsBytesThatCannotBeRead()
       {

@@ -27,17 +27,7 @@ public class When_a_process_is_killed_while_writing
          using var patience = new CancellationTokenSource(Patience);
          await ready.WaitForConnectionAsync(patience.Token);
          await ready.ReadExactlyAsync(new byte[1], patience.Token);
-
-         using var staging = new FileSystemWatcher(directory.FullName, "*.pending");
-         var startedWriting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-         staging.Created += (_, _) => startedWriting.TrySetResult();
-         staging.Error += (_, failure) => startedWriting.TrySetException(failure.GetException());
-         staging.EnableRaisingEvents = true;
-         await ready.WriteAsync(new byte[1], patience.Token);
-         var exited = writer.WaitForExitAsync();
-         if(await Task.WhenAny(startedWriting.Task, exited).WaitAsync(patience.Token) == exited)
-            throw new InvalidOperationException($"The writer exited before it could be killed. {await writer.OutputOnceItExitsAsync(Patience)}");
-         await startedWriting.Task;
+         await ready.WriteAsync(new byte[1], patience.Token); // The writer has serialized generation 2, and writes its 32 MB once it reads this.
          await writer.KillAsync();
 
          var committedGeneration = survivor.Read(it => it.Generation);
@@ -55,7 +45,7 @@ public class When_a_process_is_killed_while_writing
       ready.Connect((int)Patience.TotalMilliseconds);
       using var shared = Open(directory, ready);
       shared.Update(it => it.Generation = 2);
-      ready.ReadByte(); // The parent can have observed the commit after it finished.
+      ready.ReadByte(); // Keeps the writer alive until the parent kills it, also when it finished writing first.
    }
 
    static IInterprocessObject<Value> Open(DirectoryInfo directory, Stream? ready = null) =>

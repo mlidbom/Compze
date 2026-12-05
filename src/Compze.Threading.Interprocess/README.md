@@ -73,10 +73,17 @@ a database — across processes. Each process has its own object: for an object 
 An `IAwaitableProcessShared<T>` whose object every process shares: kept in a file, so a change one
 process makes is visible to all the others at once, and the object survives the processes and reboots.
 
-- **Atomic updates:** every read and update holds the object's cross-process mutex. The writer stages the new value beside the file and renames it into place. A killed writer leaves either complete value available to readers.
-- **Directory access:** grant the participating processes permission to create and replace files in the chosen directory.
-  Set data access restrictions on that directory so they also cover staged values and replacement files. During an
-  update there are two files, each reserving the configured capacity plus its eight-byte header.
+- **Atomic updates:** every read and update holds the object's cross-process mutex. The file has two slots: an update
+  writes the new value into the slot that doesn't hold the committed one, then commits it in one 8-byte store. A killed
+  writer leaves the committed value available to readers.
+- **No file opened per read or update:** each instance keeps the file open and mapped into memory until it is disposed,
+  so a virus scanner that scans each file opened, as Windows Defender does, scans it once per instance, not once per
+  update. Another program that opens the file meanwhile must share it for reading and writing (`FileShare.ReadWrite`).
+- **Room:** the file reserves room for two values of `maxBytes`, plus a 16-byte header. An instance given a larger
+  `maxBytes` than the file has room for grows the file, and the instances that have it open map it again.
+- **Directory access:** grant the participating processes permission to create and replace files in the chosen directory,
+  where the object creates its file, and set data access restrictions on that directory, so they also cover the files
+  `ReplaceIfUnreadable` keeps.
 - **Waits for conditions:** the same condition waits as `IAwaitableMutex`, with the object loaded for each evaluation
   of the condition and saved after an update.
 - **Unreadable state:** `InterprocessObjectDeserializationException` reports the file, in `FilePath`, and the cause. The bytes remain available to a compatible reader.
@@ -95,7 +102,8 @@ visits.Update(it => it.Count++);
 ```
 
 It keeps more files beside its own, named after it: `{file}.signal`, the signal of its mutex, and `{file}.pending`, the
-value it stages before publishing it. Deleting the folder deletes them all.
+file it stages before creating its file, or replacing a file in a format it can't read. Deleting the folder deletes them
+all.
 
 It came here from Compze.InterprocessObject, which is retired: its types are in the namespace
 `Compze.Threading.Interprocess.ResourceAccess` now.
@@ -119,7 +127,7 @@ Earlier versions named the mutex by a name the caller gave, so a process of an e
 never exclude each other: processes that share an awaitable mutex or an awaitable process-shared value move to this
 version together. An interprocess object's file begins with its format, which no earlier version can read, and it
 refuses a file an earlier version wrote, so the two versions can't share an object's file, whatever file a consumer
-gives. A process lock's file is the lock in every version, so they exclude each other.
+gives. Each format change does the same: version 0.17's format and this version's refuse each other. A process lock's file is the lock in every version, so they exclude each other.
 
 ### How a wait polls: signal latency against power
 

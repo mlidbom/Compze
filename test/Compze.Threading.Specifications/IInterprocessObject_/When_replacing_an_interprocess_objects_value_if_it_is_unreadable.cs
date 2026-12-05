@@ -71,7 +71,7 @@ public class When_replacing_an_interprocess_objects_value_if_it_is_unreadable : 
          _ofTheOtherBuild.Update(it => it.Name = "Of the other build");
          _replacer = AnInstance();
          _readFailure = Invoking(() => _replacer.Read(it => it.Name)).Must().Throw<InterprocessObjectDeserializationException>().Which;
-         _bytesOfTheFileTheReadFailureNames = File.ReadAllBytes(_readFailure.FilePath);
+         _bytesOfTheFileTheReadFailureNames = FileInUse.ReadAllBytes(_readFailure.FilePath);
       }
 
       [XF] public void the_read_failure_names_a_file_in_the_objects_directory() => Path.GetDirectoryName(_readFailure.FilePath).Must().Be(_directory.FullName);
@@ -98,7 +98,7 @@ public class When_replacing_an_interprocess_objects_value_if_it_is_unreadable : 
             {
                _keptByTheOtherBuild = _ofTheOtherBuild.ReplaceIfUnreadable(new SharedObject { Name = "Of the other build again" });
                _bytesTheOtherBuildKept = File.ReadAllBytes(_keptByTheOtherBuild!);
-               _bytesOfTheOtherBuildsReplacement = File.ReadAllBytes(_readFailure.FilePath);
+               _bytesOfTheOtherBuildsReplacement = FileInUse.ReadAllBytes(_readFailure.FilePath);
                _keptTheSecondTime = _replacer.ReplaceIfUnreadable(new SharedObject { Name = "Replacement again" });
             }
 

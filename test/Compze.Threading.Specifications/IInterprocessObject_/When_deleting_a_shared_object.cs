@@ -16,10 +16,26 @@ public class When_deleting_a_shared_object
          using var first = Open(directory);
          using var second = Open(directory);
          first.Update(it => it.Name = "Previous");
+         second.Read(it => it.Name).Must().Be("Previous");
          first.Dispose();
          first.Delete();
          using var recreated = Open(directory);
          second.Read(it => it.Name).Must().Be("Default");
+      }
+      finally { directory.Delete(recursive: true); }
+   }
+
+   [XF] public void an_instance_already_open_finds_no_file_until_the_object_is_created_again()
+   {
+      var directory = Directory.CreateTempSubdirectory();
+      try
+      {
+         using var deleter = Open(directory);
+         using var reader = Open(directory);
+         deleter.Update(it => it.Name = "Previous");
+         reader.Read(it => it.Name).Must().Be("Previous");
+         deleter.Delete();
+         MustActions.Invoking(() => reader.Read(it => it.Name)).Must().Throw<FileNotFoundException>();
       }
       finally { directory.Delete(recursive: true); }
    }

@@ -2,18 +2,32 @@ using System.Buffers.Binary;
 
 namespace Compze.Threading.Interprocess.ResourceAccess._private;
 
-///<summary>The committed bytes of an <see cref="IInterprocessObject{T}"/>. Its mutex serializes access, including first creation and deletion.</summary>
-///<remarks>The file holds <see cref="Format"/>, then the length of the content, then the content, padded to the object's capacity.</remarks>
-sealed class InterprocessObjectFile
+///<summary>The file an <see cref="IInterprocessObject{T}"/> keeps its committed value in. Each instance maps it into memory once and keeps it<br/>
+/// mapped, so a read or an update opens no file. Its mutex serializes every access, including first creation and deletion.</summary>
+///<remarks>The file holds a header, then two slots of the same capacity. One slot holds the committed value. An update writes the next value<br/>
+/// into the other slot, then commits it by switching the header's <see cref="Commit"/> in one 8-byte store. A writer killed before that store<br/>
+/// leaves the committed value as it was.</remarks>
+///<remarks>Each instance reads the header at every access, so it notices what another process changed in the file's layout: an instance that<br/>
+/// needed bigger slots grew them, or the file was deleted, or replaced in a form this version can't map. It then maps the object's file again.</remarks>
+sealed partial class InterprocessObjectFile : IDisposable
 {
    ///<summary>The first four bytes of every file this version writes, which say what format the rest is in.<br/>
-   /// Earlier versions wrote the length of the content there, and lock the file by another mutex, so the two must never share a file.<br/>
-   /// The format is negative, which an earlier version refuses as the length of the content, and this version refuses a file that begins<br/>
-   /// with anything else.</summary>
-   const int Format = -2;
-   const int HeaderSize = 2 * sizeof(int);
+   /// Formats count down from -1, so that versions before the format existed, which wrote the length of the content there, read a<br/>
+   /// negative length, which they refuse. Version 0.17 wrote format -2: a single value, replaced by renaming a new file over the old one.</summary>
+   const int Format = -3;
+
+   ///<summary>What <see cref="Delete"/> writes over <see cref="Format"/> in the file it has just deleted, through a handle it opened before:<br/>
+   /// every instance that still has that file mapped then maps the object's file again at its next access.</summary>
+   const int FormatOfADeletedFile = 0;
+
+   const int FormatOffset = 0;
+   const int SlotCapacityOffset = sizeof(int);
+   const int CommitOffset = 2 * sizeof(int);
+   const int HeaderSize = CommitOffset + sizeof(long);
+
    readonly int _maxBytes;
    readonly string _stagingPath;
+   Mapping? _mapping;
    internal string FilePath { get; }
    internal bool Exists => File.Exists(FilePath);
 
@@ -24,69 +38,115 @@ sealed class InterprocessObjectFile
       _maxBytes = maxBytes;
    }
 
+   ///<summary>Creates the file holding the default value, staged and renamed into place, so that a process killed while creating it leaves no file.</summary>
    internal void CreateIfMissing(Func<byte[]> serializeDefault)
    {
-      if(!Exists) Write(serializeDefault(), overwrite: false);
+      if(!Exists) Publish(ContentThatFits(serializeDefault()), overwrite: false);
    }
 
-   internal byte[] Read()
+   internal byte[] Read() => TheMappingOfTheObjectsFile().CommittedContent();
+
+   ///<summary>Commits <paramref name="content"/> in the slot that doesn't hold the committed value. A process that dies during the write leaves the<br/>
+   /// previous commit readable.</summary>
+   internal void Write(byte[] content) => TheMappingOfTheObjectsFile().WriteAndCommit(ContentThatFits(content));
+
+   ///<summary>Writes <paramref name="content"/> as <see cref="Write"/> does, after keeping a copy of the file's current bytes in a new file beside it,<br/>
+   /// whose path it returns. A value too large for the object keeps nothing.</summary>
+   ///<remarks>Called once a read failed. When the file is in this version's format, only its content couldn't be read, and the value is committed as<br/>
+   /// an update commits one. Otherwise the file is replaced by one in this version's format, staged before the copy is made and renamed into place<br/>
+   /// after it, so that the file is complete at every moment.</remarks>
+   internal string WriteKeepingTheCommittedBytes(byte[] content)
    {
-      using var file = File.Open(FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-      if(file.Length < HeaderSize) throw InvalidContent("The header is incomplete.");
-      Span<byte> header = stackalloc byte[HeaderSize];
-      file.ReadExactly(header);
-      var format = BinaryPrimitives.ReadInt32LittleEndian(header);
-      if(format != Format) throw InvalidContent(WhyThisVersionCannotReadTheFormat(format));
-      var length = BinaryPrimitives.ReadInt32LittleEndian(header[sizeof(int)..]);
-      if(length < 0 || length > file.Length - HeaderSize) throw InvalidContent($"The file holds {file.Length - HeaderSize} bytes after its header, which declares {length}.");
-      var content = new byte[length];
-      file.ReadExactly(content);
+      ContentThatFits(content);
+      if(_mapping is {} mapping)
+      {
+         var keptIn = KeepACopyOfTheFile();
+         mapping.WriteAndCommit(content);
+         return keptIn;
+      }
+
+      Stage(content);
+      var keptTheUnmappableFileIn = KeepACopyOfTheFile();
+      File.Move(_stagingPath, FilePath, overwrite: true);
+      return keptTheUnmappableFileIn;
+   }
+
+   ///<summary>Deletes the file, then marks the deleted file as deleted, so that every instance that has it mapped maps the object's file again at its<br/>
+   /// next access, rather than going on sharing the deleted file with the others that have it mapped.</summary>
+   internal void Delete()
+   {
+      File.Delete(_stagingPath);
+      if(!Exists) return;
+      using var deleted = new FileStream(FilePath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete, bufferSize: 1);
+      File.Delete(FilePath);
+      Span<byte> format = stackalloc byte[sizeof(int)];
+      BinaryPrimitives.WriteInt32LittleEndian(format, FormatOfADeletedFile);
+      deleted.Write(format);
+   }
+
+   public void Dispose() => Unmap();
+
+   ///<summary>This instance's mapping of the object's file: the one it has, unless another process has changed the file's layout since, or replaced<br/>
+   /// or deleted the file, and then a mapping of the file now in place.</summary>
+   Mapping TheMappingOfTheObjectsFile()
+   {
+      if(_mapping is { StillMapsTheObjectsFile: false }) Unmap();
+      return _mapping ??= Mapping.Of(this);
+   }
+
+   void Unmap()
+   {
+      _mapping?.Dispose();
+      _mapping = null;
+   }
+
+   byte[] ContentThatFits(byte[] content)
+   {
+      if(content.Length > _maxBytes)
+         throw new InvalidOperationException($"Data size {content.Length} exceeds maximum capacity {_maxBytes} bytes");
       return content;
    }
 
-   InterprocessObjectDeserializationException InvalidContent(string reason) => new(FilePath, new InvalidDataException(reason));
-
-   static string WhyThisVersionCannotReadTheFormat(int format) =>
-      format >= 0
-         ? "The file doesn't begin with its format: an earlier version of Compze.Threading.Interprocess wrote it, or it is no interprocess object's file. "
-         + "A process of an earlier version locks the file by another mutex, so the two can't share it: give this version's object a file of its own."
-         : $"The file is in format {format}, which this version of Compze.Threading.Interprocess can't read.";
-
-   ///<summary>Publishes the complete value in one same-directory rename. A process that dies during the write leaves the previous commit readable.</summary>
-   internal void Write(byte[] content, bool overwrite = true)
+   void Publish(byte[] content, bool overwrite)
    {
       Stage(content);
       File.Move(_stagingPath, FilePath, overwrite);
    }
 
-   ///<summary>Publishes <paramref name="content"/> as <see cref="Write"/> does, after keeping a copy of the committed bytes in a new file beside them, whose path it returns.<br/>
-   /// The copy is made once the new value is staged, so a value too large to stage keeps nothing, and the committed file is complete at every moment.</summary>
-   internal string WriteKeepingTheCommittedBytes(byte[] content)
-   {
-      Stage(content);
-      var keptIn = $"{FilePath}.unreadable-{DateTime.UtcNow:yyyyMMdd'T'HHmmss'Z'}-{Guid.NewGuid():N}";
-      File.Copy(FilePath, keptIn, overwrite: false);
-      File.Move(_stagingPath, FilePath, overwrite: true);
-      return keptIn;
-   }
-
+   ///<summary>Writes a file in this version's format beside the object's file, holding <paramref name="content"/> as its committed value.</summary>
    void Stage(byte[] content)
    {
-      if(content.Length > _maxBytes)
-         throw new InvalidOperationException($"Data size {content.Length} exceeds maximum capacity {_maxBytes} bytes");
       File.Delete(_stagingPath); // A killed writer can leave its staging file owned by a different account.
       using var staging = File.Open(_stagingPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read | FileShare.Delete);
       Span<byte> header = stackalloc byte[HeaderSize];
-      BinaryPrimitives.WriteInt32LittleEndian(header, Format);
-      BinaryPrimitives.WriteInt32LittleEndian(header[sizeof(int)..], content.Length);
+      BinaryPrimitives.WriteInt32LittleEndian(header[FormatOffset..], Format);
+      BinaryPrimitives.WriteInt32LittleEndian(header[SlotCapacityOffset..], _maxBytes);
+      BinaryPrimitives.WriteInt64LittleEndian(header[CommitOffset..], new Commit(slot: 0, content.Length).Word);
       staging.Write(header);
       staging.Write(content);
-      staging.SetLength((long)HeaderSize + _maxBytes);
+      staging.SetLength(SizeOfAFileWhoseSlotsHold(_maxBytes));
    }
 
-   internal void Delete()
+   string KeepACopyOfTheFile()
    {
-      File.Delete(_stagingPath);
-      File.Delete(FilePath);
+      var keptIn = $"{FilePath}.unreadable-{DateTime.UtcNow:yyyyMMdd'T'HHmmss'Z'}-{Guid.NewGuid():N}";
+      using var original = new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+      using var copy = new FileStream(keptIn, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+      original.CopyTo(copy);
+      return keptIn;
    }
+
+   static long SizeOfAFileWhoseSlotsHold(int slotCapacity) => HeaderSize + 2L * slotCapacity;
+
+   InterprocessObjectDeserializationException InvalidContent(string reason) => new(FilePath, new InvalidDataException(reason));
+
+   static string WhyThisVersionCannotReadTheFormat(int format) =>
+      format switch
+      {
+         >= 0 => "The file doesn't begin with its format: an earlier version of Compze.Threading.Interprocess wrote it, or it is no interprocess object's file. "
+               + "A process of an earlier version locks the file by another mutex, so the two can't share it: give this version's object a file of its own.",
+         > Format => $"The file is in format {format}, which an earlier version of Compze.Threading.Interprocess wrote, and this version can't read. "
+                   + "Processes of the two versions can't share the file: give this version's object a file of its own.",
+         _ => $"The file is in format {format}, which a later version of Compze.Threading.Interprocess wrote, and this version can't read."
+      };
 }
