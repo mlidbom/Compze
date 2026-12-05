@@ -1,3 +1,5 @@
+> **Discontinued:** this is the last version of Compze.Teventive.MemoryImageStateStore.Sqlite. Compze no longer supports SQLite: it runs one writer at a time, so it could never be a fully supported persistence layer. Use Compze.Teventive.MemoryImageStateStore.MicrosoftSql for SQL Server, Compze.Teventive.MemoryImageStateStore.PostgreSql for PostgreSQL or Compze.Teventive.MemoryImageStateStore.MySql for MySQL.
+
 # Compze.Teventive.MemoryImageStateStore.Sqlite
 
 The SQLite tables of [Compze](https://github.com/mlidbom/Compze)'s memory image state store: for a store kept in a SQLite domain database's tables, which one memory image at a time uses, holding a process lock of the database while it does.

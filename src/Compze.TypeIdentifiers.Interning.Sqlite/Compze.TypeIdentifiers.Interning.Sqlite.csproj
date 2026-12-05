@@ -4,7 +4,7 @@
     <Version>0.6.13-alpha</Version>
     <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
     <NoWarn>CS1591</NoWarn>
-    <Description>SQLite backend for Compze type-id interning: a SQLite ITypeIdInternerPersistence implementation for Compze.TypeIdentifiers.Interning.</Description>
+    <Description>Discontinued: this is its last version. Compze no longer supports SQLite: it runs one writer at a time, so it could never be a fully supported persistence layer. Use Compze.TypeIdentifiers.Interning.MicrosoftSql for SQL Server, Compze.TypeIdentifiers.Interning.PostgreSql for PostgreSQL or Compze.TypeIdentifiers.Interning.MySql for MySQL. SQLite backend for Compze type-id interning: a SQLite ITypeIdInternerPersistence implementation for Compze.TypeIdentifiers.Interning.</Description>
     <PackageTags>type-identity;interning;persistence;sqlite</PackageTags>
   </PropertyGroup>
   <ItemGroup>

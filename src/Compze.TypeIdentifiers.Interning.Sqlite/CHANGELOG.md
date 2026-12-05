@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.6.13-alpha
 
+- **Discontinued: this is the last version of Compze.TypeIdentifiers.Interning.Sqlite.** Compze no longer supports SQLite: it runs one writer at a time, so it could never be a fully supported persistence layer. Use Compze.TypeIdentifiers.Interning.MicrosoftSql for SQL Server, Compze.TypeIdentifiers.Interning.PostgreSql for PostgreSQL or Compze.TypeIdentifiers.Interning.MySql for MySQL.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.9-alpha (was 0.11.8-alpha), Compze.Sql.Sqlite 0.11.11-alpha (was 0.11.10-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.6.12-alpha
