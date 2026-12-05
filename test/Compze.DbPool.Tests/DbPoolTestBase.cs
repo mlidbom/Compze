@@ -35,8 +35,6 @@ public abstract class DbPoolTestBase : UniversalTestBase
       func(connection);
    }
 
-   ///<summary>Opens the ADO.NET provider's own connection type for the current <see cref="TestEnv.SqlLayer"/> — exactly what a<br/>
-   /// <see cref="IDbPool"/> consumer does with the connection string the pool hands them.</summary>
    ///<summary>A connection, not yet open, to the database this pool holds for <paramref name="reservationName"/>, that the provider opens<br/>
    /// as a physical connection of its own and closes as it is disposed: nothing else ever uses it, nor does its pool keep it.</summary>
    protected DbConnection CreateConnectionOutsideTheProvidersPool(string reservationName) =>
@@ -52,6 +50,8 @@ public abstract class DbPoolTestBase : UniversalTestBase
          return command.ExecuteScalar();
       })];
 
+   ///<summary>A connection, not yet open, of the ADO.NET provider's own connection type for the current <see cref="TestEnv.SqlLayer"/> —<br/>
+   /// exactly what a <see cref="IDbPool"/> consumer does with the connection string the pool hands them.</summary>
    protected static DbConnection CreateConnection(string connectionString) => TestEnv.SqlLayer switch
    {
       SqlLayer.MsSql => new SqlConnection(connectionString),
