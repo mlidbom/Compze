@@ -68,34 +68,44 @@ interface ICompzeSqliteConnection : IPoolableConnection, ICompzeDbConnection<Sql
       /// holding its per-transaction monitor, and taking part takes the <see cref="SqliteWriteGate"/>: taking the gate under that monitor<br/>
       /// would invert against threads that hold the gate and then need the monitor. <see cref="CreateCommand"/> takes part instead,<br/>
       /// idempotently, and it runs after the pool has released the monitor.</remarks>
+      ///<remarks>Configuring the connection is its first use of the database, which opens its WAL: see<br/>
+      /// <see cref="SharedMemoryFileOfAnExitedProcess"/> for why that may have to wait.</remarks>
       public void Open()
       {
          Contract.State.NotDisposed(_disposed, this);
          Connection.Open();
-         ConfigureConnection();
+         SharedMemoryFileOfAnExitedProcess.WaitOutItsMapping(Connection, ConfigureConnection);
       }
 
       public async Task OpenAsync(CancellationToken cancellationToken)
       {
          Contract.State.NotDisposed(_disposed, this);
          await Connection.OpenAsync(cancellationToken).caf();
-         await ConfigureConnectionAsync(cancellationToken).caf();
+         await SharedMemoryFileOfAnExitedProcess.WaitOutItsMappingAsync(Connection, () => ConfigureConnectionAsync(cancellationToken), cancellationToken).caf();
       }
 
-      ///<remarks>Runs before the connection takes part in any transaction: journal_mode cannot be changed inside a transaction.</remarks>
+      ///<remarks>Runs before the connection takes part in any transaction: journal_mode cannot be changed inside a transaction.<br/>
+      /// Each pragma is a command of its own: a pragma returns its value, and Microsoft.Data.Sqlite's ExecuteNonQuery ignores the<br/>
+      /// failure of each statement that follows one with result columns, so a failed journal_mode or synchronous went unseen.</remarks>
       void ConfigureConnection()
       {
-         using var command = Connection.CreateCommand();
-         command.CommandText = ConfigurationPragmas;
-         command.ExecuteNonQuery();
+         foreach(var pragma in ConfigurationPragmas)
+         {
+            using var command = Connection.CreateCommand();
+            command.CommandText = pragma;
+            command.ExecuteNonQuery();
+         }
       }
 
       async Task ConfigureConnectionAsync(CancellationToken cancellationToken)
       {
-         var command = Connection.CreateCommand();
-         await using var _ = command.caf();
-         command.CommandText = ConfigurationPragmas;
-         await command.ExecuteNonQueryAsync(cancellationToken).caf();
+         foreach(var pragma in ConfigurationPragmas)
+         {
+            var command = Connection.CreateCommand();
+            await using var _ = command.caf();
+            command.CommandText = pragma;
+            await command.ExecuteNonQueryAsync(cancellationToken).caf();
+         }
       }
 
       ///<remarks>WAL lets readers run concurrently with the single writer, so a read-then-write transaction never deadlocks a committing<br/>
@@ -103,10 +113,10 @@ interface ICompzeSqliteConnection : IPoolableConnection, ICompzeDbConnection<Sql
       /// commit (only checkpoints fsync), which under concurrent load is what otherwise makes a writer hold the single write lock across<br/>
       /// a slow disk flush and starve everyone else waiting for it. Both are unavailable/irrelevant for in-memory databases, which rely on<br/>
       /// the connection pool's transient-lock retry.</remarks>
-      string ConfigurationPragmas =>
+      IReadOnlyList<string> ConfigurationPragmas =>
          _isFileDatabase
-            ? $"PRAGMA busy_timeout={BusyTimeoutMilliseconds}; PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;"
-            : $"PRAGMA busy_timeout={BusyTimeoutMilliseconds};";
+            ? [$"PRAGMA busy_timeout={BusyTimeoutMilliseconds};", "PRAGMA journal_mode=WAL;", "PRAGMA synchronous=NORMAL;"]
+            : [$"PRAGMA busy_timeout={BusyTimeoutMilliseconds};"];
 
 
       public SqliteCommand CreateCommand()

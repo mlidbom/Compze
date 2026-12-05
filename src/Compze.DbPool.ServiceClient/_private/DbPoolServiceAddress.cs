@@ -1,15 +1,13 @@
 using System.Globalization;
 using System.Net;
-using Compze.Contracts;
+using Compze.DbPool.ServiceClient._internal;
 
 namespace Compze.DbPool.ServiceClient._private;
 
-///<summary>Where a DbPool service runs: the host and port of the registry server it runs, through which the PostgreSQL, MySQL and SQL Server<br/>
-/// pools find it, such as <c>192.168.0.11:7531</c>: what a <see cref="ConfiguredDbPoolService"/> names.</summary>
+///<summary>Where a DbPool service runs: the host and port it listens at, where the PostgreSQL, MySQL and SQL Server pools reach it, such as<br/>
+/// <c>192.168.0.11:7531</c>: what a <see cref="ConfiguredDbPoolService"/> names.</summary>
 sealed class DbPoolServiceAddress : IEquatable<DbPoolServiceAddress>
 {
-   const int DefaultPort = 7531;
-
    DbPoolServiceAddress(string host, int port)
    {
       Host = host;
@@ -19,8 +17,8 @@ sealed class DbPoolServiceAddress : IEquatable<DbPoolServiceAddress>
    ///<summary>The service at port <paramref name="port"/> of the machine <paramref name="host"/>, a name or an IP address.</summary>
    internal static DbPoolServiceAddress At(string host, int port)
    {
-      Contract.Argument.Assert(!string.IsNullOrWhiteSpace(host), () => "A DbPool service's host is a machine's name or IP address, such as threadripper.");
-      Contract.Argument.Assert(port is > IPEndPoint.MinPort and <= IPEndPoint.MaxPort, () => $"A DbPool service's port is from 1 to {IPEndPoint.MaxPort}, such as {DefaultPort}: not {port}.");
+      if(string.IsNullOrWhiteSpace(host)) throw new ArgumentException("A DbPool service's host is a machine's name or IP address, such as threadripper.", nameof(host));
+      if(port is <= IPEndPoint.MinPort or > IPEndPoint.MaxPort) throw new ArgumentOutOfRangeException(nameof(port), port, $"A DbPool service's port is from 1 to {IPEndPoint.MaxPort}, such as {DbPoolServiceProjectSetting.DefaultPort}: not {port}.");
       return new DbPoolServiceAddress(host, port);
    }
 
@@ -28,27 +26,27 @@ sealed class DbPoolServiceAddress : IEquatable<DbPoolServiceAddress>
    /// or <c>[::1]:7531</c>.</summary>
    internal static DbPoolServiceAddress Parse(string hostAndPort)
    {
-      Contract.Argument.NotNull(hostAndPort);
+      ArgumentNullException.ThrowIfNull(hostAndPort);
       if(IPEndPoint.TryParse(hostAndPort, out var ipEndPoint))
       {
-         Contract.Argument.Assert(ipEndPoint.Port != 0, () => NoAddress(hostAndPort));
+         if(ipEndPoint.Port == 0) throw new ArgumentException(NoAddress(hostAndPort), nameof(hostAndPort));
          return At(ipEndPoint.Address.ToString(), ipEndPoint.Port);
       }
 
       var portStartsAt = hostAndPort.LastIndexOf(':', StringComparison.Ordinal);
-      Contract.Argument.Assert(portStartsAt > 0 && int.TryParse(hostAndPort[(portStartsAt + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out _), () => NoAddress(hostAndPort));
+      if(portStartsAt <= 0 || !int.TryParse(hostAndPort[(portStartsAt + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out _)) throw new ArgumentException(NoAddress(hostAndPort), nameof(hostAndPort));
       return At(hostAndPort[..portStartsAt], int.Parse(hostAndPort[(portStartsAt + 1)..], CultureInfo.InvariantCulture));
 
-      static string NoAddress(string hostAndPort) => $"'{hostAndPort}' is no address of a DbPool service: write it as host:port, such as 192.168.0.11:{DefaultPort}.";
+      static string NoAddress(string hostAndPort) => $"'{hostAndPort}' is no address of a DbPool service: write it as host:port, such as 192.168.0.11:{DbPoolServiceProjectSetting.DefaultPort}.";
    }
 
    ///<summary>Where a service on this machine listens unless it is configured otherwise: <c>127.0.0.1:7531</c>.</summary>
-   internal static DbPoolServiceAddress OnThisMachine { get; } = new(IPAddress.Loopback.ToString(), DefaultPort);
+   internal static DbPoolServiceAddress OnThisMachine { get; } = new(IPAddress.Loopback.ToString(), DbPoolServiceProjectSetting.DefaultPort);
 
    ///<summary>The machine's name or IP address.</summary>
    internal string Host { get; }
 
-   ///<summary>The port of the service's registry server on that machine.</summary>
+   ///<summary>The port the service listens at on that machine.</summary>
    internal int Port { get; }
 
    ///<summary>Whether the address is of this machine: a loopback address, <c>localhost</c>, or this machine's name.</summary>

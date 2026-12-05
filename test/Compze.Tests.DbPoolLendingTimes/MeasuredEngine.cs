@@ -3,8 +3,6 @@ using Compze.DbPool;
 using Compze.DbPool.MicrosoftSql;
 using Compze.DbPool.MySql;
 using Compze.DbPool.PostgreSql;
-using Compze.DependencyInjection.Abstractions;
-using Compze.DependencyInjection.Microsoft;
 using Microsoft.Data.SqlClient;
 using MySqlConnector;
 using Npgsql;
@@ -15,32 +13,26 @@ namespace Compze.Tests.DbPoolLendingTimes;
 /// written to.</summary>
 sealed class MeasuredEngine
 {
-   readonly Func<IComponentRegistrar, IComponentRegistrar> _registerTheProvider;
+   readonly Func<TimeSpan, IDbPool> _newPool;
    readonly DbProviderFactory _driver;
 
-   MeasuredEngine(Func<IComponentRegistrar, IComponentRegistrar> registerTheProvider, DbProviderFactory driver)
+   MeasuredEngine(Func<TimeSpan, IDbPool> newPool, DbProviderFactory driver)
    {
-      _registerTheProvider = registerTheProvider;
+      _newPool = newPool;
       _driver = driver;
    }
 
    ///<summary>The engine named <paramref name="name"/> as in the test combinations, as <c>PgSql</c>, or null for a name of none.</summary>
    internal static MeasuredEngine? Named(string name) => name switch
    {
-      "PgSql" => new MeasuredEngine(registrar => registrar.PgSqlDbPoolSqlLayer(), NpgsqlFactory.Instance),
-      "MySql" => new MeasuredEngine(registrar => registrar.MySqlDbPoolSqlLayer(), MySqlConnectorFactory.Instance),
-      "MsSql" => new MeasuredEngine(registrar => registrar.MsSqlDbPoolSqlLayer(), SqlClientFactory.Instance),
+      "PgSql" => new MeasuredEngine(reservationLength => IDbPool.PgSql(reservationLength), NpgsqlFactory.Instance),
+      "MySql" => new MeasuredEngine(reservationLength => IDbPool.MySql(reservationLength), MySqlConnectorFactory.Instance),
+      "MsSql" => new MeasuredEngine(reservationLength => IDbPool.MsSql(reservationLength), SqlClientFactory.Instance),
       _       => null
    };
 
-   ///<summary>A container of its own, holding a <see cref="Compze.DbPool.DbPool"/> of this engine whose reservations last ten minutes: the pool is<br/>
-   /// returned when the container is disposed.</summary>
-   internal IDependencyInjectionContainer NewPoolContainer()
-   {
-      var builder = new MicrosoftContainerBuilder();
-      _registerTheProvider(builder.Registrar.DbPool(TimeSpan.FromMinutes(10)));
-      return builder.Build();
-   }
+   ///<summary>An <see cref="IDbPool"/> of this engine whose reservations last ten minutes: it returns its databases when it is disposed.</summary>
+   internal IDbPool NewPool() => _newPool(TimeSpan.FromMinutes(10));
 
    ///<summary>Creates a table in the database <paramref name="connectionString"/> connects to, so that it needs a reset before it is lent again.</summary>
    internal void WriteTo(string connectionString)

@@ -1,8 +1,6 @@
 using Compze.DbPool.MicrosoftSql;
 using Compze.DbPool.MySql;
 using Compze.DbPool.PostgreSql;
-using Compze.DependencyInjection;
-using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tests.Infrastructure;
@@ -25,7 +23,7 @@ public abstract class A_pool_of_a_project_whose_setting_names_its_DbPool_service
    ///<summary>The name the setting goes by in the project's runtimeconfig.json.</summary>
    protected const string TheSettingsRuntimeName = "Compze.DbPool.Service";
 
-   IDependencyInjectionContainer? _container;
+   IDbPool? _pool;
 
    protected Exception? Thrown { get; private set; }
 
@@ -39,17 +37,16 @@ public abstract class A_pool_of_a_project_whose_setting_names_its_DbPool_service
       if(SettingInPlaceOfTheProjects is {} setting) AppContext.SetData(TheSettingsRuntimeName, setting);
       Thrown = await CaughtAsync(async () =>
       {
-         _container = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                             ._mutate(it => RegisterTheProvider(it.Registrar.DbPool(TimeSpan.FromMinutes(2))))
-                             .Build();
-         await _container.Resolve<DbPool>().ConnectionStringForAsync("reserved where the project's setting points");
+         _pool = NewPool(TimeSpan.FromMinutes(2));
+         await _pool.ConnectionStringForAsync("reserved where the project's setting points");
       });
    }
 
-   protected override async Task DisposeAsyncInternal()
+   protected override Task DisposeAsyncInternal()
    {
-      if(_container != null) await _container.DisposeAsync();
+      _pool?.Dispose();
       if(SettingInPlaceOfTheProjects != null) AppContext.SetData(TheSettingsRuntimeName, TheProjectsSetting);
+      return Task.CompletedTask;
    }
 
    protected static void SkipOnSqlite() =>
@@ -87,11 +84,11 @@ public abstract class A_pool_of_a_project_whose_setting_names_its_DbPool_service
       }
    }
 
-   static IComponentRegistrar RegisterTheProvider(IComponentRegistrar registrar) => TestEnv.SqlLayer switch
+   static IDbPool NewPool(TimeSpan reservationLength) => TestEnv.SqlLayer switch
    {
-      SqlLayer.PgSql => registrar.PgSqlDbPoolSqlLayer(),
-      SqlLayer.MySql => registrar.MySqlDbPoolSqlLayer(),
-      SqlLayer.MsSql => registrar.MsSqlDbPoolSqlLayer(),
+      SqlLayer.PgSql => IDbPool.PgSql(reservationLength),
+      SqlLayer.MySql => IDbPool.MySql(reservationLength),
+      SqlLayer.MsSql => IDbPool.MsSql(reservationLength),
       var sqlite => throw new ArgumentOutOfRangeException(nameof(sqlite), sqlite, "SQLite's pools use no DbPool service.")
    };
 

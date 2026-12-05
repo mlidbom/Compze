@@ -49,6 +49,13 @@ jobs:
             throw "Expected main at $env:APPROVED_COMMIT. Dispatched $env:GITHUB_REF at $env:GITHUB_SHA."
           }
 
+      - name: Require that no earlier release is still publishing
+        continue-on-error: ${{ inputs.dry-run == true }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/Assert-NoEarlierReleaseIsPublishing.ps1 -Repository $env:GITHUB_REPOSITORY -RunId $env:GITHUB_RUN_ID
+
       - name: Require a passing CI run covering this commit
         continue-on-error: ${{ inputs.dry-run == true }}
         shell: pwsh

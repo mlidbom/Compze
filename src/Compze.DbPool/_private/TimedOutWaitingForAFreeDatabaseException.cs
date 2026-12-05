@@ -1,8 +1,9 @@
 using System.Globalization;
+using Compze.DbPool._internal;
 
 namespace Compze.DbPool._private;
 
-///<summary>Thrown by <see cref="DbPool.ConnectionStringFor"/> when no database was free for a reservation for as long as the<br/>
+///<summary>Thrown by <see cref="IDbPool.ConnectionStringFor"/> when no database was free for a reservation for as long as the<br/>
 /// <see cref="DbPoolMachineWideState"/> it was made in waits for one, and no more could be created. It says how many databases were reserved,<br/>
 /// and by how many pools, when the wait ended.</summary>
 ///<remarks>A pool that waits for a database keeps the ones it already holds. So when the pools that hold every database each wait for one more,<br/>

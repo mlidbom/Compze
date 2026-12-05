@@ -29,6 +29,20 @@ every place: `grep -rn "hack:" src Directory.Build.targets`.
 - **Could replace it:** nothing documented, as of the .NET 11 SDK: the SDK hashes the defines and the language version,
   not the features.
 
+### `sqlite-shared-memory-file-of-an-exited-process`: opening a WAL database a killed process mapped
+
+- **Does:** retries a SQLite connection's configuration, its first use of the database, for up to 30 seconds while it fails
+  with `SQLITE_IOERR_TRUNCATE`. `src/Compze.Sql.Sqlite/_private/SharedMemoryFileOfAnExitedProcess.cs`.
+- **Why:** the first process to open a WAL database empties its shared-memory file, `{database}-shm`, and Windows refuses to
+  shorten a mapped file. A killed process's mapping can outlive the process for a moment, so its replacement failed to start
+  with SQLite's `disk I/O error`: 38 times in 783 runs of the scheduled-publication specification on Windows CI under load.
+- **Depends on:** SQLite before 3.54.0 reporting that refusal as `SQLITE_IOERR_TRUNCATE` on the connection's first statement,
+  which on Windows logs no operating-system error; and the mapping going away on its own.
+- **Fails:** when the mapping outlasts the 30 seconds, the open fails with `disk I/O error`, as without the retry.
+- **Could replace it:** SQLite 3.54.0 or later, which writes zeros over the file instead (check-in 5ee733befe, 2026-10-05).
+  Compze bundles 3.53.3 through Microsoft.Data.Sqlite 9.0.23, and on 2026-12-05 no SQLitePCLRaw native package on
+  nuget.org had 3.54.
+
 ### Recognising SqlClient cancellation before a command is sent
 
 SqlClient 6.1.3's `SQL.OperationCancelled()` creates a plain `InvalidOperationException` with no public

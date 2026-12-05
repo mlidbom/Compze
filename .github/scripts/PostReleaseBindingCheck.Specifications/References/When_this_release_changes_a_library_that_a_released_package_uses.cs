@@ -41,7 +41,7 @@ public class When_this_release_changes_a_library_that_a_released_package_uses : 
          KindsAndExplanations(_failures).Must().SequenceEqual(["MissingMember: System.String Greeter::Greet() is missing"]);
 
       [XF] public void the_failure_names_the_released_package_and_the_library_of_this_release() =>
-         _failures.Single().ToString().Must().Be("ReleasedPackage 1.0.0 (on nuget.org) against Library 2.0.0 (this release): System.String Greeter::Greet() is missing");
+         _failures.Single().ToString().Must().Be("ReleasedPackage 1.0.0 (published) against Library 2.0.0 (this release): System.String Greeter::Greet() is missing");
    }
 
    public class by_removing_a_type_the_released_package_uses : When_this_release_changes_a_library_that_a_released_package_uses
@@ -198,7 +198,7 @@ public class When_this_release_changes_a_library_that_a_released_package_uses : 
          public with_a_type_forwarder_in_the_library()
          {
             var libraryInThisRelease = Packages.Pack(LibraryId, "2.0.0", "[assembly: System.Runtime.CompilerServices.TypeForwardedTo(typeof(Greeter))]", _packageTheTypeMovesTo);
-            _failures = FailuresOf(thisRelease: [libraryInThisRelease, _packageTheTypeMovesTo], onNuGetOrg: [_releasedPackage]);
+            _failures = FailuresOf(thisRelease: [libraryInThisRelease, _packageTheTypeMovesTo], published: [_releasedPackage]);
          }
 
          [XF] public void the_check_finds_no_failures_since_the_runtime_follows_the_forwarder() => _failures.Must().BeEmpty();
@@ -211,7 +211,7 @@ public class When_this_release_changes_a_library_that_a_released_package_uses : 
          public without_a_type_forwarder_in_the_library()
          {
             var libraryInThisRelease = Packages.Pack(LibraryId, "2.0.0", "public class Farewells { }");
-            _failures = FailuresOf(thisRelease: [libraryInThisRelease, _packageTheTypeMovesTo], onNuGetOrg: [_releasedPackage]);
+            _failures = FailuresOf(thisRelease: [libraryInThisRelease, _packageTheTypeMovesTo], published: [_releasedPackage]);
          }
 
          [XF] public void the_type_is_reported_missing_from_the_library() =>

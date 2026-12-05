@@ -3,7 +3,7 @@
 function Get-PackageVersionKey {
     <#
     .SYNOPSIS
-    A package version as the key of the hashtable Restore-NuGetOrgBuilds returns: "<package id>/<version>", lowercase as NuGet compares them
+    A package version as the key of the hashtable Restore-PublishedBuilds returns: "<package id>/<version>", lowercase as NuGet compares them
     #>
     [CmdletBinding()]
     param(

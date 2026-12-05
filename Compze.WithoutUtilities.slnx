@@ -1,10 +1,15 @@
 <Solution>
   <Folder Name="/Compze.Internal.Sql/">
     <Project Path="src/Compze.Sql.Common/Compze.Sql.Common.csproj" />
+    <Project Path="src/Compze.Sql.Testing/Compze.Sql.Testing.csproj" />
     <Project Path="src/Compze.Sql.MicrosoftSql/Compze.Sql.MicrosoftSql.csproj" />
+    <Project Path="src/Compze.Sql.MicrosoftSql.Testing/Compze.Sql.MicrosoftSql.Testing.csproj" />
     <Project Path="src/Compze.Sql.MySql/Compze.Sql.MySql.csproj" />
+    <Project Path="src/Compze.Sql.MySql.Testing/Compze.Sql.MySql.Testing.csproj" />
     <Project Path="src/Compze.Sql.PostgreSql/Compze.Sql.PostgreSql.csproj" />
+    <Project Path="src/Compze.Sql.PostgreSql.Testing/Compze.Sql.PostgreSql.Testing.csproj" />
     <Project Path="src/Compze.Sql.Sqlite/Compze.Sql.Sqlite.csproj" />
+    <Project Path="src/Compze.Sql.Sqlite.Testing/Compze.Sql.Sqlite.Testing.csproj" />
   </Folder>
   <Folder Name="/Compze.Tessaging/">
     <Project Path="src/Compze.Tessaging.Hosting.Testing/Compze.Tessaging.Hosting.Testing.csproj" />

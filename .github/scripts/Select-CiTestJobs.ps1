@@ -1,0 +1,76 @@
+# Chooses the test jobs of a CI run (ci.yml): those of the full matrix that the run's choices choose, lib/CiTestJobs.ps1
+# says how. With no choices, as on a push, it chooses the full matrix.
+#
+# Each choice is a list separated by commas or spaces, and an empty one chooses every value: so PgSql,MySql for
+# -PersistenceLayers and nothing else chooses the PgSql and MySql jobs of every transport, on Linux, which is the only
+# operating system that runs them. A value CI doesn't have, such as a misspelled one, fails the script, and so does a
+# choice of no job at all.
+#
+# Writes linux= and windows=, each a JSON array of the chosen jobs for that operating system's matrix, to the step's outputs
+# (GITHUB_OUTPUT), and what it chose to the run's summary (GITHUB_STEP_SUMMARY), when it runs in a workflow.
+#
+# Usage:
+#   & .github/scripts/Select-CiTestJobs.ps1 -PersistenceLayers PgSql -Transports Tcp -OperatingSystems Linux -TestFilter 'FullyQualifiedName~Compze.Sql'
+
+param(
+    [string]$PersistenceLayers = '',
+    [string]$Serializers = '',
+    [string]$Transports = '',
+    [string]$OperatingSystems = '',
+    [string]$TestFilter = ''
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = "Stop"
+
+. "$PSScriptRoot/lib/CiTestJobs.ps1"
+
+AssertEveryPairIsTested
+$chosenJobs = @(SelectCiTestJobs $PersistenceLayers $Serializers $Transports $OperatingSystems $TestFilter)
+if ($chosenJobs.Count -eq 0) {
+    throw "The choices choose no test job: no job of the full matrix has a persistence layer, serializer, transport and operating system that are each chosen. The database servers run on Linux only."
+}
+
+function MatrixOf([string]$OperatingSystem) {
+    $entries = @($chosenJobs | Where-Object OperatingSystem -eq $OperatingSystem | ForEach-Object {
+        [ordered]@{
+            name            = NameOfCiTestJob $_
+            persistence     = $_.Persistence
+            transport       = $_.Transport
+            combinations    = @($_.Combinations | ForEach-Object { TextOfCiCombination $_ }) -join "`n"
+            configuration   = $_.Configuration
+            'test-projects' = if ($_.RunsEveryTestProject) { 'every' } else { 'with-pct-tests' }
+            'test-filter'   = $_.TestFilter
+        }
+    })
+    return ConvertTo-Json -InputObject $entries -Compress -Depth 3
+}
+
+function Tell([string]$What) {
+    Write-Host $What
+    if ($env:GITHUB_STEP_SUMMARY) { $What >> $env:GITHUB_STEP_SUMMARY }
+}
+
+$fullMatrixJobCount = @(GetTheFullCiMatrix).Count
+$chosenJobNames = @($chosenJobs | ForEach-Object { NameOfCiTestJob $_ })
+$theFullMatrixNames = @(GetTheNamesOfTheFullCiMatrix)
+$isTheFullMatrix = $null -eq (Compare-Object $theFullMatrixNames $chosenJobNames)
+
+if ($isTheFullMatrix) { Tell "This run tests the full matrix: all $fullMatrixJobCount test jobs." }
+else {
+    Tell "This run tests part of the full matrix: $($chosenJobs.Count) of its $fullMatrixJobCount test jobs. A partial run never counts as the commit's verification: neither the release gate nor main's skip of a commit that an earlier run tested accepts it."
+}
+Tell ""
+Tell "The jobs marked so run every test project. The others run only the test projects with [PCT] tests, the only tests that depend on a job's pluggable components: lib/CiTestJobs.ps1 says why."
+Tell ""
+$chosenJobs | ForEach-Object { Tell "- $(NameOfCiTestJob $_)$(if ($_.RunsEveryTestProject) { ': every test project' })" }
+
+if ($env:GITHUB_OUTPUT) {
+    "linux=$(MatrixOf Linux)" >> $env:GITHUB_OUTPUT
+    "windows=$(MatrixOf Windows)" >> $env:GITHUB_OUTPUT
+}
+else {
+    Write-Host ""
+    Write-Host "linux=$(MatrixOf Linux)"
+    Write-Host "windows=$(MatrixOf Windows)"
+}

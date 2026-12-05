@@ -44,9 +44,11 @@ function C-Update-InstalledDbPoolService {
     while ($installed.ProcessId -ne 0 -and (Get-Process -Id $installed.ProcessId -ErrorAction SilentlyContinue)) { Start-Sleep -Milliseconds 500 }
     Push-Location $HOME
     try {
-        $update = if ($installed.ToolFolder -eq (Join-Path $HOME '.dotnet\tools')) { @('-g') } else { @('--tool-path', $installed.ToolFolder) }
-        $output = dotnet tool update @update Compze.DbPool.Service --version $Version 2>&1
-        if ($LASTEXITCODE -ne 0) { Write-Error "Updating the tool failed, and the service is stopped: $output" }
+        # An array passed as a variable reaches dotnet as one argument each: splatting a one-element array, as @('-g'), passed 'g'.
+        [string[]]$whereItIsInstalled = if ($installed.ToolFolder -eq (Join-Path $HOME '.dotnet\tools')) { '-g' } else { '--tool-path', $installed.ToolFolder }
+        $arguments = @('tool', 'update') + $whereItIsInstalled + @('Compze.DbPool.Service', '--version', $Version)
+        $output = dotnet $arguments 2>&1
+        if ($LASTEXITCODE -ne 0) { Write-Error "Updating the tool failed, so the service runs the version it ran before: $output" }
     } finally {
         Pop-Location
         & $installed.Start

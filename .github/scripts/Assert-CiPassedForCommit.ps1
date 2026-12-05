@@ -2,9 +2,10 @@
 #
 # CI tests the full pluggable-component matrix on Linux and Windows, including a Release build. The gate passes when a CI run that covers
 # the commit has passed: a run of the commit itself, or of an earlier commit that differs from it only in files CI doesn't
-# test, such as documentation (lib/CiCoverage.ps1 says which). A run has passed only when it ran its test jobs and every
-# one of its jobs succeeded. A run of a commit that an earlier run covers skips its test jobs and still concludes success,
-# so a run's conclusion alone proves nothing.
+# test, such as documentation (lib/CiCoverage.ps1 says which). A run has passed only when it ran the test jobs of the full
+# matrix and every one of its jobs succeeded. A run of a commit that an earlier run covers skips its test jobs and still
+# concludes success, and so does a partial run, started by hand to test part of the matrix, when that part passed: a run's
+# conclusion alone proves nothing.
 #
 # Used by the Create Releases workflow (publish-nuget.yml) as its first step. See
 # .claude/rules/02-universal-compze/100-releasing.md for the release procedure.

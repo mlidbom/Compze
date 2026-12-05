@@ -1,19 +1,17 @@
 using Compze.DbPool._internal;
-using Compze.DependencyInjection;
-using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE.LinqCE;
 using Compze.Threading.ResourceAccess;
 using Microsoft.Data.Sqlite;
 
 namespace Compze.DbPool.Sqlite._private;
 
-class SqliteMemoryDbPoolSqlLayer : IDbPoolSqlLayer
+///<summary>The <see cref="IDbPoolSqlLayer"/> of in-memory SQLite databases, each kept alive by a connection the layer holds open, and private<br/>
+/// to the pool whose layer it is.</summary>
+sealed class SqliteMemoryDbPoolSqlLayer : IDbPoolSqlLayer
 {
+   ///<summary>The full name this type had when the name of the machine-wide state was derived from it, which every DbPool version since has used.</summary>
+   public string MachineWideStateName => "Compze.DbPool.Sqlite._private.SqliteMemoryDbPoolSqlLayer";
+
    readonly string _poolId = Guid.NewGuid().ToString();
-   public static IComponentRegistrar RegisterWith(IComponentRegistrar registrar) =>
-      MachineWideDatabaseLenders.RegisterWith(registrar.Register(Singleton.For<IDbPoolSqlLayer>()
-                                                                         .DelegateToParentServiceLocatorWhenCloning()
-                                                                         .CreatedBy(() => new SqliteMemoryDbPoolSqlLayer())));
 
    // Keep one connection open per database to prevent the in-memory database from disappearing when the last connection is closed
    readonly IThreadShared<IDictionary<string, SqliteConnection>> _keepInMemoryDatabaseAliveConnections =
@@ -52,11 +50,11 @@ class SqliteMemoryDbPoolSqlLayer : IDbPoolSqlLayer
    {
       _keepInMemoryDatabaseAliveConnections.Locked(keepAliveConnections =>
       {
-         keepAliveConnections.Values.ForEach(connection =>
+         foreach(var connection in keepAliveConnections.Values)
          {
             SqliteConnection.ClearPool(connection);
             connection.Dispose();
-         });
+         }
          keepAliveConnections.Clear();
       });
    }

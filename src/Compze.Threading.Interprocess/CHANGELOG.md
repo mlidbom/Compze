@@ -4,6 +4,10 @@ All notable changes to Compze.Threading.Interprocess will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.16.4-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Threading 0.16.3-alpha (was 0.16.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.16.3-alpha
 
 - If restoring outer locks after a `Thread.Interrupt` times out, `TakeLockTimeoutException` now identifies the interrupted condition wait in its diagnosis.

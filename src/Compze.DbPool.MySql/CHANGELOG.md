@@ -4,6 +4,12 @@ All notable changes to Compze.DbPool.MySql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.9.0-alpha
+
+- **`IDbPool.MySql()` creates a pool** of databases from the DbPool service, with an optional reservation length, and an optional callback that runs with each database's connection string before the pool gives it back: for a process that connects through connection strings of its own, derived from that one, to close their idle connections, as the pool does in the driver's pool for the connection string itself.
+- **`MySqlTestDatabases()` moved to Compze.Sql.MySql.Testing,** and `MySqlDbPoolSqlLayer()` is gone with the container registration. Compze.DbPool.MySql depends on DbPool, its service client and MySqlConnector alone, no longer on Compze.Sql.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DbPool 0.12.0-alpha (was 0.11.0-alpha), Compze.DbPool.ServiceClient 0.7.0-alpha (was 0.6.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.8.0-alpha
 
 - **`MySqlTestDatabases` takes a `TestDatabaseSchemas`,** in each of its overloads: by default `SetUpByThePool`, with which the pool sets up the schemas of the databases it reserves, and an exactly-once endpoint's tables are named by its number in its database, such as `E1_InboxTessages`, rather than by its name. `CreatedByTheirUsers` leaves both as production has them, for the specifications of what production does.

@@ -97,6 +97,7 @@ public static class Program
    static async Task<int> RunAsync(string[] args)
    {
       MakeNCrunchInstrumentedDependenciesLoadable();
+      WriteSQLitesLogToStandardError();
 
       //Everything this process logs goes to the console the launching specification captures, and Debug is where the delivery
       //machinery narrates itself - each delivery, failure, and backoff - so a cross-process failure report tells this side's
@@ -340,6 +341,16 @@ public static class Program
       }
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) {}
+   }
+
+   ///<summary>Has SQLite write its own log, of its errors and warnings, to standard error, which the launching specification captures: a<br/>
+   /// <c>disk I/O error</c> then comes with the operating system's error behind it, and a database a killed process left behind with<br/>
+   /// what SQLite recovered of it. SQLite accepts its log only before its first use, so this runs first.</summary>
+   static void WriteSQLitesLogToStandardError()
+   {
+      SQLitePCL.Batteries_V2.Init();
+      var result = SQLitePCL.raw.sqlite3_config_log((_, errorCode, message) => Console.Error.WriteLine($"SQLite log, code {errorCode}: {message}"), null);
+      Contract.State.Assert(result == SQLitePCL.raw.SQLITE_OK, () => $"SQLite refused to take its log, with result code {result}.");
    }
 
    ///<summary>The name of the environment variable through which the specification that launches this process passes the directory<br/>

@@ -56,7 +56,7 @@ A PostgreSQL server on Windows wants `lc_messages = 'C'`, as the service's
 
 #### Using a service on another machine
 
-A test project names the address of its service's registry server, the machine's name and its port, in its build property
+A test project names the address of its service, the machine's name and the port the service listens at, in its build property
 `CompzeDbPoolService`, and a `Directory.Build.props` names it for every project of a repository:
 
 ```xml

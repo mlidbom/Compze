@@ -2,7 +2,6 @@ using Compze.DependencyInjection;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Internals.Testing.Performance;
-using Compze.Internals.Logging;
 using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.DbPool.Tests;
@@ -26,8 +25,7 @@ public class DbPoolPerformanceTests : DbPoolTestBase
          () =>
          {
             using var container = CreateContainer();
-            using var dbPool = container.Resolve<DbPool>();
-            dbPool.SetLogLevel(LogLevel.Warning);
+            using var dbPool = container.Resolve<IDbPool>();
             dbPool.ConnectionStringFor(dbName);
          },
          iterations: 5,
@@ -43,8 +41,7 @@ public class DbPoolPerformanceTests : DbPoolTestBase
          () =>
          {
             using var container = CreateContainer();
-            using var dbPool = container.Resolve<DbPool>();
-            dbPool.SetLogLevel(LogLevel.Warning);
+            using var dbPool = container.Resolve<IDbPool>();
             dbPool.ConnectionStringFor(dbName);
          },
          iterations: 5,
@@ -58,8 +55,7 @@ public class DbPoolPerformanceTests : DbPoolTestBase
          action: () =>
          {
             using var container = CreateContainer();
-            using var dbPool = container.Resolve<DbPool>();
-            dbPool.SetLogLevel(LogLevel.Warning);
+            using var dbPool = container.Resolve<IDbPool>();
             dbPool.ConnectionStringFor(Guid.NewGuid().ToString());
          },
          iterations: 5,
@@ -72,8 +68,7 @@ public class DbPoolPerformanceTests : DbPoolTestBase
          action: () =>
          {
             using var container = CreateContainer();
-            using var dbPool = container.Resolve<DbPool>();
-            dbPool.SetLogLevel(LogLevel.Warning);
+            using var dbPool = container.Resolve<IDbPool>();
             dbPool.ConnectionStringFor(Guid.NewGuid().ToString());
          },
          iterations: 5,
@@ -84,8 +79,7 @@ public class DbPoolPerformanceTests : DbPoolTestBase
    {
       var dbName = Guid.NewGuid().ToString();
       using var container = CreateContainer();
-      using var pool = container.Resolve<DbPool>();
-      pool.SetLogLevel(LogLevel.Warning);
+      using var pool = container.Resolve<IDbPool>();
       pool.ConnectionStringFor(dbName);
 
       TimeAsserter.Execute(
@@ -100,8 +94,7 @@ public class DbPoolPerformanceTests : DbPoolTestBase
       var iterations = TestEnv.SqlLayer.ValueFor(msSql: 180, mySql: 24, pgSql: 300, sqlite: 180, sqliteMemory: 180);
 
       using var container = CreateContainer();
-      using var pool = container.Resolve<DbPool>();
-      pool.SetLogLevel(LogLevel.Warning);
+      using var pool = container.Resolve<IDbPool>();
       var reservationName = Guid.NewGuid().ToString();
 
       var connectionString = pool.ConnectionStringFor(reservationName);

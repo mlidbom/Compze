@@ -8,6 +8,7 @@ using Npgsql;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tests.Infrastructure.XUnit;
+using Compze.Sql.Testing;
 
 namespace Compze.Tests.Infrastructure.Matrix;
 
@@ -44,14 +45,14 @@ public static class CurrentTestsEndpointHost
       var builder = components.DiContainer.CreateTestingContainerBuilder();
       components.Serializer.RegisterSerializers(builder.Registrar);
       builder.Registrar.Register(Singleton.For<IConfigurationParameterProvider>().Instance(
-         new SingleConnectionDatabases(components.SqlLayer, reservationRoot.RootResolver.Resolve<global::Compze.DbPool.DbPool>())));
+         new SingleConnectionDatabases(components.SqlLayer, reservationRoot.RootResolver.Resolve<global::Compze.DbPool.IDbPool>())));
       return TestingEndpointHost.Create(builder, registrar => components.Transport.RegisterEndpointTransport(registrar), PersistenceFor(components.SqlLayer));
    }
 
-   sealed class SingleConnectionDatabases(SqlLayer layer, global::Compze.DbPool.DbPool reservations) : IConfigurationParameterProvider
+   sealed class SingleConnectionDatabases(SqlLayer layer, global::Compze.DbPool.IDbPool reservations) : IConfigurationParameterProvider
    {
       readonly SqlLayer _layer = layer;
-      readonly global::Compze.DbPool.DbPool _reservations = reservations;
+      readonly global::Compze.DbPool.IDbPool _reservations = reservations;
 
       public string GetString(string parameterName, string? valueIfMissing = null)
       {

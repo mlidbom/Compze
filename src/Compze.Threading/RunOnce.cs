@@ -1,14 +1,13 @@
-using System.Diagnostics.CodeAnalysis;
+using Compze.Threading.Tasks._private;
 using JetBrains.Annotations;
 
 namespace Compze.Threading;
 
 ///<summary>Ensures an action runs exactly once, even when called concurrently from multiple threads. Subsequent callers block until the first call completes. If the first call fails, all callers receive the exception.</summary>
-[SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "RunOnce instances are long-lived singletons/statics that outlive any meaningful disposal scope")]
 public class RunOnce
 {
    int _ran;
-   readonly ManualResetEventSlim _completed = new();
+   readonly TaskCompletionSource _completed = new();
    Exception? _exception;
 
    ///<summary>Returns true if this is the first call, false for all subsequent calls. Thread-safe.</summary>
@@ -31,11 +30,11 @@ public class RunOnce
          }
          finally
          {
-            _completed.Set();
+            _completed.SetResult();
          }
       } else
       {
-         _completed.Wait(cancellationToken);
+         _completed.Task.WaitUntilCompletedOrCancelled(Timeout.InfiniteTimeSpan, cancellationToken);
          if(_exception is not null) throw new AggregateException(_exception);
       }
    }

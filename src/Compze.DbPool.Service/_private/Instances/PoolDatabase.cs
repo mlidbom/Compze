@@ -1,4 +1,3 @@
-using Compze.Contracts;
 
 namespace Compze.DbPool.Service._private.Instances;
 
@@ -51,14 +50,14 @@ sealed class PoolDatabase
 
    internal PoolDatabase ReservedFor(Pool pool, string reservationName, DateTime now)
    {
-      Contract.State.Assert(State is PoolDatabaseState.Ready or PoolDatabaseState.Preparing);
+      AssertIsIn(PoolDatabaseState.Ready, PoolDatabaseState.Preparing);
       return new PoolDatabase(Id, Name, PoolDatabaseState.Reserved, SetUp, pool.Id, reservationName, now, now + pool.ReservationLength);
    }
 
    ///<summary>Returned by its pool, before its reservation ended: one set up with tables has its tables checked, an empty one needs a reset.</summary>
    internal PoolDatabase Returned()
    {
-      Contract.State.Assert(State == PoolDatabaseState.Reserved);
+      AssertIsIn(PoolDatabaseState.Reserved);
       var state = SetUp.Schema.IsNone ? PoolDatabaseState.NeedsReset : PoolDatabaseState.BeingChecked;
       return new PoolDatabase(Id, Name, state, SetUp, poolId: null, reservationName: null, ReservedAt, reservedUntil: null);
    }
@@ -71,21 +70,21 @@ sealed class PoolDatabase
 
    PoolDatabase Checked(PoolDatabaseState state)
    {
-      Contract.State.Assert(State == PoolDatabaseState.BeingChecked);
+      AssertIsIn(PoolDatabaseState.BeingChecked);
       return new PoolDatabase(Id, Name, state, SetUp, poolId: null, reservationName: null, ReservedAt, reservedUntil: null);
    }
 
    ///<summary>Being reset or emptied, as it needs, or set up for a reservation, as a <see cref="PoolDatabaseState.Ready"/> database is.</summary>
    internal PoolDatabase BeingPrepared()
    {
-      Contract.State.Assert(State is PoolDatabaseState.NeedsReset or PoolDatabaseState.NeedsEmptying or PoolDatabaseState.Ready);
+      AssertIsIn(PoolDatabaseState.NeedsReset, PoolDatabaseState.NeedsEmptying, PoolDatabaseState.Ready);
       return new PoolDatabase(Id, Name, PoolDatabaseState.Preparing, SetUp, poolId: null, reservationName: null, ReservedAt, reservedUntil: null);
    }
 
    ///<summary>Ready to lend, with the tables of <paramref name="setUp"/>, empty.</summary>
    internal PoolDatabase MadeReady(DatabaseSetUp setUp)
    {
-      Contract.State.Assert(State == PoolDatabaseState.Preparing);
+      AssertIsIn(PoolDatabaseState.Preparing);
       return new PoolDatabase(Id, Name, PoolDatabaseState.Ready, setUp, poolId: null, reservationName: null, ReservedAt, reservedUntil: null);
    }
 
@@ -96,4 +95,10 @@ sealed class PoolDatabase
    internal bool IsInService => State != PoolDatabaseState.Retired;
 
    public override string ToString() => $"{Name} ({State}, {SetUp.Schema}{(ReservationName is null ? "" : $", reserved as '{ReservationName}'")})";
+
+   ///<summary>Throws unless this database is in one of <paramref name="states"/>: a change of state that its state doesn't allow is a bug.</summary>
+   void AssertIsIn(params PoolDatabaseState[] states)
+   {
+      if(!states.Contains(State)) throw new InvalidOperationException($"{this} is {State}, not {string.Join(" or ", states)}.");
+   }
 }

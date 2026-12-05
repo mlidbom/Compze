@@ -16,6 +16,7 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Diagnostics;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
+using Compze.Sql.Testing;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -54,7 +55,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database : Univ
    }
 
    ///<summary>Has the DbPool reserve the domain database, which it empties, before any memory image uses it.</summary>
-   protected void ReserveTheDomainDatabase() => _composition.Resolve<global::Compze.DbPool.DbPool>().ConnectionStringFor(DomainDatabase);
+   protected void ReserveTheDomainDatabase() => _composition.Resolve<global::Compze.DbPool.IDbPool>().ConnectionStringFor(DomainDatabase);
 
    static IDependencyInjectionContainer BuildTheComposition(TestDatabaseSchemas schemas)
    {

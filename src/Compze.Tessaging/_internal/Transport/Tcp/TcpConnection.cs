@@ -19,8 +19,8 @@ static class TcpConnection
 {
    ///<summary>Returns a blocking socket connected to <paramref name="serverListensAt"/>, which the caller owns. Connecting<br/>
    /// needs no thread-pool thread and gives up when nothing answers within <paramref name="patience"/>, usually<br/>
-   /// <see cref="VanishedMachineDetection.PatienceForTheConnect"/>. The TCP transport's client connects so, and so do<br/>
-   /// Compze.Hosting's registry across machines and the DbPool service's client.</summary>
+   /// <see cref="VanishedMachineDetection.PatienceForTheConnect"/>. The TCP transport's client connects so, and so does<br/>
+   /// Compze.Hosting's registry across machines.</summary>
    ///<remarks>For a host name, <see cref="TcpConnectByName"/> overlaps blocking connects so one unanswered address cannot<br/>
    /// keep another from answering. The one <see cref="PoolFreeTimer"/> includes name resolution and all the attempts.</remarks>
    ///<exception cref="TimeoutException">Nothing answered the connect within the patience: the machine is paused, turned off or<br/>
