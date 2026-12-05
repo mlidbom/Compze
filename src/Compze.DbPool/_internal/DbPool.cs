@@ -2,7 +2,7 @@ using Compze.Contracts;
 using Compze.DbPool.SystemCE;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemCE;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.DbPool._private.Tasks;
 using Compze.Threading;
 using Compze.Threading.ResourceAccess;
 
