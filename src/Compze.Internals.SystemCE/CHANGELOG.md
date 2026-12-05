@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.18.3-internal
 
+- **`DurableResource` and `DurableResourcesOfTransactions` are public, in `Compze.Internals.SystemCE.TransactionsCE`:** the record of the durable resources that take part in each transaction, which refuses a resource that can't share its transaction with another, or is refused by one. Compze.Sql.Common's database connections and the files of Compze.Teventive.MemoryImageStateStore take part through it.
+- **Grants its internals to no other package:** Compze.Sql.Common and Compze.Teventive.MemoryImageStateStore use only its public API now, so they no longer require this package's exact version, and a release of this package no longer releases them, nor the packages that require theirs.
 - **Breaking: `caf()` moves to Compze.Threading,** as its public API, in the namespace `Compze.Threading.Tasks`. Code that calls `caf()` needs `using Compze.Threading.Tasks;`, and `using Compze.Internals.SystemCE.ThreadingCE.TasksCE;` only for what else it uses of that namespace, such as `TaskCE`. Code compiled against an earlier version of this package must be compiled again.
 - **No longer requires Compze.Threading's exact version:** it uses only Compze.Threading's public API now, so a release of Compze.Threading no longer releases this package, nor the packages that require this package's exact version.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Threading 0.16.3-alpha (was 0.16.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

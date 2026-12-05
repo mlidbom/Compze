@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.9.7-alpha
 
+- **No longer requires Compze.Internals.SystemCE's exact version:** it uses only Compze.Internals.SystemCE's public API, so a minimum version of it is enough.
 - **The refusal of a store whose lock's holder recorded nothing names the second cause:** besides a memory image that took the lock this instant, a record that is gone, as when the storage that kept it was emptied while the lock was held, such as a database that a pool emptied while a test still used it. It said only the first, which misled.
 
 ## 0.9.6-alpha

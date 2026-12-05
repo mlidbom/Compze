@@ -1,6 +1,6 @@
 using System.Transactions;
 using Compze.Contracts;
-using Compze.Internals.SystemCE.TransactionsCE._internal;
+using Compze.Internals.SystemCE.TransactionsCE;
 using static Compze.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Files;
