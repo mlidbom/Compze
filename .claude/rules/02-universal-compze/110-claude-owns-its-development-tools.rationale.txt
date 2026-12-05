@@ -27,6 +27,8 @@ He was shown the list of tools, and asked what more it would help the agent to o
   until he says he uses it. He offered less: "Is it enough to be free to add to them, without changing the default
   behaviours, and asking me if you want a tool to, for instance, become more verbose by default?" That became the shared
   rule's "A tool the user runs himself is his too", so this rule only says which tools those are.
+- **The timing commands,** added 2026-12-05, when an aigent asked him whether to change C-Measure-Command's default:
+  "I'd not call it my tool. I did not even know it existed". Aigents wrote both commands for their own measurements.
 
 ## What looks removable but isn't
 

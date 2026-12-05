@@ -15,9 +15,11 @@ they are:
   endpoint host process of the multi-process specifications (`test/Compze.Tests.SameMachine.EndpointHostProcess`);
 - the instruments for hunting flakes that the rule on diagnosing CI flakiness describes: the flake-hunt workflow,
   `WaitAsyncDumpingTheProcessOnTimeout`, and what CI prints about load and dumps;
+- the timing commands, `C-Measure-Command` and `C-Compare-Commands`, which time command lines on a machine that other
+  work shares;
 - the docs that describe all of the above.
 
 What Claude adds to develop or verify its own work joins the list.
 
-**The tools Magnus runs himself** are the other DevScripts commands, such as `C-Build`, `C-Test` and those for packing,
-releasing and managing projects.
+**The tools Magnus runs himself** are the DevScripts commands not in the list above, such as `C-Build`, `C-Test` and
+those for packing, releasing and managing projects.

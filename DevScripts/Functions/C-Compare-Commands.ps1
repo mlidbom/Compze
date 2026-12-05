@@ -8,7 +8,8 @@ function C-Compare-Commands {
     For comparing two versions of something slow, such as a no-op build on main and on a branch, on a machine that other
     work shares. It runs the command lines in turn, each with C-Measure-Command, until each has the given number of
     undisturbed runs: runs during which the rest of the machine kept no more than MaxOtherCoresBusy cores busy on average.
-    A disturbed run is reported and run again. Before each run it waits until the machine is that quiet, so that it neither
+    What the compiler server compiles during a run counts as the command's work, not the rest of the machine's: see
+    C-Measure-Command's help. A disturbed run is reported and run again. Before each run it waits until the machine is that quiet, so that it neither
     wastes runs nor adds to the load of a busy machine.
 
     Each run's output goes to a file in OutputDirectory. Write it to a folder that antivirus leaves alone, such as one
@@ -45,7 +46,7 @@ function C-Compare-Commands {
     - Name: its name
     - UndisturbedRuns: how many undisturbed runs it had
     - MedianSeconds, MinimumSeconds: the wall time of its undisturbed runs
-    - MedianProcessorSeconds: the processor time of its undisturbed runs
+    - MedianProcessorSeconds: the processor time of its undisturbed runs' work, CommandProcessorSeconds
     - DisturbedRuns: how many of its runs were disturbed and didn't count
     - Runs: each of its runs, in the order they ran, the disturbed ones included: what C-Measure-Command measured, with
       Undisturbed, whether the run counted, and Log, the file its output went to

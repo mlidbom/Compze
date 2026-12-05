@@ -2,19 +2,25 @@
 function C-Measure-Command {
     <#
     .SYNOPSIS
-    Runs a command line and measures its wall time, the processor time it used, and the processor time the rest of the machine used meanwhile
+    Runs a command line and measures its wall time, the processor time of its work, and the processor time the rest of the machine used meanwhile
 
     .DESCRIPTION
     For timing on a machine that other work shares, such as other sessions' builds and test runs: a run during which the
     rest of the machine used more than a little processor time was disturbed, and is to be repeated.
 
-    The command line runs under cmd.exe /c, in a Windows job object of its own, with its output written to OutputPath. The
-    job counts the processor time of every process the command starts, those that exit before it ends included. The
-    machine's processor time comes from GetSystemTimes. What the rest of the machine used is the difference, so it also
+    The command line runs under cmd.exe /c, in a Windows job object of its own, with its output written to OutputPath. What
+    counts as the command's processor time:
+    - every process in the job, which every process the command starts joins, those that exit before it ends included;
+    - the compiler servers outside the job, during the run. A build compiles in the compiler server, VBCSCompiler, which
+      the first build to need one starts, and which then compiles for every build of the same SDK until it has been idle
+      for minutes. So a build that finds one running compiles outside its job. One consequence: what another build
+      compiles in the same server meanwhile counts as the command's too, and doesn't make the run disturbed.
+    The machine's processor time comes from GetSystemTimes. What the rest of the machine used is the difference, so it also
     holds the kernel's own work, such as the network's.
 
     MSBuild's node reuse is turned off for the command, so that a dotnet build or test neither borrows the nodes of another
-    build, whose time would count as the rest of the machine's, nor leaves nodes of its own behind for others to use.
+    build, whose time would count as the rest of the machine's, nor leaves nodes of its own behind for others to use: its
+    nodes start in the job and end with the build.
 
     The Microsoft Store's pwsh, the one on Magnus's machines, escapes the job: Windows starts it outside the job, by its
     alias and by its path alike, so its processor time and that of every command it starts would count as the rest of the
@@ -35,7 +41,8 @@ function C-Measure-Command {
     .OUTPUTS
     PSCustomObject with properties:
     - ElapsedSeconds: the wall time
-    - CommandProcessorSeconds: the processor time of the command and every process it started
+    - CommandProcessorSeconds: the processor time of the command's work, as the description says
+    - CompilerServerProcessorSeconds: the part of CommandProcessorSeconds that the compiler servers outside the job used
     - OtherProcessorSeconds: the processor time the rest of the machine used meanwhile
     - OtherAverageCoresBusy: OtherProcessorSeconds divided by ElapsedSeconds: how many cores the rest of the machine kept busy, on average
     - LogicalProcessors: the machine's logical processors
@@ -57,25 +64,26 @@ function C-Measure-Command {
     )
 
     Assert-CommandStartsNoStorePwsh $CommandLine
-    Initialize-JobMeasuredCommandType
+    $jobMeasuredCommand = Get-JobMeasuredCommandType
 
     $outputFullPath = [IO.Path]::GetFullPath($OutputPath, $WorkingDirectory)
     $previousNodeReuseSetting = $env:MSBUILDDISABLENODEREUSE
     $env:MSBUILDDISABLENODEREUSE = '1'
     try {
-        $measurement = [CompzeDevScripts.JobMeasuredCommand]::Run("cmd.exe /c `"$CommandLine > `"$outputFullPath`" 2>&1`"", $WorkingDirectory)
+        $measurement = $jobMeasuredCommand::Run("cmd.exe /c `"$CommandLine > `"$outputFullPath`" 2>&1`"", $WorkingDirectory)
     }
     finally {
         $env:MSBUILDDISABLENODEREUSE = $previousNodeReuseSetting
     }
 
     [pscustomobject]@{
-        ElapsedSeconds          = [math]::Round($measurement.ElapsedSeconds, 1)
-        CommandProcessorSeconds = [math]::Round($measurement.CommandProcessorSeconds, 1)
-        OtherProcessorSeconds   = [math]::Round($measurement.OtherProcessorSeconds, 1)
-        OtherAverageCoresBusy   = [math]::Round($measurement.OtherProcessorSeconds / $measurement.ElapsedSeconds, 2)
-        LogicalProcessors       = [Environment]::ProcessorCount
-        ExitCode                = $measurement.ExitCode
+        ElapsedSeconds                 = [math]::Round($measurement.ElapsedSeconds, 1)
+        CommandProcessorSeconds        = [math]::Round($measurement.CommandProcessorSeconds, 1)
+        CompilerServerProcessorSeconds = [math]::Round($measurement.CompilerServerProcessorSeconds, 1)
+        OtherProcessorSeconds          = [math]::Round($measurement.OtherProcessorSeconds, 1)
+        OtherAverageCoresBusy          = [math]::Round($measurement.OtherProcessorSeconds / $measurement.ElapsedSeconds, 2)
+        LogicalProcessors              = [Environment]::ProcessorCount
+        ExitCode                       = $measurement.ExitCode
     }
 }
 
@@ -86,134 +94,12 @@ function Assert-CommandStartsNoStorePwsh([string]$CommandLine) {
     }
 }
 
-function Initialize-JobMeasuredCommandType {
-    if ('CompzeDevScripts.JobMeasuredCommand' -as [type]) { return }
-
-    Add-Type -TypeDefinition @'
-using System;
-using System.ComponentModel;
-using System.Diagnostics;
-using System.Runtime.InteropServices;
-using System.Text;
-
-namespace CompzeDevScripts
-{
-    public sealed class CommandMeasurement
-    {
-        public double ElapsedSeconds { get; set; }
-        public double CommandProcessorSeconds { get; set; }
-        public double OtherProcessorSeconds { get; set; }
-        public uint ExitCode { get; set; }
-    }
-
-    public static class JobMeasuredCommand
-    {
-        const uint CreateSuspended = 0x4;
-        const uint CreateNoWindow = 0x08000000;
-        const uint Infinite = 0xFFFFFFFF;
-        const int JobObjectBasicAccountingInformationClass = 1;
-        const double SecondsPerTick = 1e-7;
-
-        public static CommandMeasurement Run(string commandLine, string workingDirectory)
-        {
-            var job = CreateJobObject(IntPtr.Zero, null);
-            if (job == IntPtr.Zero) throw new Win32Exception();
-            try
-            {
-                var startupInfo = new StartupInfo { cb = Marshal.SizeOf<StartupInfo>() };
-                var machineBusyTicksAtStart = MachineBusyTicks();
-                var stopwatch = Stopwatch.StartNew();
-                if (!CreateProcess(null, new StringBuilder(commandLine), IntPtr.Zero, IntPtr.Zero, false, CreateSuspended | CreateNoWindow, IntPtr.Zero, workingDirectory, ref startupInfo, out var process))
-                    throw new Win32Exception();
-                try
-                {
-                    if (!AssignProcessToJobObject(job, process.hProcess)) throw new Win32Exception();
-                    ResumeThread(process.hThread);
-                    WaitForSingleObject(process.hProcess, Infinite);
-                    stopwatch.Stop();
-                    var machineBusyTicks = MachineBusyTicks() - machineBusyTicksAtStart;
-                    if (!QueryInformationJobObject(job, JobObjectBasicAccountingInformationClass, out var accounting, Marshal.SizeOf<JobAccounting>(), IntPtr.Zero))
-                        throw new Win32Exception();
-                    GetExitCodeProcess(process.hProcess, out var exitCode);
-                    var commandTicks = accounting.TotalUserTime + accounting.TotalKernelTime;
-                    return new CommandMeasurement
-                    {
-                        ElapsedSeconds = stopwatch.Elapsed.TotalSeconds,
-                        CommandProcessorSeconds = commandTicks * SecondsPerTick,
-                        OtherProcessorSeconds = (machineBusyTicks - commandTicks) * SecondsPerTick,
-                        ExitCode = exitCode
-                    };
-                }
-                finally
-                {
-                    CloseHandle(process.hThread);
-                    CloseHandle(process.hProcess);
-                }
-            }
-            finally
-            {
-                CloseHandle(job);
-            }
-        }
-
-        //GetSystemTimes' kernel time includes the idle time.
-        static long MachineBusyTicks()
-        {
-            if (!GetSystemTimes(out var idle, out var kernel, out var user)) throw new Win32Exception();
-            return kernel - idle + user;
-        }
-
-        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-        struct StartupInfo
-        {
-            public int cb;
-            public string lpReserved, lpDesktop, lpTitle;
-            public int dwX, dwY, dwXSize, dwYSize, dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags;
-            public short wShowWindow, cbReserved2;
-            public IntPtr lpReserved2, hStdInput, hStdOutput, hStdError;
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
-        struct ProcessInformation
-        {
-            public IntPtr hProcess, hThread;
-            public int dwProcessId, dwThreadId;
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
-        struct JobAccounting
-        {
-            public long TotalUserTime, TotalKernelTime, ThisPeriodTotalUserTime, ThisPeriodTotalKernelTime;
-            public int TotalPageFaultCount, TotalProcesses, ActiveProcesses, TotalTerminatedProcesses;
-        }
-
-        [DllImport("kernel32", SetLastError = true, CharSet = CharSet.Unicode)]
-        static extern IntPtr CreateJobObject(IntPtr securityAttributes, string name);
-
-        [DllImport("kernel32", SetLastError = true)]
-        static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
-
-        [DllImport("kernel32", SetLastError = true)]
-        static extern bool QueryInformationJobObject(IntPtr job, int informationClass, out JobAccounting information, int length, IntPtr returnLength);
-
-        [DllImport("kernel32", SetLastError = true, CharSet = CharSet.Unicode)]
-        static extern bool CreateProcess(string applicationName, StringBuilder commandLine, IntPtr processAttributes, IntPtr threadAttributes, bool inheritHandles, uint creationFlags, IntPtr environment, string currentDirectory, ref StartupInfo startupInfo, out ProcessInformation processInformation);
-
-        [DllImport("kernel32", SetLastError = true)]
-        static extern uint ResumeThread(IntPtr thread);
-
-        [DllImport("kernel32", SetLastError = true)]
-        static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
-
-        [DllImport("kernel32", SetLastError = true)]
-        static extern bool GetExitCodeProcess(IntPtr process, out uint exitCode);
-
-        [DllImport("kernel32", SetLastError = true)]
-        static extern bool CloseHandle(IntPtr handle);
-
-        [DllImport("kernel32", SetLastError = true)]
-        static extern bool GetSystemTimes(out long idleTime, out long kernelTime, out long userTime);
-    }
-}
-'@
+function Get-JobMeasuredCommandType {
+    # .NET can't unload a compiled type, so a session that compiled an earlier version of Internals\JobMeasuredCommand.cs
+    # keeps it. Each version is compiled into a namespace named for its hash, so that a session gets the current one.
+    $source = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Internals\JobMeasuredCommand.cs'))
+    $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($source))).Substring(0, 16)
+    $typeName = "CompzeDevScriptsVersion$hash.CompzeDevScripts.JobMeasuredCommand"
+    if (-not ($typeName -as [type])) { Add-Type -TypeDefinition "namespace CompzeDevScriptsVersion$hash {`n$source`n}" }
+    $typeName -as [type]
 }
