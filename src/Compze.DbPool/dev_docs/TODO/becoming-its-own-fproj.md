@@ -64,6 +64,15 @@ the files.
   packages and TypeIdentifiers. The service keeps Microsoft's hosting, for running as a Windows service, and the
   database drivers.
 - **Measured again:** lending times, from this machine against threadripper's service, against today's.
+- **Not HTTP on Kestrel** (spike of 2026-12-05, topic `f4a4880bf26e42c5a2c3f4f07d7128db`): `HttpClient.Send` never completes a
+  request that needs a new connection while every thread-pool thread is held. SocketsHttpHandler opens connections as
+  thread-pool work, a `ConnectCallback` included, and reusing a pooled connection that its scavenger has checked waits on the
+  pool too. Its timeouts don't fire under starvation either; a socket's own receive timeout does.
+- **As built** (branch `dbpool-own-protocol`): each message is its length in 4 bytes, big-endian, then that much JSON
+  (`DbPoolServiceWire`). The client connects to the first of the machine's addresses that answers, on threads of its own, and
+  reads and writes blocking sockets whose receive and send timeouts, 45 seconds, end a wait for a service that stops
+  answering. The service listens dual-stack (IPv6Any with `DualMode`) unless `ListenOn` is a loopback address. The
+  configuration file's `RegistryServerPort` is `Port`: the machines' installed services need the rename as they are updated.
 
 ### 4. Compze takes DbPool and its service from nuget (2–3 days)
 
