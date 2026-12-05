@@ -1,4 +1,5 @@
 using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tessaging._private.SystemCE.ThreadingCE;
 
 namespace Compze.Tessaging._private.Transport.FramedConnections;
 
@@ -16,8 +17,9 @@ interface IConnectionListener : IAsyncDisposable
    /// <paramref name="serveConnection"/>, which takes ownership of it, until <see cref="StopListeningAsync"/>.</summary>
    void StartListening(Action<Stream> serveConnection);
 
-   ///<summary>Stops accepting connections. Completes when no further connection will be handed over.</summary>
-   ///<remarks>Accepting can have ended earlier, on a failure: the stop then throws that failure, once no further connection<br/>
-   /// will be handed over. Either way the listener has stopped, and a later stop, such as disposal's, does nothing.</remarks>
+   ///<summary>Stops accepting connections. Completes when no further connection will be handed over. A later stop, such as<br/>
+   /// disposal's, does nothing.</summary>
+   ///<remarks>Accepting can have ended earlier, on a failure. The listener reported that failure as it happened, as the<br/>
+   /// endpoint's fatal failure (<see cref="FatalFailures"/>), and the stop does not throw it again.</remarks>
    Task StopListeningAsync();
 }

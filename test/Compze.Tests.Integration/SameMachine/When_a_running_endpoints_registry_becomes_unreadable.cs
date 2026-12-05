@@ -1,4 +1,3 @@
-using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
 using Compze.Hosting;
@@ -9,9 +8,9 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.Hosting;
-using Compze.Tests.Integration.Tessaging.TypeMappings;
 using Compze.Threading.Interprocess.ResourceAccess;
 using static Compze.Must.MustActions;
+using Compze.Tests.Infrastructure.Hosting;
 
 namespace Compze.Tests.Integration.SameMachine;
 

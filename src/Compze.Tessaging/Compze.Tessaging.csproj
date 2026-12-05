@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Nullable>enable</Nullable>
-    <Version>0.27.4-alpha</Version>
+    <Version>0.27.5-alpha</Version>
     <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
     <NoWarn>CS1591</NoWarn>
     <!-- The code LibraryImport generates for the one Windows function the named-pipe transport calls is unsafe code. -->
@@ -30,19 +30,17 @@
     <Compile Remove="Typermedia\_docs\**\*.cs" />
     <None Include="Typermedia\_docs\**\*.cs" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
+    <PackageReference Include="Compze.Underscore" Version="$(CompzeUnderscoreVersion)" />
+    <PackageReference Include="Compze.Unit" Version="$(CompzeUnitVersion)" />
+  </ItemGroup>
   <!-- Compze.Abstractions — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">
     <PackageReference Include="Compze.Abstractions" Version="*-*" />
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' != 'true'">
     <ProjectReference Include="..\Compze.Abstractions\Compze.Abstractions.csproj" />
-  </ItemGroup>
-  <!-- Compze.Contracts — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Contracts)' == 'true'">
-    <PackageReference Include="Compze.Contracts" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Contracts)' != 'true'">
-    <ProjectReference Include="..\Compze.Contracts\Compze.Contracts.csproj" />
   </ItemGroup>
   <!-- Compze.DependencyInjection — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">
@@ -99,19 +97,5 @@
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_DependencyInjection)' != 'true'">
     <ProjectReference Include="..\Compze.TypeIdentifiers.DependencyInjection\Compze.TypeIdentifiers.DependencyInjection.csproj" />
-  </ItemGroup>
-  <!-- Compze.Underscore — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Underscore)' == 'true'">
-    <PackageReference Include="Compze.Underscore" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Underscore)' != 'true'">
-    <ProjectReference Include="..\Compze.Underscore\Compze.Underscore.csproj" />
-  </ItemGroup>
-  <!-- Compze.Unit — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Unit)' == 'true'">
-    <PackageReference Include="Compze.Unit" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Unit)' != 'true'">
-    <ProjectReference Include="..\Compze.Unit\Compze.Unit.csproj" />
   </ItemGroup>
 </Project>

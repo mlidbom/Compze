@@ -2,23 +2,22 @@ using Compze.Must;
 
 using Compze.Tests.Infrastructure;
 using Compze.Threading.InternalSpecifications.TestInfrastructure;
-using Compze.Underscore;
 using Compze.xUnitBDD;
 using Xunit;
 using static Compze.Must.MustActions;
 using Compze.Threading.Interprocess._private;
+using Compze.Tests.Infrastructure.FileSystem;
 
 namespace Compze.Threading.InternalSpecifications.Interprocess;
 
 [Collection(nameof(NonParallelCollection))]
 public class InterprocessChangeCounter_specification : UniversalTestBase
 {
-   static readonly DirectoryInfo TestDirectory = new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "Signals"))._mutate(it => it.Create());
+   readonly TemporaryDirectory _directory = new();
 
-   ///<summary>The counter file a specification uses, named for this test process alone. The folder is shared by every checkout<br/>
-   /// on the machine, so with a fixed name the same specification running in another checkout at the same moment would<br/>
-   /// count into the same counter, and a count assertion would fail with the other run's increments added.</summary>
-   static FileInfo TestFile(string name) => new(Path.Combine(TestDirectory.FullName, $"{name}.P{Environment.ProcessId}"));
+   protected override void DisposeInternal() => _directory.Dispose();
+
+   FileInfo TestFile(string name) => _directory.File(name);
 
    public class Construction : InterprocessChangeCounter_specification
    {

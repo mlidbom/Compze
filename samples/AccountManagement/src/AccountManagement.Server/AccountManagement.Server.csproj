@@ -12,12 +12,8 @@
   <ItemGroup>
     <ProjectReference Include="..\AccountManagement.Domain.Tevents\AccountManagement.Domain.Tevents.csproj" />
   </ItemGroup>
-  <!-- Compze.Contracts — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Contracts)' == 'true'">
-    <PackageReference Include="Compze.Contracts" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Contracts)' != 'true'">
-    <ProjectReference Include="..\..\..\..\src\Compze.Contracts\Compze.Contracts.csproj" />
+  <ItemGroup>
+    <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
   </ItemGroup>
   <!-- Compze.DependencyInjection — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">

@@ -1,5 +1,6 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Tessaging._private.SystemCE.ThreadingCE;
 using Compze.Tessaging._private.Transport.FramedConnections;
 
 namespace Compze.Tessaging._private.Transport.NamedPipes;
@@ -17,5 +18,5 @@ static class NamedPipeEndpointTransportServerRegistrar
          : registrar.Register(TransportRequestHandlerMap.RegisterWith)
                     .Register(
                        Singleton.For<IEndpointTransportServer>()
-                                .CreatedBy((TransportRequestHandlerMap handlerMap) => new FramedConnectionEndpointTransportServer(new NamedPipeConnectionListener(), handlerMap)));
+                                .CreatedBy((TransportRequestHandlerMap handlerMap, ITaskRunner taskRunner) => new FramedConnectionEndpointTransportServer(new NamedPipeConnectionListener(taskRunner), handlerMap)));
 }

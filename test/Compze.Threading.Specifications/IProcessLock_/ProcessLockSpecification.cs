@@ -1,6 +1,6 @@
 using Compze.Tests.Infrastructure;
 using Compze.Threading.Interprocess;
-using Compze.Threading.Specifications.TestInfrastructure;
+using Compze.Tests.Infrastructure.FileSystem;
 
 namespace Compze.Threading.Specifications.IProcessLock_;
 
@@ -16,7 +16,9 @@ public abstract class ProcessLockSpecification : UniversalTestBase
    ///<summary>What the specifications take the lock for, which those who wait for it are told.</summary>
    protected const string Purpose = "specifying IProcessLock";
 
-   protected DirectoryInfo LockDirectory { get; } = Directory.CreateTempSubdirectory("compze-process-lock-");
+   readonly TemporaryDirectory _lockDirectory = new();
+
+   protected DirectoryInfo LockDirectory => _lockDirectory.Directory;
 
    readonly List<IProcessLockHold> _holds = [];
 
@@ -39,7 +41,7 @@ public abstract class ProcessLockSpecification : UniversalTestBase
    protected override async Task DisposeAsyncInternal()
    {
       _holds.ForEach(it => it.Dispose());
-      await DirectoryUsedByAChildProcess.DeleteAsync(LockDirectory, Patience);
+      _lockDirectory.Dispose();
       await base.DisposeAsyncInternal();
    }
 }

@@ -11,7 +11,7 @@ public class An_awaitable_process_shared_value
 {
    [IAwaitableProcessSharedMatrix] public void creating_and_disposing_a_shared_value_completes()
    {
-      using var factory = new IAwaitableProcessSharedMatrixAttribute.Factory<An_awaitable_process_shared_value>();
+      using var factory = new IAwaitableProcessSharedMatrixAttribute.Factory();
       EveryThreadPoolThreadHeld.Run(() =>
       {
          using var shared = factory.Create(new SharedTestValue());

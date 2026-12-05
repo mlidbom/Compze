@@ -5,7 +5,7 @@ paths:
 
 # Compze-Specific Test Conventions
 
-For full BDD rationale and examples, see [src/Compze.xUnitBDD/README.md](../../../src/Compze.xUnitBDD/README.md).
+For full BDD rationale and examples, see [Compze.xUnitBDD's README](https://github.com/mlidbom/Compze.Utilities/blob/main/src/Compze.xUnitBDD/README.md), in Compze.Utilities.
 
 ## Test Attributes (local test infrastructure)
 

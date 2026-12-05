@@ -14,7 +14,7 @@ namespace Compze.Threading.Specifications.IAwaitableCriticalSection_;
 [Collection(nameof(NonParallelCollection))]
 public partial class IAwaitableCriticalSection_Cancellation_specification : UniversalTestBase
 {
-   readonly IAwaitableCriticalSectionCancellationMatrixAttribute.CancellationFactory<IAwaitableCriticalSection_Cancellation_specification> _factory = new();
+   readonly IAwaitableCriticalSectionCancellationMatrixAttribute.CancellationFactory _factory = new();
 
    protected override void DisposeInternal() => _factory.Dispose();
 

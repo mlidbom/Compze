@@ -5,10 +5,10 @@
     <Description>Test databases from a DbPool for Compze's named SQL Server domain databases: MsSqlTestDatabases() has a root container and its clones use them.</Description>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Compze.DbPool" Version="0.16.0-alpha" />
+    <PackageReference Include="Compze.DbPool" Version="$(CompzeDbPoolVersion)" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Compze.DbPool.MicrosoftSql" Version="0.16.0-alpha" />
+    <PackageReference Include="Compze.DbPool.MicrosoftSql" Version="$(CompzeDbPoolVersion)" />
   </ItemGroup>
   <!-- Compze.DependencyInjection — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">

@@ -9,6 +9,7 @@ using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tests.Infrastructure;
+using Compze.Tests.Infrastructure.Hosting;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using Compze.Threading.Testing;
@@ -22,9 +23,7 @@ namespace Compze.Tests.Integration.SameMachine;
 /// to, and until it is discovered, sending to it fails loud rather than queueing for an unknown handler.</summary>
 public class Given_two_hosts_sharing_an_interprocess_registry_where_the_receiving_host_starts_last : UniversalTestBase
 {
-   static DirectoryInfo TestDirectory => new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "EndpointRegistry"))._mutate(it => it.Create());
-
-   readonly InterprocessEndpointRegistry _registry;
+   readonly EndpointRegistryInATemporaryDirectory _registry = new();
    readonly IEndpointHost _senderHost;
    readonly IEndpointHost _receiverHost;
    readonly ExactlyOnceEndpoint _senderEndpoint;
@@ -32,14 +31,12 @@ public class Given_two_hosts_sharing_an_interprocess_registry_where_the_receivin
 
    public Given_two_hosts_sharing_an_interprocess_registry_where_the_receiving_host_starts_last()
    {
-      _registry = InterprocessEndpointRegistry.OpenOrCreate(Guid.NewGuid().ToString(), TestDirectory);
-
       //Production hosts, and the shared interprocess registry - not a testing host's own registry - is how the endpoints
       //find each other, exactly as separate processes would.
-      _senderHost = EndpointHost.Production.Create(CreateEndpointContainerBuilder, new EnvironmentParticipatingInTheSharedRegistry(_registry));
+      _senderHost = EndpointHost.Production.Create(CreateEndpointContainerBuilder, new EnvironmentParticipatingInTheSharedRegistry(_registry.Registry));
       _senderEndpoint = _senderHost.RegisterEndpoint(new SenderEndpointDeclaration());
 
-      _receiverHost = EndpointHost.Production.Create(CreateEndpointContainerBuilder, new EnvironmentParticipatingInTheSharedRegistry(_registry));
+      _receiverHost = EndpointHost.Production.Create(CreateEndpointContainerBuilder, new EnvironmentParticipatingInTheSharedRegistry(_registry.Registry));
       _receiverHost.RegisterEndpoint(new ReceiverEndpointDeclaration(this));
    }
 
@@ -95,7 +92,6 @@ public class Given_two_hosts_sharing_an_interprocess_registry_where_the_receivin
    {
       await _senderHost.DisposeAsync();
       await _receiverHost.DisposeAsync();
-      _registry.Delete();
       _registry.Dispose();
    }
 

@@ -84,6 +84,10 @@ A fatal stop is never worse than a crash of the process, which exactly-once in-o
    named-thread loops end quietly only on their own stop.
 3. **Done:** `EndpointHost` stops its other endpoints, and `IEndpointHost.Stopped`.
 4. **Done:** the receiving side. A failure to register an arriving exactly-once tessage is fatal: see below.
+5. **Done:** the transport listeners. The TCP listener's accept loop and each named-pipe listening instance's loop are tasks
+   of the task runner, so a failure that ends one, other than the stop, is fatal. Before, the loop ended quietly: an
+   endpoint over TCP accepted nothing more, and one over named pipes had a listening instance fewer, until the stop threw
+   the failure. Magnus chose it on topic `3168a450d8ab416a82ff587b431724a5`, 2026-12-05.
 
 ## The receiving side: a failure to register an arriving tessage is fatal
 

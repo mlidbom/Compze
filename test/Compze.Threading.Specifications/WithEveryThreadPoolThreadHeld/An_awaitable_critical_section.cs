@@ -12,7 +12,7 @@ namespace Compze.Threading.Specifications.WithEveryThreadPoolThreadHeld;
 [Collection(nameof(NonParallelCollection))]
 public class An_awaitable_critical_section : UniversalTestBase
 {
-   readonly IAwaitableCriticalSectionMatrixAttribute.Factory<An_awaitable_critical_section> _factory = new();
+   readonly IAwaitableCriticalSectionMatrixAttribute.Factory _factory = new();
    readonly IAwaitableCriticalSection _criticalSection;
 
    public An_awaitable_critical_section() => _criticalSection = _factory.Create(LockTimeout.Seconds(15), WaitTimeout.Seconds(15));

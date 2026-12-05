@@ -6,11 +6,14 @@ namespace Compze.Threading.Interprocess.ResourceAccess._private;
 ///<remarks>The file holds <see cref="Format"/>, then the length of the content, then the content, padded to the object's capacity.</remarks>
 sealed class InterprocessObjectFile
 {
-   ///<summary>The first four bytes of every file this version writes, which say what format the rest is in.<br/>
-   /// Earlier versions wrote the length of the content there, and lock the file by another mutex, so the two must never share a file.<br/>
-   /// The format is negative, which an earlier version refuses as the length of the content, and this version refuses a file that begins<br/>
+   ///<summary>The version of the format this version keeps the file in: see <see cref="IInterprocessObject.FileFormatVersion"/>.</summary>
+   internal const int FormatVersion = 2;
+
+   ///<summary>The first four bytes of every file this version writes, which say what format the rest is in: <see cref="FormatVersion"/>, negated.<br/>
+   /// Versions before the format existed wrote the length of the content there, and lock the file by another mutex, so the two must never share<br/>
+   /// a file. The format is negative, which such a version refuses as the length of the content, and this version refuses a file that begins<br/>
    /// with anything else.</summary>
-   const int Format = -2;
+   const int Format = -FormatVersion;
    const int HeaderSize = 2 * sizeof(int);
    readonly int _maxBytes;
    readonly string _stagingPath;
@@ -47,10 +50,15 @@ sealed class InterprocessObjectFile
    InterprocessObjectDeserializationException InvalidContent(string reason) => new(FilePath, new InvalidDataException(reason));
 
    static string WhyThisVersionCannotReadTheFormat(int format) =>
-      format >= 0
-         ? "The file doesn't begin with its format: an earlier version of Compze.Threading.Interprocess wrote it, or it is no interprocess object's file. "
-         + "A process of an earlier version locks the file by another mutex, so the two can't share it: give this version's object a file of its own."
-         : $"The file is in format {format}, which this version of Compze.Threading.Interprocess can't read.";
+      format switch
+      {
+         >= 0 => "The file doesn't begin with its format: an earlier version of Compze.Threading.Interprocess wrote it, or it is no interprocess object's file. "
+               + "A process of an earlier version locks the file by another mutex, so the two can't share it: give this version's object a file of its own.",
+         > Format => $"The file is in format version {-format}, which an earlier version of Compze.Threading.Interprocess wrote, and this version, of format "
+                   + $"version {FormatVersion}, can't read: give this version's object a file of its own, such as one named by IInterprocessObject.FileFormatVersion.",
+         _ => $"The file is in format version {-format}, which a later version of Compze.Threading.Interprocess wrote, and this version, of format "
+            + $"version {FormatVersion}, can't read: give this version's object a file of its own, such as one named by IInterprocessObject.FileFormatVersion."
+      };
 
    ///<summary>Publishes the complete value in one same-directory rename. A process that dies during the write leaves the previous commit readable.</summary>
    internal void Write(byte[] content, bool overwrite = true)

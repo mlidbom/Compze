@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting;
-using Compze.Hosting.SameMachine;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.SystemCE.LinqCE;
 using Compze.Threading.Tasks;
@@ -15,7 +14,7 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using Compze.Threading.Testing;
-using Compze.Underscore;
+using Compze.Tests.Infrastructure.Hosting;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -30,9 +29,8 @@ namespace Compze.Tessaging.InternalSpecifications;
 public class Given_a_distributed_tessaging_endpoint_requiring_a_peer_it_has_never_met : UniversalTestBase
 {
    static readonly WaitTimeout HandlerTimeout = WaitTimeout.Seconds(30);
-   static DirectoryInfo TestDirectory => new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "EndpointRegistry"))._mutate(it => it.Create());
 
-   readonly InterprocessEndpointRegistry _registry;
+   readonly EndpointRegistryInATemporaryDirectory _registry = new();
    readonly IEndpointHost _publisherHost;
    readonly BestEffortEndpoint _publisherEndpoint;
    IEndpointHost? _subscriberHost;
@@ -42,9 +40,8 @@ public class Given_a_distributed_tessaging_endpoint_requiring_a_peer_it_has_neve
 
    public Given_a_distributed_tessaging_endpoint_requiring_a_peer_it_has_never_met()
    {
-      _registry = InterprocessEndpointRegistry.OpenOrCreate(Guid.NewGuid().ToString(), TestDirectory);
 
-      _publisherHost = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), new EnvironmentParticipatingInTheSpecificationsRegistry(_registry));
+      _publisherHost = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), new EnvironmentParticipatingInTheSpecificationsRegistry(_registry.Registry));
       _publisherEndpoint = _publisherHost.RegisterEndpoint(new PublisherEndpointDeclaration());
    }
 
@@ -83,7 +80,6 @@ public class Given_a_distributed_tessaging_endpoint_requiring_a_peer_it_has_neve
    {
       await _publisherHost.DisposeAsync().caf();
       if(_subscriberHost != null) await _subscriberHost.DisposeAsync().caf();
-      _registry.Delete();
       _registry.Dispose();
    }
 
@@ -103,7 +99,7 @@ public class Given_a_distributed_tessaging_endpoint_requiring_a_peer_it_has_neve
 
    IEndpointHost CreateSubscriberHost()
    {
-      var host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), new EnvironmentParticipatingInTheSpecificationsRegistry(_registry));
+      var host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), new EnvironmentParticipatingInTheSpecificationsRegistry(_registry.Registry));
       host.RegisterEndpoint(new SubscriberEndpointDeclaration(this));
       return host;
    }

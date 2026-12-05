@@ -1,0 +1,50 @@
+using Compze.Hosting.SameMachine;
+using Compze.Tests.Infrastructure.FileSystem;
+using Compze.Threading.Interprocess;
+
+namespace Compze.Tests.Infrastructure.Hosting;
+
+///<summary>A real <see cref="InterprocessEndpointRegistry"/> isolated from every other test, in a <see cref="TemporaryDirectory"/> of its own.<br/>
+/// Disposing it disposes the registry and deletes the directory, with the registry's files. Specifications can hold its mutex or damage its file<br/>
+/// to simulate an external failure.</summary>
+public sealed class EndpointRegistryInATemporaryDirectory : IDisposable
+{
+   readonly TemporaryDirectory _temporaryDirectory = new();
+
+   public EndpointRegistryInATemporaryDirectory() => Registry = OpenAnotherInstance();
+
+   public DirectoryInfo Directory => _temporaryDirectory.Directory;
+
+   public InterprocessEndpointRegistry Registry { get; }
+
+   public FileInfo BackingFile => BackingFileIn(Directory);
+
+   ///<summary>Another instance of <see cref="Registry"/>, opened on its name and directory as another process would open it.<br/>
+   /// The caller disposes it, before this is disposed.</summary>
+   public InterprocessEndpointRegistry OpenAnotherInstance() => InterprocessEndpointRegistry.OpenOrCreate(Directory.Name, Directory);
+
+   static FileInfo BackingFileIn(DirectoryInfo directory) => directory.EnumerateFiles("*.mmf", SearchOption.AllDirectories).Single();
+
+   ///<summary>The mutex of the registry in <paramref name="directory"/>: the <see cref="IAwaitableMutex"/> over its file's signal, <c>{file}.signal</c>.</summary>
+   public static IAwaitableMutex OpenMutexIn(DirectoryInfo directory) => IAwaitableMutex.Global(new FileInfo($"{BackingFileIn(directory).FullName}.signal"));
+
+   ///<summary>Overwrites the start of the registry's file, under its mutex, so that no process can read the registry any more:<br/>
+   /// the external failure of a file damaged by something else. Returns the file's bytes as damaged.</summary>
+   public byte[] DamageItsFile()
+   {
+      var file = BackingFile;
+      using var mutex = OpenMutexIn(Directory);
+      return mutex.Update(() =>
+      {
+         using(var stream = file.Open(FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+            stream.Write([1, 0, 0, 0, 0xff]);
+         return File.ReadAllBytes(file.FullName);
+      });
+   }
+
+   public void Dispose()
+   {
+      Registry.Dispose();
+      _temporaryDirectory.Dispose();
+   }
+}
