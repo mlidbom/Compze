@@ -13,9 +13,9 @@ function Read-PackageManifest {
     dependency floor is.
 
     .OUTPUTS
-    Object with PackageId, Version, RepositoryCommit, CompzeDependencyFloors (Compze package id to floor) and
-    CompzeExactVersionDependencies (Compze package id to the exact version required, for the packages whose internals it
-    uses)
+    Object with PackageId, Version, RepositoryCommit, RepositoryUrl (the repository that built it), CompzeDependencyFloors
+    (Compze package id to floor) and CompzeExactVersionDependencies (Compze package id to the exact version required, for
+    the packages whose internals it uses)
     #>
     [CmdletBinding()]
     param(

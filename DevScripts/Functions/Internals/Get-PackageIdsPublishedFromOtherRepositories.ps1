@@ -11,13 +11,13 @@ function Get-PackageIdsPublishedFromOtherRepositories {
     side they are indistinguishable from a package this repository just packed — so every command that
     reasons about "our packages" from the outside in has to know about them.
 
+    The packages of each release repository other than this one (Get-CompzeReleaseRepositories).
+
     .OUTPUTS
     Array of package ids
     #>
     [CmdletBinding()]
     param()
 
-    return @(
-        'Compze.Build.FlexRef'  # build tool, https://github.com/mlidbom/Compze.Build.FlexRef
-    )
+    return @(Get-CompzeReleaseRepositories | Where-Object { -not $_.IsThisRepository } | ForEach-Object { $_.PackageIds })
 }
