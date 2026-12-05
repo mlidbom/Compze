@@ -36,10 +36,10 @@ function C-Start-DbPoolService {
     which names its pool.
 
     .EXAMPLE
-    C-Start-DbPoolService; C-Test -Combinations 'PgSql:Microsoft:SystemTextJson:AspNetCore'; C-Stop-DbPoolService
+    C-Start-DbPoolService; C-Test -Combinations 'PgSql:Microsoft:NamedPipes'; C-Stop-DbPoolService
 
     .EXAMPLE
-    C-Start-DbPoolService -Port 7541 -PoolName schema_lending; $env:CompzeDbPoolService = '127.0.0.1:7541'; C-Test -All -Combinations 'PgSql:Microsoft:SystemTextJson:AspNetCore'; C-Stop-DbPoolService
+    C-Start-DbPoolService -Port 7541 -PoolName schema_lending; $env:CompzeDbPoolService = '127.0.0.1:7541'; C-Test -All -Combinations 'PgSql:Microsoft:NamedPipes'; C-Stop-DbPoolService
     #>
     [CmdletBinding()]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '')]

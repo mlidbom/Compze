@@ -1,41 +1,40 @@
-#When running tests, all tests that uses dependency injection and persistence will 
+#When running tests, all tests that uses dependency injection and persistence will
 #be executed once for every configured combination of components in this file.
-#Format is PersistenceLayer:DIContainer:Serializer:Transport. Comment out the ones you do not want with #.
-#The serializer is SystemTextJson, the default, or Newtonsoft.
+#Format is PersistenceLayer:DIContainer:Transport. Comment out the ones you do not want with #.
 #Empty/Whitespace lines are ignored
 
-#MsSql:Microsoft:SystemTextJson:AspNetCore
-#PgSql:Microsoft:SystemTextJson:AspNetCore
-#MySql:Microsoft:SystemTextJson:AspNetCore
-#Sqlite:Microsoft:SystemTextJson:AspNetCore
-SqliteMemory:Microsoft:SystemTextJson:AspNetCore
+#MsSql:Microsoft:AspNetCore
+#PgSql:Microsoft:AspNetCore
+#MySql:Microsoft:AspNetCore
+#Sqlite:Microsoft:AspNetCore
+SqliteMemory:Microsoft:AspNetCore
 
-#MsSql:Microsoft:SystemTextJson:NamedPipes
-#PgSql:Microsoft:SystemTextJson:NamedPipes
-#MySql:Microsoft:SystemTextJson:NamedPipes
-#Sqlite:Microsoft:SystemTextJson:NamedPipes
-SqliteMemory:Microsoft:SystemTextJson:NamedPipes
+#MsSql:Microsoft:NamedPipes
+#PgSql:Microsoft:NamedPipes
+#MySql:Microsoft:NamedPipes
+#Sqlite:Microsoft:NamedPipes
+SqliteMemory:Microsoft:NamedPipes
 
-#MsSql:Microsoft:SystemTextJson:Tcp
-#PgSql:Microsoft:SystemTextJson:Tcp
-#MySql:Microsoft:SystemTextJson:Tcp
-#Sqlite:Microsoft:SystemTextJson:Tcp
-SqliteMemory:Microsoft:SystemTextJson:Tcp
+#MsSql:Microsoft:Tcp
+#PgSql:Microsoft:Tcp
+#MySql:Microsoft:Tcp
+#Sqlite:Microsoft:Tcp
+SqliteMemory:Microsoft:Tcp
 
-#MsSql:Autofac:SystemTextJson:AspNetCore
-#PgSql:Autofac:SystemTextJson:AspNetCore
-#MySql:Autofac:SystemTextJson:AspNetCore
-#Sqlite:Autofac:SystemTextJson:AspNetCore
-#SqliteMemory:Autofac:SystemTextJson:AspNetCore
+#MsSql:Autofac:AspNetCore
+#PgSql:Autofac:AspNetCore
+#MySql:Autofac:AspNetCore
+#Sqlite:Autofac:AspNetCore
+#SqliteMemory:Autofac:AspNetCore
 
-#MsSql:Autofac:SystemTextJson:NamedPipes
-#PgSql:Autofac:SystemTextJson:NamedPipes
-#MySql:Autofac:SystemTextJson:NamedPipes
-#Sqlite:Autofac:SystemTextJson:NamedPipes
-#SqliteMemory:Autofac:SystemTextJson:NamedPipes
+#MsSql:Autofac:NamedPipes
+#PgSql:Autofac:NamedPipes
+#MySql:Autofac:NamedPipes
+#Sqlite:Autofac:NamedPipes
+#SqliteMemory:Autofac:NamedPipes
 
-#MsSql:Autofac:SystemTextJson:Tcp
-#PgSql:Autofac:SystemTextJson:Tcp
-#MySql:Autofac:SystemTextJson:Tcp
-#Sqlite:Autofac:SystemTextJson:Tcp
-#SqliteMemory:Autofac:SystemTextJson:Tcp
+#MsSql:Autofac:Tcp
+#PgSql:Autofac:Tcp
+#MySql:Autofac:Tcp
+#Sqlite:Autofac:Tcp
+#SqliteMemory:Autofac:Tcp

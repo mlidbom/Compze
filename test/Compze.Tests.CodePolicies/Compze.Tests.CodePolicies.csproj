@@ -24,7 +24,7 @@
     <ProjectReference Include="..\Compze.Internals.Testing.Specifications\Compze.Internals.Testing.Specifications.csproj" />
     <ProjectReference Include="..\Compze.Internals.SystemCE.Tests\Compze.Internals.SystemCE.Tests.csproj" />
     <ProjectReference Include="..\Compze.Must.Specifications\Compze.Must.Specifications.csproj" />
-    <ProjectReference Include="..\Compze.Serialization.Newtonsoft.InternalSpecifications\Compze.Serialization.Newtonsoft.InternalSpecifications.csproj" />
+    <ProjectReference Include="..\Compze.Serialization.SystemTextJson.InternalSpecifications\Compze.Serialization.SystemTextJson.InternalSpecifications.csproj" />
     <ProjectReference Include="..\Compze.Sql.InternalSpecifications\Compze.Sql.InternalSpecifications.csproj" />
     <ProjectReference Include="..\Compze.Tessaging.InternalSpecifications\Compze.Tessaging.InternalSpecifications.csproj" />
     <ProjectReference Include="..\Compze.Tessaging.Specifications\Compze.Tessaging.Specifications.csproj" />
@@ -60,10 +60,6 @@
   <!-- Compze.Core — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Core)' == 'true'">
     <PackageReference Include="Compze.Core" Version="*-*" />
-  </ItemGroup>
-  <!-- Compze.Internals.Serialization.Newtonsoft — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Serialization_Newtonsoft)' == 'true'">
-    <PackageReference Include="Compze.Internals.Serialization.Newtonsoft" Version="*-*" />
   </ItemGroup>
   <!-- Compze.Internals.Sql.Common — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Sql_Common)' == 'true'">
@@ -140,13 +136,6 @@
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReference_Compze_Must)' != 'true'">
     <ProjectReference Include="..\..\src\Compze.Must\Compze.Must.csproj" />
-  </ItemGroup>
-  <!-- Compze.Serialization.Newtonsoft — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_Newtonsoft)' == 'true'">
-    <PackageReference Include="Compze.Serialization.Newtonsoft" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_Newtonsoft)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Serialization.Newtonsoft\Compze.Serialization.Newtonsoft.csproj" />
   </ItemGroup>
   <!-- Compze.Serialization.SystemTextJson — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson)' == 'true'">

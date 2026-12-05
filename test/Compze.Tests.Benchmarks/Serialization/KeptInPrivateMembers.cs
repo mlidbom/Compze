@@ -5,8 +5,7 @@ namespace Compze.Tests.Benchmarks.Serialization;
 ///<summary>The benchmarks' notes shaped as domain types often hold their state: each class created through its non-public default<br/>
 /// constructor, and its values set through private setters and the fields behind get-only auto-properties, never through a constructor's<br/>
 /// parameters as <see cref="Serialization.NoteSnapshot"/>'s are.</summary>
-///<remarks>Newtonsoft sets such members through delegates it compiles. Compze's System.Text.Json serializer sets them its own way, in<br/>
-/// <c>DomainTypesAsTheyAre</c>, which this shape measures.</remarks>
+///<remarks>Compze's serializer sets them its own way, in <c>DomainTypesAsTheyAre</c>, which this shape measures.</remarks>
 static class KeptInPrivateMembers
 {
    internal static NoteSnapshot SnapshotOf(Serialization.NoteSnapshot snapshot) => new(snapshot.Id, ContentOf(snapshot.Content));

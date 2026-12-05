@@ -58,7 +58,7 @@ public sealed class TypermediaClientBuilder
       State.Assert(_registerTransportProtocol is not null,
                    () => "The client declares no transport protocol. Declare the transport-client strategy in the composition — e.g. client.ConfigureTransport(registrar => registrar.NamedPipeEndpointTransportClient()).");
       State.Assert(_configureSerializer is not null || Registrar.IsRegistered<ITypermediaSerializer>(),
-                   () => "The client declares no serializer. Declare it in the composition — e.g. client.NewtonsoftSerializer(). (A testing container already carrying the suite's serializers declares none.)");
+                   () => "The client declares no serializer. Declare it in the composition — e.g. client.SystemTextJsonSerializer() from the package Compze.Serialization.SystemTextJson. (A testing container already carrying the suite's serializers declares none.)");
 
       _registerTransportProtocol!(Registrar);
       _configureSerializer?.Invoke(Registrar);

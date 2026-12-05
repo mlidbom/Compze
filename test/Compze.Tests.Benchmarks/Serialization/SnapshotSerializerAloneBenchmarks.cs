@@ -5,6 +5,7 @@ using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
+using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Teventive.Taggregates;
 using Compze.TypeIdentifiers.DependencyInjection;
 
@@ -12,7 +13,7 @@ using static Compze.Contracts.Contract;
 
 namespace Compze.Tests.Benchmarks.Serialization;
 
-///<summary>What Compze's two serializers of taggregate snapshots cost alone: writing and reading 5,000 notes shaped like JAStudio's, warm, in<br/>
+///<summary>What Compze's serializer of taggregate snapshots costs alone: writing and reading 5,000 notes shaped like JAStudio's, warm, in<br/>
 /// a process whose serializer has already built its contracts, and reading them once in a freshly composed container, as a cold load of<br/>
 /// the memory image state store does: <c>dotnet run -c Release --project test/Compze.Tests.Benchmarks -- --filter *SerializerAlone*</c>.</summary>
 ///<remarks>The serializer is Compze's internal <c>ITaggregateSnapshotSerializer</c>, which a test project may reach only if its name says<br/>
@@ -22,8 +23,6 @@ namespace Compze.Tests.Benchmarks.Serialization;
 public class SnapshotSerializerAloneBenchmarks
 {
    const int Notes = 5_000;
-
-   [Params(CompzeSerializer.Newtonsoft, CompzeSerializer.SystemTextJson)] public CompzeSerializer Serializer { get; set; }
 
    ///<summary>How many of each note's conditions, values declared as an interface, it holds: none, as JAStudio's notes, or three.</summary>
    [Params(0, 3)] public int ConditionsPerNote { get; set; }
@@ -50,7 +49,7 @@ public class SnapshotSerializerAloneBenchmarks
       (_snapshotType, _snapshots) = InTheShapeBenchmarked(snapshots);
       _texts = [.._snapshots.Select(snapshot => _serialize(snapshot, _snapshotType))];
       foreach(var text in _texts)
-         State.Assert(_serialize(_deserialize(_snapshotType, text)!, _snapshotType) == text, () => $"A {Shape} note read back by {Serializer} doesn't write the text it was read from:{Environment.NewLine}{text}");
+         State.Assert(_serialize(_deserialize(_snapshotType, text)!, _snapshotType) == text, () => $"A {Shape} note read back doesn't write the text it was read from:{Environment.NewLine}{text}");
    }
 
    (Type SnapshotType, object[] Snapshots) InTheShapeBenchmarked(IEnumerable<NoteSnapshot> snapshots) => Shape switch
@@ -97,7 +96,7 @@ public class SnapshotSerializerAloneBenchmarks
    IDependencyInjectionContainer AContainerWithTheSerializer()
    {
       IContainerBuilder builder = new MicrosoftContainerBuilder();
-      builder.Registrar.RequireMappedTypesFromAssemblyContaining<Note>().TaggregateSnapshotSerializerOf(Serializer);
+      builder.Registrar.RequireMappedTypesFromAssemblyContaining<Note>().SystemTextJsonTaggregateSnapshotSerializer();
       return builder.Build();
    }
 

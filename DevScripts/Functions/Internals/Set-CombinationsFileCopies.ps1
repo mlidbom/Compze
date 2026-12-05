@@ -20,10 +20,10 @@ function Set-CombinationsFileCopies {
     since no test project has been built.
 
     .PARAMETER Combinations
-    The combinations, each as a line of TestUsingPluggableComponentCombinations, such as 'PgSql:Microsoft:Newtonsoft:AspNetCore'
+    The combinations, each as a line of TestUsingPluggableComponentCombinations, such as 'PgSql:Microsoft:NamedPipes'
 
     .EXAMPLE
-    Set-CombinationsFileCopies -Combinations 'PgSql:Microsoft:Newtonsoft:AspNetCore', 'MySql:Microsoft:Newtonsoft:AspNetCore'
+    Set-CombinationsFileCopies -Combinations 'PgSql:Microsoft:NamedPipes', 'MySql:Microsoft:NamedPipes'
     #>
     [CmdletBinding()]
     param(

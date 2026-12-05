@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.10.0-alpha
 
+- **Internal: no access to its internals for Compze.Serialization.Newtonsoft,** which Compze no longer supports. Nothing public changes.
 - **`ISingleTaggregateQueryModel` is an `IEntity`,** as `IEntity<Guid>` is gone.
 - **The ids `ITeventStore` and `ITeventStoreReader` take and return are `EntityId`s,** as `TaggregateId` is gone from Compze.Abstractions.
 - **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.6.0-alpha (was 0.5.2-alpha), Compze.DependencyInjection 0.13.0-alpha (was 0.12.0-alpha), Compze.Teventive 0.11.0-alpha (was 0.10.0-alpha), Compze.TypeIdentifiers 0.4.0-alpha (was 0.3.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.

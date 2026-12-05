@@ -121,38 +121,18 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
       _server.Posts.Must().Be(1);
    }
 
-   [PCT] public async Task a_result_that_cannot_be_encoded_rolls_back_the_tommand_without_running_it_again()
-   {
-      Xunit.Assert.SkipWhen(TestEnv.Serializer != Serializer.Newtonsoft, "Newtonsoft preserves the incomplete character in the serialized result.");
-      _server.PostResultName = IncompleteCharacter;
-      var failure = (await InvokingAsync(() => _client.Navigator.PostAsync(RegisterGreeterTommand.Create("first post")))
-                           .Must().ThrowAsync<TessageHandlerFailedException>()).Which;
-      failure.Message.Must().Contain(nameof(EncoderFallbackException));
-      _server.Posts.Must().Be(1);
-      _server.CommittedPosts.Must().Be(0);
-
-      _server.PostResultName = null;
-      (await _client.Navigator.PostAsync(RegisterGreeterTommand.Create("second post"))).Name.Must().Be("second post");
-      _server.CommittedPosts.Must().Be(1);
-   }
-
    static string IncompleteCharacter => char.ConvertFromUtf32(0x1F642)[..1];
 
-   [PCT] public async Task a_shared_framed_connection_preserves_other_calls_and_reuses_all_slots_after_an_unencodable_request_and_reply()
+   [PCT] public async Task a_shared_framed_connection_preserves_other_calls_and_reuses_all_slots_after_an_unencodable_reply()
    {
-      Xunit.Assert.SkipUnless(TheTransportIsAFramedConnectionTransport && TestEnv.Serializer == Serializer.Newtonsoft,
-                             "Exercises the shared framed connection with a serializer that preserves an incomplete character.");
+      Xunit.Assert.SkipUnless(TheTransportIsAFramedConnectionTransport, "Exercises the shared framed connection.");
 
       var held = _client.Navigator.GetAsync(new GreetingTuery { Name = "held" });
       try
       {
          await _server.Call("held").Entered.Task.WaitAsync(Patience);
-         var refused = (await InvokingAsync(() => _client.Navigator.PostAsync(RegisterGreeterTommand.Create(IncompleteCharacter)).WaitAsync(Patience))
-                              .Must().ThrowAsync<TessageNotExecutedException>()).Which;
-         (refused.InnerException is EncoderFallbackException).Must().BeTrue();
-         _server.Posts.Must().Be(0);
 
-         //The handler's failure detail reaches the reply's frame encoder even when result preparation already validated UTF-8.
+         //The handler's failure detail, which no serializer writes, reaches the reply's frame encoder.
          _server.PostFailure = new InvalidOperationException(IncompleteCharacter);
          var failure = (await InvokingAsync(() => _client.Navigator.PostAsync(RegisterGreeterTommand.Create("failure detail")).WaitAsync(Patience))
                               .Must().ThrowAsync<TessageHandlerFailedException>()).Which;
@@ -189,7 +169,6 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
       readonly InterprocessEndpointRegistry? _announcements = announcements;
       internal int Posts;
       internal int CommittedPosts;
-      internal string? PostResultName { get; set; }
       internal Exception? PostFailure { get; set; }
       internal TaskCompletionSource<RemoteCallDeadline> ResultPostDeadline { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
       internal TaskCompletionSource<RemoteCallDeadline> VoidPostDeadline { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -219,7 +198,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
             Interlocked.Increment(ref Posts);
             if(PostFailure != null) throw PostFailure;
             unitOfWork.OnCommittedSuccessfully(() => Interlocked.Increment(ref CommittedPosts));
-            return Task.FromResult(new GreeterRegistered { Name = PostResultName ?? tommand.Name });
+            return Task.FromResult(new GreeterRegistered { Name = tommand.Name });
          }).ForTommand<RecordCallDeadlineTommand>((_, unitOfWork) =>
          {
             VoidPostDeadline.TrySetResult(unitOfWork.Resolve<IRemoteTypermediaCall>().Deadline);

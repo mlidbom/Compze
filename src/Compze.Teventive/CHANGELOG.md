@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.14.1-alpha
 
+- **Documentation: the examples register Compze.Serialization.SystemTextJson's serializers,** since Compze no longer supports Compze.Serialization.Newtonsoft. Internal: no access to its internals for Compze.Serialization.Newtonsoft.
 - Taggregate tevents require immediate publication. Scheduling one with `IUnitOfWorkTeventPublisher.PublishAt` or `PublishAtAsync` is refused even when it also implements `IExactlyOnceTevent`.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging.Abstractions 0.14.0-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 

@@ -3,13 +3,12 @@ using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Must;
-using Compze.Serialization.Newtonsoft.Wiring;
 using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Sql.Sqlite.Wiring;
 using Compze.Tessaging.Engine.Wiring;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
-using Compze.Tests.Infrastructure.XUnit;
+using Compze.xUnitBDD;
 using Compze.Teventive.MemoryImageStateStore;
 using Compze.Teventive.TaggregateStores;
 using Compze.Teventive.TeventStore.Sqlite.Wiring;
@@ -26,13 +25,11 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
    readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("compze-union-");
    readonly EntityId _address = EntityId.New();
    readonly EntityId _depot = EntityId.New();
-   static Serializer Writer => PCTSerializerAttribute.Serializer;
-   static Serializer OtherReader => Writer == Serializer.Newtonsoft ? Serializer.SystemTextJson : Serializer.Newtonsoft;
    FileInfo TeventDatabase => new(Path.Combine(_folder.FullName, "tevents.sqlite"));
 
-   [PCTSerializer] public void replay_refuses_a_creation_tevent_missing_the_union_its_constructor_restores()
+   [XF] public void replay_refuses_a_creation_tevent_missing_the_union_its_constructor_restores()
    {
-      using(var writer = TeventStore(Writer))
+      using(var writer = TeventStore())
          writer.ScopeFactory.ExecuteUnitOfWork(scope => scope.Resolve<ITaggregateStoreUpdater>().Add(Delivery.Book(_address, new CollectAtDepot())));
       using(var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = TeventDatabase.FullName, Pooling = false }.ToString()))
       {
@@ -42,21 +39,21 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
          command.ExecuteNonQuery().Must().Be(1);
       }
 
-      using var reader = TeventStore(Writer);
+      using var reader = TeventStore();
       Invoking(() => reader.RootResolver.Resolve<ITaggregateStoreReader>().Get<Delivery>(_address))
         .Must().Throw<Exception>().Which.Message.Must().Contain("ShipTo");
    }
 
-   [PCTSerializer] public void replaying_tevents_in_the_other_serializer_restores_both_destinations()
+   [XF] public void replaying_tevents_in_another_container_restores_both_destinations()
    {
-      using(var writer = TeventStore(Writer)) BookBoth(writer);
-      using var reader = TeventStore(OtherReader);
+      using(var writer = TeventStore()) BookBoth(writer);
+      using var reader = TeventStore();
       CheckBoth(reader);
    }
 
-   [PCTSerializer] public void the_snapshot_files_hold_the_case_identity_and_value_and_the_other_serializer_restores_both()
+   [XF] public void the_snapshot_files_hold_the_case_identity_and_value_and_another_container_restores_both()
    {
-      using(var writer = Snapshots(Writer))
+      using(var writer = Snapshots())
       {
          BookBoth(writer);
          var files = writer.RootResolver.Resolve<ITaggregateJsonFiles>();
@@ -64,22 +61,22 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
          DestinationIn(files.PathOf<Delivery>(_depot)).ToJsonString().Must().Be($$$"""{"$type":"{{{DepotId}}}","$value":{}}""");
       }
 
-      using var reader = Snapshots(OtherReader);
+      using var reader = Snapshots();
       CheckBoth(reader);
    }
 
-   [PCTSerializer] public void a_snapshot_using_the_identity_of_the_case_before_its_rename_restores_the_StreetAddress()
+   [XF] public void a_snapshot_using_the_identity_of_the_case_before_its_rename_restores_the_StreetAddress()
    {
       // The persisted contract of PostalAddress(string street), now StreetAddress with the same TypeId.
       var json = $$$"""{"Id":"{{{_address.Value}}}","ShipTo":{"$value":{"Street":"Old Road"},"$type":"{{{AddressId}}}"}}""";
-      using var reader = Snapshots(Writer);
+      using var reader = Snapshots();
       var read = (Delivery)reader.RootResolver.Resolve<ITaggregateJsonFiles>().TaggregateFromFileText(typeof(Delivery), json);
       ((StreetAddress)read.ShipTo.Value).Street.Must().Be("Old Road");
    }
 
-   [PCTSerializer] public void a_missing_member_or_an_invalid_case_envelope_is_refused_naming_the_snapshot_member()
+   [XF] public void a_missing_member_or_an_invalid_case_envelope_is_refused_naming_the_snapshot_member()
    {
-      using var reader = Snapshots(Writer);
+      using var reader = Snapshots();
       var files = reader.RootResolver.Resolve<ITaggregateJsonFiles>();
       Refuses($$$"""{"Id":"{{{_address.Value}}}"}""");
       string[] invalidEnvelopes =
@@ -102,21 +99,21 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
          Invoking(() => files.TaggregateFromFileText(typeof(Delivery), json)).Must().Throw<Exception>().Which.Message.Must().Contain("ShipTo");
    }
 
-   [PCTSerializer] public void an_unwritable_creation_tevent_leaves_no_committed_delivery()
+   [XF] public void an_unwritable_creation_tevent_leaves_no_committed_delivery()
    {
-      using(var writer = TeventStore(Writer))
+      using(var writer = TeventStore())
          Invoking(() => writer.ScopeFactory.ExecuteUnitOfWork(scope => scope.Resolve<ITaggregateStoreUpdater>().Add(Delivery.Book(_address, default))))
            .Must().Throw<Exception>().Which.Message.Must().Contain("ShipTo");
-      using var reader = TeventStore(Writer);
+      using var reader = TeventStore();
       reader.RootResolver.Resolve<ITaggregateStoreReader>().TryGet<Delivery>(_address, out _).Must().BeFalse();
    }
 
-   [PCTSerializer] public void an_unwritable_snapshot_leaves_no_delivery_for_a_fresh_store()
+   [XF] public void an_unwritable_snapshot_leaves_no_delivery_for_a_fresh_store()
    {
-      using(var writer = Snapshots(Writer))
+      using(var writer = Snapshots())
          Invoking(() => writer.ScopeFactory.ExecuteUnitOfWork(scope => scope.Resolve<ITaggregateStoreUpdater>().Add(Delivery.Book(_address, default))))
            .Must().Throw<Exception>().Which.Message.Must().Contain("ShipTo");
-      using var reader = Snapshots(Writer);
+      using var reader = Snapshots();
       reader.RootResolver.Resolve<ITaggregateStoreReader>().TryGet<Delivery>(_address, out _).Must().BeFalse();
    }
 
@@ -136,24 +133,18 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
       deliveries.Get<Delivery>(_depot).ShipTo.Value.Must().BeExactType<CollectAtDepot>();
    }
 
-   IDependencyInjectionContainer Snapshots(Serializer serializer)
+   IDependencyInjectionContainer Snapshots()
    {
       var builder = DIContainer.Microsoft.CreateTestingContainerBuilder();
-      var registrar = builder.Registrar.RequireIntegrationTestTypeMappings();
-      if(serializer == Serializer.Newtonsoft) registrar.NewtonsoftTaggregateSnapshotSerializer();
-      else registrar.SystemTextJsonTaggregateSnapshotSerializer();
-      registrar.LocalTessagingEngine(_ => {}).MemoryImageStateStore(store => store.Taggregate(() => new Delivery())
+      builder.Registrar.RequireIntegrationTestTypeMappings().SystemTextJsonTaggregateSnapshotSerializer().LocalTessagingEngine(_ => {}).MemoryImageStateStore(store => store.Taggregate(() => new Delivery())
          .StoredInJsonFiles(_folder, files => files.FolderOf<Delivery>("deliveries")));
       return builder.Build();
    }
 
-   IDependencyInjectionContainer TeventStore(Serializer serializer)
+   IDependencyInjectionContainer TeventStore()
    {
       var builder = DIContainer.Microsoft.CreateTestingContainerBuilder();
-      var registrar = builder.Registrar.RequireIntegrationTestTypeMappings();
-      if(serializer == Serializer.Newtonsoft) registrar.NewtonsoftTeventStoreSerializer();
-      else registrar.SystemTextJsonTeventStoreSerializer();
-      registrar.SqliteDomainDatabase(TeventDatabase).SqliteTeventStoreSqlLayer()
+      builder.Registrar.RequireIntegrationTestTypeMappings().SystemTextJsonTeventStoreSerializer().SqliteDomainDatabase(TeventDatabase).SqliteTeventStoreSqlLayer()
                .TeventStore(store => store.Taggregate<Delivery>()).LocalTessagingEngine(_ => {});
       return builder.Build();
    }

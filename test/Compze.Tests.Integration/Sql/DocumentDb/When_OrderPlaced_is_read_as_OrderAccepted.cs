@@ -5,7 +5,6 @@ using Compze.DocumentDb.Exceptions;
 using Compze.DocumentDb.Wiring;
 using Compze.Internals.Testing;
 using Compze.Must;
-using Compze.Serialization.Newtonsoft.Wiring;
 using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tests.Common;
 using Compze.Tests.Infrastructure;
@@ -39,10 +38,8 @@ public class When_OrderPlaced_is_read_as_OrderAccepted : UniversalTestBase
    IDependencyInjectionContainer OpenDatabase(PlacedMapping placedMapping)
    {
       var builder = _root.CreateCloneContainerBuilder();
-      var registrar = builder.Registrar.Register(Singleton.For<ITypeMap>().Instance(MergedDocumentMappings.Build(placedMapping)))
-                             .CurrentTestsStandaloneStorage("orders").DocumentDb();
-      if(TestEnv.Serializer == Serializer.Newtonsoft) registrar.NewtonsoftDocumentDbSerializer();
-      else registrar.SystemTextJsonDocumentDbSerializer();
+      builder.Registrar.Register(Singleton.For<ITypeMap>().Instance(MergedDocumentMappings.Build(placedMapping)))
+             .CurrentTestsStandaloneStorage("orders").DocumentDb().SystemTextJsonDocumentDbSerializer();
       return builder.Build();
    }
 

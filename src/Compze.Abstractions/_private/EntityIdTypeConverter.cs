@@ -4,7 +4,7 @@ using System.Globalization;
 namespace Compze.Abstractions._private;
 
 ///<summary>Converts a <see cref="EntityId"/> to and from the text of the <see cref="Guid"/> it holds, for what reads types through<br/>
-/// <see cref="TypeDescriptor"/>, such as Newtonsoft reading a dictionary keyed by ids. <see cref="EntityId"/> carries it as its<br/>
+/// <see cref="TypeDescriptor"/>. <see cref="EntityId"/> carries it as its<br/>
 /// <see cref="TypeConverterAttribute"/>.</summary>
 sealed class EntityIdTypeConverter : TypeConverter
 {

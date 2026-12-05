@@ -45,10 +45,9 @@ name: CI
 # "Partial CI" (lib/CiCoverage.ps1).
 run-name: >-
   ${{ github.event_name != 'workflow_dispatch' && ' '
-      || (inputs.persistence-layers || inputs.serializers || inputs.transports || inputs.operating-systems || inputs.test-filter)
-         && format('Partial CI{0}{1}{2}{3}{4}',
+      || (inputs.persistence-layers || inputs.transports || inputs.operating-systems || inputs.test-filter)
+         && format('Partial CI{0}{1}{2}{3}',
                    inputs.persistence-layers && format(' [{0}]', inputs.persistence-layers) || '',
-                   inputs.serializers && format(' [{0}]', inputs.serializers) || '',
                    inputs.transports && format(' [{0}]', inputs.transports) || '',
                    inputs.operating-systems && format(' [{0}]', inputs.operating-systems) || '',
                    inputs.test-filter && format(' [only the tests {0}]', inputs.test-filter) || '')
@@ -62,10 +61,6 @@ on:
     inputs:
       persistence-layers:
         description: "Persistence layers, separated by commas, of SqliteMemory, Sqlite, PgSql, MySql, MsSql. Empty: every one."
-        required: false
-        default: ""
-      serializers:
-        description: "Serializers, of SystemTextJson, Newtonsoft: each job then tests only its combinations with them. Empty: both."
         required: false
         default: ""
       transports:
@@ -90,7 +85,7 @@ permissions:
 concurrency:
   group: >-
     ci-${{ github.ref == 'refs/heads/main' && github.run_id
-           || format('{0} [{1}] [{2}] [{3}] [{4}] [{5}]', github.ref, inputs.persistence-layers, inputs.serializers,
+           || format('{0} [{1}] [{2}] [{3}] [{4}]', github.ref, inputs.persistence-layers,
                      inputs.transports, inputs.operating-systems, inputs.test-filter) }}
   cancel-in-progress: true
 
@@ -140,12 +135,11 @@ jobs:
         shell: pwsh
         env:
           PERSISTENCE_LAYERS: ${{ inputs.persistence-layers }}
-          SERIALIZERS: ${{ inputs.serializers }}
           TRANSPORTS: ${{ inputs.transports }}
           OPERATING_SYSTEMS: ${{ inputs.operating-systems }}
           TEST_FILTER: ${{ inputs.test-filter }}
         run: >-
-          .github/scripts/Select-CiTestJobs.ps1 -PersistenceLayers $env:PERSISTENCE_LAYERS -Serializers $env:SERIALIZERS
+          .github/scripts/Select-CiTestJobs.ps1 -PersistenceLayers $env:PERSISTENCE_LAYERS
           -Transports $env:TRANSPORTS -OperatingSystems $env:OPERATING_SYSTEMS -TestFilter $env:TEST_FILTER
 
   build-and-test:
@@ -160,7 +154,7 @@ jobs:
     timeout-minutes: 30
 
     # The full matrix, and why it is what it is, is declared in .github/scripts/lib/CiTestJobs.ps1, as are the jobs' names.
-    # Each job tests one persistence layer and transport, with one or two combinations of a DI container and a serializer.
+    # Each job tests one persistence layer and transport, with one or two DI containers.
     strategy:
       fail-fast: false
       matrix:

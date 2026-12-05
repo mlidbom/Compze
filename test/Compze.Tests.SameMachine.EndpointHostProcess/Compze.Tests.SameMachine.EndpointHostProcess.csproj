@@ -6,10 +6,6 @@
     <!-- An executable the multi-process specifications spawn, not a test assembly - the test runner must not try to execute it. -->
     <IsTestProject>false</IsTestProject>
   </PropertyGroup>
-  <!-- Compze.Internals.Serialization.Newtonsoft — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Serialization_Newtonsoft)' == 'true'">
-    <PackageReference Include="Compze.Internals.Serialization.Newtonsoft" Version="*-*" />
-  </ItemGroup>
   <!-- Compze.Internals.Sql.Sqlite — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Sql_Sqlite)' == 'true'">
     <PackageReference Include="Compze.Internals.Sql.Sqlite" Version="*-*" />
@@ -34,13 +30,6 @@
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting)' != 'true'">
     <ProjectReference Include="..\..\src\Compze.Hosting\Compze.Hosting.csproj" />
-  </ItemGroup>
-  <!-- Compze.Serialization.Newtonsoft — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_Newtonsoft)' == 'true'">
-    <PackageReference Include="Compze.Serialization.Newtonsoft" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_Newtonsoft)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Serialization.Newtonsoft\Compze.Serialization.Newtonsoft.csproj" />
   </ItemGroup>
   <!-- Compze.Serialization.SystemTextJson — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson)' == 'true'">

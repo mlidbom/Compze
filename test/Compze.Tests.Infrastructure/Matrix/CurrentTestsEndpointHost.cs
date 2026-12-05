@@ -23,7 +23,7 @@ public static class CurrentTestsEndpointHost
    {
       var components = TestCasePluggableComponentsExtractor.ToPluggableComponents();
       var builder = components.DiContainer.CreateTestingContainerBuilder();
-      components.Serializer.RegisterSerializers(builder.Registrar);
+      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer();
       components.SqlLayer.RegisterDbPool(builder.Registrar, schemas);
       return TestingEndpointHost.Create(builder, registrar => components.Transport.RegisterEndpointTransport(registrar), PersistenceFor(components.SqlLayer));
    }
@@ -43,7 +43,7 @@ public static class CurrentTestsEndpointHost
       if(components.SqlLayer is SqlLayer.Sqlite or SqlLayer.SqliteMemory) return Create(reservationRoot);
 
       var builder = components.DiContainer.CreateTestingContainerBuilder();
-      components.Serializer.RegisterSerializers(builder.Registrar);
+      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer();
       builder.Registrar.Register(Singleton.For<IConfigurationParameterProvider>().Instance(
          new SingleConnectionDatabases(components.SqlLayer, reservationRoot.RootResolver.Resolve<global::Compze.DbPool.IDbPool>())));
       return TestingEndpointHost.Create(builder, registrar => components.Transport.RegisterEndpointTransport(registrar), PersistenceFor(components.SqlLayer));

@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.4.0-alpha
 
+- **Compze's only serializer: Compze no longer supports Compze.Serialization.Newtonsoft,** which gets no further releases. Its last version stays on nuget.org. What this package writes and reads is unchanged. The two packages wrote the same JSON, and each read what the other wrote, so a consumer moving from Compze.Serialization.Newtonsoft swaps the package and the registrations' names: `NewtonsoftSerializer()` becomes `SystemTextJsonSerializer()`, and so on. Newtonsoft.Json's own attributes on a consumer's types, such as `[JsonConstructor]`, mean nothing to it: System.Text.Json's do.
 - When a constructor parameter without a corresponding CLR member has the same spelling as another member's JSON property, ignoring case, the exception identifies the type, parameter and CLR member. Rename the parameter to keep receiving its default.
 - **Breaking change.** If two live JSON properties differ only by case and only one supplies a constructor argument, both Compze serializers refuse the type and identify the two members. Give either property a distinct stored spelling to preserve both values.
 

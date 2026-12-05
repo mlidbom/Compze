@@ -14,7 +14,6 @@
 
 param(
     [string]$PersistenceLayers = '',
-    [string]$Serializers = '',
     [string]$Transports = '',
     [string]$OperatingSystems = '',
     [string]$TestFilter = ''
@@ -26,9 +25,9 @@ $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/lib/CiTestJobs.ps1"
 
 AssertEveryPairIsTested
-$chosenJobs = @(SelectCiTestJobs $PersistenceLayers $Serializers $Transports $OperatingSystems $TestFilter)
+$chosenJobs = @(SelectCiTestJobs $PersistenceLayers $Transports $OperatingSystems $TestFilter)
 if ($chosenJobs.Count -eq 0) {
-    throw "The choices choose no test job: no job of the full matrix has a persistence layer, serializer, transport and operating system that are each chosen. The database servers run on Linux only."
+    throw "The choices choose no test job: no job of the full matrix has a persistence layer, transport and operating system that are each chosen. The database servers run on Linux only."
 }
 
 function MatrixOf([string]$OperatingSystem) {

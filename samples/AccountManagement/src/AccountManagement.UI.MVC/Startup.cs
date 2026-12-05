@@ -5,7 +5,7 @@ using Compze.DocumentDb.MicrosoftSql.Wiring;
 using Compze.Hosting;
 using Compze.Hosting.Configuration;
 using Compze.Hosting.SameMachine;
-using Compze.Serialization.Newtonsoft.Wiring;
+using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Sql.MicrosoftSql.Wiring;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
@@ -23,7 +23,7 @@ namespace AccountManagement.UI.MVC;
 //todo:urgent: Creating endpoints, starting them up, and connecting a client to them.... We need a fundamental restructuring to make this sane.
 ///<summary>The production composition of the AccountManagement system, all in this one process: the domain's two endpoints on<br/>
 /// an <see cref="EndpointHost"/> — each on its own Microsoft DI container, speaking the ASP.NET Core endpoint transport,<br/>
-/// serializing with Newtonsoft, joining the one MsSql domain database (connection string in appsettings.json) — and the MVC<br/>
+/// serializing with Compze's serializer, joining the one MsSql domain database (connection string in appsettings.json) — and the MVC<br/>
 /// frontend navigating them as a pure <see cref="TypermediaClient"/>, exactly as it would from a separate process.</summary>
 public class Startup
 {
@@ -57,7 +57,7 @@ public class Startup
                                        {
                                           clientBuilder.ConfigureTransport(registrar => registrar.AspNetCoreEndpointTransportClient())
                                                        .DeclareRequiredTypeMappings(registrar => registrar.RequireAccountManagementTypeMappings());
-                                          clientBuilder.NewtonsoftSerializer();
+                                          clientBuilder.SystemTextJsonSerializer();
                                        });
    }
 
@@ -69,7 +69,7 @@ public class Startup
       return containerBuilder;
    }
 
-   ///<summary>The environment every endpoint of this composition runs in: the ASP.NET Core endpoint transport, Newtonsoft as<br/>
+   ///<summary>The environment every endpoint of this composition runs in: the ASP.NET Core endpoint transport, Compze's serializer as<br/>
    /// the endpoint's one serializer and as the stores' persisted format, the MsSql domain database with its sql layers, the<br/>
    /// same-machine registry, and the configuration file the connection string is read from.</summary>
    class ProductionEnvironment : IEndpointEnvironment
@@ -81,10 +81,10 @@ public class Startup
       public void Configure(EndpointBuilder endpointBuilder) =>
          endpointBuilder
             .AspNetCoreEndpointTransport()
-            .NewtonsoftSerializer()
+            .SystemTextJsonSerializer()
             .ParticipateIn(_endpointRegistry)
-            .RegisterComponents(registrar => registrar.NewtonsoftDocumentDbSerializer()
-                                                      .NewtonsoftTeventStoreSerializer()
+            .RegisterComponents(registrar => registrar.SystemTextJsonDocumentDbSerializer()
+                                                      .SystemTextJsonTeventStoreSerializer()
                                                       .JSonAppConfigFileConfigurationParameterProvider());
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>

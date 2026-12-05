@@ -29,7 +29,7 @@ public class RegisterGreeterTommand : Remotable.AtMostOnce.AtMostOnceTypermediaT
    RegisterGreeterTommand() {}
    public static RegisterGreeterTommand Create(string name) => new() { Id = TessageId.New(), Name = name };
 
-   // ReSharper disable once MemberCanBeInternal — Serialized via Newtonsoft
+   // ReSharper disable once MemberCanBeInternal — Serialized by Compze's serializer
    public string Name { get; set; } = "";
 }
 

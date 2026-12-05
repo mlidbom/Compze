@@ -12,9 +12,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Compze.Teventive.TeventStore" />
     <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore" />
-    <InternalsVisibleTo Include="Compze.Serialization.Newtonsoft" />
     <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson" />
-    <InternalsVisibleTo Include="Compze.Serialization.Newtonsoft.InternalSpecifications" />
+    <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson.InternalSpecifications" />
   </ItemGroup>
   <!-- Exclude _docs files from compilation but keep them visible.
        This section is automatically maintained by DevScripts\C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders.ps1 -->

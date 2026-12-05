@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using AccountManagement.Domain.Registration;
-using Newtonsoft.Json;
 
 // ReSharper disable MemberCanBeMadeStatic.Global Because we want these members to be accessed through the fluent API we don't want to make them static.
 
@@ -14,7 +13,7 @@ public partial class AccountResource
       {
          public class RegistrationAttemptResult
          {
-            [JsonConstructor, System.Text.Json.Serialization.JsonConstructor]public RegistrationAttemptResult(RegistrationAttemptStatus status, AccountResource? registeredAccount)
+            [System.Text.Json.Serialization.JsonConstructor] public RegistrationAttemptResult(RegistrationAttemptStatus status, AccountResource? registeredAccount)
             {
                if(status == RegistrationAttemptStatus.Successful && registeredAccount is null) throw new InvalidEnumArgumentException("Status cannot be successful and registered account null");
                Status = status;

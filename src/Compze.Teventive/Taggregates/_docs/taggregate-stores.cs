@@ -2,7 +2,7 @@ using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
-using Compze.Serialization.Newtonsoft.Wiring;
+using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Sql.Sqlite.Wiring;
 using Compze.Tessaging.Engine;
 using Compze.Tessaging.Engine.Wiring;
@@ -141,7 +141,7 @@ static class TaggregateStoresExample
       containerBuilder.Registrar
                       .SqliteDomainDatabase(new FileInfo(Path.Combine(dataDirectory.FullName, "Users.sqlite")))
                       .SqliteTeventStoreSqlLayer()
-                      .NewtonsoftTeventStoreSerializer()
+                      .SystemTextJsonTeventStoreSerializer()
                       .RequireMappedTypesFromAssemblyContaining<User>()
                       .TeventStore(store => store.Taggregate<User>())
                       .LocalTessagingEngine(UserHandlers.Declare);
@@ -156,7 +156,7 @@ static class TaggregateStoresExample
       #region composing-the-memory-image-state-store
       IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
       containerBuilder.Registrar
-                      .NewtonsoftTaggregateSnapshotSerializer()
+                      .SystemTextJsonTaggregateSnapshotSerializer()
                       .MemoryImageStateStore(store => store
                          .Taggregate(User.Empty)
                          .Index<User, string>(user => [user.Email])
@@ -176,7 +176,7 @@ static class TaggregateStoresExample
       containerBuilder.Registrar
                       .SqliteDomainDatabase(databaseFile)
                       .SqliteMemoryImageStateStoreSqlLayer()
-                      .NewtonsoftTaggregateSnapshotSerializer()
+                      .SystemTextJsonTaggregateSnapshotSerializer()
                       .MemoryImageStateStore(store => store
                          .Taggregate(User.Empty)
                          .StoredInTheDomainDatabase(rows => rows.ClassNamed<User>("user")))

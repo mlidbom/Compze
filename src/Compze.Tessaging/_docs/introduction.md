@@ -64,6 +64,6 @@ Publishing a tevent runs every handler whose type it is compatible with:
 | Compze.Tessaging | The LocalTessagingEngine, endpoints, and the named-pipe transport. |
 | Compze.DependencyInjection.Microsoft | A container to compose in. Autofac has a package too. |
 | Compze.Hosting | `EndpointHost`, and the `InterprocessEndpointRegistry` that endpoints on one machine discover each other through. |
-| Compze.Serialization.Newtonsoft | The serializer every endpoint declares. |
+| Compze.Serialization.SystemTextJson | The serializer every endpoint declares. |
 | Compze.Tessaging.Sqlite | The domain database of exactly-once endpoints, on SQLite. Compze.Tessaging.MicrosoftSql, .PostgreSql and .MySql serve the database servers. |
 | Compze.TypeIdentifiers and Compze.TypeIdentifiers.DependencyInjection | The stable identities of the types that cross between endpoints. |

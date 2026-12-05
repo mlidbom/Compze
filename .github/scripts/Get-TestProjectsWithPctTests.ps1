@@ -3,8 +3,7 @@
 # (lib/CiTestJobs.ps1 says why).
 #
 # A [PCT] test runs once for each combination of pluggable components in the job's combinations file. A test outside [PCT]
-# can't reach the job's components, so it runs the same in every job, and one job of each operating system runs it. That
-# goes for [PCTSerializer] tests too: they run both serializers whatever the job's combinations.
+# can't reach the job's components, so it runs the same in every job, and one job of each operating system runs it.
 #
 # A project has [PCT] tests when one of its source files that git tracks applies [PCT], or [PCTAttribute], at the start of
 # a line. A mention in a comment or a string doesn't count. An attribute that derives from PCTAttribute under another name,

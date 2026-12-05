@@ -83,7 +83,7 @@ function C-Test {
     .PARAMETER Combinations
     Runs the tests on these combinations of pluggable components instead of those in
     src/TestUsingPluggableComponentCombinations: one or more, each written as a line of that file, such as
-    'MsSql:Microsoft:Newtonsoft:AspNetCore'. A * stands for every value of its dimension: '*:Microsoft:Newtonsoft:AspNetCore'.
+    'MsSql:Microsoft:NamedPipes'. A * stands for every value of its dimension: '*:Microsoft:Newtonsoft:AspNetCore'.
 
     The tests read the copy of that file that the build puts in each test project's output folder. So after building, it
     writes the combinations into every copy, and once the run is over restores each copy to exactly what it was, also when
@@ -146,11 +146,11 @@ function C-Test {
     Runs the test suite 10 times and displays a summary of results
 
     .EXAMPLE
-    C-Test -Combinations 'PgSql:Microsoft:Newtonsoft:AspNetCore' -Filter "FullyQualifiedName~CQRS.TaggregateStores"
+    C-Test -Combinations 'PgSql:Microsoft:NamedPipes' -Filter "FullyQualifiedName~CQRS.TaggregateStores"
     Builds, then runs the taggregate store tests on PostgreSQL only
 
     .EXAMPLE
-    C-Test -NoBuild -Combinations 'MsSql:Microsoft:Newtonsoft:AspNetCore', 'MySql:Microsoft:Newtonsoft:AspNetCore'
+    C-Test -NoBuild -Combinations 'MsSql:Microsoft:NamedPipes', 'MySql:Microsoft:NamedPipes'
     Runs the tests, without building, on SQL Server and on MySQL
     #>
     [CmdletBinding()]

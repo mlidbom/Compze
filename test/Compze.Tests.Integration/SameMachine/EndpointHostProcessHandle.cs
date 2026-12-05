@@ -28,9 +28,9 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
 
    ///<summary>Launches the endpoint host process hosting <paramref name="composition"/> (one of <see cref="EndpointHostProcessProgram"/>'s<br/>
    /// composition arguments), participating in the interprocess registry named <paramref name="registryName"/> whose backing file<br/>
-   /// lives in <paramref name="workDirectory"/>. It speaks the serializer and the transport this specification runs on.</summary>
+   /// lives in <paramref name="workDirectory"/>. It speaks the transport this specification runs on.</summary>
    internal static EndpointHostProcessHandle Start(string registryName, DirectoryInfo workDirectory, string composition, DirectoryInfo? accountDirectory = null, string? reservedPostgres = null) =>
-      new($"{registryName} \"{workDirectory.FullName}\" {Environment.ProcessId} {composition} {TestEnv.Serializer} {TestEnv.Transport}", accountDirectory: accountDirectory, reservedPostgres: reservedPostgres);
+      new($"{registryName} \"{workDirectory.FullName}\" {Environment.ProcessId} {composition} {TestEnv.Transport}", accountDirectory: accountDirectory, reservedPostgres: reservedPostgres);
 
    ///<summary>Launches the endpoint host process hosting a registry server of the registry across machines<br/>
    /// (<see cref="EndpointHostProcessProgram.RegistryServerMode"/>), which writes the address it listens at to a file in<br/>

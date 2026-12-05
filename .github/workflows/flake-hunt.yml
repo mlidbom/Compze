@@ -42,10 +42,9 @@ jobs:
         os: [ubuntu-latest]
         persistence: [PgSql]
         di: [Microsoft]
-        serializer: [SystemTextJson]
         transport: [AspNetCore]
 
-    name: "Hunt ${{ matrix.runner }} on ${{ matrix.os }} (${{ matrix.persistence }}:${{ matrix.di }}:${{ matrix.serializer }}:${{ matrix.transport }})"
+    name: "Hunt ${{ matrix.runner }} on ${{ matrix.os }} (${{ matrix.persistence }}:${{ matrix.di }}:${{ matrix.transport }})"
 
     services:
       postgres:
@@ -102,7 +101,7 @@ jobs:
         run: |
           if [ "${{ matrix.di }}" = "every" ]; then containers="Microsoft Autofac"; else containers="${{ matrix.di }}"; fi
           for container in $containers; do
-            echo "${{ matrix.persistence }}:$container:${{ matrix.serializer }}:${{ matrix.transport }}"
+            echo "${{ matrix.persistence }}:$container:${{ matrix.transport }}"
           done > src/TestUsingPluggableComponentCombinations
           echo "COMPZE_TEST_DIAGNOSTICS_DIRECTORY=$GITHUB_WORKSPACE/TestResults/diagnostics" >> "$GITHUB_ENV"
           # Where CI keeps them, for the reason .github/actions/build-and-test gives: the system's temp folder is on Windows' slow C:.

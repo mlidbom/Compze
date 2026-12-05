@@ -3,7 +3,6 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting;
 using Compze.Hosting.Configuration;
 using Compze.Must;
-using Compze.Serialization.Newtonsoft.Wiring;
 using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tessaging;
 using Compze.Tessaging.Endpoints;
@@ -16,7 +15,7 @@ using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.Typermedia.Client;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
-using Compze.Tests.Infrastructure.XUnit;
+using Compze.xUnitBDD;
 using static Compze.Must.MustActions;
 
 namespace Compze.Tests.Integration.Serialization;
@@ -37,7 +36,7 @@ public class When_an_endpoint_sends_a_union : UniversalTestBase
 
    protected override Task InitializeAsyncInternal() => _host.StartAsync();
 
-   [PCTSerializer] public async Task the_inbox_handles_a_tommand_only_after_its_destination_can_be_stored()
+   [XF] public async Task the_inbox_handles_a_tommand_only_after_its_destination_can_be_stored()
    {
       var sender = _endpoint.ServiceLocator.Resolve<IIndependentTommandSender>();
       var refused = await InvokingAsync(() => sender.SendAsync(new RouteDelivery(default))).Must().ThrowAsync<Exception>();
@@ -47,14 +46,13 @@ public class When_an_endpoint_sends_a_union : UniversalTestBase
       ((StreetAddress)handled.Value).Street.Must().Be("High Street");
    }
 
-   [PCTSerializer] public async Task the_remote_client_and_endpoint_exchange_both_cases_in_a_tuery_and_its_result()
+   [XF] public async Task the_remote_client_and_endpoint_exchange_both_cases_in_a_tuery_and_its_result()
    {
       var builder = DIContainer.Microsoft.CreateTestingContainerBuilder();
       builder.Registrar.JSonAppConfigFileConfigurationParameterProvider();
       await using var client = TypermediaClient.Build(builder, configure =>
       {
-         if(PCTSerializerAttribute.Serializer == Serializer.Newtonsoft) configure.SystemTextJsonSerializer();
-         else configure.NewtonsoftSerializer();
+         configure.SystemTextJsonSerializer();
          configure.ConfigureTransport(registrar => registrar.NamedPipeEndpointTransportClient())
                   .DeclareRequiredTypeMappings(registrar => registrar.RequireIntegrationTestTypeMappings());
       });
@@ -71,8 +69,7 @@ public class When_an_endpoint_sends_a_union : UniversalTestBase
       public void Configure(EndpointBuilder endpointBuilder)
       {
          endpointBuilder.TransportProtocol(registrar => registrar.NamedPipeEndpointTransport());
-         if(PCTSerializerAttribute.Serializer == Serializer.Newtonsoft) endpointBuilder.NewtonsoftSerializer();
-         else endpointBuilder.SystemTextJsonSerializer();
+         endpointBuilder.SystemTextJsonSerializer();
       }
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) => endpointBuilder.SqliteDomainDatabase(_database);

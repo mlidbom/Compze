@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.14.0-alpha
 
+- **Internal: the documentation of an internal type no longer refers to Compze.Serialization.Newtonsoft,** which Compze no longer supports. Nothing public changes.
 - `IAtLeastOnceTommand` declares durable sending with a handler whose outside work can repeat. `IExactlyOnceTommand` inherits it and retains transactional handling. The independent and unit-of-work tommand senders take the wider type. Implementers must update those parameter types.
 - `IUnitOfWorkTeventPublisher` exposes `PublishAt` and `PublishAtAsync` for scheduling plain exactly-once tevents within a unit of work. Implementers must supply both members.
 
