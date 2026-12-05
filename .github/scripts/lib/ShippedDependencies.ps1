@@ -127,14 +127,11 @@ function ReadShippedDependencies($PackagesAtRevisions) {
 function ExtractMSBuildFilesAt([string]$Revision, [string]$Folder) {
     # Extracts the files that MSBuild's evaluation of a package's project reads at the revision into the folder, at their
     # paths from the repository root, and returns the folder: each .props and .targets file, and the project files under src.
-    $msbuildFiles = @(git -C $RepositoryRoot -c core.quotePath=false ls-tree -r --name-only $Revision | Where-Object { $_ -match '\.(props|targets)$' -or $_ -match '^src/[^/]+/[^/]+\.csproj$' })
-    if ($LASTEXITCODE -ne 0) { throw "Can't list the files at $Revision." }
-    $archive = "$Folder.tar"
-    git -C $RepositoryRoot archive --format=tar "--output=$archive" $Revision -- @msbuildFiles
-    if ($LASTEXITCODE -ne 0) { throw "Can't archive the MSBuild files at $Revision." }
+    # The folder is the work tree of a restore that writes no index. Git alone does it: an archive would need tar, and Git
+    # for Windows' tar, first on some PATHs, takes the drive letter of an archive's path for a host.
     New-Item -ItemType Directory -Path $Folder | Out-Null
-    tar -xf $archive -C $Folder
-    if ($LASTEXITCODE -ne 0) { throw "Can't extract the MSBuild files at $Revision from $archive." }
+    git -C $RepositoryRoot "--work-tree=$Folder" restore "--source=$Revision" --worktree -- ':(glob)**/*.props' ':(glob)**/*.targets' ':(glob)src/*/*.csproj'
+    if ($LASTEXITCODE -ne 0) { throw "Can't check out the MSBuild files at $Revision into $Folder." }
     return $Folder
 }
 
