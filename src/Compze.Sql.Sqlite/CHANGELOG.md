@@ -4,6 +4,11 @@ All notable changes to Compze.Sql.Sqlite will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.11.8-alpha
+
+- **Fixed:** on Windows, opening a file database in WAL mode failed with SQLite's `disk I/O error` while a process that had just exited still mapped its shared-memory file, `{database}-shm`, as Windows lets a killed process's mapping outlive it for a moment. An endpoint's replacement, starting right after its previous process was killed, could fail to start. The open now waits that mapping out, for up to 30 seconds.
+- **Fixed:** a failure to set `journal_mode=WAL` or `synchronous=NORMAL` as a connection to a file database opened went unseen. It now fails the open.
+
 ## 0.11.7-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.7-alpha (was 0.11.6-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

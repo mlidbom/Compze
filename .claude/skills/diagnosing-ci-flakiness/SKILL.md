@@ -50,7 +50,8 @@ rather than theorise further:
   only its tests. It suits checking a fix, or a flake that shows often; `ci.yml`'s header lists the choices. It never
   verifies a commit: a release, and main, need a full run, started with no choices.
 - **The flake-hunt workflow** (`.github/workflows/flake-hunt.yml`): push a branch named `flake-hunt/<what>` with the
-  workflow's combination and test project set, and `HUNTED_TEST_FILTER` to run only the hunted tests of a big project.
+  workflow's combination and test project set, and `HUNTED_TEST_FILTER` to run only the hunted tests of a big project,
+  with `LOAD_WHILE_HUNTING` when they flake only under the rest of the project's load: the workflow's header says how.
   One push runs them 20 times on each of 8 runners, each run from a fresh runner's state, with a DbPool service when
   it hunts on a SQL server. `ci.yml` skips such branches. `os` in its matrix picks Linux or Windows; on Windows it
   runs SQLite only. It lists each run's slowest tests, as CI lists a job's.

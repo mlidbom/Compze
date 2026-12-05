@@ -7,6 +7,7 @@ using Compze.Tests.Infrastructure.Diagnostics;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Tests.Infrastructure.Processes;
+using Microsoft.Diagnostics.NETCore.Client;
 using NCrunch.Framework;
 using Compze.Tests.SameMachine.EndpointHostProcess;
 //The unqualified name Program silently resolves to the entry point xUnit v3 generates into THIS test assembly, not to the endpoint host process's class.
@@ -78,7 +79,8 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
    {
       if(!_process.HasExited) return;
       //refactor: Synchronous callers can observe exit before the last console lines arrive. Await _consoleCaptured
-      //   when converting those callers to async. WaitForExitAsync and AwaitOutsideWorkerStartupAsync already do so.
+      //   when converting those callers to async, or have them use AwaitWhileItRunsAsync. WaitForExitAsync and
+      //   AwaitWhileItRunsAsync already do so.
       throw new InvalidOperationException($"The endpoint host process exited prematurely with exit code {_process.ExitCode}.{Environment.NewLine}{ConsoleOutput}");
    }
 
@@ -104,21 +106,43 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
    internal async Task AwaitReadyToAnnounceAsync(NamedPipeServerStream permission)
    {
       using var patience = new CancellationTokenSource(PatienceWithStartup);
-      var ready = permission.WaitForConnectionAsync(patience.Token);
-      var exited = _process.WaitForExitAsync(patience.Token);
+      await AwaitWhileItRunsAsync(permission.WaitForConnectionAsync(patience.Token), "reach address announcement", patience.Token);
+   }
+
+   ///<summary>Awaits <paramref name="whatOnlyThisProcessCauses"/>, such as its connection to a pipe the specification serves, failing<br/>
+   /// with this process's story when it can't come: if the process exits first, its exit code and console output; if<br/>
+   /// <paramref name="patience"/> runs out first, its console output and a dump of the still-running process, which shows what each of<br/>
+   /// its threads was doing instead. <paramref name="whatItIsToDo"/> completes the sentence "The endpoint host process did not …".</summary>
+   internal async Task AwaitWhileItRunsAsync(Task whatOnlyThisProcessCauses, string whatItIsToDo, CancellationToken patience)
+   {
+      var exited = _process.WaitForExitAsync(patience);
+      await Task.WhenAny(whatOnlyThisProcessCauses, exited);
+      if(whatOnlyThisProcessCauses.IsCompletedSuccessfully) return;
+
+      if(_process.HasExited)
+      {
+         await _consoleCaptured;
+         throw new InvalidOperationException($"The endpoint host process did not {whatItIsToDo}: it exited first, with exit code {_process.ExitCode}.{Environment.NewLine}{ConsoleOutput}");
+      }
+
+      if(patience.IsCancellationRequested)
+         throw new TimeoutException($"The endpoint host process did not {whatItIsToDo} in time, and is still running. {DumpOfTheStillRunningProcess(whatItIsToDo)}{Environment.NewLine}{ConsoleOutput}");
+
+      await whatOnlyThisProcessCauses;
+   }
+
+   ///<summary>Where the dump of this process is: or, when the process's diagnostics server couldn't write it, such as when the process<br/>
+   /// exited meanwhile, why not. A failure to dump must not hide the failure the dump was to explain.</summary>
+   string DumpOfTheStillRunningProcess(string whatItWasToDo)
+   {
       try
       {
-         await Task.WhenAny(ready, exited);
-         ThrowDescribingTheFailureIfTheProcessHasExited();
-         await ready;
+         return $"Its dump is at {TestProcessDump.WriteOfTheProcess(_process.Id, $"Endpoint host process did not {whatItWasToDo}").FullName}.";
       }
-      catch(OperationCanceledException) when(patience.IsCancellationRequested)
+      catch(DiagnosticsClientException dumpFailure)
       {
-         ThrowDescribingTheFailureIfTheProcessHasExited();
-         var dump = TestProcessDump.WriteOfTheProcess(_process.Id, "Endpoint host process before announcement");
-         throw new TimeoutException($"The endpoint host process did not reach address announcement within {PatienceWithStartup}. Its dump is at {dump.FullName}.{Environment.NewLine}{ConsoleOutput}");
+         return $"Its dump could not be written: {dumpFailure}";
       }
-      finally { await patience.CancelAsync(); }
    }
 
    internal string ConsoleOutput => $"""
@@ -135,17 +159,8 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
       return _process.ExitCode;
    }
 
-   internal async Task AwaitOutsideWorkerStartupAsync(CancellationToken cancellationToken)
-   {
-      var exited = _process.WaitForExitAsync(cancellationToken);
-      await Task.WhenAny(_outsideWorkerStarted.Task, exited);
-      cancellationToken.ThrowIfCancellationRequested();
-      if(_process.HasExited)
-      {
-         await _consoleCaptured.WaitAsync(cancellationToken);
-         ThrowDescribingTheFailureIfTheProcessHasExited();
-      }
-   }
+   internal Task AwaitOutsideWorkerStartupAsync(CancellationToken cancellationToken) =>
+      AwaitWhileItRunsAsync(_outsideWorkerStarted.Task.WaitAsync(cancellationToken), "start its outside worker", cancellationToken);
 
    internal Task RequestOutsideWorkStopAsync() => _process.StandardInput.WriteLineAsync("begin-stop");
 

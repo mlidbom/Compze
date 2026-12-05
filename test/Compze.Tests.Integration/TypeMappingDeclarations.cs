@@ -104,6 +104,7 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
          .Map<Hosting.Given_two_best_effort_endpoints_conversing_in_typermedia.RegisterGreetingThroughTheCoreAsyncVerbTommand>("ed5dbe46-4cd1-4eb5-a07a-4b2e74570adb")
          .Map<Hosting.Given_an_exactly_once_endpoint_declaring_its_domain_database_through_the_public_backend_registrar_extensions.TommandProvingTheDeclaredPersistenceWorks>("ae78cab1-c15a-42b3-b9f6-fea11960a337")
          .Map<Sql.Sqlite.Given_an_exactly_once_endpoint_on_a_SQLite_domain_database_declared_by_its_file.RegisterAccount>("25f31cc8-fe2b-4652-8660-cf9b0bfb7c0c")
+         .Map<Sql.Sqlite.When_an_exited_process_still_maps_the_shared_memory_file_of_an_endpoints_SQLite_database.RegisterAccount>("67dd0cb7-1496-4018-99bf-f122affdc98a")
          .Map<Hosting.Given_an_exactly_once_tessaging_endpoint_declaring_no_discovery_registry.TommandTheEndpointSendsItself>("8f4c2a17-9e5b-4d38-a6c1-53e2b09d47f6")
          .Map<Hosting.Given_an_exactly_once_tessaging_endpoint_declaring_no_discovery_registry.TommandWhoseHandlerResolvesADependency>("3e3bbbde-e60a-4f9d-9e01-3eb029774b4f")
          .Map<Hosting.Given_an_exactly_once_tessaging_endpoint_declaring_no_discovery_registry.TommandWhoseHandlerFails>("3d9f61c8-2b74-4e0a-9c15-8a4b7e26d5f1")
