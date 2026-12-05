@@ -11,9 +11,8 @@
 #      the shared feed has (lib/PublicFeeds.ps1), so a release needn't wait for nuget.org to serve the one before it.
 #   3. Detect which packages are new by checking for existing git tags ({PackageName}/v{Version})
 #   4. Validate that every new package has a CHANGELOG.md entry for its version, and that the entry states the dependency
-#      floors the version raises across a minor version over the previous published version (lib/DependencyFloors.ps1),
-#      the exact-version dependencies it changes (lib/ExactVersionDependencies.ps1) and, for a .NET tool, the Compze
-#      packages it carries in other versions (lib/CarriedCompzePackages.ps1); and that the packages' exact-version
+#      floors the version raises across a minor version over the previous published version (lib/DependencyFloors.ps1)
+#      and the exact-version dependencies it changes (lib/ExactVersionDependencies.ps1); and that the packages' exact-version
 #      dependencies hold: each requires an exact version of exactly the packages whose internals it uses, each of those
 #      versions is published by the release or is the newest published, and no package the release leaves behind uses the
 #      internals of one it publishes (lib/ExactVersionDependencies.ps1)
@@ -47,7 +46,6 @@ $scriptDir = $PSScriptRoot
 . "$scriptDir/lib/PackageManifests.ps1"
 . "$scriptDir/lib/DependencyFloors.ps1"
 . "$scriptDir/lib/ExactVersionDependencies.ps1"
-. "$scriptDir/lib/CarriedCompzePackages.ps1"
 . "$scriptDir/lib/ReleaseDetails.ps1"
 . "$scriptDir/lib/ReleaseSelection.ps1"
 . "$scriptDir/lib/NuGetPublishing.ps1"

@@ -90,24 +90,18 @@ function GetPublishedPackageFileUris([string]$PackageId, [string]$Version, [Vali
     return @("$($script:SharedFeedPackageBaseAddress)$path", "$($script:NuGetOrgPackageBaseAddress)$path")
 }
 
-function OpenPublishedPackageFile([string]$PackageId, [string]$Version, [ValidateSet('nupkg', 'nuspec')][string]$File) {
-    # The nupkg or the manifest (the .nuspec) of a published version, from the public feed that has it, as a stream of its
-    # bytes, downloaded into memory.
-    foreach ($uri in GetPublishedPackageFileUris $PackageId $Version $File) {
-        $response = Invoke-WebRequest -Uri $uri -SkipHttpErrorCheck -TimeoutSec 60
-        if ($response.StatusCode -eq 404) { continue }
-        if ($response.StatusCode -ne 200) { throw "$uri returned $($response.StatusCode)" }
-        return $response.RawContentStream
-    }
-    throw "Neither public feed has $PackageId $Version."
-}
-
 function ReadPublishedPackageManifestXml([string]$PackageId, [string]$Version) {
     # The text of the manifest (the .nuspec) of a published version, from the public feed that has it.
-    # Read as XML from the bytes: the shared feed serves a .nuspec as binary content, nuget.org as text.
-    $manifest = [xml]::new()
-    $manifest.Load((OpenPublishedPackageFile $PackageId $Version 'nuspec'))
-    return $manifest.OuterXml
+    foreach ($uri in GetPublishedPackageFileUris $PackageId $Version 'nuspec') {
+        $response = Invoke-WebRequest -Uri $uri -SkipHttpErrorCheck -TimeoutSec 30
+        if ($response.StatusCode -eq 404) { continue }
+        if ($response.StatusCode -ne 200) { throw "$uri returned $($response.StatusCode)" }
+        # Read as XML from the bytes: the shared feed serves a .nuspec as binary content, nuget.org as text.
+        $manifest = [xml]::new()
+        $manifest.Load($response.RawContentStream)
+        return $manifest.OuterXml
+    }
+    throw "Neither public feed has $PackageId $Version."
 }
 
 function SavePublishedNupkgs($Packages, [string]$Directory) {

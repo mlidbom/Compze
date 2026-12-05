@@ -23,7 +23,6 @@ $scriptDir = $PSScriptRoot
 . "$scriptDir/lib/PackageManifests.ps1"
 . "$scriptDir/lib/DependencyFloors.ps1"
 . "$scriptDir/lib/ExactVersionDependencies.ps1"
-. "$scriptDir/lib/CarriedCompzePackages.ps1"
 . "$scriptDir/lib/PublicFeeds.ps1"
 . "$scriptDir/lib/ReleaseDetails.ps1"
 . "$scriptDir/lib/ReleaseSelection.ps1"
