@@ -4,7 +4,7 @@ using Compze.Sql.PostgreSql._internal;
 using Compze.Internals.SystemCE.LinqCE;
 using Npgsql;
 using NpgsqlTypes;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.TypeIdentifiers.Interning;
 using CounterTable = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.OutboxDeliveryStreamCountersSchemaStrings;

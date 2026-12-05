@@ -1,6 +1,6 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging._private.SystemCE.ThreadingCE;
 using Compze.Threading;

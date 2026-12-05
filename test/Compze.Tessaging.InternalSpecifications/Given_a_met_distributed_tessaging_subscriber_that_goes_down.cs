@@ -7,7 +7,7 @@ using Compze.Hosting.SameMachine;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Underscore;
 using Compze.Internals.SystemCE.LinqCE;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.Internals.SystemCE.TransactionsCE.Testing;
 using Compze.Internals.Testing;
 using Compze.Must;

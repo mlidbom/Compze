@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.18.3-internal
 
+- **Breaking: `caf()` moves to Compze.Threading,** as its public API, in the namespace `Compze.Threading.Tasks`. Code that calls `caf()` needs `using Compze.Threading.Tasks;`, and `using Compze.Internals.SystemCE.ThreadingCE.TasksCE;` only for what else it uses of that namespace, such as `TaskCE`. Code compiled against an earlier version of this package must be compiled again.
+- **No longer requires Compze.Threading's exact version:** it uses only Compze.Threading's public API now, so a release of Compze.Threading no longer releases this package, nor the packages that require this package's exact version.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Threading 0.16.3-alpha (was 0.16.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.18.2-internal

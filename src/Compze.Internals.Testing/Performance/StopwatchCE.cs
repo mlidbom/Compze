@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using Compze.Internals.SystemCE;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using JetBrains.Annotations;
 using Compze.Internals.Testing.Performance._private;
 

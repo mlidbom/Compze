@@ -8,7 +8,7 @@ using Compze.Hosting.SameMachine;
 using Compze.Underscore;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.Must;
 using Compze.Tessaging;
 using Compze.Tessaging.Endpoints.BestEffort;

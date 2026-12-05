@@ -1,6 +1,6 @@
 using System.Transactions;
 using Compze.Abstractions;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.Threading.ResourceAccess;
 
 namespace Compze.Teventive.MemoryImageStateStore._private;

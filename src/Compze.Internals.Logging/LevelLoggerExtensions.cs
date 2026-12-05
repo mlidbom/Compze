@@ -1,5 +1,5 @@
 using System.Runtime.CompilerServices;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.SystemCE;
 using Compze.Internals.Logging._private;
 

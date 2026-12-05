@@ -2,7 +2,7 @@ using Compze.Contracts;
 using Compze.TypeIdentifiers;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.Tessaging.TessageBus._private.Inbox;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging.TessageBus._internal;

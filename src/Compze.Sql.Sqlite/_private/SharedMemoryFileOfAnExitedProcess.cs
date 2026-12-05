@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using Compze.Internals.Logging;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using SQLitePCL;
 

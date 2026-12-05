@@ -1,6 +1,6 @@
 using System.Transactions;
 using Compze.Contracts;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.Tessaging._private.SystemCE.ThreadingCE;
 using Compze.Threading;
 using Compze.Threading.ResourceAccess;

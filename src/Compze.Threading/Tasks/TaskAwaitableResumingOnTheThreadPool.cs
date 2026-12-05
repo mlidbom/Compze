@@ -21,17 +21,14 @@ namespace Compze.Threading.Tasks;
 /// <para>
 /// <see cref="TaskAwaitableResumingOnTheThreadPool{TResult}"/>, <see cref="ValueTaskAwaitableResumingOnTheThreadPool"/>,<br/>
 /// <see cref="ValueTaskAwaitableResumingOnTheThreadPool{TResult}"/> and <see cref="AsyncDisposableResumingOnTheThreadPool"/> do the same<br/>
-/// for the other kinds of task, and for <c>await using</c>. Compze.Internals.SystemCE's <c>caf()</c> returns them, and its documentation<br/>
-/// says what they cost an await.
+/// for the other kinds of task, and for <c>await using</c>. <see cref="ConfigureAwaitCE"/>'s <c>caf()</c> returns them, and its<br/>
+/// documentation says what they cost an await.
 /// </para>
 ///</remarks>
 #pragma warning disable CA1815 // An awaitable, used only by the code the compiler generates for an await, is never compared: the BCL's configured awaitables have no equality either.
 public readonly struct TaskAwaitableResumingOnTheThreadPool : ICriticalNotifyCompletion
 #pragma warning restore CA1815
 {
-   //refactor: Compze.DbPool keeps a copy of caf and of these awaitables, and of those beside them, in Compze.DbPool._internal.Tasks, since Compze.Threading's caf and its awaitables'
-   //   constructors are internal: a fix here is a fix there. Once Compze.Threading offers caf publicly, DbPool's copy goes.
-
    readonly ConfiguredTaskAwaitable.ConfiguredTaskAwaiter _awaiter;
 
    internal TaskAwaitableResumingOnTheThreadPool(Task task) => _awaiter = task.ConfigureAwait(continueOnCapturedContext: false).GetAwaiter();

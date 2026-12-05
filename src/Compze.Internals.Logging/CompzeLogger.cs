@@ -1,5 +1,5 @@
 using Compze.Internals.Logging._private;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 
 // ReSharper disable UnusedMember.Global
 

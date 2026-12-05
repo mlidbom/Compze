@@ -1,7 +1,7 @@
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Typermedia.Client;
 using AccountManagement.UserStories.Scenarios;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tests.Infrastructure;

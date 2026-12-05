@@ -1,5 +1,5 @@
 using System.Transactions;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.Sql.MicrosoftSql._internal;
 using JetBrains.Annotations;
 using Microsoft.Data.SqlClient;

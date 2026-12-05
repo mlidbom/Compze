@@ -1,6 +1,6 @@
 using Compze.Threading;
 using System.ComponentModel;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Xunit.Sdk;
 using Compze.xUnitMatrix._private;
 
