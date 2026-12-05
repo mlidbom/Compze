@@ -21,6 +21,22 @@ static class DependencyInjectionContainerFactory
          _                     => throw new ArgumentOutOfRangeException()
       };
 
+   ///<summary>Registers <paramref name="builder"/>'s container's own <see cref="Compze.DependencyInjection.Extensions.Hosting.IChildContainerHostIntegration"/>.</summary>
+   public static void RegisterChildContainerHostIntegration(IContainerBuilder builder)
+   {
+      switch(builder)
+      {
+         case MicrosoftContainerBuilder:
+            MicrosoftChildContainerHostIntegration.RegisterWith(builder.Registrar);
+            break;
+         case AutofacContainerBuilder:
+            AutofacChildContainerHostIntegration.RegisterWith(builder.Registrar);
+            break;
+         default:
+            throw new ArgumentOutOfRangeException(nameof(builder));
+      }
+   }
+
    public static void UseAsServiceProviderFor(IContainerBuilder builder, IHostBuilder hostBuilder)
    {
       switch(builder)
