@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.7.0-alpha
 
-- **Awaits through `caf()` from Compze.Threading,** where it moved from Compze.Internals.SystemCE, so this version needs those packages' versions of this release. Nothing else changed.
+- **Awaits through `caf()` from Compze.Threading,** where it moved from Compze.Internals.SystemCE. Code of yours that calls `caf()` needs `using Compze.Threading.Tasks;` once this upgrade brings the new Compze.Internals.SystemCE. Nothing else changed.
 - **Fixed: resolving a singleton through multiple service types preserves its disposal ownership.** The container disposes a factory-created singleton once and leaves a supplied instance for its owner to dispose. Requires Microsoft.Extensions.DependencyInjection 11.0.0.
 - **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.13.0-alpha (was 0.12.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 

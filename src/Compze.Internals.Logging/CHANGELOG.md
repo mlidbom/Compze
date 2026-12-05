@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.9.0-alpha
 
-- **Awaits through `caf()` from Compze.Threading,** where it moved from Compze.Internals.SystemCE, so this version needs those packages' versions of this release. Nothing else changed.
+- **Awaits through `caf()` from Compze.Threading,** where it moved from Compze.Internals.SystemCE. Code of yours that calls `caf()` needs `using Compze.Threading.Tasks;` once this upgrade brings the new Compze.Internals.SystemCE. Nothing else changed.
 - **Breaking: `ExceptionLogger.ExceptionsAndRethrow` is removed,** which logged an exception with an empty message and threw it on. An exception that goes on up is reported where it is caught, so logging it on the way logs it twice; where it must be logged on its way, `try { … } catch(Exception exception) { log.Error(exception, "what failed"); throw; }` says what failed as well.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.17.0-internal (was 0.16.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 

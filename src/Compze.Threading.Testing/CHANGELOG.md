@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.9.1-alpha
 
-- **Awaits through `caf()` from Compze.Threading,** where it moved from Compze.Internals.SystemCE, so this version needs those packages' versions of this release. Nothing else changed.
+- **Awaits through `caf()` from Compze.Threading,** where it moved from Compze.Internals.SystemCE. Code of yours that calls `caf()` needs `using Compze.Threading.Tasks;` once this upgrade brings the new Compze.Internals.SystemCE. Nothing else changed.
 - Synchronous `TestingTaskRunner.Dispose` observes completed actors and enforces its timeout while every thread-pool worker is occupied. Dedicated actors can finish and their failures still reach the caller.
 
 ## 0.9.0-alpha

@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.11.9-alpha
 
-- **Awaits through `caf()` from Compze.Threading,** where it moved from Compze.Internals.SystemCE, so this version needs those packages' versions of this release. Nothing else changed.
+- **Awaits through `caf()` from Compze.Threading,** where it moved from Compze.Internals.SystemCE. Code of yours that calls `caf()` needs `using Compze.Threading.Tasks;` once this upgrade brings the new Compze.Internals.SystemCE. Nothing else changed.
 - **A domain database's process locks are opened over their files,** as Compze.Threading.Interprocess now opens one. Each lock file is where it was, `CompzeDatabaseProcessLock_<hash>.lock`, so processes of this version and earlier ones still exclude each other. A holder records itself in `<lock file>.holder` beside it, where it was `CompzeDatabaseProcessLock_<hash>.holder`.
 - **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.9.0-alpha (was 0.8.1-alpha), Compze.Threading.Interprocess 0.17.0-alpha (was 0.16.4-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 

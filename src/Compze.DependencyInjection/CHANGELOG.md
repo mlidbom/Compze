@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.14.0-alpha
 
-- **Awaits through `caf()` from Compze.Threading,** where it moved from Compze.Internals.SystemCE, so this version needs those packages' versions of this release. Nothing else changed.
+- **Awaits through `caf()` from Compze.Threading,** where it moved from Compze.Internals.SystemCE. Code of yours that calls `caf()` needs `using Compze.Threading.Tasks;` once this upgrade brings the new Compze.Internals.SystemCE. Nothing else changed.
 - **Compze no longer supports the DryIoc and LightInject containers:** Compze.DependencyInjection.DryIoc, Compze.DependencyInjection.LightInject and their `.Extensions.Hosting` packages get no further releases. Their last versions stay on nuget.org, built against the versions of Compze before this one. Use Compze.DependencyInjection.Microsoft or Compze.DependencyInjection.Autofac.
 - **Internal: the tracking of the disposable components of the tracked transient lifestyle that only the DryIoc and LightInject adapters used is gone,** and so is the access to its internals that it granted them. Nothing public changes.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.18.3-internal (was 0.17.0-internal), Compze.Threading 0.16.3-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.

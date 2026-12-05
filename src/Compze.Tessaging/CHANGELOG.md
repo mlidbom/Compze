@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.27.2-alpha
 
-- **Awaits through `caf()` from Compze.Threading,** where it moved from Compze.Internals.SystemCE, so this version needs those packages' versions of this release. Nothing else changed.
+- **Awaits through `caf()` from Compze.Threading,** where it moved from Compze.Internals.SystemCE. Code of yours that calls `caf()` needs `using Compze.Threading.Tasks;` once this upgrade brings the new Compze.Internals.SystemCE. Nothing else changed.
 - **An endpoint listening over TCP goes on accepting connections past one that its client reset before the endpoint accepted it.** On Windows, accepting such a connection fails, and the endpoint stopped accepting at that failure: it served no one from then on, until it was stopped. It now logs a warning and accepts the next connection. A connection waits to be accepted while the endpoint's process is too busy to accept, and a client resets a connection when it aborts it.
 
 ## 0.27.1-alpha

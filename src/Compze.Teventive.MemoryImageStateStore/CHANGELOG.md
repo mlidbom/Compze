@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.9.7-alpha
 
+- **Awaits through `caf()` from Compze.Threading,** where it moved from Compze.Internals.SystemCE. Code of yours that calls `caf()` needs `using Compze.Threading.Tasks;` once this upgrade brings the new Compze.Internals.SystemCE.
 - **No longer requires Compze.Internals.SystemCE's exact version:** it uses only Compze.Internals.SystemCE's public API, so a minimum version of it is enough.
 - **The refusal of a store whose lock's holder recorded nothing names the second cause:** besides a memory image that took the lock this instant, a record that is gone, as when the storage that kept it was emptied while the lock was held, such as a database that a pool emptied while a test still used it. It said only the first, which misled.
 
