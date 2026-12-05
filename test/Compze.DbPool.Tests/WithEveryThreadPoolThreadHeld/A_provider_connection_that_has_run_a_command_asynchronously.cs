@@ -1,9 +1,8 @@
 using System.Data.Common;
-using Compze.Internals.Testing;
 using Compze.Must;
-using Compze.Tests.Infrastructure.Matrix;
-using Compze.Tests.Infrastructure.Threading;
-using Compze.Tests.Infrastructure.XUnit;
+using Compze.DbPool.Tests.Infrastructure.Matrix;
+using Compze.DbPool.Tests.Infrastructure.Threading;
+using Compze.DbPool.Tests.Infrastructure.XUnit;
 using Xunit;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles

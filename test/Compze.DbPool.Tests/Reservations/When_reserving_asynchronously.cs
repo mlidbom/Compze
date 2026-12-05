@@ -1,6 +1,6 @@
 using System.Data;
 using Compze.Must;
-using Compze.Tests.Infrastructure.XUnit;
+using Compze.DbPool.Tests.Infrastructure.XUnit;
 using Xunit;
 
 namespace Compze.DbPool.Tests.Reservations;

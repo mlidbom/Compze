@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using Compze.Must;
-using Compze.Tests.Infrastructure.XUnit;
+using Compze.DbPool.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
 
 namespace Compze.DbPool.Service.InternalSpecifications.Restarts;
@@ -13,8 +13,6 @@ public class A_pool_whose_service_stays_away : DbPoolServiceSpecification
 
    string _whyItFailed = "";
    TimeSpan _tookUntilItFailed;
-
-   public A_pool_whose_service_stays_away() => RunsInOneDIContainersRunAlone();
 
    protected override async Task InitializeAsyncInternal()
    {

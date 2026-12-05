@@ -1,8 +1,8 @@
 using System.Net;
 using System.Net.Sockets;
 using Compze.Must;
-using Compze.Tests.Infrastructure.Threading;
-using Compze.Tests.Infrastructure.XUnit;
+using Compze.DbPool.Tests.Infrastructure.Threading;
+using Compze.DbPool.Tests.Infrastructure.XUnit;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 

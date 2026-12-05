@@ -1,5 +1,5 @@
 using Compze.Must;
-using Compze.Tests.Infrastructure.XUnit;
+using Compze.DbPool.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
 
 namespace Compze.DbPool.Service.InternalSpecifications.Expiry;
@@ -34,6 +34,6 @@ public class A_pool_that_holds_its_database_past_its_reservation : DbPoolService
    }
 
    [PCT] public void a_pool_that_reserves_after_the_end_is_given_another_database() => _reservedAfterTheEnd.Must().NotBe(_held);
-   [PCT] public void its_disposal_throws_naming_the_reservation() => _disposal._assert().NotNull().Message.Must().Contain(ReservationName);
+   [PCT] public void its_disposal_throws_naming_the_reservation() => _disposal.Must().NotBeNull().Actual.Message.Must().Contain(ReservationName);
    [PCT] public void once_it_is_disposed_the_service_drops_the_database() => _remaining.Must().BeEmpty();
 }

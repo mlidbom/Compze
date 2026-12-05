@@ -1,6 +1,4 @@
-using Compze.Tests.Infrastructure.Matrix;
-using Compze.Internals.Testing;
-using Compze.Tests.Infrastructure.XUnit;
+using Compze.DbPool.Tests.Infrastructure.XUnit;
 using Compze.Must;
 
 
@@ -18,7 +16,7 @@ public class After_Creating_Two_Dbs_Named_DB1_And_DB2 : DbPoolTestBase
                     connection =>
                     {
                        using var command = connection.CreateCommand();
-                       command.CommandText = LayerSpecificCommandText();
+                       command.CommandText = "select '1'";
                        command.ExecuteScalar().Must().Be("1");
                     });
    }
@@ -30,12 +28,10 @@ public class After_Creating_Two_Dbs_Named_DB1_And_DB2 : DbPoolTestBase
                     connection =>
                     {
                        using var command = connection.CreateCommand();
-                       command.CommandText = LayerSpecificCommandText();
+                       command.CommandText = "select '1'";
                        command.ExecuteScalar().Must().Be("1");
                     });
    }
-
-   static string LayerSpecificCommandText() => TestEnv.SqlLayer.ValueFor(msSql: "select '1'", mySql: "select '1'", pgSql: "select '1'", sqlite: "select '1'", sqliteMemory: "select '1'");
 
    [PCT] public void The_same_connection_string_is_returned_by_each_call_to_CreateOrGetLocalDb_Db1() =>
       Pool.ConnectionStringFor(Db1).Must().Be(Pool.ConnectionStringFor(Db1));
@@ -48,7 +44,7 @@ public class After_Creating_Two_Dbs_Named_DB1_And_DB2 : DbPoolTestBase
 
    [PCT] public void Using_disposed_pool_throws_Exception()
    {
-      var disposedPool = ResolvePool();
+      var disposedPool = CreatePool();
       disposedPool.Dispose();
       var exception = disposedPool.Invoking(action: _ => disposedPool.ConnectionStringFor(Db1))
                                   .Must().Throw<Exception>();

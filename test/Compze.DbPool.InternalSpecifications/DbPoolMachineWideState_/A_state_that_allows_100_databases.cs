@@ -1,7 +1,6 @@
 using Compze.DbPool._private;
-using Compze.Internals.SystemCE.LinqCE;
 using Compze.Must;
-using Compze.Tests.Infrastructure;
+using Compze.DbPool.Tests.Infrastructure;
 using Compze.xUnitBDD;
 using static Compze.Must.MustActions;
 
@@ -34,7 +33,7 @@ public class A_state_that_allows_100_databases : UniversalTestBase
       public after_one_pool_has_reserved_every_one_under_reservation_names_as_long_as_the_state_has_room_for()
       {
          var poolId = Guid.NewGuid();
-         _reservedDatabases = [..1.Through(MaximumNumberOfDatabases).Select(number => State.ReserveDatabase(ReservationNameNumbered(number), poolId, ReservationLength).Name)];
+         _reservedDatabases = [..Enumerable.Range(1, MaximumNumberOfDatabases).Select(number => State.ReserveDatabase(ReservationNameNumbered(number), poolId, ReservationLength).Name)];
       }
 
       [XF] public void each_reservation_was_given_a_database_of_its_own() => _reservedDatabases.Distinct().Must().HaveCount(MaximumNumberOfDatabases);

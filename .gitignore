@@ -37,6 +37,7 @@ nCrunchTemp*
 /src/framework/Documentation/Website/adoc-render-test/
 /src/NCrunchDuplicateByDimensions
 /src/TestUsingPluggableComponentCombinations
+/test/Compze.DbPool.Tests.Infrastructure/TestUsingSqlLayers
 
 /src/Websites/Website/node_modules/
 /src/Websites/Website/package-lock.json

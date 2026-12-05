@@ -1,6 +1,6 @@
 using Compze.Must;
-using Compze.Tests.Infrastructure;
-using Compze.Tests.Infrastructure.XUnit;
+using Compze.DbPool.Tests.Infrastructure;
+using Compze.DbPool.Tests.Infrastructure.XUnit;
 using Compze.xUnitBDD;
 
 namespace Compze.DbPool.Tests.PoolsNeverDisposed;

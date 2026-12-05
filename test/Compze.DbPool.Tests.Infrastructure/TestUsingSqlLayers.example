@@ -1,0 +1,12 @@
+#The SQL layers DbPool's [PCT] specifications run on, one a line: each runs once on every layer listed here.
+#A layer is MsSql, PgSql, MySql, Sqlite or SqliteMemory. Comment out the ones you do not want with #.
+#The server layers reserve their databases from the DbPool service that CompzeDbPoolService names, and the service's own
+#specifications start services of their own on this machine's servers, or those the COMPOSABLE_*_DATABASE_POOL_MASTER_CONNECTIONSTRING
+#environment variables name.
+#Empty/Whitespace lines are ignored
+
+#MsSql
+#PgSql
+#MySql
+Sqlite
+SqliteMemory

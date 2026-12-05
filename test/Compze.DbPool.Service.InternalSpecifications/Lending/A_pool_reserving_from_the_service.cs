@@ -1,6 +1,6 @@
 using System.Transactions;
 using Compze.Must;
-using Compze.Tests.Infrastructure.XUnit;
+using Compze.DbPool.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
 
 namespace Compze.DbPool.Service.InternalSpecifications.Lending;

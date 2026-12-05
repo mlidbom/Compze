@@ -66,13 +66,6 @@
   <ItemGroup Condition="'$(UsePackageReference_Compze_Must)' != 'true'">
     <ProjectReference Include="..\..\src\Compze.Must\Compze.Must.csproj" />
   </ItemGroup>
-  <!-- Compze.Tests.Infrastructure — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Infrastructure)' == 'true'">
-    <PackageReference Include="Compze.Tests.Infrastructure" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Infrastructure)' != 'true'">
-    <ProjectReference Include="..\Compze.Tests.Infrastructure\Compze.Tests.Infrastructure.csproj" />
-  </ItemGroup>
   <!-- Compze.Threading.Testing — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Threading_Testing)' == 'true'">
     <PackageReference Include="Compze.Threading.Testing" Version="*-*" />
@@ -86,5 +79,8 @@
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReference_Compze_xUnitBDD)' != 'true'">
     <ProjectReference Include="..\..\src\Compze.xUnitBDD\Compze.xUnitBDD.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Compze.DbPool.Tests.Infrastructure\Compze.DbPool.Tests.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

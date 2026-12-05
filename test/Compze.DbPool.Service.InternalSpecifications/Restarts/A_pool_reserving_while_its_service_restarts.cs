@@ -1,5 +1,5 @@
 using Compze.Must;
-using Compze.Tests.Infrastructure.XUnit;
+using Compze.DbPool.Tests.Infrastructure.XUnit;
 
 namespace Compze.DbPool.Service.InternalSpecifications.Restarts;
 

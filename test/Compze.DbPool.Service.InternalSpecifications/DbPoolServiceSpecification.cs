@@ -1,6 +1,6 @@
 using System.Net;
-using Compze.Tests.Infrastructure;
-using Compze.Tests.Infrastructure.Matrix;
+using Compze.DbPool.Tests.Infrastructure;
+using Compze.DbPool.Tests.Infrastructure.Matrix;
 using Xunit;
 
 namespace Compze.DbPool.Service.InternalSpecifications;
@@ -44,17 +44,14 @@ public abstract class DbPoolServiceSpecification : UniversalTestBase
    ///<summary>Stops the specification's service: nothing listens at its address until <see cref="StartTheServiceAsync"/> starts it again.</summary>
    protected async Task StopTheServiceAsync()
    {
-      await _service._assert().NotNull().DisposeAsync();
+      await TheService.DisposeAsync();
       _service = null;
    }
 
    ///<summary>Where the specification's service listens.</summary>
-   protected IPEndPoint ServiceAddress => _service._assert().NotNull().Address;
+   protected IPEndPoint ServiceAddress => TheService.Address;
 
-   ///<summary>Skips the specification but in one DI container's run: for a specification that waits out one of the client's patiences, in<br/>
-   /// which the DI container that made the pool plays no part.</summary>
-   protected static void RunsInOneDIContainersRunAlone() =>
-      Assert.SkipUnless(TestEnv.DIContainer == DIContainer.Microsoft, "It waits out a patience of the DbPool client, in which the DI container plays no part: the Microsoft container's run specifies it.");
+   DbPoolService TheService => _service ?? throw new InvalidOperationException("The specification's service isn't running.");
 
    ///<summary>Starts a service that owns no SQL instance, and returns where it listens.</summary>
    protected async Task<IPEndPoint> StartAServiceOwningNoInstanceAsync()

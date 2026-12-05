@@ -10,8 +10,8 @@
   <Project Path="src/Compze.DbPool.PostgreSql/Compze.DbPool.PostgreSql.csproj" />
   <Project Path="src/Compze.DbPool.Sqlite/Compze.DbPool.Sqlite.csproj" />
   <Folder Name="/Tests/">
-    <Project Path="test/Compze.Tests.Infrastructure/Compze.Tests.Infrastructure.csproj" />
     <Project Path="test/Compze.DbPool.Tests/Compze.DbPool.Tests.csproj" />
+    <Project Path="test/Compze.DbPool.Tests.Infrastructure/Compze.DbPool.Tests.Infrastructure.csproj" />
     <Project Path="test/Compze.DbPool.InternalSpecifications/Compze.DbPool.InternalSpecifications.csproj" />
   </Folder>
 </Solution>

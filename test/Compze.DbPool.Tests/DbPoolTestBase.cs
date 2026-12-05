@@ -1,9 +1,10 @@
 using System.Data.Common;
-using Compze.DependencyInjection;
-using Compze.Tests.Infrastructure.Matrix;
-using Compze.Internals.Testing;
-using Compze.Tests.Infrastructure;
-using Compze.DependencyInjection.Abstractions;
+using Compze.DbPool.MicrosoftSql;
+using Compze.DbPool.MySql;
+using Compze.DbPool.PostgreSql;
+using Compze.DbPool.Sqlite;
+using Compze.DbPool.Tests.Infrastructure.Matrix;
+using Compze.DbPool.Tests.Infrastructure;
 using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
 using MySqlConnector;
@@ -13,27 +14,19 @@ namespace Compze.DbPool.Tests;
 
 public abstract class DbPoolTestBase : UniversalTestBase
 {
-   protected IDbPool Pool  { get; }
+   protected IDbPool Pool { get; } = CreatePool();
    protected override void DisposeInternal() => Pool.Dispose();
-   readonly IDependencyInjectionContainer _container;
 
-   protected DbPoolTestBase()
+   ///<summary>A new pool of the SQL layer the specification runs on, created as a consumer creates one.</summary>
+   protected static IDbPool CreatePool() => TestEnv.SqlLayer switch
    {
-      _container = CreateContainer();
-      Pool = ResolvePool();
-   }
-
-#pragma warning disable CA2000// We are passing this disposable into a constructor of an object we don't own
-   protected static IDependencyInjectionContainer CreateContainer() => TestEnv.DIContainer.CreateTestingContainerBuilder()
-                                                                     ._mutate(it => it.Registrar
-                                                                                     .CurrentTestsDbPoolIfNotCloneContainer())
-                                                                     .Build();
-#pragma warning restore CA2000// We are passing this disposable into a constructor of an object we don't own
-
-   protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();
-
-   protected IDbPool ResolvePool() =>
-      _container.Resolve<IDbPool>();
+      SqlLayer.MsSql => IDbPool.MsSql(),
+      SqlLayer.PgSql => IDbPool.PgSql(),
+      SqlLayer.MySql => IDbPool.MySql(),
+      SqlLayer.Sqlite => IDbPool.Sqlite(),
+      SqlLayer.SqliteMemory => IDbPool.SqliteMemory(),
+      _ => throw new ArgumentOutOfRangeException()
+   };
 
    protected static void UseConnection(string reservationName, IDbPool pool, Action<DbConnection> func)
    {

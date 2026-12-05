@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 using Compze.DbPool.Sqlite;
-using Compze.Tests.Infrastructure.XUnit;
+using Compze.DbPool.Tests.Infrastructure.XUnit;
 using Compze.xUnitBDD;
 
 namespace Compze.DbPool.Tests.PoolsNeverDisposed;

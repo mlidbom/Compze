@@ -1,8 +1,8 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
-using Compze.Tests.Infrastructure.Diagnostics;
-using Compze.Tests.Infrastructure.Processes;
+using Compze.DbPool.Tests.Infrastructure.Diagnostics;
+using Compze.DbPool.Tests.Infrastructure.Processes;
 using Xunit;
 
 namespace Compze.DbPool.Service.InternalSpecifications.AsAChildProcess;

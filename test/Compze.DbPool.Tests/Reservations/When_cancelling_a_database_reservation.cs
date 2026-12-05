@@ -1,7 +1,6 @@
 using Compze.DbPool.Sqlite;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Must;
-using Compze.Tests.Infrastructure;
+using Compze.DbPool.Tests.Infrastructure;
 using Compze.Threading;
 using Compze.Threading.Testing;
 using Compze.xUnitBDD;
@@ -22,11 +21,14 @@ public class When_cancelling_a_database_reservation : UniversalTestBase
 
       using var cancellation = new CancellationTokenSource();
       var started = IThreadGate.NewOpen(WaitTimeout.Seconds(10));
-      var wait = TaskCE.RunOnDedicatedThreadAsync(() =>
-      {
-         started.AwaitPassThrough();
-         return pool.ConnectionStringFor("waiting", cancellation.Token);
-      });
+      var wait = Task.Factory.StartNew(() =>
+                                       {
+                                          started.AwaitPassThrough();
+                                          return pool.ConnectionStringFor("waiting", cancellation.Token);
+                                       },
+                                       CancellationToken.None,
+                                       TaskCreationOptions.LongRunning,
+                                       TaskScheduler.Default);
       await started.AwaitPassedThroughCountEqualToAsync(1, cancellationToken: TestContext.Current.CancellationToken);
       cancellation.CancelAfter(TimeSpan.FromMilliseconds(50));
       (await InvokingAsync(() => wait.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken))

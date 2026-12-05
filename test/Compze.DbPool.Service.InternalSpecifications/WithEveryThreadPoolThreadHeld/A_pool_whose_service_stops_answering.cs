@@ -2,8 +2,8 @@ using System.Diagnostics;
 using Compze.DbPool.Service.InternalSpecifications.AsAChildProcess;
 using Compze.DbPool.Service.InternalSpecifications.Network;
 using Compze.Must;
-using Compze.Tests.Infrastructure.Threading;
-using Compze.Tests.Infrastructure.XUnit;
+using Compze.DbPool.Tests.Infrastructure.Threading;
+using Compze.DbPool.Tests.Infrastructure.XUnit;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -19,8 +19,6 @@ public class A_pool_whose_service_stops_answering : DbPoolServiceSpecification
 
    ServiceAsAChildProcess? _service;
    AProxyInFrontOfTheService? _proxy;
-
-   public A_pool_whose_service_stops_answering() => RunsInOneDIContainersRunAlone();
 
    ///<summary>Starts the service as a child process only, as <see cref="A_pool_reserving_from_a_service_in_another_process"/> does: a<br/>
    /// service of this process's own would serve on the pool the specification holds, and on Linux, where this process's socket completions<br/>

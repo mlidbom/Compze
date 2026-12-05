@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using Compze.DbPool.Service.InternalSpecifications.AsAChildProcess;
 using Compze.Must;
-using Compze.Tests.Infrastructure.XUnit;
+using Compze.DbPool.Tests.Infrastructure.XUnit;
 using Xunit;
 
 namespace Compze.DbPool.Service.InternalSpecifications.AsALogonTask;

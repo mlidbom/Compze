@@ -1,7 +1,7 @@
 using Compze.DbPool.Sqlite;
 using Compze.Must;
-using Compze.Tests.Infrastructure.Matrix;
-using Compze.Tests.Infrastructure.XUnit;
+using Compze.DbPool.Tests.Infrastructure.Matrix;
+using Compze.DbPool.Tests.Infrastructure.XUnit;
 using Compze.Threading.Interprocess.ResourceAccess;
 using Compze.xUnitBDD;
 using Microsoft.Data.Sqlite;

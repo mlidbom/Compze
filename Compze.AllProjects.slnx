@@ -81,6 +81,7 @@
   </Folder>
   <Folder Name="/Utilities/Compze.DbPool/Specifications/">
     <Project Path="test/Compze.DbPool.Tests/Compze.DbPool.Tests.csproj" />
+    <Project Path="test/Compze.DbPool.Tests.Infrastructure/Compze.DbPool.Tests.Infrastructure.csproj" />
     <Project Path="test/Compze.DbPool.InternalSpecifications/Compze.DbPool.InternalSpecifications.csproj" />
   </Folder>
   <Folder Name="/Utilities/Compze.DbPool/SqlLayer/">

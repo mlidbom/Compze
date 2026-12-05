@@ -4,7 +4,7 @@ using System.Text.Json;
 using Compze.DbPool.MicrosoftSql;
 using Compze.DbPool.MySql;
 using Compze.DbPool.PostgreSql;
-using Compze.Tests.Infrastructure.Matrix;
+using Compze.DbPool.Tests.Infrastructure.Matrix;
 using Microsoft.Data.SqlClient;
 using MySqlConnector;
 using Npgsql;

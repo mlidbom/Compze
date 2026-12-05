@@ -3,9 +3,9 @@ using System.Net;
 using System.Net.Sockets;
 using Compze.DbPool.ServiceClient;
 using Compze.Must;
-using Compze.Tests.Infrastructure;
-using Compze.Tests.Infrastructure.Matrix;
-using Compze.Tests.Infrastructure.XUnit;
+using Compze.DbPool.Tests.Infrastructure;
+using Compze.DbPool.Tests.Infrastructure.Matrix;
+using Compze.DbPool.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
 
 namespace Compze.DbPool.Service.InternalSpecifications.Finding;
@@ -81,7 +81,7 @@ public abstract class A_pool_whose_process_finds_no_DbPool_service : UniversalTe
    {
       AListenerThatSpeaksAnotherProtocol? _listener;
 
-      protected override string WhereThePoolLooks => $"{AnAddressNoServiceOfTheSpecificationsListensOn}:{_listener._assert().NotNull().Port}";
+      protected override string WhereThePoolLooks => $"{AnAddressNoServiceOfTheSpecificationsListensOn}:{(_listener ?? throw new InvalidOperationException("The listener hasn't started.")).Port}";
 
       protected override async Task InitializeAsyncInternal()
       {

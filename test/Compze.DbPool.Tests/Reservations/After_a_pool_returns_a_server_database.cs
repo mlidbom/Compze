@@ -1,12 +1,9 @@
 using System.Data.Common;
+using System.Diagnostics;
 using System.Globalization;
-using Compze.DependencyInjection;
-using Compze.Internals.Testing;
-using Compze.Internals.Testing.Utilities.Awaiting;
 using Compze.Must;
-using Compze.Tests.Infrastructure.Matrix;
-using Compze.Tests.Infrastructure.XUnit;
-using Compze.Threading;
+using Compze.DbPool.Tests.Infrastructure.Matrix;
+using Compze.DbPool.Tests.Infrastructure.XUnit;
 using Xunit;
 
 namespace Compze.DbPool.Tests.Reservations;
@@ -19,8 +16,7 @@ public class After_a_pool_returns_a_server_database : DbPoolTestBase
 
       using var observer = CreateConnection(await Pool.ConnectionStringForAsync("observes the other pool's connections"));
       await observer.OpenAsync(TestContext.Current.CancellationToken);
-      await using var container = CreateContainer();
-      var returningPool = container.Resolve<IDbPool>();
+      using var returningPool = CreatePool();
       using var borrower = CreateConnection(await returningPool.ConnectionStringForAsync("returned to the pool"));
       var database = borrower.Database;
       var borrowersConnection = OpenAndReturnConnection(borrower);
@@ -28,10 +24,16 @@ public class After_a_pool_returns_a_server_database : DbPoolTestBase
 
       returningPool.Dispose();
 
-      //The driver closes the socket on return. Give the server time to observe the disconnect.
-      await borrowersConnection.PollAwaitAsync(it => !ConnectionsTo(database, observer).Contains(it),
-                                               cancellationToken: TestContext.Current.CancellationToken,
-                                               pollInterval: PollingInterval.Milliseconds(20), timeout: WaitTimeout.Seconds(5));
+      await TheServerObservesTheDisconnectAsync();
+      ConnectionsTo(database, observer).Must().Satisfy(it => !it.Contains(borrowersConnection));
+
+      //The driver closes the socket on return: the server observes the disconnect a little later.
+      async Task TheServerObservesTheDisconnectAsync()
+      {
+         var patience = Stopwatch.StartNew();
+         while(ConnectionsTo(database, observer).Contains(borrowersConnection) && patience.Elapsed < TimeSpan.FromSeconds(5))
+            await Task.Delay(TimeSpan.FromMilliseconds(20), TestContext.Current.CancellationToken);
+      }
    }
 
    static string OpenAndReturnConnection(DbConnection borrower)

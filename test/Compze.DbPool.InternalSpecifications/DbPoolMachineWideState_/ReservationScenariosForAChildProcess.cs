@@ -1,5 +1,5 @@
 using Compze.DbPool._private;
-using Compze.Tests.Infrastructure.XUnit;
+using Compze.DbPool.Tests.Infrastructure.XUnit;
 using Compze.xUnitBDD;
 using Xunit;
 
