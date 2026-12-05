@@ -1,0 +1,189 @@
+# DbPool's own CI: builds Compze.DbPool.slnx, whose Compze dependencies restore from nuget, and runs DbPool's specifications on
+# each SQL layer, a job each. Compze's CI builds no DbPool: Compze takes DbPool and its service from nuget. This file moves with
+# DbPool to a repository of its own, mlidbom/Compze.DbPool, where its paths filter goes.
+name: DbPool CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/Compze.DbPool*/**'
+      - 'test/Compze.DbPool*/**'
+      - 'test/Compze.Tests.DbPool*/**'
+      - 'Compze.DbPool.slnx'
+      - '.github/workflows/dbpool-ci.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: dbpool-ci-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "true"
+
+jobs:
+  # Every SQL layer on Linux, a job each, with the job's database server in a service container, and a DbPool service built
+  # from this commit that owns it.
+  linux:
+    name: ${{ matrix.layer }} on Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        layer: [SqliteMemory, Sqlite, PgSql, MySql, MsSql]
+
+    services:
+      postgres:
+        image: ${{ matrix.layer == 'PgSql' && 'postgres:17' || '' }}
+        env:
+          POSTGRES_PASSWORD: "Development!1"
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      mysql:
+        image: ${{ matrix.layer == 'MySql' && 'mysql:8' || '' }}
+        env:
+          MYSQL_ROOT_PASSWORD: "Development!1"
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h localhost"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      mssql:
+        image: ${{ matrix.layer == 'MsSql' && 'mcr.microsoft.com/mssql/server:2022-latest' || '' }}
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: "Development!1"
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Development!1' -C -Q 'SELECT 1' || /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P 'Development!1' -Q 'SELECT 1'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # The service's specifications start services of their own on the job's server. PostgreSQL's and MySQL's defaults name it.
+      COMPOSABLE_MSSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING: "Data Source=localhost;Initial Catalog=master;User Id=sa;Password=Development!1;TrustServerCertificate=True;"
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Choose the SQL layer
+        run: |
+          echo "${{ matrix.layer }}" > test/Compze.DbPool.Tests.Infrastructure/TestUsingSqlLayers
+          echo "COMPZE_TEST_DIAGNOSTICS_DIRECTORY=$GITHUB_WORKSPACE/TestResults/diagnostics" >> "$GITHUB_ENV"
+          echo "COMPOSABLE_SQLITE_DATABASE_POOL_BASE_DIRECTORY=$RUNNER_TEMP/CompzeDbPool/Sqlite" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: dotnet build Compze.DbPool.slnx --configuration Debug
+
+      # The pools of the specifications reserve the server's databases from it, at port 7531 of this machine, where a pool
+      # looks when no CompzeDbPoolService setting names another.
+      - name: Start the DbPool service
+        if: matrix.layer == 'PgSql' || matrix.layer == 'MySql' || matrix.layer == 'MsSql'
+        run: |
+          case "${{ matrix.layer }}" in
+            PgSql) instance='"PostgreSql": "Host=localhost;Database=postgres;Username=postgres;Password=Development!1;"' ;;
+            MySql) instance='"MySql": "Server=localhost;Database=mysql;Uid=root;Pwd=Development!1;"' ;;
+            MsSql) instance='"MicrosoftSql": "Data Source=localhost;Initial Catalog=master;User Id=sa;Password=Development!1;TrustServerCertificate=True;"' ;;
+          esac
+          printf '{ %s, "ListenOn": "127.0.0.1", "Port": 7531 }\n' "$instance" > "$RUNNER_TEMP/dbpool-service.json"
+          nohup dotnet src/Compze.DbPool.Service/bin/Debug/net11.0/Compze.DbPool.Service.dll run --configuration "$RUNNER_TEMP/dbpool-service.json" >> "$RUNNER_TEMP/dbpool-service.log" 2>&1 &
+          for attempt in $(seq 1 120); do
+            if (echo > /dev/tcp/127.0.0.1/7531) 2>/dev/null; then exit 0; fi
+            sleep 0.5
+          done
+          echo "The DbPool service took no connections within 60 seconds. Its log:"
+          cat "$RUNNER_TEMP/dbpool-service.log"
+          exit 1
+
+      - name: Test
+        run: |
+          run_tests() {
+            dotnet test Compze.DbPool.slnx --configuration Debug --no-build --results-directory TestResults --logger trx \
+              --blame-hang --blame-hang-timeout 10min --blame-hang-dump-type full "$@"
+          }
+          namespace=.WithEveryThreadPoolThreadHeld.
+          case "${{ matrix.layer }}" in
+            PgSql|MySql|MsSql)
+              # A synchronous server call on Linux can need a thread-pool thread to complete its socket I/O. The specifications that
+              # hold every thread-pool thread run in test processes of their own, with inline socket completions.
+              test_exit=0
+              run_tests --filter "FullyQualifiedName!~$namespace" || test_exit=$?
+              run_tests --filter "FullyQualifiedName~$namespace" --environment DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS=1 || test_exit=$?
+              exit $test_exit ;;
+            *)
+              run_tests ;;
+          esac
+
+      - name: The DbPool service's log
+        if: always() && (matrix.layer == 'PgSql' || matrix.layer == 'MySql' || matrix.layer == 'MsSql')
+        run: if [ -f "$RUNNER_TEMP/dbpool-service.log" ]; then tail -n 200 "$RUNNER_TEMP/dbpool-service.log"; else echo "No DbPool service ran."; fi
+
+      - name: Upload the test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dbpool-test-results-linux-${{ matrix.layer }}
+          path: TestResults/**
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # The SQLite layers on Windows too, whose file locking and folders differ from Linux's. A job of its own, as GitHub's service
+  # containers can't run on a Windows runner.
+  windows:
+    name: ${{ matrix.layer }} on Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        layer: [SqliteMemory, Sqlite]
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Choose the SQL layer
+        run: |
+          echo "${{ matrix.layer }}" > test/Compze.DbPool.Tests.Infrastructure/TestUsingSqlLayers
+          echo "COMPZE_TEST_DIAGNOSTICS_DIRECTORY=$GITHUB_WORKSPACE/TestResults/diagnostics" >> "$GITHUB_ENV"
+          # On D:, where RUNNER_TEMP is: Windows' system temp folder is on C:, whose flushes stall for seconds under load.
+          echo "COMPOSABLE_SQLITE_DATABASE_POOL_BASE_DIRECTORY=$RUNNER_TEMP/CompzeDbPool/Sqlite" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: dotnet build Compze.DbPool.slnx --configuration Debug
+
+      - name: Test
+        run: >-
+          dotnet test Compze.DbPool.slnx --configuration Debug --no-build --results-directory TestResults --logger trx
+          --blame-hang --blame-hang-timeout 10min --blame-hang-dump-type full
+
+      - name: Upload the test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dbpool-test-results-windows-${{ matrix.layer }}
+          path: TestResults/**
+          if-no-files-found: ignore
+          retention-days: 7
