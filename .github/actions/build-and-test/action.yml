@@ -151,8 +151,6 @@ runs:
           if [ -n "$TEST_FILTER" ]; then no_tests_is_an_error=false; else no_tests_is_an_error=true; fi
           for specifications in test/*/WithEveryThreadPoolThreadHeld; do
             test_project=${specifications%/*}
-            # DbPool's, which Compze doesn't build, run in DbPool's own CI (.github/workflows/dbpool-ci.yml).
-            grep -q "\"$test_project/" Compze.AllProjects.slnx || continue
             runs_the_test_project "$test_project" || continue
             echo "Testing $test_project with every worker held and inline socket completions"
             run_tests "$test_project" --filter "$(filtered "FullyQualifiedName~$namespace")" \

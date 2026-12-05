@@ -4,19 +4,11 @@
     <Version>0.1.1-alpha</Version>
     <Description>Test databases from a DbPool for Compze's named MySQL domain databases: MySqlTestDatabases() has a root container and its clones use them.</Description>
   </PropertyGroup>
-  <!-- Compze.DbPool — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DbPool)' == 'true'">
-    <PackageReference Include="Compze.DbPool" Version="*-*" />
+  <ItemGroup>
+    <PackageReference Include="Compze.DbPool" Version="0.14.0-alpha" />
   </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DbPool)' != 'true'">
-    <ProjectReference Include="..\Compze.DbPool\Compze.DbPool.csproj" />
-  </ItemGroup>
-  <!-- Compze.DbPool.MySql — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DbPool_MySql)' == 'true'">
-    <PackageReference Include="Compze.DbPool.MySql" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DbPool_MySql)' != 'true'">
-    <ProjectReference Include="..\Compze.DbPool.MySql\Compze.DbPool.MySql.csproj" />
+  <ItemGroup>
+    <PackageReference Include="Compze.DbPool.MySql" Version="0.14.0-alpha" />
   </ItemGroup>
   <!-- Compze.DependencyInjection — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">

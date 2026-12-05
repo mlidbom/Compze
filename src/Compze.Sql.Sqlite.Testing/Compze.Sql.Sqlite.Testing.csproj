@@ -4,19 +4,11 @@
     <Version>0.1.1-alpha</Version>
     <Description>Test databases from a DbPool for Compze's named SQLite domain databases: SqliteTestDatabases() and SqliteMemoryTestDatabases() have a root container and its clones use them.</Description>
   </PropertyGroup>
-  <!-- Compze.DbPool — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DbPool)' == 'true'">
-    <PackageReference Include="Compze.DbPool" Version="*-*" />
+  <ItemGroup>
+    <PackageReference Include="Compze.DbPool" Version="0.14.0-alpha" />
   </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DbPool)' != 'true'">
-    <ProjectReference Include="..\Compze.DbPool\Compze.DbPool.csproj" />
-  </ItemGroup>
-  <!-- Compze.DbPool.Sqlite — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DbPool_Sqlite)' == 'true'">
-    <PackageReference Include="Compze.DbPool.Sqlite" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DbPool_Sqlite)' != 'true'">
-    <ProjectReference Include="..\Compze.DbPool.Sqlite\Compze.DbPool.Sqlite.csproj" />
+  <ItemGroup>
+    <PackageReference Include="Compze.DbPool.Sqlite" Version="0.14.0-alpha" />
   </ItemGroup>
   <!-- Compze.DependencyInjection — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">

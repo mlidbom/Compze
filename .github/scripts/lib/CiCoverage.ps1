@@ -35,13 +35,6 @@ $FilesCiDoesNotTest = @(
     '*.DotSettings'
     '*.ncrunchsolution'
     '*.ncrunchproject'
-    # DbPool, which Compze.AllProjects.slnx leaves out: Compze takes its packages from nuget, and .github/workflows/dbpool-ci.yml
-    # tests it. Directory.Build.targets imports DbPool's client's build file only into a build that has the client as a project.
-    'src/Compze.DbPool*'
-    'test/Compze.DbPool*'
-    'test/Compze.Tests.DbPool*'
-    'Compze.DbPool.slnx'
-    '.github/workflows/dbpool-ci.yml'
 )
 
 # What covers a commit is nearly always the commit before it, or one a few commits before. So only a commit's ancestors are

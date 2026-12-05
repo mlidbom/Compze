@@ -4,19 +4,11 @@
     <Version>0.1.1-alpha</Version>
     <Description>Test databases from a DbPool for Compze's named SQL Server domain databases: MsSqlTestDatabases() has a root container and its clones use them.</Description>
   </PropertyGroup>
-  <!-- Compze.DbPool — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DbPool)' == 'true'">
-    <PackageReference Include="Compze.DbPool" Version="*-*" />
+  <ItemGroup>
+    <PackageReference Include="Compze.DbPool" Version="0.14.0-alpha" />
   </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DbPool)' != 'true'">
-    <ProjectReference Include="..\Compze.DbPool\Compze.DbPool.csproj" />
-  </ItemGroup>
-  <!-- Compze.DbPool.MicrosoftSql — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DbPool_MicrosoftSql)' == 'true'">
-    <PackageReference Include="Compze.DbPool.MicrosoftSql" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DbPool_MicrosoftSql)' != 'true'">
-    <ProjectReference Include="..\Compze.DbPool.MicrosoftSql\Compze.DbPool.MicrosoftSql.csproj" />
+  <ItemGroup>
+    <PackageReference Include="Compze.DbPool.MicrosoftSql" Version="0.14.0-alpha" />
   </ItemGroup>
   <!-- Compze.DependencyInjection — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">
