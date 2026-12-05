@@ -1,6 +1,6 @@
 using System.Data.Common;
 using Compze.DbPool.ServiceClient._internal;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.DbPool._internal.Tasks;
 using Microsoft.Data.SqlClient;
 
 namespace Compze.DbPool.Service._private.Engines;

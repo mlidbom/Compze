@@ -2,8 +2,7 @@ using System.Data.Common;
 using System.Security.Cryptography;
 using System.Text;
 using Compze.DbPool.ServiceClient._internal;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
-using Compze.Underscore;
+using Compze.DbPool._internal.Tasks;
 using Npgsql;
 
 namespace Compze.DbPool.Service._private.Engines;

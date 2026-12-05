@@ -1,4 +1,4 @@
-using Compze.DbPool._private.Tasks;
+using Compze.DbPool._internal.Tasks;
 using Compze.Must;
 using Compze.xUnitBDD;
 

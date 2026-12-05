@@ -11,7 +11,7 @@ static class DbPoolServiceLenders
    /// each database it was lent, it runs <paramref name="beforeReturningEachDatabase"/>, the pool's creator's, then<br/>
    /// <paramref name="clearDriverPools"/>, which closes this process's idle connections in the driver's pool for the database's connection string.</summary>
    internal static IDatabaseLender For(SqlEngine engine, TimeSpan reservationLength, Action<string> clearDriverPools, Action<string>? beforeReturningEachDatabase) =>
-      new DbPoolServiceLender(DbPoolServiceConnection.To(ConfiguredDbPoolService.OfThisProcess), engine, reservationLength,
+      new DbPoolServiceLender(DbPoolServiceClient.Of(ConfiguredDbPoolService.OfThisProcess), engine, reservationLength,
                               connectionString =>
                               {
                                  beforeReturningEachDatabase?.Invoke(connectionString);

@@ -1,7 +1,6 @@
 using System.Diagnostics;
-using Compze.Contracts;
 using Compze.DbPool.ServiceClient._internal;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.DbPool._internal.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -23,7 +22,7 @@ static class AsAWindowsService
          return 1;
       }
 
-      var program = Environment.ProcessPath._assert().NotNull();
+      var program = Environment.ProcessPath ?? throw new InvalidOperationException("This process has no path to install the Windows service with.");
       return await ServiceControlAsync("create", ServiceName, "binPath=", $"\"{program}\" windows-service --configuration \"{configurationFile.FullName}\"", "start=", "delayed-auto", "DisplayName=", "Compze DbPool service").caf() is var created and not 0
                 ? created
                 : await ServiceControlAsync("start", ServiceName).caf();
@@ -55,7 +54,7 @@ static class AsAWindowsService
    {
       var startInfo = new ProcessStartInfo("sc.exe") { UseShellExecute = false };
       foreach(var argument in arguments) startInfo.ArgumentList.Add(argument);
-      using var serviceControl = Process.Start(startInfo)._assert().NotNull();
+      using var serviceControl = Process.Start(startInfo) ?? throw new InvalidOperationException("sc.exe didn't start.");
       await serviceControl.WaitForExitAsync().caf();
       return serviceControl.ExitCode;
    }

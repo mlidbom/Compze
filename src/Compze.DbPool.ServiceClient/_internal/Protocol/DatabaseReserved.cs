@@ -1,18 +1,22 @@
+using System.Text.Json.Serialization;
+
 namespace Compze.DbPool.ServiceClient._internal.Protocol;
 
 ///<summary>The answer to <see cref="ReserveDatabase"/>: the database reserved, or why the service reserved none.</summary>
 sealed class DatabaseReserved : AnswerOfTheDbPoolService
 {
-   internal DatabaseReserved(string databaseName, string connectionString)
+   [JsonConstructor]
+   DatabaseReserved(string databaseName = "", string connectionString = "", string? whyRefused = null) : base(whyRefused)
    {
       DatabaseName = databaseName;
       ConnectionString = connectionString;
    }
 
-   internal static DatabaseReserved Refused(string whyRefused) => new() { WhyRefused = whyRefused };
+   internal static DatabaseReserved Reserved(string databaseName, string connectionString) => new(databaseName, connectionString);
 
-   public string DatabaseName { get; private set; } = string.Empty;
-   public string ConnectionString { get; private set; } = string.Empty;
+   internal static DatabaseReserved Refused(string whyRefused) => new(whyRefused: whyRefused);
 
-   DatabaseReserved() {}
+   public string DatabaseName { get; }
+
+   public string ConnectionString { get; }
 }

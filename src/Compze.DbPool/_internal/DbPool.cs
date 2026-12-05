@@ -1,5 +1,5 @@
 using Compze.DbPool._private;
-using Compze.DbPool._private.Tasks;
+using Compze.DbPool._internal.Tasks;
 using Compze.Threading;
 using Compze.Threading.ResourceAccess;
 

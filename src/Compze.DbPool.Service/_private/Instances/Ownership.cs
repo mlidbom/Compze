@@ -1,7 +1,7 @@
 using System.Data.Common;
 using System.Globalization;
 using System.Text.RegularExpressions;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.DbPool._internal.Tasks;
 
 namespace Compze.DbPool.Service._private.Instances;
 
@@ -47,6 +47,9 @@ sealed class Ownership : IAsyncDisposable
    internal Pool? PoolWithId(Guid poolId) => _pools.GetValueOrDefault(poolId);
 
    internal PoolDatabase? DatabaseWithId(long id) => _databases.GetValueOrDefault(id);
+
+   ///<summary>The database with the id <paramref name="id"/>, which the service owns: one it doesn't own is a bug.</summary>
+   internal PoolDatabase TheDatabaseWithId(long id) => DatabaseWithId(id) ?? throw new InvalidOperationException($"The service owns no database with the id {id}.");
 
    internal PoolDatabase? DatabaseReservedFor(Guid poolId, string reservationName) => Databases.FirstOrDefault(it => it.IsReservedFor(poolId, reservationName));
 

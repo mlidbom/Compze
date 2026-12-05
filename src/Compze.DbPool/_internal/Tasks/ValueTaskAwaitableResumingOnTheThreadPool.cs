@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 
-namespace Compze.DbPool._private.Tasks;
+namespace Compze.DbPool._internal.Tasks;
 
 ///<summary>What <c>await valueTask.caf()</c> awaits for a <see cref="ValueTask"/>, in place of the BCL's<br/>
 /// <see cref="ConfiguredValueTaskAwaitable"/>: the await resumes on the thread pool, as <see cref="ConfigureAwaitCE"/> describes. It is its own<br/>

@@ -1,7 +1,7 @@
 using System.Data.Common;
 using System.Globalization;
 using Compze.DbPool.ServiceClient._internal;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.DbPool._internal.Tasks;
 
 namespace Compze.DbPool.Service._private.Engines;
 

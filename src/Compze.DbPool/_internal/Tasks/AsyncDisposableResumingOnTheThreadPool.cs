@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 
-namespace Compze.DbPool._private.Tasks;
+namespace Compze.DbPool._internal.Tasks;
 
 ///<summary>What <c>await using(disposable.caf())</c> disposes, in place of the BCL's <see cref="ConfiguredAsyncDisposable"/>: the await<br/>
 /// of the disposal resumes on the thread pool, as <see cref="ConfigureAwaitCE"/> describes. The code the compiler generates for<br/>

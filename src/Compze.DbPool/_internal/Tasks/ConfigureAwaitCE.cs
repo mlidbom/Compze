@@ -1,4 +1,4 @@
-namespace Compze.DbPool._private.Tasks;
+namespace Compze.DbPool._internal.Tasks;
 
 ///<summary>
 /// DbPool's own <c>caf()</c>, which its awaits apply in place of <c>ConfigureAwait(false)</c>: the await doesn't capture the<br/>
@@ -28,6 +28,11 @@ static class ConfigureAwaitCE
    {
       ///<summary>Awaited, resumes on the thread pool without capturing the <see cref="SynchronizationContext"/>: see <see cref="ConfigureAwaitCE"/>.</summary>
       internal TaskAwaitableResumingOnTheThreadPool caf() => new(@this);
+
+      ///<summary><see cref="caf(Task)"/>, with the await configured by <paramref name="options"/> as the BCL's<br/>
+      /// <see cref="Task.ConfigureAwait(ConfigureAwaitOptions)"/> configures one: such as by <see cref="ConfigureAwaitOptions.SuppressThrowing"/>,<br/>
+      /// by which a failed or canceled task ends the await without throwing.</summary>
+      internal TaskAwaitableResumingOnTheThreadPool caf(ConfigureAwaitOptions options) => new(@this, options);
    }
 
    extension<TResult>(Task<TResult> @this)

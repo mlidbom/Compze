@@ -71,10 +71,10 @@ public static class AwaitThroughCafPolicy
    /// Compze.Internals.SystemCE nor Compze.Threading's internal caf.</summary>
    static readonly IReadOnlySet<string> DbPoolsCopiesOfCafsAwaitables = new HashSet<string>(StringComparer.Ordinal)
    {
-      "Compze.DbPool._private.Tasks.TaskAwaitableResumingOnTheThreadPool",
-      "Compze.DbPool._private.Tasks.TaskAwaitableResumingOnTheThreadPool`1",
-      "Compze.DbPool._private.Tasks.ValueTaskAwaitableResumingOnTheThreadPool",
-      "Compze.DbPool._private.Tasks.ValueTaskAwaitableResumingOnTheThreadPool`1"
+      "Compze.DbPool._internal.Tasks.TaskAwaitableResumingOnTheThreadPool",
+      "Compze.DbPool._internal.Tasks.TaskAwaitableResumingOnTheThreadPool`1",
+      "Compze.DbPool._internal.Tasks.ValueTaskAwaitableResumingOnTheThreadPool",
+      "Compze.DbPool._internal.Tasks.ValueTaskAwaitableResumingOnTheThreadPool`1"
    };
 
    static bool IsOneOfCafsAwaitables(Type type) => CafsAwaitables.Contains(type) || DbPoolsCopiesOfCafsAwaitables.Contains(type.FullName!);

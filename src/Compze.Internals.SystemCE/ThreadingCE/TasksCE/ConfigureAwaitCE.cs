@@ -45,7 +45,7 @@ namespace Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 ///</remarks>
 public static class ConfigureAwaitCE
 {
-   //refactor: Compze.DbPool keeps a copy of caf and of Compze.Threading's awaitables, in Compze.DbPool._private.Tasks, since it doesn't
+   //refactor: Compze.DbPool keeps a copy of caf and of Compze.Threading's awaitables, in Compze.DbPool._internal.Tasks, since it doesn't
    //   depend on Compze.Internals.SystemCE, and Compze.Threading's caf is internal: a fix here is a fix there. Once Compze.Threading offers caf
    //   publicly, DbPool's copy goes.
 
