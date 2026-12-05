@@ -1,0 +1,119 @@
+# DbPool becomes its own fproj: the plan
+
+Magnus's go, 2026-12-05, on topic `19b92c97e9604146a4c12d503fa6bdc6`; the decisions are on topic
+`5b3e4b0e1b0141da9a334a585cad5dc8`, and the evidence is in `dev_docs/dbpool-coupling-inventory.md` at the repository
+root. Built by `dbpool-service`, on its branch of that name, one release per step, each through `compze-owner-rep`.
+
+**Where it ends:** the repository `mlidbom/Compze.DbPool`, checked out at `C:\Dev\Compze.DbPool`, with the seven
+`Compze.DbPool*` packages under their names of today. Its shipped code uses Compze.Threading and
+Compze.Threading.Interprocess alone, by their public APIs, from nuget, with version floors. Its specifications also
+take Compze.Must, Compze.xUnitBDD and Compze.Threading.Testing from nuget. Compze takes DbPool and its service from
+nuget, through one new package per database, which hold what is Compze.Sql's.
+
+## The steps
+
+Each step leaves both builds green and ships on its own. The first four happen in this repository; the fifth moves
+the files.
+
+### 1. Compze.Sql's test-database integration moves to Compze's side (1–2 days)
+
+- **The schema fallback goes.** Both DbPool services run 0.4.0, which sets schemas up, so `DbPoolServiceLender.SetUpHere`
+  and the set-up each server provider passes for it go, and with them the providers' use of Compze.Sql's schema
+  managers.
+- **DbPool can be built without a container:** one public factory per database, taking the reservation length. The
+  pool's type becomes an interface, as Compze's rules prefer, since nothing outside DbPool creates or derives from it.
+- **New, in Compze: one package per database** holding `MsSqlTestDatabases()`, `MySqlTestDatabases()`,
+  `PgSqlTestDatabases()`, `SqliteTestDatabases()` and `SqliteMemoryTestDatabases()`: the pool's registration in
+  Compze's dependency injection, one pool per root shared by its clones, and the clearing of the driver pools Compze
+  derives for operations that commit on their own (`PoolsOfTheirOwn`), before the pool gives its databases back. The
+  adapter does that clearing as it disposes the pool, so DbPool's API gets no hook for it.
+  - **Names, Magnus's to choose:** I propose `Compze.Sql.MicrosoftSql.Testing`, `Compze.Sql.MySql.Testing`,
+    `Compze.Sql.PostgreSql.Testing` and `Compze.Sql.Sqlite.Testing`, after `Compze.Hosting.Testing` and
+    `Compze.Threading.Testing`. The extension methods keep their names.
+- **Gone from DbPool:** Compze.Sql.Common, Compze.Sql.<database> and Compze.DependencyInjection, and the friend grants
+  from Compze.Sql to DbPool.
+- **Released:** the DbPool libraries, and the four new packages at `0.1.0-alpha`.
+
+### 2. DbPool drops SystemCE, Logging, Contracts and Underscore (1–2 days)
+
+- **The conveniences are copied** as plain BCL code. The type-name formatter that builds the key of the machine-wide
+  state keeps it byte for byte, so an old and a new DbPool on one machine go on sharing their SQLite reservations.
+- **`caf()` is copied into DbPool,** with specifications of its own: a completed await continues where it is; an
+  incomplete one whose task completes on a dedicated thread resumes on the thread pool. Each copy names the other.
+- **The leak collector and its failing check move into DbPool's own test runs;** Compze's test harness stops reading
+  it. A pool that was never disposed is still reported on standard error, in every process.
+- **Logging goes, simply:** the information and debug lines go; the three warnings (a SQLite reset redone, a lost
+  connection to the service, a pool never disposed) go to standard error. `DbPool.SetLogLevel` goes.
+- **Contracts' assertions become the BCL's checks,** since the decisions name only the two Threading packages.
+- **Released:** the DbPool libraries and the service.
+
+### 3. DbPool's client and service speak a protocol of their own (3–5 days, two releases)
+
+- **The protocol:** TCP, one request and one reply per connection, JSON through the BCL's System.Text.Json, a version
+  in every request. Three operations: open a pool, reserve a database (with its schema, or none), return a pool. The
+  client names the pool it opens, so a retry after a lost reply opens nothing twice; reserving and returning already
+  bear a retry.
+- **Kept, each with a specification:** the first synchronous reservation with every thread-pool thread held (the
+  synchronous path uses blocking sockets, no thread-pool work at all); the retry after a lost reply; 5 seconds to find
+  a service the first time, 30 to find one again; a full pool, an unreachable service and a refusal told apart.
+- **Old clients go on working:** every Compze branch not yet merged with main runs today's client, over Tessaging.
+  - **3a, the service alone:** it serves both, the old protocol at port 7531 as now, the new one at a new port, 7532.
+    I update both machines' services, and threadripper's firewall for the new port.
+  - **3b, the client:** it speaks only the new protocol. Compze's `CompzeDbPoolService` setting moves to port 7532.
+  - The client drops Tessaging, Hosting, Serialization.SystemTextJson, the dependency injection packages and
+    TypeIdentifiers. The service keeps them until step 5 removes the old protocol.
+- **Measured again:** lending times, from this machine against threadripper's service, against today's.
+
+### 4. Compze takes DbPool and its service from nuget (2–3 days)
+
+- **DbPool's specifications get a harness of their own,** out of the unpublished Compze.Tests.Infrastructure: each
+  database in turn, child processes, and the fixture that holds every thread-pool thread, copied.
+- **Compze stops building DbPool:** its sprojs leave `Compze.AllProjects.slnx` and Compze.Tests.CodePolicies, so FlexRef
+  restores them as packages; CI installs the service tool from nuget, at the version a tool manifest names, instead of
+  building it; the root `nuget.config` gets the shared feed, with `Compze.*` on both feeds, as
+  `dev_docs/consumer-nuget-sources.md` says.
+- **DbPool's own CI workflow,** which runs its specifications on SQLite and the three servers, runs here only when
+  DbPool's files change. The same file moves with them in step 5.
+
+### 5. The move (1–2 days)
+
+- **The old protocol goes,** once Compze's active branches have merged main past step 3b; I check them first. The
+  service then depends on the Threading packages, the database drivers and Microsoft's hosting alone. Released.
+- **The repository:** created once `compze-owner-rep` agrees; DbPool's files moved with their history; a solution,
+  build files, `nuget.config`, and CI and publish workflows of its own, after FlexRef's. The DbPool commands of the
+  DevScripts move with it (`C-Start-DbPoolService`, `C-Stop-DbPoolService`, `C-Update-InstalledDbPoolService`,
+  `C-Watch-DbPool`); `C-Set-TestDatabaseServers`, which chooses Compze's test servers, stays.
+- **One version for the whole family,** one changelog and one tag per release, so FlexRef's publish workflow serves
+  with seven packages in place of one. The first release from the new repository takes a version above every package's
+  current one. Without it, the new repository needs Compze's release tooling.
+- **Magnus, then:** a nuget.org Trusted Publishing policy for owner MagnusLidbom, repository `mlidbom/Compze.DbPool`,
+  workflow `publish.yml`, before its first release. I'll ask through `compze-owner-rep`, with these settings.
+- **Compze deletes** DbPool's sources and what its release tooling knows of DbPool.
+
+### 6. First after the move: a returned database's lock-holding sessions
+
+From `compze-owner-rep`, Magnus on topic `54e2094d5a4e4b208d4352eb8eeab117`, the cause on topic
+`9d84d6fcd4f0430eb9a7aaf080131406`.
+
+- **The service:** when a database comes back, it ends only the sessions that still hold a lock in it (PostgreSQL's
+  `pg_locks`; SQL Server's `sys.dm_tran_locks`, without the shared lock every connection holds on its database;
+  MySQL's user-level locks in `performance_schema.metadata_locks`), reports it loudly, naming the reservation that gave
+  the database back, then empties it and lends it again. Idle pooled connections hold no locks, so none is touched.
+- **Compze, beside it:** the memory image store's message for a missing holder row names the second cause, a holder
+  row dropped with the tables. After the move these are two releases, one per repository.
+
+## What changes for whom
+
+- **Compze's tests,** DbPool's only consumer: the new adapter packages and their namespaces in place of
+  `Compze.DbPool.<database>`; no `SetLogLevel`; the service at port 7532.
+- **No shipped Compze package depends on DbPool,** before or after.
+- **The machines:** both services updated at steps 3a, 3b and 5, by the standing approval of 2026-12-04.
+- **Releases from then on:** a Tessaging or Compze.Sql release needs no DbPool release. A Threading fix that DbPool
+  needs ships from Compze first.
+
+## Things decided on the way
+
+- **Two releases for step 3,** rather than a coordinated switch: the branches other aigents work on keep working.
+- **No hook in DbPool for Compze's derived driver pools:** the adapter clears them before it disposes the pool.
+- **The starvation fixture is copied** into DbPool's harness. Whether Compze.Threading.Testing should offer it is a
+  question I'll put on a topic of its own if the copy shows it belongs there.
