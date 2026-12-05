@@ -19,7 +19,7 @@
     <PackageReference Include="xunit.v3.extensibility.core" Version="4.0.3" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Compze.DbPool" Version="0.16.0-alpha" />
+    <PackageReference Include="Compze.DbPool" Version="$(CompzeDbPoolVersion)" />
   </ItemGroup>
   <!-- Compze.Contracts — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Contracts)' == 'true'">
