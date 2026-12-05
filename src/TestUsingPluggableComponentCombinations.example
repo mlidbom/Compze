@@ -5,15 +5,15 @@
 
 #MsSql:Microsoft:NamedPipes
 #PgSql:Microsoft:NamedPipes
-#MySql:Microsoft:NamedPipes
+MySql:Microsoft:NamedPipes
 #Sqlite:Microsoft:NamedPipes
-SqliteMemory:Microsoft:NamedPipes
+#SqliteMemory:Microsoft:NamedPipes
 
 #MsSql:Microsoft:Tcp
 #PgSql:Microsoft:Tcp
-#MySql:Microsoft:Tcp
+MySql:Microsoft:Tcp
 #Sqlite:Microsoft:Tcp
-SqliteMemory:Microsoft:Tcp
+#SqliteMemory:Microsoft:Tcp
 
 #MsSql:Autofac:NamedPipes
 #PgSql:Autofac:NamedPipes

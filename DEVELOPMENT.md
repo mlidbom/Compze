@@ -4,11 +4,11 @@
 
 - **Visual Studio 2022**, **JetBrains Rider** or **Visual Studio Code**, 
 
-### Optional: External Database Servers
-If you want to test against real database servers (recommended for comprehensive testing):
+### Database Servers
+The tests run against database servers, through a DbPool service (below):
 - Microsoft SQL Server
-- PostgreSQL  
-- MySQL
+- PostgreSQL
+- MySQL, which the tests use by default
 
 ## Initial Setup
 
@@ -18,19 +18,18 @@ In the root of the project:
 
 1. **Optional**: Copy `TestUsingPluggableComponentCombinations.example` to `TestUsingPluggableComponentCombinations`
    - If you don't create this file, it will be automatically created from the example during the first build
-   - **By default, tests run using SQLite in-memory** with no required configuration.
-2. Edit this file to configure which database servers the tests run against
-3. To test against external databases, uncomment the desired combinations in the config file
+   - **By default, tests run on MySQL,** with the Microsoft DI container, over named pipes and TCP.
+2. Edit this file to configure which database servers the tests run against: uncomment the combinations you want
 
 ### 2. Open the Solution
 
 Open `Compze.AllProjects.slnx` in Visual Studio 2022 or Rider.
 
 
-### Optional: External Database Servers
+### The DbPool service
 
-The tests against SQL Server, PostgreSQL and MySQL reserve their databases from a **DbPool service**: one process that owns
-the servers and lends their empty databases to the test processes of every machine that uses it. The SQLite tests need none.
+The tests reserve their databases from a **DbPool service**: one process that owns the servers and lends their empty
+databases to the test processes of every machine that uses it.
 
 #### Running a service on this machine
 
@@ -82,7 +81,7 @@ This environment variable lets you adjust the expectations for the performance t
 ### Test Configuration Options
 
 Edit `TestUsingPluggableComponentCombinations` to control:
-- Which persistence layers to test (SQLite in-memory by default, can enable SQL Server, PostgreSQL, MySQL, file-based SQLite)
+- Which persistence layers to test (MySQL by default, can enable SQL Server and PostgreSQL)
 - Which dependency injection containers to test (Microsoft DI, Autofac)
 - Other pluggable component combinations
 
@@ -97,10 +96,9 @@ Edit `TestUsingPluggableComponentCombinations` to control:
 ### Database Connection Failures
 
 If tests fail with database connection errors
-1. Verify your SQL server is running
+1. Verify your SQL server and the DbPool service are running
 2. Check that the connection string is correct
 3. Ensure you have appropriate permissions to create databases
-4. **Quick fix:** Switch back to SQLite in-memory by editing `TestUsingPluggableComponentCombinations` to only enable `SqliteMemory:Microsoft`
 
 ### Performance Test Failures
 
