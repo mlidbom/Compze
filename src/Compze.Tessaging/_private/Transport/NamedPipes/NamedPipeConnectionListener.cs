@@ -32,10 +32,10 @@ sealed class NamedPipeConnectionListener : IConnectionListener
 
    public async Task StopListeningAsync()
    {
-      if(_listenerLoops is null) return;
-      await _cancellationSource.CancelAsync().caf();
-      await Task.WhenAll(_listenerLoops).caf();
+      if(_listenerLoops is not {} listenerLoops) return;
       _listenerLoops = null;
+      await _cancellationSource.CancelAsync().caf();
+      await Task.WhenAll(listenerLoops).caf();
    }
 
    public async ValueTask DisposeAsync()
@@ -46,33 +46,36 @@ sealed class NamedPipeConnectionListener : IConnectionListener
 
    async Task ListenerLoopAsync(NamedPipeServerStream instance, Action<Stream> serveConnection)
    {
-      while(!_cancellationSource.IsCancellationRequested)
+      //The instance not yet handed to serveConnection is the loop's to close, also when the loop ends on a failure.
+      try
       {
-         try
+         while(!_cancellationSource.IsCancellationRequested)
          {
-            //review: a wait that fails while the listener is not stopping ends this instance's loop, and the listener has one
-            //   listening instance fewer from then on; the failure shows only when it stops. Windows documents one such failure
-            //   that concerns one client alone: a client that connects to an instance and closes its end before the instance
-            //   waits, here between CreateListeningInstance and this call, fails ConnectNamedPipe with ERROR_NO_DATA, which .NET
-            //   throws as an IOException. Never seen. The TCP listener's counterpart, a connection reset before it was accepted,
-            //   was seen and is skipped (TcpConnection.AcceptSkippingResetConnectionsAsync).
-            await instance.WaitForConnectionAsync(_cancellationSource.Token).caf();
-         }
+            try
+            {
+               //review: a wait that fails while the listener is not stopping ends this instance's loop, and the listener has one
+               //   listening instance fewer from then on; the failure shows only when it stops. Windows documents one such failure
+               //   that concerns one client alone: a client that connects to an instance and closes its end before the instance
+               //   waits, here between CreateListeningInstance and this call, fails ConnectNamedPipe with ERROR_NO_DATA, which .NET
+               //   throws as an IOException. Never seen. The TCP listener's counterpart, a connection reset before it was accepted,
+               //   was seen and is skipped (TcpConnection.AcceptSkippingResetConnectionsAsync).
+               await instance.WaitForConnectionAsync(_cancellationSource.Token).caf();
+            }
 #pragma warning disable CA1031 //The filter makes this narrow: only while stopping — the canceled wait / disposed listener is the shutdown signal itself, not a failure.
-         catch(Exception) when(_cancellationSource.IsCancellationRequested)
+            catch(Exception) when(_cancellationSource.IsCancellationRequested)
 #pragma warning restore CA1031
-         {
-            await instance.DisposeAsync().caf();
-            return;
-         }
+            {
+               return;
+            }
 
-         //Hand the accepted connection off to be served on its own task and loop back at once to accept the next: this
-         //instance never blocks on a handler, so every listening instance stays ready to accept even under a burst of clients.
-         var accepted = instance;
-         instance = CreateListeningInstance();
-         serveConnection(accepted);
+            //Hand the accepted connection off to be served on its own task and loop back at once to accept the next: this
+            //instance never blocks on a handler, so every listening instance stays ready to accept even under a burst of clients.
+            var accepted = instance;
+            instance = CreateListeningInstance();
+            serveConnection(accepted);
+         }
       }
-      await instance.DisposeAsync().caf();
+      finally { await instance.DisposeAsync().caf(); }
    }
 
    NamedPipeServerStream CreateListeningInstance() =>

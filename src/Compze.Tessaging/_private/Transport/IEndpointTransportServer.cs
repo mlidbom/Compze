@@ -12,7 +12,8 @@ namespace Compze.Tessaging._private.Transport;
 /// Which transport implements the server — named pipes or TCP — is decided by the composition: each transport registers<br/>
 /// its implementation guarded (first registration wins), so every communication style's transport registration can demand a<br/>
 /// server without conflicting when an endpoint hosts several styles.</remarks>
-interface IEndpointTransportServer : IAsyncDisposable
+///<remarks>The endpoint starts and stops its server, and the endpoint's container, which creates the server, disposes it.</remarks>
+interface IEndpointTransportServer
 {
    ///<summary>The address clients connect to while the server is listening, or <see langword="null"/> when it is not - before it<br/>
    /// has started and after it has stopped. A single atomic read, so it is safe to read concurrently with the server starting or<br/>
