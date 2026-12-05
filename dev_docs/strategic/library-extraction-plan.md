@@ -38,10 +38,15 @@ released from.
 | Compze.Underscore | Compze.Underscore | 2026-12-05 |
 | Compze.xUnit | Compze.xUnit, Compze.xUnitBDD, Compze.xUnitMatrix | 2026-12-05 |
 | Compze.Must | Compze.Must | 2026-12-05 |
-| Compze.Threading | Compze.Threading, Compze.Threading.Interprocess, Compze.Threading.Testing | next |
+| Compze.Threading | Compze.Threading, Compze.Threading.Interprocess, Compze.Threading.Testing | 2026-12-05 |
 
 `dev_docs/utilities-coupling-inventory.md` is the mapping that the move followed: what coupled each utility to Compze,
-and the steps.
+and the steps. Compze.Utilities' `dev_docs/moving-in-from-compze.md` is the record of each family's move.
+
+Compze takes each family's packages at the versions its own packages were released with, so a release of the utilities
+releases nothing of Compze's. The Threading family's newer releases can't reach even Compze's tests while its packages
+stay: Threading.Interprocess requires exactly its own family's Threading, and reaches the tests through Compze's packages
+and DbPool's. Compze moves to a newer family as a release of its own.
 
 ## What stays in Compze
 
