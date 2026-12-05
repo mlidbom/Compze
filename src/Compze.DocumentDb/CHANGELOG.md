@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.6.3-alpha
 
+- **Stores documents in SQL Server, PostgreSQL or MySQL.** Compze dropped SQLite: it runs one writer at a time, so it could never be a fully supported persistence layer. Compze.DocumentDb.Sqlite is discontinued: its last version, 0.5.17-alpha, requires this package's 0.6.3-alpha exactly, so an application on SQLite stays there.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.19.0-internal (was 0.18.3-internal), Compze.Threading 0.17.0-alpha (was 0.16.3-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Abstractions 0.9.1-alpha (was 0.9.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 

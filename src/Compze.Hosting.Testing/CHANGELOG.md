@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.6.1-alpha
 
+- **The README no longer names `SqliteTestDatabases()` and `SqliteMemoryTestDatabases()`:** Compze dropped SQLite, and Compze.Sql.Sqlite.Testing is discontinued.
 - **The README names Compze.Sql.PostgreSql.Testing** for `PgSqlTestDatabases()`, which moved there from Compze.DbPool.PostgreSql.
 
 ## 0.6.0-alpha
