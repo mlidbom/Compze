@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 - **The process locks of an endpoint's tommand runners are opened over their files,** as Compze.Threading.Interprocess now opens one. Each lock file is where it was, `lock-domain.lock` and `<endpoint id>-<store id>.lock`, so processes of this version and earlier ones still exclude each other. A holder records itself in `<lock file>.holder` beside it, where it was `<lock name>.holder`.
 - **Requires newer minor versions of other Compze packages:** Compze.Threading.Interprocess 0.17.0-alpha (was 0.16.4-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **An endpoint listening over TCP goes on accepting connections past one that its client reset before the endpoint accepted it.** On Windows, accepting such a connection fails, and the endpoint stopped accepting at that failure: it served no one from then on, until it was stopped. It now logs a warning and accepts the next connection. A connection waits to be accepted while the endpoint's process is too busy to accept, and a client resets a connection when it aborts it.
 
 ## 0.27.0-alpha
 

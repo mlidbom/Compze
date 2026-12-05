@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Breaking: a registry's name must be a file name, with neither `/` nor `\` in it,** or opening it throws an `ArgumentException`. Before, what a file name can't hold was replaced with `_`, so `a:b` and `a_b` were one registry.
 - **Requires newer minor versions of other Compze packages:** Compze.Threading.Interprocess 0.17.0-alpha (was 0.16.4-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.27.1-alpha (was 0.27.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+- **An `EndpointRegistryServer` goes on accepting connections past one that its client reset before the server accepted it.** On Windows, accepting such a connection fails, and the server stopped accepting at that failure: no registry opened on it from then on was served, until it was disposed. It now logs a warning and accepts the next connection. A connection waits to be accepted while the server's process is too busy to accept, and a client resets a connection when it aborts it.
 
 ## 0.10.9-alpha
 
