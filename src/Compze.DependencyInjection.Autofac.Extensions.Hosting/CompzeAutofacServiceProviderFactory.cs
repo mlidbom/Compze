@@ -12,6 +12,11 @@ public class CompzeAutofacServiceProviderFactory(AutofacContainerBuilder builder
    readonly ContainerOptions _options = options ?? ContainerOptions.Default;
 
    public global::Autofac.ContainerBuilder CreateBuilder(IServiceCollection services) =>
+      //bug: Autofac, not Compze, owns the services Populate registers, so their disposal still stops at the first of them whose
+      //   disposal throws, and leaves undisposed every component created before it, Compze's own included. The container of
+      //   MicrosoftServiceProviderFactory disposes them all, and then throws every failure. Compze disposes only what it registers
+      //   itself, through the Autofac adapter's ComponentDisposal. Fixing it means registering the services through Compze's
+      //   disposal rather than through Populate. (Found 2026-12-05.)
       _builder.CastTo<IAutofacBuilderInternals>()
               .ContainerBuilder
               ._mutate(it => it.Populate(services));

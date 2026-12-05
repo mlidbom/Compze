@@ -24,8 +24,10 @@ prerelease argument to GitHub CLI. The retry resumed with the original artifact 
 Nuget.org accepted the last upload at 21:43:54 UTC. All 29 GitHub tags point at the release commit, and the 58 release
 asset digests matched the artifact. [Draft-creation fix](https://github.com/mlidbom/Compze/commit/67578d3456521e5df2eca61610a9c0b2f06d0862)
 
-At 22:32:03 UTC all 29 package URLs on the shared feed returned 404 and the feed inventory was empty. Its Pages
-branch had one reachable commit. Two seconds later a fresh SQL consumer restored the same version from nuget.org.
+At 22:32:03 UTC all 29 package URLs on the shared feed returned 404 and the feed inventory was empty: the release's
+prune job had removed them once nuget.org listed them. Its Pages branch had one reachable commit. Two seconds later a
+fresh SQL consumer restored the same version from nuget.org. Since 2026-12-05 releases don't prune: a daily workflow of
+mlidbom/nuget-feed removes a version a week after nuget.org lists it.
 
 The hosted website step stopped after DocFX printed a color-formatted zero-warning summary. The release's publishing
 script then published compze.net from a detached checkout of `30dc1aaae` on this machine, confirmed by its live
