@@ -59,7 +59,6 @@ public static partial class ProductionComponentSubstitutionPolicy
       typeof(Tessaging.Endpoints.IEndpointIdentity),                  // an endpoint's name and id
       typeof(TypeIdentifiers.IAssemblyTypeMapper),                    // an assembly's declaration of the persistent names of its types
       typeof(Abstractions.Configuration.IConfigurationParameterProvider), // where configuration parameters are read from
-      typeof(DbPool.SystemCE.IStrictlyManagedResource),               // a resource whose disposal the consumer wants policed
       typeof(DependencyInjection.Abstractions.IComponentSet<>),       // a set of components registered together
       typeof(Internals.Logging.ILogBackend),                          // the logging backend log statements are written to
       typeof(Internals.SystemCE.IStaticInstancePropertySingleton<>),  // a type reached through a static Instance property

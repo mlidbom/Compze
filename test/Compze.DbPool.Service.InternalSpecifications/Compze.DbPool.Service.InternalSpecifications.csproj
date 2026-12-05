@@ -8,6 +8,12 @@
     <CompzeTestsReadTheOutputFolderOf>Compze.Tests.DbPoolService.ChildProcess.Internals</CompzeTestsReadTheOutputFolderOf>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Ends the test process when a pool that a test never disposed is finalized, saying where it was created: see
+         Compze.DbPool._private.NeverDisposedPoolDetector. The assembly fixture FinalizersRunAtTheEndOfTheTestRun has the last ones
+         finalized at the end of the run. -->
+    <RuntimeHostConfigurationOption Include="Compze.DbPool.FailFastOnAPoolNeverDisposed" Value="true" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.0" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
       <PrivateAssets>all</PrivateAssets>

@@ -1,4 +1,4 @@
-using Compze.DbPool.SystemCE;
+using Compze.DbPool._private;
 using Compze.DbPool._private.Tasks;
 using Compze.Threading;
 using Compze.Threading.ResourceAccess;
@@ -9,7 +9,7 @@ namespace Compze.DbPool._internal;
 
 ///<summary>The one implementation of <see cref="IDbPool"/>: it reserves its databases from an <see cref="IDatabaseLender"/>, as each<br/>
 /// database's package creates it.</summary>
-sealed partial class DbPool : StrictlyManagedResourceBase<DbPool>, IDbPool
+sealed partial class DbPool : IDbPool
 {
    ///<summary>How long a pool's reservations last unless its creator says otherwise: 65 seconds, or 10 minutes when a debugger is attached as the<br/>
    /// pool is created, so that a test stopped at a breakpoint keeps its databases.</summary>
@@ -27,7 +27,12 @@ sealed partial class DbPool : StrictlyManagedResourceBase<DbPool>, IDbPool
    ///<summary>Where the pool borrows its databases.</summary>
    readonly IDatabaseLender _lender;
 
-   DbPool(IDatabaseLender lender) : base(forceStackTraceAllocation: false) => _lender = lender;
+   DbPool(IDatabaseLender lender) => _lender = lender;
+
+   readonly NeverDisposedPoolDetector _neverDisposedPoolDetector = new();
+
+   ///<summary>Whether <see cref="Dispose"/> has begun: read and written under the pool's lock.</summary>
+   bool _disposed;
 
    ///<summary>How long a call waits for another call that is reserving and resetting the database for the same reservation name, and<br/>
    /// <see cref="Dispose"/> for the calls still doing so: longer than a reservation waits for a free database, and<br/>
@@ -41,7 +46,7 @@ sealed partial class DbPool : StrictlyManagedResourceBase<DbPool>, IDbPool
    public void DeclareSchema(string reservationName, IReadOnlyList<string> statements) =>
       _reservations.Update(reservations =>
       {
-         ObjectDisposedException.ThrowIf(Disposed, this);
+         ObjectDisposedException.ThrowIf(_disposed, this);
          reservations.For(reservationName).Declare(reservationName, statements);
       });
 
@@ -53,7 +58,7 @@ sealed partial class DbPool : StrictlyManagedResourceBase<DbPool>, IDbPool
          reservations => !reservations.IsBeingPrepared(reservationName),
          reservations =>
          {
-            ObjectDisposedException.ThrowIf(Disposed, this);
+            ObjectDisposedException.ThrowIf(_disposed, this);
             var reservation = reservations.For(reservationName);
             return (reservation, reservation.TryBeginPreparation());
          },
@@ -71,7 +76,7 @@ sealed partial class DbPool : StrictlyManagedResourceBase<DbPool>, IDbPool
          reservations => !reservations.IsBeingPrepared(reservationName),
          reservations =>
          {
-            ObjectDisposedException.ThrowIf(Disposed, this);
+            ObjectDisposedException.ThrowIf(_disposed, this);
             var reservation = reservations.For(reservationName);
             return (reservation, reservation.TryBeginPreparation());
          },
@@ -112,11 +117,12 @@ sealed partial class DbPool : StrictlyManagedResourceBase<DbPool>, IDbPool
 
    ///<summary>Returns the pool's databases for other pools to reserve, once the calls still reserving or resetting one are done. Throws<br/>
    /// if the pool held any of them past the end of its reservation, since another pool may then have reset it while it was still in use.</summary>
-   public override void Dispose()
+   public void Dispose()
    {
       using var disposalLock = _reservations.Monitor.TakeUpdateLockWhen(() => _reservations.Read(it => !it.AnyIsBeingPrepared), waitTimeout: WaitForAnotherCallsPreparation);
-      if(Disposed) return;
-      base.Dispose();
+      if(_disposed) return;
+      _disposed = true;
+      _neverDisposedPoolDetector.Dispose();
       try
       {
 #pragma warning disable CA1065 // Magnus's decision, 2026-11-27: a pool that held a database past its reservation fails loudly here, at its end, since another pool may have reset the database while it was in use. A log entry would go unread.
