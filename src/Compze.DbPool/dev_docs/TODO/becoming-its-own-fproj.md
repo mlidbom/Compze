@@ -19,7 +19,8 @@ nuget, through one new package per database, which hold what is Compze.Sql's.
   which used up a machine's ports for a service on that machine at some 130 requests a second. The client aborts each
   connection once it has read the answer (ServiceClient 0.7.1), and the service waits for that (Service 0.5.1), which
   also goes on accepting past a connection its client reset in the listening queue. Both machines' services run 0.5.1.
-- **Next: step 4.**
+- **Step 4 is built on the branch** (as built, under the step). It waits for the interprocess identity change, which edits
+  DbPool and releases first: step 4 merges that release, then ships.
 
 ## The steps
 
@@ -120,8 +121,10 @@ the files.
     like. DbPool's performance tests, which never ran, are deleted. The specifications take Compze.Must, Compze.xUnitBDD,
     Compze.xUnitMatrix and Compze.Threading.Testing.
   - **Compze:** DbPool's sprojs, the harness and `Compze.Tests.DbPoolLendingTimes` are in `Compze.DbPool.slnx` alone.
-    Compze.Tests.CodePolicies loads none of them, and its checks that only DbPool met went. The root `nuget.config` maps
-    `Compze.*` to `nupkgs`, the shared feed and nuget.org.
+    Compze.Tests.CodePolicies loads none of them, and its checks that only DbPool met went; it scans the assemblies of the
+    solution's projects alone, as Compze's tests load DbPool's from its packages. The root `nuget.config` maps `Compze.*` to
+    `nupkgs`, the shared feed and nuget.org: Compze.Threading.Interprocess, which few of Compze's test sprojs reach as a
+    project, restores as a package for DbPool's.
   - **CI** runs the service as the tool at the version `.config/dotnet-tools.json` pins, from the tool's package
     (`.github/scripts/start-dbpool-service.sh`): `dotnet tool run` would run it in a child process the stop script can't reach.
   - **DbPool's CI,** `.github/workflows/dbpool-ci.yml`: a job per SQL layer on Linux, each server in a service container with a
