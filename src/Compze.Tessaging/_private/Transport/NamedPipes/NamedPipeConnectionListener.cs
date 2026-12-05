@@ -50,6 +50,12 @@ sealed class NamedPipeConnectionListener : IConnectionListener
       {
          try
          {
+            //review: a wait that fails while the listener is not stopping ends this instance's loop, and the listener has one
+            //   listening instance fewer from then on; the failure shows only when it stops. Windows documents one such failure
+            //   that concerns one client alone: a client that connects to an instance and closes its end before the instance
+            //   waits, here between CreateListeningInstance and this call, fails ConnectNamedPipe with ERROR_NO_DATA, which .NET
+            //   throws as an IOException. Never seen. The TCP listener's counterpart, a connection reset before it was accepted,
+            //   was seen and is skipped (TcpConnection.AcceptSkippingResetConnectionsAsync).
             await instance.WaitForConnectionAsync(_cancellationSource.Token).caf();
          }
 #pragma warning disable CA1031 //The filter makes this narrow: only while stopping — the canceled wait / disposed listener is the shutdown signal itself, not a failure.

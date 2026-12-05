@@ -62,7 +62,7 @@ public sealed class EndpointRegistryServer : IAsyncDisposable
       {
          while(true)
          {
-            var connectedSocket = await _listener.AcceptSocketAsync(_stopping.Token).caf();
+            var connectedSocket = await TcpConnection.AcceptSkippingResetConnectionsAsync(_listener.Server, _stopping.Token).caf();
             participantsBeingServed.RemoveAll(served => served.IsCompletedSuccessfully);
             participantsBeingServed.Add(ServeParticipantOverAsync(connectedSocket));
          }

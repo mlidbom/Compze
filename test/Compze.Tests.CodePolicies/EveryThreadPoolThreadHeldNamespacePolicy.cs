@@ -10,7 +10,8 @@ namespace Compze.Tests.CodePolicies;
 /// its test project for them, the project's root namespace and <c>.WithEveryThreadPoolThreadHeld</c>, and every specification there<br/>
 /// holding it. So that namespace lists every guard of a synchronous call against a busy thread pool, and its README's table is the<br/>
 /// checklist of what is guarded: Magnus, 2026-12-03, topic 352e23b283c74c5db1eddb71e9ad59b5, wants them "findable and auditable<br/>
-/// without archaeology".</summary>
+/// without archaeology". It also holds the few specifications that hold the pool for another purpose, which its README lists too,<br/>
+/// such as to keep a listener from accepting.</summary>
 ///<remarks>How: it reads the compiled IL of the test projects. A specification holds the pool when its body, or what it calls in the test<br/>
 /// projects, lambdas and local functions included, calls <see cref="EveryThreadPoolThreadHeld"/>.</remarks>
 public static class EveryThreadPoolThreadHeldNamespacePolicy

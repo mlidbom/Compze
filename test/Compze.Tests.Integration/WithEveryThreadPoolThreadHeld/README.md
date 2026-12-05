@@ -3,7 +3,7 @@
 Each specification here runs one synchronous operation of a surface while every thread-pool thread of the process is held
 (`EveryThreadPoolThreadHeld`, in Compze.Tests.Infrastructure). An operation that finishes needs no pool thread. One that
 waits for one stalls whenever the pool is busy, as it is under load, and fails here at once: its timeout names the stack the
-call waited in.
+call waited in. Two use the hold for another purpose: see [listeners kept from accepting](#listeners-kept-from-accepting).
 
 - **The list is complete by policy.** `EveryThreadPoolThreadHeldNamespacePolicy`, in Compze.Tests.CodePolicies, fails when
   a test project holds the pool outside its `WithEveryThreadPoolThreadHeld` namespace, or when a specification here doesn't.
@@ -76,3 +76,16 @@ The stack each timeout named, and the topic each skip names:
 Where each stall was seen before it was skipped or fixed: the disposal and the exactly-once publishing in CI on Linux, the
 handlers that await on Windows with SQLite in memory. Their causes are in Compze's code, so they stall on either OS. The race
 is Linux's alone.
+
+## Listeners kept from accepting
+
+Two specifications hold the pool to keep a TCP listener of this process from accepting, while a client makes connections to
+it and resets them at once (`ConnectionsResetWhileWaitingToBeAccepted`). The connections wait in the listening socket's queue,
+reset, as they do whenever a server is too busy to accept. On Windows, accepting such a connection fails, for that connection
+alone. Each specification shows that the listener goes on accepting the connections after them. Both failed on Windows before
+2026-12-05, when the listeners stopped accepting at the first such failure.
+
+| Listener | Once the pool is released |
+|---|---|
+| `An_endpoint_listening_over_TCP_whose_clients_reset_connections_waiting_to_be_accepted` | a client connecting after them is answered |
+| `An_endpoint_registry_server_whose_clients_reset_connections_waiting_to_be_accepted` | a registry opened after them lists an address another announced |

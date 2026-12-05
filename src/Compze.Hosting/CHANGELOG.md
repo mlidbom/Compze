@@ -4,6 +4,11 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.11.1-alpha
+
+- **An `EndpointRegistryServer` goes on accepting connections past one that its client reset before the server accepted it.** On Windows, accepting such a connection fails, and the server stopped accepting at that failure: no registry opened on it from then on was served, until it was disposed. It now logs a warning and accepts the next connection. A connection waits to be accepted while the server's process is too busy to accept, and a client resets a connection when it aborts it.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.27.2-alpha (was 0.27.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.11.0-alpha
 
 - **Breaking: `InterprocessEndpointRegistry.OpenOrCreateSessionLocal` is `OpenOrCreate`, and every process on the machine that opens a registry of the same name in the same directory shares it,** whichever user's and in whichever login session, as Compze.Threading.Interprocess's interprocess object now is. Its file is of discovery format v2, `InterprocessEndpointRegistry/{name}_v2.mmf`: processes of an earlier version take another lock over the v1 file, so they and processes of this version don't discover each other's endpoints, as during any format-changing upgrade.
