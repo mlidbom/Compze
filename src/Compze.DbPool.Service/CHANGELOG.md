@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Listens on every address of its machine, IPv6 and IPv4,** unless `ListenOn` is a loopback address, so that a machine's name that resolves to its IPv6 addresses first connects at once.
 - The tool no longer bundles Compze.Tessaging, Compze.Hosting, Compze.Serialization.SystemTextJson, Compze.DependencyInjection.Microsoft, Compze.TypeIdentifiers.DependencyInjection or Compze.Sql's packages, and needs no ASP.NET Core runtime: it references the ADO.NET drivers itself.
 - The service tool bundles Compze.DbPool 0.12.0-alpha and Compze.DbPool.ServiceClient 0.7.0-alpha, which speak this protocol. The pools of an earlier client find no service here, and an earlier service none of this client's: upgrade both together.
+- **Waits for the client to end each connection,** for up to 5 seconds after it has written the answer, rather than closing it first, so that a connection leaves no TIME_WAIT keeping a client's port: with Compze.DbPool.ServiceClient 0.7.1-alpha or later, which aborts the connection once it has read the answer.
 
 ## 0.4.0-alpha
 

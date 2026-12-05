@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - A synchronous reservation from a service that stops answering ends after 45 seconds, also while every thread-pool thread is busy: the socket's own timeout ends it.
 - **Needs Compze.DbPool.Service 0.5.0-alpha or later,** which speaks the same protocol: upgrade the services the pools use with the client.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.DbPool 0.12.0-alpha (was 0.11.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+- **A request leaves no connection waiting out its close:** the client aborts each connection once it has read the answer. A connection closed in the usual way kept its client port for two minutes on Windows, so some 130 requests a second from one machine to a service on that machine used up its ports, and connects failed with "Only one usage of each socket address".
 
 ## 0.6.0-alpha
 
