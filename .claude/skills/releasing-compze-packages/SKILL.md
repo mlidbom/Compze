@@ -79,7 +79,11 @@ release notes on nuget.org.
 - `nuget-org` uses Trusted Publishing and creates the GitHub releases at the built commit. `prune` waits for nuget.org to
   list and serve every released version before removing those versions from the shared feed. A failed check leaves them
   restorable there. On a partial failure, rerun the failed jobs of the same workflow run so they reuse its packed artifact.
-- `website` builds DocFX on Windows from the released commit and publishes compze.net. Watch the run to completion.
+- `website` builds DocFX on Windows from the released commit and publishes compze.net.
+- **Nobody waits for `prune` or `website`.** Once `nuget-org` has succeeded and you have told `compze-owner-rep`, the
+  release is done for you: go on with your next work, or end. `compze-owner-rep` checks that the whole run succeeded
+  before it starts the next release, and has a failed job rerun. Magnus, 2026-12-05, on an aigent "Waiting for prune and
+  compze.net to finish" before starting its next step: "Hmm. Nothing waits huh..."
 - The shared-feed job summary records when the feed lists the versions and when NuGet restores their original bytes.
   The prune job records when nuget.org lists and serves them. The first 29-package release restored from the shared feed
   6 minutes 47 seconds after merge. Nuget.org listed all versions after 1 hour 1 minute 36 seconds, including a workflow
