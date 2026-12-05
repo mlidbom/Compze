@@ -5,7 +5,7 @@ name: DbPool CI
 
 on:
   push:
-    branches: [main, dbpool-service] # wip: dbpool-service until step 4 merges, for a branch can't dispatch a workflow main lacks.
+    branches: [main]
     paths:
       - 'src/Compze.DbPool*/**'
       - 'test/Compze.DbPool*/**'
