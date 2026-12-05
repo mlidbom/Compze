@@ -337,7 +337,7 @@ for every endpoint of a deployment:</p>
 
    public void Configure(EndpointBuilder endpointBuilder) =&gt; endpointBuilder
       .NamedPipeEndpointTransport()
-      .NewtonsoftSerializer()
+      .SystemTextJsonSerializer()
       .ParticipateIn(_registry);
 
    public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =&gt;

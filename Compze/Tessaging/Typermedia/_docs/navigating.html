@@ -124,8 +124,7 @@ ada = await navigator.PostAsync(ada.ChangeEmail(&quot;ada.lovelace@example.com&q
 <p>Each step takes its tuery or tommand from the resource the step before returned. Getting the start takes no round trip:
 it creates its result itself.</p>
 <p>The synchronous forms are synchronous throughout, not waits on the asynchronous ones. A call waits on the calling thread
-alone, and needs no free thread-pool thread, so it isn't held up while the process keeps its pool threads busy. Only a
-call over HTTP that has to open a connection still needs one.</p>
+alone, and needs no free thread-pool thread, so it isn't held up while the process keeps its pool threads busy.</p>
 <p>A call to a tuery or tommand the navigating endpoint serves itself runs its handler on the calling thread, and so runs
 only a synchronous handler. Meeting a handler that returns a <code>Task</code>, <code>Get</code> or <code>Post</code> fails before the handler runs,
 saying to call <code>GetAsync</code> or <code>PostAsync</code>, or make the handler synchronous.</p>

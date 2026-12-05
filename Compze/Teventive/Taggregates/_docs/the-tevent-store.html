@@ -121,7 +121,7 @@ so that type is mapped too.</li>
 containerBuilder.Registrar
                 .SqliteDomainDatabase(new FileInfo(Path.Combine(dataDirectory.FullName, &quot;Users.sqlite&quot;)))
                 .SqliteTeventStoreSqlLayer()
-                .NewtonsoftTeventStoreSerializer()
+                .SystemTextJsonTeventStoreSerializer()
                 .RequireMappedTypesFromAssemblyContaining&lt;User&gt;()
                 .TeventStore(store =&gt; store.Taggregate&lt;User&gt;())
                 .LocalTessagingEngine(UserHandlers.Declare);
@@ -136,7 +136,7 @@ domain database.</li>
 <li><strong>The type-id interner</strong> stores each type identity once, and the rows refer to it by a number. The SQL layer registers
 it. On SQLite it has a database of its own, in a file beside the domain database's: <code>Users.TypeIdInterner.sqlite</code>. It
 belongs to the domain database, so back up, move and delete the two files together.</li>
-<li><strong><code>NewtonsoftTeventStoreSerializer()</code></strong> serializes the tevents the store writes.</li>
+<li><strong><code>SystemTextJsonTeventStoreSerializer()</code></strong> serializes the tevents the store writes.</li>
 <li><strong>Its types are mapped.</strong> The store keeps each tevent's type by an identity that survives renaming and moving the type,
 as <a href="../../../Tessaging/_docs/endpoints.html#type-identities">Endpoints</a> explains for tessages.
 <code>RequireMappedTypesFromAssemblyContaining&lt;User&gt;()</code> declares that the types of the user's assembly are mapped, and the

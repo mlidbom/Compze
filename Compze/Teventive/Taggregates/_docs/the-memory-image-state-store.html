@@ -101,7 +101,7 @@ it for update, so what the snapshot misses is lost at the next change.</li>
 <li><strong>A function that builds an empty instance,</strong> declared where the store is composed: <code>User.Empty</code>.</li>
 <li><strong>A snapshot that Compze's serializer can hold,</strong> when the store keeps it in files or tables. A snapshot is a type of
 the user's own, so it is serialized as Compze serializes every type of a consumer's it keeps, by the serializer of
-snapshots the container registers: <code>NewtonsoftTaggregateSnapshotSerializer()</code>. A polymorphic value in it is written
+snapshots the container registers: <code>SystemTextJsonTaggregateSnapshotSerializer()</code>. A polymorphic value in it is written
 with the <code>TypeId</code> the type map gives its type, so that the type can be renamed freely, at the cost of one line mapping
 it. The snapshot type itself needs none. A stored member that the snapshot type doesn't have fails the load, naming
 it. A member removed from the type on purpose is named on it, with <code>[RemovedMembers(&quot;Discount&quot;)]</code>, and then skipped.</li>
@@ -109,7 +109,7 @@ it. A member removed from the type on purpose is named on it, with <code>[Remove
 <h2 id="kept-in-json-files">Kept in JSON files</h2>
 <pre><code class="lang-csharp">IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
 containerBuilder.Registrar
-                .NewtonsoftTaggregateSnapshotSerializer()
+                .SystemTextJsonTaggregateSnapshotSerializer()
                 .MemoryImageStateStore(store =&gt; store
                    .Taggregate(User.Empty)
                    .Index&lt;User, string&gt;(user =&gt; [user.Email])
@@ -143,7 +143,7 @@ and its snapshot:</p>
 <pre><code class="lang-csharp">containerBuilder.Registrar
                 .SqliteDomainDatabase(databaseFile)
                 .SqliteMemoryImageStateStoreSqlLayer()
-                .NewtonsoftTaggregateSnapshotSerializer()
+                .SystemTextJsonTaggregateSnapshotSerializer()
                 .MemoryImageStateStore(store =&gt; store
                    .Taggregate(User.Empty)
                    .StoredInTheDomainDatabase(rows =&gt; rows.ClassNamed&lt;User&gt;(&quot;user&quot;)))

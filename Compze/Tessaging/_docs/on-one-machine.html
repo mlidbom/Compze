@@ -155,7 +155,7 @@ public class IndexingProgressed(int filesIndexed) : IIndexingProgressed
 
    public void Configure(EndpointBuilder endpointBuilder) =&gt; endpointBuilder
       .NamedPipeEndpointTransport()
-      .NewtonsoftSerializer()
+      .SystemTextJsonSerializer()
       .ParticipateIn(_registry);
 
    //Called only for exactly-once endpoints, and this suite has none: nothing in it is stored anywhere.
@@ -222,9 +222,8 @@ the <a href="endpoints.html#the-environment">environment on the Endpoints page</
 exactly-once endpoint runs in one process at a time, so two processes that share a domain database host different
 endpoints of it.</p>
 <h2 id="across-machines">Across machines</h2>
-<p>Compze's transports reach endpoints on the same machine today: named pipes, and HTTP through ASP.NET Core
-(Compze.Tessaging.Transport.AspNetCore), which listens on the loopback interface. Endpoints on different machines can't
-converse yet.</p>
+<p>Named pipes, <code>NamedPipeEndpointTransport()</code>, reach endpoints on the same machine. TCP, <code>TcpEndpointTransport(listenOn)</code>,
+reaches endpoints on other machines too.</p>
 
 </article>
 
