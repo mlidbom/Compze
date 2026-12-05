@@ -11,11 +11,10 @@ public partial interface IProcessLock
 
       readonly ProcessLockFile _lockFile;
 
-      internal ProcessLock(string name, DirectoryInfo directory)
+      internal ProcessLock(FileInfo file)
       {
-         ProcessLockArguments.AssertIsAName(name, Kind);
-         ProcessLockArguments.AssertExists(directory, name, Kind);
-         _lockFile = ProcessLockFile.Named(name, directory);
+         ProcessLockArguments.AssertTheFolderExists(file, Kind);
+         _lockFile = ProcessLockFile.Of(file);
       }
 
       public IProcessLockHold? TryTake(string purpose, WaitTimeout waitTimeout, CancellationToken cancellationToken = default)

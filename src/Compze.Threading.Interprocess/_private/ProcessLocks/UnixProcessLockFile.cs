@@ -5,14 +5,14 @@ namespace Compze.Threading.Interprocess._private.ProcessLocks;
 ///<summary>A process lock's file on Linux, macOS and the other Unix systems. .NET locks a file it opens with <see cref="FileShare.None"/> with<br/>
 /// <c>flock</c>, which keeps out every other holder, as each opens it the same way. A <c>flock</c> keeps out only those who also lock the file, and<br/>
 /// .NET locks every file it opens, so those who wait couldn't read the lock file: the holder writes what it holds the lock for in a file of its own<br/>
-/// beside it, <c>{name}.holder</c>.</summary>
+/// beside it, <c>{file}.holder</c>.</summary>
 sealed class UnixProcessLockFile : ProcessLockFile
 {
    ///<summary>The <see cref="Exception.HResult"/> of .NET's <see cref="IOException"/> for a file that another holder has locked: the errno<br/>
    /// <c>EWOULDBLOCK</c>, which is 11 on Linux, and 35 on macOS and the BSDs.</summary>
    static readonly int WouldBlock = OperatingSystem.IsLinux() ? 11 : 35;
 
-   internal UnixProcessLockFile(string name, DirectoryInfo directory) : base(name, directory) {}
+   internal UnixProcessLockFile(FileInfo file) : base(file) {}
 
    protected override FileStream? TryOpenAsItsHolder()
    {

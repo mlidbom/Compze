@@ -15,7 +15,7 @@ public class When_another_process_holds_the_lock : ProcessLockSpecification
    protected override async Task InitializeAsyncInternal()
    {
       await base.InitializeAsyncInternal();
-      _otherProcess = await AnotherProcessHoldingTheLock.StartAsync(LockName, LockDirectory, Patience);
+      _otherProcess = await AnotherProcessHoldingTheLock.StartAsync(LockFile, Patience);
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -47,7 +47,7 @@ public class When_another_process_holds_the_lock : ProcessLockSpecification
       [XF(Skip = "Windows shares a process lock file with ordinary readers.", SkipType = typeof(ProcessLockSpecification), SkipUnless = nameof(OnWindows))]
       public void a_plain_Windows_reader_can_keep_reading_while_the_next_holder_takes_the_lock_and_is_named()
       {
-         using var reader = File.OpenRead(Path.Combine(LockDirectory.FullName, $"{LockName}.lock"));
+         using var reader = File.OpenRead(LockFile.FullName);
          //Windows can finish releasing a killed process's byte-range lock after the process has exited.
          using var hold = Lock.Take(Purpose, WaitTimeout.Seconds(10));
          reader.ReadByte().Must().Be(-1);

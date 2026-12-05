@@ -43,17 +43,18 @@ sealed class SqliteDatabaseProcessLocks : IDatabaseProcessLocks
    {
       var builder = new SqliteConnectionStringBuilder(_connectionPool.ConnectionString);
       if(IsInMemory(builder))
-         return IProcessLock.New(DatabaseProcessLockKeys.Name($"{builder.DataSource}|process:{Environment.ProcessId}", lockName), LockDirectoryForDataSourcesWithNoDirectory());
+         return ProcessLockIn(LockDirectoryForDataSourcesWithNoDirectory(), DatabaseProcessLockKeys.Name($"{builder.DataSource}|process:{Environment.ProcessId}", lockName));
 
       if(builder.DataSource.StartsWith("file:", StringComparison.Ordinal))
-         return IProcessLock.New(DatabaseProcessLockKeys.Name(builder.DataSource, lockName), LockDirectoryForDataSourcesWithNoDirectory());
+         return ProcessLockIn(LockDirectoryForDataSourcesWithNoDirectory(), DatabaseProcessLockKeys.Name(builder.DataSource, lockName));
 
       var databaseFile = TheDatabaseFileByItsFullPath(builder);
-      return IProcessLock.New(DatabaseProcessLockKeys.Name(databaseFile.FullName, lockName), databaseFile.Directory._assert().NotNull());
+      return ProcessLockIn(databaseFile.Directory._assert().NotNull(), DatabaseProcessLockKeys.Name(databaseFile.FullName, lockName));
 
       //By its full path, so that different spellings of the file's path, relative and absolute, are one database with one lock.
       static FileInfo TheDatabaseFileByItsFullPath(SqliteConnectionStringBuilder builder) => new(Path.GetFullPath(builder.DataSource));
       static bool IsInMemory(SqliteConnectionStringBuilder builder) => builder.Mode == SqliteOpenMode.Memory || builder.DataSource == ":memory:";
+      static IProcessLock ProcessLockIn(DirectoryInfo directory, string name) => IProcessLock.New(new FileInfo(Path.Combine(directory.FullName, $"{name}.lock")));
    }
 
    ///<summary><c>Compze/DatabaseProcessLocks</c> in the temp directory: where the locks of a data source that has no directory of its own are.</summary>

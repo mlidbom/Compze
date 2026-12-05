@@ -1,16 +1,16 @@
 namespace Compze.Threading.Interprocess._private.ProcessLocks;
 
-///<summary>The file an <see cref="IProcessLock"/> is: <c>{name}.lock</c> in the lock's directory. Its holder keeps it open in a way that keeps every<br/>
-/// other holder out, and the operating system closes it when the holder's process dies. The holder describes itself in the adjacent <c>{name}.holder</c>.</summary>
+///<summary>The file an <see cref="IProcessLock"/> is. Its holder keeps it open in a way that keeps every other holder out, and the operating system<br/>
+/// closes it when the holder's process dies. The holder describes itself in the adjacent <c>{file}.holder</c>.</summary>
 abstract class ProcessLockFile
 {
-   internal static ProcessLockFile Named(string name, DirectoryInfo directory) =>
-      OperatingSystem.IsWindows() ? new WindowsProcessLockFile(name, directory) : new UnixProcessLockFile(name, directory);
+   internal static ProcessLockFile Of(FileInfo file) =>
+      OperatingSystem.IsWindows() ? new WindowsProcessLockFile(file) : new UnixProcessLockFile(file);
 
-   protected ProcessLockFile(string name, DirectoryInfo directory)
+   protected ProcessLockFile(FileInfo file)
    {
-      LockFilePath = Path.Combine(directory.FullName, $"{name}.lock");
-      HolderDescriptionFilePath = Path.Combine(directory.FullName, $"{name}.holder");
+      LockFilePath = file.FullName;
+      HolderDescriptionFilePath = $"{file.FullName}.holder";
    }
 
    internal string LockFilePath { get; }

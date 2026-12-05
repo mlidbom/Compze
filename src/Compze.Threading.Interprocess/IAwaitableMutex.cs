@@ -12,16 +12,17 @@ namespace Compze.Threading.Interprocess;
 ///<remarks>The cancellation and lock restoration guarantees of <see cref="IAwaitableCriticalSection"/> apply across processes.</remarks>
 public partial interface IAwaitableMutex : IAwaitableCriticalSection, IDisposable
 {
-   ///<summary>Returns an <see cref="IAwaitableMutex"/> that synchronizes across all processes and user login sessions on the machine.</summary>
-   public static IAwaitableMutex Global(string name, DirectoryInfo directory, LockTimeout? lockTimeout = null, WaitTimeout? waitTimeout = null, Action? onAbandonedMutex = null) =>
-      new AwaitableMutex(name, global: true, directory, lockTimeout, waitTimeout, onAbandonedMutex);
+   //review-naming: file, the parameter of every factory of a primitive whose identity is a file: IAwaitableMutex.Global,
+   //   IAwaitableProcessShared.Global, IInterprocessObject.NewGlobal and IProcessLock.New.
 
-   ///<summary>Returns an <see cref="IAwaitableMutex"/> that synchronizes across all processes within a single user login session on the machine.</summary>
-   public static IAwaitableMutex Local(string name, DirectoryInfo directory, LockTimeout? lockTimeout = null, WaitTimeout? waitTimeout = null, Action? onAbandonedMutex = null) =>
-      new AwaitableMutex(name, global: false, directory, lockTimeout, waitTimeout, onAbandonedMutex);
-
-   ///<summary>True if the mutex synchronizes across all user login sessions on the machine; false if scoped to the current session.</summary>
-   bool IsGlobal { get; }
-   ///<summary>The system name of the mutex, including the <c>Global\</c> or <c>Local\</c> prefix.</summary>
-   string Name { get; }
+   ///<summary>Returns the <see cref="IAwaitableMutex"/> whose identity is <paramref name="file"/>, which synchronizes every process on the machine,<br/>
+   /// whichever user's and in whichever login session, that opens one over the same file. The file is where the mutex keeps its signal, which<br/>
+   /// waiters poll; its folder must exist. Different files are different mutexes.</summary>
+   ///<remarks>Two spellings of one path, such as a relative one and an absolute one, or on Windows one in capitals, are one file. Another path to<br/>
+   /// the same file, through a link, a junction or a short 8.3 name, is another mutex.</remarks>
+   ///<remarks>There is no variant scoped to a login session: every process that can reach the file shares it, so its lock must reach them all.<br/>
+   /// Who can share the mutex is who can open its file. Any process on the machine can take the system mutex that is its lock, though, so a<br/>
+   /// process of another user can stall those who share it: keep a mutex that must not be stalled so where only users who trust each other run.</remarks>
+   public static IAwaitableMutex Global(FileInfo file, LockTimeout? lockTimeout = null, WaitTimeout? waitTimeout = null, Action? onAbandonedMutex = null) =>
+      new AwaitableMutex(file, lockTimeout, waitTimeout, onAbandonedMutex);
 }

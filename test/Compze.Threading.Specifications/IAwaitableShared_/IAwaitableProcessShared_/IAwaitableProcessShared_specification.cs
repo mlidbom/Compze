@@ -16,20 +16,6 @@ public class IAwaitableProcessShared_specification : UniversalTestBase
 
    public class Mutex_property : IAwaitableProcessShared_specification
    {
-      [IAwaitableProcessSharedMatrix] public void IsGlobal_matches_factory_method_scope()
-      {
-         var shared = _factory.Create(new SharedTestValue());
-         var expectedGlobal = _factory.CurrentImplementationIsGlobal;
-         shared.Mutex.IsGlobal.Must().Be(expectedGlobal);
-      }
-
-      [IAwaitableProcessSharedMatrix] public void Name_contains_Global_or_Local_prefix_matching_scope()
-      {
-         var shared = _factory.Create(new SharedTestValue());
-         var expectedPrefix = _factory.CurrentImplementationIsGlobal ? @"Global\" : @"Local\";
-         shared.Mutex.Name.Must().StartWith(expectedPrefix);
-      }
-
       [IAwaitableProcessSharedMatrix] public void exposes_the_same_mutex_as_CriticalSection()
       {
          var shared = _factory.Create(new SharedTestValue());

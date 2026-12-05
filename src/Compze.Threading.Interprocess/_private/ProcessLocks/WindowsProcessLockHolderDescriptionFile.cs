@@ -1,7 +1,7 @@
 namespace Compze.Threading.Interprocess._private.ProcessLocks;
 
 ///<summary>The Windows lock's <c>.holder</c> file records what the holder took the lock for. Earlier versions wrote that information<br/>
-/// in <c>.lock</c>. A new holder includes what it found there in its sidecar header. If the lock file has since changed,<br/>
+/// in the lock file itself. A new holder includes what it found there in its sidecar header. If the lock file has since changed,<br/>
 /// the earlier version wrote the last description, even after its process exits.</summary>
 sealed class WindowsProcessLockHolderDescriptionFile(string path)
 {

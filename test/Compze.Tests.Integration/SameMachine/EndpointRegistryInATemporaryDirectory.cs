@@ -14,11 +14,8 @@ sealed class EndpointRegistryInATemporaryDirectory : IDisposable
 
    static FileInfo BackingFileIn(DirectoryInfo directory) => directory.EnumerateFiles("*.mmf", SearchOption.AllDirectories).Single();
 
-   internal static IAwaitableMutex OpenMutexIn(DirectoryInfo directory)
-   {
-      var file = BackingFileIn(directory);
-      return IAwaitableMutex.Local(Path.GetFileNameWithoutExtension(file.Name), file.Directory!);
-   }
+   ///<summary>The registry's mutex: the <see cref="IAwaitableMutex"/> over its file's signal, <c>{file}.signal</c>.</summary>
+   internal static IAwaitableMutex OpenMutexIn(DirectoryInfo directory) => IAwaitableMutex.Global(new FileInfo($"{BackingFileIn(directory).FullName}.signal"));
 
    ///<summary>Overwrites the start of the registry's file, under its mutex, so that no process can read the registry any more:<br/>
    /// the external failure of a file damaged by something else. Returns the file's bytes as damaged.</summary>

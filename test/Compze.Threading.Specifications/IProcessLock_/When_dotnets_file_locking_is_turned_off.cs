@@ -19,8 +19,7 @@ public class When_dotnets_file_locking_is_turned_off : ProcessLockSpecification
                                                   new Dictionary<string, string>
                                                   {
                                                      ["DOTNET_SYSTEM_IO_DISABLEFILELOCKING"] = "true",
-                                                     [ProcessLockScenariosForAChildProcess.LockNameVariable] = LockName,
-                                                     [ProcessLockScenariosForAChildProcess.LockDirectoryVariable] = LockDirectory.FullName
+                                                     [ProcessLockScenariosForAChildProcess.LockFileVariable] = LockFile.FullName
                                                   }))
      .Must().Contain(ExplicitTestInAChildProcess.SummaryOfOnePassingTest);
 }

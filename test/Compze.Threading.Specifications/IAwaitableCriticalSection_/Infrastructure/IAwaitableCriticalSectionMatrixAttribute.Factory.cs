@@ -14,6 +14,7 @@ partial class IAwaitableCriticalSectionMatrixAttribute
       // ReSharper disable once StaticMemberInGenericType
       static long _counter;
       readonly List<IDisposable> _disposables = [];
+      readonly Dictionary<IAwaitableMutex, FileInfo> _filesOfTheMutexes = [];
 
       // ReSharper disable once MemberCanBeMadeStatic.Local
       Implementation CurrentImplementation => (Implementation)MatrixCombination.Current.DimensionValues[0];
@@ -26,28 +27,20 @@ partial class IAwaitableCriticalSectionMatrixAttribute
          return CurrentImplementation switch
          {
             Implementation.Monitor    => IAwaitableMonitor.New(lockTimeout, waitTimeout),
-            Implementation.GlobalMutex => UniqueName()
-                                          ._(it => IAwaitableMutex.Global(it, TestDirectory, lockTimeout, waitTimeout))
-                                          ._tap(_disposables.Add),
-            Implementation.LocalMutex  => UniqueName()
-                                          ._(it => IAwaitableMutex.Local(it, TestDirectory, lockTimeout, waitTimeout))
-                                          ._tap(_disposables.Add),
+            Implementation.AwaitableMutex => OpenAwaitableMutex(UniqueFile(), lockTimeout, waitTimeout),
             _ => throw new ArgumentOutOfRangeException()
          };
       }
 
-      ///<summary>Another instance of the same system mutex as <paramref name="mutex"/>, opened the way another process would open it: the same name,<br/>
-      /// scope and signal directory.</summary>
-      public IAwaitableMutex CreateAnotherInstanceOf(IAwaitableMutex mutex)
-      {
-         var nameWithoutTheScopePrefix = mutex.Name[(mutex.Name.IndexOf('\\', StringComparison.Ordinal) + 1)..];
-         return (mutex.IsGlobal
-                    ? IAwaitableMutex.Global(nameWithoutTheScopePrefix, TestDirectory, mutex.LockTimeout, mutex.WaitTimeout)
-                    : IAwaitableMutex.Local(nameWithoutTheScopePrefix, TestDirectory, mutex.LockTimeout, mutex.WaitTimeout))
-           ._tap(_disposables.Add);
-      }
+      ///<summary>Another instance of the same mutex as <paramref name="mutex"/>, opened the way another process would open it: over the same file.</summary>
+      public IAwaitableMutex CreateAnotherInstanceOf(IAwaitableMutex mutex) => OpenAwaitableMutex(_filesOfTheMutexes[mutex], mutex.LockTimeout, mutex.WaitTimeout);
 
-      static string UniqueName() => $"{typeof(TTest).FullName}.P{Environment.ProcessId}.{Interlocked.Increment(ref _counter)}";
+      IAwaitableMutex OpenAwaitableMutex(FileInfo file, LockTimeout? lockTimeout, WaitTimeout? waitTimeout) =>
+         IAwaitableMutex.Global(file, lockTimeout, waitTimeout)
+                        ._tap(_disposables.Add)
+                        ._tap(it => _filesOfTheMutexes.Add(it, file));
+
+      static FileInfo UniqueFile() => new(Path.Combine(TestDirectory.FullName, $"{typeof(TTest).FullName}.P{Environment.ProcessId}.{Interlocked.Increment(ref _counter)}"));
 
       public void Dispose()
       {

@@ -17,13 +17,12 @@ class InterprocessSignal : IDisposable
    readonly InterprocessChangeCounter _counter;
    readonly ISignalPollingPolicy _pollingPolicy;
 
-   public InterprocessSignal(string name, DirectoryInfo directory, ISignalPollingPolicy? pollingPolicy = null)
+   ///<summary>The signal kept in <paramref name="file"/>, whose folder must exist: every signal of one file is one signal.</summary>
+   public InterprocessSignal(FileInfo file, ISignalPollingPolicy? pollingPolicy = null)
    {
-      if(string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Name must not be null, empty, or whitespace", nameof(name));
-      if(!directory.Exists) throw new DirectoryNotFoundException($"Directory does not exist: {directory.FullName}");
+      if(!Directory.Exists(file.DirectoryName)) throw new DirectoryNotFoundException($"The folder of the signal file {file.FullName} does not exist.");
 
-      var backingFile = new FileInfo(Path.Combine(directory.FullName, name.Replace('\\', '_') + ".signal"));
-      _counter = new InterprocessChangeCounter(backingFile);
+      _counter = new InterprocessChangeCounter(file);
       _pollingPolicy = pollingPolicy ?? ISignalPollingPolicy.Default;
    }
 

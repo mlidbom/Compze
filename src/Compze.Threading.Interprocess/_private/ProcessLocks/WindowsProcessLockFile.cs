@@ -13,7 +13,7 @@ sealed class WindowsProcessLockFile : ProcessLockFile
 
    readonly WindowsProcessLockHolderDescriptionFile _holderDescriptionFile;
 
-   internal WindowsProcessLockFile(string name, DirectoryInfo directory) : base(name, directory) =>
+   internal WindowsProcessLockFile(FileInfo file) : base(file) =>
       _holderDescriptionFile = new WindowsProcessLockHolderDescriptionFile(HolderDescriptionFilePath);
 
    protected override FileStream? TryOpenAsItsHolder()

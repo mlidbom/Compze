@@ -1,8 +1,10 @@
 using System.Text;
+using Compze.Contracts;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Endpoints.Discovery._internal;
 using Compze.Internals.SystemCE.DiagnosticsCE;
+using Compze.Internals.SystemCE.IOCE;
 using Compze.Threading.Interprocess.ResourceAccess;
 using Compze.Threading;
 
@@ -21,21 +23,28 @@ namespace Compze.Hosting.SameMachine;
 /// one another. Once they share the format again, exactly-once delivery resumes from their durable outbox and inbox positions.</remarks>
 public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICancellableEndpointRegistry, IDisposable
 {
-   const string FormatVersion = "v1";
+   ///<summary>The version of the discovery format, part of the registry's file name. v2 is the first whose lock is named by its file: a process<br/>
+   /// of an earlier version takes another lock over the same file, so it must not share it.</summary>
+   const string FormatVersion = "v2";
    const int MaxRegistryBytes = 64 * 1024;
    readonly IInterprocessObject<RegistryState> _sharedState;
 
    ///<summary>Opens — creating it if it does not yet exist — the registry named <paramref name="registryName"/> in <paramref name="directory"/>,<br/>
-   /// shared with every process in the same login session that opens the same name and directory. The name and directory ARE the application-suite<br/>
-   /// boundary: processes that should discover each other's endpoints open the same registry; unrelated applications use their own.</summary>
+   /// shared with every process on the machine that opens the same name and directory. The name and directory ARE the application-suite<br/>
+   /// boundary: processes that should discover each other's endpoints open the same registry; unrelated applications use their own.<br/>
+   /// The name is part of the name of the registry's file, so it must be a file name, with neither <c>/</c> nor <c>\</c> in it.</summary>
    public static InterprocessEndpointRegistry OpenOrCreateSessionLocal(string registryName, DirectoryInfo directory) => new(registryName, directory);
 
-   InterprocessEndpointRegistry(string registryName, DirectoryInfo directory) =>
-      _sharedState = IInterprocessObject.NewLocal($"{registryName}_{FormatVersion}",
-                                                  new RegistryState.Serializer(),
-                                                  createDefault: () => new RegistryState(),
-                                                  MaxRegistryBytes,
-                                                  directory.CreateSubdirectory(nameof(InterprocessEndpointRegistry)));
+   InterprocessEndpointRegistry(string registryName, DirectoryInfo directory)
+   {
+      Argument.Assert(IsAFileNameOnEverySystem(registryName), () => $@"A registry's name is part of its file's name, so it must be a file name, with neither '/' nor '\' in it: '{registryName}'.");
+      _sharedState = IInterprocessObject.NewGlobal(directory.CreateSubdirectory(nameof(InterprocessEndpointRegistry)).File($"{registryName}_{FormatVersion}.mmf"),
+                                                   new RegistryState.Serializer(),
+                                                   createDefault: () => new RegistryState(),
+                                                   MaxRegistryBytes);
+
+      static bool IsAFileNameOnEverySystem(string name) => !string.IsNullOrWhiteSpace(name) && name.IndexOfAny([..Path.GetInvalidFileNameChars(), '\\', '/']) < 0;
+   }
 
    ///<summary>The addresses of every announced endpoint whose announcing process is still running.</summary>
    public IEnumerable<EndpointAddress> ServerEndpointAddresses => ReadServerEndpointAddresses(CancellationToken.None);

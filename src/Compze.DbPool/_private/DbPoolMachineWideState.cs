@@ -22,8 +22,10 @@ class DbPoolMachineWideState : IDisposable
    /// Older pools keep the file mapped while current pools publish a replacement file. They must never reserve the same databases<br/>
    /// using different copies of their reservations. If a pool cannot read its state, reserving a database fails before it can be reset.<br/>
    /// So pools of different versions, as in two checkouts of different ages on one machine, must share neither the state nor the databases.<br/>
-   /// Raise it whenever <see cref="DbPoolState"/> or <see cref="DbPoolDatabase"/> changes what it stores, or the room for it shrinks or grows.</summary>
-   internal const string FormatVersion = "v4";
+   /// Raise it whenever <see cref="DbPoolState"/> or <see cref="DbPoolDatabase"/> changes what it stores, or the room for it shrinks or grows,<br/>
+   /// or the <see cref="IInterprocessObject{T}"/> it is kept in takes another lock over the same file: v5 is the first whose lock is named by<br/>
+   /// its file.</summary>
+   internal const string FormatVersion = "v5";
 
    ///<summary>The room in the state for each of the databases <see cref="IDbPoolSqlLayer.MaximumNumberOfDatabases"/> allows. A reserved database<br/>
    /// takes about 75 bytes and its reservation name in UTF-8, up to three bytes for each character, so this leaves room for names of up to<br/>
@@ -49,11 +51,10 @@ class DbPoolMachineWideState : IDisposable
       _maximumNumberOfDatabases = maximumNumberOfDatabases;
       _patienceWithNoFreeDatabase = patienceWithNoFreeDatabase;
       _shared = IInterprocessObject.NewGlobal(
-         $"{uniqueName}_{FormatVersion}",
+         directory.File($"{uniqueName}_{FormatVersion}.mmf"),
          MemoryPackDbPoolStateSerializer.Instance,
          () => new DbPoolState(),
-         maxBytes: maximumNumberOfDatabases * BytesForEachDatabase,
-         directory);
+         maxBytes: maximumNumberOfDatabases * BytesForEachDatabase);
    }
 
    ///<summary>Reserves a free database for <paramref name="reservationName"/>, waiting for one to be released, or for a reservation to end, for<br/>
