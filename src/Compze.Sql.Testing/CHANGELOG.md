@@ -4,6 +4,11 @@ All notable changes to Compze.Sql.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.3.0-alpha
+
+- **Built against DbPool 0.19.0-alpha,** which drops Compze.DbPool.Sqlite and its machine-wide pools. Nothing a consumer of this package sees changed. [DbPool's changelog](https://github.com/mlidbom/Compze.DbPool/blob/main/CHANGELOG.md).
+- **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.19.0-alpha (was 0.18.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.2.1-alpha
 
 - **The testing packages are SQL Server's, PostgreSQL's and MySQL's,** which the README lists. Compze dropped SQLite: it runs one writer at a time, so it could never be a fully supported persistence layer. Compze.Sql.Sqlite.Testing is discontinued.
