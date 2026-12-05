@@ -7,7 +7,7 @@ function C-Start-DbPoolService {
     .DESCRIPTION
     The PostgreSQL, MySQL and SQL Server tests reserve their databases from a DbPool service: the one each test project's build
     property CompzeDbPoolService names, as threadripper:7531, or the one on this machine at port 7531 without it. This starts
-    one on this machine, from this checkout's build (C-Build first), and returns once its registry server takes connections.
+    one on this machine, from this checkout's build (C-Build first), and returns once it takes connections.
     C-Stop-DbPoolService stops it.
 
     It owns the SQL instances the master connection strings name, as the tests of this machine always found them: the
@@ -24,10 +24,11 @@ function C-Start-DbPoolService {
     pool resets them as it starts.
 
     .PARAMETER Port
-    The port of the service's registry server: 7531, where the tests find a service on their own machine, unless given
+    The port the service listens at: 7531, where the tests find a service on their own machine, unless given
 
     .PARAMETER ListenOn
-    The IP address of this machine the service's endpoint listens on: 127.0.0.1 unless given
+    The IP address of this machine the tests reach the service at: 127.0.0.1 unless given, which keeps the service to this
+    machine. Any other has it listen on every address of the machine.
 
     .PARAMETER PoolName
     The name of the service's pool of databases, rather than the one every installed service has: letters a-z, digits and
@@ -65,7 +66,7 @@ function C-Start-DbPoolService {
     }
     [ordered]@{
         ListenOn           = $ListenOn
-        RegistryServerPort = $Port
+        Port               = $Port
         PostgreSql         = $masterConnectionString.PostgreSql
         MySql              = $masterConnectionString.MySql
         MicrosoftSql       = $masterConnectionString.MicrosoftSql

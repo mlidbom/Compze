@@ -97,7 +97,7 @@ sealed class RunCommand
       try
       {
          await WriteTheAddressFileAsync(service.Address).caf();
-         Console.WriteLine($"The DbPool service runs: <{DbPoolServiceRegistry.ProjectSetting}>{service.Address}</{DbPoolServiceRegistry.ProjectSetting}> in a test project points its pools at it. {HowToStopIt}");
+         Console.WriteLine($"The DbPool service runs: <{DbPoolServiceProjectSetting.Name}>{service.Address}</{DbPoolServiceProjectSetting.Name}> in a test project points its pools at it. {HowToStopIt}");
          if(await Task.WhenAny(ToldToStopAsync(), service.Stopped).caf() != service.Stopped) return 0;
          await Console.Error.WriteLineAsync($"The DbPool service stopped on a failure: {service.Stopped.Exception}").caf();
          return 1;

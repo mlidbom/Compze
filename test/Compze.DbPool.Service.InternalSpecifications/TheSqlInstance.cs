@@ -37,10 +37,10 @@ public sealed class TheSqlInstance
    };
 
    ///<summary>A configuration of a service whose only instance is this one.</summary>
-   internal DbPoolServiceConfiguration ConfigurationOwningOnlyThis(string poolName, int registryServerPort, int maximumNumberOfDatabases, TimeSpan howLongAPoolWaits) => new()
+   internal DbPoolServiceConfiguration ConfigurationOwningOnlyThis(string poolName, int port, int maximumNumberOfDatabases, TimeSpan howLongAPoolWaits) => new()
    {
       ListenOn = IPAddress.Loopback,
-      RegistryServerPort = registryServerPort,
+      Port = port,
       PoolName = poolName,
       PostgreSql = _layer == SqlLayer.PgSql ? MasterConnectionString : null,
       MySql = _layer == SqlLayer.MySql ? MasterConnectionString : null,
@@ -50,11 +50,11 @@ public sealed class TheSqlInstance
    };
 
    ///<summary>The text of a configuration file of a service whose only instance is this one: listening on the loopback address, at<br/>
-   /// <paramref name="registryServerPort"/>, or at a port the operating system picks.</summary>
-   internal string ConfigurationFileOwningOnlyThis(int registryServerPort = 0) => JsonSerializer.Serialize(new Dictionary<string, object>
+   /// <paramref name="port"/>, or at a port the operating system picks.</summary>
+   internal string ConfigurationFileOwningOnlyThis(int port = 0) => JsonSerializer.Serialize(new Dictionary<string, object>
    {
       [nameof(DbPoolServiceConfiguration.ListenOn)] = IPAddress.Loopback.ToString(),
-      [nameof(DbPoolServiceConfiguration.RegistryServerPort)] = registryServerPort,
+      [nameof(DbPoolServiceConfiguration.Port)] = port,
       [_layer switch
       {
          SqlLayer.PgSql => nameof(DbPoolServiceConfiguration.PostgreSql),

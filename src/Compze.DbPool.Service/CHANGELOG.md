@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.4.0-alpha
 
+- **Speaks a protocol of its own,** at its port, in place of Compze's Tessaging and the registry server it ran: TCP, a connection for each request, JSON, and the protocol's version in each request. A breaking change, as an alpha's may be: it serves the Compze.DbPool.ServiceClient of its own release, and refuses another, saying which version each speaks. Upgrade the service and the pools' client together.
+- **The configuration file's `RegistryServerPort` is `Port`.** A file that still names `RegistryServerPort` is refused, as any property the service doesn't know is: rename it.
+- **Listens on every address of its machine, IPv6 and IPv4,** unless `ListenOn` is a loopback address, so that a machine's name that resolves to its IPv6 addresses first connects at once.
+- The tool no longer bundles Compze.Tessaging, Compze.Hosting, Compze.Serialization.SystemTextJson, Compze.DependencyInjection.Microsoft, Compze.TypeIdentifiers.DependencyInjection or Compze.Sql's packages, and needs no ASP.NET Core runtime: it references the ADO.NET drivers itself.
 - **Keeps the tables of a database returned as it was set up,** and deletes their rows, rather than dropping them: far less work for the server, MySQL's disk syncs above all. A database whose tables its borrower changed is reset to no tables, as every returned database was before, and the service refuses its return, naming the changes and the database's reservation name, so that the pool's disposal fails the test that changed them.
 - **Sets the databases it lends up with the tables a pool asks for,** which Compze.DbPool.ServiceClient sends with each reservation of a pool that sets the schemas up, from this version on. A database ready with the same tables is lent first. A pool of an older client asks for none, and gets an empty database, as before.
 

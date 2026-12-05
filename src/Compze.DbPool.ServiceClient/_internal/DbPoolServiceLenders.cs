@@ -26,5 +26,5 @@ sealed class DbPoolServiceLenders : IDatabaseLenderFactory
    }
 
    public IDatabaseLender CreateLender(TimeSpan reservationLength) =>
-      new DbPoolServiceLender(DbPoolServiceConnection.To(ConfiguredDbPoolService.OfThisProcess), _engine, reservationLength, _clearDriverPools);
+      new DbPoolServiceLender(DbPoolServiceClient.Of(ConfiguredDbPoolService.OfThisProcess), _engine, reservationLength, _clearDriverPools);
 }

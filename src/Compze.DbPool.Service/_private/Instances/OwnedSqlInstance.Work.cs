@@ -9,7 +9,7 @@ sealed partial class OwnedSqlInstance
    abstract class Work;
 
    ///<summary>Each second: take the lock if the service doesn't hold it, retire the databases whose reservations ended, drop the retired<br/>
-   /// ones nobody is connected to, and refuse the tommands that have waited too long.</summary>
+   /// ones nobody is connected to, and refuse the requests that have waited too long.</summary>
    sealed class Tick : Work
    {
       internal static readonly Tick Instance = new();
@@ -121,7 +121,7 @@ sealed partial class OwnedSqlInstance
       internal Exception? Failure { get; }
    }
 
-   ///<summary>A tommand of a pool, which waits until the service has served it or refused it, or until its <see cref="Deadline"/>.</summary>
+   ///<summary>A request of a pool, which waits until the service has served it or refused it, or until its <see cref="Deadline"/>.</summary>
    abstract class Request : Work
    {
       protected Request(DateTime deadline) => Deadline = deadline;
@@ -153,17 +153,23 @@ sealed partial class OwnedSqlInstance
       protected abstract TAnswer RefusalSaying(string why);
    }
 
+   ///<summary>A pool's request to be opened under the identity it chose: opening one that is open already, as after an answer that was lost,<br/>
+   /// opens nothing more.</summary>
    sealed class OpenPoolRequest : Request<PoolOpened>
    {
+      readonly Guid _poolId;
       readonly TimeSpan _reservationLength;
 
-      internal OpenPoolRequest(TimeSpan reservationLength, DateTime deadline) : base(deadline) => _reservationLength = reservationLength;
+      internal OpenPoolRequest(Guid poolId, TimeSpan reservationLength, DateTime deadline) : base(deadline)
+      {
+         _poolId = poolId;
+         _reservationLength = reservationLength;
+      }
 
       internal override bool TryServe(OwnedSqlInstance instance, Ownership ownership)
       {
-         var pool = new Pool(Guid.CreateVersion7(), _reservationLength, DateTime.UtcNow);
-         ownership.Add(pool);
-         return Answered(new PoolOpened(pool.Id));
+         if(ownership.PoolWithId(_poolId) == null) ownership.Add(new Pool(_poolId, _reservationLength, DateTime.UtcNow));
+         return Answered(PoolOpened.Opened());
       }
 
       protected override PoolOpened RefusalSaying(string why) => PoolOpened.Refused(why);
@@ -192,7 +198,7 @@ sealed partial class OwnedSqlInstance
       internal override bool TryServe(OwnedSqlInstance instance, Ownership ownership)
       {
          if(ownership.PoolWithId(_poolId) == null) return Answered(DatabaseReserved.Refused($"No pool with the id {_poolId} is open: it was returned, or this service never opened it."));
-         if(ownership.DatabaseReservedFor(_poolId, _reservationName) is {} reserved) return Answered(new DatabaseReserved(reserved.Name, instance._instance.ConnectionStringFor(reserved.Name)));
+         if(ownership.DatabaseReservedFor(_poolId, _reservationName) is {} reserved) return Answered(DatabaseReserved.Reserved(reserved.Name, instance._instance.ConnectionStringFor(reserved.Name)));
          if(ownership.ReadyDatabaseSetUpWith(Schema) is {} ready) return TryReserve(instance, ready, ownership);
          if(!IsPreparingADatabase) IsPreparingADatabase = instance.TryToStartPreparingADatabaseFor(this, ownership);
          return false;
@@ -206,7 +212,7 @@ sealed partial class OwnedSqlInstance
          if(ownership.PoolWithId(_poolId) is not {} pool) return false;
          var reserved = database.ReservedFor(pool, _reservationName, DateTime.UtcNow);
          ownership.Update(reserved);
-         return Answered(new DatabaseReserved(reserved.Name, instance._instance.ConnectionStringFor(reserved.Name)));
+         return Answered(DatabaseReserved.Reserved(reserved.Name, instance._instance.ConnectionStringFor(reserved.Name)));
       }
 
       protected override DatabaseReserved RefusalSaying(string why) => DatabaseReserved.Refused(why);

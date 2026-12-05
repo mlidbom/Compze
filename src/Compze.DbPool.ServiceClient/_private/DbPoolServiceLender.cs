@@ -15,13 +15,13 @@ sealed class DbPoolServiceLender : IDatabaseLender
 {
    static readonly WaitTimeout WaitForAnotherCallOpeningThePool = new(TimeSpan.FromMinutes(2));
 
-   readonly DbPoolServiceConnection _service;
+   readonly DbPoolServiceClient _service;
    readonly SqlEngine _engine;
    readonly TimeSpan _reservationLength;
    readonly Action<string> _clearDriverPools;
    readonly IAwaitableThreadShared<PoolAtTheService> _pool = IAwaitableThreadShared.New(new PoolAtTheService());
 
-   internal DbPoolServiceLender(DbPoolServiceConnection service, SqlEngine engine, TimeSpan reservationLength, Action<string> clearDriverPools)
+   internal DbPoolServiceLender(DbPoolServiceClient service, SqlEngine engine, TimeSpan reservationLength, Action<string> clearDriverPools)
    {
       _service = service;
       _engine = engine;
@@ -33,20 +33,14 @@ sealed class DbPoolServiceLender : IDatabaseLender
    public LentDatabase Lend(string reservationName, DatabaseSchema schema, ILogger log, CancellationToken cancellationToken)
    {
       var poolId = OpenedPoolId(cancellationToken);
-      return Lent(schema == DatabaseSchema.None
-                     ? _service.Post(new ReserveDatabase(_engine, poolId, reservationName), cancellationToken)
-                     : _service.Post(new ReserveDatabaseWithSchema(_engine, poolId, reservationName, schema.Statements), cancellationToken),
-                  reservationName);
+      return Lent(_service.Exchange(new ReserveDatabase(_engine, poolId, reservationName, schema.Statements), cancellationToken), reservationName);
    }
 
    ///<summary><see cref="Lend"/>, for a caller that awaits it.</summary>
    public async Task<LentDatabase> LendAsync(string reservationName, DatabaseSchema schema, ILogger log, CancellationToken cancellationToken)
    {
       var poolId = await OpenedPoolIdAsync(cancellationToken).caf();
-      return Lent(schema == DatabaseSchema.None
-                     ? await _service.PostAsync(new ReserveDatabase(_engine, poolId, reservationName), cancellationToken).caf()
-                     : await _service.PostAsync(new ReserveDatabaseWithSchema(_engine, poolId, reservationName, schema.Statements), cancellationToken).caf(),
-                  reservationName);
+      return Lent(await _service.ExchangeAsync(new ReserveDatabase(_engine, poolId, reservationName, schema.Statements), cancellationToken).caf(), reservationName);
    }
 
    LentDatabase Lent(DatabaseReserved reserved, string reservationName)
@@ -55,7 +49,8 @@ sealed class DbPoolServiceLender : IDatabaseLender
       return new LentDatabase(reserved.DatabaseName, reserved.ConnectionString);
    }
 
-   ///<summary>The identity of this pool at the service, which the first call opens the pool for, while the others wait for it.</summary>
+   ///<summary>The identity of this pool at the service, which the first call opens the pool under, while the others wait for it: a new one,<br/>
+   /// which the service takes from the pool, so that opening it again, as after an answer that was lost, opens nothing more.</summary>
    Guid OpenedPoolId(CancellationToken cancellationToken)
    {
       var (poolId, thisCallOpensIt) = _pool.UpdateWhen(it => !it.IsBeingOpened,
@@ -66,8 +61,10 @@ sealed class DbPoolServiceLender : IDatabaseLender
       Guid? opened = null;
       try
       {
-         opened = _service.Post(new OpenPool(_engine, _reservationLength), cancellationToken).PoolId;
-         return opened.Value;
+         var id = Guid.CreateVersion7();
+         _service.Exchange(new OpenPool(_engine, id, _reservationLength), cancellationToken);
+         opened = id;
+         return id;
       }
       finally
       {
@@ -86,8 +83,10 @@ sealed class DbPoolServiceLender : IDatabaseLender
       Guid? opened = null;
       try
       {
-         opened = (await _service.PostAsync(new OpenPool(_engine, _reservationLength), cancellationToken).caf()).PoolId;
-         return opened.Value;
+         var id = Guid.CreateVersion7();
+         await _service.ExchangeAsync(new OpenPool(_engine, id, _reservationLength), cancellationToken).caf();
+         opened = id;
+         return id;
       }
       finally
       {
@@ -104,7 +103,7 @@ sealed class DbPoolServiceLender : IDatabaseLender
       //   servers at their default connection limits suffice, which CI's (100 on PostgreSQL, 151 on MySQL) did not, proven in CI first,
       //   and with a specification that runs against a server at its default limit, or one set low on purpose, so it can't regress silently.
       lent.ForEach(database => _clearDriverPools(database.ConnectionString));
-      _service.Post(new ReturnPool(_engine, id), CancellationToken.None);
+      _service.Exchange(new ReturnPool(_engine, id), CancellationToken.None);
       var heldPastTheirReservations = lent.Where(database => database.HeldFor > _reservationLength).ToList();
       if(heldPastTheirReservations.Count != 0)
          throw new DatabaseHeldPastItsReservationException([..heldPastTheirReservations.Select(it => it.HeldPastItsEnd())], _reservationLength);

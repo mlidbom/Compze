@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.6.0-alpha
 
+- **Talks to the DbPool service over a protocol of its own,** at the same port, 7531, in place of Compze's Tessaging and the service's registry server: TCP, a connection for each request, JSON, and the protocol's version in each request. A breaking change, as an alpha's may be: it needs a DbPool service of this release, and a service of another release refuses it, saying which version each speaks. Upgrade the service and this package together. It no longer depends on Compze.Tessaging, Compze.Hosting, Compze.Serialization.SystemTextJson, Compze.DependencyInjection.Microsoft or Compze.TypeIdentifiers.DependencyInjection.
+- A pool names itself as it opens at the service, so that opening it again, after an answer that was lost, opens no second pool.
+- The first search for the service fails at once, with `DbPoolServiceNotFoundException`, when what answers at its address is no DbPool service of this version, such as an older service.
+- A synchronous reservation from a service that stops answering ends after 45 seconds, also while every thread-pool thread is busy: the socket's own timeout ends it.
 - **A pool that sets the schemas up asks the DbPool service for each database with the tables its containers declared.** A service of version 0.3.5 or older lends it empty, and the pool creates the tables itself, in the test's process.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.DbPool 0.11.0-alpha (was 0.10.0-alpha), Compze.Tessaging 0.26.2-alpha (was 0.26.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 

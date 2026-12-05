@@ -39,9 +39,9 @@ static class Program
                                         {
                                           // The IP address of this machine that the machines whose tests use the service can connect to.
                                           "ListenOn": "127.0.0.1",
-                                          // The port of the service's registry server: a test process is configured with this machine's name and this port,
-                                          // as <CompzeDbPoolService><machine>:<port></CompzeDbPoolService> in its project, or finds the service on its own machine at 7531 without it.
-                                          "RegistryServerPort": 7531,
+                                          // The port the service listens at: a test process is configured with this machine's name and this port, as
+                                          // <CompzeDbPoolService><machine>:<port></CompzeDbPoolService> in its project, or finds the service on its own machine at 7531 without it.
+                                          "Port": 7531,
                                           // The master connection string of each SQL instance the service owns, a login that may create and drop databases.
                                           // Remove an engine to own no instance of it. The tests connect with these too, so use a host name they can reach.
                                           "PostgreSql": "Host=localhost;Database=postgres;Username=postgres;Password=Development!1;",

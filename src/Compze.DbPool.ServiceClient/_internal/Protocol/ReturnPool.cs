@@ -1,19 +1,11 @@
-using Compze.Tessaging.TessageTypes;
+using System.Text.Json.Serialization;
 
 namespace Compze.DbPool.ServiceClient._internal.Protocol;
 
-///<summary>Returns every database the pool <see cref="PoolId"/> holds, and closes the pool: it reserves nothing more. Returning a pool again,<br/>
-/// as after a reply that was lost, changes nothing and gets the same answer.</summary>
-sealed class ReturnPool : Remotable.AtMostOnce.AtMostOnceTypermediaTommand<PoolReturned>
+///<summary>Returns every database the pool <see cref="DbPoolServiceRequest.PoolId"/> holds, and closes the pool: it reserves nothing more.<br/>
+/// Returning a pool again, as after an answer that was lost, changes nothing and gets the same answer.</summary>
+sealed class ReturnPool : DbPoolServiceRequest<PoolReturned>
 {
-   internal ReturnPool(SqlEngine engine, Guid poolId)
-   {
-      Engine = engine;
-      PoolId = poolId;
-   }
-
-   public SqlEngine Engine { get; private set; }
-   public Guid PoolId { get; private set; }
-
-   ReturnPool() {}
+   [JsonConstructor]
+   internal ReturnPool(SqlEngine engine, Guid poolId) : base(engine, poolId) {}
 }

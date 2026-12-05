@@ -10,7 +10,7 @@ namespace Compze.DbPool.Service._private.Instances;
 
 ///<summary>A SQL instance the service lends databases on: it takes the instance's lock, and lends, takes back, empties and drops the pool's<br/>
 /// databases there for as long as it holds it. When it loses the lock with the ownership connection, it lends nothing until it has taken<br/>
-/// the lock again, and the tommands waiting meanwhile wait for that. Each time it takes the lock, it knows nothing of the reservations made<br/>
+/// the lock again, and the requests waiting meanwhile wait for that. Each time it takes the lock, it knows nothing of the reservations made<br/>
 /// before: it resets each database of the pool it finds, and lends it again once empty.</summary>
 ///<remarks>Everything it does with what it keeps of the pools and databases, it does one piece of work at a time, on one task: what the<br/>
 /// pools ask, the outcome of each creation, check, reset and drop, and a tick each second. Creating, checking, emptying and dropping databases runs on tasks<br/>
@@ -35,9 +35,9 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
    readonly string _poolName;
    readonly int _maximumNumberOfDatabases;
 
-   ///<summary>How long a tommand waits for the service to own the instance, and a reservation for a database to be ready, before the service<br/>
+   ///<summary>How long a request waits for the service to own the instance, and a reservation for a database to be ready, before the service<br/>
    /// refuses it: <see cref="DbPoolServiceConfiguration.HowLongAPoolWaits"/>.</summary>
-   readonly TimeSpan _patienceOfATommand;
+   readonly TimeSpan _patienceOfARequest;
    readonly Channel<Work> _work = Channel.CreateUnbounded<Work>(new UnboundedChannelOptions { SingleReader = true });
    readonly CancellationTokenSource _stopping = new();
    readonly Task _doingTheWork;
@@ -59,7 +59,7 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
       _instance = instance;
       _poolName = configuration.PoolName;
       _maximumNumberOfDatabases = configuration.MaximumNumberOfDatabases;
-      _patienceOfATommand = configuration.HowLongAPoolWaits;
+      _patienceOfARequest = configuration.HowLongAPoolWaits;
       _work.Writer.TryWrite(Tick.Instance);
       _doingTheWork = Task.Run(DoTheWorkUntilStoppedAsync);
       _ticking = Task.Run(TickUntilStoppedAsync);
@@ -73,13 +73,13 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
    /// instance's lock throughout <see cref="PatienceWithAnotherOwnerAtTheStart"/>.</summary>
    internal Task Started => _started.Task;
 
-   internal Task<PoolOpened> OpenPoolAsync(TimeSpan reservationLength) => AskAsync(new OpenPoolRequest(reservationLength, DeadlineOfATommand()));
+   internal Task<PoolOpened> OpenPoolAsync(Guid poolId, TimeSpan reservationLength) => AskAsync(new OpenPoolRequest(poolId, reservationLength, DeadlineOfARequest()));
 
-   internal Task<DatabaseReserved> ReserveAsync(Guid poolId, string reservationName, Schema schema) => AskAsync(new ReserveRequest(poolId, reservationName, schema, DeadlineOfATommand()));
+   internal Task<DatabaseReserved> ReserveAsync(Guid poolId, string reservationName, Schema schema) => AskAsync(new ReserveRequest(poolId, reservationName, schema, DeadlineOfARequest()));
 
-   internal Task<PoolReturned> ReturnAsync(Guid poolId) => AskAsync(new ReturnRequest(poolId, DeadlineOfATommand()));
+   internal Task<PoolReturned> ReturnAsync(Guid poolId) => AskAsync(new ReturnRequest(poolId, DeadlineOfARequest()));
 
-   DateTime DeadlineOfATommand() => DateTime.UtcNow + _patienceOfATommand;
+   DateTime DeadlineOfARequest() => DateTime.UtcNow + _patienceOfARequest;
 
    Task<TAnswer> AskAsync<TAnswer>(Request<TAnswer> request) where TAnswer : AnswerOfTheDbPoolService
    {
@@ -176,10 +176,10 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
    string WhyNotServed(Request request)
    {
       if(_ownership is not {} ownership) return $"The DbPool service doesn't own {_instance.Description} under the pool name '{_poolName}': {_whyNotOwned}.";
-      if(request is not ReserveRequest) return $"The DbPool service didn't get to it within {_patienceOfATommand.TotalSeconds} seconds.";
+      if(request is not ReserveRequest) return $"The DbPool service didn't get to it within {_patienceOfARequest.TotalSeconds} seconds.";
       var reserved = ownership.Databases.Where(it => it.State == PoolDatabaseState.Reserved).ToList();
       var pools = reserved.Select(it => it.PoolId).Distinct().Count();
-      return $"No database of {_instance.Description} was ready within {_patienceOfATommand.TotalSeconds} seconds: {reserved.Count} of the {_maximumNumberOfDatabases} the service may create were reserved, by {pools} {(pools == 1 ? "pool" : "pools")}, and the others were being reset or created. A pool that waits for a database keeps the ones it holds: when more tests hold databases at once than there are databases, run fewer at once.";
+      return $"No database of {_instance.Description} was ready within {_patienceOfARequest.TotalSeconds} seconds: {reserved.Count} of the {_maximumNumberOfDatabases} the service may create were reserved, by {pools} {(pools == 1 ? "pool" : "pools")}, and the others were being reset or created. A pool that waits for a database keeps the ones it holds: when more tests hold databases at once than there are databases, run fewer at once.";
    }
 
    async Task TryToTakeTheLockAsync()
@@ -483,7 +483,7 @@ sealed partial class OwnedSqlInstance : IAsyncDisposable
       }
    }
 
-   ///<summary>Stops lending, refuses the tommands still waiting, waits for the creations, resets and drops under way, which it cancels,<br/>
+   ///<summary>Stops lending, refuses the requests still waiting, waits for the creations, resets and drops under way, which it cancels,<br/>
    /// and ends the ownership connection, which releases the lock.</summary>
    public async ValueTask DisposeAsync()
    {

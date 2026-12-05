@@ -3,7 +3,7 @@ using Compze.DbPool.ServiceClient._internal;
 namespace Compze.DbPool.ServiceClient._private;
 
 ///<summary>The DbPool service the pools of this process reserve from, and where that choice comes from, for a message to name: the one the<br/>
-/// test project's build property <see cref="DbPoolServiceRegistry.ProjectSetting"/> names, else the one on this machine.</summary>
+/// test project's build property <see cref="DbPoolServiceProjectSetting.Name"/> names, else the one on this machine.</summary>
 sealed class ConfiguredDbPoolService
 {
    ///<summary>The name the project's setting goes by in its runtimeconfig.json, where <see cref="AppContext.GetData"/> reads it: the build file<br/>
@@ -24,8 +24,8 @@ sealed class ConfiguredDbPoolService
 
    ///<summary>The service the pools of this process reserve from now. Throws when the setting that names it names no address.</summary>
    internal static ConfiguredDbPoolService OfThisProcess =>
-      NamedBy(AppContext.GetData(RuntimeConfigurationName) as string, $"which the project's setting {DbPoolServiceRegistry.ProjectSetting} names")
-      ?? new ConfiguredDbPoolService(DbPoolServiceAddress.OnThisMachine, $"this machine's default, as the project's setting {DbPoolServiceRegistry.ProjectSetting} names none");
+      NamedBy(AppContext.GetData(RuntimeConfigurationName) as string, $"which the project's setting {DbPoolServiceProjectSetting.Name} names")
+      ?? new ConfiguredDbPoolService(DbPoolServiceAddress.OnThisMachine, $"this machine's default, as the project's setting {DbPoolServiceProjectSetting.Name} names none");
 
    static ConfiguredDbPoolService? NamedBy(string? setting, string whereItComesFrom)
    {

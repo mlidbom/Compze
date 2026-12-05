@@ -14,7 +14,7 @@ public abstract class DbPoolServiceSpecification : UniversalTestBase
    readonly List<IDependencyInjectionContainer> _containers = [];
    readonly List<DbPoolService> _otherServices = [];
    DbPoolService? _service;
-   int _registryServerPort;
+   int _port;
 
    protected TheSqlInstance Instance { get; } = TheSqlInstance.OfTheEngineTheSpecificationRunsOn();
 
@@ -31,8 +31,8 @@ public abstract class DbPoolServiceSpecification : UniversalTestBase
    ///<summary>Starts the specification's service, at the port it had before when it is restarted, and points the pools of this process at it.</summary>
    async Task StartTheServiceAsync()
    {
-      _service = await DbPoolService.StartAsync(Instance.ConfigurationOwningOnlyThis(PoolName, _registryServerPort, MaximumNumberOfDatabases, HowLongAPoolWaits));
-      _registryServerPort = _service.Address.Port;
+      _service = await DbPoolService.StartAsync(Instance.ConfigurationOwningOnlyThis(PoolName, _port, MaximumNumberOfDatabases, HowLongAPoolWaits));
+      _port = _service.Address.Port;
       PointThePoolsAt(_service.Address);
    }
 
@@ -44,7 +44,7 @@ public abstract class DbPoolServiceSpecification : UniversalTestBase
 
    ///<summary>Starts another service with the same pool name on the same instance.</summary>
    protected async Task StartAnotherServiceOfThePoolAsync() =>
-      _otherServices.Add(await DbPoolService.StartAsync(Instance.ConfigurationOwningOnlyThis(PoolName, registryServerPort: 0, MaximumNumberOfDatabases, HowLongAPoolWaits)));
+      _otherServices.Add(await DbPoolService.StartAsync(Instance.ConfigurationOwningOnlyThis(PoolName, port: 0, MaximumNumberOfDatabases, HowLongAPoolWaits)));
 
    ///<summary>Points the pools of this process at the service at <paramref name="serviceAddress"/>.</summary>
    protected static void PointThePoolsAt(IPEndPoint serviceAddress) => TheProjectsDbPoolServiceSetting.PointThePoolsAt(serviceAddress.ToString());
