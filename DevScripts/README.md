@@ -28,7 +28,7 @@ C-Build, C-Pack, C-Clean and C-Compare-PublicApi build with 8 MSBuild nodes (`-m
   - `-Verbose` - Show detailed output
   - `-WhatIf` - Preview what would be deleted by git clean (with `-FullGitReset`)
 
-- **C-Build** - Builds the Compze solution, after bringing the project files' generated exclusions of `_docs` example code and nested projects up to date (C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders)
+- **C-Build** - Builds the Compze solution, after bringing the project files' generated exclusions of `_docs` example code and nested projects up to date (C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders). Then says how many projects it compiled, lists the warnings that the last compile of each project it didn't compile reported, and counts the warnings in every project in its last line, `Warnings in all 110 projects: 0, ...`: MSBuild's own `0 Warning(s)` covers only the projects a build compiles, so after an up-to-date build it says nothing of the code. A project's last compile writes its warnings to an error log beside its assembly (`ErrorLog` in `Directory.Build.targets`); a project whose last compile left none is named, and left out of the count
   - `-Clean` - Deep clean before building
   - `-FullGitReset` - Full git reset before building (implies `-Clean`)
   - `-WhatIf` - Preview what would be deleted by git clean (with `-FullGitReset`)

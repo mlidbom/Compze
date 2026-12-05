@@ -11,5 +11,6 @@
 # C-Prepare-Release removes it when it prepares the package's release. Comments go here, above the
 # lines. .github/scripts/lib/UnreleasedChanges.ps1 reads the file.
 
-Compze.DependencyInjection.Autofac 09ab841543ead639018dc143dca2156daaf95b7b A comment only: a bug: comment in AutofacContainer.DisposeAsync, whose body, now a block, compiles to what it did.
+Compze.DependencyInjection fd9e0996ea232097316e8ee83e0f6b3a9e526a79 Doc comments only: IDependencyInjectionContainer and IScope say what disposing them does when components fail to dispose. Released alone they would release every package that uses its internals.
+Compze.DependencyInjection.Autofac.Extensions.Hosting fd9e0996ea232097316e8ee83e0f6b3a9e526a79 A comment only: a bug: comment in CompzeAutofacServiceProviderFactory.CreateBuilder, on the populated services that Autofac still disposes.
 Compze.TypeIdentifiers.Interning 3b078e88260665e09b972f01ce8c4a047cc2735b A corrected comment, and a performance note, in TypeIdInterner.EnsureLoaded: comments only.

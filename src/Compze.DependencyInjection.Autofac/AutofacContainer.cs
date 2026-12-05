@@ -32,15 +32,7 @@ public sealed class AutofacContainer : DependencyInjectionContainer, IRootResolv
 
    public override void Dispose() => _container.Dispose();
 
-   public override async ValueTask DisposeAsync()
-   {
-      //bug: Autofac's disposer stops at the first component whose disposal throws, leaving undisposed every component created
-      //   before it, Dispose and DisposeAsync alike. MicrosoftContainer disposes them all, then throws every failure. So with
-      //   Autofac alone, one component that fails to dispose leaks the rest of the container. Seen 2026-12-05 in
-      //   Autofac.Core.Disposer.DisposeAsync (Autofac 8.3.0), and in an endpoint whose transport server failed to dispose:
-      //   Autofac left the server's request handler map undisposed, where Microsoft DI disposed it.
-      await _container.DisposeAsync().caf();
-   }
+   public override async ValueTask DisposeAsync() => await _container.DisposeAsync().caf();
 
    protected override ContainerBuilder CreateConcreteBuilder(IComponentRegistrar registrar) => new AutofacContainerBuilder(registrar);
 
