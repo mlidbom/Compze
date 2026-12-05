@@ -4,6 +4,11 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.27.4-alpha
+
+- **Disposing an endpoint whose stop failed throws the failure the stop ended on, together with every failure after it.** Before, a failure releasing the endpoint's resources, such as a component of its container failing to dispose, replaced the stop's failure, and the failures of the application's code on background threads, such as a throwing tevent observer's, were not thrown at all. The disposal now throws them together, the stop's first. A single failure is thrown as it is, as before.
+- **An endpoint whose transport had stopped accepting connections on a failure stops its transport once, and its stop and its disposal throw that failure.** Before, disposal stopped the transport again after the endpoint's container had disposed part of it, and with Microsoft's container threw an `ObjectDisposedException` in place of the failure. Such a failure ended a TCP endpoint's accepting on Windows before 0.27.2-alpha: a connection its client reset before the endpoint accepted it.
+
 ## 0.27.3-alpha
 
 - **Awaits through `caf()` from Compze.Threading,** where it moved from Compze.Internals.SystemCE. Code of yours that calls `caf()` needs `using Compze.Threading.Tasks;` once this upgrade brings the new Compze.Internals.SystemCE. Nothing else changed.
