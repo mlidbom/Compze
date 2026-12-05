@@ -13,6 +13,10 @@
 # else from running (Magnus, 2026-12-05, topic 2584f97bd5a84eb18a9f133d6dcb08b9). The skill diagnosing-ci-flakiness says
 # how to size a hunt.
 #
+# A flake too rare to show in a few dozen runs of the whole project: set HUNTED_TEST_FILTER to the flaky tests and RUNS_PER_RUNNER
+# high, so that each runner tries them hundreds of times, and LOAD_WHILE_HUNTING to "true" when the flake may need the rest of the
+# project's load to show.
+#
 # os in the matrix is the runner's operating system: ubuntu-latest, or windows-latest for a flake that CI shows only on Windows.
 # Service containers run only on Linux, so a hunt on Windows is a hunt on SQLite.
 #
@@ -100,6 +104,11 @@ jobs:
       # a hunt of a few tests of a big project then runs them many more times in a job's time.
       HUNTED_TEST_FILTER: ""
       RUNS_PER_RUNNER: "20"
+      # No run starts after this many minutes, so that a hunt of many short runs leaves time to analyze its dumps before the job's timeout.
+      HUNT_MINUTES: "40"
+      # "true": the whole project runs over and over in a second test process while the hunt lasts, so that the hunted tests meet
+      # the load the rest of the project puts on the runner in CI. Each run then starts from the state the last one left.
+      LOAD_WHILE_HUNTING: "false"
       SLOWEST_TESTS_PER_RUN: "3"
       RUNTIME_ASYNC: "true"
       COMPOSABLE_MACHINE_SLOWNESS: "5.0"
@@ -147,24 +156,47 @@ jobs:
         run: |
           set +e
           failures=0
+          runs=0
+          stop_starting_runs_at=$((SECONDS + HUNT_MINUTES * 60))
+          if [ "$LOAD_WHILE_HUNTING" = "true" ]; then
+            # The whole project, over and over in a test process of its own, until the hunt ends. Its failures are listed at the end.
+            # It and the hunted runs share one DbPool service, started once: restarting it would fail the reservations of whichever
+            # test process runs meanwhile.
+            bash .github/scripts/start-dbpool-service.sh Debug || exit 1
+            (
+              load_run=0
+              while [ ! -f stop-the-load ]; do
+                load_run=$((load_run + 1))
+                dotnet test "$HUNTED_TEST_PROJECT" --configuration Debug --no-build --results-directory "TestResults/load-$load_run" > "load-$load_run.log" 2>&1
+              done
+            ) &
+          fi
           for run in $(seq 1 "$RUNS_PER_RUNNER"); do
+            if [ "$SECONDS" -ge "$stop_starting_runs_at" ]; then
+              echo "Stopped starting runs after $HUNT_MINUTES minutes, leaving time to analyze the dumps."
+              break
+            fi
+            runs=$run
             # The state of a fresh CI runner: no machine-wide DbPool state, test endpoint registries or SQLite pool databases (Compze
             # keeps them under the local application data folder, the temp folder and the runner's temp folder), and - on
             # PostgreSQL - no pool databases and a freshly started server, with a DbPool service started after it, as CI starts one.
-            bash .github/scripts/stop-dbpool-service.sh
-            if [ "$RUNNER_OS" = "Windows" ]; then
-              rm -rf "$(cygpath "$LOCALAPPDATA")/Compze" "$(cygpath "$TEMP")/Compze" "$(cygpath "$RUNNER_TEMP")/CompzeDbPool"
-            else
-              rm -rf ~/.local/share/Compze /tmp/Compze "$RUNNER_TEMP/CompzeDbPool"
+            # Not under load: the loading process uses that state, and the service started once before it.
+            if [ "$LOAD_WHILE_HUNTING" != "true" ]; then
+              bash .github/scripts/stop-dbpool-service.sh
+              if [ "$RUNNER_OS" = "Windows" ]; then
+                rm -rf "$(cygpath "$LOCALAPPDATA")/Compze" "$(cygpath "$TEMP")/Compze" "$(cygpath "$RUNNER_TEMP")/CompzeDbPool"
+              else
+                rm -rf ~/.local/share/Compze /tmp/Compze "$RUNNER_TEMP/CompzeDbPool"
+              fi
+              if [ "${{ matrix.persistence }}" = "PgSql" ]; then
+                for database in $(docker exec "$POSTGRES_CONTAINER" psql -U postgres -At -c "SELECT datname FROM pg_database WHERE datname LIKE 'compze_dbpool_%'"); do
+                  docker exec "$POSTGRES_CONTAINER" psql -U postgres -q -c "DROP DATABASE \"$database\" WITH (FORCE)"
+                done
+                docker restart "$POSTGRES_CONTAINER" > /dev/null
+                until docker exec "$POSTGRES_CONTAINER" pg_isready -U postgres -q; do sleep 1; done
+              fi
+              bash .github/scripts/start-dbpool-service.sh Debug || exit 1
             fi
-            if [ "${{ matrix.persistence }}" = "PgSql" ]; then
-              for database in $(docker exec "$POSTGRES_CONTAINER" psql -U postgres -At -c "SELECT datname FROM pg_database WHERE datname LIKE 'compze_dbpool_%'"); do
-                docker exec "$POSTGRES_CONTAINER" psql -U postgres -q -c "DROP DATABASE \"$database\" WITH (FORCE)"
-              done
-              docker restart "$POSTGRES_CONTAINER" > /dev/null
-              until docker exec "$POSTGRES_CONTAINER" pg_isready -U postgres -q; do sleep 1; done
-            fi
-            bash .github/scripts/start-dbpool-service.sh Debug || exit 1
 
             dotnet test "$HUNTED_TEST_PROJECT" --configuration Debug --no-build --results-directory "TestResults/run-$run" --logger trx \
                         ${HUNTED_TEST_FILTER:+--filter "$HUNTED_TEST_FILTER"} \
@@ -180,7 +212,12 @@ jobs:
             # A slow test that passes prints nothing of its own: the slowest of each run, with when they ran.
             pwsh -NoProfile -File .github/scripts/Show-SlowestTests.ps1 -Directory "TestResults/run-$run" -Top "$SLOWEST_TESTS_PER_RUN"
           done
-          echo "$failures of $RUNS_PER_RUNNER runs failed."
+          if [ "$LOAD_WHILE_HUNTING" = "true" ]; then
+            touch stop-the-load
+            echo "===== The loading runs: the run in progress is left to the job's end ====="
+            for log in load-*.log; do echo "$log: $(grep -hE '^(Passed|Failed)!' "$log")"; grep -hE '^\s+Failed ' "$log"; done
+          fi
+          echo "$failures of $runs runs failed."
           [ "$failures" -eq 0 ]
 
       - name: Analyze dumps
