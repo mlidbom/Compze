@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## 0.26.2-alpha
 
 - **The messages that say an endpoint or a pure client declares no serializer name `SystemTextJsonSerializer()`, of Compze.Serialization.SystemTextJson,** since Compze no longer supports Compze.Serialization.Newtonsoft, and so do the documentation's examples. Internal: no access to its internals for Compze.Serialization.Newtonsoft.
+- **Internal: no check that what Compze's serializer writes of a tessage, a tevent or a typermedia result is valid UTF-16,** and no handling of a failure of it: System.Text.Json writes UTF-8 and replaces invalid text, so it always is. Only Newtonsoft could write a lone UTF-16 surrogate. The text of a failure that a reply carries, an exception's, is still checked. Nothing a consumer sees changes.
 - An exactly-once endpoint whose domain database comes from a server's test database pool that sets the schemas up names its tables by its number in the database, from 1 in the order the endpoints are built, such as `E1_InboxTessages`, rather than by its name, and hands them to the pool as it is built: see Compze.DbPool's `TestDatabaseSchemas`. Production is unchanged.
 - An endpoint whose build fails disposes the container it built. Before, a build that failed once its container was built, such as on a handler whose tessages no peer can route, left the container undisposed.
 

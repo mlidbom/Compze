@@ -97,9 +97,7 @@ class TypermediaRequestHandlers : ITransportRequestHandlerContribution
    {
       try
       {
-         var payload = _serializer.SerializeResult(result, resultType);
-         TransportText.Utf8.GetByteCount(payload);
-         return payload;
+         return _serializer.SerializeResult(result, resultType);
       }
       catch(Exception failure) { throw new TypermediaHandlerFailure(failure, retryHandler: false); }
    }

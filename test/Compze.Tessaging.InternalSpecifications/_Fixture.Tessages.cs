@@ -25,7 +25,6 @@ public interface ISequencedBestEffortTevent : IRemotableTevent
 public class SequencedBestEffortTevent : ISequencedBestEffortTevent
 {
    public int SequenceNumber { get; set; }
-   public string Note { get; set; } = "";
 }
 
 #pragma warning disable CA1812 // Instantiated via reflection through the [assembly: AssemblyTypeMapper(typeof(...))] attribute.

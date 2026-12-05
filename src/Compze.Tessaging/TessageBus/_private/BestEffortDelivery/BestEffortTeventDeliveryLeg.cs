@@ -1,4 +1,3 @@
-using System.Text;
 using System.Transactions;
 using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Contracts;
@@ -12,7 +11,6 @@ using Compze.Tessaging._private.Routing;
 using Compze.Tessaging.TessageTypes;
 using Compze.TypeIdentifiers;
 using Compze.Tessaging.TessageBus._internal;
-using Compze.Tessaging.Peers._private;
 using Compze.Tessaging._private.Transport;
 
 namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;
@@ -119,17 +117,8 @@ class BestEffortTeventDeliveryLeg : IBestEffortTeventDeliveryLeg
    void CheckOnCommitWithoutTakers(Transaction transaction, long attachmentNumber, Type wrapperType) =>
       transaction.OnCommittedSuccessfully(() => _attachments.CheckNewSubscribersOnCommit(attachmentNumber, wrapperType));
 
-   TransportTessage.OutGoing SerializeForDelivery(IPublisherTevent<IRemotableTevent> wrappedTevent)
-   {
-      var envelopeId = TessageId.New();
-      try { return TransportTessage.OutGoing.Create(wrappedTevent, envelopeId, _typeMap, _serializer); }
-      catch(EncoderFallbackException cause)
-      {
-         var failure = new InvalidDataException($"Cannot publish best-effort tevent {envelopeId} ({wrappedTevent.Tevent.GetType().FullName}) because its wire representation cannot be encoded as UTF-8.", cause);
-         Transaction.Current?.Rollback(failure);
-         throw failure;
-      }
-   }
+   TransportTessage.OutGoing SerializeForDelivery(IPublisherTevent<IRemotableTevent> wrappedTevent) =>
+      TransportTessage.OutGoing.Create(wrappedTevent, TessageId.New(), _typeMap, _serializer);
 
    void EnqueueOnCommit(TransportTessage.OutGoing envelope, List<BestEffortTeventQueues.PeerQueue> reservations)
    {

@@ -2,15 +2,10 @@ using System.Text;
 
 namespace Compze.Tessaging._internal.Transport;
 
-///<summary>The wire represents text in UTF-8. Invalid UTF-16 must be detected before an outbox row commits or a pipe writer owns an exchange.</summary>
+///<summary>The wire represents text in UTF-8, through an encoding that throws on invalid UTF-16 rather than replacing it. What Compze's<br/>
+/// serializer writes is always valid UTF-16: System.Text.Json writes UTF-8, and replaces invalid text with U+FFFD. A failure's detail, the<br/>
+/// text of an exception, may not be.</summary>
 static class TransportText
 {
    internal static readonly UTF8Encoding Utf8 = new(false, true);
-
-   internal static void ValidateRequest(string body, string payloadTypeId, string payloadTypeName)
-   {
-      Utf8.GetByteCount(body);
-      Utf8.GetByteCount(payloadTypeId);
-      Utf8.GetByteCount(payloadTypeName);
-   }
 }
