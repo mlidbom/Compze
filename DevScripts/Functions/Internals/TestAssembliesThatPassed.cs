@@ -62,11 +62,12 @@ class TestAssembliesThatPassedRecord : IDisposable
 
    public void Dispose() => _file.Dispose();
 
-   /// <summary>Compares each test assembly in the record, that is still built, with what it was when it passed.</summary>
+   /// <summary>Compares each test assembly in the record, that is still built and whose project is still there, with what it
+   /// was when it passed.</summary>
    public IReadOnlyList<TestAssemblyComparison> Comparisons()
    {
       var inputsWhenTheyPassed = _file.Locked(file => file.Read());
-      var recorded = inputsWhenTheyPassed.Keys.Select(path => new TestAssembly(path)).Where(testAssembly => testAssembly.IsBuilt).ToList();
+      var recorded = inputsWhenTheyPassed.Keys.Select(path => new TestAssembly(path)).Where(testAssembly => testAssembly.IsBuiltAndItsProjectIsThere).ToList();
       var currentInputs = TestAssemblyInputs.Of(recorded.Where(testAssembly => !testAssembly.TestsReadOutsideTheOutputFolder()).ToList());
       return recorded.Select(testAssembly => currentInputs.TryGetValue(testAssembly, out var inputs)
                                                 ? Comparison(testAssembly, inputsWhenTheyPassed[testAssembly.Path], inputs)
@@ -87,10 +88,11 @@ class TestAssembliesThatPassedRecord : IDisposable
 
    /// <summary>Records the inputs of each test assembly in <paramref name="passed"/> as they are now, and forgets those in
    /// <paramref name="failed"/>: a failure with the same inputs disproves the pass. Leaves out the test assemblies whose tests
-   /// read outside their output folders, since their inputs aren't all there, and those no longer built.</summary>
+   /// read outside their output folders, since their inputs aren't all there, and those no longer built or whose projects are
+   /// gone.</summary>
    public void Update(IReadOnlyList<TestAssembly> passed, IReadOnlyList<TestAssembly> failed)
    {
-      var recordable = passed.Where(testAssembly => testAssembly.IsBuilt && !testAssembly.TestsReadOutsideTheOutputFolder()).ToList();
+      var recordable = passed.Where(testAssembly => testAssembly.IsBuiltAndItsProjectIsThere && !testAssembly.TestsReadOutsideTheOutputFolder()).ToList();
       var inputsOfThoseThatPassed = TestAssemblyInputs.Of(recordable);
 
       _file.Locked(file =>
@@ -98,7 +100,7 @@ class TestAssembliesThatPassedRecord : IDisposable
          var inputsByTestAssembly = file.Read();
          foreach(var testAssembly in failed) inputsByTestAssembly.Remove(testAssembly.Path);
          foreach(var (testAssembly, inputs) in inputsOfThoseThatPassed) inputsByTestAssembly[testAssembly.Path] = inputs;
-         foreach(var path in inputsByTestAssembly.Keys.Where(path => !new TestAssembly(path).IsBuilt).ToList()) inputsByTestAssembly.Remove(path);
+         foreach(var path in inputsByTestAssembly.Keys.Where(path => !new TestAssembly(path).IsBuiltAndItsProjectIsThere).ToList()) inputsByTestAssembly.Remove(path);
          file.Write(inputsByTestAssembly);
       });
    }
@@ -140,17 +142,21 @@ class TestAssemblyComparison(TestAssembly testAssembly, string? whyItRuns)
 /// <summary>A test assembly, by the path of its DLL in its project's output folder.</summary>
 class TestAssembly
 {
-   readonly Lazy<FileInfo> _projectFile;
+   readonly Lazy<FileInfo?> _projectFile;
 
    public TestAssembly(string path)
    {
       Path = System.IO.Path.GetFullPath(path);
-      _projectFile = new Lazy<FileInfo>(ProjectFile);
+      _projectFile = new Lazy<FileInfo?>(FindProjectFile);
    }
 
    public string Path { get; }
    public string OutputFolder => System.IO.Path.GetDirectoryName(Path)!;
-   public bool IsBuilt => File.Exists(Path);
+
+   /// <summary>Whether its DLL is built, and its project is still there. A project removed from the repository, or moved out of
+   /// it, leaves its output folder behind, untracked, in a checkout that built it: the DLL there is no longer a test assembly
+   /// of the checkout's.</summary>
+   public bool IsBuiltAndItsProjectIsThere => File.Exists(Path) && _projectFile.Value is not null;
 
    /// <summary>The DLL's name without its extension, as the file system has it: a test run's results give the path in lower case.</summary>
    public string Name => System.IO.Path.GetFileNameWithoutExtension(Directory.GetFiles(OutputFolder, System.IO.Path.GetFileName(Path)).Single());
@@ -172,24 +178,28 @@ class TestAssembly
 
    string OutputFolderOf(string project)
    {
-      var thisProjectsFolder = _projectFile.Value.Directory!;
+      var thisProjectsFolder = ProjectFile.Directory!;
       var projectsFolders = thisProjectsFolder.Parent!.Parent!.EnumerateDirectories()
                                               .Select(topLevelFolder => new DirectoryInfo(System.IO.Path.Combine(topLevelFolder.FullName, project)))
                                               .Where(folder => folder.Exists)
                                               .ToList();
       if(projectsFolders.Count != 1)
-         throw new InvalidOperationException($"{_projectFile.Value.Name} says its tests read the output folder of {project}, but the repository's top-level folders hold {projectsFolders.Count} folders named so: {string.Join(", ", projectsFolders.Select(it => it.FullName))}.");
+         throw new InvalidOperationException($"{ProjectFile.Name} says its tests read the output folder of {project}, but the repository's top-level folders hold {projectsFolders.Count} folders named so: {string.Join(", ", projectsFolders.Select(it => it.FullName))}.");
       var outputFolder = System.IO.Path.Combine(projectsFolders[0].FullName, System.IO.Path.GetRelativePath(thisProjectsFolder.FullName, OutputFolder));
       return Directory.Exists(outputFolder)
                 ? outputFolder
-                : throw new InvalidOperationException($"{_projectFile.Value.Name} says its tests read the output folder of {project}, but {outputFolder} isn't there.");
+                : throw new InvalidOperationException($"{ProjectFile.Name} says its tests read the output folder of {project}, but {outputFolder} isn't there.");
    }
 
-   IEnumerable<string> ProjectProperty(string name) => XDocument.Load(_projectFile.Value.FullName).Descendants(name).Select(property => property.Value.Trim());
+   IEnumerable<string> ProjectProperty(string name) => XDocument.Load(ProjectFile.FullName).Descendants(name).Select(property => property.Value.Trim());
 
-   ///<summary>The project file named after the assembly, in the output folder or a folder above it. By its name, since a project
-   /// folder may hold other project files too, such as the nCrunchTemp_*.csproj files NCrunch leaves beside it.</summary>
-   FileInfo ProjectFile()
+   /// <summary>Its project file. Only for a test assembly that <see cref="IsBuiltAndItsProjectIsThere"/>.</summary>
+   FileInfo ProjectFile => _projectFile.Value ?? throw new InvalidOperationException($"Found no project file in {OutputFolder} or a folder above it.");
+
+   ///<summary>The project file named after the assembly, in the output folder or a folder above it, or null when there is none.
+   /// By its name, since a project folder may hold other project files too, such as the nCrunchTemp_*.csproj files NCrunch
+   /// leaves beside it.</summary>
+   FileInfo? FindProjectFile()
    {
       var projectFileName = $"{Name}.csproj";
       for(var folder = new DirectoryInfo(OutputFolder); folder is not null; folder = folder.Parent)
@@ -197,7 +207,7 @@ class TestAssembly
          var projectFile = folder.GetFiles(projectFileName).SingleOrDefault();
          if(projectFile is not null) return projectFile;
       }
-      throw new InvalidOperationException($"Found no project file in {OutputFolder} or a folder above it.");
+      return null;
    }
 }
 
