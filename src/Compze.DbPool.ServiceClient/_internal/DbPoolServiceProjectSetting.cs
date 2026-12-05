@@ -5,9 +5,9 @@ namespace Compze.DbPool.ServiceClient._internal;
 /// <see cref="DefaultPort"/> of their own machine.</summary>
 static class DbPoolServiceProjectSetting
 {
-   internal const string Name = "CompzeDbPoolService";
+   internal static string Name => "CompzeDbPoolService";
 
    ///<summary>The port a service listens at unless it is configured otherwise: where a pool finds a service on its own machine when its<br/>
    /// project's setting names none.</summary>
-   internal const int DefaultPort = 7531;
+   internal static int DefaultPort => 7531;
 }

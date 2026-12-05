@@ -27,9 +27,3 @@ abstract class DbPoolServiceRequest
 
    public Guid PoolId { get; }
 }
-
-///<summary>A <see cref="DbPoolServiceRequest"/> that the service answers with a <typeparamref name="TAnswer"/>.</summary>
-abstract class DbPoolServiceRequest<TAnswer> : DbPoolServiceRequest where TAnswer : AnswerOfTheDbPoolService
-{
-   protected DbPoolServiceRequest(SqlEngine engine, Guid poolId) : base(engine, poolId) {}
-}

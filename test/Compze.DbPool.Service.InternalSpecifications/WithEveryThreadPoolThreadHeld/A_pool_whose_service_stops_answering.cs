@@ -9,7 +9,7 @@ using Compze.Tests.Infrastructure.XUnit;
 namespace Compze.DbPool.Service.InternalSpecifications.WithEveryThreadPoolThreadHeld;
 
 ///<summary>A pool whose process has found its DbPool service, through a proxy that then stops answering, as a service that hangs: connections<br/>
-/// to it are made, and wait unanswered. The pool's first reservation, made with every thread-pool thread held, ends once the service has<br/>
+/// to it are made, and wait unanswered. A new pool's first reservation, made with every thread-pool thread held, ends once the service has<br/>
 /// given no answer for the 45 seconds a pool waits for one, saying that the service is unreachable: the socket's own receive timeout ends<br/>
 /// the wait, which needs no thread-pool thread to fire.</summary>
 public class A_pool_whose_service_stops_answering : DbPoolServiceSpecification
@@ -17,8 +17,6 @@ public class A_pool_whose_service_stops_answering : DbPoolServiceSpecification
    static readonly TimeSpan PatienceForAnAnswer = TimeSpan.FromSeconds(45);
 
    AProxyInFrontOfTheService _proxy = null!;
-   Exception? _thrown;
-   TimeSpan _tookUntilItEnded;
 
    protected override async Task InitializeAsyncInternal()
    {
@@ -27,10 +25,6 @@ public class A_pool_whose_service_stops_answering : DbPoolServiceSpecification
       PointThePoolsAt(_proxy.Address);
       await NewPool().ConnectionStringForAsync("reserved as the process finds the service");
       await _proxy.StopsAnsweringAsync();
-      var pool = NewPool();
-      var stopwatch = Stopwatch.StartNew();
-      _thrown = EveryThreadPoolThreadHeld.Run(() => ThrownBy(() => pool.ConnectionStringFor("reserved once the service stopped answering")), PatienceForAnAnswer + TimeSpan.FromSeconds(30));
-      _tookUntilItEnded = stopwatch.Elapsed;
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -41,24 +35,42 @@ public class A_pool_whose_service_stops_answering : DbPoolServiceSpecification
       await base.DisposeAsyncInternal();
    }
 
-   static Exception? ThrownBy(Action reservation)
+   [PCT] public void a_new_pools_first_reservation_with_every_thread_pool_thread_held_ends_once_no_answer_came_for_45_seconds_saying_that_the_service_is_unreachable() =>
+      HowTheReservationEnded().Must().Satisfy(it => it.Message.Contains("has been unreachable for", StringComparison.Ordinal)
+                                                   && it.Message.Contains("gave no answer within 45 seconds", StringComparison.Ordinal)
+                                                   && it.Took >= PatienceForAnAnswer - TimeSpan.FromMilliseconds(100)
+                                                   && it.Took < PatienceForAnAnswer + TimeSpan.FromSeconds(5));
+
+   ReservationEnded HowTheReservationEnded()
    {
-      try
+      var pool = NewPool();
+      var stopwatch = Stopwatch.StartNew();
+      return EveryThreadPoolThreadHeld.Run(() =>
       {
-         reservation();
-         return null;
-      }
+         try
+         {
+            pool.ConnectionStringFor("reserved once the service stopped answering");
+            return new ReservationEnded("It was given a database.", stopwatch.Elapsed);
+         }
 #pragma warning disable CA1031 // What the reservation threw is what the specification asserts on.
-      catch(Exception thrown)
+         catch(Exception thrown)
 #pragma warning restore CA1031
-      {
-         return thrown;
-      }
+         {
+            return new ReservationEnded(thrown.Message, stopwatch.Elapsed);
+         }
+      }, PatienceForAnAnswer + TimeSpan.FromSeconds(30));
    }
 
-   [PCT] public void the_reservation_ends_saying_that_the_service_is_unreachable_and_gave_no_answer_within_45_seconds() =>
-      (_thrown?.Message).Must().Contain("has been unreachable for").Contain("gave no answer within 45 seconds");
+   ///<summary>What the reservation ended with, and how long after it started.</summary>
+   sealed class ReservationEnded
+   {
+      internal ReservationEnded(string message, TimeSpan took)
+      {
+         Message = message;
+         Took = took;
+      }
 
-   [PCT] public void the_reservation_ends_no_more_than_5_seconds_after_the_patience_for_an_answer_has_passed() =>
-      _tookUntilItEnded.Must().BeGreaterThanOrEqualTo(PatienceForAnAnswer - TimeSpan.FromMilliseconds(100)).BeLessThan(PatienceForAnAnswer + TimeSpan.FromSeconds(5));
+      public string Message { get; }
+      public TimeSpan Took { get; }
+   }
 }

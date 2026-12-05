@@ -60,7 +60,7 @@ sealed class DbPoolServiceClient
    /// <see cref="DbPoolServiceRefusedException"/> when it did, <see cref="DbPoolServiceNotFoundException"/> when the process looked for the<br/>
    /// service for the first time and found none, and <see cref="DbPoolServiceUnreachableException"/> when the service it had found stayed<br/>
    /// unreachable too long.</summary>
-   internal TAnswer Exchange<TAnswer>(DbPoolServiceRequest<TAnswer> request, CancellationToken cancellationToken) where TAnswer : AnswerOfTheDbPoolService
+   internal TAnswer Exchange<TAnswer>(RequestAnsweredWith<TAnswer> request, CancellationToken cancellationToken) where TAnswer : AnswerOfTheDbPoolService
    {
       var attempts = new Attempts(this);
       while(true)
@@ -80,7 +80,7 @@ sealed class DbPoolServiceClient
 
    ///<summary><see cref="Exchange{TAnswer}"/>, for a caller that awaits it: no thread waits while the request crosses the network, nor while<br/>
    /// the service makes it wait.</summary>
-   internal async Task<TAnswer> ExchangeAsync<TAnswer>(DbPoolServiceRequest<TAnswer> request, CancellationToken cancellationToken) where TAnswer : AnswerOfTheDbPoolService
+   internal async Task<TAnswer> ExchangeAsync<TAnswer>(RequestAnsweredWith<TAnswer> request, CancellationToken cancellationToken) where TAnswer : AnswerOfTheDbPoolService
    {
       var attempts = new Attempts(this);
       while(true)
@@ -105,9 +105,9 @@ sealed class DbPoolServiceClient
       return answer;
    }
 
-   TAnswer ExchangeOnce<TAnswer>(DbPoolServiceRequest<TAnswer> request, TimeSpan patienceForTheConnect, CancellationToken cancellationToken) where TAnswer : AnswerOfTheDbPoolService
+   TAnswer ExchangeOnce<TAnswer>(RequestAnsweredWith<TAnswer> request, TimeSpan patienceForTheConnect, CancellationToken cancellationToken) where TAnswer : AnswerOfTheDbPoolService
    {
-      using var connection = new NetworkStream(Connected(patienceForTheConnect, cancellationToken), ownsSocket: true);
+      using var connection = Connected(patienceForTheConnect, cancellationToken);
       using var cancellation = cancellationToken.Register(connection.Dispose); //Ends a blocking read or write, which no cancellation token reaches.
       try
       {
@@ -126,11 +126,10 @@ sealed class DbPoolServiceClient
       }
    }
 
-   async Task<TAnswer> ExchangeOnceAsync<TAnswer>(DbPoolServiceRequest<TAnswer> request, TimeSpan patienceForTheConnect, CancellationToken cancellationToken) where TAnswer : AnswerOfTheDbPoolService
+   async Task<TAnswer> ExchangeOnceAsync<TAnswer>(RequestAnsweredWith<TAnswer> request, TimeSpan patienceForTheConnect, CancellationToken cancellationToken) where TAnswer : AnswerOfTheDbPoolService
    {
       //The connect is a blocking one: it waits on a thread of its own, so that the caller's thread is free meanwhile.
-      var socket = await TaskCE.RunOnDedicatedThreadAsync(() => Connected(patienceForTheConnect, cancellationToken)).caf();
-      var connection = new NetworkStream(socket, ownsSocket: true);
+      var connection = await TaskCE.RunOnDedicatedThreadAsync(() => Connected(patienceForTheConnect, cancellationToken)).caf();
       await using var _ = connection.caf();
       using var patienceForTheAnswer = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
       patienceForTheAnswer.CancelAfter(DbPoolServiceWire.PatienceForAnAnswer);
@@ -156,9 +155,9 @@ sealed class DbPoolServiceClient
       }
    }
 
-   ///<summary>A blocking socket connected to the service, whose reads and writes give up after <see cref="DbPoolServiceWire.PatienceForAnAnswer"/>:<br/>
-   /// the operating system's own timeouts, which need no thread-pool thread to fire.</summary>
-   Socket Connected(TimeSpan patience, CancellationToken cancellationToken)
+   ///<summary>A connection to the service over a blocking socket, whose reads and writes give up after<br/>
+   /// <see cref="DbPoolServiceWire.PatienceForAnAnswer"/>: the operating system's own timeouts, which need no thread-pool thread to fire.</summary>
+   NetworkStream Connected(TimeSpan patience, CancellationToken cancellationToken)
    {
       Socket socket;
       try
@@ -184,7 +183,7 @@ sealed class DbPoolServiceClient
 
       socket.NoDelay = true;
       socket.ReceiveTimeout = socket.SendTimeout = (int)DbPoolServiceWire.PatienceForAnAnswer.TotalMilliseconds;
-      return socket;
+      return new NetworkStream(socket, ownsSocket: true);
    }
 
    static ExchangeFailedException TheConnectFailed(string why, Exception cause) => new(ExchangeFailedException.Failure.TheConnect, why, cause);
