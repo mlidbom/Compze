@@ -35,6 +35,11 @@ public interface IContainerBuilder
 /// A built container. Composes <see cref="IRootResolver"/>, <see cref="IScopeFactory"/>, and child container creation.
 /// Does not inherit resolution or scope creation — exposes them via properties.
 /// </summary>
+/// <remarks>
+/// Disposing it disposes every component it created, in the reverse order of their creation, even when some of them fail to<br/>
+/// dispose. Then it throws their failures: one as itself, several as an <see cref="AggregateException"/> of them in the order<br/>
+/// they occurred. An instance registered through <see cref="SingletonRegistrationWithoutInstantiationSpec{TService}.Instance"/> is not disposed.
+/// </remarks>
 public interface IDependencyInjectionContainer : IDisposable, IAsyncDisposable
 {
    IRootResolver RootResolver { get; }
@@ -162,8 +167,9 @@ public interface IUnitOfWorkResolver : IScopeResolver
 
 ///<summary>
 /// <para>>When resolved through <see cref="Resolver"/>> all services registered as <see cref="Lifestyle.Scoped"/> will resolve as the same exact instance, separate from the instance returned by any other <see cref="IScopeResolver"/></para>
-/// <para>Dispose will dispose All <see cref="Lifestyle.Scoped"/> or <see cref="Lifestyle.TrackedTransient"/> services resolved through <see cref="Resolver"/></para>
-///
+/// <para>Dispose will dispose All <see cref="Lifestyle.Scoped"/> or <see cref="Lifestyle.TrackedTransient"/> services resolved through <see cref="Resolver"/>,<br/>
+/// in the reverse order of their creation, even when some of them fail to dispose. Then it throws their failures, as disposing an<br/>
+/// <see cref="IDependencyInjectionContainer"/> does.</para>
 /// </summary>
 public interface IScope : IDisposable
 {
