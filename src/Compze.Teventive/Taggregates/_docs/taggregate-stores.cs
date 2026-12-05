@@ -2,19 +2,20 @@ using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
+using Compze.Hosting.Configuration;
 using Compze.Serialization.SystemTextJson.Wiring;
-using Compze.Sql.Sqlite.Wiring;
+using Compze.Sql.PostgreSql.Wiring;
 using Compze.Tessaging.Engine;
 using Compze.Tessaging.Engine.Wiring;
 using Compze.Tessaging.TessageBus;
 using Compze.Teventive;
 using Compze.Teventive.MemoryImageStateStore;
-using Compze.Teventive.MemoryImageStateStore.Sqlite.Wiring;
+using Compze.Teventive.MemoryImageStateStore.PostgreSql.Wiring;
 using Compze.Teventive.Taggregates;
 using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Teventive.TaggregateStores;
-using Compze.Teventive.TeventStore.Sqlite.Wiring;
+using Compze.Teventive.TeventStore.PostgreSql.Wiring;
 using Compze.Teventive.TeventStore.Wiring;
 using Compze.TypeIdentifiers;
 using Compze.TypeIdentifiers.DependencyInjection;
@@ -134,13 +135,14 @@ static class UserHandlers
 
 static class TaggregateStoresExample
 {
-   internal static IDependencyInjectionContainer ComposeATeventStore(DirectoryInfo dataDirectory)
+   internal static IDependencyInjectionContainer ComposeATeventStore()
    {
       #region composing-the-tevent-store
       IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
       containerBuilder.Registrar
-                      .SqliteDomainDatabase(new FileInfo(Path.Combine(dataDirectory.FullName, "Users.sqlite")))
-                      .SqliteTeventStoreSqlLayer()
+                      .JSonAppConfigFileConfigurationParameterProvider()
+                      .PgSqlDomainDatabase("Users")
+                      .PgSqlTeventStoreSqlLayer()
                       .SystemTextJsonTeventStoreSerializer()
                       .RequireMappedTypesFromAssemblyContaining<User>()
                       .TeventStore(store => store.Taggregate<User>())
@@ -169,13 +171,14 @@ static class TaggregateStoresExample
       return container;
    }
 
-   internal static IDependencyInjectionContainer ComposeAMemoryImageStateStoreInTables(FileInfo databaseFile)
+   internal static IDependencyInjectionContainer ComposeAMemoryImageStateStoreInTables()
    {
       IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
       #region stored-in-tables
       containerBuilder.Registrar
-                      .SqliteDomainDatabase(databaseFile)
-                      .SqliteMemoryImageStateStoreSqlLayer()
+                      .JSonAppConfigFileConfigurationParameterProvider()
+                      .PgSqlDomainDatabase("Users")
+                      .PgSqlMemoryImageStateStoreSqlLayer()
                       .SystemTextJsonTaggregateSnapshotSerializer()
                       .MemoryImageStateStore(store => store
                          .Taggregate(User.Empty)

@@ -3,7 +3,6 @@ using System.Diagnostics;
 using Compze.Internals.Testing;
 using Compze.Tests.Infrastructure.Matrix;
 using Microsoft.Data.SqlClient;
-using Microsoft.Data.Sqlite;
 using MySqlConnector;
 using Npgsql;
 
@@ -52,7 +51,6 @@ public sealed class InjectedDatabaseCommandFailure : IDisposable, IObserver<Diag
 
       internal static DatabaseIdentity OfTheCurrentSqlLayer() => TestEnv.SqlLayer switch
       {
-         SqlLayer.Sqlite or SqlLayer.SqliteMemory => new(typeof(SqliteConnection), connectionString => new SqliteConnectionStringBuilder(connectionString).DataSource),
          SqlLayer.MsSql => new(typeof(SqlConnection), connectionString => new SqlConnectionStringBuilder(connectionString).InitialCatalog),
          SqlLayer.PgSql => new(typeof(NpgsqlConnection), connectionString => new NpgsqlConnectionStringBuilder(connectionString).Database ?? ""),
          SqlLayer.MySql => new(typeof(MySqlConnection), connectionString => new MySqlConnectionStringBuilder(connectionString).Database),

@@ -110,7 +110,7 @@ What `Publish` does, in the caller's unit of work, whose transaction is T. The o
       sequence number (`OnCommittedSuccessfully`): as now.
 7. For a best-effort remotable tevent, `PublishBestEffort`, synchronous already.
 
-The four SQL layers each get a synchronous `SaveTessage` beside `SaveTessageAsync`, the two sharing the code that builds
+The SQL layers each get a synchronous `SaveTessage` beside `SaveTessageAsync`, the two sharing the code that builds
 each command and differing in how they run it. The connection pools' synchronous `UseCommand` already exists, and the
 tevent store's synchronous writes already use it inside the caller's transaction.
 
@@ -119,8 +119,8 @@ Npgsql sends a command's statements after the first from the thread pool, so a s
 needs a free pool thread: the check on branch `specifications-with-the-pool-held` (`CompzeNpgsqlCommand`) refuses one. It
 becomes two commands, each one statement: the tessage row, then every dispatching row in one `INSERT … VALUES (…), (…)`.
 The asynchronous path changes the same way, so each provider has one shape of SQL. That costs the asynchronous path one
-more round trip per publish. The other three providers' SQL doesn't change: SQL Server's counter batch and MySQL's and
-SQLite's multi-statement inserts carry no such trap that we know of.
+more round trip per publish. The other two providers' SQL doesn't change: SQL Server's counter batch and MySQL's
+multi-statement inserts carry no such trap that we know of.
 
 `IUnitOfWorkTeventPublisher.PublishAsync` keeps its asynchronous path, apart from that PostgreSQL change.
 
@@ -132,7 +132,7 @@ Compze guarantees exactly-once, in-order delivery between each pair of endpoints
 |---|---|---|
 | **The rows a publish writes** | one tessage row; one dispatching row per remembered subscriber, with its sequence number; each subscriber's counter row advanced by one | the same rows, with the same values |
 | **One transaction** | the caller's T, joined by the storage's `TransactionScope` and by the transaction-affine connection | the same T, joined by a `TransactionScope` on the same thread, through the same connection: the rows commit or roll back with the caller's other effects |
-| **Sequence order is commit order, per pair** | the counter row's lock, taken by the upsert in T and held to T's end; on SQLite, the database's write lock | the same statement on the same connection takes the same lock, whichever thread runs it |
+| **Sequence order is commit order, per pair** | the counter row's lock, taken by the upsert in T and held to T's end | the same statement on the same connection takes the same lock, whichever thread runs it |
 | **No deadlock between publishes** | counter rows locked in `EndpointId` order | the same order |
 | **Nothing leaves before commit** | the commit hook enqueues; a connection that registers later reads the rows in its backlog | the same hook |
 | **The order of one unit of work's publishes** | the bridge blocked until `PublishAsync` had written the rows, so each tevent's rows were written before the next tevent was published | `Publish` returns once its rows are written, so the same |
@@ -203,9 +203,7 @@ changes. The handler needs the new synchronous form of `IExactlyOnceTommandHandl
 | One transaction, sequence order, deadlock freedom, nothing before commit | as for a publish, above | as for a publish |
 
 The bind's wait is the one place `Send` waits for something other than its own SQL, and it waits for an event outside
-the caller's control, a peer connecting or an advertisement being recorded, never for work it started itself. On SQLite
-the wait is as safe as `SendAsync`'s, for the reason `Outbox.SendTransactionallyAsync` gives: what satisfies it doesn't
-need the domain database's write gate that T holds.
+the caller's control, a peer connecting or an advertisement being recorded, never for work it started itself.
 
 `IIndependentTommandSender.Send` runs `IUnitOfWorkTommandSender.Send` in a unit of work of its own, which commits once
 the send has returned, as its `SendAsync` does. The token is checked before the send starts, and the bind's wait for a

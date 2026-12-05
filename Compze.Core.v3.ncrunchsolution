@@ -16,7 +16,6 @@
       <Value>UsePackageReference_Compze_TypeIdentifiers_Interning_MicrosoftSql = true</Value>
       <Value>UsePackageReference_Compze_TypeIdentifiers_Interning_MySql = true</Value>
       <Value>UsePackageReference_Compze_TypeIdentifiers_Interning_PostgreSql = true</Value>
-      <Value>UsePackageReference_Compze_TypeIdentifiers_Interning_Sqlite = true</Value>
     </CustomBuildProperties>
     <HotSpotsExclusionList />
     <HotSpotsLineExclusionList />

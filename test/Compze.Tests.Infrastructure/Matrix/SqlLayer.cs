@@ -6,7 +6,5 @@ public enum SqlLayer
 {
    MsSql = 1,
    MySql = 2,
-   PgSql = 3,
-   Sqlite = 4,
-   SqliteMemory = 5
+   PgSql = 3
 }

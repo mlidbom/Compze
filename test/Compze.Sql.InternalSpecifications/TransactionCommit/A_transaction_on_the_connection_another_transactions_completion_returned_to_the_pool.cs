@@ -63,12 +63,12 @@ public class A_transaction_on_the_connection_another_transactions_completion_ret
 
    long RowsWritten() => Convert.ToInt64(TransactionScopeCe.Execute(() => _database.ExecuteScalar("SELECT COUNT(*) FROM Written"), TransactionScopeOption.Suppress), CultureInfo.InvariantCulture);
 
-   [PCT, Skip<SqlLayer>([SqlLayer.MySql, SqlLayer.PgSql, SqlLayer.Sqlite, SqlLayer.SqliteMemory], SqlClientsEventsStartTheSecondTransaction)]
+   [PCT, Skip<SqlLayer>([SqlLayer.MySql, SqlLayer.PgSql], SqlClientsEventsStartTheSecondTransaction)]
    public void it_runs_on_the_same_session_as_the_other_transaction() => _secondTransactionsSession.Must().Be(_firstTransactionsSession);
 
-   [PCT, Skip<SqlLayer>([SqlLayer.MySql, SqlLayer.PgSql, SqlLayer.Sqlite, SqlLayer.SqliteMemory], SqlClientsEventsStartTheSecondTransaction)]
+   [PCT, Skip<SqlLayer>([SqlLayer.MySql, SqlLayer.PgSql], SqlClientsEventsStartTheSecondTransaction)]
    public void it_commits() => _secondTransactionsFailure.Must().BeNull();
 
-   [PCT, Skip<SqlLayer>([SqlLayer.MySql, SqlLayer.PgSql, SqlLayer.Sqlite, SqlLayer.SqliteMemory], SqlClientsEventsStartTheSecondTransaction)]
+   [PCT, Skip<SqlLayer>([SqlLayer.MySql, SqlLayer.PgSql], SqlClientsEventsStartTheSecondTransaction)]
    public void what_it_wrote_is_in_the_database() => RowsWritten().Must().Be(1L);
 }

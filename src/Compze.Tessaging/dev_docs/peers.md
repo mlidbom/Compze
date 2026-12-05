@@ -37,10 +37,7 @@ the edge case, declared per relationship (`DoNotQueueTeventsFor`), never assumed
   table-set (`DurablePeerRegistry`) and survives restarts on both sides; on a database-less endpoint it
   lives for the life of the process (`ProcessLifetimePeerRegistry`), and the `RequirePeers` declaration is
   the durable memory a database-less endpoint cannot keep anywhere else — it survives restarts by being
-  code. On the server engines the table-set sits in the domain database the endpoint joins; on SQLite it
-  sits in an auxiliary database of its own, `«domain-database-name».PeerRegistry`, because a recording must
-  commit while a domain transaction is open and SQLite's per-database write gate would otherwise queue it
-  behind that transaction (`ISqlitePeerRegistryConnectionPool` tells the whole story).
+  code. The table-set sits in the domain database the endpoint joins.
 - **Absence is not a lifecycle event.** Crash, liveness pruning, clean stop with retraction: none of them
   touch peer memory. They affect connections and delivery timing only — a peer is remembered while down,
   because absence is never forgetting.
@@ -170,9 +167,6 @@ window with no route, and calls in that window wait it out.
   single ordered receiver-deduped stream is untouched and exactly-once in-order holds unchanged.
 - **The pure client keeps immediate throws**: `TypermediaClient`'s connections change only by its own
   explicit connects, so there is nothing to wait for.
-- **One documented SQLite corner**: a sender whose transaction already holds the per-database write gate
-  blocks the very advertisement recording that would satisfy its wait — the wait exhausts, the transaction
-  rolls back releasing the gate, the recording lands, and a retry binds.
 
 ### Readiness — an explicit awaitable
 

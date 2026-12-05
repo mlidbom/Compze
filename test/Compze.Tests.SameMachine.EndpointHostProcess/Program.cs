@@ -18,9 +18,12 @@ using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Typermedia;
-using Compze.Tessaging.Sqlite.Wiring;
 using Compze.Abstractions.Configuration;
+using Compze.Sql.MicrosoftSql.Wiring;
+using Compze.Sql.MySql.Wiring;
 using Compze.Sql.PostgreSql.Wiring;
+using Compze.Tessaging.MicrosoftSql.Wiring;
+using Compze.Tessaging.MySql.Wiring;
 using Compze.Tessaging.PostgreSql.Wiring;
 using Compze.Tessaging.Transport.NamedPipes;
 using Compze.Tessaging.Transport.Tcp;
@@ -34,7 +37,7 @@ namespace Compze.Tests.SameMachine.EndpointHostProcess;
 /// the endpoint speaks is the launching specification's choice, passed as the composition argument:<br/>
 /// <see cref="ExactlyOnceTessagingComposition"/> handles <see cref="TommandSentToTheEndpointHostProcess"/> by sending<br/>
 /// <see cref="TommandSentBackToTheSpecificationProcess"/> — proving discovery, exactly-once delivery, and reply across real process<br/>
-/// boundaries with no web stack and no database server; <see cref="DatabaselessComposition"/> handles<br/>
+/// boundaries with no web stack, in a database the launching specification reserves; <see cref="DatabaselessComposition"/> handles<br/>
 /// <see cref="IBestEffortTeventPublishedByTheSpecificationProcess"/> by publishing<br/>
 /// <see cref="BestEffortTeventPublishedByTheEndpointHostProcess"/> and answers <see cref="TueryAskedByTheSpecificationProcess"/> —<br/>
 /// the guarantee-free conversation in both communication styles, with no database anywhere. Both compositions are declarations<br/>
@@ -44,7 +47,14 @@ public static class Program
 {
    ///<summary>A receiver for nontransactional tommands exercising crash recovery and process hand-over.</summary>
    public const string OutsideWorkComposition = "OutsideWork";
-   public const string ReservedPostgresDatabaseVariable = "COMPZE_SPECIFICATION_RESERVED_POSTGRES_DATABASE";
+
+   ///<summary>The environment variable holding the connection string of the database the exactly-once compositions keep their<br/>
+   /// endpoint's tables in: one the launching specification reserves, which every process it starts shares.</summary>
+   public const string ReservedDatabaseVariable = "COMPZE_SPECIFICATION_RESERVED_DATABASE";
+
+   ///<summary>The environment variable naming the sql layer of the database <see cref="ReservedDatabaseVariable"/> holds the connection<br/>
+   /// string of: MsSql, PgSql or MySql, as the specifications' sql layers are named.</summary>
+   public const string ReservedDatabaseSqlLayerVariable = "COMPZE_SPECIFICATION_RESERVED_DATABASE_SQL_LAYER";
 
    ///<summary>An exactly-once endpoint whose address the specification asks it to publish after sending a tommand.</summary>
    public const string ExactlyOnceWithDelayedAnnouncement = "ExactlyOnceWithDelayedAnnouncement";
@@ -101,7 +111,6 @@ public static class Program
    static async Task<int> RunAsync(string[] args)
    {
       MakeNCrunchInstrumentedDependenciesLoadable();
-      WriteSQLitesLogToStandardError();
 
       //Everything this process logs goes to the console the launching specification captures, and Debug is where the delivery
       //machinery narrates itself - each delivery, failure, and backoff - so a cross-process failure report tells this side's
@@ -114,7 +123,7 @@ public static class Program
                                                                           canBeForbiddenToAccept: options is [CanBeForbiddenToAccept]);
 
       var registryName = args[0];
-      var workDirectory = new DirectoryInfo(args[1]); //Holds the registry's backing file and, for the exactly-once composition, this process's sqlite database files.
+      var workDirectory = new DirectoryInfo(args[1]); //Holds the registry's backing file.
       var specificationProcessId = int.Parse(args[2], CultureInfo.InvariantCulture);
       var composition = args[3];
       var declareTheTransport = TheTransportDeclarationFor(args[4]);
@@ -124,7 +133,7 @@ public static class Program
       await using(host)
       {
          var delayAnnouncement = composition == ExactlyOnceWithDelayedAnnouncement;
-         var exactlyOnceEnvironment = new ExactlyOnceTessagingEnvironment(workDirectory, declareTheTransport,
+         var exactlyOnceEnvironment = new ExactlyOnceTessagingEnvironment(declareTheTransport,
                                                                          delayAnnouncement ? it => it.DiscoverEndpointsThrough(registry) : it => it.ParticipateIn(registry));
          Endpoint endpoint = composition switch
          {
@@ -291,17 +300,16 @@ public static class Program
    };
 
    ///<summary>The exactly-once composition uses the specification's transport, discovers peers through the shared registry,<br/>
-   /// and uses either its SQLite file or the reserved PostgreSQL database. The late-discovery specification controls publication through <see cref="EndpointHostProcessAnnouncement"/>.</summary>
+   /// and keeps its tables in the database the specification reserved: see <see cref="ReservedDatabaseVariable"/>. The late-discovery<br/>
+   /// specification controls publication through <see cref="EndpointHostProcessAnnouncement"/>.</summary>
    class ExactlyOnceTessagingEnvironment : IEndpointEnvironment
    {
       readonly Action<EndpointBuilder> _declareDiscovery;
-      readonly DirectoryInfo _workDirectory;
       readonly Action<EndpointBuilder> _declareTheTransport;
 
-      internal ExactlyOnceTessagingEnvironment(DirectoryInfo workDirectory, Action<EndpointBuilder> declareTheTransport, Action<EndpointBuilder> declareDiscovery)
+      internal ExactlyOnceTessagingEnvironment(Action<EndpointBuilder> declareTheTransport, Action<EndpointBuilder> declareDiscovery)
       {
          _declareDiscovery = declareDiscovery;
-         _workDirectory = workDirectory;
          _declareTheTransport = declareTheTransport;
       }
 
@@ -314,11 +322,20 @@ public static class Program
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder)
       {
-         if(Environment.GetEnvironmentVariable(ReservedPostgresDatabaseVariable) is {} reserved)
-            endpointBuilder.ConfigurePersistence(registrar => registrar
-               .Register(Singleton.For<IConfigurationParameterProvider>().Instance(new ReservedDatabase(reserved)))
-               .PgSqlDomainDatabase("outside-step").PgSqlTessagingSqlLayer());
-         else endpointBuilder.SqliteDomainDatabase(new FileInfo(Path.Combine(_workDirectory.FullName, EndpointHostProcessEndpointIdentity.Name + ".sqlite")));
+         const string reservedDatabase = "reserved-database";
+         var connectionString = Environment.GetEnvironmentVariable(ReservedDatabaseVariable)._assert().NotNull();
+         var sqlLayer = Environment.GetEnvironmentVariable(ReservedDatabaseSqlLayerVariable);
+         endpointBuilder.ConfigurePersistence(registrar =>
+         {
+            registrar.Register(Singleton.For<IConfigurationParameterProvider>().Instance(new ReservedDatabase(connectionString)));
+            _ = sqlLayer switch
+            {
+               "MsSql" => registrar.MsSqlDomainDatabase(reservedDatabase).MsSqlTessagingSqlLayer(),
+               "PgSql" => registrar.PgSqlDomainDatabase(reservedDatabase).PgSqlTessagingSqlLayer(),
+               "MySql" => registrar.MySqlDomainDatabase(reservedDatabase).MySqlTessagingSqlLayer(),
+               _ => throw new ArgumentOutOfRangeException(nameof(sqlLayer), sqlLayer, $"Unknown sql layer in {ReservedDatabaseSqlLayerVariable}. Pass MsSql, PgSql or MySql.")
+            };
+         });
       }
 
       sealed class ReservedDatabase(string connectionString) : IConfigurationParameterProvider
@@ -349,16 +366,6 @@ public static class Program
       }
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) {}
-   }
-
-   ///<summary>Has SQLite write its own log, of its errors and warnings, to standard error, which the launching specification captures: a<br/>
-   /// <c>disk I/O error</c> then comes with the operating system's error behind it, and a database a killed process left behind with<br/>
-   /// what SQLite recovered of it. SQLite accepts its log only before its first use, so this runs first.</summary>
-   static void WriteSQLitesLogToStandardError()
-   {
-      SQLitePCL.Batteries_V2.Init();
-      var result = SQLitePCL.raw.sqlite3_config_log((_, errorCode, message) => Console.Error.WriteLine($"SQLite log, code {errorCode}: {message}"), null);
-      Contract.State.Assert(result == SQLitePCL.raw.SQLITE_OK, () => $"SQLite refused to take its log, with result code {result}.");
    }
 
    ///<summary>The name of the environment variable through which the specification that launches this process passes the directory<br/>

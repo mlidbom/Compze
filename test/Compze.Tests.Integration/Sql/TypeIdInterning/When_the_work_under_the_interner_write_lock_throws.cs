@@ -56,7 +56,6 @@ public class When_the_work_under_the_interner_write_lock_throws : UniversalTestB
 
       protected override async Task InitializeAsyncInternal()
       {
-         Xunit.Assert.SkipUnless(TestEnv.SqlLayer is SqlLayer.MsSql or SqlLayer.PgSql or SqlLayer.MySql, "SQLite's write lock is no database server session's.");
          var connectionString = await _container.Resolve<DbPool.IDbPool>().ConnectionStringForAsync(DatabaseName);
          _failure = Invoking(() => Persistence.MutateUnderWriteLock<int>(session =>
          {

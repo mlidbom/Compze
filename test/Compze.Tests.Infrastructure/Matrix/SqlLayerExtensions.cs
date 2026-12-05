@@ -9,17 +9,13 @@ public static class SqlLayerExtensions
       this SqlLayer sqlLayer,
       TValue msSql,
       TValue mySql,
-      TValue pgSql,
-      TValue sqlite,
-      TValue sqliteMemory) where TValue : notnull
+      TValue pgSql) where TValue : notnull
    {
       return sqlLayer switch
       {
          SqlLayer.MsSql        => msSql,
          SqlLayer.MySql        => mySql,
          SqlLayer.PgSql        => pgSql,
-         SqlLayer.Sqlite       => sqlite,
-         SqlLayer.SqliteMemory => sqliteMemory,
          _                     => throw new ArgumentOutOfRangeException(nameof(sqlLayer), sqlLayer, $"Unsupported sql layer: {sqlLayer}")
       };
    }

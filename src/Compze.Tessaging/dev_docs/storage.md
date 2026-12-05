@@ -8,16 +8,16 @@ law and the domain/endpoint/process triad).
 
 ## The database belongs to the domain; endpoints join it
 
-An exactly-once endpoint declares the **domain database it joins** (`SqliteDomainDatabase(...)`,
-`MsSqlDomainDatabase(...)`, `MySqlDomainDatabase(...)`, `PgSqlDomainDatabase(...)`), never a database of
-its own. The database is the domain's: the domain's aggregates, query models, and stores live in it, and
+An exactly-once endpoint declares the **domain database it joins** (`MsSqlDomainDatabase(...)`,
+`MySqlDomainDatabase(...)`, `PgSqlDomainDatabase(...)`), never a database of its own. The database is the domain's: the domain's aggregates, query models, and stores live in it, and
 the exactly-once machinery's atomicity *is* its co-location with that data — the outbox row commits inside
 the sending execution's transaction, the inbox's handled-bookkeeping inside the receiving execution's.
 
-The named declaration registers the whole engine pairing through one call on
-`ExactlyOnceEndpointBuilder.DomainDatabase`: the connection pool, the type-id interner, and Tessaging's
-SQL layers for that engine — inbox, outbox, durable peer registry, and the endpoint catalog, each
-contributing its own schema-creation SQL as it registers.
+The declaration goes through `ExactlyOnceEndpointBuilder.ConfigurePersistence`: the named domain database
+registers the engine's connection pool, and the engine's Tessaging sql layer (`MsSqlTessagingSqlLayer()` and
+kin) registers the type-id interner, the database's process locks, and Tessaging's SQL layers for that
+engine — inbox, outbox, durable peer registry, and the endpoint catalog, each contributing its own
+schema-creation SQL as it registers.
 
 Any number of endpoints join one domain database. A best-effort endpoint has no database and none of the
 below.
@@ -39,7 +39,7 @@ prefixed with the endpoint's name:
 
 The prefix is what makes an exactly-once endpoint's name **identifier material**: a letter followed by
 letters, digits, or underscores, at most **28 characters**. The cap is derived, not chosen: 63 (PostgreSQL's
-identifier byte limit, the strictest of the four backends) minus 35 (the longest identifiers the schemas
+identifier byte limit, the strictest of the three backends) minus 35 (the longest identifiers the schemas
 generate beyond the name: `IX_«name»_OutboxTessages_Unique_TessageId`, and PostgreSQL's auto-named
 `«name»_InboxDeliveryStreamAdmissions_pkey`) — the derivation is documented in
 `EndpointTableSet`'s remarks, and whoever adds a longer generated identifier re-derives it. A
@@ -59,12 +59,8 @@ The **type-id interner**, the **tevent store**, the **document db**, and the **e
 endpoint prefix: they are the domain's data, shared by every endpoint that joins. Two endpoints sharing
 tevent-store tables in one domain database is the design, not a collision — the database is the domain's.
 
-One interner per domain database means co-located endpoints agree on interned type-ids by construction. On
-SQLite the interner is an auxiliary database of the domain database, which the domain database locates: a file
-beside its own (`Accounts.TypeIdInterner.sqlite` beside `Accounts.sqlite`), or the connection string name derived
-from its own (`«name».TypeIdInterner`). So endpoints joining one domain database share one interner database with
-no declaration; on the heavier backends the interner table simply lives in the domain database. See
-[the domain database owns its auxiliary databases](../../Compze.Sql.Sqlite/dev_docs/the-domain-database-owns-its-auxiliary-databases.md).
+One interner per domain database means co-located endpoints agree on interned type-ids by construction: the
+interner table lives in the domain database.
 
 ## The endpoint catalog
 
@@ -101,10 +97,7 @@ live holder's lease went stale and a claimant legitimately split the endpoint ac
   session, so a crashed process's lock is released when the server notices its connection die — the
   endpoint's next process claims it with **no waiting and no manual cleanup** — and no pause, however
   long, can lose a live holder's lock: there is no timeout for load, a debugger, or a machine sleep to
-  overrun. SQLite has no server sessions, so there the lock is an `IProcessLock`
-  (`SqliteDatabaseProcessLocks`): a file beside the database file, held open, which every process that can
-  open the database reaches, and which the OS closes when its process dies, the same way the servers release a
-  dead session's locks. An in-memory database's lock is in the temp directory, named for its process too.
+  overrun.
 - **A claimant finding the lock held is refused immediately and loudly**
   (`EndpointAlreadyRunningInAnotherProcessException`, naming the holding process): the lock being held is
   itself proof of a live holder, so there is nothing to wait out.
@@ -130,25 +123,19 @@ before the database's first use — before any business transaction takes a lock
 
 Several endpoints joining one fresh domain database create the shared schemas concurrently — from one
 process (a host starts endpoints in parallel) or many — and IF-NOT-EXISTS guards are not concurrency-safe
-DDL on the heavy backends. Schema creation therefore serializes under the engine's advisory lock: MS SQL
+DDL. Schema creation therefore serializes under the engine's advisory lock: MS SQL
 `sp_getapplock`, PostgreSQL `pg_advisory_lock`, MySQL `GET_LOCK`. The locks are session-scoped, so the lock
 and the batch share **one** connection, of the creation's own and unpooled, and ending its session is the
 release, however the batch went (`SessionScopedLock` in Compze.Sql.Common). That is correct across
-connections and across processes. SQLite needs no lock: it is single-writer by nature.
+connections and across processes.
 
 ## Per-backend specifics worth knowing
 
-- **SQLite stores datetimes as INTEGER ticks** (UTC `DateTime.Ticks`) — its driver has no datetime affinity
-  worth trusting for comparisons.
 - **MySQL datetime columns are `datetime(6)`**: plain `datetime` has second precision.
 - **MS SQL uses `datetime2`; PostgreSQL uses `timestamptz`.** All backends read timestamps back as UTC.
-- **The catalog's race-safe insert differs per engine**: SQLite `INSERT ... SELECT ... WHERE NOT EXISTS`
-  (safe under the single writer), MS SQL `WITH (UPDLOCK, HOLDLOCK)`, MySQL `INSERT IGNORE` (with a
-  pre-insert id-consistency read covering its swallow-anything caveat), PostgreSQL
+- **The catalog's race-safe insert differs per engine**: MS SQL `WITH (UPDLOCK, HOLDLOCK)`, MySQL
+  `INSERT IGNORE` (with a pre-insert id-consistency read covering its swallow-anything caveat), PostgreSQL
   `ON CONFLICT (EndpointName) DO NOTHING`.
-- **On SQLite a domain database is one single-writer file**: co-located busy endpoints share its write
-  gate. That is the accepted price of the domain being one database, for SQLite's role; the heavier
-  backends have no equivalent coupling beyond the shared commit log every one-database domain implies.
 
 ## Where the behavior is pinned
 

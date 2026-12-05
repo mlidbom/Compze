@@ -23,12 +23,9 @@ namespace Compze.Tessaging.InternalSpecifications;
 
 ///<summary>Recording a peer's advertisement is what satisfies a handler's waiting send: a handling transaction can sit inside<br/>
 /// its open unit of work awaiting exactly the peer knowledge the recording provides, so the recording must complete while such<br/>
-/// a transaction is open. On SQLite that is a real constraint: an open transaction that wrote the domain database holds the<br/>
-/// database's whole write gate (<c>CompzeSqliteConnection</c>), and the recording completes despite it only because it never<br/>
-/// needs that gate — its reads run unenlisted, and its save commits to the peer registry's own database<br/>
-/// (<c>ISqlitePeerRegistryConnectionPool</c>). This specification pins that: the recording is awaited <em>inside</em> an open<br/>
-/// transaction that wrote the domain database, so were the recording ever again to queue behind the domain database's write<br/>
-/// path, it would deadlock here until the timeout fails the specification.</summary>
+/// a transaction is open: its reads run unenlisted, and its save commits in a transaction of its own. This specification pins<br/>
+/// that: the recording is awaited <em>inside</em> an open transaction that wrote the domain database, so were the recording ever<br/>
+/// to queue behind that transaction, it would deadlock here until the timeout fails the specification.</summary>
 public class Given_an_open_transaction_that_wrote_the_domain_database : UniversalTestBase
 {
    static readonly EndpointId NeverMetPeerId = new(Guid.Parse("CEA2F22C-1E90-438D-9318-5A46774ABF9A"));
@@ -65,8 +62,7 @@ public class Given_an_open_transaction_that_wrote_the_domain_database : Universa
 
       await TransactionScopeCe.ExecuteAsync(async () =>
       {
-         //The transaction's write: an inbox admission, the same kind of write a handling transaction's claim performs - on
-         //sqlite the first write is what takes the domain database's write gate, held until this scope completes.
+         //The transaction's write: an inbox admission, the same kind of write a handling transaction's claim performs.
          (await inbox.SaveTessageAsync(tommand.Id, tommandTypeId, serializedTommand,
                                        new DeliveryStreamPosition(AdmittedTommandsSenderPeerId, sequenceNumber: 1, predecessorSequenceNumber: 0)))
            .Must().Be(ITessagingSqlLayer.SaveTessageResult.NewTessage);

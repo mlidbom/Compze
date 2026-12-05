@@ -1,6 +1,7 @@
 using Compze.Contracts;
 using Compze.Threading.Tasks;
 using Compze.Threading;
+using Compze.Sql.Common._private;
 
 namespace Compze.Sql.Common._internal;
 

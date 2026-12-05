@@ -21,8 +21,7 @@ using Compze.Sql.Testing;
 namespace Compze.Tests.Integration.Tessaging;
 
 ///<summary>Two exactly-once endpoints, Alpha and then Beta, built to join one domain database that a server's test database pool<br/>
-/// reserves. What their tables are named depends on the pool's <see cref="TestDatabaseSchemas"/>. SQLite's pools leave every schema<br/>
-/// to its users, so this is for the servers.</summary>
+/// reserves. What their tables are named depends on the pool's <see cref="TestDatabaseSchemas"/>.</summary>
 public abstract class Given_two_exactly_once_endpoints_joining_one_database_of_a_test_pool : UniversalTestBase
 {
    const string DomainDatabaseName = "DatabaseOfTwoEndpoints";
@@ -51,13 +50,12 @@ public abstract class Given_two_exactly_once_endpoints_joining_one_database_of_a
    ///<summary>The names of the inbox tables in the database, in lower case, as PostgreSQL keeps names it was given unquoted.</summary>
    protected IReadOnlyList<string> NamesOfTheInboxTables()
    {
-      Assert.SkipWhen(TestEnv.SqlLayer is SqlLayer.Sqlite or SqlLayer.SqliteMemory, "SQLite's pools leave every schema to its users, and it has no INFORMATION_SCHEMA.");
       var (driver, inThisDatabasesSchema) = TestEnv.SqlLayer switch
       {
          SqlLayer.MsSql => ((DbProviderFactory)SqlClientFactory.Instance, "TABLE_SCHEMA = SCHEMA_NAME()"),
          SqlLayer.PgSql => (NpgsqlFactory.Instance, "table_schema = current_schema()"),
          SqlLayer.MySql => (MySqlConnectorFactory.Instance, "TABLE_SCHEMA = DATABASE()"),
-         var sqlite => throw new ArgumentOutOfRangeException(nameof(sqlite), sqlite, "Only the servers' pools number the tables.")
+         _ => throw new ArgumentOutOfRangeException(nameof(SqlLayer), TestEnv.SqlLayer, null)
       };
       using var connection = driver.CreateConnection()!;
       connection.ConnectionString = _rootContainer.RootResolver.Resolve<DbPool.IDbPool>().ConnectionStringFor(DomainDatabaseName);

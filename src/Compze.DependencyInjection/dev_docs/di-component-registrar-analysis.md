@@ -67,7 +67,6 @@ class TestingComponentRegistrar : ComponentRegistrar
    readonly IDictionary<Type, object> _testingRegistrars = new Dictionary<Type, object>()
    {
       { typeof(MsSqlSqlConnectionPoolRegistrar.ITestingRegistrar), new MsSqlDbPoolRegistrar(this) },
-      { typeof(DeclaredSqliteDomainDatabaseRegistrar.ITestingRegistrar), new SqliteDomainDatabaseDbPoolRegistrar(this) },
       // ...
    };
 

@@ -11,7 +11,6 @@
       <Value>UsePackageReference_Compze_DocumentDb_MicrosoftSql = true</Value>
       <Value>UsePackageReference_Compze_DocumentDb_MySql = true</Value>
       <Value>UsePackageReference_Compze_DocumentDb_PostgreSql = true</Value>
-      <Value>UsePackageReference_Compze_DocumentDb_Sqlite = true</Value>
       <Value>UsePackageReference_Compze_Hosting = true</Value>
       <Value>UsePackageReference_Compze_Hosting_Testing = true</Value>
       <Value>UsePackageReference_Compze_Internals_Logging = true</Value>
@@ -22,11 +21,9 @@
       <Value>UsePackageReference_Compze_Tessaging_MicrosoftSql = true</Value>
       <Value>UsePackageReference_Compze_Tessaging_MySql = true</Value>
       <Value>UsePackageReference_Compze_Tessaging_PostgreSql = true</Value>
-      <Value>UsePackageReference_Compze_Tessaging_Sqlite = true</Value>
       <Value>UsePackageReference_Compze_Teventive_TeventStore_MicrosoftSql = true</Value>
       <Value>UsePackageReference_Compze_Teventive_TeventStore_MySql = true</Value>
       <Value>UsePackageReference_Compze_Teventive_TeventStore_PostgreSql = true</Value>
-      <Value>UsePackageReference_Compze_Teventive_TeventStore_Sqlite = true</Value>
       <Value>UsePackageReference_Compze_Teventive_TeventStore_Typermedia = true</Value>
       <Value>UsePackageReference_Compze_TypeIdentifiers = true</Value>
       <Value>UsePackageReference_Compze_TypeIdentifiers_DependencyInjection = true</Value>
@@ -34,7 +31,6 @@
       <Value>UsePackageReference_Compze_TypeIdentifiers_Interning_MicrosoftSql = true</Value>
       <Value>UsePackageReference_Compze_TypeIdentifiers_Interning_MySql = true</Value>
       <Value>UsePackageReference_Compze_TypeIdentifiers_Interning_PostgreSql = true</Value>
-      <Value>UsePackageReference_Compze_TypeIdentifiers_Interning_Sqlite = true</Value>
     </CustomBuildProperties>
     <EnableRDI>False</EnableRDI>
     <RdiConfigured>True</RdiConfigured>

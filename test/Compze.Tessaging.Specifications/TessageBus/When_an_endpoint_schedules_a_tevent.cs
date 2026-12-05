@@ -50,7 +50,7 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
 
    void BuildHost()
    {
-      _host = CurrentTestsEndpointHost.CreateWithOneConnectionPerServerDatabase(_root);
+      _host = CurrentTestsEndpointHost.CreateWithOneConnectionPerDatabase(_root);
       _publisher = _host.RegisterEndpoint(new Publisher(this));
       _subscriber = _host.RegisterEndpoint(new Subscriber(this));
    }

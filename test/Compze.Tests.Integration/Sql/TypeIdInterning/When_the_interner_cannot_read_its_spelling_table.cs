@@ -1,29 +1,32 @@
-using Compze.Sql.Sqlite.Testing;
+using System.Data.Common;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.DependencyInjection.Microsoft;
 using Compze.DocumentDb;
 using Compze.DocumentDb.Exceptions;
-using Compze.DocumentDb.Sqlite.Wiring;
 using Compze.DocumentDb.Wiring;
-using Compze.Serialization.SystemTextJson.Wiring;
+using Compze.Internals.Testing;
 using Compze.Must;
-using Compze.Sql.Sqlite.Wiring;
+using Compze.Sql.Testing;
+using Compze.Tests.Infrastructure.Matrix;
+using Compze.Tests.Infrastructure.XUnit;
 using Compze.TypeIdentifiers;
 using Compze.TypeIdentifiers.Interning;
-using Compze.xUnitBDD;
-using Microsoft.Data.Sqlite;
+using Microsoft.Data.SqlClient;
+using MySqlConnector;
+using Npgsql;
 using static Compze.Must.MustActions;
 
 namespace Compze.Tests.Integration.Sql.TypeIdInterning;
 
 public class When_the_interner_cannot_read_its_spelling_table
 {
-   [XF] public void a_known_type_is_answered_from_memory_and_an_unknown_type_requires_the_database()
+   [PCT] public void a_known_type_is_answered_from_memory_and_an_unknown_type_requires_the_database()
    {
       const string database = "lookup-without-spellings";
-      var builder = new MicrosoftContainerBuilder();
-      builder.Registrar.SqliteMemoryTestDatabases().SqliteDomainDatabase(database).SqliteDocumentDbSqlLayer().RequireIntegrationTestTypeMappings().SystemTextJsonDocumentDbSerializer().DocumentDb();
+      var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
+      //The specification renames a table of the database, so the database's schema is its own, not one the pool keeps.
+      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer(TestDatabaseSchemas.CreatedByTheirUsers)
+             .CurrentTestsStandaloneStorage(database).RequireIntegrationTestTypeMappings().DocumentDb();
       using IDependencyInjectionContainer container = builder.Build();
       var map = container.Resolve<ITypeMap>();
       var interner = container.Resolve<ITypeIdInterner>();
@@ -33,11 +36,7 @@ public class When_the_interner_cannot_read_its_spelling_table
       var occupied = Guid.NewGuid();
       container.ExecuteUnitOfWork(scope => scope.Resolve<IDocumentDbUpdater>().Save(occupied, "stored by another type"));
 
-      using var connection = new SqliteConnection(container.Resolve<global::Compze.DbPool.IDbPool>().ConnectionStringFor($"{database}.TypeIdInterner"));
-      connection.Open();
-      using var command = connection.CreateCommand();
-      command.CommandText = $"ALTER TABLE {TypeIdsTableSchema.Strings.TableName} RENAME TO UnavailableSpellings";
-      command.ExecuteNonQuery();
+      RenameTheSpellingTable(container.Resolve<global::Compze.DbPool.IDbPool>().ConnectionStringFor(database));
 
       var cold = TypeIdInterner.For(container.Resolve<ITypeIdInternerPersistence>(), map);
       cold.LoadedInternedIdsOf(known).Count.Must().Be(0);
@@ -56,7 +55,21 @@ public class When_the_interner_cannot_read_its_spelling_table
             documents.Update([new(key.ToString(), new Version(1, 0))], []);
          }
       });
-      Invoking(() => interner.InternedIdsOf(map.GetId(typeof(DateOnly)))).Must().Throw<SqliteException>()
-              .Which.Message.Must().Contain(TypeIdsTableSchema.Strings.TableName);
+      Invoking(() => interner.InternedIdsOf(map.GetId(typeof(DateOnly)))).Must().Throw<DbException>()
+              .Which.Message.Must().Satisfy(it => it.Contains(TypeIdsTableSchema.Strings.TableName, StringComparison.OrdinalIgnoreCase));
+   }
+
+   static void RenameTheSpellingTable(string connectionString)
+   {
+      var (provider, rename) = TestEnv.SqlLayer.ValueFor<(DbProviderFactory, string)>(
+         msSql: (SqlClientFactory.Instance, $"EXEC sp_rename '{TypeIdsTableSchema.Strings.TableName}', 'UnavailableSpellings'"),
+         mySql: (MySqlConnectorFactory.Instance, $"ALTER TABLE {TypeIdsTableSchema.Strings.TableName} RENAME TO UnavailableSpellings"),
+         pgSql: (NpgsqlFactory.Instance, $"ALTER TABLE {TypeIdsTableSchema.Strings.TableName} RENAME TO UnavailableSpellings"));
+      using var connection = provider.CreateConnection()!;
+      connection.ConnectionString = connectionString;
+      connection.Open();
+      using var command = connection.CreateCommand();
+      command.CommandText = rename;
+      command.ExecuteNonQuery();
    }
 }

@@ -134,13 +134,6 @@
   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_PostgreSql)' != 'true'">
     <ProjectReference Include="..\..\src\Compze.Teventive.MemoryImageStateStore.PostgreSql\Compze.Teventive.MemoryImageStateStore.PostgreSql.csproj" />
   </ItemGroup>
-  <!-- Compze.Teventive.MemoryImageStateStore.Sqlite — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_Sqlite)' == 'true'">
-    <PackageReference Include="Compze.Teventive.MemoryImageStateStore.Sqlite" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_Sqlite)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Teventive.MemoryImageStateStore.Sqlite\Compze.Teventive.MemoryImageStateStore.Sqlite.csproj" />
-  </ItemGroup>
   <!-- Compze.Teventive.TeventStore.Abstractions — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_Abstractions)' == 'true'">
     <PackageReference Include="Compze.Teventive.TeventStore.Abstractions" Version="*-*" />

@@ -8,7 +8,6 @@
     <InternalsVisibleTo Include="Compze.Sql.MicrosoftSql.Testing" />
     <InternalsVisibleTo Include="Compze.Sql.MySql.Testing" />
     <InternalsVisibleTo Include="Compze.Sql.PostgreSql.Testing" />
-    <InternalsVisibleTo Include="Compze.Sql.Sqlite.Testing" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Compze.DbPool" Version="$(CompzeDbPoolVersion)" />

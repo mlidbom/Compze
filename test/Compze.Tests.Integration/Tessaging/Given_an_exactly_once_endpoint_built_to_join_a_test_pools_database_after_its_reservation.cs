@@ -18,7 +18,7 @@ namespace Compze.Tests.Integration.Tessaging;
 
 ///<summary>An exactly-once endpoint, Beta, built in a second host to join a domain database of a server's test database pool, which Alpha,<br/>
 /// the first host's endpoint, reserved as it started. The pool set the database up with Alpha's tables as it reserved it, and lacks<br/>
-/// Beta's, numbered 2. SQLite's pools leave every schema to its users, so this is for the servers.</summary>
+/// Beta's, numbered 2.</summary>
 public class Given_an_exactly_once_endpoint_built_to_join_a_test_pools_database_after_its_reservation : UniversalTestBase
 {
    const string DomainDatabaseName = "DatabaseReservedBeforeItsSecondEndpoint";
@@ -48,8 +48,6 @@ public class Given_an_exactly_once_endpoint_built_to_join_a_test_pools_database_
 
    [PCT] public void its_build_throws_naming_the_pools_that_leave_the_schemas_to_their_users()
    {
-      Assert.SkipWhen(TestEnv.SqlLayer is SqlLayer.Sqlite or SqlLayer.SqliteMemory, "SQLite's pools leave every schema to its users.");
-
       var thrown = Invoking(() => _secondHost.RegisterEndpoint(new BetaDeclaration(), new EnvironmentJoiningANamedDomainDatabase(_secondHost.Environment, DomainDatabaseName)))
                   .Must().Throw<Exception>().Which;
 

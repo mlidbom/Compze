@@ -148,7 +148,7 @@ public interface IEndpointEnvironment
   (`ParticipateIn` / `DiscoverEndpointsThrough` / `AnnounceAddressTo`) on the builder.
 - `ConfigureDomainDatabase` binds an exactly-once endpoint to the actual domain database it joins — the
   engine and connection string, through a backend's public registrar extension (`MsSqlDomainDatabase(...)`,
-  `SqliteDomainDatabase(...)`, …). It is only called when building the exactly-once tier: the best-effort
+  `PgSqlDomainDatabase(...)`, `MySqlDomainDatabase(...)`). It is only called when building the exactly-once tier: the best-effort
   tier persists nothing.
 
 A host owns one environment as the default for every registration: production hosts take it at

@@ -145,8 +145,6 @@ jobs:
             echo "${{ matrix.persistence }}:$container:${{ matrix.transport }}"
           done > src/TestUsingPluggableComponentCombinations
           echo "COMPZE_TEST_DIAGNOSTICS_DIRECTORY=$GITHUB_WORKSPACE/TestResults/diagnostics" >> "$GITHUB_ENV"
-          # Where CI keeps them, for the reason .github/actions/build-and-test gives: the system's temp folder is on Windows' slow C:.
-          echo "COMPOSABLE_SQLITE_DATABASE_POOL_BASE_DIRECTORY=$RUNNER_TEMP/CompzeDbPool/Sqlite" >> "$GITHUB_ENV"
 
       # A SQL server's tests reserve their databases from a DbPool service, the tool .config/dotnet-tools.json names, which each run
       # starts: see the Hunt step.
@@ -180,9 +178,9 @@ jobs:
               break
             fi
             runs=$run
-            # The state of a fresh CI runner: no machine-wide DbPool state, test endpoint registries or SQLite pool databases (Compze
-            # keeps them under the local application data folder, the temp folder and the runner's temp folder), and - on
-            # PostgreSQL - no pool databases and a freshly started server, with a DbPool service started after it, as CI starts one.
+            # The state of a fresh CI runner: no machine-wide DbPool state or test endpoint registries (Compze keeps them under the
+            # local application data folder, the temp folder and the runner's temp folder), and - on PostgreSQL - no pool databases
+            # and a freshly started server, with a DbPool service started after it, as CI starts one.
             # Not under load: the loading process uses that state, and the service started once before it.
             if [ "$LOAD_WHILE_HUNTING" != "true" ]; then
               bash .github/scripts/stop-dbpool-service.sh

@@ -5,11 +5,13 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
 using Compze.Hosting;
+using Compze.Hosting.Configuration;
 using Compze.Hosting.SameMachine;
 using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
-using Compze.Tessaging.Sqlite.Wiring;
+using Compze.Sql.PostgreSql.Wiring;
+using Compze.Tessaging.PostgreSql.Wiring;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Transport.NamedPipes;
@@ -104,21 +106,18 @@ class AccountViewsEndpoint : ExactlyOnceEndpointDeclaration<AccountViewsEndpoint
 class SameMachineEnvironment : IEndpointEnvironment
 {
    readonly InterprocessEndpointRegistry _registry;
-   readonly DirectoryInfo _dataDirectory;
 
-   public SameMachineEnvironment(InterprocessEndpointRegistry registry, DirectoryInfo dataDirectory)
-   {
-      _registry = registry;
-      _dataDirectory = dataDirectory;
-   }
+   public SameMachineEnvironment(InterprocessEndpointRegistry registry) => _registry = registry;
 
    public void Configure(EndpointBuilder endpointBuilder) => endpointBuilder
       .NamedPipeEndpointTransport()
       .SystemTextJsonSerializer()
       .ParticipateIn(_registry);
 
-   public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
-      endpointBuilder.SqliteDomainDatabase(new FileInfo(Path.Combine(_dataDirectory.FullName, "Accounts.sqlite")));
+   public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) => endpointBuilder
+      .ConfigurePersistence(registrar => registrar.JSonAppConfigFileConfigurationParameterProvider()
+                                                  .PgSqlDomainDatabase("Accounts")
+                                                  .PgSqlTessagingSqlLayer());
 }
 #endregion
 
@@ -130,7 +129,7 @@ static class EndpointsExample
       using var registry = InterprocessEndpointRegistry.OpenOrCreate("AccountsExample.EndpointRegistry", dataDirectory);
 
       await using var host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder(),
-                                                            new SameMachineEnvironment(registry, dataDirectory));
+                                                            new SameMachineEnvironment(registry));
       var accounts = host.RegisterEndpoint(new AccountsEndpoint());
       host.RegisterEndpoint(new WelcomeEmailsEndpoint());
       await host.StartAsync();

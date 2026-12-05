@@ -2,6 +2,9 @@
 
 > **Compze dropped its HTTP transport, Compze.Tessaging.Transport.AspNetCore, on 2026-12-05** (Magnus, topic
 > `4a831db160a2428ea3f79264dad43fb2`). What this document says of HTTP and ASP.NET Core is history.
+>
+> **Compze dropped SQLite on 2026-12-05** (Magnus, topic `951281e7ff5a40c38209d6e6dc842746`): the pluggable components
+> `Sqlite` and `SqliteMemory`, and Compze's SQLite packages. What this document says of SQLite is history.
 
 **Design and implementation for Magnus · 1 December 2026 · based on Compze `5af7b5474`**
 

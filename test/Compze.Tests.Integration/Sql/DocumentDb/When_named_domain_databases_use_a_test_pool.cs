@@ -1,43 +1,40 @@
 using Compze.Hosting.Configuration;
 using Compze.Contracts.Exceptions;
-using Compze.Sql.Sqlite.Testing;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.DependencyInjection.Microsoft;
+using Compze.DocumentDb.MicrosoftSql.Wiring;
 using Compze.DocumentDb.PostgreSql.Wiring;
-using Compze.DocumentDb.Sqlite.Wiring;
 using Compze.DocumentDb.Wiring;
+using Compze.Internals.Testing;
 using Compze.Must;
-using Compze.Serialization.SystemTextJson.Wiring;
+using Compze.Sql.MicrosoftSql.Wiring;
 using Compze.Sql.PostgreSql.Wiring;
-using Compze.Sql.Sqlite.Wiring;
 using Compze.Tests.Common;
 using Compze.Tests.Common.Sql.DocumentDb;
-using Compze.xUnitBDD;
+using Compze.Tests.Infrastructure.Matrix;
+using Compze.Tests.Infrastructure.XUnit;
 
 namespace Compze.Tests.Integration.Sql.DocumentDb;
 
-public class When_named_domain_databases_use_a_SQLite_memory_test_pool
+public class When_named_domain_databases_use_a_test_pool
 {
    static IDependencyInjectionContainer CreateRoot()
    {
-      var builder = new MicrosoftContainerBuilder();
-      builder.Registrar.SqliteMemoryTestDatabases(TimeSpan.FromMinutes(30))
-             .RequireCommonTestTypeMappings()
-             .SystemTextJsonDocumentDbSerializer();
+      var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
+      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer(TimeSpan.FromMinutes(30))
+             .RequireCommonTestTypeMappings();
       return builder.Build();
    }
 
    static IDependencyInjectionContainer OpenDatabase(IDependencyInjectionContainer root, string reservationName)
    {
       var builder = root.CreateCloneContainerBuilder();
-      builder.Registrar.SqliteDomainDatabase(reservationName).SqliteDocumentDbSqlLayer().DocumentDb();
+      builder.Registrar.CurrentTestsStandaloneStorage(reservationName).DocumentDb();
       return builder.Build();
    }
 
-   [XF] public void sibling_clones_read_the_same_document_only_when_they_declare_the_same_database()
+   [PCT] public void sibling_clones_read_the_same_document_only_when_they_declare_the_same_database()
    {
-      // The document db's SQL layer also uses the separately named type-id interner database.
       var user = new User { Email = "pooled@example.test" };
       using var root = CreateRoot();
       using(var writer = OpenDatabase(root, "first"))
@@ -49,21 +46,22 @@ public class When_named_domain_databases_use_a_SQLite_memory_test_pool
       other.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().TryGet<User>(user.Id, out _)).Must().BeFalse();
    }
 
-   [XF] public void selecting_a_test_pool_after_a_named_database_declaration_fails_during_registration()
+   [PCT] public void selecting_a_test_pool_after_a_named_database_declaration_fails_during_registration()
    {
-      var builder = new MicrosoftContainerBuilder();
+      var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.JSonAppConfigFileConfigurationParameterProvider();
-      builder.Registrar.SqliteDomainDatabase("Hub");
+      TestEnv.SqlLayer.DeclareDatabase(builder.Registrar, "Hub");
 
-      Action selectPool = () => builder.Registrar.SqliteMemoryTestDatabases();
+      Action selectPool = () => TestEnv.SqlLayer.RegisterDbPool(builder.Registrar);
       selectPool.Must().Throw<StateAssertionFailedException>().Which.Message.Must().Contain("before declaring any named domain database");
    }
 
-   [XF] public void declaring_a_PostgreSQL_database_on_the_SQLite_pool_rejects_the_provider_mismatch()
+   [PCT] public void declaring_a_database_of_another_sql_layer_than_the_pools_rejects_the_provider_mismatch()
    {
       using var root = CreateRoot();
       var builder = root.CreateCloneContainerBuilder();
-      builder.Registrar.PgSqlDomainDatabase("first").PgSqlDocumentDbSqlLayer().DocumentDb();
+      if(TestEnv.SqlLayer is SqlLayer.PgSql) builder.Registrar.MsSqlDomainDatabase("first").MsSqlDocumentDbSqlLayer().DocumentDb();
+      else builder.Registrar.PgSqlDomainDatabase("first").PgSqlDocumentDbSqlLayer().DocumentDb();
       Action read = () =>
       {
          using var database = builder.Build();

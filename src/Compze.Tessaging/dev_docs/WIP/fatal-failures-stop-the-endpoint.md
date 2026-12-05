@@ -118,8 +118,7 @@ retried only once a fatal stop shows it on this path, identified by error code. 
   `RecordDeliveryFailureAsync` in `ExactlyOnceDeliveryStream.TrySend`.
 - **The registration can't deadlock, by construction:** one ReadCommitted transaction, a conditional update of the
   sender's own admissions row, then an insert under a fresh key. A pair's stream has one attempt in flight at a time,
-  and handling transactions lock only rows that exist. On SQLite, BEGIN IMMEDIATE and `SqliteWriteGate` take the write
-  lock first, and a busy wait at BEGIN is retried already.
+  and handling transactions lock only rows that exist.
 - **None observed:** PostgreSQL logs every deadlock and serialization failure. The server logs of 87 PgSql CI test
   jobs, across the 39 CI runs before 2026-12-03 that ran the tests, have neither.
 

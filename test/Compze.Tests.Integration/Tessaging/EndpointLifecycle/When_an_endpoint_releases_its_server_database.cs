@@ -27,8 +27,6 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
 
    [PCT] public async Task the_database_can_be_dropped_and_a_new_endpoint_works_on_its_replacement()
    {
-      Assert.SkipWhen(TestEnv.SqlLayer is SqlLayer.Sqlite or SqlLayer.SqliteMemory, "DROP DATABASE applies to database servers.");
-
       var poolBuilder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       poolBuilder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
       await using(var poolContainer = poolBuilder.Build())

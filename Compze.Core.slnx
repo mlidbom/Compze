@@ -20,7 +20,6 @@
       <Project Path="src/Compze.Tessaging.MicrosoftSql/Compze.Tessaging.MicrosoftSql.csproj" />
       <Project Path="src/Compze.Tessaging.MySql/Compze.Tessaging.MySql.csproj" />
       <Project Path="src/Compze.Tessaging.PostgreSql/Compze.Tessaging.PostgreSql.csproj" />
-      <Project Path="src/Compze.Tessaging.Sqlite/Compze.Tessaging.Sqlite.csproj" />
    </Folder>
    <Folder Name="/Compze.Teventive/">
       <Project Path="src/Compze.Teventive/Compze.Teventive.csproj" />
@@ -28,7 +27,6 @@
       <Project Path="src/Compze.Teventive.MemoryImageStateStore.MySql/Compze.Teventive.MemoryImageStateStore.MySql.csproj" />
       <Project Path="src/Compze.Teventive.MemoryImageStateStore.PostgreSql/Compze.Teventive.MemoryImageStateStore.PostgreSql.csproj" />
       <Project Path="src/Compze.Teventive.MemoryImageStateStore.MicrosoftSql/Compze.Teventive.MemoryImageStateStore.MicrosoftSql.csproj" />
-      <Project Path="src/Compze.Teventive.MemoryImageStateStore.Sqlite/Compze.Teventive.MemoryImageStateStore.Sqlite.csproj" />
       <Project Path="src/Compze.Teventive.MemoryImageStateStore.MemoryPack/Compze.Teventive.MemoryImageStateStore.MemoryPack.csproj" />
    </Folder>
    <Folder Name="/Compze.Teventive/TeventStore/">
@@ -40,7 +38,6 @@
       <Project Path="src/Compze.Teventive.TeventStore.MicrosoftSql/Compze.Teventive.TeventStore.MicrosoftSql.csproj" />
       <Project Path="src/Compze.Teventive.TeventStore.MySql/Compze.Teventive.TeventStore.MySql.csproj" />
       <Project Path="src/Compze.Teventive.TeventStore.PostgreSql/Compze.Teventive.TeventStore.PostgreSql.csproj" />
-      <Project Path="src/Compze.Teventive.TeventStore.Sqlite/Compze.Teventive.TeventStore.Sqlite.csproj" />
    </Folder>
    <Folder Name="/_Samples/" />
    <Folder Name="/_Samples/AccountManagement/">
@@ -93,7 +90,6 @@
       <Project Path="src/Compze.DocumentDb.MicrosoftSql/Compze.DocumentDb.MicrosoftSql.csproj" />
       <Project Path="src/Compze.DocumentDb.MySql/Compze.DocumentDb.MySql.csproj" />
       <Project Path="src/Compze.DocumentDb.PostgreSql/Compze.DocumentDb.PostgreSql.csproj" />
-      <Project Path="src/Compze.DocumentDb.Sqlite/Compze.DocumentDb.Sqlite.csproj" />
    </Folder>
    <Folder Name="/Compze.Hosting/">
       <Project Path="src/Compze.Hosting.Testing/Compze.Hosting.Testing.csproj" />
@@ -117,8 +113,6 @@
       <Project Path="src/Compze.Sql.MySql.Testing/Compze.Sql.MySql.Testing.csproj" />
       <Project Path="src/Compze.Sql.PostgreSql/Compze.Sql.PostgreSql.csproj" />
       <Project Path="src/Compze.Sql.PostgreSql.Testing/Compze.Sql.PostgreSql.Testing.csproj" />
-      <Project Path="src/Compze.Sql.Sqlite/Compze.Sql.Sqlite.csproj" />
-      <Project Path="src/Compze.Sql.Sqlite.Testing/Compze.Sql.Sqlite.Testing.csproj" />
    </Folder>
    <Folder Name="/Compze.Internals/Sql/Specifications/">
       <Project Path="test/Compze.Sql.InternalSpecifications/Compze.Sql.InternalSpecifications.csproj" />

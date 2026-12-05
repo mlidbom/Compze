@@ -1,17 +1,14 @@
-using Compze.Sql.Sqlite.Testing;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.DependencyInjection.Microsoft;
-using Compze.DocumentDb.Sqlite.Wiring;
 using Compze.DocumentDb.Wiring;
-using Compze.Serialization.SystemTextJson.Wiring;
-using Compze.Sql.Sqlite.Wiring;
+using Compze.Internals.Testing;
 using Compze.Tests.Common;
+using Compze.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tests.Integration.Sql.DocumentDb;
 
-///<summary>Stores documents in a document db on an in-memory SQLite database, and reads them back: in the container that stored them,<br/>
-/// and in a container of their own, which can only read them from the database.</summary>
+///<summary>Stores documents in a document db on a database of the current test's sql layer, and reads them back: in the container that<br/>
+/// stored them, and in a container of their own, which can only read them from the database.</summary>
 static class DocumentRoundTrip
 {
    internal static void Store<T>(T document) where T : class
@@ -37,15 +34,15 @@ static class DocumentRoundTrip
 
    internal static IDependencyInjectionContainer Root()
    {
-      var builder = new MicrosoftContainerBuilder();
-      builder.Registrar.SqliteMemoryTestDatabases().RequireIntegrationTestTypeMappings();
+      var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
+      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer().RequireIntegrationTestTypeMappings();
       return builder.Build();
    }
 
    internal static IDependencyInjectionContainer Documents(IDependencyInjectionContainer root)
    {
       var builder = root.CreateCloneContainerBuilder();
-      builder.Registrar.SqliteDomainDatabase("documents").SqliteDocumentDbSqlLayer().DocumentDb().SystemTextJsonDocumentDbSerializer();
+      builder.Registrar.CurrentTestsStandaloneStorage("documents").DocumentDb();
       return builder.Build();
    }
 }

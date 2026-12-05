@@ -34,13 +34,11 @@ public static class CurrentTestsEndpointHost
       return TestingEndpointHost.Create(rootContainer, registrar => components.Transport.RegisterEndpointTransport(registrar), PersistenceFor(components.SqlLayer));
    }
 
-   ///<summary>Uses the supplied root's database reservations with a single pooled domain connection per server database.
-   /// SQLite uses its ordinary single-writer database. A second writer can complete only after the first released it.</summary>
-   public static TestingEndpointHost CreateWithOneConnectionPerServerDatabase(IDependencyInjectionContainer reservationRoot)
+   ///<summary>Uses the supplied root's database reservations with a single pooled domain connection per database: a second<br/>
+   /// writer can complete only after the first released it.</summary>
+   public static TestingEndpointHost CreateWithOneConnectionPerDatabase(IDependencyInjectionContainer reservationRoot)
    {
       var components = TestCasePluggableComponentsExtractor.ToPluggableComponents();
-      if(components.SqlLayer is SqlLayer.Sqlite or SqlLayer.SqliteMemory) return Create(reservationRoot);
-
       var builder = components.DiContainer.CreateTestingContainerBuilder();
       builder.Registrar.CurrentTestsSerializersIfNotClonedContainer();
       builder.Registrar.Register(Singleton.For<IConfigurationParameterProvider>().Instance(

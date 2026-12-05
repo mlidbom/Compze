@@ -6,16 +6,17 @@ function C-Set-PluggableComponents {
 
     .DESCRIPTION
     Sets the TestUsingPluggableComponentCombinations file, which says which combinations of pluggable components the
-    tests run with, one per line: SqlLayer:DIContainer:Transport, such as SqliteMemory:Microsoft:NamedPipes.
+    tests run with, one per line: SqlLayer:DIContainer:Transport, such as MySql:Microsoft:NamedPipes.
 
     The combinations start from the defaults file's. The SQL layers and DI containers you select replace those of each
     default combination, and what you don't select stays as the defaults have it: with defaults of
-    SqliteMemory:Microsoft:NamedPipes and SqliteMemory:Microsoft:Tcp, -MySql gives MySql:Microsoft:NamedPipes and
-    MySql:Microsoft:Tcp.
+    MySql:Microsoft:NamedPipes and MySql:Microsoft:Tcp, -PostgreSql gives PgSql:Microsoft:NamedPipes and
+    PgSql:Microsoft:Tcp.
 
-    A file that lists the serializer too, SqlLayer:DIContainer:Serializer:Transport, as every file did until Compze dropped
-    its Newtonsoft serializer on 2026-12-05, is put aside as <file>.stale and made again from the defaults or the example,
-    with a warning: by -EnsureValid, which C-Build runs before it builds, and by every other use.
+    A file Compze's tests can no longer read is put aside as <file>.stale and made again from the defaults or the example,
+    with a warning: by -EnsureValid, which C-Build runs before it builds, and by every other use. Such as one that lists the
+    serializer too, SqlLayer:DIContainer:Serializer:Transport, as every file did until Compze dropped its Newtonsoft
+    serializer on 2026-12-05, or one that names Sqlite or SqliteMemory, the SQL layers Compze dropped the same day.
 
     Each test project's build copies the file into its output folder, which is where the tests read it. So run the tests
     with a build after changing it, as C-Test does by default, not with --no-build.
@@ -28,12 +29,6 @@ function C-Set-PluggableComponents {
 
     .PARAMETER PostgreSql
     Include the PostgreSQL persistence layer (PgSql)
-
-    .PARAMETER Sqlite
-    Include the SQLite (file-based) persistence layer
-
-    .PARAMETER SqliteMemory
-    Include the SQLite in-memory persistence layer
 
     .PARAMETER AllSqlLayers
     Include all SQL persistence layers. Mutually exclusive with individual SQL layer switches.
@@ -72,8 +67,8 @@ function C-Set-PluggableComponents {
     Configures the tests to run with MySQL, keeping the defaults' containers and transports
 
     .EXAMPLE
-    C-Set-PluggableComponents -SqliteMemory -Microsoft
-    Configures the tests to run only with SqliteMemory and the Microsoft DI container, keeping the defaults' transports
+    C-Set-PluggableComponents -PostgreSql -Microsoft
+    Configures the tests to run only with PgSql and the Microsoft DI container, keeping the defaults' transports
 
     .EXAMPLE
     C-Set-PluggableComponents -AllSqlLayers
@@ -88,8 +83,8 @@ function C-Set-PluggableComponents {
     Configures the tests to run with every SQL layer and every DI container (shorthand for -AllSqlLayers -AllContainers)
 
     .EXAMPLE
-    C-Set-PluggableComponents -SqliteMemory -Microsoft -SetAsDefaults
-    Sets SqliteMemory with the Microsoft container as the default configuration for later calls with no switches
+    C-Set-PluggableComponents -PostgreSql -Microsoft -SetAsDefaults
+    Sets PgSql with the Microsoft container as the default configuration for later calls with no switches
     #>
     [CmdletBinding(SupportsShouldProcess)]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '')]
@@ -98,8 +93,6 @@ function C-Set-PluggableComponents {
         [switch]$MicrosoftSqlServer,
         [switch]$MySql,
         [switch]$PostgreSql,
-        [switch]$Sqlite,
-        [switch]$SqliteMemory,
         [switch]$AllSqlLayers,
 
         # Container switches
@@ -118,7 +111,7 @@ function C-Set-PluggableComponents {
     )
 
     # The names the tests read, the suite's SqlLayer and DIContainer enums, for each switch.
-    $sqlLayerNames = [ordered]@{ MicrosoftSqlServer = 'MsSql'; MySql = 'MySql'; PostgreSql = 'PgSql'; Sqlite = 'Sqlite'; SqliteMemory = 'SqliteMemory' }
+    $sqlLayerNames = [ordered]@{ MicrosoftSqlServer = 'MsSql'; MySql = 'MySql'; PostgreSql = 'PgSql' }
     $containerNames = [ordered]@{ Microsoft = 'Microsoft'; Autofac = 'Autofac' }
 
     $testConfigPath = Join-Path $script:CompzeRoot "src\TestUsingPluggableComponentCombinations"
@@ -138,17 +131,24 @@ function C-Set-PluggableComponents {
         @(Get-Content $path | Where-Object { $_ -match '^\s*[^#\s]' } | ForEach-Object { $_.Trim() })
     }
 
-    # A file written before 2026-12-05 lists four components a line, the serializer among them, which the tests can't read since
-    # Compze has one serializer. It is moved to <file>.stale, so that the file is made again.
-    function PutAsideIfItListsTheSerializer([string]$path) {
+    # A file the tests can't read is moved to <file>.stale, so that the file is made again: one written before 2026-12-05,
+    # which lists four components a line, the serializer among them, where Compze has one serializer since, or one that names
+    # a SQL layer Compze dropped the same day.
+    function PutAsideIfTheTestsCannotReadIt([string]$path) {
         if (-not (Test-Path $path)) { return }
-        if (-not (ActiveCombinationsIn $path | Where-Object { ($_ -split ':').Count -eq 4 })) { return }
+        $combinations = @(ActiveCombinationsIn $path)
+        $why = if ($combinations | Where-Object { ($_ -split ':').Count -eq 4 }) {
+            'listed combinations in the format before 2026-12-05, SqlLayer:DIContainer:Serializer:Transport'
+        } elseif ($combinations | Where-Object { ($_ -split ':')[0] -in 'Sqlite', 'SqliteMemory' }) {
+            'named Sqlite or SqliteMemory, the SQL layers Compze dropped on 2026-12-05'
+        }
+        if (-not $why) { return }
         Move-Item -Path $path -Destination "$path.stale" -Force
-        Write-Warning "$path listed combinations in the format before 2026-12-05, SqlLayer:DIContainer:Serializer:Transport. It is now $path.stale, and is made again from the defaults or the example: choose your combinations again with C-Set-PluggableComponents."
+        Write-Warning "$path $why. It is now $path.stale, and is made again from the defaults or the example: choose your combinations again with C-Set-PluggableComponents."
     }
 
-    PutAsideIfItListsTheSerializer $testConfigDefaultsPath
-    PutAsideIfItListsTheSerializer $testConfigPath
+    PutAsideIfTheTestsCannotReadIt $testConfigDefaultsPath
+    PutAsideIfTheTestsCannotReadIt $testConfigPath
 
     $selectedSqlLayers = @($sqlLayerNames.Keys | Where-Object { (Get-Variable -Name $_ -ValueOnly).IsPresent } | ForEach-Object { $sqlLayerNames[$_] })
     $selectedContainers = @($containerNames.Keys | Where-Object { (Get-Variable -Name $_ -ValueOnly).IsPresent } | ForEach-Object { $containerNames[$_] })

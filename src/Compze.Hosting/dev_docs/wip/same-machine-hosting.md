@@ -190,8 +190,8 @@ given — a fixed address list converges once and stays; the interprocess regist
 
 The endpoint host process the multi-process specification spawns
 (`test/Compze.Tests.SameMachine.EndpointHostProcess`) is the reference composition — a production host, one
-endpoint, named pipes, discovery, and sqlite database *files* standing in for the database server
-(exactly-once delivery needs the outbox/inbox store; sqlite files provide it with nothing to install).
+endpoint, named pipes, discovery, and a domain database on a database server (exactly-once delivery needs the
+outbox/inbox store; the specification reserves a database for the process and passes it its connection string).
 Trimmed to its shape:
 
 ```csharp
@@ -206,32 +206,33 @@ class BackgroundWorkerEndpointDeclaration : ExactlyOnceEndpointDeclaration<Backg
       handle.ForTommand(async (MyTommand tommand, IUnitOfWorkResolver unitOfWork) => ...);
 }
 
-class SameMachineEnvironment(InterprocessEndpointRegistry registry, DirectoryInfo dataDirectory) : IEndpointEnvironment
+class SameMachineEnvironment(InterprocessEndpointRegistry registry) : IEndpointEnvironment
 {
    public void Configure(EndpointBuilder endpointBuilder) => endpointBuilder
       .NamedPipeEndpointTransport()
-      .NewtonsoftSerializer()
+      .SystemTextJsonSerializer()
       .ParticipateIn(registry);   // discover the others through it AND announce ourselves to it
 
    public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
-      endpointBuilder.SqliteDomainDatabase(new FileInfo(Path.Combine(dataDirectory.FullName, "BackgroundWorker.sqlite")));
+      endpointBuilder.ConfigurePersistence(registrar => registrar.PgSqlDomainDatabase("BackgroundWorker")
+                                                                 .PgSqlTessagingSqlLayer());
 }
 
 using var registry = InterprocessEndpointRegistry.OpenOrCreate("MySuite.EndpointRegistry", dataDirectory);
-var host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder(new ComponentRegistrar()), new SameMachineEnvironment(registry, dataDirectory));
+var host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder(new ComponentRegistrar()), new SameMachineEnvironment(registry));
 host.RegisterEndpoint(new BackgroundWorkerEndpointDeclaration());
 await host.StartAsync();
 ```
 
-The database declaration registers the whole engine pairing — the connection pool, the type-id interner, and
-Tessaging's sqlite inbox/outbox sql layers — through one named extension on the exactly-once tier's
-`ExactlyOnceEndpointBuilder`.
+The database declaration goes through `ConfigurePersistence` on the exactly-once tier's
+`ExactlyOnceEndpointBuilder`: `PgSqlDomainDatabase` registers the connection pool, and `PgSqlTessagingSqlLayer`
+registers Tessaging's inbox/outbox sql layers on it.
 
 `ParticipateIn` declares the registry's two faces at once: `DiscoverEndpointsThrough`, the *read* side the
 router reconciles against, and `AnnounceAddressTo`, the *write* side the endpoint's lifecycle drives — declare
-the sides separately when a deployment is asymmetric. No address, port, or connection string appears anywhere — the
-pipe names are generated, the announcements distribute them, and the domain database is a file in the process's data
-directory, with its auxiliary databases beside it. No schema setup appears either: each sql layer contributes its
+the sides separately when a deployment is asymmetric. No address or port appears anywhere — the pipe names are
+generated, and the announcements distribute them; the domain database's connection string comes from configuration,
+by its name. No schema setup appears either: each sql layer contributes its
 own schema-creation SQL as part of registering itself, and all of it runs as one batch before the database's
 first use.
 

@@ -5,18 +5,15 @@
   <Project Path="src/Compze.Tessaging.MicrosoftSql/Compze.Tessaging.MicrosoftSql.csproj" />
   <Project Path="src/Compze.Tessaging.MySql/Compze.Tessaging.MySql.csproj" />
   <Project Path="src/Compze.Tessaging.PostgreSql/Compze.Tessaging.PostgreSql.csproj" />
-  <Project Path="src/Compze.Tessaging.Sqlite/Compze.Tessaging.Sqlite.csproj" />
   <Project Path="src/Compze.Teventive/Compze.Teventive.csproj" />
   <Project Path="src/Compze.Teventive.MemoryImageStateStore/Compze.Teventive.MemoryImageStateStore.csproj" />
   <Project Path="src/Compze.Teventive.MemoryImageStateStore.MySql/Compze.Teventive.MemoryImageStateStore.MySql.csproj" />
   <Project Path="src/Compze.Teventive.MemoryImageStateStore.PostgreSql/Compze.Teventive.MemoryImageStateStore.PostgreSql.csproj" />
   <Project Path="src/Compze.Teventive.MemoryImageStateStore.MicrosoftSql/Compze.Teventive.MemoryImageStateStore.MicrosoftSql.csproj" />
-  <Project Path="src/Compze.Teventive.MemoryImageStateStore.Sqlite/Compze.Teventive.MemoryImageStateStore.Sqlite.csproj" />
   <Project Path="src/Compze.Teventive.MemoryImageStateStore.MemoryPack/Compze.Teventive.MemoryImageStateStore.MemoryPack.csproj" />
   <Project Path="src/Compze.Teventive.TeventStore.Abstractions/Compze.Teventive.TeventStore.Abstractions.csproj" />
   <Project Path="src/Compze.Teventive.TeventStore/Compze.Teventive.TeventStore.csproj" />
   <Project Path="src/Compze.Teventive.TeventStore.MicrosoftSql/Compze.Teventive.TeventStore.MicrosoftSql.csproj" />
   <Project Path="src/Compze.Teventive.TeventStore.MySql/Compze.Teventive.TeventStore.MySql.csproj" />
   <Project Path="src/Compze.Teventive.TeventStore.PostgreSql/Compze.Teventive.TeventStore.PostgreSql.csproj" />
-  <Project Path="src/Compze.Teventive.TeventStore.Sqlite/Compze.Teventive.TeventStore.Sqlite.csproj" />
 </Solution>

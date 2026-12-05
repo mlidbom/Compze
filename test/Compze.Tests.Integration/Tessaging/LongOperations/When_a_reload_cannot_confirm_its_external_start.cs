@@ -45,7 +45,7 @@ public class When_a_reload_cannot_confirm_its_external_start : UniversalTestBase
 
    protected override async Task InitializeAsyncInternal()
    {
-      _host = CurrentTestsEndpointHost.CreateWithOneConnectionPerServerDatabase(_root);
+      _host = CurrentTestsEndpointHost.CreateWithOneConnectionPerDatabase(_root);
       _scopes = _host.RegisterEndpoint(new Worker(this)).ServiceLocator.Resolve<IScopeFactory>();
       await _host.StartAsync();
    }

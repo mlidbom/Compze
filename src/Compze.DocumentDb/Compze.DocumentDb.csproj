@@ -10,7 +10,6 @@
     <InternalsVisibleTo Include="Compze.DocumentDb.MicrosoftSql" />
     <InternalsVisibleTo Include="Compze.DocumentDb.MySql" />
     <InternalsVisibleTo Include="Compze.DocumentDb.PostgreSql" />
-    <InternalsVisibleTo Include="Compze.DocumentDb.Sqlite" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />

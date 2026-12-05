@@ -54,7 +54,7 @@ public class When_a_tommand_has_a_nontransactional_handler : UniversalTestBase
    protected override Task InitializeAsyncInternal() => StartHostAsync();
    async Task StartHostAsync()
    {
-      _host = CurrentTestsEndpointHost.CreateWithOneConnectionPerServerDatabase(_root);
+      _host = CurrentTestsEndpointHost.CreateWithOneConnectionPerDatabase(_root);
       _sender = _host.RegisterEndpoint(new Sender(this));
       _worker = _host.RegisterEndpoint(new Worker(this));
       await _host.StartAsync();

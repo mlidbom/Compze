@@ -19,16 +19,8 @@ namespace Compze.Tests.Integration.Sql.TransactionIsolation;
 /// snapshot and serializable would not.</summary>
 ///<remarks>A provider can run the transaction at another level without anything else failing: MySqlConnector's XA transactions,<br/>
 /// which Compze used until <c>CompzeMySqlConnectionString</c> turned them off, ran at the server's default, repeatable read.</remarks>
-///<remarks>SQLite has no read committed. Microsoft.Data.Sqlite begins a transaction asked for read committed as a serializable one, with<br/>
-/// <c>BEGIN IMMEDIATE</c>, which takes the database's write lock at once, and Compze's SQLite connection holds a write gate of its own<br/>
-/// for the whole transaction: transactions on one SQLite database run one at a time. So on SQLite, another unit of work cannot delete<br/>
-/// the document while the transaction is open, and its deletion waits instead, which<br/>
-/// <see cref="and_another_unit_of_work_tries_to_delete_the_document_on_sqlite"/> specifies.</remarks>
 public class While_a_transaction_that_has_read_a_document_is_open : DocumentDbTestsBase
 {
-   const string SqliteRunsOneTransactionAtATime = "On SQLite, transactions on one database run one at a time, so another unit of work cannot delete the document while the transaction is open: and_another_unit_of_work_tries_to_delete_the_document_on_sqlite specifies what happens instead.";
-   const string TheOtherSqlLayersRunReadCommitted = "The other sql layers run the transaction at read committed, which the other contexts specify.";
-
    ///<summary>How long the specifications wait for the other unit of work, or for the transaction, before they fail: far longer than either takes.</summary>
    static readonly TimeSpan OtherUnitOfWorkTimeout = 20.Seconds();
 
@@ -69,8 +61,7 @@ public class While_a_transaction_that_has_read_a_document_is_open : DocumentDbTe
          });
       }
 
-      [PCT, Skip<SqlLayer>([SqlLayer.Sqlite, SqlLayer.SqliteMemory], SqliteRunsOneTransactionAtATime)]
-      public void the_transaction_still_finds_the_document() => _readWhileTheDeletionIsUncommitted.Must().NotBeNull();
+      [PCT] public void the_transaction_still_finds_the_document() => _readWhileTheDeletionIsUncommitted.Must().NotBeNull();
    }
 
    public class and_another_unit_of_work_has_deleted_the_document_and_committed : While_a_transaction_that_has_read_a_document_is_open
@@ -91,41 +82,6 @@ public class While_a_transaction_that_has_read_a_document_is_open : DocumentDbTe
          });
       }
 
-      [PCT, Skip<SqlLayer>([SqlLayer.Sqlite, SqlLayer.SqliteMemory], SqliteRunsOneTransactionAtATime)]
-      public void the_transaction_no_longer_finds_the_document() => _readAfterTheDeletionCommitted.Must().BeNull();
-   }
-
-   public class and_another_unit_of_work_tries_to_delete_the_document_on_sqlite : While_a_transaction_that_has_read_a_document_is_open
-   {
-      ///<summary>How long the transaction gives the deletion to commit before it reads the document again: on SQLite the deletion waits for<br/>
-      /// the transaction, so the whole of it passes, and a deletion that did not wait would commit in a fraction of it.</summary>
-      static readonly TimeSpan TimeTheDeletionIsGivenToCommit = 1.Seconds();
-
-      bool _theDeletionCommittedWhileTheTransactionWasOpen;
-      User? _readAfterTheDeletionWasGivenTimeToCommit;
-
-      protected override async Task InitializeAsyncInternal()
-      {
-         await base.InitializeAsyncInternal();
-         //Disposing it waits for the deletion to commit, once the transaction has completed.
-         await using var otherUnitOfWork = new TestingTaskRunner(OtherUnitOfWorkTimeout);
-
-         await TransactionScopeCe.ExecuteAsync(async () =>
-         {
-            ReadTheDocument();
-            var deletion = DeleteTheDocumentInAnotherUnitOfWork(otherUnitOfWork);
-            //The time passing is what this context expects, so its TimeoutException is suppressed.
-            await deletion.WaitAsync(TimeTheDeletionIsGivenToCommit).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-            _theDeletionCommittedWhileTheTransactionWasOpen = deletion.IsCompleted;
-            _readAfterTheDeletionWasGivenTimeToCommit = ReadTheDocument();
-         });
-      }
-
-      [PCT, Skip<SqlLayer>([SqlLayer.MsSql, SqlLayer.MySql, SqlLayer.PgSql], TheOtherSqlLayersRunReadCommitted)]
-      public void the_deletion_waits_until_the_transaction_has_completed_as_transactions_on_one_sqlite_database_run_one_at_a_time() =>
-         _theDeletionCommittedWhileTheTransactionWasOpen.Must().BeFalse();
-
-      [PCT, Skip<SqlLayer>([SqlLayer.MsSql, SqlLayer.MySql, SqlLayer.PgSql], TheOtherSqlLayersRunReadCommitted)]
-      public void the_transaction_still_finds_the_document() => _readAfterTheDeletionWasGivenTimeToCommit.Must().NotBeNull();
+      [PCT] public void the_transaction_no_longer_finds_the_document() => _readAfterTheDeletionCommitted.Must().BeNull();
    }
 }

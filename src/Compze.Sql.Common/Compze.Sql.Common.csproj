@@ -10,29 +10,23 @@
     <InternalsVisibleTo Include="Compze.Sql.MicrosoftSql" />
     <InternalsVisibleTo Include="Compze.Sql.MySql" />
     <InternalsVisibleTo Include="Compze.Sql.PostgreSql" />
-    <InternalsVisibleTo Include="Compze.Sql.Sqlite" />
     <InternalsVisibleTo Include="Compze.Sql.InternalSpecifications" />
     <InternalsVisibleTo Include="Compze.Sql.Testing" />
     <InternalsVisibleTo Include="Compze.DocumentDb.MicrosoftSql" />
     <InternalsVisibleTo Include="Compze.DocumentDb.MySql" />
     <InternalsVisibleTo Include="Compze.DocumentDb.PostgreSql" />
-    <InternalsVisibleTo Include="Compze.DocumentDb.Sqlite" />
     <InternalsVisibleTo Include="Compze.Tessaging.MicrosoftSql" />
     <InternalsVisibleTo Include="Compze.Tessaging.MySql" />
     <InternalsVisibleTo Include="Compze.Tessaging.PostgreSql" />
-    <InternalsVisibleTo Include="Compze.Tessaging.Sqlite" />
     <InternalsVisibleTo Include="Compze.Teventive.TeventStore.MicrosoftSql" />
     <InternalsVisibleTo Include="Compze.Teventive.TeventStore.MySql" />
     <InternalsVisibleTo Include="Compze.Teventive.TeventStore.PostgreSql" />
-    <InternalsVisibleTo Include="Compze.Teventive.TeventStore.Sqlite" />
     <InternalsVisibleTo Include="Compze.TypeIdentifiers.Interning.MicrosoftSql" />
     <InternalsVisibleTo Include="Compze.TypeIdentifiers.Interning.MySql" />
     <InternalsVisibleTo Include="Compze.TypeIdentifiers.Interning.PostgreSql" />
-    <InternalsVisibleTo Include="Compze.TypeIdentifiers.Interning.Sqlite" />
     <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore.MicrosoftSql" />
     <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore.MySql" />
     <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore.PostgreSql" />
-    <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore.Sqlite" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />

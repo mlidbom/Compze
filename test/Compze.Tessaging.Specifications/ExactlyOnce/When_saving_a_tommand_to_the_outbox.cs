@@ -9,7 +9,6 @@ using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.Sql;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
-using Microsoft.Data.Sqlite;
 using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
@@ -70,26 +69,6 @@ public class When_saving_a_tommand_to_the_outbox() : ExactlyOnceSenderAndReceive
       await sender.SendAsync(tommand);
       await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
       HandledTommandNumbers.Must().SequenceEqual([1]);
-   }
-
-   [PCT] public async Task cancelling_while_an_external_SQLite_writer_holds_the_database_releases_the_send_before_the_writer()
-   {
-      Xunit.Assert.SkipUnless(TestEnv.SqlLayer is SqlLayer.Sqlite or SqlLayer.SqliteMemory, "SQLite's native writer lock.");
-      var pool = Sender.ServiceLocator.Resolve<DbPool.IDbPool>();
-      await using var writer = new SqliteConnection(await pool.ConnectionStringForAsync(SendersId.ToString()));
-      await writer.OpenAsync();
-      await using(var writerTransaction = await writer.BeginTransactionAsync())
-      {
-         using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));
-         var send = Sender.ServiceLocator.Resolve<IIndependentTommandSender>();
-         var blocked = Task.Run(() => send.SendAsync(new NumberedExactlyOnceTommand(1), cancellation.Token));
-         var cancelled = await InvokingAsync(() => blocked.WaitAsync(TimeSpan.FromSeconds(4))).Must().ThrowAsync<OperationCanceledException>();
-         cancelled.Which.CancellationToken.Must().Be(cancellation.Token);
-      }
-
-      await SendAsync(2);
-      await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
-      HandledTommandNumbers.Must().SequenceEqual([2]);
    }
 
    [PCT] public async Task delivery_uses_the_representation_saved_at_send_even_if_the_object_changes_before_commit()

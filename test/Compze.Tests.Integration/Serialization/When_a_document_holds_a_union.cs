@@ -4,7 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Runtime.CompilerServices;
 using Compze.Tests.Common;
-using Compze.xUnitBDD;
+using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.Sql.DocumentDb;
 using static Compze.Must.MustActions;
 
@@ -34,10 +34,10 @@ public class When_a_document_holds_a_union
       public DestinationByReference? ForwardTo { get; init; } = new(new CollectAtDepot());
    }
 
-   [XF] public void a_null_reference_union_round_trips_as_null() =>
+   [PCT] public void a_null_reference_union_round_trips_as_null() =>
       DocumentRoundTrip.StoreAndRead(new Manifest { ForwardTo = null }, read => read.ForwardTo.Must().BeNull());
 
-   [XF] public void an_inline_JSON_case_keeps_its_own_type_member_and_number_precision()
+   [PCT] public void an_inline_JSON_case_keeps_its_own_type_member_and_number_precision()
    {
       const string json = """{"$type":"consumer data","reading":1.234567890123456789012345678901e+32}""";
       DocumentRoundTrip.StoreAndRead(new Manifest { Contents = [JsonElement.Parse(json)] }, read =>
@@ -48,7 +48,7 @@ public class When_a_document_holds_a_union
       });
    }
 
-   [XF] public void each_case_reads_back()
+   [PCT] public void each_case_reads_back()
    {
       var manifest = new Manifest
                      {
@@ -66,32 +66,32 @@ public class When_a_document_holds_a_union
       });
    }
 
-   [XF] public void no_active_case_is_refused_before_commit() =>
+   [PCT] public void no_active_case_is_refused_before_commit() =>
       Refused(new Manifest { ShipTo = default }, "ShipTo", "no active case");
 
-   [XF] public void the_concrete_type_id_restores_a_value_accepted_by_one_interface_case() =>
+   [PCT] public void the_concrete_type_id_restores_a_value_accepted_by_one_interface_case() =>
       DocumentRoundTrip.StoreAndRead(new Manifest { ShipTo = new Destination(new PostalRoute("NW")) },
          read => read.ShipTo.Value.Must().BeExactType<PostalRoute>().Actual.Code.Must().Be("NW"));
 
-   [XF] public void omitting_default_values_cannot_commit_a_document_with_a_missing_union() =>
+   [PCT] public void omitting_default_values_cannot_commit_a_document_with_a_missing_union() =>
       Refused(new Manifest { ReturnTo = default }, "ReturnTo", "no active case");
 
-   [XF] public void an_empty_inner_union_is_refused_naming_the_collection_member_and_its_case_payload() =>
+   [PCT] public void an_empty_inner_union_is_refused_naming_the_collection_member_and_its_case_payload() =>
       Refused(new Manifest { Contents = [new QuantityOrText(7), new Contents(default(QuantityOrText))] }, "Contents", ".$value");
 
-   [XF] public void an_unmapped_case_is_refused_before_commit_naming_the_type_to_map() =>
+   [PCT] public void an_unmapped_case_is_refused_before_commit_naming_the_type_to_map() =>
       Refused(new Manifest { ShipTo = new UnmappedAddress() }, "ShipTo", nameof(UnmappedAddress));
 
-   [XF] public void two_cases_accepting_the_same_value_are_refused_before_commit() =>
+   [PCT] public void two_cases_accepting_the_same_value_are_refused_before_commit() =>
       Refused(new Manifest { ShipTo = new Destination((IDomesticRoute)new CrossBorderRoute()) }, "ShipTo", nameof(IInternationalRoute));
 
-   [XF] public void a_union_boxed_as_object_is_refused_before_commit() =>
+   [PCT] public void a_union_boxed_as_object_is_refused_before_commit() =>
       Refused(new Manifest { Untyped = new Destination(new CollectAtDepot()) }, "Untyped", "union");
 
-   [XF] public void a_union_boxed_as_an_interface_is_refused_before_commit() =>
+   [PCT] public void a_union_boxed_as_an_interface_is_refused_before_commit() =>
       Refused(new Manifest { BehindAnInterface = new Destination(new CollectAtDepot()) }, "BehindAnInterface", "union");
 
-   [XF] public void mapping_the_boxed_union_itself_still_cannot_store_it_behind_an_interface() =>
+   [PCT] public void mapping_the_boxed_union_itself_still_cannot_store_it_behind_an_interface() =>
       Refused(new Manifest { BehindAnInterface = new QuantityOrText(3) }, "BehindAnInterface", "union");
 
    static void Refused(Manifest manifest, string member, string reason)

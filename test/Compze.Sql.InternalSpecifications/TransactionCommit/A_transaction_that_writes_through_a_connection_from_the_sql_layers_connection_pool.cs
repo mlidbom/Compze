@@ -6,10 +6,8 @@ using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Sql.Common._internal;
-using Compze.Sql.Sqlite._internal;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
-using SQLitePCL;
 using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
@@ -140,17 +138,12 @@ public class A_transaction_that_writes_through_a_connection_from_the_sql_layers_
          _statusTheTransactionCompletedWith.Must().Satisfy(it => it is TransactionStatus.Aborted or TransactionStatus.InDoubt);
 
       ///<summary>Has the database fail to commit the ambient transaction, which has written through the connection.</summary>
-      ///<remarks>SQLite runs a commit hook as it commits, and one that answers non-zero turns the commit into a rollback, and fails it.<br/>
-      /// PostgreSQL checks a deferred foreign key as it commits. MySQL and SQL Server lose the connection: another session kills it,<br/>
+      ///<remarks>PostgreSQL checks a deferred foreign key as it commits. MySQL and SQL Server lose the connection: another session kills it,<br/>
       /// which rolls its transaction back.</remarks>
       void MakeTheDatabaseFailTheCommit()
       {
          switch(TestEnv.SqlLayer)
          {
-            case SqlLayer.Sqlite or SqlLayer.SqliteMemory:
-               var connection = _database.Container.Resolve<ISqliteConnectionPool>().UseCommand(command => command.Connection!);
-               raw.sqlite3_commit_hook(connection.Handle, _ => 1, null);
-               break;
             case SqlLayer.PgSql:
                _database.ExecuteNonQuery("INSERT INTO ChildOfNoParent (ParentId) VALUES (1)");
                break;

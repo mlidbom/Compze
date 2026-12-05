@@ -20,7 +20,7 @@ public class PluggableComponentsTheoryTests : UniversalTestBase
       TestEnv.DIContainer.Must().BeValidEnumValue();
 
       // Test the ValueForDb functionality (alias for SqlLayer.ValueFor)
-      var testValue = TestEnv.SqlLayer.ValueFor(msSql: "SQL Server", mySql: "MySQL", pgSql: "PostgreSQL", sqlite: "SQLite", sqliteMemory: "SQLiteMemory");
+      var testValue = TestEnv.SqlLayer.ValueFor(msSql: "SQL Server", mySql: "MySQL", pgSql: "PostgreSQL");
 
       Console.WriteLine($"  ValueForDb result: {testValue}");
       testValue.Must().NotBeNull();
@@ -31,8 +31,6 @@ public class PluggableComponentsTheoryTests : UniversalTestBase
          SqlLayer.MsSql        => "SQL Server",
          SqlLayer.MySql        => "MySQL",
          SqlLayer.PgSql        => "PostgreSQL",
-         SqlLayer.Sqlite       => "SQLite",
-         SqlLayer.SqliteMemory => "SQLiteMemory",
          _                     => throw new Exception($"Unexpected sql layer: {TestEnv.SqlLayer}")
       };
 
@@ -46,16 +44,12 @@ public class PluggableComponentsTheoryTests : UniversalTestBase
       TestEnv.SqlLayer.ValueFor(
          msSql: 1,
          mySql: 2,
-         pgSql: 3,
-         sqlite: 4,
-         sqliteMemory: 5
+         pgSql: 3
       ).Must().Be(TestEnv.SqlLayer switch
       {
          SqlLayer.MsSql        => 1,
          SqlLayer.MySql        => 2,
          SqlLayer.PgSql        => 3,
-         SqlLayer.Sqlite       => 4,
-         SqlLayer.SqliteMemory => 5,
          _                     => throw new Exception($"Unexpected sql layer: {TestEnv.SqlLayer}")
       });
    }

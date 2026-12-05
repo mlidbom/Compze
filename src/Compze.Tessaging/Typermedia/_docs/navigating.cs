@@ -35,7 +35,7 @@ static class NavigatingExample
    {
       #region hosting
       using var registry = InterprocessEndpointRegistry.OpenOrCreate("AccountsApiExample.EndpointRegistry", dataDirectory);
-      await using var host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder(), new SameMachineEnvironment(registry, dataDirectory));
+      await using var host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder(), new SameMachineEnvironment(registry));
       host.RegisterEndpoint(new AccountsApiEndpoint());
       var admin = host.RegisterEndpoint(new AccountsAdminEndpoint());
       await host.StartAsync();

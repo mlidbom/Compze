@@ -95,8 +95,8 @@ public class TeventMigrationPerformanceTest : TeventMigrationTestBase
       ).ToArray();
 
       await AssertUncachedAndCachedTaggregateLoadTimes(
-         maxUncachedLoadTime: TestEnv.SqlLayer.ValueFor(msSql: 35, mySql: 75, pgSql: 35, sqlite: 50, sqliteMemory: 50).Milliseconds().EnvMultiply(instrumented: 2.5),
-         maxCachedLoadTime: TestEnv.SqlLayer.ValueFor(msSql: 2, mySql: 5, pgSql: 5, sqlite: 10, sqliteMemory: 10).Milliseconds().EnvMultiply(instrumented: 2.5),
+         maxUncachedLoadTime: TestEnv.SqlLayer.ValueFor(msSql: 35, mySql: 75, pgSql: 35).Milliseconds().EnvMultiply(instrumented: 2.5),
+         maxCachedLoadTime: TestEnv.SqlLayer.ValueFor(msSql: 2, mySql: 5, pgSql: 5).Milliseconds().EnvMultiply(instrumented: 2.5),
          teventMigrations);
    }
 
@@ -110,8 +110,8 @@ public class TeventMigrationPerformanceTest : TeventMigrationTestBase
       ).ToArray();
 
       await AssertUncachedAndCachedTaggregateLoadTimes(
-         maxUncachedLoadTime: TestEnv.SqlLayer.ValueFor(msSql: 8, mySql: 40, pgSql: 40, sqlite: 40, sqliteMemory: 40).Milliseconds().EnvMultiply(instrumented: 2.5),
-         maxCachedLoadTime: TestEnv.SqlLayer.ValueFor(msSql: 2, mySql: 5, pgSql: 5, sqlite: 10, sqliteMemory: 10).Milliseconds().EnvMultiply(instrumented: 2),
+         maxUncachedLoadTime: TestEnv.SqlLayer.ValueFor(msSql: 8, mySql: 40, pgSql: 40).Milliseconds().EnvMultiply(instrumented: 2.5),
+         maxCachedLoadTime: TestEnv.SqlLayer.ValueFor(msSql: 2, mySql: 5, pgSql: 5).Milliseconds().EnvMultiply(instrumented: 2),
          teventMigrations);
    }
 
@@ -119,8 +119,8 @@ public class TeventMigrationPerformanceTest : TeventMigrationTestBase
    {
       var teventMigrations = EnumerableCE.Create<ITeventMigration>().ToArray();
       await AssertUncachedAndCachedTaggregateLoadTimes(
-         maxUncachedLoadTime: TestEnv.SqlLayer.ValueFor(msSql: 30, mySql: 45, pgSql: 40, sqlite: 25, sqliteMemory: 25).Milliseconds().EnvMultiply(instrumented: 3),
-         maxCachedLoadTime: TestEnv.SqlLayer.ValueFor(msSql: 2, mySql: 3, pgSql: 8, sqlite: 15, sqliteMemory: 15).Milliseconds().EnvMultiply(instrumented: 2.5),
+         maxUncachedLoadTime: TestEnv.SqlLayer.ValueFor(msSql: 30, mySql: 45, pgSql: 40).Milliseconds().EnvMultiply(instrumented: 3),
+         maxCachedLoadTime: TestEnv.SqlLayer.ValueFor(msSql: 2, mySql: 3, pgSql: 8).Milliseconds().EnvMultiply(instrumented: 2.5),
          teventMigrations);
    }
 }

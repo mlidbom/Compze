@@ -3,7 +3,6 @@ using Compze.DbPool;
 using Compze.Sql.MicrosoftSql.Testing;
 using Compze.Sql.MySql.Testing;
 using Compze.Sql.PostgreSql.Testing;
-using Compze.Sql.Sqlite.Testing;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
 using Compze.Sql.Testing;
@@ -41,15 +40,13 @@ public static class MatrixDbPoolRegistrations
       /// <summary>Registers only the selected database pool, so deployments that share a test database
       /// can each compose a serializer with their own type mappings.</summary>
       ///<param name="registrar">The root's registrar.</param>
-      ///<param name="schemas">Whether a server's pool sets the databases' schemas up, or leaves them to their users. SQLite's leave them.</param>
+      ///<param name="schemas">Whether the pool sets the databases' schemas up, or leaves them to their users.</param>
       ///<param name="reservationLength">How long each reservation lasts: the pool's default when null.</param>
       public IComponentRegistrar RegisterDbPool(IComponentRegistrar registrar, TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool, TimeSpan? reservationLength = null) => @this switch
       {
          SqlLayer.MsSql => reservationLength is {} length ? registrar.MsSqlTestDatabases(length, schemas) : registrar.MsSqlTestDatabases(schemas),
          SqlLayer.MySql => reservationLength is {} length ? registrar.MySqlTestDatabases(length, schemas) : registrar.MySqlTestDatabases(schemas),
          SqlLayer.PgSql => reservationLength is {} length ? registrar.PgSqlTestDatabases(length, schemas) : registrar.PgSqlTestDatabases(schemas),
-         SqlLayer.Sqlite => reservationLength is {} length ? registrar.SqliteTestDatabases(length) : registrar.SqliteTestDatabases(),
-         SqlLayer.SqliteMemory => reservationLength is {} length ? registrar.SqliteMemoryTestDatabases(length) : registrar.SqliteMemoryTestDatabases(),
          _ => throw new ArgumentOutOfRangeException(nameof(@this))
       };
    }

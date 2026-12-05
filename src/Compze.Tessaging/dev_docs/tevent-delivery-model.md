@@ -349,8 +349,7 @@ Per rung:
   up nothing, and is marked failed when the `RetryPolicy` gives up. The line dispatches a tessage that keeps
   its place only while no other such tessage executes, and passes over the endpoint's own tessages that keep
   their place behind one whose sender hasn't committed; the drain waits for what gave up its place too, also
-  while a tessage that keeps its place waits to be tried again. On SQLite the handling transaction holds the
-  one writer from its claim of the tessage on, so handlings take turns there whatever their order.
+  while a tessage that keeps its place waits to be tried again.
 - **The handling transaction's timeout: a handler's registration may choose it.** Every unit of work's
   transaction times out after `TransactionScopeCe.DefaultTimeout`, 45 seconds, a backstop for a wedged thread.
   Every handler verb the inbox serves takes a `transactionTimeout`, which the inbox's unit of work for the

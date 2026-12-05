@@ -11,7 +11,6 @@
     <InternalsVisibleTo Include="Compze.Teventive.TeventStore.MicrosoftSql" />
     <InternalsVisibleTo Include="Compze.Teventive.TeventStore.MySql" />
     <InternalsVisibleTo Include="Compze.Teventive.TeventStore.PostgreSql" />
-    <InternalsVisibleTo Include="Compze.Teventive.TeventStore.Sqlite" />
     <InternalsVisibleTo Include="Compze.Teventive.TeventStore.InternalSpecifications" />
     <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson" />
     <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson.InternalSpecifications" />

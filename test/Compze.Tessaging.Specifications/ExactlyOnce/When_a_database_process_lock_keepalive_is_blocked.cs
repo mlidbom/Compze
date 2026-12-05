@@ -12,7 +12,6 @@ public class When_a_database_process_lock_keepalive_is_blocked() : ExactlyOnceSe
 {
    [PCT] public async Task an_orderly_stop_interrupts_its_ping_and_a_lost_connection_under_a_live_endpoint_still_stops_it_fatally()
    {
-      Xunit.Assert.SkipUnless(TestEnv.SqlLayer is SqlLayer.MsSql or SqlLayer.PgSql or SqlLayer.MySql, "SQLite holds process ownership without a database server session.");
       await StartHostAsync();
       var pool = Sender.ServiceLocator.Resolve<DbPool.IDbPool>();
       await using var releasing = await ServerDatabaseCommandBlocker.HoldAsync(await pool.ConnectionStringForAsync(SendersId.ToString()), sql => sql == "SELECT 1");

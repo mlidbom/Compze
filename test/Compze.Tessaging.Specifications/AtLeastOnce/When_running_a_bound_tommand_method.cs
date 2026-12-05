@@ -45,7 +45,7 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
 
    protected override async Task InitializeAsyncInternal()
    {
-      _host = CurrentTestsEndpointHost.CreateWithOneConnectionPerServerDatabase(_root);
+      _host = CurrentTestsEndpointHost.CreateWithOneConnectionPerDatabase(_root);
       _worker = _host.RegisterEndpoint(new Worker(this));
       await _host.StartAsync();
       _sender = _worker.ServiceLocator.Resolve<IIndependentTommandSender>();

@@ -29,7 +29,7 @@ function C-Acknowledge-UnreleasedChanges {
     Why their changes ship nothing a consumer sees: one line.
 
     .EXAMPLE
-    C-Acknowledge-UnreleasedChanges Compze.Sql.Sqlite -Reason 'An InternalsVisibleTo for a test project.'
+    C-Acknowledge-UnreleasedChanges Compze.Sql.PostgreSql -Reason 'An InternalsVisibleTo for a test project.'
 
     .EXAMPLE
     C-Acknowledge-UnreleasedChanges Compze.Hosting.Testing, Compze.Sql.Testing -Reason 'Comments only.'

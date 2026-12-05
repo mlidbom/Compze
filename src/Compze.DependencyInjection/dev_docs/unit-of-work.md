@@ -20,9 +20,7 @@ Every piece of work the framework runs falls into exactly one of three context k
 | **Detached** | fresh scope on a context born transaction-free: the observation dispatch pump starts with `ExecutionContext` flow suppressed, so there is no ambient transaction to suppress — and the pump asserts that guarantee | observation handlers |
 
 A tuery execution is deliberately **not** a unit of work: it changes nothing, so there is nothing to commit
-or roll back. (On SQLite this is also load-bearing: any transaction that touches a SQLite connection takes
-the per-database write gate, so transactional reads would serialize against writes.) Detached is not the
-same as isolated-scope: a read *wants* to see the caller's uncommitted writes when a transaction is ambient;
+or roll back. Detached is not the same as isolated-scope: a read *wants* to see the caller's uncommitted writes when a transaction is ambient;
 an observer observes committed facts from outside every transaction, so its context carries none — by
 construction since observation dispatch moved off-thread (it queues at the publisher's commit and runs on
 the engine's observation dispatch pump).
@@ -130,10 +128,10 @@ tracking exists or is planned; a considered AsyncLocal design was dropped in its
 - **Enlistment notifications stay where they are needed.** Some participants genuinely need full
   `IEnlistmentNotification` semantics and no callback API can replace them. DocumentDb's flush-on-prepare, a
   `VolatileTransactionParticipant`, issues new writes during prepare (`EnlistDuringPrepareRequired`) and votes
-  the whole transaction down on failure. Compze's SQLite, MySQL and PostgreSQL connections *are* resource
+  the whole transaction down on failure. Compze's MySQL and PostgreSQL connections *are* resource
   managers: each begins the real DB transaction and takes part as the transaction's durable participant,
-  committing it as the transaction's decision (`DatabaseTransactionAsTheDecision`); SQLite's also takes the
-  write gate. SQL Server's does the same through SqlClient's own enlistment.
+  committing it as the transaction's decision (`DatabaseTransactionAsTheDecision`). SQL Server's does the
+  same through SqlClient's own enlistment.
 - The transport edge's `ExecutionContext.SuppressFlow` (TransportRequestController) is protective: it
   guarantees a remote-arriving handler never inherits its sender's ambient transaction, even for
   same-process loopback.

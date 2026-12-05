@@ -303,10 +303,6 @@ endpoint has no database and none of the above; the law and the boundary hold fo
 story — the prefix rule, the catalog, the process lock, schema creation — is
 [storage](storage.md).
 
-On SQLite, a domain database is one single-writer file: co-located busy endpoints share its write gate.
-That is the price of the domain being one database, accepted for SQLite's role; the heavier backends have
-no equivalent coupling beyond the shared commit log every one-database domain implies.
-
 ## Endpoints
 
 An **endpoint** is an engine given identity and a wire: an `EndpointId` (stable identity across restarts),
@@ -395,7 +391,7 @@ Composition choices are parameters and strategies, not plugins:
 - **The transport protocol** — named pipes or TCP; a strategy behind the one transport server and
   client.
 - **The domain database an exactly-once endpoint joins** — which engine backs it; typed so the pairing is
-  routed by the compiler (`SqliteDomainDatabase(...)` and kin).
+  routed by the compiler (`MsSqlDomainDatabase(...)` and kin).
 - **The serializer** — one parameter, per endpoint.
 - **Topology declarations** — `ParticipateIn(registry)` / `DiscoverEndpointsThrough` / `AnnounceAddressTo`;
   `RequirePeers`; `DoNotQueueTeventsFor`.

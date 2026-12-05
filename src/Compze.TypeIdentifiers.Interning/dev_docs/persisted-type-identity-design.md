@@ -4,7 +4,7 @@ How the SQL layer represents a .NET type as a small, durable, database-local `in
 reclassification (stable ↔ mapped) and renaming — and keeps a full, durable history of every fully-qualified
 name each type has ever had, with the current name clearly marked.
 
-Status: **implemented across all SQL engines** (SQL Server, PostgreSQL, MySQL, SQLite). Indexing strategy A
+Status: **implemented across all SQL engines** (SQL Server, PostgreSQL, MySQL). Indexing strategy A
 (below) is in use.
 
 ## Core idea: identity is separate from spelling
@@ -146,7 +146,7 @@ eager scan and no decommission flag to maintain.
 Interning a type-id is reference-data bookkeeping, **not** part of a domain change's consistency boundary: a
 minted id that ends up unused (because the business transaction that triggered the mint later rolled back) is
 harmless. So a mint is deliberately committed *independently* of any business transaction, on every engine.
-The MVCC engines do this by suppressing the ambient transaction and running the mint in its own, serialised by
+Each engine does this by suppressing the ambient transaction and running the mint in its own, serialised by
 a cross-process advisory lock (`sp_getapplock` on SQL Server, `pg_advisory_lock` on PostgreSQL, `GET_LOCK` on
 MySQL). The lock belongs to the database session that takes it, so each write takes it on a session of its own,
 which no connection pool keeps open: ending that session is the release, whether the write succeeded, failed, or
@@ -154,33 +154,13 @@ lost its session to the server. A release command would have to run on the sessi
 do, and its failure would hide the write's
 ([`SessionScopedLock`](../../Compze.Sql.Common/_internal/SessionScopedLock.cs)).
 
-SQLite gets the same independence a different way, because it allows only one writer per database and does not
-tolerate a second connection writing a database while a transaction holds its write lock. **On SQLite the
-interner is given its own database**, separate from the business data
-([`ISqliteTypeIdInternerConnectionPool`](../../Compze.TypeIdentifiers.Interning.Sqlite/_private/ISqliteTypeIdInternerConnectionPool.cs)),
-an auxiliary database of the SQLite domain database, which says where it is
-([the domain database owns its auxiliary databases](../../Compze.Sql.Sqlite/dev_docs/the-domain-database-owns-its-auxiliary-databases.md)).
-A mint suspends any business transaction and runs in its own (`RequiresNew`) transaction on the interner
-database: the connection's per-database write gate serialises minters in-process, and the single transaction
-makes the find-then-insert atomic. Because the interner never opens a second connection to the business
-database, the lock-ordering inversion that a shared database created (a business transaction holding the write
-lock while reaching to mint) is structurally impossible. Two domains may share one interner database or keep
-separate ones, by pointing at the same or different connection-string names.
-
 ## Indexing strategy
 
-The writer checks the stored spellings on its locked connection before assigning an id. Indexes differ by engine:
+The writer checks the stored spellings on its locked connection before assigning an id, holding the cross-process
+advisory lock above across the whole mint. `TypeString` carries no index — it is unindexed payload of any length.
+The only indexes are the `TypeIds.Id` PK, the `TypeStrings.TypeId` FK index, and the `TypeNames(TypeId, Seq)` key.
 
-- **MVCC engines** hold the cross-process advisory lock above across the whole mint. `TypeString` carries no index — it is unindexed
-  payload of any length. The only indexes are the `TypeIds.Id` PK, the `TypeStrings.TypeId` FK index, and the
-  `TypeNames(TypeId, Seq)` key.
-- **SQLite** holds no cross-process advisory lock (it relies on its single-writer database), so it adds a
-  **UNIQUE index on `TypeStrings.TypeString`** as the cross-process backstop: if two processes mint the same
-  spelling at once, the loser's insert fails and its whole `RequiresNew` mint transaction rolls back, so a
-  type's identity can never fork. SQLite imposes no key-length limit on a text index, so the unbounded string
-  indexes cleanly.
-
-(The considered alternative for the MVCC engines — a `binary(32)` hash column with a unique index as a
+(The considered alternative — a `binary(32)` hash column with a unique index as a
 database-level dedupe backstop — was rejected: the advisory lock the reconciliation pass already needs makes
 the extra index and its per-spelling round-trips redundant.)
 

@@ -671,7 +671,7 @@ class HubOperations : ExactlyOnceEndpointDeclaration<HubOperations>, IEndpointId
 
 ## Increments
 
-Each builds with no warnings, passes the full suite on MsSql, PgSql, MySql, Sqlite and SqliteMemory, and is releasable
+Each builds with no warnings, passes the full suite on MsSql, PgSql and MySql, and is releasable
 alone. Specified through the public API only.
 
 1. **This endpoint's failed tessages, in its own process:** `ITessagingAdministration.ThisEndpoint`, navigating

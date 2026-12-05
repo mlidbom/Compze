@@ -30,7 +30,7 @@ public static class TestingPackageDependenciesPolicy
    {
       ["Microsoft.Data.SqlClient"] = "MicrosoftSql", ["System.Data.SqlClient"] = "MicrosoftSql",
       ["MySqlConnector"] = "MySql", ["MySql.Data"] = "MySql",
-      ["Npgsql"] = "PostgreSql", ["Microsoft.Data.Sqlite"] = "Sqlite", ["Microsoft.Data.Sqlite.Core"] = "Sqlite"
+      ["Npgsql"] = "PostgreSql"
    };
 
    static bool IsConcreteProvider(string package) =>

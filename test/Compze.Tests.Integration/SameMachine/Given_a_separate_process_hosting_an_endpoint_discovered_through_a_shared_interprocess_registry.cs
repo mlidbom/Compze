@@ -29,7 +29,8 @@ namespace Compze.Tests.Integration.SameMachine;
 
 ///<summary>The same-machine story end to end, across REAL process boundaries: a separate OS process hosts an endpoint over named<br/>
 /// pipes, both processes discover each other through a shared <see cref="InterprocessEndpointRegistry"/>, and an exactly-once<br/>
-/// tommand conversation crosses in both directions — no web stack, no database server, no configuration.</summary>
+/// tommand conversation crosses in both directions — no web stack, no configuration. Each process keeps its endpoint's tables in a<br/>
+/// database the specification's pool reserves.</summary>
 public partial class Given_a_separate_process_hosting_an_endpoint_discovered_through_a_shared_interprocess_registry : UniversalTestBase
 {
    //The parent needs its database during startup, the 90-second outside-work scenario and shutdown.
@@ -95,6 +96,11 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
 
    protected override Task InitializeAsyncInternal() => _specificationHost.StartAsync();
 
+   ///<summary>The connection string of the database that each endpoint host process this specification starts keeps its endpoint's<br/>
+   /// tables in: the same one for every process, as a replacement takes over what the process it replaces left behind.</summary>
+   Task<string> TheEndpointHostProcessesDatabaseAsync() =>
+      _specificationEndpoint.ServiceLocator.Resolve<DbPool.IDbPool>().ConnectionStringForAsync("endpoint host process");
+
    protected override async Task DisposeAsyncInternal()
    {
       try
@@ -114,6 +120,7 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       var originalAccount = _workDirectory.Directory.CreateSubdirectory("original-account");
       var differentAccount = _workDirectory.Directory.CreateSubdirectory("different-account");
       var step = new ExternalStepInTheHostProcess();
+      var database = await TheEndpointHostProcessesDatabaseAsync();
       using var receipt = new NamedPipeServerStream(step.ReceiptPipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
       await using(var first = StartWorker(originalAccount))
       {
@@ -149,7 +156,7 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       await _replyTommandGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(30));
 
       EndpointHostProcessHandle StartWorker(DirectoryInfo account) =>
-         EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, EndpointHostProcessProgram.OutsideWorkComposition, account);
+         EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, EndpointHostProcessProgram.OutsideWorkComposition, account, database);
 
       async Task<(int Number, int Previous)> ReadTryAsync(NamedPipeServerStream pipe)
       {
@@ -163,10 +170,11 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
    [PCT] public async Task a_publisher_killed_during_scheduled_publication_is_replaced_and_the_original_tevent_commits_once()
    {
       var deadline = new ScheduledDeadline();
+      var database = await TheEndpointHostProcessesDatabaseAsync();
       using var timeout = new CancellationTokenSource();
       using var gate = new NamedPipeServerStream(deadline.PublicationGateName, PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
       await using(var permission = EndpointHostProcessAnnouncement.OpenPermissionPipe(_workDirectory.Directory))
-      await using(var publisher = EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, EndpointHostProcessProgram.ExactlyOnceWithDelayedAnnouncement))
+      await using(var publisher = EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, EndpointHostProcessProgram.ExactlyOnceWithDelayedAnnouncement, reservedDatabase: database))
       {
          await publisher.AwaitReadyToAnnounceAsync(permission);
          await permission.WriteAsync(new byte[] { 1 });
@@ -180,7 +188,7 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       gate.Disconnect();
       _publishedDeadlines.ToArray().Must().BeEmpty();
 
-      await using var replacement = EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, EndpointHostProcessProgram.ExactlyOnceTessagingComposition);
+      await using var replacement = EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, EndpointHostProcessProgram.ExactlyOnceTessagingComposition, reservedDatabase: database);
       await replacement.AwaitWhileItRunsAsync(gate.WaitForConnectionAsync(timeout.Token), "enter the publication gate as the replacement", timeout.Token);
       await gate.WriteAsync(new byte[] { 1 }, timeout.Token);
       await replacement.AwaitWhileItRunsAsync(_deadlineHandled.Task.WaitAsync(timeout.Token), "deliver the published deadline to the specification", timeout.Token);
@@ -190,7 +198,8 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
    [PCT] public async Task a_tommand_sent_to_the_process_is_handled_there_and_its_reply_tommand_comes_back()
    {
       await using var permission = EndpointHostProcessAnnouncement.OpenPermissionPipe(_workDirectory.Directory);
-      await using var child = EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, EndpointHostProcessProgram.ExactlyOnceWithDelayedAnnouncement);
+      await using var child = EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, EndpointHostProcessProgram.ExactlyOnceWithDelayedAnnouncement,
+                                                              reservedDatabase: await TheEndpointHostProcessesDatabaseAsync());
       await child.AwaitReadyToAnnounceAsync(permission);
       //The child is listening and its database is ready. This send can bind only after the child announces to the shared registry.
       try

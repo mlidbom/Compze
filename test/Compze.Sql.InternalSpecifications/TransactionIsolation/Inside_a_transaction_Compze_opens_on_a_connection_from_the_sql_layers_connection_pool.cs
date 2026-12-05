@@ -7,7 +7,6 @@ using Compze.Must;
 using Compze.Sql.MicrosoftSql._internal;
 using Compze.Sql.MySql._internal;
 using Compze.Sql.PostgreSql._internal;
-using Compze.Sql.Sqlite._internal;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.xUnitMatrix;
@@ -26,16 +25,12 @@ namespace Compze.Sql.InternalSpecifications.TransactionIsolation;
 ///<remarks>Each server is asked in its own words: SQL Server for its session's <c>transaction_isolation_level</c> in<br/>
 /// <c>sys.dm_exec_sessions</c>, PostgreSQL for its <c>transaction_isolation</c> setting, and MySQL for the isolation level of the<br/>
 /// transaction <c>performance_schema.events_transactions_current</c> has active on the connection's thread, which is the current<br/>
-/// transaction's own level, where <c>@@transaction_isolation</c> is only the session's default.<br/>
-/// SQLite has no read committed. Microsoft.Data.Sqlite begins a transaction asked for read committed as a serializable one, with<br/>
-/// <c>BEGIN IMMEDIATE</c>, which takes the database's write lock at once, and leaves <c>PRAGMA read_uncommitted</c> at its default, off.</remarks>
+/// transaction's own level, where <c>@@transaction_isolation</c> is only the session's default.</remarks>
 public class Inside_a_transaction_Compze_opens_on_a_connection_from_the_sql_layers_connection_pool : UniversalTestBase
 {
    const string DomainDatabaseName = "IsolationLevelDatabase";
    const string ReadCommitted = "READ COMMITTED";
 
-   const string SqliteHasNoReadCommitted = "SQLite has no read committed: the specifications on sqlite say what it runs instead.";
-   const string TheServersReportTheirIsolationLevel = "The servers report their isolation level, which the specification asking the server specifies.";
 
    ///<summary>Asks SQL Server for its session's <c>transaction_isolation_level</c>, in the words the other servers use.</summary>
    const string MsSqlTheSessionsIsolationLevel = """
@@ -66,17 +61,8 @@ public class Inside_a_transaction_Compze_opens_on_a_connection_from_the_sql_laye
 
    protected override async Task DisposeAsyncInternal() => await _database.DisposeAsync();
 
-   [PCT, Skip<SqlLayer>([SqlLayer.Sqlite, SqlLayer.SqliteMemory], SqliteHasNoReadCommitted)]
-   public void the_server_reports_that_it_runs_the_transaction_at_read_committed() =>
+   [PCT] public void the_server_reports_that_it_runs_the_transaction_at_read_committed() =>
       TheIsolationLevelTheServerReportsForTheTransaction().Must().Be(ReadCommitted);
-
-   [PCT, Skip<SqlLayer>([SqlLayer.MsSql, SqlLayer.MySql, SqlLayer.PgSql], TheServersReportTheirIsolationLevel)]
-   public void on_sqlite_which_has_no_read_committed_the_transaction_Microsoft_Data_Sqlite_begins_is_serializable() =>
-      TheIsolationLevelOfTheSqliteTransaction().Must().Be(IsolationLevel.Serializable);
-
-   [PCT, Skip<SqlLayer>([SqlLayer.MsSql, SqlLayer.MySql, SqlLayer.PgSql], TheServersReportTheirIsolationLevel)]
-   public void on_sqlite_the_connection_does_not_read_uncommitted_changes() =>
-      TheSqliteConnectionsReadUncommittedPragma().Must().Be(0L);
 
    string? TheIsolationLevelTheServerReportsForTheTransaction() =>
       TransactionScopeCe.Execute(() => (string?)(TestEnv.SqlLayer switch
@@ -84,14 +70,6 @@ public class Inside_a_transaction_Compze_opens_on_a_connection_from_the_sql_laye
          SqlLayer.MsSql => _database.Container.Resolve<IMsSqlConnectionPool>().ExecuteScalar(MsSqlTheSessionsIsolationLevel),
          SqlLayer.MySql => _database.Container.Resolve<IMySqlConnectionPool>().ExecuteScalar(MySqlTheActiveTransactionsIsolationLevel),
          SqlLayer.PgSql => _database.Container.Resolve<IPgSqlConnectionPool>().ExecuteScalar(PgSqlTheTransactionsIsolationLevel),
-         _ => throw new ArgumentOutOfRangeException(nameof(SqlLayer), TestEnv.SqlLayer, SqliteHasNoReadCommitted)
+         _ => throw new ArgumentOutOfRangeException(nameof(SqlLayer), TestEnv.SqlLayer, null)
       }));
-
-   ///<summary>The isolation level Microsoft.Data.Sqlite reports for the transaction Compze's SQLite connection began: the connection<br/>
-   /// hands the transaction to every command it creates.</summary>
-   IsolationLevel? TheIsolationLevelOfTheSqliteTransaction() =>
-      TransactionScopeCe.Execute(() => _database.Container.Resolve<ISqliteConnectionPool>().UseCommand(command => command.Transaction?.IsolationLevel));
-
-   long? TheSqliteConnectionsReadUncommittedPragma() =>
-      TransactionScopeCe.Execute(() => (long?)_database.Container.Resolve<ISqliteConnectionPool>().ExecuteScalar("PRAGMA read_uncommitted"));
 }

@@ -35,7 +35,7 @@ Compze.Tessaging.Teventive.TeventStore              -> Compze.Teventive.TeventSt
 Compze.Tessaging.Teventive.TeventStore.MicrosoftSql -> Compze.Teventive.TeventStore.MicrosoftSql
 Compze.Tessaging.Teventive.TeventStore.MySql        -> Compze.Teventive.TeventStore.MySql
 Compze.Tessaging.Teventive.TeventStore.PostgreSql   -> Compze.Teventive.TeventStore.PostgreSql
-Compze.Tessaging.Teventive.TeventStore.Sqlite       -> Compze.Teventive.TeventStore.Sqlite
+Compze.Tessaging.Teventive.TeventStore.Sqlite       -> Compze.Teventive.TeventStore.Sqlite, itself retired since, with no successor
 Compze.Tessaging.Teventive.TeventStore.Typermedia   -> Compze.Teventive.TeventStore.Typermedia
 
 # ── The Internals label must tell the truth: these are packages consumers compose with (968f46d8f, 2026-07-21) ──
@@ -44,7 +44,7 @@ Compze.Internals.Sql.Common                         -> Compze.Sql.Common
 Compze.Internals.Sql.MicrosoftSql                   -> Compze.Sql.MicrosoftSql
 Compze.Internals.Sql.MySql                          -> Compze.Sql.MySql
 Compze.Internals.Sql.PostgreSql                     -> Compze.Sql.PostgreSql
-Compze.Internals.Sql.Sqlite                         -> Compze.Sql.Sqlite
+Compze.Internals.Sql.Sqlite                         -> Compze.Sql.Sqlite, itself retired since, with no successor
 
 # ── Typermedia folded into Tessaging (700f40cc0, 2026-07-17) ──
 Compze.Typermedia                                   -> Compze.Tessaging
@@ -76,3 +76,12 @@ Compze.Serialization.Newtonsoft                     -> Compze.Serialization.Syst
 
 # ── Compze's transports are named pipes and TCP (Magnus, 2026-12-05, topic 4a831db160a2428ea3f79264dad43fb2) ──
 Compze.Tessaging.Transport.AspNetCore               -> none: the named-pipe and TCP transports in Compze.Tessaging
+
+# ── Compze supports SQL Server, PostgreSQL and MySQL: SQLite runs one writer at a time, so it could never be a fully supported layer (Magnus, 2026-12-05, topic 951281e7ff5a40c38209d6e6dc842746) ──
+Compze.Sql.Sqlite                                   -> none: Compze.Sql.MicrosoftSql, Compze.Sql.PostgreSql or Compze.Sql.MySql
+Compze.Sql.Sqlite.Testing                           -> none: Compze.Sql.MicrosoftSql.Testing, Compze.Sql.PostgreSql.Testing or Compze.Sql.MySql.Testing
+Compze.Tessaging.Sqlite                             -> none: Compze.Tessaging.MicrosoftSql, Compze.Tessaging.PostgreSql or Compze.Tessaging.MySql
+Compze.Teventive.TeventStore.Sqlite                 -> none: Compze.Teventive.TeventStore.MicrosoftSql, .PostgreSql or .MySql
+Compze.Teventive.MemoryImageStateStore.Sqlite       -> none: Compze.Teventive.MemoryImageStateStore.MicrosoftSql, .PostgreSql or .MySql
+Compze.DocumentDb.Sqlite                            -> none: Compze.DocumentDb.MicrosoftSql, Compze.DocumentDb.PostgreSql or Compze.DocumentDb.MySql
+Compze.TypeIdentifiers.Interning.Sqlite             -> none: Compze.TypeIdentifiers.Interning.MicrosoftSql, .PostgreSql or .MySql

@@ -1,19 +1,22 @@
+using System.Data.Common;
 using System.Text.Json.Nodes;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Serialization.SystemTextJson.Wiring;
-using Compze.Sql.Sqlite.Wiring;
 using Compze.Tessaging.Engine.Wiring;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.xUnitBDD;
 using Compze.Teventive.MemoryImageStateStore;
 using Compze.Teventive.TaggregateStores;
-using Compze.Teventive.TeventStore.Sqlite.Wiring;
 using Compze.Teventive.TeventStore.Wiring;
-using Microsoft.Data.Sqlite;
+using Compze.Tests.Infrastructure.XUnit;
+using Microsoft.Data.SqlClient;
+using MySqlConnector;
+using Npgsql;
 using static Compze.Must.MustActions;
 using Compze.Tests.Infrastructure.FileSystem;
 
@@ -26,26 +29,23 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
    readonly TemporaryDirectory _folder = new();
    readonly EntityId _address = EntityId.New();
    readonly EntityId _depot = EntityId.New();
-   FileInfo TeventDatabase => _folder.File("tevents.sqlite");
+   ///<summary>Holds the reservation of the tevent store's database, which each of the tevent store containers declares: created by the<br/>
+   /// first, since only a specification run for a combination of pluggable components can reserve one.</summary>
+   IDependencyInjectionContainer? _teventDatabaseReservation;
+   const string TeventDatabase = "tevents";
 
-   [XF] public void replay_refuses_a_creation_tevent_missing_the_union_its_constructor_restores()
+   [PCT] public void replay_refuses_a_creation_tevent_missing_the_union_its_constructor_restores()
    {
       using(var writer = TeventStore())
          writer.ScopeFactory.ExecuteUnitOfWork(scope => scope.Resolve<ITaggregateStoreUpdater>().Add(Delivery.Book(_address, new CollectAtDepot())));
-      using(var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = TeventDatabase.FullName, Pooling = false }.ToString()))
-      {
-         connection.Open();
-         using var command = connection.CreateCommand();
-         command.CommandText = "UPDATE Tevent SET Tevent = json_remove(Tevent, '$.Tevent.ShipTo') WHERE json_type(Tevent, '$.Tevent.ShipTo') = 'object'";
-         command.ExecuteNonQuery().Must().Be(1);
-      }
+      RemoveTheDestinationFromTheStoredCreationTevent();
 
       using var reader = TeventStore();
       Invoking(() => reader.RootResolver.Resolve<ITaggregateStoreReader>().Get<Delivery>(_address))
         .Must().Throw<Exception>().Which.Message.Must().Contain("ShipTo");
    }
 
-   [XF] public void replaying_tevents_in_another_container_restores_both_destinations()
+   [PCT] public void replaying_tevents_in_another_container_restores_both_destinations()
    {
       using(var writer = TeventStore()) BookBoth(writer);
       using var reader = TeventStore();
@@ -100,7 +100,7 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
          Invoking(() => files.TaggregateFromFileText(typeof(Delivery), json)).Must().Throw<Exception>().Which.Message.Must().Contain("ShipTo");
    }
 
-   [XF] public void an_unwritable_creation_tevent_leaves_no_committed_delivery()
+   [PCT] public void an_unwritable_creation_tevent_leaves_no_committed_delivery()
    {
       using(var writer = TeventStore())
          Invoking(() => writer.ScopeFactory.ExecuteUnitOfWork(scope => scope.Resolve<ITaggregateStoreUpdater>().Add(Delivery.Book(_address, default))))
@@ -144,15 +144,58 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
 
    IDependencyInjectionContainer TeventStore()
    {
-      var builder = DIContainer.Microsoft.CreateTestingContainerBuilder();
-      builder.Registrar.RequireIntegrationTestTypeMappings().SystemTextJsonTeventStoreSerializer().SqliteDomainDatabase(TeventDatabase).SqliteTeventStoreSqlLayer()
-               .TeventStore(store => store.Taggregate<Delivery>()).LocalTessagingEngine(_ => {});
+      _teventDatabaseReservation ??= TeventDatabaseReservation();
+      var builder = _teventDatabaseReservation.CreateCloneContainerBuilder();
+      builder.Registrar.CurrentTestsStandaloneStorage(TeventDatabase).TeventStore(store => store.Taggregate<Delivery>()).LocalTessagingEngine(_ => {});
       return builder.Build();
+
+      static IDependencyInjectionContainer TeventDatabaseReservation()
+      {
+         var reservationBuilder = TestEnv.DIContainer.CreateTestingContainerBuilder();
+         reservationBuilder.Registrar.CurrentTestsDbPoolIfNotCloneContainer().RequireIntegrationTestTypeMappings();
+         return reservationBuilder.Build();
+      }
    }
 
-   protected override Task DisposeAsyncInternal()
+   ///<summary>Has the one stored tevent, a creation tevent whose destination is a case of the union, stored without its destination.</summary>
+   void RemoveTheDestinationFromTheStoredCreationTevent()
+   {
+      using var connection = TestEnv.SqlLayer.ValueFor<DbProviderFactory>(msSql: SqlClientFactory.Instance, mySql: MySqlConnectorFactory.Instance, pgSql: NpgsqlFactory.Instance)
+                                    .CreateConnection()!;
+      connection.ConnectionString = _teventDatabaseReservation!.RootResolver.Resolve<global::Compze.DbPool.IDbPool>().ConnectionStringFor(TeventDatabase);
+      connection.Open();
+
+      using var read = connection.CreateCommand();
+      read.CommandText = "SELECT InsertionOrder, Tevent FROM Tevent";
+      long insertionOrder;
+      JsonNode tevent;
+      using(var reader = read.ExecuteReader())
+      {
+         reader.Read().Must().BeTrue();
+         insertionOrder = reader.GetInt64(0);
+         tevent = JsonNode.Parse(reader.GetString(1))!;
+         reader.Read().Must().BeFalse();
+      }
+
+      tevent["Tevent"]!.AsObject().Remove("ShipTo").Must().BeTrue();
+      using var write = connection.CreateCommand();
+      write.CommandText = "UPDATE Tevent SET Tevent = @tevent WHERE InsertionOrder = @insertionOrder";
+      AddParameter(write, "@tevent", tevent.ToJsonString());
+      AddParameter(write, "@insertionOrder", insertionOrder);
+      write.ExecuteNonQuery().Must().Be(1);
+
+      static void AddParameter(DbCommand command, string name, object value)
+      {
+         var parameter = command.CreateParameter();
+         parameter.ParameterName = name;
+         parameter.Value = value;
+         command.Parameters.Add(parameter);
+      }
+   }
+
+   protected override async Task DisposeAsyncInternal()
    {
       _folder.Dispose();
-      return Task.CompletedTask;
+      if(_teventDatabaseReservation != null) await _teventDatabaseReservation.DisposeAsync();
    }
 }

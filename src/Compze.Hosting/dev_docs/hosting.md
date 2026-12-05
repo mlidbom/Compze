@@ -105,7 +105,8 @@ class ProductionEnvironment : IEndpointEnvironment
       .ParticipateIn(registry);
 
    public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
-      endpointBuilder.SqliteDomainDatabase("AccountManagement");
+      endpointBuilder.ConfigurePersistence(registrar => registrar.PgSqlDomainDatabase("AccountManagement")
+                                                                 .PgSqlTessagingSqlLayer());
 }
 
 var host = EndpointHost.Production.Create(CreateContainerBuilder, new ProductionEnvironment());
@@ -125,8 +126,9 @@ like any other. The build closes the roster: the builder exists only inside the 
 declare afterward explodes. The named environment declarations come from the implementation packages, each
 filling the one parameter it names: the transport protocol (`NamedPipeEndpointTransport()` /
 `TcpEndpointTransport(listenOn)`), the endpoint's one serializer (`SystemTextJsonSerializer()`), and the domain
-database, whose named declaration registers the whole engine pairing (`SqliteDomainDatabase(...)` and kin:
-the connection pool, the type-id interner, and Tessaging's sql layers for that engine).
+database, declared through `ConfigurePersistence`: the named domain database (`MsSqlDomainDatabase(...)`,
+`PgSqlDomainDatabase(...)` or `MySqlDomainDatabase(...)`) registers that engine's connection pool, and each sql
+layer the endpoint uses for that engine (`PgSqlTessagingSqlLayer()` and kin) registers itself on it.
 
 ## The lifecycle phases
 
@@ -182,7 +184,7 @@ convergence. Two composing mechanisms make that nobody's race to lose (see
 
 ## The domain database — storage belongs to the domain, endpoints join it
 
-An exactly-once endpoint declares the **domain database it joins** (`SqliteDomainDatabase(...)` and kin),
+An exactly-once endpoint declares the **domain database it joins** (`MsSqlDomainDatabase(...)` and kin),
 never a database of its own: the database is the domain's — the domain data the endpoint's executions touch
 lives there, and the exactly-once machinery's atomicity *is* its co-location with that data. Any number of
 endpoints join one domain database (the whole story:
@@ -201,8 +203,7 @@ endpoints join one domain database (the whole story:
   storage) and the one-process-per-endpoint rule, and it tells administration which endpoints inhabit the
   database.
 - **The process lock** is exclusivity a live holder holds — a session-scoped database lock on a dedicated
-  held connection (an `IProcessLock` file beside the database on SQLite, which has no server sessions), one of the
-  domain database's process locks, whose holder records itself as it takes it — claimed as the
+  held connection, one of the domain database's process locks, whose holder records itself as it takes it — claimed as the
   first act of starting to listen, never a time-bounded lease. A crashed process's lock is released by the
   infrastructure (its database session dies with it), so the endpoint's next process claims it immediately —
   crash recovery needs no waiting and no manual cleanup — while a claimant finding the lock held has proof

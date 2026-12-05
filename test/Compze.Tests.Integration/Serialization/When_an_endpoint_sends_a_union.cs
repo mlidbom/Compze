@@ -1,42 +1,33 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Hosting;
-using Compze.Hosting.Configuration;
+using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
-using Compze.Tessaging.Sqlite.Wiring;
+using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
-using Compze.Tessaging.Transport.NamedPipes;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.Typermedia.Client;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
-using Compze.xUnitBDD;
+using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
-using Compze.Tests.Infrastructure.FileSystem;
 
 namespace Compze.Tests.Integration.Serialization;
 
 public class When_an_endpoint_sends_a_union : UniversalTestBase
 {
-   readonly TemporaryDirectory _folder = new();
    readonly TaskCompletionSource<Destination> _received = new(TaskCreationOptions.RunContinuationsAsynchronously);
-   readonly IEndpointHost _host;
+   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
    readonly ExactlyOnceEndpoint _endpoint;
 
-   public When_an_endpoint_sends_a_union()
-   {
-      _host = EndpointHost.Production.Create(() => DIContainer.Microsoft.CreateTestingContainerBuilder(),
-                                            new Environment(_folder.File("deliveries.sqlite")));
-      _endpoint = _host.RegisterEndpoint(new Dispatch(_received));
-   }
+   public When_an_endpoint_sends_a_union() => _endpoint = _host.RegisterEndpoint(new Dispatch(_received));
 
    protected override Task InitializeAsyncInternal() => _host.StartAsync();
 
-   [XF] public async Task the_inbox_handles_a_tommand_only_after_its_destination_can_be_stored()
+   [PCT] public async Task the_inbox_handles_a_tommand_only_after_its_destination_can_be_stored()
    {
       var sender = _endpoint.ServiceLocator.Resolve<IIndependentTommandSender>();
       var refused = await InvokingAsync(() => sender.SendAsync(new RouteDelivery(default))).Must().ThrowAsync<Exception>();
@@ -46,14 +37,12 @@ public class When_an_endpoint_sends_a_union : UniversalTestBase
       ((StreetAddress)handled.Value).Street.Must().Be("High Street");
    }
 
-   [XF] public async Task the_remote_client_and_endpoint_exchange_both_cases_in_a_tuery_and_its_result()
+   [PCT] public async Task the_remote_client_and_endpoint_exchange_both_cases_in_a_tuery_and_its_result()
    {
-      var builder = DIContainer.Microsoft.CreateTestingContainerBuilder();
-      builder.Registrar.JSonAppConfigFileConfigurationParameterProvider();
-      await using var client = TypermediaClient.Build(builder, configure =>
+      await using var client = TypermediaClient.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), configure =>
       {
          configure.SystemTextJsonSerializer();
-         configure.ConfigureTransport(registrar => registrar.NamedPipeEndpointTransportClient())
+         configure.ConfigureTransport(registrar => registrar.CurrentTestsEndpointTransportClient())
                   .DeclareRequiredTypeMappings(registrar => registrar.RequireIntegrationTestTypeMappings());
       });
       await client.ConnectAsync(_endpoint.Address!);
@@ -61,18 +50,6 @@ public class When_an_endpoint_sends_a_union : UniversalTestBase
       ((StreetAddress)toAddress.ShipTo.Value).Street.Must().Be("Market Road");
       var toDepot = await client.Navigator.GetAsync(new ConfirmRoute(new CollectAtDepot()));
       toDepot.ShipTo.Value.Must().BeExactType<CollectAtDepot>();
-   }
-
-   sealed class Environment(FileInfo database) : IEndpointEnvironment
-   {
-      readonly FileInfo _database = database;
-      public void Configure(EndpointBuilder endpointBuilder)
-      {
-         endpointBuilder.TransportProtocol(registrar => registrar.NamedPipeEndpointTransport());
-         endpointBuilder.SystemTextJsonSerializer();
-      }
-
-      public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) => endpointBuilder.SqliteDomainDatabase(_database);
    }
 
    sealed class Dispatch(TaskCompletionSource<Destination> received) : ExactlyOnceEndpointDeclaration<Dispatch>, IEndpointIdentity
@@ -106,9 +83,5 @@ public class When_an_endpoint_sends_a_union : UniversalTestBase
       public Destination ShipTo { get; } = destination;
    }
 
-   protected override async Task DisposeAsyncInternal()
-   {
-      await _host.DisposeAsync();
-      _folder.Dispose();
-   }
+   protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
 }

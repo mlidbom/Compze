@@ -3,7 +3,6 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.DocumentDb.MicrosoftSql.Wiring;
 using Compze.DocumentDb.MySql.Wiring;
 using Compze.DocumentDb.PostgreSql.Wiring;
-using Compze.DocumentDb.Sqlite.Wiring;
 using Compze.DocumentDb.Wiring;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
@@ -11,7 +10,6 @@ using Compze.Must;
 using Compze.Sql.MicrosoftSql.Wiring;
 using Compze.Sql.MySql.Wiring;
 using Compze.Sql.PostgreSql.Wiring;
-using Compze.Sql.Sqlite.Wiring;
 using Compze.Tests.Common;
 using Compze.Tests.Common.Sql.DocumentDb;
 using Compze.Tests.Infrastructure;
@@ -44,11 +42,10 @@ public class Given_a_container_declaring_a_domain_database_and_only_the_document
    static IComponentRegistrar DeclareTheDomainDatabaseAndTheDocumentDbsSqlLayer(IComponentRegistrar registrar) =>
       TestEnv.SqlLayer switch
       {
-         SqlLayer.MsSql                           => registrar.MsSqlDomainDatabase(DomainDatabase).MsSqlDocumentDbSqlLayer(),
-         SqlLayer.MySql                           => registrar.MySqlDomainDatabase(DomainDatabase).MySqlDocumentDbSqlLayer(),
-         SqlLayer.PgSql                           => registrar.PgSqlDomainDatabase(DomainDatabase).PgSqlDocumentDbSqlLayer(),
-         SqlLayer.Sqlite or SqlLayer.SqliteMemory => registrar.SqliteDomainDatabase(DomainDatabase).SqliteDocumentDbSqlLayer(),
-         _                                        => throw new ArgumentOutOfRangeException(nameof(SqlLayer), TestEnv.SqlLayer, null)
+         SqlLayer.MsSql => registrar.MsSqlDomainDatabase(DomainDatabase).MsSqlDocumentDbSqlLayer(),
+         SqlLayer.MySql => registrar.MySqlDomainDatabase(DomainDatabase).MySqlDocumentDbSqlLayer(),
+         SqlLayer.PgSql => registrar.PgSqlDomainDatabase(DomainDatabase).PgSqlDocumentDbSqlLayer(),
+         _              => throw new ArgumentOutOfRangeException(nameof(SqlLayer), TestEnv.SqlLayer, null)
       };
 
    protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();

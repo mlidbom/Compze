@@ -42,7 +42,8 @@ function C-Get-TestAssemblyRuntimes {
         $resultsFiles = @(Get-ChildItem -LiteralPath $newestRun.FullName -Filter *.trx -File)
     }
 
-    $combinationPattern = '(MsSql|PgSql|MySql|SqliteMemory|Sqlite):[A-Za-z]+:[A-Za-z]+:[A-Za-z]+'
+    # SqlLayer:DIContainer:Transport, as a test's name shows the combination it ran on.
+    $combinationPattern = '(MsSql|PgSql|MySql):[A-Za-z]+:[A-Za-z]+'
 
     $resultsFiles | ForEach-Object {
         [xml]$run = Get-Content -LiteralPath $_.FullName -Raw

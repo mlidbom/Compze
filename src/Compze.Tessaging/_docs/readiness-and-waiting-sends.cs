@@ -34,7 +34,7 @@ static class ReadinessExample
    internal static async Task RunAsync(DirectoryInfo dataDirectory)
    {
       using var registry = InterprocessEndpointRegistry.OpenOrCreate("ReadinessExample.EndpointRegistry", dataDirectory);
-      await using var host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder(), new SameMachineEnvironment(registry, dataDirectory));
+      await using var host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder(), new SameMachineEnvironment(registry));
       host.RegisterEndpoint(new AccountsEndpoint());
       var signup = host.RegisterEndpoint(new SignupEndpoint());
 

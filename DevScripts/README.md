@@ -195,7 +195,7 @@ What the other machine needs, as threadripper was set up on 2026-11-16 (mostly f
 - **C-Get-PluggableComponents** - Displays the currently active pluggable component combinations
 
 - **C-Set-PluggableComponents** - Configures which SQL layers and DI containers to test
-  - Individual switches: `-MicrosoftSqlServer`, `-MySql`, `-PostgreSql`, `-Sqlite`, `-SqliteMemory`
+  - Individual switches: `-MicrosoftSqlServer`, `-MySql`, `-PostgreSql`
   - Container switches: `-Microsoft`, `-Autofac`
   - Convenience switches: `-AllSqlLayers`, `-AllContainers`, `-AllPermutations`
   - `-SetAsDefaults` - Save configuration as default

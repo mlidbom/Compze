@@ -14,7 +14,6 @@
     <InternalsVisibleTo Include="Compze.Tessaging.MicrosoftSql" />
     <InternalsVisibleTo Include="Compze.Tessaging.MySql" />
     <InternalsVisibleTo Include="Compze.Tessaging.PostgreSql" />
-    <InternalsVisibleTo Include="Compze.Tessaging.Sqlite" />
     <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson" />
     <InternalsVisibleTo Include="Compze.Tessaging.InternalSpecifications" />
   </ItemGroup>

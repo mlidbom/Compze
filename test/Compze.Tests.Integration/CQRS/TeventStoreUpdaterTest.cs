@@ -362,7 +362,6 @@ public class TeventStoreUpdaterTest : UniversalTestBase
    }
 
    [PCT]
-   [Skip<SqlLayer>([SqlLayer.Sqlite, SqlLayer.SqliteMemory], "We have not been able to get this to work with SQLite, and since it is testing concurrency behavior is it somewhat outside of SQLite aims anyway...")]
    public async Task Concurrent_read_only_access_to_taggregate_history_can_occur_in_parallel()
    {
       var user = new User();
@@ -538,7 +537,6 @@ public class TeventStoreUpdaterTest : UniversalTestBase
    ///<summary>ITaggregateStoreUpdater.TryGetForUpdate promises that a unit of work that finds no taggregate holds its id's lock all the<br/>
    /// same, so that no other unit of work adds one before it completes: what makes a get-or-create safe.</summary>
    [PCT]
-   [Skip<SqlLayer>([SqlLayer.Sqlite, SqlLayer.SqliteMemory], "SQLite serializes every write transaction, so it can't show a lock on one id.")]
    public async Task A_unit_of_work_that_finds_no_taggregate_to_get_for_update_keeps_another_from_getting_it_for_update_until_it_completes()
    {
       var userId = EntityId.New();
@@ -572,7 +570,6 @@ public class TeventStoreUpdaterTest : UniversalTestBase
    }
 
    [PCT]
-   [Skip<SqlLayer>([SqlLayer.Sqlite, SqlLayer.SqliteMemory], "We have not been able to get this to work with SQLite, and since it is testing concurrency behavior is it somewhat outside of SQLite aims anyway...")]
    public async Task Serializes_access_to_an_taggregate_so_that_concurrent_transactions_succeed()
    {
       var user = new User();

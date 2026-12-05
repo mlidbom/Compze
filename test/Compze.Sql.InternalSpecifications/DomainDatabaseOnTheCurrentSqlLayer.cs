@@ -8,8 +8,6 @@ using Compze.Sql.MySql._internal;
 using Compze.Sql.MySql.Wiring;
 using Compze.Sql.PostgreSql._internal;
 using Compze.Sql.PostgreSql.Wiring;
-using Compze.Sql.Sqlite._internal;
-using Compze.Sql.Sqlite.Wiring;
 using Compze.Tests.Infrastructure;
 
 namespace Compze.Sql.InternalSpecifications;
@@ -27,38 +25,35 @@ sealed class DomainDatabaseOnTheCurrentSqlLayer : IAsyncDisposable
       builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
       _ = TestEnv.SqlLayer switch
       {
-         SqlLayer.MsSql                           => builder.Registrar.MsSqlDomainDatabase(databaseName),
-         SqlLayer.MySql                           => builder.Registrar.MySqlDomainDatabase(databaseName),
-         SqlLayer.PgSql                           => builder.Registrar.PgSqlDomainDatabase(databaseName),
-         SqlLayer.Sqlite or SqlLayer.SqliteMemory => builder.Registrar.SqliteDomainDatabase(databaseName),
-         _                                        => throw new ArgumentOutOfRangeException(nameof(SqlLayer), TestEnv.SqlLayer, null)
+         SqlLayer.MsSql => builder.Registrar.MsSqlDomainDatabase(databaseName),
+         SqlLayer.MySql => builder.Registrar.MySqlDomainDatabase(databaseName),
+         SqlLayer.PgSql => builder.Registrar.PgSqlDomainDatabase(databaseName),
+         _              => throw new ArgumentOutOfRangeException(nameof(SqlLayer), TestEnv.SqlLayer, null)
       };
       return new DomainDatabaseOnTheCurrentSqlLayer(builder.Build());
    }
 
-   ///<summary>The container holding the database, which resolves the sql layer's connection pool, such as <see cref="ISqliteConnectionPool"/>.</summary>
+   ///<summary>The container holding the database, which resolves the sql layer's connection pool, such as <see cref="IPgSqlConnectionPool"/>.</summary>
    internal IDependencyInjectionContainer Container { get; }
 
    ///<summary>Runs <paramref name="commandText"/> on a connection from the sql layer's connection pool: the ambient transaction's, if there is one.</summary>
    internal int ExecuteNonQuery(string commandText) =>
       TestEnv.SqlLayer switch
       {
-         SqlLayer.MsSql                             => Container.Resolve<IMsSqlConnectionPool>().ExecuteNonQuery(commandText),
-         SqlLayer.MySql                             => Container.Resolve<IMySqlConnectionPool>().ExecuteNonQuery(commandText),
-         SqlLayer.PgSql                             => Container.Resolve<IPgSqlConnectionPool>().ExecuteNonQuery(commandText),
-         SqlLayer.Sqlite or SqlLayer.SqliteMemory => Container.Resolve<ISqliteConnectionPool>().ExecuteNonQuery(commandText),
-         _                                        => throw new ArgumentOutOfRangeException(nameof(SqlLayer), TestEnv.SqlLayer, null)
+         SqlLayer.MsSql => Container.Resolve<IMsSqlConnectionPool>().ExecuteNonQuery(commandText),
+         SqlLayer.MySql => Container.Resolve<IMySqlConnectionPool>().ExecuteNonQuery(commandText),
+         SqlLayer.PgSql => Container.Resolve<IPgSqlConnectionPool>().ExecuteNonQuery(commandText),
+         _              => throw new ArgumentOutOfRangeException(nameof(SqlLayer), TestEnv.SqlLayer, null)
       };
 
    ///<summary>As <see cref="ExecuteNonQuery"/>, returning the first column of the first row.</summary>
    internal object? ExecuteScalar(string commandText) =>
       TestEnv.SqlLayer switch
       {
-         SqlLayer.MsSql                             => Container.Resolve<IMsSqlConnectionPool>().ExecuteScalar(commandText),
-         SqlLayer.MySql                             => Container.Resolve<IMySqlConnectionPool>().ExecuteScalar(commandText),
-         SqlLayer.PgSql                             => Container.Resolve<IPgSqlConnectionPool>().ExecuteScalar(commandText),
-         SqlLayer.Sqlite or SqlLayer.SqliteMemory => Container.Resolve<ISqliteConnectionPool>().ExecuteScalar(commandText),
-         _                                        => throw new ArgumentOutOfRangeException(nameof(SqlLayer), TestEnv.SqlLayer, null)
+         SqlLayer.MsSql => Container.Resolve<IMsSqlConnectionPool>().ExecuteScalar(commandText),
+         SqlLayer.MySql => Container.Resolve<IMySqlConnectionPool>().ExecuteScalar(commandText),
+         SqlLayer.PgSql => Container.Resolve<IPgSqlConnectionPool>().ExecuteScalar(commandText),
+         _              => throw new ArgumentOutOfRangeException(nameof(SqlLayer), TestEnv.SqlLayer, null)
       };
 
    public ValueTask DisposeAsync() => Container.DisposeAsync();

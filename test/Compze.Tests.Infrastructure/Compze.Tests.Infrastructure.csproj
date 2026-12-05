@@ -72,13 +72,6 @@
   <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb_PostgreSql)' != 'true'">
     <ProjectReference Include="..\..\src\Compze.DocumentDb.PostgreSql\Compze.DocumentDb.PostgreSql.csproj" />
   </ItemGroup>
-  <!-- Compze.DocumentDb.Sqlite — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb_Sqlite)' == 'true'">
-    <PackageReference Include="Compze.DocumentDb.Sqlite" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb_Sqlite)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.DocumentDb.Sqlite\Compze.DocumentDb.Sqlite.csproj" />
-  </ItemGroup>
   <!-- Compze.Hosting — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting)' == 'true'">
     <PackageReference Include="Compze.Hosting" Version="*-*" />
@@ -163,20 +156,6 @@
   <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_PostgreSql_Testing)' != 'true'">
     <ProjectReference Include="..\..\src\Compze.Sql.PostgreSql.Testing\Compze.Sql.PostgreSql.Testing.csproj" />
   </ItemGroup>
-  <!-- Compze.Sql.Sqlite — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Sqlite)' == 'true'">
-    <PackageReference Include="Compze.Sql.Sqlite" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Sqlite)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Sql.Sqlite\Compze.Sql.Sqlite.csproj" />
-  </ItemGroup>
-  <!-- Compze.Sql.Sqlite.Testing — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Sqlite_Testing)' == 'true'">
-    <PackageReference Include="Compze.Sql.Sqlite.Testing" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Sqlite_Testing)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Sql.Sqlite.Testing\Compze.Sql.Sqlite.Testing.csproj" />
-  </ItemGroup>
   <!-- Compze.Tessaging — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' == 'true'">
     <PackageReference Include="Compze.Tessaging" Version="*-*" />
@@ -212,13 +191,6 @@
   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_PostgreSql)' != 'true'">
     <ProjectReference Include="..\..\src\Compze.Tessaging.PostgreSql\Compze.Tessaging.PostgreSql.csproj" />
   </ItemGroup>
-  <!-- Compze.Tessaging.Sqlite — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Sqlite)' == 'true'">
-    <PackageReference Include="Compze.Tessaging.Sqlite" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Sqlite)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Tessaging.Sqlite\Compze.Tessaging.Sqlite.csproj" />
-  </ItemGroup>
   <!-- Compze.Teventive.TeventStore.MicrosoftSql — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_MicrosoftSql)' == 'true'">
     <PackageReference Include="Compze.Teventive.TeventStore.MicrosoftSql" Version="*-*" />
@@ -239,12 +211,5 @@
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_PostgreSql)' != 'true'">
     <ProjectReference Include="..\..\src\Compze.Teventive.TeventStore.PostgreSql\Compze.Teventive.TeventStore.PostgreSql.csproj" />
-  </ItemGroup>
-  <!-- Compze.Teventive.TeventStore.Sqlite — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_Sqlite)' == 'true'">
-    <PackageReference Include="Compze.Teventive.TeventStore.Sqlite" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_Sqlite)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Teventive.TeventStore.Sqlite\Compze.Teventive.TeventStore.Sqlite.csproj" />
   </ItemGroup>
 </Project>

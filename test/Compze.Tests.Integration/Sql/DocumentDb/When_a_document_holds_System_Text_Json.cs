@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Compze.Must;
-using Compze.xUnitBDD;
+using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
 using static Compze.Tests.Integration.Sql.DocumentDb.DocumentRoundTrip;
 
@@ -15,10 +15,10 @@ public class When_a_document_holds_System_Text_Json
    const string Array = $$$"""["{{{Date}}}",{{{Number}}},true,null]""";
    const string Object = $$$"""{"$type":"consumer data","items":{{{Array}}}}""";
 
-   [XF] public void its_JsonElement_reads_back_with_the_stored_members() =>
+   [PCT] public void its_JsonElement_reads_back_with_the_stored_members() =>
       StoreAndRead(new Document { Element = JsonElement.Parse(Object) }, read => read.Element.GetProperty("$type").GetString().Must().Be("consumer data"));
 
-   [XF] public void its_JsonDocument_reads_back_with_the_stored_number()
+   [PCT] public void its_JsonDocument_reads_back_with_the_stored_number()
    {
       using var json = JsonDocument.Parse(Array);
       StoreAndRead(new Document { DocumentValue = json }, read =>
@@ -28,39 +28,39 @@ public class When_a_document_holds_System_Text_Json
       });
    }
 
-   [XF] public void its_JsonObject_reads_back_with_the_stored_members() =>
+   [PCT] public void its_JsonObject_reads_back_with_the_stored_members() =>
       StoreAndRead(new Document { Object = JsonNode.Parse(Object)!.AsObject() }, read => read.Object!.ToJsonString().Must().Be(JsonNode.Parse(Object)!.ToJsonString()));
 
-   [XF] public void its_JsonArray_reads_back_with_the_stored_items() =>
+   [PCT] public void its_JsonArray_reads_back_with_the_stored_items() =>
       StoreAndRead(new Document { Array = JsonNode.Parse(Array)!.AsArray() }, read => read.Array!.ToJsonString().Must().Be(JsonNode.Parse(Array)!.ToJsonString()));
 
-   [XF] public void its_JsonValue_reads_back_with_the_stored_number() =>
+   [PCT] public void its_JsonValue_reads_back_with_the_stored_number() =>
       StoreAndRead(new Document { ScalarData = JsonNode.Parse(Number)!.AsValue() }, read => read.ScalarData!.ToJsonString().Must().Be(Number));
 
-   [XF] public void its_JsonNode_reads_back_with_the_stored_date_string() =>
+   [PCT] public void its_JsonNode_reads_back_with_the_stored_date_string() =>
       StoreAndRead(new Document { Node = JsonValue.Create(Date) }, read => read.Node!.GetValue<string>().Must().Be(Date));
 
-   [XF] public void a_JsonValue_holding_NaN_reads_back_as_the_JSON_string_NaN() =>
+   [PCT] public void a_JsonValue_holding_NaN_reads_back_as_the_JSON_string_NaN() =>
       StoreAndRead(new Document { ScalarData = JsonValue.Create(double.NaN) }, read => read.ScalarData!.GetValue<string>().Must().Be("NaN"));
 
-   [XF] public void a_JsonValue_holding_a_text_converted_id_reads_back_as_the_converters_text() =>
+   [PCT] public void a_JsonValue_holding_a_text_converted_id_reads_back_as_the_converters_text() =>
       StoreAndRead(new Document { ScalarData = JsonValue.Create(new When_a_document_holds_a_type_converted_to_and_from_text.RowId("row/42")) },
                    read => read.ScalarData!.GetValue<string>().Must().Be("row/42"));
 
-   [XF] public void a_JsonValue_member_that_would_store_an_array_is_refused_when_writing_naming_the_member() =>
+   [PCT] public void a_JsonValue_member_that_would_store_an_array_is_refused_when_writing_naming_the_member() =>
       Invoking(() => Store(new Document { ScalarData = JsonValue.Create(TwoNumbers) })).Must().Throw<Exception>().Which.Message
          .Must().Contain("JsonNode").Contain("ScalarData");
 
-   [XF] public void a_JsonNode_member_can_hold_a_CLR_array_and_reads_back_as_a_JSON_array() =>
+   [PCT] public void a_JsonNode_member_can_hold_a_CLR_array_and_reads_back_as_a_JSON_array() =>
       StoreAndRead(new Document { Node = JsonValue.Create(TwoNumbers) }, read => read.Node!.AsArray().ToJsonString().Must().Be("[1,2]"));
 
-   [XF] public void a_JsonValue_holding_an_integer_beyond_CLR_numeric_limits_reads_back_whole()
+   [PCT] public void a_JsonValue_holding_an_integer_beyond_CLR_numeric_limits_reads_back_whole()
    {
       var integer = new string('9', 400);
       StoreAndRead(new Document { ScalarData = JsonNode.Parse(integer)!.AsValue() }, read => read.ScalarData!.ToJsonString().Must().Be(integer));
    }
 
-   [XF] public void consecutive_JsonElements_read_back_with_their_stored_scalar_values()
+   [PCT] public void consecutive_JsonElements_read_back_with_their_stored_scalar_values()
    {
       string[] values = ["null", "true", "-0.0123400e-5", "\"comma, quote\\\"\"", "false"];
       var elements = values.Select(it => JsonElement.Parse(it)).ToArray();

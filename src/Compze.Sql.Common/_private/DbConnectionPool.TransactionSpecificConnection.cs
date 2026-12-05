@@ -3,8 +3,9 @@ using Compze.Threading;
 using Compze.Internals.SystemCE.ThreadingCE.Async;
 using Compze.Threading.Tasks;
 using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Sql.Common._internal.Abstractions;
 
-namespace Compze.Sql.Common._internal;
+namespace Compze.Sql.Common._private;
 
 partial class DbConnectionPool<TConnection, TCommand>
 {
