@@ -46,7 +46,7 @@ function C-Get-AssemblyUses {
     What Compze.Sql.Common uses of Compze.Internals.SystemCE's internals, which SystemCE's InternalsVisibleTo grant to it lets it use.
 
     .EXAMPLE
-    C-Get-AssemblyUses Compze.Must, Compze.xUnitMatrix -Provider Compze.Internals.SystemCE -NoBuild | Group-Object Consumer, Type | Format-Table Count, Name
+    C-Get-AssemblyUses Compze.Must, Compze.Threading.Testing -Provider Compze.Internals.SystemCE -NoBuild | Group-Object Consumer, Type | Format-Table Count, Name
 
     Which of SystemCE's types each of two packages uses, and how much of each.
     #>
