@@ -97,10 +97,6 @@ public sealed class EndpointRegistryServer : IAsyncDisposable
    {
       try
       {
-         //review: an accept that fails other than on a reset or the stop ends this loop, and the server accepts no participant
-         //   from then on: the failure shows only when the server is disposed. Tessaging's endpoints stop on the same failure as a
-         //   fatal failure, which their Stopped task reports to their host. This server has nothing that tells its owner: that
-         //   needs public API, such as a task that faults when it stops accepting. (accept-loop-failure-stops-the-endpoint, 2026-12-05)
          while(true)
          {
             var connectedSocket = await TcpConnection.AcceptSkippingResetConnectionsAsync(_listener.Server, _stopping.Token).caf();
