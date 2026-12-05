@@ -14,8 +14,12 @@ class DbPoolMachineWideState : IDisposable
    //   src/Compze.DbPool/dev_docs/TODO/a-pool-service-shared-across-machines.md.
 
    ///<summary>The folder that every process on this machine shares its states in: <c>Compze\SharedFiles</c> in the local application data<br/>
-   /// folder, where every DbPool version keeps them.</summary>
-   static readonly Lazy<DirectoryInfo> DataDirectory = new(() => Directory.CreateDirectory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Compze", "SharedFiles")));
+   /// folder, where every DbPool version keeps them, created if it isn't there.</summary>
+   ///<remarks>Found or created again for each state opened, with a <see cref="DirectoryInfo"/> of its own: with one that all of a process's<br/>
+   /// states shared, created once, Linux CI found the folder missing as many pools opened at once, on 2026-12-05. A<br/>
+   /// <see cref="DirectoryInfo"/> caches what it first found of the folder, so none is shared, and none outlives the opening.</remarks>
+   static DirectoryInfo SharedFilesFolder() =>
+      Directory.CreateDirectory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Compze", "SharedFiles"));
 
    ///<summary>The version of the form the reservations are stored in, part of both the machine-wide state's name and the pool databases' names.<br/>
    /// Older pools keep the file mapped while current pools publish a replacement file. They must never reserve the same databases<br/>
@@ -40,7 +44,7 @@ class DbPoolMachineWideState : IDisposable
    readonly TimeSpan _patienceWithNoFreeDatabase;
 
    internal DbPoolMachineWideState(string uniqueName, int maximumNumberOfDatabases, TimeSpan patienceWithNoFreeDatabase)
-      : this(uniqueName, maximumNumberOfDatabases, patienceWithNoFreeDatabase, DataDirectory.Value) {}
+      : this(uniqueName, maximumNumberOfDatabases, patienceWithNoFreeDatabase, SharedFilesFolder()) {}
 
    ///<summary>A state kept in <paramref name="directory"/> instead of the folder that every process on this machine shares its states in.</summary>
    internal DbPoolMachineWideState(string uniqueName, int maximumNumberOfDatabases, TimeSpan patienceWithNoFreeDatabase, DirectoryInfo directory)
