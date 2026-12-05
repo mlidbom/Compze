@@ -35,7 +35,7 @@ partial class ComponentDisposal
             else
                ((IDisposable)_component).Dispose();
          }
-#pragma warning disable CA1031 // One component's failure to dispose must not stop the disposal of the rest: the ComponentDisposal throws it once all are disposed.
+#pragma warning disable CA1031 //rationale:violation-approved:Magnus-2026-12-05: One component's failure to dispose must not stop the disposal of the rest: the ComponentDisposal throws it once all are disposed.
          catch(Exception failure)
 #pragma warning restore CA1031
          {
@@ -50,7 +50,7 @@ partial class ComponentDisposal
          {
             ((IDisposable)_component).Dispose();
          }
-#pragma warning disable CA1031 // One component's failure to dispose must not stop the disposal of the rest: the ComponentDisposal throws it once all are disposed.
+#pragma warning disable CA1031 //rationale:violation-approved:Magnus-2026-12-05: One component's failure to dispose must not stop the disposal of the rest: the ComponentDisposal throws it once all are disposed.
          catch(Exception failure)
 #pragma warning restore CA1031
          {

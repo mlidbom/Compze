@@ -42,7 +42,7 @@ sealed partial class ComponentDisposal : IDisposable, IAsyncDisposable
       var componentDisposal = componentContext.Resolve<ComponentDisposal>();
       var lifetimeScopesDisposer = componentContext.Resolve<ILifetimeScope>().Disposer;
 
-#pragma warning disable CA2000 // The lifetime scope's disposer owns the release, and disposes it when the scope is disposed.
+#pragma warning disable CA2000 //rationale:violation-approved:Magnus-2026-12-05: The lifetime scope's disposer owns the release, and disposes it when the scope is disposed.
       switch(component)
       {
          case IDisposable disposable:
