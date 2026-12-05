@@ -1,6 +1,6 @@
 # Checks, against nuget.org, that what is published (GetPublishedVersionsMap in lib/PublicFeeds.ps1) holds a tagged version
-# that nuget.org serves though the public feeds' lists of versions lack it, as nuget.org's CDN can serve its list just
-# after prune (GetVersionsNuGetOrgServes says why), and lacks a tagged version that nuget.org lacks. And so that the check
+# that nuget.org serves though the public feeds' lists of versions lack it, as nuget.org's CDN can serve its list out of
+# date (GetVersionsNuGetOrgServes says why), and lacks a tagged version that nuget.org lacks. And so that the check
 # for an earlier release that hasn't finished publishing (GetEarlierReleasesNotFinishedPublishing in
 # lib/ReleaseSelection.ps1) reports only the version nuget.org lacks.
 #

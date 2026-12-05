@@ -156,16 +156,8 @@ jobs:
           NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
         run: .github/scripts/Publish-ReleaseArtifact.ps1 -Directory release -To NuGetOrg
 
-  prune:
-    needs: [pack, shared-feed, nuget-org]
-    uses: mlidbom/nuget-feed/.github/workflows/prune.yml@7f030ef9cdb0cb28e14c2392f334aa8098c42aaf
-    with:
-      artifact: ${{ needs.pack.outputs.artifact }}
-    secrets:
-      deploy-key: ${{ secrets.NUGET_FEED_DEPLOY_KEY }}
-
   website:
-    needs: prune
+    needs: [shared-feed, nuget-org]
     concurrency:
       group: publish-compze-net
       queue: max
