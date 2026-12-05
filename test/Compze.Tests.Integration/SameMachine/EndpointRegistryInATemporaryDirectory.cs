@@ -27,8 +27,17 @@ sealed class EndpointRegistryInATemporaryDirectory : IDisposable
       {
          using(var stream = file.Open(FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
             stream.Write([1, 0, 0, 0, 0xff]);
-         return File.ReadAllBytes(file.FullName);
+         return BytesOfItsFile();
       });
+   }
+
+   ///<summary>The bytes of the registry's file, read while the registry holds the file open, shared for reading and writing.</summary>
+   internal byte[] BytesOfItsFile()
+   {
+      using var stream = BackingFile.Open(FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+      var bytes = new byte[stream.Length];
+      stream.ReadExactly(bytes);
+      return bytes;
    }
 
    public void Dispose()

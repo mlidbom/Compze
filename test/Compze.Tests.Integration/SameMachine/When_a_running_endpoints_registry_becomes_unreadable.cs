@@ -36,7 +36,7 @@ public class When_a_running_endpoints_registry_becomes_unreadable : UniversalTes
       var failure = stopped.Which.Flatten().InnerExceptions.OfType<InterprocessObjectDeserializationException>().First();
       failure.Message.Must().Contain(file.FullName);
       failure.Message.Must().Contain("stop every process using this file, delete it, then restart");
-      (await File.ReadAllBytesAsync(file.FullName, Xunit.TestContext.Current.CancellationToken)).Must().SequenceEqual(damagedBytes);
+      _registry.BytesOfItsFile().Must().SequenceEqual(damagedBytes);
    }
 
    protected override async Task DisposeAsyncInternal()

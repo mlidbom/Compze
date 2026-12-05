@@ -24,8 +24,9 @@ namespace Compze.Hosting.SameMachine;
 public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICancellableEndpointRegistry, IDisposable
 {
    ///<summary>The version of the discovery format, part of the registry's file name. v2 is the first whose lock is named by its file: a process<br/>
-   /// of an earlier version takes another lock over the same file, so it must not share it.</summary>
-   const string FormatVersion = "v2";
+   /// of an earlier version takes another lock over the same file, so it must not share it. v3 is the first whose<br/>
+   /// <see cref="IInterprocessObject{T}"/> keeps its file mapped, in a format that the earlier versions refuse, as it refuses theirs.</summary>
+   const string FormatVersion = "v3";
    const int MaxRegistryBytes = 64 * 1024;
    readonly IInterprocessObject<RegistryState> _sharedState;
 
