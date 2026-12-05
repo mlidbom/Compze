@@ -8,7 +8,6 @@ using Compze.Tessaging.Engine.HandlerRegistration;
 using Compze.Tessaging.Engine._private;
 using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging._private.SystemCE.ThreadingCE;
-using Compze.Threading;
 using Compze.Tessaging._private.Transport;
 
 namespace Compze.Tessaging.TessageBus._private.Inbox;

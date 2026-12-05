@@ -6,7 +6,6 @@ using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging._private.SystemCE.ThreadingCE;
 using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging.TessageTypes;
-using Compze.Threading;
 using Compze.Threading.ResourceAccess;
 using Compze.TypeIdentifiers;
 

@@ -5,13 +5,12 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Must;
-using Compze.Serialization.Newtonsoft.Wiring;
 using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tessaging.Engine.Wiring;
 using Compze.Teventive.MemoryImageStateStore;
 using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Infrastructure;
-using Compze.Tests.Infrastructure.XUnit;
+using Compze.xUnitBDD;
 using static Compze.Must.MustActions;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
@@ -27,13 +26,8 @@ public class Given_the_json_file_of_a_stored_vocab : UniversalTestBase
    public Given_the_json_file_of_a_stored_vocab()
    {
       var builder = DIContainer.Microsoft.CreateTestingContainerBuilder();
-      var registrar = PCTSerializerAttribute.Serializer switch
-      {
-         Serializer.Newtonsoft => builder.Registrar.NewtonsoftTaggregateSnapshotSerializer(),
-         Serializer.SystemTextJson => builder.Registrar.SystemTextJsonTaggregateSnapshotSerializer(),
-         _ => throw new ArgumentOutOfRangeException()
-      };
-      registrar.LocalTessagingEngine(_ => {})
+      builder.Registrar.SystemTextJsonTaggregateSnapshotSerializer()
+                       .LocalTessagingEngine(_ => {})
                .MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
                                                     .StoredInJsonFiles(_folder, files => files.FolderOf<StoredVocab>("vocab")));
       _container = builder.Build();
@@ -42,13 +36,13 @@ public class Given_the_json_file_of_a_stored_vocab : UniversalTestBase
       _path = _files.PathOf(_vocab);
    }
 
-   [PCTSerializer] public void FileTextOf_encoded_as_UTF8_is_byte_for_byte_the_file_the_store_wrote() =>
+   [XF] public void FileTextOf_encoded_as_UTF8_is_byte_for_byte_the_file_the_store_wrote() =>
       Encoding.UTF8.GetBytes(_files.FileTextOf(_vocab)).Must().SequenceEqual(File.ReadAllBytes(_path));
 
-   [PCTSerializer] public void FileTextOf_uses_the_supplied_vocabs_state_even_when_the_file_holds_another_version() =>
+   [XF] public void FileTextOf_uses_the_supplied_vocabs_state_even_when_the_file_holds_another_version() =>
       _files.FileTextOf(StoredVocab.Create(_vocab.Id, "nomu")).Must().Contain("nomu");
 
-   [PCTSerializer] public void TaggregateFromFileText_refuses_an_unknown_member_naming_how_to_declare_it_removed() =>
+   [XF] public void TaggregateFromFileText_refuses_an_unknown_member_naming_how_to_declare_it_removed() =>
       Invoking(() => _files.TaggregateFromFileText(typeof(StoredVocab), FileWithMember("Misspelled", "to eat").ToJsonString()))
         .Must().Throw<Exception>().Which.Message.Must().Contain("""[RemovedMembers("Misspelled")]""");
 
@@ -78,12 +72,12 @@ public class Given_the_json_file_of_a_stored_vocab : UniversalTestBase
          _fromTheStore = reader.Get<StoredVocab>(_vocab.Id);
       }
 
-      [PCTSerializer] public void TaggregateFromFileText_restores_the_same_state_as_the_store_loads_from_the_file() =>
+      [XF] public void TaggregateFromFileText_restores_the_same_state_as_the_store_loads_from_the_file() =>
          _fromText.TakeSnapshot().Must().DeepEqual(_fromTheStore.TakeSnapshot());
 
-      [PCTSerializer] public void TaggregateFromFileText_recovers_the_earlier_meaning() => _fromText.Meaning.Must().Be("to eat");
+      [XF] public void TaggregateFromFileText_recovers_the_earlier_meaning() => _fromText.Meaning.Must().Be("to eat");
 
-      [PCTSerializer] public void reading_the_text_leaves_the_stores_vocab_unchanged() => _beforeReload.Meaning.Must().Be("");
+      [XF] public void reading_the_text_leaves_the_stores_vocab_unchanged() => _beforeReload.Meaning.Must().Be("");
    }
 
    protected override async Task DisposeAsyncInternal()

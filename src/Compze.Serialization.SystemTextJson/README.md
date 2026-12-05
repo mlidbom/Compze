@@ -8,21 +8,21 @@ Compze is a .NET framework for building expressive domains through **Teventive p
 
 ## What's in this package?
 
-This package provides Compze's serializer on System.Text.Json. It writes and reads the same JSON as
-[Compze.Serialization.Newtonsoft](https://www.nuget.org/packages/Compze.Serialization.Newtonsoft/), under the same rules:
+This package provides Compze's serializer, on System.Text.Json. It writes and reads everything Compze keeps or sends of a
+consumer's types, under these rules:
 
 - **Type renaming without broken data** — a value's type is stored as its type map identity, never its .NET name
 - **Strict reading** — a stored member the type no longer has fails the read, unless `[RemovedMembers("…")]` names it
 - **Inline JSON** — members declared as `JsonElement`, `JsonDocument`, `JsonNode`, `JsonObject`, `JsonArray` or `JsonValue` store the JSON they hold. Declare a member as `JsonNode` when its CLR value can produce an object or an array. A `JsonValue` member must produce a scalar.
-- **Value types with a text representation** — both serializers store a consumer type whose `TypeConverter` converts to and from strings as its invariant text, including dictionary keys. Declare a member holding such a value as its own type so the reader knows which converter restores it.
-- **Custom JSON converters** — both serializers honour System.Text.Json's string-enum converter. A consumer's own JSON converter defines the JSON it handles directly, including type identifiers and checks for unknown members. Newtonsoft needs a matching converter to write that format.
+- **Value types with a text representation** — a consumer type whose `TypeConverter` converts to and from strings is stored as its invariant text, including dictionary keys. Declare a member holding such a value as its own type so the reader knows which converter restores it.
+- **Custom JSON converters** — System.Text.Json's string-enum converter is honoured. A consumer's own JSON converter defines the JSON it handles directly, including type identifiers and checks for unknown members.
 - **The registrars** — `SystemTextJsonSerializer()` fills the one serializer parameter an endpoint takes and the pure
   client's; the per-component registrars fill Tessaging's, Typermedia's, the tevent store's, the document db's and the
   taggregate snapshots' serializers
 
 ## C# union members
 
-Declare a member or collection item as its C# union type. Both Compze serializers write the active value's canonical `TypeId` in `$type` and serialize the value itself in `$value`. For example, a `Destination(StreetAddress, CollectAtDepot)` has these representations.
+Declare a member or collection item as its C# union type. Compze's serializer writes the active value's canonical `TypeId` in `$type` and serialize the value itself in `$value`. For example, a `Destination(StreetAddress, CollectAtDepot)` has these representations.
 
 ```json
 {"$type":"61757900-fd80-45c1-8c31-e33e1db5ab01, 0","$value":{"Street":"High Street"}}
@@ -48,7 +48,6 @@ dotnet add package Compze.Serialization.SystemTextJson
 
 | Package | Description |
 |---------|-------------|
-| [Compze.Serialization.Newtonsoft](https://www.nuget.org/packages/Compze.Serialization.Newtonsoft/) | The same serializer on Newtonsoft.Json |
 | [Compze.Tessaging](https://www.nuget.org/packages/Compze.Tessaging/) | The endpoints whose serializer parameter this package fills |
 | [Compze.Teventive.TeventStore](https://www.nuget.org/packages/Compze.Teventive.TeventStore/) | The tevent store whose serializer this package provides |
 | [Compze.DocumentDb](https://www.nuget.org/packages/Compze.DocumentDb/) | The document db whose serializer this package provides |

@@ -1,6 +1,5 @@
 using System.Text;
 using Compze.Must;
-using Compze.Tessaging._internal.Transport;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging._private.Transport.FramedConnections;
 using Compze.Tessaging.Typermedia;

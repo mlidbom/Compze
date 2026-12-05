@@ -17,9 +17,9 @@ function C-Measure-DatabaseServerConnections {
     few milliseconds from Windows' list of the processes in session 0, where services run, which keeps about a sixth of
     one processor busy. A server that doesn't run as a service on this machine gets no processor time.
     .EXAMPLE
-    C-Measure-DatabaseServerConnections -Command 'C-Test -All -Combinations PgSql:Microsoft:SystemTextJson:AspNetCore,MySql:Microsoft:SystemTextJson:AspNetCore,MsSql:Microsoft:SystemTextJson:AspNetCore'
+    C-Measure-DatabaseServerConnections -Command 'C-Test -All -Combinations PgSql:Microsoft:NamedPipes,MySql:Microsoft:NamedPipes,MsSql:Microsoft:NamedPipes'
     .EXAMPLE
-    C-Measure-DatabaseServerConnections -CountServerWork -Command 'C-Test -All -Combinations PgSql:Microsoft:SystemTextJson:AspNetCore'
+    C-Measure-DatabaseServerConnections -CountServerWork -Command 'C-Test -All -Combinations PgSql:Microsoft:NamedPipes'
     #>
     [CmdletBinding()]
     param(

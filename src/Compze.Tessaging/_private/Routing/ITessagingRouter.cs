@@ -1,7 +1,6 @@
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
-using Compze.Tessaging.Peers;
 using Compze.Tessaging.Peers._internal;
 using Compze.Tessaging.TessageTypes;
 using Compze.Threading;

@@ -44,7 +44,7 @@ namespace Compze.Tessaging.Endpoints;
 /// <see cref="DiscoverEndpointsThrough"/> / <see cref="AnnounceAddressTo"/>, <see cref="RequirePeers"/>,
 /// <see cref="DoNotQueueTeventsFor"/>). These choices are parameters, not plugins: the implementation packages offer
 /// their choices as extension methods over this builder (e.g. <c>NamedPipeEndpointTransport()</c>,
-/// <c>NewtonsoftSerializer()</c>, <c>SqliteDomainDatabase(...)</c>), each filling the one parameter it names.
+/// <c>SystemTextJsonSerializer()</c>, <c>SqliteDomainDatabase(...)</c>), each filling the one parameter it names.
 ///
 /// The builder exists only inside the build: the declaration's <c>Build</c> creates it, everything declares on it, the
 /// build closes the roster, and any attempt to declare afterward explodes. Domain components register through <see cref="Registrar"/>,
@@ -176,7 +176,7 @@ public abstract class EndpointBuilder
    //todo: This just taking an IComponentRegistrar feels iffy. Can we make setting up the protocol easier and safer to do?
    ///<summary>Declares the endpoint's transport protocol — the strategy behind the endpoint's one transport server and its<br/>
    /// transport client. Declared exactly once, through a protocol package's named extension<br/>
-   /// (e.g. <c>NamedPipeEndpointTransport()</c>, <c>TcpEndpointTransport(listenOn)</c>, <c>AspNetCoreEndpointTransport()</c>).</summary>
+   /// (<c>NamedPipeEndpointTransport()</c> or <c>TcpEndpointTransport(listenOn)</c>).</summary>
    public EndpointBuilder TransportProtocol(Action<IComponentRegistrar> registerProtocol)
    {
       AssertStillComposing();
@@ -187,7 +187,7 @@ public abstract class EndpointBuilder
 
    //todo: This just taking an IComponentRegistrar feels iffy. Can we make setting up serialization easier and safer to do?
    ///<summary>Declares the endpoint's one serializer — the format of everything the endpoint sends and receives, of every<br/>
-   /// tessage kind. Declared at most once, through a serializer package's named extension (e.g. <c>NewtonsoftSerializer()</c>);<br/>
+   /// tessage kind. Declared at most once, through a serializer package's named extension (e.g. <c>SystemTextJsonSerializer()</c>);<br/>
    /// an environment whose container already carries the serializers (a testing container cloned from a suite root) declares none.</summary>
    public EndpointBuilder Serializer(Action<IComponentRegistrar> registerSerializer)
    {
@@ -308,9 +308,9 @@ public abstract class EndpointBuilder
    private protected virtual void AssertTheFoundationIsDeclared()
    {
       State.Assert(_registerTransportProtocol is not null,
-                   () => "The endpoint declares no transport protocol. Declare it in the environment — e.g. endpointBuilder.NamedPipeEndpointTransport(), endpointBuilder.TcpEndpointTransport(listenOn), or endpointBuilder.AspNetCoreEndpointTransport() from the package Compze.Tessaging.Transport.AspNetCore.");
+                   () => "The endpoint declares no transport protocol. Declare it in the environment — endpointBuilder.NamedPipeEndpointTransport() or endpointBuilder.TcpEndpointTransport(listenOn).");
       State.Assert(_registerSerializer is not null || (Registrar.IsRegistered<ITessagingSerializer>() && Registrar.IsRegistered<ITypermediaSerializer>()),
-                   () => "The endpoint declares no serializer. Declare it in the environment — e.g. endpointBuilder.NewtonsoftSerializer() — the endpoint's one serializer parameter. (A testing container cloned from a suite root already carries the suite's serializers; only such an environment declares none.)");
+                   () => "The endpoint declares no serializer. Declare it in the environment — e.g. endpointBuilder.SystemTextJsonSerializer() from the package Compze.Serialization.SystemTextJson — the endpoint's one serializer parameter. (A testing container cloned from a suite root already carries the suite's serializers; only such an environment declares none.)");
    }
 
    ///<summary>The registrations both endpoint tiers share: the engine and its application-facing interfaces, identity, discovery serving, the<br/>

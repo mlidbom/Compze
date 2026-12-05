@@ -1,7 +1,4 @@
 using System.Collections.Concurrent;
-using System.Text;
-using System.Transactions;
-using static Compze.Must.MustActions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting;
@@ -14,7 +11,6 @@ using Compze.Must;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.TessageBus;
-using Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
@@ -103,31 +99,6 @@ public class Given_a_distributed_tessaging_endpoint_requiring_a_peer_it_has_neve
 
       await _subscriberTeventHandlerGate.AwaitPassedThroughCountEqualToAsync(3);
       _teventsHandledOnTheSubscriber.Select(it => it.SequenceNumber).SequenceEqual(1.Through(3)).Must().BeTrue();
-   }
-
-   [PCT] public async Task a_locally_unencodable_tevent_never_enters_delivery_and_its_neighbors_reach_the_peer_in_order()
-   {
-      Xunit.Assert.SkipWhen(TestEnv.Serializer != Serializer.Newtonsoft, "Newtonsoft preserves the incomplete character in the serialized tevent.");
-      var queue = _publisherEndpoint.ServiceLocator.Resolve<BestEffortTeventQueues>().For(SubscriberEndpointDeclaration.Id);
-      PublishOnThePublisherEndpointInATransaction(1);
-      queue.EnqueuedSignal.WaitOne(0).Must().BeTrue();
-      using(var transaction = new TransactionScope(TransactionScopeOption.RequiresNew, new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted }))
-      {
-         var failed = Invoking(() => _publisherEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
-            unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new SequencedBestEffortTevent { SequenceNumber = 2, Note = char.ConvertFromUtf32(0x1F642)[..1] })))
-            .Must().Throw<InvalidDataException>().Which;
-         (failed.InnerException is EncoderFallbackException).Must().BeTrue();
-         failed.Message.Must().Contain(nameof(SequencedBestEffortTevent));
-         Transaction.Current!.TransactionInformation.Status.Must().Be(TransactionStatus.Aborted);
-      }
-      queue.EnqueuedSignal.WaitOne(0).Must().BeFalse();
-
-      _subscriberHost = CreateSubscriberHost();
-      await _subscriberHost.StartAsync();
-      await _subscriberTeventHandlerGate.AwaitPassedThroughCountEqualToAsync(1);
-      PublishOnThePublisherEndpointInATransaction(3);
-      await _subscriberTeventHandlerGate.AwaitPassedThroughCountEqualToAsync(2);
-      _teventsHandledOnTheSubscriber.Select(tevent => tevent.SequenceNumber).Must().SequenceEqual([1, 3]);
    }
 
    IEndpointHost CreateSubscriberHost()

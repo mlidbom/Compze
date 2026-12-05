@@ -39,8 +39,7 @@ public sealed class PeerWithholdingItsAnswer : IAsyncDisposable
 
       var listener = new TcpListener(IPAddress.Loopback, 0);
       listener.Start();
-      var scheme = TestEnv.Transport == Transport.Tcp ? "compze.tcp" : "http";
-      return new PeerWithholdingItsAnswer(null, listener, new EndpointAddress(new Uri($"{scheme}://{listener.LocalEndpoint}/")));
+      return new PeerWithholdingItsAnswer(null, listener, new EndpointAddress(new Uri($"compze.tcp://{listener.LocalEndpoint}/")));
    }
 
    ///<summary>Completes once a caller has connected and the first byte of its request has arrived: from then on the caller<br/>

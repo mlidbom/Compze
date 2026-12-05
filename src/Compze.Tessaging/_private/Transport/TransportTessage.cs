@@ -85,9 +85,7 @@ static class TransportTessage
       internal static OutGoing Create(ITessage tessage, TessageId dedupId, ITypeMap typeMap, ITessagingSerializer serializer)
       {
          var body = serializer.SerializeTessage(tessage);
-         var type = typeMap.GetId(tessage.GetType());
-         TransportText.ValidateRequest(body, type.CanonicalString, TransportRequest.NameOf(type.Type));
-         return new OutGoing(type, body, tessage, dedupId);
+         return new OutGoing(typeMap.GetId(tessage.GetType()), body, tessage, dedupId);
       }
 
       internal OutGoing AtSequence(long sequence) => new(Type, Body, Tessage, TessageId, sequence);

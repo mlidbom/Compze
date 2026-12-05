@@ -13,4 +13,4 @@ await client.ConnectAsync(endpoint.Address!);
 var answer = await client.Navigator.GetAsync(new MyTuery());
 ```
 
-For HTTP, reference `Compze.Tessaging.Transport.AspNetCore` and call `AspNetCoreEndpointTransportClient()`. The client runs no transport server.
+For TCP, call `TcpEndpointTransportClient()`. The client runs no transport server.

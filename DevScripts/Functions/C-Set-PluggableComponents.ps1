@@ -6,13 +6,16 @@ function C-Set-PluggableComponents {
 
     .DESCRIPTION
     Sets the TestUsingPluggableComponentCombinations file, which says which combinations of pluggable components the
-    tests run with, one per line: SqlLayer:DIContainer:Serializer:Transport, such as
-    SqliteMemory:Microsoft:SystemTextJson:AspNetCore.
+    tests run with, one per line: SqlLayer:DIContainer:Transport, such as SqliteMemory:Microsoft:NamedPipes.
 
     The combinations start from the defaults file's. The SQL layers and DI containers you select replace those of each
     default combination, and what you don't select stays as the defaults have it: with defaults of
-    SqliteMemory:Microsoft:SystemTextJson:AspNetCore and SqliteMemory:Microsoft:SystemTextJson:NamedPipes, -MySql gives
-    MySql:Microsoft:SystemTextJson:AspNetCore and MySql:Microsoft:SystemTextJson:NamedPipes.
+    SqliteMemory:Microsoft:NamedPipes and SqliteMemory:Microsoft:Tcp, -MySql gives MySql:Microsoft:NamedPipes and
+    MySql:Microsoft:Tcp.
+
+    A file that lists the serializer too, SqlLayer:DIContainer:Serializer:Transport, as every file did until Compze dropped
+    its Newtonsoft serializer on 2026-12-05, is put aside as <file>.stale and made again from the defaults or the example,
+    with a warning: by -EnsureValid, which C-Build runs before it builds, and by every other use.
 
     Each test project's build copies the file into its output folder, which is where the tests read it. So run the tests
     with a build after changing it, as C-Test does by default, not with --no-build.
@@ -41,12 +44,6 @@ function C-Set-PluggableComponents {
     .PARAMETER Autofac
     Include the Autofac DI container
 
-    .PARAMETER DryIoc
-    Include the DryIoc DI container
-
-    .PARAMETER LightInject
-    Include the LightInject DI container
-
     .PARAMETER AllContainers
     Include all DI containers. Mutually exclusive with individual container switches.
 
@@ -59,7 +56,8 @@ function C-Set-PluggableComponents {
 
     .PARAMETER EnsureValid
     Ensures that the configuration files exist, without changing them. Creates missing files from the defaults or the
-    example. Incompatible with all other switches. Useful for ensuring a valid state before builds.
+    example, and puts aside a file in the format before 2026-12-05 (see the description). Incompatible with all other
+    switches. Useful for ensuring a valid state before builds.
 
     .EXAMPLE
     C-Set-PluggableComponents
@@ -71,7 +69,7 @@ function C-Set-PluggableComponents {
 
     .EXAMPLE
     C-Set-PluggableComponents -MySql
-    Configures the tests to run with MySQL, keeping the defaults' containers, serializers and transports
+    Configures the tests to run with MySQL, keeping the defaults' containers and transports
 
     .EXAMPLE
     C-Set-PluggableComponents -SqliteMemory -Microsoft
@@ -107,8 +105,6 @@ function C-Set-PluggableComponents {
         # Container switches
         [switch]$Microsoft,
         [switch]$Autofac,
-        [switch]$DryIoc,
-        [switch]$LightInject,
         [switch]$AllContainers,
 
         # Convenience switch for all combinations
@@ -123,7 +119,7 @@ function C-Set-PluggableComponents {
 
     # The names the tests read, the suite's SqlLayer and DIContainer enums, for each switch.
     $sqlLayerNames = [ordered]@{ MicrosoftSqlServer = 'MsSql'; MySql = 'MySql'; PostgreSql = 'PgSql'; Sqlite = 'Sqlite'; SqliteMemory = 'SqliteMemory' }
-    $containerNames = [ordered]@{ Microsoft = 'Microsoft'; Autofac = 'Autofac'; DryIoc = 'DryIoc'; LightInject = 'LightInject' }
+    $containerNames = [ordered]@{ Microsoft = 'Microsoft'; Autofac = 'Autofac' }
 
     $testConfigPath = Join-Path $script:CompzeRoot "src\TestUsingPluggableComponentCombinations"
     $testConfigDefaultsPath = Join-Path $script:CompzeRoot "src\TestUsingPluggableComponentCombinations.defaults"
@@ -141,6 +137,18 @@ function C-Set-PluggableComponents {
     function ActiveCombinationsIn([string]$path) {
         @(Get-Content $path | Where-Object { $_ -match '^\s*[^#\s]' } | ForEach-Object { $_.Trim() })
     }
+
+    # A file written before 2026-12-05 lists four components a line, the serializer among them, which the tests can't read since
+    # Compze has one serializer. It is moved to <file>.stale, so that the file is made again.
+    function PutAsideIfItListsTheSerializer([string]$path) {
+        if (-not (Test-Path $path)) { return }
+        if (-not (ActiveCombinationsIn $path | Where-Object { ($_ -split ':').Count -eq 4 })) { return }
+        Move-Item -Path $path -Destination "$path.stale" -Force
+        Write-Warning "$path listed combinations in the format before 2026-12-05, SqlLayer:DIContainer:Serializer:Transport. It is now $path.stale, and is made again from the defaults or the example: choose your combinations again with C-Set-PluggableComponents."
+    }
+
+    PutAsideIfItListsTheSerializer $testConfigDefaultsPath
+    PutAsideIfItListsTheSerializer $testConfigPath
 
     $selectedSqlLayers = @($sqlLayerNames.Keys | Where-Object { (Get-Variable -Name $_ -ValueOnly).IsPresent } | ForEach-Object { $sqlLayerNames[$_] })
     $selectedContainers = @($containerNames.Keys | Where-Object { (Get-Variable -Name $_ -ValueOnly).IsPresent } | ForEach-Object { $containerNames[$_] })
@@ -207,15 +215,15 @@ function C-Set-PluggableComponents {
     $combinations = [System.Collections.Generic.List[string]]::new()
     foreach ($defaultCombination in $defaultCombinations) {
         $parts = $defaultCombination -split ':'
-        if ($parts.Count -ne 4) {
-            Write-Error "The defaults file's combination '$defaultCombination' isn't SqlLayer:DIContainer:Serializer:Transport"
+        if ($parts.Count -ne 3) {
+            Write-Error "The defaults file's combination '$defaultCombination' isn't SqlLayer:DIContainer:Transport"
             return
         }
         $sqlLayers = if ($selectedSqlLayers.Count -gt 0) { $selectedSqlLayers } else { @($parts[0]) }
         $containers = if ($selectedContainers.Count -gt 0) { $selectedContainers } else { @($parts[1]) }
         foreach ($sqlLayer in $sqlLayers) {
             foreach ($container in $containers) {
-                $combination = "${sqlLayer}:${container}:$($parts[2]):$($parts[3])"
+                $combination = "${sqlLayer}:${container}:$($parts[2])"
                 if (-not $combinations.Contains($combination)) { $combinations.Add($combination) }
             }
         }
@@ -224,7 +232,7 @@ function C-Set-PluggableComponents {
     $header = @"
 #When running tests, all tests that uses dependency injection and persistence will
 #be executed once for every configured combination of components in this file.
-#Format is SqlLayer:DIContainer:Serializer:Transport. Comment out the ones you do not want with #.
+#Format is SqlLayer:DIContainer:Transport. Comment out the ones you do not want with #.
 #Empty/Whitespace lines are ignored
 
 "@

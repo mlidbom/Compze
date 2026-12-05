@@ -3,7 +3,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Must;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.BestEffort;
-using Compze.Tessaging._internal.Transport;
+using Compze.Tessaging._private.Transport;
 using Compze.Tessaging._private.Transport.Advertisement;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;

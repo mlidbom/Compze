@@ -33,10 +33,6 @@ static class FramedConnectionWire
    /// its number for one.</summary>
    internal static byte[] PrefaceOfVersion(byte version) => [(byte)'C', (byte)'P', (byte)'Z', (byte)'E', version];
 
-   ///<summary>Whether the current test's transport speaks this wire over a connection of its own: named pipes and TCP do.</summary>
-   internal static bool IsSpokenByTheCurrentTestsTransport =>
-      TestEnv.Transport is Compze.Tests.Infrastructure.Matrix.Transport.NamedPipes or Compze.Tests.Infrastructure.Matrix.Transport.Tcp;
-
    ///<summary>Whether the current test's transport speaks this wire over a named pipe, and not over a TCP socket.</summary>
    internal static bool IsSpokenOverANamedPipeInTheCurrentTest => TestEnv.Transport == Compze.Tests.Infrastructure.Matrix.Transport.NamedPipes;
 

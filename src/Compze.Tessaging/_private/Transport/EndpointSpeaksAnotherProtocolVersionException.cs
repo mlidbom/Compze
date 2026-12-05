@@ -8,8 +8,8 @@ namespace Compze.Tessaging._private.Transport;
 ///<remarks>It is a mistake in what was deployed, which no code can recover from, and its message is for whoever deploys:<br/>
 /// it names both versions and says which of the two processes to upgrade. A caller receives it as the cause of a<br/>
 /// <see cref="TessageNotExecutedException"/>.</remarks>
-///<remarks>How a client finds it out is the transport's own: from the name of a pipe, from the preface an endpoint answers<br/>
-/// a connection with, or from the answer to an HTTP request.</remarks>
+///<remarks>How a client finds it out is the transport's own: from the name of a pipe, or from the preface an endpoint answers<br/>
+/// a connection with.</remarks>
 sealed class EndpointSpeaksAnotherProtocolVersionException : Exception
 {
    internal EndpointSpeaksAnotherProtocolVersionException(int thisProcessSpeaks, int theEndpointSpeaks)

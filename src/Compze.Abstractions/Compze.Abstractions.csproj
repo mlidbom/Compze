@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Nullable>enable</Nullable>
-    <Version>0.8.1-alpha</Version>
+    <Version>0.9.0-alpha</Version>
     <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
     <NoWarn>CS1591</NoWarn>
     <Description>Core abstractions for the Compze framework: entity IDs, message type contracts, time sources, serialization interfaces, and type mapping infrastructure.</Description>
@@ -9,9 +9,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Compze.Tessaging" />
     <InternalsVisibleTo Include="Compze.DocumentDb" />
-    <InternalsVisibleTo Include="Compze.Serialization.Newtonsoft" />
     <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson" />
-    <InternalsVisibleTo Include="Compze.Serialization.Newtonsoft.InternalSpecifications" />
+    <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson.InternalSpecifications" />
   </ItemGroup>
   <!-- Compze.Contracts — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Contracts)' == 'true'">

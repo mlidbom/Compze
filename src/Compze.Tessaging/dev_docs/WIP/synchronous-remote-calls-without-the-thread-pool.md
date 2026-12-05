@@ -1,5 +1,8 @@
 # Synchronous remote calls that need no thread-pool thread
 
+> **Compze dropped its HTTP transport, Compze.Tessaging.Transport.AspNetCore, on 2026-12-05** (Magnus, topic
+> `4a831db160a2428ea3f79264dad43fb2`). What this document says of HTTP and ASP.NET Core is history.
+
 Design for topic `274330df508746019883f3673acaf4b2`, 2026-12-03. Approved for building the same day, and built on branch
 `tessaging-synchronous-calls`: this describes what was built, with what the building changed marked as such.
 

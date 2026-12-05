@@ -23,8 +23,8 @@ A .NET framework for building expressive domains through:
 - **References**: FlexRef — auto-switches between `ProjectReference` and `PackageReference` depending on which projects are in the current solution
 - **Dependency Injection**: Pluggable (Microsoft DI, Autofac)
 - **Persistence**: Pluggable (SQLite in-memory, SQL Server, PostgreSQL, MySQL)
-- **Serialization**: Pluggable (Newtonsoft)
-- **Transport**: Pluggable (AspNetCore, named pipes, TCP)
+- **Serialization**: Compze's serializer, on System.Text.Json
+- **Transport**: Pluggable (named pipes, TCP)
 - **Documentation**: DocFX (site in `src/Websites/Website/`)
 - **Development Tools**: PowerShell module (`DevScripts/Compze.psm1`)
 

@@ -44,7 +44,6 @@ public abstract class When_a_client_replaces_its_framed_connection_while_deliver
 
    protected override async Task InitializeAsyncInternal()
    {
-      Xunit.Assert.SkipUnless(FramedConnectionWire.IsSpokenByTheCurrentTestsTransport, "Plays a client of a framed-connection transport by hand.");
       await StartHostAsync();
       _tommandTypeId = Receiver.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(NumberedExactlyOnceTommand)).CanonicalString;
 

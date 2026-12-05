@@ -1,8 +1,6 @@
 using Compze.DependencyInjection;
-using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Typermedia;
-using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
 
@@ -116,7 +114,6 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
 
    [PCT] public async Task cancellation_while_waiting_for_capacity_on_a_framed_connection_is_proven_before_execution()
    {
-      if(!TheTransportIsAFramedConnectionTransport) return;
       var names = Enumerable.Range(1, 64).Select(id => $"occupies-{id}").ToArray();
       var holding = names.Select(name => _client.Navigator.GetAsync(new GreetingTuery { Name = name })).ToArray();
       try

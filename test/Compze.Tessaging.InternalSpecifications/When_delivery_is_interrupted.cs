@@ -20,7 +20,6 @@ using Compze.Tessaging._private.Transport;
 using Compze.Tessaging._private.Transport.Advertisement;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
-using Compze.Threading;
 using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging.InternalSpecifications;

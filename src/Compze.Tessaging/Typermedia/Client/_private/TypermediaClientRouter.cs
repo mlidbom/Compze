@@ -1,5 +1,4 @@
 using Compze.Tessaging._private.Transport;
-using Compze.Tessaging._internal.Transport;
 using Compze.TypeIdentifiers;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;

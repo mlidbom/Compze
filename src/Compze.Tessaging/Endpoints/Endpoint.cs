@@ -1,6 +1,5 @@
 using Compze.Threading;
 using Compze.Tessaging.Endpoints.Discovery;
-using Compze.Tessaging.Administration._private.Tevents;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -8,12 +7,11 @@ using Compze.Internals.Logging;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
-using Compze.Tessaging.Engine._private;
 using Compze.Tessaging._private.HandlerAvailability;
 using Compze.Tessaging.Peers._internal;
 using Compze.Tessaging._private.SystemCE.ThreadingCE;
 using Compze.Tessaging._private.Routing;
-using Compze.Tessaging._internal.Transport;
+using Compze.Tessaging._private.Transport;
 
 namespace Compze.Tessaging.Endpoints;
 

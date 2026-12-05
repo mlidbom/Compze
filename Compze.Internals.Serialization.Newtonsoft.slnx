@@ -1,8 +1,0 @@
-<Solution>
-  <Project Path="src/Compze.Serialization.Newtonsoft/Compze.Serialization.Newtonsoft.csproj" />
-  <Project Path="src/Compze.Serialization.SystemTextJson/Compze.Serialization.SystemTextJson.csproj" />
-  <Folder Name="/Tests/">
-    <Project Path="test/Compze.Serialization.Newtonsoft.InternalSpecifications/Compze.Serialization.Newtonsoft.InternalSpecifications.csproj" />
-    <Project Path="test/Compze.Tests.Infrastructure/Compze.Tests.Infrastructure.csproj" />
-  </Folder>
-</Solution>

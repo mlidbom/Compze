@@ -3,7 +3,6 @@ using Compze.TypeIdentifiers;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
-using Compze.Tessaging._internal.Transport;
 using Compze.Tessaging.TessageBus._private.Inbox;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging.TessageBus._internal;
@@ -19,7 +18,7 @@ static class ExactlyOnceTessagingRequestHandlersRegistrar
 }
 
 ///<summary>The exactly-once pipeline's contribution to the endpoint's transport server, served identically over named pipes and<br/>
-/// HTTP: receives arriving exactly-once tevents and tommands into the endpoint's <see cref="IInbox"/>, where they are persisted,<br/>
+/// TCP: receives arriving exactly-once tevents and tommands into the endpoint's <see cref="IInbox"/>, where they are persisted,<br/>
 /// deduped, and handled transactionally. Wired by exactly-once Tessaging alongside the inbox itself; an endpoint without the<br/>
 /// exactly-once pipeline serves these request kinds with no handler at all, failing an arriving exactly-once tessage loud.</summary>
 class ExactlyOnceTessagingRequestHandlers : ITransportRequestHandlerContribution

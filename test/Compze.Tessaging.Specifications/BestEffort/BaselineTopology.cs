@@ -10,7 +10,6 @@ using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Specifications.Typermedia;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Typermedia;
-using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tessaging.Specifications.BestEffort;

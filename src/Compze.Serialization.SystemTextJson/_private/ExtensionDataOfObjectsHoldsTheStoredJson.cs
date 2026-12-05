@@ -7,7 +7,7 @@ namespace Compze.Serialization.SystemTextJson._private;
 
 ///<summary>Has a type's own extension data, the dictionary System.Text.Json puts each stored member the type has no member for in, hold each<br/>
 /// such member as the <see cref="JsonElement"/> it was stored as, and write it back as it was, when the dictionary is declared as one of<br/>
-/// <see cref="object"/>s. That is the declaration Newtonsoft can use too, so a type with extension data for both serializers has it.</summary>
+/// <see cref="object"/>s.</summary>
 ///<remarks>System.Text.Json reads and writes the values of such a dictionary as values behind <see cref="object"/>, which Compze's serializer<br/>
 /// writes with their <c>$type</c>, and reads only from one. A stored member the type has no member for has none: it is the stored JSON itself.<br/>
 /// So System.Text.Json is given, in place of the dictionary, a view of it whose values are <see cref="JsonElement"/>s, which it reads and<br/>

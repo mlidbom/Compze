@@ -1,5 +1,3 @@
-using Compze.Contracts;
-using Compze.Tessaging.TessageBus.Exceptions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ReflectionCE;
@@ -10,12 +8,9 @@ using Compze.Tessaging.Endpoints.Exceptions;
 using Compze.Tessaging.Engine.HandlerRegistration;
 using Compze.Tessaging.Peers._internal;
 using Compze.Tessaging._private.Routing;
-using Compze.Tessaging.TessageBus._private.TessageHandling.Dispatching;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Typermedia.Client;
 using Compze.Threading;
-
-using Compze.Tessaging._private.Transport.Advertisement;
 
 namespace Compze.Tessaging._private.HandlerAvailability;
 

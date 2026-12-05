@@ -128,8 +128,8 @@ public sealed class MemoryImageStateStoreBuilder
    /// folder for each class, which <paramref name="declare"/> declares, holding exactly what Compze's serializer of snapshots makes of the<br/>
    /// taggregate's snapshot. A unit of work's files are written all or none. The container then resolves <see cref="ITaggregateJsonFiles"/>,<br/>
    /// which gives each file's path and text and restores a taggregate from that text.</summary>
-   ///<remarks><b>The container registers Compze's serializer of snapshots,</b> such as with Compze.Serialization.Newtonsoft's<br/>
-   /// <c>NewtonsoftTaggregateSnapshotSerializer()</c>. A snapshot is a consumer's type, so the store serializes it as Compze serializes every<br/>
+   ///<remarks><b>The container registers Compze's serializer of snapshots,</b> with Compze.Serialization.SystemTextJson's<br/>
+   /// <c>SystemTextJsonTaggregateSnapshotSerializer()</c>. A snapshot is a consumer's type, so the store serializes it as Compze serializes every<br/>
    /// consumer's type it keeps: a polymorphic value in it is written with the <c>TypeId</c> the type map gives its type, which needs a<br/>
    /// mapping, so that its type can be renamed freely. The snapshot type itself needs none.</remarks>
    ///<remarks><b>One memory image at a time uses the files,</b> whichever process on the machine it is in: the store's first load takes the<br/>

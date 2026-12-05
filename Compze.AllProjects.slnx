@@ -209,10 +209,6 @@
   <Folder Name="/Compze.DependencyInjection/Containers/">
     <Project Path="src/Compze.DependencyInjection.Autofac.Extensions.Hosting/Compze.DependencyInjection.Autofac.Extensions.Hosting.csproj" />
     <Project Path="src/Compze.DependencyInjection.Autofac/Compze.DependencyInjection.Autofac.csproj" />
-    <Project Path="src/Compze.DependencyInjection.DryIoc.Extensions.Hosting/Compze.DependencyInjection.DryIoc.Extensions.Hosting.csproj" />
-    <Project Path="src/Compze.DependencyInjection.DryIoc/Compze.DependencyInjection.DryIoc.csproj" />
-    <Project Path="src/Compze.DependencyInjection.LightInject.Extensions.Hosting/Compze.DependencyInjection.LightInject.Extensions.Hosting.csproj" />
-    <Project Path="src/Compze.DependencyInjection.LightInject/Compze.DependencyInjection.LightInject.csproj" />
     <Project Path="src/Compze.DependencyInjection.Microsoft.Extensions.Hosting/Compze.DependencyInjection.Microsoft.Extensions.Hosting.csproj" />
     <Project Path="src/Compze.DependencyInjection.Microsoft/Compze.DependencyInjection.Microsoft.csproj" />
   </Folder>
@@ -243,11 +239,10 @@
     <Project Path="test/Compze.Internals.Logging.Specifications/Compze.Internals.Logging.Specifications.csproj" />
   </Folder>
   <Folder Name="/Compze.Internals/Serialization/">
-    <Project Path="src/Compze.Serialization.Newtonsoft/Compze.Serialization.Newtonsoft.csproj" />
     <Project Path="src/Compze.Serialization.SystemTextJson/Compze.Serialization.SystemTextJson.csproj" />
   </Folder>
   <Folder Name="/Compze.Internals/Serialization/Specifications/">
-    <Project Path="test/Compze.Serialization.Newtonsoft.InternalSpecifications/Compze.Serialization.Newtonsoft.InternalSpecifications.csproj" />
+    <Project Path="test/Compze.Serialization.SystemTextJson.InternalSpecifications/Compze.Serialization.SystemTextJson.InternalSpecifications.csproj" />
   </Folder>
   <Folder Name="/Compze.Internals/Sql/">
     <Project Path="src/Compze.Sql.Common/Compze.Sql.Common.csproj" />
@@ -272,7 +267,6 @@
   </Folder>
   <Folder Name="/Compze.Tessaging/">
     <Project Path="src/Compze.Tessaging.Abstractions/Compze.Tessaging.Abstractions.csproj" />
-    <Project Path="src/Compze.Tessaging.Transport.AspNetCore/Compze.Tessaging.Transport.AspNetCore.csproj" />
     <Project Path="src/Compze.Tessaging/Compze.Tessaging.csproj" />
   </Folder>
   <Folder Name="/Compze.Tessaging/Specifications/">

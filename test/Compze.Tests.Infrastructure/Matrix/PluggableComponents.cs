@@ -1,8 +1,7 @@
-
 namespace Compze.Tests.Infrastructure.Matrix;
 
-///<summary>One combination of the pluggable components a test run exercises: which SQL backend, DI container, serializer and transport the framework is wired with. The test matrix runs the suite once per configured combination.</summary>
-public readonly record struct PluggableComponents(SqlLayer SqlLayer, DIContainer DiContainer, Serializer Serializer, Transport Transport)
+///<summary>One combination of the pluggable components a test run exercises: which SQL backend, DI container and transport the framework is wired with. The test matrix runs the suite once per configured combination.</summary>
+public readonly record struct PluggableComponents(SqlLayer SqlLayer, DIContainer DiContainer, Transport Transport)
 {
-   public override string ToString() => $"{SqlLayer}:{DiContainer}:{Serializer}:{Transport}";
+   public override string ToString() => $"{SqlLayer}:{DiContainer}:{Transport}";
 }

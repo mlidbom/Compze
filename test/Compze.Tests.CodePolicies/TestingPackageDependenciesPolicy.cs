@@ -29,7 +29,7 @@ public static class TestingPackageDependenciesPolicy
 
    static readonly HashSet<string> OtherImplementations = new(StringComparer.OrdinalIgnoreCase)
    {
-      "Microsoft.AspNetCore.App", "Newtonsoft.Json", "Autofac", "DryIoc", "DryIoc.dll", "LightInject", "Microsoft.Extensions.DependencyInjection"
+      "Microsoft.AspNetCore.App", "Autofac", "Microsoft.Extensions.DependencyInjection"
    };
 
    static readonly Dictionary<string, string> EngineByDriver = new(StringComparer.OrdinalIgnoreCase)
