@@ -11,8 +11,12 @@ function C-SimulateRelease {
     NuGet pushes, GitHub releases, and git tags — without actually doing any of it.
 
     The post-release binding check (.github/scripts/PostReleaseBindingCheck/README.md)
-    stops the run, as it would stop the release, when the new packages and nuget.org's
-    newest version of the other packages would fail at runtime against each other.
+    stops the run, as it would stop the release, when the new packages and the newest
+    published version of the other packages would fail at runtime against each other.
+    Published means on a public feed: the shared feed, which serves a release minutes
+    after its merge, or nuget.org (.github/scripts/lib/PublicFeeds.ps1). So it can run as
+    soon as the release before has finished publishing, and refuses until then: while a
+    version with a release tag is on neither feed, or one on a feed has no release tag.
 
     It refuses, before packing, as the release refuses, when a package that the release
     doesn't release, its version having a release tag, has shipped files that changed since

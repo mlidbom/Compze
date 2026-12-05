@@ -1,7 +1,7 @@
 # What the release says about each package it publishes: the package's changelog section for its version (see
 # Changelogs.ps1), which must state the dependency floors the version raises across a minor version (see
 # DependencyFloors.ps1) and the exact-version dependencies it changes (see ExactVersionDependencies.ps1). Needs
-# Changelogs.ps1, PackageManifests.ps1, DependencyFloors.ps1, ExactVersionDependencies.ps1 and NuGetOrgVersions.ps1
+# Changelogs.ps1, PackageManifests.ps1, DependencyFloors.ps1, ExactVersionDependencies.ps1 and PublicFeeds.ps1
 # dot-sourced too.
 
 function GetReleaseDetails($Package) {
@@ -21,13 +21,14 @@ function GetReleaseDetails($Package) {
     }
 }
 
-function FindDependencyLinesErrors($Package, $ReleaseDetails, $VersionsOnNuGetOrg) {
-    # Why the changelog section's lines about the version's Compze dependencies, against the previous version on nuget.org,
-    # are missing or wrong; nothing when they are right. One line states the dependency floors the version raises across a
-    # minor version (DependencyFloors.ps1), the other the exact-version dependencies it changes (ExactVersionDependencies.ps1).
-    # The first release of a package changes neither, and then the section must have neither line.
-    $previousVersion = @($VersionsOnNuGetOrg | Where-Object { [semver]$_ -lt [semver]$Package.Version }) | Select-Object -Last 1
-    $previousManifest = if ($previousVersion) { ReadNuGetOrgPackageManifest $Package.PackageName $previousVersion } else { $null }
+function FindDependencyLinesErrors($Package, $ReleaseDetails, $PublishedVersions) {
+    # Why the changelog section's lines about the version's Compze dependencies, against the previous published version
+    # (PublicFeeds.ps1), are missing or wrong; nothing when they are right. One line states the dependency floors the
+    # version raises across a minor version (DependencyFloors.ps1), the other the exact-version dependencies it changes
+    # (ExactVersionDependencies.ps1). The first release of a package changes neither, and then the section must have
+    # neither line.
+    $previousVersion = @($PublishedVersions | Where-Object { [semver]$_ -lt [semver]$Package.Version }) | Select-Object -Last 1
+    $previousManifest = if ($previousVersion) { ReadPublishedPackageManifest $Package.PackageName $previousVersion } else { $null }
     $manifest = ReadNupkgManifest $Package.NupkgPath
     $section = "the $($Package.Version) section of src/$($Package.PackageName)/CHANGELOG.md"
     $previously = if ($previousVersion) { $previousVersion } else { 'the version before it' }
@@ -53,12 +54,12 @@ function GetAllReleaseDetails($Packages) {
     # raises across a minor version or the exact-version dependencies it changes.
     $errors = @()
     $result = @()
-    $versionsOnNuGetOrgByPackageName = GetNuGetOrgRestorableVersionsMap @($Packages | ForEach-Object { $_.PackageName })
+    $publishedVersionsByPackageName = GetPublishedVersionsMap @($Packages | ForEach-Object { $_.PackageName })
 
     foreach ($pkg in $Packages) {
         $resolved = GetReleaseDetails $pkg
         if ($resolved) {
-            $errors += @(FindDependencyLinesErrors $pkg $resolved $versionsOnNuGetOrgByPackageName[$pkg.PackageName] | Where-Object { $_ })
+            $errors += @(FindDependencyLinesErrors $pkg $resolved $publishedVersionsByPackageName[$pkg.PackageName] | Where-Object { $_ })
             $result += $resolved
         } else {
             $changelogPath = FindProjectChangelogPath $pkg.PackageName

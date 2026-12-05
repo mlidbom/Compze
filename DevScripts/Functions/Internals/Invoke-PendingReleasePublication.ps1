@@ -46,13 +46,6 @@ function Invoke-PendingReleasePublication {
             throw "The trial includes a version outside $TrialVersionSuffix. Nothing was published."
         }
 
-        $restorableOnNuGetOrg = Get-NuGetOrgRestorableVersions -PackageId @($packagesToRelease | ForEach-Object { $_.PackageName })
-        $alreadyOnNuGetOrg = @($packagesToRelease | Where-Object { $restorableOnNuGetOrg[$_.PackageName] -contains $_.Version.ToLowerInvariant() })
-        if ($alreadyOnNuGetOrg.Count -gt 0) {
-            throw ("C-Publish-ToPendingReleaseFeed: nuget.org already has $(($alreadyOnNuGetOrg | ForEach-Object { "$($_.PackageName) $($_.Version)" }) -join ', '), " +
-                   "but no release tag exists for it: a release likely crashed after pushing (C-SimulateRelease's summary shows it as TAG MISSING). Nothing was published.")
-        }
-
         Push-Location $script:CompzeRoot
         try {
             & (Join-Path $script:CompzeRoot ".github/scripts/Invoke-PostReleaseBindingCheck.ps1") -NupkgsPath $nupkgsDirectory

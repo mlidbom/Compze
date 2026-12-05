@@ -3,7 +3,7 @@
 function Test-IsLocalBuildInGlobalPackages {
     <#
     .SYNOPSIS
-    Whether the NuGet global packages folder holds a local build of the version: one extracted from a folder rather than from nuget.org
+    Whether the NuGet global packages folder holds a local build of the version: one extracted from a folder rather than from a feed on the web, such as nuget.org or the shared feed
     #>
     [CmdletBinding()]
     param(
@@ -16,5 +16,5 @@ function Test-IsLocalBuildInGlobalPackages {
     )
 
     $extractedFrom = Get-NuGetGlobalPackagesEntrySource -GlobalPackagesDirectory $GlobalPackagesDirectory -PackageId $PackageId -Version $Version
-    return [bool]($extractedFrom -and $extractedFrom -notlike "https://api.nuget.org/*")
+    return [bool]($extractedFrom -and $extractedFrom -notmatch '^https?://')
 }

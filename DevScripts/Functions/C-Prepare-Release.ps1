@@ -16,8 +16,9 @@ function C-Prepare-Release {
       gets the lines the release requires: when the version raises Compze dependency floors across a minor version
       (.github/scripts/lib/DependencyFloors.ps1 says why), and when it changes its exact-version dependencies
       (.github/scripts/lib/ExactVersionDependencies.ps1). It loses a line that no longer holds. They are computed as the
-      release computes them, against the package's previous version on nuget.org. A version prepared before its
-      dependencies were gets its lines then, so running the command again is safe.
+      release computes them, against the package's previous published version: the newest before it on nuget.org or the
+      shared feed, which serves a release minutes after its merge. A version prepared before its dependencies were gets its
+      lines then, so running the command again is safe.
 
     A package whose top section gained nothing isn't prepared: a change no changelog entry describes isn't one to release.
     Neither is a package without a release tag at its version: a new package, or one already prepared.

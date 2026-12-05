@@ -15,9 +15,9 @@ public abstract class PostReleaseBindingCheckSpecification : IDisposable
 
    protected FixturePackages Packages { get; } = new();
 
-   protected static IReadOnlyList<BindingFailure> FailuresOf(IEnumerable<FixturePackage> thisRelease, IEnumerable<FixturePackage> onNuGetOrg)
+   protected static IReadOnlyList<BindingFailure> FailuresOf(IEnumerable<FixturePackage> thisRelease, IEnumerable<FixturePackage> published)
    {
-      using var packageSet = PostReleasePackageSet.Load(thisRelease.Select(package => package.NupkgPath), onNuGetOrg.Select(package => package.NupkgPath));
+      using var packageSet = PostReleasePackageSet.Load(thisRelease.Select(package => package.NupkgPath), published.Select(package => package.NupkgPath));
       return packageSet.FindBindingFailures();
    }
 
@@ -30,7 +30,7 @@ public abstract class PostReleaseBindingCheckSpecification : IDisposable
       var releasedVersionOfTheLibrary = Packages.Pack(LibraryId, "1.0.0", releasedLibrary);
       var packageUsingTheLibrary = Packages.Pack(ReleasedPackageId, "1.0.0", releasedPackage, releasedVersionOfTheLibrary);
       var versionOfTheLibraryInThisRelease = Packages.Pack(LibraryId, "2.0.0", libraryInThisRelease);
-      return FailuresOf(thisRelease: [versionOfTheLibraryInThisRelease], onNuGetOrg: [packageUsingTheLibrary]);
+      return FailuresOf(thisRelease: [versionOfTheLibraryInThisRelease], published: [packageUsingTheLibrary]);
    }
 
    /// <summary>Each failure as <c>Kind: Explanation</c>, such as <c>MissingMember: System.String Greeter::Greet() is missing</c>.</summary>
