@@ -4,6 +4,10 @@ All notable changes to Compze.DbPool.ServiceClient will be documented in this fi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.7.1-alpha
+
+- **A request leaves no connection waiting out its close:** the client aborts each connection once it has read the answer. A connection closed in the usual way kept its client port for two minutes on Windows, so some 130 requests a second from one machine to a service on that machine used up its ports, and connects failed with "Only one usage of each socket address".
+
 ## 0.7.0-alpha
 
 - **Talks to the DbPool service over a protocol of its own,** at the same port, 7531, in place of Compze's Tessaging and the service's registry server: TCP, a connection for each request, JSON, and the protocol's version in each request. A breaking change, as an alpha's may be: it needs a DbPool service of this release, and a service of another release refuses it, saying which version each speaks. Upgrade the service and this package together. It no longer depends on Compze.Tessaging, Compze.Hosting, Compze.Serialization.SystemTextJson, Compze.DependencyInjection.Microsoft or Compze.TypeIdentifiers.DependencyInjection.
@@ -12,7 +16,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - A synchronous reservation from a service that stops answering ends after 45 seconds, also while every thread-pool thread is busy: the socket's own timeout ends it.
 - **Needs Compze.DbPool.Service 0.5.0-alpha or later,** which speaks the same protocol: upgrade the services the pools use with the client.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.DbPool 0.12.0-alpha (was 0.11.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
-- **A request leaves no connection waiting out its close:** the client aborts each connection once it has read the answer. A connection closed in the usual way kept its client port for two minutes on Windows, so some 130 requests a second from one machine to a service on that machine used up its ports, and connects failed with "Only one usage of each socket address".
 
 ## 0.6.0-alpha
 
