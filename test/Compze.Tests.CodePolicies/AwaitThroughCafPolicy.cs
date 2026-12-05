@@ -39,7 +39,7 @@ public static class AwaitThroughCafPolicy
    [XF] public static void It_finds_each_call_to_a_ConfigureAwait_that_caf_replaces_in_any_member_whether_awaited_or_not()
    {
       var member = typeof(CodeThatCallsEachConfigureAwaitThatCafReplaces).FullName;
-      CallsToAConfigureAwaitThatCafReplacesIn(TheTypeAndTheTypesNestedIn(typeof(CodeThatCallsEachConfigureAwaitThatCafReplaces)))
+      CallsToAConfigureAwaitThatCafReplacesIn(typeof(CodeThatCallsEachConfigureAwaitThatCafReplaces).AndTheTypesNestedInIt())
         .Must().SequenceEqual([
             $"{member}.{nameof(CodeThatCallsEachConfigureAwaitThatCafReplaces.AwaitsATaskConfiguredByOptions)} calls Task.ConfigureAwait(ConfigureAwaitOptions)",
             $"{member}.{nameof(CodeThatCallsEachConfigureAwaitThatCafReplaces.AwaitsATaskOfAResultConfiguredByOptions)} calls Task<Int32>.ConfigureAwait(ConfigureAwaitOptions)",
@@ -77,7 +77,7 @@ public static class AwaitThroughCafPolicy
               .SelectMany(type => type.GetMethods(DeclaredByTheType).Concat<MethodBase>(type.GetConstructors(DeclaredByTheType)))
               .SelectMany(method => method.MethodsItsBodyCalls()
                                           .Where(IsAConfigureAwaitThatCafReplaces)
-                                          .Select(configureAwait => $"{method.TypeAndMemberItWasWrittenIn()} calls {ReadableSignatureOf(configureAwait)}"))
+                                          .Select(configureAwait => $"{method.TypeAndMemberItWasWrittenIn()} calls {configureAwait.ReadableSignature()}"))
               .Distinct()
               .Order(StringComparer.Ordinal)
    ];
@@ -88,18 +88,6 @@ public static class AwaitThroughCafPolicy
     || (method.DeclaringType == typeof(TaskAsyncEnumerableExtensions) && method.GetParameters()[0].ParameterType == typeof(IAsyncDisposable)));
 
    static Type GenericTypeDefinitionOf(Type type) => type.IsGenericType ? type.GetGenericTypeDefinition() : type;
-
-   ///<summary>Such as <c>Task&lt;Int32&gt;.ConfigureAwait(Boolean)</c>.</summary>
-   static string ReadableSignatureOf(MethodBase method) =>
-      $"{ReadableNameOf(method.DeclaringType!)}.{method.Name}({string.Join(", ", method.GetParameters().Select(parameter => ReadableNameOf(parameter.ParameterType)))})";
-
-   static string ReadableNameOf(Type type) =>
-      type.IsGenericType ? $"{type.Name.Split('`')[0]}<{string.Join(", ", type.GetGenericArguments().Select(ReadableNameOf))}>" : type.Name;
-
-   static IEnumerable<Type> TheTypeAndTheTypesNestedIn(Type outermostType) =>
-      outermostType.Assembly.GetTypes().Where(type => IsTheTypeOrNestedIn(type, outermostType));
-
-   static bool IsTheTypeOrNestedIn(Type type, Type outermostType) => type == outermostType || (type.DeclaringType is {} declaringType && IsTheTypeOrNestedIn(declaringType, outermostType));
 
    ///<summary>Calls each ConfigureAwait that caf replaces, in each kind of member the compiler generates code for, for<br/>
    /// <see cref="It_finds_each_call_to_a_ConfigureAwait_that_caf_replaces_in_any_member_whether_awaited_or_not"/>. Never run.</summary>
