@@ -87,7 +87,7 @@ sealed class TcpConnectByName
       {
          T result;
          try { result = operation(); }
-         //review: This thread entry point must hand any failure to the caller, including a failure of the OS resolver.
+         //rationale:violation-approved:Magnus-2026-12-05: Hand every failure of the DNS lookup or TCP handshake back to the connecting thread.
 #pragma warning disable CA1031 // At the thread entry point every failure is captured for propagation on the connecting thread.
          catch(Exception failure)
 #pragma warning restore CA1031
