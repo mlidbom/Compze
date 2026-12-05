@@ -109,12 +109,33 @@ jobs:
     secrets:
       deploy-key: ${{ secrets.NUGET_FEED_DEPLOY_KEY }}
 
+  # Tags each version, by creating its GitHub release, as soon as the shared feed serves it: then the release has finished
+  # publishing, and the next one can start (Assert-NoEarlierReleaseIsPublishing.ps1). Nothing waits for nuget-org.
+  github-releases:
+    needs: [pack, shared-feed]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.pack.outputs.artifact }}
+          path: release
+      - name: Create the GitHub releases and their tags
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/Publish-ReleaseArtifact.ps1 -Directory release -To GitHubReleases
+
   nuget-org:
     needs: pack
     if: ${{ needs.pack.outputs.artifact && !inputs.dry-run }}
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
       id-token: write
     steps:
       - uses: actions/checkout@v7
@@ -129,12 +150,11 @@ jobs:
         id: nuget-login
         with:
           user: MagnusLidbom
-      - name: Publish the packed files and their GitHub releases
+      - name: Push the packed files to nuget.org
         shell: pwsh
         env:
-          GH_TOKEN: ${{ github.token }}
           NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
-        run: .github/scripts/Publish-ReleaseArtifact.ps1 -Directory release
+        run: .github/scripts/Publish-ReleaseArtifact.ps1 -Directory release -To NuGetOrg
 
   prune:
     needs: [pack, shared-feed, nuget-org]
