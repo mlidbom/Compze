@@ -4,9 +4,14 @@
 # PostgreSQL the server's log of lock waits and slow statements, printed when the job's containers stop.
 #
 # To hunt a flake: create a branch named flake-hunt/<what is hunted>, set the hunt below - the combination in the matrix, the
-# test project, a filter of its tests if any, and the number of runs in the env block - and push. Every push of the branch is one hunt. ci.yml ignores
-# flake-hunt/** branches, so a hunt does not also queue the full matrix ahead of its own runners. The persistence may be
-# PgSql or MsSql, whose servers run in service containers, or a SQLite one; di may be one container or "every".
+# test project, a filter of its tests if any, and the number of runs in the env block - and push. Every push of the branch is
+# one hunt. ci.yml ignores flake-hunt/** branches, so a hunt does not also queue the full matrix ahead of its own runners. The
+# persistence may be PgSql or MsSql, whose servers run in service containers, or a SQLite one; di may be one container or "every".
+#
+# One hunt at a time, on at most 8 runners: a hunt that starts while another is queued or under way fails at once, naming it,
+# and max-parallel keeps the rest of the account's runners for CI: several hunts at once are a logjam that keeps anything
+# else from running (Magnus, 2026-12-05, topic 2584f97bd5a84eb18a9f133d6dcb08b9). The skill diagnosing-ci-flakiness says
+# how to size a hunt.
 #
 # os in the matrix is the runner's operating system: ubuntu-latest, or windows-latest for a flake that CI shows only on Windows.
 # Service containers run only on Linux, so a hunt on Windows is a hunt on SQLite.
@@ -27,7 +32,24 @@ permissions:
   contents: read
 
 jobs:
+  one-hunt-at-a-time:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: Refuse to start while another hunt is queued or under way
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          others=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/flake-hunt.yml/runs?per_page=100" \
+                     --jq ".workflow_runs[] | select(.status != \"completed\" and .id != $GITHUB_RUN_ID) | \"\(.html_url) on \(.head_branch), \(.status)\"")
+          if [ -n "$others" ]; then
+            echo "::error::Another flake hunt is queued or under way. One hunt at a time: push this one again once it has finished, or cancel it. $others"
+            exit 1
+          fi
+
   hunt:
+    needs: one-hunt-at-a-time
     runs-on: ${{ matrix.os }}
     timeout-minutes: 50
 
@@ -37,6 +59,7 @@ jobs:
 
     strategy:
       fail-fast: false
+      max-parallel: 8
       matrix:
         runner: [1, 2, 3, 4, 5, 6, 7, 8]
         os: [ubuntu-latest]
