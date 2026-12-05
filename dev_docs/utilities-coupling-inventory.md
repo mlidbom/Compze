@@ -1,5 +1,12 @@
 # The utilities in a repository of their own: what couples them to Compze, and a proposed split
 
+> **Where the move stands, 2026-12-05:** step 1 is released. Contracts, Unit, Underscore and the xUnit family are in
+> mlidbom/Compze.Utilities with their history, and released from there (Contracts 0.7.3, Unit and Underscore 0.6.1-beta,
+> the xUnit family 0.13.0-beta). Compze takes them as packages: its shipped packages at the versions they already
+> depended on (Contracts 0.7.2, Unit and Underscore 0.6.0-beta), its tests at the xUnit family 0.13.0-beta. Steps 2 and 3
+> were done in the new repository, not in Compze. Must and the Threading family are next. The as-built record is in
+> `dev_docs/strategic/library-extraction-plan.md`; this mapping is kept as the analysis the move followed.
+
 **The release drag Magnus wants gone is one InternalsVisibleTo grant, and removing it needs no move.** Compze.Threading
 grants its internals to Compze.Internals.SystemCE, which uses exactly five internal constructors, all in `caf()`. Through
 the exact-version pins that grant implies, every Threading release releases 35 packages. Moving `caf()` into Threading,
