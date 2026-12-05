@@ -107,7 +107,7 @@ function C-Test {
     exactly how it reads a filter.
 
     A project that isn't built, as with -NoBuild after building only some projects, can't run its tests: it lists the
-    projects not built, and runs those that are. When no built test project can hold a test the filter matches, the run
+    test projects not built, those in a folder named test, and runs those that are. When no built test project can hold a test the filter matches, the run
     fails, saying so.
 
     .PARAMETER WhatIf
@@ -221,10 +221,10 @@ function C-Test {
         $aboutTheProjectsNotBuilt = ''
         if ($Filter) {
             $projectsTheFilterCanMatch = Get-TestProjectsAFilterCanMatch -Filter $Filter
-            $projectsNotBuilt = @($projectsTheFilterCanMatch.NamesOfTheProjectsNotBuilt)
-            if ($projectsNotBuilt) {
-                Write-Host "Not built, so not run: $($projectsNotBuilt -join ', ')" -ForegroundColor Yellow
-                $aboutTheProjectsNotBuilt = ", and the projects listed above as not built can't run their tests: build them$(if ($NoBuild) { ', or run C-Test without -NoBuild' })"
+            $testProjectsNotBuilt = @($projectsTheFilterCanMatch.NamesOfTheTestProjectsNotBuilt)
+            if ($testProjectsNotBuilt) {
+                Write-Host "Test projects not built, so not run: $($testProjectsNotBuilt -join ', ')" -ForegroundColor Yellow
+                $aboutTheProjectsNotBuilt = ", and the test projects listed above as not built can't run their tests: build them$(if ($NoBuild) { ', or run C-Test without -NoBuild' })"
             }
             if (-not $projectsTheFilterCanMatch.Projects) {
                 Write-CommandFailure -Command $PSCmdlet -Message "The filter $Filter matched no test: no built test project holds a class and method of a name it matches$aboutTheProjectsNotBuilt."

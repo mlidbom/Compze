@@ -26,7 +26,8 @@ function Get-TestProjectsAFilterCanMatch {
     - WhyEveryBuiltProjectRuns: when it can't read the filter, why; then Projects holds every built project
     - Projects: for each built project that can hold a test the filter matches, its Path as the solution gives it, its
       Name, and WhyItRuns
-    - NamesOfTheProjectsNotBuilt: the names of the projects the solution builds that aren't built, whose tests can't run
+    - NamesOfTheTestProjectsNotBuilt: the names of the test projects the solution builds that aren't built, whose tests
+      can't run: those in a folder named test, where Compze keeps its test projects
     #>
     [CmdletBinding()]
     param(

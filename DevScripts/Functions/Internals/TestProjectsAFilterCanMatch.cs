@@ -9,7 +9,7 @@
 //   TestProjectsAFilterCanMatch.cs match <solution> <filter>
 //     Writes JSON: the built projects of the solution that can hold a test the filter matches, each by its path as the
 //     solution gives it, with why it runs, or, when it can't read the filter, every built project and why; and the names of
-//     the projects the solution builds that aren't built.
+//     the test projects the solution builds that aren't built.
 //   TestProjectsAFilterCanMatch.cs check <folder>
 //     Checks what match rests on against the tests that ran, by the TRX files in the folder, such as those C-Test
 //     -KeepResultsIn keeps: that each test's name is among those it reads in the test's assembly. Writes those that aren't,
@@ -75,29 +75,29 @@ class TestsThatRan
 }
 
 /// <summary>The built projects of a solution that can hold a test a filter matches, with why each runs, or every built
-/// project, and why, when the filter can't be read; and the projects the solution builds that aren't built, whose tests
-/// can't run.</summary>
+/// project, and why, when the filter can't be read; and the test projects the solution builds that aren't built, whose
+/// tests can't run.</summary>
 class TestProjectsAFilterCanMatch
 {
-   TestProjectsAFilterCanMatch(string? whyEveryBuiltProjectRuns, IReadOnlyList<ProjectThatRuns> projects, IReadOnlyList<string> namesOfTheProjectsNotBuilt)
+   TestProjectsAFilterCanMatch(string? whyEveryBuiltProjectRuns, IReadOnlyList<ProjectThatRuns> projects, IReadOnlyList<string> namesOfTheTestProjectsNotBuilt)
    {
       WhyEveryBuiltProjectRuns = whyEveryBuiltProjectRuns;
       Projects = projects;
-      NamesOfTheProjectsNotBuilt = namesOfTheProjectsNotBuilt;
+      NamesOfTheTestProjectsNotBuilt = namesOfTheTestProjectsNotBuilt;
    }
 
    public string? WhyEveryBuiltProjectRuns { get; }
    public IReadOnlyList<ProjectThatRuns> Projects { get; }
-   public IReadOnlyList<string> NamesOfTheProjectsNotBuilt { get; }
+   public IReadOnlyList<string> NamesOfTheTestProjectsNotBuilt { get; }
 
    public static TestProjectsAFilterCanMatch Of(string solution, string filterText)
    {
       var projectsTheSolutionBuilds = SolutionProject.AllIn(solution).Where(project => project.TheSolutionBuildsIt).ToList();
       var builtProjects = projectsTheSolutionBuilds.Where(project => !project.IsNotBuilt()).ToList();
-      var namesOfTheProjectsNotBuilt = projectsTheSolutionBuilds.Where(project => project.IsNotBuilt())
-                                                                .Select(project => project.Name)
-                                                                .Order(StringComparer.Ordinal)
-                                                                .ToList();
+      var namesOfTheTestProjectsNotBuilt = projectsTheSolutionBuilds.Where(project => project.IsInATestFolder && project.IsNotBuilt())
+                                                                    .Select(project => project.Name)
+                                                                    .Order(StringComparer.Ordinal)
+                                                                    .ToList();
 
       TestFilter filter;
       try
@@ -111,7 +111,7 @@ class TestProjectsAFilterCanMatch
                                                 builtProjects.Select(project => project.ThatRuns(whyEveryBuiltProjectRuns))
                                                              .OrderBy(it => it.Name, StringComparer.Ordinal)
                                                              .ToList(),
-                                                namesOfTheProjectsNotBuilt);
+                                                namesOfTheTestProjectsNotBuilt);
       }
 
       var projects = builtProjects.AsParallel()
@@ -120,7 +120,7 @@ class TestProjectsAFilterCanMatch
                                   .Select(it => it.Project.ThatRuns(it.WhyItRuns!))
                                   .OrderBy(it => it.Name, StringComparer.Ordinal)
                                   .ToList();
-      return new TestProjectsAFilterCanMatch(whyEveryBuiltProjectRuns: null, projects, namesOfTheProjectsNotBuilt);
+      return new TestProjectsAFilterCanMatch(whyEveryBuiltProjectRuns: null, projects, namesOfTheTestProjectsNotBuilt);
    }
 }
 
@@ -167,6 +167,12 @@ class SolutionProject
    public string PathInSolution { get; }
    public string Name => Path.GetFileNameWithoutExtension(PathInSolution);
    public bool TheSolutionBuildsIt { get; }
+
+   /// <summary>Whether it is in a folder named test, where Compze keeps its test projects: test/&lt;project name&gt;/, and
+   /// samples/AccountManagement/test/&lt;project name&gt;/ for the sample's. Whether a project is a test project only
+   /// MSBuild can tell; this tells which unbuilt projects to name as test projects that didn't run.</summary>
+   public bool IsInATestFolder => PathInSolution.Split('/', '\\').SkipLast(1).Any(folder => folder.Equals("test", StringComparison.OrdinalIgnoreCase));
+
    string ProjectFile => Path.GetFullPath(Path.Combine(_solutionFolder, PathInSolution));
    string ProjectFolder => Path.GetDirectoryName(ProjectFile)!;
 
@@ -212,6 +218,11 @@ class SolutionProject
    IReadOnlyList<string> BuiltAssemblies()
    {
       var debugFolder = Path.Combine(ProjectFolder, "bin", "Debug");
+      //bug: Every target framework's folder counts, also one an earlier target framework left behind. With -NoBuild in a
+      //   checkout last built before the projects changed target framework, a project whose only assembly is in the stale
+      //   folder counts as built and runs, and dotnet test --no-build, which looks in the current target framework's
+      //   folder, fails the run on its missing assembly. Get-BuiltOutputFolder.ps1 passes over such a folder by taking the
+      //   one written last; the current target framework, which MSBuild evaluates, is what would tell for sure.
       return Directory.Exists(debugFolder)
                 ? Directory.GetDirectories(debugFolder)
                            .Select(targetFrameworkFolder => Path.Combine(targetFrameworkFolder, $"{Name}.dll"))
