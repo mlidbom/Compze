@@ -13,7 +13,7 @@ public static class PgSqlDbPoolRegistrar
    public static IComponentRegistrar PgSqlDbPoolSqlLayer(this IComponentRegistrar registrar)
    {
       //review-naming: PgSqlDbPoolSqlLayer names no SQL layer any more, since the service does what the layer did. Kept so that existing calls keep their meaning.
-      return DbPoolServiceLenders.RegisterWith(registrar, SqlEngine.PostgreSql, PgSqlDriverPools.Clear, PgSqlSchemaSetUp.Run);
+      return DbPoolServiceLenders.RegisterWith(registrar, SqlEngine.PostgreSql, PgSqlDriverPools.Clear);
    }
 
    extension(IComponentRegistrar @this)

@@ -125,9 +125,8 @@ sealed class DbPoolServiceConnection
    }
 
    ///<summary>Whether <paramref name="exchangeFailed"/> says that the tommand may not have reached the service, or its answer didn't come back:<br/>
-   /// the service may have restarted, and the tommand is posted again.</summary>
-   ///<summary>Whether the exchange failed on the way, so that posting the tommand again may succeed. Not when the service doesn't advertise the<br/>
-   /// tommand: a service that predates it never will.</summary>
+   /// the service may have restarted, and the tommand is posted again. Not when the service doesn't advertise the tommand: a service that<br/>
+   /// predates it never will.</summary>
    static bool IsALostExchange(Exception exchangeFailed) =>
       exchangeFailed is TessageNotExecutedException and not NoHandlerForTypermediaTypeException or TessageOutcomeUnknownException;
 

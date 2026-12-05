@@ -13,7 +13,7 @@ public static class MySqlDbPoolRegistrar
    public static IComponentRegistrar MySqlDbPoolSqlLayer(this IComponentRegistrar registrar)
    {
       //review-naming: MySqlDbPoolSqlLayer names no SQL layer any more, since the service does what the layer did. Kept so that existing calls keep their meaning.
-      return DbPoolServiceLenders.RegisterWith(registrar, SqlEngine.MySql, MySqlDriverPools.Clear, MySqlSchemaSetUp.Run);
+      return DbPoolServiceLenders.RegisterWith(registrar, SqlEngine.MySql, MySqlDriverPools.Clear);
    }
 
    extension(IComponentRegistrar @this)
