@@ -1,4 +1,3 @@
-using Compze.Hosting.SameMachine;
 using Compze.Internals.Testing;
 using Compze.Must;
 using static Compze.Must.MustActions;
@@ -7,6 +6,7 @@ using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.Hosting;
+using Compze.Tests.Infrastructure.Hosting;
 
 namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle;
 
@@ -26,14 +26,13 @@ public class When_discovery_is_waiting_for_a_peers_answer
 
    static async Task StopDuringDiscoveryAsync(bool duringStartup)
    {
-      using var registry = InterprocessEndpointRegistry.OpenOrCreate(Guid.NewGuid().ToString(),
-         Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "EndpointRegistry")));
+      using var registry = new EndpointRegistryInATemporaryDirectory();
       await using var endpoint = new Discoverer().Build(TestEnv.DIContainer.CreateTestingContainerBuilder(),
-                                                         CurrentTestsBestEffortEnvironment.DiscoveringEndpointsThrough(registry));
+                                                         CurrentTestsBestEffortEnvironment.DiscoveringEndpointsThrough(registry.Registry));
       if(!duringStartup) await endpoint.StartAsync();
       using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(15));
       await using var peer = PeerWithholdingItsAnswer.ListeningOnTheCurrentTestsTransport();
-      registry.AnnounceEndpointAddress(new EndpointId(Guid.NewGuid()), peer.Address);
+      registry.Registry.AnnounceEndpointAddress(new EndpointId(Guid.NewGuid()), peer.Address);
       var starting = duringStartup ? endpoint.StartAsync() : null;
       await peer.AwaitARequestAsync(patience.Token);
 

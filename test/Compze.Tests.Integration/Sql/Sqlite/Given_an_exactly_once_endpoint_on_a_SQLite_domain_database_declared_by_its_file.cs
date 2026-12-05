@@ -13,6 +13,7 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using Compze.Threading.Testing;
+using Compze.Tests.Infrastructure.FileSystem;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -25,14 +26,14 @@ public class Given_an_exactly_once_endpoint_on_a_SQLite_domain_database_declared
 {
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
 
-   readonly DirectoryInfo _folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "compze-sqlite-domain-database-file", Guid.NewGuid().ToString("N")));
+   readonly TemporaryDirectory _folder = new();
    readonly IThreadGate _handledGate = IThreadGate.NewOpen(HandlingTimeout, nameof(_handledGate));
    readonly IEndpointHost _host;
    readonly ExactlyOnceEndpoint _endpoint;
 
-   FileInfo DatabaseFile => new(Path.Combine(_folder.FullName, "Accounts.sqlite"));
+   FileInfo DatabaseFile => _folder.File("Accounts.sqlite");
 
-   IReadOnlyList<string> NamesOfTheFilesInTheFolder => [.._folder.GetFiles().Select(it => it.Name)];
+   IReadOnlyList<string> NamesOfTheFilesInTheFolder => [.._folder.Directory.GetFiles().Select(it => it.Name)];
 
    public Given_an_exactly_once_endpoint_on_a_SQLite_domain_database_declared_by_its_file()
    {
@@ -53,7 +54,7 @@ public class Given_an_exactly_once_endpoint_on_a_SQLite_domain_database_declared
    protected override async Task DisposeAsyncInternal()
    {
       await _host.DisposeAsync();
-      if(_folder.Exists) _folder.Delete(recursive: true);
+      _folder.Dispose();
    }
 
    [PCT] public void the_endpoints_inbox_handled_the_tommand() => _handledGate.Passed.Must().Be(1);

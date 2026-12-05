@@ -17,13 +17,13 @@ using System.Collections.Concurrent;
 using Compze.Tessaging;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Threading.Testing;
-using Compze.xUnitMatrix;
 //The unqualified name Program silently resolves to the entry point xUnit v3 generates into THIS test assembly, not to the endpoint host process's class.
 using EndpointHostProcessProgram = Compze.Tests.SameMachine.EndpointHostProcess.Program;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 using Compze.TypeIdentifiers.DependencyInjection;
+using Compze.Tests.Infrastructure.FileSystem;
 
 namespace Compze.Tests.Integration.SameMachine;
 
@@ -34,10 +34,10 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
 {
    //The parent needs its database during startup, the 90-second outside-work scenario and shutdown.
    static readonly TimeSpan ParentDatabaseReservation = TimeSpan.FromMinutes(3);
-   readonly DirectoryInfo _workDirectory = null!;
-   readonly InterprocessEndpointRegistry _registry = null!;
-   readonly IEndpointHost _specificationHost = null!;
-   readonly ExactlyOnceEndpoint _specificationEndpoint = null!;
+   readonly TemporaryDirectory _workDirectory = new();
+   readonly InterprocessEndpointRegistry _registry;
+   readonly IEndpointHost _specificationHost;
+   readonly ExactlyOnceEndpoint _specificationEndpoint;
    readonly ConcurrentQueue<TessageId> _publishedDeadlines = new();
    readonly TaskCompletionSource _deadlineHandled = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly IThreadGate _replyTommandGate = IThreadGate.NewOpen(WaitTimeout.Seconds(1), "replyTommand");
@@ -45,10 +45,8 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
    public Given_a_separate_process_hosting_an_endpoint_discovered_through_a_shared_interprocess_registry()
    {
 
-      _workDirectory = new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "MultiProcess", Guid.NewGuid().ToString()));
-      _workDirectory.Create();
-      var registryName = _workDirectory.Name;
-      _registry = InterprocessEndpointRegistry.OpenOrCreate(registryName, _workDirectory);
+      var registryName = _workDirectory.Directory.Name;
+      _registry = InterprocessEndpointRegistry.OpenOrCreate(registryName, _workDirectory.Directory);
 
       _specificationHost = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder()
                                                                        ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer(ParentDatabaseReservation)),
@@ -105,34 +103,16 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       }
       finally
       {
-         using(_registry) _registry.Delete();
-         await DeleteWorkDirectoryRetryingWhileTheKilledProcessesFileLocksRelease();
-      }
-   }
-
-   ///<summary>The killed process's memory-mapped file sections can outlive its exit by a moment, so the recursive delete retries briefly.<br/>
-   /// Cleaning the OS temp directory is hygiene, not an assertion: if a lock outlasts the retries the directory is left for the OS.</summary>
-   async Task DeleteWorkDirectoryRetryingWhileTheKilledProcessesFileLocksRelease()
-   {
-      for(var attempt = 1; attempt <= 20; attempt++)
-      {
-         try
-         {
-            _workDirectory.Delete(recursive: true);
-            return;
-         }
-         catch(IOException)
-         {
-            await Task.Delay(100);
-         }
+         _registry.Dispose();
+         _workDirectory.Dispose();
       }
    }
 
    [PCT] public async Task an_interrupted_outside_step_recovers_on_its_original_lock_domain_and_a_clean_stop_allows_a_different_domain()
    {
       using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
-      var originalAccount = _workDirectory.CreateSubdirectory("original-account");
-      var differentAccount = _workDirectory.CreateSubdirectory("different-account");
+      var originalAccount = _workDirectory.Directory.CreateSubdirectory("original-account");
+      var differentAccount = _workDirectory.Directory.CreateSubdirectory("different-account");
       var step = new ExternalStepInTheHostProcess();
       using var receipt = new NamedPipeServerStream(step.ReceiptPipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
       await using(var first = StartWorker(originalAccount))
@@ -169,7 +149,7 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       await _replyTommandGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(30));
 
       EndpointHostProcessHandle StartWorker(DirectoryInfo account) =>
-         EndpointHostProcessHandle.Start(_workDirectory.Name, _workDirectory, EndpointHostProcessProgram.OutsideWorkComposition, account);
+         EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, EndpointHostProcessProgram.OutsideWorkComposition, account);
 
       async Task<(int Number, int Previous)> ReadTryAsync(NamedPipeServerStream pipe)
       {
@@ -185,8 +165,8 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       var deadline = new ScheduledDeadline();
       using var timeout = new CancellationTokenSource();
       using var gate = new NamedPipeServerStream(deadline.PublicationGateName, PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
-      await using(var permission = EndpointHostProcessAnnouncement.OpenPermissionPipe(_workDirectory))
-      await using(var publisher = EndpointHostProcessHandle.Start(_workDirectory.Name, _workDirectory, EndpointHostProcessProgram.ExactlyOnceWithDelayedAnnouncement))
+      await using(var permission = EndpointHostProcessAnnouncement.OpenPermissionPipe(_workDirectory.Directory))
+      await using(var publisher = EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, EndpointHostProcessProgram.ExactlyOnceWithDelayedAnnouncement))
       {
          await publisher.AwaitReadyToAnnounceAsync(permission);
          await permission.WriteAsync(new byte[] { 1 });
@@ -200,7 +180,7 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       gate.Disconnect();
       _publishedDeadlines.ToArray().Must().BeEmpty();
 
-      await using var replacement = EndpointHostProcessHandle.Start(_workDirectory.Name, _workDirectory, EndpointHostProcessProgram.ExactlyOnceTessagingComposition);
+      await using var replacement = EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, EndpointHostProcessProgram.ExactlyOnceTessagingComposition);
       await replacement.AwaitWhileItRunsAsync(gate.WaitForConnectionAsync(timeout.Token), "enter the publication gate as the replacement", timeout.Token);
       await gate.WriteAsync(new byte[] { 1 }, timeout.Token);
       await replacement.AwaitWhileItRunsAsync(_deadlineHandled.Task.WaitAsync(timeout.Token), "deliver the published deadline to the specification", timeout.Token);
@@ -209,8 +189,8 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
 
    [PCT] public async Task a_tommand_sent_to_the_process_is_handled_there_and_its_reply_tommand_comes_back()
    {
-      await using var permission = EndpointHostProcessAnnouncement.OpenPermissionPipe(_workDirectory);
-      await using var child = EndpointHostProcessHandle.Start(_workDirectory.Name, _workDirectory, EndpointHostProcessProgram.ExactlyOnceWithDelayedAnnouncement);
+      await using var permission = EndpointHostProcessAnnouncement.OpenPermissionPipe(_workDirectory.Directory);
+      await using var child = EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, EndpointHostProcessProgram.ExactlyOnceWithDelayedAnnouncement);
       await child.AwaitReadyToAnnounceAsync(permission);
       //The child is listening and its database is ready. This send can bind only after the child announces to the shared registry.
       try

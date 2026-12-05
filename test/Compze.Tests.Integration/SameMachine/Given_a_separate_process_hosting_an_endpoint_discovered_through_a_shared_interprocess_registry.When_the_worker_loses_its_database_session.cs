@@ -26,7 +26,7 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       var database = await poolRoot.Resolve<DbPool.IDbPool>().ConnectionStringForAsync("externally gated tommand worker");
       using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(55));
       var token = timeout.Token;
-      var account = _workDirectory.CreateSubdirectory("account");
+      var account = _workDirectory.Directory.CreateSubdirectory("account");
       var previousApplication = $"step-{Guid.NewGuid():N}";
       var nextApplication = $"step-{Guid.NewGuid():N}";
       await using var previous = StartWorker(previousApplication);
@@ -50,12 +50,12 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       }
 
       //The old endpoint has cancelled the invocation, which deliberately stays alive until its receipt arrives.
-      using var cancellationWatch = new FileSystemWatcher(_workDirectory.FullName, $"{step.Id}.stopping");
+      using var cancellationWatch = new FileSystemWatcher(_workDirectory.Directory.FullName, $"{step.Id}.stopping");
       var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
       cancellationWatch.Created += (_, _) => cancelled.TrySetResult();
       cancellationWatch.EnableRaisingEvents = true;
       await previous.RequestOutsideWorkStopAsync();
-      if(!File.Exists(Path.Combine(_workDirectory.FullName, $"{step.Id}.stopping")))
+      if(!File.Exists(Path.Combine(_workDirectory.Directory.FullName, $"{step.Id}.stopping")))
          await cancelled.Task.WaitAsync(token);
       await using var next = StartWorker(nextApplication);
       await using(var owner = control.CreateCommand())
@@ -80,7 +80,7 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       await next.StopOutsideWorkCleanlyAsync(token);
 
       EndpointHostProcessHandle StartWorker(string application) =>
-         EndpointHostProcessHandle.Start(_workDirectory.Name, _workDirectory, HostProcess.OutsideWorkComposition, account,
+         EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, HostProcess.OutsideWorkComposition, account,
             new NpgsqlConnectionStringBuilder(database) { ApplicationName = application, MaxPoolSize = 1, MinPoolSize = 0 }.ConnectionString);
       NamedPipeServerStream OpenReceiptPipe() => new(step.ReceiptPipe, PipeDirection.InOut, 2, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
 

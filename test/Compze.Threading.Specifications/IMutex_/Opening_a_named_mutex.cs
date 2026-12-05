@@ -8,30 +8,31 @@ using Compze.Threading.Testing;
 using Compze.xUnitMatrix;
 using Xunit;
 using static Compze.Must.MustActions;
+using Compze.Tests.Infrastructure.FileSystem;
 
 namespace Compze.Threading.Specifications.IMutex_;
 
 [Collection(nameof(NonParallelCollection))]
 public class Opening_a_named_mutex : UniversalTestBase
 {
-   readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory();
+   readonly TemporaryDirectory _directory = new();
 
-   NamedMutex Open(Action? onAbandonedMutex = null) => NamedMutexMatrixAttribute.Open(_directory.Name, _directory, onAbandonedMutex);
+   NamedMutex Open(Action? onAbandonedMutex = null) => NamedMutexMatrixAttribute.Open(_directory.Directory.Name, _directory.Directory, onAbandonedMutex);
 
-   protected override void DisposeInternal() => _directory.Delete(recursive: true);
+   protected override void DisposeInternal() => _directory.Dispose();
 
    [MutexScopeMatrix] public void a_backslash_in_the_name_of_an_IMutex_throws_ArgumentException() =>
       Invoking(() => MutexScopeMatrixAttribute.Current.OpenMutex(@"name\with\backslash").Dispose()).Must().Throw<ArgumentException>();
 
    [MutexScopeMatrix] public void the_Name_of_an_IMutex_is_the_supplied_name_prefixed_with_its_scope()
    {
-      using var mutex = MutexScopeMatrixAttribute.Current.OpenMutex(_directory.Name);
-      mutex.Name.Must().Be($@"{MutexScopeMatrixAttribute.Current}\{_directory.Name}");
+      using var mutex = MutexScopeMatrixAttribute.Current.OpenMutex(_directory.Directory.Name);
+      mutex.Name.Must().Be($@"{MutexScopeMatrixAttribute.Current}\{_directory.Directory.Name}");
    }
 
    [MutexScopeMatrix] public void IsGlobal_reports_whether_an_IMutex_was_opened_in_global_scope()
    {
-      using var mutex = MutexScopeMatrixAttribute.Current.OpenMutex(_directory.Name);
+      using var mutex = MutexScopeMatrixAttribute.Current.OpenMutex(_directory.Directory.Name);
       mutex.IsGlobal.Must().Be(MutexScopeMatrixAttribute.Current == MutexScope.Global);
    }
 
@@ -65,7 +66,7 @@ public class Opening_a_named_mutex : UniversalTestBase
    ///</summary>
    [MutexScopeMatrix, Skip<MutexScope>(MutexScope.Local, "Only a global mutex spans every user and session.")] public void the_lock_of_an_IMutex_keeps_a_dotNET_named_mutex_of_its_name_for_every_user_and_session_from_being_taken()
    {
-      using var mutex = MutexScopeMatrixAttribute.Current.OpenMutex(_directory.Name);
+      using var mutex = MutexScopeMatrixAttribute.Current.OpenMutex(_directory.Directory.Name);
       using var heldLock = mutex.TakeLock();
       using var mutexForEveryUser = new Mutex(initiallyOwned: false, mutex.Name, new NamedWaitHandleOptions { CurrentUserOnly = false, CurrentSessionOnly = false });
       CanBeTakenOnAnotherThread(mutexForEveryUser).Must().BeFalse();

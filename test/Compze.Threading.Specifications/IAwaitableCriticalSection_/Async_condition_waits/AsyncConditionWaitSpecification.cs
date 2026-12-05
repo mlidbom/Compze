@@ -18,7 +18,7 @@ public abstract class AsyncConditionWaitSpecification : UniversalTestBase
    ///<summary>How long a specification gives a wait to complete before concluding that nothing woke it: a woken wait completes in far less.</summary>
    protected static readonly TimeSpan TimeAWokenWaitWouldHaveCompletedIn = TimeSpan.FromMilliseconds(100);
 
-   private protected IAwaitableCriticalSectionMatrixAttribute.Factory<AsyncConditionWaitSpecification> Factory { get; } = new();
+   private protected IAwaitableCriticalSectionMatrixAttribute.Factory Factory { get; } = new();
 
    protected IAwaitableCriticalSection CriticalSection { get; }
 

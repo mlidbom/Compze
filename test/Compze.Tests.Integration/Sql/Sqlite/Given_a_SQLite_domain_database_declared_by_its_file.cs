@@ -13,6 +13,7 @@ using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.CQRS.MemoryImageStateStore;
+using Compze.Tests.Infrastructure.FileSystem;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -23,10 +24,10 @@ namespace Compze.Tests.Integration.Sql.Sqlite;
 /// an application is.</summary>
 public class Given_a_SQLite_domain_database_declared_by_its_file : UniversalTestBase
 {
-   readonly DirectoryInfo _folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "compze-sqlite-domain-database-file", Guid.NewGuid().ToString("N")));
+   readonly TemporaryDirectory _folder = new();
    readonly List<IDependencyInjectionContainer> _containers = [];
 
-   FileInfo DatabaseFile => new(Path.Combine(_folder.FullName, "domain.sqlite"));
+   FileInfo DatabaseFile => _folder.File("domain.sqlite");
 
    EntityId VocabId { get; } = new(Guid.NewGuid());
 
@@ -51,7 +52,7 @@ public class Given_a_SQLite_domain_database_declared_by_its_file : UniversalTest
    protected override async Task DisposeAsyncInternal()
    {
       foreach(var container in _containers) await container.DisposeAsync();
-      if(_folder.Exists) _folder.Delete(recursive: true);
+      _folder.Dispose();
    }
 
    public class after_a_container_on_it_added_a_vocab_and_was_disposed : Given_a_SQLite_domain_database_declared_by_its_file

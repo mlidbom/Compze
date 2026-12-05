@@ -16,12 +16,13 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.xUnitBDD;
 using static Compze.Must.MustActions;
+using Compze.Tests.Infrastructure.FileSystem;
 
 namespace Compze.Tests.Integration.Serialization;
 
 public class When_an_endpoint_sends_a_union : UniversalTestBase
 {
-   readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("compze-union-endpoint-");
+   readonly TemporaryDirectory _folder = new();
    readonly TaskCompletionSource<Destination> _received = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly IEndpointHost _host;
    readonly ExactlyOnceEndpoint _endpoint;
@@ -29,7 +30,7 @@ public class When_an_endpoint_sends_a_union : UniversalTestBase
    public When_an_endpoint_sends_a_union()
    {
       _host = EndpointHost.Production.Create(() => DIContainer.Microsoft.CreateTestingContainerBuilder(),
-                                            new Environment(new FileInfo(Path.Combine(_folder.FullName, "deliveries.sqlite"))));
+                                            new Environment(_folder.File("deliveries.sqlite")));
       _endpoint = _host.RegisterEndpoint(new Dispatch(_received));
    }
 
@@ -108,6 +109,6 @@ public class When_an_endpoint_sends_a_union : UniversalTestBase
    protected override async Task DisposeAsyncInternal()
    {
       await _host.DisposeAsync();
-      _folder.Delete(recursive: true);
+      _folder.Dispose();
    }
 }

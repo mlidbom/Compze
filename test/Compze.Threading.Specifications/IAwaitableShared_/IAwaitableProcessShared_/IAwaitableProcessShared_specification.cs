@@ -10,7 +10,7 @@ namespace Compze.Threading.Specifications.IAwaitableShared_.IAwaitableProcessSha
 [Collection(nameof(NonParallelCollection))]
 public class IAwaitableProcessShared_specification : UniversalTestBase
 {
-   readonly IAwaitableProcessSharedMatrixAttribute.Factory<IAwaitableProcessShared_specification> _factory = new();
+   readonly IAwaitableProcessSharedMatrixAttribute.Factory _factory = new();
 
    protected override void DisposeInternal() => _factory.Dispose();
 

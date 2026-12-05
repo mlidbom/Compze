@@ -1,6 +1,5 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Hosting.SameMachine;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Endpoints;
@@ -13,6 +12,7 @@ using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.Hosting;
 using static Compze.Must.MustActions;
 using static Compze.Tests.Integration.Hosting.Given_two_best_effort_endpoints_conversing_in_typermedia;
+using Compze.Tests.Infrastructure.Hosting;
 
 // ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
@@ -27,9 +27,7 @@ namespace Compze.Tests.Integration.Tessaging.ProtocolVersions;
 /// says is the only place where whoever deploys the two is told why.</remarks>
 public class Given_an_endpoint_whose_registry_lists_an_endpoint_that_speaks_a_later_version_of_the_transport_protocol : UniversalTestBase
 {
-   readonly InterprocessEndpointRegistry _registry = InterprocessEndpointRegistry.OpenOrCreate(
-      Guid.NewGuid().ToString(),
-      Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "EndpointRegistry")));
+   readonly EndpointRegistryInATemporaryDirectory _registry = new();
 
    SimulatedEndpointOfALaterProtocolVersion _endpointOfTheLaterVersion = null!;
    BestEffortEndpoint _navigatingEndpoint = null!;
@@ -48,9 +46,9 @@ public class Given_an_endpoint_whose_registry_lists_an_endpoint_that_speaks_a_la
    protected override async Task InitializeAsyncInternal()
    {
       _endpointOfTheLaterVersion = SimulatedEndpointOfALaterProtocolVersion.OnTheCurrentTestsTransport();
-      _registry.AnnounceEndpointAddress(new EndpointId(Guid.NewGuid()), _endpointOfTheLaterVersion.Address);
+      _registry.Registry.AnnounceEndpointAddress(new EndpointId(Guid.NewGuid()), _endpointOfTheLaterVersion.Address);
       _navigatingEndpoint = new NavigatingEndpoint().Build(TestEnv.DIContainer.CreateTestingContainerBuilder(),
-                                                           CurrentTestsBestEffortEnvironment.DiscoveringEndpointsThrough(_registry));
+                                                           CurrentTestsBestEffortEnvironment.DiscoveringEndpointsThrough(_registry.Registry));
       await _navigatingEndpoint.StartAsync();
    }
 
