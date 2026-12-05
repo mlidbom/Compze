@@ -58,6 +58,7 @@ function C-Run-TestRun {
     - FailedTests: Array of failed test objects with FullName and DisplayName properties
     - AbortedRuns: Number of test assembly runs that aborted, which report no failed test
     - AssembliesWithNoTestHost: File names of the test assemblies that aborted because no test host could be found for them
+    - AssembliesNotFound: File names of the test assemblies dotnet test didn't find, as of a test project that isn't built
     - TestAssemblyRuns: For each test assembly that ran a test or whose test process crashed, its DLL's Path, in lower case
       as the results give it;
       whether it Passed: its test run completed, with no test failing and its test process alive to the end; how many
@@ -196,6 +197,8 @@ function C-Run-TestRun {
     # An aborted test assembly run reports no failed test: its host couldn't start, or crashed.
     $abortedRuns = @($testOutput | Where-Object { "$_" -match '^Test Run Aborted' }).Count
     $assembliesWithNoTestHost = @($testOutput | ForEach-Object { if ("$_" -match "^Could not find testhost for test source '(.+)'\.") { [System.IO.Path]::GetFileName($Matches[1]) } })
+    # A test project that isn't built fails the run with no failed test: dotnet test is given --no-build.
+    $assembliesNotFound = @($testOutput | ForEach-Object { if ("$_" -match '^The test source file "(.+)" provided was not found\.') { [System.IO.Path]::GetFileName($Matches[1]) } })
 
     # Extract failed test information
     $failedTests = @()
@@ -215,6 +218,7 @@ function C-Run-TestRun {
         FailedTests = $failedTests
         AbortedRuns = $abortedRuns
         AssembliesWithNoTestHost = $assembliesWithNoTestHost
+        AssembliesNotFound = $assembliesNotFound
         TestAssemblyRuns = $testAssemblyRuns
     }
 }

@@ -106,6 +106,10 @@ function C-Test {
     it can't read runs them all. With -Verbose, it says why each runs. Internals/TestProjectsAFilterCanMatch.cs says
     exactly how it reads a filter.
 
+    A project that isn't built, as with -NoBuild after building only some projects, can't run its tests: it lists the
+    projects not built, and runs those that are. When no built test project can hold a test the filter matches, the run
+    fails, saying so.
+
     .PARAMETER WhatIf
     Shows what would be deleted by git clean without actually deleting anything (only applies with -FullGitReset).
     
@@ -214,18 +218,25 @@ function C-Test {
         }
 
         # After the build, since it reads the built assemblies.
+        $aboutTheProjectsNotBuilt = ''
         if ($Filter) {
             $projectsTheFilterCanMatch = Get-TestProjectsAFilterCanMatch -Filter $Filter
-            if ($projectsTheFilterCanMatch.WhyEveryProjectRuns) {
-                Write-Verbose "Every test project runs: $($projectsTheFilterCanMatch.WhyEveryProjectRuns)"
-            } elseif (-not $projectsTheFilterCanMatch.Projects) {
-                Write-CommandFailure -Command $PSCmdlet -Message "The filter $Filter matched no test: no test project holds a class and method of a name it matches."
+            $projectsNotBuilt = @($projectsTheFilterCanMatch.NamesOfTheProjectsNotBuilt)
+            if ($projectsNotBuilt) {
+                Write-Host "Not built, so not run: $($projectsNotBuilt -join ', ')" -ForegroundColor Yellow
+                $aboutTheProjectsNotBuilt = ", and the projects listed above as not built can't run their tests: build them$(if ($NoBuild) { ', or run C-Test without -NoBuild' })"
+            }
+            if (-not $projectsTheFilterCanMatch.Projects) {
+                Write-CommandFailure -Command $PSCmdlet -Message "The filter $Filter matched no test: no built test project holds a class and method of a name it matches$aboutTheProjectsNotBuilt."
                 return
+            }
+            if ($projectsTheFilterCanMatch.WhyEveryBuiltProjectRuns) {
+                Write-Verbose "Every built project runs: $($projectsTheFilterCanMatch.WhyEveryBuiltProjectRuns)"
             } else {
                 $projectsTheFilterCanMatch.Projects | ForEach-Object { Write-Verbose "$($_.Name) runs: $($_.WhyItRuns)" }
                 Write-Host "Runs the test projects the filter can match: $($projectsTheFilterCanMatch.Projects.Name -join ', ')" -ForegroundColor DarkGray
-                $solutionFilter = New-SolutionFilter -Projects $projectsTheFilterCanMatch.Projects.Path
             }
+            $solutionFilter = New-SolutionFilter -Projects $projectsTheFilterCanMatch.Projects.Path
         }
         $solutionToTest = if ($solutionFilter) { $solutionFilter } else { $script:CompzeSolutionPath }
 
@@ -308,7 +319,7 @@ function C-Test {
         # A test process that crashes in the first test it runs reports no test, though the filter matched it.
         $aTestProcessCrashed = [bool]($iterationResults | ForEach-Object { $_.TestAssemblyRuns } | Where-Object TestProcessCrashed)
         if ($Filter -and -not $aTestProcessCrashed -and ($iterationResults | Measure-Object -Property Executed -Sum).Sum -eq 0) {
-            Write-CommandFailure -Command $PSCmdlet -Message "The filter $Filter matched no test."
+            Write-CommandFailure -Command $PSCmdlet -Message "The filter $Filter matched no test$(if ($aboutTheProjectsNotBuilt) { ' in the built test projects' })$aboutTheProjectsNotBuilt."
         } elseif ($failedRuns.Count -gt 0) {
             Write-CommandFailure -Command $PSCmdlet -Message "$($failedRuns.Count) of $Iterations test run(s) failed, with $totalFailedTests failed test(s)$(Get-FailuresWithNoFailedTestDescription -TestRunResults $iterationResults)."
         } else {
