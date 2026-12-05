@@ -41,9 +41,9 @@ jobs:
         runner: [1, 2, 3, 4, 5, 6, 7, 8]
         os: [ubuntu-latest]
         persistence: [PgSql]
-        di: [LightInject]
+        di: [every]
         serializer: [SystemTextJson]
-        transport: [AspNetCore]
+        transport: [NamedPipes]
 
     name: "Hunt ${{ matrix.runner }} on ${{ matrix.os }} (${{ matrix.persistence }}:${{ matrix.di }}:${{ matrix.serializer }}:${{ matrix.transport }})"
 
@@ -73,10 +73,10 @@ jobs:
           --health-retries 10
 
     env:
-      HUNTED_TEST_PROJECT: test/Compze.Tessaging.InternalSpecifications/Compze.Tessaging.InternalSpecifications.csproj
+      HUNTED_TEST_PROJECT: test/Compze.Tests.Integration/Compze.Tests.Integration.csproj
       # Empty runs every test of the project. Otherwise dotnet test's --filter, such as FullyQualifiedName~When_a_thing_happens:
       # a hunt of a few tests of a big project then runs them many more times in a job's time.
-      HUNTED_TEST_FILTER: ""
+      HUNTED_TEST_FILTER: "FullyQualifiedName~Given_a_tevent_store_that_more_units_of_work_than_the_thread_pool_has_threads"
       RUNS_PER_RUNNER: "20"
       SLOWEST_TESTS_PER_RUN: "3"
       RUNTIME_ASYNC: "true"
