@@ -5,7 +5,7 @@ using Xunit;
 namespace Compze.Threading.Specifications.TestInfrastructure;
 
 ///<summary>Races cancellations against the start of a blocking call: for <see cref="Duration"/>, starts the call on a thread of its own<br/>
-/// again and again, and cancels each at a random moment of its first <see cref="LatestCancellation"/>. Those moments include the ones in<br/>
+/// again and again, and cancels each at another moment of its first <see cref="LatestCancellation"/>. Those moments include the ones in<br/>
 /// which the call releases what it holds and begins to wait.</summary>
 ///<remarks>A call that misses its cancellation waits on, for its timeout or for good. The race finds such a call only when the<br/>
 /// cancellation comes in the instant it misses, so it runs as many calls as it can: a call that would miss one cancellation in tens of<br/>
@@ -27,7 +27,7 @@ static class CancellationRaces
       while(racing.Elapsed < Duration && callThatMissedItsCancellation == null)
       {
          racesRun++;
-         var cancellationDelay = TimeSpan.FromTicks(Random.Shared.NextInt64(LatestCancellation.Ticks));
+         var cancellationDelay = LatestCancellation * SpreadEvenly(racesRun);
          if(!LeftPromptlyWhenCancelledAfter(cancellationDelay))
             callThatMissedItsCancellation = $"Race {racesRun}: cancelled {cancellationDelay.TotalMicroseconds:F0} µs after the call began";
       }
@@ -53,4 +53,10 @@ static class CancellationRaces
          return true;
       }
    }
+
+   ///<summary>The <paramref name="race"/>th of a sequence of fractions between 0 and 1 that spreads evenly over them however many there<br/>
+   /// are: each falls in the largest gap the ones before it left, by the golden ratio.</summary>
+   static double SpreadEvenly(int race) => race * GoldenRatioConjugate % 1;
+
+   const double GoldenRatioConjugate = 0.6180339887498949;
 }

@@ -12,7 +12,7 @@ public class A_caller_waiting_for_the_first_call
       var once = new RunOnce();
       var firstCallRuns = IThreadGate.NewClosed(WaitTimeout.Seconds(30));
       var firstCall = TaskCE.RunOnDedicatedThreadAsync(() => once.RunIfFirstCall(() => firstCallRuns.AwaitPassThrough()));
-      firstCallRuns.AwaitQueueLengthEqualTo(1);
+      await firstCallRuns.AwaitQueueLengthEqualToAsync(1);
       try
       {
          CancellationRaces.EveryCallLeavesPromptlyWhenCancelledAsItBegins(() => new CancellationTokenCancellationTrigger(), typeof(OperationCanceledException),
