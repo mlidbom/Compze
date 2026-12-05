@@ -131,9 +131,10 @@ before the database's first use — before any business transaction takes a lock
 Several endpoints joining one fresh domain database create the shared schemas concurrently — from one
 process (a host starts endpoints in parallel) or many — and IF-NOT-EXISTS guards are not concurrency-safe
 DDL on the heavy backends. Schema creation therefore serializes under the engine's advisory lock: MS SQL
-`sp_getapplock`, PostgreSQL `pg_advisory_lock`, MySQL `GET_LOCK` — acquired, batched, and released on
-**one** connection, because the locks are session-scoped. That is correct across connections and across
-processes. SQLite needs no lock: it is single-writer by nature.
+`sp_getapplock`, PostgreSQL `pg_advisory_lock`, MySQL `GET_LOCK`. The locks are session-scoped, so the lock
+and the batch share **one** connection, of the creation's own and unpooled, and ending its session is the
+release, however the batch went (`SessionScopedLock` in Compze.Sql.Common). That is correct across
+connections and across processes. SQLite needs no lock: it is single-writer by nature.
 
 ## Per-backend specifics worth knowing
 
