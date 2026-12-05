@@ -4,7 +4,8 @@
 # Status values:
 #   NEW              — never released; no tag and not on nuget.org.
 #   UPDATED          — previously released; local version is ahead of both tag and nuget.
-#   TAG MISSING      — local matches nuget but no tag exists; publish loop likely crashed after the nuget push.
+#   TAG MISSING      — local matches nuget but no tag exists; the github-releases job of the release that published it
+#                      failed, or the tags aren't fetched.
 #   SHARED FEED ONLY — local matches tag, and the shared feed serves it while nuget.org doesn't yet: a release that
 #                      nuget.org is still validating and indexing, for 5 minutes to an hour (lib/PublicFeeds.ps1).
 #   NUGET MISSING    — local matches tag but neither nuget.org nor the shared feed serves it; tagged release whose
@@ -36,13 +37,13 @@ function GetLatestTagVersion([string]$PackageName) {
         Select-Object -First 1
 }
 
-function GetLatestNuGetVersionMap($PackageNames) {
+function GetLatestNuGetVersionMap($PackageNames, $OnSharedFeed) {
     # Returns a hashtable: PackageName -> latest published version (or $null if not on nuget.org).
-    $versionsByPackageName = GetNuGetOrgRestorableVersionsMap $PackageNames
+    $versionsByPackageName = GetNuGetOrgVersionsMap $PackageNames $OnSharedFeed
     $map = @{}
     foreach ($name in $PackageNames) {
         $versions = @($versionsByPackageName[$name])
-        # nuget.org lists versions in ascending semver order, so the last is the highest.
+        # In ascending semver order, so the last is the highest.
         $map[$name] = if ($versions.Count -gt 0) { $versions[-1] } else { $null }
     }
     return $map
@@ -88,7 +89,7 @@ function WriteSummaryReport($AllPackages, $ChangelogMap) {
     $names = @($AllPackages | ForEach-Object { $_.PackageName })
     # The shared feed first, as GetPublishedVersionsMap reads it: a version pruned from it meanwhile is on nuget.org then.
     $onSharedFeed = ReadSharedFeedVersionsMap
-    $nugetMap = GetLatestNuGetVersionMap $names
+    $nugetMap = GetLatestNuGetVersionMap $names $onSharedFeed
 
     $rows = @()
     foreach ($pkg in $AllPackages) {

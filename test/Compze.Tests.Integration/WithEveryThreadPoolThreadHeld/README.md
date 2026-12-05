@@ -27,6 +27,7 @@ servers. “passes” means on both operating systems. SQLite covers SQLite in m
 | `The_tevent_store`, on connections only synchronous calls have used | get for update and change, add, get, delete, read a history, stream the ids in creation order, stream every tevent | passes | passes | passes | passes |
 | `The_tevent_store`, on a connection an asynchronous unit of work has used | the same | passes | passes | passes | passes |
 | `The_tevent_store_with_a_migration_that_replaces_a_stored_tevent` | persist the migrations | passes | passes | passes | passes |
+| `The_tevent_store_none_has_used_that_sixty_four_units_of_work_add_users_to_at_once` | sixty-four synchronous units of work at once, each on a thread of its own, reserving the database and interning the tevent types | passes | passes | passes | passes |
 | `The_document_db`, on connections only synchronous calls have used | get, get all, get those with given ids | passes | passes | passes | passes |
 | | save, get for update and change, delete | passes | passes since 2026-12-03; stalled before | passes | passes |
 | `The_document_db`, on a connection an asynchronous unit of work has used | the same | passes | passes | passes | passes |

@@ -1,4 +1,4 @@
-# Publishes the release artifact that Create Releases' pack job staged (Publish-NuGetWithReleases.ps1 -StageDirectory) to
+# Publishes the release artifact that Create Releases' pack job staged (Invoke-ReleaseChecks.ps1 -StageDirectory) to
 # one destination, as one of the workflow's jobs:
 # - GitHubReleases: the github-releases job, once the shared feed serves the versions. Creates each version's GitHub
 #   release at the built commit, with its nupkg and snupkg, which tags the version. With its tags made, the release has

@@ -11,7 +11,7 @@ function Get-PackableProjectPackageIds {
 
     A project publishes a package when it carries a <Version>, is not marked IsPackable=false, and its
     version is not the 0.0.0-not-published-to-nuget sentinel that marks a project packable for local
-    consumption only. That is the same rule Publish-NuGetWithReleases.ps1 applies to the packed output.
+    consumption only. That is the same rule Invoke-ReleaseChecks.ps1 applies to the packed output.
 
     .OUTPUTS
     Array of objects with PackageId, Version and ProjectPath
