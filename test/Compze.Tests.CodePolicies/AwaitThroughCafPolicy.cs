@@ -53,7 +53,7 @@ public static class AwaitThroughCafPolicy
          ]);
    }
 
-   ///<summary>The netstandard2.0 libraries, which caf can't reach: Compze.Threading and Compze.Internals.SystemCE, where it lives, target<br/>
+   ///<summary>The netstandard2.0 libraries, which caf can't reach: Compze.Threading, where it lives, targets<br/>
    /// .NET 11. Their awaits use <c>ConfigureAwait(false)</c>, each with Magnus's approval of 2026-11-28 where it is written: only a<br/>
    /// return follows them.</summary>
    static readonly IReadOnlySet<string> LibrariesCafCanNotReach = new HashSet<string>(StringComparer.Ordinal) { "Compze.Unit", "Compze.Underscore" };

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Nullable>enable</Nullable>
-    <Version>0.10.24-alpha</Version>
+    <Version>0.10.25-alpha</Version>
     <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
     <NoWarn>CS1591</NoWarn>
     <Description>For Compze internal use only. Do not take a direct dependency on this package. SQLite inbox/outbox backend for Compze messaging.</Description>
@@ -9,10 +9,6 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="9.0.23" />
-  </ItemGroup>
-  <!-- Compze.Internals.Sql.Sqlite — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Sql_Sqlite)' == 'true'">
-    <PackageReference Include="Compze.Internals.Sql.Sqlite" Version="*-*" />
   </ItemGroup>
   <!-- Compze.Sql.Common — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' == 'true'">

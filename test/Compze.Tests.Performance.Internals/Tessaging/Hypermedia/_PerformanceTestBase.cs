@@ -2,7 +2,7 @@ using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Typermedia.Client;
 using Compze.Tessaging.Endpoints;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tests.Infrastructure;
 using Compze.Tessaging.Hosting.Testing;

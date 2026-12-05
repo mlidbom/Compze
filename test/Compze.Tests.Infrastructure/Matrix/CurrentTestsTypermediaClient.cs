@@ -1,6 +1,6 @@
 using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting.Configuration;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tessaging.Typermedia.Client;

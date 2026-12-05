@@ -1,5 +1,5 @@
 using System.Runtime.CompilerServices;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.Threading;
 
 namespace Compze.Internals.Testing.Utilities.Awaiting;

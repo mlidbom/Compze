@@ -11,18 +11,23 @@ function Get-TestProjectsAFilterCanMatch {
     Internals/TestProjectsAFilterCanMatch.cs, which dotnet run builds the first time, says exactly how it reads a filter
     and an assembly.
 
-    It errs on the side of running: a project it can't read, such as one not built, runs. Whether a project is a test
-    project only MSBuild can tell, so a project that isn't one runs too when its names match: dotnet test starts no test
-    host for it.
+    It errs on the side of running: a project it can't read runs. Whether a project is a test project only MSBuild can
+    tell, so a project that isn't one runs too when its names match: dotnet test starts no test host for it.
+
+    A project that isn't built doesn't run, since C-Test's dotnet test doesn't build: it has no assembly in
+    bin/Debug/<target framework>. Nor does a project the solution doesn't build, such as one that only shows files in the
+    IDE.
 
     .PARAMETER Filter
     The filter, as dotnet test --filter takes it, such as "FullyQualifiedName~CQRS.TaggregateStores"
 
     .OUTPUTS
     PSCustomObject with properties:
-    - WhyEveryProjectRuns: when it can't read the filter, why; then every test project runs, and Projects is empty
-    - Projects: for each project that can hold a test the filter matches, its Path as the solution gives it, its Name, and
-      WhyItRuns
+    - WhyEveryBuiltProjectRuns: when it can't read the filter, why; then Projects holds every built project
+    - Projects: for each built project that can hold a test the filter matches, its Path as the solution gives it, its
+      Name, and WhyItRuns
+    - NamesOfTheTestProjectsNotBuilt: the names of the test projects the solution builds that aren't built, whose tests
+      can't run: those in a folder named test, where Compze keeps its test projects
     #>
     [CmdletBinding()]
     param(

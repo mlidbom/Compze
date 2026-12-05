@@ -1,7 +1,10 @@
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Must;
+using Compze.Threading.Tasks;
+using Compze.xUnitBDD;
+
 using static Compze.Must.MustActions;
 
-namespace Compze.Internals.SystemCE.Tests.ThreadingCE;
+namespace Compze.Threading.Specifications.ConfigureAwaitCE_;
 
 ///<summary>An await through <see cref="ConfigureAwaitCE"/>'s caf, configured by <see cref="ConfigureAwaitOptions"/> as the BCL's<br/>
 /// <see cref="Task.ConfigureAwait(ConfigureAwaitOptions)"/> configures one.</summary>

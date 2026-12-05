@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using Compze.Contracts;
 using Compze.Internals.Logging;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 
 namespace Compze.Sql.Common._internal;
 

@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Compze.Abstractions;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.Teventive.TaggregateStores._internal;
 
 namespace Compze.Teventive.TaggregateStores._private;

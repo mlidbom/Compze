@@ -1,5 +1,5 @@
 using System.Collections.Concurrent;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Npgsql;
 
 namespace Compze.Sql.PostgreSql._private;

@@ -3,7 +3,7 @@ using MySqlConnector;
 using Compze.Sql.Common._internal;
 using Compze.Sql.MySql._internal;
 using Compze.Internals.SystemCE.LinqCE;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.TypeIdentifiers.Interning;
 using CounterTable = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.OutboxDeliveryStreamCountersSchemaStrings;

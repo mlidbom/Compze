@@ -1,5 +1,5 @@
 using Compze.Internals.Logging;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using JetBrains.Annotations;
 using Compze.Threading;
 using Compze.Threading.Interprocess;

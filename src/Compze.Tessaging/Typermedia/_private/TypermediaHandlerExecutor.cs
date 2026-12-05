@@ -7,6 +7,7 @@ using Compze.Tessaging.Engine.Exceptions;
 using Compze.Tessaging.Engine.HandlerRegistration;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Validation._internal;
+using Compze.Threading.Tasks;
 
 namespace Compze.Tessaging.Typermedia._private;
 

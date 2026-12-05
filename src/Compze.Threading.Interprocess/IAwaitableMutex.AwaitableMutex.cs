@@ -1,5 +1,5 @@
 using Compze.Contracts;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.Threading.Exceptions;
 using Compze.Threading._internal;
 using Compze.Threading.Interprocess._private;

@@ -1,5 +1,5 @@
 using Compze.Contracts;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.Threading;
 
 namespace Compze.Sql.Common._internal;

@@ -1,5 +1,5 @@
 using System.Transactions;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.Sql.PostgreSql._internal;
 using JetBrains.Annotations;
 using Npgsql;

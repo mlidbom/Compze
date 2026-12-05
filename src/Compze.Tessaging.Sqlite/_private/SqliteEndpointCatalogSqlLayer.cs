@@ -1,7 +1,7 @@
 using Compze.Tessaging.Endpoints;
 using Compze.Sql.Common._internal;
 using Compze.Sql.Sqlite._internal;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Sql.Common._internal.ProcessLocks;
 using Compze.Threading;

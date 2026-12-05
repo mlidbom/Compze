@@ -1,6 +1,6 @@
 using Autofac;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 
 namespace Compze.DependencyInjection.Autofac;
 

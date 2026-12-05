@@ -8,6 +8,8 @@ function Get-FailuresWithNoFailedTestDescription {
     to append to the failure message:
     - how many test assembly runs aborted, and which assemblies had no test host, such as a project under test/ that holds
       no tests and doesn't set IsTestProject to false;
+    - which test assemblies dotnet test didn't find, as of test projects that aren't built, which a run with -NoBuild may
+      try;
     - which test assemblies' test processes crashed, whose output Show-OutputOfCrashedTestProcesses has shown: the
       console's summary for such a run may read Passed!, with fewer tests than the assembly has;
     - which other test assemblies' runs failed with no test failing, and the errors their runs reported.
@@ -32,6 +34,11 @@ function Get-FailuresWithNoFailedTestDescription {
         if ($withNoTestHost.Count -gt 0) {
             $description += ", finding no test host for $($withNoTestHost -join ', ')"
         }
+    }
+
+    $assembliesNotFound = @($TestRunResults | ForEach-Object { $_.AssembliesNotFound } | Sort-Object -Unique)
+    if ($assembliesNotFound.Count -gt 0) {
+        $description += ", and dotnet test didn't find $($assembliesNotFound -join ', '): their test projects aren't built"
     }
 
     $testAssemblyRuns = @($TestRunResults | ForEach-Object { $_.TestAssemblyRuns })

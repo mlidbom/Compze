@@ -4,6 +4,10 @@ All notable changes to Compze.Threading will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.17.0-alpha
+
+- **`caf()` is public here, in the namespace `Compze.Threading.Tasks`,** moved from Compze.Internals.SystemCE: `task.caf()` in place of `task.ConfigureAwait(false)`, for a `Task`, a `Task<TResult>`, a `ValueTask`, a `ValueTask<TResult>` and, for `await using`, an `IAsyncDisposable`, and `caf(ConfigureAwaitOptions)` for a `Task`. The await doesn't capture the `SynchronizationContext`, and the code after it resumes on the thread pool, also when a thread outside the pool completes the task. `ConfigureAwaitCE`'s documentation says why, and what it costs an await. Code that took `caf()` from Compze.Internals.SystemCE needs `using Compze.Threading.Tasks;`.
+
 ## 0.16.3-alpha
 
 - **A cancelled synchronous `IAwaitableMonitor` condition wait no longer, now and then, waits on until its wait timeout, which is infinite by default.** On .NET 11, it observed its cancellation token through `ManualResetEventSlim`, which misses a cancellation that comes just as it begins to wait.

@@ -2,7 +2,7 @@ using Compze.Tessaging._private.EndpointCatalog;
 using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Contracts;
 using Compze.Tessaging.Administration;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging._private.Transport;

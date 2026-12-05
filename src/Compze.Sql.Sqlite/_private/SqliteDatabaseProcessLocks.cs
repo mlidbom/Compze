@@ -1,5 +1,5 @@
 using Compze.Contracts;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.Sql.Common._internal.ProcessLocks;
 using Compze.Sql.Sqlite._internal;
 using Compze.Threading;

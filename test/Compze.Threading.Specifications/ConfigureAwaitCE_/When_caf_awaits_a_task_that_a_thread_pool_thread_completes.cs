@@ -1,6 +1,8 @@
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Must;
+using Compze.Threading.Tasks;
+using Compze.xUnitBDD;
 
-namespace Compze.Internals.SystemCE.Tests.ThreadingCE;
+namespace Compze.Threading.Specifications.ConfigureAwaitCE_;
 
 ///<summary>An await through <see cref="ConfigureAwaitCE"/>'s caf, of a task that a thread-pool thread completes after the await has<br/>
 /// suspended: the code after the await runs inline on the completing thread, as with <c>ConfigureAwait(false)</c>, so that caf costs<br/>

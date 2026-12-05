@@ -1,6 +1,9 @@
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Must;
+using Compze.Threading.Tasks;
+using Compze.xUnitBDD;
 
-namespace Compze.Internals.SystemCE.Tests.ThreadingCE;
+namespace Compze.Threading.Specifications.ConfigureAwaitCE_;
 
 ///<summary>An await through <see cref="ConfigureAwaitCE"/>'s caf, of a task that a thread outside the thread pool completes after the<br/>
 /// await has suspended: the code after the await runs on a thread-pool thread. With <c>ConfigureAwait(false)</c> it would run on the<br/>

@@ -4,6 +4,12 @@ All notable changes to Compze.Sql.Common will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.11.8-alpha
+
+- **Awaits through `caf()` from Compze.Threading,** where it moved from Compze.Internals.SystemCE. Code of yours that calls `caf()` needs `using Compze.Threading.Tasks;` once this upgrade brings the new Compze.Internals.SystemCE.
+- **No longer requires Compze.Internals.SystemCE's exact version:** it uses only Compze.Internals.SystemCE's public API, so a minimum version of it is enough.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.14.1-alpha (was 0.13.0-alpha), Compze.Internals.SystemCE 0.19.0-internal (was 0.18.3-internal), Compze.Threading 0.17.0-alpha (was 0.16.3-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.11.7-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Internals.SystemCE 0.18.3-internal (was 0.18.2-internal). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

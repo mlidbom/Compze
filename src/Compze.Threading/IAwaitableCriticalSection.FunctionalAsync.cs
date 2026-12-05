@@ -1,5 +1,5 @@
 using Compze.Threading.Exceptions;
-using Compze.Threading.Tasks._private;
+using Compze.Threading.Tasks;
 
 namespace Compze.Threading;
 
