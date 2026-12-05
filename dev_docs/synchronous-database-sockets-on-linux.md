@@ -24,6 +24,31 @@ The complete TCP pool-held suites then passed 900 cases across the three servers
 
 On a non-blocking descriptor, a synchronous read that would block queues a waiter. By default the epoll thread signals an already visible synchronous waiter directly. Readiness arriving before the queue advertises its reader can go to a worker instead. That ordering explains the intermittent dependency. With inline completions the epoll thread signals the reader itself or records readiness so the reader retries before sleeping. [Event dispatch](https://github.com/dotnet/runtime/blob/v11.0.0/src/libraries/System.Net.Sockets/src/System/Net/Sockets/SocketAsyncEngine.Unix.cs#L262-L309) · [Registration and retry](https://github.com/dotnet/runtime/blob/v11.0.0/src/libraries/System.Net.Sockets/src/System/Net/Sockets/SocketAsyncContext.Unix.cs#L835-L886) · [Queue processing](https://github.com/dotnet/runtime/blob/v11.0.0/src/libraries/System.Net.Sockets/src/System/Net/Sockets/SocketAsyncContext.Unix.cs#L949-L1009)
 
+## A specification that held every worker outside the namespace
+
+`Given_a_tevent_store_that_more_units_of_work_than_the_thread_pool_has_threads_add_users_to_at_once` held every worker by
+starting 128 blocking units of work with `Task.Run`, so the namespace policy didn't see it, and CI ran it with the default.
+It failed about one run in fifty on PostgreSQL (topic `42c83298da54490b8fff354610d26d20`): 7 of 320 runs in flake hunts
+[47472122051](https://github.com/mlidbom/Compze/actions/runs/47472122051) and
+[47472117166](https://github.com/mlidbom/Compze/actions/runs/47472117166), with PostgreSQL logging nothing slow.
+
+**Why one late reply cost 15 s:** every unit of work waited for one holder of a startup resource, the schema creation's
+`RunOnce` or one of the type-id interner's two connections. A dump ([hunt 47513053549](https://github.com/mlidbom/Compze/actions/runs/47513053549),
+1 failure in 240 runs) shows the holder in `SocketAsyncContext.PerformSyncOperation` inside Npgsql's `Open`. The event
+thread is idle, and all 14 workers are busy at 0% processor. The reader's wake-up, a `SocketAsyncEngine+SocketIOEvent`,
+sits in the pool's global queue behind 114 units of work in its high-priority queue. Each thread the pool added took
+another unit of work, which waited too, until the connection timed out.
+
+**Moved into the namespace,** as `The_tevent_store_none_has_used_that_sixty_four_units_of_work_add_users_to_at_once`: the
+units of work each on a thread of its own, with every worker held. It passed all 304 runs of
+[hunt 47512241568](https://github.com/mlidbom/Compze/actions/runs/47512241568), on PostgreSQL with both containers. 128
+units of work truly at once exceeded PostgreSQL's default of a hundred connections
+([hunt 47478147619](https://github.com/mlidbom/Compze/actions/runs/47478147619): 19 of 320 refused, none waiting for a
+worker), so it runs 64.
+
+**Schema lending made the old specification rarer:** with the pool setting the schema up, the specification no longer
+creates it. Main at 852e93753 passed 240 runs of it with the default sockets.
+
 ## Can Compze avoid emulation?
 
 - **Npgsql 9.0.4** opens even a synchronous connection non-blocking, including with unlimited timeout or a Unix-domain socket. Restoring `Socket.Blocking` leaves the native descriptor non-blocking. A synchronous-only pool cannot change this. Npgsql 11 retains the same connect path. [Npgsql 9](https://github.com/npgsql/npgsql/blob/v9.0.4/src/Npgsql/Internal/NpgsqlConnector.cs#L1040-L1091) · [.NET's setter](https://github.com/dotnet/runtime/blob/v11.0.0/src/libraries/System.Net.Sockets/src/System/Net/Sockets/SafeSocketHandle.Unix.cs#L123-L165) · [Npgsql 11](https://github.com/npgsql/npgsql/blob/v11.0.0/src/Npgsql/Internal/NpgsqlConnector.cs#L1269-L1300)
