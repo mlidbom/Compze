@@ -84,7 +84,9 @@ the files.
   `C-Watch-DbPool`); `C-Set-TestDatabaseServers`, which chooses Compze's test servers, stays. `C-Watch-DbPool` pins
   Compze.Threading.Interprocess 0.13: once DbPool takes 0.17, whose objects are named by their file, it pins 0.17 and
   opens the state's mutex as `IAwaitableMutex.Global(new FileInfo($"{stateFile.FullName}.signal"))`, as the
-  `interprocess-identity-is-a-file` haigent described on 2026-12-05.
+  `interprocess-identity-is-a-file` haigent described on 2026-12-05. Adopting that version raises
+  `DbPoolMachineWideState.FormatVersion` with it, v4 to v5 in that haigent's branch: an earlier version locks the same file by
+  another mutex. So does any change to the namespace or name of a SQLite SQL layer, whose full name names the state file.
 - **One version for the whole family,** one changelog and one tag per release, so FlexRef's publish workflow serves
   with seven packages in place of one. The first release from the new repository takes a version above every package's
   current one. Without it, the new repository needs Compze's release tooling.

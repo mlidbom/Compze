@@ -7,8 +7,9 @@ namespace Compze.DbPool.Sqlite._private;
 
 ///<summary>The <see cref="IDbPoolSqlLayer"/> of in-memory SQLite databases, each kept alive by a connection the layer holds open, and private<br/>
 /// to the pool whose layer it is.</summary>
-///<remarks>Its full type name keys the machine-wide state of its databases, so renaming it, or moving it to another namespace, would have an<br/>
-/// old and a new DbPool on one machine reserve the same databases apart.</remarks>
+///<remarks>Its full type name names the file of the machine-wide state of its databases, and the databases' names don't hold it: renaming it, or<br/>
+/// moving it to another namespace, would give a new state file over the same databases, which an old and a new DbPool on one machine<br/>
+/// would then reserve with no exclusion. Raise <c>DbPoolMachineWideState.FormatVersion</c>, in Compze.DbPool, with any such change.</remarks>
 sealed class SqliteMemoryDbPoolSqlLayer : IDbPoolSqlLayer
 {
    readonly string _poolId = Guid.NewGuid().ToString();
