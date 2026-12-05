@@ -110,8 +110,13 @@ jobs:
           # Where CI keeps them, for the reason .github/actions/build-and-test gives: the system's temp folder is on Windows' slow C:.
           echo "COMPOSABLE_SQLITE_DATABASE_POOL_BASE_DIRECTORY=$RUNNER_TEMP/CompzeDbPool/Sqlite" >> "$GITHUB_ENV"
 
+      # A SQL server's tests reserve their databases from a DbPool service, which each run starts: see the Hunt step.
       - name: Build the hunted test project
-        run: dotnet build "$HUNTED_TEST_PROJECT" --configuration Debug -p:CompzeRuntimeAsync=$RUNTIME_ASYNC
+        run: |
+          dotnet build "$HUNTED_TEST_PROJECT" --configuration Debug -p:CompzeRuntimeAsync=$RUNTIME_ASYNC
+          case "${{ matrix.persistence }}" in
+            PgSql|MySql|MsSql) dotnet build src/Compze.DbPool.Service/Compze.DbPool.Service.csproj --configuration Debug ;;
+          esac
 
       - name: Hunt
         env:
@@ -122,7 +127,8 @@ jobs:
           for run in $(seq 1 "$RUNS_PER_RUNNER"); do
             # The state of a fresh CI runner: no machine-wide DbPool state, test endpoint registries or SQLite pool databases (Compze
             # keeps them under the local application data folder, the temp folder and the runner's temp folder), and - on
-            # PostgreSQL - no pool databases and a freshly started server.
+            # PostgreSQL - no pool databases and a freshly started server, with a DbPool service started after it, as CI starts one.
+            bash .github/scripts/stop-dbpool-service.sh
             if [ "$RUNNER_OS" = "Windows" ]; then
               rm -rf "$(cygpath "$LOCALAPPDATA")/Compze" "$(cygpath "$TEMP")/Compze" "$(cygpath "$RUNNER_TEMP")/CompzeDbPool"
             else
@@ -135,6 +141,7 @@ jobs:
               docker restart "$POSTGRES_CONTAINER" > /dev/null
               until docker exec "$POSTGRES_CONTAINER" pg_isready -U postgres -q; do sleep 1; done
             fi
+            bash .github/scripts/start-dbpool-service.sh Debug || exit 1
 
             dotnet test "$HUNTED_TEST_PROJECT" --configuration Debug --no-build --results-directory "TestResults/run-$run" --logger trx \
                         ${HUNTED_TEST_FILTER:+--filter "$HUNTED_TEST_FILTER"} \
@@ -145,6 +152,7 @@ jobs:
               failures=$((failures + 1))
               echo "::error::Run $run failed"
               cat "run-$run.log"
+              if [ -f "$RUNNER_TEMP/dbpool-service.log" ]; then echo "----- the DbPool service's log -----"; tail -n 100 "$RUNNER_TEMP/dbpool-service.log"; fi
             fi
             # A slow test that passes prints nothing of its own: the slowest of each run, with when they ran.
             pwsh -NoProfile -File .github/scripts/Show-SlowestTests.ps1 -Directory "TestResults/run-$run" -Top "$SLOWEST_TESTS_PER_RUN"
