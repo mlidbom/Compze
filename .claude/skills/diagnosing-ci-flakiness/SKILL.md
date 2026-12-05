@@ -176,8 +176,8 @@ A stall on Windows with the CPU idle and no backlog in the pool: look at what th
 the interprocess object's specifications in Compze.Threading.Specifications timed out in about one full suite in three on
 threadripper, never here, each call stuck in `CreateFile` under `InterprocessObjectFile.Read`. Threadripper's runs kept
 their files in Magnus's temp folder, which Defender scans; the aigents' temp folder here, `C:\Dev\AgentTMP`, it doesn't.
-The interprocess object writes a new file for every update and opens it for every read, so each read after an update
-waits for a fresh scan, and under a full suite Defender's queue made that 0.3 to 2 s, past 10 s at worst. Its tests
+The interprocess object then wrote a new file for every update and opened it for every read, so each read after an update
+waited for a fresh scan (it keeps its file mapped for an instance's life since, and opens it once per instance), and under a full suite Defender's queue made that 0.3 to 2 s, past 10 s at worst. Its tests
 took 41 to 55 s in all there, up to 8 s for one, against 3 s here: a passing run's TRX shows such slowness long before a
 test fails. With `TEMP` in `C:\Dev\AgentTMP`, which Defender excludes there too, they took 15 s, none over a second.
 Three things that looked like evidence and weren't:
