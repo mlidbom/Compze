@@ -3,13 +3,13 @@ using Compze.Internals.SystemCE.ThreadingCE.Async;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Must;
 using Compze.Tests.Infrastructure;
-using Compze.Threading.Specifications.TestInfrastructure;
+using Compze.Threading;
 using Compze.Threading.Testing;
 using Compze.xUnitBDD;
 using Xunit;
 using static Compze.Must.MustActions;
 
-namespace Compze.Threading.Specifications.Async;
+namespace Compze.Internals.SystemCE.Tests.ThreadingCE.Async;
 
 [Collection(nameof(NonParallelCollection))]
 public class ThrowOnReentrancyAsyncLock_specification : UniversalTestBase

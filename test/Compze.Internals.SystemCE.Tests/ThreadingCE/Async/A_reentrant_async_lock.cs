@@ -1,20 +1,20 @@
 using Compze.Must;
 using Compze.Tests.Infrastructure.Threading;
-using Compze.Threading.Specifications.TestInfrastructure;
 using Compze.Internals.SystemCE.ThreadingCE.Async;
+using Compze.Threading;
 using Compze.Threading.Testing;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.xUnitBDD;
 using Xunit;
 
-namespace Compze.Threading.Specifications.WithEveryThreadPoolThreadHeld;
+namespace Compze.Internals.SystemCE.Tests.ThreadingCE.Async;
 
 [Collection(nameof(NonParallelCollection))]
-public class A_throw_on_reentrancy_async_lock
+public class A_reentrant_async_lock
 {
    [XF] public void Locked_enters_once_the_other_flow_releases_the_lock() => EveryThreadPoolThreadHeld.Run(() =>
    {
-      var asyncLock = IThrowOnReentrancyAsyncLock.WithDefaultTimeout();
+      var asyncLock = IAsyncLockCE.WithDefaultTimeout();
       var inside = IThreadGate.NewClosed(WaitTimeout.Seconds(15));
       var holder = TaskCE.RunOnDedicatedThreadAsync(() => asyncLock.Locked(inside.AwaitPassThrough));
       inside.AwaitQueueLengthEqualTo(1);
