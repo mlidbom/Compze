@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.26.1-alpha
+
+- TCP clients can connect to a `compze.tcp://host:port` endpoint by machine name. If the first IP address does not answer, the client tries the next address while the first handshake is still pending. Name lookup and all attempts share one connect timeout and need no thread-pool thread.
+
 ## 0.26.0-alpha
 
 - Nontransactional at-least-once tommand handlers run outside the inbox transaction. A committed claim identifies each try, and its result or terminal failure tessages commit together with the original tommand’s mark. Registrations control cancellation, concurrency and retries. `FailedTessage.Retry` is nullable for terminal outcomes.

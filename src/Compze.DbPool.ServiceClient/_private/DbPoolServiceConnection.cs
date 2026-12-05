@@ -169,10 +169,9 @@ sealed class DbPoolServiceConnection
    ///<remarks>The connect is a blocking one, which needs no thread-pool thread (<see cref="TcpConnection.Connect"/>).</remarks>
    void AssertTheRegistryServerAnswers(Search search, CancellationToken cancellationToken)
    {
-      using var socket = new Socket(SocketType.Stream, ProtocolType.Tcp);
       try
       {
-         TcpConnection.Connect(socket, _service.EndPoint, search.TimeLeft, cancellationToken);
+         using var connection = TcpConnection.Connect(_service.EndPoint, search.TimeLeft, cancellationToken);
       }
       catch(SocketException failed) when(failed.SocketErrorCode is SocketError.HostNotFound or SocketError.NoData)
       {

@@ -24,27 +24,17 @@ sealed class TcpConnectionOpener : IConnectionOpener
 
    static Socket SocketConnectedTo(EndpointAddress address, CancellationToken cancellationToken)
    {
-      var serverListensAt = TcpAddress.IPEndPointFrom(address);
-      var socket = new Socket(serverListensAt.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
       try
       {
-         TcpConnection.Connect(socket, serverListensAt, VanishedMachineDetection.PatienceForTheConnect, cancellationToken);
-         return socket;
+         return TcpConnection.Connect(TcpAddress.EndPointFrom(address), VanishedMachineDetection.PatienceForTheConnect, cancellationToken);
       }
       catch(SocketException exception) when(exception.SocketErrorCode == SocketError.ConnectionRefused)
       {
-         socket.Dispose();
          throw new NoServerAtTheAddressException($"Nothing listens at {address}: the connection was refused.", exception);
       }
       catch(TimeoutException nothingAnswered)
       {
-         socket.Dispose();
          throw new NoServerAtTheAddressException($"Nothing answered at {address} within {VanishedMachineDetection.PatienceForTheConnect.TotalSeconds:0} seconds.", nothingAnswered);
-      }
-      catch //Resource cleanup, not handling: the socket never connected, so it is handed to nobody and nothing else will close it.
-      {
-         socket.Dispose();
-         throw;
       }
    }
 }

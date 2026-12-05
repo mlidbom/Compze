@@ -4,6 +4,10 @@ All notable changes to Compze.DbPool.Service will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.3.5-alpha
+
+- The service tool bundles Compze.Tessaging 0.26.1-alpha, Compze.Hosting 0.10.7-alpha and Compze.DbPool.ServiceClient 0.5.1-alpha. These versions can connect by machine name when the first IP address does not answer and a later one does.
+
 ## 0.3.4-alpha
 
 - The service tool bundles Compze.DbPool.ServiceClient 0.5.0-alpha. The line the service writes as it starts names the project setting that points pools at it, `<CompzeDbPoolService>…</CompzeDbPoolService>`, rather than `COMPOSABLE_DBPOOL_SERVICE`, which Compze.DbPool.ServiceClient no longer reads. Its README says how a harness that starts the service on a port the operating system picks passes the address to its test projects.
