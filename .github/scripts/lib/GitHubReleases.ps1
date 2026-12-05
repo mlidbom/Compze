@@ -42,16 +42,12 @@ function UploadGitHubReleaseAsset($Tag, $Release, $Path) {
 }
 
 # Keep the release a draft until every asset is present. A retry resumes the same draft with the same artifact.
-function CreateGitHubRelease($Package, [string]$NupkgsPath, [string]$Commit, [switch]$DryRun, [switch]$Verbose) {
+function CreateGitHubRelease($Package, [string]$NupkgsPath, [string]$Commit, [switch]$Verbose) {
     $assets = @(GetReleaseAssets $Package $NupkgsPath)
     if ($Verbose) {
         Write-Host "  Create GitHub release $($Package.Tag) at $Commit"
         Write-Host "    Assets: $(($assets | Split-Path -Leaf) -join ', ')"
     }
-    Write-Host "    ┌──────────────────────────────────"
-    $Package.ChangelogContent -split "`n" | ForEach-Object { Write-Host "    │ $_" }
-    Write-Host "    └──────────────────────────────────"
-    if ($DryRun) { return }
 
     $release = GetOrCreateGitHubRelease $Package $Commit
     foreach ($path in $assets) { UploadGitHubReleaseAsset $Package.Tag $release $path }

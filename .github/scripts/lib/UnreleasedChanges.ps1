@@ -1,7 +1,7 @@
 # Unreleased changes: changes to a package's shipped files since the release of the version it is at. A release that
 # doesn't release the package leaves them behind: consumers keep the released version, and a package released beside it
 # that needs what changed fails against it. So C-Prepare-Release, C-SimulateRelease and the Create Releases workflow
-# (Publish-NuGetWithReleases.ps1) refuse while a package has unreleased changes, unless the changes are acknowledged:
+# (Invoke-ReleaseChecks.ps1) refuse while a package has unreleased changes, unless the changes are acknowledged:
 # recorded in AcknowledgedUnreleasedChanges.txt as shipping nothing a consumer sees, such as comments only, which
 # C-Acknowledge-UnreleasedChanges does.
 #

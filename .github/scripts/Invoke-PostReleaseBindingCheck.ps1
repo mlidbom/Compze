@@ -2,7 +2,7 @@
 # packages the public feeds serve would fail at runtime against each other. It checks the release's own build of each
 # package it publishes together with the newest published version of every other package (lib/PublicFeeds.ps1).
 #
-# Used by Publish-NuGetWithReleases.ps1 (so by the Create Releases workflow and C-SimulateRelease), and by
+# Used by Invoke-ReleaseChecks.ps1 (so by the Create Releases workflow and C-SimulateRelease), and by
 # C-Publish-ToPendingReleaseFeed, before either publishes anything.
 #
 # Prerequisites: run from the repository root, after C-Pack -CI.

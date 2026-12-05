@@ -124,7 +124,7 @@ What the other machine needs, as threadripper was set up on 2026-11-16 (mostly f
   - Refuses, changing nothing, when a package it doesn't prepare has shipped files that changed since its release tag: the release would leave it at its released version. The refusal names each package and its changed files. Either give the package a changelog entry, so that it is prepared, or, when its changes ship nothing a consumer sees (comments only, build settings that produce the same result), acknowledge them with C-Acknowledge-UnreleasedChanges. Preparing a package's release removes its acknowledgement
   - With nothing to release, it says so and refuses nothing
 
-- **C-SimulateRelease** - Packs with real versions and dry-runs the release: which packages are new, their changelog entries, the post-release binding check (`.github/scripts/PostReleaseBindingCheck/README.md`), pushes, GitHub releases and tags
+- **C-SimulateRelease** - Packs with real versions and runs the release's checks, as Create Releases runs them before publishing (`.github/scripts/Invoke-ReleaseChecks.ps1`): which packages are new, their changelog entries and the post-release binding check (`.github/scripts/PostReleaseBindingCheck/README.md`); it shows each new package's release notes
   - `-NoBuild`, `-NoPack`, `-NoSummary`
   - Refuses a changelog section that misstates the dependency floors its version raises across a minor version or the exact-version dependencies it changes, and prints the line to write (`.github/scripts/lib/DependencyFloors.ps1` and `ExactVersionDependencies.ps1` say why)
   - Refuses, before anything else, while a Create Releases run hasn't finished publishing, as C-Prepare-Release and the release itself do

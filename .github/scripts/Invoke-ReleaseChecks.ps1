@@ -1,4 +1,7 @@
-# Publishes NuGet packages and creates GitHub releases for any newly published versions.
+# Checks the release that the packed packages make, as Create Releases checks it before publishing anything, and shows what
+# it would publish. With -StageDirectory, stages it for the workflow's publishing jobs. Publishes nothing itself: the
+# workflow's shared-feed, github-releases and nuget-org jobs publish what its pack job staged here
+# (Publish-ReleaseArtifact.ps1). Used by the Create Releases workflow's pack job and by C-SimulateRelease.
 #
 # Prerequisites: Run C-Pack -CI first to create nupkg files in nupkgs/, each with its changelog section for its version as
 # its release notes
@@ -18,21 +21,20 @@
 #      internals of one it publishes (lib/ExactVersionDependencies.ps1)
 #   5. Run the post-release binding check (Invoke-PostReleaseBindingCheck.ps1): the new packages and the newest published
 #      version of every other package must not fail at runtime against each other
-#   6. For each new package: push to NuGet, create GitHub release, create and push git tag
+#   6. Show each new package's release: its tag, at the commit built, and its changelog section, its release notes. With
+#      -StageDirectory, copy each new package's nupkg and snupkg there, with release.json, which names the commit built and
+#      the new packages with their release notes.
 #
-# Environment variables (set by the GitHub Actions workflow):
-#   NUGET_API_KEY  — short-lived nuget.org API key from the workflow's Trusted Publishing login step
-#   GH_TOKEN       — GitHub token for gh CLI (release creation)
+# Exits 1 when the release is refused, 0 otherwise.
 #
 # Usage:
-#   ./Publish-NuGetWithReleases.ps1          # Publish for real
-#   ./Publish-NuGetWithReleases.ps1 -DryRun  # Dry run — shows what would happen
+#   ./Invoke-ReleaseChecks.ps1                            # Check the release and show it
+#   ./Invoke-ReleaseChecks.ps1 -StageDirectory release   # ...and stage it in ./release, which must not exist yet
 
 param(
-    [switch]$DryRun,
+    # Show each new package's tag and the files its release publishes too.
     [switch]$Verbose,
     [switch]$NoSummary,
-    # On a dry run, save the validated packages and their notes for the workflow's publishers.
     [string]$StageDirectory
 )
 
@@ -48,25 +50,24 @@ $scriptDir = $PSScriptRoot
 . "$scriptDir/lib/ExactVersionDependencies.ps1"
 . "$scriptDir/lib/ReleaseDetails.ps1"
 . "$scriptDir/lib/ReleaseSelection.ps1"
-. "$scriptDir/lib/NuGetPublishing.ps1"
 . "$scriptDir/lib/GitHubReleases.ps1"
 . "$scriptDir/lib/PublicFeeds.ps1"
 . "$scriptDir/lib/SummaryReport.ps1"
 . "$scriptDir/lib/UnreleasedChanges.ps1"
 
-# ── Main ──
-
-if ($StageDirectory -and -not $DryRun) { throw "Staging packages requires -DryRun." }
-if (-not $DryRun) {
-    if (-not $env:NUGET_API_KEY) {
-        Write-Error "NUGET_API_KEY environment variable is not set"
-        exit 1
+function ShowRelease($Package, [string]$NupkgsPath, [string]$Commit) {
+    Write-Host "── $($Package.PackageName) v$($Package.Version) ──"
+    if ($Verbose) {
+        Write-Host "  Release $($Package.Tag) at $Commit"
+        Write-Host "    Files: $((@(GetReleaseAssets $Package $NupkgsPath) | Split-Path -Leaf) -join ', ')"
     }
-    if (-not $env:GH_TOKEN) {
-        Write-Error "GH_TOKEN environment variable is not set"
-        exit 1
-    }
+    Write-Host "    ┌──────────────────────────────────"
+    $Package.ChangelogContent -split "`n" | ForEach-Object { Write-Host "    │ $_" }
+    Write-Host "    └──────────────────────────────────"
+    Write-Host ""
 }
+
+# ── Main ──
 
 $unacknowledgedUnreleasedChanges = @(GetUnacknowledgedUnreleasedChanges)
 if ($unacknowledgedUnreleasedChanges.Count -gt 0) {
@@ -97,7 +98,7 @@ if ($newPackages.Count -eq 0) {
 
     & "$scriptDir/Invoke-PostReleaseBindingCheck.ps1" -NupkgsPath $nupkgsPath
     if ($LASTEXITCODE -ne 0) {
-        Write-Error "The post-release binding check failed (see above), so nothing was published."
+        Write-Error "The post-release binding check failed (see above), so the release is refused."
         exit 1
     }
 
@@ -105,12 +106,7 @@ if ($newPackages.Count -eq 0) {
     $builtCommit = (git rev-parse HEAD).Trim()
 
     Write-Host ""
-    foreach ($pkg in $newPackages) {
-        Write-Host "── $($pkg.PackageName) v$($pkg.Version) ──"
-        PushToNuGet $pkg $nupkgsPath -DryRun:$DryRun -Verbose:$Verbose
-        CreateGitHubRelease $pkg $nupkgsPath -Commit $builtCommit -DryRun:$DryRun -Verbose:$Verbose
-        Write-Host ""
-    }
+    foreach ($pkg in $newPackages) { ShowRelease $pkg $nupkgsPath $builtCommit }
 
     if ($StageDirectory) {
         New-Item -ItemType Directory -Path $StageDirectory -ErrorAction Stop | Out-Null
