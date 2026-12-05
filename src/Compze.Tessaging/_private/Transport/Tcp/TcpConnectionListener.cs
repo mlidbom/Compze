@@ -68,17 +68,13 @@ sealed class TcpConnectionListener : IConnectionListener
    }
 
    ///<summary>Waits for a client to connect, and returns the connection, which the caller owns. Null when the listener<br/>
-   /// stopped while it waited.</summary>
+   /// stopped while it waited. A connection that its client reset while it waited to be accepted is skipped.</summary>
    async Task<Stream?> AcceptConnectionOrNullWhenStoppingAsync()
    {
       Socket connectedSocket;
       try
       {
-         //review: an accept that fails while the listener is not stopping ends the accept loop, and the server then accepts
-         //   nothing more: the failure shows only when the listener stops. Sockets document accept failures that concern
-         //   one incoming connection alone, such as a client that reset its connect before it was accepted. None has been
-         //   seen here. If one is, it must be characterized, and the loop kept alive past it.
-         connectedSocket = await ListeningSocket.AcceptAsync(_cancellationSource.Token).caf();
+         connectedSocket = await TcpConnection.AcceptSkippingResetConnectionsAsync(ListeningSocket, _cancellationSource.Token).caf();
       }
 #pragma warning disable CA1031 //The filter makes this narrow: only while stopping — the canceled accept / closed listening socket is the shutdown signal itself, not a failure.
       catch(Exception) when(_cancellationSource.IsCancellationRequested)
