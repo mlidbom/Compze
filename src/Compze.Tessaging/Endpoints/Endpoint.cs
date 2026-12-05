@@ -391,8 +391,9 @@ public abstract partial class Endpoint : IEndpoint
 
       try
       {
-         try { await _container.DisposeAsync().caf(); }
-         finally { await _transportServer.DisposeAsync().caf(); }
+         //The container disposes the transport server with the other components it created. The stopping phases have stopped
+         //the server, so disposing it touches none of those, such as the request handler map the server served.
+         await _container.DisposeAsync().caf();
       }
       finally
       {
