@@ -26,4 +26,20 @@ class CompositeContractResolver : DefaultContractResolver
       _modifiers.ForEach(it => it.ModifyProperty(property, member, memberSerialization));
       return property;
    }
+
+   protected override IList<JsonProperty> CreateConstructorParameters(ConstructorInfo constructor, JsonPropertyCollection memberProperties)
+   {
+      if(!constructor.IsDefined(typeof(JsonConstructorAttribute))
+      && constructor.DeclaringType!.GetConstructor(BindingFlags.Instance | BindingFlags.NonPublic, Type.EmptyTypes) != null)
+         return base.CreateConstructorParameters(constructor, memberProperties);
+
+      var parameters = memberProperties.Any(HonourSystemTextJsonPropertyName.RenamedBySystemTextJson)
+                          ? constructor.GetParameters().Where(it => it.Name != null)
+                                       .Select(parameter => CreatePropertyFromConstructorParameter(HonourSystemTextJsonPropertyName.MemberFor(parameter, memberProperties), parameter))
+                                       .ToList()
+                          : base.CreateConstructorParameters(constructor, memberProperties);
+      HonourSystemTextJsonPropertyName.RefuseCaseOnlyCollisionWithAConstructorParameter(constructor, memberProperties, parameters);
+      HonourRemovedMembers.SkipRemovedConstructorArguments(constructor, parameters);
+      return parameters;
+   }
 }

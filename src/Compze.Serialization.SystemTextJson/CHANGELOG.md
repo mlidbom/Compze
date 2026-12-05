@@ -4,6 +4,11 @@ All notable changes to Compze.Serialization.SystemTextJson will be documented in
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.4.0-alpha
+
+- When a constructor parameter without a corresponding CLR member has the same spelling as another member's JSON property, ignoring case, the exception identifies the type, parameter and CLR member. Rename the parameter to keep receiving its default.
+- **Breaking change.** If two live JSON properties differ only by case and only one supplies a constructor argument, both Compze serializers refuse the type and identify the two members. Give either property a distinct stored spelling to preserve both values.
+
 ## 0.3.19-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.26.2-alpha (was 0.26.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

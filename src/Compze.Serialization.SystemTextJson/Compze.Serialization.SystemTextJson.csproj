@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Nullable>enable</Nullable>
-    <Version>0.3.19-alpha</Version>
+    <Version>0.4.0-alpha</Version>
     <!-- System.Text.Json's JavaScriptEncoder, which EscapingOnlyWhatNewtonsoftEscapes derives from, has only pointer-based members to override. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Description>Compze's serializer on System.Text.Json, for Tessaging, Typermedia, the tevent store, the document db and taggregate snapshots: it writes and reads the same JSON as Compze.Serialization.Newtonsoft.</Description>
