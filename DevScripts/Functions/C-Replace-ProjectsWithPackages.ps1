@@ -12,7 +12,8 @@ function C-Replace-ProjectsWithPackages {
     1. Removes each project from every .slnx file, and deletes its folder.
     2. Replaces each flex reference to one of them, in every project file of the repository, with a PackageReference at
        the version -PackageVersion gives its package: a version, or an MSBuild property such as
-       '$(CompzeThreadingVersion)' that sets it in one place for all.
+       '$(CompzeThreadingVersion)' that sets it in one place for all. A plain ProjectReference to one of them, such as to
+       a moved test project, which no package replaces, is removed.
     3. Runs C-FlexRef-Sync, so that FlexRef's properties, conditions and NCrunch solutions no longer name the projects.
 
     FlexRef's own sync would turn such a flex reference into its PackageReference too, but at the flex reference's
@@ -64,7 +65,14 @@ function C-Replace-ProjectsWithPackages {
         if ($Project -contains [IO.Path]::GetFileNameWithoutExtension($ProjectPath)) { return $PackageVersion[$PackageId] }
         return $null
     }.GetNewClosure()
-    foreach ($projectFile in $remainingProjectFiles) { [void](Convert-ProjectFileReferences -ProjectFile $projectFile.FullName -Decide $takePackage) }
+    foreach ($projectFile in $remainingProjectFiles) {
+        [void](Convert-ProjectFileReferences -ProjectFile $projectFile.FullName -Decide $takePackage)
+        foreach ($name in $Project) {
+            if ((Get-Content -LiteralPath $projectFile.FullName -Raw).Contains("\$name.csproj")) {
+                Remove-ProjectReference -CsprojPath $projectFile.FullName -ReferencePath "$name.csproj"
+            }
+        }
+    }
 
     C-FlexRef-Sync
 }
