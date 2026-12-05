@@ -67,9 +67,9 @@ jobs:
       matrix:
         runner: [1, 2, 3, 4, 5, 6, 7, 8]
         os: [ubuntu-latest]
-        persistence: [PgSql]
-        di: [Microsoft]
-        transport: [NamedPipes]
+        persistence: [SqliteMemory]
+        di: [Autofac]
+        transport: [Tcp]
 
     name: "Hunt ${{ matrix.runner }} on ${{ matrix.os }} (${{ matrix.persistence }}:${{ matrix.di }}:${{ matrix.transport }})"
 
@@ -99,7 +99,7 @@ jobs:
           --health-retries 10
 
     env:
-      HUNTED_TEST_PROJECT: test/Compze.Tessaging.InternalSpecifications/Compze.Tessaging.InternalSpecifications.csproj
+      HUNTED_TEST_PROJECT: test/Compze.Tests.Integration/Compze.Tests.Integration.csproj
       # Empty runs every test of the project. Otherwise dotnet test's --filter, such as FullyQualifiedName~When_a_thing_happens:
       # a hunt of a few tests of a big project then runs them many more times in a job's time.
       HUNTED_TEST_FILTER: ""
@@ -212,7 +212,10 @@ jobs:
             fi
             # A slow test that passes prints nothing of its own: the slowest of each run, with when they ran.
             pwsh -NoProfile -File .github/scripts/Show-SlowestTests.ps1 -Directory "TestResults/run-$run" -Top "$SLOWEST_TESTS_PER_RUN"
+            echo "Registry server client connects so far: $(grep -c '^made' "$RUNNER_TEMP/registry-server-connects.txt") made, $(grep -c '^reset' "$RUNNER_TEMP/registry-server-connects.txt") reset"
           done
+          echo "===== Every registry server client connect ====="
+          cat "$RUNNER_TEMP/registry-server-connects.txt"
           if [ "$LOAD_WHILE_HUNTING" = "true" ]; then
             touch stop-the-load
             echo "===== The loading runs: the run in progress is left to the job's end ====="

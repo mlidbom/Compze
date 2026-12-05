@@ -62,8 +62,13 @@ public class When_the_operating_system_forbids_a_registry_server_to_accept_conne
    async Task ConnectAClientAsync(CancellationToken patience)
    {
       _client = new Socket(_serverListensAt.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+      var outcome = "made";
+      var started = System.Diagnostics.Stopwatch.GetTimestamp();
       try { await _client.ConnectAsync(_serverListensAt, patience); }
-      catch(SocketException reset) when(reset.SocketErrorCode == SocketError.ConnectionReset) {}
+      catch(SocketException reset) when(reset.SocketErrorCode == SocketError.ConnectionReset) { outcome = "reset"; }
+      //Hunt only: the hunt's workflow tallies these lines.
+      var tally = Path.Combine(Environment.GetEnvironmentVariable("RUNNER_TEMP") ?? Path.GetTempPath(), "registry-server-connects.txt");
+      await File.AppendAllTextAsync(tally, $"{outcome} {System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds:F1} ms {Xunit.TestContext.Current.Test?.TestDisplayName}{Environment.NewLine}");
    }
 
    protected override async Task DisposeAsyncInternal()
