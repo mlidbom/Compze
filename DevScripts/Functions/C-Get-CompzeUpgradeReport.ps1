@@ -30,7 +30,8 @@ function C-Get-CompzeUpgradeReport {
       raises, the upgraded one or one it brings along, and stay at a version built against an older version of it. For
       each, whether it may use that package's internals (an InternalsVisibleTo grant in that package's project); whether
       a Compze release checked it beside the new version, as the post-release binding check checks the newest version of
-      each package in the release against the newest of every other package on nuget.org; and the version of it that the release of the upgrade's
+      each package in the release against the newest published version of every other package, on nuget.org or the
+      shared feed; and the version of it that the release of the upgrade's
       version had, to upgrade it to as well. One that may use internals and no release checked is marked UNCHECKED, ON
       INTERNALS: that is what fails at run time. One whose version requires an exact version of what the upgrade raises,
       as Compze's packages released since they require exact versions do, says itself that it uses those internals: it is
@@ -109,30 +110,6 @@ function C-Get-CompzeUpgradeReport {
         }
         if (-not $newestPublished) { return $null }
         return [PSCustomObject]@{ Version = $newestPublished; IsPending = $false; Manifest = $null }
-    }
-
-    function TestIsOnlyOnSharedPublicFeed([string]$PackageId, [string]$Version) {
-        return $versionsOnSharedFeed[$PackageId] -contains $Version -and $versionsOnNuGetOrg[$PackageId] -notcontains $Version
-    }
-
-    function DescribeSharedFeedBinding([string]$PackageId, [string]$Version, $RaisedDependencies) {
-        $versions = @{ $PackageId = $Version }
-        foreach ($dependency in $RaisedDependencies) { $versions[$dependency.PackageId] = $dependency.RaisedTo }
-        if (-not ($versions.Keys | Where-Object { TestIsOnlyOnSharedPublicFeed $_ $versions[$_] })) { return }
-
-        # A release checks its own nupkgs together, even before nuget.org lists them. For everything it leaves
-        # behind it checks nuget.org's version, which may have lagged the shared feed at the time.
-        $uncertain = "The report cannot establish that the binding check tested these versions together. For packages outside its release it downloaded nuget.org's versions."
-        $releaseCommit = $null
-        foreach ($id in $versions.Keys) {
-            $commit = git -C $script:CompzeRoot rev-parse --quiet --verify "refs/tags/$id/v$($versions[$id])^{commit}"
-            if ($LASTEXITCODE -ne 0 -or ($releaseCommit -and $releaseCommit -ne $commit)) { return $uncertain }
-            $releaseCommit = $commit
-        }
-        if (TestCheckedThePackagesAgainstEachOther $releaseCommit) {
-            return "The binding check tested these versions together in the same release at $releaseCommit."
-        }
-        return $uncertain
     }
 
     function TestIsNewestRelease([string]$PackageId, [string]$Version) {
@@ -330,11 +307,6 @@ function C-Get-CompzeUpgradeReport {
                     "  A direct reference to $newerVersion raises it in those projects; central package management with transitive pinning would in all of them."
                 }
                 foreach ($holder in @($holdersBuiltAgainstAnOlderVersion | Where-Object { $_.Name -like 'Compze.*' } | Sort-Object Name, Version -Unique)) {
-                    $binding = DescribeSharedFeedBinding $holder.Name $holder.Version @(@{ PackageId = $usedPackage.PackageId; RaisedTo = $newerVersion })
-                    if ($binding) {
-                        "  Where $($holder.Name) $($holder.Version) runs beside $($usedPackage.PackageId) $newerVersion, it runs against a version it wasn't built against. $binding"
-                        continue
-                    }
                     # bug: calls a pair unchecked that a release did check, when the holder was its package's newest
                     #   version as the newer version was released, and isn't any more: that release checked the version
                     #   of the holder it had. WriteLeftBehind reads that at the release's build commit (FindBuildCommit,
@@ -474,7 +446,7 @@ function C-Get-CompzeUpgradeReport {
         # dependencies had when it was packed.
         $theRelease = "The release of $UpgradedPackageId $($NewestRelease.Version)"
         ""
-        "Leaves behind these Compze packages of the solution, built against older versions of what it raises. Compze checks the packages in each release together with nuget.org's newest versions of the packages it leaves behind:"
+        "Leaves behind these Compze packages of the solution, built against older versions of what it raises. Compze checks the packages in each release together with the newest published versions of the packages it leaves behind:"
         $buildCommit = FindBuildCommit $UpgradedPackageId $NewestRelease.Version $Manifest
         if (-not $buildCommit) {
             foreach ($package in $LeftBehind) { "  $(DescribeBuiltAgainst $package)." }
@@ -497,11 +469,6 @@ function C-Get-CompzeUpgradeReport {
             }
             $grantingItsInternals = @($raisedDependencies | Where-Object { (ReadRaisedProjectAtItsBuild $_.PackageId $buildCommit).InternalsVisibleTo -contains $package.PackageId } | ForEach-Object { $_.PackageId })
             $internals = if ($grantingItsInternals.Count -gt 0) { "may use the internals of $(JoinWithAnd $grantingItsInternals) (InternalsVisibleTo)" } else { $null }
-            $binding = DescribeSharedFeedBinding $package.PackageId $package.Version $raisedDependencies
-            if ($binding) {
-                "  $(DescribeBuiltAgainst $package), running beside $(DescribeRaisedTo $package)$(if ($internals) { ", $internals" }). $binding"
-                continue
-            }
             $releaseHadThisVersion = $atTheRelease -and [semver]$atTheRelease.Version -eq [semver]$package.Version
             # Checked by the release, when it had this version; or by every release since the post-release binding check,
             # which matters for a release from before it.
@@ -530,8 +497,6 @@ function C-Get-CompzeUpgradeReport {
         if ($retirement) { return "It is retired, replaced by $($retirement.ReplacedBy), and no Compze release checks it any more: replace it." }
         if (-not $ProjectAtTheRelease) { return "$TheRelease had no project $($PackageLeftBehind.PackageId), so the report knows no version of it that pairs with the upgrade." }
         $versionAtTheRelease = FormatVersions $PackageLeftBehind.PackageId @($ProjectAtTheRelease.Version)
-        $binding = DescribeSharedFeedBinding $PackageLeftBehind.PackageId $ProjectAtTheRelease.Version $PackageLeftBehind.RaisedDependencies.Values
-        if ($binding) { return "$TheRelease had $($PackageLeftBehind.PackageId) at $versionAtTheRelease. $binding" }
         if ([semver]$ProjectAtTheRelease.Version -eq [semver]$PackageLeftBehind.Version) { return "$TheRelease had it at this version, but came before Compze's releases checked the packages against each other." }
         if ($ReleaseCheckedThePackagesAgainstEachOther) { return "$TheRelease checked it at ${versionAtTheRelease}: upgrade it to that version too." }
         return "$TheRelease had it at $versionAtTheRelease, though it came before Compze's releases checked the packages against each other: upgrade it to that version too."
