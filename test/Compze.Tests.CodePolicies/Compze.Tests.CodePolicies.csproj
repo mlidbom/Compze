@@ -51,30 +51,6 @@
     </PackageReference>
     <PackageReference Include="xunit.v3.mtp-off" Version="4.0.3" />
   </ItemGroup>
-  <!-- Compze.Core — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Core)' == 'true'">
-    <PackageReference Include="Compze.Core" Version="*-*" />
-  </ItemGroup>
-  <!-- Compze.Internals.Sql.Common — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Sql_Common)' == 'true'">
-    <PackageReference Include="Compze.Internals.Sql.Common" Version="*-*" />
-  </ItemGroup>
-  <!-- Compze.Internals.Sql.MicrosoftSql — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Sql_MicrosoftSql)' == 'true'">
-    <PackageReference Include="Compze.Internals.Sql.MicrosoftSql" Version="*-*" />
-  </ItemGroup>
-  <!-- Compze.Internals.Sql.MySql — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Sql_MySql)' == 'true'">
-    <PackageReference Include="Compze.Internals.Sql.MySql" Version="*-*" />
-  </ItemGroup>
-  <!-- Compze.Internals.Sql.PostgreSql — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Sql_PostgreSql)' == 'true'">
-    <PackageReference Include="Compze.Internals.Sql.PostgreSql" Version="*-*" />
-  </ItemGroup>
-  <!-- Compze.Internals.Sql.Sqlite — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Sql_Sqlite)' == 'true'">
-    <PackageReference Include="Compze.Internals.Sql.Sqlite" Version="*-*" />
-  </ItemGroup>
   <!-- Compze.Contracts — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Contracts)' == 'true'">
     <PackageReference Include="Compze.Contracts" Version="*-*" />

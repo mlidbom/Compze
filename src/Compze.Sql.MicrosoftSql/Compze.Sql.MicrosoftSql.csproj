@@ -22,10 +22,6 @@
          Remove it once SqlClient itself depends on a patched version. -->
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.0" />
   </ItemGroup>
-  <!-- Compze.Internals.Sql.Common — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Sql_Common)' == 'true'">
-    <PackageReference Include="Compze.Internals.Sql.Common" Version="*-*" />
-  </ItemGroup>
   <!-- Compze.Abstractions — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">
     <PackageReference Include="Compze.Abstractions" Version="*-*" />
