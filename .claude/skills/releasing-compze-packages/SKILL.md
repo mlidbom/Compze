@@ -15,8 +15,9 @@ for its fast-forward to main and release. A merge with no releasable packages pu
 No release waits for nuget.org. What is published is what either public feed has, nuget.org or the shared feed
 (`.github/scripts/lib/PublicFeeds.ps1`), and the preparation and the release's checks compare against that. The next
 release starts once the preceding one has finished publishing: its `shared-feed` and `nuget-org` jobs have succeeded, so
-the shared feed serves its versions and their release tags exist. Until then `C-SimulateRelease` and Create Releases
-refuse, naming the versions, and a preparation would take the preceding release's packages for its own.
+the shared feed serves its versions and their release tags exist. Until then Create Releases refuses to pack, and once the
+preceding release has published anything, so does `C-SimulateRelease`. Before that, a preparation would take the
+preceding release's packages for its own.
 
 ## Prepare after the last merge of main
 

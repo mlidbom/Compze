@@ -36,7 +36,9 @@ function GetEarlierReleasesNotFinishedPublishing($PublishablePackages) {
     # meanwhile (PublicFeeds.ps1). Before then, the next release would go wrong:
     # - a version published with no release tag yet, it would publish again, built from its own commit;
     # - a version tagged and not yet published, it would check against the version before it, and compare with it.
-    # A release whose jobs failed part way leaves the same, until a rerun of its failed jobs finishes it.
+    # A release whose jobs failed part way leaves the same, until a rerun of its failed jobs finishes it. Before the earlier
+    # release has published anything, neither shows it: Create Releases' pack job refuses then
+    # (Assert-NoEarlierReleaseIsPublishing.ps1), and locally nothing does.
     $publishedVersions = GetPublishedVersionsMap @($PublishablePackages | ForEach-Object { $_.PackageName })
     foreach ($package in $PublishablePackages) {
         $isTagged = TestTagExists $package.Tag
