@@ -4,11 +4,14 @@ All notable changes to Compze.DbPool.Service will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.4.0-alpha
+
+- **Keeps the tables of a database returned as it was set up,** and deletes their rows, rather than dropping them: far less work for the server, MySQL's disk syncs above all. A database whose tables its borrower changed is reset to no tables, as every returned database was before, and the service refuses its return, naming the changes and the database's reservation name, so that the pool's disposal fails the test that changed them.
+- **Sets the databases it lends up with the tables a pool asks for,** which Compze.DbPool.ServiceClient sends with each reservation of a pool that sets the schemas up, from this version on. A database ready with the same tables is lent first. A pool of an older client asks for none, and gets an empty database, as before.
+
 ## 0.3.4-alpha
 
 - The service tool bundles Compze.DbPool.ServiceClient 0.5.0-alpha. The line the service writes as it starts names the project setting that points pools at it, `<CompzeDbPoolService>…</CompzeDbPoolService>`, rather than `COMPOSABLE_DBPOOL_SERVICE`, which Compze.DbPool.ServiceClient no longer reads. Its README says how a harness that starts the service on a port the operating system picks passes the address to its test projects.
-- **Keeps the tables of a database returned as it was set up,** and deletes their rows, rather than dropping them: far less work for the server, MySQL's disk syncs above all. A database whose tables its borrower changed is reset to no tables, as every returned database was before, and the service refuses its return, naming the changes and the database's reservation name, so that the pool's disposal fails the test that changed them.
-- **Sets the databases it lends up with the tables a pool asks for,** which Compze.DbPool.ServiceClient sends with each reservation of a pool that sets the schemas up, from this version on. A database ready with the same tables is lent first. A pool of an older client asks for none, and gets an empty database, as before.
 
 ## 0.3.3-alpha
 

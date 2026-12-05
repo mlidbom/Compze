@@ -4,10 +4,14 @@ All notable changes to Compze.DbPool.ServiceClient will be documented in this fi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.6.0-alpha
+
+- **A pool that sets the schemas up asks the DbPool service for each database with the tables its containers declared.** A service of version 0.3.4 or older lends it empty, and the pool creates the tables itself, in the test's process.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DbPool 0.11.0-alpha (was 0.10.0-alpha), Compze.Tessaging 0.26.1-alpha (was 0.26.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.5.0-alpha
 
 - **Removed `COMPOSABLE_DBPOOL_SERVICE`:** a pool reserves from the DbPool service its test project's build property `CompzeDbPoolService` names, else from the one on this machine. A breaking change, as an alpha's may be: where the variable named a service, the property names it instead, in the test projects or a `Directory.Build.props`. A harness that starts a service on a port the operating system picks passes its address to the build, as `dotnet test -p:CompzeDbPoolService=127.0.0.1:52817` does.
-- **A pool that sets the schemas up asks the DbPool service for each database with the tables its containers declared.** A service of version 0.3.4 or older lends it empty, and the pool creates the tables itself, in the test's process.
 
 ## 0.4.0-alpha
 
