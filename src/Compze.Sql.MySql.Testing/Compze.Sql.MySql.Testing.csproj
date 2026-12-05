@@ -1,14 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Nullable>enable</Nullable>
-    <Version>0.1.3-alpha</Version>
+    <Version>0.2.0-alpha</Version>
     <Description>Test databases from a DbPool for Compze's named MySQL domain databases: MySqlTestDatabases() has a root container and its clones use them.</Description>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Compze.DbPool" Version="0.14.0-alpha" />
+    <PackageReference Include="Compze.DbPool" Version="0.16.0-alpha" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Compze.DbPool.MySql" Version="0.14.0-alpha" />
+    <PackageReference Include="Compze.DbPool.MySql" Version="0.16.0-alpha" />
   </ItemGroup>
   <!-- Compze.DependencyInjection — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">

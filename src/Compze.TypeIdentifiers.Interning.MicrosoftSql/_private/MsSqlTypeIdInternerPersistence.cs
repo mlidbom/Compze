@@ -12,22 +12,25 @@ namespace Compze.TypeIdentifiers.Interning.MicrosoftSql._private;
 
 partial class MsSqlTypeIdInternerPersistence(IMsSqlConnectionPool databasesConnectionPool, MsSqlSqlLayerSchemaManager schemaManager) : ITypeIdInternerPersistence
 {
-   ///<summary>The interner's pool of its own on the database, of at most <see cref="MaxConnectionsOfItsPool"/> connections: its probes,<br/>
-   /// mints and loads commit on their own, outside any ambient transaction, and run inside units of work, when a unit of work stores a<br/>
-   /// type new to the database. From the pool of the units of work, a unit of work that holds a taggregate's lock and mints would wait<br/>
-   /// for a connection while the units of work waiting for that lock hold every one: see <see cref="PoolsOfTheirOwn"/>.</summary>
-   readonly IMsSqlConnectionPool _connectionPool = databasesConnectionPool.APoolOfItsOwn(ApplicationNameOfItsPool, MaxConnectionsOfItsPool);
+   ///<summary>The interner's pool of its own on the database, of at most <see cref="MaxConnectionsOfItsPool"/> connections: its probes<br/>
+   /// and loads run outside any ambient transaction, and inside units of work, when a unit of work stores a type new to the database.<br/>
+   /// From the pool of the units of work, a unit of work that holds a taggregate's lock and probes would wait for a connection while the<br/>
+   /// units of work waiting for that lock hold every one: see <see cref="PoolsOfTheirOwn"/>.</summary>
+   readonly IMsSqlConnectionPool _connectionPool = databasesConnectionPool.APoolOfItsOwn(ApplicationNameOfItsConnections, MaxConnectionsOfItsPool);
 
-   ///<summary>The name the database server shows for the connections of the interner's pool.</summary>
-   const string ApplicationNameOfItsPool = "Compze type id interner";
+   ///<summary>The lock serializing the interner's writes across every process using the database: an application lock, held by a<br/>
+   /// session of each write's own, which no pool keeps open: ending the session releases the lock.</summary>
+   readonly SessionScopedLock<ICompzeMsSqlConnection> _writeLock = databasesConnectionPool.ASessionScopedLock(ApplicationNameOfItsConnections, TakeTheWriteLock);
 
-   ///<summary>The size of the interner's pool: one connection holding the interner's write lock while it mints, and one for the probes<br/>
-   /// meanwhile.</summary>
+   ///<summary>The name the database server shows for the interner's connections.</summary>
+   const string ApplicationNameOfItsConnections = "Compze type id interner";
+
+   ///<summary>The size of the interner's pool: two connections, so that one probe needn't wait for another.</summary>
    const int MaxConnectionsOfItsPool = 2;
 
    readonly MsSqlSqlLayerSchemaManager _schemaManager = schemaManager;
 
-   // The application-lock resource serialising interner writes across every process pointed at this database.
+   ///<summary>The application-lock resource of <see cref="_writeLock"/>.</summary>
    const string LockResource = "Compze.TypeIdInterner.Write";
 
    public void EnsureInitialized() => _schemaManager.EnsureSchemaInitialized();
@@ -64,29 +67,16 @@ partial class MsSqlTypeIdInternerPersistence(IMsSqlConnectionPool databasesConne
    static int? NullableInt(object? scalar) => scalar is null or DBNull ? null : Convert.ToInt32(scalar, CultureInfo.InvariantCulture);
    static int NonNullInt(object? scalar) => Convert.ToInt32(scalar, CultureInfo.InvariantCulture);
 
-   public T MutateUnderWriteLock<T>(Func<IInternerWriteSession, T> work) => TransactionScopeCe.Execute(() =>
-      _connectionPool.UseConnection(connection =>
-      {
-         connection.UseCommand(command =>
-            command.SetCommandText("""
-                                   DECLARE @result int;
-                                   EXEC @result = sp_getapplock @Resource = @resource, @LockMode = 'Exclusive', @LockOwner = 'Session';
-                                   IF @result < 0 THROW 51000, 'Could not acquire the Compze type id interner write lock.', 1;
-                                   """)
-                   .AddNVarcharParameter("resource", 255, LockResource)
-                   .ExecuteNonQuery());
-         try
-         {
-            return work(new WriteSession(connection));
-         }
-         finally
-         {
-            connection.UseCommand(command =>
-               command.SetCommandText("EXEC sp_releaseapplock @Resource = @resource, @LockOwner = 'Session'")
-                      .AddNVarcharParameter("resource", 255, LockResource)
-                      .ExecuteNonQuery());
-         }
-      }), TransactionScopeOption.Suppress);
+   public T MutateUnderWriteLock<T>(Func<IInternerWriteSession, T> work) => _writeLock.Holding(session => work(new WriteSession(session)));
+
+   static void TakeTheWriteLock(ICompzeMsSqlConnection session) => session.UseCommand(command =>
+      command.SetCommandText("""
+                             DECLARE @result int;
+                             EXEC @result = sp_getapplock @Resource = @resource, @LockMode = 'Exclusive', @LockOwner = 'Session';
+                             IF @result < 0 THROW 51000, 'Could not acquire the Compze type id interner write lock.', 1;
+                             """)
+             .AddNVarcharParameter("resource", 255, LockResource)
+             .ExecuteNonQuery());
 
    sealed class WriteSession(ICompzeMsSqlConnection connection) : IInternerWriteSession
    {

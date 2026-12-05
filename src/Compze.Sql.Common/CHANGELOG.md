@@ -4,6 +4,10 @@ All notable changes to Compze.Sql.Common will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.11.9-alpha
+
+- **Holds a database server's session-scoped lock on a session of its own, for the Compze packages that use this package's internals,** such as the type-id interner's write lock. Nothing changes for your code.
+
 ## 0.11.8-alpha
 
 - **Awaits through `caf()` from Compze.Threading,** where it moved from Compze.Internals.SystemCE. Code of yours that calls `caf()` needs `using Compze.Threading.Tasks;` once this upgrade brings the new Compze.Internals.SystemCE.

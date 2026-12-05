@@ -1,6 +1,6 @@
 using System.Globalization;
-using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Threading;
+using Compze.Sql.Common._internal;
 using Compze.Sql.MySql._private;
 
 namespace Compze.Sql.MySql._internal;
@@ -14,20 +14,23 @@ class MySqlSqlLayerSchemaManager
 {
    //Several endpoints joining one domain database create their schemas concurrently - from one process or many - and the
    //scripts' IF-NOT-EXISTS guards are not concurrency-safe DDL. The engine's named lock serializes schema creation across
-   //connections and processes; acquisition, batch, and release must share one connection, because the lock is
-   //session-scoped.
+   //connections and processes. The lock is session-scoped, so a session of the creation's own holds it, and ending the session
+   //releases it: see SessionScopedLock.
    //The name is scoped to the CURRENT database (DATABASE()): a MySQL GET_LOCK is SERVER-GLOBAL by name, so a constant name
    //would serialize schema creation across every unrelated database on the same server - a needless cross-database bottleneck
    //and a latent deadlock risk. Per-database scoping serializes only the endpoints that actually share one domain database.
    const string SchemaCreationLockNamePrefix = "Compze.SchemaCreation";
 
-   readonly IMySqlConnectionPool _connectionPool;
+   ///<summary>The name the database server shows for the session that creates the schema.</summary>
+   const string ApplicationNameOfItsSession = "Compze schema creation";
+
+   readonly SessionScopedLock<ICompzeMySqlConnection> _schemaCreationLock;
    readonly string _schemaCreationSql;
    readonly RunOnce _runOnce = new();
 
    public MySqlSqlLayerSchemaManager(IMySqlConnectionPool connectionPool, IReadOnlyList<string> schemaCreationScripts)
    {
-      _connectionPool = connectionPool;
+      _schemaCreationLock = connectionPool.ASessionScopedLock(ApplicationNameOfItsSession, TakeTheSchemaCreationLock);
       _schemaCreationSql = string.Join($"{Environment.NewLine}{Environment.NewLine}", schemaCreationScripts);
    }
 
@@ -45,24 +48,17 @@ class MySqlSqlLayerSchemaManager
       //   asynchronously: it would need a free thread-pool thread for each of the creation's continuations, the starvation described
       //   above. That needs a run-once in Compze.Threading that serves both kinds of caller, which RunOnce,
       //   whose action is synchronous, does not.
-      _runOnce.RunIfFirstCall(() => TransactionScopeCe.SuppressAmbient(() =>
-         _connectionPool.UseConnection(connection =>
-         {
-            //GET_LOCK returns 1 on success, 0 on timeout, NULL on error - anything but 1 must fail loud, or the batch
-            //would run unserialized. DATABASE() scopes the lock to the connection's current database (see the prefix's remark).
-            //bug: MySQL limits a lock name to 64 characters. A legal database name longer than 42 makes this lock fail.
-            var lockResult = connection.ExecuteScalar($"SELECT GET_LOCK(CONCAT('{SchemaCreationLockNamePrefix}:', DATABASE()), 60)");
-            if(Convert.ToInt64(lockResult ?? 0L, CultureInfo.InvariantCulture) != 1)
-               throw new InvalidOperationException($"Failed to acquire the schema-creation lock ('{SchemaCreationLockNamePrefix}:<database>') within 60 seconds.");
-            try
-            {
-               connection.ExecuteNonQuery(_schemaCreationSql);
-            }
-            finally
-            {
-               connection.ExecuteNonQuery($"SELECT RELEASE_LOCK(CONCAT('{SchemaCreationLockNamePrefix}:', DATABASE()))");
-            }
-         })));
+      _runOnce.RunIfFirstCall(() => _schemaCreationLock.Holding(session => session.ExecuteNonQuery(_schemaCreationSql)));
+   }
+
+   static void TakeTheSchemaCreationLock(ICompzeMySqlConnection session)
+   {
+      //GET_LOCK returns 1 on success, 0 on timeout, NULL on error - anything but 1 must fail loud, or the batch
+      //would run unserialized. DATABASE() scopes the lock to the connection's current database (see the prefix's remark).
+      //bug: MySQL limits a lock name to 64 characters. A legal database name longer than 42 makes this lock fail.
+      var lockResult = session.ExecuteScalar($"SELECT GET_LOCK(CONCAT('{SchemaCreationLockNamePrefix}:', DATABASE()), 60)");
+      if(Convert.ToInt64(lockResult ?? 0L, CultureInfo.InvariantCulture) != 1)
+         throw new InvalidOperationException($"Failed to acquire the schema-creation lock ('{SchemaCreationLockNamePrefix}:<database>') within 60 seconds.");
    }
 
    ///<summary>Whether it has no statements to run, as when a test database pool takes them to set the schema up.</summary>
