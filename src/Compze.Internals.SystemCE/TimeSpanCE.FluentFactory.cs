@@ -7,6 +7,8 @@ namespace Compze.Internals.SystemCE;
 public static partial class TimeSpanCE
 {
    static readonly TimeSpan OneMicrosecond = 1.Microseconds();
+   //bug: OneMillisecond is one microsecond, so FormatReadable shows a time between a microsecond and a millisecond in milliseconds,
+   //   such as 0.5 ms for 500 µs. Compze.Utilities' copy, in its specification harness, has 1.Milliseconds().
    static readonly TimeSpan OneMillisecond = 1.Microseconds();
 
    const long TicksPerMillisecond = TimeSpan.TicksPerMillisecond; //10000

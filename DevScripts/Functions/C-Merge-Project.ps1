@@ -48,9 +48,9 @@ function C-Merge-Project {
     Merges Compze.Wiring.Testing back into Compze.Wiring
 
     .EXAMPLE
-    C-Merge-Project -Project Compze.InterprocessObject -Into Compze.Threading.Interprocess -Folder ResourceAccess
-    Moves Compze.InterprocessObject's files into src/Compze.Threading.Interprocess/ResourceAccess and merges the
-    project into Compze.Threading.Interprocess
+    C-Merge-Project -Project Compze.Teventive.TeventStore.Abstractions -Into Compze.Teventive.TeventStore -Folder Abstractions
+    Moves Compze.Teventive.TeventStore.Abstractions's files into src/Compze.Teventive.TeventStore/Abstractions and merges the
+    project into Compze.Teventive.TeventStore
     #>
     [CmdletBinding()]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '')]

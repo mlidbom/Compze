@@ -15,6 +15,9 @@
   <ItemGroup>
     <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
+  </ItemGroup>
   <!-- Compze.DependencyInjection — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">
     <PackageReference Include="Compze.DependencyInjection" Version="*-*" />
@@ -84,12 +87,5 @@
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_Typermedia)' != 'true'">
     <ProjectReference Include="..\..\..\..\src\Compze.Teventive.TeventStore.Typermedia\Compze.Teventive.TeventStore.Typermedia.csproj" />
-  </ItemGroup>
-  <!-- Compze.Threading — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Threading)' == 'true'">
-    <PackageReference Include="Compze.Threading" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Threading)' != 'true'">
-    <ProjectReference Include="..\..\..\..\src\Compze.Threading\Compze.Threading.csproj" />
   </ItemGroup>
 </Project>

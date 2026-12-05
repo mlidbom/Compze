@@ -17,18 +17,14 @@
   <ItemGroup>
     <PackageReference Include="Compze.Must" Version="$(CompzeMustVersion)" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
+  </ItemGroup>
   <!-- Compze.Internals.Testing — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Testing)' == 'true'">
     <PackageReference Include="Compze.Internals.Testing" Version="*-*" />
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Testing)' != 'true'">
     <ProjectReference Include="..\..\src\Compze.Internals.Testing\Compze.Internals.Testing.csproj" />
-  </ItemGroup>
-  <!-- Compze.Threading — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Threading)' == 'true'">
-    <PackageReference Include="Compze.Threading" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Threading)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Threading\Compze.Threading.csproj" />
   </ItemGroup>
 </Project>

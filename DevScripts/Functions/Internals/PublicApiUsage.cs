@@ -396,7 +396,7 @@ sealed class CompzeCheckout
    public static bool IsTestingLibrary(string library)
       => library.EndsWith(".Testing", StringComparison.Ordinal) || library == "Compze.Must" || library.StartsWith("Compze.xUnit", StringComparison.Ordinal);
 
-   ///<summary>Whether <paramref name="testProject"/> specifies <paramref name="library"/> itself, such as Compze.Threading.Specifications for Compze.Threading.</summary>
+   ///<summary>Whether <paramref name="testProject"/> specifies <paramref name="library"/> itself, such as Compze.Tessaging.Specifications for Compze.Tessaging.</summary>
    public static bool IsOwnSpecificationOf(string testProject, string library)
       => new[] { ".Specifications", ".InternalSpecifications", ".Tests" }.Any(suffix => testProject.Equals(library + suffix, StringComparison.OrdinalIgnoreCase));
 }
