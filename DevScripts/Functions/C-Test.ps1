@@ -70,7 +70,7 @@ function C-Test {
     MySQL's DDL is bound by its syncs to disk, and its throughput stops rising at about 8 statements at once: with a test
     class per logical processor, the DbPool's resets of its databases take seconds, tests run past their reservations, and
     two runs at once exhaust the server's connections. Measured in
-    src/Compze.DbPool.MySql/dev_docs/why-resets-take-seconds-on-mysql.md (Magnus, 2026-11-27).
+    https://github.com/mlidbom/Compze.DbPool/blob/main/src/Compze.DbPool.MySql/dev_docs/why-resets-take-seconds-on-mysql.md (Magnus, 2026-11-27).
 
     .PARAMETER KeepResultsIn
     Keeps each test run's TRX files, the test results with each failure's message and stack trace, in a folder of its own

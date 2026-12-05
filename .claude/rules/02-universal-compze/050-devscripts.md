@@ -30,4 +30,3 @@ Discover all commands: `C-Get-Commands` or `C-<Tab>` in PowerShell.
 | `C-SimulateRelease` | Check a prepared release as the release workflow will, publishing nothing |
 | `C-Measure-Command` | Time a command line, with the processor time the rest of the machine used meanwhile |
 | `C-Compare-Commands` | Compare how long command lines take, counting only the runs the rest of the machine left undisturbed |
-| `C-Watch-DbPool` | Watch how full the DbPool gets during a test run, who holds its databases, and for how long |

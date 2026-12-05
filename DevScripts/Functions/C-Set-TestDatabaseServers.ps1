@@ -7,7 +7,7 @@ function C-Set-TestDatabaseServers {
     .DESCRIPTION
     The tests reserve their SQL Server, PostgreSQL and MySQL databases from the DbPool service that each test project's build
     property CompzeDbPoolService names, as Compze's Directory.Build.props does, or from one on this machine at port 7531
-    without it. A service on this machine (C-Start-DbPoolService) and the DbPool service's own specifications own the servers
+    without it. A service on this machine and the DbPool service's own specifications own the servers
     that three user environment variables name:
 
         COMPOSABLE_MSSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING

@@ -20,7 +20,7 @@ Others elsewhere create schemas as production does too:
 
 Every other specification's pool sets its databases' schemas up as it reserves them, and numbers Tessaging's tables, such
 as `E1_InboxTessages`, instead of naming them after their endpoints: see
-[lending databases with their schemas](../../../src/Compze.DbPool/dev_docs/TODO/lending-databases-with-their-schemas.md).
+[lending databases with their schemas](https://github.com/mlidbom/Compze.DbPool/blob/main/src/Compze.DbPool/dev_docs/TODO/lending-databases-with-their-schemas.md).
 These register their pools with `TestDatabaseSchemas.CreatedByTheirUsers`, which leaves the schemas to the databases' users
 and keeps the endpoints' names. A specification of production's schema creation that doesn't would pass while specifying
 nothing of it.
