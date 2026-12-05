@@ -195,15 +195,15 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
          await _replyTommandGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(30));
          timeout.CancelAfter(TimeSpan.FromSeconds(60));
          await _specificationEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new ScheduleDeadline(deadline));
-         await gate.WaitForConnectionAsync(timeout.Token);
+         await publisher.AwaitWhileItRunsAsync(gate.WaitForConnectionAsync(timeout.Token), "enter the publication gate", timeout.Token);
       }
       gate.Disconnect();
       _publishedDeadlines.ToArray().Must().BeEmpty();
 
       await using var replacement = EndpointHostProcessHandle.Start(_workDirectory.Name, _workDirectory, EndpointHostProcessProgram.ExactlyOnceTessagingComposition);
-      await gate.WaitForConnectionAsync(timeout.Token);
+      await replacement.AwaitWhileItRunsAsync(gate.WaitForConnectionAsync(timeout.Token), "enter the publication gate as the replacement", timeout.Token);
       await gate.WriteAsync(new byte[] { 1 }, timeout.Token);
-      await _deadlineHandled.Task.WaitAsync(timeout.Token);
+      await replacement.AwaitWhileItRunsAsync(_deadlineHandled.Task.WaitAsync(timeout.Token), "deliver the published deadline to the specification", timeout.Token);
       _publishedDeadlines.ToArray().Must().SequenceEqual([deadline.Id]);
    }
 
