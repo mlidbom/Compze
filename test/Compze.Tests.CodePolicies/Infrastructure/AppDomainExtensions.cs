@@ -7,18 +7,19 @@ static class AppDomainExtensions
 {
    extension(AppDomain @this)
    {
-      ///<summary>Every Compze assembly currently loaded — the set the code policies scan.<br/>
-      /// <see cref="AssemblyScanCoveragePolicy"/> guards that this set covers the whole repo.</summary>
+      ///<summary>Every assembly of the Compze fproj currently loaded, one of a project of <see cref="CompzeRepository"/> — the set the<br/>
+      /// code policies scan. <see cref="AssemblyScanCoveragePolicy"/> guards that this set covers the whole repo.</summary>
+      ///<remarks>Not every loaded assembly whose name starts with <c>Compze.</c>: Compze's tests load DbPool's from its packages, and<br/>
+      /// DbPool, an fproj of its own, is policed in its own repository.</remarks>
       public IReadOnlyList<Assembly> AllCompzeAssemblies() =>
          [
             .. @this.GetAssemblies()
-                    .Where(assembly => !assembly.IsDynamic && assembly.GetName().Name?.StartsWithOrdinal("Compze.") == true)
+                    .Where(IsCompzeAssembly)
          ];
 
       public IReadOnlyList<Type> AllCompzeTypes() =>
          [
-            .. @this.GetAssemblies()
-                    .Where(assembly => assembly.GetName().Name?.StartsWithOrdinal("Compze.") == true)
+            .. @this.AllCompzeAssemblies()
                     .SelectMany(assembly => assembly.GetTypes())
          ];
 
@@ -38,9 +39,11 @@ static class AppDomainExtensions
          ];
    }
 
+   static bool IsCompzeAssembly(Assembly assembly) => !assembly.IsDynamic && CompzeRepository.IsRepoProject(assembly.GetName().Name!);
+
    static bool IsCompzeLibraryAssembly(Assembly assembly)
    {
       var name = assembly.GetName().Name!;
-      return name.StartsWithOrdinal("Compze.") && !name.ContainsOrdinal(".Tests") && !name.EndsWithOrdinal("Specifications");
+      return IsCompzeAssembly(assembly) && !name.ContainsOrdinal(".Tests") && !name.EndsWithOrdinal("Specifications");
    }
 }
