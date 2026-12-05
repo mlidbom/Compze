@@ -471,9 +471,11 @@ function C-Get-CompzeUpgradeReport {
         return "the clone of $($Repository.Url)"
     }
 
-    function ExpandForPackage([string]$Template, [string]$PackageId, [string]$Version) {
+    function ExpandForPackage($Repository, [string]$Template, [string]$PackageId, [string]$Version) {
         # A release repository's ReleaseTag or ChangelogPaths entry for a package version.
-        return $Template.Replace('{PackageId}', $PackageId).Replace('{Version}', $Version)
+        $expanded = $Template.Replace('{PackageId}', $PackageId).Replace('{Version}', $Version)
+        if ($Repository.ReleaseFamilies) { $expanded = $expanded.Replace('{ReleaseFamily}', $Repository.ReleaseFamilies[$PackageId]) }
+        return $expanded
     }
 
     function GetPackagesLeftBehind($UsedPackage, [string]$NewVersion, $UpgradedAlong, $RaisedGraphs) {
@@ -589,7 +591,7 @@ function C-Get-CompzeUpgradeReport {
         # sit on a later commit than the one built: Compze.Internals.SystemCE/v0.13.0-internal and
         # Compze.Sql.Common/v0.8.0-alpha, on 81f775b23, where 9f1109e17 built them. $null when the repository has neither.
         if ($Manifest.RepositoryCommit) { $revision = $Manifest.RepositoryCommit }
-        elseif ($Repository.ReleaseTag) { $revision = ExpandForPackage $Repository.ReleaseTag $PackageId $Version }
+        elseif ($Repository.ReleaseTag) { $revision = ExpandForPackage $Repository $Repository.ReleaseTag $PackageId $Version }
         else { return $null }
         git -C $Repository.GitDirectory rev-parse --verify --quiet "$revision^{commit}" | Out-Null
         if ($LASTEXITCODE -ne 0) { return $null }
@@ -600,7 +602,7 @@ function C-Get-CompzeUpgradeReport {
         $repository = $Release.Repository
         if ($Release.Manifest.RepositoryCommit) { return "its package names commit $($Release.Manifest.RepositoryCommit), which $(DescribeGitDirectory $repository) doesn't have" }
         if (-not $repository.ReleaseTag) { return "its package names no commit, and $($repository.Name) tags no releases" }
-        return "its package names no commit, and $(DescribeGitDirectory $repository) has no tag $(ExpandForPackage $repository.ReleaseTag $Release.PackageId $Release.Version)"
+        return "its package names no commit, and $(DescribeGitDirectory $repository) has no tag $(ExpandForPackage $repository $repository.ReleaseTag $Release.PackageId $Release.Version)"
     }
 
     function TestCheckedThePackagesAgainstEachOther($Repository, [string]$BuildRevision) {
@@ -737,7 +739,7 @@ function C-Get-CompzeUpgradeReport {
             "$($repository.Name) keeps no changelog, so the report can't show what changed."
             return
         }
-        $changelogPaths = @($repository.ChangelogPaths | ForEach-Object { ExpandForPackage $_ $Release.PackageId $Release.Version })
+        $changelogPaths = @($repository.ChangelogPaths | ForEach-Object { ExpandForPackage $repository $_ $Release.PackageId $Release.Version })
         $changelogs = Read-CompzeFilesAtRevision -Repository $repository.GitDirectory -Revision $Release.BuildRevision -Path $changelogPaths
         $changelogPathsFound = @($changelogPaths | Where-Object { $null -ne $changelogs[$_] })
         if ($changelogPathsFound.Count -eq 0) {
