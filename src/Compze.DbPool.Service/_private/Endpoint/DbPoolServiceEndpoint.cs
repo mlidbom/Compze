@@ -24,5 +24,6 @@ sealed class DbPoolServiceEndpoint : BestEffortEndpointDeclaration<DbPoolService
    protected override void RegisterTypermediaTommandHandlers(ITypermediaTommandHandlerRegistrar handle) => handle
      .ForTommand<OpenPool, PoolOpened>((tommand, _) => _instances.OpenPoolAsync(tommand))
      .ForTommand<ReserveDatabase, DatabaseReserved>((tommand, _) => _instances.ReserveAsync(tommand))
+     .ForTommand<ReserveDatabaseWithSchema, DatabaseReserved>((tommand, _) => _instances.ReserveAsync(tommand))
      .ForTommand<ReturnPool, PoolReturned>((tommand, _) => _instances.ReturnAsync(tommand));
 }

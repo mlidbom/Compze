@@ -10,6 +10,10 @@ The reset is one of:
    drop-tables     DROP TABLE of every table in the database, which stays.
    truncate        TRUNCATE TABLE of every table: the tables stay, emptied, and the schema creation finds them.
    delete          DELETE FROM every table, in one transaction: the same, with DML instead of DDL.
+   delete-and-restart-counters
+                   The same, and then ALTER TABLE ... AUTO_INCREMENT = 1 of each table with an AUTO_INCREMENT column, so
+                   that the next use numbers its rows from 1 again, as in a database created anew. DELETE leaves the
+                   counters where they were, and the ALTER TABLE is DDL.
 
 <idle connections> more connections are opened first and held, doing nothing, until the end: a test run keeps a
 hundred or more of them open, with the pools of every test process on every database it has used. Each is a mysql.exe
@@ -24,7 +28,7 @@ Usage: python ddl_capacity.py <host[:port]> [<workers> [<seconds> [<idle connect
 import argparse, statistics, threading, time
 from mysql_measurement import Server
 
-RESETS = ("drop-database", "drop-tables", "truncate", "delete")
+RESETS = ("drop-database", "drop-tables", "truncate", "delete", "delete-and-restart-counters")
 arguments = argparse.ArgumentParser(usage=__doc__)
 arguments.add_argument("server")
 arguments.add_argument("workers", nargs="?", type=int, default=16)
@@ -42,7 +46,10 @@ def reset_sql(session, database):
     if not tables: return "DO 0;"
     if arguments.reset == "drop-tables": return "SET SESSION foreign_key_checks = 0; DROP TABLE " + ", ".join(tables) + ";"
     if arguments.reset == "truncate": return "SET SESSION foreign_key_checks = 0; " + "".join(f"TRUNCATE TABLE {it};" for it in tables)
-    return "SET SESSION foreign_key_checks = 0; START TRANSACTION; " + "".join(f"DELETE FROM {it};" for it in tables) + " COMMIT;"
+    delete = "SET SESSION foreign_key_checks = 0; START TRANSACTION; " + "".join(f"DELETE FROM {it};" for it in tables) + " COMMIT;"
+    if arguments.reset == "delete": return delete
+    counted = session.run(f"SELECT TABLE_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = '{database}' AND EXTRA LIKE '%auto_increment%';")
+    return delete + "".join(f" ALTER TABLE `{database}`.`{table}` AUTO_INCREMENT = 1;" for (table,) in counted)
 
 
 idle = [server.session() for _ in range(arguments.idle_connections)]

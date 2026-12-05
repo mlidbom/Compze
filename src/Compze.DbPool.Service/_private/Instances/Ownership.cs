@@ -50,8 +50,15 @@ sealed class Ownership : IAsyncDisposable
 
    internal PoolDatabase? DatabaseReservedFor(Guid poolId, string reservationName) => Databases.FirstOrDefault(it => it.IsReservedFor(poolId, reservationName));
 
-   ///<summary>A ready database, the one reserved last, whose files and the server's caches are most likely warm.</summary>
-   internal PoolDatabase? ReadyDatabaseReservedLast() => Databases.Where(it => it.State == PoolDatabaseState.Ready).MaxBy(it => it.ReservedAt ?? DateTime.MinValue);
+   ///<summary>A ready database set up with <paramref name="schema"/>, the one reserved last, whose files and the server's caches are most likely<br/>
+   /// warm.</summary>
+   internal PoolDatabase? ReadyDatabaseSetUpWith(Schema schema) => ReadyDatabaseReservedLast(Databases.Where(it => it.SetUp.Schema.IsTheSameAs(schema)));
+
+   ///<summary>A ready database, the one reserved last.</summary>
+   internal PoolDatabase? ReadyDatabaseReservedLast() => ReadyDatabaseReservedLast(Databases);
+
+   static PoolDatabase? ReadyDatabaseReservedLast(IEnumerable<PoolDatabase> databases) =>
+      databases.Where(it => it.State == PoolDatabaseState.Ready).MaxBy(it => it.ReservedAt ?? DateTime.MinValue);
 
    ///<summary>The databases that count against the most the service may create: those in service, not retired.</summary>
    internal int NumberOfDatabasesInService => Databases.Count(it => it.IsInService);

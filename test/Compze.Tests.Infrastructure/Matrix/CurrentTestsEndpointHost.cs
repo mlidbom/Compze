@@ -1,3 +1,4 @@
+using Compze.DbPool;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection;
 using Compze.Abstractions.Configuration;
@@ -15,12 +16,14 @@ public static class CurrentTestsEndpointHost
 {
    //review-naming: CurrentTestsEndpointHost composes the testing host for one matrix case.
    ///<summary>Builds and owns a root configured for every endpoint of this matrix case.</summary>
-   public static TestingEndpointHost Create()
+   ///<param name="schemas">Whether the pool sets the databases' schemas up, or leaves them to their users, as production does: the<br/>
+   /// specifications of production's schema creation do the latter.</param>
+   public static TestingEndpointHost Create(TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool)
    {
       var components = TestCasePluggableComponentsExtractor.ToPluggableComponents();
       var builder = components.DiContainer.CreateTestingContainerBuilder();
       components.Serializer.RegisterSerializers(builder.Registrar);
-      components.SqlLayer.RegisterDbPool(builder.Registrar);
+      components.SqlLayer.RegisterDbPool(builder.Registrar, schemas);
       return TestingEndpointHost.Create(builder, registrar => components.Transport.RegisterEndpointTransport(registrar), PersistenceFor(components.SqlLayer));
    }
 

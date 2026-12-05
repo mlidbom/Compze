@@ -51,6 +51,7 @@ public static class SqliteTessagingRegistrar
                       .SqliteSchemaContribution((EndpointTableSet tables) => SqliteInboxSqlLayer.SchemaCreationSql(tables))
                       .SqliteSchemaContribution((EndpointTableSet tables) => SqliteOutboxSqlLayer.SchemaCreationSql(tables))
                       .SqliteSchemaContribution(SqliteEndpointCatalogSqlLayer.SchemaCreationSql)
+                      .CreateTheSchemaManagerAsTheEndpointIsBuilt<SqliteSqlLayerSchemaManager>()
                       .SqliteAuxiliaryDatabaseConnectionPool<ISqlitePeerRegistryConnectionPool>(ISqlitePeerRegistryConnectionPool.AuxiliaryDatabaseName,
                                                                                                  getConnectionString => new ISqlitePeerRegistryConnectionPool.Pool(getConnectionString))
                       .Register(

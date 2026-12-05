@@ -4,6 +4,11 @@ All notable changes to Compze.DbPool.ServiceClient will be documented in this fi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.6.0-alpha
+
+- **A pool that sets the schemas up asks the DbPool service for each database with the tables its containers declared.** A service of version 0.3.5 or older lends it empty, and the pool creates the tables itself, in the test's process.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DbPool 0.11.0-alpha (was 0.10.0-alpha), Compze.Tessaging 0.26.2-alpha (was 0.26.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.5.1-alpha
 
 - A pool can reserve from the DbPool service named by `CompzeDbPoolService` when the machine name resolves to several addresses and only a later address answers. The test build can use the machine name even when the service listens only on IPv4.

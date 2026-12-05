@@ -49,6 +49,7 @@ C-Build, C-Pack, C-Clean and C-Compare-PublicApi build with 8 MSBuild nodes (`-m
   - `-WhatIf` - Preview what would be deleted by git clean (with `-FullGitReset`)
 
 - **C-Watch-DbPool** - Watches the DbPool's reservations of one SQL layer's databases on this machine while tests run, to see why tests time out waiting for a pool database: once a second, how many are reserved, by how many pools, how many each pool holds, and the reservations per test project; each reservation and release in a log; and at the end a summary of how full the pool got and how long the reservations were held. Reads the state without its lock, with the Compze.DbPool.dll the checkout built. Start it, then C-Test in another shell
+- **C-Update-InstalledDbPoolService** - Updates the DbPool service installed on this machine, the Windows service or the scheduled task Compze.DbPool.Service, to a version of the tool, at a moment no test of any machine is connected to it: a restarted service resets every database it finds. Waits for the last client, stops the service, updates the tool where it is installed, and starts it again. On another machine, run its file there through Invoke-Command -FilePath
   - `-SqlLayer <layer>` - SqliteMemory (the default), Sqlite, MsSql, MySql or PgSql
   - `-Duration <time>` - Watch this long; until Ctrl+C otherwise
   - `-StopAfterIdle <time>` - Stop once the pool has held no database for this long, after it has held some

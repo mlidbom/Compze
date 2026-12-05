@@ -1,4 +1,5 @@
 using Compze.Abstractions;
+using Compze.DbPool;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Must;
@@ -27,7 +28,12 @@ public class The_memory_image_state_store_kept_in_tables : Given_a_memory_image_
    static IReadOnlyList<EntityId> IdsOfTheVocabsIn(IDependencyInjectionContainer memoryImage) =>
       [..memoryImage.RootResolver.Resolve<ITaggregateStoreBulkReader>().ReferencesToAll<StoredVocab>().Select(it => it.Id)];
 
-   ///<summary>The DbPool has reserved the domain database, and emptied it. The first memory image has started, and not used the store yet.</summary>
+   public The_memory_image_state_store_kept_in_tables() {}
+
+   protected The_memory_image_state_store_kept_in_tables(TestDatabaseSchemas schemas) : base(schemas) {}
+
+   ///<summary>The DbPool has reserved the domain database, and emptied it. The first memory image has started, and not used the store yet.<br/>
+   /// The pool leaves the schema to the memory image, as production does, whose creation of the tables this specifies.</summary>
    [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
    public class on_an_empty_domain_database : The_memory_image_state_store_kept_in_tables
    {
@@ -35,7 +41,7 @@ public class The_memory_image_state_store_kept_in_tables : Given_a_memory_image_
       /// seconds on a busy database server.</summary>
       static readonly TimeSpan PatienceForCreatingTheTables = TimeSpan.FromSeconds(30);
 
-      public on_an_empty_domain_database()
+      public on_an_empty_domain_database() : base(TestDatabaseSchemas.CreatedByTheirUsers)
       {
          ReserveTheDomainDatabase();
          _ = TheMemoryImage;

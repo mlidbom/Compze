@@ -4,6 +4,7 @@ using Compze.DbPool.ServiceClient._internal.Protocol;
 using Compze.DbPool.ServiceClient._internal;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Tessaging.Typermedia.Client;
 using Compze.Threading;
 using Compze.Threading.ResourceAccess;
 
@@ -19,26 +20,64 @@ sealed class DbPoolServiceLender : IDatabaseLender
    readonly SqlEngine _engine;
    readonly TimeSpan _reservationLength;
    readonly Action<string> _clearDriverPools;
+   readonly Action<string, IReadOnlyList<string>> _setUpTheSchema;
    readonly IAwaitableThreadShared<PoolAtTheService> _pool = IAwaitableThreadShared.New(new PoolAtTheService());
 
-   internal DbPoolServiceLender(DbPoolServiceConnection service, SqlEngine engine, TimeSpan reservationLength, Action<string> clearDriverPools)
+   internal DbPoolServiceLender(DbPoolServiceConnection service, SqlEngine engine, TimeSpan reservationLength, Action<string> clearDriverPools,
+                                Action<string, IReadOnlyList<string>> setUpTheSchema)
    {
       _service = service;
       _engine = engine;
       _reservationLength = reservationLength;
       _clearDriverPools = clearDriverPools;
+      _setUpTheSchema = setUpTheSchema;
    }
 
-   public LentDatabase Lend(string reservationName, ILogger log, CancellationToken cancellationToken) =>
-      Lent(_service.Post(new ReserveDatabase(_engine, OpenedPoolId(cancellationToken), reservationName), cancellationToken), reservationName);
+   ///<summary>Reserves a database for <paramref name="reservationName"/>, set up with <paramref name="schema"/>: by the service, else, by a service<br/>
+   /// that predates <see cref="ReserveDatabaseWithSchema"/>, empty, and set up here.</summary>
+   public LentDatabase Lend(string reservationName, DatabaseSchema schema, ILogger log, CancellationToken cancellationToken)
+   {
+      var poolId = OpenedPoolId(cancellationToken);
+      if(schema == DatabaseSchema.None) return Lent(_service.Post(new ReserveDatabase(_engine, poolId, reservationName), cancellationToken), reservationName);
+      try
+      {
+         return Lent(_service.Post(new ReserveDatabaseWithSchema(_engine, poolId, reservationName, schema.Statements), cancellationToken), reservationName);
+      }
+      catch(NoHandlerForTypermediaTypeException) //How a service that predates ReserveDatabaseWithSchema tells it: it doesn't advertise the tommand.
+      {
+         return SetUpHere(Lent(_service.Post(new ReserveDatabase(_engine, poolId, reservationName), cancellationToken), reservationName), schema);
+      }
+   }
 
-   public async Task<LentDatabase> LendAsync(string reservationName, ILogger log, CancellationToken cancellationToken) =>
-      Lent(await _service.PostAsync(new ReserveDatabase(_engine, await OpenedPoolIdAsync(cancellationToken).caf(), reservationName), cancellationToken).caf(), reservationName);
+   ///<summary><see cref="Lend"/>, for a caller that awaits it.</summary>
+   public async Task<LentDatabase> LendAsync(string reservationName, DatabaseSchema schema, ILogger log, CancellationToken cancellationToken)
+   {
+      var poolId = await OpenedPoolIdAsync(cancellationToken).caf();
+      if(schema == DatabaseSchema.None) return Lent(await _service.PostAsync(new ReserveDatabase(_engine, poolId, reservationName), cancellationToken).caf(), reservationName);
+      try
+      {
+         return Lent(await _service.PostAsync(new ReserveDatabaseWithSchema(_engine, poolId, reservationName, schema.Statements), cancellationToken).caf(), reservationName);
+      }
+      catch(NoHandlerForTypermediaTypeException) //How a service that predates ReserveDatabaseWithSchema tells it: it doesn't advertise the tommand.
+      {
+         return SetUpHere(Lent(await _service.PostAsync(new ReserveDatabase(_engine, poolId, reservationName), cancellationToken).caf(), reservationName), schema);
+      }
+   }
 
    LentDatabase Lent(DatabaseReserved reserved, string reservationName)
    {
       _pool.Update(it => it.Lent.Add(new DatabaseLent(reserved, reservationName)));
       return new LentDatabase(reserved.DatabaseName, reserved.ConnectionString);
+   }
+
+   ///<summary>Creates the tables of <paramref name="schema"/> in the empty database <paramref name="lent"/> that a DbPool service of version 0.3.5<br/>
+   /// or older lent, synchronously, as a schema manager creates its tables at a database's first use.</summary>
+   LentDatabase SetUpHere(LentDatabase lent, DatabaseSchema schema)
+   {
+      //todo: (dbpool-service, 2026-12-04) Remove, with the set-up each engine's registrar passes for it, once the DbPool services on this
+      //   machine and threadripper run a version that handles ReserveDatabaseWithSchema, the first after 0.3.5: they are what this serves.
+      _setUpTheSchema(lent.ConnectionString, schema.Statements);
+      return lent;
    }
 
    ///<summary>The identity of this pool at the service, which the first call opens the pool for, while the others wait for it.</summary>

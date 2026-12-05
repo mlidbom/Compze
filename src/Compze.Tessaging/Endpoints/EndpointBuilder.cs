@@ -371,6 +371,21 @@ public abstract class EndpointBuilder
       _composed = true;
 
       var container = _containerBuilder.Build();
+      try
+      {
+         return EndpointComposedIn(container, createEndpoint);
+      }
+      catch
+      {
+         container.Dispose();
+         throw;
+      }
+   }
+
+   ///<summary>The endpoint <paramref name="createEndpoint"/> creates in <paramref name="container"/>, once the endpoint's type map, roster and<br/>
+   /// advertisement have proven sound. A composition that fails leaves no endpoint to dispose the container, so its build does.</summary>
+   TBuiltEndpoint EndpointComposedIn<TBuiltEndpoint>(IDependencyInjectionContainer container, Func<IDependencyInjectionContainer, TBuiltEndpoint> createEndpoint) where TBuiltEndpoint : Endpoint
+   {
       //Compose the type map here, at composition, so a missing or contradicting type-mapping requirement fails while the
       //composition is still on the stack rather than when the endpoint first serializes something.
       container.RootResolver.Resolve<ITypeMap>();
