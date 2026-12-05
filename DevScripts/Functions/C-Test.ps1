@@ -29,9 +29,14 @@ function C-Test {
 
     Under -Filter, it runs only the test projects that can hold a test the filter matches: see -Filter.
 
+    When a test process crashes, such as by Environment.FailFast, the console shows only
+    [FATAL ERROR] Xunit.Sdk.TestPipelineException. So after the failed tests, it shows what that test assembly's run wrote
+    to standard output, which says why, such as FailFast's message and stack: with its middle cut when it is long, saying how
+    many lines were cut. The run's TRX files are then kept, and it says where.
+
     Sets $LASTEXITCODE to 0 on success and 1 on failure, and reports a failure as an error of its own, so that
     `pwsh -Command "...; C-Test"` exits 1 too. A test run fails when dotnet test does, which includes a test process
-    that died without reporting a failed test.
+    that crashed without reporting a failed test.
     
     .PARAMETER All
     Runs every test assembly, also those unchanged since they passed, which it skips by default
@@ -69,7 +74,8 @@ function C-Test {
 
     .PARAMETER KeepResultsIn
     Keeps each test run's TRX files, the test results with each failure's message and stack trace, in a folder of its own
-    under this folder, where by default they are deleted once counted. A relative path is relative to the current folder.
+    under this folder. By default they are deleted once counted, unless a test process crashed: then they are left under
+    the temporary folder, and it says where. A relative path is relative to the current folder.
 
     .PARAMETER Iterations
     Run the test suite multiple times and display a summary of results across all iterations
@@ -248,7 +254,8 @@ function C-Test {
             if ($result.Failed -gt 0 -and $result.FailedTests.Count -gt 0) {
                 Show-FailedTestsSummary -FailedTests $result.FailedTests
             }
-            
+            Show-OutputOfCrashedTestProcesses -TestAssemblyRuns $result.TestAssemblyRuns
+
             $iterationResults += $result
         }
 
@@ -295,10 +302,12 @@ function C-Test {
             }
         }
         
-        # A test run fails when dotnet test does: also when a test process dies without reporting a failed test.
+        # A test run fails when dotnet test does: also when a test process crashes without reporting a failed test.
         $failedRuns = @($iterationResults | Where-Object { $_.ExitCode -ne 0 })
         $totalFailedTests = ($iterationResults | Measure-Object -Property Failed -Sum).Sum
-        if ($Filter -and ($iterationResults | Measure-Object -Property Executed -Sum).Sum -eq 0) {
+        # A test process that crashes in the first test it runs reports no test, though the filter matched it.
+        $aTestProcessCrashed = [bool]($iterationResults | ForEach-Object { $_.TestAssemblyRuns } | Where-Object TestProcessCrashed)
+        if ($Filter -and -not $aTestProcessCrashed -and ($iterationResults | Measure-Object -Property Executed -Sum).Sum -eq 0) {
             Write-CommandFailure -Command $PSCmdlet -Message "The filter $Filter matched no test."
         } elseif ($failedRuns.Count -gt 0) {
             Write-CommandFailure -Command $PSCmdlet -Message "$($failedRuns.Count) of $Iterations test run(s) failed, with $totalFailedTests failed test(s)$(Get-FailuresWithNoFailedTestDescription -TestRunResults $iterationResults)."
