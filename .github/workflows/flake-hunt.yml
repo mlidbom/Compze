@@ -39,9 +39,9 @@ jobs:
       fail-fast: false
       matrix:
         runner: [1, 2, 3, 4, 5, 6, 7, 8]
-        os: [ubuntu-latest]
-        persistence: [PgSql]
-        di: [LightInject]
+        os: [windows-latest, ubuntu-latest]
+        persistence: [SqliteMemory]
+        di: [Microsoft]
         serializer: [SystemTextJson]
         transport: [AspNetCore]
 
@@ -73,11 +73,11 @@ jobs:
           --health-retries 10
 
     env:
-      HUNTED_TEST_PROJECT: test/Compze.Tessaging.InternalSpecifications/Compze.Tessaging.InternalSpecifications.csproj
+      HUNTED_TEST_PROJECT: test/Compze.Threading.Specifications/Compze.Threading.Specifications.csproj
       # Empty runs every test of the project. Otherwise dotnet test's --filter, such as FullyQualifiedName~When_a_thing_happens:
       # a hunt of a few tests of a big project then runs them many more times in a job's time.
-      HUNTED_TEST_FILTER: ""
-      RUNS_PER_RUNNER: "20"
+      HUNTED_TEST_FILTER: "FullyQualifiedName~When_a_synchronous_condition_wait_is_cancelled"
+      RUNS_PER_RUNNER: "30"
       SLOWEST_TESTS_PER_RUN: "3"
       RUNTIME_ASYNC: "true"
       COMPOSABLE_MACHINE_SLOWNESS: "5.0"
