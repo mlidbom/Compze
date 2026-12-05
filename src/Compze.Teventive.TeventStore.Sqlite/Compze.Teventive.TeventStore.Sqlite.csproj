@@ -1,10 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Nullable>enable</Nullable>
-    <Version>0.7.13-alpha</Version>
+    <Version>0.7.14-alpha</Version>
     <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
     <NoWarn>CS1591</NoWarn>
-    <Description>For Compze internal use only. Do not take a direct dependency on this package. SQLite tevent-store backend for Compze.</Description>
+    <Description>Discontinued: this is its last version. Compze no longer supports SQLite: it runs one writer at a time, so it could never be a fully supported persistence layer. Use Compze.Teventive.TeventStore.MicrosoftSql for SQL Server, Compze.Teventive.TeventStore.PostgreSql for PostgreSQL or Compze.Teventive.TeventStore.MySql for MySQL. For Compze internal use only. Do not take a direct dependency on this package. SQLite tevent-store backend for Compze.</Description>
     <PackageTags>compze;event-sourcing;teventstore;sqlite</PackageTags>
   </PropertyGroup>
   <ItemGroup>

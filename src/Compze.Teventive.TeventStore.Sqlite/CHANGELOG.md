@@ -4,6 +4,11 @@ All notable changes to Compze.Teventive.TeventStore.Sqlite will be documented in
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.7.14-alpha
+
+- **Discontinued: this is the last version of Compze.Teventive.TeventStore.Sqlite.** Compze no longer supports SQLite: it runs one writer at a time, so it could never be a fully supported persistence layer. Use Compze.Teventive.TeventStore.MicrosoftSql for SQL Server, Compze.Teventive.TeventStore.PostgreSql for PostgreSQL or Compze.Teventive.TeventStore.MySql for MySQL.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Sqlite 0.11.12-alpha (was 0.11.11-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.7.13-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.9-alpha (was 0.11.8-alpha), Compze.Sql.Sqlite 0.11.11-alpha (was 0.11.10-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

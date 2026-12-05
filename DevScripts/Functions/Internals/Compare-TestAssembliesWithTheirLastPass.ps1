@@ -12,7 +12,7 @@ function Compare-TestAssembliesWithTheirLastPass {
     doesn't hold all it reads.
 
     .OUTPUTS
-    PSCustomObject for each test assembly in the record that is still built, with properties:
+    PSCustomObject for each test assembly in the record that is still built and whose project is still there, with properties:
     - Path: the test assembly's DLL
     - Name: its name, without the extension
     - Unchanged: whether its inputs are what they were when it passed

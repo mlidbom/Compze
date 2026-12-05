@@ -8,7 +8,8 @@
 #
 # Sequence:
 #   1. Refuse when a package that the release doesn't release has shipped files that changed since its release tag, and the
-#      changes aren't acknowledged in AcknowledgedUnreleasedChanges.txt (lib/UnreleasedChanges.ps1)
+#      changes aren't acknowledged in AcknowledgedUnreleasedChanges.txt, or shipped dependencies that changed since that tag,
+#      such as a version that CompzePackagesFromOtherRepositories.props sets (lib/UnreleasedChanges.ps1)
 #   2. Refuse while an earlier release hasn't finished publishing: a version with a release tag that neither public feed
 #      has, or one on a public feed with no release tag (lib/ReleaseSelection.ps1). What is published is what nuget.org or
 #      the shared feed has (lib/PublicFeeds.ps1), so a release needn't wait for nuget.org to serve the one before it.

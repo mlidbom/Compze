@@ -39,12 +39,16 @@ function Get-CompzeReleaseRepositories {
 
     # The release families of Compze.Utilities: package id to the family it is released in, named after its lead package.
     $utilitiesReleaseFamilies = @{
-        'Compze.Contracts'   = 'Compze.Contracts'
-        'Compze.Unit'        = 'Compze.Unit'
-        'Compze.Underscore'  = 'Compze.Underscore'
-        'Compze.xUnit'       = 'Compze.xUnit'
-        'Compze.xUnitBDD'    = 'Compze.xUnit'
-        'Compze.xUnitMatrix' = 'Compze.xUnit'
+        'Compze.Contracts'              = 'Compze.Contracts'
+        'Compze.Unit'                   = 'Compze.Unit'
+        'Compze.Underscore'             = 'Compze.Underscore'
+        'Compze.xUnit'                  = 'Compze.xUnit'
+        'Compze.xUnitBDD'               = 'Compze.xUnit'
+        'Compze.xUnitMatrix'            = 'Compze.xUnit'
+        'Compze.Must'                   = 'Compze.Must'
+        'Compze.Threading'              = 'Compze.Threading'
+        'Compze.Threading.Interprocess' = 'Compze.Threading'
+        'Compze.Threading.Testing'      = 'Compze.Threading'
     }
 
     return @(
