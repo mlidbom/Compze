@@ -18,8 +18,10 @@ function Get-CompzeReleaseRepositories {
       clone in the temporary folder, which C-Get-CompzeUpgradeReport clones and fetches. Not in this checkout: a worktree
       holding another repository can't be removed until it is deleted.
     - PackageIds: the packages it releases now. $null for Compze's own: each package with a project under its src/.
-    - ReleaseTag: the tag of a package version's release, {PackageId} and {Version} standing for the package's; $null for
-      a repository that tags no releases.
+    - ReleaseTag: the tag of a package version's release, {PackageId} and {Version} standing for the package's, and
+      {ReleaseFamily} for the release family it is released in; $null for a repository that tags no releases.
+    - ReleaseFamilies: package id to the release family it is released in, for a repository that releases its packages in
+      families, each at a version of its own; $null for one that doesn't.
     - ChangelogPaths: the files that hold a package's changes, from the repository root, {PackageId} standing for the
       package's. A version's changes are in one of them.
     - PackagesCheckedTogetherBy: the script, from the repository root, that checks the packages of a release against each
@@ -27,13 +29,23 @@ function Get-CompzeReleaseRepositories {
     - ReleaseChecks: what its releases check, as a sentence for C-Get-CompzeUpgradeReport.
 
     .OUTPUTS
-    Objects with Name, Url, IsThisRepository, GitDirectory, PackageIds, ReleaseTag, ChangelogPaths,
+    Objects with Name, Url, IsThisRepository, GitDirectory, PackageIds, ReleaseTag, ReleaseFamilies, ChangelogPaths,
     PackagesCheckedTogetherBy and ReleaseChecks
     #>
     [CmdletBinding()]
     param()
 
     function CloneDirectory([string]$Name) { return Join-Path ([System.IO.Path]::GetTempPath()) "compze-release-repositories/$Name.git" }
+
+    # The release families of Compze.Utilities: package id to the family it is released in, named after its lead package.
+    $utilitiesReleaseFamilies = @{
+        'Compze.Contracts'   = 'Compze.Contracts'
+        'Compze.Unit'        = 'Compze.Unit'
+        'Compze.Underscore'  = 'Compze.Underscore'
+        'Compze.xUnit'       = 'Compze.xUnit'
+        'Compze.xUnitBDD'    = 'Compze.xUnit'
+        'Compze.xUnitMatrix' = 'Compze.xUnit'
+    }
 
     return @(
         [PSCustomObject]@{
@@ -43,6 +55,7 @@ function Get-CompzeReleaseRepositories {
             GitDirectory              = $script:CompzeRoot
             PackageIds                = $null
             ReleaseTag                = '{PackageId}/v{Version}'
+            ReleaseFamilies           = $null
             ChangelogPaths            = @('src/{PackageId}/CHANGELOG.md')
             # Its releases from 2026-11-12 on.
             PackagesCheckedTogetherBy = '.github/scripts/Invoke-PostReleaseBindingCheck.ps1'
@@ -56,10 +69,25 @@ function Get-CompzeReleaseRepositories {
             PackageIds                = @('Compze.DbPool', 'Compze.DbPool.MicrosoftSql', 'Compze.DbPool.MySql', 'Compze.DbPool.PostgreSql', 'Compze.DbPool.Service', 'Compze.DbPool.ServiceClient', 'Compze.DbPool.Sqlite')
             # One tag for the family's release, from 0.14.0-alpha on: its packages are released together, at one version.
             ReleaseTag                = 'v{Version}'
+            ReleaseFamilies           = $null
             # The family's changelog, from 0.14.0-alpha on, and each package's history from before, when Compze released it.
             ChangelogPaths            = @('CHANGELOG.md', 'src/{PackageId}/CHANGELOG.md')
             PackagesCheckedTogetherBy = '.github/scripts/check_the_release.py'
             ReleaseChecks             = 'Compze.DbPool releases its packages together, at one version, each requiring the others at exactly that version, and checks no other Compze packages beside them'
+        }
+        [PSCustomObject]@{
+            Name                      = 'Compze.Utilities'
+            Url                       = 'https://github.com/mlidbom/Compze.Utilities'
+            IsThisRepository          = $false
+            GitDirectory              = CloneDirectory 'Compze.Utilities'
+            PackageIds                = @($utilitiesReleaseFamilies.Keys | Sort-Object)
+            # Each family's packages are released together, at one version, from the first release there on, 2026-12-05.
+            ReleaseTag                = '{ReleaseFamily}/v{Version}'
+            ReleaseFamilies           = $utilitiesReleaseFamilies
+            # Each package's own, as when Compze released it.
+            ChangelogPaths            = @('src/{PackageId}/CHANGELOG.md')
+            PackagesCheckedTogetherBy = '.github/scripts/binding_check.py'
+            ReleaseChecks             = 'Compze.Utilities checks each family it releases together with the newest published versions of the other Compze packages'
         }
         [PSCustomObject]@{
             Name                      = 'Compze.Build.FlexRef'
@@ -68,6 +96,7 @@ function Get-CompzeReleaseRepositories {
             GitDirectory              = CloneDirectory 'Compze.Build.FlexRef'
             PackageIds                = @('Compze.Build.FlexRef')
             ReleaseTag                = 'v{Version}'
+            ReleaseFamilies           = $null
             ChangelogPaths            = @('CHANGELOG.md')
             PackagesCheckedTogetherBy = $null
             ReleaseChecks             = 'Compze.Build.FlexRef checks no other Compze packages beside its own'
@@ -79,6 +108,7 @@ function Get-CompzeReleaseRepositories {
             GitDirectory              = CloneDirectory 'Compze.Build.InternalizedSourceReferences'
             PackageIds                = @('Compze.Build.InternalizedSourceReferences')
             ReleaseTag                = $null
+            ReleaseFamilies           = $null
             ChangelogPaths            = @()
             PackagesCheckedTogetherBy = $null
             ReleaseChecks             = 'Compze.Build.InternalizedSourceReferences checks no other Compze packages beside its own'
