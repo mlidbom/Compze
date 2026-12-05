@@ -1,92 +1,63 @@
-# Library Extraction Plan
+# Library extraction: which of Compze's libraries live in fprojs of their own
 
-## Strategy
-
-Compze contains a set of utility libraries that are **not part of the Teventive/Typermedia core**. These libraries are valuable in their own right and could attract users to the broader Compze ecosystem.
-
-The plan is to:
-
-1. Get each into their own solutions with a test project for just them.
-2.  **Get each library to "Good Enough"** — clean public API, adequate tests, no phantom dependencies
-3. **Publish them as stable (0.8+) NuGet packages**
-4. **Maintain them separately** in their own solution (`Compze.Threading.slnx` etc), only opening them when they need changes
-
-This creates a clear boundary between stable utility code and the evolving core framework, while keeping a monolithic solution for CI and cross-cutting work.
-
-## Solution Strategy
-
-- **`Compze.AllProjects.slnx` stays monolithic** — all projects, all tests. Used for CI, cross-cutting refactors, and as the source of truth.
-- **Focused solutions** (e.g., `Compze.Utilities.slnx`, `Compze.Tessaging.slnx`) are created for daily development — faster IDE, less noise, same code.
-- **FlexRef** makes this frictionless. Projects outside the focused solution are consumed as NuGet packages automatically. Open a different solution and they become project references. No configuration, no switching — it just works.
+**Compze's libraries that are useful without its frameworks move to repositories of their own, each releasing on its own
+cadence, verified by its own specifications.** Compze takes them as packages, at versions it chooses. Decided by Magnus in
+December 2026: DbPool on topic `5b3e4b0e1b0141da9a334a585cad5dc8`, the utilities on topic `5fcc183f7e254f758985e508e6e7a36a`.
 
 ## Why
 
-- **Enforce stability.** Once published, these libraries have a real public API contract. Changes become deliberate.
-- **Attract users.** Small focused libraries with clear value propositions are how people discover a framework. Someone finds `Compze.Underscore` via `unit`, likes it, explores further.
-- **Developer ergonomics.** Working in a focused solution with 8 projects is dramatically faster than a monolithic 30+ project solution — without sacrificing the ability to see and build everything when needed.
-- **FlexRef enables this.** The same tool that lets us work in subsets of the codebase now lets us treat stable libraries as packages while keeping them as project references in the full solution.
+- **Releases:** a library inside Compze is released through Compze's whole verification, some 10,000 tests on threadripper
+  and full CI, and, through exact-version pins, drags along every package that uses its internals. In a repository of its
+  own, a release is the library's own specifications and a small release.
+- **Focus:** an aigent working on a library works in a small repository with its own suite.
+- **Users:** small focused libraries with clear value are how people discover the Compze family.
 
-## Libraries and Status
+**What it costs:** a change that spans both sides becomes two releases: the library first, then Compze adapting. A
+breaking change to an API Compze's or DbPool's released packages use keeps the old API through one release, until they
+have released against the new one. Each library repository checks its releases against the newest published Compze
+packages with Compze's post-release binding check.
 
-### Tier 1 — Near-ready
+## Where each library lives
 
-| Library | Key Value Proposition | Compze Dependencies | Status |
-|---------|----------------------|---------------------|--------|
-| **Contracts** | Fluent precondition/postcondition assertions (`Assert.Argument`, `Assert.State`, `Assert.Result`) | None | Fix `IsValid` inverted logic bug. Add test coverage for UsageGuards and uncovered methods. |
-| **Functional** | `unit` type eliminates the `Action`/`Func` split. `Pipe` enables fluent left-to-right composition. | Contracts (2 call sites, replaceable with BCL) | **Ready to release.** |
+| Fproj | Repository | Packages | Released |
+|---|---|---|---|
+| Compze.DbPool | mlidbom/Compze.DbPool | Compze.DbPool and its SQL layers, service and client | together, at one version, tag `v<version>` |
+| Compze.Utilities | mlidbom/Compze.Utilities | release families, each at a version of its own, tag `<family>/v<version>` | per family |
+| Compze.Build.FlexRef | mlidbom/Compze.Build.FlexRef | Compze.Build.FlexRef | tag `v<version>` |
+| Compze.Build.InternalizedSourceReferences | mlidbom/Compze.Build.InternalizedSourceReferences | Compze.Build.InternalizedSourceReferences | |
 
-### Tier 2 — Needs API review and naming pass
+DevScripts' `Get-CompzeReleaseRepositories` lists them, for the commands that need to know where a package version was
+released from.
 
-| Library | Key Value Proposition | Compze Dependencies | Work Needed |
-|---------|----------------------|---------------------|-------------|
-| **SystemCE** | The .NET extensions everyone writes but nobody publishes — ordinal string operations, `TimeSpan` factories, LINQ gaps, IO helpers, reflection utilities | Contracts, Functional, ThreadingCE | Naming pass (e.g., `.ContainsCE()` → `.ContainsOrdinal()`). Review what should be public vs internal. Ships as a pair with ThreadingCE due to circular dependency. |
-| **ThreadingCE** | `IMonitorCE` — sane thread-safe resource access. `MachineWideSharedObject` (internal for now). Thread gates for testing. | Contracts, Functional (+ internalized SystemCE) | `MachineWideSharedObject` stays internal or becomes a separate package. `IMonitorCE` and testing utilities need API review. |
-| **Must** | Fluent test assertions with exhaustive equality checking, deep comparison, and readable diff output | Functional, SystemCE, ThreadingCE (`.caf()` only) | Remove 3 phantom dependencies (DI, Logging, Contracts). ~100 lines of SystemCE usage are trivially inlinable if full independence is ever desired, but keeping the dependency is fine for now. |
-| **XUnit** | `[XF]`/`[ExclusiveFact]` for BDD-style tests. `[PCT]` for pluggable component testing across all configured combinations. | Functional, SystemCE, ThreadingCE | BDD feature is nearly standalone. ComponentCombinations has moderate SystemCE coupling. Zero dedicated tests — relies on indirect coverage. |
+### Compze.Utilities' release families
 
-### Tier 3 — Needs deeper extraction work
+| Family | Packages | Moved |
+|---|---|---|
+| Compze.Contracts | Compze.Contracts | 2026-12-05 |
+| Compze.Unit | Compze.Unit | 2026-12-05 |
+| Compze.Underscore | Compze.Underscore | 2026-12-05 |
+| Compze.xUnit | Compze.xUnit, Compze.xUnitBDD, Compze.xUnitMatrix | 2026-12-05 |
+| Compze.Must | Compze.Must | 2026-12-05 |
+| Compze.Threading | Compze.Threading, Compze.Threading.Interprocess, Compze.Threading.Testing | next |
 
-| Library | Key Value Proposition | Compze Dependencies | Work Needed |
-|---------|----------------------|---------------------|-------------|
-| **DependencyInjection** | Fluent DI with lifestyle validation (singleton-depends-on-scoped detection), type-safe factory registration | Contracts, Functional, SystemCE, ThreadingCE | Remove phantom Logging reference. Core API is clean. Consider whether transaction support should be separate. |
-| **DbPool** | Machine-wide database pool for integration testing — reserves/releases databases across parallel test processes | 8 Compze packages (most incidental) | Move `IDbPoolSqlLayer`, `DbPoolDatabase`, `DbPoolId` into DbPool (currently in Sql.Common). Move `MachineWideSharedObject` + `MutexCE` in. Replace Compze logging with `Microsoft.Extensions.Logging`. Inline trivial SystemCE usages. |
+`dev_docs/utilities-coupling-inventory.md` is the mapping that the move followed: what coupled each utility to Compze,
+and the steps.
 
-### Not extracting (stays internal under `Compze.Internals.*`)
+## What stays in Compze
 
-| Library | Reason |
-|---------|--------|
-| **Logging** | Coupled to `unit`, custom `ILogger` — not valuable enough externally to warrant the extraction effort. Primarily serves Compze internals. Now `Compze.Internals.Logging`. |
-| **Serialization** | Pluggable implementation detail (Newtonsoft.Json). Consumers use the serialization through Tessaging, not directly. Now `Compze.Internals.Serialization.Newtonsoft`. |
-| **Sql** | Internal SQL plumbing consumed by DbPool and Tessaging. Now `Compze.Sql.*`. |
+- **Compze.Internals.SystemCE:** Compze's own small conveniences that the BCL lacks. It grows with Compze's daily work, so
+  it stays with it (Magnus: "our kitchen sink missing BCL convenience methods project"). A library that moves out takes
+  copies of the few helpers it uses.
+- **Compze.Internals.Logging, Compze.DependencyInjection, Compze's SQL plumbing and serialization:** they serve Compze's
+  frameworks, and change with them.
 
-## Dependency Flow (post-extraction)
+## How a move is made
 
-```
-Contracts
-    └── Functional (unit, Pipe)
-            └── SystemCE (extensions, LINQ, IO, reflection)
-                    └── ThreadingCE (IMonitorCE, thread gates, async lock)
-                            ├── Must (test assertions)
-                            ├── XUnit (test infrastructure)
-                            ├── DependencyInjection
-                            └── DbPool
-```
-
-Each layer depends only on the ones above it. Libraries within the same tier may depend on each other — this is intentional and showcases the ecosystem.
-
-## Bugs to Fix Before Publishing
-
-- [ ] **Contracts:** `ContractAsserter.IsValid<TEnum>` has inverted logic — succeeds on invalid, throws on valid
-- [ ] **Functional:** 6-case `DiscriminatedUnion` `AllowedTypes` missing `TOption6` (moot if DiscriminatedUnion is removed)
-
-## Process for Each Library
-
-1. Review public API — names, placement, what should be public vs internal
-2. Remove phantom/unnecessary dependencies from csproj
-3. Fix known bugs
-4. Write/verify test coverage for all public API surface
-5. Update README with clear value proposition and usage examples
-6. Set version to `0.8.0-beta.1`
-7. Publish to NuGet
-8. Update core Compze to consume via package reference in focused solutions
-9. Create/update focused `.slnx` files as needed (monolithic `Compze.AllProjects.slnx` always keeps all projects)
+1. **Cut the couplings in Compze first,** where they cost a release of Compze: internals a library grants to Compze, and
+   Compze code a library uses. The library's own couplings, such as SystemCE helpers, can go in its new repository.
+2. **`C-Export-ProjectsWithHistory`** copies the projects into the new repository, or one that already holds others,
+   with their history and their packages' release tags, and rewrites their references.
+3. **The new repository** gets its build, CI, publishing (the shared feed through its own deploy key, nuget.org through a
+   Trusted Publishing policy), the shared Claude catalog and its rules, and releases the packages.
+4. **`C-Replace-ProjectsWithPackages`** deletes the projects from Compze and has every project that referenced them take
+   the released packages, at versions set in one place.

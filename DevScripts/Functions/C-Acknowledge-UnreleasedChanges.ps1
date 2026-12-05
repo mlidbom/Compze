@@ -28,7 +28,7 @@ function C-Acknowledge-UnreleasedChanges {
     C-Acknowledge-UnreleasedChanges Compze.Sql.Sqlite -Reason 'An InternalsVisibleTo for a test project.'
 
     .EXAMPLE
-    C-Acknowledge-UnreleasedChanges Compze.Must, Compze.Sql.Testing -Reason 'Comments only.'
+    C-Acknowledge-UnreleasedChanges Compze.Hosting.Testing, Compze.Sql.Testing -Reason 'Comments only.'
     #>
     [CmdletBinding()]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '')]

@@ -10,6 +10,9 @@
   <ItemGroup>
     <PackageReference Include="MySqlConnector" Version="2.6.1" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Compze.Underscore" Version="$(CompzeUnderscoreVersion)" />
+  </ItemGroup>
   <!-- Compze.DocumentDb — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb)' == 'true'">
     <PackageReference Include="Compze.DocumentDb" Version="*-*" />
@@ -44,12 +47,5 @@
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_MySql)' != 'true'">
     <ProjectReference Include="..\Compze.TypeIdentifiers.Interning.MySql\Compze.TypeIdentifiers.Interning.MySql.csproj" />
-  </ItemGroup>
-  <!-- Compze.Underscore — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Underscore)' == 'true'">
-    <PackageReference Include="Compze.Underscore" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Underscore)' != 'true'">
-    <ProjectReference Include="..\Compze.Underscore\Compze.Underscore.csproj" />
   </ItemGroup>
 </Project>

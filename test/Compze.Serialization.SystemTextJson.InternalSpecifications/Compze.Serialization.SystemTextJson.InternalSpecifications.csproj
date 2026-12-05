@@ -15,12 +15,12 @@
   <ItemGroup>
     <ProjectReference Include="..\Compze.Tests.Common\Compze.Tests.Common.csproj" />
   </ItemGroup>
-  <!-- Compze.Must — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Must)' == 'true'">
-    <PackageReference Include="Compze.Must" Version="*-*" />
+  <ItemGroup>
+    <PackageReference Include="Compze.Underscore" Version="$(CompzeUnderscoreVersion)" />
+    <PackageReference Include="Compze.xUnitBDD" Version="$(CompzeXUnitVersion)" />
   </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Must)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Must\Compze.Must.csproj" />
+  <ItemGroup>
+    <PackageReference Include="Compze.Must" Version="$(CompzeMustVersion)" />
   </ItemGroup>
   <!-- Compze.Serialization.SystemTextJson — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson)' == 'true'">
@@ -56,19 +56,5 @@
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_DependencyInjection)' != 'true'">
     <ProjectReference Include="..\..\src\Compze.TypeIdentifiers.DependencyInjection\Compze.TypeIdentifiers.DependencyInjection.csproj" />
-  </ItemGroup>
-  <!-- Compze.Underscore — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Underscore)' == 'true'">
-    <PackageReference Include="Compze.Underscore" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Underscore)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Underscore\Compze.Underscore.csproj" />
-  </ItemGroup>
-  <!-- Compze.xUnitBDD — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_xUnitBDD)' == 'true'">
-    <PackageReference Include="Compze.xUnitBDD" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_xUnitBDD)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.xUnitBDD\Compze.xUnitBDD.csproj" />
   </ItemGroup>
 </Project>

@@ -2,7 +2,6 @@
   <Settings>
     <AllowParallelTestExecution>True</AllowParallelTestExecution>
     <CustomBuildProperties>
-      <Value>UsePackageReference_Compze_Contracts = true</Value>
       <Value>UsePackageReference_Compze_DependencyInjection = true</Value>
       <Value>UsePackageReference_Compze_DependencyInjection_Autofac = true</Value>
       <Value>UsePackageReference_Compze_DependencyInjection_Autofac_Extensions_Hosting = true</Value>
@@ -19,7 +18,6 @@
       <Value>UsePackageReference_Compze_Internals_Logging_Serilog = true</Value>
       <Value>UsePackageReference_Compze_Internals_SystemCE = true</Value>
       <Value>UsePackageReference_Compze_Internals_Testing = true</Value>
-      <Value>UsePackageReference_Compze_Must = true</Value>
       <Value>UsePackageReference_Compze_Tessaging_Abstractions = true</Value>
       <Value>UsePackageReference_Compze_Tessaging_MicrosoftSql = true</Value>
       <Value>UsePackageReference_Compze_Tessaging_MySql = true</Value>
@@ -40,11 +38,6 @@
       <Value>UsePackageReference_Compze_TypeIdentifiers_Interning_MySql = true</Value>
       <Value>UsePackageReference_Compze_TypeIdentifiers_Interning_PostgreSql = true</Value>
       <Value>UsePackageReference_Compze_TypeIdentifiers_Interning_Sqlite = true</Value>
-      <Value>UsePackageReference_Compze_Underscore = true</Value>
-      <Value>UsePackageReference_Compze_Unit = true</Value>
-      <Value>UsePackageReference_Compze_xUnit = true</Value>
-      <Value>UsePackageReference_Compze_xUnitBDD = true</Value>
-      <Value>UsePackageReference_Compze_xUnitMatrix = true</Value>
     </CustomBuildProperties>
     <EnableRDI>False</EnableRDI>
     <RdiConfigured>True</RdiConfigured>

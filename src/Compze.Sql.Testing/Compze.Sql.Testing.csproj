@@ -11,7 +11,7 @@
     <InternalsVisibleTo Include="Compze.Sql.Sqlite.Testing" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Compze.DbPool" Version="0.16.0-alpha" />
+    <PackageReference Include="Compze.DbPool" Version="$(CompzeDbPoolVersion)" />
   </ItemGroup>
   <!-- Compze.DependencyInjection — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">
