@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## 0.10.8-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.26.2-alpha (was 0.26.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+- **Breaking: `InterprocessEndpointRegistry.OpenOrCreateSessionLocal` is `OpenOrCreate`, and every process on the machine that opens a registry of the same name in the same directory shares it,** whichever user's and in whichever login session, as Compze.Threading.Interprocess's interprocess object now is. Its file is of discovery format v2, `InterprocessEndpointRegistry/{name}_v2.mmf`: processes of an earlier version take another lock over the v1 file, so they and processes of this version don't discover each other's endpoints, as during any format-changing upgrade.
+- **Breaking: a registry's name must be a file name, with neither `/` nor `\` in it,** or opening it throws an `ArgumentException`. Before, what a file name can't hold was replaced with `_`, so `a:b` and `a_b` were one registry.
 
 ## 0.10.7-alpha
 
