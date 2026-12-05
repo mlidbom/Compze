@@ -23,16 +23,14 @@ public class When_a_consumer_shares_a_value_type
    [InlineData("typeof(IProcessShared<int>)")]
    [InlineData("typeof(IAwaitableProcessShared<int>)")]
    [InlineData("typeof(IInterprocessObject<int>)")]
-   [InlineData("""IInterprocessObject.NewLocal<int>("counter", null!, () => 0, 4096, new DirectoryInfo("."))""")]
-   [InlineData("""IInterprocessObject.NewGlobal<int>("counter", null!, () => 0, 4096, new DirectoryInfo("."))""")]
+   [InlineData("""IInterprocessObject.NewGlobal<int>(new FileInfo("counter"), null!, () => 0, 4096)""")]
    [InlineData("IThreadShared.New(0)")]
    [InlineData("IThreadShared.New(0, IMonitor.New())")]
    [InlineData("IAwaitableThreadShared.New(0)")]
    [InlineData("IAwaitableThreadShared.New(0, IAwaitableMonitor.New())")]
    [InlineData("""IProcessShared.Global("counter", 0)""")]
    [InlineData("""IProcessShared.Local("counter", 0)""")]
-   [InlineData("""IAwaitableProcessShared.Global("counter", new DirectoryInfo("."), 0)""")]
-   [InlineData("""IAwaitableProcessShared.Local("counter", new DirectoryInfo("."), 0)""")]
+   [InlineData("""IAwaitableProcessShared.Global(new FileInfo("counter"), 0)""")]
    public void the_compiler_requires_a_reference_type(string expression)
    {
       var source = $$"""

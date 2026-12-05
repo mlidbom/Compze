@@ -21,7 +21,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
 {
    static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
    readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
-   readonly InterprocessEndpointRegistry _announcements = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(Guid.NewGuid().ToString(),
+   readonly InterprocessEndpointRegistry _announcements = InterprocessEndpointRegistry.OpenOrCreate(Guid.NewGuid().ToString(),
       Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "EndpointRegistry")));
    Server _server = null!;
    BestEffortEndpoint _endpoint = null!;

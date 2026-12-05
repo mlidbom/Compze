@@ -2,7 +2,6 @@ using Compze.Internals.SystemCE;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Must;
 using Compze.Tests.Infrastructure;
-using Compze.Threading.Specifications.ICriticalSection_.Infrastructure;
 using Compze.Threading.Specifications.IMutex_.Infrastructure;
 using Compze.Threading.Specifications.TestInfrastructure;
 using Compze.Threading.Testing;
@@ -21,23 +20,19 @@ public class Opening_a_named_mutex : UniversalTestBase
 
    protected override void DisposeInternal() => _directory.Delete(recursive: true);
 
-   [NamedMutexMatrix] public void a_backslash_in_the_name_throws_ArgumentException_and_leaves_the_directory_free_to_delete()
+   [MutexScopeMatrix] public void a_backslash_in_the_name_of_an_IMutex_throws_ArgumentException() =>
+      Invoking(() => MutexScopeMatrixAttribute.Current.OpenMutex(@"name\with\backslash").Dispose()).Must().Throw<ArgumentException>();
+
+   [MutexScopeMatrix] public void the_Name_of_an_IMutex_is_the_supplied_name_prefixed_with_its_scope()
    {
-      var directory = _directory.CreateSubdirectory("rejected");
-      Invoking(() => NamedMutexMatrixAttribute.Open(@"name\with\backslash", directory).Dispose()).Must().Throw<ArgumentException>();
-      directory.Delete(recursive: true);
+      using var mutex = MutexScopeMatrixAttribute.Current.OpenMutex(_directory.Name);
+      mutex.Name.Must().Be($@"{MutexScopeMatrixAttribute.Current}\{_directory.Name}");
    }
 
-   [NamedMutexMatrix] public void Name_is_the_supplied_name_prefixed_with_its_scope()
+   [MutexScopeMatrix] public void IsGlobal_reports_whether_an_IMutex_was_opened_in_global_scope()
    {
-      using var mutex = Open();
-      mutex.Name.Must().Be($@"{NamedMutexMatrixAttribute.Scope}\{_directory.Name}");
-   }
-
-   [NamedMutexMatrix] public void IsGlobal_reports_whether_the_mutex_was_opened_in_global_scope()
-   {
-      using var mutex = Open();
-      mutex.IsGlobal.Must().Be(NamedMutexMatrixAttribute.Scope == MutexScope.Global);
+      using var mutex = MutexScopeMatrixAttribute.Current.OpenMutex(_directory.Name);
+      mutex.IsGlobal.Must().Be(MutexScopeMatrixAttribute.Current == MutexScope.Global);
    }
 
    [NamedMutexMatrix] public void taking_the_lock_after_disposal_throws_ObjectDisposedException()
@@ -47,7 +42,7 @@ public class Opening_a_named_mutex : UniversalTestBase
       Invoking(() => mutex.TakeLock().Dispose()).Must().Throw<ObjectDisposedException>();
    }
 
-   [NamedMutexMatrix] public void another_instance_with_the_same_name_enters_after_the_first_releases_the_lock()
+   [NamedMutexMatrix] public void another_instance_of_the_mutex_enters_after_the_first_releases_the_lock()
    {
       using var holder = Open();
       using var contender = Open();
@@ -68,9 +63,9 @@ public class Opening_a_named_mutex : UniversalTestBase
    /// on Unix is scoped to its user unless told otherwise, and a mutex scoped so is another mutex than one of the same name for<br/>
    /// every user.
    ///</summary>
-   [NamedMutexMatrix, Skip<MutexScope>(MutexScope.Local, "Only a global mutex spans every user and session.")] public void its_lock_keeps_a_dotNET_named_mutex_of_its_name_for_every_user_and_session_from_being_taken()
+   [MutexScopeMatrix, Skip<MutexScope>(MutexScope.Local, "Only a global mutex spans every user and session.")] public void the_lock_of_an_IMutex_keeps_a_dotNET_named_mutex_of_its_name_for_every_user_and_session_from_being_taken()
    {
-      using var mutex = Open();
+      using var mutex = MutexScopeMatrixAttribute.Current.OpenMutex(_directory.Name);
       using var heldLock = mutex.TakeLock();
       using var mutexForEveryUser = new Mutex(initiallyOwned: false, mutex.Name, new NamedWaitHandleOptions { CurrentUserOnly = false, CurrentSessionOnly = false });
       CanBeTakenOnAnotherThread(mutexForEveryUser).Must().BeFalse();
@@ -103,7 +98,7 @@ public class Opening_a_named_mutex : UniversalTestBase
       {
          var called = false;
          using var mutex = Open(() => called = true);
-         using var other = NamedMutexMatrixAttribute.Scope.OpenMutex(_directory.Name);
+         using var other = Open();
          other.Abandon();
          mutex.TakeLock().Dispose();
          called.Must().BeTrue();
@@ -113,7 +108,7 @@ public class Opening_a_named_mutex : UniversalTestBase
       {
          var called = false;
          using var mutex = Open(() => called = true);
-         using var holder = NamedMutexMatrixAttribute.Scope.OpenMutex(_directory.Name);
+         using var holder = Open();
          var abandon = holder.HoldLockUntilAbandoned();
          using(var runner = TestingTaskRunner.WithTimeout(30.Seconds()))
          {
@@ -129,7 +124,7 @@ public class Opening_a_named_mutex : UniversalTestBase
       {
          var callbackFailure = new InvalidOperationException("The abandonment callback failed.");
          using var mutex = Open(() => throw callbackFailure);
-         using var other = NamedMutexMatrixAttribute.Scope.OpenMutex(_directory.Name);
+         using var other = Open();
          other.Abandon();
 
          var acquiringThreadStaysAlive = IThreadGate.NewClosed(WaitTimeout.Seconds(10));
@@ -142,7 +137,7 @@ public class Opening_a_named_mutex : UniversalTestBase
          try
          {
             await acquiringThreadStaysAlive.AwaitQueueLengthEqualToAsync(1);
-            using var acquired = other.TryTakeLock(LockTimeout.Zero);
+            using var acquired = other.TryTakeLockAtOnce();
             acquired.Must().NotBeNull();
          }
          finally
@@ -156,7 +151,7 @@ public class Opening_a_named_mutex : UniversalTestBase
    [NamedMutexMatrix] public void taking_an_abandoned_mutex_without_a_callback_succeeds()
    {
       using var mutex = Open();
-      using var other = NamedMutexMatrixAttribute.Scope.OpenMutex(_directory.Name);
+      using var other = Open();
       other.Abandon();
       mutex.TakeLock().Dispose();
    }

@@ -13,8 +13,7 @@ namespace Compze.Threading.Specifications.IProcessLock_.Infrastructure;
 /// Each is explicit, so that no ordinary test run runs it, and takes the lock its environment variables name.</summary>
 public class ProcessLockScenariosForAChildProcess
 {
-   internal const string LockNameVariable = "COMPZE_PROCESS_LOCK_SPECIFICATIONS_LOCK_NAME";
-   internal const string LockDirectoryVariable = "COMPZE_PROCESS_LOCK_SPECIFICATIONS_LOCK_DIRECTORY";
+   internal const string LockFileVariable = "COMPZE_PROCESS_LOCK_SPECIFICATIONS_LOCK_FILE";
 
    ///<summary>The pipe that <see cref="take_the_lock_and_hold_it_until_killed"/> connects to once it holds the lock.</summary>
    internal const string HoldingPipeVariable = "COMPZE_PROCESS_LOCK_SPECIFICATIONS_HOLDING_PIPE";
@@ -34,7 +33,7 @@ public class ProcessLockScenariosForAChildProcess
    [XF(Explicit = true)] public void taking_the_lock_throws_a_StateAssertionFailedException() =>
       Invoking(() => TheLock().TryTake("a specification that a lock file that keeps no one out is refused", WaitTimeout.Zero)).Must().Throw<StateAssertionFailedException>();
 
-   static IProcessLock TheLock() => IProcessLock.New(Variable(LockNameVariable), new DirectoryInfo(Variable(LockDirectoryVariable)));
+   static IProcessLock TheLock() => IProcessLock.New(new FileInfo(Variable(LockFileVariable)));
 
    static string Variable(string name) => Environment.GetEnvironmentVariable(name)
                                        ?? throw new InvalidOperationException($"The environment variable {name} isn't set: only a specification of IProcessLock runs this scenario, in a process of its own.");

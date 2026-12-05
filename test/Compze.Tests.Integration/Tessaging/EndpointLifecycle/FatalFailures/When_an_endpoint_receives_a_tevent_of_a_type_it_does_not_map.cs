@@ -30,7 +30,7 @@ public class When_an_endpoint_receives_a_tevent_of_a_type_it_does_not_map : Univ
    static readonly TimeSpan StoppingPatience = TimeSpan.FromSeconds(30);
 
    static DirectoryInfo TestDirectory => new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "EndpointRegistry"))._mutate(it => it.Create());
-   readonly InterprocessEndpointRegistry _registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(Guid.NewGuid().ToString(), TestDirectory);
+   readonly InterprocessEndpointRegistry _registry = InterprocessEndpointRegistry.OpenOrCreate(Guid.NewGuid().ToString(), TestDirectory);
 
    readonly IEndpointHost _host;
    readonly BestEffortEndpoint _endpoint;

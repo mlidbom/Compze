@@ -51,6 +51,9 @@ log.WriteLine($"Watching {stateFile.FullName}, a sample every {sampleInterval.To
 Console.WriteLine($"Watching {stateFile.Name}; the log: {logPath}");
 
 var startedAt = DateTime.UtcNow;
+//bug: a v5 state's mutex is the awaitable mutex over {state file}.signal, which Compze.Threading.Interprocess 0.17 names by that file. The 0.13
+//   pinned above names it by the state's name, which a v5 pool doesn't take, so watching a v5 pool reads the file under no lock, and on
+//   Windows can keep the pool from replacing it. Once 0.17 is released, pin it, and take IAwaitableMutex.Global(new FileInfo($"{stateFile.FullName}.signal")).
 using var snapshotMutex = dbPool.ReplacesTheStateFile ? IAwaitableMutex.Global(stateName, stateFile.Directory!) : null;
 var lastReportAt = DateTime.MinValue;
 DateTime? lastReservationSeenAt = null;

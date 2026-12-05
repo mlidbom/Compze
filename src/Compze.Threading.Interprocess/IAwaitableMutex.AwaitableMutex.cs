@@ -21,9 +21,9 @@ public partial interface IAwaitableMutex
       readonly IMutex _mutex;
       readonly InterprocessSignal _signal;
 
-      internal AwaitableMutex(string name, bool global, DirectoryInfo directory, LockTimeout? lockTimeout, WaitTimeout? waitTimeout, Action? onAbandonedMutex)
+      internal AwaitableMutex(FileInfo file, LockTimeout? lockTimeout, WaitTimeout? waitTimeout, Action? onAbandonedMutex)
       {
-         _signal = new InterprocessSignal(name, directory);
+         _signal = new InterprocessSignal(file);
 
          // Wrap the user's callback so abandoned-mutex detection also raises the signal,
          // waking any thread stuck waiting for a signal.
@@ -35,9 +35,7 @@ public partial interface IAwaitableMutex
 
          try
          {
-            _mutex = global
-                        ? IMutex.Global(name, lockTimeout, wrappedOnAbandonedMutex)
-                        : IMutex.Local(name, lockTimeout, wrappedOnAbandonedMutex);
+            _mutex = IMutex.Global(MutexNames.OfTheFile(file), lockTimeout, wrappedOnAbandonedMutex);
          }
          catch
          {
@@ -51,8 +49,6 @@ public partial interface IAwaitableMutex
       public LockTimeout LockTimeout => _mutex.LockTimeout;
       public long ContentionCount => _mutex.ContentionCount;
       public WaitTimeout WaitTimeout { get; }
-      public bool IsGlobal => _mutex.IsGlobal;
-      public string Name => _mutex.Name;
 
       public IReadLock TakeReadLock(CancellationToken cancellationToken = default, LockTimeout? timeout = null) => (IReadLock)_mutex.TakeLock(cancellationToken, timeout);
 

@@ -65,7 +65,7 @@ public static partial class TimeAsserter
 
    ///<summary>Performance tests take turns, across every process on the machine: timings measured beside another performance test would measure<br/>
    /// the two of them.</summary>
-   static readonly IProcessLock PerformanceTestTurn = IProcessLock.New("Compze.TimeAsserter.PerformanceTestTurn", Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "Compze")));
+   static readonly IProcessLock PerformanceTestTurn = IProcessLock.New(new FileInfo(Path.Combine(Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "Compze")).FullName, "Compze.TimeAsserter.PerformanceTestTurn.lock")));
 
    ///<summary>How long a performance test waits for its turn: others may be queued ahead of it, each trying up to <see cref="MaxTriesLimit"/> times.</summary>
    static readonly WaitTimeout HowLongToWaitForTheTurn = WaitTimeout.Minutes(5);

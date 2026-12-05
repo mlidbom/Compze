@@ -12,16 +12,15 @@ sealed class AnotherProcessHoldingTheLock : IAsyncDisposable
 
    AnotherProcessHoldingTheLock(ExplicitTestInAChildProcess process) => _process = process;
 
-   ///<summary>Starts the process, and returns once it holds the lock named <paramref name="lockName"/> in <paramref name="lockDirectory"/>.</summary>
-   internal static async Task<AnotherProcessHoldingTheLock> StartAsync(string lockName, DirectoryInfo lockDirectory, TimeSpan patience)
+   ///<summary>Starts the process, and returns once it holds the lock over <paramref name="lockFile"/>.</summary>
+   internal static async Task<AnotherProcessHoldingTheLock> StartAsync(FileInfo lockFile, TimeSpan patience)
    {
       var pipeName = Guid.NewGuid().ToString("N");
       var process = ExplicitTestInAChildProcess.Start(typeof(ProcessLockScenariosForAChildProcess),
                                                       nameof(ProcessLockScenariosForAChildProcess.take_the_lock_and_hold_it_until_killed),
                                                       new Dictionary<string, string>
                                                       {
-                                                         [ProcessLockScenariosForAChildProcess.LockNameVariable] = lockName,
-                                                         [ProcessLockScenariosForAChildProcess.LockDirectoryVariable] = lockDirectory.FullName,
+                                                         [ProcessLockScenariosForAChildProcess.LockFileVariable] = lockFile.FullName,
                                                          [ProcessLockScenariosForAChildProcess.HoldingPipeVariable] = pipeName
                                                       });
       var otherProcess = new AnotherProcessHoldingTheLock(process);

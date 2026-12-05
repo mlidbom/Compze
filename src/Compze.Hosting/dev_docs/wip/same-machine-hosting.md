@@ -108,7 +108,7 @@ Discovery is two contracts in `Compze.Tessaging` (`Compze.Tessaging.Endpoints.Di
 `InterprocessEndpointRegistry` (`Compze.Hosting.SameMachine`) implements both faces over one shared store: an
 `IInterprocessObject<T>` — an atomically replaced file plus cross-process synchronization — so announcements are
 immediately visible to every process that opens the registry, with no server and no configuration, and
-survive process restarts. The registry's name and directory (`OpenOrCreateSessionLocal(registryName,
+survive process restarts. The registry's name and directory (`OpenOrCreate(registryName,
 directory)`) ARE the application-suite boundary: processes that should discover each other's endpoints open
 the same registry; unrelated applications use their own.
 
@@ -217,7 +217,7 @@ class SameMachineEnvironment(InterprocessEndpointRegistry registry, DirectoryInf
       endpointBuilder.SqliteDomainDatabase(new FileInfo(Path.Combine(dataDirectory.FullName, "BackgroundWorker.sqlite")));
 }
 
-using var registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal("MySuite.EndpointRegistry", dataDirectory);
+using var registry = InterprocessEndpointRegistry.OpenOrCreate("MySuite.EndpointRegistry", dataDirectory);
 var host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder(new ComponentRegistrar()), new SameMachineEnvironment(registry, dataDirectory));
 host.RegisterEndpoint(new BackgroundWorkerEndpointDeclaration());
 await host.StartAsync();

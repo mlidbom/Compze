@@ -12,17 +12,17 @@ namespace Compze.DbPool.Tests.MachineWideState;
 /// of its content would, makes the pools' writes of it fail on Windows.</remarks>
 public class The_file_that_the_reservations_are_kept_in
 {
-   [XF] public void of_a_pool_of_SQLite_databases_in_files_is_Compze_DbPool_Sqlite__private_SqliteDbPoolSqlLayer_v4_mmf()
+   [XF] public void of_a_pool_of_SQLite_databases_in_files_is_Compze_DbPool_Sqlite__private_SqliteDbPoolSqlLayer_v5_mmf()
    {
       using var pool = IDbPool.Sqlite();
-      TheStateFileAfterAReservationBy(pool, "Compze.DbPool.Sqlite._private.SqliteDbPoolSqlLayer_v4.mmf")
+      TheStateFileAfterAReservationBy(pool, "Compze.DbPool.Sqlite._private.SqliteDbPoolSqlLayer_v5.mmf")
         .Must().Satisfy(it => it.WasWrittenByTheReservation);
    }
 
-   [XF] public void of_a_pool_of_in_memory_SQLite_databases_is_Compze_DbPool_Sqlite__private_SqliteMemoryDbPoolSqlLayer_v4_mmf()
+   [XF] public void of_a_pool_of_in_memory_SQLite_databases_is_Compze_DbPool_Sqlite__private_SqliteMemoryDbPoolSqlLayer_v5_mmf()
    {
       using var pool = IDbPool.SqliteMemory();
-      TheStateFileAfterAReservationBy(pool, "Compze.DbPool.Sqlite._private.SqliteMemoryDbPoolSqlLayer_v4.mmf")
+      TheStateFileAfterAReservationBy(pool, "Compze.DbPool.Sqlite._private.SqliteMemoryDbPoolSqlLayer_v5.mmf")
         .Must().Satisfy(it => it.WasWrittenByTheReservation);
    }
 

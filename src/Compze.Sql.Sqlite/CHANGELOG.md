@@ -4,6 +4,11 @@ All notable changes to Compze.Sql.Sqlite will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.11.9-alpha
+
+- **A domain database's process locks are opened over their files,** as Compze.Threading.Interprocess now opens one. Each lock file is where it was, `CompzeDatabaseProcessLock_<hash>.lock`, so processes of this version and earlier ones still exclude each other. A holder records itself in `<lock file>.holder` beside it, where it was `CompzeDatabaseProcessLock_<hash>.holder`.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.9.0-alpha (was 0.8.1-alpha), Compze.Threading.Interprocess 0.17.0-alpha (was 0.16.4-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.11.8-alpha
 
 - **Fixed:** on Windows, opening a file database in WAL mode failed with SQLite's `disk I/O error` while a process that had just exited still mapped its shared-memory file, `{database}-shm`, as Windows lets a killed process's mapping outlive it for a moment. An endpoint's replacement, starting right after its previous process was killed, could fail to start. The open now waits that mapping out, for up to 30 seconds.

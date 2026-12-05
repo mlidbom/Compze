@@ -4,6 +4,10 @@ All notable changes to Compze.Serialization.SystemTextJson will be documented in
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.4.2-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.27.1-alpha (was 0.27.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.4.1-alpha
 
 - **Compze's only serializer: Compze no longer supports Compze.Serialization.Newtonsoft,** which gets no further releases. Its last version stays on nuget.org. What this package writes and reads is unchanged. The two packages wrote the same JSON, and each read what the other wrote, so a consumer moving from Compze.Serialization.Newtonsoft swaps the package and the registrations' names: `NewtonsoftSerializer()` becomes `SystemTextJsonSerializer()`, and so on. Newtonsoft.Json's own attributes on a consumer's types, such as `[JsonConstructor]`, mean nothing to it: System.Text.Json's do.

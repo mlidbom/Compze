@@ -9,7 +9,7 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Threading.Specifications.IProcessLock_;
 
-///<summary>Another holder in this process: an <see cref="IProcessLock"/> of the same name in the same directory, as another process would make it.<br/>
+///<summary>Another holder in this process: an <see cref="IProcessLock"/> over the same file, as another process would make it.<br/>
 /// What only another process can do, die holding the lock, is in <see cref="When_another_process_holds_the_lock"/>.</summary>
 public class When_another_holder_in_this_process_holds_the_lock : ProcessLockSpecification
 {

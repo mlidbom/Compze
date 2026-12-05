@@ -1,5 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using Compze.Internals.SystemCE.IOCE;
 using Compze.Threading.Interprocess.ResourceAccess._private;
 
 namespace Compze.Threading.Interprocess.ResourceAccess;
@@ -12,18 +11,12 @@ public partial interface IInterprocessObject
       readonly IInterprocessObjectSerializer<TObject> _serializer;
       readonly Func<IAwaitableMutex> _openMutex;
 
-      public Implementation(string name, bool isGlobal, DirectoryInfo directory, int maxBytes, IInterprocessObjectSerializer<TObject> serializer, Func<TObject> createDefault, LockTimeout? lockTimeout = null, WaitTimeout? waitTimeout = null)
+      public Implementation(FileInfo file, int maxBytes, IInterprocessObjectSerializer<TObject> serializer, Func<TObject> createDefault, LockTimeout? lockTimeout = null, WaitTimeout? waitTimeout = null)
       {
          _serializer = serializer;
-         var fileName = PathCE.ReplaceInvalidCharactersWith(name, '_');
-         _file = new InterprocessObjectFile(directory.File(fileName + ".mmf"), maxBytes);
-         //review: the mutex is named by the name alone, while the file and the signal live in the directory. Two objects of one name in
-         //   different directories, such as a sandbox's endpoint registry beside the real one, are separate files but share one lock,
-         //   so each waits on the other's updates. Name the mutex by the directory too? Found by reading, for the Claude tooling's Cloyd
-         //   (Claude, 2026-11-20).
-         _openMutex = isGlobal
-            ? () => IAwaitableMutex.Global(fileName, directory, lockTimeout, waitTimeout)
-            : () => IAwaitableMutex.Local(fileName, directory, lockTimeout, waitTimeout);
+         _file = new InterprocessObjectFile(file, maxBytes);
+         var signalFile = new FileInfo($"{file.FullName}.signal");
+         _openMutex = () => IAwaitableMutex.Global(signalFile, lockTimeout, waitTimeout);
          Mutex = _openMutex();
 
          try

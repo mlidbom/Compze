@@ -4,6 +4,11 @@ All notable changes to Compze.Tessaging.Hosting.Testing will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.12.5-alpha
+
+- **`TestingEndpointHost` opens its registry with Compze.Hosting's `InterprocessEndpointRegistry.OpenOrCreate`,** which was `OpenOrCreateSessionLocal`, in a directory of its own, as before.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.11.0-alpha (was 0.10.9-alpha), Compze.Tessaging 0.27.1-alpha (was 0.27.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.12.4-alpha
 
 - **Documentation: a test's transport is named pipes or TCP,** since Compze no longer supports Compze.Tessaging.Transport.AspNetCore. Nothing else changes.

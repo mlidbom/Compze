@@ -25,7 +25,7 @@ public class Given_a_started_exactly_once_tessaging_endpoint_with_an_interproces
 
    public Given_a_started_exactly_once_tessaging_endpoint_with_an_interprocess_registry_announcer()
    {
-      _registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(Guid.NewGuid().ToString(), TestDirectory);
+      _registry = InterprocessEndpointRegistry.OpenOrCreate(Guid.NewGuid().ToString(), TestDirectory);
       _host = CurrentTestsEndpointHost.Create();
       _endpoint = _host.RegisterEndpoint(new AnnouncingEndpointDeclaration(), new EnvironmentAlsoAnnouncingTo(_host.Environment, _registry));
    }

@@ -51,5 +51,5 @@ sealed class FilesOnDisk : IFileSystem
 
    public string? HolderOfTheStoresLock(string ownFolder) => TheStoresLock(ownFolder).LastHoldersDescription();
 
-   static IProcessLock TheStoresLock(string ownFolder) => IProcessLock.New(TheStoresLockName, Directory.CreateDirectory(ownFolder));
+   static IProcessLock TheStoresLock(string ownFolder) => IProcessLock.New(new FileInfo(Path.Combine(Directory.CreateDirectory(ownFolder).FullName, $"{TheStoresLockName}.lock")));
 }

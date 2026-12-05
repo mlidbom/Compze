@@ -4,6 +4,10 @@ All notable changes to Compze.DbPool.Service will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.5.2-alpha
+
+- **Built with Compze.DbPool 0.13.0-alpha and Compze.DbPool.ServiceClient 0.7.2-alpha,** which the tool carries, and with them Compze.Threading.Interprocess 0.17.0-alpha. The databases the service lends keep their names: DbPool's new format of its reservations applies to SQLite's pools alone. Nothing else changes for those who run it.
+
 ## 0.5.1-alpha
 
 - **Waits for the client to end each connection,** for up to 5 seconds after it has written the answer, rather than closing it first, so that a connection leaves no TIME_WAIT keeping a client's port: with Compze.DbPool.ServiceClient 0.7.1-alpha or later, which aborts the connection once it has read the answer.

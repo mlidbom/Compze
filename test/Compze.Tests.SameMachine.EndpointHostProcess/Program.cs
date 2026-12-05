@@ -101,7 +101,7 @@ public static class Program
       var composition = args[3];
       var declareTheTransport = TheTransportDeclarationFor(args[4]);
 
-      using var registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(registryName, workDirectory);
+      using var registry = InterprocessEndpointRegistry.OpenOrCreate(registryName, workDirectory);
       var host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder());
       await using(host)
       {
