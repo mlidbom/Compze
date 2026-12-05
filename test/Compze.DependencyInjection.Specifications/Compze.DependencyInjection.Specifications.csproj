@@ -18,6 +18,9 @@
     <PackageReference Include="Compze.xUnitBDD" Version="$(CompzeXUnitVersion)" />
     <PackageReference Include="Compze.xUnitMatrix" Version="$(CompzeXUnitVersion)" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Compze.Must" Version="$(CompzeMustVersion)" />
+  </ItemGroup>
   <!-- Compze.Abstractions — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">
     <PackageReference Include="Compze.Abstractions" Version="*-*" />
@@ -66,13 +69,6 @@
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_Microsoft_Extensions_Hosting)' != 'true'">
     <ProjectReference Include="..\..\src\Compze.DependencyInjection.Microsoft.Extensions.Hosting\Compze.DependencyInjection.Microsoft.Extensions.Hosting.csproj" />
-  </ItemGroup>
-  <!-- Compze.Must — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Must)' == 'true'">
-    <PackageReference Include="Compze.Must" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Must)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Must\Compze.Must.csproj" />
   </ItemGroup>
   <!-- Compze.Tests.Infrastructure — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Infrastructure)' == 'true'">

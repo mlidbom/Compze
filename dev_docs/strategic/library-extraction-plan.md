@@ -37,8 +37,8 @@ released from.
 | Compze.Unit | Compze.Unit | 2026-12-05 |
 | Compze.Underscore | Compze.Underscore | 2026-12-05 |
 | Compze.xUnit | Compze.xUnit, Compze.xUnitBDD, Compze.xUnitMatrix | 2026-12-05 |
-| Compze.Must | Compze.Must | next |
-| Compze.Threading | Compze.Threading, Compze.Threading.Interprocess, Compze.Threading.Testing | last, since Must uses it |
+| Compze.Must | Compze.Must | 2026-12-05 |
+| Compze.Threading | Compze.Threading, Compze.Threading.Interprocess, Compze.Threading.Testing | next |
 
 `dev_docs/utilities-coupling-inventory.md` is the mapping that the move followed: what coupled each utility to Compze,
 and the steps.

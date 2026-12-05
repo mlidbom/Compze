@@ -8,9 +8,19 @@
     <!-- mlidbom/Compze.DbPool: one version for all its packages. -->
     <CompzeDbPoolVersion>0.16.0-alpha</CompzeDbPoolVersion>
     <!-- mlidbom/Compze.Utilities: a version per release family, named after the family. -->
+    <CompzeXUnitVersion>0.13.0-beta</CompzeXUnitVersion>
+    <CompzeMustVersion>0.13.0-alpha</CompzeMustVersion>
+    <CompzeContractsVersion>0.7.3</CompzeContractsVersion>
+    <CompzeUnitVersion>0.6.1-beta</CompzeUnitVersion>
+    <CompzeUnderscoreVersion>0.6.1-beta</CompzeUnderscoreVersion>
+  </PropertyGroup>
+  <!-- Compze's packages, the projects under src/, depend on Contracts, Unit and Underscore at the versions they were released
+       with, so that a newer release of those releases no package of Compze's; a consumer that upgrades runs them against it, as
+       the utilities' releases check. The rest, such as the test projects, run the newest, which Compze.Must requires. Raise
+       these when a package needs what a newer version has, which then releases that package. -->
+  <PropertyGroup Condition="$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)').StartsWith('$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', 'src'))'))">
     <CompzeContractsVersion>0.7.2</CompzeContractsVersion>
     <CompzeUnitVersion>0.6.0-beta</CompzeUnitVersion>
     <CompzeUnderscoreVersion>0.6.0-beta</CompzeUnderscoreVersion>
-    <CompzeXUnitVersion>0.13.0-beta</CompzeXUnitVersion>
   </PropertyGroup>
 </Project>
