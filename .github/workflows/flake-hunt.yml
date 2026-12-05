@@ -76,7 +76,7 @@ jobs:
       HUNTED_TEST_PROJECT: test/Compze.Threading.Specifications/Compze.Threading.Specifications.csproj
       # Empty runs every test of the project. Otherwise dotnet test's --filter, such as FullyQualifiedName~When_a_thing_happens:
       # a hunt of a few tests of a big project then runs them many more times in a job's time.
-      HUNTED_TEST_FILTER: "FullyQualifiedName~When_a_synchronous_condition_wait_is_cancelled"
+      HUNTED_TEST_FILTER: "FullyQualifiedName~When_a_synchronous_condition_wait_is_cancelled|FullyQualifiedName~A_caller_waiting_for_the_first_call"
       RUNS_PER_RUNNER: "30"
       SLOWEST_TESTS_PER_RUN: "3"
       RUNTIME_ASYNC: "true"
