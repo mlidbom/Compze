@@ -1,3 +1,5 @@
+> **Discontinued:** this is the last version of Compze.Sql.Sqlite.Testing. Compze no longer supports SQLite: it runs one writer at a time, so it could never be a fully supported persistence layer. Use Compze.Sql.MicrosoftSql.Testing for SQL Server, Compze.Sql.PostgreSql.Testing for PostgreSQL or Compze.Sql.MySql.Testing for MySQL.
+
 # Compze.Sql.Sqlite.Testing
 
 Test databases for Compze's named SQLite domain databases, from a [DbPool](https://www.nuget.org/packages/Compze.DbPool.Sqlite).

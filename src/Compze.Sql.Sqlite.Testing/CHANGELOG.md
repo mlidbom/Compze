@@ -4,6 +4,10 @@ All notable changes to Compze.Sql.Sqlite.Testing will be documented in this file
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.2.1-alpha
+
+- **Discontinued: this is the last version of Compze.Sql.Sqlite.Testing.** Compze no longer supports SQLite: it runs one writer at a time, so it could never be a fully supported persistence layer. Use Compze.Sql.MicrosoftSql.Testing for SQL Server, Compze.Sql.PostgreSql.Testing for PostgreSQL or Compze.Sql.MySql.Testing for MySQL.
+
 ## 0.2.0-alpha
 
 - **Built against DbPool 0.18.0-alpha, whose SQLite pools name their machine-wide state file and their databases by the file format of Compze.Threading.Interprocess too,** so pools on versions of Compze.Threading.Interprocess with different file formats, as in two checkouts of different ages on one machine, share neither. [DbPool's changelog](https://github.com/mlidbom/Compze.DbPool/blob/main/CHANGELOG.md).
