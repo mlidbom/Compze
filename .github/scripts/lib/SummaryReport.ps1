@@ -37,13 +37,13 @@ function GetLatestTagVersion([string]$PackageName) {
         Select-Object -First 1
 }
 
-function GetLatestNuGetVersionMap($PackageNames) {
+function GetLatestNuGetVersionMap($PackageNames, $OnSharedFeed) {
     # Returns a hashtable: PackageName -> latest published version (or $null if not on nuget.org).
-    $versionsByPackageName = GetNuGetOrgRestorableVersionsMap $PackageNames
+    $versionsByPackageName = GetNuGetOrgVersionsMap $PackageNames $OnSharedFeed
     $map = @{}
     foreach ($name in $PackageNames) {
         $versions = @($versionsByPackageName[$name])
-        # nuget.org lists versions in ascending semver order, so the last is the highest.
+        # In ascending semver order, so the last is the highest.
         $map[$name] = if ($versions.Count -gt 0) { $versions[-1] } else { $null }
     }
     return $map
@@ -89,7 +89,7 @@ function WriteSummaryReport($AllPackages, $ChangelogMap) {
     $names = @($AllPackages | ForEach-Object { $_.PackageName })
     # The shared feed first, as GetPublishedVersionsMap reads it: a version pruned from it meanwhile is on nuget.org then.
     $onSharedFeed = ReadSharedFeedVersionsMap
-    $nugetMap = GetLatestNuGetVersionMap $names
+    $nugetMap = GetLatestNuGetVersionMap $names $onSharedFeed
 
     $rows = @()
     foreach ($pkg in $AllPackages) {

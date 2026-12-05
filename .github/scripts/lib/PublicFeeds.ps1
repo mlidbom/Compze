@@ -27,7 +27,34 @@ function GetPublishedVersionsMap($PackageNames) {
     # Reads the shared feed first: a version pruned from it meanwhile is one nuget.org serves already, by the time
     # nuget.org is read.
     $onSharedFeed = ReadSharedFeedVersionsMap
-    return MergePublishedVersions $PackageNames $onSharedFeed (GetNuGetOrgRestorableVersionsMap $PackageNames)
+    return MergePublishedVersions $PackageNames $onSharedFeed (GetNuGetOrgVersionsMap $PackageNames $onSharedFeed)
+}
+
+function GetNuGetOrgVersionsMap($PackageNames, $OnSharedFeed) {
+    # Returns a hashtable: package name -> the versions nuget.org serves, normalized, lowercase and in ascending semver
+    # order; an empty array for a package nuget.org lacks. Those nuget.org's list of the package's versions has
+    # (GetNuGetOrgRestorableVersionsMap), and each version with a release tag that neither that list nor the shared feed's,
+    # $OnSharedFeed as ReadSharedFeedVersionsMap returns it, has, but whose own file nuget.org serves
+    # (GetVersionsNuGetOrgServes).
+    #
+    # Just after prune removes a version from the shared feed, nuget.org's CDN may still serve a list that lacks it, and
+    # every check that compares against what is published would take the version before it for the newest, or refuse. The
+    # release tags name the versions to ask about because every published version has one: Create Releases tags a version
+    # once the shared feed serves it, before prune can remove it. So this reads git tags (ReadReleaseTaggedVersionsMap). A
+    # tagged version that no feed has costs 20 seconds, and the release refuses while there is one (ReleaseSelection.ps1).
+    # A version the shared feed has isn't asked about: nuget.org lacks it for minutes after every release.
+    # Test-PublishedVersionsAgainstStaleNuGetOrgLists.ps1 checks this against nuget.org.
+    $onNuGetOrg = GetNuGetOrgRestorableVersionsMap $PackageNames
+    $taggedVersions = ReadReleaseTaggedVersionsMap $PackageNames
+    $taggedButInNoList = @(foreach ($name in @($PackageNames | Sort-Object -Unique)) {
+        foreach ($version in @($taggedVersions[$name] | Where-Object { @($OnSharedFeed[$name]) -notcontains $_ -and @($onNuGetOrg[$name]) -notcontains $_ })) {
+            [PSCustomObject]@{ PackageName = $name; Version = $version }
+        }
+    })
+    foreach ($served in @(GetVersionsNuGetOrgServes $taggedButInNoList)) {
+        $onNuGetOrg[$served.PackageName] = @(@($onNuGetOrg[$served.PackageName]) + $served.Version | Sort-Object { [semver]$_ })
+    }
+    return $onNuGetOrg
 }
 
 function MergePublishedVersions($PackageNames, $OnSharedFeed, $OnNuGetOrg) {
@@ -46,8 +73,8 @@ function GetNuGetOrgRestorableVersionsMap($PackageNames) {
     #
     # Reads nuget.org's package content index (the v3 flat container), which is where restore itself downloads from.
     # A freshly pushed version appears there only once nuget.org has validated and indexed it. Even then, an edge server of
-    # nuget.org's CDN may serve a package's list without it for a while, as GetVersionsNuGetOrgServes says: that function
-    # tells whether nuget.org serves a version, beyond doubt.
+    # nuget.org's CDN may serve a package's list without it for a while, as GetVersionsNuGetOrgServes says:
+    # GetNuGetOrgVersionsMap adds the versions such a list lacks.
     #
     # Fails when nuget.org can't be reached or answers with an error, rather than reporting the package as unpublished.
     # Queries in parallel.
@@ -99,6 +126,21 @@ function GetVersionsNuGetOrgServes($Packages) {
         $notFound = @($answers | Where-Object { -not $_.IsServed } | ForEach-Object Package)
     }
     return $served
+}
+
+function ReadReleaseTaggedVersionsMap($PackageNames) {
+    # Returns a hashtable: package name -> its versions with a release tag, <PackageName>/v<Version> (GitTagging.ps1),
+    # lowercase; an empty array for a package with none. Reads the tags of the clone of Compze that this file is in,
+    # whatever the current directory: DevScripts runs in other repositories too.
+    $versionsByPackageName = @{} # Case-insensitive, as NuGet package ids are.
+    foreach ($name in $PackageNames) { $versionsByPackageName[$name] = @() }
+    $tags = @(git -C $PSScriptRoot tag --list '*/v*')
+    if ($LASTEXITCODE -ne 0) { throw "git couldn't list the release tags of the clone at $PSScriptRoot." }
+    foreach ($tag in $tags) {
+        $name, $version = $tag -split '/v', 2
+        if ($versionsByPackageName.ContainsKey($name)) { $versionsByPackageName[$name] += $version.ToLowerInvariant() }
+    }
+    return $versionsByPackageName
 }
 
 function ReadSharedFeedVersionsMap {

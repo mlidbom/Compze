@@ -41,22 +41,18 @@ function GetEarlierReleasesNotFinishedPublishing($PublishablePackages) {
     # release has published anything, neither shows it: then Create Releases' pack job, C-Prepare-Release and
     # C-SimulateRelease refuse by what the earlier release's run shows (ReleaseRunsStillPublishing.ps1).
     #
-    # A tagged version that neither feed's list of versions has is asked for by its own file on nuget.org before it is
-    # reported (GetVersionsNuGetOrgServes): just after prune removes a version from the shared feed, nuget.org's CDN may
-    # serve a list that lacks it. Test-EarlierReleaseCheckAgainstStaleNuGetOrgLists.ps1 checks this against nuget.org.
+    # What is published comes from GetPublishedVersionsMap, which asks nuget.org itself about a tagged version that neither
+    # feed's list has (PublicFeeds.ps1): just after prune, nuget.org's CDN may serve a list that lacks it. So a version
+    # reported here as tagged and on neither feed is missing from nuget.org.
     $publishedVersions = GetPublishedVersionsMap @($PublishablePackages | ForEach-Object { $_.PackageName })
-    $taggedButInNoVersionList = @()
     foreach ($package in $PublishablePackages) {
         $isTagged = TestTagExists $package.Tag
-        $isInAVersionList = @($publishedVersions[$package.PackageName]) -contains $package.Version.ToLowerInvariant()
-        if ($isInAVersionList -and -not $isTagged) {
+        $isPublished = @($publishedVersions[$package.PackageName]) -contains $package.Version.ToLowerInvariant()
+        if ($isPublished -and -not $isTagged) {
             "$($package.PackageName) $($package.Version) is published, but has no release tag $($package.Tag): wait for the github-releases job of the release that published it, which tags it, or rerun the job if it failed. If that release is done, fetch its tags: git fetch --tags."
         }
-        if ($isTagged -and -not $isInAVersionList) { $taggedButInNoVersionList += $package }
-    }
-    if ($taggedButInNoVersionList.Count -eq 0) { return }
-    $tagsOfVersionsNuGetOrgServes = @(GetVersionsNuGetOrgServes $taggedButInNoVersionList | ForEach-Object Tag)
-    foreach ($package in @($taggedButInNoVersionList | Where-Object { $tagsOfVersionsNuGetOrgServes -notcontains $_.Tag })) {
-        "$($package.PackageName) $($package.Version) has its release tag, but neither public feed has it. Create Releases tags a version only once the shared feed serves it, and removes it from the shared feed only once nuget.org serves it: find out what made the tag, or removed the version, before releasing."
+        if ($isTagged -and -not $isPublished) {
+            "$($package.PackageName) $($package.Version) has its release tag, but neither public feed has it. Create Releases tags a version only once the shared feed serves it, and removes it from the shared feed only once nuget.org serves it: find out what made the tag, or removed the version, before releasing."
+        }
     }
 }
