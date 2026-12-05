@@ -10,12 +10,9 @@
     <PackageReference Include="xunit.v3.extensibility.core" Version="4.0.3" />
     <PackageReference Include="JetBrains.Annotations.Sources" Version="2025.2.4" PrivateAssets="all" />
   </ItemGroup>
-  <!-- Compze.Contracts — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Contracts)' == 'true'">
-    <PackageReference Include="Compze.Contracts" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Contracts)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Contracts\Compze.Contracts.csproj" />
+  <ItemGroup>
+    <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
+    <PackageReference Include="Compze.Underscore" Version="$(CompzeUnderscoreVersion)" />
   </ItemGroup>
   <!-- Compze.DependencyInjection — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">
@@ -128,12 +125,5 @@
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_DependencyInjection)' != 'true'">
     <ProjectReference Include="..\..\src\Compze.TypeIdentifiers.DependencyInjection\Compze.TypeIdentifiers.DependencyInjection.csproj" />
-  </ItemGroup>
-  <!-- Compze.Underscore — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Underscore)' == 'true'">
-    <PackageReference Include="Compze.Underscore" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Underscore)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Underscore\Compze.Underscore.csproj" />
   </ItemGroup>
 </Project>

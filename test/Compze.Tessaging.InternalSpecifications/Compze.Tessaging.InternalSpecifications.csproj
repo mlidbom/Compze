@@ -11,6 +11,9 @@
     </PackageReference>
     <PackageReference Include="xunit.v3.mtp-off" Version="4.0.3" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Compze.xUnitBDD" Version="$(CompzeXUnitVersion)" />
+  </ItemGroup>
   <!-- Compze.Abstractions — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">
     <PackageReference Include="Compze.Abstractions" Version="*-*" />
@@ -87,12 +90,5 @@
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_DependencyInjection)' != 'true'">
     <ProjectReference Include="..\..\src\Compze.TypeIdentifiers.DependencyInjection\Compze.TypeIdentifiers.DependencyInjection.csproj" />
-  </ItemGroup>
-  <!-- Compze.xUnitBDD — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_xUnitBDD)' == 'true'">
-    <PackageReference Include="Compze.xUnitBDD" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_xUnitBDD)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.xUnitBDD\Compze.xUnitBDD.csproj" />
   </ItemGroup>
 </Project>

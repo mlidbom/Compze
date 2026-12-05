@@ -10,6 +10,9 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="9.0.23" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Compze.Underscore" Version="$(CompzeUnderscoreVersion)" />
+  </ItemGroup>
   <!-- Compze.DocumentDb — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb)' == 'true'">
     <PackageReference Include="Compze.DocumentDb" Version="*-*" />
@@ -44,12 +47,5 @@
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_Sqlite)' != 'true'">
     <ProjectReference Include="..\Compze.TypeIdentifiers.Interning.Sqlite\Compze.TypeIdentifiers.Interning.Sqlite.csproj" />
-  </ItemGroup>
-  <!-- Compze.Underscore — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Underscore)' == 'true'">
-    <PackageReference Include="Compze.Underscore" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Underscore)' != 'true'">
-    <ProjectReference Include="..\Compze.Underscore\Compze.Underscore.csproj" />
   </ItemGroup>
 </Project>

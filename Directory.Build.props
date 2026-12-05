@@ -5,8 +5,6 @@
   <PropertyGroup>
     <!-- Compze.Abstractions -->
     <UsePackageReference_Compze_Abstractions Condition="'$(UsePackageReference_Compze_Abstractions)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Abstractions.csproj|'))">true</UsePackageReference_Compze_Abstractions>
-    <!-- Compze.Contracts -->
-    <UsePackageReference_Compze_Contracts Condition="'$(UsePackageReference_Compze_Contracts)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Contracts.csproj|'))">true</UsePackageReference_Compze_Contracts>
     <!-- Compze.DependencyInjection -->
     <UsePackageReference_Compze_DependencyInjection Condition="'$(UsePackageReference_Compze_DependencyInjection)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.DependencyInjection.csproj|'))">true</UsePackageReference_Compze_DependencyInjection>
     <!-- Compze.DependencyInjection.Autofac -->
@@ -129,15 +127,5 @@
     <UsePackageReference_Compze_TypeIdentifiers_Interning_PostgreSql Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_PostgreSql)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.TypeIdentifiers.Interning.PostgreSql.csproj|'))">true</UsePackageReference_Compze_TypeIdentifiers_Interning_PostgreSql>
     <!-- Compze.TypeIdentifiers.Interning.Sqlite -->
     <UsePackageReference_Compze_TypeIdentifiers_Interning_Sqlite Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_Sqlite)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.TypeIdentifiers.Interning.Sqlite.csproj|'))">true</UsePackageReference_Compze_TypeIdentifiers_Interning_Sqlite>
-    <!-- Compze.Underscore -->
-    <UsePackageReference_Compze_Underscore Condition="'$(UsePackageReference_Compze_Underscore)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Underscore.csproj|'))">true</UsePackageReference_Compze_Underscore>
-    <!-- Compze.Unit -->
-    <UsePackageReference_Compze_Unit Condition="'$(UsePackageReference_Compze_Unit)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Unit.csproj|'))">true</UsePackageReference_Compze_Unit>
-    <!-- Compze.xUnit -->
-    <UsePackageReference_Compze_xUnit Condition="'$(UsePackageReference_Compze_xUnit)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.xUnit.csproj|'))">true</UsePackageReference_Compze_xUnit>
-    <!-- Compze.xUnitBDD -->
-    <UsePackageReference_Compze_xUnitBDD Condition="'$(UsePackageReference_Compze_xUnitBDD)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.xUnitBDD.csproj|'))">true</UsePackageReference_Compze_xUnitBDD>
-    <!-- Compze.xUnitMatrix -->
-    <UsePackageReference_Compze_xUnitMatrix Condition="'$(UsePackageReference_Compze_xUnitMatrix)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.xUnitMatrix.csproj|'))">true</UsePackageReference_Compze_xUnitMatrix>
   </PropertyGroup>
 </Project>

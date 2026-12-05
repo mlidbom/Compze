@@ -13,19 +13,18 @@
     </PackageReference>
     <PackageReference Include="xunit.v3.mtp-off" Version="4.0.3" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
+    <PackageReference Include="Compze.Underscore" Version="$(CompzeUnderscoreVersion)" />
+    <PackageReference Include="Compze.Unit" Version="$(CompzeUnitVersion)" />
+    <PackageReference Include="Compze.xUnitBDD" Version="$(CompzeXUnitVersion)" />
+  </ItemGroup>
   <!-- Compze.Abstractions — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">
     <PackageReference Include="Compze.Abstractions" Version="*-*" />
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' != 'true'">
     <ProjectReference Include="..\..\src\Compze.Abstractions\Compze.Abstractions.csproj" />
-  </ItemGroup>
-  <!-- Compze.Contracts — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Contracts)' == 'true'">
-    <PackageReference Include="Compze.Contracts" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Contracts)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Contracts\Compze.Contracts.csproj" />
   </ItemGroup>
   <!-- Compze.Internals.SystemCE — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' == 'true'">
@@ -40,26 +39,5 @@
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReference_Compze_Must)' != 'true'">
     <ProjectReference Include="..\..\src\Compze.Must\Compze.Must.csproj" />
-  </ItemGroup>
-  <!-- Compze.Underscore — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Underscore)' == 'true'">
-    <PackageReference Include="Compze.Underscore" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Underscore)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Underscore\Compze.Underscore.csproj" />
-  </ItemGroup>
-  <!-- Compze.Unit — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Unit)' == 'true'">
-    <PackageReference Include="Compze.Unit" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Unit)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Unit\Compze.Unit.csproj" />
-  </ItemGroup>
-  <!-- Compze.xUnitBDD — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_xUnitBDD)' == 'true'">
-    <PackageReference Include="Compze.xUnitBDD" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_xUnitBDD)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.xUnitBDD\Compze.xUnitBDD.csproj" />
   </ItemGroup>
 </Project>

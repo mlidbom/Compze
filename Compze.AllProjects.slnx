@@ -65,12 +65,6 @@
     <Project Path="test/Compze.TypeIdentifiers.Specifications/Compze.TypeIdentifiers.Specifications.csproj" />
   </Folder>
   <Folder Name="/Utilities/" />
-  <Folder Name="/Utilities/Compze.Contracts/">
-    <Project Path="src/Compze.Contracts/Compze.Contracts.csproj" />
-  </Folder>
-  <Folder Name="/Utilities/Compze.Contracts/Specifications/">
-    <Project Path="test/Compze.Contracts.Specifications/Compze.Contracts.Specifications.csproj" />
-  </Folder>
   <Folder Name="/Utilities/Compze.Must/">
     <Project Path="src/Compze.Must/Compze.Must.csproj" />
   </Folder>
@@ -87,35 +81,6 @@
     <Project Path="test/Compze.Threading.Specifications/Compze.Threading.Specifications.csproj" />
     <Project Path="test/Compze.Threading.Testing.Specifications/Compze.Threading.Testing.Specifications.csproj" />
     <Project Path="test/Compze.Threading.Tests/Compze.Threading.Tests.csproj" />
-  </Folder>
-  <Folder Name="/Utilities/Compze.Underscore/">
-    <Project Path="src/Compze.Underscore/Compze.Underscore.csproj" />
-  </Folder>
-  <Folder Name="/Utilities/Compze.Underscore/Specifications/">
-    <Project Path="test/Compze.Underscore.Specifications/Compze.Underscore.Specifications.csproj" />
-  </Folder>
-  <Folder Name="/Utilities/Compze.Unit/">
-    <Project Path="src/Compze.Unit/Compze.Unit.csproj" />
-  </Folder>
-  <Folder Name="/Utilities/Compze.Unit/Specifications/">
-    <Project Path="test/Compze.Unit.Specifications/Compze.Unit.Specifications.csproj" />
-  </Folder>
-  <Folder Name="/Utilities/Compze.xUnit/">
-    <Project Path="src/Compze.xUnit/Compze.xUnit.csproj" />
-  </Folder>
-  <Folder Name="/Utilities/Compze.xUnit/Compze.xUnitBDD/">
-    <Project Path="src/Compze.xUnitBDD/Compze.xUnitBDD.csproj" />
-  </Folder>
-  <Folder Name="/Utilities/Compze.xUnit/Compze.xUnitBDD/Specifications/">
-    <Project Path="test/Compze.xUnitBDD.Tests/Compze.xUnitBDD.Tests.csproj">
-      <BuildType Solution="docs|*" Project="Release" />
-    </Project>
-  </Folder>
-  <Folder Name="/Utilities/Compze.xUnit/Compze.xUnitMatrix/">
-    <Project Path="src/Compze.xUnitMatrix/Compze.xUnitMatrix.csproj" />
-  </Folder>
-  <Folder Name="/Utilities/Compze.xUnit/Compze.xUnitMatrix/Specifications/">
-    <Project Path="test/Compze.xUnitMatrix.Tests/Compze.xUnitMatrix.Tests.csproj" />
   </Folder>
   <Folder Name="/_Samples/" />
   <Folder Name="/_Samples/AccountManagement/">
