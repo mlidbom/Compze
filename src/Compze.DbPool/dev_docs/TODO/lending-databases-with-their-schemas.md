@@ -220,8 +220,8 @@ complexity.
   schema, else sets an empty one up, else creates one, while it may, else empties one set up otherwise and sets it up.
 - **Clients and services of different versions work together.** Each end refuses a tommand or an answer with a member it
   doesn't know (Compze's serializer keeps no value it would lose), so the schema can't ride on `ReserveDatabase`: a
-  service of 0.3.4 refused every reservation of a client that added it, and a client of 0.5.0 would refuse an answer
-  with a member added. A service of 0.3.4 or older doesn't advertise `ReserveDatabaseWithSchema`, so the client's router
+  service of 0.3.3 refused every reservation of a client that added it, and a client of 0.5.0 would refuse an answer
+  with a member added. A service of 0.3.5 or older doesn't advertise `ReserveDatabaseWithSchema`, so the client's router
   throws `NoHandlerForTypermediaTypeException` at once, and the client reserves with `ReserveDatabase` and sets the
   database up itself, through the engine's own schema manager. A client of 0.5.0 or older reserves with `ReserveDatabase`
   from any service, as before.

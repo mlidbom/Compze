@@ -7,14 +7,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## 0.26.1-alpha
 
 - TCP clients can connect to a `compze.tcp://host:port` endpoint by machine name. If the first IP address does not answer, the client tries the next address while the first handshake is still pending. Name lookup and all attempts share one connect timeout and need no thread-pool thread.
+- An exactly-once endpoint whose domain database comes from a server's test database pool that sets the schemas up names its tables by its number in the database, from 1 in the order the endpoints are built, such as `E1_InboxTessages`, rather than by its name, and hands them to the pool as it is built: see Compze.DbPool's `TestDatabaseSchemas`. Production is unchanged.
+- An endpoint whose build fails disposes the container it built. Before, a build that failed once its container was built, such as on a handler whose tessages no peer can route, left the container undisposed.
 
 ## 0.26.0-alpha
 
 - Nontransactional at-least-once tommand handlers run outside the inbox transaction. A committed claim identifies each try, and its result or terminal failure tessages commit together with the original tommand’s mark. Registrations control cancellation, concurrency and retries. `FailedTessage.Retry` is nullable for terminal outcomes.
 - An exactly-once endpoint can schedule a plain tevent with `IUnitOfWorkTeventPublisher.PublishAt` or `PublishAtAsync`. Its inbox publishes the tevent to the subscribers it remembers when the endpoint clock reaches the requested UTC time.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Abstractions 0.8.1-alpha (was 0.8.0-alpha or newer), Compze.Tessaging.Abstractions 0.14.0-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
-- An exactly-once endpoint whose domain database comes from a server's test database pool that sets the schemas up names its tables by its number in the database, from 1 in the order the endpoints are built, such as `E1_InboxTessages`, rather than by its name, and hands them to the pool as it is built: see Compze.DbPool's `TestDatabaseSchemas`. Production is unchanged.
-- An endpoint whose build fails disposes the container it built. Before, a build that failed once its container was built, such as on a handler whose tessages no peer can route, left the container undisposed.
 
 ## 0.25.2-alpha
 

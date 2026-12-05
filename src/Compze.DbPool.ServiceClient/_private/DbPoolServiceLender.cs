@@ -70,12 +70,12 @@ sealed class DbPoolServiceLender : IDatabaseLender
       return new LentDatabase(reserved.DatabaseName, reserved.ConnectionString);
    }
 
-   ///<summary>Creates the tables of <paramref name="schema"/> in the empty database <paramref name="lent"/> that a DbPool service of version 0.3.4<br/>
+   ///<summary>Creates the tables of <paramref name="schema"/> in the empty database <paramref name="lent"/> that a DbPool service of version 0.3.5<br/>
    /// or older lent, synchronously, as a schema manager creates its tables at a database's first use.</summary>
    LentDatabase SetUpHere(LentDatabase lent, DatabaseSchema schema)
    {
       //todo: (dbpool-service, 2026-12-04) Remove, with the set-up each engine's registrar passes for it, once the DbPool services on this
-      //   machine and threadripper run a version that handles ReserveDatabaseWithSchema, the first after 0.3.4: they are what this serves.
+      //   machine and threadripper run a version that handles ReserveDatabaseWithSchema, the first after 0.3.5: they are what this serves.
       _setUpTheSchema(lent.ConnectionString, schema.Statements);
       return lent;
    }
