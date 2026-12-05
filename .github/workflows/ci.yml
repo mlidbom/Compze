@@ -1,5 +1,13 @@
-# Push CI: on every push to any branch, build and run the full pluggable-component matrix (the build-and-test jobs), unless
-# an earlier CI run already covers the pushed commit.
+# CI: on each push to main, and when started by hand on any branch, build and run the full pluggable-component matrix (the
+# build-and-test jobs), unless an earlier CI run already covers the commit.
+#
+# A push to a work branch starts nothing. Several aigents push their branches as they go, and a full run of every push filled
+# all of GitHub's runners, so whoever wants a branch's results starts a run of its head:
+#   gh workflow run ci.yml --repo mlidbom/Compze --ref <branch>
+# Such as before a release, which the release gate requires, or to test what a local run can't, such as the other DI
+# containers. Magnus, 2026-12-05, topic 2584f97bd5a84eb18a9f133d6dcb08b9: "If you do not want and need the CI results, do
+# not check them, it is total waste". main receives only fast-forwards to commits that such a run verified, so its own run
+# finds that run and skips its test jobs.
 #
 # A CI run covers a commit when it is a run of that commit, or of a commit that differs from it only in files CI doesn't
 # test, such as documentation: .github/scripts/lib/CiCoverage.ps1 says which files. The first job looks for such a run, and
@@ -13,26 +21,22 @@
 # transport are what a job is named after because the failures of July to November 2026 followed them, and the operating
 # system, but not the DI container.
 #
-# A new run of a work branch cancels that branch's earlier run still under way: a commit pushed again soon after is rarely
+# A new run of a work branch cancels that branch's earlier run still under way: a branch started again soon after is rarely
 # worth its own verification, and the superseded run would only delay the next one in GitHub's queue (Magnus, 2026-12-04,
 # topic 52a81d1d62814429958fc0b92236bdce). main's runs are never cancelled, so every commit on main is verified. A commit
 # whose test jobs were skipped because another branch's run covered it is left unverified if that run is cancelled; the
 # release gate (Assert-CiPassedForCommit) demands a passed run, so such a commit can't be released without one, and a
 # manual run (workflow_dispatch) verifies it.
 #
-# Branches named flake-hunt/** are left out: such a branch exists to reproduce one intermittent failure with the flake-hunt
-# workflow (flake-hunt.yml), whose runners the full matrix would otherwise queue behind on every push of the hunt.
-#
-# Only the push trigger is used, deliberately: a pull_request trigger would double-verify every same-repo PR (once for
-# the push event, once for the PR event) and — because github.sha on a PR event is the ephemeral merge commit, not the
-# PR head — the first job below cannot tell that the pair is one commit. Every branch is already covered by push. Re-add pull_request
-# only if CI must run on fork PRs (a fork's push fires in the fork, not here).
+# No pull_request trigger, deliberately: it would double-verify a same-repo PR's head, and because github.sha on a PR
+# event is the ephemeral merge commit, not the PR head, the first job below cannot tell that the pair is one commit.
+# Re-add pull_request only if CI must run on fork PRs (a fork's push fires in the fork, not here).
 
 name: CI
 
 on:
   push:
-    branches: ['**', '!flake-hunt/**']
+    branches: [main]
   workflow_dispatch:
 
 permissions:

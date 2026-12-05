@@ -55,10 +55,12 @@ release notes on nuget.org.
 
 1. Commit the release preparation on the work branch. Run `C-Build` locally and check for zero warnings. On threadripper
    run `pwsh ~/.claude/src/run-on-threadripper.ps1 -Checkout <worktree> -Command 'Import-Module ./DevScripts/Compze.psm1 -DisableNameChecking; C-Test -All'`.
-2. Push the branch. Check `gh run list --workflow ci.yml --commit <full-sha>`. The CI matrix includes Release on Linux.
+2. Push the branch, then start CI on it: a push to a work branch starts none.
+   `gh workflow run ci.yml --repo mlidbom/Compze --ref <branch>`, then `gh run list --workflow ci.yml --commit <full-sha>`.
+   The CI matrix includes Release on Linux.
    Run `.github/scripts/Assert-CiPassedForCommit.ps1 -Repository mlidbom/Compze -CommitSha <full-sha>` to verify coverage.
-   CI skips repeated pushes of a commit and changes solely to files it ignores. The gate checks that the covering run
-   actually ran its test jobs and every job passed. Investigate CI failures with the diagnosing-ci-flakiness skill.
+   The gate checks that the covering run actually ran its test jobs and every job passed. Investigate CI failures with
+   the diagnosing-ci-flakiness skill.
 3. Send `compze-owner-rep` the SHA, packages and verification results. On its go, fast-forward main in `C:\Dev\Compze`
    to that SHA and push main from there. Record the UTC time of the successful push. If main has advanced away from the
    branch, integrate it, review the preparation against the new release tags, verify and get the go for the new commit.
