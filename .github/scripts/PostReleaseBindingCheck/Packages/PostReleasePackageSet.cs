@@ -5,12 +5,13 @@ using PostReleaseBindingCheck.Failures;
 namespace PostReleaseBindingCheck.Packages;
 
 /// <summary>
-/// The Compze packages nuget.org serves once a release is out: for each package id, the newest version a consumer gets.<br/>
-/// That is the release's own build of each package the release publishes, and nuget.org's newest version of every other one.
+/// The Compze packages the public feeds, nuget.org and the shared feed, serve once a release is out: for each package id, the<br/>
+/// newest version a consumer gets. That is the release's own build of each package the release publishes, and the newest<br/>
+/// published version of every other one.
 /// </summary>
 /// <remarks>
-/// A consumer that upgrades the packages a release publishes runs them together with the other packages exactly as nuget.org<br/>
-/// has them, and nothing in Compze's own build ever runs that mix: the solution builds every package against the source of<br/>
+/// A consumer that upgrades the packages a release publishes runs them together with the other packages exactly as they were<br/>
+/// published, and nothing in Compze's own build ever runs that mix: the solution builds every package against the source of<br/>
 /// the others. So a package that changes in a release can break a released package that uses it, or rely on a change in<br/>
 /// another package that was never released, and only a consumer finds out, at runtime, with a <see cref="TypeLoadException"/>,<br/>
 /// <see cref="MissingMethodException"/> or <see cref="MemberAccessException"/>.<br/>
@@ -37,13 +38,13 @@ public sealed class PostReleasePackageSet : IDisposable
 
    /// <summary>
    /// Reads the set from the nupkg files of the packages the release publishes, <paramref name="thisReleaseNupkgs"/>,<br/>
-   /// and those of nuget.org's newest version of every other Compze package, <paramref name="nuGetOrgNupkgs"/>.
+   /// and those of the newest published version of every other Compze package, <paramref name="publishedNupkgs"/>.
    /// </summary>
-   public static PostReleasePackageSet Load(IEnumerable<string> thisReleaseNupkgs, IEnumerable<string> nuGetOrgNupkgs)
+   public static PostReleasePackageSet Load(IEnumerable<string> thisReleaseNupkgs, IEnumerable<string> publishedNupkgs)
    {
       var assemblyResolver = new PostReleaseAssemblyResolver();
       var packages = thisReleaseNupkgs.Select(nupkg => Package.ReadNupkg(nupkg, PackageOrigin.ThisRelease, assemblyResolver))
-                                      .Concat(nuGetOrgNupkgs.Select(nupkg => Package.ReadNupkg(nupkg, PackageOrigin.NuGetOrg, assemblyResolver)))
+                                      .Concat(publishedNupkgs.Select(nupkg => Package.ReadNupkg(nupkg, PackageOrigin.Published, assemblyResolver)))
                                       .ToList();
       return new PostReleasePackageSet(packages, assemblyResolver);
    }

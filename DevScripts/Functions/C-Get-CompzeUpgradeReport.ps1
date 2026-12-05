@@ -57,6 +57,7 @@ function C-Get-CompzeUpgradeReport {
 
     . (Join-Path $script:CompzeRoot ".github/scripts/lib/Changelogs.ps1")
     . (Join-Path $script:CompzeRoot ".github/scripts/lib/DependencyFloors.ps1")
+    . (Join-Path $script:CompzeRoot ".github/scripts/lib/PublicFeeds.ps1")
 
     # The helpers come first: PowerShell knows a function only once its definition has run.
 
@@ -111,7 +112,7 @@ function C-Get-CompzeUpgradeReport {
     }
 
     function TestIsOnlyOnSharedPublicFeed([string]$PackageId, [string]$Version) {
-        return $sharedFeed.Versions[$PackageId] -contains $Version -and $versionsOnNuGetOrg[$PackageId] -notcontains $Version
+        return $versionsOnSharedFeed[$PackageId] -contains $Version -and $versionsOnNuGetOrg[$PackageId] -notcontains $Version
     }
 
     function DescribeSharedFeedBinding([string]$PackageId, [string]$Version, $RaisedDependencies) {
@@ -170,7 +171,7 @@ function C-Get-CompzeUpgradeReport {
     function FormatVersions([string]$PackageId, $Versions) {
         return (@(foreach ($version in $Versions) {
             if ($versionsOnNuGetOrg[$PackageId] -contains $version) { $version }
-            elseif ($sharedFeed.Versions[$PackageId] -contains $version) { "$version (shared feed)" }
+            elseif ($versionsOnSharedFeed[$PackageId] -contains $version) { "$version (shared feed)" }
             elseif (TestIsOnlyInThePendingReleaseFeed $PackageId $version) { "$version (pending)" }
             else { $version }
         })) -join ', '
@@ -364,9 +365,7 @@ function C-Get-CompzeUpgradeReport {
     function WriteUpgrade($UsedPackage, $NewestRelease) {
         $packageId = $UsedPackage.PackageId
         $fromVersion = $UsedPackage.NamedVersions[0]
-        $manifest = if ($NewestRelease.Manifest) { $NewestRelease.Manifest }
-                    elseif (TestIsOnlyOnSharedPublicFeed $packageId $NewestRelease.Version) { Read-SharedReleaseFeedPackageManifest $sharedFeed $packageId $NewestRelease.Version }
-                    else { Read-NuGetOrgPackageManifest -PackageId $packageId -Version $NewestRelease.Version }
+        $manifest = if ($NewestRelease.Manifest) { $NewestRelease.Manifest } else { Read-PublishedPackageManifest -PackageId $packageId -Version $NewestRelease.Version }
         $raisedGraphs = @($graphs | Where-Object { TestIsRaisedByTheUpgrade $_ $UsedPackage })
         $otherGraphs = @($graphs | Where-Object { $raisedGraphs -notcontains $_ })
         $upgradedAlong = @()
@@ -675,13 +674,10 @@ function C-Get-CompzeUpgradeReport {
     $retiredPackages = @(Get-RetiredNuGetPackageIds)
     $pendingReleaseFeedPackages = @(Get-PendingReleaseFeedPackages)
     # Read the shared feed first. Anything pruned while the report runs is already available on nuget.org.
-    $sharedFeed = Read-SharedReleaseFeed
-    $packageIds = @(@($usedPackages.PackageId) + @($pendingReleaseFeedPackages | ForEach-Object PackageId) + @($sharedFeed.Versions.Keys | Where-Object { $_ -like 'Compze.*' }) | Sort-Object -Unique)
-    $versionsOnNuGetOrg = Get-NuGetOrgRestorableVersions -PackageId $packageIds
-    $publishedVersions = @{}
-    foreach ($id in $packageIds) {
-        $publishedVersions[$id] = @(SortVersions (@($versionsOnNuGetOrg[$id]) + @($sharedFeed.Versions[$id]) | Where-Object { $_ }))
-    }
+    $versionsOnSharedFeed = ReadSharedFeedVersionsMap
+    $packageIds = @(@($usedPackages.PackageId) + @($pendingReleaseFeedPackages | ForEach-Object PackageId) + @($versionsOnSharedFeed.Keys | Where-Object { $_ -like 'Compze.*' }) | Sort-Object -Unique)
+    $versionsOnNuGetOrg = GetNuGetOrgRestorableVersionsMap $packageIds
+    $publishedVersions = MergePublishedVersions $packageIds $versionsOnSharedFeed $versionsOnNuGetOrg
     $newestReleases = @{}
     foreach ($usedPackage in $usedPackages) {
         $newestRelease = FindNewestRelease $usedPackage.PackageId

@@ -74,7 +74,7 @@ function C-Clear-ReleasedLocalBuilds {
                 continue
             }
 
-            $releasedFrom = (Read-NuGetOrgPackageManifest -PackageId $package.PackageId -Version $package.Version).RepositoryCommit
+            $releasedFrom = (Read-PublishedPackageManifest -PackageId $package.PackageId -Version $package.Version).RepositoryCommit
             if (-not $releasedFrom) {
                 Write-Warning "$packageVersion on nuget.org records no build commit, so whether the local build run on this machine matched it cannot be checked."
             } elseif (Test-PackageSourceChangedBetweenCommits -PackageId $package.PackageId -FromCommit $package.RepositoryCommit -ToCommit $releasedFrom) {
