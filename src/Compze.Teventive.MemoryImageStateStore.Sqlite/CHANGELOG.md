@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.MemoryImageStateStore.Sqlite will be doc
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.4.17-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive.MemoryImageStateStore 0.9.7-alpha (was 0.9.6-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.4.16-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Sqlite 0.11.9-alpha (was 0.11.8-alpha), Compze.Teventive.MemoryImageStateStore 0.9.6-alpha (was 0.9.5-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
