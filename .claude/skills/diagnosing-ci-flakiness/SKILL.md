@@ -171,3 +171,29 @@ none on D:, and the suite twice as fast. CI has kept them in `RUNNER_TEMP`, on D
 drives are excluded. AccountManagement.Tests had taken 45 s to 2 m 45 s in 11 of the last 150 or so runs of the two
 SQLite jobs on Windows, against 30-40 s otherwise, unnoticed while no test failed.
 A stall on Windows with the CPU idle and no backlog in the pool: look at what the test keeps on C: first.
+
+**On a developer machine, Defender scans the temp folder, and a file open waits for its scan.** The 2026-12-05 case:
+the interprocess object's specifications in Compze.Threading.Specifications timed out in about one full suite in three on
+threadripper, never here, each call stuck in `CreateFile` under `InterprocessObjectFile.Read`. Threadripper's runs kept
+their files in Magnus's temp folder, which Defender scans; the aigents' temp folder here, `C:\Dev\AgentTMP`, it doesn't.
+The interprocess object writes a new file for every update and opens it for every read, so each read after an update
+waits for a fresh scan, and under a full suite Defender's queue made that 0.3 to 2 s, past 10 s at worst. Its tests
+took 41 to 55 s in all there, up to 8 s for one, against 3 s here: a passing run's TRX shows such slowness long before a
+test fails. With `TEMP` in `C:\Dev\AgentTMP`, which Defender excludes there too, they took 15 s, none over a second.
+Three things that looked like evidence and weren't:
+
+- **"It finished 0 ms after the pool was released"** from `EveryThreadPoolThreadHeld`: writing the dump freezes the
+  process, so a wait that ended meanwhile went on only as the pool was released. The pool now stays held after the dump.
+- **Defender's own performance recording** (`New-MpPerformanceRecording`) showed no scan over half a second: the time
+  is spent queued for a scan, which it doesn't count.
+- **A probe process doing the same opens in the same folder** didn't stall: only the test process's files were waiting
+  for scans.
+
+What proved it was a kernel trace of the stall, with context-switch stacks, taken during a full suite on threadripper,
+from an elevated remoting session there (`New-SessionOnThreadripper` in `~/.claude/src/Threadripper.psm1`):
+`xperf -on PROC_THREAD+LOADER+FILE_IO+FILE_IO_INIT+CSWITCH+DISPATCHER -stackwalk CSwitch+ReadyThread`, about 10 GB a
+minute and a half. A program on TraceProcessor (`Microsoft.Windows.EventTracing.Processing.All`) listed each long wait
+of the test process's threads, from `ICpuSchedulingDataSource.ThreadActivity`: the stack it waited at (`SwitchIn.Stack`)
+and the thread that woke it (`ReadyThreadStack`). The opens waited in `WdFilter!MpAmPostCreate` → `MpDoScanFile`, woken
+by Defender's `MpAsyncScanWorkerThread`. Others waited in `Ntfs!NtfsConvertToNonresident` for 0.3 to 0.9 s, a
+synchronous write to a busy disk, as the object pads its staging file to its capacity.
