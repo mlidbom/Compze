@@ -1,4 +1,3 @@
-using Compze.Contracts;
 using Compze.DbPool.SystemCE;
 using Compze.Internals.Logging;
 using Compze.DbPool._private.Tasks;
@@ -22,7 +21,7 @@ sealed partial class DbPool : StrictlyManagedResourceBase<DbPool>, IDbPool
    internal static IDbPool ReservingFrom(Func<TimeSpan, IDatabaseLender> lenderFor, TimeSpan? reservationLength)
    {
       var length = reservationLength ?? DefaultReservationLength;
-      Contract.Argument.Assert(length > TimeSpan.Zero);
+      ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(length, TimeSpan.Zero, nameof(reservationLength));
       return new DbPool(lenderFor(length));
    }
 
@@ -48,7 +47,7 @@ sealed partial class DbPool : StrictlyManagedResourceBase<DbPool>, IDbPool
    public void DeclareSchema(string reservationName, IReadOnlyList<string> statements) =>
       _reservations.Update(reservations =>
       {
-         Contract.State.NotDisposed(Disposed, this);
+         ObjectDisposedException.ThrowIf(Disposed, this);
          reservations.For(reservationName).Declare(reservationName, statements);
       });
 
@@ -60,14 +59,14 @@ sealed partial class DbPool : StrictlyManagedResourceBase<DbPool>, IDbPool
          reservations => !reservations.IsBeingPrepared(reservationName),
          reservations =>
          {
-            Contract.State.NotDisposed(Disposed, this);
+            ObjectDisposedException.ThrowIf(Disposed, this);
             var reservation = reservations.For(reservationName);
             return (reservation, reservation.TryBeginPreparation());
          },
          cancellationToken, timeout: WaitForAnotherCallsPreparation);
 
       if(thisCallPreparesIt) Prepare(reservation, reservationName, cancellationToken);
-      return reservation.LentDatabase._assert().NotNull().ConnectionString;
+      return reservation.ConnectionString;
    }
 
    ///<inheritdoc/>
@@ -78,14 +77,14 @@ sealed partial class DbPool : StrictlyManagedResourceBase<DbPool>, IDbPool
          reservations => !reservations.IsBeingPrepared(reservationName),
          reservations =>
          {
-            Contract.State.NotDisposed(Disposed, this);
+            ObjectDisposedException.ThrowIf(Disposed, this);
             var reservation = reservations.For(reservationName);
             return (reservation, reservation.TryBeginPreparation());
          },
          cancellationToken, timeout: WaitForAnotherCallsPreparation).caf();
 
       if(thisCallPreparesIt) await PrepareAsync(reservation, reservationName, cancellationToken).caf();
-      return reservation.LentDatabase._assert().NotNull().ConnectionString;
+      return reservation.ConnectionString;
    }
 
    ///<summary>Borrows a database for <paramref name="reservation"/> outside the pool's lock. Whether it succeeds or throws, it ends the<br/>

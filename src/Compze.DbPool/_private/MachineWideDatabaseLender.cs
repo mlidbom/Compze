@@ -1,4 +1,3 @@
-using Compze.Contracts;
 using Compze.Internals.Logging;
 using System.Transactions;
 using Compze.DbPool._internal;
@@ -32,7 +31,7 @@ sealed class MachineWideDatabaseLender : IDatabaseLender
    ///<summary>Lends an empty database: SQLite's pools set no schema up, since creating a SQLite table costs next to nothing.</summary>
    public LentDatabase Lend(string reservationName, DatabaseSchema schema, ILogger log, CancellationToken cancellationToken)
    {
-      Contract.Argument.Assert(schema == DatabaseSchema.None);
+      if(schema != DatabaseSchema.None) throw new ArgumentException("SQLite's pools set no schema up: they lend empty databases.", nameof(schema));
       var database = _reservedDatabases.Locked(it => it.GetValueOrDefault(reservationName)) ?? Reserve(reservationName, cancellationToken);
       cancellationToken.ThrowIfCancellationRequested();
       Reset(database, log, cancellationToken);
