@@ -4,6 +4,10 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.12.0-alpha
+
+- **An `EndpointRegistryServer` that fails to accept a connection stops at once, as disposal stops it, and its new `Stopped` task fails with that failure, so that its owner sees it and can act, such as by starting a new server at the same address.** Every registry opened on the server then lists nothing, and keeps trying to reach a server at the address. Before, the failure ended accepting unnoticed: the registries already connected went on being served, one opened after it was served by no one, and only disposal threw the failure. A connection that its client reset before the server accepted it is still skipped, with a warning. `Stopped` completes when the server is disposed.
+
 ## 0.11.4-alpha
 
 - **Requires newer minor versions of other Compze packages:** Compze.Threading.Interprocess 0.18.0-alpha (was 0.17.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.

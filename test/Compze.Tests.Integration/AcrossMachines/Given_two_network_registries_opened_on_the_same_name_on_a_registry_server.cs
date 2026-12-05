@@ -54,6 +54,7 @@ public class Given_two_network_registries_opened_on_the_same_name_on_a_registry_
       [XF] public void the_other_lists_the_address() => _otherRegistry.AddressesListedOnceTheyAre(_address).Must().SequenceEqual([_address]);
       [XF] public void the_announcing_one_lists_the_address() => _announcingRegistry.AddressesListedOnceTheyAre(_address).Must().SequenceEqual([_address]);
       [XF] public void one_opened_afterwards_on_the_same_name_lists_the_address() => OpenARegistryNamed(RegistryName).AddressesListedOnceTheyAre(_address).Must().SequenceEqual([_address]);
+      [XF] public void the_registry_servers_Stopped_task_has_not_completed() => _server.Stopped.IsCompleted.Must().BeFalse();
 
       [XF] public void one_opened_on_another_name_lists_no_address()
       {
@@ -125,6 +126,7 @@ public class Given_two_network_registries_opened_on_the_same_name_on_a_registry_
 
          [XF] public void the_other_lists_no_address() => _otherRegistry.AddressesListedOnceTheyAre().Must().BeEmpty();
          [XF] public void the_announcing_one_lists_no_address() => _announcingRegistry.AddressesListedOnceTheyAre().Must().BeEmpty();
+         [XF] public void the_registry_servers_Stopped_task_has_completed() => _server.Stopped.Status.Must().Be(TaskStatus.RanToCompletion);
 
          public class and_a_registry_server_then_starts_listening_at_the_same_address : and_the_registry_server_is_then_disposed
          {

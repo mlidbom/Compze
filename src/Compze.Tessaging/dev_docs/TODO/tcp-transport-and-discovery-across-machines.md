@@ -346,7 +346,8 @@ rows were run again. When the table was made the failures were a raw `IOExceptio
 - **An accept that fails while the listener is not stopping** ends the accept loop. A connection reset before it was
   accepted is skipped since 2026-12-05 (Compze.Tessaging 0.27.2-alpha). Any other such failure stops the endpoint as a
   fatal failure since the release after 0.27.4-alpha: see
-  [fatal failures stop the endpoint](../WIP/fatal-failures-stop-the-endpoint.md).
+  [fatal failures stop the endpoint](../WIP/fatal-failures-stop-the-endpoint.md). Compze.Hosting's registry server stops on
+  such a failure too, as a whole, and its `Stopped` task fails with it, since the release after Compze.Hosting 0.11.4-alpha.
 
 ## Piece 2: what the HTTP transport would need across machines
 

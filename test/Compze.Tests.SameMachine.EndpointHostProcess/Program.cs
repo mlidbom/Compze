@@ -62,12 +62,28 @@ public static class Program
    public const string TcpTransport = "Tcp";
 
    ///<summary>The first argument that has the process host an <see cref="EndpointRegistryServer"/> rather than an endpoint, followed by<br/>
-   /// the work directory and the launching specification's process id: see <see cref="ServeARegistryUntilTheSpecificationProcessEndsAsync"/>.</summary>
+   /// the work directory and the launching specification's process id, and, on Linux, optionally by <see cref="CanBeForbiddenToAccept"/>:<br/>
+   /// see <see cref="ServeARegistryUntilTheSpecificationProcessEndsAsync"/>.</summary>
    public const string RegistryServerMode = "registry-server";
 
    ///<summary>The file in the work directory that the registry server's address, such as <c>127.0.0.1:50123</c>, is written to<br/>
    /// once it listens.</summary>
    public const string RegistryServerAddressFileName = "registry-server-address";
+
+   ///<summary>The start of the line the process writes when its registry server stopped on a failure: the line goes on with the<br/>
+   /// full name of the type of what <see cref="EndpointRegistryServer.Stopped"/> failed with.</summary>
+   public const string RegistryServerStoppedOnAFailure = "The registry server stopped on a failure: ";
+
+   ///<summary>The last argument that has a process hosting a registry server forbid itself to accept connections once the<br/>
+   /// specification asks it to, with <see cref="ForbidAccepting"/>: only on Linux, see <see cref="ConnectionAccepting"/>.</summary>
+   public const string CanBeForbiddenToAccept = "can-be-forbidden-to-accept";
+
+   ///<summary>The line the specification writes to the standard input of a process hosting a registry server that<br/>
+   /// <see cref="CanBeForbiddenToAccept"/>, to have it forbid itself to accept connections.</summary>
+   public const string ForbidAccepting = "forbid-accepting";
+
+   ///<summary>The line a process hosting a registry server writes once it has forbidden itself to accept connections.</summary>
+   public const string AcceptingForbidden = "Accepting forbidden";
 
    /// <summary>The line the outside worker writes once its endpoint has started and announced itself.</summary>
    public const string OutsideWorkerStarted = "Outside worker started";
@@ -92,8 +108,10 @@ public static class Program
       //whole story.
       CompzeLogger.LogLevel = LogLevel.Debug;
 
-      if(args is [RegistryServerMode, var workDirectoryOfTheServer, var processIdOfTheSpecification])
-         return await ServeARegistryUntilTheSpecificationProcessEndsAsync(new DirectoryInfo(workDirectoryOfTheServer), int.Parse(processIdOfTheSpecification, CultureInfo.InvariantCulture));
+      if(args is [RegistryServerMode, var workDirectoryOfTheServer, var processIdOfTheSpecification, .. var options])
+         return await ServeARegistryUntilTheSpecificationProcessEndsAsync(new DirectoryInfo(workDirectoryOfTheServer),
+                                                                          int.Parse(processIdOfTheSpecification, CultureInfo.InvariantCulture),
+                                                                          canBeForbiddenToAccept: options is [CanBeForbiddenToAccept]);
 
       var registryName = args[0];
       var workDirectory = new DirectoryInfo(args[1]); //Holds the registry's backing file and, for the exactly-once composition, this process's sqlite database files.
@@ -141,18 +159,44 @@ public static class Program
    ///<summary>Hosts an <see cref="EndpointRegistryServer"/> on the loopback address, at a port the operating system picks, and writes<br/>
    /// the address it listens at to <see cref="RegistryServerAddressFileName"/> in <paramref name="workDirectory"/>: for a<br/>
    /// specification whose registry server must be served by another process's thread pool than its own, such as one that holds<br/>
-   /// every thread of its own pool. Serves until the specification process ends.</summary>
-   static async Task<int> ServeARegistryUntilTheSpecificationProcessEndsAsync(DirectoryInfo workDirectory, int specificationProcessId)
+   /// every thread of its own pool, or by a process that the specification can have forbid itself to accept connections<br/>
+   /// (<paramref name="canBeForbiddenToAccept"/>: see <see cref="ForbidAcceptingOnceAskedAsync"/>). Serves until the specification<br/>
+   /// process ends. When the server stops on a failure before that, writes <see cref="RegistryServerStoppedOnAFailure"/> and goes on<br/>
+   /// until the specification process ends, so that the specification sees what the stopped server does while its process is still there.</summary>
+   static async Task<int> ServeARegistryUntilTheSpecificationProcessEndsAsync(DirectoryInfo workDirectory, int specificationProcessId, bool canBeForbiddenToAccept)
    {
-      await using var server = EndpointRegistryServer.StartListeningAt(new IPEndPoint(IPAddress.Loopback, port: 0));
+      using var specificationProcess = Process.GetProcessById(specificationProcessId);
+      var specificationProcessEnds = specificationProcess.WaitForExitAsync();
+      var server = EndpointRegistryServer.StartListeningAt(new IPEndPoint(IPAddress.Loopback, port: 0));
       //Written whole under another name and then renamed, so that the specification never reads half of it.
       var beingWritten = Path.Combine(workDirectory.FullName, RegistryServerAddressFileName + ".being-written");
       await File.WriteAllTextAsync(beingWritten, server.ListensAt.ToString());
       File.Move(beingWritten, Path.Combine(workDirectory.FullName, RegistryServerAddressFileName));
 
-      using var specificationProcess = Process.GetProcessById(specificationProcessId);
-      await specificationProcess.WaitForExitAsync();
+      if(canBeForbiddenToAccept) await ForbidAcceptingOnceAskedAsync();
+      await Task.WhenAny(server.Stopped, specificationProcessEnds);
+      if(server.Stopped.Exception is {} failure)
+      {
+         await Console.Out.WriteLineAsync(RegistryServerStoppedOnAFailure + failure.InnerException?.GetType().FullName);
+         await Console.Error.WriteLineAsync(failure.ToString());
+         await specificationProcessEnds;
+         return 0; //The server has stopped, and its disposal would throw the failure again.
+      }
+
+      await specificationProcessEnds;
+      await server.DisposeAsync();
       return 0;
+   }
+
+   ///<summary>Waits for the specification to write <see cref="ForbidAccepting"/> to this process's standard input, then forbids this<br/>
+   /// process to accept connections, and writes <see cref="AcceptingForbidden"/>.</summary>
+   static async Task ForbidAcceptingOnceAskedAsync()
+   {
+      var request = await Console.In.ReadLineAsync();
+      if(request != ForbidAccepting) throw new InvalidOperationException($"Expected the line {ForbidAccepting} on standard input, not {request ?? "its end"}.");
+      if(!OperatingSystem.IsLinux()) throw new PlatformNotSupportedException("Only on Linux can this process forbid itself to accept connections.");
+      ConnectionAccepting.ForbidInThisProcess();
+      await Console.Out.WriteLineAsync(AcceptingForbidden);
    }
 
    ///<summary>The exactly-once composition (<see cref="ExactlyOnceTessagingComposition"/>): handles<br/>
