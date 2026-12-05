@@ -25,14 +25,14 @@ the files.
 - **New, in Compze: one package per database** holding `MsSqlTestDatabases()`, `MySqlTestDatabases()`,
   `PgSqlTestDatabases()`, `SqliteTestDatabases()` and `SqliteMemoryTestDatabases()`: the pool's registration in
   Compze's dependency injection, one pool per root shared by its clones, and the clearing of the driver pools Compze
-  derives for operations that commit on their own (`PoolsOfTheirOwn`), before the pool gives its databases back. The
-  adapter does that clearing as it disposes the pool, so DbPool's API gets no hook for it.
-  - **Names, Magnus's to choose:** I propose `Compze.Sql.MicrosoftSql.Testing`, `Compze.Sql.MySql.Testing`,
-    `Compze.Sql.PostgreSql.Testing` and `Compze.Sql.Sqlite.Testing`, after `Compze.Hosting.Testing` and
-    `Compze.Threading.Testing`. The extension methods keep their names.
+  derives for operations that commit on their own (`PoolsOfTheirOwn`), before the pool gives its databases back, through
+  a callback the server factories take, which runs before each database goes back.
+  - **Names, approved by Magnus on 2026-12-05:** `Compze.Sql.MicrosoftSql.Testing`, `Compze.Sql.MySql.Testing`,
+    `Compze.Sql.PostgreSql.Testing` and `Compze.Sql.Sqlite.Testing`, and `Compze.Sql.Testing`, which holds
+    `TestDatabaseSchemas` and the registration the four share. The extension methods keep their names.
 - **Gone from DbPool:** Compze.Sql.Common, Compze.Sql.<database> and Compze.DependencyInjection, and the friend grants
   from Compze.Sql to DbPool.
-- **Released:** the DbPool libraries, and the four new packages at `0.1.0-alpha`.
+- **Released:** the DbPool libraries, and the five new packages at `0.1.0-alpha`.
 
 ### 2. DbPool drops SystemCE, Logging, Contracts and Underscore (1–2 days)
 
@@ -81,7 +81,10 @@ the files.
 - **The repository:** created once `compze-owner-rep` agrees; DbPool's files moved with their history; a solution,
   build files, `nuget.config`, and CI and publish workflows of its own, after FlexRef's. The DbPool commands of the
   DevScripts move with it (`C-Start-DbPoolService`, `C-Stop-DbPoolService`, `C-Update-InstalledDbPoolService`,
-  `C-Watch-DbPool`); `C-Set-TestDatabaseServers`, which chooses Compze's test servers, stays.
+  `C-Watch-DbPool`); `C-Set-TestDatabaseServers`, which chooses Compze's test servers, stays. `C-Watch-DbPool` pins
+  Compze.Threading.Interprocess 0.13: once DbPool takes 0.17, whose objects are named by their file, it pins 0.17 and
+  opens the state's mutex as `IAwaitableMutex.Global(new FileInfo($"{stateFile.FullName}.signal"))`, as the
+  `interprocess-identity-is-a-file` haigent described on 2026-12-05.
 - **One version for the whole family,** one changelog and one tag per release, so FlexRef's publish workflow serves
   with seven packages in place of one. The first release from the new repository takes a version above every package's
   current one. Without it, the new repository needs Compze's release tooling.
@@ -112,6 +115,8 @@ From `compze-owner-rep`, Magnus on topic `54e2094d5a4e4b208d4352eb8eeab117`, the
 
 ## Things decided on the way
 
-- **No hook in DbPool for Compze's derived driver pools:** the adapter clears them before it disposes the pool.
+- **A callback for Compze's own driver pools,** not a wrapper in the adapter: Compze connects through connection strings
+  it derives from the lent one, and keeps pools on them, which must be cleared before each database goes back however a
+  container orders its disposal. The plan first said the adapter would clear them as it disposed the pool.
 - **The starvation fixture is copied** into DbPool's harness. Whether Compze.Threading.Testing should offer it is a
   question I'll put on a topic of its own if the copy shows it belongs there.
