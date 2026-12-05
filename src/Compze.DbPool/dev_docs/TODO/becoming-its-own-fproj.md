@@ -113,6 +113,25 @@ the files.
   `dev_docs/consumer-nuget-sources.md` says.
 - **DbPool's own CI workflow,** which runs its specifications on SQLite and the three servers, runs here only when
   DbPool's files change. The same file moves with them in step 5.
+- **As built** (branch `dbpool-service`):
+  - **The harness,** `test/Compze.DbPool.Tests.Infrastructure`: `[PCT]` is a one-dimensional Compze.xUnitMatrix matrix of
+    `SqlLayer`, run on the layers `TestUsingSqlLayers` lists, which the build makes from its example (SQLite alone) and copies
+    into each specification's output. `DbPoolTestBase` creates its pools as a consumer does, with `IDbPool.PgSql()` and the
+    like. DbPool's performance tests, which never ran, are deleted. The specifications take Compze.Must, Compze.xUnitBDD,
+    Compze.xUnitMatrix and Compze.Threading.Testing.
+  - **Compze:** DbPool's sprojs, the harness and `Compze.Tests.DbPoolLendingTimes` are in `Compze.DbPool.slnx` alone.
+    Compze.Tests.CodePolicies loads none of them, and its checks that only DbPool met went. The root `nuget.config` maps
+    `Compze.*` to `nupkgs`, the shared feed and nuget.org.
+  - **CI** runs the service as the tool at the version `.config/dotnet-tools.json` pins, from the tool's package
+    (`.github/scripts/start-dbpool-service.sh`): `dotnet tool run` would run it in a child process the stop script can't reach.
+  - **DbPool's CI,** `.github/workflows/dbpool-ci.yml`: a job per SQL layer on Linux, each server in a service container with a
+    DbPool service built from the commit, and the SQLite layers on Windows.
+- **Until the move, Compze releases no DbPool:** its release tooling packs what `Compze.AllProjects.slnx` holds. A DbPool fix
+  then waits for step 5.
+- **What it costs Compze from then on:** its tests run DbPool's packages against its own Compze.Threading and
+  Compze.Threading.Interprocess. A breaking change to either API breaks DbPool there until DbPool releases against it, which it
+  can do only once Compze has released the change. So such a change keeps the old API through one release: Compze adds the new
+  one, DbPool moves to it, Compze removes the old.
 
 ### 5. The move (1 day)
 
