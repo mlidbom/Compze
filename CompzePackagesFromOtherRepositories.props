@@ -8,9 +8,9 @@
     <!-- mlidbom/Compze.DbPool: one version for all its packages. -->
     <CompzeDbPoolVersion>0.16.0-alpha</CompzeDbPoolVersion>
     <!-- mlidbom/Compze.Utilities: a version per release family, named after the family. -->
-    <CompzeContractsVersion>0.7.3-trial.1</CompzeContractsVersion>
-    <CompzeUnitVersion>0.6.1-beta.trial.1</CompzeUnitVersion>
-    <CompzeUnderscoreVersion>0.6.1-beta.trial.1</CompzeUnderscoreVersion>
-    <CompzeXUnitVersion>0.13.0-beta.trial.1</CompzeXUnitVersion>
+    <CompzeContractsVersion>0.7.2</CompzeContractsVersion>
+    <CompzeUnitVersion>0.6.0-beta</CompzeUnitVersion>
+    <CompzeUnderscoreVersion>0.6.0-beta</CompzeUnderscoreVersion>
+    <CompzeXUnitVersion>0.13.0-beta</CompzeXUnitVersion>
   </PropertyGroup>
 </Project>
