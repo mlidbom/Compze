@@ -20,8 +20,9 @@ it. An endpoint declares it in its environment with `NamedPipeEndpointTransport(
 Endpoints announce their addresses to an `InterprocessEndpointRegistry`, and find each other's there. Its state is a
 file on the machine. Each complete announcement is visible at once to the other processes.
 
-- **Its name and directory make the application.** The processes that open the registry of the same name, in the same
-  directory, in the same login session, find each other's endpoints when they use the same discovery format. During a
+- **Its name and directory make the application.** The processes on the machine that open the registry of the same
+  name, in the same directory, find each other's endpoints when they use the same discovery format, whichever user's
+  and in whichever login session they are. During a
   format-changing upgrade, discovery resumes as endpoints reach the same format. Exactly-once delivery continues
   from the positions in their durable outboxes and inboxes. Another application opens a registry of its own.
 - **`ParticipateIn(registry)` declares both sides,** finding the others through it and announcing the endpoint to it.

@@ -10,7 +10,7 @@ sealed class EndpointRegistryInATemporaryDirectory : IDisposable
    internal InterprocessEndpointRegistry Registry { get; }
    internal FileInfo BackingFile => BackingFileIn(Directory);
 
-   internal EndpointRegistryInATemporaryDirectory() => Registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(Directory.Name, Directory);
+   internal EndpointRegistryInATemporaryDirectory() => Registry = InterprocessEndpointRegistry.OpenOrCreate(Directory.Name, Directory);
 
    static FileInfo BackingFileIn(DirectoryInfo directory) => directory.EnumerateFiles("*.mmf", SearchOption.AllDirectories).Single();
 

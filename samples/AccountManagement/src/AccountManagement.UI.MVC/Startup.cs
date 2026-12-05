@@ -41,7 +41,7 @@ public class Startup
 
       //The same-machine endpoint registry through which the endpoints of this process discover each other - exactly as
       //endpoints in separate processes on this machine would.
-      _endpointRegistry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(
+      _endpointRegistry = InterprocessEndpointRegistry.OpenOrCreate(
          "AccountManagement",
          new DirectoryInfo(Path.Combine(Path.GetTempPath(), "AccountManagement", "EndpointRegistry"))._mutate(it => it.Create()));
 

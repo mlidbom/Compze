@@ -48,7 +48,7 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       _workDirectory = new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "MultiProcess", Guid.NewGuid().ToString()));
       _workDirectory.Create();
       var registryName = _workDirectory.Name;
-      _registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(registryName, _workDirectory);
+      _registry = InterprocessEndpointRegistry.OpenOrCreate(registryName, _workDirectory);
 
       _specificationHost = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder()
                                                                        ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer(ParentDatabaseReservation)),

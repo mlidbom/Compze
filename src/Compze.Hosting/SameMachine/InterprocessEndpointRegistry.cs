@@ -33,7 +33,12 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
    /// shared with every process on the machine that opens the same name and directory. The name and directory ARE the application-suite<br/>
    /// boundary: processes that should discover each other's endpoints open the same registry; unrelated applications use their own.<br/>
    /// The name is part of the name of the registry's file, so it must be a file name, with neither <c>/</c> nor <c>\</c> in it.</summary>
-   public static InterprocessEndpointRegistry OpenOrCreateSessionLocal(string registryName, DirectoryInfo directory) => new(registryName, directory);
+   public static InterprocessEndpointRegistry OpenOrCreate(string registryName, DirectoryInfo directory)
+   {
+      //review-naming: OpenOrCreate, which was OpenOrCreateSessionLocal: every process on the machine that opens the registry shares it now,
+      //   whichever login session it is in.
+      return new InterprocessEndpointRegistry(registryName, directory);
+   }
 
    InterprocessEndpointRegistry(string registryName, DirectoryInfo directory)
    {

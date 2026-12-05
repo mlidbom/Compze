@@ -27,7 +27,7 @@ namespace Compze.Tests.Integration.Tessaging.ProtocolVersions;
 /// says is the only place where whoever deploys the two is told why.</remarks>
 public class Given_an_endpoint_whose_registry_lists_an_endpoint_that_speaks_a_later_version_of_the_transport_protocol : UniversalTestBase
 {
-   readonly InterprocessEndpointRegistry _registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(
+   readonly InterprocessEndpointRegistry _registry = InterprocessEndpointRegistry.OpenOrCreate(
       Guid.NewGuid().ToString(),
       Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "EndpointRegistry")));
 

@@ -46,7 +46,7 @@ public class Given_a_distributed_tessaging_endpoint_requiring_a_peer_it_has_neve
 
    public Given_a_distributed_tessaging_endpoint_requiring_a_peer_it_has_never_met()
    {
-      _registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(Guid.NewGuid().ToString(), TestDirectory);
+      _registry = InterprocessEndpointRegistry.OpenOrCreate(Guid.NewGuid().ToString(), TestDirectory);
 
       _publisherHost = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), new EnvironmentParticipatingInTheSpecificationsRegistry(_registry));
       _publisherEndpoint = _publisherHost.RegisterEndpoint(new PublisherEndpointDeclaration());

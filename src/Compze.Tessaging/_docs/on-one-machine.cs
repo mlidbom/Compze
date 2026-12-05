@@ -80,7 +80,7 @@ static class DesktopProcess
 {
    internal static async Task RunAsync(DirectoryInfo suiteDirectory, Task applicationExit)
    {
-      using var registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal("DesktopSuite.EndpointRegistry", suiteDirectory);
+      using var registry = InterprocessEndpointRegistry.OpenOrCreate("DesktopSuite.EndpointRegistry", suiteDirectory);
       await using var host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder(), new DesktopSuiteEnvironment(registry));
       host.RegisterEndpoint(new DesktopEndpointDeclaration());
       await host.StartAsync();
@@ -104,7 +104,7 @@ static class IndexerProcess
 {
    internal static async Task RunAsync(DirectoryInfo suiteDirectory, Task applicationExit)
    {
-      using var registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal("DesktopSuite.EndpointRegistry", suiteDirectory);
+      using var registry = InterprocessEndpointRegistry.OpenOrCreate("DesktopSuite.EndpointRegistry", suiteDirectory);
       await using var host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder(), new DesktopSuiteEnvironment(registry));
       var indexer = host.RegisterEndpoint(new IndexerEndpointDeclaration());
       await host.StartAsync();

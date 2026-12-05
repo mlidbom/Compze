@@ -40,7 +40,7 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
    static readonly WaitTimeout HandlerTimeout = WaitTimeout.Seconds(30);
 
    static DirectoryInfo TestDirectory => new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "EndpointRegistry"))._mutate(it => it.Create());
-   readonly InterprocessEndpointRegistry _registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(Guid.NewGuid().ToString(), TestDirectory);
+   readonly InterprocessEndpointRegistry _registry = InterprocessEndpointRegistry.OpenOrCreate(Guid.NewGuid().ToString(), TestDirectory);
 
    readonly IEndpointHost _host;
    readonly BestEffortEndpoint _publisherEndpoint;

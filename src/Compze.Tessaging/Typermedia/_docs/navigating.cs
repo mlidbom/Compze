@@ -34,7 +34,7 @@ static class NavigatingExample
    internal static async Task RunAsync(DirectoryInfo dataDirectory)
    {
       #region hosting
-      using var registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal("AccountsApiExample.EndpointRegistry", dataDirectory);
+      using var registry = InterprocessEndpointRegistry.OpenOrCreate("AccountsApiExample.EndpointRegistry", dataDirectory);
       await using var host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder(), new SameMachineEnvironment(registry, dataDirectory));
       host.RegisterEndpoint(new AccountsApiEndpoint());
       var admin = host.RegisterEndpoint(new AccountsAdminEndpoint());

@@ -32,7 +32,7 @@ public class Given_two_hosts_sharing_an_interprocess_registry_where_the_receivin
 
    public Given_two_hosts_sharing_an_interprocess_registry_where_the_receiving_host_starts_last()
    {
-      _registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(Guid.NewGuid().ToString(), TestDirectory);
+      _registry = InterprocessEndpointRegistry.OpenOrCreate(Guid.NewGuid().ToString(), TestDirectory);
 
       //Production hosts, and the shared interprocess registry - not a testing host's own registry - is how the endpoints
       //find each other, exactly as separate processes would.

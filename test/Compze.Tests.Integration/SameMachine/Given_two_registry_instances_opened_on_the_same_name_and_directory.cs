@@ -21,8 +21,8 @@ public class Given_two_registry_instances_opened_on_the_same_name_and_directory 
 
    public Given_two_registry_instances_opened_on_the_same_name_and_directory()
    {
-      _registryInTheAnnouncingRole = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(_registryName, TestDirectory);
-      _registryInTheReadingRole = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(_registryName, TestDirectory);
+      _registryInTheAnnouncingRole = InterprocessEndpointRegistry.OpenOrCreate(_registryName, TestDirectory);
+      _registryInTheReadingRole = InterprocessEndpointRegistry.OpenOrCreate(_registryName, TestDirectory);
    }
 
    protected override void DisposeInternal()
@@ -42,7 +42,7 @@ public class Given_two_registry_instances_opened_on_the_same_name_and_directory 
 
       [XF] public void an_instance_opened_afterwards_lists_the_address()
       {
-         using var registryOpenedAfterTheAnnouncement = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(_registryName, TestDirectory);
+         using var registryOpenedAfterTheAnnouncement = InterprocessEndpointRegistry.OpenOrCreate(_registryName, TestDirectory);
          registryOpenedAfterTheAnnouncement.ServerEndpointAddresses.Must().Contain(_address);
       }
 

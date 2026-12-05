@@ -18,7 +18,7 @@ public class When_retracting_an_endpoints_address_fails
       await using var host = CurrentTestsEndpointHost.Create();
       Receiver declaration;
       BestEffortEndpoint endpoint;
-      using(var registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(Guid.NewGuid().ToString(),
+      using(var registry = InterprocessEndpointRegistry.OpenOrCreate(Guid.NewGuid().ToString(),
                Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "EndpointRegistry"))))
       {
          declaration = new Receiver(registry);

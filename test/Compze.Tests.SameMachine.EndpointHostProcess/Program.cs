@@ -113,7 +113,7 @@ public static class Program
       var declareTheSerializer = TheSerializerDeclarationFor(args[4]);
       var declareTheTransport = TheTransportDeclarationFor(args[5]);
 
-      using var registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(registryName, workDirectory);
+      using var registry = InterprocessEndpointRegistry.OpenOrCreate(registryName, workDirectory);
       var host = EndpointHost.Production.Create(ContainerBuilderWithTheGenericHostsIntegration);
       await using(host)
       {
