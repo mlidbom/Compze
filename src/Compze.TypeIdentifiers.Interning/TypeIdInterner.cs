@@ -137,9 +137,9 @@ public sealed class TypeIdInterner : ITypeIdInterner
       // No in-process lock: every caller that arrives before the first load has finished loads too. Every step is idempotent (and the
       // persistence serialises the reconciliation writes), so the redundant loads are harmless to correctness.
       //performance: at a database's first use under many units of work at once, each of them loads, through the interner's pool of
-      //   two connections, while the others wait for those connections: up to 128 loads in
-      //   The_tevent_store_that_more_units_of_work_than_its_connection_pool_holds_add_users_to_at_once. One load that the others wait
-      //   for would do, provided a failed load doesn't fail every later caller for good, as RunOnce's first call does.
+      //   two connections, while the others wait for those connections: up to 64 loads in
+      //   The_tevent_store_none_has_used_that_sixty_four_units_of_work_add_users_to_at_once. One load that the others wait for would
+      //   do, provided a failed load doesn't fail every later caller for good, as RunOnce's first call does.
       _persistence.EnsureInitialized();
       MergeSnapshot(_persistence.LoadAll(), reconcile: true);
       _loaded = true;
