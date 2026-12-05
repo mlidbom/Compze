@@ -4,9 +4,13 @@ All notable changes to Compze.Tessaging.Abstractions will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.14.0-alpha
+## 0.14.1-alpha
 
 - **Internal: the documentation of an internal type no longer refers to Compze.Serialization.Newtonsoft,** which Compze no longer supports. Nothing public changes.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.9.0-alpha (was 0.8.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.14.0-alpha
+
 - `IAtLeastOnceTommand` declares durable sending with a handler whose outside work can repeat. `IExactlyOnceTommand` inherits it and retains transactional handling. The independent and unit-of-work tommand senders take the wider type. Implementers must update those parameter types.
 - `IUnitOfWorkTeventPublisher` exposes `PublishAt` and `PublishAtAsync` for scheduling plain exactly-once tevents within a unit of work. Implementers must supply both members.
 
