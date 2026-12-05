@@ -12,12 +12,15 @@ Magnus gave standing approval on 2026-12-02, topic `b205074208c54f1289c06957e6bb
 The haigent prepares and verifies the release on its branch. `compze-owner-rep` reviews the exact commit and gives the go
 for its fast-forward to main and release. A merge with no releasable packages publishes nothing.
 
-No release waits for nuget.org. What is published is what either public feed has, nuget.org or the shared feed
-(`.github/scripts/lib/PublicFeeds.ps1`), and the preparation and the release's checks compare against that. The next
-release starts once the preceding one has finished publishing: its `shared-feed` and `nuget-org` jobs have succeeded, so
-the shared feed serves its versions and their release tags exist. Until then Create Releases refuses to pack, and once the
-preceding release has published anything, so does `C-SimulateRelease`. Before that, a preparation would take the
-preceding release's packages for its own.
+No step of any release waits for nuget.org. What is published is what either public feed has, nuget.org or the shared
+feed (`.github/scripts/lib/PublicFeeds.ps1`), and the preparation and the release's checks compare against that. The
+next release starts once the preceding one has finished publishing: its `shared-feed` and `github-releases` jobs have
+succeeded, so the shared feed serves its versions and their release tags exist. Its `nuget-org` job may still be
+running, or have failed: a failed `nuget-org` is rerun on its own, and holds nothing up. Until then Create Releases
+refuses to pack, and `C-Prepare-Release` and `C-SimulateRelease` refuse to run, by what the preceding release's run
+shows (`.github/scripts/lib/ReleaseRunsStillPublishing.ps1`): run before then, they would take its packages for the next
+release's own. So start the next release's preparation the moment the preceding one is on main: the tools stop it only
+at the one step that must wait, for the minutes `shared-feed` and `github-releases` take, and say when to run it again.
 
 ## Prepare after the last merge of main
 
@@ -46,7 +49,11 @@ which takes only what changelogs gained.
   and so on for the packages that use its internals, whatever `-PackageId` names. Such a package requires the exact
   version of each package whose internals it uses, so the release can't leave it behind
   (`.github/scripts/lib/ExactVersionDependencies.ps1` says why). One that gained no entries gets a patch bump;
-- it adds the line naming the exact-version dependencies a version changed, to each section that needs one.
+- it adds the line naming the exact-version dependencies a version changed, to each section that needs one;
+- for a .NET tool, such as Compze.DbPool.Service, whose package names no dependencies, it adds the line naming the
+  Compze packages the tool carries in other versions than its previous release did
+  (`.github/scripts/lib/CarriedCompzePackages.ps1` says why), so a tool released only for the internals it uses gets
+  no empty section.
 
 Then run `C-SimulateRelease`, which checks it all as the release will. Each section also becomes its package's
 release notes on nuget.org.
@@ -73,17 +80,25 @@ release notes on nuget.org.
 ## Follow Create Releases
 
 - The workflow builds Release, runs `C-Pack -CI -NoBuild`, selects the releasable packages and validates their changelogs,
-  dependency floors, exact versions and runtime binding. One artifact supplies the same nupkg bytes to both publishing jobs.
-- `shared-feed`, which `gh run view` lists as `shared-feed / publish` (and `prune` as `prune / prune`), succeeds after an isolated NuGet restore from the public feed returns the original bytes of every version. Tell `compze-owner-rep` immediately
-  so it can notify consumers, and when `nuget-org` has succeeded too, so that the next release can start. Their machines and CI can restore at this point. [Consumer configuration](../../../dev_docs/consumer-nuget-sources.md)
-- `nuget-org` uses Trusted Publishing and creates the GitHub releases at the built commit. `prune` waits for nuget.org to
-  list and serve every released version before removing those versions from the shared feed. A failed check leaves them
-  restorable there. On a partial failure, rerun the failed jobs of the same workflow run so they reuse its packed artifact.
+  dependency floors, exact versions and runtime binding. One artifact supplies the same nupkg bytes to the `shared-feed`,
+  `github-releases` and `nuget-org` jobs.
+- `shared-feed`, which `gh run view` lists as `shared-feed / publish` (and `prune` as `prune / prune`), succeeds after an
+  isolated NuGet restore from the public feed returns the original bytes of every version. Consumers' machines and CI can
+  restore at this point. [Consumer configuration](../../../dev_docs/consumer-nuget-sources.md)
+- `github-releases` starts once `shared-feed` has succeeded, and creates each version's GitHub release at the built
+  commit, which tags the version. Once it has succeeded, the release has finished publishing: tell `compze-owner-rep`
+  immediately, so it can notify consumers and start the next release.
+- `nuget-org` uses Trusted Publishing to push the versions to nuget.org, and nothing waits for it. `prune` waits for
+  nuget.org to list and serve every released version before removing those versions from the shared feed. A failed check
+  leaves them restorable there. On a partial failure, rerun the failed jobs of the same workflow run so they reuse its
+  packed artifact: a rerun of `github-releases` leaves alone the releases it made, and a rerun of `nuget-org` skips the
+  versions nuget.org already has.
 - `website` builds DocFX on Windows from the released commit and publishes compze.net.
-- **Nobody waits for `prune` or `website`.** Once `nuget-org` has succeeded and you have told `compze-owner-rep`, the
-  release is done for you: go on with your next work, or end. `compze-owner-rep` checks that the whole run succeeded
-  before it starts the next release, and has a failed job rerun. Magnus, 2026-12-05, on an aigent "Waiting for prune and
-  compze.net to finish" before starting its next step: "Hmm. Nothing waits huh..."
+- **Nobody waits for `nuget-org`, `prune` or `website`.** Once `shared-feed` and `github-releases` have succeeded,
+  `nuget-org` is running, and you have told `compze-owner-rep`, the release is done for you: go on with your next work,
+  or end. `compze-owner-rep` checks the run's outcome before it starts the next release, and has a failed job rerun.
+  Magnus, 2026-12-05, on an aigent "Waiting for prune and compze.net to finish" before starting its next step: "Hmm.
+  Nothing waits huh...", and on releases waiting for nuget.org: "No more waiting for nuget please".
 - The shared-feed job summary records when the feed lists the versions and when NuGet restores their original bytes.
   The prune job records when nuget.org lists and serves them. The first 29-package release restored from the shared feed
   6 minutes 47 seconds after merge. Nuget.org listed all versions after 1 hour 1 minute 36 seconds, including a workflow
