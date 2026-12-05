@@ -131,6 +131,22 @@ Same commit, same 8,854 tests. Summaries: [schema-lending-measurements-2026-12-0
 - **Against the runs before schema lending** (708–751 s, at 04b283908): the a runs are about 10% slower, at a later commit
   with more specifications, whose client creates the tables at reservation rather than at each SQL layer's first use.
 
+**Two MySQL suites at once, sharing the branch's service,** as two aigents' runs would, twice, at schema-lending's
+925a2068f (main merged in), from two copies of the checkout:
+
+| Two MySQL suites at once | Clock | MySQL connections | Most MySQL clients | MySQL processor-s | MySQL fsyncs | Failed |
+|---|---:|---:|---:|---:|---:|---|
+| 1, with schema lending | 318 s | 11,875 | 234 | 308 | 135,012 | 2 in one suite |
+| 2, with schema lending | 273 s | 11,393 | 177 | 284 | 115,354 | none |
+| before schema lending, 1 | 970 s | 8,537 | 175 | 844 | | 13 in one suite |
+| before schema lending, 2 | 950 s | 8,455 | 187 | 874 | 507,603 | 27 in one suite |
+
+- **A third of the time, a third of the processor and a quarter of the fsyncs:** the pair now runs faster than one suite
+  did alone before.
+- **Round 1's failures:** AccountManagement's `PerformanceTest.SingleThreaded_creates_XX_accounts_in_100_milliseconds` and
+  one user story, both waiting on time, in the second suite.
+- **Summaries:** `after-two-mysql-1` and `-2` in the same folder.
+
 **Setting databases up ahead of demand (increment 6c) is not worth it for now:** the runs that measure the lending as it
 is take half the time, and what 6c would save, a set-up on the path of a reservation that finds no database ready with its
 schema, is a fraction of that half. A measurement of how long reservations wait would say whether it is worth its
