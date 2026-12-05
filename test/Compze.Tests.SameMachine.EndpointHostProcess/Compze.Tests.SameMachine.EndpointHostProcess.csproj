@@ -5,7 +5,7 @@
     <IsPackable>false</IsPackable>
     <!-- An executable the multi-process specifications spawn, not a test assembly - the test runner must not try to execute it. -->
     <IsTestProject>false</IsTestProject>
-    <!-- The code LibraryImport generates for the Linux functions OpenFilesLimit calls is unsafe code. -->
+    <!-- ConnectionAccepting hands Linux its filter by pointer, and the code LibraryImport generates is unsafe code too. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <!-- Compze.DependencyInjection.Microsoft — flex reference -->

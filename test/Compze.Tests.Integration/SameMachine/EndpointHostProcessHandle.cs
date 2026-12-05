@@ -26,6 +26,7 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
    readonly CapturedConsoleStream _standardError = new();
    readonly TaskCompletionSource _outsideWorkerStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource<string> _registryServerStoppedOnAFailure = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly TaskCompletionSource _acceptingForbidden = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly Task _consoleCaptured;
 
    ///<summary>Launches the endpoint host process hosting <paramref name="composition"/> (one of <see cref="EndpointHostProcessProgram"/>'s<br/>
@@ -36,10 +37,11 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
 
    ///<summary>Launches the endpoint host process hosting a registry server of the registry across machines<br/>
    /// (<see cref="EndpointHostProcessProgram.RegistryServerMode"/>), which writes the address it listens at to a file in<br/>
-   /// <paramref name="workDirectory"/>: see <see cref="RegistryServerAddressOnceWritten"/>. With <paramref name="filesItMayOpenOnceListening"/>,<br/>
-   /// on Linux, the process may open only about that many more files once its server listens, its sockets included.</summary>
-   internal static EndpointHostProcessHandle StartHostingARegistryServer(DirectoryInfo workDirectory, int? filesItMayOpenOnceListening = null) =>
-      new($"{EndpointHostProcessProgram.RegistryServerMode} \"{workDirectory.FullName}\" {Environment.ProcessId} {filesItMayOpenOnceListening}".TrimEnd(), workDirectory);
+   /// <paramref name="workDirectory"/>: see <see cref="RegistryServerAddressOnceWritten"/>. With <paramref name="canBeForbiddenToAccept"/>,<br/>
+   /// on Linux, the process forbids itself to accept connections when asked: see <see cref="ForbidItsRegistryServerToAcceptAsync"/>.</summary>
+   internal static EndpointHostProcessHandle StartHostingARegistryServer(DirectoryInfo workDirectory, bool canBeForbiddenToAccept = false) =>
+      new($"{EndpointHostProcessProgram.RegistryServerMode} \"{workDirectory.FullName}\" {Environment.ProcessId}{(canBeForbiddenToAccept ? $" {EndpointHostProcessProgram.CanBeForbiddenToAccept}" : "")}",
+          workDirectory);
 
    ///<summary>Where the registry server writes its address, for a process that hosts one.</summary>
    readonly DirectoryInfo? _registryServerWritesItsAddressIn;
@@ -71,6 +73,7 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
          {
             _standardOutput.Append(line);
             if(line == EndpointHostProcessProgram.OutsideWorkerStarted) _outsideWorkerStarted.TrySetResult();
+            if(line == EndpointHostProcessProgram.AcceptingForbidden) _acceptingForbidden.TrySetResult();
             if(line.StartsWith(EndpointHostProcessProgram.RegistryServerStoppedOnAFailure, StringComparison.Ordinal))
                _registryServerStoppedOnAFailure.TrySetResult(line[EndpointHostProcessProgram.RegistryServerStoppedOnAFailure.Length..]);
          }),
@@ -104,6 +107,14 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
          Thread.Sleep(PauseBetweenLooksForTheAddress);
       }
       return IPEndPoint.Parse(File.ReadAllText(addressFile.FullName));
+   }
+
+   ///<summary>Has a process that <see cref="StartHostingARegistryServer"/> launched able to be forbidden to accept forbid itself to<br/>
+   /// accept connections, and returns once it has: from then on, its registry server's every attempt to accept a connection fails.</summary>
+   internal async Task ForbidItsRegistryServerToAcceptAsync(CancellationToken patience)
+   {
+      await _process.StandardInput.WriteLineAsync(EndpointHostProcessProgram.ForbidAccepting);
+      await AwaitWhileItRunsAsync(_acceptingForbidden.Task.WaitAsync(patience), "forbid itself to accept connections", patience);
    }
 
    ///<summary>The full name of the type of what the registry server's <see cref="Compze.Hosting.AcrossMachines.EndpointRegistryServer.Stopped"/> task<br/>
