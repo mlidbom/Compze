@@ -4,9 +4,12 @@ All notable changes to Compze.Sql.Common will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.11.9-alpha
+## 0.12.0-alpha
 
 - **No longer serves SQLite.** Compze dropped SQLite: it runs one writer at a time, so it could never be a fully supported persistence layer. Compze.Sql.Sqlite is discontinued: its last version, 0.11.12-alpha, requires this package's 0.11.9-alpha exactly, so an application on SQLite stays there. Nothing changes on SQL Server, PostgreSQL or MySQL.
+
+## 0.11.9-alpha
+
 - **Holds a database server's session-scoped lock on a session of its own, for the Compze packages that use this package's internals,** such as the type-id interner's write lock. Nothing changes for your code.
 
 ## 0.11.8-alpha

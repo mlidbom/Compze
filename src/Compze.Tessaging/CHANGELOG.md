@@ -4,10 +4,13 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.27.5-alpha
+## 0.28.0-alpha
 
 - **Exactly-once endpoints join a SQL Server, PostgreSQL or MySQL domain database.** Compze dropped SQLite: it runs one writer at a time, so it could never be a fully supported persistence layer. Compze.Tessaging.Sqlite is discontinued: its last version, 0.10.29-alpha, requires this package's 0.27.5-alpha exactly, so an application on SQLite stays there.
 - **Breaking: `EndpointConfiguration.ConnectionStringName` is removed.** Only SQLite's domain database read its connection string by that key, `HostedEndpoint.<name>.ConnectionString`. A server's domain database is declared by the name of its connection string, such as `PgSqlDomainDatabase("Accounts")`.
+
+## 0.27.5-alpha
+
 - **An endpoint whose transport stops accepting connections on a failure stops at once, as on every fatal failure: its `Stopped` task faults with that failure, so that its host sees it and can act, such as by restarting its process.** Before, the failure ended accepting unnoticed: an endpoint over TCP accepted no connection from then on, and one over named pipes accepted with one listening instance fewer for each such failure, until it was stopped, and only its stop threw the failure. An `EndpointHost` stops its other endpoints too, and its own `Stopped` task faults. A connection that its client reset before a TCP endpoint accepted it is still skipped, with a warning.
 - **Requires newer minor versions of other Compze packages:** Compze.Threading.Interprocess 0.18.0-alpha (was 0.17.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 

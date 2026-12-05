@@ -4,9 +4,13 @@ All notable changes to Compze.Hosting.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.6.1-alpha
+## 0.6.2-alpha
 
 - **The README no longer names `SqliteTestDatabases()` and `SqliteMemoryTestDatabases()`:** Compze dropped SQLite, and Compze.Sql.Sqlite.Testing is discontinued.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.9.1-alpha (was 0.8.1-alpha), Compze.DependencyInjection 0.14.1-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.6.1-alpha
+
 - **The README names Compze.Sql.PostgreSql.Testing** for `PgSqlTestDatabases()`, which moved there from Compze.DbPool.PostgreSql.
 
 ## 0.6.0-alpha

@@ -4,9 +4,13 @@ All notable changes to Compze.Teventive.TeventStore.Abstractions will be documen
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.11.0-alpha
+## 0.12.0-alpha
 
 - **The tevent store keeps its tevents in SQL Server, PostgreSQL or MySQL.** Compze dropped SQLite: it runs one writer at a time, so it could never be a fully supported persistence layer. Compze.Teventive.TeventStore.Sqlite is discontinued: its last version, 0.7.14-alpha, requires this package's 0.11.0-alpha exactly, so an application on SQLite stays there. Nothing public changes.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.19.0-internal (was 0.18.3-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.11.0-alpha
+
 - **Internal: no access to its internals for Compze.Serialization.Newtonsoft,** which Compze no longer supports. Nothing public changes.
 - **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.9.0-alpha (was 0.6.0-alpha), Compze.DependencyInjection 0.14.0-alpha (was 0.13.0-alpha), Compze.Internals.SystemCE 0.18.3-internal (was 0.17.0-internal), Compze.Teventive 0.15.0-alpha (was 0.11.0-alpha), Compze.TypeIdentifiers 0.6.1-alpha (was 0.4.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 

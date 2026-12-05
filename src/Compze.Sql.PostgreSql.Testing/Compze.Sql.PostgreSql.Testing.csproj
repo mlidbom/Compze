@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Nullable>enable</Nullable>
-    <Version>0.3.0-alpha</Version>
+    <Version>0.3.1-alpha</Version>
     <Description>Test databases from a DbPool for Compze's named PostgreSQL domain databases: PgSqlTestDatabases() has a root container and its clones use them.</Description>
   </PropertyGroup>
   <ItemGroup>

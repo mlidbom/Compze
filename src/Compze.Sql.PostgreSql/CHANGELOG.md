@@ -4,6 +4,10 @@ All notable changes to Compze.Sql.PostgreSql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.9.11-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.12.0-alpha (was 0.11.9-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.9.10-alpha
 
 - **Schema creation that fails reports its own failure.** It held the schema-creation lock, an advisory lock (`pg_advisory_lock`), on a connection from the database's pool and released it with a command on that connection after the batch. When the database server had ended the connection's session during the batch, the release failed as well, and its error replaced the batch's. Schema creation now holds the lock on a connection of its own, outside any pool, which the server shows as `Compze schema creation`'s, and closing that connection ends the session, which releases the lock however the batch went. The same lock, on a session of its own, now serves the Compze packages that use this package's internals, such as the type-id interner's write lock.
