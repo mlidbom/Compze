@@ -12,7 +12,7 @@ partial class DbPool
    sealed class Reservation
    {
       ///<summary>The database the lender lent for the name: null until a call has borrowed one, and while every call that tried failed.</summary>
-      internal LentDatabase? LentDatabase { get; private set; }
+      LentDatabase? LentDatabase { get; set; }
 
       ///<summary>The schema the lender sets the database up with as it lends it: what the containers using it declared before.</summary>
       internal DatabaseSchema Schema { get; private set; } = DatabaseSchema.None;

@@ -2,6 +2,7 @@ using System.Text;
 using Compze.DbPool.Sqlite;
 using Compze.Must;
 using Compze.xUnitBDD;
+using JetBrains.Annotations;
 
 namespace Compze.DbPool.Tests.MachineWideState;
 
@@ -43,8 +44,9 @@ public class The_file_that_the_reservations_are_kept_in
       static bool Holds(byte[] bytes, byte[] sought) => bytes.AsSpan().IndexOf(sought) >= 0;
    }
 
-   ///<summary>What a specification found of a state file: its path, whether it exists, and whether it holds the reservation the specification made.</summary>
-   sealed class StateFile(string path, bool exists, bool holdsTheReservation)
+   ///<summary>What a specification found of a state file: its path, whether it exists, and whether it holds the reservation the specification made.<br/>
+   /// A failed assertion's message shows them all.</summary>
+   [UsedImplicitly(ImplicitUseTargetFlags.Members)] sealed class StateFile(string path, bool exists, bool holdsTheReservation)
    {
       public string Path { get; } = path;
       public bool Exists { get; } = exists;

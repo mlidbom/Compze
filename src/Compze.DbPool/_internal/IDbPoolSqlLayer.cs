@@ -24,8 +24,5 @@ interface IDbPoolSqlLayer
    ///<remarks>Each database the pools create stays, for later reservations to reuse: on a database server, each one takes the server's disk<br/>
    /// space for good. A test suite that holds more databases at once than this, such as one that runs many tests at once on a machine with<br/>
    /// many processors, waits for them, and its tests time out.</remarks>
-   int MaximumNumberOfDatabases
-   {
-      get => 100;
-   }
+   int MaximumNumberOfDatabases => 100;
 }
