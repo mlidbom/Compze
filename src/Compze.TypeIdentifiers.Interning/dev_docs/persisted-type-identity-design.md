@@ -148,7 +148,11 @@ minted id that ends up unused (because the business transaction that triggered t
 harmless. So a mint is deliberately committed *independently* of any business transaction, on every engine.
 The MVCC engines do this by suppressing the ambient transaction and running the mint in its own, serialised by
 a cross-process advisory lock (`sp_getapplock` on SQL Server, `pg_advisory_lock` on PostgreSQL, `GET_LOCK` on
-MySQL).
+MySQL). The lock belongs to the database session that takes it, so each write takes it on a session of its own,
+which no connection pool keeps open: ending that session is the release, whether the write succeeded, failed, or
+lost its session to the server. A release command would have to run on the session, which a lost session can't
+do, and its failure would hide the write's
+([`SessionScopedLock`](../../Compze.Sql.Common/_internal/SessionScopedLock.cs)).
 
 SQLite gets the same independence a different way, because it allows only one writer per database and does not
 tolerate a second connection writing a database while a transaction holds its write lock. **On SQLite the

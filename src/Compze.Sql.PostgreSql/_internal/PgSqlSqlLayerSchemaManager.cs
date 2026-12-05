@@ -1,5 +1,5 @@
-using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Threading;
+using Compze.Sql.Common._internal;
 using Compze.Sql.PostgreSql._private;
 
 namespace Compze.Sql.PostgreSql._internal;
@@ -18,23 +18,25 @@ class PgSqlSqlLayerSchemaManager
 {
    //Several endpoints joining one domain database create their schemas concurrently - from one process or many - and the
    //scripts' IF-NOT-EXISTS guards are not concurrency-safe DDL. The engine's advisory lock serializes schema creation
-   //across connections and processes; acquisition, batch, and release must share one connection, because the lock is
-   //session-scoped.
+   //across connections and processes. The lock is session-scoped, so a session of the creation's own holds it, and ending the
+   //session releases it: see SessionScopedLock.
    //PostgreSQL scopes an advisory lock to the database it is taken in: the same key taken in two databases of one cluster is
    //two locks. So this lock serializes only the endpoints that share one domain database, never unrelated databases in the
    //cluster (verified on PostgreSQL 18, 2026-11-12).
    //refactor: the database name (current_database()) in the key adds nothing, given that scoping; a constant key serializes
    //   exactly the same endpoints. Drop it with the next change to this package that ships anyway.
    const string AcquireSchemaCreationLockSql = "SELECT pg_advisory_lock(hashtext('Compze.SchemaCreation:' || current_database())::bigint);";
-   const string ReleaseSchemaCreationLockSql = "SELECT pg_advisory_unlock(hashtext('Compze.SchemaCreation:' || current_database())::bigint);";
 
-   readonly IPgSqlConnectionPool _connectionPool;
+   ///<summary>The name the database server shows for the session that creates the schema.</summary>
+   const string ApplicationNameOfItsSession = "Compze schema creation";
+
+   readonly SessionScopedLock<ICompzeNpgsqlConnection> _schemaCreationLock;
    readonly IReadOnlyList<string> _schemaCreationStatements;
    readonly RunOnce _runOnce = new();
 
    public PgSqlSqlLayerSchemaManager(IPgSqlConnectionPool connectionPool, IReadOnlyList<string> schemaCreationStatements)
    {
-      _connectionPool = connectionPool;
+      _schemaCreationLock = connectionPool.ASessionScopedLock(ApplicationNameOfItsSession, session => session.ExecuteNonQuery(AcquireSchemaCreationLockSql));
       _schemaCreationStatements = schemaCreationStatements;
    }
 
@@ -52,19 +54,10 @@ class PgSqlSqlLayerSchemaManager
       //   asynchronously: it would need a free thread-pool thread for each of the creation's continuations, the starvation described
       //   above. That needs a run-once in Compze.Threading that serves both kinds of caller, which RunOnce,
       //   whose action is synchronous, does not.
-      _runOnce.RunIfFirstCall(() => TransactionScopeCe.SuppressAmbient(() =>
-         _connectionPool.UseConnection(connection =>
-         {
-            connection.ExecuteNonQuery(AcquireSchemaCreationLockSql);
-            try
-            {
-               foreach(var statement in _schemaCreationStatements) connection.ExecuteNonQuery(statement);
-            }
-            finally
-            {
-               connection.ExecuteNonQuery(ReleaseSchemaCreationLockSql);
-            }
-         })));
+      _runOnce.RunIfFirstCall(() => _schemaCreationLock.Holding(session =>
+      {
+         foreach(var statement in _schemaCreationStatements) session.ExecuteNonQuery(statement);
+      }));
    }
 
    ///<summary>Whether it has no statements to run, as when a test database pool takes them to set the schema up.</summary>

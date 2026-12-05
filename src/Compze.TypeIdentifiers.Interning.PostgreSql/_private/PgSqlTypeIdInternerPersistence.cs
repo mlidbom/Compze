@@ -12,21 +12,25 @@ namespace Compze.TypeIdentifiers.Interning.PostgreSql._private;
 
 partial class PgSqlTypeIdInternerPersistence(IPgSqlConnectionPool databasesConnectionPool, PgSqlSqlLayerSchemaManager schemaManager) : ITypeIdInternerPersistence
 {
-   ///<summary>The interner's pool of its own on the database, of at most <see cref="MaxConnectionsOfItsPool"/> connections: its probes,<br/>
-   /// mints and loads commit on their own, outside any ambient transaction, and run inside units of work, when a unit of work stores a<br/>
-   /// type new to the database. From the pool of the units of work, a unit of work that holds a taggregate's lock and mints would wait<br/>
-   /// for a connection while the units of work waiting for that lock hold every one: see <see cref="PoolsOfTheirOwn"/>.</summary>
-   readonly IPgSqlConnectionPool _connectionPool = databasesConnectionPool.APoolOfItsOwn(ApplicationNameOfItsPool, MaxConnectionsOfItsPool);
+   ///<summary>The interner's pool of its own on the database, of at most <see cref="MaxConnectionsOfItsPool"/> connections: its probes<br/>
+   /// and loads run outside any ambient transaction, and inside units of work, when a unit of work stores a type new to the database.<br/>
+   /// From the pool of the units of work, a unit of work that holds a taggregate's lock and probes would wait for a connection while the<br/>
+   /// units of work waiting for that lock hold every one: see <see cref="PoolsOfTheirOwn"/>.</summary>
+   readonly IPgSqlConnectionPool _connectionPool = databasesConnectionPool.APoolOfItsOwn(ApplicationNameOfItsConnections, MaxConnectionsOfItsPool);
 
-   ///<summary>The name the database server shows for the connections of the interner's pool.</summary>
-   const string ApplicationNameOfItsPool = "Compze type id interner";
+   ///<summary>The lock serializing the interner's writes across every process using the database: an advisory lock, held by a session<br/>
+   /// of each write's own, which no pool keeps open: ending the session releases the lock.</summary>
+   readonly SessionScopedLock<ICompzeNpgsqlConnection> _writeLock = databasesConnectionPool.ASessionScopedLock(ApplicationNameOfItsConnections, TakeTheWriteLock);
 
-   ///<summary>The size of the interner's pool: one connection holding the interner's write lock while it mints, and one for the probes<br/>
-   /// meanwhile.</summary>
+   ///<summary>The name the database server shows for the interner's connections.</summary>
+   const string ApplicationNameOfItsConnections = "Compze type id interner";
+
+   ///<summary>The size of the interner's pool: two connections, so that one probe needn't wait for another.</summary>
    const int MaxConnectionsOfItsPool = 2;
 
    readonly PgSqlSqlLayerSchemaManager _schemaManager = schemaManager;
 
+   ///<summary>The text whose hash is the key of <see cref="_writeLock"/>.</summary>
    const string LockResource = "Compze.TypeIdInterner.Write";
 
    public void EnsureInitialized() => _schemaManager.EnsureSchemaInitialized();
@@ -55,25 +59,12 @@ partial class PgSqlTypeIdInternerPersistence(IPgSqlConnectionPool databasesConne
    static int? NullableInt(object? scalar) => scalar is null or DBNull ? null : Convert.ToInt32(scalar, CultureInfo.InvariantCulture);
    static int NonNullInt(object? scalar) => Convert.ToInt32(scalar, CultureInfo.InvariantCulture);
 
-   public T MutateUnderWriteLock<T>(Func<IInternerWriteSession, T> work) => TransactionScopeCe.Execute(() =>
-      _connectionPool.UseConnection(connection =>
-      {
-         connection.UseCommand(command =>
-            command.SetCommandText("SELECT pg_advisory_lock(hashtext(@resource)::bigint)")
-                   .AddMediumTextParameter("resource", LockResource)
-                   .ExecuteNonQuery());
-         try
-         {
-            return work(new WriteSession(connection));
-         }
-         finally
-         {
-            connection.UseCommand(command =>
-               command.SetCommandText("SELECT pg_advisory_unlock(hashtext(@resource)::bigint)")
-                      .AddMediumTextParameter("resource", LockResource)
-                      .ExecuteNonQuery());
-         }
-      }), TransactionScopeOption.Suppress);
+   public T MutateUnderWriteLock<T>(Func<IInternerWriteSession, T> work) => _writeLock.Holding(session => work(new WriteSession(session)));
+
+   static void TakeTheWriteLock(ICompzeNpgsqlConnection session) => session.UseCommand(command =>
+      command.SetCommandText("SELECT pg_advisory_lock(hashtext(@resource)::bigint)")
+             .AddMediumTextParameter("resource", LockResource)
+             .ExecuteNonQuery());
 
    sealed class WriteSession(ICompzeNpgsqlConnection connection) : IInternerWriteSession
    {
