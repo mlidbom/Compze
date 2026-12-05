@@ -7,7 +7,7 @@
     <Description>SQL Server support for the Compze framework: declares the MsSql domain database that Compze endpoints join. Also carries the SQL Server plumbing the Compze.*.MicrosoftSql feature backends share.</Description>
   </PropertyGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="Compze.DbPool.MicrosoftSql" />
+    <InternalsVisibleTo Include="Compze.Sql.MicrosoftSql.Testing" />
     <InternalsVisibleTo Include="Compze.DocumentDb.MicrosoftSql" />
     <InternalsVisibleTo Include="Compze.Tessaging.MicrosoftSql" />
     <InternalsVisibleTo Include="Compze.Teventive.TeventStore.MicrosoftSql" />

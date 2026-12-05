@@ -4,7 +4,7 @@
 
 ## Host an exactly-once endpoint
 
-This example uses Microsoft DI, PostgreSQL, System.Text.Json and named pipes. Add the corresponding provider packages alongside this package: `Compze.DependencyInjection.Microsoft`, `Compze.DbPool.PostgreSql`, `Compze.Tessaging.PostgreSql` and `Compze.Serialization.SystemTextJson`.
+This example uses Microsoft DI, PostgreSQL, System.Text.Json and named pipes. Add the corresponding provider packages alongside this package: `Compze.DependencyInjection.Microsoft`, `Compze.Sql.PostgreSql.Testing`, `Compze.Tessaging.PostgreSql` and `Compze.Serialization.SystemTextJson`.
 
 ```csharp
 var builder = new MicrosoftContainerBuilder();

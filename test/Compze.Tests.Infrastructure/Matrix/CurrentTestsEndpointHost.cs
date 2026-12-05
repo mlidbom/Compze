@@ -8,6 +8,7 @@ using Npgsql;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tests.Infrastructure.XUnit;
+using Compze.Sql.Testing;
 
 namespace Compze.Tests.Infrastructure.Matrix;
 

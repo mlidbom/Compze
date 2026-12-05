@@ -17,6 +17,7 @@ using Compze.Tests.Infrastructure.XUnit;
 using Compze.TypeIdentifiers.DependencyInjection;
 using Xunit;
 using static Compze.Hosting.Testing.Wiring.DummyConfigurationParameterProviderRegistrar;
+using Compze.Sql.Testing;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 

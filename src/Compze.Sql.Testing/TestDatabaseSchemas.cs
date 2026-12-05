@@ -1,11 +1,9 @@
-namespace Compze.DbPool;
+namespace Compze.Sql.Testing;
 
 ///<summary>Who creates the schemas of the databases a pool reserves for a root container's named domain databases, as registered by<br/>
 /// <c>PgSqlTestDatabases</c>, <c>MySqlTestDatabases</c> or <c>MsSqlTestDatabases</c>.</summary>
 public enum TestDatabaseSchemas
 {
-   //review-naming: TestDatabaseSchemas and its values, for schema lending (src/Compze.DbPool/dev_docs/TODO/lending-databases-with-their-schemas.md).
-
    ///<summary>The pool sets them up, as it reserves a database, with the tables of every container that uses the database, which each declares<br/>
    /// before the reservation: an endpoint as it is built. An exactly-once endpoint's tables are named by its number in its database, such<br/>
    /// as <c>E1_InboxTessages</c>, rather than by its name, so that the databases of most tests have one schema.</summary>
