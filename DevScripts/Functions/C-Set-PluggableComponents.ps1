@@ -41,12 +41,6 @@ function C-Set-PluggableComponents {
     .PARAMETER Autofac
     Include the Autofac DI container
 
-    .PARAMETER DryIoc
-    Include the DryIoc DI container
-
-    .PARAMETER LightInject
-    Include the LightInject DI container
-
     .PARAMETER AllContainers
     Include all DI containers. Mutually exclusive with individual container switches.
 
@@ -107,8 +101,6 @@ function C-Set-PluggableComponents {
         # Container switches
         [switch]$Microsoft,
         [switch]$Autofac,
-        [switch]$DryIoc,
-        [switch]$LightInject,
         [switch]$AllContainers,
 
         # Convenience switch for all combinations
@@ -123,7 +115,7 @@ function C-Set-PluggableComponents {
 
     # The names the tests read, the suite's SqlLayer and DIContainer enums, for each switch.
     $sqlLayerNames = [ordered]@{ MicrosoftSqlServer = 'MsSql'; MySql = 'MySql'; PostgreSql = 'PgSql'; Sqlite = 'Sqlite'; SqliteMemory = 'SqliteMemory' }
-    $containerNames = [ordered]@{ Microsoft = 'Microsoft'; Autofac = 'Autofac'; DryIoc = 'DryIoc'; LightInject = 'LightInject' }
+    $containerNames = [ordered]@{ Microsoft = 'Microsoft'; Autofac = 'Autofac' }
 
     $testConfigPath = Join-Path $script:CompzeRoot "src\TestUsingPluggableComponentCombinations"
     $testConfigDefaultsPath = Join-Path $script:CompzeRoot "src\TestUsingPluggableComponentCombinations.defaults"

@@ -6,9 +6,8 @@ It also fixes the failure Deskmancer hit, described below.
 
 ## Why
 
-- `MicrosoftContainer.Dispose()`, its scopes' `Dispose()`, and the `DisposableTracker` that the DryIoc and LightInject
-  adapters share block on `DisposeAsync` for components that are only `IAsyncDisposable`. That blocking holds a thread, which
-  Compze.Tessaging and Compze.Threading have just stopped doing.
+- `MicrosoftContainer.Dispose()` and its scopes' `Dispose()` block on `DisposeAsync` for components that are only
+  `IAsyncDisposable`. That blocking holds a thread, which Compze.Tessaging and Compze.Threading have just stopped doing.
 - Scope disposal runs inside async code: the async overloads of `IScopeFactoryUnitOfWorkRunner`, and the inbox's
   handling loop. There a truly async disposal parks a pool thread, which is how the starvation of 2026-11-12 came about.
 - A caller blocked on a thread that the disposal needs deadlocks.
@@ -37,13 +36,9 @@ Decompiled 2026-11-14, from the versions Compze uses:
   synchronously.
 - **Autofac 8.3.0:** `Disposer.Dispose` writes a trace warning, blocks on `Task.Run(DisposeAsync)`, and carries on on the
   calling thread.
-- **LightInject 7.0.1:** `Scope.Dispose()` throws. `ServiceContainer` has no `DisposeAsync`, and disposes only
-  `IDisposable`.
-- **DryIoc 6.0.0-preview-09:** no `IAsyncDisposable` support. Its scopes track only `IDisposable`.
 
-So under the DryIoc and LightInject adapters, an async-only singleton or scoped component is most likely never disposed,
-synchronously or asynchronously. That is reasoned from the decompiled code and hasn't been run. No specification
-covers it.
+Compze also had adapters for DryIoc and LightInject, which couldn't dispose async-only components at all. Compze dropped
+them on 2026-12-05.
 
 ## The change
 
@@ -57,15 +52,15 @@ covers it.
     `TeventObservationDispatcher.Dispose()` blocks the calling thread until its observers have drained, so an observer
     that needs the calling thread would deadlock.
 - **`IScope` gains `DisposeAsync`,** and Compze's async callers use `await using`.
-- **Compze tracks the components it creates.** That is what it takes for all four adapters to behave the same: Autofac
-  blocks rather than throws, and DryIoc and LightInject can't dispose async-only components at all.
-- **Disposing in reverse creation order** can then be pinned in all four adapters.
+- **Compze tracks the components it creates.** That is what it takes for both adapters to behave the same: Autofac
+  blocks rather than throws.
+- **Disposing in reverse creation order** can then be pinned in both adapters.
 - **Open:** Microsoft's container disposes whatever its factories return, and there is no way to opt out. The tracking
   must avoid disposing twice.
 - **Specifications under `[DependencyInjectionContainerMatrix]`:**
-  - start with ones that show today's behavior, the never-disposed async-only singleton included;
+  - start with ones that show today's behavior;
   - flip the two above.
-- **Changelog entries** for Compze.DependencyInjection and the four adapters. Consumers, Deskmancer and JAStudio among
+- **Changelog entries** for Compze.DependencyInjection and both adapters. Consumers, Deskmancer and JAStudio among
   them, move to `DisposeAsync` wherever they have async-only components.
 
 ## Not part of it

@@ -1,10 +1,6 @@
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Autofac;
 using Compze.DependencyInjection.Autofac.Extensions.Hosting;
-using Compze.DependencyInjection.DryIoc;
-using Compze.DependencyInjection.DryIoc.Extensions.Hosting;
-using Compze.DependencyInjection.LightInject;
-using Compze.DependencyInjection.LightInject.Extensions.Hosting;
 using Compze.DependencyInjection.Microsoft;
 using Compze.DependencyInjection.Microsoft.Extensions.Hosting;
 using Compze.Underscore;
@@ -17,10 +13,8 @@ public static class TestingContainerBuilderFactory
    public static IContainerBuilder CreateTestingContainerBuilder(this DIContainer @this) =>
       @this switch
       {
-         DIContainer.Microsoft   => new MicrosoftContainerBuilder()._mutate(it => MicrosoftChildContainerHostIntegration.RegisterWith(it.Registrar)),
-         DIContainer.Autofac     => new AutofacContainerBuilder()._mutate(it => AutofacChildContainerHostIntegration.RegisterWith(it.Registrar)),
-         DIContainer.DryIoc      => new DryIocContainerBuilder()._mutate(it => DryIocChildContainerHostIntegration.RegisterWith(it.Registrar)),
-         DIContainer.LightInject => new LightInjectContainerBuilder()._mutate(it => LightInjectChildContainerHostIntegration.RegisterWith(it.Registrar)),
-         _                       => throw new ArgumentOutOfRangeException()
+         DIContainer.Microsoft => new MicrosoftContainerBuilder()._mutate(it => MicrosoftChildContainerHostIntegration.RegisterWith(it.Registrar)),
+         DIContainer.Autofac   => new AutofacContainerBuilder()._mutate(it => AutofacChildContainerHostIntegration.RegisterWith(it.Registrar)),
+         _                     => throw new ArgumentOutOfRangeException()
       };
 }

@@ -52,7 +52,7 @@ These are the lowest-level building blocks. Each is a promotable concept in its 
 > Minimalistic DI library abstraction layer removing complexity and DI "magic" while making swapping out components in testing a first class supported concern.
 
 - `src/Compze.DependencyInjection` — abstractions
-- `src/Compze.DependencyInjection.{Microsoft,Autofac,DryIoc,LightInject}` — container implementations (each with an `.Extensions.Hosting` adapter)
+- `src/Compze.DependencyInjection.{Microsoft,Autofac}` — container implementations (each with an `.Extensions.Hosting` adapter)
 - **Dependencies**: Contracts, Functional, Logging, SystemCE, ThreadingCE
 - **Test projects**: dedicated projects exist — `test/Compze.DependencyInjection.Specifications`, `test/Compze.DependencyInjection.MsDiCompliance`.
 

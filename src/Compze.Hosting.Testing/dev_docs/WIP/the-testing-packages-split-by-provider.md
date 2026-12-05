@@ -128,7 +128,7 @@ Move the four enums, `PluggableComponents`, the dimension-specific `ValueFor` ex
 | Dimension | What the suite selects |
 |---|---|
 | `MsSql / MySql / PgSql / Sqlite / SqliteMemory` | The corresponding test-database method. In combined storage specs, use the same choice for the production domain database, DocumentDb, Tessaging and TeventStore registrations. Both SQLite modes use the same persistence registrars. A standalone storage container omits Tessaging persistence. |
-| `Microsoft / Autofac / DryIoc / LightInject` | The existing concrete container builder and its matching `*ChildContainerHostIntegration.RegisterWith` wherever the host needs it. A plain DI-only case can still build an empty container. |
+| `Microsoft / Autofac` | The existing concrete container builder and its matching `*ChildContainerHostIntegration.RegisterWith` wherever the host needs it. A plain DI-only case can still build an empty container. |
 | `SystemTextJson / Newtonsoft` | The corresponding existing registrations for Tessaging, Typermedia, DocumentDb, TeventStore and taggregate snapshots. The broad suite fixture installs that set **once on the root** when previously supplied through pool setup or an explicit serializer request. A pure client uses only its Typermedia serializer. `PCTSerializerAttribute` continues enumerating both serializers independently, with no four-column context. |
 | `AspNetCore / NamedPipes` | Use endpoint registration for servers and the client-only registration for pure clients. Preserve the current standalone client's JSON configuration registration if a fixture relies on it, using its container builder before `TypermediaClient.Build`. |
 

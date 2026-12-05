@@ -17,9 +17,10 @@
 #     November 2026 followed the persistence layer, the transport and the operating system, never the DI container; the
 #     failed matrix cases of early December fell evenly on the four containers; and the container bugs found in November
 #     failed with that container whatever the persistence layer and transport. Every combination took 96 of them, 72 on
-#     Linux, and each new value of a component multiplied that; every pair takes 32, and a new value adds next to nothing.
+#     Linux, and each new value of a component multiplied that; every pair took 32, and a new value adds next to nothing.
 #     Magnus, 2026-12-05, topic 614ccecc243d4a5083d91d27f58b3488: "Go for the quick fix right away please", meaning this
-#     and the next. The measurements: dev_docs/ci-matrix-repetition.
+#     and the next. The measurements: dev_docs/ci-matrix-repetition. Since Compze dropped DryIoc and LightInject, the same
+#     day (topic 4a831db160a2428ea3f79264dad43fb2), one combination in each job tests every pair: 21 in all.
 #   - One job on each operating system runs every test project: on Linux the Release job, and on Windows SqliteMemory with
 #     AspNetCore. The others run only the test projects with [PCT] tests (Get-TestProjectsWithPctTests.ps1). A test outside
 #     [PCT] can't reach the job's pluggable components, so it runs the same in every job, and each job ran every one of
@@ -60,28 +61,28 @@ function TextOfCiCombination($Combination) {
 }
 
 function GetTheFullCiMatrix {
-    NewCiTestJob Linux SqliteMemory AspNetCore 'Microsoft:SystemTextJson', 'LightInject:SystemTextJson' -Configuration Release -RunsEveryTestProject
+    NewCiTestJob Linux SqliteMemory AspNetCore 'Microsoft:SystemTextJson' -Configuration Release -RunsEveryTestProject
     NewCiTestJob Linux SqliteMemory NamedPipes 'Autofac:Newtonsoft'
-    NewCiTestJob Linux SqliteMemory Tcp 'DryIoc:SystemTextJson'
+    NewCiTestJob Linux SqliteMemory Tcp 'Autofac:SystemTextJson'
     NewCiTestJob Linux Sqlite AspNetCore 'Autofac:SystemTextJson'
-    NewCiTestJob Linux Sqlite NamedPipes 'DryIoc:SystemTextJson', 'Microsoft:SystemTextJson'
-    NewCiTestJob Linux Sqlite Tcp 'LightInject:Newtonsoft'
-    NewCiTestJob Linux PgSql AspNetCore 'DryIoc:Newtonsoft'
-    NewCiTestJob Linux PgSql NamedPipes 'LightInject:SystemTextJson'
-    NewCiTestJob Linux PgSql Tcp 'Microsoft:SystemTextJson', 'Autofac:SystemTextJson'
-    NewCiTestJob Linux MySql AspNetCore 'LightInject:Newtonsoft', 'DryIoc:SystemTextJson'
+    NewCiTestJob Linux Sqlite NamedPipes 'Microsoft:SystemTextJson'
+    NewCiTestJob Linux Sqlite Tcp 'Microsoft:Newtonsoft'
+    NewCiTestJob Linux PgSql AspNetCore 'Autofac:Newtonsoft'
+    NewCiTestJob Linux PgSql NamedPipes 'Microsoft:SystemTextJson'
+    NewCiTestJob Linux PgSql Tcp 'Autofac:SystemTextJson'
+    NewCiTestJob Linux MySql AspNetCore 'Microsoft:Newtonsoft'
     NewCiTestJob Linux MySql NamedPipes 'Microsoft:SystemTextJson'
     NewCiTestJob Linux MySql Tcp 'Autofac:SystemTextJson'
     NewCiTestJob Linux MsSql AspNetCore 'Microsoft:Newtonsoft'
-    NewCiTestJob Linux MsSql NamedPipes 'Autofac:SystemTextJson', 'LightInject:SystemTextJson'
-    NewCiTestJob Linux MsSql Tcp 'DryIoc:SystemTextJson'
+    NewCiTestJob Linux MsSql NamedPipes 'Autofac:SystemTextJson'
+    NewCiTestJob Linux MsSql Tcp 'Microsoft:SystemTextJson'
 
-    NewCiTestJob Windows SqliteMemory AspNetCore 'Microsoft:SystemTextJson', 'Autofac:Newtonsoft' -RunsEveryTestProject
-    NewCiTestJob Windows SqliteMemory NamedPipes 'DryIoc:SystemTextJson', 'LightInject:Newtonsoft'
-    NewCiTestJob Windows SqliteMemory Tcp 'Microsoft:Newtonsoft', 'Autofac:SystemTextJson'
-    NewCiTestJob Windows Sqlite AspNetCore 'DryIoc:Newtonsoft', 'LightInject:SystemTextJson'
-    NewCiTestJob Windows Sqlite NamedPipes 'Microsoft:SystemTextJson', 'Autofac:SystemTextJson'
-    NewCiTestJob Windows Sqlite Tcp 'DryIoc:SystemTextJson', 'LightInject:SystemTextJson'
+    NewCiTestJob Windows SqliteMemory AspNetCore 'Microsoft:SystemTextJson' -RunsEveryTestProject
+    NewCiTestJob Windows SqliteMemory NamedPipes 'Autofac:SystemTextJson'
+    NewCiTestJob Windows SqliteMemory Tcp 'Microsoft:Newtonsoft'
+    NewCiTestJob Windows Sqlite AspNetCore 'Autofac:Newtonsoft'
+    NewCiTestJob Windows Sqlite NamedPipes 'Microsoft:Newtonsoft'
+    NewCiTestJob Windows Sqlite Tcp 'Autofac:SystemTextJson'
 }
 
 # Throws, naming them, when the full matrix leaves out a pair of components on an operating system: any two of a
@@ -94,7 +95,7 @@ function AssertEveryPairIsTested {
         $combinations = @($jobs | ForEach-Object Combinations)
         $values = @{
             Persistence = @($jobs | ForEach-Object Persistence | Select-Object -Unique)
-            Container   = 'Microsoft', 'Autofac', 'DryIoc', 'LightInject'
+            Container   = 'Microsoft', 'Autofac'
             Serializer  = 'SystemTextJson', 'Newtonsoft'
             Transport   = 'AspNetCore', 'NamedPipes', 'Tcp'
         }

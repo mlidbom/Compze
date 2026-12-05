@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.13.0-alpha
 
+- **Compze no longer supports the DryIoc and LightInject containers:** Compze.DependencyInjection.DryIoc, Compze.DependencyInjection.LightInject and their `.Extensions.Hosting` packages get no further releases. Their last versions stay on nuget.org, built against the versions of Compze before this one. Use Compze.DependencyInjection.Microsoft or Compze.DependencyInjection.Autofac.
+- **Internal: the tracking of the disposable components of the tracked transient lifestyle that only the DryIoc and LightInject adapters used is gone,** and so is the access to its internals that it granted them. Nothing public changes.
 - **Faster: registering components no longer checks them against a set rebuilt from every registration before them, and `Build()` no longer searches every registration for each dependency of each,** so both cost time in proportion to the number of registrations, not to its square. A clone's or a child's builder receives each of its source container's registrations in a call of its own: cloning a container of 100 registrations, and building the clone, now takes about a quarter of the time it did. Nothing public changes.
 
 ## 0.12.0-alpha
