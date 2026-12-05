@@ -1,3 +1,5 @@
+using Compze.DbPool._private.Tasks;
+
 namespace Compze.DbPool._internal.Tasks;
 
 ///<summary>

@@ -1,4 +1,6 @@
-namespace Compze.DbPool._internal.Tasks;
+using Compze.DbPool._internal.Tasks;
+
+namespace Compze.DbPool._private.Tasks;
 
 ///<summary>Wraps an await's continuation so that it runs on the thread pool: inline when the thread that completes the awaited<br/>
 /// task is a thread-pool thread, queued to the thread pool when it isn't. The awaitables that <see cref="ConfigureAwaitCE"/>'s<br/>

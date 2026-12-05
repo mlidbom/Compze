@@ -22,6 +22,13 @@
     <InternalsVisibleTo Include="Compze.DbPool.Service.InternalSpecifications" />
     <InternalsVisibleTo Include="Compze.Tests.DbPoolService.ChildProcess.Internals" />
   </ItemGroup>
+  <!-- Compze.DbPool — flex reference -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_DbPool)' == 'true'">
+    <PackageReference Include="Compze.DbPool" Version="*-*" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePackageReference_Compze_DbPool)' != 'true'">
+    <ProjectReference Include="..\Compze.DbPool\Compze.DbPool.csproj" />
+  </ItemGroup>
   <!-- Compze.DbPool.ServiceClient — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_DbPool_ServiceClient)' == 'true'">
     <PackageReference Include="Compze.DbPool.ServiceClient" Version="*-*" />

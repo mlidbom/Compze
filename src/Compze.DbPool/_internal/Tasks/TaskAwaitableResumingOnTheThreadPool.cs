@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Compze.DbPool._private.Tasks;
 
 namespace Compze.DbPool._internal.Tasks;
 
