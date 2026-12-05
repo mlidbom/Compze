@@ -41,7 +41,7 @@ public static class EveryThreadPoolThreadHeld
    /// returned, or throws what it threw. Throws a <see cref="TimeoutException"/> when it hasn't finished within<br/>
    /// <paramref name="within"/>, saying where the call's thread waited then, what the pool looked like, and when the call<br/>
    /// finished: with the pool still held, so it was slow but needed no thread-pool thread, or only once the pool was released,<br/>
-   /// so it was waiting for a thread-pool thread.</summary>
+   /// so it was most likely waiting for a thread-pool thread.</summary>
    ///<remarks>Where the call's thread waited is read from a <see cref="TestProcessDump"/> written while the call was late and the<br/>
    /// pool still held. The dump is deleted once read: at about a hundred megabytes for each late call, the dumps of a run with many<br/>
    /// would swamp the folder CI uploads.</remarks>
@@ -73,7 +73,8 @@ public static class EveryThreadPoolThreadHeld
       var released = Stopwatch.StartNew();
       var howItFinished = howItFinishedWithThePoolStillHeld
                        ?? (running.TryAwaitFinishing(within)
-                              ? $"It hadn't finished {within} after the dump was written, with the pool still held. It finished {released.ElapsedMilliseconds} ms after the pool was released, so it was waiting for a thread-pool thread."
+                              ? $"It hadn't finished {within} after the dump was written, with the pool still held. It finished {released.ElapsedMilliseconds} ms after the pool was released, "
+                              + "so it was most likely waiting for a thread-pool thread: only a call slower still would finish so without needing one."
                               : $"It hadn't finished {within} after the dump was written, with the pool still held, nor {within} after the pool was released.");
       var whereTheCallWaited = TestProcessDump.ManagedStackOfTheThreadIn(dumpWhileTheCallWasLate, running.ManagedThreadId);
       dumpWhileTheCallWasLate.Delete();
