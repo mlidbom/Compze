@@ -4,6 +4,12 @@ All notable changes to Compze.Sql.Sqlite.Testing will be documented in this file
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.2.0-alpha
+
+- **Built against DbPool 0.18.0-alpha, whose SQLite pools name their machine-wide state file and their databases by the file format of Compze.Threading.Interprocess too,** so pools on versions of Compze.Threading.Interprocess with different file formats, as in two checkouts of different ages on one machine, share neither. [DbPool's changelog](https://github.com/mlidbom/Compze.DbPool/blob/main/CHANGELOG.md).
+- **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.18.0-alpha (was 0.16.0-alpha), Compze.DbPool.Sqlite 0.18.0-alpha (was 0.16.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Testing 0.2.0-alpha (was 0.1.5-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.1.5-alpha
 
 - **Built against DbPool 0.16.0-alpha.** Nothing a consumer of this package sees changed. [DbPool's changelog](https://github.com/mlidbom/Compze.DbPool/blob/main/CHANGELOG.md).
