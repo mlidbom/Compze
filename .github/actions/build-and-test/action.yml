@@ -17,7 +17,7 @@ inputs:
     required: false
     default: ""
   test-projects:
-    description: "Which test projects run: every, or with-pct-tests, only those with [PCT] tests, when another job runs every test project (.github/scripts/lib/CiTestJobs.ps1 says why). Every project is built either way."
+    description: "Which test projects run: every, or with-pct-tests, only those with [PCT] tests, when another job runs every test project; for a job whose tests are split with another's, only:<folder>, one project alone, or every-but:<folder> or with-pct-tests-but:<folder>, all of those but one (.github/scripts/lib/CiTestJobs.ps1 says why). Every project is built either way."
     required: false
     default: every
 
@@ -71,20 +71,37 @@ runs:
         # What this job's dotnet test runs: the whole solution, or, when another job of its operating system runs every test
         # project, each test project with [PCT] tests, the only tests whose runs depend on the job's pluggable components
         # (.github/scripts/lib/CiTestJobs.ps1 says why).
+        # A job whose tests are split with another's runs one test project alone (only:<folder>), or all of those it would
+        # run but that one (every-but:<folder>, with-pct-tests-but:<folder>), which another job runs.
+        left_out=""
         case "$TEST_PROJECTS" in
           every)
             test_targets=(Compze.AllProjects.slnx) ;;
-          with-pct-tests)
+          every-but:*)
+            left_out=${TEST_PROJECTS#every-but:}
+            test_targets=(Compze.AllProjects.slnx)
+            echo "This job runs every test project but $left_out, which another job runs." ;;
+          with-pct-tests|with-pct-tests-but:*)
             projects_with_pct_tests=$(pwsh -NoProfile -File .github/scripts/Get-TestProjectsWithPctTests.ps1 | tr -d '\r')
             mapfile -t test_targets <<< "$projects_with_pct_tests"
+            if [[ "$TEST_PROJECTS" == with-pct-tests-but:* ]]; then
+              left_out=${TEST_PROJECTS#with-pct-tests-but:}
+              mapfile -t test_targets < <(printf '%s\n' "${test_targets[@]}" | grep -vxF "$left_out")
+            fi
             echo "Another job of this operating system runs every test project. This one runs those with [PCT] tests:"
-            printf '  %s\n' "${test_targets[@]}" ;;
+            printf '  %s\n' "${test_targets[@]}"
+            if [ -n "$left_out" ]; then echo "but $left_out, which another job runs."; fi ;;
+          only:*)
+            test_targets=("${TEST_PROJECTS#only:}")
+            echo "This job runs only ${test_targets[0]}. Another job runs the others." ;;
           *)
-            echo "::error::test-projects is '$TEST_PROJECTS', where it must be every or with-pct-tests."
+            echo "::error::test-projects is '$TEST_PROJECTS', where it must be every, with-pct-tests, only:<folder>, every-but:<folder> or with-pct-tests-but:<folder>."
             exit 1 ;;
         esac
-        runs_every_test_project() { [ "$TEST_PROJECTS" = every ]; }
-        runs_the_test_project() { runs_every_test_project || [[ " ${test_targets[*]} " == *" $1 "* ]]; }
+        runs_every_test_project() { [ "$TEST_PROJECTS" = every ] || [[ "$TEST_PROJECTS" == every-but:* ]]; }
+        runs_the_test_project() { [ "$1" != "$left_out" ] && { runs_every_test_project || [[ " ${test_targets[*]} " == *" $1 "* ]]; }; }
+        # The solution's run leaves the left-out project's tests out by their namespace, which is the project's name.
+        if [[ "$TEST_PROJECTS" == every-but:* ]]; then leave_out_filter="FullyQualifiedName!~${left_out##*/}."; else leave_out_filter=""; fi
 
         # On Linux, sample machine load throughout the test run so a timeout can be checked against whether the box was
         # actually saturated: vmstat's `r` is the run-queue depth (threads wanting a CPU), `id` is idle CPU%. Against the
@@ -123,8 +140,13 @@ runs:
         # The job's test filter, when it has one, narrows each dotnet test below: a filter of the step's own is combined with
         # it, so that a test runs only when both match.
         if [ -n "$TEST_FILTER" ]; then echo "Only the tests that this filter matches run: $TEST_FILTER"; fi
+        # The job's own filters: its test filter, and the filter that leaves out the test project another job runs.
+        jobs_filter=$TEST_FILTER
+        if [ -n "$leave_out_filter" ]; then
+          if [ -n "$jobs_filter" ]; then jobs_filter="($jobs_filter)&($leave_out_filter)"; else jobs_filter=$leave_out_filter; fi
+        fi
         filtered() {
-          if [ -n "$TEST_FILTER" ]; then echo "($TEST_FILTER)&($1)"; else echo "$1"; fi
+          if [ -n "$jobs_filter" ]; then echo "($jobs_filter)&($1)"; else echo "$1"; fi
         }
 
         test_exit=0
@@ -142,8 +164,8 @@ runs:
             run_tests "$test_project" --filter "$(filtered "FullyQualifiedName~$namespace")" \
               --environment DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS=1 -- RunConfiguration.TreatNoTestsAsError=$no_tests_is_an_error || test_exit=$?
           done
-        elif [ -n "$TEST_FILTER" ]; then
-          run_the_jobs_tests --filter "$TEST_FILTER"
+        elif [ -n "$jobs_filter" ]; then
+          run_the_jobs_tests --filter "$jobs_filter"
         else
           run_the_jobs_tests
         fi

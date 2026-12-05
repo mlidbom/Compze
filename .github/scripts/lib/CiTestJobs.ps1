@@ -35,11 +35,20 @@
 #   - Windows runs PostgreSQL, which GitHub's Windows image has installed, to exercise the code that differs by platform and
 #     that CI otherwise never runs on Windows: the named-pipe transport (Win32 kernel pipes, against the
 #     Unix-domain-socket emulation on Linux), and Windows paths, file locking and line endings. GitHub's service containers,
-#     in which the Linux jobs run their database servers, can't run on a Windows runner. Its four jobs test every pair of DI
-#     container and transport there. Until 2026-12-05 Windows ran Compze's SQLite layers, which needed no server.
+#     in which the Linux jobs run their database servers, can't run on a Windows runner. Its four combinations test every
+#     pair of DI container and transport there. Until 2026-12-05 Windows ran Compze's SQLite layers, which needed no server.
+#   - Each Windows combination's tests are split between two jobs: Compze.Tessaging.Specifications in one, the other test
+#     projects in the other, so 8 Windows jobs and 14 in all. On PostgreSQL a Windows job took 7.3-8.6 minutes, about 4.5
+#     of them its tests, against 4.3-5.6 for a Linux job, and was what a run waited for; the project is about a third of
+#     those tests. Magnus, 2026-12-06, topic 951281e7ff5a40c38209d6e6dc842746: "Yes. Split it." The account, on GitHub Pro,
+#     runs 40 jobs at once, so the more jobs don't queue a run behind another.
 
+# A job runs every test project of the solution, or only those with [PCT] tests (see above). A job whose tests are split
+# with another's runs one test project alone (-OnlyTestProject), or all of those but that one (-WithoutTestProject): its
+# folder, such as test/Compze.Tessaging.Specifications.
 function NewCiTestJob([string]$OperatingSystem, [string]$Persistence, [string]$Transport, [string[]]$Containers,
-                      [string]$Configuration = 'Debug', [switch]$RunsEveryTestProject) {
+                      [string]$Configuration = 'Debug', [switch]$RunsEveryTestProject,
+                      [string]$OnlyTestProject = '', [string]$WithoutTestProject = '') {
     [PSCustomObject]@{
         OperatingSystem      = $OperatingSystem
         Persistence          = $Persistence
@@ -47,6 +56,8 @@ function NewCiTestJob([string]$OperatingSystem, [string]$Persistence, [string]$T
         Combinations         = @($Containers | ForEach-Object { NewCiCombination $Persistence $_ $Transport })
         Configuration        = $Configuration
         RunsEveryTestProject = [bool]$RunsEveryTestProject
+        OnlyTestProject      = $OnlyTestProject
+        WithoutTestProject   = $WithoutTestProject
         TestFilter           = ''
     }
 }
@@ -68,10 +79,15 @@ function GetTheFullCiMatrix {
     NewCiTestJob Linux MsSql NamedPipes Microsoft
     NewCiTestJob Linux MsSql Tcp Autofac
 
-    NewCiTestJob Windows PgSql NamedPipes Microsoft -RunsEveryTestProject
-    NewCiTestJob Windows PgSql Tcp Autofac
-    NewCiTestJob Windows PgSql NamedPipes Autofac
-    NewCiTestJob Windows PgSql Tcp Microsoft
+    $splitOff = 'test/Compze.Tessaging.Specifications'
+    NewCiTestJob Windows PgSql NamedPipes Microsoft -RunsEveryTestProject -WithoutTestProject $splitOff
+    NewCiTestJob Windows PgSql NamedPipes Microsoft -OnlyTestProject $splitOff
+    NewCiTestJob Windows PgSql Tcp Autofac -WithoutTestProject $splitOff
+    NewCiTestJob Windows PgSql Tcp Autofac -OnlyTestProject $splitOff
+    NewCiTestJob Windows PgSql NamedPipes Autofac -WithoutTestProject $splitOff
+    NewCiTestJob Windows PgSql NamedPipes Autofac -OnlyTestProject $splitOff
+    NewCiTestJob Windows PgSql Tcp Microsoft -WithoutTestProject $splitOff
+    NewCiTestJob Windows PgSql Tcp Microsoft -OnlyTestProject $splitOff
 }
 
 # Throws, naming them, when the full matrix leaves out a pair of components on an operating system: any two of a
@@ -109,11 +125,31 @@ function NameOfCiTestJob($Job) {
     $test = if ($Job.OperatingSystem -eq 'Windows') { 'Windows Test' } else { 'Test' }
     $name = "$test ($(@($Job.Combinations | ForEach-Object { TextOfCiCombination $_ }) -join ', '))"
     if ($Job.Configuration -eq 'Release') { $name += ', Release build' }
+    if ($Job.OnlyTestProject) { $name += ", only $(Split-Path -Leaf $Job.OnlyTestProject)" }
+    if ($Job.WithoutTestProject) { $name += ", without $(Split-Path -Leaf $Job.WithoutTestProject)" }
     if ($Job.TestFilter) { $name += ", only the tests $($Job.TestFilter)" }
     return $name
 }
 
 function GetTheNamesOfTheFullCiMatrix { GetTheFullCiMatrix | ForEach-Object { NameOfCiTestJob $_ } }
+
+# The test projects the job runs, as the build-and-test action's test-projects input spells them: every, with-pct-tests,
+# only:<folder>, or every-but:<folder> or with-pct-tests-but:<folder>.
+function TestProjectsOfCiTestJob($Job) {
+    if ($Job.OnlyTestProject) { return "only:$($Job.OnlyTestProject)" }
+    $projects = if ($Job.RunsEveryTestProject) { 'every' } else { 'with-pct-tests' }
+    if ($Job.WithoutTestProject) { return "$projects-but:$($Job.WithoutTestProject)" }
+    return $projects
+}
+
+# What the job's dumps artifact is named after, unique in a run: its combinations, and its part of their test projects.
+# Artifact names may not contain a colon.
+function DumpsArtifactLabelOfCiTestJob($Job) {
+    $label = @($Job.Combinations | ForEach-Object { (TextOfCiCombination $_) -replace ':', '-' }) -join '_'
+    if ($Job.OnlyTestProject) { $label += "-only-$(Split-Path -Leaf $Job.OnlyTestProject)" }
+    if ($Job.WithoutTestProject) { $label += "-without-$(Split-Path -Leaf $Job.WithoutTestProject)" }
+    return $label
+}
 
 # The values a choice is made from, such as each persistence layer, as the full matrix spells them, from a list separated
 # by commas or spaces, spelled in any case. An empty list chooses every value. Throws on a value the full matrix doesn't
@@ -149,7 +185,9 @@ function SelectCiTestJobs([string]$PersistenceLayers, [string]$Transports, [stri
     $chosenJobs = @($theFullMatrix | Where-Object { IsChosen $_ })
     foreach ($operatingSystem in @($chosenJobs | ForEach-Object OperatingSystem | Select-Object -Unique)) {
         $jobsOfTheOperatingSystem = @($chosenJobs | Where-Object OperatingSystem -eq $operatingSystem)
-        if (-not ($jobsOfTheOperatingSystem | Where-Object RunsEveryTestProject)) { $jobsOfTheOperatingSystem[0].RunsEveryTestProject = $true }
+        if (-not ($jobsOfTheOperatingSystem | Where-Object RunsEveryTestProject)) {
+            @($jobsOfTheOperatingSystem | Where-Object { -not $_.OnlyTestProject })[0].RunsEveryTestProject = $true
+        }
     }
     $chosenJobs
 }

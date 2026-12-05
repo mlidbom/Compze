@@ -38,7 +38,8 @@ function MatrixOf([string]$OperatingSystem) {
             transport       = $_.Transport
             combinations    = @($_.Combinations | ForEach-Object { TextOfCiCombination $_ }) -join "`n"
             configuration   = $_.Configuration
-            'test-projects' = if ($_.RunsEveryTestProject) { 'every' } else { 'with-pct-tests' }
+            'test-projects' = TestProjectsOfCiTestJob $_
+            'dumps-artifact-label' = DumpsArtifactLabelOfCiTestJob $_
             'test-filter'   = $_.TestFilter
         }
     })
@@ -62,7 +63,7 @@ else {
 Tell ""
 Tell "The jobs marked so run every test project. The others run only the test projects with [PCT] tests, the only tests that depend on a job's pluggable components: lib/CiTestJobs.ps1 says why."
 Tell ""
-$chosenJobs | ForEach-Object { Tell "- $(NameOfCiTestJob $_)$(if ($_.RunsEveryTestProject) { ': every test project' })" }
+$chosenJobs | ForEach-Object { Tell "- $(NameOfCiTestJob $_)$(if ($_.RunsEveryTestProject) { ': every test project' + $(if ($_.WithoutTestProject) { " but $($_.WithoutTestProject)" }) })" }
 
 if ($env:GITHUB_OUTPUT) {
     "linux=$(MatrixOf Linux)" >> $env:GITHUB_OUTPUT

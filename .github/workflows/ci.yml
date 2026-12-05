@@ -154,7 +154,7 @@ jobs:
     timeout-minutes: 30
 
     # The full matrix, and why it is what it is, is declared in .github/scripts/lib/CiTestJobs.ps1, as are the jobs' names.
-    # Each job tests one persistence layer and transport, with one or two DI containers.
+    # Each job tests one combination of pluggable components, or, on Windows, part of its test projects.
     strategy:
       fail-fast: false
       matrix:
@@ -219,7 +219,7 @@ jobs:
           configuration: ${{ matrix.configuration }}
           test-filter: ${{ matrix.test-filter }}
           test-projects: ${{ matrix.test-projects }}
-          dumps-artifact-label: ${{ matrix.persistence }}-${{ matrix.transport }}
+          dumps-artifact-label: ${{ matrix['dumps-artifact-label'] }}
           pluggable-components: ${{ matrix.combinations }}
 
   # Windows coverage, on the PostgreSQL that GitHub's Windows image has installed: .github/scripts/lib/CiTestJobs.ps1 says why.
@@ -258,5 +258,5 @@ jobs:
           configuration: ${{ matrix.configuration }}
           test-filter: ${{ matrix.test-filter }}
           test-projects: ${{ matrix.test-projects }}
-          dumps-artifact-label: ${{ matrix.persistence }}-${{ matrix.transport }}
+          dumps-artifact-label: ${{ matrix['dumps-artifact-label'] }}
           pluggable-components: ${{ matrix.combinations }}
