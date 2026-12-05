@@ -5,7 +5,7 @@ function Get-ActiveCombinations {
     The combinations of pluggable components that src/TestUsingPluggableComponentCombinations turns on: its lines that are neither empty nor commented out with #
 
     .DESCRIPTION
-    Each is a line such as 'MySql:Microsoft:Newtonsoft:AspNetCore': persistence layer, DI container, serializer and transport.
+    Each is a line such as 'MySql:Microsoft:NamedPipes': persistence layer, DI container and transport.
     Nothing when the file isn't there, as before the first build creates it from its .defaults.
 
     .EXAMPLE

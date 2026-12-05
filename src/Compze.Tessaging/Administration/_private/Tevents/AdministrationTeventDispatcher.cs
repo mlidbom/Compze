@@ -5,7 +5,6 @@ using Compze.Tessaging.Endpoints;
 using Compze.Tessaging._private.SystemCE.ThreadingCE;
 using Compze.Threading;
 using Compze.Tessaging.TessageBus._private.Inbox;
-using Compze.Internals.SystemCE;
 
 namespace Compze.Tessaging.Administration._private.Tevents;
 

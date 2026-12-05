@@ -1,5 +1,8 @@
 # Many calls on one named pipe
 
+> **Compze dropped its HTTP transport, Compze.Tessaging.Transport.AspNetCore, on 2026-12-05** (Magnus, topic
+> `4a831db160a2428ea3f79264dad43fb2`). What this document says of HTTP and ASP.NET Core is history.
+
 **Give each request an exchange id.** A client writes its next request as soon as the preceding frame has been
 written. The server reads it even while earlier handlers are running. Whichever handler finishes first can send
 its answer first. The client delivers the answer to the caller registered for that id.

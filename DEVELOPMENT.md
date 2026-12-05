@@ -39,7 +39,7 @@ Build, then start one in the background, and stop it when you're done:
 ```powershell
 C-Build
 C-Start-DbPoolService
-C-Test -Combinations 'PgSql:Microsoft:SystemTextJson:AspNetCore'
+C-Test -Combinations 'PgSql:Microsoft:NamedPipes'
 C-Stop-DbPoolService
 ```
 

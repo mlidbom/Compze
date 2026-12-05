@@ -4,6 +4,10 @@ All notable changes to Compze.DocumentDb.PostgreSql will be documented in this f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.4.19-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DocumentDb 0.6.2-alpha (was 0.6.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.4.18-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.7-alpha (was 0.11.6-alpha), Compze.Sql.PostgreSql 0.9.8-alpha (was 0.9.7-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

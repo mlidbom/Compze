@@ -5,7 +5,7 @@ using System.Text.Json.Serialization.Metadata;
 
 namespace Compze.Serialization.SystemTextJson._private;
 
-///<summary>Reads a consumer's domain types as they are, with no attributes on them, as Compze's Newtonsoft serializer does: through a<br/>
+///<summary>Reads a consumer's domain types as they are, with no attributes on them: through a<br/>
 /// non-public default constructor, and into properties with private setters, get-only auto-properties and read-only public fields.</summary>
 ///<remarks>System.Text.Json otherwise reads only what is public: a public default constructor, or a public constructor with parameters,<br/>
 /// and public setters. A computed property, with no setter and no field the compiler keeps its value in, is written and never read, as<br/>
@@ -20,9 +20,8 @@ static class DomainTypesAsTheyAre
       foreach(var property in typeInfo.Properties) MakeWritableIfItHoldsState(property);
    }
 
-   ///<summary>Creates instances of a type that has no public default constructor through its non-public one, as Newtonsoft's<br/>
-   /// <c>ConstructorHandling.AllowNonPublicDefaultConstructor</c> does: before a public constructor with parameters, unless the type<br/>
-   /// names its constructor with System.Text.Json's <see cref="JsonConstructorAttribute"/>.</summary>
+   ///<summary>Creates instances of a type that has no public default constructor through its non-public one: before a public<br/>
+   /// constructor with parameters, unless the type names its constructor with System.Text.Json's <see cref="JsonConstructorAttribute"/>.</summary>
    static void CreateThroughANonPublicDefaultConstructor(JsonTypeInfo typeInfo)
    {
       var type = typeInfo.Type;

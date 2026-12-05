@@ -1,7 +1,7 @@
 # A component that stores or sends a consumer's types serializes them through Compze's serializer
 
 Whatever Compze keeps or sends of a consumer's types, such as taggregate snapshots, tevents, tessages and documents, goes
-through Compze's serializer: today the serializers Compze.Serialization.Newtonsoft registers behind Compze's internal
+through Compze's serializer: the serializers Compze.Serialization.SystemTextJson registers behind Compze's internal
 serializer interfaces, such as `ITeventStoreSerializer`. Never a serializer of the component's own, nor options the
 consumer passes in. Magnus decided it on 2026-11-29: "With compze serialization renaming types is entirely free, the only
 cost being that each type needs one line in a file that maps it to a guid." And: "I would NEVER have approved using
@@ -16,7 +16,7 @@ What Compze's serializer gives that no other does:
 - **One set of rules** for everything Compze keeps or sends.
 
 A new component that needs to serialize a consumer's types gets an internal seam of its own, which
-Compze.Serialization.Newtonsoft implements and registers, as `ITeventStoreSerializer` and `ITaggregateSnapshotSerializer`
+Compze.Serialization.SystemTextJson implements and registers, as `ITeventStoreSerializer` and `ITaggregateSnapshotSerializer`
 are.
 
 ## What the rule doesn't cover

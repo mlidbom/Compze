@@ -4,6 +4,10 @@ All notable changes to Compze.DbPool.PostgreSql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.8.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DbPool.ServiceClient 0.7.1-alpha (was 0.7.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.8.0-alpha
 
 - **`IDbPool.PgSql()` creates a pool** of databases from the DbPool service, with an optional reservation length, and an optional callback that runs with each database's connection string before the pool gives it back: for a process that connects through connection strings of its own, derived from that one, to close their idle connections, as the pool does in the driver's pool for the connection string itself.

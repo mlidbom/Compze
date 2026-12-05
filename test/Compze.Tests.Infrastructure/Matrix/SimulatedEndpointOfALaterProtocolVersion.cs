@@ -1,8 +1,6 @@
-using System.Globalization;
 using System.IO.Pipes;
 using System.Net;
 using System.Net.Sockets;
-using System.Text;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Internals.Testing;
 using Compze.Tessaging.Endpoints.Discovery;
@@ -23,7 +21,6 @@ public abstract class SimulatedEndpointOfALaterProtocolVersion : IAsyncDisposabl
    {
       Transport.NamedPipes => new OnANamedPipe(),
       Transport.Tcp        => new OnTcp(),
-      Transport.AspNetCore => new OverHttp(),
       _                    => throw new NotSupportedException($"No endpoint of a later version is simulated for {TestEnv.Transport}.")
    };
 
@@ -137,34 +134,6 @@ public abstract class SimulatedEndpointOfALaterProtocolVersion : IAsyncDisposabl
       {
          await connection.ReadExactlyAsync(new byte[LengthOfAPreface], token).caf();
          await connection.WriteAsync(new[] { (byte)'C', (byte)'P', (byte)'Z', (byte)'E', VersionItSpeaks }, token).caf();
-      }
-   }
-
-   ///<summary>Answers every HTTP request with 426, Upgrade Required, and its version in the header <c>Compze-Protocol</c>,<br/>
-   /// as an endpoint of every version answers a request on a route of a version it does not speak.</summary>
-   sealed class OverHttp : ListeningOnASocket
-   {
-      public override EndpointAddress Address => new(new Uri($"http://{ListensAt}/"));
-
-      protected override async Task AnswerAsync(Stream connection, CancellationToken token)
-      {
-         await ReadARequestAsync(connection, token).caf();
-         await connection.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 426 Upgrade Required\r\nCompze-Protocol: {VersionItSpeaks}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"), token).caf();
-      }
-
-      ///<summary>Reads the request's headers and its body, whose length the header <c>Content-Length</c> tells.</summary>
-      static async Task ReadARequestAsync(Stream connection, CancellationToken token)
-      {
-         using var reader = new StreamReader(connection, Encoding.ASCII, leaveOpen: true);
-         var lengthOfTheBody = 0;
-         while(await reader.ReadLineAsync(token).caf() is { Length: > 0 } header)
-         {
-            const string contentLength = "Content-Length:";
-            if(header.StartsWith(contentLength, StringComparison.OrdinalIgnoreCase))
-               lengthOfTheBody = int.Parse(header[contentLength.Length..], CultureInfo.InvariantCulture);
-         }
-         //Read as ASCII, a body is as many characters as it is bytes.
-         await reader.ReadBlockAsync(new char[lengthOfTheBody], token).caf();
       }
    }
 }

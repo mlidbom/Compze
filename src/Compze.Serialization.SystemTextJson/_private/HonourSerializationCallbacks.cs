@@ -4,7 +4,7 @@ using System.Text.Json.Serialization.Metadata;
 
 namespace Compze.Serialization.SystemTextJson._private;
 
-///<summary>Calls a type's methods that the BCL's serialization callback attributes mark, as Compze's Newtonsoft serializer does:<br/>
+///<summary>Calls a type's methods that the BCL's serialization callback attributes mark:<br/>
 /// <see cref="OnSerializingAttribute"/>, <see cref="OnSerializedAttribute"/>, <see cref="OnDeserializingAttribute"/> and<br/>
 /// <see cref="OnDeserializedAttribute"/>, such as a method that rebuilds what a type derives from its state once it is read. A base class's<br/>
 /// callbacks run before its derived class's.</summary>

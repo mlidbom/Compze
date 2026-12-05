@@ -1,5 +1,8 @@
 # Synchronous paths that silently need a free thread-pool thread
 
+> **Compze dropped its HTTP transport, Compze.Tessaging.Transport.AspNetCore, on 2026-12-05** (Magnus, topic
+> `4a831db160a2428ea3f79264dad43fb2`). What this document says of HTTP and ASP.NET Core is history.
+
 Put in the backlog by Magnus 2026-11-24. Not started.
 
 ## Why

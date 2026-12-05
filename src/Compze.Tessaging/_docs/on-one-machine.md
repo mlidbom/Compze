@@ -71,6 +71,5 @@ endpoints of it.
 
 ## Across machines
 
-Compze's transports reach endpoints on the same machine today: named pipes, and HTTP through ASP.NET Core
-(Compze.Tessaging.Transport.AspNetCore), which listens on the loopback interface. Endpoints on different machines can't
-converse yet.
+Named pipes, `NamedPipeEndpointTransport()`, reach endpoints on the same machine. TCP, `TcpEndpointTransport(listenOn)`,
+reaches endpoints on other machines too.

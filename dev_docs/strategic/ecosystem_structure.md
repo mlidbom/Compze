@@ -52,7 +52,7 @@ These are the lowest-level building blocks. Each is a promotable concept in its 
 > Minimalistic DI library abstraction layer removing complexity and DI "magic" while making swapping out components in testing a first class supported concern.
 
 - `src/Compze.DependencyInjection` — abstractions
-- `src/Compze.DependencyInjection.{Microsoft,Autofac,DryIoc,LightInject}` — container implementations (each with an `.Extensions.Hosting` adapter)
+- `src/Compze.DependencyInjection.{Microsoft,Autofac}` — container implementations (each with an `.Extensions.Hosting` adapter)
 - **Dependencies**: Contracts, Functional, Logging, SystemCE, ThreadingCE
 - **Test projects**: dedicated projects exist — `test/Compze.DependencyInjection.Specifications`, `test/Compze.DependencyInjection.MsDiCompliance`.
 
@@ -88,7 +88,6 @@ This is the largest sub-product, and the one that composes everything else.
 
 - `src/Compze.Tessaging` — messaging infrastructure
 - `src/Compze.Teventive.TeventStore` — the tevent store
-- `src/Compze.Tessaging.AspNetCore` — the ASP.NET Core transport
 - `src/Compze.Tessaging.Hosting.Testing` — testing host
 - **Dependencies**: Nearly everything — Contracts, Functional, Sql, DI, Logging, SystemCE, ThreadingCE, Serialization, Testing, DbPool
 - **Done since**: Teventive is extracted as a top-level sub-product (`Compze.Teventive`). Typermedia was extracted too, then deliberately re-merged (2026-07-17): `Compze.Tessaging` is the paradigm project carrying both siblings - see src/Compze.Tessaging/dev_docs/WIP/tessaging-migration-plan.md.

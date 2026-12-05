@@ -1,16 +1,11 @@
 using System.IO.Pipes;
-using System.Net;
-using System.Net.Sockets;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Specifications.FramedConnections;
 using Compze.Tessaging.Typermedia;
 using static Compze.Must.MustActions;
-using System.Text;
 using System.Text.Json;
 using Compze.DependencyInjection;
-using Compze.Internals.Testing;
 using Compze.Must;
-using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.TypeIdentifiers;
 
@@ -21,70 +16,27 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
    [PCT] public async Task a_legacy_client_receives_a_protocol_refusal_before_any_request_can_be_dispatched()
    {
       using var patience = new CancellationTokenSource(Patience);
-      if(TheTransportIsAFramedConnectionTransport)
+      await using(var oldClient = await HandPlayedClientConnection.OpenToAsync(_endpoint.Address!, patience.Token))
       {
-         await using var oldClient = await HandPlayedClientConnection.OpenToAsync(_endpoint.Address!, patience.Token);
          await oldClient.Stream.WriteAsync(new byte[] { 6 }, patience.Token);
          try { (await oldClient.Stream.ReadAsync(new byte[1], patience.Token)).Must().Be(0); }
          catch(IOException) {} //The server closed on the legacy first byte.
       }
-      else
-      {
-         using var http = new HttpClient();
-         using var body = new StringContent("{}");
-         using var response = await http.PostAsync(new Uri(_endpoint.Address!.Uri, "internal/endpoint-discovery/query"), body, patience.Token);
-         response.StatusCode.Must().Be(HttpStatusCode.UpgradeRequired);
-         using var bodyOfVersion2 = new StringContent("{}");
-         using var responseToVersion2 = await http.PostAsync(new Uri(_endpoint.Address!.Uri, "compze/v2/internal/endpoint-discovery/query"), bodyOfVersion2, patience.Token);
-         responseToVersion2.StatusCode.Must().Be(HttpStatusCode.UpgradeRequired);
-      }
       _server.Posts.Must().Be(0);
    }
 
-   [PCT] public async Task over_HTTP_a_request_on_a_route_of_an_earlier_or_a_later_version_is_refused_with_the_endpoints_version_before_it_can_be_dispatched()
+   [PCT] public async Task a_legacy_pipe_address_is_declined_before_connect()
    {
-      Xunit.Assert.SkipWhen(TheTransportIsAFramedConnectionTransport, "A framed-connection transport has no routes: its endpoint tells its version in its preface.");
-      using var patience = new CancellationTokenSource(Patience);
-      using var http = new HttpClient();
-      foreach(var version in new[] { 2, 4 })
-      {
-         using var body = new StringContent("{}");
-         using var refusal = await http.PostAsync(new Uri(_endpoint.Address!.Uri, $"compze/v{version}/internal/endpoint-discovery/query"), body, patience.Token);
-         new { Version = version, Status = refusal.StatusCode, EndpointsVersion = string.Join(",", refusal.Headers.TryGetValues("Compze-Protocol", out var versions) ? versions : []) }
-           .Must().Satisfy(it => it.Status == HttpStatusCode.UpgradeRequired && it.EndpointsVersion == "3");
-      }
-      _server.Posts.Must().Be(0);
-   }
-
-   [PCT] public async Task a_legacy_pipe_address_is_declined_before_connect_and_an_unmarked_HTTP_503_is_ambiguous()
-   {
-      if(TestEnv.Transport == Compze.Tests.Infrastructure.Matrix.Transport.Tcp) return; //A TCP address does not say which version its server speaks: none of them is a legacy one.
-      using var patience = new CancellationTokenSource(Patience);
-      if(TestEnv.Transport == Compze.Tests.Infrastructure.Matrix.Transport.NamedPipes)
-      {
-         var oldName = $"Compze.{Guid.NewGuid():N}";
-         await using var oldServer = new NamedPipeServerStream(oldName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
-         await InvokingAsync(() => _client.ConnectAsync(new EndpointAddress(new Uri($"compze.pipe://localhost/{oldName}"))))
-              .Must().ThrowAsync<TessageNotExecutedException>();
-         oldServer.IsConnected.Must().BeFalse();
-      }
-      else
-      {
-         using var listener = new TcpListener(IPAddress.Loopback, 0);
-         listener.Start();
-         var connecting = _client.ConnectAsync(new EndpointAddress(new Uri($"http://{listener.LocalEndpoint}/")));
-         using var incoming = await listener.AcceptTcpClientAsync(patience.Token);
-         var stream = incoming.GetStream();
-         using var reader = new StreamReader(stream, Encoding.ASCII, leaveOpen: true);
-         while(await reader.ReadLineAsync(patience.Token) is { Length: > 0 }) {}
-         await stream.WriteAsync("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n"u8.ToArray(), patience.Token);
-         await InvokingAsync(() => connecting).Must().ThrowAsync<TessageOutcomeUnknownException>();
-      }
+      Xunit.Assert.SkipUnless(FramedConnectionWire.IsSpokenOverANamedPipeInTheCurrentTest, "A TCP address does not say which version its server speaks: none of them is a legacy one.");
+      var oldName = $"Compze.{Guid.NewGuid():N}";
+      await using var oldServer = new NamedPipeServerStream(oldName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+      await InvokingAsync(() => _client.ConnectAsync(new EndpointAddress(new Uri($"compze.pipe://localhost/{oldName}"))))
+           .Must().ThrowAsync<TessageNotExecutedException>();
+      oldServer.IsConnected.Must().BeFalse();
    }
 
    [PCT] public async Task a_reconnected_framed_connection_client_can_cancel_a_queued_request_while_its_old_handlers_still_occupy_the_entire_window()
    {
-      if(!TheTransportIsAFramedConnectionTransport) return;
       var instance = Guid.NewGuid();
       var typeId = _endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(GreetingTuery)).CanonicalString;
       using var patience = new CancellationTokenSource(Patience);
@@ -121,7 +73,6 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
 
    [PCT] public async Task a_call_waiting_for_capacity_moves_to_the_replacement_while_the_written_call_stays_unknown()
    {
-      if(!TheTransportIsAFramedConnectionTransport) return;
       await using var peer = HandPlayedPeer.OfTheCurrentTestsTransport();
       var address = peer.Address;
       using var patience = new CancellationTokenSource(Patience);
@@ -144,7 +95,6 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
 
    [PCT] public async Task callers_waiting_for_a_retired_handshake_share_one_replacement_connection()
    {
-      if(!TheTransportIsAFramedConnectionTransport) return;
       await using var peer = HandPlayedPeer.OfTheCurrentTestsTransport();
       var address = peer.Address;
       using var patience = new CancellationTokenSource(Patience);
@@ -164,6 +114,4 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
       await InvokingAsync(() => first.WaitAsync(token)).Must().ThrowAsync<EndpointStoppingBeforeExecutionException>();
       await InvokingAsync(() => second.WaitAsync(token)).Must().ThrowAsync<EndpointStoppingBeforeExecutionException>();
    }
-
-   static bool TheTransportIsAFramedConnectionTransport => FramedConnectionWire.IsSpokenByTheCurrentTestsTransport;
 }

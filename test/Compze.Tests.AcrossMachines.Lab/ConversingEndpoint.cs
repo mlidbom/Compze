@@ -5,7 +5,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
 using Compze.Hosting;
 using Compze.Hosting.AcrossMachines;
-using Compze.Serialization.Newtonsoft.Wiring;
+using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
@@ -52,7 +52,7 @@ static class ConversingEndpoint
    }
 
    ///<summary>The conversing endpoint's environment: the TCP transport listening on the address the registry server<br/>
-   /// listens on, Newtonsoft serialization, and participation in the lab registry.</summary>
+   /// listens on, Compze's serializer, and participation in the lab registry.</summary>
    class Environment : IEndpointEnvironment
    {
       readonly IPAddress _listenOn;
@@ -66,7 +66,7 @@ static class ConversingEndpoint
 
       public void Configure(EndpointBuilder endpointBuilder) => endpointBuilder
          .TcpEndpointTransport(_listenOn)
-         .NewtonsoftSerializer()
+         .SystemTextJsonSerializer()
          .ParticipateIn(_registry);
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) {} //Never called: the conversing endpoint is a best-effort endpoint, which has no domain database.

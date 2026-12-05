@@ -1,7 +1,6 @@
 using Compze.Contracts;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.Endpoints.Discovery;
-using Compze.Tessaging._internal.Transport;
 using Compze.Threading;
 using Compze.Tessaging.Typermedia;
 

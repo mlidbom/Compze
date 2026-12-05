@@ -31,7 +31,6 @@ public abstract class GreeterEndpointSpecification : UniversalTestBase
 
    protected override async Task InitializeAsyncInternal()
    {
-      Xunit.Assert.SkipUnless(FramedConnectionWire.IsSpokenByTheCurrentTestsTransport, "Plays a client of a framed-connection transport by hand.");
       _endpoint = _host.RegisterEndpoint(new Greeter());
       await _host.StartAsync();
       _greetingTueryTypeId = _endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(GreetingTuery)).CanonicalString;

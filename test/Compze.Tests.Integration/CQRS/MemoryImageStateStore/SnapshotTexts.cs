@@ -5,8 +5,9 @@ using Newtonsoft.Json;
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
 ///<summary>The texts a memory image state store's files and rows hold of the specifications' snapshots: exactly what Compze's serializer<br/>
-/// of snapshots writes, either of them, and what another program might write of the same state, and the snapshots a text holds. Written<br/>
-/// out here, so that a specification pins the format the store keeps.</summary>
+/// of snapshots writes, and what another program might write of the same state, and the snapshots a text holds. Written<br/>
+/// out here, so that a specification pins the format the store keeps. Newtonsoft's <c>JsonConvert.ToString</c> writes each text as<br/>
+/// Compze's serializer escapes it, as an oracle independent of it.</summary>
 static class SnapshotTexts
 {
    ///<summary>The text Compze's serializer writes of <paramref name="snapshot"/>.</summary>

@@ -1,5 +1,5 @@
 using Compze.TypeIdentifiers;
-using Compze.Tessaging._internal.Transport;
+using Compze.Tessaging._private.Transport;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Typermedia._internal;
 

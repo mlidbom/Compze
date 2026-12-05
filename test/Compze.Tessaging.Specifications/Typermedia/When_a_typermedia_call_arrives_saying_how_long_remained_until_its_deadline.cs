@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -47,9 +46,7 @@ public abstract class When_a_typermedia_call_arrives_saying_how_long_remained_un
       var tuery = JsonSerializer.Serialize(new GreetingTuery { Name = "anyone" });
 
       _sentAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-      _outcome = FramedConnectionWire.IsSpokenByTheCurrentTestsTransport
-                    ? await OutcomeOfTheTuerySentOnAFramedConnectionAsync(typeId, tuery)
-                    : await OutcomeOfTheTueryPostedOverHttpAsync(typeId, tuery);
+      _outcome = await OutcomeOfTheTuerySentOnAFramedConnectionAsync(typeId, tuery);
       _answeredAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
    }
 
@@ -65,18 +62,6 @@ public abstract class When_a_typermedia_call_arrives_saying_how_long_remained_un
       await connection.IntroduceAndBeAcceptedAsync(Guid.NewGuid(), connectionNumber: 1, _patience.Token);
       await connection.Stream.WriteAsync(FramedConnectionWire.TueryFrame(exchangeId: 1, typeId, nameof(GreetingTuery), tuery, _millisecondsTheCallSaysRemained), _patience.Token);
       return (await connection.ReadOutcomeAsync(_patience.Token)).Outcome;
-   }
-
-   async Task<byte> OutcomeOfTheTueryPostedOverHttpAsync(string typeId, string tuery)
-   {
-      using var http = new HttpClient();
-      using var content = new StringContent(tuery);
-      content.Headers.Add("TessageId", Guid.NewGuid().ToString());
-      content.Headers.Add("PayLoadTypeId", typeId);
-      content.Headers.Add("PayloadTypeName", nameof(GreetingTuery));
-      content.Headers.Add("Compze-Deadline-Remaining-Ms", _millisecondsTheCallSaysRemained.ToString(CultureInfo.InvariantCulture));
-      using var response = await http.PostAsync(new Uri(_endpoint.Address!.Uri, "compze/v3/internal/rpc/tuery"), content, _patience.Token);
-      return byte.Parse(response.Headers.GetValues("Compze-Outcome").Single(), CultureInfo.InvariantCulture);
    }
 
    ///<summary>How long after the call was sent the deadline its handler saw is, and how long after the call was answered:<br/>

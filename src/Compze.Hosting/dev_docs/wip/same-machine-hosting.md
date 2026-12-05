@@ -1,5 +1,8 @@
 # Same-machine hosting
 
+> **Compze dropped its HTTP transport, Compze.Tessaging.Transport.AspNetCore, on 2026-12-05** (Magnus, topic
+> `4a831db160a2428ea3f79264dad43fb2`). What this document says of HTTP and ASP.NET Core is history.
+
 This document takes a developer who is new to Compze from zero to understanding how multiple processes on one
 machine form one application — how their endpoints find each other with zero configuration and converse with
 no web stack and no database server. It is the companion to [Compze hosting](../hosting.md), which

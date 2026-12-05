@@ -4,6 +4,11 @@ All notable changes to Compze.Teventive.TeventStore.Abstractions will be documen
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.11.0-alpha
+
+- **Internal: no access to its internals for Compze.Serialization.Newtonsoft,** which Compze no longer supports. Nothing public changes.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.9.0-alpha (was 0.6.0-alpha), Compze.DependencyInjection 0.14.0-alpha (was 0.13.0-alpha), Compze.Internals.SystemCE 0.18.3-internal (was 0.17.0-internal), Compze.Teventive 0.15.0-alpha (was 0.11.0-alpha), Compze.TypeIdentifiers 0.6.1-alpha (was 0.4.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.10.0-alpha
 
 - **`ISingleTaggregateQueryModel` is an `IEntity`,** as `IEntity<Guid>` is gone.

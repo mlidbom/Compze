@@ -10,7 +10,7 @@ namespace Compze.Serialization.SystemTextJson._private;
 /// would be read back as the declared class, without a word.</summary>
 ///<remarks>A class's derived types that the type map lists get <see cref="PolymorphismThroughTheTypeMap"/>'s polymorphism, and are written<br/>
 /// with their <c>$type</c>. What remains is a derived type the type map can't identify, which isn't mapped, and a constructed generic type,<br/>
-/// whose id the type map composes only when asked. Newtonsoft refuses the first, as unmapped, and writes the second with its <c>$type</c>.</remarks>
+/// whose id the type map composes only when asked.</remarks>
 sealed class RefuseValuesOfDerivedTypesWrittenAsTheirBase(ITypeMap typeMap)
 {
    readonly ITypeMap _typeMap = typeMap;

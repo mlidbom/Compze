@@ -42,7 +42,7 @@ as after a restart.
 - **The type-id interner** stores each type identity once, and the rows refer to it by a number. The SQL layer registers
   it. On SQLite it has a database of its own, in a file beside the domain database's: `Users.TypeIdInterner.sqlite`. It
   belongs to the domain database, so back up, move and delete the two files together.
-- **`NewtonsoftTeventStoreSerializer()`** serializes the tevents the store writes.
+- **`SystemTextJsonTeventStoreSerializer()`** serializes the tevents the store writes.
 - **Its types are mapped.** The store keeps each tevent's type by an identity that survives renaming and moving the type,
   as [Endpoints](~/Compze/Tessaging/_docs/endpoints.md#type-identities) explains for tessages.
   `RequireMappedTypesFromAssemblyContaining<User>()` declares that the types of the user's assembly are mapped, and the

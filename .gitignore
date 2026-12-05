@@ -49,6 +49,7 @@ repomix*.xml
 /InternalsVisibleTo-Test-Results.log
 /src/TestUsingPluggableComponentCombinations
 /src/TestUsingPluggableComponentCombinations.defaults
+/src/TestUsingPluggableComponentCombinations*.stale
 /inspection-results.sarif
 *.trx
 **/.idea/claudeCodeTabState.xml

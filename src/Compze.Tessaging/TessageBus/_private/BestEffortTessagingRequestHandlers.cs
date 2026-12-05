@@ -2,7 +2,6 @@ using Compze.TypeIdentifiers;
 using Compze.DependencyInjection;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Tessaging._internal.Transport;
 using Compze.Tessaging.TessageBus._private.TessageHandling.Dispatching;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging.TessageBus._internal;
@@ -18,7 +17,7 @@ static class BestEffortTessagingRequestHandlersRegistrar
                   .Register(_private.BestEffortTessagingRequestHandlers.RegisterWith);
 }
 
-///<summary>The best-effort tier's contribution to the endpoint's transport server, served identically over named pipes and HTTP:<br/>
+///<summary>The best-effort tier's contribution to the endpoint's transport server, served identically over named pipes and TCP:<br/>
 /// dispatches an arriving best-effort tevent directly to the endpoint's handlers (<see cref="BestEffortTeventDirectDispatcher"/> —<br/>
 /// no inbox, no dedup, no retry). The exactly-once request kinds are the exactly-once pipeline's own contribution<br/>
 /// (<see cref="ExactlyOnceTessagingRequestHandlers"/>): on an endpoint that wires no inbox they have no handler, so an arriving<br/>

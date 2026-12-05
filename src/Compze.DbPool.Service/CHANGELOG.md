@@ -4,6 +4,11 @@ All notable changes to Compze.DbPool.Service will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.5.1-alpha
+
+- **Waits for the client to end each connection,** for up to 5 seconds after it has written the answer, rather than closing it first, so that a connection leaves no TIME_WAIT keeping a client's port: with Compze.DbPool.ServiceClient 0.7.1-alpha or later, which aborts the connection once it has read the answer.
+- **Fixed: the service stopped taking requests** when a client reset a connection that waited to be accepted, as that client aborts one it gives up on while the service is busy: on Windows, accepting it fails. The service now logs it and goes on.
+
 ## 0.5.0-alpha
 
 - **Speaks a protocol of its own,** at its port, in place of Compze's Tessaging and the registry server it ran: TCP, a connection for each request, JSON, and the protocol's version in each request. A breaking change, as an alpha's may be: it serves the Compze.DbPool.ServiceClient of its own release, and refuses another, saying which version each speaks. Upgrade the service and the pools' client together.

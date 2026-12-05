@@ -1,5 +1,3 @@
-using Compze.Tessaging._internal.Transport;
-
 namespace Compze.Tessaging._private.Transport;
 
 ///<summary>One communication style's request handling, contributed to the endpoint's one transport server<br/>

@@ -3,8 +3,6 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging._private.Transport;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
-using System.Text;
-using Compze.Tessaging._internal.Transport;
 using Compze.Tessaging.Engine._private;
 using Compze.Tessaging.Engine.HandlerRegistration;
 using Compze.Tessaging.TessageTypes;
@@ -121,16 +119,11 @@ class TypermediaLoopback
    }
 
    ///<summary>The request that carries <paramref name="tessage"/>, refused before it is dispatched when <paramref name="call"/> has<br/>
-   /// already ended or the request can't be encoded.</summary>
+   /// already ended.</summary>
    TransportRequest RequestFor(TransportRequestKind kind, ITypermediaTessage tessage, RemoteCallLifetime call)
    {
       var request = _requests.RequestFor(kind, tessage, call.Deadline);
       call.Token.ThrowIfCancellationRequested();
-      try { TransportText.ValidateRequest(request.Body, request.PayloadTypeIdString, request.PayloadTypeName); }
-      catch(EncoderFallbackException cause)
-      {
-         throw new TessageNotExecutedException($"Could not encode loopback request {request.TessageId} ({request.PayloadTypeIdString}).", cause);
-      }
       return request;
    }
 
@@ -140,7 +133,6 @@ class TypermediaLoopback
    {
       var encoded = response.Encode(reply =>
       {
-         TransportText.Utf8.GetByteCount(reply.Payload);
          TransportText.Utf8.GetByteCount(reply.FailureType);
          TransportText.Utf8.GetByteCount(reply.Detail);
          return reply;

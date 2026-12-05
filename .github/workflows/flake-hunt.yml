@@ -68,11 +68,10 @@ jobs:
         runner: [1, 2, 3, 4, 5, 6, 7, 8]
         os: [ubuntu-latest]
         persistence: [PgSql]
-        di: [LightInject]
-        serializer: [SystemTextJson]
-        transport: [AspNetCore]
+        di: [Microsoft]
+        transport: [NamedPipes]
 
-    name: "Hunt ${{ matrix.runner }} on ${{ matrix.os }} (${{ matrix.persistence }}:${{ matrix.di }}:${{ matrix.serializer }}:${{ matrix.transport }})"
+    name: "Hunt ${{ matrix.runner }} on ${{ matrix.os }} (${{ matrix.persistence }}:${{ matrix.di }}:${{ matrix.transport }})"
 
     services:
       postgres:
@@ -131,13 +130,13 @@ jobs:
         with:
           container-id: ${{ job.services.postgres.id }}
 
-      # di "every" tests the four DI containers in one test process, as each CI test job did until 2026-12-05. A CI test job
-      # now has one or two combinations: .github/scripts/lib/CiTestJobs.ps1 lists them, to hunt as one job ran them.
+      # di "every" tests both DI containers in one test process, as each CI test job tested every container until 2026-12-05.
+      # A CI test job now has one combination: .github/scripts/lib/CiTestJobs.ps1 lists them, to hunt as one job ran them.
       - name: Configure the hunted combination
         run: |
-          if [ "${{ matrix.di }}" = "every" ]; then containers="Microsoft Autofac DryIoc LightInject"; else containers="${{ matrix.di }}"; fi
+          if [ "${{ matrix.di }}" = "every" ]; then containers="Microsoft Autofac"; else containers="${{ matrix.di }}"; fi
           for container in $containers; do
-            echo "${{ matrix.persistence }}:$container:${{ matrix.serializer }}:${{ matrix.transport }}"
+            echo "${{ matrix.persistence }}:$container:${{ matrix.transport }}"
           done > src/TestUsingPluggableComponentCombinations
           echo "COMPZE_TEST_DIAGNOSTICS_DIRECTORY=$GITHUB_WORKSPACE/TestResults/diagnostics" >> "$GITHUB_ENV"
           # Where CI keeps them, for the reason .github/actions/build-and-test gives: the system's temp folder is on Windows' slow C:.

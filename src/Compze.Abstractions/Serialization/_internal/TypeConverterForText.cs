@@ -9,7 +9,7 @@ static class TypeConverterForText
    {
       var converter = TypeDescriptor.GetConverter(type);
       var converterType = converter.GetType();
-      // These component-design converters are excluded from Newtonsoft's string contracts.
+      // These component-design converters convert to and from a component's name, not its value.
       if(converterType == typeof(TypeConverter) || converterType == typeof(ComponentConverter) || converterType == typeof(ReferenceConverter)
       || converterType.FullName == "System.Windows.Forms.Design.DataSourceConverter") return null;
       return converter.CanConvertFrom(typeof(string)) && converter.CanConvertTo(typeof(string)) ? converter : null;

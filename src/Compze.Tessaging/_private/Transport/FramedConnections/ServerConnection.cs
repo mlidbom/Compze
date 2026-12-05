@@ -1,6 +1,5 @@
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Internals.Logging;
-using Compze.Tessaging._internal.Transport;
 using Compze.Threading;
 
 namespace Compze.Tessaging._private.Transport.FramedConnections;

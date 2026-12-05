@@ -46,54 +46,12 @@
   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_Autofac)' != 'true'">
     <ProjectReference Include="..\..\src\Compze.DependencyInjection.Autofac\Compze.DependencyInjection.Autofac.csproj" />
   </ItemGroup>
-  <!-- Compze.DependencyInjection.Autofac.Extensions.Hosting — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_Autofac_Extensions_Hosting)' == 'true'">
-    <PackageReference Include="Compze.DependencyInjection.Autofac.Extensions.Hosting" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_Autofac_Extensions_Hosting)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.DependencyInjection.Autofac.Extensions.Hosting\Compze.DependencyInjection.Autofac.Extensions.Hosting.csproj" />
-  </ItemGroup>
-  <!-- Compze.DependencyInjection.DryIoc — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_DryIoc)' == 'true'">
-    <PackageReference Include="Compze.DependencyInjection.DryIoc" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_DryIoc)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.DependencyInjection.DryIoc\Compze.DependencyInjection.DryIoc.csproj" />
-  </ItemGroup>
-  <!-- Compze.DependencyInjection.DryIoc.Extensions.Hosting — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_DryIoc_Extensions_Hosting)' == 'true'">
-    <PackageReference Include="Compze.DependencyInjection.DryIoc.Extensions.Hosting" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_DryIoc_Extensions_Hosting)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.DependencyInjection.DryIoc.Extensions.Hosting\Compze.DependencyInjection.DryIoc.Extensions.Hosting.csproj" />
-  </ItemGroup>
-  <!-- Compze.DependencyInjection.LightInject — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_LightInject)' == 'true'">
-    <PackageReference Include="Compze.DependencyInjection.LightInject" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_LightInject)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.DependencyInjection.LightInject\Compze.DependencyInjection.LightInject.csproj" />
-  </ItemGroup>
-  <!-- Compze.DependencyInjection.LightInject.Extensions.Hosting — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_LightInject_Extensions_Hosting)' == 'true'">
-    <PackageReference Include="Compze.DependencyInjection.LightInject.Extensions.Hosting" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_LightInject_Extensions_Hosting)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.DependencyInjection.LightInject.Extensions.Hosting\Compze.DependencyInjection.LightInject.Extensions.Hosting.csproj" />
-  </ItemGroup>
   <!-- Compze.DependencyInjection.Microsoft — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_Microsoft)' == 'true'">
     <PackageReference Include="Compze.DependencyInjection.Microsoft" Version="*-*" />
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_Microsoft)' != 'true'">
     <ProjectReference Include="..\..\src\Compze.DependencyInjection.Microsoft\Compze.DependencyInjection.Microsoft.csproj" />
-  </ItemGroup>
-  <!-- Compze.DependencyInjection.Microsoft.Extensions.Hosting — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_Microsoft_Extensions_Hosting)' == 'true'">
-    <PackageReference Include="Compze.DependencyInjection.Microsoft.Extensions.Hosting" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_Microsoft_Extensions_Hosting)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.DependencyInjection.Microsoft.Extensions.Hosting\Compze.DependencyInjection.Microsoft.Extensions.Hosting.csproj" />
   </ItemGroup>
   <!-- Compze.DocumentDb.MicrosoftSql — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb_MicrosoftSql)' == 'true'">
@@ -157,13 +115,6 @@
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Testing)' != 'true'">
     <ProjectReference Include="..\..\src\Compze.Internals.Testing\Compze.Internals.Testing.csproj" />
-  </ItemGroup>
-  <!-- Compze.Serialization.Newtonsoft — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_Newtonsoft)' == 'true'">
-    <PackageReference Include="Compze.Serialization.Newtonsoft" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_Newtonsoft)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Serialization.Newtonsoft\Compze.Serialization.Newtonsoft.csproj" />
   </ItemGroup>
   <!-- Compze.Serialization.SystemTextJson — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson)' == 'true'">
@@ -269,13 +220,6 @@
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Sqlite)' != 'true'">
     <ProjectReference Include="..\..\src\Compze.Tessaging.Sqlite\Compze.Tessaging.Sqlite.csproj" />
-  </ItemGroup>
-  <!-- Compze.Tessaging.Transport.AspNetCore — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Transport_AspNetCore)' == 'true'">
-    <PackageReference Include="Compze.Tessaging.Transport.AspNetCore" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Transport_AspNetCore)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Tessaging.Transport.AspNetCore\Compze.Tessaging.Transport.AspNetCore.csproj" />
   </ItemGroup>
   <!-- Compze.Teventive.TeventStore.MicrosoftSql — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_MicrosoftSql)' == 'true'">

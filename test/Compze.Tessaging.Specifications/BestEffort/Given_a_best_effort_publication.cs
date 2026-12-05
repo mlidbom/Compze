@@ -9,7 +9,6 @@ using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageBus.Exceptions;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.Specifications.Typermedia;
-using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;

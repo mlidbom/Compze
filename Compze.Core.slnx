@@ -103,11 +103,10 @@
       <Project Path="src/Compze.Internals.Testing/Compze.Internals.Testing.csproj" />
    </Folder>
    <Folder Name="/Compze.Internals/Serialization/">
-      <Project Path="src/Compze.Serialization.Newtonsoft/Compze.Serialization.Newtonsoft.csproj" />
       <Project Path="src/Compze.Serialization.SystemTextJson/Compze.Serialization.SystemTextJson.csproj" />
    </Folder>
    <Folder Name="/Compze.Internals/Serialization/Specifications/">
-      <Project Path="test/Compze.Serialization.Newtonsoft.InternalSpecifications/Compze.Serialization.Newtonsoft.InternalSpecifications.csproj" />
+      <Project Path="test/Compze.Serialization.SystemTextJson.InternalSpecifications/Compze.Serialization.SystemTextJson.InternalSpecifications.csproj" />
    </Folder>
    <Folder Name="/Compze.Internals/Sql/">
       <Project Path="src/Compze.Sql.Common/Compze.Sql.Common.csproj" />
@@ -132,7 +131,6 @@
    </Folder>
    <Folder Name="/Compze.Tessaging/">
       <Project Path="src/Compze.Tessaging.Abstractions/Compze.Tessaging.Abstractions.csproj" />
-      <Project Path="src/Compze.Tessaging.Transport.AspNetCore/Compze.Tessaging.Transport.AspNetCore.csproj" />
       <Project Path="src/Compze.Tessaging/Compze.Tessaging.csproj" />
    </Folder>
    <Folder Name="/Compze.Tessaging/Specifications/">

@@ -10,8 +10,6 @@ using Compze.Tessaging.Peers._internal;
 using Compze.Tessaging._private.Routing;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Peers._private;
-
-using Compze.Tessaging._private.Transport.Advertisement;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging.Endpoints;
 

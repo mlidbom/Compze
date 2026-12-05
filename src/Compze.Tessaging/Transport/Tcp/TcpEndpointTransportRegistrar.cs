@@ -2,9 +2,8 @@ using System.Net;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Tessaging._internal.Transport;
-using Compze.Tessaging._internal.Transport.Advertisement;
 using Compze.Tessaging._private.Transport;
+using Compze.Tessaging._private.Transport.Advertisement;
 using Compze.Tessaging._private.Transport.FramedConnections;
 using Compze.Tessaging._private.Transport.Tcp;
 using Compze.Tessaging.Typermedia.Client;
@@ -27,7 +26,7 @@ public static class TcpEndpointTransportRegistrar
    /// that is acceptable.</remarks>
    public static IComponentRegistrar TcpEndpointTransport(this IComponentRegistrar registrar, IPAddress listenOn)
    {
-      //review-naming: TcpEndpointTransport parallels NamedPipeEndpointTransport and AspNetCoreEndpointTransport.
+      //review-naming: TcpEndpointTransport parallels NamedPipeEndpointTransport.
       Argument.Assert(!listenOn.Equals(IPAddress.Any) && !listenOn.Equals(IPAddress.IPv6Any),
                       () => $"The TCP transport cannot listen on {listenOn}: that stands for every network interface of this machine, and the address listened on is the address the endpoint announces, which nothing could connect to. Declare the one address of this machine the endpoint is to be reached at.");
 
@@ -43,7 +42,7 @@ public static class TcpEndpointTransportRegistrar
       /// never serves, so it listens nowhere and names no address of its own.</summary>
       public IComponentRegistrar TcpEndpointTransportClient()
       {
-         //review-naming: TcpEndpointTransportClient parallels NamedPipeEndpointTransportClient and AspNetCoreEndpointTransportClient.
+         //review-naming: TcpEndpointTransportClient parallels NamedPipeEndpointTransportClient.
          return @this.IsRegistered<IEndpointTransportClient>()
                    ? @this
                    : @this.Register(Singleton.For<IEndpointTransportClient>().CreatedBy(() => new FramedConnectionEndpointTransportClient(new TcpConnectionOpener())));

@@ -31,8 +31,8 @@ C-Test -FullGitReset           # Full git clean + build + test
 
 # A subset of the tests, on chosen combinations of pluggable components, or both
 C-Test -Filter "FullyQualifiedName~MyTestClass"
-C-Test -Combinations 'PgSql:Microsoft:Newtonsoft:AspNetCore', 'MySql:Microsoft:Newtonsoft:AspNetCore'
-C-Test -Combinations 'MsSql:Microsoft:Newtonsoft:AspNetCore' -Filter "FullyQualifiedName~CQRS.TaggregateStores"
+C-Test -Combinations 'PgSql:Microsoft:NamedPipes', 'MySql:Microsoft:NamedPipes'
+C-Test -Combinations 'MsSql:Microsoft:NamedPipes' -Filter "FullyQualifiedName~CQRS.TaggregateStores"
 ```
 
 C-Test skips each test assembly whose inputs, what it loads when it runs, are the same as in a run in this checkout in
@@ -60,10 +60,9 @@ there rather than a throwaway project. A size that must not grow is specified as
 - Config file: `src/TestUsingPluggableComponentCombinations` (auto-created from `.example` on first build). The build
   copies it into each test project's output, which is what the tests read: after editing it, build again. A run with
   `-NoBuild` or `--no-build` silently uses the combinations of the last build.
-- Format: `PersistenceLayer:DIContainer:Serializer:Transport` (one combination per line, `#` to comment out)
-- Default active combinations: `SqliteMemory:Microsoft:SystemTextJson:AspNetCore` and
-  `SqliteMemory:Microsoft:SystemTextJson:NamedPipes`. CI runs every combination with System.Text.Json, and Newtonsoft
-  with SqliteMemory; the `[PCTSerializer]` specifications run on both serializers in every run.
+- Format: `PersistenceLayer:DIContainer:Transport` (one combination per line, `#` to comment out)
+- Default active combinations: `SqliteMemory:Microsoft` with each transport: `NamedPipes` and `Tcp`. CI
+  tests every pair of pluggable components: `.github/scripts/lib/CiTestJobs.ps1` says how.
 
 ## Testing policy
 
