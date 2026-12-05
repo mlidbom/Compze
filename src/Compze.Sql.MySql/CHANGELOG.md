@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.10.8-alpha
 
+- **Awaits through `caf()` from Compze.Threading,** where it moved from Compze.Internals.SystemCE, so this version needs those packages' versions of this release. Nothing else changed.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.7-alpha (was 0.11.6-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.10.7-alpha

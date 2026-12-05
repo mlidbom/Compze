@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.5.1-alpha
 
+- **Awaits through `caf()` from Compze.Threading,** where it moved from Compze.Internals.SystemCE, so this version needs those packages' versions of this release. Nothing else changed.
 - **`TimeAsserter`'s turn between performance tests is a process lock opened over its file,** as Compze.Threading.Interprocess now opens one. The file is where it was, `Compze/Compze.TimeAsserter.PerformanceTestTurn.lock` in the temp directory, so performance tests of this version and earlier ones still take turns. Its holder records itself in `Compze.TimeAsserter.PerformanceTestTurn.lock.holder` beside it.
 - **Requires newer minor versions of other Compze packages:** Compze.Threading.Interprocess 0.17.0-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 
