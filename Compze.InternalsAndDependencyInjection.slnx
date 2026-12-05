@@ -1,5 +1,5 @@
 <Solution>
-  <Folder Name="/Compze.Utilities/">
+  <Folder Name="/Compze.InternalsAndDependencyInjection/">
     <Project Path="src/Compze.Internals.SystemCE/Compze.Internals.SystemCE.csproj" />
     <Project Path="src/Compze.Internals.Logging/Compze.Internals.Logging.csproj" />
     <Project Path="src/Compze.DependencyInjection/Compze.DependencyInjection.csproj" />
