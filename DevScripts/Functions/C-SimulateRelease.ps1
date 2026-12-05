@@ -15,8 +15,11 @@ function C-SimulateRelease {
     published version of the other packages would fail at runtime against each other.
     Published means on a public feed: the shared feed, which serves a release minutes
     after its merge, or nuget.org (.github/scripts/lib/PublicFeeds.ps1). So it can run as
-    soon as the release before has finished publishing, and refuses until then: while a
-    version with a release tag is on neither feed, or one on a feed has no release tag.
+    soon as the release before has finished publishing, and refuses, before anything else,
+    until then: while a Create Releases run's pack, shared-feed or github-releases job is
+    unfinished (.github/scripts/lib/ReleaseRunsStillPublishing.ps1), as the release itself
+    refuses, and while a version with a release tag is on neither feed, or one on a feed
+    has no release tag.
 
     It refuses, before packing, as the release refuses, when a package that the release
     doesn't release, its version having a release tag, has shipped files that changed since
@@ -72,6 +75,7 @@ function C-SimulateRelease {
 
     . (Join-Path $script:CompzeRoot ".github/scripts/lib/UnreleasedChanges.ps1")
 
+    Assert-NoReleaseIsPublishing 'C-SimulateRelease'
     Update-CompzeReleaseTags
 
     $unacknowledgedUnreleasedChanges = @(GetUnacknowledgedUnreleasedChanges)

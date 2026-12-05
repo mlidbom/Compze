@@ -17,8 +17,10 @@ feed (`.github/scripts/lib/PublicFeeds.ps1`), and the preparation and the releas
 next release starts once the preceding one has finished publishing: its `shared-feed` and `github-releases` jobs have
 succeeded, so the shared feed serves its versions and their release tags exist. Its `nuget-org` job may still be
 running, or have failed: a failed `nuget-org` is rerun on its own, and holds nothing up. Until then Create Releases
-refuses to pack, and once the preceding release has published anything, so does `C-SimulateRelease`. Before that, a
-preparation would take the preceding release's packages for its own.
+refuses to pack, and `C-Prepare-Release` and `C-SimulateRelease` refuse to run, by what the preceding release's run
+shows (`.github/scripts/lib/ReleaseRunsStillPublishing.ps1`): run before then, they would take its packages for the next
+release's own. So start the next release's preparation the moment the preceding one is on main: the tools stop it only
+at the one step that must wait, for the minutes `shared-feed` and `github-releases` take, and say when to run it again.
 
 ## Prepare after the last merge of main
 

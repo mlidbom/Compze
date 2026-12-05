@@ -38,8 +38,8 @@ function GetEarlierReleasesNotFinishedPublishing($PublishablePackages) {
     # - a version tagged and not yet published, it would check against the version before it, and compare with it. The
     #   workflow tags a version only once the shared feed serves it, so only a tag made otherwise leaves this.
     # A release whose jobs failed part way leaves the first, until a rerun of its failed jobs finishes it. Before the earlier
-    # release has published anything, neither shows it: Create Releases' pack job refuses then
-    # (Assert-NoEarlierReleaseIsPublishing.ps1), and locally nothing does.
+    # release has published anything, neither shows it: then Create Releases' pack job, C-Prepare-Release and
+    # C-SimulateRelease refuse by what the earlier release's run shows (ReleaseRunsStillPublishing.ps1).
     $publishedVersions = GetPublishedVersionsMap @($PublishablePackages | ForEach-Object { $_.PackageName })
     foreach ($package in $PublishablePackages) {
         $isTagged = TestTagExists $package.Tag

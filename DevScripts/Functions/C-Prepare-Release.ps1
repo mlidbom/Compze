@@ -37,6 +37,12 @@ function C-Prepare-Release {
     consumer sees, acknowledge them with C-Acknowledge-UnreleasedChanges, then run this again. Preparing a package's release
     removes its acknowledgement, which the release makes moot. With nothing to release, it reports that and refuses nothing.
 
+    It also refuses, before changing anything, while a Create Releases run hasn't finished publishing: until its
+    shared-feed and github-releases jobs are done, that release's versions are on no public feed or have no release tag,
+    and the preparation would take them for this release's own. Create Releases and C-SimulateRelease refuse by the same
+    check (.github/scripts/lib/ReleaseRunsStillPublishing.ps1). So the next release's preparation can start the moment the
+    preceding release is on main: this stops it only for those minutes, and says when to run it again.
+
     Returns what it prepared in this run: each package, its version before and after, and why it was prepared: its
     changelog, or the packages whose internals it uses. Review the changes with git diff, then run C-SimulateRelease, which
     checks them as the release will.
@@ -70,6 +76,7 @@ function C-Prepare-Release {
 
     $ErrorActionPreference = 'Stop'
 
+    Assert-NoReleaseIsPublishing 'C-Prepare-Release'
     Update-CompzeReleaseTags
     $release = Set-PackageReleaseVersions @PSBoundParameters
     if (-not $release) { return }
