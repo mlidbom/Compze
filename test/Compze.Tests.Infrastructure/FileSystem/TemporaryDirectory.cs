@@ -47,10 +47,7 @@ public sealed class TemporaryDirectory : IDisposable
          catch(Exception exception) when(HoldsAFileOpen(exception))
          {
             if(waiting.Elapsed > PatienceWithAFileStillHeld)
-               //review: CA1065 objects to an exception thrown by Dispose, which can hide another thrown in the using's body. A directory a test leaves
-               //   behind is a failure the run must report all the same, and only this exception names who holds the file. Specifications that dispose
-               //   it with the specification class, as most do, have xUnit report it beside whatever failed in the test.
-#pragma warning disable CA1065 // A directory that can't be deleted is a failure the test run reports: see the review comment above.
+#pragma warning disable CA1065 // rationale:violation-approved:Magnus-2026-12-05: a directory a test leaves behind is a failure the run must report, and only this exception names who holds the file. CA1065 objects that it can hide an exception thrown in a using's body: specifications that dispose it with the specification class, as most do, have xUnit report both.
                throw new IOException($"""
                                       Couldn't delete the temporary directory {Directory.FullName} in {PatienceWithAFileStillHeld}: a process still holds one of its files.
                                       {ProcessesHoldingAFile.DescriptionOfWhoHoldsTheFilesIn(Directory)}
