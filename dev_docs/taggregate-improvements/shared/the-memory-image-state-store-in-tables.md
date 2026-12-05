@@ -28,8 +28,8 @@ PostgreSQL, MySQL and SQLite, every specification a `[PCT]`.
 
 ```csharp
 //The domain database, and the store's SQL layer for it, beside the document db's and the tevent store's:
-registrar.SqliteDomainDatabase(connectionStringName)
-         .SqliteMemoryImageStateStoreSqlLayer();   //or MsSql..., PgSql..., MySql...MemoryImageStateStoreSqlLayer()
+registrar.PgSqlDomainDatabase(connectionStringName)
+         .PgSqlMemoryImageStateStoreSqlLayer();   //or MsSql..., MySql...MemoryImageStateStoreSqlLayer()
 
 registrar.MemoryImageStateStore(store => store
    .Taggregate(() => new VocabNote())
@@ -41,15 +41,15 @@ registrar.MemoryImageStateStore(store => store
 
 - **`MemoryImageStateStoreBuilder.StoredInTheDomainDatabase(JsonSerializerOptions, Action<TaggregateRowsBuilder>)`,**
   beside `StoredInJsonFiles`. "The domain database" is Compze's term: the database an endpoint joins, declared with
-  `SqliteDomainDatabase(...)` and its siblings, whose connection every SQL layer the endpoint registers uses.
+  `MsSqlDomainDatabase(...)` and its siblings, whose connection every SQL layer the endpoint registers uses.
 - **`TaggregateRowsBuilder.ClassNamed<TTaggregate>(string name)`:** each class's name in the rows, as `FolderOf` names a
   class's folder, so that renaming or moving a class leaves its rows readable. Every class the store keeps is named, and no
   two share a name: asserted where the store is composed.
 - **`MemoryImageStateStoreBuilder.WaitingForAnotherMemoryImageToReleaseTheStorage(WaitTimeout atMost)`,** for the files and
   the tables alike: see [One memory image at a time](#one-memory-image-at-a-time-the-tables-lock).
-- **`SqliteMemoryImageStateStoreSqlLayer()`,** `MsSqlMemoryImageStateStoreSqlLayer()`, `PgSqlMemoryImageStateStoreSqlLayer()`
-  and `MySqlMemoryImageStateStoreSqlLayer()`, in `Compze.Teventive.MemoryImageStateStore.Sqlite`, `.MicrosoftSql`,
-  `.PostgreSql` and `.MySql`: each contributes its schema and registers the store's SQL layer, internal, on the domain
+- **`MsSqlMemoryImageStateStoreSqlLayer()`,** `PgSqlMemoryImageStateStoreSqlLayer()` and
+  `MySqlMemoryImageStateStoreSqlLayer()`, in `Compze.Teventive.MemoryImageStateStore.MicrosoftSql`, `.PostgreSql` and
+  `.MySql`: each contributes its schema and registers the store's SQL layer, internal, on the domain
   database's connection pool, and registers the domain database's process locks.
 - **The JSON is the consumer's,** as in the files: a row holds exactly what `JsonSerializer.Serialize(snapshot, options)`
   gives, readable through the database's own tools.
@@ -59,7 +59,7 @@ registrar.MemoryImageStateStore(store => store
 | Table | Columns |
 |---|---|
 | `MemoryImageStateStoreTaggregate` | `Id` (the taggregate's id, primary key), `ClassName` (the declared name), `Snapshot` (the JSON) |
-| `DatabaseProcessLockHolder` | the database server's process locks' holders: `LockName` (primary key), `Holder`. Not on SQLite: see below |
+| `DatabaseProcessLockHolder` | the database server's process locks' holders: `LockName` (primary key), `Holder` |
 
 - **A deleted taggregate's row is deleted.**
 - **A store reads only the rows of the class names it declares:** the rows of a class it no longer keeps are left as they
@@ -78,21 +78,17 @@ storage holds it until disposed.** The lock is the one an exactly-once endpoint 
 | SQL Server | `sp_getapplock`, owned by the session, on a connection of its own | the `DatabaseProcessLockHolder` row, written on that session |
 | PostgreSQL | `pg_try_advisory_lock`, keyed by a hash of the database's name and the lock's | the same |
 | MySQL | `GET_LOCK`, named by such a hash, since its names are server-wide and at most 64 characters | the same |
-| SQLite | Compze.Threading.Interprocess's `IProcessLock`, a file beside the database file | the lock's own file, as every `IProcessLock` keeps it |
 
-- **A live holder holds it, never a lease:** the server engines' lock lives exactly as long as its session, which the hold
-  keeps open, unpooled and never enlisted, and pings every 30 seconds; the operating system releases SQLite's file with
-  its process. So no pause loses a live holder its lock, and a dead holder's is free at once.
+- **A live holder holds it, never a lease:** the lock lives exactly as long as its session, which the hold keeps open,
+  unpooled and never enlisted, and pings every 30 seconds. So no pause loses a live holder its lock, and a dead holder's
+  is free at once.
 - **A second memory image is refused at its first load,** in another process, on another machine, or in another container
   of the same process, since no lock is reentrant: a `TimeoutException` saying the tables are used by another memory image,
   held for what, by which process, on which machine, and since when, as the holder recorded itself, and how to declare a
   wait. A first load that fails takes nothing, and the next use tries again.
 - **`WaitingForAnotherMemoryImageToReleaseTheStorage(atMost)`** has the first load wait for the holder to release the lock,
-  trying every 100 milliseconds on the server engines and every 50 on SQLite, so it isn't fair. For a hand-over, such as the
-  tooling hub's: Compze doesn't tell the holder that another waits, the consumer's own hand-over does.
-- **SQLite's holder records itself in the lock's file, not in a table:** a write to the database waits for SQLite's write
-  lock, which a unit of work could already hold on the same database when the store's first use comes inside it.
-  `IProcessLock.LastHoldersDescription()` was added to Compze.Threading.Interprocess for this.
+  trying every 100 milliseconds, so it isn't fair. For a hand-over, such as the tooling hub's: Compze doesn't tell the
+  holder that another waits, the consumer's own hand-over does.
 - **A lost lock stops the commits:** should the session holding the lock die under a live holder, as when the database
   becomes unreachable, another memory image may take the tables. The store logs it, and every unit of work that changes it,
   and `WriteAllToStorage`, fails from then on.
@@ -120,7 +116,7 @@ They commit, or roll back, with the transaction, whose decision the database's c
 
 ## Memory follows only a committed transaction
 
-**The database commits as the transaction's decision, on all four databases; memory installs the copies afterwards, in the
+**The database commits as the transaction's decision, on all three databases; memory installs the copies afterwards, in the
 transaction's second phase, before the units of work's locks are released.**
 
 What .NET's transactions do, verified on .NET 11 with Compze's participants:
@@ -129,10 +125,10 @@ What .NET's transactions do, verified on .NET 11 with Compze's participants:
   decision, after every participant has prepared and before any is told the outcome.
 - **PostgreSQL's connection,** Npgsql's, enlists as a volatile participant that can commit in a single phase, and does when
   it is the only one of its phase. A commit that fails aborts the transaction.
-- **Compze's SQLite and MySQL connections** enlist as the transaction's durable participant (8095f168a), which .NET asks to
-  commit in a single phase after every volatile participant has prepared, however many there are. For MySQL that takes the
-  connection's enlistment from MySqlConnector (`AutoEnlist=false`): Compze begins the transaction at the isolation level of
-  the ambient transaction, and commits it.
+- **Compze's MySQL connection** enlists as the transaction's durable participant (8095f168a), which .NET asks to commit in
+  a single phase after every volatile participant has prepared, however many there are. That takes the connection's
+  enlistment from MySqlConnector (`AutoEnlist=false`): Compze begins the transaction at the isolation level of the ambient
+  transaction, and commits it.
 
 - **Memory installs in the second phase,** so `OnCommittedSuccessfully` and the tevents' observers, which run at the
   transaction's completion, see the installed copies by construction, on every database.
@@ -157,14 +153,12 @@ What .NET's transactions do, verified on .NET 11 with Compze's participants:
 | A crash before the database commits | The database rolls back; the process's memory dies with it; its next start loads the tables |
 | A crash after the database commits, before memory installs | Memory dies with the process; the next start loads the tables, which have the commit |
 | The database's commit fails | The transaction aborts: memory installs nothing; the locks are released at completion |
-| A process dies holding the tables | The database releases the lock with its session, or the operating system SQLite's lock file with the process; the next memory image takes them at once |
+| A process dies holding the tables | The database releases the lock with its session; the next memory image takes them at once |
 | The session holding the lock dies under a live holder | The holder is told, logs it, and commits nothing more; another memory image may take the tables |
 
 ## Costs and limits
 
 - **No round trip for a read or a get for update;** a commit's round trips are its rows' writes.
-- **On SQLite, every transaction that writes the database runs alone,** across processes and endpoints: Compze's gate
-  within a process, `BEGIN IMMEDIATE` across them. Already true of everything Compze does on SQLite.
 - **One store per database,** and one memory image at a time of it.
 - **A reload serializes each taggregate the store held,** once or twice.
 

@@ -220,5 +220,6 @@ called each private setter and non-public constructor through reflection; delega
 
 - The optimizations profiling found and left, above.
 
-CI runs every combination with System.Text.Json, and Newtonsoft with SqliteMemory, and the default combinations of the test
-configuration are System.Text.Json's: Magnus's go, 2026-12-01.
+From Magnus's go on 2026-12-01, CI ran every combination with System.Text.Json, and Newtonsoft with SqliteMemory, and the
+default combinations of the test configuration were System.Text.Json's. Newtonsoft and SQLite have been removed since: System.Text.Json
+is Compze's one serializer.

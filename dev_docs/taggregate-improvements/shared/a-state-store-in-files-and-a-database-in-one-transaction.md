@@ -36,7 +36,7 @@ was then lost, and a tessage may count as handled while its change was lost. Fou
 - **A unit of work that only reads the state store is never refused:** the files join the transaction only when the unit
   of work has something to write to them.
 - **A SQL Server connection opened outside Compze is refused by .NET itself,** with its `NotSupportedException` about
-  implicit distributed transactions, since both it and the files are durable participants. A PostgreSQL, MySQL or SQLite
+  implicit distributed transactions, since both it and the files are durable participants. A PostgreSQL or MySQL
   connection opened outside Compze isn't seen: their drivers enlist as volatile participants. `StoredInFiles`'s
   documentation says so.
 - **The files never commit as part of a distributed transaction, whatever is allowed:** they refuse a transaction that is

@@ -2,14 +2,13 @@
 
 ## Current State
 
-The SQL layer uses **pure ADO.NET** with raw SQL string literals, duplicated across 4 provider projects:
+The SQL layer uses **pure ADO.NET** with raw SQL string literals, duplicated across 3 provider projects:
 
 | Project | Driver |
 |---------|--------|
 | `Compze.Sql.MicrosoftSql` | `Microsoft.Data.SqlClient` |
-| `Compze.Sql.MySql` | `MySql.Data` |
+| `Compze.Sql.MySql` | `MySqlConnector` |
 | `Compze.Sql.PostgreSql` | `Npgsql` |
-| `Compze.Sql.Sqlite` | `Microsoft.Data.Sqlite` |
 
 Each functional area (DocumentDb, Inbox, Outbox, TeventStore, DbPool, Schema) is **fully reimplemented per provider**. There is no query builder, no dialect abstraction — every SQL string is hand-written per engine.
 
@@ -19,24 +18,25 @@ Each functional area (DocumentDb, Inbox, Outbox, TeventStore, DbPool, Schema) is
 - **~140 distinct raw SQL statement locations**
 - **~3,000–4,000 lines** of duplicated SQL layer code
 
+These numbers, and the file counts under [Estimated Impact](#estimated-impact), were counted with a fourth provider,
+SQLite's, which went with SQLite on 2026-12-05.
+
 ## Where linq2db Would Help
 
 ### 1. DocumentDb — Highest Impact
 
-The 4 implementations are **~95% identical**. The only differences are:
+The 3 implementations are **~95% identical**. The only differences are:
 
-| Variation | MsSql | MySql | PgSql | Sqlite |
-|-----------|-------|-------|-------|--------|
-| String param helper | `AddNVarcharParameter` | `AddVarcharParameter` | `AddVarcharParameter` | `AddVarcharParameter` |
-| Text param helper | `AddNVarcharMaxParameter` | `AddMediumTextParameter` | `AddMediumTextParameter` | `AddMediumTextParameter` |
-| DateTime param | `AddDateTime2Parameter` | `AddDateTime2Parameter` | `AddTimestampWithTimeZone` | `AddDateTime2Parameter` |
-| GUID storage | native `uniqueidentifier` | native GUID | native UUID | `varchar(36)` string |
-| GUID reading | `reader.GetGuid(n)` | `reader.GetGuid(n)` | `reader.GetGuid(n)` | `Guid.Parse(reader.GetString(n))` |
-| Update lock hint | `With(UPDLOCK, ROWLOCK)` | *(none)* | *(none)* | *(none)* |
-| PK exception type | `SqlException` | `MySqlException` | `PostgresException` | `SqliteException` |
-| Prepare statement | No | No | Yes | No |
+| Variation | MsSql | MySql | PgSql |
+|-----------|-------|-------|-------|
+| String param helper | `AddNVarcharParameter` | `AddVarcharParameter` | `AddVarcharParameter` |
+| Text param helper | `AddNVarcharMaxParameter` | `AddMediumTextParameter` | `AddMediumTextParameter` |
+| DateTime param | `AddDateTime2Parameter` | `AddDateTime2Parameter` | `AddTimestampWithTimeZone` |
+| Update lock hint | `With(UPDLOCK, ROWLOCK)` | *(none)* | *(none)* |
+| PK exception type | `SqlException` | `MySqlException` | `PostgresException` |
+| Prepare statement | No | No | Yes |
 
-With linq2db: **1 implementation** instead of 4, dialect differences handled automatically.
+With linq2db: **1 implementation** instead of 3, dialect differences handled automatically.
 
 ### 2. SQL Injection-Adjacent Patterns — Safety Improvement
 
@@ -56,30 +56,30 @@ While these use `Guid`/`int` types (injection unlikely), the pattern is unsafe. 
 
 ### 3. Inbox/Outbox — Same Pattern as DocumentDb
 
-4 copies of largely identical CRUD with minor dialect tweaks. Would collapse to single implementations.
+3 copies of largely identical CRUD with minor dialect tweaks. Would collapse to single implementations.
 
 ### 4. Schema DDL — Moderate Impact
 
-`CreateTable<T>()` handles type mapping (`uniqueidentifier` → `UUID` → `TEXT`) and `IF NOT EXISTS` automatically. Would replace 4 separate Schema partial classes per functional area.
+`CreateTable<T>()` handles type mapping (`uniqueidentifier` → `UUID`) and `IF NOT EXISTS` automatically. Would replace 3 separate Schema partial classes per functional area.
 
 ## Where It Wouldn't Help Much
 
-### 1. TeventStore ReadOrder — Structural Data Model Divergence
+### 1. TeventStore ReadOrder — Read Differently per Provider
 
 | Provider | ReadOrder Storage |
 |----------|------------------|
 | SQL Server | Single `decimal(38,19)` column, read via `GetSqlDecimal` |
 | MySQL | Single `decimal(38,19)` column, read as `string` with locale fix |
 | PostgreSQL | Single `numeric(38,19)` column, read as `string` with locale fix |
-| SQLite | **Two INTEGER columns** (IntegerPart + FractionPart) |
 
-This isn't a dialect difference — the *data model itself* diverges. linq2db can't abstract this away; provider-specific mapping logic would still be required.
+Every provider stores the read order in one column; SQLite's two-column storage went with SQLite on 2026-12-05. How each
+provider reads it still differs, so provider-specific mapping logic would still be required.
 
 ### 2. Complex Lock Hints
 
 - SQL Server: `WITH(UPDLOCK, READCOMMITTED, ROWLOCK)` table hints
 - PostgreSQL: `FOR UPDATE` + separate `TaggregateLock` table
-- MySQL/SQLite: No locking or partially commented out
+- MySQL: `FOR UPDATE` + a row per taggregate in a separate lock table
 
 linq2db has `TableHint`/`SubQueryHint` extensions, but they're somewhat clunky and not all hints are supported.
 
@@ -124,10 +124,10 @@ linq2db generates SQL and maps results — no change tracking, no identity maps,
 
 **Worth pursuing.** Start with a proof-of-concept branch converting DocumentDb only:
 
-1. Add `linq2db` NuGet reference to one provider project (e.g., `Compze.Sql.Sqlite`)
-2. Rewrite `SqliteDocumentDbSqlLayer` using linq2db
+1. Add `linq2db` NuGet reference to one provider project (e.g., `Compze.DocumentDb.PostgreSql`)
+2. Rewrite `PgSqlDocumentDbSqlLayer` using linq2db
 3. Verify tests pass unchanged
-4. If successful, create a single dialect-agnostic `DocumentDbSqlLayer` and remove the 4 provider-specific copies
+4. If successful, create a single dialect-agnostic `DocumentDbSqlLayer` and remove the 3 provider-specific copies
 5. Expand to Inbox/Outbox, then tackle TeventStore last
 
 This validates the approach with the lowest risk (DocumentDb is the simplest area with the most duplication).

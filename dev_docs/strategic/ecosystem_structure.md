@@ -75,7 +75,6 @@ These are the lowest-level building blocks. Each is a promotable concept in its 
 - `src/Compze.DbPool.MicrosoftSql`
 - `src/Compze.DbPool.MySql`
 - `src/Compze.DbPool.PostgreSql`
-- `src/Compze.DbPool.Sqlite`
 - `test/Compze.DbPool.Tests` — DbPool tests
 - **Dependencies**: Contracts, Functional, DependencyInjection, Logging, SystemCE, ThreadingCE, Sql (internal)
 
@@ -108,7 +107,6 @@ Core was designed around minimizing project count to avoid overloading Visual St
 - `src/Compze.Sql.MicrosoftSql`
 - `src/Compze.Sql.MySql`
 - `src/Compze.Sql.PostgreSql`
-- `src/Compze.Sql.Sqlite`
 - **Dependencies**: Contracts, DependencyInjection, Logging, SystemCE, ThreadingCE
 
 ### Serialization
