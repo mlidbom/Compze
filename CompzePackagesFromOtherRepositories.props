@@ -7,7 +7,7 @@
        refuse to leave such a package unreleased (.github/scripts/lib/ShippedDependencies.ps1). -->
   <PropertyGroup>
     <!-- mlidbom/Compze.DbPool: one version for all its packages. -->
-    <CompzeDbPoolVersion>0.18.0-alpha</CompzeDbPoolVersion>
+    <CompzeDbPoolVersion>0.19.0-alpha</CompzeDbPoolVersion>
     <!-- mlidbom/Compze.Utilities: a version per release family, named after the family. -->
     <CompzeXUnitVersion>0.13.0-beta</CompzeXUnitVersion>
     <CompzeMustVersion>0.13.0-alpha</CompzeMustVersion>
