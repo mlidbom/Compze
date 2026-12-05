@@ -47,7 +47,7 @@ the files.
 - **Contracts' assertions become the BCL's checks,** since the decisions name only the two Threading packages.
 - **Released:** the DbPool libraries and the service.
 
-### 3. DbPool's client and service speak a protocol of their own (3–5 days, two releases)
+### 3. DbPool's client and service speak a protocol of their own (3–5 days)
 
 - **The protocol:** TCP, one request and one reply per connection, JSON through the BCL's System.Text.Json, a version
   in every request. Three operations: open a pool, reserve a database (with its schema, or none), return a pool. The
@@ -56,12 +56,13 @@ the files.
 - **Kept, each with a specification:** the first synchronous reservation with every thread-pool thread held (the
   synchronous path uses blocking sockets, no thread-pool work at all); the retry after a lost reply; 5 seconds to find
   a service the first time, 30 to find one again; a full pool, an unreachable service and a refusal told apart.
-- **Old clients go on working:** every Compze branch not yet merged with main runs today's client, over Tessaging.
-  - **3a, the service alone:** it serves both, the old protocol at port 7531 as now, the new one at a new port, 7532.
-    I update both machines' services, and threadripper's firewall for the new port.
-  - **3b, the client:** it speaks only the new protocol. Compze's `CompzeDbPoolService` setting moves to port 7532.
-  - The client drops Tessaging, Hosting, Serialization.SystemTextJson, the dependency injection packages and
-    TypeIdentifiers. The service keeps them until step 5 removes the old protocol.
+- **One switch, at port 7531 as now** (Magnus, 2026-12-05: no stage serving both protocols). The client and the
+  service switch in one release, and I update both machines' services as it ships. A branch not yet merged with main
+  past it fails its PostgreSQL, MySQL and SQL Server tests against the machines' services until it does; SQLite and CI,
+  which starts the service from the branch's own source, are unaffected. `compze-owner-rep` tells the aigents.
+- **Gone from the client and the service:** Tessaging, Hosting, Serialization.SystemTextJson, the dependency injection
+  packages and TypeIdentifiers. The service keeps Microsoft's hosting, for running as a Windows service, and the
+  database drivers.
 - **Measured again:** lending times, from this machine against threadripper's service, against today's.
 
 ### 4. Compze takes DbPool and its service from nuget (2–3 days)
@@ -75,10 +76,8 @@ the files.
 - **DbPool's own CI workflow,** which runs its specifications on SQLite and the three servers, runs here only when
   DbPool's files change. The same file moves with them in step 5.
 
-### 5. The move (1–2 days)
+### 5. The move (1 day)
 
-- **The old protocol goes,** once Compze's active branches have merged main past step 3b; I check them first. The
-  service then depends on the Threading packages, the database drivers and Microsoft's hosting alone. Released.
 - **The repository:** created once `compze-owner-rep` agrees; DbPool's files moved with their history; a solution,
   build files, `nuget.config`, and CI and publish workflows of its own, after FlexRef's. The DbPool commands of the
   DevScripts move with it (`C-Start-DbPoolService`, `C-Stop-DbPoolService`, `C-Update-InstalledDbPoolService`,
@@ -105,15 +104,14 @@ From `compze-owner-rep`, Magnus on topic `54e2094d5a4e4b208d4352eb8eeab117`, the
 ## What changes for whom
 
 - **Compze's tests,** DbPool's only consumer: the new adapter packages and their namespaces in place of
-  `Compze.DbPool.<database>`; no `SetLogLevel`; the service at port 7532.
+  `Compze.DbPool.<database>`; no `SetLogLevel`. The tooling, which runs a service of its own, takes the new client and service together.
 - **No shipped Compze package depends on DbPool,** before or after.
-- **The machines:** both services updated at steps 3a, 3b and 5, by the standing approval of 2026-12-04.
+- **The machines:** both services updated at step 3, as it ships, and after, by the standing approval of 2026-12-04.
 - **Releases from then on:** a Tessaging or Compze.Sql release needs no DbPool release. A Threading fix that DbPool
   needs ships from Compze first.
 
 ## Things decided on the way
 
-- **Two releases for step 3,** rather than a coordinated switch: the branches other aigents work on keep working.
 - **No hook in DbPool for Compze's derived driver pools:** the adapter clears them before it disposes the pool.
 - **The starvation fixture is copied** into DbPool's harness. Whether Compze.Threading.Testing should offer it is a
   question I'll put on a topic of its own if the copy shows it belongs there.
