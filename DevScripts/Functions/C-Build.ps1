@@ -7,6 +7,14 @@ function C-Build {
     .DESCRIPTION
     Builds the Compze solution. Optionally performs a deep clean before building.
 
+    After the build it says how many projects it compiled, and counts the warnings in every project, compiled or not, in its
+    last line: "Warnings in all 110 projects: 0, of which this build reported 0." MSBuild reports a project's warnings only
+    in a build that compiles it, so its own "0 Warning(s)" after an up-to-date build says nothing of the code. For each
+    project it didn't compile, C-Build lists the warnings its last compile reported, which the compiler wrote to an error
+    log beside the assembly it compiled (ErrorLog in Directory.Build.targets; any build writes it, Rider's too). A project
+    whose last compile left no error log, such as one by a build of a commit from before ErrorLog was set, is named, and
+    the count says it leaves that project out: C-Build -Clean compiles every project again.
+
     Builds with 8 MSBuild nodes (-maxCpuCount:8), or one for each logical processor on a machine with fewer, where dotnet
     by default starts one for each logical processor: on a machine with more, 8 build no slower, and take less of its
     processor time. dev_docs/msbuild-node-counts-of-builds-and-test-runs.md has the measurements. MSBuild and its nodes run
@@ -102,13 +110,20 @@ function C-Build {
             C-Clean
         }
         
-        dotnet build $script:CompzeSolutionPath $script:ArgumentsThatKeepABuildToItsShareOfTheMachine
+        # The file logger writes each warning the build reports, for the report of every project's warnings. Quiet, or MSBuild
+        # would pass it every detail from each node, which made an up-to-date build a second slower.
+        $warningsTheBuildReportedLog = Join-Path $script:CompzeRoot 'obj\warnings-the-last-c-build-reported.log'
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $warningsTheBuildReportedLog) | Out-Null
+        $buildStartedAtUtc = [DateTime]::UtcNow
+        dotnet build $script:CompzeSolutionPath $script:ArgumentsThatKeepABuildToItsShareOfTheMachine -fileLogger "-fileLoggerParameters:LogFile=$warningsTheBuildReportedLog;WarningsOnly;Verbosity=quiet"
 
         if ($LASTEXITCODE -ne 0) {
             Write-CommandFailure -Command $PSCmdlet -Message "Build failed!"
             return
         }
-        
+
+        Get-EveryProjectsWarningsReport -SolutionPath $script:CompzeSolutionPath -BuildStartedAtUtc $buildStartedAtUtc -WarningsTheBuildReportedLog $warningsTheBuildReportedLog
+
         # Set success exit code
         $global:LASTEXITCODE = 0
     } finally {
