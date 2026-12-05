@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using Compze.Threading;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Contracts;
@@ -365,20 +366,21 @@ public abstract partial class Endpoint : IEndpoint
          return;
       }
       this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) disposing");
-      try
+      //Completes synchronously when the caller stopped the endpoint first, so the container's disposal below begins on the
+      //calling thread - what a caller whose components are bound to one thread stops first for (see IEndpoint.StopAsync).
+      var stopping = StopAsync();
+      await stopping.caf(ConfigureAwaitOptions.SuppressThrowing);
+      if(!_stoppingFinished.Task.IsCompleted)
       {
-         //Completes synchronously when the caller stopped the endpoint first, so the container's disposal below begins on the
-         //calling thread - what a caller whose components are bound to one thread stops first for (see IEndpoint.StopAsync).
-         await StopAsync().caf();
-      }
-      finally
-      {
-         //A bounded stop attempt can finish before its work. A later disposal can release the container on
+         //A bounded stop attempt can end before its work, and fails then. A later disposal can release the container on
          //the caller's owning thread once the endpoint really stopped.
-         if(_stoppingFinished.Task.IsCompleted) await ReleaseResourcesOnceAsync().caf();
+         await stopping.caf();
+         return;
       }
 
-      ThrowWhatOnlyDisposalSurfaces();
+      var releasing = ReleaseResourcesOnceAsync().AsTask();
+      await releasing.caf(ConfigureAwaitOptions.SuppressThrowing);
+      ThrowWhatDisposalFailedOn(releasing);
    }
 
    async ValueTask ReleaseResourcesOnceAsync()
@@ -411,14 +413,28 @@ public abstract partial class Endpoint : IEndpoint
          throw new ObjectDisposedException(_configuration.Name, $"Endpoint '{_configuration.Name}' ({Id}) has been disposed.");
    }
 
-   ///<summary>Throws the failures that <see cref="StoppingFinished"/> does not carry: the background failures of the application's own<br/>
-   /// code (<see cref="IBackgroundExceptionReporter"/>), and the fatal failures reported after the endpoint stopped.</summary>
-   void ThrowWhatOnlyDisposalSurfaces()
+   ///<summary>Throws every failure the endpoint's disposal met, so that none hides another: the failure its stop ended on<br/>
+   /// (<see cref="StoppingFinished"/>), then the failure releasing its resources, <paramref name="releasing"/>'s, then the failures<br/>
+   /// only disposal surfaces (<see cref="WhatOnlyDisposalSurfaces"/>). One failure is thrown as it is.</summary>
+   void ThrowWhatDisposalFailedOn(Task releasing)
+   {
+      List<Exception> failures = [.._stoppingFinished.Task.Exception?.InnerExceptions ?? [], ..FailuresOf(releasing)];
+      if(WhatOnlyDisposalSurfaces() is {} onlyDisposalSurfaces) failures.Add(onlyDisposalSurfaces);
+      if(failures.Count == 1) ExceptionDispatchInfo.Throw(failures[0]);
+      if(failures.Count > 1)
+         throw new AggregateException($"Endpoint '{_configuration.Name}' ({Id}) was disposed with several failures. Of the failure its stop ended on, the failure releasing its resources and the failures on background threads, these are the ones that occurred, in that order.", failures);
+
+      static IEnumerable<Exception> FailuresOf(Task task) => task.IsCanceled ? [new TaskCanceledException(task)] : task.Exception?.InnerExceptions ?? [];
+   }
+
+   ///<summary>The failures that <see cref="StoppingFinished"/> does not carry: the background failures of the application's own<br/>
+   /// code (<see cref="IBackgroundExceptionReporter"/>), and the fatal failures reported after the endpoint stopped. Null when there<br/>
+   /// are none.</summary>
+   AggregateException? WhatOnlyDisposalSurfaces()
    {
       var failures = _fatalFailures.Reported.Skip(_fatalFailuresSurfacedByStopping)
                                    .Concat(_backgroundExceptionReporter.ReportedExceptions)
                                    .ToList();
-      if(failures.Count > 0)
-         throw new AggregateException("Exceptions were thrown on background threads during endpoint execution.", failures);
+      return failures.Count > 0 ? new AggregateException("Exceptions were thrown on background threads during endpoint execution.", failures) : null;
    }
 }
