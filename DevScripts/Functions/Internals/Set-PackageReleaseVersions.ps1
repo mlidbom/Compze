@@ -113,7 +113,7 @@ function Set-PackageReleaseVersions {
     $toPrepare = @(foreach ($package in $packages) {
         if (-not $package.IsReleased -or ($PackageId -and $PackageId -notcontains $package.PackageId)) { continue }
         if ($changedSinceRelease -contains $package.PackageId) {
-            [PSCustomObject]@{ Package = $package; GainedLines = @(); Reason = 'its shipped files'; Patch = $false }
+            [PSCustomObject]@{ Package = $package; GainedLines = @(); Reason = 'what it ships';Patch = $false }
             continue
         }
         $gainedLines = @(Get-ChangelogLinesGainedSinceTheRelease $package)

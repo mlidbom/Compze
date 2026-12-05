@@ -25,18 +25,21 @@ at the one step that must wait, for the minutes `shared-feed` and `github-releas
 ## Prepare after the last merge of main
 
 First find what changed without entries: `C-Get-PackagesChangedSinceTheirRelease` lists each package
-whose shipped files changed since its release tag, with whether its version is bumped and its changelog changed, and
-the packages its release releases as well (below). A package that changed needs its entries before the preparation,
+whose shipped files or shipped dependencies changed since its release tag, with whether its version is bumped and its
+changelog changed, and the packages its release releases as well (below). Its shipped dependencies are what its nuspec
+states, such as a version that `CompzePackagesFromOtherRepositories.props` sets, which changes no file of the package's
+own (`.github/scripts/lib/ShippedDependencies.ps1`). A package that changed needs its entries before the preparation,
 which takes only what changelogs gained.
 
 - **A change that ships nothing a consumer sees** needs no release: comments only, or build settings that produce the
   same result. Check it against `git diff <release tag> HEAD -- src/<PackageId>`, then acknowledge it:
   `C-Acknowledge-UnreleasedChanges <PackageId>, ... -Reason '<why>'`. That records it in
   `.github/scripts/AcknowledgedUnreleasedChanges.txt`, to commit with the release, and it lasts until the package is
-  next released. It only records: it prepares nothing.
+  next released. It only records: it prepares nothing. It covers changed files only: a changed dependency always
+  ships, so raising a version in `CompzePackagesFromOtherRepositories.props` releases each package that ships it.
 - **Otherwise `C-Prepare-Release` refuses,** changing nothing, as `C-SimulateRelease` and Create Releases do: a package
   the release leaves at its released version must not have unacknowledged changes since its release tag. The refusal
-  names each package and its changed files.
+  names each package with its changed files and dependencies.
 
 `C-Prepare-Release` prepares every package whose changelog gained entries since its release.
 

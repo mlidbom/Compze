@@ -4,7 +4,10 @@
 #
 # C-Prepare-Release, C-SimulateRelease and the Create Releases workflow refuse while a package that the release doesn't
 # release has shipped files that changed since its release tag, unless the changes are acknowledged here. For a package
-# named here, they look only at the changes after the later of its release tag and the commit named here.
+# named here, they look only at the changes after the later of its release tag and the commit named here. They also refuse
+# while its shipped dependencies changed since its release tag, such as a version that
+# CompzePackagesFromOtherRepositories.props sets, and nothing here covers that: consumers restore what a package depends
+# on, so only a release ships a change to it (.github/scripts/lib/ShippedDependencies.ps1).
 #
 # One line per package: <PackageId> <full commit id> <reason>, the commit being the one up to which the package's
 # changes are acknowledged. C-Acknowledge-UnreleasedChanges <PackageId> -Reason '<why>' writes the line for HEAD, and

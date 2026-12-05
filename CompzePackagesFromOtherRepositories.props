@@ -3,7 +3,8 @@
        DevScripts' Get-CompzeReleaseRepositories lists. Every project's PackageReference to one of them names its version by
        one of these properties, so that Compze takes a new release in one place. Imported by Directory.Build.targets: MSBuild
        evaluates every property, those of the .targets files included, before any item, so the PackageReferences of the
-       project files see them. -->
+       project files see them. A changed version changes what each package that depends on it ships: the release checks
+       refuse to leave such a package unreleased (.github/scripts/lib/ShippedDependencies.ps1). -->
   <PropertyGroup>
     <!-- mlidbom/Compze.DbPool: one version for all its packages. -->
     <CompzeDbPoolVersion>0.16.0-alpha</CompzeDbPoolVersion>
