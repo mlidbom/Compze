@@ -1,6 +1,6 @@
+using System.Globalization;
 using Compze.Contracts;
 using Compze.DbPool._private;
-using Compze.Internals.SystemCE;
 using JetBrains.Annotations;
 using MemoryPack;
 
@@ -30,8 +30,8 @@ partial class DbPoolDatabase
 
    static int IdFromName(string name)
    {
-      var nameIndex = name.ReplaceOrdinal(PoolDatabaseNamePrefix, "");
-      return IntCE.ParseInvariant(nameIndex);
+      var nameIndex = name.Replace(PoolDatabaseNamePrefix, "", StringComparison.Ordinal);
+      return int.Parse(nameIndex, CultureInfo.InvariantCulture);
    }
 
    internal DbPoolDatabase Release()

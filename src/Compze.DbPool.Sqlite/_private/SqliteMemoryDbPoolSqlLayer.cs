@@ -1,5 +1,4 @@
 using Compze.DbPool._internal;
-using Compze.Internals.SystemCE.LinqCE;
 using Compze.Threading.ResourceAccess;
 using Microsoft.Data.Sqlite;
 
@@ -7,10 +6,11 @@ namespace Compze.DbPool.Sqlite._private;
 
 ///<summary>The <see cref="IDbPoolSqlLayer"/> of in-memory SQLite databases, each kept alive by a connection the layer holds open, and private<br/>
 /// to the pool whose layer it is.</summary>
-///<remarks>Its full type name keys the machine-wide state of its databases, so renaming it, or moving it to another namespace, would have an<br/>
-/// old and a new DbPool on one machine reserve the same databases apart.</remarks>
 sealed class SqliteMemoryDbPoolSqlLayer : IDbPoolSqlLayer
 {
+   ///<summary>The full name this type had when the name of the machine-wide state was derived from it, which every DbPool version since has used.</summary>
+   public string MachineWideStateName => "Compze.DbPool.Sqlite._private.SqliteMemoryDbPoolSqlLayer";
+
    readonly string _poolId = Guid.NewGuid().ToString();
 
    // Keep one connection open per database to prevent the in-memory database from disappearing when the last connection is closed
@@ -50,11 +50,11 @@ sealed class SqliteMemoryDbPoolSqlLayer : IDbPoolSqlLayer
    {
       _keepInMemoryDatabaseAliveConnections.Locked(keepAliveConnections =>
       {
-         keepAliveConnections.Values.ForEach(connection =>
+         foreach(var connection in keepAliveConnections.Values)
          {
             SqliteConnection.ClearPool(connection);
             connection.Dispose();
-         });
+         }
          keepAliveConnections.Clear();
       });
    }

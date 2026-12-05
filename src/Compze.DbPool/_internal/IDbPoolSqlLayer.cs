@@ -4,6 +4,11 @@ namespace Compze.DbPool._internal;
 /// machine-wide state says which are reserved, and the layer does the rest, in the reserving pool's process.</summary>
 interface IDbPoolSqlLayer
 {
+   ///<summary>The name of the <see cref="_private.DbPoolMachineWideState"/> that the pools of this layer reserve their databases in, on this<br/>
+   /// machine. Every DbPool version that lends the layer's databases must name it the same, or an older and a newer one would reserve the<br/>
+   /// same databases apart: so it never changes.</summary>
+   string MachineWideStateName { get; }
+
    void ResetDatabase(DbPoolDatabase db, CancellationToken cancellationToken);
 
    string ConnectionStringFor(DbPoolDatabase db);

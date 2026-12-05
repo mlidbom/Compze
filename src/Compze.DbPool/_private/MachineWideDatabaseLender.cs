@@ -1,8 +1,6 @@
 using Compze.Contracts;
 using Compze.Internals.Logging;
-using Compze.Internals.SystemCE;
-using Compze.Internals.SystemCE.ReflectionCE;
-using Compze.Internals.SystemCE.TransactionsCE;
+using System.Transactions;
 using Compze.DbPool._internal;
 using Compze.Threading.ResourceAccess;
 
@@ -25,11 +23,11 @@ sealed class MachineWideDatabaseLender : IDatabaseLender
    {
       _sqlLayer = sqlLayer;
       _reservationLength = reservationLength;
-      _machineWideState = new DbPoolMachineWideState(sqlLayer.GetType().GetFullNameCompilable(), sqlLayer.MaximumNumberOfDatabases, PatienceWithNoFreeDatabase);
+      _machineWideState = new DbPoolMachineWideState(sqlLayer.MachineWideStateName, sqlLayer.MaximumNumberOfDatabases, PatienceWithNoFreeDatabase);
    }
 
    ///<summary>How long a reservation waits for a free database, when every database the SQL layer allows is reserved, before it gives up.</summary>
-   static readonly TimeSpan PatienceWithNoFreeDatabase = 45.Seconds();
+   static readonly TimeSpan PatienceWithNoFreeDatabase = TimeSpan.FromSeconds(45);
 
    ///<summary>Lends an empty database: SQLite's pools set no schema up, since creating a SQLite table costs next to nothing.</summary>
    public LentDatabase Lend(string reservationName, DatabaseSchema schema, ILogger log, CancellationToken cancellationToken)
@@ -58,7 +56,7 @@ sealed class MachineWideDatabaseLender : IDatabaseLender
       try
       {
          log.Debug($"Resetting database {database.Name}");
-         TransactionScopeCe.SuppressAmbient(() => _sqlLayer.ResetDatabase(database, cancellationToken));
+         OutsideTheCallersAmbientTransaction(() => _sqlLayer.ResetDatabase(database, cancellationToken));
       }
 #pragma warning disable CA1031 //It's hard to know what kind of exception a sql layer may end up throwing, and it's likewise hard to see any other action to take than nuking the database and starting over
       catch(Exception exception) when(exception is not OperationCanceledException && !cancellationToken.IsCancellationRequested)
@@ -66,7 +64,14 @@ sealed class MachineWideDatabaseLender : IDatabaseLender
 #pragma warning restore CA1031
          cancellationToken.ThrowIfCancellationRequested();
          log.Warning(exception, $"Resetting database {database.Name} failed. Calling {nameof(IDbPoolSqlLayer.EnsureDatabaseExistsAndIsEmpty)}");
-         TransactionScopeCe.SuppressAmbient(() => _sqlLayer.EnsureDatabaseExistsAndIsEmpty(database, cancellationToken));
+         OutsideTheCallersAmbientTransaction(() => _sqlLayer.EnsureDatabaseExistsAndIsEmpty(database, cancellationToken));
+      }
+
+      static void OutsideTheCallersAmbientTransaction(Action reset)
+      {
+         using var suppressingTheCallersAmbientTransaction = new TransactionScope(TransactionScopeOption.Suppress);
+         reset();
+         suppressingTheCallersAmbientTransaction.Complete();
       }
    }
 

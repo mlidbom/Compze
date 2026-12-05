@@ -1,7 +1,6 @@
 using Compze.Contracts;
 using Compze.DbPool.SystemCE;
 using Compze.Internals.Logging;
-using Compze.Internals.SystemCE;
 using Compze.DbPool._private.Tasks;
 using Compze.Threading;
 using Compze.Threading.ResourceAccess;
@@ -16,7 +15,7 @@ sealed partial class DbPool : StrictlyManagedResourceBase<DbPool>, IDbPool
 {
    ///<summary>How long a pool's reservations last unless its creator says otherwise: 65 seconds, or 10 minutes when a debugger is attached as the<br/>
    /// pool is created, so that a test stopped at a breakpoint keeps its databases.</summary>
-   internal static TimeSpan DefaultReservationLength => System.Diagnostics.Debugger.IsAttached ? 10.Minutes() : 65.Seconds();
+   internal static TimeSpan DefaultReservationLength => System.Diagnostics.Debugger.IsAttached ? TimeSpan.FromMinutes(10) : TimeSpan.FromSeconds(65);
 
    ///<summary>A pool whose reservations last <paramref name="reservationLength"/>, else <see cref="DefaultReservationLength"/>, borrowing its<br/>
    /// databases from the lender <paramref name="lenderFor"/> creates for that length: how each database's package creates its pools.</summary>
@@ -35,7 +34,7 @@ sealed partial class DbPool : StrictlyManagedResourceBase<DbPool>, IDbPool
    ///<summary>How long a call waits for another call that is reserving and resetting the database for the same reservation name, and<br/>
    /// <see cref="Dispose"/> for the calls still doing so: longer than a reservation waits for a free database, and<br/>
    /// than a reset takes on a server that a test suite keeps busy.</summary>
-   static readonly WaitTimeout WaitForAnotherCallsPreparation = new(2.Minutes());
+   static readonly WaitTimeout WaitForAnotherCallsPreparation = new(TimeSpan.FromMinutes(2));
 
    ///<summary>The pool's lock: held only to read and change the reservations, never while a database is reserved or reset.</summary>
    readonly IAwaitableThreadShared<Reservations> _reservations = IAwaitableThreadShared.New(new Reservations(), LockTimeout.Seconds(30));
