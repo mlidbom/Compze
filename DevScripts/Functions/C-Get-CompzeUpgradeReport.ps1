@@ -40,7 +40,7 @@ function C-Get-CompzeUpgradeReport {
 
     It reads each upgrade's changelogs and projects in the repository that released the version, its release repository
     (Get-CompzeReleaseRepositories), which the version's package names: this Compze checkout for the packages Compze
-    releases, and a clone of its own repository, under this checkout's obj folder, for a package released from there,
+    releases, and a clone of its own repository, in the temporary folder, for a package released from there,
     such as the DbPool family. It fetches each first, to have the latest release tags.
 
     What an upgrade breaks in the solution's code is not in the report: upgrade, and the build names it, once every

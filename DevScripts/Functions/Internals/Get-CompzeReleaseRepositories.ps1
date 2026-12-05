@@ -15,7 +15,8 @@ function Get-CompzeReleaseRepositories {
     - Url: the repository on GitHub, as package manifests name it (without .git).
     - IsThisRepository: whether it is Compze's own repository, whose checkout DevScripts runs from.
     - GitDirectory: where DevScripts reads its files at a revision: this checkout for Compze's own; for each other, a bare
-      clone under this checkout's obj folder, which C-Get-CompzeUpgradeReport clones and fetches.
+      clone in the temporary folder, which C-Get-CompzeUpgradeReport clones and fetches. Not in this checkout: a worktree
+      holding another repository can't be removed until it is deleted.
     - PackageIds: the packages it releases now. $null for Compze's own: each package with a project under its src/.
     - ReleaseTag: the tag of a package version's release, {PackageId} and {Version} standing for the package's; $null for
       a repository that tags no releases.
@@ -32,7 +33,7 @@ function Get-CompzeReleaseRepositories {
     [CmdletBinding()]
     param()
 
-    function CloneDirectory([string]$Name) { return Join-Path $script:CompzeRoot "obj/release-repositories/$Name.git" }
+    function CloneDirectory([string]$Name) { return Join-Path ([System.IO.Path]::GetTempPath()) "compze-release-repositories/$Name.git" }
 
     return @(
         [PSCustomObject]@{
