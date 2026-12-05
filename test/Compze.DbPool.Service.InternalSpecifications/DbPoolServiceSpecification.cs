@@ -29,7 +29,7 @@ public abstract class DbPoolServiceSpecification : UniversalTestBase
    protected override async Task InitializeAsyncInternal() => await StartTheServiceAsync();
 
    ///<summary>Starts the specification's service, at the port it had before when it is restarted, and points the pools of this process at it.</summary>
-   async Task StartTheServiceAsync()
+   protected async Task StartTheServiceAsync()
    {
       _service = await DbPoolService.StartAsync(Instance.ConfigurationOwningOnlyThis(PoolName, _port, MaximumNumberOfDatabases, HowLongAPoolWaits));
       _port = _service.Address.Port;
@@ -38,8 +38,26 @@ public abstract class DbPoolServiceSpecification : UniversalTestBase
 
    protected async Task RestartTheServiceAsync()
    {
-      await _service._assert().NotNull().DisposeAsync();
+      await StopTheServiceAsync();
       await StartTheServiceAsync();
+   }
+
+   ///<summary>Stops the specification's service: nothing listens at its address until <see cref="StartTheServiceAsync"/> starts it again.</summary>
+   protected async Task StopTheServiceAsync()
+   {
+      await _service._assert().NotNull().DisposeAsync();
+      _service = null;
+   }
+
+   ///<summary>Where the specification's service listens.</summary>
+   protected IPEndPoint ServiceAddress => _service._assert().NotNull().Address;
+
+   ///<summary>Starts a service that owns no SQL instance, and returns where it listens.</summary>
+   protected async Task<IPEndPoint> StartAServiceOwningNoInstanceAsync()
+   {
+      var service = await DbPoolService.StartAsync(new DbPoolServiceConfiguration { ListenOn = IPAddress.Loopback, Port = 0, PoolName = PoolName });
+      _otherServices.Add(service);
+      return service.Address;
    }
 
    ///<summary>Starts another service with the same pool name on the same instance.</summary>
