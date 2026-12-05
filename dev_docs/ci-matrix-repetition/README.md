@@ -208,13 +208,62 @@ Windows, as a test solution of their own.
   today and gives `dotnet test` only the test projects it should run. What leaving the 25 test projects out of the build
   would save is unmeasured: at most their share of the 2.2-minute build.
 
+## Every pair of components instead of every combination
+
+Asked on the topic, 2026-12-05: how much of every combination could go, losing very little of the realistic odds of
+catching a bug?
+
+- **The arrangement:** each job runs one or two DI containers instead of four, chosen so that every container still
+  meets every persistence layer, every transport and every serializer: 23 combinations on Linux instead of 72, 12 on
+  Windows instead of 24. Only the combinations file of each job changes.
+- **With the variant above,** a full run would take about 160 runner-minutes instead of 373, and its longest job about
+  13 minutes instead of 25; the jobs with a database server, 6 to 10 minutes. Estimated as above, with the `[PCT]` cases'
+  time falling with the number of DI containers a job runs; a long single test doesn't shrink, so jobs may come out a
+  couple of minutes longer.
+- **What it gives up:** a bug that shows only with three particular components at once, such as one DI container with
+  one persistence layer and one transport.
+- **What our record says of such bugs:**
+  - The failed runs of July to November 2026 followed the persistence layer, the transport and the operating system, not
+    the DI container (commit fc61ab357, which put the four containers into one job).
+  - In the failed jobs of the two days to 2026-12-05 02:12, the failed `[PCT]` cases fell evenly on the containers: 82
+    Microsoft, 79 Autofac, 82 DryIoc, 77 LightInject.
+  - The container bugs found in late November, DryIoc's and LightInject's disposal going on outside the thread pool
+    (commits b729f56a5, 1fa24324f), failed with that container whatever the persistence layer and transport.
+- **A serializer with a container:** the container only creates and disposes the serializer. A bug there shows with that
+  container whatever the serializer, or with that serializer whatever the container. Pairs still put each serializer with
+  each container.
+- **Pairs would also cover what the matrix lacks today:** Newtonsoft with the server persistence layers. Today it runs on
+  SqliteMemory only.
+- **The matrix stops multiplying:** with every combination, each new value of a component multiplies it. The third
+  transport took Linux from 48 combinations to 72, and a fourth would make it 96. With pairs, its size is set by the two
+  largest dimensions, 5 persistence layers by 4 DI containers, 20 pairs, so a new transport or serializer adds next to
+  nothing.
+
+## Attributes of their own for the tests that exercise part of the matrix
+
+Asked on the topic, 2026-12-05: should the tests that exercise only the transport, only the database, or neither, use
+`[PCT]` at all?
+
+- **Why they do:** `[PCT]` is the only attribute the test infrastructure takes components from, and it takes all four.
+  `TestEnv.SqlLayer`, `TestEnv.DIContainer`, `TestEnv.Serializer` and `TestEnv.Transport` are `PCTAttribute`'s dimension
+  values by position, and `CurrentTestsEndpointHost.Create` reads all four whenever a test creates a testing host,
+  registering the persistence layer's DbPool whether its endpoints use a database or not. A test that needs a container
+  or a transport had no other attribute to use.
+- **An attribute of their own instead,** such as one of DI container, serializer and transport, made with xUnitMatrix, is
+  better than the declaration proposed above: a test can't read a component its attribute lacks, so one that touches the
+  database fails, as the proposal's verification would make it.
+- **What it takes:**
+  - `TestEnv` reads a dimension by its type, not its position, and fails naming the dimension the test's attribute lacks.
+  - The test infrastructure reads the persistence layer where a database is used, such as by an exactly-once endpoint or
+    a tevent store, not when it creates the host.
+  - Each attribute reads a combinations file of its own, which CI writes only into the jobs that should run its tests.
+    Locally the build derives it from the main one.
+- **Its worth after the variant and pairs:** about 20 runner-minutes more.
+
 ## Further levers, each a decision of its own
 
-- **Every pair of components instead of every combination,** for the tests that exercise both persistence and transport:
-  the half of the test time that repeats nothing. Every pair of persistence layer, DI container, serializer and transport
-  needs 24 combinations on Linux where the matrix has 72, and 12 on Windows where it has 24. That would save about 90
-  more runner-minutes, at the cost of the combinations of three components. It is the todo of 2026-11-14 at the matrix
-  in `ci.yml`.
+- **Every pair of components instead of every combination:** [its section](#every-pair-of-components-instead-of-every-combination).
+  It is the todo of 2026-11-14 at the matrix in `ci.yml`.
 - **Fewer jobs.** Each job's fixed cost, setup, the build and starting the test hosts, would be about 3 minutes: 76 of the
   246 runner-minutes. After the proposal, the light jobs, such as Sqlite and SqliteMemory with NamedPipes or Tcp, are 6 to
   7 minutes each, half of it fixed. With the matrix handed to every job, which job runs which combinations no longer decides what is
