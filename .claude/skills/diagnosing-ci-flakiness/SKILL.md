@@ -52,8 +52,10 @@ rather than theorise further:
 - **One hunt at a time, across all aigents, on at most 8 runners at once.** A CI run takes nearly every runner the
   account has, and several hunts at once are a logjam that keeps anything else from running (Magnus, 2026-12-05, topic
   2584f97bd5a84eb18a9f133d6dcb08b9). Look at `gh run list --workflow flake-hunt.yml` before pushing one: a hunt that
-  starts while another is queued or under way fails at once, naming it. A hunt yields to the CI runs that a release or
-  top-priority work waits for: cancel it, and hunt again after them.
+  starts while another is queued or under way fails at once, naming it. A hunt waits while any CI run is queued, and
+  yields to the CI runs that a release or top-priority work waits for: cancel it, and hunt again after them. CI runs on
+  pushes to main only: a work branch's CI is started by hand, when its results are needed, with
+  `gh workflow run ci.yml --repo mlidbom/Compze --ref <branch>` (Magnus, 2026-12-05, same topic).
 - **Size a hunt to the failure rate, not to as many runs as fit.** Telling a 2% flake from none takes 150 to 300 runs:
   after 150 runs without a failure, a 2% flake was still missed 5% of the time, after 300, 0.2% of the time. Telling
   two rates apart takes far more: 3 failures in 160 runs before a change and 4 in 160 after it showed only that the
