@@ -15,9 +15,11 @@ nuget, through one new package per database, which hold what is Compze.Sql's.
 - **Steps 1 to 3 released together, 2026-12-05** (Create Releases 47490903259): Compze.DbPool 0.12.0, the providers,
   Compze.DbPool.ServiceClient 0.7.0, Compze.DbPool.Service 0.5.0, and Compze.Sql.Testing with its four database packages
   at 0.1.0, all `-alpha`. Both machines' services run 0.5.0, their `RegistryServerPort` renamed `Port`.
-- **Next, a patch:** a connection per request left a TIME_WAIT each, which used up a machine's ports for a service on
-  that machine at some 130 requests a second. The client now aborts each connection once it has read the answer
-  (ServiceClient 0.7.1, Service 0.5.1). Then step 4.
+- **A patch released, 2026-12-05** (Create Releases 47499206413): a connection per request left a TIME_WAIT each,
+  which used up a machine's ports for a service on that machine at some 130 requests a second. The client aborts each
+  connection once it has read the answer (ServiceClient 0.7.1), and the service waits for that (Service 0.5.1), which
+  also goes on accepting past a connection its client reset in the listening queue. Both machines' services run 0.5.1.
+- **Next: step 4.**
 
 ## The steps
 
