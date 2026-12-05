@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Nullable>enable</Nullable>
-    <Version>0.5.1-alpha</Version>
+    <Version>0.6.0-alpha</Version>
     <Description>How the PostgreSQL, MySQL and SQL Server providers of Compze.DbPool reserve their databases from a DbPool service on the network. Not for direct use: it has no public API.</Description>
   </PropertyGroup>
   <ItemGroup>

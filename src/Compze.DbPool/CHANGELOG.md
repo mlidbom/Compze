@@ -4,11 +4,14 @@ All notable changes to Compze.DbPool will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.11.0-alpha
+
+- **`TestDatabaseSchemas`:** whether a server's test database pool sets up the schemas of the databases it reserves for a root's named domain databases, `SetUpByThePool`, the default of `PgSqlTestDatabases`, `MySqlTestDatabases` and `MsSqlTestDatabases`, or leaves them to their users, as production does, `CreatedByTheirUsers`. A pool that sets them up sets each database up as it reserves it, with the tables of every container that uses the database, which each declares to the pool before then: an exactly-once endpoint as it is built, another container as it creates its schema manager. A container that declares tables a database lacks after its reservation, such as an endpoint of a host started after another host started on the same database, throws, naming `CreatedByTheirUsers`.
+- **A test that changes the tables of a database the pool set up fails as its pool is disposed:** the DbPool service, from Compze.DbPool.Service 0.4.0-alpha on, refuses the return, naming the reservation, the database and the changes, and resets the database to no tables. A test that changes its tables on purpose needs `TestDatabaseSchemas.CreatedByTheirUsers`.
+
 ## 0.10.0-alpha
 
 - **Removed `DbPool(DbPoolServiceAddress)`, `DbPool(TimeSpan, DbPoolServiceAddress)` and `DbPoolServiceAddress`,** which 0.9.0-alpha added: a pool's registration no longer names its DbPool service. Its PostgreSQL, MySQL and SQL Server databases come from the service the test project's build property `CompzeDbPoolService` names, which Compze.DbPool.ServiceClient 0.4.0-alpha brings, else from the one `COMPOSABLE_DBPOOL_SERVICE` names, else from the one on this machine. A breaking change, as an alpha's may be.
-- **`TestDatabaseSchemas`:** whether a server's test database pool sets up the schemas of the databases it reserves for a root's named domain databases, `SetUpByThePool`, the default of `PgSqlTestDatabases`, `MySqlTestDatabases` and `MsSqlTestDatabases`, or leaves them to their users, as production does, `CreatedByTheirUsers`. A pool that sets them up sets each database up as it reserves it, with the tables of every container that uses the database, which each declares to the pool before then: an exactly-once endpoint as it is built, another container as it creates its schema manager. A container that declares tables a database lacks after its reservation, such as an endpoint of a host started after another host started on the same database, throws, naming `CreatedByTheirUsers`.
-- **A test that changes the tables of a database the pool set up fails as its pool is disposed:** the DbPool service, from Compze.DbPool.Service 0.4.0-alpha on, refuses the return, naming the reservation, the database and the changes, and resets the database to no tables. A test that changes its tables on purpose needs `TestDatabaseSchemas.CreatedByTheirUsers`.
 
 ## 0.9.0-alpha
 
