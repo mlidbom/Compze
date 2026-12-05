@@ -6,9 +6,9 @@ namespace Compze.Threading.Specifications.IAwaitableCriticalSection_.Infrastruct
 #pragma warning disable CA1813 // Avoid unsealed attributes — partial classes cannot use sealed keyword
 partial class IAwaitableCriticalSectionCancellationMatrixAttribute
 {
-   public class CancellationFactory<TTest> : IDisposable
+   public class CancellationFactory : IDisposable
    {
-      readonly IAwaitableCriticalSectionMatrixAttribute.Factory<TTest> _innerFactory = new();
+      readonly IAwaitableCriticalSectionMatrixAttribute.Factory _innerFactory = new();
 
       // ReSharper disable once MemberCanBeMadeStatic.Local
       public CancellationMechanism CurrentCancellationMechanism => (CancellationMechanism)MatrixCombination.Current.DimensionValues[1];

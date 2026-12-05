@@ -1,4 +1,3 @@
-using Compze.Threading.Specifications.TestInfrastructure;
 using System.Diagnostics;
 using System.Text;
 using Compze.Must;
@@ -10,19 +9,20 @@ using Compze.Threading.Specifications.IInterprocessObject_.TestInfrastructure;
 using Xunit;
 using static Compze.Must.MustActions;
 using Compze.xUnitBDD;
+using Compze.Tests.Infrastructure.FileSystem;
 
 namespace Compze.Threading.Specifications.IInterprocessObject_;
 
 public class When_replacing_an_interprocess_objects_value_if_it_is_unreadable : UniversalTestBase
 {
    const int MaxBytes = 4096;
-   readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory();
+   readonly TemporaryDirectory _directory = new();
    readonly List<IDisposable> _instances = [];
 
    protected override void DisposeInternal()
    {
       _instances.ForEach(it => it.Dispose());
-      _directory.Delete(recursive: true);
+      _directory.Dispose();
    }
 
    /// <summary>An instance of the object, as each process that shares it opens one of its own, which keeps it as JSON.</summary>
@@ -33,12 +33,12 @@ public class When_replacing_an_interprocess_objects_value_if_it_is_unreadable : 
 
    IInterprocessObject<SharedObject> Opened(IInterprocessObjectSerializer<SharedObject> serializer)
    {
-      var opened = InterprocessObjectIn.Open(_directory.Name, serializer, () => new SharedObject(), MaxBytes, _directory);
+      var opened = InterprocessObjectIn.Open(_directory.Directory.Name, serializer, () => new SharedObject(), MaxBytes, _directory.Directory);
       _instances.Add(opened);
       return opened;
    }
 
-   string[] FilesInTheDirectory() => [.. _directory.GetFiles().Select(it => it.FullName).Order()];
+   string[] FilesInTheDirectory() => [.. _directory.Directory.GetFiles().Select(it => it.FullName).Order()];
 
    public class and_its_content_can_be_read : When_replacing_an_interprocess_objects_value_if_it_is_unreadable
    {
@@ -74,7 +74,7 @@ public class When_replacing_an_interprocess_objects_value_if_it_is_unreadable : 
          _bytesOfTheFileTheReadFailureNames = File.ReadAllBytes(_readFailure.FilePath);
       }
 
-      [XF] public void the_read_failure_names_a_file_in_the_objects_directory() => Path.GetDirectoryName(_readFailure.FilePath).Must().Be(_directory.FullName);
+      [XF] public void the_read_failure_names_a_file_in_the_objects_directory() => Path.GetDirectoryName(_readFailure.FilePath).Must().Be(_directory.Directory.FullName);
 
       public class and_an_instance_replaces_it : and_a_build_that_keeps_another_form_wrote_its_content
       {
@@ -82,7 +82,7 @@ public class When_replacing_an_interprocess_objects_value_if_it_is_unreadable : 
 
          public and_an_instance_replaces_it() => _keptIn = _replacer.ReplaceIfUnreadable(new SharedObject { Name = "Replacement" });
 
-         [XF] public void it_returns_the_path_of_a_new_file_in_the_objects_directory() => Path.GetDirectoryName(_keptIn).Must().Be(_directory.FullName);
+         [XF] public void it_returns_the_path_of_a_new_file_in_the_objects_directory() => Path.GetDirectoryName(_keptIn).Must().Be(_directory.Directory.FullName);
          [XF] public void that_file_holds_the_bytes_of_the_file_the_read_failure_named() => File.ReadAllBytes(_keptIn!).Must().SequenceEqual(_bytesOfTheFileTheReadFailureNames);
          [XF] public void the_replacing_instance_reads_the_replacement() => _replacer.Read(it => it.Name).Must().Be("Replacement");
          [XF] public void another_instance_reads_the_replacement() => AnInstance().Read(it => it.Name).Must().Be("Replacement");

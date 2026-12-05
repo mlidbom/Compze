@@ -17,7 +17,7 @@ namespace Compze.Threading.Specifications.IAwaitableCriticalSection_;
 [Collection(nameof(NonParallelCollection))]
 public class IAwaitableCriticalSection_specification : UniversalTestBase
 {
-   readonly IAwaitableCriticalSectionMatrixAttribute.Factory<IAwaitableCriticalSection_specification> _factory = new();
+   readonly IAwaitableCriticalSectionMatrixAttribute.Factory _factory = new();
    readonly TestingTaskRunner _runner = TestingTaskRunner.WithTimeout(30.Seconds());
 
    protected override void DisposeInternal()

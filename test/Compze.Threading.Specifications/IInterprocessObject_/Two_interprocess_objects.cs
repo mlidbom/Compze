@@ -6,6 +6,7 @@ using Compze.Threading.Specifications.IInterprocessObject_.TestInfrastructure;
 using Compze.Threading.Specifications.TestInfrastructure;
 using Compze.xUnitBDD;
 using static Compze.Must.MustActions;
+using Compze.Tests.Infrastructure.FileSystem;
 
 namespace Compze.Threading.Specifications.IInterprocessObject_;
 
@@ -15,7 +16,7 @@ public abstract class Two_interprocess_objects : UniversalTestBase
 {
    public static bool OnWindows => OperatingSystem.IsWindows();
 
-   protected DirectoryInfo TestDirectory { get; } = Directory.CreateTempSubdirectory();
+   protected TemporaryDirectory TestDirectory { get; } = new();
    IInterprocessObject<SharedObject>? _first;
    IInterprocessObject<SharedObject>? _second;
 
@@ -31,7 +32,7 @@ public abstract class Two_interprocess_objects : UniversalTestBase
          IInterprocessObject.NewGlobal(new FileInfo(path), new SharedObjectSerializer(), () => new SharedObject(), maxBytes: 4 * 1024);
    }
 
-   protected string InTheDirectory(params string[] path) => Path.Combine([TestDirectory.FullName, ..path]);
+   protected string InTheDirectory(params string[] path) => Path.Combine([TestDirectory.Directory.FullName, ..path]);
 
    ///<summary>The name the second holds once the first is updated to a name of its own.</summary>
    protected string TheSecondsNameAfterAnUpdateOfTheFirst()
@@ -51,15 +52,15 @@ public abstract class Two_interprocess_objects : UniversalTestBase
    {
       _first?.Dispose();
       _second?.Dispose();
-      TestDirectory.Delete(recursive: true);
+      TestDirectory.Dispose();
    }
 
    public class over_files_of_one_name_in_different_folders : Two_interprocess_objects
    {
       public over_files_of_one_name_in_different_folders()
       {
-         TestDirectory.CreateSubdirectory("first");
-         TestDirectory.CreateSubdirectory("second");
+         TestDirectory.Directory.CreateSubdirectory("first");
+         TestDirectory.Directory.CreateSubdirectory("second");
          OpenOver(InTheDirectory("first", "object"), InTheDirectory("second", "object"));
       }
 
@@ -72,7 +73,7 @@ public abstract class Two_interprocess_objects : UniversalTestBase
    {
       public over_a_file_in_a_subfolder_and_a_file_named_with_an_underscore_in_place_of_the_separator()
       {
-         TestDirectory.CreateSubdirectory("a");
+         TestDirectory.Directory.CreateSubdirectory("a");
          OpenOver(InTheDirectory("a", "b"), InTheDirectory("a_b"));
       }
 

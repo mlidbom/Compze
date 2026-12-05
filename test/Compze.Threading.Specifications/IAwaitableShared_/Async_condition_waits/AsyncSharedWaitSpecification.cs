@@ -17,7 +17,7 @@ public abstract class AsyncSharedWaitSpecification : UniversalTestBase
    ///<summary>A wait timeout short enough that a specification of what happens when it expires doesn't wait long.</summary>
    protected static readonly WaitTimeout AShortWaitTimeout = WaitTimeout.Milliseconds(100);
 
-   private protected IAwaitableSharedMatrixAttribute.Factory<AsyncSharedWaitSpecification> Factory { get; } = new();
+   private protected IAwaitableSharedMatrixAttribute.Factory Factory { get; } = new();
 
    private protected IAwaitableShared<SharedTestValue> Shared { get; }
 

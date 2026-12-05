@@ -1,25 +1,25 @@
-using Compze.Threading.Specifications.TestInfrastructure;
 using Compze.Internals.SystemCE;
 using Compze.Internals.Testing.Performance;
 using Compze.Threading.Specifications.IInterprocessObject_.TestInfrastructure;
 using Compze.Tests.Infrastructure;
 using Compze.Threading.Interprocess.ResourceAccess;
 using Compze.xUnitBDD;
+using Compze.Tests.Infrastructure.FileSystem;
 
 namespace Compze.Threading.Specifications.IInterprocessObject_;
 
 public class PerformanceSpecifications : UniversalTestBase
 {
-   readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory();
+   readonly TemporaryDirectory _directory = new();
 
    readonly IInterprocessObject<SharedObject> _shared;
 
-   public PerformanceSpecifications() => _shared = InterprocessObjectIn.Open(_directory.Name, new SharedObjectSerializer(), () => new SharedObject(), maxBytes: 4 * 1024, _directory);
+   public PerformanceSpecifications() => _shared = InterprocessObjectIn.Open(_directory.Directory.Name, new SharedObjectSerializer(), () => new SharedObject(), maxBytes: 4 * 1024, _directory.Directory);
 
    protected override void DisposeInternal()
    {
       _shared.Dispose();
-      _directory.Delete(recursive: true);
+      _directory.Dispose();
    }
 
    [XF] public void Read_runs_single_threaded_60_times_in_50_milliseconds()

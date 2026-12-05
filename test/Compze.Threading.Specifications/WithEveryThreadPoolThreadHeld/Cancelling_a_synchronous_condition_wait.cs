@@ -13,7 +13,7 @@ public class Cancelling_a_synchronous_condition_wait
 {
    [IAwaitableCriticalSectionCancellationMatrix] public void TryAwait_propagates_the_cancellation_from_another_thread()
    {
-      using var factory = new IAwaitableCriticalSectionCancellationMatrixAttribute.CancellationFactory<Cancelling_a_synchronous_condition_wait>();
+      using var factory = new IAwaitableCriticalSectionCancellationMatrixAttribute.CancellationFactory();
       var section = factory.Create(LockTimeout.Seconds(15), WaitTimeout.Seconds(15));
       using var trigger = factory.CreateCancellationTrigger();
       var expected = factory.ExpectedExceptionType;
