@@ -39,12 +39,12 @@ sealed class TcpConnectionListener : IConnectionListener
 
    public async Task StopListeningAsync()
    {
-      if(_acceptLoop is null) return;
+      if(_acceptLoop is not {} acceptLoop) return;
+      _acceptLoop = null;
       await _cancellationSource.CancelAsync().caf();
       //Closing the listening socket interrupts an accept the token has not yet reached, so the loop unwinds on the cancellation.
       ListeningSocket.Dispose();
-      await _acceptLoop.caf();
-      _acceptLoop = null;
+      await acceptLoop.caf();
    }
 
    public async ValueTask DisposeAsync()

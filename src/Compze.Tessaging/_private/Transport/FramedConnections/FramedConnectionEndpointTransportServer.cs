@@ -7,7 +7,7 @@ namespace Compze.Tessaging._private.Transport.FramedConnections;
 /// <see cref="FramedConnectionServer"/> serving the endpoint's <see cref="TransportRequestHandlerMap"/> — every communication<br/>
 /// style's contributed request handlers plus endpoint discovery — to whatever connects through the transport's<br/>
 /// <see cref="IConnectionListener"/>.</summary>
-class FramedConnectionEndpointTransportServer : IEndpointTransportServer
+class FramedConnectionEndpointTransportServer : IEndpointTransportServer, IAsyncDisposable
 {
    readonly FramedConnectionServer _server;
    volatile EndpointAddress? _address;

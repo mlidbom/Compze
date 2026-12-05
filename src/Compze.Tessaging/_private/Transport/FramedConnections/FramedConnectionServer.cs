@@ -38,27 +38,30 @@ sealed class FramedConnectionServer : IAsyncDisposable
       return Task.CompletedTask;
    }
 
+   ///<summary>Stops accepting connections and ends the conversations on those it serves. When the listener's accepting had<br/>
+   /// ended on a failure, throws that failure once the server has stopped. A stop runs once, also when it fails: a later<br/>
+   /// stop, such as disposal's, does nothing, so it never touches the <see cref="TransportRequestHandlerMap"/> the endpoint's<br/>
+   /// container may have disposed by then.</summary>
    public async Task StopAsync()
    {
       if(!_listening) return;
-      //Disposal can also reach the transport after an earlier endpoint stopping phase failed.
-      //bug: a stop that fails past this point, as when the listener's accept loop had failed and StopListeningAsync rethrows
-      //   it, leaves _listening true. Endpoint.ReleaseResourcesOnceAsync then disposes the container, and _handlers with it,
-      //   before this server, whose DisposeAsync calls StopAsync again: CloseRemoteAdmission throws ObjectDisposedException,
-      //   and that is all the endpoint's disposer sees, not the failure the stop ended on. Seen 2026-12-05, before the TCP
-      //   listener skipped connections reset before they were accepted.
+      _listening = false;
       _handlers.CloseRemoteAdmission();
       await _handlers.AwaitRemoteExecutionsAsync().caf();
       await _cancellationSource.CancelAsync().caf();
 
-      await _listener.StopListeningAsync().caf();
+      try
+      {
+         await _listener.StopListeningAsync().caf();
+      }
+      finally
+      {
+         //The listener hands over no further connection, also when it throws the failure its accepting ended on, so there can
+         //be no new readers. A reader hands outstanding reply bytes to its connection's bounded write tail before signalling.
+         //Neither an endpoint resource nor stop waits on them.
+         await Task.WhenAll(_monitor.Locked(() => _connectionReaders.ToArray())).caf();
+      }
 
-      //The listener hands over no further connection, so there can be no new readers. A reader hands outstanding reply
-      //bytes to its connection's bounded write tail before signalling. Neither an endpoint resource nor stop waits on them.
-      var readers = _monitor.Locked(() => _connectionReaders.ToArray());
-      await Task.WhenAll(readers).caf();
-
-      _listening = false;
       this.Log().Info($"Transport server at {Address.Uri} stopped");
    }
 
