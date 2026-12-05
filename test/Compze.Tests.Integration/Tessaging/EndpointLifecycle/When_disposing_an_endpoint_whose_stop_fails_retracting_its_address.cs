@@ -1,43 +1,48 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Hosting.SameMachine;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.BestEffort;
-using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.TessageBus;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.Hosting;
 using Compze.Tests.Integration.InProcess;
+using Compze.Tests.Integration.SameMachine;
 using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle;
 
-///<summary>Disposing an endpoint whose stop fails, here because an <see cref="IEndpointAddressAnnouncer"/> it announced its address to<br/>
-/// fails to retract it: the disposal throws the failure the stop ended on, and every other failure it meets after it, so that<br/>
-/// no later failure hides the stop's.</summary>
+///<summary>Disposing an endpoint whose stop fails retracting its address, because the <see cref="InterprocessEndpointRegistry"/> it<br/>
+/// announced its address to was disposed meanwhile: the disposal throws the failure the stop ended on, and every failure it<br/>
+/// meets after it, so that no later failure hides the stop's.</summary>
 public class When_disposing_an_endpoint_whose_stop_fails_retracting_its_address : UniversalTestBase
 {
-   readonly InvalidOperationException _retractionFailure = new("The announcer failed to retract the endpoint's address.");
    private protected InvalidOperationException? ComponentDisposalFailure;
    private protected InvalidOperationException? ObserverFailure;
    BestEffortEndpoint? _endpoint;
+   private protected Exception RetractionFailure = null!;
    private protected Exception DisposalFailure = null!;
 
    protected override async Task InitializeAsyncInternal()
    {
       await base.InitializeAsyncInternal();
-      _endpoint = new Failing(ComponentDisposalFailure, ObserverFailure).Build(TestEnv.DIContainer.CreateTestingContainerBuilder(),
-                                                                              CurrentTestsBestEffortEnvironment.AnnouncingItsAddressTo(new AnnouncerFailingToRetract(_retractionFailure)));
-      await _endpoint.StartAsync();
-      if(ComponentDisposalFailure != null) _endpoint.ServiceLocator.Resolve<ComponentFailingToDispose>();
-      if(ObserverFailure != null) await _endpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new MySpecialGreetingRequestedTevent());
+      using(var registry = new EndpointRegistryInATemporaryDirectory())
+      {
+         _endpoint = new Failing(ComponentDisposalFailure, ObserverFailure).Build(TestEnv.DIContainer.CreateTestingContainerBuilder(),
+                                                                                 CurrentTestsBestEffortEnvironment.AnnouncingItsAddressTo(registry.Registry));
+         await _endpoint.StartAsync();
+         if(ComponentDisposalFailure != null) _endpoint.ServiceLocator.Resolve<ComponentFailingToDispose>();
+         if(ObserverFailure != null) await _endpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new MySpecialGreetingRequestedTevent());
+      }
 
       DisposalFailure = (await InvokingAsync(() => _endpoint.DisposeAsync().AsTask()).Must().ThrowAsync<Exception>()).Which;
+      RetractionFailure = (await InvokingAsync(() => _endpoint.Stopped).Must().ThrowAsync<ObjectDisposedException>()).Which;
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -46,14 +51,14 @@ public class When_disposing_an_endpoint_whose_stop_fails_retracting_its_address 
       await base.DisposeAsyncInternal();
    }
 
-   [PCT] public void the_disposal_throws_the_retraction_failure_the_stop_ended_on() => DisposalFailure.Must().Be(_retractionFailure);
+   [PCT] public void the_disposal_throws_the_retraction_failure_the_stop_ended_on() => DisposalFailure.Must().Be(RetractionFailure);
 
    public class and_disposing_a_component_of_its_container_fails : When_disposing_an_endpoint_whose_stop_fails_retracting_its_address
    {
       public and_disposing_a_component_of_its_container_fails() => ComponentDisposalFailure = new("The component failed to dispose.");
 
       [PCT] public void the_disposal_throws_the_retraction_failure_then_the_component_disposal_failure() =>
-         DisposalFailure.Must().Satisfy(it => it is AggregateException aggregate && aggregate.InnerExceptions.SequenceEqual([_retractionFailure, ComponentDisposalFailure!]));
+         DisposalFailure.Must().Satisfy(it => it is AggregateException aggregate && aggregate.InnerExceptions.SequenceEqual([RetractionFailure, ComponentDisposalFailure!]));
    }
 
    public class and_one_of_its_tevent_observers_failed : When_disposing_an_endpoint_whose_stop_fails_retracting_its_address
@@ -61,7 +66,7 @@ public class When_disposing_an_endpoint_whose_stop_fails_retracting_its_address 
       public and_one_of_its_tevent_observers_failed() => ObserverFailure = new("The observer failed.");
 
       [PCT] public void the_disposal_throws_the_retraction_failure_then_the_observer_failure() =>
-         DisposalFailure.Must().Satisfy(it => it is AggregateException aggregate && aggregate.Flatten().InnerExceptions.SequenceEqual([_retractionFailure, ObserverFailure!]));
+         DisposalFailure.Must().Satisfy(it => it is AggregateException aggregate && aggregate.Flatten().InnerExceptions.SequenceEqual([RetractionFailure, ObserverFailure!]));
    }
 
    ///<summary>An endpoint whose container holds a <see cref="ComponentFailingToDispose"/> when there is a<br/>
@@ -88,14 +93,6 @@ public class When_disposing_an_endpoint_whose_stop_fails_retracting_its_address 
       }
 
       void FailToObserve(IMyGreetingRequestedTevent tevent, IScopeResolver scope) => throw _observerFailure!;
-   }
-
-   sealed class AnnouncerFailingToRetract : IEndpointAddressAnnouncer
-   {
-      readonly Exception _failure;
-      internal AnnouncerFailingToRetract(Exception failure) => _failure = failure;
-      public void AnnounceEndpointAddress(EndpointId endpointId, EndpointAddress address) {}
-      public void RetractEndpointAddress(EndpointId endpointId) => throw _failure;
    }
 
    sealed class ComponentFailingToDispose : IDisposable
