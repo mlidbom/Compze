@@ -104,8 +104,9 @@ endpoint's <code>EndpointId</code> is what identifies it, and discovery finds wh
 <p>Endpoints announce their addresses to an <code>InterprocessEndpointRegistry</code>, and find each other's there. Its state is a
 file on the machine. Each complete announcement is visible at once to the other processes.</p>
 <ul>
-<li><strong>Its name and directory make the application.</strong> The processes that open the registry of the same name, in the same
-directory, in the same login session, find each other's endpoints when they use the same discovery format. During a
+<li><strong>Its name and directory make the application.</strong> The processes on the machine that open the registry of the same
+name, in the same directory, find each other's endpoints when they use the same discovery format, whichever user's
+and in whichever login session they are. During a
 format-changing upgrade, discovery resumes as endpoints reach the same format. Exactly-once delivery continues
 from the positions in their durable outboxes and inboxes. Another application opens a registry of its own.</li>
 <li><strong><code>ParticipateIn(registry)</code> declares both sides,</strong> finding the others through it and announcing the endpoint to it.
@@ -177,7 +178,7 @@ static class DesktopProcess
 {
    internal static async Task RunAsync(DirectoryInfo suiteDirectory, Task applicationExit)
    {
-      using var registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(&quot;DesktopSuite.EndpointRegistry&quot;, suiteDirectory);
+      using var registry = InterprocessEndpointRegistry.OpenOrCreate(&quot;DesktopSuite.EndpointRegistry&quot;, suiteDirectory);
       await using var host = EndpointHost.Production.Create(() =&gt; new MicrosoftContainerBuilder(), new DesktopSuiteEnvironment(registry));
       host.RegisterEndpoint(new DesktopEndpointDeclaration());
       await host.StartAsync();
@@ -200,7 +201,7 @@ static class IndexerProcess
 {
    internal static async Task RunAsync(DirectoryInfo suiteDirectory, Task applicationExit)
    {
-      using var registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(&quot;DesktopSuite.EndpointRegistry&quot;, suiteDirectory);
+      using var registry = InterprocessEndpointRegistry.OpenOrCreate(&quot;DesktopSuite.EndpointRegistry&quot;, suiteDirectory);
       await using var host = EndpointHost.Production.Create(() =&gt; new MicrosoftContainerBuilder(), new DesktopSuiteEnvironment(registry));
       var indexer = host.RegisterEndpoint(new IndexerEndpointDeclaration());
       await host.StartAsync();

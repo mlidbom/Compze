@@ -362,7 +362,7 @@ connection strings named <code>Accounts.PeerRegistry</code> and <code>Accounts.T
 <h2 id="hosting">Hosting</h2>
 <p>An <code>EndpointHost</code> builds each registered declaration in its environment, on a new container builder from the factory
 it was given, and starts and disposes them together:</p>
-<pre><code class="lang-csharp">using var registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(&quot;AccountsExample.EndpointRegistry&quot;, dataDirectory);
+<pre><code class="lang-csharp">using var registry = InterprocessEndpointRegistry.OpenOrCreate(&quot;AccountsExample.EndpointRegistry&quot;, dataDirectory);
 
 await using var host = EndpointHost.Production.Create(() =&gt; new MicrosoftContainerBuilder(),
                                                       new SameMachineEnvironment(registry, dataDirectory));

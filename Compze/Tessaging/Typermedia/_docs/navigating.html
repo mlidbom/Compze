@@ -105,7 +105,7 @@ class AccountsAdminEndpoint : BestEffortEndpointDeclaration&lt;AccountsAdminEndp
 </code></pre>
 <p>Both endpoints are hosted here in one process, in the environment of the <a href="../../_docs/endpoints.html#the-environment">Endpoints</a>
 page. In separate processes, the code is the same: see <a href="../../_docs/on-one-machine.html">Processes on one machine</a>.</p>
-<pre><code class="lang-csharp">using var registry = InterprocessEndpointRegistry.OpenOrCreateSessionLocal(&quot;AccountsApiExample.EndpointRegistry&quot;, dataDirectory);
+<pre><code class="lang-csharp">using var registry = InterprocessEndpointRegistry.OpenOrCreate(&quot;AccountsApiExample.EndpointRegistry&quot;, dataDirectory);
 await using var host = EndpointHost.Production.Create(() =&gt; new MicrosoftContainerBuilder(), new SameMachineEnvironment(registry, dataDirectory));
 host.RegisterEndpoint(new AccountsApiEndpoint());
 var admin = host.RegisterEndpoint(new AccountsAdminEndpoint());
