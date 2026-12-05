@@ -1,7 +1,7 @@
 using System.Transactions;
 using Compze.DependencyInjection._internal;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.Internals.SystemCE.TransactionsCE;
 using JetBrains.Annotations;
 

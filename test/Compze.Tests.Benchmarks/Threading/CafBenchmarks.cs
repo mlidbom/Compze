@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
 using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Configs;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 
 namespace Compze.Tests.Benchmarks.Threading;
 

@@ -4,7 +4,7 @@ using Compze.Abstractions.Time;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Exceptions;

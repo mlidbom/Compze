@@ -1,5 +1,5 @@
 using Compze.Tests.Infrastructure.Matrix;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 

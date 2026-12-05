@@ -1,6 +1,6 @@
 using Compze.Sql.Common._internal;
 using Compze.Sql.Common._internal.Abstractions;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Microsoft.Data.SqlClient;
 
 namespace Compze.Sql.MicrosoftSql._internal;

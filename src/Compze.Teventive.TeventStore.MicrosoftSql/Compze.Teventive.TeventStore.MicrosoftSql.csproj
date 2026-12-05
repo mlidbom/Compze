@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Nullable>enable</Nullable>
-    <Version>0.8.9-alpha</Version>
+    <Version>0.8.10-alpha</Version>
     <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
     <NoWarn>CS1591</NoWarn>
     <Description>For Compze internal use only. Do not take a direct dependency on this package. SQL Server tevent-store backend for Compze.</Description>
@@ -10,10 +10,6 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.SqlClient" Version="6.1.3" />
     <PackageReference Include="JetBrains.Annotations.Sources" Version="2025.2.4" PrivateAssets="all" />
-  </ItemGroup>
-  <!-- Compze.Internals.Sql.MicrosoftSql — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Sql_MicrosoftSql)' == 'true'">
-    <PackageReference Include="Compze.Internals.Sql.MicrosoftSql" Version="*-*" />
   </ItemGroup>
   <!-- Compze.Sql.Common — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' == 'true'">

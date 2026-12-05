@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Nullable>enable</Nullable>
-    <Version>0.4.18-alpha</Version>
+    <Version>0.4.19-alpha</Version>
     <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
     <NoWarn>CS1591</NoWarn>
     <Description>MySQL backend for the Compze document database: a MySQL IDocumentDbSqlLayer implementation for Compze.DocumentDb.</Description>
@@ -9,10 +9,6 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="MySqlConnector" Version="2.6.1" />
-  </ItemGroup>
-  <!-- Compze.Internals.Sql.MySql — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Sql_MySql)' == 'true'">
-    <PackageReference Include="Compze.Internals.Sql.MySql" Version="*-*" />
   </ItemGroup>
   <!-- Compze.DocumentDb — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb)' == 'true'">

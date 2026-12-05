@@ -4,6 +4,11 @@ All notable changes to Compze.Internals.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.5.2-alpha
+
+- **Awaits through `caf()` from Compze.Threading,** where it moved from Compze.Internals.SystemCE. Code of yours that calls `caf()` needs `using Compze.Threading.Tasks;` once this upgrade brings the new Compze.Internals.SystemCE. Nothing else changed.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.19.0-internal (was 0.18.3-internal), Compze.Threading 0.17.0-alpha (was 0.16.3-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.5.1-alpha
 
 - **`TimeAsserter`'s turn between performance tests is a process lock opened over its file,** as Compze.Threading.Interprocess now opens one. The file is where it was, `Compze/Compze.TimeAsserter.PerformanceTestTurn.lock` in the temp directory, so performance tests of this version and earlier ones still take turns. Its holder records itself in `Compze.TimeAsserter.PerformanceTestTurn.lock.holder` beside it.

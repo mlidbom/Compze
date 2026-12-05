@@ -1,4 +1,4 @@
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Xunit;
 using Xunit.Sdk;
 using Xunit.v3;

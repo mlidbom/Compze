@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.Sql.Common._private.ProcessLocks;
 using Compze.Threading;
 using Holders = Compze.Sql.Common._internal.ProcessLocks.DatabaseProcessLockHolderSchemaStrings;

@@ -1,4 +1,4 @@
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.SystemCE;
 
 namespace Compze.Sql.Common._internal.Abstractions;

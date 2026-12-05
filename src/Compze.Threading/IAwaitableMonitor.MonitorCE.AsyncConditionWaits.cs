@@ -1,6 +1,6 @@
 using Compze.Threading._internal;
 using Compze.Contracts;
-using Compze.Threading.Tasks._private;
+using Compze.Threading.Tasks;
 
 namespace Compze.Threading;
 

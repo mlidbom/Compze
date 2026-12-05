@@ -3,7 +3,7 @@ using Compze.Tessaging.Endpoints;
 using Compze.Contracts;
 using Compze.Sql.Common._internal;
 using Compze.Sql.PostgreSql._internal;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging._internal.Transport;

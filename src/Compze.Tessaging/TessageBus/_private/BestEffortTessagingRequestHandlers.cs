@@ -1,6 +1,6 @@
 using Compze.TypeIdentifiers;
 using Compze.DependencyInjection;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.TessageBus._private.TessageHandling.Dispatching;
 using Compze.Tessaging._private.Transport;

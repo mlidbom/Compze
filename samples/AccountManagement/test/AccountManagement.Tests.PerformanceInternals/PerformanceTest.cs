@@ -13,7 +13,7 @@ using Compze.Tests.Infrastructure.XUnit;
 using Compze.Internals.SystemCE;
 using System.Collections.Concurrent;
 using Compze.Abstractions;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.Must;
 using Compze.Tessaging.Typermedia;
 

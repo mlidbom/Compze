@@ -1,7 +1,7 @@
 using System.Transactions;
 using Compze.Sql.Common._internal.Abstractions;
 using Compze.Contracts;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.Sql.Sqlite._private;
 using Microsoft.Data.Sqlite;
 

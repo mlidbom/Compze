@@ -1,5 +1,6 @@
 using Compze.Internals.SystemCE.ThreadingCE;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 
 namespace Compze.Tests.Infrastructure.Diagnostics;
 

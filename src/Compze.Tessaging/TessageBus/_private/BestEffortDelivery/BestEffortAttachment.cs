@@ -5,6 +5,7 @@ using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Peers;
 using Compze.Tessaging._private.Transport.Advertisement;
+using Compze.Threading.Tasks;
 using Compze.TypeIdentifiers;
 
 namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;

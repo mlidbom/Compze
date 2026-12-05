@@ -36,6 +36,12 @@ metadata of the compiled assemblies, read with a small System.Reflection.Metadat
 one assembly references in another and marks those not public. Royder's `find_usages` gave the source locations. Test
 times are from a full run on threadripper on 2026-12-04, kept in TRX files. No tests were run for this.
 
+**Done since, on the branch `cut-release-drag`:** step 1, `caf()` public in Threading, so a Threading release releases
+Threading and Threading.Interprocess, 2 packages instead of 35; SystemCE's grants removed, `DurableResource` and
+`DurableResourcesOfTransactions` made public in SystemCE, so a SystemCE release releases SystemCE alone, 1 package instead
+of 33; and the first three items under "Noticed on the way", the dead flex references, 34 in all, included. The program
+that read the assemblies is the DevScripts command `C-Get-AssemblyUses` now, which matches overloads by signature.
+
 ## Per utility
 
 ### Dependencies, and who in Compze uses each

@@ -1,6 +1,6 @@
 using Compze.Internals.SystemCE;
 using Compze.Threading;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Xunit.Sdk;
 using Xunit.v3;
 using Compze.xUnit._internal;

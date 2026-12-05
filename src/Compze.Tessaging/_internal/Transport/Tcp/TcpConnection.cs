@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 using Compze.Internals.Logging;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging._private.Transport.Tcp;
 

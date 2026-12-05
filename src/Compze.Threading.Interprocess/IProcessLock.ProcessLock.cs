@@ -1,4 +1,4 @@
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.Threading.Interprocess._private.ProcessLocks;
 
 namespace Compze.Threading.Interprocess;

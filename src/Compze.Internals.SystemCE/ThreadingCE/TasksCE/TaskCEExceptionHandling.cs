@@ -1,4 +1,5 @@
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE._private;
+using Compze.Threading.Tasks;
 
 namespace Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 

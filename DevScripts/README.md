@@ -159,6 +159,9 @@ What the other machine needs, as threadripper was set up on 2026-11-16 (mostly f
   - `-Repositories` - Defaults to the git repositories beside Compze's main checkout, worktrees left out, and `~/.claude`; those that reference no Compze package are named and skipped
   - `-Projects` (names, wildcards allowed), `-NoBuild`, `-OutFile` (markdown), `-TsvFile` (every public type and member with its users)
 
+- **C-Get-AssemblyUses** - Lists every type and member the compiled assemblies of the `-Consumer` sprojs use of those of the `-Provider` sprojs (every library under src by default), with each member's signature, and whether each is public or internal to the assembly that declares it. For what crosses an InternalsVisibleTo grant, what a package must copy or another make public before it moves to another repository, and whether a step of such work left a use behind. Read from the metadata, exactly: overloads are matched by signature. Builds first
+  - `-InternalOnly` lists only the uses of internals, `-NoBuild` reads the assemblies as last built
+
 ### Project Management
 
 - **C-Create-Project** - Creates a new project with proper directory structure and adds it to the solution

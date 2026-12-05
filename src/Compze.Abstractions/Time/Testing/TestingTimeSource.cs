@@ -1,6 +1,7 @@
 using System.Globalization;
 using Compze.Internals.SystemCE.ThreadingCE;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 
 // ReSharper disable MemberCanBeMadeStatic.Local
 

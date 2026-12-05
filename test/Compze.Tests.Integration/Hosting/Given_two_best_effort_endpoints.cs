@@ -5,7 +5,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting;
 using Compze.Hosting.SameMachine;
 using Compze.Tests.Infrastructure.Matrix;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Serialization.SystemTextJson.Wiring;
