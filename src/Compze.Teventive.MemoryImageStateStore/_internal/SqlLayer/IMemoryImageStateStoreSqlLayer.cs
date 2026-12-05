@@ -24,7 +24,8 @@ interface IMemoryImageStateStoreSqlLayer
    IDisposable? TryTakeProcessLock(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld);
 
    ///<summary>Who holds the process lock named <paramref name="lockName"/>, as it recorded itself: what for, which process, on which machine,<br/>
-   /// and since when; null when it took the lock this instant and hasn't recorded itself yet. Read when a take is refused.</summary>
+   /// and since when; null when it took the lock this instant and hasn't recorded itself yet, or when its record is gone, as with tables<br/>
+   /// emptied while it held the lock. Read when a take is refused.</summary>
    string? ProcessLockHolder(string lockName);
 
    ///<summary>The names of the tables and their columns, the same in every database.</summary>
