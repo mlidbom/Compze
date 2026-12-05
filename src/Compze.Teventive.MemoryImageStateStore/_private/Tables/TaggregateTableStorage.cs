@@ -13,7 +13,7 @@ namespace Compze.Teventive.MemoryImageStateStore._private.Tables;
 /// declared name and its snapshot as Compze's serializer of snapshots writes it. See the tables' design,<br/>
 /// the-memory-image-state-store-in-tables.md in Compze's dev_docs.</summary>
 ///<remarks>Composed with <see cref="MemoryImageStateStoreBuilder.StoredInTheDomainDatabase"/>. The SQL is the domain database's<br/>
-/// <see cref="IMemoryImageStateStoreSqlLayer"/>, which a package of its own registers, such as Compze.Teventive.MemoryImageStateStore.Sqlite's.</remarks>
+/// <see cref="IMemoryImageStateStoreSqlLayer"/>, which a package of its own registers, such as Compze.Teventive.MemoryImageStateStore.PostgreSql's.</remarks>
 ///<remarks>One memory image at a time uses a database's tables: the first load takes the domain database's process lock<br/>
 /// <see cref="TheTablesLockName"/>, and the storage holds it until disposed, with a <see cref="StorageLock"/>. Should the database session<br/>
 /// holding it die, as when the database becomes unreachable, another memory image may take the tables, so this one commits nothing more.</remarks>

@@ -3,7 +3,7 @@ using Compze.Threading;
 
 namespace Compze.Teventive.MemoryImageStateStore._internal.SqlLayer;
 
-///<summary>A memory image state store's tables in one database's SQL: implemented for SQL Server, PostgreSQL, MySQL and SQLite, each in a<br/>
+///<summary>A memory image state store's tables in one database's SQL: implemented for SQL Server, PostgreSQL and MySQL, each in a<br/>
 /// package of its own, on the connection pool of the domain database. See the tables' design, the-memory-image-state-store-in-tables.md<br/>
 /// in Compze's dev_docs.</summary>
 ///<remarks>What runs outside any transaction runs on a connection of its own when the caller suppresses the ambient transaction;<br/>

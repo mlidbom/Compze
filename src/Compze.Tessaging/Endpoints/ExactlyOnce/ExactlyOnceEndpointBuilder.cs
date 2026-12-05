@@ -18,9 +18,9 @@ namespace Compze.Tessaging.Endpoints.ExactlyOnce;
 ///<summary>The <see cref="EndpointBuilder"/> an <see cref="ExactlyOnceEndpoint"/> is built through — everything the base<br/>
 /// declares, plus the domain database this endpoint joins (<see cref="ConfigurePersistence"/>): the<br/>
 /// durable vertical — inbox, outbox, durable peer memory — lives in it, and its atomicity <em>is</em> its co-location with<br/>
-/// the domain data the endpoint's executions touch. Declared through a database package's named extension<br/>
-/// (e.g. <c>SqliteDomainDatabase(...)</c>), which registers the engine pairing — the connection pool, the type-id<br/>
-/// interner, and Tessaging's sql layers for that engine — so the pairing is routed by the extension's target type.</summary>
+/// the domain data the endpoint's executions touch. Declared through a database package's named extensions, such as<br/>
+/// <c>PgSqlDomainDatabase(...)</c> and <c>PgSqlTessagingSqlLayer()</c>, which register the engine pairing — the connection pool, the<br/>
+/// type-id interner, and Tessaging's sql layers for that engine.</summary>
 public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
 {
    Action<IComponentRegistrar>? _registerDomainDatabase;
@@ -69,8 +69,8 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
 
    //todo:review: This just dealing in an IComponentRegistrar feels questionable
    ///<summary>Declares the domain database this endpoint joins — where the domain data its executions touch lives, and where<br/>
-   /// its durable vertical lives with it. Declared exactly once, through a database package's named extension<br/>
-   /// (e.g. <c>SqliteDomainDatabase(...)</c>).</summary>
+   /// its durable vertical lives with it. Declared exactly once, with a database package's named extensions, such as<br/>
+   /// <c>registrar.PgSqlDomainDatabase("Accounts").PgSqlTessagingSqlLayer()</c>.</summary>
    public ExactlyOnceEndpointBuilder ConfigurePersistence(Action<IComponentRegistrar> registerDomainDatabase)
    {
       AssertStillComposing();
@@ -83,7 +83,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    {
       base.AssertTheFoundationIsDeclared();
       State.Assert(_registerDomainDatabase is not null,
-                   () => "The endpoint declares no domain database. An exactly-once endpoint's durable vertical — inbox, outbox, durable peer memory — lives in the domain database it joins: declare it in the environment's ConfigureDomainDatabase, e.g. endpointBuilder.SqliteDomainDatabase(...). An endpoint that deliberately persists nothing is a best-effort endpoint instead (BestEffortEndpointDeclaration).");
+                   () => "The endpoint declares no domain database. An exactly-once endpoint's durable vertical — inbox, outbox, durable peer memory — lives in the domain database it joins: declare it in the environment's ConfigureDomainDatabase, e.g. endpointBuilder.ConfigurePersistence(registrar => registrar.PgSqlDomainDatabase(...).PgSqlTessagingSqlLayer()). An endpoint that deliberately persists nothing is a best-effort endpoint instead (BestEffortEndpointDeclaration).");
    }
 
    ///<summary>The durable vertical: the declared domain database, the endpoint's place in it (the table-set and the endpoint<br/>

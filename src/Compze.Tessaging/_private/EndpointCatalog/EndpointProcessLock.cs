@@ -27,7 +27,7 @@ static class EndpointProcessLockRegistrar
 /// domain database named for the endpoint. Acquiring registers the endpoint in the catalog (asserting loud that its name and<br/>
 /// <see cref="EndpointId"/> are consistent with what the catalog remembers) and takes the lock; releasing frees it for the<br/>
 /// endpoint's next process.</summary>
-///<remarks>The lock is exclusivity a live holder holds — a database session for the server engines, an OS lock for SQLite —<br/>
+///<remarks>The lock is exclusivity a live holder holds — a database session of its own —<br/>
 /// never a time-bounded lease: no pause, however long, can lose it. So a claim finding the lock held<br/>
 /// has proof of a live holder and is refused immediately and loudly<br/>
 /// (<see cref="EndpointAlreadyRunningInAnotherProcessException"/>), naming the holder — while a crashed process's lock is<br/>
@@ -87,7 +87,7 @@ class EndpointProcessLock
       var hold = _hold;
       _hold = null;
 
-      //Releasing is only ending the lock's session (or releasing sqlite's lock file): the recorded holder is deliberately left as it was, to be
+      //Releasing is only ending the lock's session: the recorded holder is deliberately left as it was, to be
       //overwritten by the next process's claim. A reader only reads the holder after being refused the lock - so it reads
       //it while the lock is held, never beside this freed one - which is why there is nothing to clear here.
       await hold.DisposeAsync().caf();

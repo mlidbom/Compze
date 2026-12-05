@@ -38,7 +38,7 @@ public interface IDeferredTommandHandlerRegistrar
    /// which counts as a failed try: null keeps the default of 45 seconds. A step that waits longer on something outside the<br/>
    /// database, such as a git worktree removal that takes a minute, needs a longer one. At most<br/>
    /// <see cref="System.Transactions.TransactionManager.MaximumTimeout"/>, 10 minutes unless the process raises it: a longer one<br/>
-   /// explodes here. A long transaction holds its connection and its locks for as long as it runs: on SQLite, the one writer.</param>
+   /// explodes here. A long transaction holds its connection and its locks for as long as it runs.</param>
    IDeferredTommandHandlerRegistrar ForTommand<TTommand>(Func<TTommand, IUnitOfWorkResolver, CancellationToken, Task> handler, HandlingOrder order = HandlingOrder.AsAdmitted, TimeSpan? transactionTimeout = null) where TTommand : IExactlyOnceTommand;
 
    ///<summary>The form of <see cref="ForTommand{TTommand}(Func{TTommand,IUnitOfWorkResolver,CancellationToken,Task},HandlingOrder,Nullable{TimeSpan})"/><br/>

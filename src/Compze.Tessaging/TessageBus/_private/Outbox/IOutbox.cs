@@ -16,11 +16,10 @@ interface IOutbox : IExactlyOnceTeventDeliveryLeg
     /// construction. (Routing at delivery time was tried and retracted: re-delivery could reach an endpoint whose inbox never saw the<br/>
     /// tommand, breaking exactly-once across handler replacement — see src/Compze.Tessaging/dev_docs/DONE/durable-peer-topology.md.)<br/>
     /// The bind is a waiting send: with no bindable receiver right now — never-seen, or several remembered with none live — it waits,<br/>
-    /// within the endpoint's handler-availability patience, inside the caller's unit of work. Safe to wait there even on SQLite, where<br/>
-    /// the caller's open transaction holds the domain database's write gate: the recording that satisfies the wait<br/>
-    /// (RecordAdvertisementAsync) does not need that gate — its reads run unenlisted, and on SQLite the advertisement save commits to<br/>
-    /// the peer registry's own database behind its own gate (see the SQLite backend's ISqlitePeerRegistryConnectionPool). Only<br/>
-    /// stranding what a shrink renounced writes the domain database, so the one recording that can queue behind the caller's open<br/>
+    /// within the endpoint's handler-availability patience, inside the caller's unit of work. Safe to wait there: the recording that<br/>
+    /// satisfies the wait (RecordAdvertisementAsync) takes no part in the caller's transaction: its reads run in none, and the<br/>
+    /// advertisement save commits in a transaction of its own. Only stranding what a shrink renounced writes the domain database's<br/>
+    /// outbox, so the one recording that can queue behind the caller's open<br/>
     /// transaction is a replacement that both adds the awaited type and renounces another: it lands when the blocking transaction<br/>
     /// completes, at worst the wait's own patience.</remarks>
     Task SendTransactionallyAsync(IAtLeastOnceTommand tommand, CancellationToken cancellationToken);

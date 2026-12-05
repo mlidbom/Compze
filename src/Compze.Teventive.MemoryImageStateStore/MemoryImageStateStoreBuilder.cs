@@ -143,8 +143,8 @@ public sealed class MemoryImageStateStoreBuilder
    /// one after the other, and a crash between their commits would lose the files' change, or, in an endpoint with exactly-once<br/>
    /// delivery, deliver a tevent about a change that was lost, or count a tessage as handled while its change was lost. So such a unit<br/>
    /// of work is refused, and rolls back: with a message naming both when the connection is Compze's, as the tevent store's and the<br/>
-   /// exactly-once outbox's and inbox's are; by .NET itself for a SQL Server connection opened outside Compze. A PostgreSQL, MySQL or<br/>
-   /// SQLite connection opened outside Compze isn't seen. A unit of work that only reads the store is never refused, and a container<br/>
+   /// exactly-once outbox's and inbox's are; by .NET itself for a SQL Server connection opened outside Compze. A PostgreSQL or MySQL<br/>
+   /// connection opened outside Compze isn't seen. A unit of work that only reads the store is never refused, and a container<br/>
    /// may hold this store and the tevent store: only one transaction holding both is refused. A consumer to whom that loss is<br/>
    /// acceptable declares <see cref="TaggregateFilesBuilder.AcceptingNonAtomicCommitsWithADatabase"/>.<br/>
    /// The files commit as their transaction's one durable participant, in a single phase, so they never commit as part of a<br/>
@@ -186,8 +186,8 @@ public sealed class MemoryImageStateStoreBuilder
    }
 
    ///<summary>Declares that the store keeps what it commits in tables of the domain database: the database the container declares, such as<br/>
-   /// with <c>SqliteDomainDatabase(...)</c>, beside the store's SQL layer for it, such as <c>SqliteMemoryImageStateStoreSqlLayer()</c>,<br/>
-   /// of the package Compze.Teventive.MemoryImageStateStore.Sqlite or its siblings for SQL Server, PostgreSQL and MySQL. A row for each<br/>
+   /// with <c>PgSqlDomainDatabase(...)</c>, beside the store's SQL layer for it, such as <c>PgSqlMemoryImageStateStoreSqlLayer()</c>,<br/>
+   /// of the package Compze.Teventive.MemoryImageStateStore.PostgreSql or its siblings for SQL Server and MySQL. A row for each<br/>
    /// taggregate holds the name <paramref name="declare"/> declares for its class, and exactly what Compze's serializer of snapshots makes<br/>
    /// of its snapshot, which the container registers, as for <see cref="StoredInJsonFiles(DirectoryInfo,Action{TaggregateFilesBuilder})"/>.<br/>
    /// A unit of work commits as one database transaction, which also holds whatever else the unit of work writes to the<br/>
@@ -200,8 +200,7 @@ public sealed class MemoryImageStateStoreBuilder
    /// One lock for the database, whichever classes a store keeps: two stores can't share a database, even with classes of their own.</remarks>
    ///<remarks>What the store holds in memory is what the tables hold, since nothing else writes them, so it reads them only as it loads, and<br/>
    /// every read reads memory, with no round trip to the database. A unit of work's rows are written in its transaction as the transaction<br/>
-   /// prepares, so they commit, or roll back, with it; on SQLite, every transaction that writes the database runs alone, across processes<br/>
-   /// too, as everything Compze does on SQLite does. Should the database session holding the lock die, as when the database becomes<br/>
+   /// prepares, so they commit, or roll back, with it. Should the database session holding the lock die, as when the database becomes<br/>
    /// unreachable, another memory image may take the tables: the store logs it, and fails every unit of work that changes it from then on.</remarks>
    public MemoryImageStateStoreBuilder StoredInTheDomainDatabase(Action<TaggregateRowsBuilder> declare)
    {

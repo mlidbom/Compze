@@ -15,7 +15,7 @@ call waited in. Two use the hold for another purpose: see [listeners kept from a
 
 On Linux with PostgreSQL, MySQL or SQL Server, start the filtered test run with
 `DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS=1` in its environment. CI runs each suite in a test process of its own
-with that setting. The ordinary test processes, the DbPool service and the SQLite jobs use the runtime default.
+with that setting. The ordinary test processes and the DbPool service use the runtime default.
 
 ## The checklist, 2026-12-04
 

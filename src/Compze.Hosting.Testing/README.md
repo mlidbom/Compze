@@ -24,7 +24,7 @@ hub.Registrar.PgSqlDomainDatabase("Hub");
 using var container = hub.Build();
 ```
 
-Select the pool before any named domain database declaration on that root. A late selection throws during registration. The production database declaration uses the root's reservation for `Hub`. Dispose the root after its clones. The testing packages of the other databases, such as `Compze.Sql.MicrosoftSql.Testing`, supply `MsSqlTestDatabases()`, `MySqlTestDatabases()`, `SqliteTestDatabases()` and `SqliteMemoryTestDatabases()`.
+Select the pool before any named domain database declaration on that root. A late selection throws during registration. The production database declaration uses the root's reservation for `Hub`. Dispose the root after its clones. The testing packages of the other databases, such as `Compze.Sql.MicrosoftSql.Testing`, supply `MsSqlTestDatabases()` and `MySqlTestDatabases()`.
 
 Endpoint tests can compose `TestingEndpointHost` in `Compze.Tessaging.Hosting.Testing` with their chosen transport, serializers and database.
 

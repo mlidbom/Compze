@@ -35,13 +35,13 @@ as after a restart.
 
 [!code-csharp[](taggregate-stores.cs#composing-the-tevent-store)]
 
-- **The domain database** holds the histories: here a SQLite database in the file `Users.sqlite`, beside the tevent
-  store's SQL layer for SQLite, `SqliteTeventStoreSqlLayer()`. Compze.Teventive.TeventStore.MicrosoftSql, .PostgreSql and .MySql have the
-  layers for the other databases. [Endpoints](~/Compze/Tessaging/_docs/endpoints.md#the-environment) says more of the
-  domain database.
-- **The type-id interner** stores each type identity once, and the rows refer to it by a number. The SQL layer registers
-  it. On SQLite it has a database of its own, in a file beside the domain database's: `Users.TypeIdInterner.sqlite`. It
-  belongs to the domain database, so back up, move and delete the two files together.
+- **The domain database** holds the histories: here a PostgreSQL database, declared by the name of its connection
+  string, `Users`, which `JSonAppConfigFileConfigurationParameterProvider()` reads from the `appSettings` section of
+  `appsettings.json`, beside the tevent store's SQL layer for PostgreSQL, `PgSqlTeventStoreSqlLayer()`.
+  Compze.Teventive.TeventStore.MicrosoftSql and .MySql have the layers for SQL Server and MySQL.
+  [Endpoints](~/Compze/Tessaging/_docs/endpoints.md#the-environment) says more of the domain database.
+- **The type-id interner** stores each type identity once, in the domain database's tables, and the rows refer to it by a
+  number. The SQL layer registers it.
 - **`SystemTextJsonTeventStoreSerializer()`** serializes the tevents the store writes.
 - **Its types are mapped.** The store keeps each tevent's type by an identity that survives renaming and moving the type,
   as [Endpoints](~/Compze/Tessaging/_docs/endpoints.md#type-identities) explains for tessages.

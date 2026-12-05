@@ -9,6 +9,6 @@ namespace Compze.Sql.Common._internal;
 class DurableResourceAlreadyInTheTransactionException(string connectionDescription, NotSupportedException refusal)
    : InvalidOperationException($"This transaction holds a durable resource already, such as another database's connection or a resource manager of your own, so {connectionDescription} can't take part in it. "
                             + "A database connection takes part in its transaction as the transaction's one durable resource, whose commit is the transaction's decision. "
-                            + "A second durable resource would make the transaction distributed, which .NET refuses unless distributed transactions are enabled, and in which Compze's connections to SQLite, MySQL and PostgreSQL would refuse to prepare. "
+                            + "A second durable resource would make the transaction distributed, which .NET refuses unless distributed transactions are enabled, and in which Compze's connections to MySQL and PostgreSQL would refuse to prepare. "
                             + "Keep each database, and each other durable resource, in transactions of its own.",
                               refusal);

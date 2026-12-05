@@ -46,10 +46,9 @@ partial class Outbox
 
       public async Task PeerMetForTheFirstTimeAsync(RememberedPeer peer, CancellationToken cancellationToken)
       {
-         //The registry notifies with no ambient transaction (see IPeerLifecycleObserver), so this probe never enlists - on
-         //SQLite enlisting takes the per-database write gate, and first contact must never queue behind an open handling
-         //transaction's gate. The recovery-backlog read suffices as the probe: stranded rows require an advertisement
-         //replacement of a met peer, so for a never-met peer the backlog covers everything that could possibly be bound.
+         //The registry notifies with no ambient transaction (see IPeerLifecycleObserver), so this probe runs in no transaction.
+         //The recovery-backlog read suffices as the probe: stranded rows require an advertisement replacement of a met peer, so
+         //for a never-met peer the backlog covers everything that could possibly be bound.
          var rowsBoundToTheNeverMetPeer = await _storage.GetUndeliveredTessagesForEndpointAsync(peer.Id, cancellationToken).caf();
          State.Assert(rowsBoundToTheNeverMetPeer.Count == 0,
                       () => $"First contact with peer {peer.Id}, but {rowsBoundToTheNeverMetPeer.Count} tessage(s) are already bound to its identity (types: {DistinctTypeNames(rowsBoundToTheNeverMetPeer.Select(it => it.TypeId))}). "
@@ -58,9 +57,8 @@ partial class Outbox
 
       public async Task<bool> PeerAdvertisementReplacedAsync(RememberedPeer previous, RememberedPeer current, CancellationToken cancellationToken)
       {
-         //The registry notifies with no ambient transaction (see IPeerLifecycleObserver): the read runs unenlisted - on SQLite
-         //an unenlisted read never queues behind an open handling transaction's write gate, so a replacement that strands
-         //nothing completes whatever domain transactions are open. Only a genuine shrink proceeds to the gated stranding below.
+         //The registry notifies with no ambient transaction (see IPeerLifecycleObserver): the read runs in no transaction, and only
+         //a genuine shrink proceeds to the stranding below, in a transaction of its own.
          var undelivered = await _storage.GetUndeliveredTessagesForEndpointAsync(current.Id, cancellationToken).caf();
          if(undelivered.Count == 0) return false;
 
@@ -83,8 +81,7 @@ partial class Outbox
 
          if(renouncedTevents.Count == 0 && noLongerHandledTommands.Count == 0) return false;
 
-         //One transaction for both kinds: the stranding commits or rolls back whole, and enlisting is what serializes it
-         //behind sqlite's per-database write gate instead of failing on the engine's own busy timeout. A row received between
+         //One transaction for both kinds: the stranding commits or rolls back whole. A row received between
          //the unenlisted read above and this transaction is left alone - the strand statements skip received rows.
          await TransactionScopeCe.ExecuteAsync(async () =>
          {

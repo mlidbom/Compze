@@ -19,8 +19,8 @@ public sealed class TypeIdInterner : ITypeIdInterner
    readonly ITypeIdInternerPersistence _persistence;
    readonly ITypeMap _typeMap;
 
-   // Thread-safe maps. The persistence serialises writers (its cross-process write lock, or — on SQLite — its
-   // single-writer gate), so the model is mutated without any additional in-process lock here: every update is
+   // Thread-safe maps. The persistence serialises writers (its cross-process write lock), so the model is mutated without any
+   // additional in-process lock here: every update is
    // either an idempotent merge or a thread-safe dictionary write.
    readonly ConcurrentDictionary<int, Type> _idToType = new();
    readonly ConcurrentDictionary<Type, ImmutableHashSet<int>> _readIdsByType = new();

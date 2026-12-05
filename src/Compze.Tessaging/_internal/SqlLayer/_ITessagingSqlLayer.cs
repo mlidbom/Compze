@@ -275,7 +275,7 @@ interface ITessagingSqlLayer
    /// and, through <see cref="TryTakeProcessLockAsync"/>, the one-process-per-endpoint rule, and what tells administration which endpoints<br/>
    /// inhabit the database.</summary>
    ///<remarks>The process lock is one of the domain database's process locks, which the database package of each engine provides:<br/>
-   /// exclusivity a live holder holds — a database session for the server engines, an OS lock for SQLite — never a time-bounded<br/>
+   /// exclusivity a live holder holds — a database session of its own — never a time-bounded<br/>
    /// lease, so no pause, however long, can lose it, and a dead process's lock is released by the infrastructure, so a restart after a<br/>
    /// crash claims the endpoint immediately. Taking it records its holder in the database, which<br/>
    /// <see cref="ProcessLockHolderAsync"/> reads for the loud startup refusal; the lock itself is the enforcement.</remarks>

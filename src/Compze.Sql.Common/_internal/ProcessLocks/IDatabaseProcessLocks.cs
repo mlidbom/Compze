@@ -5,9 +5,8 @@ namespace Compze.Sql.Common._internal.ProcessLocks;
 ///<summary>The process locks of one database: locks named within the database, each of which one holder at a time holds, whichever<br/>
 /// process, on whichever machine, it is in. What a feature takes when its data in the database must be used by one process at a time,<br/>
 /// such as an exactly-once endpoint's tables, or a memory image state store's.</summary>
-///<remarks>A lock is held by a live holder, never leased for a time: for the database servers, by a database session of its own, which<br/>
-/// the server ends when the holder's process dies or its connection breaks; for SQLite, which has no sessions, by an<br/>
-/// <c>IProcessLock</c> of Compze.Threading.Interprocess beside the database's file, which the operating system releases when the holder's process dies.<br/>
+///<remarks>A lock is held by a live holder, never leased for a time: by a database session of its own, which the server ends when the<br/>
+/// holder's process dies or its connection breaks.<br/>
 /// So no pause, however long, loses a live holder its lock, and a dead holder's lock is free at once, with no cleanup.<br/>
 /// No lock is reentrant: a second take waits for the first hold like any other, even in the same process.</remarks>
 ///<remarks>Whoever takes a lock records who holds it, in the database's <see cref="DatabaseProcessLockHolderSchemaStrings.TableName"/> table,<br/>

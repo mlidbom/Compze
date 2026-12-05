@@ -54,7 +54,8 @@ rather than theorise further:
   with `LOAD_WHILE_HUNTING` when they flake only under the rest of the project's load: the workflow's header says how.
   One push runs them 20 times on each of 8 runners, each run from a fresh runner's state, with a DbPool service when
   it hunts on a SQL server. `ci.yml` skips such branches. `os` in its matrix picks Linux or Windows; on Windows it
-  runs SQLite only. It lists each run's slowest tests, as CI lists a job's.
+  runs PgSql only, on the PostgreSQL that GitHub's Windows image has installed. It lists each run's slowest tests, as CI
+  lists a job's.
 - **One hunt at a time, across all aigents, on at most 8 runners at once.** A CI run takes nearly every runner the
   account has, and several hunts at once are a logjam that keeps anything else from running (Magnus, 2026-12-05, topic
   2584f97bd5a84eb18a9f133d6dcb08b9). Look at `gh run list --workflow flake-hunt.yml` before pushing one: a hunt that
@@ -166,8 +167,8 @@ kinds of gap, with the CPU idle and nothing pending in the thread pool: a fresh 
 threads in `sqlite3_step` running schema DDL), and an endpoint's container closing its connections, each close a WAL
 checkpoint that Microsoft.Data.Sqlite's `ClearPool` runs under one lock for the whole process, so the endpoint disposals
 of every test wait for each other. Same code, the pool's files moved to D:: 27 user stories over 10 s in 40 runs on C:,
-none on D:, and the suite twice as fast. CI has kept them in `RUNNER_TEMP`, on D:, since
-(`COMPOSABLE_SQLITE_DATABASE_POOL_BASE_DIRECTORY`). Defender's real-time protection is off on those runners, and both
+none on D:, and the suite twice as fast. CI kept them in `RUNNER_TEMP`, on D:, from then until Compze dropped SQLite on
+2026-12-05. Defender's real-time protection is off on those runners, and both
 drives are excluded. AccountManagement.Tests had taken 45 s to 2 m 45 s in 11 of the last 150 or so runs of the two
 SQLite jobs on Windows, against 30-40 s otherwise, unnoticed while no test failed.
 A stall on Windows with the CPU idle and no backlog in the pool: look at what the test keeps on C: first.

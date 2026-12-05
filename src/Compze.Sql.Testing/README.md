@@ -5,6 +5,5 @@ container's named domain databases reserve from a [DbPool](https://www.nuget.org
 
 Take the package of your database instead, which brings this one:
 [Compze.Sql.PostgreSql.Testing](https://www.nuget.org/packages/Compze.Sql.PostgreSql.Testing),
-[Compze.Sql.MySql.Testing](https://www.nuget.org/packages/Compze.Sql.MySql.Testing),
-[Compze.Sql.MicrosoftSql.Testing](https://www.nuget.org/packages/Compze.Sql.MicrosoftSql.Testing) or
-[Compze.Sql.Sqlite.Testing](https://www.nuget.org/packages/Compze.Sql.Sqlite.Testing).
+[Compze.Sql.MySql.Testing](https://www.nuget.org/packages/Compze.Sql.MySql.Testing) or
+[Compze.Sql.MicrosoftSql.Testing](https://www.nuget.org/packages/Compze.Sql.MicrosoftSql.Testing).

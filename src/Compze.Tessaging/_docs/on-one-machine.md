@@ -64,10 +64,9 @@ sent before their handlers are found, see [Readiness and waiting sends](readines
 
 ## Exactly-once across processes
 
-Exactly-once endpoints need a domain database, and on one machine SQLite database files do with nothing to install:
-the [environment on the Endpoints page](endpoints.md#the-environment) gives each its file in a data directory. An
-exactly-once endpoint runs in one process at a time, so two processes that share a domain database host different
-endpoints of it.
+Exactly-once endpoints need a domain database: the [environment on the Endpoints page](endpoints.md#the-environment)
+declares one. An exactly-once endpoint runs in one process at a time, so two processes that share a domain database host
+different endpoints of it.
 
 ## Across machines
 

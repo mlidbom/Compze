@@ -46,8 +46,8 @@ and its snapshot:
 
 [!code-csharp[](taggregate-stores.cs#stored-in-tables)]
 
-`SqliteMemoryImageStateStoreSqlLayer()` is the store's SQL for SQLite. Compze.Teventive.MemoryImageStateStore.MicrosoftSql,
-.PostgreSql and .MySql have the others. The rows are written in the unit of work's database transaction, so they commit
+`PgSqlMemoryImageStateStoreSqlLayer()` is the store's SQL for PostgreSQL. Compze.Teventive.MemoryImageStateStore.MicrosoftSql
+and .MySql have the others. The rows are written in the unit of work's database transaction, so they commit
 with whatever else the unit of work writes to the database. Declared with no storage, with only `Taggregate(...)`, the
 store keeps its taggregates in memory only.
 

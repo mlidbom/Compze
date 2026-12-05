@@ -7,8 +7,8 @@ namespace Compze.Sql.Common._internal;
 /// that transaction's decision: the database commits once every other participant has prepared, before any is told the outcome, and<br/>
 /// whether it commits decides whether the transaction did. So a participant told that the transaction committed, such as a unit of<br/>
 /// work, is told only once the database has.</summary>
-///<remarks>Why: a database transaction that commits only when it is told the outcome, as Compze's SQLite connection's did, and as<br/>
-/// MySqlConnector's own enlistment does, commits after the participants told before it, which have then acted on a commit that<br/>
+///<remarks>Why: a database transaction that commits only when it is told the outcome, as MySqlConnector's own enlistment does,<br/>
+/// commits after the participants told before it, which have then acted on a commit that<br/>
 /// hadn't happened. And when that commit fails, the failure throws out of the transaction's notifications: the participants after<br/>
 /// it are never told, the transaction never completes, and what waits for its completion, such as the connection pool's connection<br/>
 /// for the transaction and a unit of work's locks, waits for ever. Npgsql's own enlistment commits as the decision only while it is<br/>
@@ -31,7 +31,7 @@ abstract class DatabaseTransactionAsTheDecision : ISinglePhaseNotification, IDis
 
    ///<summary>Takes <paramref name="databaseTransaction"/>, just begun, to take part in <paramref name="ambientTransaction"/>, which the<br/>
    /// subclass's constructor has it do, once it has set what <see cref="OnEnded"/> releases: <see cref="TakePartInTheAmbientTransaction"/>.<br/>
-   /// <paramref name="connectionDescription"/> is the connection, as a message names it, such as "a SQLite connection".</summary>
+   /// <paramref name="connectionDescription"/> is the connection, as a message names it, such as "a MySQL connection".</summary>
    protected DatabaseTransactionAsTheDecision(DbTransaction databaseTransaction, Transaction ambientTransaction, string connectionDescription)
    {
       _databaseTransaction = databaseTransaction;
