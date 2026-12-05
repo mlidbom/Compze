@@ -45,9 +45,20 @@ That local reproduction can fail where CI's succeeds: the 2026-11-12 case reprod
 rather than theorise further:
 
 - **The flake-hunt workflow** (`.github/workflows/flake-hunt.yml`): push a branch named `flake-hunt/<what>` with the
-  workflow's combination and test project set, and one push runs that project 20 times on each of 8 runners, each run
-  from a fresh runner's state. `ci.yml` skips such branches. `os` in its matrix picks Linux or Windows; on Windows it
+  workflow's combination and test project set, and `HUNTED_TEST_FILTER` to run only the hunted tests of a big project.
+  One push runs them 20 times on each of 8 runners, each run from a fresh runner's state, with a DbPool service when
+  it hunts on a SQL server. `ci.yml` skips such branches. `os` in its matrix picks Linux or Windows; on Windows it
   runs SQLite only. It lists each run's slowest tests, as CI lists a job's.
+- **One hunt at a time, across all aigents, on at most 8 runners at once.** A CI run takes nearly every runner the
+  account has, and several hunts at once are a logjam that keeps anything else from running (Magnus, 2026-12-05, topic
+  2584f97bd5a84eb18a9f133d6dcb08b9). Look at `gh run list --workflow flake-hunt.yml` before pushing one: a hunt that
+  starts while another is queued or under way fails at once, naming it. A hunt yields to the CI runs that a release or
+  top-priority work waits for: cancel it, and hunt again after them.
+- **Size a hunt to the failure rate, not to as many runs as fit.** Telling a 2% flake from none takes 150 to 300 runs:
+  after 150 runs without a failure, a 2% flake was still missed 5% of the time, after 300, 0.2% of the time. Telling
+  two rates apart takes far more: 3 failures in 160 runs before a change and 4 in 160 after it showed only that the
+  flake was there before the change, not that the change made no difference. Lower `RUNS_PER_RUNNER`, or the runners,
+  when fewer runs answer the question.
 - **A slow test that passes says nothing:** only failed tests print their output. To see where a slow one's time goes,
   make it fail with its evidence on the hunt branch: `flake-hunt/windows-sqlite-accountmanagement-stall`'s
   `UserStoryTest` samples the thread pool, the process's processor time and GC every half second on a thread of its
