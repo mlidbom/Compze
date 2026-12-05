@@ -65,7 +65,7 @@ on:
         required: false
         default: ""
       serializers:
-        description: "Serializers, of SystemTextJson, Newtonsoft. Newtonsoft runs with SqliteMemory only, and one of its jobs builds Release. Empty: both."
+        description: "Serializers, of SystemTextJson, Newtonsoft: each job then tests only its combinations with them. Empty: both."
         required: false
         default: ""
       transports:
@@ -160,7 +160,7 @@ jobs:
     timeout-minutes: 30
 
     # The full matrix, and why it is what it is, is declared in .github/scripts/lib/CiTestJobs.ps1, as are the jobs' names.
-    # Each job tests one persistence layer, serializer and transport, with every DI container.
+    # Each job tests one persistence layer and transport, with one or two combinations of a DI container and a serializer.
     strategy:
       fail-fast: false
       matrix:
@@ -224,12 +224,9 @@ jobs:
         with:
           configuration: ${{ matrix.configuration }}
           test-filter: ${{ matrix.test-filter }}
-          dumps-artifact-label: ${{ matrix.persistence }}-${{ matrix.serializer }}-${{ matrix.transport }}
-          pluggable-components: |
-            ${{ matrix.persistence }}:Microsoft:${{ matrix.serializer }}:${{ matrix.transport }}
-            ${{ matrix.persistence }}:Autofac:${{ matrix.serializer }}:${{ matrix.transport }}
-            ${{ matrix.persistence }}:DryIoc:${{ matrix.serializer }}:${{ matrix.transport }}
-            ${{ matrix.persistence }}:LightInject:${{ matrix.serializer }}:${{ matrix.transport }}
+          test-projects: ${{ matrix.test-projects }}
+          dumps-artifact-label: ${{ matrix.persistence }}-${{ matrix.transport }}
+          pluggable-components: ${{ matrix.combinations }}
 
   # Windows coverage for the container-free persistence layers, SqliteMemory and Sqlite: .github/scripts/lib/CiTestJobs.ps1
   # says why. A separate job rather than an os matrix axis so the services block above stays off Windows entirely: GitHub's
@@ -263,9 +260,6 @@ jobs:
         with:
           configuration: ${{ matrix.configuration }}
           test-filter: ${{ matrix.test-filter }}
-          dumps-artifact-label: ${{ matrix.persistence }}-${{ matrix.serializer }}-${{ matrix.transport }}
-          pluggable-components: |
-            ${{ matrix.persistence }}:Microsoft:${{ matrix.serializer }}:${{ matrix.transport }}
-            ${{ matrix.persistence }}:Autofac:${{ matrix.serializer }}:${{ matrix.transport }}
-            ${{ matrix.persistence }}:DryIoc:${{ matrix.serializer }}:${{ matrix.transport }}
-            ${{ matrix.persistence }}:LightInject:${{ matrix.serializer }}:${{ matrix.transport }}
+          test-projects: ${{ matrix.test-projects }}
+          dumps-artifact-label: ${{ matrix.persistence }}-${{ matrix.transport }}
+          pluggable-components: ${{ matrix.combinations }}
