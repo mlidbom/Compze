@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 - **Breaking change.** Tests choose database pools through their provider's registration on an ordinary container builder. The matrix enums, current-test selectors, builder factory and `TestingComponentRegistrar` have left this package. The package retains `CloneAndBuild` and `DummyConfigurationParameterProvider` and restores no concrete SQL, DI, serializer or transport provider.
 - **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.8.0-alpha (was 0.6.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **The README names Compze.Sql.PostgreSql.Testing** for `PgSqlTestDatabases()`, which moved there from Compze.DbPool.PostgreSql.
 
 ## 0.5.0-alpha
 

@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 - **Internal:** follows Compze.DbPool's declaration of schemas, which SQLite's pools never take: creating a SQLite table costs next to nothing.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.DbPool 0.11.0-alpha (was 0.10.0-alpha), Compze.Sql.Common 0.11.5-alpha (was 0.11.4-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+- **`IDbPool.Sqlite()` and `IDbPool.SqliteMemory()` create a pool,** of databases in files that every pool on the machine shares, or of in-memory databases, each with an optional reservation length.
+- **`SqliteTestDatabases()` and `SqliteMemoryTestDatabases()` moved to Compze.Sql.Sqlite.Testing,** and `SqliteDbPoolSqlLayer()` and `SqliteMemoryDbPoolSqlLayer()` are gone with the container registration. Compze.DbPool.Sqlite no longer depends on Compze.Sql.
 
 ## 0.6.6-alpha
 
