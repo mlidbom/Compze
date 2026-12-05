@@ -4,11 +4,15 @@ All notable changes to Compze.Sql.MySql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.10.7-alpha
+
+- **Compze.Sql.MySql.Testing uses its internals,** in place of Compze.DbPool.MySql, for Compze's test-database registrations.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.6-alpha (was 0.11.5-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.10.6-alpha
 
 - **Internal:** a schema manager whose domain database comes from a test database pool that sets the schemas up hands its statements to the pool as it is created, and has none left to run.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.5-alpha (was 0.11.4-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
-- **Compze.Sql.MySql.Testing uses its internals,** in place of Compze.DbPool.MySql, for Compze's test-database registrations.
 
 ## 0.10.5-alpha
 

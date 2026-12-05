@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging.PostgreSql will be documented in this fi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.8.20-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.11.6-alpha (was 0.11.5-alpha), Compze.Sql.PostgreSql 0.9.7-alpha (was 0.9.6-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.8.19-alpha
 
 - **Internal:** numbers an exactly-once endpoint's tables when its domain database comes from a test database pool that sets the schemas up, and has the endpoint create its schema manager as it is built.

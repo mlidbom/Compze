@@ -4,10 +4,13 @@ All notable changes to Compze.Sql.Common will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.11.6-alpha
+
+- **Compze.Sql.Testing uses its internals,** in place of the DbPool packages, for Compze's test-database registrations.
+
 ## 0.11.5-alpha
 
 - **Internal:** the test pool of a root's named domain databases numbers the exactly-once endpoints of each database, and takes the tables of the containers that use a database, when it sets the schemas up.
-- **Compze.Sql.Testing uses its internals,** in place of the DbPool packages, for Compze's test-database registrations.
 
 ## 0.11.4-alpha
 

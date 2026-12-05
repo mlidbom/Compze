@@ -4,12 +4,15 @@ All notable changes to Compze.DbPool will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.12.0-alpha
+
+- **The pool is the interface `IDbPool`,** which each database's package creates, with no dependency injection container: `IDbPool.Sqlite()`, `IDbPool.SqliteMemory()`, `IDbPool.PgSql()`, `IDbPool.MySql()` and `IDbPool.MsSql()`, each taking an optional reservation length. `DeclareSchema` is public. A step toward DbPool's own fproj, with nothing from Compze but the Threading packages.
+- **Removed:** `DbPoolRegistrar.DbPool()`, which registered the pool in a container; `TestDatabaseSchemas`, now in Compze.Sql.Testing; and the public types of the SQLite providers' machinery, `IDbPoolSqlLayer`, `DbPoolDatabase` and `DbPoolState`. Compze.DbPool no longer depends on Compze.DependencyInjection.
+
 ## 0.11.0-alpha
 
 - **`TestDatabaseSchemas`:** whether a server's test database pool sets up the schemas of the databases it reserves for a root's named domain databases, `SetUpByThePool`, the default of `PgSqlTestDatabases`, `MySqlTestDatabases` and `MsSqlTestDatabases`, or leaves them to their users, as production does, `CreatedByTheirUsers`. A pool that sets them up sets each database up as it reserves it, with the tables of every container that uses the database, which each declares to the pool before then: an exactly-once endpoint as it is built, another container as it creates its schema manager. A container that declares tables a database lacks after its reservation, such as an endpoint of a host started after another host started on the same database, throws, naming `CreatedByTheirUsers`.
 - **A test that changes the tables of a database the pool set up fails as its pool is disposed:** the DbPool service, from Compze.DbPool.Service 0.4.0-alpha on, refuses the return, naming the reservation, the database and the changes, and resets the database to no tables. A test that changes its tables on purpose needs `TestDatabaseSchemas.CreatedByTheirUsers`.
-- **The pool is the interface `IDbPool`,** which each database's package creates, with no dependency injection container: `IDbPool.Sqlite()`, `IDbPool.SqliteMemory()`, `IDbPool.PgSql()`, `IDbPool.MySql()` and `IDbPool.MsSql()`, each taking an optional reservation length. `DeclareSchema` is public. A step toward DbPool's own fproj, with nothing from Compze but the Threading packages.
-- **Removed:** `DbPoolRegistrar.DbPool()`, which registered the pool in a container; `TestDatabaseSchemas`, now in Compze.Sql.Testing; and the public types of the SQLite providers' machinery, `IDbPoolSqlLayer`, `DbPoolDatabase` and `DbPoolState`. Compze.DbPool no longer depends on Compze.DependencyInjection.
 
 ## 0.10.0-alpha
 

@@ -4,6 +4,10 @@ All notable changes to Compze.DbPool.Service will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.4.1-alpha
+
+- The service tool bundles Compze.DbPool 0.12.0-alpha and Compze.DbPool.ServiceClient 0.7.0-alpha, in which each database's package creates its pools without a container. Nothing the service does changes.
+
 ## 0.4.0-alpha
 
 - **Keeps the tables of a database returned as it was set up,** and deletes their rows, rather than dropping them: far less work for the server, MySQL's disk syncs above all. A database whose tables its borrower changed is reset to no tables, as every returned database was before, and the service refuses its return, naming the changes and the database's reservation name, so that the pool's disposal fails the test that changed them.

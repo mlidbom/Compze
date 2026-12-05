@@ -4,11 +4,15 @@ All notable changes to Compze.DbPool.ServiceClient will be documented in this fi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.7.0-alpha
+
+- **A pool that declares a schema needs Compze.DbPool.Service 0.4.0-alpha or later,** which sets the schema up as it lends a database. The client no longer sets it up itself when an older service lends the database empty.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DbPool 0.12.0-alpha (was 0.11.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.6.0-alpha
 
 - **A pool that sets the schemas up asks the DbPool service for each database with the tables its containers declared.** A service of version 0.3.5 or older lends it empty, and the pool creates the tables itself, in the test's process.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.DbPool 0.11.0-alpha (was 0.10.0-alpha), Compze.Tessaging 0.26.2-alpha (was 0.26.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
-- **A pool that declares a schema needs Compze.DbPool.Service 0.4.0-alpha or later,** which sets the schema up as it lends a database. The client no longer sets it up itself when an older service lends the database empty.
 
 ## 0.5.1-alpha
 
