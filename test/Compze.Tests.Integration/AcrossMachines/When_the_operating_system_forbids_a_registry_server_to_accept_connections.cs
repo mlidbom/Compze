@@ -49,9 +49,21 @@ public class When_the_operating_system_forbids_a_registry_server_to_accept_conne
 
       using var patience = new CancellationTokenSource(Patience);
       await _serverProcess.ForbidItsRegistryServerToAcceptAsync(patience.Token);
-      _client = new Socket(_serverListensAt.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
-      await _client.ConnectAsync(_serverListensAt, patience.Token); //Completes before the server tries to accept the connection.
+      await ConnectAClientAsync(patience.Token);
       _typeOfWhatStoppedTheServer = await _serverProcess.TypeOfWhatStoppedTheRegistryServerAsync(patience.Token);
+   }
+
+   ///<summary>Connects <see cref="_client"/> to the server, whose attempt to accept the connection then fails.</summary>
+   ///<remarks>The operating system makes the connection without the server: it waits in the listener's queue until the server<br/>
+   /// accepts it, and the connect completes meanwhile. But accepting it fails, so the server stops and closes its listener, and the<br/>
+   /// operating system then resets the connections in the listener's queue. This process may look at its connect only after that,<br/>
+   /// such as when its thread pool is busy, and the connect then fails with <see cref="SocketError.ConnectionReset"/>. Either way<br/>
+   /// the connection was made: a connection the server had refused would fail with <see cref="SocketError.ConnectionRefused"/>.</remarks>
+   async Task ConnectAClientAsync(CancellationToken patience)
+   {
+      _client = new Socket(_serverListensAt.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+      try { await _client.ConnectAsync(_serverListensAt, patience); }
+      catch(SocketException reset) when(reset.SocketErrorCode == SocketError.ConnectionReset) {}
    }
 
    protected override async Task DisposeAsyncInternal()
