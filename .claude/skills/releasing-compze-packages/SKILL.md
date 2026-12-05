@@ -74,7 +74,7 @@ release notes on nuget.org.
 
 - The workflow builds Release, runs `C-Pack -CI -NoBuild`, selects the releasable packages and validates their changelogs,
   dependency floors, exact versions and runtime binding. One artifact supplies the same nupkg bytes to both publishing jobs.
-- `shared-feed` succeeds after an isolated NuGet restore from the public feed returns the original bytes of every version. Tell `compze-owner-rep` immediately
+- `shared-feed`, which `gh run view` lists as `shared-feed / publish` (and `prune` as `prune / prune`), succeeds after an isolated NuGet restore from the public feed returns the original bytes of every version. Tell `compze-owner-rep` immediately
   so it can notify consumers, and when `nuget-org` has succeeded too, so that the next release can start. Their machines and CI can restore at this point. [Consumer configuration](../../../dev_docs/consumer-nuget-sources.md)
 - `nuget-org` uses Trusted Publishing and creates the GitHub releases at the built commit. `prune` waits for nuget.org to
   list and serve every released version before removing those versions from the shared feed. A failed check leaves them
