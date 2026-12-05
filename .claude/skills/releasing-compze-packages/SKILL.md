@@ -46,7 +46,11 @@ which takes only what changelogs gained.
   and so on for the packages that use its internals, whatever `-PackageId` names. Such a package requires the exact
   version of each package whose internals it uses, so the release can't leave it behind
   (`.github/scripts/lib/ExactVersionDependencies.ps1` says why). One that gained no entries gets a patch bump;
-- it adds the line naming the exact-version dependencies a version changed, to each section that needs one.
+- it adds the line naming the exact-version dependencies a version changed, to each section that needs one;
+- for a .NET tool, such as Compze.DbPool.Service, whose package names no dependencies, it adds the line naming the
+  Compze packages the tool carries in other versions than its previous release did
+  (`.github/scripts/lib/CarriedCompzePackages.ps1` says why), so a tool released only for the internals it uses gets
+  no empty section.
 
 Then run `C-SimulateRelease`, which checks it all as the release will. Each section also becomes its package's
 release notes on nuget.org.

@@ -124,14 +124,14 @@ What the other machine needs, as threadripper was set up on 2026-11-16 (mostly f
   - Writes each package's line in `.github/scripts/AcknowledgedUnreleasedChanges.txt`: the package, HEAD's commit, and the reason. It lasts until the package is next released, since only the changes after that commit count. Commit the file with the release
   - It only records: it prepares and checks nothing
 
-- **C-Prepare-Release** - Prepares the next release of every package whose changelog gained entries since its release: bumps its version (minor, or patch with `-Patch`), splits its changelog's top section into the new version's section and the released one, then packs and adds the line stating the dependency floors the version raises across a minor version
+- **C-Prepare-Release** - Prepares the next release of every package whose changelog gained entries since its release: bumps its version (minor, or patch with `-Patch`), splits its changelog's top section into the new version's section and the released one, then packs and adds the lines stating the dependency floors the version raises across a minor version, the exact-version dependencies it changes, and, for a .NET tool, the Compze packages it carries in other versions
   - `-PackageId` to prepare only these packages
   - Refuses, changing nothing, when a package it doesn't prepare has shipped files that changed since its release tag: the release would leave it at its released version. The refusal names each package and its changed files. Either give the package a changelog entry, so that it is prepared, or, when its changes ship nothing a consumer sees (comments only, build settings that produce the same result), acknowledge them with C-Acknowledge-UnreleasedChanges. Preparing a package's release removes its acknowledgement
   - With nothing to release, it says so and refuses nothing
 
 - **C-SimulateRelease** - Packs with real versions and dry-runs the release: which packages are new, their changelog entries, the post-release binding check (`.github/scripts/PostReleaseBindingCheck/README.md`), pushes, GitHub releases and tags
   - `-NoBuild`, `-NoPack`, `-NoSummary`
-  - Refuses a changelog section that doesn't state the dependency floors its version raises across a minor version, and prints the line to add (`.github/scripts/lib/DependencyFloors.ps1` says why)
+  - Refuses a changelog section that misstates the dependency floors its version raises across a minor version, the exact-version dependencies it changes, or, for a .NET tool, the Compze packages it carries in other versions, and prints the line to write (`.github/scripts/lib/DependencyFloors.ps1`, `ExactVersionDependencies.ps1` and `CarriedCompzePackages.ps1` say why)
   - Refuses, before packing, a package the release doesn't release whose shipped files changed since its release tag, unless the changes are acknowledged, as C-Prepare-Release does; the Create Releases workflow refuses it too
   - The real release is the Create Releases workflow (`.github/workflows/publish-nuget.yml`), run by hand only after a CI run that covers the commit has passed: see `.claude/rules/02-universal-compze/100-releasing.md`
 
