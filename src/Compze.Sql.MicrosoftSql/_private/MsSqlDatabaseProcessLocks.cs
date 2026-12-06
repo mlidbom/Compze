@@ -1,4 +1,3 @@
-using Compze.Threading.Tasks;
 using Compze.Sql.Common._internal;
 using System.Data.Common;
 using Compze.Sql.Common._internal.ProcessLocks;
@@ -10,24 +9,18 @@ namespace Compze.Sql.MicrosoftSql._private;
 
 ///<summary>The process locks of a SQL Server database: each an application lock (<c>sp_getapplock</c>) owned by the session that takes it. An<br/>
 /// application lock's resource is scoped to the database it is taken in, so the lock's name alone names it.</summary>
-sealed class MsSqlDatabaseProcessLocks : DatabaseServerProcessLocks
+sealed class MsSqlDatabaseProcessLocks : DatabaseServerProcessLocks<SqlConnection, SqlConnectionStringBuilder>
 {
    protected override bool IsCommandCancellation(DbException failure) =>
       failure is SqlException sql && SqlExceptions.MsSql.IsCommandCancellation(sql);
 
-   ///<summary>The source of the sessions that hold the locks: see <see cref="OpenSessionOfItsOwn"/>.</summary>
-   readonly ConnectionSource<SqlConnection, SqlConnectionStringBuilder> _sessionsOfTheirOwn;
    readonly MsSqlSqlLayerSchemaManager _schemaManager;
 
-   internal MsSqlDatabaseProcessLocks(IMsSqlConnectionPool connectionPool, MsSqlSqlLayerSchemaManager schemaManager)
+   internal MsSqlDatabaseProcessLocks(IMsSqlConnectionPool connectionPool, MsSqlSqlLayerSchemaManager schemaManager) : base(connectionPool.ConnectionSource, it =>
    {
-      _sessionsOfTheirOwn = connectionPool.ConnectionSource.With(it =>
-      {
-         it.Pooling = false;
-         it.Enlist = false;
-      });
-      _schemaManager = schemaManager;
-   }
+      it.Pooling = false;
+      it.Enlist = false;
+   }) => _schemaManager = schemaManager;
 
    internal static readonly string SchemaCreationSql =
       $"""
@@ -40,10 +33,6 @@ sealed class MsSqlDatabaseProcessLocks : DatabaseServerProcessLocks
            );
 
        """;
-
-   protected override DbConnection OpenSessionOfItsOwn() => _sessionsOfTheirOwn.Open();
-
-   protected override async Task<DbConnection> OpenSessionOfItsOwnAsync() => await _sessionsOfTheirOwn.OpenAsync(CancellationToken.None).caf();
 
    protected override void EnsureTheHolderTableExists() => _schemaManager.EnsureSchemaInitialized();
 

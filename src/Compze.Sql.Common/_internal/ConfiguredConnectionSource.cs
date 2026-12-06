@@ -61,14 +61,11 @@ sealed class ConfiguredConnectionSource<TConnection, TSettings> : ConnectionSour
       return connection;
    }
 
-   internal override TSettings KnownSettings => new() { ConnectionString = _connectionString };
+   internal override ConnectionSettings<TSettings> KnownSettings => ConnectionSettings<TSettings>.Of(_connectionString);
 
-   protected override ConnectionSource<TConnection, TSettings> NewSourceWith(TSettings settings)
-   {
-      var builder = KnownSettings;
-      Apply(settings, builder);
-      return new ConfiguredConnectionSource<TConnection, TSettings>(builder.ConnectionString, _clearTheDriversPool);
-   }
+   ///<summary>The source of its connection string with <paramref name="more"/> applied: <see cref="For"/> that connection string.</summary>
+   protected override ConnectionSource<TConnection, TSettings> NewSourceWith(ConnectionSettings<TSettings> more) =>
+      For(KnownSettings.Then(more).AsConnectionString(), _clearTheDriversPool);
 
    ///<summary>Closes this process's idle connections in the driver's pool of its connection string, and in those of the sources with other<br/>
    /// settings made of it, such as pools of their own.</summary>
@@ -81,7 +78,7 @@ sealed class ConfiguredConnectionSource<TConnection, TSettings> : ConnectionSour
    ///<summary>Its connection string, without its password.</summary>
    public override string ToString()
    {
-      var withoutThePassword = KnownSettings;
+      var withoutThePassword = KnownSettings.AsBuilder();
       withoutThePassword.Remove("Password");
       return withoutThePassword.ConnectionString;
    }

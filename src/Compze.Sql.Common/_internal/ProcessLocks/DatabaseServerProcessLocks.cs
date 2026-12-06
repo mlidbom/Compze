@@ -12,17 +12,21 @@ namespace Compze.Sql.Common._internal.ProcessLocks;
 /// its own way, its subclass says: the session it opens, and the commands that try to take a lock, release it and record its holder.</summary>
 ///<remarks>A take that finds the lock held tries again every <see cref="PollInterval"/> on the same session, until it takes it or its wait has<br/>
 /// passed, so a wait isn't fair: whoever tries first after a release takes the lock.</remarks>
-abstract class DatabaseServerProcessLocks : IDatabaseProcessLocks
+abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabaseProcessLocks
+   where TConnection : DbConnection
+   where TSettings : DbConnectionStringBuilder, new()
 {
+   // ReSharper disable once StaticMemberInGenericType The same interval for every driver.
    static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(100);
 
-   ///<summary>Opens a connection to the database whose session nothing shares: unpooled, since a pooled connection's session outlives its<br/>
-   /// disposal, holding its session-scoped locks until the pool reuses or prunes it, and enlisting in no transaction, since the lock is its own<br/>
-   /// act.</summary>
-   protected abstract DbConnection OpenSessionOfItsOwn();
+   ///<summary>The source of the sessions that hold the locks, each one nothing else shares.</summary>
+   readonly ConnectionSource<TConnection, TSettings> _sessionsOfTheirOwn;
 
-   ///<summary><see cref="OpenSessionOfItsOwn"/>, for a caller that awaits it.</summary>
-   protected abstract Task<DbConnection> OpenSessionOfItsOwnAsync();
+   ///<summary>The locks of the database of <paramref name="databasesConnections"/>, each held by a session that the driver's settings<br/>
+   /// <paramref name="ofASessionOfItsOwn"/> make one nothing shares: unpooled, since a pooled connection's session outlives its disposal, holding<br/>
+   /// its session-scoped locks until the pool reuses or prunes it, and enlisting in no transaction, since the lock is its own act.</summary>
+   protected DatabaseServerProcessLocks(ConnectionSource<TConnection, TSettings> databasesConnections, Action<TSettings> ofASessionOfItsOwn) =>
+      _sessionsOfTheirOwn = databasesConnections.WithConnectionSettings(ofASessionOfItsOwn);
 
    ///<summary>Whether the driver reported an interrupted keepalive as a database error during release.</summary>
    protected virtual bool IsCommandCancellation(DbException failure) => false;
@@ -48,7 +52,7 @@ abstract class DatabaseServerProcessLocks : IDatabaseProcessLocks
       DatabaseProcessLockHolder.AssertIsALockName(lockName);
       var holder = DatabaseProcessLockHolder.ThisProcessTakingItFor(purpose);
       EnsureTheHolderTableExists();
-      var session = OpenSessionOfItsOwn();
+      var session = _sessionsOfTheirOwn.Open();
       var isHandedOut = false;
       try
       {
@@ -83,7 +87,7 @@ abstract class DatabaseServerProcessLocks : IDatabaseProcessLocks
       DatabaseProcessLockHolder.AssertIsALockName(lockName);
       var holder = DatabaseProcessLockHolder.ThisProcessTakingItFor(purpose);
       EnsureTheHolderTableExists();
-      var session = await OpenSessionOfItsOwnAsync().caf();
+      var session = await _sessionsOfTheirOwn.OpenAsync(CancellationToken.None).caf();
       var isHandedOut = false;
       try
       {
@@ -120,7 +124,7 @@ abstract class DatabaseServerProcessLocks : IDatabaseProcessLocks
    public string? HolderOf(string lockName)
    {
       EnsureTheHolderTableExists();
-      using var session = OpenSessionOfItsOwn();
+      using var session = _sessionsOfTheirOwn.Open();
       using var read = session.CreateCommand();
       read.CommandText = ReadTheHolderSql;
       AddParameter(read, Holders.LockName, lockName);
@@ -130,7 +134,7 @@ abstract class DatabaseServerProcessLocks : IDatabaseProcessLocks
    public async Task<string?> HolderOfAsync(string lockName)
    {
       EnsureTheHolderTableExists();
-      var session = await OpenSessionOfItsOwnAsync().caf();
+      var session = await _sessionsOfTheirOwn.OpenAsync(CancellationToken.None).caf();
       await using(session.caf())
       {
          var read = session.CreateCommand();

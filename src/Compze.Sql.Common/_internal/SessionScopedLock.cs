@@ -14,7 +14,7 @@ namespace Compze.Sql.Common._internal;
 /// reuses or prunes the connection.</remarks>
 ///<remarks>The lock goes to its next holder once the server has noticed the session end, a moment after the connection's disposal. So the<br/>
 /// take must wait for the lock: a take that gives up at once on a held lock would be refused it meanwhile. The process locks, whose takes<br/>
-/// don't wait, release theirs with a command before their disposal returns: see <see cref="ProcessLocks.DatabaseServerProcessLocks"/>.</remarks>
+/// don't wait, release theirs with a command before their disposal returns: see <see cref="ProcessLocks.DatabaseServerProcessLocks{TConnection,TSettings}"/>.</remarks>
 ///<remarks>This process's holders take turns before each opens its session, so that this process has at most one session that waits for<br/>
 /// the lock or holds it, however many of its threads want it at once.</remarks>
 sealed class SessionScopedLock<TConnection> where TConnection : IPoolableConnection

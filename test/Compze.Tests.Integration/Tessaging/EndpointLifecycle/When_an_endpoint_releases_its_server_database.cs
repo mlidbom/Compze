@@ -71,11 +71,11 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
    /// the reservation only locates the server.</remarks>
    sealed class ServerDatabase : IDisposable
    {
-      //The administrator's session is the reservation's for the whole case, and PostgreSQL's DROP DATABASE may take up to the 180 s
-      //the commands allow, twice: the tested drop and the cleanup's.
+      ///<summary>How long the administrator's database is reserved: for the whole case, as its session is, and PostgreSQL's DROP DATABASE may take<br/>
+      /// up to the 180 s the commands allow, twice, the tested drop and the cleanup's.</summary>
       static readonly TimeSpan AdministrationReservation = TimeSpan.FromMinutes(10);
 
-      //A MySQL user's name has at most 32 characters.
+      ///<summary>The name of the database and of its login: short, as a MySQL user's name has at most 32 characters.</summary>
       readonly string _name = $"disposal_{Guid.NewGuid().ToString("N")[..16]}";
       readonly string _password = $"Compze!1{Guid.NewGuid():N}";
       readonly IDependencyInjectionContainer _pool;

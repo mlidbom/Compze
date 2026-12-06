@@ -50,11 +50,10 @@ public class When_saving_a_tommand_to_the_outbox() : ExactlyOnceSenderAndReceive
    [PCT] public async Task a_MySql_query_interruption_arriving_as_the_caller_cancels_rolls_back_the_send_with_the_callers_token()
    {
       Xunit.Assert.SkipUnless(TestEnv.SqlLayer == SqlLayer.MySql, "This specification interrupts a MySqlConnector command.");
-      var database = Sender.ServiceLocator.Resolve<DbPool.IDbPool>().DatabaseFor(SendersId.ToString());
       var sender = Sender.ServiceLocator.Resolve<IIndependentTommandSender>();
       var tommand = new NumberedExactlyOnceTommand(1);
       using var cancellation = new CancellationTokenSource();
-      await using(var blocked = await ServerDatabaseCommandBlocker.HoldAsync(database, sql => sql.ContainsOrdinal("_OutboxTessages") && sql.ContainsOrdinal("@SerializedTessage"), afterMatchedSql: true))
+      await using(var blocked = await ServerDatabaseCommandBlocker.HoldAsync(SendersDatabase, sql => sql.ContainsOrdinal("_OutboxTessages") && sql.ContainsOrdinal("@SerializedTessage"), afterMatchedSql: true))
       {
          var sending = sender.SendAsync(tommand, cancellation.Token);
          var command = await blocked.AwaitBlockedAsync(TimeSpan.FromSeconds(15));

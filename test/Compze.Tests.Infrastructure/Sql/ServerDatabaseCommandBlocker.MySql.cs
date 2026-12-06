@@ -1,3 +1,5 @@
+using Compze.DbPool;
+using Compze.DbPool.MySql;
 using System.Data.Common;
 using MySqlConnector;
 
@@ -7,6 +9,17 @@ public sealed partial class ServerDatabaseCommandBlocker
 {
    sealed class MySql(MySqlConnection holder) : ServerLock
    {
+      ///<summary>The lock of a session of its own on <paramref name="database"/>, which it opens, allowing the user variable its<br/>
+      /// <see cref="DisconnectAsync"/> sets.</summary>
+      internal static async Task<ServerLock> OpenedOnAsync(IReservedDatabase<MySqlConnection> database) =>
+         new MySql(await database.WithConnectionSettings(it =>
+                                 {
+                                    it.Pooling = false;
+                                    it.AutoEnlist = false;
+                                    it.AllowUserVariables = true;
+                                 })
+                                 .OpenConnectionAsync().ConfigureAwait(false));
+
       internal override MySqlConnection Holder { get; } = holder;
 
       readonly string _lock = "compze-spec-" + Guid.NewGuid().ToString("N");

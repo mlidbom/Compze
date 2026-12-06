@@ -199,6 +199,9 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
    ///<summary>The Receiver's pooled database.</summary>
    protected DbPool.IReservedDatabase ReceiversDatabase => Receiver.ServiceLocator.Resolve<DbPool.IDbPool>().DatabaseFor(ReceiversId.ToString());
 
+   ///<summary>The Sender's pooled database.</summary>
+   protected DbPool.IReservedDatabase SendersDatabase => Sender.ServiceLocator.Resolve<DbPool.IDbPool>().DatabaseFor(SendersId.ToString());
+
    ///<summary>Has the Sender send two tommands, whose first's one try fails, and returns that tommand as the Receiver's<br/>
    /// administration lists it marked failed, once the Receiver has handled the second. For a Receiver whose retry policy<br/>
    /// gives up at once.</summary>

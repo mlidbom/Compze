@@ -36,10 +36,10 @@ public static class PgSqlTestDatabasesRegistrar
 
       ///<summary>Has the named PostgreSQL domain database <paramref name="databaseName"/> of this root and its clones use the database another<br/>
       /// process's DbPool shares through <paramref name="sharedReservation"/>, which this root's own pool joins: a test that runs code in another<br/>
-      /// process on its database. The database's users create its schema, as production does. Dispose the root before the other process's pool.</summary>
-      ///<remarks>Call on the root before the named domain database's declaration, <see cref="Compze.Sql.PostgreSql.Wiring.PgSqlDomainDatabaseRegistrar.PgSqlDomainDatabase(IComponentRegistrar, string)"/>.<br/>
-      /// The root's pool has no other database.</remarks>
-      ///<param name="databaseName">The name of the root's one named domain database.</param>
+      /// process on its database. The pool reserves a database of its own for each other named domain database. The databases' users create<br/>
+      /// their schemas, as production does. Dispose the root before the other process's pool.</summary>
+      ///<remarks>Call on the root before the named domain database's declaration, <see cref="Compze.Sql.PostgreSql.Wiring.PgSqlDomainDatabaseRegistrar.PgSqlDomainDatabase(IComponentRegistrar, string)"/>.</remarks>
+      ///<param name="databaseName">The name of the named domain database that uses the shared one.</param>
       ///<param name="sharedReservation">The reservation the other process's database shares, as its <c>SharedWithAnotherProcess()</c> gives it.</param>
       ///<param name="connectionSettings">Settings of the driver's for the connections to the database, such as a <c>Max Pool Size</c>, set on its<br/>
       /// empty connection string builder. The pool decides the server, the database and the login.</param>

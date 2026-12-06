@@ -8,7 +8,7 @@ using Npgsql;
 
 namespace Compze.Tests.Infrastructure.Sql;
 
-///<summary>Ends the sessions on one database of the current test's database server, as an administrator, or a test database pool resetting<br/>
+///<summary>Ends the sessions on a database a test's DbPool holds, as an administrator, or a test database pool resetting<br/>
 /// the database, may while they work: lets a specification see what code does when the database server ends its session under it.</summary>
 public static class ServerDatabaseSessions
 {
@@ -31,7 +31,7 @@ public static class ServerDatabaseSessions
       }
    }
 
-   ///<summary>The current test's database server's way to list the client sessions on a database and end one.</summary>
+   ///<summary>A database server's way to list the client sessions on a database and end one.</summary>
    abstract class ServerSessions
    {
       ///<summary>Selects the ids of the client sessions on the database but the one running it.</summary>
@@ -63,7 +63,7 @@ public static class ServerDatabaseSessions
          catch(DbException failure) when(HadAlreadyEnded(failure)) {} //A session that ended between the listing and its end is ended.
       }
 
-      ///<summary>The way of the server <paramref name="control"/>, a session of its own, is connected to.</summary>
+      ///<summary>The way of the server that <paramref name="control"/>, a session of its own, is connected to.</summary>
       internal static ServerSessions Of(DbConnection control) => control switch
       {
          SqlConnection => new SqlServer(),

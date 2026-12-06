@@ -35,7 +35,7 @@ sealed class NpgsqlPoolGate
 
    ///<summary>The gate of the pool that Npgsql keeps for the connections of <paramref name="source"/>.</summary>
    internal static NpgsqlPoolGate OfThePoolOf(ConnectionSource<NpgsqlConnection, NpgsqlConnectionStringBuilder> source) =>
-      OfEachSource.GetValue(source, _ => new NpgsqlPoolGate(source.KnownSettings, source));
+      OfEachSource.GetValue(source, _ => new NpgsqlPoolGate(source.KnownSettings.AsBuilder(), source));
 
    ///<summary>Waits for a place in the pool, at most the connection string's <c>Timeout</c>, and takes it.</summary>
    internal void Take()

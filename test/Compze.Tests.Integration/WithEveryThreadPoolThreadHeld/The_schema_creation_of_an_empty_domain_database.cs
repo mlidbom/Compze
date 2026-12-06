@@ -10,6 +10,7 @@ using Compze.Teventive.TeventStore.Wiring;
 using Compze.Tests.Common;
 using Compze.Tests.Common.Sql.DocumentDb;
 using Compze.Tests.Common.Wiring;
+using Compze.Tests.Infrastructure.Sql;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.Threading;
@@ -49,7 +50,7 @@ public class The_schema_creation_of_an_empty_domain_database : UniversalTestBase
       builder.Registrar.DocumentDb();
       builder.Registrar.TeventStore(store => store.Taggregate<CQRS.User>());
       _container = builder.Build();
-      _container.Resolve<global::Compze.DbPool.IDbPool>().DatabaseFor(DomainDatabase).OpenConnection().Dispose();
+      _container.Resolve<global::Compze.DbPool.IDbPool>().DatabaseFor(DomainDatabase).Reserve();
    }
 
    protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();

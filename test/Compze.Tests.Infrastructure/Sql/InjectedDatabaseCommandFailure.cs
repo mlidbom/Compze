@@ -13,7 +13,7 @@ public sealed class InjectedDatabaseCommandFailure : IDisposable, IObserver<Diag
    ///<summary>The table the failed command reads, which no database has: the error the database answers with names it.</summary>
    public const string MissingTable = "compze_specification_injected_failure";
 
-   readonly DatabaseIdentity _database;
+   readonly DatabaseIdentity _identity;
    readonly Func<string, bool> _matches;
    readonly TaskCompletionSource<string> _injected = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly IDisposable _listeners;
@@ -21,7 +21,7 @@ public sealed class InjectedDatabaseCommandFailure : IDisposable, IObserver<Diag
 
    InjectedDatabaseCommandFailure(IReservedDatabase database, Func<string, bool> matches)
    {
-      using(var session = database.OpenASessionOfItsOwn()) _database = new DatabaseIdentity(session);
+      using(var session = database.OpenASessionOfItsOwn()) _identity = new DatabaseIdentity(session);
       _matches = matches;
       _listeners = DiagnosticListener.AllListeners.Subscribe(this);
    }
@@ -53,7 +53,7 @@ public sealed class InjectedDatabaseCommandFailure : IDisposable, IObserver<Diag
    void IObserver<KeyValuePair<string, object?>>.OnNext(KeyValuePair<string, object?> entry)
    {
       if(_injected.Task.IsCompleted || entry.Value is not DbCommand { Connection: {} connection } command) return;
-      if(!_database.IsTheDatabaseOf(connection) || !_matches(command.CommandText)) return;
+      if(!_identity.IsTheDatabaseOf(connection) || !_matches(command.CommandText)) return;
       var original = command.CommandText;
       if(_injected.TrySetResult(original)) command.CommandText = $"SELECT 1 FROM {MissingTable}";
    }

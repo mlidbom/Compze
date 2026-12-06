@@ -30,15 +30,12 @@ public sealed partial class ServerDatabaseCommandBlocker : IAsyncDisposable, IOb
    /// <paramref name="afterMatchedSql"/>, the server executes that SQL before waiting. Statements appended later follow the wait.</summary>
    public static async Task<ServerDatabaseCommandBlocker> HoldAsync(IReservedDatabase database, Func<string, bool> matches, bool afterMatchedSql = false)
    {
-      var holder = await database.WithSessionsOfTheirOwn()
-                                 .WithConnectionSettings(sqlServer: _ => {}, postgreSql: _ => {}, mySql: it => it.AllowUserVariables = true)
-                                 .OpenConnectionAsync().ConfigureAwait(false);
-      ServerLock serverLock = holder switch
+      ServerLock serverLock = database switch
       {
-         SqlConnection sqlServer => new SqlServer(sqlServer, database),
-         NpgsqlConnection postgreSql => new PostgreSql(postgreSql),
-         MySqlConnection mySql => new MySql(mySql),
-         _ => throw new InvalidOperationException($"{holder.GetType()} is no connection to a database server.")
+         IReservedDatabase<SqlConnection> sqlServer => await SqlServer.OpenedOnAsync(sqlServer).ConfigureAwait(false),
+         IReservedDatabase<NpgsqlConnection> postgreSql => await PostgreSql.OpenedOnAsync(postgreSql).ConfigureAwait(false),
+         IReservedDatabase<MySqlConnection> mySql => await MySql.OpenedOnAsync(mySql).ConfigureAwait(false),
+         _ => throw new InvalidOperationException($"{database} is no database of a SQL layer's.")
       };
       var blocker = new ServerDatabaseCommandBlocker(serverLock, matches, afterMatchedSql);
       try

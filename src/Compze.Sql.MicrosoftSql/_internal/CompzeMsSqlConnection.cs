@@ -1,3 +1,4 @@
+using Compze.Contracts;
 using Compze.Sql.Common._internal;
 using Compze.Sql.Common._internal.Abstractions;
 using Compze.Threading.Tasks;
@@ -20,7 +21,7 @@ interface ICompzeMsSqlConnection : IPoolableConnection, ICompzeDbConnection<SqlC
 
       internal CompzeMsSqlConnection(ConnectionSource<SqlConnection, SqlConnectionStringBuilder> source) => _source = source;
 
-      SqlConnection Connection => _connection ?? throw new InvalidOperationException($"{Description} was used before it opened.");
+      SqlConnection Connection => _connection._assert().NotNull();
 
       public void Open()
       {

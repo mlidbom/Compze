@@ -12,7 +12,7 @@ interface IMySqlConnectionPool : IDbConnectionPool<ICompzeMySqlConnection, MySql
       failure is MySqlException mysql && SqlExceptions.MySql.IsCommandCancellation(mysql);
 
    static IMySqlConnectionPool CreateInstance(string connectionString) => CreateInstance(ConfiguredConnectionSource<MySqlConnection, MySqlConnectionStringBuilder>.For(connectionString, MySqlConnection.ClearPool));
-   static MySqlConnectionPool CreateInstance(ConnectionSource<MySqlConnection, MySqlConnectionStringBuilder> connectionSource) => new(connectionSource.With(CompzeMySqlConnectionSettings.ApplyTo));
+   static MySqlConnectionPool CreateInstance(ConnectionSource<MySqlConnection, MySqlConnectionStringBuilder> connectionSource) => new(connectionSource.WithConnectionSettings(CompzeMySqlConnectionSettings.ApplyTo));
 
    ///<summary>Where its connections to its database come from, with the settings <see cref="CompzeMySqlConnectionSettings"/> applied: what a caller needs to<br/>
    /// open a dedicated, long-held session to the same database, outside the pool's fresh-connection-per-operation model (the endpoint catalog's<br/>
@@ -33,7 +33,7 @@ interface IMySqlConnectionPool : IDbConnectionPool<ICompzeMySqlConnection, MySql
    /// server shows as <paramref name="applicationName"/>'s: see <see cref="SessionScopedLock{TConnection}"/>.</summary>
    SessionScopedLock<ICompzeMySqlConnection> ASessionScopedLock(string applicationName, Action<ICompzeMySqlConnection> takeTheLock)
    {
-      var unpooledSessions = ConnectionSource.With(it =>
+      var unpooledSessions = ConnectionSource.WithConnectionSettings(it =>
       {
          it.ApplicationName = applicationName;
          it.Pooling = false;

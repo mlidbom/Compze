@@ -1,4 +1,3 @@
-using Compze.Threading.Tasks;
 using Compze.Sql.Common._internal;
 using System.Data.Common;
 using Compze.Sql.Common._internal.ProcessLocks;
@@ -11,7 +10,7 @@ namespace Compze.Sql.PostgreSql._private;
 ///<summary>The process locks of a PostgreSQL database: each a session-scoped advisory lock, keyed by a 64-bit integer. The database's name<br/>
 /// is part of what the key is hashed from, so that locks of the same name in two databases of one server never collide, however the<br/>
 /// server scopes advisory locks.</summary>
-sealed class PgSqlDatabaseProcessLocks : DatabaseServerProcessLocks
+sealed class PgSqlDatabaseProcessLocks : DatabaseServerProcessLocks<NpgsqlConnection, NpgsqlConnectionStringBuilder>
 {
    internal static readonly IReadOnlyList<string> SchemaCreationStatements =
    [
@@ -26,23 +25,13 @@ sealed class PgSqlDatabaseProcessLocks : DatabaseServerProcessLocks
        """
    ];
 
-   ///<summary>The source of the sessions that hold the locks: see <see cref="OpenSessionOfItsOwn"/>.</summary>
-   readonly ConnectionSource<NpgsqlConnection, NpgsqlConnectionStringBuilder> _sessionsOfTheirOwn;
    readonly PgSqlSqlLayerSchemaManager _schemaManager;
 
-   internal PgSqlDatabaseProcessLocks(IPgSqlConnectionPool connectionPool, PgSqlSqlLayerSchemaManager schemaManager)
+   internal PgSqlDatabaseProcessLocks(IPgSqlConnectionPool connectionPool, PgSqlSqlLayerSchemaManager schemaManager) : base(connectionPool.ConnectionSource, it =>
    {
-      _sessionsOfTheirOwn = connectionPool.ConnectionSource.With(it =>
-      {
-         it.Pooling = false;
-         it.Enlist = false;
-      });
-      _schemaManager = schemaManager;
-   }
-
-   protected override DbConnection OpenSessionOfItsOwn() => _sessionsOfTheirOwn.Open();
-
-   protected override async Task<DbConnection> OpenSessionOfItsOwnAsync() => await _sessionsOfTheirOwn.OpenAsync(CancellationToken.None).caf();
+      it.Pooling = false;
+      it.Enlist = false;
+   }) => _schemaManager = schemaManager;
 
    protected override void EnsureTheHolderTableExists() => _schemaManager.EnsureSchemaInitialized();
 

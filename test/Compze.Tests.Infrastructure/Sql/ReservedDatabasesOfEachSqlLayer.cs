@@ -44,6 +44,10 @@ public static class ReservedDatabasesOfEachSqlLayer
                                          it.AutoEnlist = false;
                                       });
 
+      ///<summary>Reserves the database now, as its first connection would, by opening one and closing it: so that the pool has emptied it<br/>
+      /// before the code a specification specifies first uses it.</summary>
+      public void Reserve() => @this.OpenConnection().Dispose();
+
       ///<summary>Opens a connection whose session nothing else uses: see <see cref="WithSessionsOfTheirOwn"/>.</summary>
       public DbConnection OpenASessionOfItsOwn() => @this.WithSessionsOfTheirOwn().OpenConnection();
 

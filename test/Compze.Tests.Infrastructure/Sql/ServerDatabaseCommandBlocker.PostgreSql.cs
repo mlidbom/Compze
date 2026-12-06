@@ -1,3 +1,4 @@
+using Compze.DbPool;
 using System.Data.Common;
 using Npgsql;
 
@@ -7,6 +8,10 @@ public sealed partial class ServerDatabaseCommandBlocker
 {
    sealed class PostgreSql(NpgsqlConnection holder) : ServerLock
    {
+      ///<summary>The lock of a session of its own on <paramref name="database"/>, which it opens.</summary>
+      internal static async Task<ServerLock> OpenedOnAsync(IReservedDatabase<NpgsqlConnection> database) =>
+         new PostgreSql((NpgsqlConnection)await database.OpenASessionOfItsOwnAsync().ConfigureAwait(false));
+
       internal override NpgsqlConnection Holder { get; } = holder;
 
       readonly string _lockKeySql = $"hashtextextended('compze-spec-{Guid.NewGuid():N}', 0)";

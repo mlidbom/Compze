@@ -3,6 +3,7 @@ using Compze.Abstractions;
 using Compze.DbPool;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Tests.Infrastructure.Sql;
 using Compze.Tests.Infrastructure.Matrix;
 using static Compze.Hosting.Testing.Wiring.ContainerCloner;
 using Compze.Internals.Testing;
@@ -55,7 +56,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database : Univ
    }
 
    ///<summary>Has the DbPool reserve the domain database, which it empties, before any memory image uses it.</summary>
-   protected void ReserveTheDomainDatabase() => _composition.Resolve<global::Compze.DbPool.IDbPool>().DatabaseFor(DomainDatabase).OpenConnection().Dispose();
+   protected void ReserveTheDomainDatabase() => _composition.Resolve<global::Compze.DbPool.IDbPool>().DatabaseFor(DomainDatabase).Reserve();
 
    static IDependencyInjectionContainer BuildTheComposition(TestDatabaseSchemas schemas)
    {

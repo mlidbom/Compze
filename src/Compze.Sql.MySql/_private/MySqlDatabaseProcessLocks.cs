@@ -1,4 +1,3 @@
-using Compze.Threading.Tasks;
 using Compze.Sql.Common._internal;
 using System.Data.Common;
 using Compze.Sql.Common._internal.ProcessLocks;
@@ -10,7 +9,7 @@ namespace Compze.Sql.MySql._private;
 
 ///<summary>The process locks of a MySQL database: each a named lock (<c>GET_LOCK</c>), owned by the session that takes it. MySQL's lock names are<br/>
 /// server-wide and at most 64 characters long, so each is hashed from the database's name and the lock's.</summary>
-sealed class MySqlDatabaseProcessLocks : DatabaseServerProcessLocks
+sealed class MySqlDatabaseProcessLocks : DatabaseServerProcessLocks<MySqlConnection, MySqlConnectionStringBuilder>
 {
    internal static readonly string SchemaCreationSql =
       $"""
@@ -27,23 +26,13 @@ sealed class MySqlDatabaseProcessLocks : DatabaseServerProcessLocks
 
        """;
 
-   ///<summary>The source of the sessions that hold the locks: see <see cref="OpenSessionOfItsOwn"/>.</summary>
-   readonly ConnectionSource<MySqlConnection, MySqlConnectionStringBuilder> _sessionsOfTheirOwn;
    readonly MySqlSqlLayerSchemaManager _schemaManager;
 
-   internal MySqlDatabaseProcessLocks(IMySqlConnectionPool connectionPool, MySqlSqlLayerSchemaManager schemaManager)
+   internal MySqlDatabaseProcessLocks(IMySqlConnectionPool connectionPool, MySqlSqlLayerSchemaManager schemaManager) : base(connectionPool.ConnectionSource, it =>
    {
-      _sessionsOfTheirOwn = connectionPool.ConnectionSource.With(it =>
-      {
-         it.Pooling = false;
-         it.AutoEnlist = false;
-      });
-      _schemaManager = schemaManager;
-   }
-
-   protected override DbConnection OpenSessionOfItsOwn() => _sessionsOfTheirOwn.Open();
-
-   protected override async Task<DbConnection> OpenSessionOfItsOwnAsync() => await _sessionsOfTheirOwn.OpenAsync(CancellationToken.None).caf();
+      it.Pooling = false;
+      it.AutoEnlist = false;
+   }) => _schemaManager = schemaManager;
 
    protected override void EnsureTheHolderTableExists() => _schemaManager.EnsureSchemaInitialized();
 

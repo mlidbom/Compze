@@ -22,7 +22,7 @@ interface ICompzeMySqlConnection : IPoolableConnection, ICompzeDbConnection<MySq
 
       internal CompzeMySqlConnection(ConnectionSource<MySqlConnection, MySqlConnectionStringBuilder> source) => _source = source;
 
-      MySqlConnection Connection => _connection ?? throw new InvalidOperationException("A MySQL connection was used before it opened.");
+      MySqlConnection Connection => _connection._assert().NotNull();
 
       public void Open()
       {

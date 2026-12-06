@@ -34,7 +34,7 @@ interface IMsSqlConnectionPool : IDbConnectionPool<ICompzeMsSqlConnection, SqlCo
    /// server shows as <paramref name="applicationName"/>'s: see <see cref="SessionScopedLock{TConnection}"/>.</summary>
    SessionScopedLock<ICompzeMsSqlConnection> ASessionScopedLock(string applicationName, Action<ICompzeMsSqlConnection> takeTheLock)
    {
-      var unpooledSessions = ConnectionSource.With(it =>
+      var unpooledSessions = ConnectionSource.WithConnectionSettings(it =>
       {
          it.ApplicationName = applicationName;
          it.Pooling = false;

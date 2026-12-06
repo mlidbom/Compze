@@ -33,7 +33,7 @@ interface ICompzeNpgsqlConnection : IPoolableConnection, ICompzeDbConnection<Npg
          _poolGate = NpgsqlPoolGate.OfThePoolOf(source);
       }
 
-      NpgsqlConnection Connection => _connection ?? throw new InvalidOperationException("A PostgreSQL connection was used before it opened.");
+      NpgsqlConnection Connection => _connection._assert().NotNull();
 
       public void Open()
       {

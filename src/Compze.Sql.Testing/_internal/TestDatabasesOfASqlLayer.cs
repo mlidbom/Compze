@@ -26,13 +26,12 @@ sealed class TestDatabasesOfASqlLayer<TConnection, TSettings>(Func<TimeSpan?, ID
                connectionSettings);
 
    ///<summary>Installs, in the root <paramref name="registrar"/>, a pool that joins the database another process's pool shares through<br/>
-   /// <paramref name="sharedReservation"/>, for the root's one named domain database, <paramref name="databaseName"/>, whose users create its<br/>
-   /// schema, with its connections opened with <paramref name="connectionSettings"/>, if any.</summary>
+   /// <paramref name="sharedReservation"/> for the named domain database <paramref name="databaseName"/>, and reserves a database of its own<br/>
+   /// for each other one. The databases' users create their schemas, and their connections open with <paramref name="connectionSettings"/>, if<br/>
+   /// any.</summary>
    internal IComponentRegistrar RegisterJoiningTheDatabaseOfAnotherProcess(IComponentRegistrar registrar, string databaseName, SharedReservation sharedReservation, Action<TSettings>? connectionSettings) =>
       Register(registrar, reservationLength: null,
-               (pool, reservationName) => reservationName == databaseName
-                                             ? pool.DatabaseFor(sharedReservation)
-                                             : throw new InvalidOperationException($"This root's test database pool joins only the database another process shares, as the named domain database '{databaseName}': it has none for '{reservationName}'."),
+               (pool, reservationName) => reservationName == databaseName ? pool.DatabaseFor(sharedReservation) : pool.DatabaseFor(reservationName),
                declareSchemas: null,
                connectionSettings);
 
@@ -50,7 +49,7 @@ sealed class TestDatabasesOfASqlLayer<TConnection, TSettings>(Func<TimeSpan?, ID
       ConnectionSource SourceOf(IReservedDatabase<TConnection> database)
       {
          var source = new ReservedDatabaseConnectionSource<TConnection, TSettings>(database, _withConnectionSettings);
-         return connectionSettings is null ? source : source.With(connectionSettings);
+         return connectionSettings is null ? source : source.WithConnectionSettings(connectionSettings);
       }
    }
 }
