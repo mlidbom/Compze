@@ -1,11 +1,10 @@
 # The utilities in a repository of their own: what couples them to Compze, and a proposed split
 
-> **Where the move stands, 2026-12-05:** every utility has moved. Contracts, Unit, Underscore, the xUnit family, Must and
+> **Where the move stands, 2026-12-06:** every utility has moved. Contracts, Unit, Underscore, the xUnit family, Must and
 > the Threading family are in mlidbom/Compze.Utilities with their history, and released from there (Contracts 0.7.3, Unit
-> and Underscore 0.6.1-beta, the xUnit family 0.13.0-beta, Must 0.13.0-alpha, the Threading family 0.19.0-alpha). Compze
-> takes them as packages: its shipped packages at the versions they already depended on (Contracts 0.7.2, Unit and
-> Underscore 0.6.0-beta), the rest at the newest. The Threading family is the exception: every Compze project takes it at
-> its packages' versions (Threading 0.17.0-alpha, Threading.Interprocess 0.18.0-alpha, Threading.Testing 0.9.2-alpha). Steps
+> and Underscore 0.6.1-beta, the xUnit family 0.13.0-beta, Must 0.13.0-alpha, the Threading family 0.20.0-alpha). Compze
+> takes them as packages, set in `CompzePackagesFromOtherRepositories.props`: the Threading family at 0.20.0-alpha, with
+> DbPool 0.20.0-alpha, built on it, and Contracts, Unit and Underscore at the versions the Threading family requires. Steps
 > 2 and 3, and step 4's SystemCE copies, were done in the new repository, not in Compze. The as-built record is in
 > `dev_docs/strategic/library-extraction-plan.md`; this mapping is kept as the analysis the move followed.
 
