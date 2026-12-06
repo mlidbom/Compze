@@ -49,12 +49,15 @@ What a Java participant would have to reproduce, none of it versioned or documen
 - **Bodies:** Newtonsoft, with `TypeNameHandling.Auto`, PascalCase, private setters and indented formatting. `$type`
   values are rewritten to canonical type ids.
 - **The registry** (`InterprocessEndpointRegistry`):
-  - The v2 registry file, `InterprocessEndpointRegistry/<name>_v2.mmf` under the configured directory, holds a 4-byte length header, then a `BinaryWriter` payload: a count, and per entry the
-    Guid's bytes, a string with `BinaryWriter`'s 7-bit length prefix, an int32 process id and int64 UTC start ticks.
-    The file holds at most 64 KB.
+  - The registry file, `InterprocessEndpointRegistry/<name>_v2_f3.mmf` under the configured directory, begins with a 16-byte
+    header: the format, -3, as an int32; the capacity of each of its two slots, an int32; and the commit, an int64 whose high
+    32 bits say which slot holds the committed payload and whose low 32 bits say how long it is. The two slots follow. A writer
+    writes the next payload into the other slot, then switches the commit in one 8-byte store. Each process keeps the file
+    mapped. The payload is a `BinaryWriter` payload: a count, and per entry the Guid's bytes, a string with `BinaryWriter`'s
+    7-bit length prefix, an int32 process id and int64 UTC start ticks. Each slot holds at most 64 KB.
   - It is locked by a named mutex for every user and session, `Global\Compze.AwaitableMutex.<hash>`, where the hash is the SHA-256 of
     the full path of its signal file, in capitals on Windows, as hexadecimal.
-  - Readers poll a change counter in its signal file, `<name>_v2.mmf.signal`.
+  - Readers poll a change counter in its signal file, `<name>_v2_f3.mmf.signal`.
   - A process counts as alive by its id and its start time, within 1 second.
 
 On the Java side, none of this is impossible:

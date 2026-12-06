@@ -106,7 +106,7 @@ Discovery is two contracts in `Compze.Tessaging` (`Compze.Tessaging.Endpoints.Di
 - **`IEndpointRegistry`** — the read side: senders read the announced addresses.
 
 `InterprocessEndpointRegistry` (`Compze.Hosting.SameMachine`) implements both faces over one shared store: an
-`IInterprocessObject<T>` — an atomically replaced file plus cross-process synchronization — so announcements are
+`IInterprocessObject<T>` — a file each process keeps mapped, whose updates commit atomically, plus cross-process synchronization — so announcements are
 immediately visible to every process that opens the registry, with no server and no configuration, and
 survive process restarts. The registry's name and directory (`OpenOrCreate(registryName,
 directory)`) ARE the application-suite boundary: processes that should discover each other's endpoints open
