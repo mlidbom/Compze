@@ -1,0 +1,106 @@
+# When two instances of an endpoint meet
+
+Built 2026-12-06, from the topic `93c3e8cc52a64e79b694789e748f93df`, where Magnus gave the go for "the newer copy of an
+endpoint wins an overlapping handover". compze-owner-rep chose the re-announcement below, which makes it hold when two
+starts race.
+
+| Concept | In the code |
+|---|---|
+| An endpoint instance, and which of two is newer | [EndpointInstance](../Endpoints/_private/EndpointInstance.cs) |
+| What an endpoint does on meeting another instance of itself | `TessagingRouter.MeetAnotherInstanceOfThisEndpoint` in [TessagingRouter](../_private/Routing/TessagingRouter.cs) |
+| Announcing again, never after the retraction | [EndpointAddressAnnouncement](../Endpoints/Discovery/_private/EndpointAddressAnnouncement.cs) |
+| What the older instance stops on | [EndpointSupersededByANewerInstanceException](../_private/Routing/EndpointSupersededByANewerInstanceException.cs) |
+| The specifications | `test/Compze.Tests.Integration/Tessaging/EndpointLifecycle/TwoInstancesOfABestEffortEndpoint`, and the multi-process `When_a_newer_instance_of_a_best_effort_endpoint_starts_in_another_process_while_the_older_instance_runs` |
+
+**A best-effort endpoint has no process lock, so a new instance of it can start while the old one runs, as in a
+handover to a new process. When the two meet, the older one stops, naming the newer one and its address, and the newer
+one runs on.** The registry, and so every peer, ends up listing only the newer one.
+
+## Meeting another instance
+
+An instance meets another when its router discovers an address the registry lists, and the endpoint there answers with
+this endpoint's `EndpointId`. Another instance is never a peer: it is never connected to, nor remembered. Then:
+
+- **The same instance:** the endpoint connected to itself, because the address it announced isn't the one its
+  transport server listens at. That is a bug, asserted.
+- **An exactly-once endpoint** asserts, as before this change: see below.
+- **The other instance is newer:** this one stops, on `EndpointSupersededByANewerInstanceException`. During its start, the
+  start fails with it; later, it is a fatal failure, which faults `IEndpoint.Stopped`.
+- **The other instance is older:** this one announces its own address again, and goes on.
+
+Which is newer is decided by `EndpointInstance.StartedAfter`: the creation time at the start of each version-7 instance
+id, and the rest of the ids within one millisecond. It is one total order, and both instances apply it to the same
+two ids, so of two instances that meet each other, exactly one stops.
+
+## Why the newer instance announces itself again
+
+Both registries Compze ships list one address for an endpoint: an announcement replaces the address the endpoint was
+announced at before (`InterprocessEndpointRegistry.AnnounceEndpointAddress`, `NamedRegistry.ReplaceAnnouncementsOf`).
+The router leaves its own address out of what it connects to, so the instance the registry lists can't see the other
+one: only the instance the registry dropped meets the other. Who that is depends on the order of the announcements, not
+of the starts:
+
+- **A handover:** the older instance runs, and the newer one starts and announces, replacing the older one's address.
+  The older one meets the newer one and stops. Before this change it stopped too, with a message that called it a
+  misconfiguration.
+- **Across machines,** a `NetworkEndpointRegistry` lists what the registry server last told it. The newer instance's
+  first reconciliation runs right after it announced, before the server has replaced the older instance's address, so
+  the newer instance meets the older one too. Before this change it stopped, and then the older one did as well: both
+  stopped. Now it goes on, and the older one stops once it meets it.
+- **Two starts that race, the older instance announcing last:** the registry lists the older one, and only the newer
+  one can meet the other. Were it just to go on, both would run: the newer one unlisted, so no peer would send to it,
+  and subscribers, which order a publisher's instances by the same comparison, would drop the older one's best-effort
+  tevents for as long as both ran. Announcing again makes the registry list the newer one, and the older one then meets
+  it and stops.
+
+A registry that lists every announced address needs no announcing again: both instances meet each other, and decide
+alike. Announcing again costs it nothing.
+
+**Announcing again never comes after the retraction.** The router announces again on a reconciliation pass, which can
+run while the endpoint stops: the retraction is an early phase of the stop, and the reconciliation ends a few phases later.
+`EndpointAddressAnnouncement` makes announcing again and retracting exclude each other, and announces again only while
+the address is announced, so a stopping endpoint is never listed again.
+
+## Never both stop, never both run on
+
+When two instances meet, exactly one stops, by the one order. Three or more end with the newest: each older one meets a
+newer one. That they meet takes two things:
+
+- **The newer one announces itself.** An instance that only discovers, as a publisher can, is never listed, so the older
+  instance never meets it. It meets the older one, and announces nothing again, as it announces nothing. Both run.
+  Subscribers then handle the two instances' best-effort tevents in order, taking the newer one's: the multi-process
+  handover specification of 0.29.0-alpha runs two such publisher instances side by side.
+- **The older one discovers.** An instance that only announces never meets anyone, and runs on unlisted once the newer
+  one announces.
+
+## The clock assumption
+
+The order is that of the creation times in the instance ids, by the clock of the machine each instance was created on.
+It is the actual order of the starts unless:
+
+- the two instances run on machines whose clocks differ by more than the time between the two starts, or
+- one machine's clock was set back by more than that between them.
+
+Then the instance that actually started last is the one that stops. It stops loudly: its failure names the other
+instance, with both start times, each by its own machine's clock. Nothing is handled out of order: subscribers order a
+publisher's instances by the same comparison (see
+[best-effort delivery across a publisher's instances](WIP/best-effort-delivery-across-a-publishers-instances.md)), so the
+instance that runs on is also the one whose tevents they take. A deployment that hits it starts its new instance again.
+
+## Exactly-once endpoints are unchanged
+
+An exactly-once endpoint runs in exactly one process at a time. Its process lock in the domain database refuses a second
+instance in the listening phase, before the instance announces or discovers anything
+(`EndpointAlreadyRunningInAnotherProcessException`; specified by
+`Given_two_hosts_each_starting_an_endpoint_with_the_same_name_and_id`). Two of its instances meet only when they keep their
+state in different domain databases, a misconfiguration under which neither is the endpoint: whichever meets the other
+stops, as before this change.
+
+## A gap: two instances in one process
+
+An endpoint stopped in a process that also runs a newer instance of it retracts the newer one's address as well:
+`IEndpointAddressAnnouncer.RetractEndpointAddress` carries no address, and both registries retract what the process
+announced for the `EndpointId`. The endpoint is then listed nowhere. Fixing it changes the public announcer interface,
+so it waits for Magnus: see the `bug:` comments in the two registries' retraction. Of this change's in-process
+specifications, the one that asserts what the registry lists gives each instance a `NetworkEndpointRegistry` of its own,
+as two processes would have. The other shares one `InterprocessEndpointRegistry`, and asserts nothing of what it lists.

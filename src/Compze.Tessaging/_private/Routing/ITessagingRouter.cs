@@ -1,6 +1,7 @@
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tessaging.Endpoints.Discovery._private;
 using Compze.Tessaging.Peers._internal;
 using Compze.Tessaging.TessageTypes;
 using Compze.Threading;
@@ -22,7 +23,9 @@ interface ITessagingRouter
     /// A null <paramref name="endpointRegistry"/> means the endpoint declared no discovery: it serves whatever reaches it, and<br/>
     /// its own roster serves its sends inline, but it connects to no other endpoint. <paramref name="cancellationToken"/>, cancelled<br/>
     /// when the start is cancelled or a stop interrupts it, ends the first reconciliation, and this method throws.</summary>
-    Task StartMaintainingConnectionsAsync(IEndpointRegistry? endpointRegistry, EndpointAddress ownAddress, CancellationToken cancellationToken);
+    ///<remarks>An address where another instance of this endpoint answers is never connected to. Of the two instances, the older<br/>
+    /// stops, and the newer makes <paramref name="ownAnnouncement"/> again, so that the registry lists it rather than the older one.</remarks>
+    Task StartMaintainingConnectionsAsync(IEndpointRegistry? endpointRegistry, EndpointAddress ownAddress, EndpointAddressAnnouncement ownAnnouncement, CancellationToken cancellationToken);
     void Stop();
     void StartDelivery();
     Task StopDeliveryAsync(Action<string> reportStopPhase);

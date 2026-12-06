@@ -1,6 +1,7 @@
 using System.Runtime.ExceptionServices;
 using Compze.Threading;
 using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tessaging.Endpoints.Discovery._private;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -39,7 +40,7 @@ public abstract partial class Endpoint : IEndpoint
 #pragma warning disable CA2213 // The endpoint container owns the map; the stopping attempt needs its gate without resolving during a timeout.
    readonly TransportRequestHandlerMap _requestHandlers;
 #pragma warning restore CA2213
-   readonly IReadOnlyList<IEndpointAddressAnnouncer> _addressAnnouncers;
+   readonly EndpointAddressAnnouncement _addressAnnouncement;
    //Null when the endpoint declares no discovery registry: it serves whatever reaches it, and its own roster serves its sends inline, but it connects to no other endpoint.
    readonly IEndpointRegistry? _endpointRegistry;
    readonly ITessagingRouter _router;
@@ -69,7 +70,6 @@ public abstract partial class Endpoint : IEndpoint
    int _fatalFailuresSurfacedByStopping;
 
    bool _isListening;
-   bool _hasAnnounced;
    bool _isSending;
    bool _startCompleted;
    volatile Stopping? _stopping;
@@ -81,7 +81,7 @@ public abstract partial class Endpoint : IEndpoint
    {
       _container = container;
       _configuration = configuration;
-      _addressAnnouncers = addressAnnouncers;
+      _addressAnnouncement = new EndpointAddressAnnouncement(configuration.Id, addressAnnouncers);
       _endpointRegistry = endpointRegistry;
       ServiceLocator = container.RootResolver;
       _requestHandlers = ServiceLocator.Resolve<TransportRequestHandlerMap>();
@@ -208,12 +208,10 @@ public abstract partial class Endpoint : IEndpoint
 
    Task AnnounceAddressAsync(CancellationToken cancellationToken)
    {
-      State.Assert(_isListening && !_hasAnnounced);
+      State.Assert(_isListening);
       cancellationToken.ThrowIfCancellationRequested();
       this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) announcing address");
-      _hasAnnounced = true;
-      var address = _transportServer.Address._assert().NotNull(); //The listening phase already ran, so the server has an address.
-      _addressAnnouncers.ForEach(announcer => announcer.AnnounceEndpointAddress(Id, address));
+      _addressAnnouncement.Announce(_transportServer.Address._assert().NotNull()); //The listening phase already ran, so the server has an address.
       return Task.CompletedTask;
    }
 
@@ -228,7 +226,7 @@ public abstract partial class Endpoint : IEndpoint
       //in-boundary participation. The endpoint's own listening phase already ran: the transport server's address exists here,
       //and so does every durable storage the exactly-once tier initialized - which is what lets the connections' exactly-once
       //streams load their recovery backlogs when delivery starts.
-      await _router.StartMaintainingConnectionsAsync(_endpointRegistry, _transportServer.Address._assert().NotNull(), cancellationToken).caf();
+      await _router.StartMaintainingConnectionsAsync(_endpointRegistry, _transportServer.Address._assert().NotNull(), _addressAnnouncement, cancellationToken).caf();
       _router.StartDelivery();
    }
 
@@ -244,14 +242,9 @@ public abstract partial class Endpoint : IEndpoint
 
    Task RetractAddressAsync(Action<string> reportStopPhase)
    {
-      if(!_hasAnnounced) return Task.CompletedTask;
+      if(!_addressAnnouncement.IsAnnounced) return Task.CompletedTask;
       this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) retracting address");
-      _hasAnnounced = false;
-      foreach(var announcer in _addressAnnouncers)
-      {
-         reportStopPhase($"retracting its address in {announcer.GetType().Name}.{nameof(IEndpointAddressAnnouncer.RetractEndpointAddress)} on managed thread {Environment.CurrentManagedThreadId}");
-         announcer.RetractEndpointAddress(Id);
-      }
+      _addressAnnouncement.Retract(reportStopPhase);
       return Task.CompletedTask;
    }
 

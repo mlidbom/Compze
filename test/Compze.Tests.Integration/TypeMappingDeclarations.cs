@@ -95,6 +95,8 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
          .Map<Tessaging.Navigator_specification.UserRegisteredConfirmationResource>("4ac96e70-aff6-45d4-9240-c1f556e7bb47")
          .Map<SameMachine.Given_two_hosts_sharing_an_interprocess_registry_where_the_receiving_host_starts_last.TommandDiscoveredThroughReconciliation>("f0a1c9e4-6a4b-4a37-9b39-4dd23a2b81c7")
          .Map<AcrossMachines.Given_two_best_effort_endpoints_in_hosts_of_their_own_each_participating_in_the_same_registry_on_a_registry_server.WhoAnswersTuery>("f35a5330-01b7-4d77-83b5-bd773f40c791")
+         .Map<Tessaging.EndpointLifecycle.TwoInstancesOfABestEffortEndpoint.InstancesOfOneEndpoint.WhichInstanceAnswersTuery>("4d8b2f60-91e3-4a57-bc1d-6e09f3a7d218")
+         .Map<Tessaging.EndpointLifecycle.TwoInstancesOfABestEffortEndpoint.InstancesOfOneEndpoint.TueryOnlyTheNewerInstanceAnswers>("a95c3e17-0b6d-4f28-8e41-d7f2b60c93a5")
          .Map<Hosting.Given_two_best_effort_endpoints_conversing_in_typermedia.GetTheAnswerTuery>("e94d17b6-3a82-4c05-bd61-f72a08c95e34")
          .Map<Hosting.Given_two_best_effort_endpoints_conversing_in_typermedia.TueryNoEndpointServes>("64c5bca7-3722-4033-a6e3-3702758aab1f")
          .Map<Hosting.Given_two_best_effort_endpoints_conversing_in_typermedia.RegisterGreetingTypermediaTommand>("516f8ea2-d90c-47b3-a1e8-b64d20c7f9a8")

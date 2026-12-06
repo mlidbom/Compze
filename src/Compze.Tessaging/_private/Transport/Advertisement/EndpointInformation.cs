@@ -1,5 +1,7 @@
 using System.Text.Json.Serialization;
+using Compze.Contracts;
 using Compze.Tessaging.Endpoints;
+using Compze.Tessaging.Endpoints._private;
 
 // ReSharper disable UnusedAutoPropertyAccessor.Global serilization requires it
 
@@ -24,6 +26,10 @@ class EndpointInformation
 
    internal bool HasSameAdvertisedIdentityAs(EndpointInformation serving) =>
       Id == serving.Id && SubscriptionNotifications?.InstanceId == serving.SubscriptionNotifications?.InstanceId;
+
+   ///<summary>The instance of the endpoint that answered discovery with this advertisement. Every endpoint that speaks this<br/>
+   /// process's transport protocol version advertises it.</summary>
+   internal EndpointInstance Instance => new(Id, SubscriptionNotifications._assert().NotNull().InstanceId);
    public string Name { get; private set; }
    public EndpointId Id { get; private set;}
    public HashSet<string> HandledTessageTypes { get; private set;}

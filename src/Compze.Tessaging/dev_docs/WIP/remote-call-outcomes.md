@@ -254,7 +254,7 @@ outcome escaping any of the four today can stop the endpoint.
 
 | Current filter at the baseline | Policy |
 |---|---|
-| `TessagingRouter.ReconcileConnectionsAsync` (line 167) | A failed discovery exchange or incompatible peer leaves the address unconnected. Retry on reconciliation. A local storage failure recording a valid advertisement or a peer advertising our own identity still takes the fatal path. |
+| `TessagingRouter.ReconcileConnectionsAsync` (line 167) | A failed discovery exchange or incompatible peer leaves the address unconnected. Retry on reconciliation. A local storage failure recording a valid advertisement still takes the fatal path, as does meeting another instance of this endpoint that is newer, or of an exactly-once endpoint: see [when two instances of an endpoint meet](../when-two-instances-of-an-endpoint-meet.md). |
 | `BestEffortDeliveryStream.SendLoop` (109) | Apply the declared drop policy, including a stopping refusal. |
 | `BestEffortDeliveryStream.DropTheInFlightTessageAndPauseUntilThePeerAnswersAProbe` (167) | Any unsuccessful probe keeps the stream paused. A locally cancelled connection exits. |
 | `ExactlyOnceDeliveryStream.TrySend` (164) | Any unsuccessful exchange retains the durable head. A locally cancelled connection exits. Sender storage, bookkeeping and invariants are outside the exchange classification. |

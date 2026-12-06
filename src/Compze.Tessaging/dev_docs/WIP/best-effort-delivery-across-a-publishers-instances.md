@@ -134,7 +134,9 @@ re-read itself never comes before an older instance's tevent.
 **The one assumption:** clocks. Two instances of one endpoint started on two machines whose clocks differ by more
 than the time between the two starts are ordered wrong. The subscriber then drops the newer one while the older one
 is still connected, and takes the newer one back, with its start-notice handlers, when the older one's connection
-closes. Nothing older than what was re-read is handled: the order holds; only more is lost.
+closes. Nothing older than what was re-read is handled: the order holds; only more is lost. When the two instances also
+meet each other in a registry, the one this order makes older stops: see
+[when two instances of an endpoint meet](../when-two-instances-of-an-endpoint-meet.md).
 
 ## Walk-through: exactly-once is untouched
 

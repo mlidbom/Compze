@@ -195,8 +195,7 @@ own listener, opener, address and registrars.
   announced as it is. An address that stands for every network interface is refused when the endpoint is built.
   - The announced address must equal the server's `Address`, because the router removes its own address from
     the registry's list by value (`TessagingRouter.ReconcileConnectionsAsync`). If they differ, the endpoint
-    connects to itself, and the assertion that a peer never answers with this endpoint's own identity fails on
-    every pass.
+    connects to itself, and the assertion that an endpoint never meets its own instance fails on every pass.
 - **Nothing replaces `CurrentUserOnly`.** TCP knows no caller identity. In the lab the protection is the
   isolated network and listening on one address only. What would be missing for production, named and not
   designed: peer authentication and authorization, encryption and integrity, a frame-size limit

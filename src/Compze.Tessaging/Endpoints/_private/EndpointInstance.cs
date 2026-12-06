@@ -15,6 +15,7 @@ sealed class EndpointInstance : IEquatable<EndpointInstance>
 {
    const int VersionOfAGuidThatStartsWithItsCreationTime = 7;
    const int GuidLength = 16;
+   const int BytesOfTheCreationTime = 6;
 
    ///<summary>The instance <paramref name="id"/> of <paramref name="endpoint"/>, as a peer named it.</summary>
    internal EndpointInstance(EndpointId endpoint, Guid id)
@@ -34,13 +35,31 @@ sealed class EndpointInstance : IEquatable<EndpointInstance>
    internal EndpointId Endpoint { get; }
    internal Guid Id { get; }
 
+   ///<summary>When the instance was created, by the clock of the machine it was created on: the time at the start of its<br/>
+   /// <see cref="Id"/>.</summary>
+   internal DateTimeOffset StartedAt
+   {
+      get
+      {
+         Span<byte> id = stackalloc byte[GuidLength];
+         Id.TryWriteBytes(id, bigEndian: true, out _);
+         var millisecondsSinceTheUnixEpoch = 0L;
+         foreach(var idByte in id[..BytesOfTheCreationTime]) millisecondsSinceTheUnixEpoch = (millisecondsSinceTheUnixEpoch << 8) | idByte;
+         return DateTimeOffset.FromUnixTimeMilliseconds(millisecondsSinceTheUnixEpoch);
+      }
+   }
+
    ///<summary>Whether this instance was created after <paramref name="other"/>, an instance of the same endpoint: by the time<br/>
    /// at the start of each <see cref="Id"/>, and, within one millisecond, by the rest of the ids, so that every peer decides<br/>
    /// alike.</summary>
-   ///<remarks>The times are the clocks of the machines the two instances were created on. Two instances created on machines<br/>
-   /// whose clocks differ by more than the time between the two creations are ordered wrong. A subscriber that orders a<br/>
-   /// publisher's instances so only loses more of their tevents, and never handles them out of order: see<br/>
-   /// <c>src/Compze.Tessaging/dev_docs/WIP/best-effort-delivery-across-a-publishers-instances.md</c>.</remarks>
+   ///<remarks>The times are the clocks of the machines the two instances were created on. Two instances are ordered wrong when<br/>
+   /// they were created on machines whose clocks differ by more than the time between the two creations, or on one machine<br/>
+   /// whose clock was set back by more than that between them. Each decision made on this order is one that ordering the<br/>
+   /// instances wrong keeps safe: a subscriber that orders a publisher's instances so only loses more of their tevents, and<br/>
+   /// never handles them out of order (see<br/>
+   /// <c>src/Compze.Tessaging/dev_docs/WIP/best-effort-delivery-across-a-publishers-instances.md</c>), and of two instances of<br/>
+   /// a best-effort endpoint that meet, the one that stops says so, naming the other (see<br/>
+   /// <c>src/Compze.Tessaging/dev_docs/when-two-instances-of-an-endpoint-meet.md</c>).</remarks>
    internal bool StartedAfter(EndpointInstance other)
    {
       Argument.Assert(other.Endpoint == Endpoint, () => $"Only two instances of one endpoint are ordered: {this} and {other} are not.");

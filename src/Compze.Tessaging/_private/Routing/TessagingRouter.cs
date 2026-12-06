@@ -7,6 +7,8 @@ using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Endpoints.Discovery._internal;
+using Compze.Tessaging.Endpoints.Discovery._private;
+using Compze.Tessaging.Endpoints._private;
 using Compze.Tessaging.Engine.HandlerRegistration;
 using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging.Peers._internal;
@@ -32,8 +34,8 @@ class TessagingRouter : ITessagingRouter, IDisposable
 {
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(Singleton.For<ITessagingRouter>().CreatedBy(
-            (ITessagesInFlightTracker tessagesInFlightTracker, ITypeMap typeMap, ITessagingSerializer serializer, ITransportMessagePoster transportMessagePoster, IEndpointInformationQueryTransport endpointDiscoveryQueryTransport, TessagingConnection.BestEffortDeliveryStream.Factory bestEffortStreamFactory, IComponentSet<TessagingConnection.ExactlyOnceDeliveryStream.Factory> exactlyOnceStreamFactory, IPeerRegistry peerRegistry, EndpointConfiguration configuration, ITaskRunner taskRunner, FatalFailures fatalFailures)
-               => new TessagingRouter(tessagesInFlightTracker, typeMap, serializer, transportMessagePoster, endpointDiscoveryQueryTransport, bestEffortStreamFactory, exactlyOnceStreamFactory, peerRegistry, configuration, taskRunner, fatalFailures)));
+            (ITessagesInFlightTracker tessagesInFlightTracker, ITypeMap typeMap, ITessagingSerializer serializer, ITransportMessagePoster transportMessagePoster, IEndpointInformationQueryTransport endpointDiscoveryQueryTransport, TessagingConnection.BestEffortDeliveryStream.Factory bestEffortStreamFactory, IComponentSet<TessagingConnection.ExactlyOnceDeliveryStream.Factory> exactlyOnceStreamFactory, IPeerRegistry peerRegistry, EndpointConfiguration configuration, EndpointInstance instance, ITaskRunner taskRunner, FatalFailures fatalFailures)
+               => new TessagingRouter(tessagesInFlightTracker, typeMap, serializer, transportMessagePoster, endpointDiscoveryQueryTransport, bestEffortStreamFactory, exactlyOnceStreamFactory, peerRegistry, configuration, instance, taskRunner, fatalFailures)));
 
    ///<summary>How long a reconciliation pass waits for a registry change signal before running anyway. The signal makes announced<br/>
    /// and retracted endpoints propagate at signal latency; this periodic pass exists for what no signal can carry — a crashed<br/>
@@ -53,6 +55,7 @@ class TessagingRouter : ITessagingRouter, IDisposable
    readonly TessagingConnection.ExactlyOnceDeliveryStream.Factory? _exactlyOnceStreamFactory;
    readonly IPeerRegistry _peerRegistry;
    readonly EndpointConfiguration _configuration;
+   readonly EndpointInstance _instance;
    readonly ITaskRunner _taskRunner;
    readonly FatalFailures _fatalFailures;
 
@@ -60,6 +63,7 @@ class TessagingRouter : ITessagingRouter, IDisposable
    Task? _reconcileLoop;
    IEndpointRegistry? _endpointRegistry;
    EndpointAddress? _ownAddress;
+   EndpointAddressAnnouncement? _ownAnnouncement;
 
    bool _deliveryStarted;
    bool _stopped;
@@ -74,7 +78,7 @@ class TessagingRouter : ITessagingRouter, IDisposable
    readonly List<(Type TeventType, TessagingConnection Connection)> _teventSubscriberRoutes = [];
    readonly Dictionary<Type, IReadOnlyList<TessagingConnection>> _teventSubscriberRouteCache = new();
 
-   TessagingRouter(ITessagesInFlightTracker tessagesInFlightTracker, ITypeMap typeMap, ITessagingSerializer serializer, ITransportMessagePoster transportMessagePoster, IEndpointInformationQueryTransport endpointDiscoveryQueryTransport, TessagingConnection.BestEffortDeliveryStream.Factory bestEffortStreamFactory, IEnumerable<TessagingConnection.ExactlyOnceDeliveryStream.Factory> exactlyOnceStreamFactory, IPeerRegistry peerRegistry, EndpointConfiguration configuration, ITaskRunner taskRunner, FatalFailures fatalFailures)
+   TessagingRouter(ITessagesInFlightTracker tessagesInFlightTracker, ITypeMap typeMap, ITessagingSerializer serializer, ITransportMessagePoster transportMessagePoster, IEndpointInformationQueryTransport endpointDiscoveryQueryTransport, TessagingConnection.BestEffortDeliveryStream.Factory bestEffortStreamFactory, IEnumerable<TessagingConnection.ExactlyOnceDeliveryStream.Factory> exactlyOnceStreamFactory, IPeerRegistry peerRegistry, EndpointConfiguration configuration, EndpointInstance instance, ITaskRunner taskRunner, FatalFailures fatalFailures)
    {
       _tessagesInFlightTracker = tessagesInFlightTracker;
       _typeMap = typeMap;
@@ -85,14 +89,16 @@ class TessagingRouter : ITessagingRouter, IDisposable
       _exactlyOnceStreamFactory = exactlyOnceStreamFactory.SingleOrDefault();
       _peerRegistry = peerRegistry;
       _configuration = configuration;
+      _instance = instance;
       _taskRunner = taskRunner;
       _fatalFailures = fatalFailures;
    }
 
-   public async Task StartMaintainingConnectionsAsync(IEndpointRegistry? endpointRegistry, EndpointAddress ownAddress, CancellationToken cancellationToken)
+   public async Task StartMaintainingConnectionsAsync(IEndpointRegistry? endpointRegistry, EndpointAddress ownAddress, EndpointAddressAnnouncement ownAnnouncement, CancellationToken cancellationToken)
    {
       _endpointRegistry = endpointRegistry;
       _ownAddress = ownAddress;
+      _ownAnnouncement = ownAnnouncement;
       await ReconcileConnectionsAsync(cancellationToken).caf();
       cancellationToken.ThrowIfCancellationRequested();
       //With no registry declared there is no membership to converge on - the endpoint connects to no other endpoint - so there is nothing to keep reconciling.
@@ -234,11 +240,14 @@ class TessagingRouter : ITessagingRouter, IDisposable
             return;
          }
 
-         //A peer is another endpoint, and our own address never enters a reconciliation pass - so an answer claiming our
-         //identity means another process is running under this endpoint's EndpointId: a misconfiguration that must fail loud,
-         //never be remembered as a peer.
-         State.Assert(connection.EndpointInformation.Id != _configuration.Id,
-                      () => $"The endpoint at {remoteEndpointAddress.Uri} answered discovery with this endpoint's own identity ({_configuration.Id}): another process is running under this endpoint's EndpointId, and an endpoint runs in exactly one process at a time.");
+         //Another instance of this endpoint is never a peer: it is never connected to, nor remembered.
+         if(connection.EndpointInformation.Id == _instance.Endpoint)
+         {
+            MeetAnotherInstanceOfThisEndpoint(connection.EndpointInformation.Instance, remoteEndpointAddress);
+            await connection.DisposeAsync().caf();
+            return;
+         }
+
          await _peerRegistry.RecordAdvertisementAsync(connection.EndpointInformation, cancellationToken).caf();
          if(previouslyInstalledAtAddress != null)
             await DropConnectionAsync(previouslyInstalledAtAddress).caf();
@@ -286,6 +295,33 @@ class TessagingRouter : ITessagingRouter, IDisposable
          if(_deliveryStarted) connection.StartDelivery();
       });
    }
+
+   ///<summary>Decides what this endpoint does on meeting <paramref name="other"/>, another instance of itself, at<br/>
+   /// <paramref name="address"/>: the registry lists it, so they overlap, as in a handover to a new process. The older of a<br/>
+   /// best-effort endpoint's two instances stops, and the newer runs on, announcing its address again so that a registry that<br/>
+   /// lists one address for an endpoint lists the newer one, where the older one then meets it. Both instances decide by the<br/>
+   /// same order (<see cref="EndpointInstance.StartedAfter"/>), so never both stop, nor both run on.</summary>
+   ///<remarks>The order is that of when each instance started, by the clock of its own machine. When the two clocks differ by<br/>
+   /// more than the time between the two starts, or one machine's clock was set back by more than that between them, the<br/>
+   /// instance that actually started last is the one that stops. It says so, naming the other, and subscribers order the two<br/>
+   /// instances' tevents by the same order, so none are handled out of order: see<br/>
+   /// <c>src/Compze.Tessaging/dev_docs/when-two-instances-of-an-endpoint-meet.md</c>.</remarks>
+   ///<remarks>An exactly-once endpoint runs in exactly one process at a time: its process lock refuses a second instance at<br/>
+   /// its start. Meeting another instance means the two keep their state in different domain databases, a misconfiguration,<br/>
+   /// and whichever instance meets the other stops.</remarks>
+   void MeetAnotherInstanceOfThisEndpoint(EndpointInstance other, EndpointAddress address)
+   {
+      State.Assert(other != _instance, () => $"Endpoint '{_configuration.Name}' ({_configuration.Id}) connected to itself at {address.Uri}: the address it announced is not the address its transport server listens at.");
+      State.Assert(!HasExactlyOnceDelivery,
+                   () => $"The endpoint at {address.Uri} answered discovery with this endpoint's own identity ({_configuration.Id}): another process is running under this endpoint's EndpointId, and an endpoint runs in exactly one process at a time.");
+      if(other.StartedAfter(_instance)) throw new EndpointSupersededByANewerInstanceException(_configuration, _instance, other, address);
+
+      this.Log().Info($"Endpoint '{_configuration.Name}' ({_configuration.Id}) met an older instance of itself, {other.Id}, at {address.Uri}, and announces its own address again, so that the older instance meets this one and stops.");
+      _ownAnnouncement!.AnnounceAgainUnlessRetracted();
+   }
+
+   ///<summary>Whether this endpoint delivers exactly-once: it has an outbox, and so the exactly-once delivery streams.</summary>
+   bool HasExactlyOnceDelivery => _exactlyOnceStreamFactory != null;
 
    public void StartDelivery() => _monitor.Update(() =>
    {
