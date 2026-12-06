@@ -1,0 +1,31 @@
+name: Raise the limit of connections
+description: Lets a PostgreSQL or MySQL service container accept 2,000 connections.
+
+# Each test process keeps its idle connections to the databases it returned last, as DbPool's PostgreSQL and MySQL layers do since
+# DbPool 0.23.0-alpha: the servers' default limits, 100 and 151, leave no room for them. PostgreSQL takes a new max_connections at a
+# restart, and a service container takes no command, so the setting goes in with ALTER SYSTEM, and the container restarts. MySQL
+# takes it at once. On Windows, postgresql-on-windows raises it.
+
+inputs:
+  server:
+    description: PgSql or MySql.
+    required: true
+  container-id:
+    description: The server's service container's id, from the job.services context.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Raise PostgreSQL's limit of connections
+      if: inputs.server == 'PgSql'
+      shell: bash
+      run: |
+        docker exec "${{ inputs.container-id }}" psql -U postgres -c "ALTER SYSTEM SET max_connections = 2000"
+        docker restart "${{ inputs.container-id }}"
+        until docker exec "${{ inputs.container-id }}" pg_isready -U postgres; do sleep 1; done
+
+    - name: Raise MySQL's limit of connections
+      if: inputs.server == 'MySql'
+      shell: bash
+      run: docker exec "${{ inputs.container-id }}" mysql -uroot -p'Development!1' -e "SET PERSIST max_connections = 2000"

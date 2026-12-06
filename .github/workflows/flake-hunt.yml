@@ -129,6 +129,12 @@ jobs:
           dotnet-version: '11.0.x'
 
       - if: matrix.os == 'ubuntu-latest' && matrix.persistence == 'PgSql'
+        uses: ./.github/actions/raise-the-limit-of-connections
+        with:
+          server: PgSql
+          container-id: ${{ job.services.postgres.id }}
+
+      - if: matrix.os == 'ubuntu-latest' && matrix.persistence == 'PgSql'
         uses: ./.github/actions/postgresql-logs-lock-waits
         with:
           container-id: ${{ job.services.postgres.id }}

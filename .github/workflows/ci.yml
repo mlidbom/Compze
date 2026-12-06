@@ -208,6 +208,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - if: matrix.persistence == 'PgSql' || matrix.persistence == 'MySql'
+        uses: ./.github/actions/raise-the-limit-of-connections
+        with:
+          server: ${{ matrix.persistence }}
+          container-id: ${{ matrix.persistence == 'PgSql' && job.services.postgres.id || job.services.mysql.id }}
+
       - if: matrix.persistence == 'PgSql'
         uses: ./.github/actions/postgresql-logs-lock-waits
         with:
