@@ -4,10 +4,13 @@ All notable changes to Compze.DependencyInjection will be documented in this fil
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.15.0-alpha
+## 0.16.0-alpha
 
 - **Breaking: `IComponentRegistrar.TryGetTestingRegistrar<T>()` is gone,** and with it the way a registrar of a consumer's own could answer production wiring with a testing substitute. Nothing in Compze called it. A test composes its components on its root container instead, by calling their published registrations, such as `PgSqlTestDatabases()`, before the production registrations run: [Compze.Tessaging.Hosting.Testing's README](https://github.com/mlidbom/Compze/blob/main/src/Compze.Tessaging.Hosting.Testing/README.md) shows how.
 - **Breaking: a container builder creates its own registrar, and a consumer can no longer supply one.** `ComponentRegistrar` is internal, and `IComponentRegistrar.Clone()` is gone. Of what only a container adapter of your own would use, `ContainerBuilder`'s constructor takes no registrar, `DependencyInjectionContainer`'s constructor takes no source registrar, and `DependencyInjectionContainer.CreateConcreteBuilder()` takes no registrar.
+
+## 0.15.0-alpha
+
 - **Built against the Threading family 0.20.0-alpha,** now released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities), and with it Compze.Contracts 0.7.3, Compze.Unit 0.6.1-beta and Compze.Underscore 0.6.1-beta. Nothing a consumer of this package sees changed.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.Logging 0.10.0-alpha (was 0.9.1-alpha), Compze.Internals.SystemCE 0.20.0-internal (was 0.19.0-internal), Compze.Threading 0.20.0-alpha (was 0.17.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 
