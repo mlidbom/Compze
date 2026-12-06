@@ -93,6 +93,10 @@ public class NumberedTeventPublishedByTheEndpointHostProcess(int number) : INumb
 /// that it has met that endpoint.</summary>
 public class TueryTheSpecificationProcessAnswers : Remotable.NonTransactional.Tueries.Tuery<AnswerToTheTueryAskedByTheSpecificationProcess>;
 
+///<summary>A tuery the database-less composition (<see cref="Program.DatabaselessComposition"/>) answers with which process it<br/>
+/// runs in (<see cref="Program.AnsweredByTheProcess"/>): what tells apart two processes running the same endpoint.</summary>
+public class TueryAskingWhichProcessAnswers : Remotable.NonTransactional.Tueries.Tuery<AnswerToTheTueryAskedByTheSpecificationProcess>;
+
 ///<summary>Maps this assembly's tessage types. Both sides of the multi-process conversation register these — the specification's endpoint<br/>
 /// and the endpoint host process — via <c>MapTypesFromAssemblyContaining</c>.</summary>
 #pragma warning disable CA1812 // Instantiated via reflection through the [assembly: AssemblyTypeMapper(typeof(...))] attribute.
@@ -115,5 +119,6 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
          .Map<TueryTheEndpointHostProcessNeverAnswers>("9605d94a-961f-4204-b2cb-2ae37b9b9763")
          .Map<INumberedTeventPublishedByTheEndpointHostProcess>("5c1e7a93-2f48-4d6b-9e0a-8b37f6d21c45")
          .Map<NumberedTeventPublishedByTheEndpointHostProcess>("e8b4d2f1-6a39-4c57-b1e0-93f7a2c58d16")
-         .Map<TueryTheSpecificationProcessAnswers>("1d9f6b3e-8c24-4a71-a5e8-6f02b9d47c3a");
+         .Map<TueryTheSpecificationProcessAnswers>("1d9f6b3e-8c24-4a71-a5e8-6f02b9d47c3a")
+         .Map<TueryAskingWhichProcessAnswers>("b6e1f4a8-3d27-4c95-8a0e-52c7d9f16e3b");
 }

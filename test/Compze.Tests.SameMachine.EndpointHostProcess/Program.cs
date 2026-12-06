@@ -115,6 +115,13 @@ public static class Program
    /// <summary>The line the outside worker writes once its endpoint has started and announced itself.</summary>
    public const string OutsideWorkerStarted = "Outside worker started";
 
+   ///<summary>The start of the line the process writes once its endpoint has started, followed by the address the endpoint listens at.</summary>
+   public const string EndpointStartedAt = "The endpoint started at ";
+
+   ///<summary>The start of the line the process writes when its endpoint stopped on a failure, before the specification process<br/>
+   /// ended, followed by the messages of what it stopped on, on one line.</summary>
+   public const string EndpointStoppedOnAFailure = "The endpoint stopped on a failure: ";
+
    public static async Task<int> Main(string[] args)
    {
       try { return await RunAsync(args); }
@@ -162,6 +169,7 @@ public static class Program
          };
 
          await host.StartAsync();
+         await Console.Out.WriteLineAsync(EndpointStartedAt + endpoint.Address._assert().NotNull().Uri);
          using var announcement = delayAnnouncement
                                      ? await EndpointHostProcessAnnouncement.PublishWhenRequestedAsync(registry, workDirectory, endpoint.Address._assert().NotNull())
                                      : null;
@@ -170,7 +178,7 @@ public static class Program
          //and we follow — so a crashed test run leaves no orphaned endpoint host processes behind.
          using var specificationProcess = Process.GetProcessById(specificationProcessId);
          if(composition == BestEffortPublisherComposition) await PublishWhenToldAsync(endpoint);
-         else if(composition != OutsideWorkComposition) await specificationProcess.WaitForExitAsync();
+         else if(composition != OutsideWorkComposition) await RunUntilTheSpecificationProcessEndsAsync(endpoint, specificationProcess);
          else
          {
             await Console.Out.WriteLineAsync(OutsideWorkerStarted);
@@ -182,6 +190,18 @@ public static class Program
       }
 
       return 0;
+   }
+
+   ///<summary>Waits until <paramref name="specificationProcess"/> ends. When <paramref name="endpoint"/> stops on a failure before<br/>
+   /// that, writes <see cref="EndpointStoppedOnAFailure"/> and the messages of what it stopped on, and goes on waiting, so that the<br/>
+   /// specification sees what happened while this process is still there.</summary>
+   static async Task RunUntilTheSpecificationProcessEndsAsync(Endpoint endpoint, Process specificationProcess)
+   {
+      var specificationProcessEnds = specificationProcess.WaitForExitAsync();
+      await Task.WhenAny(specificationProcessEnds, endpoint.Stopped);
+      if(endpoint.Stopped.Exception is {} failure)
+         await Console.Out.WriteLineAsync(EndpointStoppedOnAFailure + string.Join(" | ", failure.Flatten().InnerExceptions.Select(it => it.Message.ReplaceLineEndings(" "))));
+      await specificationProcessEnds;
    }
 
    ///<summary>What a <see cref="BestEffortPublisherComposition"/> does once its endpoint has started: says when it has met the<br/>
@@ -315,6 +335,7 @@ public static class Program
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
          .ForTuery((TueryAskedByTheSpecificationProcess _) => new AnswerToTheTueryAskedByTheSpecificationProcess(answeredBy: EndpointHostProcessEndpointIdentity.Name))
+         .ForTuery((TueryAskingWhichProcessAnswers _) => new AnswerToTheTueryAskedByTheSpecificationProcess(answeredBy: AnsweredByThisProcess))
          .ForTuery(async (TueryTheEndpointHostProcessNeverAnswers _, IRemoteTypermediaCall call) =>
          {
             await Task.Delay(Timeout.InfiniteTimeSpan, call.CancellationToken);
@@ -325,6 +346,11 @@ public static class Program
          .ForTommand((TommandWithAResultPostedByTheSpecificationProcess _) => new ResultOfTheTommandPostedByTheSpecificationProcess(executedBy: EndpointHostProcessEndpointIdentity.Name))
          .ForTommand((VoidTommandPostedByTheSpecificationProcess _) => {});
    }
+
+   ///<summary>The answer to <see cref="TueryAskingWhichProcessAnswers"/> from the process whose id is <paramref name="processId"/>.</summary>
+   public static string AnsweredByTheProcess(int processId) => $"process {processId.ToString(CultureInfo.InvariantCulture)}";
+
+   static string AnsweredByThisProcess => AnsweredByTheProcess(Environment.ProcessId);
 
    ///<summary>The best-effort publisher composition (<see cref="BestEffortPublisherComposition"/>): it handles nothing, and<br/>
    /// requires the specification's endpoint, so that what it publishes before meeting that endpoint is held for it.</summary>

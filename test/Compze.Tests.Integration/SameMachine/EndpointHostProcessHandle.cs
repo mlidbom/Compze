@@ -30,6 +30,8 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
    readonly TaskCompletionSource<string> _registryServerStoppedOnAFailure = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource _acceptingForbidden = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource _metTheSpecificationsEndpoint = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly TaskCompletionSource<string> _endpointStartedAt = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly TaskCompletionSource<string> _endpointStoppedOnAFailure = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly ConcurrentDictionary<int, TaskCompletionSource> _published = [];
    readonly Task _consoleCaptured;
 
@@ -88,6 +90,10 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
                PublicationOf(int.Parse(line[EndpointHostProcessProgram.Published.Length..], CultureInfo.InvariantCulture)).TrySetResult();
             if(line.StartsWith(EndpointHostProcessProgram.RegistryServerStoppedOnAFailure, StringComparison.Ordinal))
                _registryServerStoppedOnAFailure.TrySetResult(line[EndpointHostProcessProgram.RegistryServerStoppedOnAFailure.Length..]);
+            if(line.StartsWith(EndpointHostProcessProgram.EndpointStartedAt, StringComparison.Ordinal))
+               _endpointStartedAt.TrySetResult(line[EndpointHostProcessProgram.EndpointStartedAt.Length..]);
+            if(line.StartsWith(EndpointHostProcessProgram.EndpointStoppedOnAFailure, StringComparison.Ordinal))
+               _endpointStoppedOnAFailure.TrySetResult(line[EndpointHostProcessProgram.EndpointStoppedOnAFailure.Length..]);
          }),
          ChildProcessConsole.ReadOnAThreadOfItsOwn(_process.StandardError, "The endpoint host process's standard error", _standardError.Append));
    }
@@ -136,6 +142,24 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
    {
       await AwaitWhileItRunsAsync(_registryServerStoppedOnAFailure.Task.WaitAsync(patience), "say that its registry server stopped on a failure", patience);
       return await _registryServerStoppedOnAFailure.Task;
+   }
+
+   ///<summary>The id of the endpoint host process.</summary>
+   internal int ProcessId => _process.Id;
+
+   ///<summary>The address the process's endpoint listens at, once the endpoint has started.</summary>
+   internal async Task<string> AddressOfItsStartedEndpointAsync(CancellationToken patience)
+   {
+      await AwaitWhileItRunsAsync(_endpointStartedAt.Task.WaitAsync(patience), "start its endpoint", patience);
+      return await _endpointStartedAt.Task;
+   }
+
+   ///<summary>The messages of what the process's endpoint stopped on, on one line, once the process has said that its endpoint<br/>
+   /// stopped on a failure.</summary>
+   internal async Task<string> WhatItsEndpointStoppedOnAsync(CancellationToken patience)
+   {
+      await AwaitWhileItRunsAsync(_endpointStoppedOnAFailure.Task.WaitAsync(patience), "say that its endpoint stopped on a failure", patience);
+      return await _endpointStoppedOnAFailure.Task;
    }
 
    ///<summary>Waits for the exactly-once child to reach its announcement, or reports its exit or startup timeout with its console output.</summary>
