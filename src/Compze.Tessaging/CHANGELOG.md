@@ -4,9 +4,12 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.30.0-alpha
+## 0.31.0-alpha
 
 - **Breaking: `IEndpointAddressAnnouncer.RetractEndpointAddress` takes the `EndpointAddress` it retracts, with the `EndpointId`.** An announcer removes only that address, and leaves an address announced for the endpoint since, such as that of a newer instance of it. An endpoint retracts the address it announced. An announcer of your own removes the endpoint's address only when it is the one given.
+
+## 0.30.0-alpha
+
 - **A best-effort endpoint started again while its old instance still runs hands over to the new instance.** When the two instances meet through the registry they share, the one that started last runs on, and the registry, and so every other endpoint, lists only it. The other stops on a fatal failure that names the newer instance and the address it listens at, or its start fails with it. Before, across machines both stopped, and on one machine the old one stopped with a message calling it a misconfiguration. Which instance started last is told by the clocks of their machines, as for the order of their tevents. An exactly-once endpoint is unchanged: its process lock refuses a second instance at its start.
 
 ## 0.29.0-alpha
