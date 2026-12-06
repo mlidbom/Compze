@@ -1,7 +1,8 @@
 # Which CI runs cover a commit.
 #
 # The CI workflow (ci.yml) builds the solution and runs its tests. Neither reads the files in $FilesCiDoesNotTest:
-# documentation, the DevScripts commands, and the rules and settings of development tools. So two commits that differ only
+# documentation, and the rules and settings of development tools. The DevScripts commands aren't among them: the release
+# scripts' specifications run C-Prepare-Release and C-SimulateRelease. So two commits that differ only
 # in such files are the same to CI: its verdict on one holds for the other. A CI run covers a commit when it is a run of
 # that commit, or of a commit that is the same to CI.
 #
@@ -24,8 +25,6 @@
 $FilesCiDoesNotTest = @(
     '*.md'               # Documentation. A package's README.md and CHANGELOG.md are read when it is packed, and CI packs nothing.
     '.claude/*'          # Claude's rules, skills and settings.
-    'DevScripts/*.ps1'   # The DevScripts commands, none of which CI runs. The project file beside them is in the solution, so it is tested.
-    'DevScripts/*.psm1'
     '.idea/*'            # The settings of editors and other development tools.
     '.vscode/*'
     '.serena/*'
