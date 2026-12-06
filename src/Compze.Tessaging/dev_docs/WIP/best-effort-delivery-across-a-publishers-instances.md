@@ -1,8 +1,17 @@
 # Best-effort delivery across a publisher's instances
 
-Designed 2026-12-06 on the branch tessaging-best-effort-handover, from the topic
-`44e99068ea5e4882a2eaf473f626af2d`, where Magnus agreed to supersede plus drain. This walk-through comes before the
-code, as the topic asked.
+Designed and built 2026-12-06 on the branch tessaging-best-effort-handover, from the topic
+`44e99068ea5e4882a2eaf473f626af2d`, where Magnus agreed to supersede plus drain. This walk-through was written before
+the code, as the topic asked; compze-owner-rep approved its three departures from the topic: wire version 4, newer by
+start time, and the hand-back rule. The sections below are as built.
+
+| Concept | In the code |
+|---|---|
+| An endpoint instance and which of two is newer | [EndpointInstance](../../Endpoints/_private/EndpointInstance.cs) |
+| The publisher instance on a best-effort tevent | `TransportRequest.Publisher`, framed by [ExchangeFraming](../../_private/Transport/FramedConnections/ExchangeFraming.cs) |
+| When a client instance's connections are gone | [IClientInstancePresence](../../_private/Transport/IClientInstancePresence.cs), implemented by `ServerPeer` |
+| Each publisher's delivering instance, and the handover | [DeliveringPublisherInstances](../../TessageBus/_private/BestEffortDelivery/DeliveringPublisherInstances.cs) |
+| The specifications | `test/Compze.Tessaging.Specifications/BestEffort/Handover`, and the multi-process `When_a_publisher_hands_over_from_one_process_to_another_while_the_subscriber_handles_a_tevent_of_the_old_process` |
 
 **After this change, a subscriber handles a publisher's best-effort tevents in the order they were published, also
 across the publisher's instances.** When a publisher restarts or hands over to a new instance, the subscriber finishes
@@ -49,8 +58,8 @@ message poster can put it on the wire.
 The usual handover has nothing in flight: the old instance stopped, or crashed, and its connection closed. The
 subscriber must see that, or it would wait out the limit every time. The transport server already knows it:
 `FramedConnectionServer` forgets a client instance once its last connection has closed and nothing it sent is still
-executing. Each request the server hands to a handler will carry the presence of the client instance it came from,
-with a task that completes at that moment. A loopback request has none, and neither best-effort tevents nor notices
+executing. Each request the server hands to a handler carries the presence of the client instance it came from, with
+a task that completes at that moment. A loopback request has none, and neither best-effort tevents nor notices
 ever travel the loopback.
 
 ## The design: each publisher's delivering instance

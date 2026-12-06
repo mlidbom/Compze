@@ -88,10 +88,15 @@ away.
 - **Held while a subscriber is down.** The publisher keeps, in memory, a queue for each endpoint it remembers as a
   subscriber. Tevents published while that endpoint is down wait in the queue, and are delivered, in order, when it
   returns.
-- **In order.** A subscriber receives the tevents in the order they were published.
+- **In order, also across the publisher's restarts.** A subscriber receives a publisher's tevents in the order they
+  were published. Each time the publisher starts, as when its process restarts or hands over to a new process, it is a
+  new instance of the publisher. The subscriber finishes with the old instance before it handles anything of the new
+  one: it handles the one tevent the old instance may still be delivering, or sees the old instance's connection
+  close, or waits for it at most ten seconds.
 - **What can be lost:** what was published before a subscriber was first met, the one tevent being delivered when a
-  delivery fails, and what is queued when the publisher's process ends. A failed delivery pauses the queue until the
-  subscriber answers again: the tevents behind the lost one are delivered, in order, never skipped.
+  delivery fails, what is queued when the publisher's process ends, and what an old instance of the publisher still
+  delivers once the subscriber has gone on to a new one. A failed delivery pauses the queue until the subscriber
+  answers again: the tevents behind the lost one are delivered, in order, never skipped.
 - **Bounded.** A queue holds at most 10,000 tevents. A publish that would overflow one fails with
   `BestEffortTeventQueueOverflowException`, naming the subscriber.
 
@@ -119,13 +124,18 @@ per registration. Several possible gaps can produce one notification. A notifica
 runs leaves another invocation pending. Compze logs a failed handler invocation and retries it. Endpoint shutdown
 cancels the handler's token and joins active invocations. Handlers must be safe to repeat.
 
-Both endpoints must support subscription notifications. An older endpoint continues to exchange ordinary tessages on wire version 3. The publisher must discover and reach the subscriber. If the registry reuses an address across restarts without
+The publisher must discover and reach the subscriber. If the registry reuses an address across restarts without
 exposing the departure, the subscriber must also discover the publisher so it can identify its new instance.
 
 For example, an invoice list can use the notification to read a **baseline**, the billing endpoint's authoritative
 view of its current invoices.
 
 [!code-csharp[](delivery-guarantees.cs#reading_a_baseline)]
+
+**Read what a subscriber keeps about a publisher in this handler.** Read the publisher's state there, and apply its
+tevents to it from then on. When a new instance of the publisher starts delivering, the handler runs only once the
+subscriber has handled the old instance's last tevent, and no tevent of the old instance is handled after it. So a read
+in the handler is never overwritten by an older tevent, and it covers whatever the old instance left undelivered.
 
 Ordinary tevents can arrive on either side of a read. If both carry a revision, apply only the newer state,
 including changes in collection membership. For unversioned resources, treat each tevent as a reason to reread and

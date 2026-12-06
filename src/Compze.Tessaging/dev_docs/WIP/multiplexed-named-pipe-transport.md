@@ -177,6 +177,17 @@ the published 0.23.0-alpha Tessaging library and a notification-capable build ex
 both directions on all three transports using version 3. Only a pair that both advertised the capability received
 a delivery-start notification.
 
+## Version 4: a best-effort tevent names its publisher instance
+
+Built 2026-12-06 on the branch tessaging-best-effort-handover, decided by compze-owner-rep with Magnus's yes on the
+topic `44e99068ea5e4882a2eaf473f626af2d`. A subscriber orders a publisher's instances by it:
+[best-effort delivery across a publisher's instances](best-effort-delivery-across-a-publishers-instances.md).
+
+- **A best-effort tevent request (kind 7)** ends, after its body, with two more length-prefixed UTF-8 strings: the
+  publishing endpoint's id and its instance id, a version-7 GUID (`EndpointInstance`). The other kinds are as in
+  version 3.
+- **A pipe's name** is `Compze.v4.<guid>`. Prefaces, introductions and every other frame are as in version 3.
+
 ## Version 3: a client numbers its connections, and a deadline travels as the time remaining
 
 Built 2026-12-02 on the branch tcp-protocol. Both changes were decided by compze-owner-rep on the tcp-protocol

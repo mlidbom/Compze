@@ -319,6 +319,14 @@ Per rung:
   it keeps nothing for is delivered to only while connected — ephemerality is a property of the
   relationship, and every peer not declared gets queue-while-down. On the receive side, the acknowledgement
   is written after the handlers execute, so single-in-flight keeps *handling* in send order too.
+- **Best-effort: in order across the publisher's instances too.** The queue is the publisher instance's, so a new
+  instance (a restart, a handover to another process) has a new queue and a new connection. Each best-effort tevent
+  names its publisher instance on the wire, and the subscriber handles one instance of a publisher at a time: a newer
+  instance's tevents and start notices wait until it has finished with the previous instance — its one tevent in
+  flight handled, or its connection ended, or ten seconds passed — and what the previous instance delivers after that
+  is dropped. Which instance is newer is decided by when each started, never by arrival
+  (`DeliveringPublisherInstances`; walked through in
+  [best-effort delivery across a publisher's instances](WIP/best-effort-delivery-across-a-publishers-instances.md)).
 - **Receive side: failing to *receive* is fatal.** An endpoint that cannot register an arriving guaranteed
   tevent in its inbox has a fatal bug — the system goes down rather than lose the tevent. Failing to
   *handle* (handler exceptions, retries exhausted) is a separate concern with its own policy.
