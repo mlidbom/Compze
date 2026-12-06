@@ -418,6 +418,16 @@ sealed class PostgreSqlProcessKinds : IDisposable
       : TakesAProcessLock(statement) ? ClientTakingAProcessLock
       : ClientNamingNoApplication;
 
+   ///<summary>How much <paramref name="kind"/> tells of a process, for a later read of its row to replace what an earlier one told: a client<br/>
+   /// backend shows no application name while it starts, before its client has logged in, and the statement that takes a process lock<br/>
+   /// only once its session has run it.</summary>
+   static int HowMuchItTells(string kind) => kind switch
+   {
+      ClientNamingNoApplication => 0,
+      ClientTakingAProcessLock => 1,
+      _ => 2
+   };
+
    static bool TakesAProcessLock(string statement) =>
       statement.Contains("advisory", StringComparison.OrdinalIgnoreCase) || statement.Contains("DatabaseProcessLockHolder", StringComparison.OrdinalIgnoreCase);
 
@@ -445,7 +455,7 @@ sealed class PostgreSqlProcessKinds : IDisposable
                if(!_kindsByProcessId.TryGetValue(processId, out var kinds)) _kindsByProcessId[processId] = kinds = [];
                var seenBefore = kinds.FindIndex(it => it.StartedUtc == startedUtc);
                if(seenBefore < 0) kinds.Add((startedUtc, kind));
-               else if(kind == ClientTakingAProcessLock) kinds[seenBefore] = (startedUtc, kind); //It was seen before it ran the statement that takes the lock.
+               else if(HowMuchItTells(kind) > HowMuchItTells(kinds[seenBefore].Kind)) kinds[seenBefore] = (startedUtc, kind);
             }
          Reads++;
          Thread.Sleep(MillisecondsBetweenReads);
