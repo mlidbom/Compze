@@ -4,9 +4,12 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.32.3-alpha
+## 0.32.4-alpha
 
 - **The tracker of tessages in flight keeps each failure of a tessage's handling with the tessage's type and the endpoint that marked it failed,** which Compze.Tessaging.Hosting.Testing's `AwaitHandlingFailureOfAsync` awaits. Nothing a consumer of this package sees changed.
+
+## 0.32.3-alpha
+
 - **An internal listener outside any endpoint,** which Compze.Tessaging.Hosting.Testing's `IEndpointThatFailsItsConnections` listens through. Nothing a consumer of this package sees changed.
 
 ## 0.32.2-alpha
