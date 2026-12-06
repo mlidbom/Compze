@@ -1,10 +1,10 @@
 using System.Diagnostics.Tracing;
 
-namespace Compze.Tests.Infrastructure.Sql;
+namespace Compze.Sql.InternalSpecifications.CommandCancellation;
 
 ///<summary>Cancels a SQL Server command on the thread that starts it, at SqlClient's BeginExecute event.<br/>
 /// The driver has registered its cancellation callback and has yet to acquire the TDS session that will send the command.</summary>
-public sealed class CancelSqlClientCommandAtBeginExecute : EventListener
+sealed class CancelSqlClientCommandAtBeginExecute : EventListener
 {
    const EventKeywords ExecutionTrace = (EventKeywords)1;
    readonly Thread _executingThread = Thread.CurrentThread;
@@ -12,7 +12,7 @@ public sealed class CancelSqlClientCommandAtBeginExecute : EventListener
 
    CancelSqlClientCommandAtBeginExecute(CancellationTokenSource cancellation) => _cancellation = cancellation;
 
-   public static TResult During<TResult>(CancellationTokenSource cancellation, Func<CancellationToken, TResult> startCommand)
+   internal static TResult During<TResult>(CancellationTokenSource cancellation, Func<CancellationToken, TResult> startCommand)
    {
       using var listener = new CancelSqlClientCommandAtBeginExecute(cancellation);
       return startCommand(cancellation.Token);
