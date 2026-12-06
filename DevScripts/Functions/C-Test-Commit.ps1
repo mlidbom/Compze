@@ -11,8 +11,8 @@ function C-Test-Commit {
     Use -NoBuild to skip building (assumes already built).
     Use -Clean or -FullGitReset to clean and build before testing.
 
-    When a test process crashes, shows after the run's summary what that test assembly's run wrote to standard output,
-    which says why, as C-Test does.
+    When a test process crashes, shows after the run's summary what that test process wrote to standard error, which
+    says why, as C-Test does.
 
     Returns exit code 0 on success, 1 on failure.
     

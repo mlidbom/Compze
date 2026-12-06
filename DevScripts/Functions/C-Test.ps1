@@ -30,8 +30,8 @@ function C-Test {
     Under -Filter, it runs only the test projects that can hold a test the filter matches: see -Filter.
 
     When a test process crashes, such as by Environment.FailFast, the console shows only
-    [FATAL ERROR] Xunit.Sdk.TestPipelineException. So after the failed tests, it shows what that test assembly's run wrote
-    to standard output, which says why, such as FailFast's message and stack: with its middle cut when it is long, saying how
+    [FATAL ERROR] Xunit.Sdk.TestPipelineException. So after the failed tests, it shows what that test process wrote to
+    standard error, which says why, such as FailFast's message and stack: with its middle cut when it is long, saying how
     many lines were cut. The run's TRX files are then kept, and it says where.
 
     Sets $LASTEXITCODE to 0 on success and 1 on failure, and reports a failure as an error of its own, so that

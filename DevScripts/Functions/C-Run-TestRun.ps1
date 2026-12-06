@@ -63,8 +63,9 @@ function C-Run-TestRun {
       as the results give it;
       whether it Passed: its test run completed, with no test failing and its test process alive to the end; how many
       FailedTests it had; the Errors its run reported, such as a failed test or its test process crashing; whether its
-      TestProcessCrashed, which xUnit's adapter says in the run's output; the Output its run wrote to standard output, as
-      its TRX file holds it, such as why its test process crashed; and its ResultsFile, where its TRX file is kept, or
+      TestProcessCrashed, which xUnit's adapter says in the run's output; the Output its TRX file holds as standard output,
+      which is what its test process wrote to standard error, among the lines of xUnit's adapter, such as why its test
+      process crashed; and its ResultsFile, where its TRX file is kept, or
       nothing when it was deleted
 
     .EXAMPLE
@@ -150,7 +151,9 @@ function C-Run-TestRun {
             # Each TRX file holds one test assembly's run. Its outcome is Completed only when no test failed and the test process
             # lived to the end: a test process that crashes makes it Failed, though the console's summary for it may read Passed!
             # A crashed test process shows in the console only as [FATAL ERROR] Xunit.Sdk.TestPipelineException; what it wrote
-            # before it ended, such as Environment.FailFast's message and stack, is in the TRX file's standard output.
+            # to standard error before it ended, such as Environment.FailFast's message and stack and the lines of Compze's
+            # default log backend, xUnit's adapter puts in the TRX file's standard output. What a test process writes to
+            # standard output is kept nowhere, neither there nor in dotnet test's console output (xUnit v3, adapter 4.0.1).
             $standardOutput = "$($results.TestRun.ResultSummary.Output.StdOut)".TrimEnd()
             $output = if ($standardOutput) { @($standardOutput -split '\r?\n') } else { @() }
             $testProcessCrashed = [bool]($output -match '^\[xUnit\.net [\d:.]+\]\s+Test process crashed with exit code ')
