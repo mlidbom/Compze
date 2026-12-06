@@ -17,7 +17,7 @@ namespace Compze.Sql.InternalSpecifications.TransactionIsolation;
 /// through <see cref="TransactionScopeCe"/>, asks for read committed, and the connection the sql layer's connection pool gives out<br/>
 /// inside it must run it at that level: SQL Server, PostgreSQL and MySQL each report read committed for it.</summary>
 ///<remarks>A provider can run the transaction at another level without anything else failing, and a wrong isolation level breaks<br/>
-/// things in ways hard to trace to it: MySqlConnector's XA transactions, which Compze used until <c>CompzeMySqlConnectionString</c><br/>
+/// things in ways hard to trace to it: MySqlConnector's XA transactions, which Compze used until <c>CompzeMySqlConnectionSettings</c><br/>
 /// turned them off, ran at the server's default, repeatable read. Compze.Tests.Integration's<br/>
 /// <c>While_a_transaction_that_has_read_a_document_is_open</c> specifies the same through the public API, by what the transaction reads.</remarks>
 ///<remarks>Each server is asked in its own words: SQL Server for its session's <c>transaction_isolation_level</c> in<br/>

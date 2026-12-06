@@ -5,9 +5,9 @@ namespace Compze.Tests.Infrastructure.Sql;
 
 public sealed partial class ServerDatabaseCommandBlocker
 {
-   sealed class MySql(string connectionString) : ServerLock
+   sealed class MySql(MySqlConnection holder) : ServerLock
    {
-      internal override MySqlConnection Holder { get; } = new(new MySqlConnectionStringBuilder(connectionString) { Pooling = false, AutoEnlist = false, AllowUserVariables = true }.ConnectionString);
+      internal override MySqlConnection Holder { get; } = holder;
 
       readonly string _lock = "compze-spec-" + Guid.NewGuid().ToString("N");
       internal override int SessionId(DbConnection connection) => ((MySqlConnection)connection).ServerThread;

@@ -5,6 +5,7 @@
     <IsPackable>false</IsPackable>
     <!-- An executable the multi-process specifications spawn, not a test assembly - the test runner must not try to execute it. -->
     <IsTestProject>false</IsTestProject>
+    <IsProcessOfASpecification>true</IsProcessOfASpecification>
     <!-- ConnectionAccepting hands Linux its filter by pointer, and the code LibraryImport generates is unsafe code too. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
@@ -28,6 +29,27 @@
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson)' != 'true'">
     <ProjectReference Include="..\..\src\Compze.Serialization.SystemTextJson\Compze.Serialization.SystemTextJson.csproj" />
+  </ItemGroup>
+  <!-- Compze.Sql.MicrosoftSql.Testing — flex reference -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_MicrosoftSql_Testing)' == 'true'">
+    <PackageReference Include="Compze.Sql.MicrosoftSql.Testing" Version="*-*" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_MicrosoftSql_Testing)' != 'true'">
+    <ProjectReference Include="..\..\src\Compze.Sql.MicrosoftSql.Testing\Compze.Sql.MicrosoftSql.Testing.csproj" />
+  </ItemGroup>
+  <!-- Compze.Sql.MySql.Testing — flex reference -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_MySql_Testing)' == 'true'">
+    <PackageReference Include="Compze.Sql.MySql.Testing" Version="*-*" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_MySql_Testing)' != 'true'">
+    <ProjectReference Include="..\..\src\Compze.Sql.MySql.Testing\Compze.Sql.MySql.Testing.csproj" />
+  </ItemGroup>
+  <!-- Compze.Sql.PostgreSql.Testing — flex reference -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_PostgreSql_Testing)' == 'true'">
+    <PackageReference Include="Compze.Sql.PostgreSql.Testing" Version="*-*" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_PostgreSql_Testing)' != 'true'">
+    <ProjectReference Include="..\..\src\Compze.Sql.PostgreSql.Testing\Compze.Sql.PostgreSql.Testing.csproj" />
   </ItemGroup>
   <!-- Compze.Tessaging — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' == 'true'">

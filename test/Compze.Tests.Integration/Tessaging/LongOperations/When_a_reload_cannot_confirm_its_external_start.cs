@@ -28,8 +28,6 @@ public class When_a_reload_cannot_confirm_its_external_start : UniversalTestBase
    static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
    static readonly DateTime StartTime = new(2031, 1, 1, 0, 0, 0, DateTimeKind.Utc);
    readonly ManualUtcTimeSource _clock = new(StartTime);
-   readonly IDependencyInjectionContainer _root = TestEnv.DIContainer.CreateTestingContainerBuilder()
-      ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer()).Build();
    readonly EntityId _reload = EntityId.New();
    readonly TaskCompletionSource _stopped = Signal();
    readonly TaskCompletionSource _resumedStepEntered = Signal();
@@ -45,7 +43,7 @@ public class When_a_reload_cannot_confirm_its_external_start : UniversalTestBase
 
    protected override async Task InitializeAsyncInternal()
    {
-      _host = CurrentTestsEndpointHost.CreateWithOneConnectionPerDatabase(_root);
+      _host = CurrentTestsEndpointHost.CreateWithOneConnectionPerDatabase();
       _scopes = _host.RegisterEndpoint(new Worker(this)).ServiceLocator.Resolve<IScopeFactory>();
       await _host.StartAsync();
    }
@@ -134,16 +132,12 @@ public class When_a_reload_cannot_confirm_its_external_start : UniversalTestBase
    protected override async Task DisposeAsyncInternal()
    {
       _confirmReceipt.TrySetResult();
-      try
+      if(_expectTerminalFailure)
       {
-         if(_expectTerminalFailure)
-         {
-            var failure = (await InvokingAsync(() => _host.DisposeAsync().AsTask()).Must().ThrowAsync<AggregateException>()).Which;
-            failure.Flatten().InnerExceptions.Select(it => it.Message).ToArray().Must().SequenceEqual(["The host accepted the start but its confirmation was lost."]);
-         }
-         else await _host.DisposeAsync();
+         var failure = (await InvokingAsync(() => _host.DisposeAsync().AsTask()).Must().ThrowAsync<AggregateException>()).Which;
+         failure.Flatten().InnerExceptions.Select(it => it.Message).ToArray().Must().SequenceEqual(["The host accepted the start but its confirmation was lost."]);
       }
-      finally { await _root.DisposeAsync(); }
+      else await _host.DisposeAsync();
    }
 
    sealed class Worker(When_a_reload_cannot_confirm_its_external_start scenario) : ExactlyOnceEndpointDeclaration<Worker>, IEndpointIdentity

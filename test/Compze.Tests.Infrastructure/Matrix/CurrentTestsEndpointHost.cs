@@ -1,9 +1,4 @@
 using Compze.DependencyInjection.Abstractions;
-using Compze.DependencyInjection;
-using Compze.Abstractions.Configuration;
-using Microsoft.Data.SqlClient;
-using MySqlConnector;
-using Npgsql;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tests.Infrastructure.XUnit;
@@ -34,34 +29,15 @@ public static class CurrentTestsEndpointHost
       return TestingEndpointHost.Create(rootContainer, registrar => components.Transport.RegisterEndpointTransport(registrar), PersistenceFor(components.SqlLayer));
    }
 
-   ///<summary>Uses the supplied root's database reservations with a single pooled domain connection per database: a second<br/>
-   /// writer can complete only after the first released it.</summary>
-   public static TestingEndpointHost CreateWithOneConnectionPerDatabase(IDependencyInjectionContainer reservationRoot)
+   ///<summary>Builds and owns a root whose test databases each have one pooled connection, and whose endpoints create their tables, as<br/>
+   /// production does: a second writer can complete only after the first released it.</summary>
+   public static TestingEndpointHost CreateWithOneConnectionPerDatabase()
    {
       var components = TestCasePluggableComponentsExtractor.ToPluggableComponents();
       var builder = components.DiContainer.CreateTestingContainerBuilder();
       builder.Registrar.CurrentTestsSerializersIfNotClonedContainer();
-      builder.Registrar.Register(Singleton.For<IConfigurationParameterProvider>().Instance(
-         new SingleConnectionDatabases(components.SqlLayer, reservationRoot.RootResolver.Resolve<global::Compze.DbPool.IDbPool>())));
+      components.SqlLayer.RegisterDbPoolWithOneConnectionPerDatabase(builder.Registrar, TestDatabaseSchemas.CreatedByTheirUsers);
       return TestingEndpointHost.Create(builder, registrar => components.Transport.RegisterEndpointTransport(registrar), PersistenceFor(components.SqlLayer));
-   }
-
-   sealed class SingleConnectionDatabases(SqlLayer layer, global::Compze.DbPool.IDbPool reservations) : IConfigurationParameterProvider
-   {
-      readonly SqlLayer _layer = layer;
-      readonly global::Compze.DbPool.IDbPool _reservations = reservations;
-
-      public string GetString(string parameterName, string? valueIfMissing = null)
-      {
-         var connectionString = _reservations.ConnectionStringFor(parameterName);
-         return _layer switch
-         {
-            SqlLayer.MsSql => new SqlConnectionStringBuilder(connectionString) { MinPoolSize = 0, MaxPoolSize = 1 }.ConnectionString,
-            SqlLayer.PgSql => new NpgsqlConnectionStringBuilder(connectionString) { MinPoolSize = 0, MaxPoolSize = 1 }.ConnectionString,
-            SqlLayer.MySql => new MySqlConnectionStringBuilder(connectionString) { MinimumPoolSize = 0, MaximumPoolSize = 1 }.ConnectionString,
-            _ => throw new ArgumentOutOfRangeException(nameof(_layer))
-         };
-      }
    }
 
    static Action<ExactlyOnceEndpointBuilder> PersistenceFor(SqlLayer layer) =>

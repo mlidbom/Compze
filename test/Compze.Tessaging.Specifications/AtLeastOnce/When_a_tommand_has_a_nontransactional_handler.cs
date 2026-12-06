@@ -28,8 +28,6 @@ public class When_a_tommand_has_a_nontransactional_handler : UniversalTestBase
    static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
    static readonly DateTime Start = new(2031, 1, 1, 0, 0, 0, DateTimeKind.Utc);
    readonly ManualUtcTimeSource _clock = new(Start);
-   readonly IDependencyInjectionContainer _root = TestEnv.DIContainer.CreateTestingContainerBuilder()
-      ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer()).Build();
    readonly ConcurrentQueue<(int Step, int Try, int? Previous)> _tries = new();
    readonly ConcurrentQueue<int> _remoteResults = new();
    readonly ConcurrentQueue<int> _beginsRecords = new();
@@ -54,7 +52,7 @@ public class When_a_tommand_has_a_nontransactional_handler : UniversalTestBase
    protected override Task InitializeAsyncInternal() => StartHostAsync();
    async Task StartHostAsync()
    {
-      _host = CurrentTestsEndpointHost.CreateWithOneConnectionPerDatabase(_root);
+      _host = CurrentTestsEndpointHost.CreateWithOneConnectionPerDatabase();
       _sender = _host.RegisterEndpoint(new Sender(this));
       _worker = _host.RegisterEndpoint(new Worker(this));
       await _host.StartAsync();
@@ -64,8 +62,7 @@ public class When_a_tommand_has_a_nontransactional_handler : UniversalTestBase
    protected override async Task DisposeAsyncInternal()
    {
       _release.TrySetResult();
-      try { if(_host != null) await _host.DisposeAsync(); }
-      finally { await _root.DisposeAsync(); }
+      if(_host != null) await _host.DisposeAsync();
    }
 
    Task Send(IAtLeastOnceTommand tommand) => _sender.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(tommand);

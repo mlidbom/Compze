@@ -10,46 +10,40 @@ interface IPgSqlConnectionPool : IDbConnectionPool<ICompzeNpgsqlConnection, Npgs
    bool IDbConnectionPool<ICompzeNpgsqlConnection, NpgsqlCommand>.IsCommandCancellation(System.Data.Common.DbException failure) =>
       failure is PostgresException { SqlState: PostgresErrorCodes.QueryCanceled };
 
-   public static IPgSqlConnectionPool CreateInstance(ConnectionStringSource connectionStringSource) => new PgSqlConnectionPool(connectionStringSource);
-   public static IPgSqlConnectionPool CreateInstance(string connectionString) => CreateInstance(ConnectionStringSource.Configured(() => connectionString));
+   public static IPgSqlConnectionPool CreateInstance(string connectionString) => CreateInstance(ConfiguredConnectionSource<NpgsqlConnection, NpgsqlConnectionStringBuilder>.For(connectionString, NpgsqlConnection.ClearPool));
+   public static PgSqlConnectionPool CreateInstance(ConnectionSource<NpgsqlConnection, NpgsqlConnectionStringBuilder> connectionSource) => new(connectionSource.With(CompzePgSqlConnectionSettings.ApplyTo));
 
-   ///<summary>The connection string identifying the database this pool serves — what a caller needs to open a dedicated,<br/>
-   /// long-held session against the same database, outside the pool's fresh-connection-per-operation model (the endpoint<br/>
-   /// catalog's process lock is such a session). It is the <see cref="CompzePgSqlConnectionString"/>, so such a session<br/>
-   /// gets the settings the pool's own connections have.</summary>
-   string ConnectionString { get; }
-
-   ///<inheritdoc cref="DatabaseServerConnectionPool{TConnection,TCommand}.ConnectionStringAsync"/>
-   Task<string> ConnectionStringAsync(CancellationToken cancellationToken);
-
-   ///<inheritdoc cref="DatabaseServerConnectionPool{TConnection,TCommand}.ClearPools"/>
-   void ClearPools();
-
-   ///<inheritdoc cref="DatabaseServerConnectionPool{TConnection,TCommand}.Origin"/>
-   ServerDatabaseOrigin Origin { get; }
+   ///<summary>Where its connections to its database come from, with the settings <see cref="CompzePgSqlConnectionSettings"/> applied: what a caller needs to<br/>
+   /// open a dedicated, long-held session to the same database, outside the pool's fresh-connection-per-operation model (the endpoint catalog's<br/>
+   /// process lock is such a session), with the settings the pool's own connections have.</summary>
+   ConnectionSource<NpgsqlConnection, NpgsqlConnectionStringBuilder> ConnectionSource { get; }
 
    ///<summary>A pool of its own on this pool's database, of at most <paramref name="maxPoolSize"/> connections, which the server shows as<br/>
-   /// <paramref name="applicationName"/>'s: for operations that commit on their own and may run inside a unit of work, which no connection<br/>
-   /// held by a unit of work may keep waiting. See <see cref="PoolsOfTheirOwn"/>.</summary>
+   /// <paramref name="applicationName"/>'s: see <see cref="ConnectionSource{TConnection,TSettings}.ForAPoolOfItsOwn"/>.</summary>
    IPgSqlConnectionPool APoolOfItsOwn(string applicationName, int maxPoolSize) =>
-      CreateInstance(ConnectionStringSource.Awaitable(() => ConnectionString, ConnectionStringAsync, Origin)
-                                           .Derived(connectionString => PoolsOfTheirOwn.Record(connectionString,
-                                                                                               new NpgsqlConnectionStringBuilder(connectionString) { ApplicationName = applicationName, MinPoolSize = 0, MaxPoolSize = maxPoolSize }.ConnectionString)));
+      CreateInstance(ConnectionSource.ForAPoolOfItsOwn(it =>
+      {
+         it.ApplicationName = applicationName;
+         it.MinPoolSize = 0;
+         it.MaxPoolSize = maxPoolSize;
+      }));
 
    ///<summary>A lock that a session on this pool's database holds, which <paramref name="takeTheLock"/> takes, on sessions of its own that the<br/>
    /// server shows as <paramref name="applicationName"/>'s: see <see cref="SessionScopedLock{TConnection}"/>.</summary>
-   SessionScopedLock<ICompzeNpgsqlConnection> ASessionScopedLock(string applicationName, Action<ICompzeNpgsqlConnection> takeTheLock) =>
-      new(() => new NpgsqlConnectionStringBuilder(ConnectionString) { ApplicationName = applicationName, Pooling = false }.ConnectionString,
-          ICompzeNpgsqlConnection.Create,
-          takeTheLock);
-
-   public sealed class PgSqlConnectionPool(ConnectionStringSource configuredConnectionString)
-      : DatabaseServerConnectionPool<ICompzeNpgsqlConnection, NpgsqlCommand>(configuredConnectionString.Derived(CompzePgSqlConnectionString.From), ICompzeNpgsqlConnection.Create), IPgSqlConnectionPool
+   SessionScopedLock<ICompzeNpgsqlConnection> ASessionScopedLock(string applicationName, Action<ICompzeNpgsqlConnection> takeTheLock)
    {
-      protected override void ClearDriverPool(string connectionString)
+      var unpooledSessions = ConnectionSource.With(it =>
       {
-         using var connection = new NpgsqlConnection(connectionString);
-         NpgsqlConnection.ClearPool(connection);
-      }
+         it.ApplicationName = applicationName;
+         it.Pooling = false;
+      });
+      return new(() => ICompzeNpgsqlConnection.Create(unpooledSessions), takeTheLock);
+   }
+
+   ///<summary>The pool of the connections of <paramref name="connectionSource"/>, which has Compze's settings: <see cref="CompzePgSqlConnectionSettings"/>.</summary>
+   public sealed class PgSqlConnectionPool(ConnectionSource<NpgsqlConnection, NpgsqlConnectionStringBuilder> connectionSource)
+      : DatabaseServerConnectionPool<ICompzeNpgsqlConnection, NpgsqlCommand>(connectionSource, () => ICompzeNpgsqlConnection.Create(connectionSource)), IPgSqlConnectionPool
+   {
+      public ConnectionSource<NpgsqlConnection, NpgsqlConnectionStringBuilder> ConnectionSource { get; } = connectionSource;
    }
 }

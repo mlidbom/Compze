@@ -7,7 +7,7 @@ namespace Compze.Sql.MySql._private;
 
 ///<summary>The transaction a MySQL connection begins in its database to take part in an ambient transaction, as that transaction's<br/>
 /// decision (<see cref="DatabaseTransactionAsTheDecision"/>), at the ambient transaction's isolation level.</summary>
-///<remarks>Compze begins it, rather than letting MySqlConnector enlist the connection, which <see cref="CompzeMySqlConnectionString"/><br/>
+///<remarks>Compze begins it, rather than letting MySqlConnector enlist the connection, which <see cref="CompzeMySqlConnectionSettings"/><br/>
 /// turns off: MySqlConnector's enlistment commits only when it is told the outcome, after the participants told before it.</remarks>
 ///<remarks>Why not XA, with which MySQL could truly prepare a commit, and take part in a distributed transaction: a prepared XA<br/>
 /// transaction outlives a crash of the process, holding its locks on the server until something recovers it, with XA RECOVER and XA<br/>

@@ -1,15 +1,16 @@
 using System.Data.Common;
+using Compze.DbPool;
 using Microsoft.Data.SqlClient;
 
 namespace Compze.Tests.Infrastructure.Sql;
 
 public sealed partial class ServerDatabaseCommandBlocker
 {
-   sealed class SqlServer(string connectionString) : ServerLock
+   sealed class SqlServer(SqlConnection holder, IReservedDatabase database) : ServerLock
    {
-      internal override SqlConnection Holder { get; } = new(new SqlConnectionStringBuilder(connectionString) { Pooling = false }.ConnectionString);
+      internal override SqlConnection Holder { get; } = holder;
 
-      readonly string _connectionString = connectionString;
+      readonly IReservedDatabase _database = database;
       readonly string _table = "##CompzeWait" + Guid.NewGuid().ToString("N");
       internal override int SessionId(DbConnection connection) => ((SqlConnection)connection).ServerProcessId;
 
@@ -24,8 +25,7 @@ public sealed partial class ServerDatabaseCommandBlocker
       internal override async Task DisconnectAsync(int waiter)
       {
          //SQL Server prohibits KILL in the transaction holding the table lock.
-         await using var control = new SqlConnection(_connectionString);
-         await control.OpenAsync().ConfigureAwait(false);
+         await using var control = await _database.OpenASessionOfItsOwnAsync().ConfigureAwait(false);
          await ScalarAsync(control, $"IF EXISTS ({SelectBlockedSession(waiter)}) KILL {waiter}; ELSE THROW 50000, 'The fixture no longer blocks this session.', 1;").ConfigureAwait(false);
       }
    }

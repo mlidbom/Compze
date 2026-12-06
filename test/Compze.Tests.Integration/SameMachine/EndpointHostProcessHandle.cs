@@ -1,3 +1,4 @@
+using Compze.DbPool;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
@@ -38,9 +39,10 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
    ///<summary>Launches the endpoint host process hosting <paramref name="composition"/> (one of <see cref="EndpointHostProcessProgram"/>'s<br/>
    /// composition arguments), participating in the interprocess registry named <paramref name="registryName"/> whose backing file<br/>
    /// lives in <paramref name="workDirectory"/>. It speaks the transport this specification runs on. An exactly-once composition keeps its<br/>
-   /// endpoint's tables in <paramref name="reservedDatabase"/>, the connection string of a database of this specification's sql layer.</summary>
-   internal static EndpointHostProcessHandle Start(string registryName, DirectoryInfo workDirectory, string composition, DirectoryInfo? accountDirectory = null, string? reservedDatabase = null) =>
-      new($"{registryName} \"{workDirectory.FullName}\" {Environment.ProcessId} {composition} {TestEnv.Transport}", accountDirectory: accountDirectory, reservedDatabase: reservedDatabase);
+   /// endpoint's tables in the database of this specification's sql layer that <paramref name="sharedDatabase"/> shares, which the process's<br/>
+   /// own pool joins, its connections opened with the driver's <paramref name="connectionSettings"/>, as a connection string writes them, if any.</summary>
+   internal static EndpointHostProcessHandle Start(string registryName, DirectoryInfo workDirectory, string composition, DirectoryInfo? accountDirectory = null, SharedReservation? sharedDatabase = null, string? connectionSettings = null) =>
+      new($"{registryName} \"{workDirectory.FullName}\" {Environment.ProcessId} {composition} {TestEnv.Transport}", accountDirectory: accountDirectory, sharedDatabase: sharedDatabase, connectionSettings: connectionSettings);
 
    ///<summary>Launches the endpoint host process hosting a registry server of the registry across machines<br/>
    /// (<see cref="EndpointHostProcessProgram.RegistryServerMode"/>), which writes the address it listens at to a file in<br/>
@@ -53,7 +55,7 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
    ///<summary>Where the registry server writes its address, for a process that hosts one.</summary>
    readonly DirectoryInfo? _registryServerWritesItsAddressIn;
 
-   EndpointHostProcessHandle(string arguments, DirectoryInfo? registryServerWritesItsAddressIn = null, DirectoryInfo? accountDirectory = null, string? reservedDatabase = null)
+   EndpointHostProcessHandle(string arguments, DirectoryInfo? registryServerWritesItsAddressIn = null, DirectoryInfo? accountDirectory = null, SharedReservation? sharedDatabase = null, string? connectionSettings = null)
    {
       _registryServerWritesItsAddressIn = registryServerWritesItsAddressIn;
       var startInfo = new ProcessStartInfo("dotnet", $"\"{EndpointHostProcessDll()}\" {arguments}")
@@ -64,10 +66,11 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
                          RedirectStandardOutput = true,
                          RedirectStandardError = true
                       };
-      if(reservedDatabase != null)
+      if(sharedDatabase != null)
       {
-         startInfo.Environment[EndpointHostProcessProgram.ReservedDatabaseVariable] = reservedDatabase;
-         startInfo.Environment[EndpointHostProcessProgram.ReservedDatabaseSqlLayerVariable] = TestEnv.SqlLayer.ToString();
+         startInfo.Environment[EndpointHostProcessProgram.SharedReservationVariable] = sharedDatabase.ToString();
+         startInfo.Environment[EndpointHostProcessProgram.SharedReservationSqlLayerVariable] = TestEnv.SqlLayer.ToString();
+         if(connectionSettings != null) startInfo.Environment[EndpointHostProcessProgram.ConnectionSettingsVariable] = connectionSettings;
       }
       if(accountDirectory != null)
       {

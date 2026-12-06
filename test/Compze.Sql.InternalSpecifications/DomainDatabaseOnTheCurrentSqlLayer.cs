@@ -1,3 +1,4 @@
+using Compze.DbPool;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure.Matrix;
@@ -15,7 +16,13 @@ namespace Compze.Sql.InternalSpecifications;
 /// the same SQL on every sql layer, through the layer's connection pool, or to resolve the pool and ask in the layer's own words.</summary>
 sealed class DomainDatabaseOnTheCurrentSqlLayer : IAsyncDisposable
 {
-   DomainDatabaseOnTheCurrentSqlLayer(IDependencyInjectionContainer container) => Container = container;
+   readonly string _databaseName;
+
+   DomainDatabaseOnTheCurrentSqlLayer(IDependencyInjectionContainer container, string databaseName)
+   {
+      Container = container;
+      _databaseName = databaseName;
+   }
 
    ///<summary>The domain database <paramref name="databaseName"/> on the sql layer the current test runs on.</summary>
    internal static DomainDatabaseOnTheCurrentSqlLayer Named(string databaseName)
@@ -29,11 +36,14 @@ sealed class DomainDatabaseOnTheCurrentSqlLayer : IAsyncDisposable
          SqlLayer.PgSql => builder.Registrar.PgSqlDomainDatabase(databaseName),
          _              => throw new ArgumentOutOfRangeException(nameof(SqlLayer), TestEnv.SqlLayer, null)
       };
-      return new DomainDatabaseOnTheCurrentSqlLayer(builder.Build());
+      return new DomainDatabaseOnTheCurrentSqlLayer(builder.Build(), databaseName);
    }
 
    ///<summary>The container holding the database, which resolves the sql layer's connection pool, such as <see cref="IPgSqlConnectionPool"/>.</summary>
    internal IDependencyInjectionContainer Container { get; }
+
+   ///<summary>The database the container's test database pool holds for it, as the pool gives it.</summary>
+   internal IReservedDatabase ReservedDatabase => Container.Resolve<IDbPool>().DatabaseFor(_databaseName);
 
    ///<summary>Runs <paramref name="commandText"/> on a connection from the sql layer's connection pool: the ambient transaction's, if there is one.</summary>
    internal int ExecuteNonQuery(string commandText) =>

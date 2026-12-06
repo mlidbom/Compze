@@ -50,16 +50,8 @@ public abstract class Given_two_exactly_once_endpoints_joining_one_database_of_a
    ///<summary>The names of the inbox tables in the database, in lower case, as PostgreSQL keeps names it was given unquoted.</summary>
    protected IReadOnlyList<string> NamesOfTheInboxTables()
    {
-      var (driver, inThisDatabasesSchema) = TestEnv.SqlLayer switch
-      {
-         SqlLayer.MsSql => ((DbProviderFactory)SqlClientFactory.Instance, "TABLE_SCHEMA = SCHEMA_NAME()"),
-         SqlLayer.PgSql => (NpgsqlFactory.Instance, "table_schema = current_schema()"),
-         SqlLayer.MySql => (MySqlConnectorFactory.Instance, "TABLE_SCHEMA = DATABASE()"),
-         _ => throw new ArgumentOutOfRangeException(nameof(SqlLayer), TestEnv.SqlLayer, null)
-      };
-      using var connection = driver.CreateConnection()!;
-      connection.ConnectionString = _rootContainer.RootResolver.Resolve<DbPool.IDbPool>().ConnectionStringFor(DomainDatabaseName);
-      connection.Open();
+      var inThisDatabasesSchema = TestEnv.SqlLayer.ValueFor(msSql: "TABLE_SCHEMA = SCHEMA_NAME()", pgSql: "table_schema = current_schema()", mySql: "TABLE_SCHEMA = DATABASE()");
+      using var connection = _rootContainer.RootResolver.Resolve<DbPool.IDbPool>().DatabaseFor(DomainDatabaseName).OpenConnection();
       using var command = connection.CreateCommand();
       command.CommandText = $"SELECT LOWER(TABLE_NAME) FROM INFORMATION_SCHEMA.TABLES WHERE {inThisDatabasesSchema} AND LOWER(TABLE_NAME) LIKE '%inboxtessages'";
       using var reader = command.ExecuteReader();

@@ -18,9 +18,12 @@ using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Typermedia;
-using Compze.Abstractions.Configuration;
+using Compze.DbPool;
+using Compze.Sql.MicrosoftSql.Testing;
 using Compze.Sql.MicrosoftSql.Wiring;
+using Compze.Sql.MySql.Testing;
 using Compze.Sql.MySql.Wiring;
+using Compze.Sql.PostgreSql.Testing;
 using Compze.Sql.PostgreSql.Wiring;
 using Compze.Tessaging.MicrosoftSql.Wiring;
 using Compze.Tessaging.MySql.Wiring;
@@ -48,13 +51,18 @@ public static class Program
    ///<summary>A receiver for nontransactional tommands exercising crash recovery and process hand-over.</summary>
    public const string OutsideWorkComposition = "OutsideWork";
 
-   ///<summary>The environment variable holding the connection string of the database the exactly-once compositions keep their<br/>
-   /// endpoint's tables in: one the launching specification reserves, which every process it starts shares.</summary>
-   public const string ReservedDatabaseVariable = "COMPZE_SPECIFICATION_RESERVED_DATABASE";
+   ///<summary>The environment variable holding the reservation of the database the exactly-once compositions keep their endpoint's tables<br/>
+   /// in, as its <see cref="SharedReservation.ToString"/> writes it: one the launching specification's pool reserves and shares, which every<br/>
+   /// process it starts joins through a pool of its own.</summary>
+   public const string SharedReservationVariable = "COMPZE_SPECIFICATION_SHARED_RESERVATION";
 
-   ///<summary>The environment variable naming the sql layer of the database <see cref="ReservedDatabaseVariable"/> holds the connection<br/>
-   /// string of: MsSql, PgSql or MySql, as the specifications' sql layers are named.</summary>
-   public const string ReservedDatabaseSqlLayerVariable = "COMPZE_SPECIFICATION_RESERVED_DATABASE_SQL_LAYER";
+   ///<summary>The environment variable naming the sql layer of the database <see cref="SharedReservationVariable"/> shares: MsSql, PgSql or<br/>
+   /// MySql, as the specifications' sql layers are named.</summary>
+   public const string SharedReservationSqlLayerVariable = "COMPZE_SPECIFICATION_SHARED_RESERVATION_SQL_LAYER";
+
+   ///<summary>The environment variable holding, if set, the driver's settings for this process's connections to the database<br/>
+   /// <see cref="SharedReservationVariable"/> shares, as a connection string writes them, such as <c>Application Name=worker;Max Pool Size=1</c>.</summary>
+   public const string ConnectionSettingsVariable = "COMPZE_SPECIFICATION_CONNECTION_SETTINGS";
 
    ///<summary>An exactly-once endpoint whose address the specification asks it to publish after sending a tommand.</summary>
    public const string ExactlyOnceWithDelayedAnnouncement = "ExactlyOnceWithDelayedAnnouncement";
@@ -370,8 +378,8 @@ public static class Program
    };
 
    ///<summary>The exactly-once composition uses the specification's transport, discovers peers through the shared registry,<br/>
-   /// and keeps its tables in the database the specification reserved: see <see cref="ReservedDatabaseVariable"/>. The late-discovery<br/>
-   /// specification controls publication through <see cref="EndpointHostProcessAnnouncement"/>.</summary>
+   /// and keeps its tables in the database the specification's pool shares, which its own pool joins: see <see cref="SharedReservationVariable"/>.<br/>
+   /// The late-discovery specification controls publication through <see cref="EndpointHostProcessAnnouncement"/>.</summary>
    class ExactlyOnceTessagingEnvironment : IEndpointEnvironment
    {
       readonly Action<EndpointBuilder> _declareDiscovery;
@@ -392,26 +400,20 @@ public static class Program
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder)
       {
-         const string reservedDatabase = "reserved-database";
-         var connectionString = Environment.GetEnvironmentVariable(ReservedDatabaseVariable)._assert().NotNull();
-         var sqlLayer = Environment.GetEnvironmentVariable(ReservedDatabaseSqlLayerVariable);
-         endpointBuilder.ConfigurePersistence(registrar =>
+         const string sharedDatabase = "shared-database";
+         var sharedReservation = SharedReservation.Parse(Environment.GetEnvironmentVariable(SharedReservationVariable)._assert().NotNull());
+         var sqlLayer = Environment.GetEnvironmentVariable(SharedReservationSqlLayerVariable);
+         var connectionSettings = Environment.GetEnvironmentVariable(ConnectionSettingsVariable) ?? "";
+         endpointBuilder.ConfigurePersistence(registrar => _ = sqlLayer switch
          {
-            registrar.Register(Singleton.For<IConfigurationParameterProvider>().Instance(new ReservedDatabase(connectionString)));
-            _ = sqlLayer switch
-            {
-               "MsSql" => registrar.MsSqlDomainDatabase(reservedDatabase).MsSqlTessagingSqlLayer(),
-               "PgSql" => registrar.PgSqlDomainDatabase(reservedDatabase).PgSqlTessagingSqlLayer(),
-               "MySql" => registrar.MySqlDomainDatabase(reservedDatabase).MySqlTessagingSqlLayer(),
-               _ => throw new ArgumentOutOfRangeException(nameof(sqlLayer), sqlLayer, $"Unknown sql layer in {ReservedDatabaseSqlLayerVariable}. Pass MsSql, PgSql or MySql.")
-            };
+            "MsSql" => registrar.MsSqlTestDatabaseSharedByAnotherProcess(sharedDatabase, sharedReservation, it => it.ConnectionString = connectionSettings)
+                                .MsSqlDomainDatabase(sharedDatabase).MsSqlTessagingSqlLayer(),
+            "PgSql" => registrar.PgSqlTestDatabaseSharedByAnotherProcess(sharedDatabase, sharedReservation, it => it.ConnectionString = connectionSettings)
+                                .PgSqlDomainDatabase(sharedDatabase).PgSqlTessagingSqlLayer(),
+            "MySql" => registrar.MySqlTestDatabaseSharedByAnotherProcess(sharedDatabase, sharedReservation, it => it.ConnectionString = connectionSettings)
+                                .MySqlDomainDatabase(sharedDatabase).MySqlTessagingSqlLayer(),
+            _ => throw new ArgumentOutOfRangeException(nameof(sqlLayer), sqlLayer, $"Unknown sql layer in {SharedReservationSqlLayerVariable}. Pass MsSql, PgSql or MySql.")
          });
-      }
-
-      sealed class ReservedDatabase(string connectionString) : IConfigurationParameterProvider
-      {
-         readonly string _connectionString = connectionString;
-         public string GetString(string parameterName, string? valueIfMissing = null) => _connectionString;
       }
    }
 

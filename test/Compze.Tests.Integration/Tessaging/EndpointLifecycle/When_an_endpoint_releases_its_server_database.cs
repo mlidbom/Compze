@@ -10,6 +10,7 @@ using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
+using Compze.Tests.Infrastructure.Sql;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using Compze.TypeIdentifiers;
@@ -27,13 +28,7 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
 
    [PCT] public async Task the_database_can_be_dropped_and_a_new_endpoint_works_on_its_replacement()
    {
-      var poolBuilder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      poolBuilder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
-      await using(var poolContainer = poolBuilder.Build())
-      {
-         var reservedDatabase = await poolContainer.Resolve<DbPool.IDbPool>().ConnectionStringForAsync("database administration");
-         _database = new ServerDatabase(reservedDatabase);
-      }
+      _database = new ServerDatabase();
 
       await using var endpointRoot = _database.BuildEndpointRoot();
       _database.Create();
@@ -69,36 +64,44 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
    }
 
-   ///<summary>A database created exclusively for this case. Other test processes may still have idle connections to
-   /// a database previously released to the shared <see cref="IDbPool"/>, so the reservation only locates the server.</summary>
+   ///<summary>An application's own database, with a login of its own, created for this case on the server of a database the test's DbPool<br/>
+   /// lends, through a session on that database, whose login may create databases and logins. The DbPool tells no connection string, so the<br/>
+   /// application's is that session's, which its driver shows without the password, with the database and the login of its own.</summary>
+   ///<remarks>Other test processes may still have idle connections to a database previously released to the shared <see cref="IDbPool"/>, so<br/>
+   /// the reservation only locates the server.</remarks>
    sealed class ServerDatabase : IDisposable
    {
-      readonly string _name = $"disposal_{Guid.NewGuid():N}";
-      readonly string _connectionString;
+      //A MySQL user's name has at most 32 characters.
+      readonly string _name = $"disposal_{Guid.NewGuid().ToString("N")[..16]}";
+      readonly string _password = $"Compze!1{Guid.NewGuid():N}";
+      readonly IDependencyInjectionContainer _pool;
       readonly DbConnection _administrator;
+      readonly string _connectionString;
 
-      internal ServerDatabase(string reservedDatabase)
+      internal ServerDatabase()
       {
-         (DbProviderFactory Driver, string AdministrationDatabase) server = TestEnv.SqlLayer switch
+         var poolBuilder = TestEnv.DIContainer.CreateTestingContainerBuilder();
+         poolBuilder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
+         _pool = poolBuilder.Build();
+         _administrator = _pool.Resolve<IDbPool>().DatabaseFor("database administration").OpenASessionOfItsOwn();
+         _connectionString = WithTheDefaultsOfAnApplicationsConnections(_administrator switch
          {
-            SqlLayer.MsSql => (SqlClientFactory.Instance, "master"),
-            SqlLayer.PgSql => (NpgsqlFactory.Instance, "postgres"),
-            SqlLayer.MySql => (MySqlConnectorFactory.Instance, "mysql"),
-            _ => throw new ArgumentOutOfRangeException(nameof(SqlLayer), TestEnv.SqlLayer, null)
-         };
-         var settings = server.Driver.CreateConnectionStringBuilder()!;
-         settings.ConnectionString = reservedDatabase;
-         settings["Database"] = _name;
-         _connectionString = settings.ConnectionString;
+            SqlConnection sqlServer => new SqlConnectionStringBuilder(sqlServer.ConnectionString) { InitialCatalog = _name, UserID = _name, Password = _password, IntegratedSecurity = false },
+            NpgsqlConnection postgreSql => new NpgsqlConnectionStringBuilder(postgreSql.ConnectionString) { Database = _name, Username = _name, Password = _password },
+            MySqlConnection mySql => new MySqlConnectionStringBuilder(mySql.ConnectionString) { Database = _name, UserID = _name, Password = _password },
+            _ => throw new InvalidOperationException($"{_administrator.GetType()} is no connection to a database server.")
+         });
+         Execute(TestEnv.SqlLayer.ValueFor(msSql: $"CREATE LOGIN [{_name}] WITH PASSWORD = '{_password}', CHECK_POLICY = OFF",
+                                           pgSql: $"CREATE ROLE {_name} LOGIN PASSWORD '{_password}'",
+                                           mySql: $"CREATE USER '{_name}'@'%' IDENTIFIED BY '{_password}'"));
 
-         settings["Database"] = server.AdministrationDatabase;
-         settings["Pooling"] = false;
-         //PostgreSQL's DROP DATABASE waits for an immediate checkpoint of the whole cluster. In a full test run
-         //one took 64 seconds, 59 of them syncing 8,238 files. Allow that work on both the tested drop and cleanup.
-         if(settings is NpgsqlConnectionStringBuilder postgres) postgres.CommandTimeout = 180;
-         _administrator = server.Driver.CreateConnection()!;
-         _administrator.ConnectionString = settings.ConnectionString;
-         _administrator.Open();
+         //The administrator's session is one of its own, unpooled and enlisting in nothing: the application's connections are pooled.
+         static string WithTheDefaultsOfAnApplicationsConnections(DbConnectionStringBuilder settings)
+         {
+            foreach(var keyword in new[] { "Pooling", "Enlist", "Auto Enlist" })
+               if(settings.ContainsKey(keyword)) settings.Remove(keyword);
+            return settings.ConnectionString;
+         }
       }
 
       internal IDependencyInjectionContainer BuildEndpointRoot()
@@ -116,10 +119,26 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
             parameterName == EndpointDeclaration.Id.ToString() ? _connectionString : throw new ArgumentOutOfRangeException(nameof(parameterName));
       }
 
+      ///<summary>Creates the database, owned by its login.</summary>
       internal void Create()
       {
-         Execute($"CREATE DATABASE {_name}");
-         if(TestEnv.SqlLayer == SqlLayer.MsSql) Execute($"ALTER DATABASE {_name} SET READ_COMMITTED_SNAPSHOT ON");
+         switch(TestEnv.SqlLayer)
+         {
+            case SqlLayer.MsSql:
+               Execute($"CREATE DATABASE {_name}");
+               Execute($"ALTER DATABASE {_name} SET READ_COMMITTED_SNAPSHOT ON");
+               Execute($"ALTER AUTHORIZATION ON DATABASE::{_name} TO [{_name}]");
+               break;
+            case SqlLayer.PgSql:
+               Execute($"CREATE DATABASE {_name} OWNER {_name}");
+               break;
+            case SqlLayer.MySql:
+               Execute($"CREATE DATABASE {_name}");
+               Execute($"GRANT ALL ON {_name}.* TO '{_name}'@'%'");
+               break;
+            default:
+               throw new ArgumentOutOfRangeException(nameof(SqlLayer), TestEnv.SqlLayer, null);
+         }
       }
 
       internal async Task DropAsync()
@@ -138,12 +157,22 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
       {
          using var command = _administrator.CreateCommand();
          command.CommandText = sql;
+         //PostgreSQL's DROP DATABASE waits for an immediate checkpoint of the whole cluster. In a full test run
+         //one took 64 seconds, 59 of them syncing 8,238 files. Allow that work on both the tested drop and cleanup.
+         command.CommandTimeout = 180;
          return command.ExecuteScalar();
       }
 
       public void Dispose()
       {
-         using(_administrator) Execute($"DROP DATABASE IF EXISTS {_name}");
+         using(_pool)
+         using(_administrator)
+         {
+            Execute($"DROP DATABASE IF EXISTS {_name}");
+            Execute(TestEnv.SqlLayer.ValueFor(msSql: $"DROP LOGIN [{_name}]",
+                                              pgSql: $"DROP ROLE {_name}",
+                                              mySql: $"DROP USER '{_name}'@'%'"));
+         }
       }
    }
 }

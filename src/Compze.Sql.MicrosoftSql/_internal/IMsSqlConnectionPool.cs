@@ -13,41 +13,40 @@ interface IMsSqlConnectionPool : IDbConnectionPool<ICompzeMsSqlConnection, SqlCo
    bool IDbConnectionPool<ICompzeMsSqlConnection, SqlCommand>.IsCommandCancellation(InvalidOperationException failure) =>
       SqlExceptions.MsSql.IsCommandCancellation(failure);
 
-   static IMsSqlConnectionPool CreateInstance(string connectionString) => CreateInstance(ConnectionStringSource.Configured(() => connectionString));
-   static MsSqlConnectionPool CreateInstance(ConnectionStringSource connectionStringSource) => new(connectionStringSource);
+   static IMsSqlConnectionPool CreateInstance(string connectionString) => CreateInstance(ConfiguredConnectionSource<SqlConnection, SqlConnectionStringBuilder>.For(connectionString, SqlConnection.ClearPool));
+   static MsSqlConnectionPool CreateInstance(ConnectionSource<SqlConnection, SqlConnectionStringBuilder> connectionSource) => new(connectionSource);
 
-   ///<summary>The connection string identifying the database this pool serves — what a caller needs to open a dedicated,<br/>
-   /// long-held session against the same database, outside the pool's fresh-connection-per-operation model (the endpoint<br/>
-   /// catalog's process lock is such a session).</summary>
-   string ConnectionString { get; }
-
-   ///<inheritdoc cref="DatabaseServerConnectionPool{TConnection,TCommand}.ConnectionStringAsync"/>
-   Task<string> ConnectionStringAsync(CancellationToken cancellationToken);
-
-   ///<inheritdoc cref="DatabaseServerConnectionPool{TConnection,TCommand}.ClearPools"/>
-   void ClearPools();
-
-   ///<inheritdoc cref="DatabaseServerConnectionPool{TConnection,TCommand}.Origin"/>
-   ServerDatabaseOrigin Origin { get; }
+   ///<summary>Where its connections to its database come from: what a caller needs to open a dedicated, long-held session to the same<br/>
+   /// database, outside the pool's fresh-connection-per-operation model (the endpoint catalog's process lock is such a session).</summary>
+   ConnectionSource<SqlConnection, SqlConnectionStringBuilder> ConnectionSource { get; }
 
    ///<summary>A pool of its own on this pool's database, of at most <paramref name="maxPoolSize"/> connections, which the server shows as<br/>
-   /// <paramref name="applicationName"/>'s: for operations that commit on their own and may run inside a unit of work, which no connection<br/>
-   /// held by a unit of work may keep waiting. See <see cref="PoolsOfTheirOwn"/>.</summary>
+   /// <paramref name="applicationName"/>'s: see <see cref="ConnectionSource{TConnection,TSettings}.ForAPoolOfItsOwn"/>.</summary>
    IMsSqlConnectionPool APoolOfItsOwn(string applicationName, int maxPoolSize) =>
-      CreateInstance(ConnectionStringSource.Awaitable(() => ConnectionString, ConnectionStringAsync, Origin)
-                                           .Derived(connectionString => PoolsOfTheirOwn.Record(connectionString,
-                                                                                               new SqlConnectionStringBuilder(connectionString) { ApplicationName = applicationName, MinPoolSize = 0, MaxPoolSize = maxPoolSize }.ConnectionString)));
+      CreateInstance(ConnectionSource.ForAPoolOfItsOwn(it =>
+      {
+         it.ApplicationName = applicationName;
+         it.MinPoolSize = 0;
+         it.MaxPoolSize = maxPoolSize;
+      }));
 
    ///<summary>A lock that a session on this pool's database holds, which <paramref name="takeTheLock"/> takes, on sessions of its own that the<br/>
    /// server shows as <paramref name="applicationName"/>'s: see <see cref="SessionScopedLock{TConnection}"/>.</summary>
-   SessionScopedLock<ICompzeMsSqlConnection> ASessionScopedLock(string applicationName, Action<ICompzeMsSqlConnection> takeTheLock) =>
-      new(() => new SqlConnectionStringBuilder(ConnectionString) { ApplicationName = applicationName, Pooling = false }.ConnectionString,
-          ICompzeMsSqlConnection.Create,
-          takeTheLock);
-
-   public sealed class MsSqlConnectionPool(ConnectionStringSource configuredConnectionString)
-      : DatabaseServerConnectionPool<ICompzeMsSqlConnection, SqlCommand>(configuredConnectionString, ICompzeMsSqlConnection.Create), IMsSqlConnectionPool
+   SessionScopedLock<ICompzeMsSqlConnection> ASessionScopedLock(string applicationName, Action<ICompzeMsSqlConnection> takeTheLock)
    {
+      var unpooledSessions = ConnectionSource.With(it =>
+      {
+         it.ApplicationName = applicationName;
+         it.Pooling = false;
+      });
+      return new(() => ICompzeMsSqlConnection.Create(unpooledSessions), takeTheLock);
+   }
+
+   public sealed class MsSqlConnectionPool(ConnectionSource<SqlConnection, SqlConnectionStringBuilder> connectionSource)
+      : DatabaseServerConnectionPool<ICompzeMsSqlConnection, SqlCommand>(connectionSource, () => ICompzeMsSqlConnection.Create(connectionSource)), IMsSqlConnectionPool
+   {
+      public ConnectionSource<SqlConnection, SqlConnectionStringBuilder> ConnectionSource { get; } = connectionSource;
+
       public override async Task<TResult> UseConnectionAsync<TResult>(Func<ICompzeMsSqlConnection, Task<TResult>> func, CancellationToken cancellationToken)
       {
          try
@@ -62,12 +61,6 @@ interface IMsSqlConnectionPool : IDbConnectionPool<ICompzeMsSqlConnection, SqlCo
          {
             throw new OperationCanceledException(failure.Message, failure, cancellationToken);
          }
-      }
-
-      protected override void ClearDriverPool(string connectionString)
-      {
-         using var connection = new SqlConnection(connectionString);
-         SqlConnection.ClearPool(connection);
       }
    }
 }

@@ -26,9 +26,9 @@ public static class MySqlDomainDatabaseRegistrar
    /// its own database calls for seconds, on Linux only: Windows blocks such a read for real. There, run such work asynchronously, as<br/>
    /// with <c>ExecuteUnitOfWorkAsync</c>.</remarks>
    public static IComponentRegistrar MySqlDomainDatabase(this IComponentRegistrar registrar, string connectionStringName) =>
-      PooledDatabaseConnectionStrings.RegisterNamedDatabase<IMySqlConnectionPool, IConfigurationParameterProvider>(
+      PooledDatabases.RegisterNamedDatabase<IMySqlConnectionPool, IConfigurationParameterProvider>(
          registrar,
          connectionStringName,
-         pooled => IMySqlConnectionPool.CreateInstance(pooled.SourceFor<MySqlConnection>(connectionStringName)),
+         pooled => IMySqlConnectionPool.CreateInstance(pooled.SourceFor<MySqlConnection, MySqlConnectionStringBuilder>(connectionStringName)),
          configuration => IMySqlConnectionPool.CreateInstance(configuration.GetString(connectionStringName)));
 }

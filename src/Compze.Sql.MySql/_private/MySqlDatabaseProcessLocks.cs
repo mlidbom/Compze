@@ -1,3 +1,5 @@
+using Compze.Threading.Tasks;
+using Compze.Sql.Common._internal;
 using System.Data.Common;
 using Compze.Sql.Common._internal.ProcessLocks;
 using Compze.Sql.MySql._internal;
@@ -25,17 +27,23 @@ sealed class MySqlDatabaseProcessLocks : DatabaseServerProcessLocks
 
        """;
 
-   readonly IMySqlConnectionPool _connectionPool;
+   ///<summary>The source of the sessions that hold the locks: see <see cref="OpenSessionOfItsOwn"/>.</summary>
+   readonly ConnectionSource<MySqlConnection, MySqlConnectionStringBuilder> _sessionsOfTheirOwn;
    readonly MySqlSqlLayerSchemaManager _schemaManager;
 
    internal MySqlDatabaseProcessLocks(IMySqlConnectionPool connectionPool, MySqlSqlLayerSchemaManager schemaManager)
    {
-      _connectionPool = connectionPool;
+      _sessionsOfTheirOwn = connectionPool.ConnectionSource.With(it =>
+      {
+         it.Pooling = false;
+         it.AutoEnlist = false;
+      });
       _schemaManager = schemaManager;
    }
 
-   protected override DbConnection NewSessionOfItsOwn() =>
-      new MySqlConnection(new MySqlConnectionStringBuilder(_connectionPool.ConnectionString) { Pooling = false, AutoEnlist = false }.ConnectionString);
+   protected override DbConnection OpenSessionOfItsOwn() => _sessionsOfTheirOwn.Open();
+
+   protected override async Task<DbConnection> OpenSessionOfItsOwnAsync() => await _sessionsOfTheirOwn.OpenAsync(CancellationToken.None).caf();
 
    protected override void EnsureTheHolderTableExists() => _schemaManager.EnsureSchemaInitialized();
 

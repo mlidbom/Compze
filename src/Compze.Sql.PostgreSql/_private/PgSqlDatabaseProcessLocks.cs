@@ -1,3 +1,5 @@
+using Compze.Threading.Tasks;
+using Compze.Sql.Common._internal;
 using System.Data.Common;
 using Compze.Sql.Common._internal.ProcessLocks;
 using Compze.Sql.PostgreSql._internal;
@@ -24,17 +26,23 @@ sealed class PgSqlDatabaseProcessLocks : DatabaseServerProcessLocks
        """
    ];
 
-   readonly IPgSqlConnectionPool _connectionPool;
+   ///<summary>The source of the sessions that hold the locks: see <see cref="OpenSessionOfItsOwn"/>.</summary>
+   readonly ConnectionSource<NpgsqlConnection, NpgsqlConnectionStringBuilder> _sessionsOfTheirOwn;
    readonly PgSqlSqlLayerSchemaManager _schemaManager;
 
    internal PgSqlDatabaseProcessLocks(IPgSqlConnectionPool connectionPool, PgSqlSqlLayerSchemaManager schemaManager)
    {
-      _connectionPool = connectionPool;
+      _sessionsOfTheirOwn = connectionPool.ConnectionSource.With(it =>
+      {
+         it.Pooling = false;
+         it.Enlist = false;
+      });
       _schemaManager = schemaManager;
    }
 
-   protected override DbConnection NewSessionOfItsOwn() =>
-      new NpgsqlConnection(new NpgsqlConnectionStringBuilder(_connectionPool.ConnectionString) { Pooling = false, Enlist = false }.ConnectionString);
+   protected override DbConnection OpenSessionOfItsOwn() => _sessionsOfTheirOwn.Open();
+
+   protected override async Task<DbConnection> OpenSessionOfItsOwnAsync() => await _sessionsOfTheirOwn.OpenAsync(CancellationToken.None).caf();
 
    protected override void EnsureTheHolderTableExists() => _schemaManager.EnsureSchemaInitialized();
 

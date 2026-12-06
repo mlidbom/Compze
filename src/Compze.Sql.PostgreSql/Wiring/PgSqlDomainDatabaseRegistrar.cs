@@ -26,9 +26,9 @@ public static class PgSqlDomainDatabaseRegistrar
    /// its own database calls for seconds, on Linux only: Windows blocks such a read for real. There, run such work asynchronously, as<br/>
    /// with <c>ExecuteUnitOfWorkAsync</c>.</remarks>
    public static IComponentRegistrar PgSqlDomainDatabase(this IComponentRegistrar registrar, string connectionStringName) =>
-      PooledDatabaseConnectionStrings.RegisterNamedDatabase<IPgSqlConnectionPool, IConfigurationParameterProvider>(
+      PooledDatabases.RegisterNamedDatabase<IPgSqlConnectionPool, IConfigurationParameterProvider>(
          registrar,
          connectionStringName,
-         pooled => IPgSqlConnectionPool.CreateInstance(pooled.SourceFor<NpgsqlConnection>(connectionStringName)),
+         pooled => IPgSqlConnectionPool.CreateInstance(pooled.SourceFor<NpgsqlConnection, NpgsqlConnectionStringBuilder>(connectionStringName)),
          configuration => IPgSqlConnectionPool.CreateInstance(configuration.GetString(connectionStringName)));
 }

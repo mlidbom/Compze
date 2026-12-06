@@ -1,8 +1,7 @@
 using System.Data.Common;
 using System.Diagnostics;
 using System.Globalization;
-using Compze.Internals.Testing;
-using Compze.Tests.Infrastructure.Matrix;
+using Compze.DbPool;
 using Microsoft.Data.SqlClient;
 using MySqlConnector;
 using Npgsql;
@@ -15,13 +14,12 @@ public static class ServerDatabaseSessions
 {
    static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
-   ///<summary>Ends every client session on the database <paramref name="connectionString"/> names but the one it ends them from, and returns<br/>
-   /// once the server has ended each of them.</summary>
-   public static void EndEverySessionOn(string connectionString)
+   ///<summary>Ends every client session on <paramref name="database"/> but the one it ends them from, and returns once the server has ended<br/>
+   /// each of them.</summary>
+   public static void EndEverySessionOn(IReservedDatabase database)
    {
-      var server = ServerSessions.OfTheCurrentSqlLayer(connectionString);
-      using var control = server.Control;
-      control.Open();
+      using var control = database.OpenASessionOfItsOwn();
+      var server = ServerSessions.Of(control);
       var ending = server.OtherSessionsOnTheDatabase(control);
       foreach(var session in ending) server.End(control, session);
 
@@ -36,9 +34,6 @@ public static class ServerDatabaseSessions
    ///<summary>The current test's database server's way to list the client sessions on a database and end one.</summary>
    abstract class ServerSessions
    {
-      ///<summary>An unpooled connection to the database, which lists and ends the other sessions on it.</summary>
-      internal abstract DbConnection Control { get; }
-
       ///<summary>Selects the ids of the client sessions on the database but the one running it.</summary>
       protected abstract string SqlSelectingTheOtherSessions { get; }
 
@@ -68,36 +63,34 @@ public static class ServerDatabaseSessions
          catch(DbException failure) when(HadAlreadyEnded(failure)) {} //A session that ended between the listing and its end is ended.
       }
 
-      internal static ServerSessions OfTheCurrentSqlLayer(string connectionString) => TestEnv.SqlLayer switch
+      ///<summary>The way of the server <paramref name="control"/>, a session of its own, is connected to.</summary>
+      internal static ServerSessions Of(DbConnection control) => control switch
       {
-         SqlLayer.MsSql => new SqlServer(connectionString),
-         SqlLayer.PgSql => new PostgreSql(connectionString),
-         SqlLayer.MySql => new MySql(connectionString),
-         var other => throw new InvalidOperationException($"{other} is not a server database.")
+         SqlConnection => new SqlServer(),
+         NpgsqlConnection => new PostgreSql(),
+         MySqlConnection => new MySql(),
+         _ => throw new InvalidOperationException($"{control.GetType()} is no connection to a database server.")
       };
    }
 
-   sealed class SqlServer(string connectionString) : ServerSessions
+   sealed class SqlServer : ServerSessions
    {
       const int NotAnActiveProcessId = 6106;
-      internal override DbConnection Control { get; } = new SqlConnection(new SqlConnectionStringBuilder(connectionString) { Pooling = false }.ConnectionString);
       protected override string SqlSelectingTheOtherSessions => "SELECT session_id FROM sys.dm_exec_sessions WHERE database_id = DB_ID() AND is_user_process = 1 AND session_id <> @@SPID";
       protected override string SqlEnding(long session) => $"KILL {session}";
       protected override bool HadAlreadyEnded(DbException failure) => failure is SqlException { Number: NotAnActiveProcessId };
    }
 
    ///<remarks>pg_terminate_backend answers false, with a warning, for a session that had already ended.</remarks>
-   sealed class PostgreSql(string connectionString) : ServerSessions
+   sealed class PostgreSql : ServerSessions
    {
-      internal override DbConnection Control { get; } = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(connectionString) { Pooling = false, Enlist = false }.ConnectionString);
       protected override string SqlSelectingTheOtherSessions => "SELECT pid FROM pg_stat_activity WHERE datname = current_database() AND backend_type = 'client backend' AND pid <> pg_backend_pid()";
       protected override string SqlEnding(long session) => $"SELECT pg_terminate_backend({session})";
       protected override bool HadAlreadyEnded(DbException failure) => false;
    }
 
-   sealed class MySql(string connectionString) : ServerSessions
+   sealed class MySql : ServerSessions
    {
-      internal override DbConnection Control { get; } = new MySqlConnection(new MySqlConnectionStringBuilder(connectionString) { Pooling = false, AutoEnlist = false }.ConnectionString);
       protected override string SqlSelectingTheOtherSessions => "SELECT id FROM information_schema.processlist WHERE db = DATABASE() AND id <> CONNECTION_ID()";
       protected override string SqlEnding(long session) => $"KILL CONNECTION {session}";
       protected override bool HadAlreadyEnded(DbException failure) => failure is MySqlException { ErrorCode: MySqlErrorCode.NoSuchThread };

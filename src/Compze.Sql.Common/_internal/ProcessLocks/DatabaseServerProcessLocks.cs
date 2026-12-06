@@ -16,9 +16,13 @@ abstract class DatabaseServerProcessLocks : IDatabaseProcessLocks
 {
    static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(100);
 
-   ///<summary>A connection to the database whose session nothing shares: unpooled, since a pooled connection's session outlives its disposal,<br/>
-   /// holding its session-scoped locks until the pool reuses or prunes it, and enlisting in no transaction, since the lock is its own act.</summary>
-   protected abstract DbConnection NewSessionOfItsOwn();
+   ///<summary>Opens a connection to the database whose session nothing shares: unpooled, since a pooled connection's session outlives its<br/>
+   /// disposal, holding its session-scoped locks until the pool reuses or prunes it, and enlisting in no transaction, since the lock is its own<br/>
+   /// act.</summary>
+   protected abstract DbConnection OpenSessionOfItsOwn();
+
+   ///<summary><see cref="OpenSessionOfItsOwn"/>, for a caller that awaits it.</summary>
+   protected abstract Task<DbConnection> OpenSessionOfItsOwnAsync();
 
    ///<summary>Whether the driver reported an interrupted keepalive as a database error during release.</summary>
    protected virtual bool IsCommandCancellation(DbException failure) => false;
@@ -44,11 +48,10 @@ abstract class DatabaseServerProcessLocks : IDatabaseProcessLocks
       DatabaseProcessLockHolder.AssertIsALockName(lockName);
       var holder = DatabaseProcessLockHolder.ThisProcessTakingItFor(purpose);
       EnsureTheHolderTableExists();
-      var session = NewSessionOfItsOwn();
+      var session = OpenSessionOfItsOwn();
       var isHandedOut = false;
       try
       {
-         session.Open();
          var waited = Stopwatch.StartNew();
          while(!TriedToTake())
          {
@@ -80,11 +83,10 @@ abstract class DatabaseServerProcessLocks : IDatabaseProcessLocks
       DatabaseProcessLockHolder.AssertIsALockName(lockName);
       var holder = DatabaseProcessLockHolder.ThisProcessTakingItFor(purpose);
       EnsureTheHolderTableExists();
-      var session = NewSessionOfItsOwn();
+      var session = await OpenSessionOfItsOwnAsync().caf();
       var isHandedOut = false;
       try
       {
-         await session.OpenAsync().caf();
          var waited = Stopwatch.StartNew();
          while(!await TriedToTakeAsync().caf())
          {
@@ -118,8 +120,7 @@ abstract class DatabaseServerProcessLocks : IDatabaseProcessLocks
    public string? HolderOf(string lockName)
    {
       EnsureTheHolderTableExists();
-      using var session = NewSessionOfItsOwn();
-      session.Open();
+      using var session = OpenSessionOfItsOwn();
       using var read = session.CreateCommand();
       read.CommandText = ReadTheHolderSql;
       AddParameter(read, Holders.LockName, lockName);
@@ -129,10 +130,9 @@ abstract class DatabaseServerProcessLocks : IDatabaseProcessLocks
    public async Task<string?> HolderOfAsync(string lockName)
    {
       EnsureTheHolderTableExists();
-      var session = NewSessionOfItsOwn();
+      var session = await OpenSessionOfItsOwnAsync().caf();
       await using(session.caf())
       {
-         await session.OpenAsync().caf();
          var read = session.CreateCommand();
          await using(read.caf())
          {

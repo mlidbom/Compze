@@ -36,7 +36,7 @@ public class When_the_interner_cannot_read_its_spelling_table
       var occupied = Guid.NewGuid();
       container.ExecuteUnitOfWork(scope => scope.Resolve<IDocumentDbUpdater>().Save(occupied, "stored by another type"));
 
-      RenameTheSpellingTable(container.Resolve<global::Compze.DbPool.IDbPool>().ConnectionStringFor(database));
+      RenameTheSpellingTable(container.Resolve<global::Compze.DbPool.IDbPool>().DatabaseFor(database));
 
       var cold = TypeIdInterner.For(container.Resolve<ITypeIdInternerPersistence>(), map);
       cold.LoadedInternedIdsOf(known).Count.Must().Be(0);
@@ -59,17 +59,13 @@ public class When_the_interner_cannot_read_its_spelling_table
               .Which.Message.Must().Satisfy(it => it.Contains(TypeIdsTableSchema.Strings.TableName, StringComparison.OrdinalIgnoreCase));
    }
 
-   static void RenameTheSpellingTable(string connectionString)
+   static void RenameTheSpellingTable(global::Compze.DbPool.IReservedDatabase database)
    {
-      var (provider, rename) = TestEnv.SqlLayer.ValueFor<(DbProviderFactory, string)>(
-         msSql: (SqlClientFactory.Instance, $"EXEC sp_rename '{TypeIdsTableSchema.Strings.TableName}', 'UnavailableSpellings'"),
-         mySql: (MySqlConnectorFactory.Instance, $"ALTER TABLE {TypeIdsTableSchema.Strings.TableName} RENAME TO UnavailableSpellings"),
-         pgSql: (NpgsqlFactory.Instance, $"ALTER TABLE {TypeIdsTableSchema.Strings.TableName} RENAME TO UnavailableSpellings"));
-      using var connection = provider.CreateConnection()!;
-      connection.ConnectionString = connectionString;
-      connection.Open();
+      using var connection = database.OpenConnection();
       using var command = connection.CreateCommand();
-      command.CommandText = rename;
+      command.CommandText = TestEnv.SqlLayer.ValueFor(msSql: $"EXEC sp_rename '{TypeIdsTableSchema.Strings.TableName}', 'UnavailableSpellings'",
+                                                      mySql: $"ALTER TABLE {TypeIdsTableSchema.Strings.TableName} RENAME TO UnavailableSpellings",
+                                                      pgSql: $"ALTER TABLE {TypeIdsTableSchema.Strings.TableName} RENAME TO UnavailableSpellings");
       command.ExecuteNonQuery();
    }
 }

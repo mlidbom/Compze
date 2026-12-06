@@ -7,6 +7,7 @@ using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.SameMachine.EndpointHostProcess;
 using Compze.Threading;
+using Compze.Tests.Infrastructure.Sql;
 using Npgsql;
 using Xunit;
 using HostProcess = Compze.Tests.SameMachine.EndpointHostProcess.Program;
@@ -23,7 +24,8 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
       await using var poolRoot = builder.Build();
-      var database = await poolRoot.Resolve<DbPool.IDbPool>().ConnectionStringForAsync("externally gated tommand worker");
+      var database = poolRoot.Resolve<DbPool.IDbPool>().DatabaseFor("externally gated tommand worker");
+      var sharedDatabase = await database.SharedWithAnotherProcessAsync();
       using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(55));
       var token = timeout.Token;
       var account = _workDirectory.Directory.CreateSubdirectory("account");
@@ -39,8 +41,7 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       using var successor = OpenReceiptPipe();
       var successorConnecting = successor.WaitForConnectionAsync(token);
 
-      await using var control = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(database) { Pooling = false }.ConnectionString);
-      await control.OpenAsync(token);
+      await using var control = (NpgsqlConnection)await database.OpenASessionOfItsOwnAsync();
       //Both the selected backend and the termination belong to this unique test application in this reservation.
       await using(var sever = control.CreateCommand())
       {
@@ -80,8 +81,8 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       await next.StopOutsideWorkCleanlyAsync(token);
 
       EndpointHostProcessHandle StartWorker(string application) =>
-         EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, HostProcess.OutsideWorkComposition, account,
-            new NpgsqlConnectionStringBuilder(database) { ApplicationName = application, MaxPoolSize = 1, MinPoolSize = 0 }.ConnectionString);
+         EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, HostProcess.OutsideWorkComposition, account, sharedDatabase,
+            connectionSettings: new NpgsqlConnectionStringBuilder { ApplicationName = application, MaxPoolSize = 1, MinPoolSize = 0 }.ConnectionString);
       NamedPipeServerStream OpenReceiptPipe() => new(step.ReceiptPipe, PipeDirection.InOut, 2, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
 
       async Task<(int Number, int Previous)> ReadTryAsync(NamedPipeServerStream pipe)

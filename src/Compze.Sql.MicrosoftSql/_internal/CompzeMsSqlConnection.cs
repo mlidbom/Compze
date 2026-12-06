@@ -7,7 +7,7 @@ namespace Compze.Sql.MicrosoftSql._internal;
 
 interface ICompzeMsSqlConnection : IPoolableConnection, ICompzeDbConnection<SqlCommand>
 {
-   public static ICompzeMsSqlConnection Create(string connString) => new CompzeMsSqlConnection(connString);
+   public static ICompzeMsSqlConnection Create(ConnectionSource<SqlConnection, SqlConnectionStringBuilder> source) => new CompzeMsSqlConnection(source);
 
    ///<summary>A connection to SQL Server. Opened in an ambient transaction, it takes part in it as its one durable resource, through<br/>
    /// SqlClient's own enlistment, which commits as the transaction's decision.</summary>
@@ -15,15 +15,18 @@ interface ICompzeMsSqlConnection : IPoolableConnection, ICompzeDbConnection<SqlC
    {
       const string Description = "a SQL Server connection";
 
-      SqlConnection Connection { get; }
+      readonly ConnectionSource<SqlConnection, SqlConnectionStringBuilder> _source;
+      SqlConnection? _connection;
 
-      internal CompzeMsSqlConnection(string connectionString) => Connection = new SqlConnection(connectionString);
+      internal CompzeMsSqlConnection(ConnectionSource<SqlConnection, SqlConnectionStringBuilder> source) => _source = source;
+
+      SqlConnection Connection => _connection ?? throw new InvalidOperationException($"{Description} was used before it opened.");
 
       public void Open()
       {
          try
          {
-            Connection.Open();
+            _connection = _source.Open();
          }
          catch(NotSupportedException refusal) //.NET's refusal to make the transaction distributed, which a second durable resource requires.
          {
@@ -35,7 +38,7 @@ interface ICompzeMsSqlConnection : IPoolableConnection, ICompzeDbConnection<SqlC
       {
          try
          {
-            await Connection.OpenAsync(cancellationToken).caf();
+            _connection = await _source.OpenAsync(cancellationToken).caf();
          }
          catch(NotSupportedException refusal) //.NET's refusal to make the transaction distributed, which a second durable resource requires.
          {
@@ -45,8 +48,8 @@ interface ICompzeMsSqlConnection : IPoolableConnection, ICompzeDbConnection<SqlC
 
       public SqlCommand CreateCommand() => Connection.CreateCommand();
 
-      public void Dispose() => Connection.Dispose();
+      public void Dispose() => _connection?.Dispose();
 
-      public ValueTask DisposeAsync() => Connection.DisposeAsync();
+      public ValueTask DisposeAsync() => _connection?.DisposeAsync() ?? ValueTask.CompletedTask;
    }
 }

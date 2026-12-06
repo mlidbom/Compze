@@ -54,15 +54,16 @@ public class When_the_work_under_the_interner_write_lock_throws : UniversalTestB
    {
       Exception _failure = null!;
 
-      protected override async Task InitializeAsyncInternal()
+      protected override Task InitializeAsyncInternal()
       {
-         var connectionString = await _container.Resolve<DbPool.IDbPool>().ConnectionStringForAsync(DatabaseName);
+         var database = _container.Resolve<DbPool.IDbPool>().DatabaseFor(DatabaseName);
          _failure = Invoking(() => Persistence.MutateUnderWriteLock<int>(session =>
          {
-            ServerDatabaseSessions.EndEverySessionOn(connectionString);
+            ServerDatabaseSessions.EndEverySessionOn(database);
             Invoking(() => session.CurrentNameOf(0)).Must().Throw<Exception>();
             throw new TheWorkFailed();
          })).Must().Throw<Exception>().Which;
+         return Task.CompletedTask;
       }
 
       [PCT] public void the_works_exception_surfaces() => _failure.Must().BeAssignableTo<TheWorkFailed>();

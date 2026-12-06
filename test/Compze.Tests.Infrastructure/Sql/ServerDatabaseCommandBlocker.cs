@@ -1,8 +1,10 @@
 using System.Data.Common;
 using System.Diagnostics;
 using System.Globalization;
-using Compze.Internals.Testing;
-using Compze.Tests.Infrastructure.Matrix;
+using Compze.DbPool;
+using Microsoft.Data.SqlClient;
+using MySqlConnector;
+using Npgsql;
 
 namespace Compze.Tests.Infrastructure.Sql;
 
@@ -24,21 +26,23 @@ public sealed partial class ServerDatabaseCommandBlocker : IAsyncDisposable, IOb
       _afterMatchedSql = afterMatchedSql;
    }
 
-   ///<summary>Holds the first command on the same database whose assigned SQL text <paramref name="matches"/>. With
+   ///<summary>Holds the first command on <paramref name="database"/> whose assigned SQL text <paramref name="matches"/>. With
    /// <paramref name="afterMatchedSql"/>, the server executes that SQL before waiting. Statements appended later follow the wait.</summary>
-   public static async Task<ServerDatabaseCommandBlocker> HoldAsync(string connectionString, Func<string, bool> matches, bool afterMatchedSql = false)
+   public static async Task<ServerDatabaseCommandBlocker> HoldAsync(IReservedDatabase database, Func<string, bool> matches, bool afterMatchedSql = false)
    {
-      ServerLock serverLock = TestEnv.SqlLayer switch
+      var holder = await database.WithSessionsOfTheirOwn()
+                                 .WithConnectionSettings(sqlServer: _ => {}, postgreSql: _ => {}, mySql: it => it.AllowUserVariables = true)
+                                 .OpenConnectionAsync().ConfigureAwait(false);
+      ServerLock serverLock = holder switch
       {
-         SqlLayer.MsSql => new SqlServer(connectionString),
-         SqlLayer.PgSql => new PostgreSql(connectionString),
-         SqlLayer.MySql => new MySql(connectionString),
-         _ => throw new InvalidOperationException($"{TestEnv.SqlLayer} is not a server database.")
+         SqlConnection sqlServer => new SqlServer(sqlServer, database),
+         NpgsqlConnection postgreSql => new PostgreSql(postgreSql),
+         MySqlConnection mySql => new MySql(mySql),
+         _ => throw new InvalidOperationException($"{holder.GetType()} is no connection to a database server.")
       };
       var blocker = new ServerDatabaseCommandBlocker(serverLock, matches, afterMatchedSql);
       try
       {
-         await serverLock.Holder.OpenAsync().ConfigureAwait(false);
          if(Convert.ToInt32(await ScalarAsync(serverLock.Holder, serverLock.SqlToTakeTheLock).ConfigureAwait(false), CultureInfo.InvariantCulture) != 1)
             throw new InvalidOperationException("The specification could not take its database lock.");
          blocker._listeners = DiagnosticListener.AllListeners.Subscribe(blocker);

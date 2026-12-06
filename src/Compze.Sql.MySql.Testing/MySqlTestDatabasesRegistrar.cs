@@ -1,7 +1,6 @@
 using Compze.DbPool;
 using Compze.DbPool.MySql;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Sql.MySql._internal;
 using Compze.Sql.Testing;
 using Compze.Sql.Testing._internal;
 using MySqlConnector;
@@ -20,22 +19,33 @@ public static class MySqlTestDatabasesRegistrar
       ///<remarks>Call on the root before any named domain database declaration, such as <see cref="Compze.Sql.MySql.Wiring.MySqlDomainDatabaseRegistrar.MySqlDomainDatabase(IComponentRegistrar, string)"/>.
       /// A later selection throws during registration. Dispose the root after its clones.</remarks>
       ///<param name="schemas">Whether the pool sets the databases' schemas up, or leaves them to their users, as production does.</param>
-      public IComponentRegistrar MySqlTestDatabases(TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool) =>
-         RegisterTestDatabases(@this, reservationLength: null, schemas);
+      ///<param name="connectionSettings">Settings of the driver's for the connections to the databases, such as a <c>Max Pool Size</c>, set on its<br/>
+      /// empty connection string builder. The pool decides the server, the database and the login.</param>
+      public IComponentRegistrar MySqlTestDatabases(TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool, Action<MySqlConnectionStringBuilder>? connectionSettings = null) =>
+         TestDatabases.RegisterReservingEachDatabase(@this, reservationLength: null, schemas, connectionSettings);
 
       ///<summary>Reserves databases for <paramref name="reservationLength"/> from their first use.</summary>
       ///<remarks>Call on the root before any named domain database declaration, such as <see cref="Compze.Sql.MySql.Wiring.MySqlDomainDatabaseRegistrar.MySqlDomainDatabase(IComponentRegistrar, string)"/>.
       /// A later selection throws during registration. Dispose the root after its clones.</remarks>
       ///<param name="reservationLength">How long the pool reserves each database from its first use.</param>
       ///<param name="schemas">Whether the pool sets the databases' schemas up, or leaves them to their users, as production does.</param>
-      public IComponentRegistrar MySqlTestDatabases(TimeSpan reservationLength, TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool) =>
-         RegisterTestDatabases(@this, reservationLength, schemas);
+      ///<param name="connectionSettings">Settings of the driver's for the connections to the databases, such as a <c>Max Pool Size</c>, set on its<br/>
+      /// empty connection string builder. The pool decides the server, the database and the login.</param>
+      public IComponentRegistrar MySqlTestDatabases(TimeSpan reservationLength, TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool, Action<MySqlConnectionStringBuilder>? connectionSettings = null) =>
+         TestDatabases.RegisterReservingEachDatabase(@this, reservationLength, schemas, connectionSettings);
+
+      ///<summary>Has the named MySQL domain database <paramref name="databaseName"/> of this root and its clones use the database another<br/>
+      /// process's DbPool shares through <paramref name="sharedReservation"/>, which this root's own pool joins: a test that runs code in another<br/>
+      /// process on its database. The database's users create its schema, as production does. Dispose the root before the other process's pool.</summary>
+      ///<remarks>Call on the root before the named domain database's declaration, <see cref="Compze.Sql.MySql.Wiring.MySqlDomainDatabaseRegistrar.MySqlDomainDatabase(IComponentRegistrar, string)"/>.<br/>
+      /// The root's pool has no other database.</remarks>
+      ///<param name="databaseName">The name of the root's one named domain database.</param>
+      ///<param name="sharedReservation">The reservation the other process's database shares, as its <c>SharedWithAnotherProcess()</c> gives it.</param>
+      ///<param name="connectionSettings">Settings of the driver's for the connections to the database, such as a <c>Max Pool Size</c>, set on its<br/>
+      /// empty connection string builder. The pool decides the server, the database and the login.</param>
+      public IComponentRegistrar MySqlTestDatabaseSharedByAnotherProcess(string databaseName, SharedReservation sharedReservation, Action<MySqlConnectionStringBuilder>? connectionSettings = null) =>
+         TestDatabases.RegisterJoiningTheDatabaseOfAnotherProcess(@this, databaseName, sharedReservation, connectionSettings);
    }
 
-   static IComponentRegistrar RegisterTestDatabases(IComponentRegistrar registrar, TimeSpan? reservationLength, TestDatabaseSchemas schemas) =>
-      TestDatabasePools.Register<MySqlConnection>(registrar, () => IDbPool.MySql(reservationLength, closeIdleConnectionsToEachDatabase: ClearCompzesPoolsOn), schemas);
-
-   ///<summary>Closes this process's idle connections in the pools Compze keeps on the database of <paramref name="connectionString"/>: those of<br/>
-   /// the connection string Compze derives from it, and of its pools of their own.</summary>
-   static void ClearCompzesPoolsOn(string connectionString) => IMySqlConnectionPool.CreateInstance(connectionString).ClearPools();
+   static readonly TestDatabasesOfASqlLayer<MySqlConnection, MySqlConnectionStringBuilder> TestDatabases = new(reservationLength => IDbPool.MySql(reservationLength), (database, settings) => database.WithConnectionSettings(settings));
 }

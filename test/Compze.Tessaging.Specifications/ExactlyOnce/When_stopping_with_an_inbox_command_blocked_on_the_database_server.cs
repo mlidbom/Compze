@@ -30,7 +30,7 @@ public class When_stopping_with_an_inbox_command_blocked_on_the_database_server(
 
    async Task StopBeforeHandlingAsync(Func<string, bool> holdsTheCommand)
    {
-      await using(var blocked = await ServerDatabaseCommandBlocker.HoldAsync(ReceiverConnectionString, holdsTheCommand))
+      await using(var blocked = await ServerDatabaseCommandBlocker.HoldAsync(ReceiversDatabase, holdsTheCommand))
       {
          await SendAsync(1);
          await blocked.AwaitBlockedAsync(Patience);
@@ -48,9 +48,9 @@ public class When_stopping_with_an_inbox_command_blocked_on_the_database_server(
    [PCT] public async Task a_stop_interrupts_the_republishers_page_read_and_the_successor_republishes_the_same_failed_try()
    {
       var mark = await FailTheFirstTommandAsync();
-      var connectionString = ReceiverConnectionString;
+      var database = ReceiversDatabase;
       await DisposeHostWithoutWaitingForItsEndpointsToBeAtRestAsync();
-      await using(var blocked = await ServerDatabaseCommandBlocker.HoldAsync(connectionString, sql => sql.ContainsOrdinal("@PageSize") && sql.ContainsOrdinal("MarkedFailedUtc")))
+      await using(var blocked = await ServerDatabaseCommandBlocker.HoldAsync(database, sql => sql.ContainsOrdinal("@PageSize") && sql.ContainsOrdinal("MarkedFailedUtc")))
       {
          await StartHostAsync();
          await blocked.AwaitBlockedAsync(Patience);
@@ -69,7 +69,7 @@ public class When_stopping_with_an_inbox_command_blocked_on_the_database_server(
    [PCT] public async Task stopping_a_blocked_retry_leaves_the_original_mark_for_the_successor_to_retry_once()
    {
       var mark = await FailTheFirstTommandAsync();
-      await using(var blocked = await ServerDatabaseCommandBlocker.HoldAsync(ReceiverConnectionString, sql => sql.ContainsOrdinal("FailedWrappedTeventTypeId = NULL")))
+      await using(var blocked = await ServerDatabaseCommandBlocker.HoldAsync(ReceiversDatabase, sql => sql.ContainsOrdinal("FailedWrappedTeventTypeId = NULL")))
       {
          var retry = ReceiversAdministration.ThisEndpoint.PostAsync(mark.Retry._assert().NotNull());
          await blocked.AwaitBlockedAsync(Patience);

@@ -41,7 +41,7 @@ public class When_MySql_interrupts_a_command_while_its_reader_is_consuming_resul
       await using var database = DomainDatabaseOnTheCurrentSqlLayer.Named(nameof(When_MySql_interrupts_a_command_while_its_reader_is_consuming_results));
       var pool = database.Container.Resolve<IMySqlConnectionPool>();
       const string firstResult = "SELECT 1";
-      await using var blocked = await ServerDatabaseCommandBlocker.HoldAsync(pool.ConnectionString, sql => sql == firstResult, afterMatchedSql: true);
+      await using var blocked = await ServerDatabaseCommandBlocker.HoldAsync(database.ReservedDatabase, sql => sql == firstResult, afterMatchedSql: true);
       var reading = pool.UseCommandAsync(async command =>
       {
          command.SetCommandText(firstResult);

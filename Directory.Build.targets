@@ -3,9 +3,10 @@
   <Import Project="$(MSBuildThisFileDirectory)CompzePackagesFromOtherRepositories.props" />
   <!-- Compze's test projects reserve their databases from the DbPool service on threadripper, which owns the SQL Server, PostgreSQL
        and MySQL the machines here test against. Not in CI, which runs a service of its own and can't reach threadripper, nor in a
-       project that names its own. Only test projects, which Microsoft.NET.Test.Sdk marks by the time this file is read: a packable
-       project or tool keeps it out of its runtimeconfig.json. -->
-  <PropertyGroup Condition="'$(IsTestProject)' == 'true' And '$(GITHUB_ACTIONS)' != 'true' And '$(CompzeDbPoolService)' == ''">
+       project that names its own. Only test projects, which Microsoft.NET.Test.Sdk marks by the time this file is read, and the
+       programs a specification runs in processes of their own, which IsProcessOfASpecification marks, since they join the databases
+       their specification's pool shares: a packable project or tool keeps it out of its runtimeconfig.json. -->
+  <PropertyGroup Condition="('$(IsTestProject)' == 'true' Or '$(IsProcessOfASpecification)' == 'true') And '$(GITHUB_ACTIONS)' != 'true' And '$(CompzeDbPoolService)' == ''">
     <CompzeDbPoolService>threadripper:7531</CompzeDbPoolService>
   </PropertyGroup>
   <!-- Local dev pack: append timestamp suffix to avoid NuGet cache staleness.

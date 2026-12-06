@@ -1,3 +1,4 @@
+using Compze.Sql.Common._internal;
 using System.Transactions;
 using Compze.Contracts;
 using Compze.Sql.Common._internal.Abstractions;
@@ -9,29 +10,32 @@ namespace Compze.Sql.MySql._internal;
 
 interface ICompzeMySqlConnection : IPoolableConnection, ICompzeDbConnection<MySqlCommand>
 {
-   public static ICompzeMySqlConnection Create(string connString) => new CompzeMySqlConnection(connString);
+   public static ICompzeMySqlConnection Create(ConnectionSource<MySqlConnection, MySqlConnectionStringBuilder> source) => new CompzeMySqlConnection(source);
 
    ///<summary>A connection to MySQL. Opened in an ambient transaction, it begins a transaction of its own, which takes part in the<br/>
    /// ambient one as its decision (<see cref="MySqlTransactionAsTheDecision"/>), and every command it creates runs in it.</summary>
    public sealed class CompzeMySqlConnection : ICompzeMySqlConnection
    {
-      MySqlConnection Connection { get; }
+      readonly ConnectionSource<MySqlConnection, MySqlConnectionStringBuilder> _source;
+      MySqlConnection? _connection;
       MySqlTransactionAsTheDecision? _transaction;
 
-      internal CompzeMySqlConnection(string connectionString) => Connection = new MySqlConnection(connectionString);
+      internal CompzeMySqlConnection(ConnectionSource<MySqlConnection, MySqlConnectionStringBuilder> source) => _source = source;
+
+      MySqlConnection Connection => _connection ?? throw new InvalidOperationException("A MySQL connection was used before it opened.");
 
       public void Open()
       {
          var ambientTransaction = Transaction.Current;
-         Connection.Open();
-         if(ambientTransaction != null) _transaction = new MySqlTransactionAsTheDecision(MySqlTransactionAsTheDecision.BeginDatabaseTransaction(Connection, ambientTransaction), ambientTransaction);
+         _connection = _source.Open();
+         if(ambientTransaction != null) _transaction = new MySqlTransactionAsTheDecision(MySqlTransactionAsTheDecision.BeginDatabaseTransaction(_connection, ambientTransaction), ambientTransaction);
       }
 
       public async Task OpenAsync(CancellationToken cancellationToken)
       {
          var ambientTransaction = Transaction.Current;
-         await Connection.OpenAsync(cancellationToken).caf();
-         if(ambientTransaction != null) _transaction = new MySqlTransactionAsTheDecision(await MySqlTransactionAsTheDecision.BeginDatabaseTransactionAsync(Connection, ambientTransaction, cancellationToken).caf(), ambientTransaction);
+         _connection = await _source.OpenAsync(cancellationToken).caf();
+         if(ambientTransaction != null) _transaction = new MySqlTransactionAsTheDecision(await MySqlTransactionAsTheDecision.BeginDatabaseTransactionAsync(_connection, ambientTransaction, cancellationToken).caf(), ambientTransaction);
       }
 
       public MySqlCommand CreateCommand()
@@ -45,14 +49,14 @@ interface ICompzeMySqlConnection : IPoolableConnection, ICompzeDbConnection<MySq
       {
          AssertTheTransactionHasEnded();
          _transaction?.Dispose();
-         Connection.Dispose();
+         _connection?.Dispose();
       }
 
       public async ValueTask DisposeAsync()
       {
          AssertTheTransactionHasEnded();
          _transaction?.Dispose();
-         await Connection.DisposeAsync().caf();
+         if(_connection != null) await _connection.DisposeAsync().caf();
       }
 
       void AssertTheTransactionHasEnded() =>

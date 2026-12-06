@@ -11,42 +11,42 @@ interface IMySqlConnectionPool : IDbConnectionPool<ICompzeMySqlConnection, MySql
    bool IDbConnectionPool<ICompzeMySqlConnection, MySqlCommand>.IsCommandCancellation(System.Data.Common.DbException failure) =>
       failure is MySqlException mysql && SqlExceptions.MySql.IsCommandCancellation(mysql);
 
-   static IMySqlConnectionPool CreateInstance(string connectionString) => CreateInstance(ConnectionStringSource.Configured(() => connectionString));
-   static MySqlConnectionPool CreateInstance(ConnectionStringSource connectionStringSource) => new(connectionStringSource);
+   static IMySqlConnectionPool CreateInstance(string connectionString) => CreateInstance(ConfiguredConnectionSource<MySqlConnection, MySqlConnectionStringBuilder>.For(connectionString, MySqlConnection.ClearPool));
+   static MySqlConnectionPool CreateInstance(ConnectionSource<MySqlConnection, MySqlConnectionStringBuilder> connectionSource) => new(connectionSource.With(CompzeMySqlConnectionSettings.ApplyTo));
 
-   ///<summary>The connection string identifying the database this pool serves — what a caller needs to open a dedicated,<br/>
-   /// long-held session against the same database, outside the pool's fresh-connection-per-operation model (the endpoint<br/>
-   /// catalog's process lock is such a session). It is the <see cref="CompzeMySqlConnectionString"/>, so such a session<br/>
-   /// gets the settings the pool's own connections have.</summary>
-   string ConnectionString { get; }
-
-   ///<inheritdoc cref="DatabaseServerConnectionPool{TConnection,TCommand}.ConnectionStringAsync"/>
-   Task<string> ConnectionStringAsync(CancellationToken cancellationToken);
-
-   ///<inheritdoc cref="DatabaseServerConnectionPool{TConnection,TCommand}.ClearPools"/>
-   void ClearPools();
-
-   ///<inheritdoc cref="DatabaseServerConnectionPool{TConnection,TCommand}.Origin"/>
-   ServerDatabaseOrigin Origin { get; }
+   ///<summary>Where its connections to its database come from, with the settings <see cref="CompzeMySqlConnectionSettings"/> applied: what a caller needs to<br/>
+   /// open a dedicated, long-held session to the same database, outside the pool's fresh-connection-per-operation model (the endpoint catalog's<br/>
+   /// process lock is such a session), with the settings the pool's own connections have.</summary>
+   ConnectionSource<MySqlConnection, MySqlConnectionStringBuilder> ConnectionSource { get; }
 
    ///<summary>A pool of its own on this pool's database, of at most <paramref name="maxPoolSize"/> connections, which the server shows as<br/>
-   /// <paramref name="applicationName"/>'s: for operations that commit on their own and may run inside a unit of work, which no connection<br/>
-   /// held by a unit of work may keep waiting. See <see cref="PoolsOfTheirOwn"/>.</summary>
+   /// <paramref name="applicationName"/>'s: see <see cref="ConnectionSource{TConnection,TSettings}.ForAPoolOfItsOwn"/>.</summary>
    IMySqlConnectionPool APoolOfItsOwn(string applicationName, int maxPoolSize) =>
-      CreateInstance(ConnectionStringSource.Awaitable(() => ConnectionString, ConnectionStringAsync, Origin)
-                                           .Derived(connectionString => PoolsOfTheirOwn.Record(connectionString,
-                                                                                               new MySqlConnectionStringBuilder(connectionString) { ApplicationName = applicationName, MinimumPoolSize = 0, MaximumPoolSize = (uint)maxPoolSize }.ConnectionString)));
+      CreateInstance(ConnectionSource.ForAPoolOfItsOwn(it =>
+      {
+         it.ApplicationName = applicationName;
+         it.MinimumPoolSize = 0;
+         it.MaximumPoolSize = (uint)maxPoolSize;
+      }));
 
    ///<summary>A lock that a session on this pool's database holds, which <paramref name="takeTheLock"/> takes, on sessions of its own that the<br/>
    /// server shows as <paramref name="applicationName"/>'s: see <see cref="SessionScopedLock{TConnection}"/>.</summary>
-   SessionScopedLock<ICompzeMySqlConnection> ASessionScopedLock(string applicationName, Action<ICompzeMySqlConnection> takeTheLock) =>
-      new(() => new MySqlConnectionStringBuilder(ConnectionString) { ApplicationName = applicationName, Pooling = false }.ConnectionString,
-          ICompzeMySqlConnection.Create,
-          takeTheLock);
-
-   public sealed class MySqlConnectionPool(ConnectionStringSource configuredConnectionString)
-      : DatabaseServerConnectionPool<ICompzeMySqlConnection, MySqlCommand>(configuredConnectionString.Derived(CompzeMySqlConnectionString.From), ICompzeMySqlConnection.Create), IMySqlConnectionPool
+   SessionScopedLock<ICompzeMySqlConnection> ASessionScopedLock(string applicationName, Action<ICompzeMySqlConnection> takeTheLock)
    {
+      var unpooledSessions = ConnectionSource.With(it =>
+      {
+         it.ApplicationName = applicationName;
+         it.Pooling = false;
+      });
+      return new(() => ICompzeMySqlConnection.Create(unpooledSessions), takeTheLock);
+   }
+
+   ///<summary>The pool of the connections of <paramref name="connectionSource"/>, which has Compze's settings: <see cref="CompzeMySqlConnectionSettings"/>.</summary>
+   public sealed class MySqlConnectionPool(ConnectionSource<MySqlConnection, MySqlConnectionStringBuilder> connectionSource)
+      : DatabaseServerConnectionPool<ICompzeMySqlConnection, MySqlCommand>(connectionSource, () => ICompzeMySqlConnection.Create(connectionSource)), IMySqlConnectionPool
+   {
+      public ConnectionSource<MySqlConnection, MySqlConnectionStringBuilder> ConnectionSource { get; } = connectionSource;
+
       public override async Task<TResult> UseConnectionAsync<TResult>(Func<ICompzeMySqlConnection, Task<TResult>> func, CancellationToken cancellationToken)
       {
          try
@@ -57,12 +57,6 @@ interface IMySqlConnectionPool : IDbConnectionPool<ICompzeMySqlConnection, MySql
          {
             throw new OperationCanceledException(failure.Message, failure, cancellationToken);
          }
-      }
-
-      protected override void ClearDriverPool(string connectionString)
-      {
-         using var connection = new MySqlConnection(connectionString);
-         MySqlConnection.ClearPool(connection);
       }
    }
 }

@@ -1,3 +1,5 @@
+using Compze.Threading.Tasks;
+using Compze.Sql.Common._internal;
 using System.Data.Common;
 using Compze.Sql.Common._internal.ProcessLocks;
 using Compze.Sql.MicrosoftSql._internal;
@@ -13,12 +15,17 @@ sealed class MsSqlDatabaseProcessLocks : DatabaseServerProcessLocks
    protected override bool IsCommandCancellation(DbException failure) =>
       failure is SqlException sql && SqlExceptions.MsSql.IsCommandCancellation(sql);
 
-   readonly IMsSqlConnectionPool _connectionPool;
+   ///<summary>The source of the sessions that hold the locks: see <see cref="OpenSessionOfItsOwn"/>.</summary>
+   readonly ConnectionSource<SqlConnection, SqlConnectionStringBuilder> _sessionsOfTheirOwn;
    readonly MsSqlSqlLayerSchemaManager _schemaManager;
 
    internal MsSqlDatabaseProcessLocks(IMsSqlConnectionPool connectionPool, MsSqlSqlLayerSchemaManager schemaManager)
    {
-      _connectionPool = connectionPool;
+      _sessionsOfTheirOwn = connectionPool.ConnectionSource.With(it =>
+      {
+         it.Pooling = false;
+         it.Enlist = false;
+      });
       _schemaManager = schemaManager;
    }
 
@@ -34,8 +41,9 @@ sealed class MsSqlDatabaseProcessLocks : DatabaseServerProcessLocks
 
        """;
 
-   protected override DbConnection NewSessionOfItsOwn() =>
-      new SqlConnection(new SqlConnectionStringBuilder(_connectionPool.ConnectionString) { Pooling = false, Enlist = false }.ConnectionString);
+   protected override DbConnection OpenSessionOfItsOwn() => _sessionsOfTheirOwn.Open();
+
+   protected override async Task<DbConnection> OpenSessionOfItsOwnAsync() => await _sessionsOfTheirOwn.OpenAsync(CancellationToken.None).caf();
 
    protected override void EnsureTheHolderTableExists() => _schemaManager.EnsureSchemaInitialized();
 

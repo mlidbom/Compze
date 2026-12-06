@@ -1,3 +1,4 @@
+using Compze.Sql.Common._internal;
 using System.Transactions;
 using Compze.Internals.SystemCE.CollectionsCE.GenericCE;
 using Compze.Threading.Tasks;
@@ -21,8 +22,8 @@ partial class DbConnectionPool<TConnection, TCommand> : IDbConnectionPool<TConne
    where TConnection : IPoolableConnection, ICompzeDbConnection<TCommand>
    where TCommand : DbCommand
 {
-   readonly string _connectionString;
-   readonly Func<string, TConnection> _createConnection;
+   readonly ConnectionSource _source;
+   readonly Func<TConnection> _newConnection;
 
    ///<summary>The connection of each transaction using the pool, by the transaction's local identifier. Its lock guards the dictionary<br/>
    /// only: no connection opens or is disposed under it (see <see cref="TransactionSpecificConnection"/>).</summary>
@@ -31,10 +32,10 @@ partial class DbConnectionPool<TConnection, TCommand> : IDbConnectionPool<TConne
 
    static readonly RunOnce RunOnce = new();
 
-   DbConnectionPool(string connectionString, Func<string, TConnection> createConnection)
+   DbConnectionPool(ConnectionSource source, Func<TConnection> newConnection)
    {
-      _connectionString = connectionString;
-      _createConnection = createConnection;
+      _source = source;
+      _newConnection = newConnection;
    }
 
    public TResult UseConnection<TResult>(Func<TConnection, TResult> func) =>
@@ -74,7 +75,7 @@ partial class DbConnectionPool<TConnection, TCommand> : IDbConnectionPool<TConne
    TConnection OpenConnection()
    {
       using var escalationForbidden = TransactionCE.NoTransactionEscalationScope($"Opening {typeof(TConnection)}");
-      var connection = _createConnection(_connectionString);
+      var connection = _newConnection();
       try
       {
          //This is here so that we can reassure ourselves, via a profiler, time and time again that it is actually the
@@ -100,7 +101,7 @@ partial class DbConnectionPool<TConnection, TCommand> : IDbConnectionPool<TConne
    async Task<TConnection> OpenConnectionAsync(CancellationToken cancellationToken)
    {
       using var escalationForbidden = TransactionCE.NoTransactionEscalationScope($"Opening {typeof(TConnection)}");
-      var connection = _createConnection(_connectionString);
+      var connection = _newConnection();
       try
       {
          //This is here so that we can reassure ourselves, via a profiler, time and time again that it is actually the
@@ -142,5 +143,5 @@ partial class DbConnectionPool<TConnection, TCommand> : IDbConnectionPool<TConne
    void ForgetTheConnectionOfTheCompletedTransaction(string transactionLocalIdentifier) =>
       _transactionConnections.Locked(transactionConnections => transactionConnections.Remove(transactionLocalIdentifier));
 
-   public override string ToString() => _connectionString;
+   public override string ToString() => _source.ToString() ?? "";
 }

@@ -48,5 +48,29 @@ public static class MatrixDbPoolRegistrations
          SqlLayer.PgSql => reservationLength is {} length ? registrar.PgSqlTestDatabases(length, schemas) : registrar.PgSqlTestDatabases(schemas),
          _ => throw new ArgumentOutOfRangeException(nameof(@this))
       };
+
+      ///<summary>Registers the selected database pool, whose databases each have one pooled connection: a second writer can complete only after<br/>
+      /// the first released it.</summary>
+      ///<param name="registrar">The root's registrar.</param>
+      ///<param name="schemas">Whether the pool sets the databases' schemas up, or leaves them to their users.</param>
+      public IComponentRegistrar RegisterDbPoolWithOneConnectionPerDatabase(IComponentRegistrar registrar, TestDatabaseSchemas schemas) => @this switch
+      {
+         SqlLayer.MsSql => registrar.MsSqlTestDatabases(schemas, connectionSettings: it =>
+         {
+            it.MinPoolSize = 0;
+            it.MaxPoolSize = 1;
+         }),
+         SqlLayer.MySql => registrar.MySqlTestDatabases(schemas, connectionSettings: it =>
+         {
+            it.MinimumPoolSize = 0;
+            it.MaximumPoolSize = 1;
+         }),
+         SqlLayer.PgSql => registrar.PgSqlTestDatabases(schemas, connectionSettings: it =>
+         {
+            it.MinPoolSize = 0;
+            it.MaxPoolSize = 1;
+         }),
+         _ => throw new ArgumentOutOfRangeException(nameof(@this))
+      };
    }
 }

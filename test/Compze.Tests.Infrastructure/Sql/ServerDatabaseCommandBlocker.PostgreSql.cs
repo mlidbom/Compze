@@ -5,9 +5,9 @@ namespace Compze.Tests.Infrastructure.Sql;
 
 public sealed partial class ServerDatabaseCommandBlocker
 {
-   sealed class PostgreSql(string connectionString) : ServerLock
+   sealed class PostgreSql(NpgsqlConnection holder) : ServerLock
    {
-      internal override NpgsqlConnection Holder { get; } = new(new NpgsqlConnectionStringBuilder(connectionString) { Pooling = false, Enlist = false }.ConnectionString);
+      internal override NpgsqlConnection Holder { get; } = holder;
 
       readonly string _lockKeySql = $"hashtextextended('compze-spec-{Guid.NewGuid():N}', 0)";
       internal override int SessionId(DbConnection connection) => ((NpgsqlConnection)connection).ProcessID;

@@ -21,9 +21,9 @@ public static class MsSqlDomainDatabaseRegistrar
    /// With distributed transactions enabled, which needs Windows' coordinator, MSDTC, SQL Server's connection can take part in one.<br/>
    /// Keep each database, and each other durable resource, in transactions of its own.</remarks>
    public static IComponentRegistrar MsSqlDomainDatabase(this IComponentRegistrar registrar, string connectionStringName) =>
-      PooledDatabaseConnectionStrings.RegisterNamedDatabase<IMsSqlConnectionPool, IConfigurationParameterProvider>(
+      PooledDatabases.RegisterNamedDatabase<IMsSqlConnectionPool, IConfigurationParameterProvider>(
          registrar,
          connectionStringName,
-         pooled => IMsSqlConnectionPool.CreateInstance(pooled.SourceFor<SqlConnection>(connectionStringName)),
+         pooled => IMsSqlConnectionPool.CreateInstance(pooled.SourceFor<SqlConnection, SqlConnectionStringBuilder>(connectionStringName)),
          configuration => IMsSqlConnectionPool.CreateInstance(configuration.GetString(connectionStringName)));
 }

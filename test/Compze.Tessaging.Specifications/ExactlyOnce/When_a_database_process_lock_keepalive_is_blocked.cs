@@ -12,8 +12,8 @@ public class When_a_database_process_lock_keepalive_is_blocked() : ExactlyOnceSe
    {
       await StartHostAsync();
       var pool = Sender.ServiceLocator.Resolve<DbPool.IDbPool>();
-      await using var releasing = await ServerDatabaseCommandBlocker.HoldAsync(await pool.ConnectionStringForAsync(SendersId.ToString()), sql => sql == "SELECT 1");
-      await using var losing = await ServerDatabaseCommandBlocker.HoldAsync(await pool.ConnectionStringForAsync(ReceiversId.ToString()), sql => sql == "SELECT 1");
+      await using var releasing = await ServerDatabaseCommandBlocker.HoldAsync(pool.DatabaseFor(SendersId.ToString()), sql => sql == "SELECT 1");
+      await using var losing = await ServerDatabaseCommandBlocker.HoldAsync(pool.DatabaseFor(ReceiversId.ToString()), sql => sql == "SELECT 1");
       var firstPing = TimeSpan.FromSeconds(45);
       await Task.WhenAll(releasing.AwaitBlockedAsync(firstPing), losing.AwaitBlockedAsync(firstPing));
 

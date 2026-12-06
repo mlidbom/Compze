@@ -19,17 +19,15 @@ namespace Compze.Sql.Common._internal;
 /// the lock or holds it, however many of its threads want it at once.</remarks>
 sealed class SessionScopedLock<TConnection> where TConnection : IPoolableConnection
 {
-   readonly Func<string> _unpooledConnectionString;
-   readonly Func<string, TConnection> _connectionTo;
+   readonly Func<TConnection> _newSession;
    readonly Action<TConnection> _takeTheLock;
    readonly IMonitor _turnsOfThisProcess = IMonitor.New();
 
-   ///<summary>The lock that <paramref name="takeTheLock"/> takes on a connection that <paramref name="connectionTo"/> makes to<br/>
-   /// <paramref name="unpooledConnectionString"/>, a connection string that turns pooling off, so that the connection's disposal ends its session.</summary>
-   internal SessionScopedLock(Func<string> unpooledConnectionString, Func<string, TConnection> connectionTo, Action<TConnection> takeTheLock)
+   ///<summary>The lock that <paramref name="takeTheLock"/> takes on a connection that <paramref name="newSession"/> makes, whose source turns<br/>
+   /// pooling off, so that the connection's disposal ends its session.</summary>
+   internal SessionScopedLock(Func<TConnection> newSession, Action<TConnection> takeTheLock)
    {
-      _unpooledConnectionString = unpooledConnectionString;
-      _connectionTo = connectionTo;
+      _newSession = newSession;
       _takeTheLock = takeTheLock;
    }
 
@@ -38,7 +36,7 @@ sealed class SessionScopedLock<TConnection> where TConnection : IPoolableConnect
    internal TResult Holding<TResult>(Func<TConnection, TResult> work) =>
       _turnsOfThisProcess.Locked(() => TransactionScopeCe.Execute(() =>
       {
-         using var session = _connectionTo(_unpooledConnectionString());
+         using var session = _newSession();
          session.Open();
          _takeTheLock(session);
          return work(session);

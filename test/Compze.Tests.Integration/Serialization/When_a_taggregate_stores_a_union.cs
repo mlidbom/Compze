@@ -160,10 +160,7 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
    ///<summary>Has the one stored tevent, a creation tevent whose destination is a case of the union, stored without its destination.</summary>
    void RemoveTheDestinationFromTheStoredCreationTevent()
    {
-      using var connection = TestEnv.SqlLayer.ValueFor<DbProviderFactory>(msSql: SqlClientFactory.Instance, mySql: MySqlConnectorFactory.Instance, pgSql: NpgsqlFactory.Instance)
-                                    .CreateConnection()!;
-      connection.ConnectionString = _teventDatabaseReservation!.RootResolver.Resolve<global::Compze.DbPool.IDbPool>().ConnectionStringFor(TeventDatabase);
-      connection.Open();
+      using var connection = _teventDatabaseReservation!.RootResolver.Resolve<global::Compze.DbPool.IDbPool>().DatabaseFor(TeventDatabase).OpenConnection();
 
       using var read = connection.CreateCommand();
       read.CommandText = "SELECT InsertionOrder, Tevent FROM Tevent";

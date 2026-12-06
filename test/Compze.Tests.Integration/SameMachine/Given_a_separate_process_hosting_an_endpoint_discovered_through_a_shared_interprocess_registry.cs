@@ -96,10 +96,11 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
 
    protected override Task InitializeAsyncInternal() => _specificationHost.StartAsync();
 
-   ///<summary>The connection string of the database that each endpoint host process this specification starts keeps its endpoint's<br/>
-   /// tables in: the same one for every process, as a replacement takes over what the process it replaces left behind.</summary>
-   Task<string> TheEndpointHostProcessesDatabaseAsync() =>
-      _specificationEndpoint.ServiceLocator.Resolve<DbPool.IDbPool>().ConnectionStringForAsync("endpoint host process");
+   ///<summary>The reservation of the database that each endpoint host process this specification starts keeps its endpoint's tables in,<br/>
+   /// which the specification's pool shares, and the process's own pool joins: the same one for every process, as a replacement takes over<br/>
+   /// what the process it replaces left behind.</summary>
+   Task<DbPool.SharedReservation> TheEndpointHostProcessesDatabaseAsync() =>
+      _specificationEndpoint.ServiceLocator.Resolve<DbPool.IDbPool>().DatabaseFor("endpoint host process").SharedWithAnotherProcessAsync();
 
    protected override async Task DisposeAsyncInternal()
    {
@@ -174,7 +175,7 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       using var timeout = new CancellationTokenSource();
       using var gate = new NamedPipeServerStream(deadline.PublicationGateName, PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
       await using(var permission = EndpointHostProcessAnnouncement.OpenPermissionPipe(_workDirectory.Directory))
-      await using(var publisher = EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, EndpointHostProcessProgram.ExactlyOnceWithDelayedAnnouncement, reservedDatabase: database))
+      await using(var publisher = EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, EndpointHostProcessProgram.ExactlyOnceWithDelayedAnnouncement, sharedDatabase: database))
       {
          await publisher.AwaitReadyToAnnounceAsync(permission);
          await permission.WriteAsync(new byte[] { 1 });
@@ -188,7 +189,7 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       gate.Disconnect();
       _publishedDeadlines.ToArray().Must().BeEmpty();
 
-      await using var replacement = EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, EndpointHostProcessProgram.ExactlyOnceTessagingComposition, reservedDatabase: database);
+      await using var replacement = EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, EndpointHostProcessProgram.ExactlyOnceTessagingComposition, sharedDatabase: database);
       await replacement.AwaitWhileItRunsAsync(gate.WaitForConnectionAsync(timeout.Token), "enter the publication gate as the replacement", timeout.Token);
       await gate.WriteAsync(new byte[] { 1 }, timeout.Token);
       await replacement.AwaitWhileItRunsAsync(_deadlineHandled.Task.WaitAsync(timeout.Token), "deliver the published deadline to the specification", timeout.Token);
@@ -199,7 +200,7 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
    {
       await using var permission = EndpointHostProcessAnnouncement.OpenPermissionPipe(_workDirectory.Directory);
       await using var child = EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, EndpointHostProcessProgram.ExactlyOnceWithDelayedAnnouncement,
-                                                              reservedDatabase: await TheEndpointHostProcessesDatabaseAsync());
+                                                              sharedDatabase: await TheEndpointHostProcessesDatabaseAsync());
       await child.AwaitReadyToAnnounceAsync(permission);
       //The child is listening and its database is ready. This send can bind only after the child announces to the shared registry.
       try

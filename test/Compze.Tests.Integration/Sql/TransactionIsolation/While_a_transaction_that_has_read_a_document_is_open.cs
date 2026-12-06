@@ -18,7 +18,7 @@ namespace Compze.Tests.Integration.Sql.TransactionIsolation;
 /// uncommitted change, and does find a change another transaction committed after its earlier reads, which repeatable read,<br/>
 /// snapshot and serializable would not.</summary>
 ///<remarks>A provider can run the transaction at another level without anything else failing: MySqlConnector's XA transactions,<br/>
-/// which Compze used until <c>CompzeMySqlConnectionString</c> turned them off, ran at the server's default, repeatable read.</remarks>
+/// which Compze used until <c>CompzeMySqlConnectionSettings</c> turned them off, ran at the server's default, repeatable read.</remarks>
 public class While_a_transaction_that_has_read_a_document_is_open : DocumentDbTestsBase
 {
    ///<summary>How long the specifications wait for the other unit of work, or for the transaction, before they fail: far longer than either takes.</summary>
