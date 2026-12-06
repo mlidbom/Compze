@@ -18,7 +18,7 @@
     <PackageReference Include="Compze.Must" Version="$(CompzeMustVersion)" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Compze.Threading.Testing" Version="$(CompzeThreadingTestingVersion)" />
+    <PackageReference Include="Compze.Threading.Testing" Version="$(CompzeThreadingVersion)" />
   </ItemGroup>
   <!-- Compze.DependencyInjection — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">

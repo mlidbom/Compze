@@ -35,7 +35,7 @@
     <PackageReference Include="Compze.Unit" Version="$(CompzeUnitVersion)" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Compze.Threading.Interprocess" Version="$(CompzeThreadingInterprocessVersion)" />
+    <PackageReference Include="Compze.Threading.Interprocess" Version="$(CompzeThreadingVersion)" />
     <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
   </ItemGroup>
   <!-- Compze.Abstractions — flex reference -->
