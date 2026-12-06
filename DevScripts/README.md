@@ -95,6 +95,11 @@ What the other machine needs, as threadripper was set up on 2026-11-16 (mostly f
 
 ### Packing & Releasing
 
+C-Prepare-Release, C-SimulateRelease, C-Acknowledge-UnreleasedChanges and the release checks
+(`.github/scripts/Invoke-ReleaseChecks.ps1`) are specified by scenarios: `.github/scripts/ReleaseScripts.Specifications`, which
+C-Test and CI run. Each builds a small throwaway repository with packages, versions, changelogs and release tags, runs a command
+on it, and asserts what it does. A change to these commands, or to the checks, gets its scenario there.
+
 - **C-Publish-TrialBuild** `-Label <label>` builds a numbered trial from the branch's committed changes in a temporary
   worktree and publishes the changed packages and their required dependents to this machine's pending-release feed.
 - **C-Remove-TrialBuild** `-Label <label>` removes all numbered builds of that label from the feed and NuGet global

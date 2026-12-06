@@ -11,6 +11,15 @@ public sealed class ScenarioRepository : IDisposable
    /// <summary>The folder, in the repository, of what the scenarios add to run the scripts: not Compze's, and not committed.</summary>
    const string HarnessFolder = "scenario-harness";
 
+   /// <summary>The acknowledgements of unreleased changes, as in Compze, from the repository's root: each scenario's own, empty to begin with.</summary>
+   public const string AcknowledgedUnreleasedChangesFile = ".github/scripts/AcknowledgedUnreleasedChanges.txt";
+
+   /// <summary>
+   /// The build-wide file that sets <see cref="SetBuildWideProperty"/>'s properties, which Directory.Build.targets imports, as Compze's<br/>
+   /// sets the versions it takes of the packages other repositories release.
+   /// </summary>
+   const string BuildWidePropertiesFile = "CompzePackagesFromOtherRepositories.props";
+
    static readonly TimeSpan GitTimeout = TimeSpan.FromMinutes(1);
 
    /// <summary>Long enough for the release checks to evaluate the packages' projects with MSBuild, and to build and run the post-release binding check.</summary>
@@ -20,6 +29,7 @@ public sealed class ScenarioRepository : IDisposable
 
    readonly PublicFeedsStandIn _publicFeeds = PublicFeedsStandIn.Start();
    readonly Dictionary<string, ScenarioPackage> _packages = [];
+   readonly SortedDictionary<string, string> _buildWideProperties = new(StringComparer.Ordinal);
 
    public ScenarioRepository()
    {
@@ -50,16 +60,6 @@ public sealed class ScenarioRepository : IDisposable
 
    /// <summary>The repository's root folder.</summary>
    public string Root { get; }
-
-   public const string AcknowledgedUnreleasedChangesFile = ".github/scripts/AcknowledgedUnreleasedChanges.txt";
-
-   /// <summary>
-   /// The build-wide file that sets <see cref="SetBuildWideProperty"/>'s properties, which Directory.Build.targets imports, as Compze's<br/>
-   /// sets the versions it takes of the packages other repositories release.
-   /// </summary>
-   const string BuildWidePropertiesFile = "CompzePackagesFromOtherRepositories.props";
-
-   readonly SortedDictionary<string, string> _buildWideProperties = new(StringComparer.Ordinal);
 
    /// <summary>
    /// Sets an MSBuild property for every project, in the build-wide file that Directory.Build.targets imports: such as<br/>
