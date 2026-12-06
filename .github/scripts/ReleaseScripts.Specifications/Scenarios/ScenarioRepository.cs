@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace ReleaseScripts.Specifications.Scenarios;
 
 /// <summary>
@@ -76,6 +74,9 @@ public sealed class ScenarioRepository : IDisposable
    void WriteBuildWideProperties() =>
       WriteFile(BuildWidePropertiesFile, ["<Project>", "  <PropertyGroup>", .._buildWideProperties.Select(property => $"    <{property.Key}>{property.Value}</{property.Key}>"), "  </PropertyGroup>", "</Project>"]);
 
+   /// <summary>The packages under <c>src</c>.</summary>
+   public IReadOnlyCollection<ScenarioPackage> Packages => _packages.Values;
+
    /// <summary>Adds a package under <c>src</c>, at <paramref name="version"/>, with a changelog whose one section is that version's.</summary>
    public ScenarioPackage AddPackage(string id, string version = "1.0.0")
    {
@@ -128,14 +129,7 @@ public sealed class ScenarioRepository : IDisposable
    public ReleaseChecksRun RunReleaseChecks()
    {
       var run = RunPowerShell(["-File", Path.Combine(HarnessFolder, "Invoke-ReleaseChecksAsCreateReleasesDoes.ps1")]);
-      var stagedRelease = Path.Combine(Root, "release", "release.json");
-      return new ReleaseChecksRun(new ScriptRun(run), HeadCommit(), File.Exists(stagedRelease) ? StagedPackages(File.ReadAllText(stagedRelease)) : []);
-
-      static IReadOnlyList<string> StagedPackages(string releaseJson)
-      {
-         using var release = JsonDocument.Parse(releaseJson);
-         return [..release.RootElement.GetProperty("Packages").EnumerateArray().Select(package => $"{package.GetProperty("PackageName").GetString()} {package.GetProperty("Version").GetString()}")];
-      }
+      return new ReleaseChecksRun(new ScriptRun(run), HeadCommit(), Path.Combine(Root, "release", "release.json"));
    }
 
    /// <summary>
