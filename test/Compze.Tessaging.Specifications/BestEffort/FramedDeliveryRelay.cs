@@ -19,7 +19,7 @@ sealed class FramedDeliveryRelay : DeliveryRelay
    {
       if(FramedConnectionWire.IsSpokenOverANamedPipeInTheCurrentTest)
       {
-         _pipe = $"Compze.v3.{Guid.NewGuid():N}";
+         _pipe = $"Compze.v4.{Guid.NewGuid():N}";
          Address = new(new Uri($"compze.pipe://localhost/{_pipe}"));
       }
       else

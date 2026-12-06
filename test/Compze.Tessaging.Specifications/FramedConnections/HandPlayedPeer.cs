@@ -56,7 +56,7 @@ abstract class HandPlayedPeer : IAsyncDisposable
    ///<summary>One instance of a pipe: it is the listener and, once a client has connected, the connection.</summary>
    sealed class OnANamedPipe : HandPlayedPeer
    {
-      readonly string _pipeName = $"Compze.v3.{Guid.NewGuid():N}";
+      readonly string _pipeName = $"Compze.v4.{Guid.NewGuid():N}";
       readonly NamedPipeServerStream _pipe;
 
       internal OnANamedPipe() => _pipe = new NamedPipeServerStream(_pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);

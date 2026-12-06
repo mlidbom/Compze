@@ -12,8 +12,8 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.ProtocolVersions;
 
-///<summary>A pure client (<see cref="TypermediaClient"/>), which speaks version 3 of the transport protocol, connects to an<br/>
-/// endpoint that speaks version 4: a version that no Compze speaks yet, so the endpoint is simulated<br/>
+///<summary>A pure client (<see cref="TypermediaClient"/>), which speaks version 4 of the transport protocol, connects to an<br/>
+/// endpoint that speaks version 5: a version that no Compze speaks yet, so the endpoint is simulated<br/>
 /// (<see cref="SimulatedEndpointOfALaterProtocolVersion"/>).</summary>
 ///<remarks>It is what happens when the two were deployed with Compze packages of different versions. No exchange between<br/>
 /// them can work, so the connect is to fail as soon as the client can tell, and to say what to do about it.</remarks>
@@ -47,7 +47,7 @@ public class When_a_pure_client_connects_to_an_endpoint_that_speaks_a_later_vers
    }
 
    [PCT] public void the_connect_fails_with_a_TessageNotExecutedException_that_says_which_version_each_of_the_two_speaks() =>
-      _failureOfTheConnect.Message.Must().Contain("The endpoint speaks version 4 of Compze's transport protocol and this process speaks version 3");
+      _failureOfTheConnect.Message.Must().Contain("The endpoint speaks version 5 of Compze's transport protocol and this process speaks version 4");
 
    [PCT] public void the_failure_says_to_upgrade_the_clients_process_which_speaks_the_older_version() =>
       _failureOfTheConnect.Message.Must().Contain("Upgrade the Compze packages of this process, which speaks the older version.");

@@ -3,12 +3,13 @@ using System.Buffers.Binary;
 using System.Text;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints;
+using Compze.Tessaging.Endpoints._private;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging._internal.Transport;
 
 namespace Compze.Tessaging._private.Transport.FramedConnections;
 
-///<summary>Version 3 of the multiplexed protocol the framed-connection transports, named pipes and TCP, speak over their<br/>
+///<summary>Version 4 of the multiplexed protocol the framed-connection transports, named pipes and TCP, speak over their<br/>
 /// connections.<br/>
 /// The length of a frame includes its direction, kind or outcome,<br/>
 /// extension length, extensions and payload. The stream is reusable only after a complete exchange.</summary>
@@ -18,7 +19,7 @@ static partial class ExchangeFraming
 {
    ///<summary>The version of the protocol: the byte that ends each side's preface. Two peers of different versions refuse<br/>
    /// each other, and each learns the other's version from its preface (<see cref="ReadPeersVersionAsync"/>).</summary>
-   internal const byte Version = 3;
+   internal const byte Version = 4;
    const byte RequestFrame = 1;
    const byte ResponseFrame = 2;
    const byte CancellationFrame = 3;
@@ -151,6 +152,11 @@ static partial class ExchangeFraming
             writer.Write(position.SequenceNumber);
             writer.Write(position.PredecessorSequenceNumber);
          }
+         if(request.Publisher is {} publisher)
+         {
+            WriteString(writer, publisher.Endpoint.Value.ToString());
+            WriteString(writer, publisher.Id.ToString());
+         }
       });
 
    internal static void WriteCancellation(Stream stream, ulong id) =>
@@ -182,8 +188,18 @@ static partial class ExchangeFraming
       var position = kind is TransportRequestKind.ExactlyOnceTevent or TransportRequestKind.ExactlyOnceTommand
                         ? new DeliveryStreamPosition(new EndpointId(Guid.Parse(ReadString(frame))), frame.ReadInt64(), frame.ReadInt64())
                         : null;
+      var publisher = kind == TransportRequestKind.BestEffortTevent ? ReadPublisher(frame) : null;
       RequireEndOfFrame(frame);
-      return (id, new TransportRequest(kind, tessageId, typeId, typeName, body, position, deadline, sender));
+      return (id, new TransportRequest(kind, tessageId, typeId, typeName, body, position, deadline, publisher, sender));
+   }
+
+   ///<summary>Reads which instance of which endpoint published a best-effort tevent.</summary>
+   static EndpointInstance ReadPublisher(BinaryReader frame)
+   {
+      var endpoint = new EndpointId(Guid.Parse(ReadString(frame)));
+      var instance = Guid.Parse(ReadString(frame));
+      if(!EndpointInstance.IsAnInstanceId(instance)) throw new InvalidDataException($"The publisher's instance id {instance} is not a version-7 GUID.");
+      return new EndpointInstance(endpoint, instance);
    }
 
    internal static EncodedFrame EncodeResponse(TransportResponse response) => response.Encode(EncodeResponseFields);

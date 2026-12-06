@@ -3,6 +3,7 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints;
+using Compze.Tessaging.Endpoints._private;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging._internal.Transport;
 
@@ -24,19 +25,19 @@ class TransportMessagePoster : ITransportMessagePoster
 {
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(Singleton.For<ITransportMessagePoster>()
-                                     .CreatedBy((IEndpointTransportClient transportClient, EndpointConfiguration configuration) => new TransportMessagePoster(transportClient, configuration)));
+                                     .CreatedBy((IEndpointTransportClient transportClient, EndpointInstance instance) => new TransportMessagePoster(transportClient, instance)));
 
    readonly IEndpointTransportClient _transportClient;
-   readonly EndpointConfiguration _configuration;
+   readonly EndpointInstance _instance;
 
-   TransportMessagePoster(IEndpointTransportClient transportClient, EndpointConfiguration configuration)
+   TransportMessagePoster(IEndpointTransportClient transportClient, EndpointInstance instance)
    {
       _transportClient = transportClient;
-      _configuration = configuration;
+      _instance = instance;
    }
 
    public async Task PostAsync(TransportTessage.OutGoing tessage, EndpointAddress endPointAddress, long? deliveryStreamPredecessorSequenceNumber = null, CancellationToken cancellationToken = default) =>
-      await _transportClient.SendAsync(new TransportRequest(RequestKindFor(tessage), tessage.TessageId, tessage.Type, tessage.Body, DeliveryStreamPositionFor(tessage, deliveryStreamPredecessorSequenceNumber)),
+      await _transportClient.SendAsync(new TransportRequest(RequestKindFor(tessage), tessage.TessageId, tessage.Type, tessage.Body, DeliveryStreamPositionFor(tessage, deliveryStreamPredecessorSequenceNumber), publisher: PublisherOf(tessage)),
                                        endPointAddress, cancellationToken).caf();
 
    ///<summary>The exactly-once kinds carry the tessage's <see cref="DeliveryStreamPosition"/> on the wire — this endpoint is<br/>
@@ -44,8 +45,12 @@ class TransportMessagePoster : ITransportMessagePoster
    /// predecessor — so the receiver's inbox can admit in stream order.</summary>
    DeliveryStreamPosition? DeliveryStreamPositionFor(TransportTessage.OutGoing tessage, long? predecessorSequenceNumber) =>
       tessage.DeliveryStreamSequenceNumber is { } sequenceNumber
-         ? new DeliveryStreamPosition(_configuration.Id, sequenceNumber, predecessorSequenceNumber._assert().NotNull().Value)
+         ? new DeliveryStreamPosition(_instance.Endpoint, sequenceNumber, predecessorSequenceNumber._assert().NotNull().Value)
          : null;
+
+   ///<summary>A best-effort tevent carries this endpoint instance, its publisher, on the wire, so the subscriber can tell this<br/>
+   /// instance's tevents from those of the endpoint's other instances.</summary>
+   EndpointInstance? PublisherOf(TransportTessage.OutGoing tessage) => tessage.TessageTypeEnum == TransportTessageType.BestEffortTevent ? _instance : null;
 
    static TransportRequestKind RequestKindFor(TransportTessage.OutGoing tessage) =>
       tessage.TessageTypeEnum switch

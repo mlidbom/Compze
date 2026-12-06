@@ -1,5 +1,7 @@
 using System.Text;
 using Compze.Must;
+using Compze.Tessaging.Endpoints;
+using Compze.Tessaging.Endpoints._private;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging._private.Transport.FramedConnections;
 using Compze.Tessaging.Typermedia;
@@ -15,7 +17,7 @@ public class Preparing_an_exchange_frame
 
    [XF] public void an_unencodable_request_fails_before_it_can_be_given_an_exchange_id()
    {
-      var request = new TransportRequest(TransportRequestKind.BestEffortTevent, TessageId.New(), "type", "type", IncompleteCharacter);
+      var request = new TransportRequest(TransportRequestKind.BestEffortTevent, TessageId.New(), "type", "type", IncompleteCharacter, publisher: EndpointInstance.CreatedNow(EndpointId.New()));
       var failure = Invoking(() => ExchangeFraming.EncodeRequest(request)).Must().Throw<PeerExchangeFailedException>().Which.CallerException;
       (failure is TessageNotExecutedException { InnerException: EncoderFallbackException }).Must().BeTrue();
       failure.Message.Must().Contain(request.TessageId.ToString());
