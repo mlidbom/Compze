@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Nullable>enable</Nullable>
-    <Version>0.5.0-alpha</Version>
+    <Version>0.6.0-alpha</Version>
     <Description>Test databases from a DbPool for Compze's named MySQL domain databases: MySqlTestDatabases() has a root container and its clones use them.</Description>
   </PropertyGroup>
   <ItemGroup>

@@ -4,9 +4,12 @@ All notable changes to Compze.Sql.Common will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.13.0-alpha
+## 0.14.0-alpha
 
 - **Disposing a container closes this process's idle connections to its server database only when the database is the application's own,** named in its configuration, so that the application can drop it. For a database a test database pool lent, such as a DbPool's, the pool decides: from DbPool 0.21.0-alpha a process keeps its idle connections to the 16 SQL Server databases it returned last, for its next borrower of one to reuse, since a password login costs SQL Server 2025 about 200 ms of processor time, and closes those to a PostgreSQL or MySQL database as the pool returns it.
+
+## 0.13.0-alpha
+
 - **Built against the Threading family 0.20.0-alpha,** now released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities), and with it Compze.Contracts 0.7.3, Compze.Unit 0.6.1-beta and Compze.Underscore 0.6.1-beta. Nothing a consumer of this package sees changed.
 - **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.15.0-alpha (was 0.14.1-alpha), Compze.Internals.Logging 0.10.0-alpha (was 0.9.1-alpha), Compze.Internals.SystemCE 0.20.0-internal (was 0.19.0-internal), Compze.Threading 0.20.0-alpha (was 0.17.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 
