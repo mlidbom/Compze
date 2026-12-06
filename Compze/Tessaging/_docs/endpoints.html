@@ -401,6 +401,13 @@ retry it after the outstanding work ends. A failed writer join retains the proce
 <li><strong>One process at a time.</strong> An exactly-once endpoint runs in one process at a time: starting it in a second process
 fails with <code>EndpointAlreadyRunningInAnotherProcessException</code>. The lock that ensures it dies with its process, so after
 a crash the endpoint can start again at once.</li>
+<li><strong>A best-effort endpoint started again while it runs.</strong> A best-effort endpoint has no such lock, so a new instance of
+it can start while the old one still runs, as in a handover to a new process. When the two meet through the registry
+they share, the instance that started last runs on, and the registry lists it alone. The other one stops: its
+<code>Stopped</code> task faults with a failure that names the newer instance and the address it listens at, or its start fails
+with it, when the two meet while it starts. Which instance started last is told by the clocks of their machines: on
+two machines whose clocks differ by more than the time between the two starts, the instance that actually started
+last can be the one that stops.</li>
 </ul>
 
 </article>
