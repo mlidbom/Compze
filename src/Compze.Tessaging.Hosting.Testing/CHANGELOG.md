@@ -4,10 +4,13 @@ All notable changes to Compze.Tessaging.Hosting.Testing will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.14.0-alpha
+## 0.15.0-alpha
 
 - **`TestingEndpointHost.EnvironmentWithoutItsEndpointRegistry` lets an endpoint discover as its production composition has it discover.** It gives the endpoint everything `Environment` does but a place in the host's private registry: the host's tracking of tessages in flight, the transport and the domain database. Decorate it with the endpoint's own discovery, such as `DiscoverEndpointsThrough` another application's registry, and register the endpoint in the decorator. See the README.
 - **`AwaitEndpointsHaveMetEachOtherAsync` awaits only the endpoints in the host's registry:** those registered in `Environment`, or in a decorator of it. An endpoint in `EnvironmentWithoutItsEndpointRegistry` is left out, neither awaited nor waited for.
+
+## 0.14.0-alpha
+
 - **`IEndpointThatFailsItsConnections` stands in for an endpoint whose connections fail,** so that a test can specify what its client does then, knowing nothing of how the transports name their pipes nor of their protocol. It listens on a named pipe (`ListeningOnANamedPipe`) or over TCP (`ListeningOverTcp`), as an endpoint of that transport does, and fails each connection a client opens to it in the way a `ConnectionFailure` says. The first way is `ConnectionFailure.BreakEachConnection`. An optional `asEachClientConnects` runs as each client connects, before its connection fails. See the README.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.14.3-alpha (was 0.14.2-alpha), Compze.Tessaging 0.32.3-alpha (was 0.32.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
