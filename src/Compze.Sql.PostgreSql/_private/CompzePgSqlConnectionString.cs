@@ -5,7 +5,8 @@ namespace Compze.Sql.PostgreSql._private;
 ///<summary>The connection string every Compze connection to PostgreSQL opens with: the configured one, with the settings Compze<br/>
 /// relies on applied.</summary>
 ///<remarks>Npgsql keys its connection pools by connection string, so whatever clears the pool Compze's connections use, as the<br/>
-/// <c>DbPool</c> does with <see cref="NpgsqlConnection.ClearPool"/> before it resets a database, must name the pool by this string too.</remarks>
+/// PostgreSQL test database pool's registration does with <see cref="NpgsqlConnection.ClearPool"/> once the <c>DbPool</c> lets go of a<br/>
+/// database it lent, must name the pool by this string too.</remarks>
 static class CompzePgSqlConnectionString
 {
    internal static string From(string configuredConnectionString) =>
