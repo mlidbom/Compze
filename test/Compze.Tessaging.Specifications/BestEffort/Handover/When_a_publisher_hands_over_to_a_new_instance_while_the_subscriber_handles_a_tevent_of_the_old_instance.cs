@@ -41,8 +41,13 @@ public class When_a_publisher_hands_over_to_a_new_instance_while_the_subscriber_
       await _topology.Happenings.AwaitAsync(Handled(2));
       await _topology.Happenings.AwaitAsync(StartNotice, times: 2);
 
-      var theSubscribersAnswerToTheOldInstance = _relayOfTheOldInstance.Interrupt(Exchange.BestEffortTevent, At.Reply);
+      //The subscriber's answer to 1 can still be on its way to the old instance, after the handler of 1 has recorded that it
+      //handled it. The old instance sends 3 only once it has that answer, so the answer after 3 arrives is the one to 3.
+      var theOldInstancesTevent = _relayOfTheOldInstance.Interrupt(Exchange.BestEffortTevent, At.Request);
       await oldInstance.PublishAsync(3);
+      await theOldInstancesTevent.Arrived;
+      var theSubscribersAnswerToTheOldInstance = _relayOfTheOldInstance.Interrupt(Exchange.BestEffortTevent, At.Reply);
+      theOldInstancesTevent.Forward();
       await theSubscribersAnswerToTheOldInstance.Arrived;
       theSubscribersAnswerToTheOldInstance.Forward();
       await newInstance.PublishAsync(4);
