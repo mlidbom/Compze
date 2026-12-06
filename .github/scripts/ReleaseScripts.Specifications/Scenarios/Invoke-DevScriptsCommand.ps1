@@ -3,7 +3,7 @@
 #   - Assert-NoReleaseIsPublishing, which asks GitHub whether a Create Releases run is still publishing, passes: a scenario's
 #     repository is on no GitHub;
 #   - C-Pack packs as Pack-ScenarioPackages.ps1 does, building nothing.
-# Prints what the command writes, as plain text, one line per line. Exits with 1 when the command fails, with 0 otherwise.
+# Prints what the command writes, as plain text, one line per line, in UTF-8. Exits with 1 when the command fails, with 0 otherwise.
 # Run from the repository's root, by ScenarioRepository.RunDevScriptsCommand.
 
 param(
@@ -14,6 +14,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $PSStyle.OutputRendering = 'PlainText'
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 
 Import-Module ./DevScripts/Compze.psm1 -DisableNameChecking
 & (Get-Module Compze) {

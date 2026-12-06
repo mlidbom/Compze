@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 
 namespace ReleaseScripts.Specifications.Scenarios;
 
@@ -47,7 +48,9 @@ sealed class ProgramRun
                          UseShellExecute = false,
                          CreateNoWindow = true,
                          RedirectStandardOutput = true,
-                         RedirectStandardError = true
+                         RedirectStandardError = true,
+                         StandardOutputEncoding = Encoding.UTF8,
+                         StandardErrorEncoding = Encoding.UTF8
                       };
       foreach(var argument in arguments) startInfo.ArgumentList.Add(argument);
       foreach(var (name, value) in EnvironmentOfEveryRun.Concat(environment ?? new Dictionary<string, string>())) startInfo.Environment[name] = value;

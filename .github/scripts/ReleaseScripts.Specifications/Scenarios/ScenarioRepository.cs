@@ -129,7 +129,7 @@ public sealed class ScenarioRepository : IDisposable
    {
       var run = RunPowerShell(["-File", Path.Combine(HarnessFolder, "Invoke-ReleaseChecksAsCreateReleasesDoes.ps1")]);
       var stagedRelease = Path.Combine(Root, "release", "release.json");
-      return new ReleaseChecksRun(new ScriptRun(run), File.Exists(stagedRelease) ? StagedPackages(File.ReadAllText(stagedRelease)) : []);
+      return new ReleaseChecksRun(new ScriptRun(run), HeadCommit(), File.Exists(stagedRelease) ? StagedPackages(File.ReadAllText(stagedRelease)) : []);
 
       static IReadOnlyList<string> StagedPackages(string releaseJson)
       {
@@ -152,6 +152,9 @@ public sealed class ScenarioRepository : IDisposable
       var run = RunDevScriptsCommand($"C-Acknowledge-UnreleasedChanges {package.Id} -Reason '{reason}'");
       if(run.ExitCode != 0) throw new InvalidOperationException($"Acknowledging the changes to {package.Id} failed:{Environment.NewLine}{run.PrintedText}");
    }
+
+   /// <summary>The full id of the commit checked out.</summary>
+   public string HeadCommit() => Git("rev-parse", "HEAD").Output.Single();
 
    /// <summary>The files that differ from the commit checked out, as <c>git status --porcelain</c> lists them.</summary>
    public IReadOnlyList<string> ChangedFiles() => Git("status", "--porcelain").Output;

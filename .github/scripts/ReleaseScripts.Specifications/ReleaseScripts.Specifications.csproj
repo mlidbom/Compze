@@ -40,6 +40,7 @@
     <None Include="..\PostReleaseBindingCheck\**\*.cs;..\PostReleaseBindingCheck\*.csproj" Exclude="..\PostReleaseBindingCheck\bin\**;..\PostReleaseBindingCheck\obj\**"
           LinkBase="ScenarioRepositoryFiles\.github\scripts\PostReleaseBindingCheck" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\CompzePackagesFromOtherRepositories.props" Link="ScenarioRepositoryFiles\.github\scripts\PostReleaseBindingCheck\CompzePackagesFromOtherRepositories.props" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\.editorconfig" Link="ScenarioRepositoryFiles\.github\scripts\PostReleaseBindingCheck\.editorconfig" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\DevScripts\Compze.psm1" Link="ScenarioRepositoryFiles\DevScripts\Compze.psm1" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\DevScripts\Functions\**\*.ps1;..\..\..\DevScripts\Functions\**\*.cs" LinkBase="ScenarioRepositoryFiles\DevScripts\Functions" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\global.json;..\..\..\.gitattributes" LinkBase="ScenarioRepositoryFiles" CopyToOutputDirectory="PreserveNewest" />
