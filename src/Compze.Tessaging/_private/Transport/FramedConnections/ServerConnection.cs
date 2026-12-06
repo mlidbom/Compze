@@ -54,7 +54,7 @@ sealed class ServerConnection
          await ExchangeFraming.AcceptAsync(_stream, stopping).caf();
          while(true)
          {
-            var (id, request) = await ExchangeFraming.ReadRequestOrCancellationAsync(_stream, stopping).caf();
+            var (id, request) = await ExchangeFraming.ReadRequestOrCancellationAsync(_stream, _peer, stopping).caf();
             if(request == null) Cancel(id);
             else Start(id, request, disconnected.Token);
          }

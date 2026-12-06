@@ -5,10 +5,19 @@ namespace Compze.Tessaging._private.Transport.FramedConnections;
 
 ///<summary>What a server keeps of one client instance across its connections: the instance's execution slots, which<br/>
 /// survive reconnects until all of its connections have finished, the slot of its one reader, and which of its<br/>
-/// connections is the newest.</summary>
-sealed class ServerPeer : IDisposable
+/// connections is the newest. The server keeps it for as long as the instance is present (<see cref="IClientInstancePresence"/>).</summary>
+sealed class ServerPeer : IClientInstancePresence, IDisposable
 {
-   public void Dispose() => Reader.Dispose();
+   readonly TaskCompletionSource _ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   public Task Ended => _ended.Task;
+
+   ///<summary>Called when the server forgets this client instance: its last connection has closed and what the server read<br/>
+   /// from its connections has finished executing. That ends its presence.</summary>
+   public void Dispose()
+   {
+      Reader.Dispose();
+      _ended.TrySetResult();
+   }
 
    internal int Connections { get; set; }
 

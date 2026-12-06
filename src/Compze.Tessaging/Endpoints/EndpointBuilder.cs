@@ -399,9 +399,9 @@ public abstract class EndpointBuilder
       var advertisement = new EndpointInformation(Configuration.Name, Configuration.Id,
          [..advertised.Select(it => it.CanonicalString)],
          new SubscriptionNotificationSupport(container.RootResolver.Resolve<EndpointInstance>().Id, [..handlers.Publishers]));
-      discovery.RegisterQueryHandler<EndpointInformationQuery, EndpointInformation>((_, _) => advertisement);
-      discovery.RegisterQueryHandler<DeliveryStartedOrResumedNotice, SubscriptionAcknowledgement>((notice, _) => handlers.Accept(notice));
-      discovery.RegisterQueryHandler<SubscriberConfirmationRequest, SubscriptionAcknowledgement>((request, scope) => scope.Resolve<BestEffortAttachments>().Confirm(request));
+      discovery.RegisterQueryHandler<EndpointInformationQuery, EndpointInformation>((_, _, _) => advertisement);
+      discovery.RegisterQueryHandler<DeliveryStartedOrResumedNotice, SubscriptionAcknowledgement>((notice, _, _) => handlers.Accept(notice));
+      discovery.RegisterQueryHandler<SubscriberConfirmationRequest, SubscriptionAcknowledgement>((request, scope, _) => scope.Resolve<BestEffortAttachments>().Confirm(request));
 
       return createEndpoint(container);
    }

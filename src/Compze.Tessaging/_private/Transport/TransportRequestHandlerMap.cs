@@ -179,7 +179,7 @@ sealed class TransportRequestHandlerMap : IDisposable
       {
          var queryType = typeMap.GetId(request.PayloadTypeIdString).Type;
          var query = EndpointInformationQuerySerializer.DeserializeQuery(queryType, request.Body);
-         var result = executor.ExecuteQuery(query);
+         var result = executor.ExecuteQuery(query, request.SenderPresence);
          return Task.FromResult(EndpointInformationQuerySerializer.SerializeResult(result));
       };
    public void Dispose()

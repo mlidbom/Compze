@@ -156,7 +156,9 @@ static partial class ExchangeFraming
    internal static void WriteCancellation(Stream stream, ulong id) =>
       EncodeFrame(CancellationFrame, 0, deadline: null, writer => writer.Write((ushort)0)).Write(stream, id);
 
-   internal static async Task<(ulong Id, TransportRequest? Request)> ReadRequestOrCancellationAsync(Stream stream, CancellationToken token)
+   ///<summary>Reads the next frame a client sends: a request, sent by the client instance whose presence is <paramref name="sender"/>,<br/>
+   /// or the cancellation of one, which has no request.</summary>
+   internal static async Task<(ulong Id, TransportRequest? Request)> ReadRequestOrCancellationAsync(Stream stream, IClientInstancePresence sender, CancellationToken token)
    {
       using var frame = ReaderFor(await ReadFrameAsync(stream, token).caf());
       var direction = frame.ReadByte();
@@ -181,7 +183,7 @@ static partial class ExchangeFraming
                         ? new DeliveryStreamPosition(new EndpointId(Guid.Parse(ReadString(frame))), frame.ReadInt64(), frame.ReadInt64())
                         : null;
       RequireEndOfFrame(frame);
-      return (id, new TransportRequest(kind, tessageId, typeId, typeName, body, position, deadline));
+      return (id, new TransportRequest(kind, tessageId, typeId, typeName, body, position, deadline, sender));
    }
 
    internal static EncodedFrame EncodeResponse(TransportResponse response) => response.Encode(EncodeResponseFields);
