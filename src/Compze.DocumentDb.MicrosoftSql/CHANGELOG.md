@@ -4,9 +4,13 @@ All notable changes to Compze.DocumentDb.MicrosoftSql will be documented in this
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.4.16-alpha
+## 0.5.0-alpha
 
 - **Built against the Threading family 0.20.0-alpha,** now released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities), and with it Compze.Contracts 0.7.3, Compze.Unit 0.6.1-beta and Compze.Underscore 0.6.1-beta. Nothing a consumer of this package sees changed.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DocumentDb 0.8.0-alpha (was 0.7.0-alpha), Compze.Sql.Common 0.13.0-alpha (was 0.12.0-alpha), Compze.Sql.MicrosoftSql 0.10.11-alpha (was 0.10.10-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.4.16-alpha
+
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.DocumentDb 0.7.0-alpha (was 0.6.3-alpha), Compze.Sql.Common 0.12.0-alpha (was 0.11.9-alpha), Compze.Sql.MicrosoftSql 0.10.10-alpha (was 0.10.9-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.4.15-alpha

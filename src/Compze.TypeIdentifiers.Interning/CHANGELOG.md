@@ -4,6 +4,10 @@ All notable changes to Compze.TypeIdentifiers.Interning will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.5.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.TypeIdentifiers 0.7.0-alpha (was 0.6.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.5.0-alpha
 
 - **Breaking:** Replace `TryGetInternedId(TypeId, out int)` with `IReadOnlyCollection<int> InternedIdsOf(TypeId)`. It returns all known database ids read as that type, including merged types, and an empty collection when none match. `GetOrInternId` always writes with the surviving type’s own spelling. `LoadedInternedIdsOf(TypeId)` returns the possibly incomplete in-memory set without querying, even for an unknown type. `InternedIdsOf` reloads the type and spelling tables on every miss, including repeated lookups of a never-stored type. A retired id first stored by another deployment appears after a lookup of an unknown type or id reloads the interner, or after restart.
