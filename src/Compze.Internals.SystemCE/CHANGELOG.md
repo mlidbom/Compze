@@ -4,9 +4,12 @@ All notable changes to Compze.Internals.SystemCE will be documented in this file
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.20.0-internal
+## 0.20.1-internal
 
 - **`TimeSpanCE.FormatReadable` keeps the minutes, hours and days of a time of a minute or more,** showing it in the layout of .NET's constant format, `[d.]hh:mm:ss`, with the fraction of a second as before: 61 seconds shows as `00:01:01.000_000_0`, where it showed as `01.000_000_0`. A shorter time shows as before.
+
+## 0.20.0-internal
+
 - **Built against the Threading family 0.20.0-alpha,** now released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities), and with it Compze.Contracts 0.7.3, Compze.Unit 0.6.1-beta and Compze.Underscore 0.6.1-beta. Nothing a consumer of this package sees changed.
 - **Requires newer minor versions of other Compze packages:** Compze.Threading 0.20.0-alpha (was 0.17.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 
