@@ -10,7 +10,7 @@
       "rollForward": false
     },
     "compze.dbpool.service": {
-      "version": "0.22.0-alpha",
+      "version": "0.22.1-alpha",
       "commands": [
         "compze-dbpool-service"
       ],
