@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.9.9-alpha
 
+- **Built against the Threading family 0.20.0-alpha,** now released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities), and with it Compze.Contracts 0.7.3, Compze.Unit 0.6.1-beta and Compze.Underscore 0.6.1-beta. Compze.Threading.Interprocess 0.20.0-alpha changes the file an interprocess object keeps, which this package keeps none of: the process locks it takes are as before. Nothing a consumer of this package sees changed.
 - **Keeps taggregates in the tables of a SQL Server, PostgreSQL or MySQL domain database, or in files.** Compze dropped SQLite: it runs one writer at a time, so it could never be a fully supported persistence layer. Compze.Teventive.MemoryImageStateStore.Sqlite is discontinued: its last version, 0.4.20-alpha, requires this package's 0.9.8-alpha exactly, so an application on SQLite stays there. The documentation's examples declare PostgreSQL.
 - **Requires newer minor versions of other Compze packages:** Compze.Threading.Interprocess 0.18.0-alpha (was 0.17.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 

@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.6.1-alpha
 
+- **Built against the Threading family 0.20.0-alpha,** now released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities), and with it Compze.Contracts 0.7.3, Compze.Unit 0.6.1-beta and Compze.Underscore 0.6.1-beta. Nothing a consumer of this package sees changed.
 - The interner can distinguish a retired GUID inside an array or generic argument from an earlier spelling of the same type. When another deployment first stores a retired type under a new id, bulk document filters that already know the surviving type see the new rows after the interner reloads on an unknown type or id, or after restart.
 
 ## 0.6.0-alpha

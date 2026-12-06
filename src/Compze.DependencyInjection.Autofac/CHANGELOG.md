@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.6.4-alpha
 
+- **Built against the Threading family 0.20.0-alpha,** now released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities), and with it Compze.Contracts 0.7.3, Compze.Unit 0.6.1-beta and Compze.Underscore 0.6.1-beta. Nothing a consumer of this package sees changed.
 - **Disposing a container or a scope disposes every component it created, even when some of them fail to dispose, and then throws their failures,** as Compze.DependencyInjection.Microsoft does: one as itself, several as an `AggregateException` of them in the order they occurred. Before, the disposal stopped at the first component whose disposal threw, and left undisposed every component created before it. What is registered with Autofac directly rather than through Compze, such as the services `CompzeAutofacServiceProviderFactory` populates, Autofac still disposes itself, and its disposal still stops at the first of those that fails to dispose.
 
 ## 0.6.3-alpha

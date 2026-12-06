@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## 0.12.3-alpha
 
 - **Breaking: every process that shares an `InterprocessEndpointRegistry` must move to this version together.** It runs on Compze.Threading.Interprocess 0.20.0-alpha, whose interprocess object keeps its file in format version 3, which the versions before it refuse, as it refuses theirs. So the registry's file is named by that format, `InterprocessEndpointRegistry/{name}_v2_f{IInterprocessObject.FileFormatVersion}.mmf`, where it was `{name}_v2.mmf`: endpoints in processes of this version and of an earlier one don't discover each other, until every process has moved.
+- **Built against the Threading family 0.20.0-alpha,** now released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities), and with it Compze.Contracts 0.7.3, Compze.Unit 0.6.1-beta and Compze.Underscore 0.6.1-beta. Nothing a consumer of this package sees changed.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.30.0-alpha (was 0.29.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.12.2-alpha

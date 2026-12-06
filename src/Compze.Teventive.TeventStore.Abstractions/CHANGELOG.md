@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.12.0-alpha
 
+- **Built against the Threading family 0.20.0-alpha,** now released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities), and with it Compze.Contracts 0.7.3, Compze.Unit 0.6.1-beta and Compze.Underscore 0.6.1-beta. Nothing a consumer of this package sees changed.
 - **The tevent store keeps its tevents in SQL Server, PostgreSQL or MySQL.** Compze dropped SQLite: it runs one writer at a time, so it could never be a fully supported persistence layer. Compze.Teventive.TeventStore.Sqlite is discontinued: its last version, 0.7.14-alpha, requires this package's 0.11.0-alpha exactly, so an application on SQLite stays there. Nothing public changes.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.19.0-internal (was 0.18.3-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 

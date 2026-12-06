@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.19.1-internal
 
+- **Built against the Threading family 0.20.0-alpha,** now released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities), and with it Compze.Contracts 0.7.3, Compze.Unit 0.6.1-beta and Compze.Underscore 0.6.1-beta. Nothing a consumer of this package sees changed.
 - **`TimeSpanCE.FormatReadable` shows a time under a millisecond in microseconds,** such as `500 microseconds`: it showed one of a microsecond or more in seconds, such as `00.000_500_0`. It writes the microseconds and nanoseconds in the invariant culture, as it writes the seconds.
 
 ## 0.19.0-internal
