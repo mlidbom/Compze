@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.9.13-alpha
 
+- **Internal: its connections, its pools of their own, and its session-scoped and process locks' sessions open through Compze.Sql.Common's source of connections,** not a connection string, as a test database pool from DbPool 0.22.0-alpha never tells one. Nothing a consumer of this package sees changed.
 - **Internal:** a connection pool tells whether its database is the application's own or a test database pool's, for a container's disposal to close this process's idle connections to the application's own alone.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.14.0-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 

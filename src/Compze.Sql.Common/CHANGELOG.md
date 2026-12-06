@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.14.0-alpha
 
+- **Internal: the SQL layers open their connections through a source of connections, not a connection string:** a connection string the application configured, or a database a test database pool lends, which from DbPool 0.22.0-alpha opens the connections to it and never tells its connection string. The pools of their own, the session-scoped locks' sessions and the process locks' sessions open through it, with the driver's settings they need. Nothing a consumer of this package sees changed.
 - **Disposing a container closes this process's idle connections to its server database only when the database is the application's own,** named in its configuration, so that the application can drop it. For a database a test database pool lent, such as a DbPool's, the pool decides: from DbPool 0.21.0-alpha a process keeps its idle connections to the 16 SQL Server databases it returned last, for its next borrower of one to reuse, since a password login costs SQL Server 2025 about 200 ms of processor time, and closes those to a PostgreSQL or MySQL database as the pool returns it.
 
 ## 0.13.0-alpha
