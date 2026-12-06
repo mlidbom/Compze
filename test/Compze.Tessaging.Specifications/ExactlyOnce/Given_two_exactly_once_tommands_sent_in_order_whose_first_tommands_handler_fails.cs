@@ -15,8 +15,10 @@ public abstract class Given_two_exactly_once_tommands_sent_in_order_whose_first_
 {
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
 
+   readonly bool _theFirstTommandIsHandled;
    readonly int _tommandsTheReceiverHandles;
    AggregateException? _hostDisposalException;
+   string? _messageOfTheFailureTheReceiverMarkedTheFirstTommandFailedWith;
 
    ///<summary>When the first tommand was sent: before its handling began, and so before the endpoint began counting how long
    /// its handling has failed.</summary>
@@ -25,6 +27,7 @@ public abstract class Given_two_exactly_once_tommands_sent_in_order_whose_first_
    protected Given_two_exactly_once_tommands_sent_in_order_whose_first_tommands_handler_fails(RetryPolicy? receiversRetryPolicy, int triesThatFail, bool theFirstTommandIsHandled) : base(receiversRetryPolicy)
    {
       TriesOfTheFirstTommandThatFail = triesThatFail;
+      _theFirstTommandIsHandled = theFirstTommandIsHandled;
       _tommandsTheReceiverHandles = theFirstTommandIsHandled ? 2 : 1;
    }
 
@@ -35,10 +38,15 @@ public abstract class Given_two_exactly_once_tommands_sent_in_order_whose_first_
       await SendAsync(1);
       await SendAsync(2);
       await HandledGate.AwaitPassedThroughCountEqualToAsync(_tommandsTheReceiverHandles, timeout: HandlingTimeout);
+      if(!_theFirstTommandIsHandled) _messageOfTheFailureTheReceiverMarkedTheFirstTommandFailedWith = await MessageOfTheFailureTheReceiverMarksATommandFailedWithAsync();
       _hostDisposalException = await DisposeHostAsync();
    }
 
    protected AggregateException? HostDisposalException => _hostDisposalException;
+
+   ///<summary>The message of the failure the Receiver marked the first tommand failed with, once its retry policy gave up on it:<br/>
+   /// null when the first tommand is handled.</summary>
+   protected string? MessageOfTheFailureTheReceiverMarkedTheFirstTommandFailedWith => _messageOfTheFailureTheReceiverMarkedTheFirstTommandFailedWith;
 
    protected TimeSpan FromTheFirstTommandsSendUntilTheSecondWasHandled => Stopwatch.GetElapsedTime(_firstTommandSentAt, HandlingOf(2).HandledAt);
 
@@ -71,8 +79,10 @@ public abstract class Given_two_exactly_once_tommands_sent_in_order_whose_first_
       [PCT] public void the_first_tommand_is_tried_three_times_at_once_and_once_more_as_its_handling_has_failed_for_a_second() =>
          TriesOf(1).Count.Must().Be(4);
 
-      [PCT] public void disposing_the_host_reports_the_failure_that_marked_the_first_tommand_failed() =>
-         NumbersOfTheTommandsWhoseFailuresAreReportedIn(HostDisposalException).Must().SequenceEqual([1]);
+      [PCT] public void the_receiver_marks_the_first_tommand_failed_with_the_failure_of_its_fourth_try() =>
+         MessageOfTheFailureTheReceiverMarkedTheFirstTommandFailedWith.Must().Be("Intentional failure of try 4 of tommand 1");
+
+      [PCT] public void disposing_the_host_reports_nothing() => HostDisposalException.Must().BeNull();
    }
 
    public class that_keeps_failing_with_a_retry_policy_that_gives_up_at_once()
@@ -80,5 +90,8 @@ public abstract class Given_two_exactly_once_tommands_sent_in_order_whose_first_
    {
       [PCT] public void the_first_tommand_is_tried_once() => TriesOf(1).Count.Must().Be(1);
       [PCT] public void only_the_second_tommand_is_handled() => HandledTommandNumbers.Must().SequenceEqual([2]);
+      [PCT] public void the_receiver_marks_the_first_tommand_failed_with_the_failure_of_its_first_try() =>
+         MessageOfTheFailureTheReceiverMarkedTheFirstTommandFailedWith.Must().Be("Intentional failure of try 1 of tommand 1");
+      [PCT] public void disposing_the_host_reports_nothing() => HostDisposalException.Must().BeNull();
    }
 }

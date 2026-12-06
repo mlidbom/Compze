@@ -156,10 +156,7 @@ public class When_a_tommand_has_a_nontransactional_handler : UniversalTestBase
       failures.FailedTessages.Single().FailedTries.Must().Be(1);
       failures.FailedTessages.Single().Retry.Must().BeNull();
       _remoteResults.ToArray().Must().SequenceEqual([106]);
-      //The testing host reports the failed terminal tommand on disposal.
-      var host = _host!;
-      _host = null;
-      await MustActions.InvokingAsync(() => host.DisposeAsync().AsTask()).Must().ThrowAsync<AggregateException>();
+      await _host!.AwaitHandlingFailureOfAsync<OutsideStep>();
    }
 
    internal async Task<TommandHandlerResult> RunAsync(OutsideStep step, ITommandAttempt attempt)

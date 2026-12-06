@@ -251,6 +251,12 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
       }
    }
 
+   ///<summary>Awaits the Receiver marking a <see cref="NumberedExactlyOnceTommand"/> failed, and answers the message of the<br/>
+   /// failure it marked it failed with, which names the try and the tommand (<see cref="IntentionalHandlerFailureException"/>).<br/>
+   /// Disposing the host then doesn't report that failure.</summary>
+   protected async Task<string> MessageOfTheFailureTheReceiverMarksATommandFailedWithAsync() =>
+      (await _host!.AwaitHandlingFailureOfAsync<NumberedExactlyOnceTommand>()).Exception.Message;
+
    ///<summary>The numbers of the tommands whose handler's failures <paramref name="hostDisposalException"/> reports, in the<br/>
    /// order it reports them: none when the host's disposal threw nothing.</summary>
    protected static IReadOnlyList<int> NumbersOfTheTommandsWhoseFailuresAreReportedIn(AggregateException? hostDisposalException) =>

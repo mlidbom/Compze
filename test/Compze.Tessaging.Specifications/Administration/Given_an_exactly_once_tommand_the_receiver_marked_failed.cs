@@ -23,6 +23,7 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
    FailedTessagesPage _receiversFailedTessages = null!;
    FailedTessagesPage _sendersFailedTessages = null!;
    AggregateException? _hostDisposalException;
+   string _messageOfTheFailureTheReceiverMarkedTheTommandFailedWith = null!;
    DateTime _sentUtc;
    DateTime _listedUtc;
 
@@ -39,6 +40,7 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
       _receiversFailedTessages = await FailedTessagesOfAsync(ReceiversAdministration);
       _listedUtc = DateTime.UtcNow;
       _sendersFailedTessages = await FailedTessagesOfAsync(SendersAdministration);
+      _messageOfTheFailureTheReceiverMarkedTheTommandFailedWith = await MessageOfTheFailureTheReceiverMarksATommandFailedWithAsync();
 
       await ActWhileTheHostRunsAsync();
       _hostDisposalException = await DisposeHostAsync();
@@ -67,7 +69,9 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
    [PCT] public void the_failed_tessages_last_failure_is_of_the_type_of_the_exception_its_handler_threw() => TheFailedTommand.LastFailure.ExceptionType.Must().Be(typeof(IntentionalHandlerFailureException).GetFullNameCompilable());
    [PCT] public void the_failed_tessages_last_failure_has_the_message_of_the_exception_its_handler_threw() => TheFailedTommand.LastFailure.Message.Must().Be("Intentional failure of try 1 of tommand 1");
    [PCT] public void the_sender_lists_no_failed_tessage() => _sendersFailedTessages.FailedTessages.Must().BeEmpty();
-   [PCT] public void disposing_the_host_reports_the_failure_that_marked_the_tommand_failed() => NumbersOfTheTommandsWhoseFailuresAreReportedIn(_hostDisposalException).Must().SequenceEqual([1]);
+   [PCT] public void the_receiver_marks_the_tommand_failed_with_the_failure_of_its_first_try() =>
+      _messageOfTheFailureTheReceiverMarkedTheTommandFailedWith.Must().Be("Intentional failure of try 1 of tommand 1");
+   [PCT] public void disposing_the_host_reports_no_failure() => _hostDisposalException.Must().BeNull();
 
    [PCT] public void the_receivers_observer_of_every_administration_tevent_observes_a_failed_try_and_then_a_mark() =>
       KindsOfTheAdministrationTeventsTheReceiverObserved.Must().SequenceEqual([nameof(ITessageTryFailed), nameof(ITessageMarkedFailed)]);

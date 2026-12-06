@@ -33,7 +33,7 @@ public class Given_a_domain_database_remembering_an_inbox_tessage_retried_until_
    readonly TestingEndpointHost _host;
    readonly ExactlyOnceEndpoint _restartedEndpoint;
    readonly IThreadGate _tommandHandlerThreadGate = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "TommandHandlerThreadGate");
-   AggregateException? _hostDisposalException;
+   HandlingFailure _handlingFailure = null!;
 
    public Given_a_domain_database_remembering_an_inbox_tessage_retried_until_its_retry_policy_gave_up()
    {
@@ -77,30 +77,13 @@ public class Given_a_domain_database_remembering_an_inbox_tessage_retried_until_
         .Must().Be(1);
 
       await _host.StartAsync();
-      _hostDisposalException = await WhatDisposingTheHostThrewAsync();
+      _handlingFailure = await _host.AwaitHandlingFailureOfAsync<MyExactlyOnceTommandWhoseHandlerKeepsFailing>();
+      await _host.DisposeAsync();
    }
-
-   ///<summary>Disposes the host once its endpoint is at rest, which is once the endpoint has marked the tessage its recovery<br/>
-   /// scan took up failed, and answers what its disposal threw.</summary>
-   async Task<AggregateException?> WhatDisposingTheHostThrewAsync()
-   {
-      try
-      {
-         await _host.DisposeAsync();
-         return null;
-      }
-      catch(AggregateException exception)
-      {
-         return exception;
-      }
-   }
-
-   IReadOnlyList<string> TypesOfTheExceptionsDisposingTheHostReported =>
-      _hostDisposalException is null ? [] : [.. _hostDisposalException.Flatten().InnerExceptions.Select(it => it.GetType().Name)];
 
    //Were the failing time not carried across the restart, the endpoint would make three tries at once, and then wait to try again.
    [PCT] public void the_endpoint_marks_the_tessage_failed_at_its_first_failed_try() => _tommandHandlerThreadGate.Passed.Must().Be(1);
-   [PCT] public void disposing_the_host_reports_the_handlers_failure() => TypesOfTheExceptionsDisposingTheHostReported.Must().SequenceEqual([nameof(IntentionalHandlerFailureException)]);
+   [PCT] public void the_tessage_is_marked_failed_with_the_handlers_failure() => _handlingFailure.Exception.GetType().Name.Must().Be(nameof(IntentionalHandlerFailureException));
 
    class IntentionalHandlerFailureException() : Exception("Intentional failure of the tommand's handler");
 }

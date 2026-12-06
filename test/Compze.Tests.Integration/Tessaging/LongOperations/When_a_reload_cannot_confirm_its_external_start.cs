@@ -17,7 +17,6 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Underscore;
-using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -37,7 +36,6 @@ public class When_a_reload_cannot_confirm_its_external_start : UniversalTestBase
    readonly TaskCompletionSource<TommandAttemptId> _confirmedReceipt = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly ConcurrentDictionary<TessageId, TaskCompletionSource> _deadlines = new();
    readonly Dictionary<EntityId, TommandAttemptId> _receiptsForStartsAcceptedByTheHost = [];
-   bool _expectTerminalFailure;
    TestingEndpointHost _host = null!;
    IScopeFactory _scopes = null!;
 
@@ -55,7 +53,7 @@ public class When_a_reload_cannot_confirm_its_external_start : UniversalTestBase
       var original = new StartForReload(_reload);
       await BeginReloadAsync(original, StartTime.AddMinutes(1));
       await _stopped.Task.WaitAsync(Patience);
-      _expectTerminalFailure = true;
+      (await _host.AwaitHandlingFailureOfAsync<StartForReload>()).Exception.Message.Must().Be("The host accepted the start but its confirmation was lost.");
       ReloadState().Must().Be((Reload.Stage.NeedsAttention, 2));
 
       var resumed = new StartForReload(_reload);
@@ -134,15 +132,7 @@ public class When_a_reload_cannot_confirm_its_external_start : UniversalTestBase
    protected override async Task DisposeAsyncInternal()
    {
       _confirmReceipt.TrySetResult();
-      try
-      {
-         if(_expectTerminalFailure)
-         {
-            var failure = (await InvokingAsync(() => _host.DisposeAsync().AsTask()).Must().ThrowAsync<AggregateException>()).Which;
-            failure.Flatten().InnerExceptions.Select(it => it.Message).ToArray().Must().SequenceEqual(["The host accepted the start but its confirmation was lost."]);
-         }
-         else await _host.DisposeAsync();
-      }
+      try { await _host.DisposeAsync(); }
       finally { await _root.DisposeAsync(); }
    }
 

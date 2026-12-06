@@ -15,7 +15,6 @@ using Compze.Underscore;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
-using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -40,7 +39,7 @@ public class When_a_failed_publisher_tevent_declares_an_interface_for_its_tevent
    [PCT] public async Task reopening_without_the_inner_type_mapping_preserves_untyped_reads_and_replay()
    {
       var (_, tevent) = await PublishAndAwaitTheFailureAsync();
-      await DisposeHostWithTheFailedHandlerAsync();
+      await DisposeTheHostAsync();
       await using var reopened = CurrentTestsEndpointHost.Create(_rootContainer);
       var observed = new TaskCompletionSource<ITessageMarkedFailed>(TaskCreationOptions.RunContinuationsAsynchronously);
       var receiver = reopened.RegisterEndpoint(new ReceiverWithoutApplicationTypes(observed));
@@ -69,6 +68,7 @@ public class When_a_failed_publisher_tevent_declares_an_interface_for_its_tevent
       await _host.AwaitEndpointsHaveMetEachOtherAsync();
       await publisher.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new PublisherTevent<IExactlyOnceTevent>(tevent));
       (await observed.Task.WaitAsync(TimeSpan.FromSeconds(30))).Must().Be(42);
+      (await _host.AwaitHandlingFailureOfAsync<TeventWhoseHandlersAllGiveUpTheirPlace>()).Exception.Must().BeExactType<IntentionalHandlerFailureException>();
 
       var administration = receiver.ServiceLocator.Resolve<ITessagingAdministration>().ThisEndpoint;
       return (administration, tevent);
@@ -78,7 +78,7 @@ public class When_a_failed_publisher_tevent_declares_an_interface_for_its_tevent
    {
       try
       {
-         if(_host != null) await DisposeHostWithTheFailedHandlerAsync();
+         if(_host != null) await DisposeTheHostAsync();
       }
       finally
       {
@@ -86,12 +86,11 @@ public class When_a_failed_publisher_tevent_declares_an_interface_for_its_tevent
       }
    }
 
-   async Task DisposeHostWithTheFailedHandlerAsync()
+   async Task DisposeTheHostAsync()
    {
       var host = _host!;
       _host = null;
-      var failure = (await InvokingAsync(() => host.DisposeAsync().AsTask()).Must().ThrowAsync<AggregateException>()).Which;
-      failure.Flatten().InnerExceptions.Select(it => it.GetType()).Must().SequenceEqual([typeof(IntentionalHandlerFailureException)]);
+      await host.DisposeAsync();
    }
 
    sealed class Publisher : ExactlyOnceEndpointDeclaration<Publisher>, IEndpointIdentity

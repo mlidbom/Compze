@@ -40,7 +40,7 @@ public class When_an_administration_call_held_by_the_database_server_is_cancelle
          await InvokingAsync(() => reading.WaitAsync(Patience)).Must().ThrowAsync<OperationCanceledException>();
       }
       (await FailedTessagesOfAsync(ReceiversAdministration)).FailedTessages.Single().Id.Must().Be(mark.Id);
-      await DisposeHostReportingTheFirstTommandsFailedTryAsync();
+      await DisposeHostOnceTheReceiverMarkedTheFirstTommandFailedWithTheFailureOfItsOneTryAsync();
    }
 
    [PCT] public async Task a_cancelled_retry_leaves_the_mark_as_it_was_and_a_later_retry_has_the_tommand_handled_once()
@@ -60,10 +60,14 @@ public class When_an_administration_call_held_by_the_database_server_is_cancelle
       await ReceiversAdministration.ThisEndpoint.PostAsync(remaining.Retry._assert().NotNull());
       await HandledGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(15));
       HandledTommandNumbers.Must().SequenceEqual([2, 1]);
-      await DisposeHostReportingTheFirstTommandsFailedTryAsync();
+      await DisposeHostOnceTheReceiverMarkedTheFirstTommandFailedWithTheFailureOfItsOneTryAsync();
    }
 
-   ///<summary>Disposes the host, which reports the failure of the first tommand's one try: the failure that marked it failed.</summary>
-   async Task DisposeHostReportingTheFirstTommandsFailedTryAsync() =>
-      NumbersOfTheTommandsWhoseFailuresAreReportedIn(await DisposeHostAsync()).Must().SequenceEqual([1]);
+   ///<summary>Awaits the failure the Receiver marked the first tommand failed with, the failure of its one try, and disposes the<br/>
+   /// host, which then reports no failure.</summary>
+   async Task DisposeHostOnceTheReceiverMarkedTheFirstTommandFailedWithTheFailureOfItsOneTryAsync()
+   {
+      (await MessageOfTheFailureTheReceiverMarksATommandFailedWithAsync()).Must().Be("Intentional failure of try 1 of tommand 1");
+      (await DisposeHostAsync()).Must().BeNull();
+   }
 }

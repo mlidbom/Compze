@@ -84,9 +84,7 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
       _committed.Task.IsCompleted.Must().BeFalse();
       _bodyGate.Open();
       (await _committed.Task.WaitAsync(Patience)).Must().Be(-2);
-      var host = _host!;
-      _host = null;
-      await MustActions.InvokingAsync(() => host.DisposeAsync().AsTask()).Must().ThrowAsync<AggregateException>();
+      await _host!.AwaitHandlingFailureOfAsync<OutsideStep>();
    }
 
    [PCT] public async Task a_rolled_back_completion_tries_its_original_result_again_without_repeating_the_outside_method()

@@ -19,6 +19,7 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed_again_afte
 
    FailedTessagesPage _receiversFailedTessages = null!;
    AggregateException? _hostDisposalException;
+   IReadOnlyList<string> _messagesOfTheFailuresTheReceiverMarkedTheTommandFailedWith = null!;
 
    public Given_an_exactly_once_tommand_the_receiver_marked_failed_again_after_its_retry() : base(RetryPolicy.GiveUpAfter(TimeSpan.Zero)) => TriesOfTheFirstTommandThatFail = 2;
 
@@ -32,6 +33,8 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed_again_afte
       //The retry's failed try and its mark.
       await AdministrationTeventsGate.AwaitPassedThroughCountEqualToAsync(4, timeout: ObservationTimeout);
       _receiversFailedTessages = await FailedTessagesOfAsync(ReceiversAdministration);
+      _messagesOfTheFailuresTheReceiverMarkedTheTommandFailedWith = [await MessageOfTheFailureTheReceiverMarksATommandFailedWithAsync(),
+                                                                     await MessageOfTheFailureTheReceiverMarksATommandFailedWithAsync()];
       _hostDisposalException = await DisposeHostAsync();
    }
 
@@ -44,5 +47,7 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed_again_afte
    [PCT] public void the_second_mark_tells_two_failed_tries() => TheSecondMark.FailedTries.Must().Be(2);
    [PCT] public void the_second_mark_tells_the_failure_of_the_retrys_try() => TheSecondMark.LastFailure.Message.Must().Be("Intentional failure of try 2 of tommand 1");
    [PCT] public void the_receiver_lists_the_tommand_with_two_failed_tries() => _receiversFailedTessages.FailedTessages.Single().FailedTries.Must().Be(2);
-   [PCT] public void disposing_the_host_reports_the_failure_of_each_try() => NumbersOfTheTommandsWhoseFailuresAreReportedIn(_hostDisposalException).Must().SequenceEqual([1, 1]);
+   [PCT] public void the_receiver_marks_the_tommand_failed_with_the_failure_of_each_try() =>
+      _messagesOfTheFailuresTheReceiverMarkedTheTommandFailedWith.Must().SequenceEqual(["Intentional failure of try 1 of tommand 1", "Intentional failure of try 2 of tommand 1"]);
+   [PCT] public void disposing_the_host_reports_no_failure() => _hostDisposalException.Must().BeNull();
 }
