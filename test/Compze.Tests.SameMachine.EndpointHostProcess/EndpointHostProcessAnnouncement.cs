@@ -24,6 +24,6 @@ public static class EndpointHostProcessAnnouncement
 
       var endpointId = EndpointHostProcessEndpointIdentity.Id;
       registry.AnnounceEndpointAddress(endpointId, address);
-      return new Disposable(() => registry.RetractEndpointAddress(endpointId));
+      return new Disposable(() => registry.RetractEndpointAddress(endpointId, address));
    }
 }

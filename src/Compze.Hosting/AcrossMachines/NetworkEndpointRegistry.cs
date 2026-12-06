@@ -74,17 +74,10 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
    /// Returns at once: the server is told in the background, now or once it is reached.</summary>
    public void AnnounceEndpointAddress(EndpointId endpointId, EndpointAddress address) => _participation.Update(it => it.Announce(endpointId, address));
 
-   ///<summary>Retracts the endpoint's announced address — what an endpoint does when it stops listening.</summary>
-   public void RetractEndpointAddress(EndpointId endpointId)
-   {
-      //bug: In a process that runs two instances of one endpoint, as when it starts the new instance before it stops the
-      //   old one, the old instance's retraction removes the new one's address, which the new one's announcement put in
-      //   place of the old in this registry's announcements. The endpoint is then listed nowhere. A retraction should
-      //   remove only the address of the instance that retracts, which IEndpointAddressAnnouncer.RetractEndpointAddress
-      //   doesn't carry: that is a change to Compze.Tessaging's public API, waiting for Magnus. See
-      //   src/Compze.Tessaging/dev_docs/when-two-instances-of-an-endpoint-meet.md. (2026-12-06)
-      _participation.Update(it => it.Retract(endpointId));
-   }
+   ///<summary>Retracts <paramref name="address"/>, which this process announced for the endpoint — what an endpoint does when it<br/>
+   /// stops listening. An address the process announced for the endpoint since stays, such as that of a newer instance of the<br/>
+   /// endpoint, started before this one stopped. Returns at once: the server is told in the background.</summary>
+   public void RetractEndpointAddress(EndpointId endpointId, EndpointAddress address) => _participation.Update(it => it.Retract(endpointId, address));
 
    ///<summary>Ends the connection to the server, which takes what this process announced out of the registry.</summary>
    public async ValueTask DisposeAsync()
@@ -216,11 +209,15 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
          AnnouncementsVersion++;
       }
 
-      internal void Retract(EndpointId endpointId)
+      internal void Retract(EndpointId endpointId, EndpointAddress address)
       {
+         if(!IsAnnouncedAt(endpointId, address)) return;
          _announcedAddressByEndpoint.Remove(endpointId);
          AnnouncementsVersion++;
       }
+
+      bool IsAnnouncedAt(EndpointId endpointId, EndpointAddress address) =>
+         _announcedAddressByEndpoint.TryGetValue(endpointId, out var announcedAddress) && announcedAddress == address;
 
       internal void MembershipIs(IReadOnlyList<EndpointAnnouncement> everythingAnnouncedInTheRegistry) => Membership = [..everythingAnnouncedInTheRegistry.Select(it => it.Address)];
 

@@ -44,6 +44,7 @@ public class Given_a_met_distributed_tessaging_subscriber_the_publisher_does_not
    readonly IEndpointHost _publisherHost;
    readonly BestEffortEndpoint _publisherEndpoint;
    IEndpointHost _subscriberHost;
+   BestEffortEndpoint _subscriberEndpoint = null!;
 
    readonly IThreadGate _subscriberTeventHandlerGate = IThreadGate.NewOpen(HandlerTimeout, "notQueuedForSubscriberBestEffortTeventHandler");
    readonly ConcurrentQueue<ISequencedBestEffortTevent> _teventsHandledOnTheSubscriber = new();
@@ -60,7 +61,7 @@ public class Given_a_met_distributed_tessaging_subscriber_the_publisher_does_not
    IEndpointHost CreateSubscriberHost()
    {
       var host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), new EnvironmentParticipatingInTheSpecificationsRegistry(_registry.Registry));
-      host.RegisterEndpoint(new SubscriberEndpointDeclaration(this));
+      _subscriberEndpoint = host.RegisterEndpoint(new SubscriberEndpointDeclaration(this));
       return host;
    }
 
@@ -113,7 +114,7 @@ public class Given_a_met_distributed_tessaging_subscriber_the_publisher_does_not
       await _subscriberTeventHandlerGate.AwaitPassedThroughCountEqualToAsync(1);
 
       //Down, cleanly: the subscriber leaves the registry while still serving, then its host goes away.
-      _registry.Registry.RetractEndpointAddress(SubscriberEndpointDeclaration.Id);
+      _registry.Registry.RetractEndpointAddress(SubscriberEndpointDeclaration.Id, _subscriberEndpoint.Address!);
       await AwaitThePublisherDisconnectedFromTheSubscriberAsync();
       await _subscriberHost.DisposeAsync();
 

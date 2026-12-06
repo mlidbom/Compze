@@ -45,6 +45,7 @@ public class Given_a_met_distributed_tessaging_subscriber_that_goes_down : Unive
    readonly IEndpointHost _publisherHost;
    readonly BestEffortEndpoint _publisherEndpoint;
    IEndpointHost _subscriberHost;
+   BestEffortEndpoint _subscriberEndpoint = null!;
 
    //Shared across the subscriber's incarnations: whichever incarnation receives a tevent records it here, so the assertion reads
    //one uninterrupted sequence across the downtime.
@@ -63,7 +64,7 @@ public class Given_a_met_distributed_tessaging_subscriber_that_goes_down : Unive
    IEndpointHost CreateSubscriberHost()
    {
       var host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), new EnvironmentParticipatingInTheSpecificationsRegistry(_registry.Registry));
-      host.RegisterEndpoint(new SubscriberEndpointDeclaration(this));
+      _subscriberEndpoint = host.RegisterEndpoint(new SubscriberEndpointDeclaration(this));
       return host;
    }
 
@@ -170,7 +171,7 @@ public class Given_a_met_distributed_tessaging_subscriber_that_goes_down : Unive
       PublishOnThePublisherEndpointInATransaction(sequenceNumber: 1);
       await _subscriberTeventHandlerGate.AwaitPassedThroughCountEqualToAsync(1);
 
-      _registry.Registry.RetractEndpointAddress(SubscriberEndpointDeclaration.Id);
+      _registry.Registry.RetractEndpointAddress(SubscriberEndpointDeclaration.Id, _subscriberEndpoint.Address!);
       await AwaitThePublisherDisconnectedFromTheSubscriberAsync();
       await _subscriberHost.DisposeAsync();
    }

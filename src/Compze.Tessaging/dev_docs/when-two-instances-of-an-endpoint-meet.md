@@ -96,11 +96,15 @@ instance in the listening phase, before the instance announces or discovers anyt
 state in different domain databases, a misconfiguration under which neither is the endpoint: whichever meets the other
 stops, as before this change.
 
-## A gap: two instances in one process
+## Two instances in one process
 
-An endpoint stopped in a process that also runs a newer instance of it retracts the newer one's address as well:
-`IEndpointAddressAnnouncer.RetractEndpointAddress` carries no address, and both registries retract what the process
-announced for the `EndpointId`. The endpoint is then listed nowhere. Fixing it changes the public announcer interface,
-so it waits for Magnus: see the `bug:` comments in the two registries' retraction. Of this change's in-process
-specifications, the one that asserts what the registry lists gives each instance a `NetworkEndpointRegistry` of its own,
-as two processes would have. The other shares one `InterprocessEndpointRegistry`, and asserts nothing of what it lists.
+A retraction names the address it withdraws: `IEndpointAddressAnnouncer.RetractEndpointAddress` takes the stopping
+instance's `EndpointAddress` with its `EndpointId`, and both registries remove only that entry. So an older instance
+stopping in a process that also runs a newer instance of it leaves the newer one listed. Before, the retraction named
+only the `EndpointId`, and the registries removed what the process announced for it, by then the newer instance's
+address: the endpoint was then listed nowhere. Topic `064d0dcec8934e41b833697d8a688c76`, Magnus's go.
+
+The specifications are `When_the_older_instance_stops_after_a_newer_instance_started_in_its_process`, for each registry,
+and the registries' own: `and_then_retracts_the_first_address` in `Given_two_registry_instances_opened_on_the_same_name_and_directory`,
+and `and_then_retracts_the_first_address_and_announces_another_endpoint` in
+`Given_two_network_registries_opened_on_the_same_name_on_a_registry_server`.

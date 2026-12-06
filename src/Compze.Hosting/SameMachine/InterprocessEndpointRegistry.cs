@@ -97,24 +97,18 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
          state.Entries.Add(new RegistryState.Entry(endpointId.Value, address, announcingProcess));
       });
 
-   ///<summary>Retracts the endpoint's address that this process announced — what an endpoint does when it stops listening.</summary>
-   ///<remarks>An address another process announced for the endpoint stays: see the overload taking the announcing process.</remarks>
-   public void RetractEndpointAddress(EndpointId endpointId) => RetractEndpointAddress(endpointId, ProcessIdentity.OfCurrentProcess);
+   ///<summary>Retracts <paramref name="address"/>, which this process announced for the endpoint — what an endpoint does when it stops<br/>
+   /// listening. An address announced for the endpoint since stays, in this process or another.</summary>
+   public void RetractEndpointAddress(EndpointId endpointId, EndpointAddress address) => RetractEndpointAddress(endpointId, address, ProcessIdentity.OfCurrentProcess);
 
-   ///<summary>Retracts the endpoint's address that <paramref name="announcingProcess"/> announced, leaving one that another process announced.</summary>
-   ///<remarks>A process that hands its endpoint over to a successor starts the successor, which announces the endpoint under the same id,<br/>
-   /// replacing the old process's address, and then stops, retracting the endpoint. That retraction must leave the successor's address, or<br/>
-   /// nothing would list the endpoint until the successor announced again.</remarks>
-   public void RetractEndpointAddress(EndpointId endpointId, ProcessIdentity announcingProcess)
-   {
-      //bug: In a process that runs two instances of one endpoint, as when it starts the new instance before it stops the
-      //   old one, the old instance's retraction removes the new one's address, which the new one's announcement put in
-      //   place of the old: both instances announced from this process. The endpoint is then listed nowhere. A retraction
-      //   should remove only the address of the instance that retracts, which IEndpointAddressAnnouncer.RetractEndpointAddress
-      //   doesn't carry: that is a change to Compze.Tessaging's public API, waiting for Magnus. See
-      //   src/Compze.Tessaging/dev_docs/when-two-instances-of-an-endpoint-meet.md. (2026-12-06)
-      _sharedState.Update(state => state.Entries.RemoveAll(entry => entry.EndpointId == endpointId.Value && entry.AnnouncingProcess == announcingProcess));
-   }
+   ///<summary>Retracts <paramref name="address"/>, which <paramref name="announcingProcess"/> announced for the endpoint. An address<br/>
+   /// announced for the endpoint since stays, in this process or another.</summary>
+   ///<remarks>A handover of an endpoint starts its new instance before it stops the old one, in a new process or in the same one. The<br/>
+   /// new instance announces the endpoint under the same id, replacing the old instance's address, and the old one then stops,<br/>
+   /// retracting its own address. Its retraction must leave the new instance's address, or nothing would list the endpoint until the<br/>
+   /// new instance announced again.</remarks>
+   public void RetractEndpointAddress(EndpointId endpointId, EndpointAddress address, ProcessIdentity announcingProcess) =>
+      _sharedState.Update(state => state.Entries.RemoveAll(entry => entry.EndpointId == endpointId.Value && entry.Address == address && entry.AnnouncingProcess == announcingProcess));
 
    ///<summary>Deletes the backing file from disk, destroying the registry for every process sharing it.</summary>
    public void Delete() => _sharedState.Delete();

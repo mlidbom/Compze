@@ -4,6 +4,12 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.13.0-alpha
+
+- **A process that starts a new instance of an endpoint before it stops the old one keeps the endpoint listed when the old instance stops.** Before, the old instance's stop removed the new instance's address from the `InterprocessEndpointRegistry` or `NetworkEndpointRegistry` of the process, and the endpoint was listed nowhere.
+- **Breaking: `InterprocessEndpointRegistry.RetractEndpointAddress` and `NetworkEndpointRegistry.RetractEndpointAddress` take the `EndpointAddress` they retract,** and remove only that address: so does the overload of `InterprocessEndpointRegistry` that takes the announcing process.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.31.0-alpha (was 0.30.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.12.3-alpha
 
 - **Breaking: every process that shares an `InterprocessEndpointRegistry` must move to this version together.** It runs on Compze.Threading.Interprocess 0.20.0-alpha, whose interprocess object keeps its file in format version 3, which the versions before it refuse, as it refuses theirs. So the registry's file is named by that format, `InterprocessEndpointRegistry/{name}_v2_f{IInterprocessObject.FileFormatVersion}.mmf`, where it was `{name}_v2.mmf`: endpoints in processes of this version and of an earlier one don't discover each other, until every process has moved.

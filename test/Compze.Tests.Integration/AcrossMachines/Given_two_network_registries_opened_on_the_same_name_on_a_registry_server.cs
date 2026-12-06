@@ -68,7 +68,7 @@ public class Given_two_network_registries_opened_on_the_same_name_on_a_registry_
          public and_then_retracts_it()
          {
             _otherRegistry.AddressesListedOnceTheyAre(_address);
-            _announcingRegistry.RetractEndpointAddress(_endpointId);
+            _announcingRegistry.RetractEndpointAddress(_endpointId, _address);
          }
 
          [XF] public void the_other_lists_no_address() => _otherRegistry.AddressesListedOnceTheyAre().Must().BeEmpty();
@@ -79,6 +79,23 @@ public class Given_two_network_registries_opened_on_the_same_name_on_a_registry_
          public and_then_announces_a_new_address_for_the_same_endpoint() => _announcingRegistry.AnnounceEndpointAddress(_endpointId, _newAddress);
 
          [XF] public void the_other_lists_only_the_new_address() => _otherRegistry.AddressesListedOnceTheyAre(_newAddress).Must().SequenceEqual([_newAddress]);
+
+         ///<summary>The first address is retracted as the older of two instances of the endpoint in one process retracts it when it<br/>
+         /// stops after the newer one started. Another endpoint is announced after the retraction: once the other registry lists it,<br/>
+         /// what it lists is what the announcing one announced after the retraction.</summary>
+         public class and_then_retracts_the_first_address_and_announces_another_endpoint : and_then_announces_a_new_address_for_the_same_endpoint
+         {
+            readonly EndpointAddress _addressOfTheOtherEndpoint = new(new Uri("compze.tcp://192.0.2.1:1003/"));
+
+            public and_then_retracts_the_first_address_and_announces_another_endpoint()
+            {
+               _announcingRegistry.RetractEndpointAddress(_endpointId, _address);
+               _announcingRegistry.AnnounceEndpointAddress(new EndpointId(Guid.NewGuid()), _addressOfTheOtherEndpoint);
+            }
+
+            [XF] public void the_other_lists_the_new_address_and_the_other_endpoints() =>
+               _otherRegistry.AddressesListedOnceTheyAre(_newAddress, _addressOfTheOtherEndpoint).Must().SequenceEqual([_newAddress, _addressOfTheOtherEndpoint]);
+         }
       }
 
       public class and_is_then_disposed_as_when_its_process_ends : after_one_of_them_announces_an_endpoint_address

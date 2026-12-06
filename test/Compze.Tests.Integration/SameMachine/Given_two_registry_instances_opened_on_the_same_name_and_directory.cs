@@ -43,7 +43,7 @@ public class Given_two_registry_instances_opened_on_the_same_name_and_directory 
 
       public class and_then_retracts_the_endpoint_address : after_the_announcing_instance_announces_an_endpoint_address
       {
-         public and_then_retracts_the_endpoint_address() => RegistryInTheAnnouncingRole.RetractEndpointAddress(_endpointId);
+         public and_then_retracts_the_endpoint_address() => RegistryInTheAnnouncingRole.RetractEndpointAddress(_endpointId, _address);
 
          [XF] public void no_address_is_listed() => _registryInTheReadingRole.ServerEndpointAddresses.Must().BeEmpty();
       }
@@ -54,7 +54,7 @@ public class Given_two_registry_instances_opened_on_the_same_name_and_directory 
          static readonly ProcessIdentity PreviousProcess = new(Environment.ProcessId, ProcessIdentity.OfCurrentProcess.StartTime - TimeSpan.FromMinutes(1));
 
          public and_then_the_endpoint_is_retracted_on_behalf_of_a_process_that_announced_it_before_this_one() =>
-            RegistryInTheAnnouncingRole.RetractEndpointAddress(_endpointId, PreviousProcess);
+            RegistryInTheAnnouncingRole.RetractEndpointAddress(_endpointId, _address, PreviousProcess);
 
          [XF] public void the_address_this_process_announced_is_still_listed() => _registryInTheReadingRole.ServerEndpointAddresses.Must().Contain(_address);
       }
@@ -67,6 +67,14 @@ public class Given_two_registry_instances_opened_on_the_same_name_and_directory 
             RegistryInTheAnnouncingRole.AnnounceEndpointAddress(_endpointId, _replacementAddress, ProcessIdentity.OfCurrentProcess);
 
          [XF] public void only_the_new_address_is_listed() => _registryInTheReadingRole.ServerEndpointAddresses.Single().Must().Be(_replacementAddress);
+
+         ///<summary>What the older of two instances of the endpoint in one process does when it stops after the newer one started.</summary>
+         public class and_then_retracts_the_first_address : and_then_announces_a_new_address_for_the_same_endpoint
+         {
+            public and_then_retracts_the_first_address() => RegistryInTheAnnouncingRole.RetractEndpointAddress(_endpointId, _address);
+
+            [XF] public void the_new_address_is_still_listed() => _registryInTheReadingRole.ServerEndpointAddresses.Single().Must().Be(_replacementAddress);
+         }
       }
    }
 

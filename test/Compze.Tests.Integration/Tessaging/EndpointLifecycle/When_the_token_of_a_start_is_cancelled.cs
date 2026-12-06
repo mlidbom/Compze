@@ -48,7 +48,7 @@ public class When_the_token_of_a_start_is_cancelled : EndpointStartSpecification
       await _peerWithholdingItsAnswer!.AwaitARequestAsync(patience.Token);
    }
 
-   void RetractThePeerWithholdingItsAnswerFromTheRegistry() => Registry.RetractEndpointAddress(_peerWithholdingItsAnswersId);
+   void RetractThePeerWithholdingItsAnswerFromTheRegistry() => Registry.RetractEndpointAddress(_peerWithholdingItsAnswersId, _peerWithholdingItsAnswer!.Address);
 
    public class before_an_exactly_once_endpoint_is_started_with_it : When_the_token_of_a_start_is_cancelled
    {
