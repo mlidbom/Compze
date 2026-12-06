@@ -400,7 +400,9 @@ public abstract class EndpointBuilder
          [..advertised.Select(it => it.CanonicalString)],
          new SubscriptionNotificationSupport(container.RootResolver.Resolve<EndpointInstance>().Id, [..handlers.Publishers]));
       discovery.RegisterQueryHandler<EndpointInformationQuery, EndpointInformation>((_, _, _) => advertisement);
-      discovery.RegisterQueryHandler<DeliveryStartedOrResumedNotice, SubscriptionAcknowledgement>((notice, _, _) => handlers.Accept(notice));
+      var deliveringPublisherInstances = container.RootResolver.Resolve<DeliveringPublisherInstances>();
+      //A start notice always arrives from another endpoint, over the wire.
+      discovery.RegisterQueryHandler<DeliveryStartedOrResumedNotice, SubscriptionAcknowledgement>((notice, _, sender) => deliveringPublisherInstances.Accept(notice, sender._assert().NotNull()));
       discovery.RegisterQueryHandler<SubscriberConfirmationRequest, SubscriptionAcknowledgement>((request, scope, _) => scope.Resolve<BestEffortAttachments>().Confirm(request));
 
       return createEndpoint(container);

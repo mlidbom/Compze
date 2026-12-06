@@ -1,3 +1,4 @@
+using Compze.Contracts;
 using Compze.TypeIdentifiers;
 using Compze.DependencyInjection;
 using Compze.Threading.Tasks;
@@ -5,6 +6,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.TessageBus._private.TessageHandling.Dispatching;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging.TessageBus._internal;
+using Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 
 namespace Compze.Tessaging.TessageBus._private;
 
@@ -14,12 +16,13 @@ static class BestEffortTessagingRequestHandlersRegistrar
    /// endpoint's one transport server — the protocol registration supplies the server itself.</summary>
    public static IComponentRegistrar BestEffortTessagingRequestHandlers(this IComponentRegistrar registrar)
       => registrar.Register(BestEffortTeventDirectDispatcher.RegisterWith)
+                  .Register(DeliveringPublisherInstances.RegisterWith)
                   .Register(_private.BestEffortTessagingRequestHandlers.RegisterWith);
 }
 
 ///<summary>The best-effort tier's contribution to the endpoint's transport server, served identically over named pipes and TCP:<br/>
 /// dispatches an arriving best-effort tevent directly to the endpoint's handlers (<see cref="BestEffortTeventDirectDispatcher"/> —<br/>
-/// no inbox, no dedup, no retry). The exactly-once request kinds are the exactly-once pipeline's own contribution<br/>
+/// no inbox, no dedup, no retry), in its turn among the tevents of its publisher's instances (<see cref="DeliveringPublisherInstances"/>). The exactly-once request kinds are the exactly-once pipeline's own contribution<br/>
 /// (<see cref="ExactlyOnceTessagingRequestHandlers"/>): on an endpoint that wires no inbox they have no handler, so an arriving<br/>
 /// exactly-once tessage fails loud and stays undelivered on the sender — never silently downgraded.</summary>
 class BestEffortTessagingRequestHandlers : ITransportRequestHandlerContribution
@@ -27,12 +30,12 @@ class BestEffortTessagingRequestHandlers : ITransportRequestHandlerContribution
    public static void RegisterWith(IComponentRegistrar registrar) =>
       registrar.Register(
          Singleton.ForSet<ITransportRequestHandlerContribution>()
-                  .CreatedBy((BestEffortTeventDirectDispatcher bestEffortTeventDirectDispatcher, ITessagingSerializer serializer, ITypeMap typeMap, ReceivedTessageTypes receivedTessageTypes)
-                                => new BestEffortTessagingRequestHandlers(bestEffortTeventDirectDispatcher, serializer, typeMap, receivedTessageTypes)));
+                  .CreatedBy((BestEffortTeventDirectDispatcher bestEffortTeventDirectDispatcher, DeliveringPublisherInstances deliveringPublisherInstances, ITessagingSerializer serializer, ITypeMap typeMap, ReceivedTessageTypes receivedTessageTypes)
+                                => new BestEffortTessagingRequestHandlers(bestEffortTeventDirectDispatcher, deliveringPublisherInstances, serializer, typeMap, receivedTessageTypes)));
 
    public IReadOnlyDictionary<TransportRequestKind, TransportRequestHandler> RequestHandlers { get; }
 
-   BestEffortTessagingRequestHandlers(BestEffortTeventDirectDispatcher bestEffortTeventDirectDispatcher, ITessagingSerializer serializer, ITypeMap typeMap, ReceivedTessageTypes receivedTessageTypes)
+   BestEffortTessagingRequestHandlers(BestEffortTeventDirectDispatcher bestEffortTeventDirectDispatcher, DeliveringPublisherInstances deliveringPublisherInstances, ITessagingSerializer serializer, ITypeMap typeMap, ReceivedTessageTypes receivedTessageTypes)
    {
       RequestHandlers = new Dictionary<TransportRequestKind, TransportRequestHandler>
       {
@@ -42,10 +45,15 @@ class BestEffortTessagingRequestHandlers : ITransportRequestHandlerContribution
       return;
 
       //The acknowledgement is written after the handlers have executed, so one-tessage-in-flight-per-destination keeps handling in send order.
+      //A dropped tevent is acknowledged too: the publisher has nothing to do about it.
       async Task<string> DispatchDirectlyAsync(TransportRequest request, RemoteCallLifetime? _, CancellationToken endpointForcedStop)
       {
          receivedTessageTypes.AssertThisEndpointMapsTheTypeOf(request);
-         await bestEffortTeventDirectDispatcher.DispatchAsync(new TransportTessage.InComing(request.Body, request.PayloadTypeIdString, request.TessageId, typeMap, serializer), endpointForcedStop).caf();
+         var tevent = new TransportTessage.InComing(request.Body, request.PayloadTypeIdString, request.TessageId, typeMap, serializer);
+         var publisher = request.Publisher._assert().NotNull();
+         var sender = request.SenderPresence._assert().NotNull();
+         if(!await deliveringPublisherInstances.HandleInTurnAsync(publisher, sender, () => bestEffortTeventDirectDispatcher.DispatchAsync(tevent, endpointForcedStop)).caf())
+            bestEffortTeventDirectDispatcher.Dropped(tevent);
          return "";
       }
    }

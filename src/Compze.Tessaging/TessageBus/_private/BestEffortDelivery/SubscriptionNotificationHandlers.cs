@@ -29,9 +29,24 @@ sealed class SubscriptionNotificationHandlers : IDisposable
    internal bool Expects(EndpointId publisher) => _publishers.ContainsKey(publisher);
    internal bool HasConfirmationFrom(EndpointId publisher, Guid instance) => _publishers[publisher].HasConfirmationFrom(instance);
 
-   internal SubscriptionAcknowledgement Accept(DeliveryStartedOrResumedNotice notice) =>
-      new(notice.SubscriberInstance == _instance.Id && !_stopping.IsCancellationRequested
-          && _publishers.TryGetValue(notice.Publisher, out var publisher) && publisher.Accept(notice));
+   ///<summary>Whether <paramref name="notice"/> is for this endpoint instance, from a publisher a handler is registered for, and<br/>
+   /// arrives before the handlers stopped.</summary>
+   internal bool CanAccept(DeliveryStartedOrResumedNotice notice) =>
+      notice.SubscriberInstance == _instance.Id && !_stopping.IsCancellationRequested && _publishers.ContainsKey(notice.Publisher);
+
+   ///<summary>Requests the handlers of the notice's publisher, unless they were requested for this notice, or a later one of the<br/>
+   /// same attachment, already. Called once <see cref="DeliveringPublisherInstances"/> has let the notice through.</summary>
+   internal void Accept(DeliveryStartedOrResumedNotice notice)
+   {
+      if(!_stopping.IsCancellationRequested) _publishers[notice.Publisher].Accept(notice);
+   }
+
+   ///<summary>Requests the handlers of <paramref name="publisher"/>, if any are registered for it: delivery from it started<br/>
+   /// again with no start notice, as when an earlier instance of it took the place of a newer one that is gone.</summary>
+   internal void RequestFor(EndpointId publisher)
+   {
+      if(!_stopping.IsCancellationRequested && _publishers.TryGetValue(publisher, out var itsHandlers)) itsHandlers.RequestEveryHandler();
+   }
 
    internal async Task StopAsync()
    {
@@ -49,13 +64,17 @@ sealed class SubscriptionNotificationHandlers : IDisposable
 
       internal bool HasConfirmationFrom(Guid instance) => _monitor.Locked(() => _latest?.PublisherInstance == instance);
 
-      internal bool Accept(DeliveryStartedOrResumedNotice notice) => _monitor.Locked(() =>
+      internal void Accept(DeliveryStartedOrResumedNotice notice) => _monitor.Locked(() =>
       {
-         if(_latest?.PublisherInstance == notice.PublisherInstance && _latest.Attachment == notice.Attachment && _latest.Number >= notice.Number) return true;
+         if(_latest?.PublisherInstance == notice.PublisherInstance && _latest.Attachment == notice.Attachment && _latest.Number >= notice.Number) return;
          _latest = notice;
-         foreach(var handler in Handlers) handler.Request();
-         return true;
+         RequestEveryHandler();
       });
+
+      internal void RequestEveryHandler()
+      {
+         foreach(var handler in Handlers) handler.Request();
+      }
    }
 
    sealed class Handler

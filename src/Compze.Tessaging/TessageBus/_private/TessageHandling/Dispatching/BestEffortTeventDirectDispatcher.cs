@@ -55,6 +55,10 @@ class BestEffortTeventDirectDispatcher
       }
    }
 
+   ///<summary>A best-effort tevent this endpoint received and handles not at all, as one of a publisher's earlier instance after a<br/>
+   /// later instance's delivery started (<see cref="BestEffortDelivery.DeliveringPublisherInstances"/>): nothing further happens with it.</summary>
+   public void Dropped(TransportTessage.InComing transportTessage) => _tessagesInFlightTracker.DoneWith(transportTessage, _endpointId, exception: null);
+
    IPublisherTevent<ITevent> PrepareForDispatch(TransportTessage.InComing transportTessage)
    {
       try

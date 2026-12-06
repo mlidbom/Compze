@@ -101,6 +101,11 @@ public abstract partial class Endpoint
          var failuresBeforeJoining = failures.Count;
          try
          {
+            await PhaseAsync("dropping the best-effort tevents waiting for a publisher's handover", () =>
+            {
+               _endpoint.ServiceLocator.Resolve<Compze.Tessaging.TessageBus._private.BestEffortDelivery.DeliveringPublisherInstances>().Stop();
+               return Task.CompletedTask;
+            }).caf();
             await PhaseAsync("stopping subscription notification handlers", () => _endpoint.ServiceLocator.Resolve<Compze.Tessaging.TessageBus._private.BestEffortDelivery.SubscriptionNotificationHandlers>().StopAsync()).caf();
             await PhaseAsync("draining admitted remote executions", handlers.AwaitRemoteExecutionsAsync).caf();
             await PhaseAsync("stopping outgoing delivery streams", () => _endpoint.StopSendingAsync(ReportStopPhase)).caf();
