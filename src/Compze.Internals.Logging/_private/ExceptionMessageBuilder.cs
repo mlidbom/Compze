@@ -4,12 +4,12 @@ using System.Text;
 
 namespace Compze.Internals.Logging._private;
 
-static class ExceptionTessageBuilder
+static class ExceptionMessageBuilder
 {
    const string LineSeparator = "----------------------------------------------------";
    const string IndentWith = "   ";
    const int StartDepth = 1;
-   public static string BuildExceptionLogTessage(Exception exception, Type type, string caller, string message)
+   public static string BuildExceptionLogMessage(Exception exception, Type type, string caller, string message)
    {
       var builder = new StringBuilder();
 
@@ -19,43 +19,43 @@ static class ExceptionTessageBuilder
                                                           {IndentWith}MESSAGE: {message} 
                                                           """);
 
-      if(exception is AggregateException taggregateException)
+      if(exception is AggregateException aggregateException)
       {
-         builder.AppendLine(BuildAggregateExceptionTessage(taggregateException, depth: StartDepth));
+         builder.AppendLine(BuildAggregateExceptionMessage(aggregateException, depth: StartDepth));
       } else
       {
-         builder.Append(BuildRegularExceptionTessage(exception, depth: StartDepth));
+         builder.Append(BuildRegularExceptionMessage(exception, depth: StartDepth));
       }
 
       return builder.ToString();
    }
 
-   static string BuildAggregateExceptionTessage(AggregateException taggregateException, int depth)
+   static string BuildAggregateExceptionMessage(AggregateException aggregateException, int depth)
    {
       return $"""
               {LineSeparator} AggregateException
               StackTrace:
               {LineSeparator}
-              {taggregateException.StackTrace}
+              {aggregateException.StackTrace}
               {LineSeparator}
-              {BuildInnerExceptionsTessages(taggregateException.InnerExceptions, depth)}
+              {BuildInnerExceptionsMessages(aggregateException.InnerExceptions, depth)}
               """.IndentToDepth(IndentWith, depth);
    }
 
-   static string BuildInnerExceptionsTessages(ReadOnlyCollection<Exception> exceptions, int depth) =>
+   static string BuildInnerExceptionsMessages(ReadOnlyCollection<Exception> exceptions, int depth) =>
       exceptions.Select((exception, index) => $"""
                                                {LineSeparator} Inner Exception {index + 1}
-                                               {(exception is AggregateException taggregateException ?
-                                                    BuildAggregateExceptionTessage(taggregateException, 1) :
-                                                    BuildRegularExceptionTessage(exception, depth + 1))}
+                                               {(exception is AggregateException aggregateException ?
+                                                    BuildAggregateExceptionMessage(aggregateException, 1) :
+                                                    BuildRegularExceptionMessage(exception, depth + 1))}
                                                """)
                 .Select(it => it.IndentToDepth("   ", depth))
                 .Join(Environment.NewLine);
 
-   static string BuildRegularExceptionTessage(Exception exception, int depth) =>
+   static string BuildRegularExceptionMessage(Exception exception, int depth) =>
       $"""
           Type: {exception.GetType().FullName}
-          Tessage:
+          Message:
           {LineSeparator}
           {exception.Message}
           {LineSeparator}

@@ -10,10 +10,10 @@ sealed class ConsoleLogBackend : ILogBackend
 
    public void Write(LogLine line) => Console.WriteLine(Rendered(line));
 
-   ///<remarks>An error with an exception gets the multi-line layout of <see cref="ExceptionTessageBuilder"/>; every other line is one line of text, with any exception appended.</remarks>
+   ///<remarks>An error with an exception gets the multi-line layout of <see cref="ExceptionMessageBuilder"/>; every other line is one line of text, with any exception appended.</remarks>
    static string Rendered(LogLine line) =>
       line is { Level: LogLevel.Error, Exception: {} exception }
-         ? ExceptionTessageBuilder.BuildExceptionLogTessage(exception, line.SourceType, line.CallerMember, line.RenderedMessage()) + ActivitySuffix()
+         ? ExceptionMessageBuilder.BuildExceptionLogMessage(exception, line.SourceType, line.CallerMember, line.RenderedMessage()) + ActivitySuffix()
          : $"{DateTime.Now:HH:mm:ss.fff} {LevelCode(line.Level)} {LogSourceFormatter.Format(line.SourceType.Name, line.CallerMember)} ### {line.RenderedMessage()}{ActivitySuffix()}{ExceptionSuffix(line.Exception)}";
 
    static string LevelCode(LogLevel level) => level switch
