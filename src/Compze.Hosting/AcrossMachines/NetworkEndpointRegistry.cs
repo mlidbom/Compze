@@ -75,7 +75,16 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
    public void AnnounceEndpointAddress(EndpointId endpointId, EndpointAddress address) => _participation.Update(it => it.Announce(endpointId, address));
 
    ///<summary>Retracts the endpoint's announced address — what an endpoint does when it stops listening.</summary>
-   public void RetractEndpointAddress(EndpointId endpointId) => _participation.Update(it => it.Retract(endpointId));
+   public void RetractEndpointAddress(EndpointId endpointId)
+   {
+      //bug: In a process that runs two instances of one endpoint, as when it starts the new instance before it stops the
+      //   old one, the old instance's retraction removes the new one's address, which the new one's announcement put in
+      //   place of the old in this registry's announcements. The endpoint is then listed nowhere. A retraction should
+      //   remove only the address of the instance that retracts, which IEndpointAddressAnnouncer.RetractEndpointAddress
+      //   doesn't carry: that is a change to Compze.Tessaging's public API, waiting for Magnus. See
+      //   src/Compze.Tessaging/dev_docs/when-two-instances-of-an-endpoint-meet.md. (2026-12-06)
+      _participation.Update(it => it.Retract(endpointId));
+   }
 
    ///<summary>Ends the connection to the server, which takes what this process announced out of the registry.</summary>
    public async ValueTask DisposeAsync()
