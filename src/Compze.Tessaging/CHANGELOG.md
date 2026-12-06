@@ -6,11 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.32.2-alpha
 
+- **An internal listener outside any endpoint,** which Compze.Tessaging.Hosting.Testing's `IEndpointThatFailsItsConnections` listens through. Nothing a consumer of this package sees changed.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Abstractions 0.11.0-alpha (was 0.10.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.32.1-alpha
 
-- **An internal listener outside any endpoint,** which Compze.Tessaging.Hosting.Testing's `IEndpointThatFailsItsConnections` listens through. Nothing a consumer of this package sees changed.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.16.0-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.32.0-alpha
