@@ -8,6 +8,7 @@ public static partial class TimeSpanCE
 {
    static readonly TimeSpan OneMicrosecond = 1.Microseconds();
    static readonly TimeSpan OneMillisecond = 1.Milliseconds();
+   static readonly TimeSpan OneMinute = 1.Minutes();
 
    const long TicksPerMillisecond = TimeSpan.TicksPerMillisecond; //10000
    const long TicksPerMicroSecond = TicksPerMillisecond / 1000;   //10
