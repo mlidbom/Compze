@@ -14,11 +14,7 @@ public abstract class ContainerBuilder : IContainerBuilder
 
    internal bool IsClone { get; set; }
 
-   protected ContainerBuilder(IComponentRegistrar? registrar)
-   {
-      _registrar = registrar ?? new ComponentRegistrar();
-      ((ComponentRegistrar)_registrar).SetBuilder(this);
-   }
+   protected ContainerBuilder() => _registrar = new ComponentRegistrar(this);
 
    IComponentRegistrar IContainerBuilder.Registrar => _registrar;
 

@@ -6,7 +6,7 @@ using Compze.Internals.SystemCE.LinqCE;
 
 namespace Compze.DependencyInjection.Autofac;
 
-public sealed class AutofacContainerBuilder(IComponentRegistrar? registrar = null) : ContainerBuilder(registrar), IAutofacBuilderInternals
+public sealed class AutofacContainerBuilder : ContainerBuilder, IAutofacBuilderInternals
 {
    readonly global::Autofac.ContainerBuilder _containerBuilder = new();
 
@@ -118,7 +118,7 @@ public sealed class AutofacContainerBuilder(IComponentRegistrar? registrar = nul
       _containerBuilder.Register(_ => builtContainer).SingleInstance().ExternallyOwned();
       // ReSharper restore AccessToModifiedClosure
       var container = _containerBuilder.Build();
-      builtContainer = new AutofacContainer(container, RegisteredComponents(), Registrar);
+      builtContainer = new AutofacContainer(container, RegisteredComponents());
       return builtContainer;
    }
    global::Autofac.ContainerBuilder IAutofacBuilderInternals.ContainerBuilder => _containerBuilder;

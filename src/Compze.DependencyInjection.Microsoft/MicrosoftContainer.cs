@@ -10,8 +10,8 @@ public sealed class MicrosoftContainer : DependencyInjectionContainer, IRootReso
    readonly ServiceProvider _serviceProvider;
    bool _isDisposed;
 
-   internal MicrosoftContainer(ServiceProvider serviceProvider, IReadOnlyList<ComponentRegistration> registrations, IComponentRegistrar sourceRegistrar)
-      : base(registrations, sourceRegistrar) =>
+   internal MicrosoftContainer(ServiceProvider serviceProvider, IReadOnlyList<ComponentRegistration> registrations)
+      : base(registrations) =>
       _serviceProvider = serviceProvider;
 
    protected override MicrosoftContainerBuilder CreateCloneContainerBuilder() => (MicrosoftContainerBuilder)base.CreateCloneContainerBuilder();
@@ -70,7 +70,7 @@ public sealed class MicrosoftContainer : DependencyInjectionContainer, IRootReso
       }
    }
 
-   protected override ContainerBuilder CreateConcreteBuilder(IComponentRegistrar registrar) => new MicrosoftContainerBuilder(registrar);
+   protected override ContainerBuilder CreateConcreteBuilder() => new MicrosoftContainerBuilder();
 
    sealed class Scope(IScopeResolver scopeResolver, Action onDispose) : IScope
    {

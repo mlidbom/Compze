@@ -8,8 +8,8 @@ public sealed class AutofacContainer : DependencyInjectionContainer, IRootResolv
 {
    readonly IContainer _container;
 
-   internal AutofacContainer(IContainer container, IReadOnlyList<ComponentRegistration> registrations, IComponentRegistrar sourceRegistrar)
-      : base(registrations, sourceRegistrar) =>
+   internal AutofacContainer(IContainer container, IReadOnlyList<ComponentRegistration> registrations)
+      : base(registrations) =>
       _container = container;
 
    protected override AutofacContainerBuilder CreateCloneContainerBuilder() => (AutofacContainerBuilder)base.CreateCloneContainerBuilder();
@@ -34,7 +34,7 @@ public sealed class AutofacContainer : DependencyInjectionContainer, IRootResolv
 
    public override async ValueTask DisposeAsync() => await _container.DisposeAsync().caf();
 
-   protected override ContainerBuilder CreateConcreteBuilder(IComponentRegistrar registrar) => new AutofacContainerBuilder(registrar);
+   protected override ContainerBuilder CreateConcreteBuilder() => new AutofacContainerBuilder();
 
    sealed class Scope(IScopeResolver scopeResolver, ILifetimeScope lifetimeScope) : IScope
    {

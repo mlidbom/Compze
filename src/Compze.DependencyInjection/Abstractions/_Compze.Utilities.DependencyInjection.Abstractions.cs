@@ -13,10 +13,6 @@ public interface IComponentRegistrar
 
    bool IsClone { get; }
    bool IsRegistered<TComponent>() where TComponent : class;
-
-   TTestingRegistrar? TryGetTestingRegistrar<TTestingRegistrar>() where TTestingRegistrar : class;
-
-   IComponentRegistrar Clone();
 }
 
 /// <summary>

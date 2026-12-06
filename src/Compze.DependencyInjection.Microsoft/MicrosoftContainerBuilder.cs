@@ -5,7 +5,7 @@ using Compze.DependencyInjection.Microsoft._private;
 
 namespace Compze.DependencyInjection.Microsoft;
 
-public sealed class MicrosoftContainerBuilder(IComponentRegistrar? registrar = null) : ContainerBuilder(registrar), IMicrosoftBuilderInternals
+public sealed class MicrosoftContainerBuilder : ContainerBuilder, IMicrosoftBuilderInternals
 {
    readonly IServiceCollection _services = new ServiceCollection();
 
@@ -82,7 +82,7 @@ public sealed class MicrosoftContainerBuilder(IComponentRegistrar? registrar = n
       {
          ValidateScopes = !Options.AllowScopedResolutionFromRoot
       });
-      builtContainer = new MicrosoftContainer(serviceProvider, RegisteredComponents(), Registrar);
+      builtContainer = new MicrosoftContainer(serviceProvider, RegisteredComponents());
       return builtContainer;
    }
    IServiceCollection IMicrosoftBuilderInternals.ServiceCollection => _services;

@@ -19,7 +19,7 @@ namespace Compze.TypeIdentifiers.Specifications;
 /// </summary>
 public class When_components_declare_the_type_mappings_they_require
 {
-   static IContainerBuilder NewContainerBuilder() => new MicrosoftContainerBuilder(new ComponentRegistrar());
+   static IContainerBuilder NewContainerBuilder() => new MicrosoftContainerBuilder();
 
    static bool IsStableTypeString(string persistedTypeString) => !persistedTypeString.Contains(", 0", StringComparison.Ordinal);
 
@@ -93,7 +93,7 @@ public class When_components_declare_the_type_mappings_they_require
          //A type from an assembly the source container never declared, so it can only reach a map through the clone's
          //own declaration. Stable-named because that assembly declares no type↔GUID mappings of its own.
          var cloneBuilder = sourceContainer.CreateCloneContainerBuilder();
-         cloneBuilder.Registrar.RequireStableTypeNamesFromAssemblyContaining<ComponentRegistrar>();
+         cloneBuilder.Registrar.RequireStableTypeNamesFromAssemblyContaining<ContainerOptions>();
 
          _sourceTypeMap = sourceContainer.RootResolver.Resolve<ITypeMap>();
          _cloneTypeMap = cloneBuilder.Build().RootResolver.Resolve<ITypeMap>();
@@ -103,13 +103,13 @@ public class When_components_declare_the_type_mappings_they_require
          => ReferenceEquals(_cloneTypeMap, _sourceTypeMap).Must().BeFalse();
 
       [XF] public void covers_the_requirement_the_clone_itself_declared()
-         => IsStableTypeString(_cloneTypeMap.GetId(typeof(ComponentRegistrar)).CanonicalString).Must().BeTrue();
+         => IsStableTypeString(_cloneTypeMap.GetId(typeof(ContainerOptions)).CanonicalString).Must().BeTrue();
 
       [XF] public void still_covers_the_requirements_inherited_from_the_source()
          => _cloneTypeMap.GetId(typeof(RegistrationTestEntity)).CanonicalString.Must().Contain(", 0");
 
       [XF] public void leaves_the_sources_own_map_without_the_clones_requirement()
-         => _sourceTypeMap.TryGetId(typeof(ComponentRegistrar), out _).Must().BeFalse();
+         => _sourceTypeMap.TryGetId(typeof(ContainerOptions), out _).Must().BeFalse();
    }
 }
 

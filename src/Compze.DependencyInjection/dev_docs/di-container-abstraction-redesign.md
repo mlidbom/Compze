@@ -11,7 +11,7 @@ This blocked ASP.NET Core integration: two Kestrel instances sharing one contain
 ```
 IContainerBuilder              — IComponentRegistrar Registrar, Build() → IDependencyInjectionContainer
 IDependencyInjectionContainer  — IRootResolver RootResolver, IScopeFactory ScopeFactory, Clone() → IContainerBuilder
-IComponentRegistrar             — Register(), fluent API, testing strategy, Clone()
+IComponentRegistrar             — Register(), IsRegistered(), IsClone; the fluent API
 IRootResolver                  — Resolve() at root (singletons, transients)
 IScopeFactory                  — BeginScope() → IScope
 IScope                         — IScopeResolver Resolver, Dispose()
@@ -24,7 +24,7 @@ All interfaces defined in `Compze.DependencyInjection/Abstractions/_Compze.Utili
 ### Design rationale
 
 - **`IContainerBuilder`**: Composes `IComponentRegistrar` and `Build()`. No `Register()` methods — registration is the registrar's job, building is the builder's job. Not disposable — the built container owns all resources. Orchestration code holds the builder to finalize. Wiring code receives `builder.Registrar` or just `IComponentRegistrar` directly.
-- **`IComponentRegistrar`**: Unchanged role. 71 extension methods target it across the codebase. Testing strategy via subtype polymorphism (`TestingComponentRegistrar`). Wiring code receives this — never needs `Build()`. Owns `Clone()` for cloning the registrar with its registrations.
+- **`IComponentRegistrar`**: Unchanged role. The registration extension methods across the codebase target it. Wiring code receives this — never needs `Build()`. Each builder creates its own; a consumer can't supply one (the testing-registrar strategy, `TryGetTestingRegistrar` and `Clone()`, was removed on 2026-12-06: see `di-component-registrar-analysis.md`).
 - **`IDependencyInjectionContainer`**: The built container. Composes `IRootResolver`, `IScopeFactory`, and `Clone()` — doesn't inherit from them. Only orchestration code (endpoint startup, container lifecycle) holds this.
 - **`IRootResolver`**: Root-level resolution. Goes to code that only needs to resolve — `Endpoint`.
 - **`IScopeFactory`**: Creates scopes. Goes to transport servers, executors, extension methods (`ExecuteInIsolatedScope`, etc.).
@@ -64,7 +64,7 @@ Cloning is **permanent** infrastructure (not being removed). It creates a new co
 
 This is **distinct from child containers** (future). Child containers delegate **all** singletons to the parent. Cloning delegates **only** opted-in singletons.
 
-`Clone()` lives on `IDependencyInjectionContainer`, returning `IContainerBuilder`. `IComponentRegistrar` also has `Clone()` for cloning the registrar with its registrations (used internally by the container clone implementation).
+`Clone()` lives on `IDependencyInjectionContainer`, returning `IContainerBuilder`: a new builder of the container's kind, with its own registrar, given the container's registrations.
 
 ### Clone usage patterns
 

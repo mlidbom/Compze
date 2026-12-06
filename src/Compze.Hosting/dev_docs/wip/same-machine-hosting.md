@@ -219,7 +219,7 @@ class SameMachineEnvironment(InterprocessEndpointRegistry registry) : IEndpointE
 }
 
 using var registry = InterprocessEndpointRegistry.OpenOrCreate("MySuite.EndpointRegistry", dataDirectory);
-var host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder(new ComponentRegistrar()), new SameMachineEnvironment(registry));
+var host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder(), new SameMachineEnvironment(registry));
 host.RegisterEndpoint(new BackgroundWorkerEndpointDeclaration());
 await host.StartAsync();
 ```

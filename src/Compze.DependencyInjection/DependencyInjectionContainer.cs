@@ -10,14 +10,12 @@ public abstract class DependencyInjectionContainer : IDependencyInjectionContain
    static readonly ILogger Log = CompzeLogger.For<DependencyInjectionContainer>();
 
    readonly IReadOnlyList<ComponentRegistration> _registrations;
-   readonly IComponentRegistrar _sourceRegistrar;
    readonly IReadOnlySet<Type> _singularServiceTypes;
    readonly IReadOnlySet<Type> _componentSetServiceTypes;
 
-   protected DependencyInjectionContainer(IReadOnlyList<ComponentRegistration> registrations, IComponentRegistrar sourceRegistrar)
+   protected DependencyInjectionContainer(IReadOnlyList<ComponentRegistration> registrations)
    {
       _registrations = registrations;
-      _sourceRegistrar = sourceRegistrar;
       _singularServiceTypes = registrations.Where(it => !it.IsComponentSetMember).SelectMany(it => it.ServiceTypes).ToHashSet();
       _componentSetServiceTypes = registrations.Where(it => it.IsComponentSetMember).SelectMany(it => it.ServiceTypes).ToHashSet();
    }
@@ -56,7 +54,7 @@ public abstract class DependencyInjectionContainer : IDependencyInjectionContain
    {
       Log.Info($"Cloning IDependencyInjectionContainer: {GetHashCode()}");
       IRootResolver sourceRootResolver = (IRootResolver)this;
-      var cloneBuilder = CreateConcreteBuilder(_sourceRegistrar.Clone());
+      var cloneBuilder = CreateConcreteBuilder();
       cloneBuilder.IsClone = true;
 
       _registrations
@@ -71,7 +69,7 @@ public abstract class DependencyInjectionContainer : IDependencyInjectionContain
    {
       Log.Info($"Creating child container builder from IDependencyInjectionContainer: {GetHashCode()}");
       IRootResolver parentRootResolver = (IRootResolver)this;
-      var childBuilder = CreateConcreteBuilder(_sourceRegistrar.Clone());
+      var childBuilder = CreateConcreteBuilder();
 
       _registrations.Where(it => !it.IsComponentSetMember)
                     .ForEach(registration => childBuilder.Registrar.Register(registration.CreateChildRegistration(parentRootResolver)));
@@ -111,7 +109,7 @@ public abstract class DependencyInjectionContainer : IDependencyInjectionContain
       }
    }
 
-   protected abstract ContainerBuilder CreateConcreteBuilder(IComponentRegistrar registrar);
+   protected abstract ContainerBuilder CreateConcreteBuilder();
 
    public abstract void Dispose();
    public abstract ValueTask DisposeAsync();
