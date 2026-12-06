@@ -2,6 +2,7 @@ using System.Data.Common;
 using Compze.DbPool;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Sql.Common._internal;
+using Compze.Sql.Testing._private;
 
 namespace Compze.Sql.Testing._internal;
 

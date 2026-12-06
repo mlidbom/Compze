@@ -44,10 +44,10 @@ abstract class ConnectionSource<TConnection, TSettings> : ConnectionSource
    {
       var set = new TSettings();
       settings(set);
-      return HasEach(set) ? this : _withEachOtherSettings.Locked(it => it.GetOrAdd(set.ConnectionString, constructor: () => WithSettings(set)));
+      return AlreadyHas(set) ? this : _withEachOtherSettings.Locked(it => it.GetOrAdd(set.ConnectionString, constructor: () => NewSourceWith(set)));
    }
 
-   bool HasEach(TSettings settings)
+   bool AlreadyHas(TSettings settings)
    {
       var withThem = KnownSettings;
       Apply(settings, withThem);
@@ -66,7 +66,7 @@ abstract class ConnectionSource<TConnection, TSettings> : ConnectionSource
 
    ///<summary>The source of connections with the settings <paramref name="settings"/> as well as this source's: <see cref="With"/> makes each<br/>
    /// once.</summary>
-   protected abstract ConnectionSource<TConnection, TSettings> WithSettings(TSettings settings);
+   protected abstract ConnectionSource<TConnection, TSettings> NewSourceWith(TSettings settings);
 
    ///<summary>The sources <see cref="With"/> has made of this one.</summary>
    protected IReadOnlyList<ConnectionSource<TConnection, TSettings>> SourcesWithOtherSettings => _withEachOtherSettings.Locked(it => (IReadOnlyList<ConnectionSource<TConnection, TSettings>>)[..it.Values]);

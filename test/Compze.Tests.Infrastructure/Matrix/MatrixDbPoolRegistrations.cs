@@ -25,6 +25,17 @@ public static class MatrixDbPoolRegistrations
       public IComponentRegistrar CurrentTestsDbPoolIfNotCloneContainer(TimeSpan reservationLength, TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool) =>
          @this.CurrentTestsDbPoolIfNotCloneContainer((TimeSpan?)reservationLength, schemas);
 
+      ///<summary>Registers the current test's database pool on this root, whose databases each have one pooled connection, and whose endpoints<br/>
+      /// create their tables, as production does: a second writer can complete only after the first released it. Hosts that reuse the root,<br/>
+      /// <see cref="CurrentTestsEndpointHost.Create(Compze.DependencyInjection.Abstractions.IDependencyInjectionContainer)"/>, get the same<br/>
+      /// databases each time.</summary>
+      public IComponentRegistrar CurrentTestsDbPoolWithOneConnectionPerDatabase()
+      {
+         Contract.State.Assert(!@this.IsClone && !@this.IsRegistered<global::Compze.DbPool.IDbPool>(), () => "Select the pool on the root, once.");
+         @this.CurrentTestsSerializersIfNotClonedContainer();
+         return TestEnv.SqlLayer.RegisterDbPoolWithOneConnectionPerDatabase(@this, TestDatabaseSchemas.CreatedByTheirUsers);
+      }
+
       IComponentRegistrar CurrentTestsDbPoolIfNotCloneContainer(TimeSpan? reservationLength, TestDatabaseSchemas schemas)
       {
          if(@this.IsRegistered<global::Compze.DbPool.IDbPool>()) return @this;

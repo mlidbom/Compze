@@ -63,7 +63,7 @@ sealed class ConfiguredConnectionSource<TConnection, TSettings> : ConnectionSour
 
    internal override TSettings KnownSettings => new() { ConnectionString = _connectionString };
 
-   protected override ConnectionSource<TConnection, TSettings> WithSettings(TSettings settings)
+   protected override ConnectionSource<TConnection, TSettings> NewSourceWith(TSettings settings)
    {
       var builder = KnownSettings;
       Apply(settings, builder);

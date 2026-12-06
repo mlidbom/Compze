@@ -30,6 +30,8 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
    readonly ConcurrentQueue<TessageId> _remotelyObserved = new();
    readonly TaskCompletionSource _publishedTwo = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource _subscriberServingAgain = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly IDependencyInjectionContainer _root = TestEnv.DIContainer.CreateTestingContainerBuilder()
+      ._mutate(it => it.Registrar.CurrentTestsDbPoolWithOneConnectionPerDatabase()).Build();
    readonly ConcurrentQueue<int> _local = new();
    readonly ConcurrentQueue<int> _remote = new();
    readonly TaskCompletionSource _remoteHandledTwo = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -48,7 +50,7 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
 
    void BuildHost()
    {
-      _host = CurrentTestsEndpointHost.CreateWithOneConnectionPerDatabase();
+      _host = CurrentTestsEndpointHost.Create(_root);
       _publisher = _host.RegisterEndpoint(new Publisher(this));
       _subscriber = _host.RegisterEndpoint(new Subscriber(this));
    }
@@ -260,7 +262,8 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
 
    protected override async Task DisposeAsyncInternal()
    {
-      await _host.DisposeAsync();
+      try { await _host.DisposeAsync(); }
+      finally { await _root.DisposeAsync(); }
    }
 
    void Participate(INumberedExactlyOnceTevent tevent, IUnitOfWorkResolver scope)

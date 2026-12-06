@@ -2,7 +2,7 @@ using System.Data.Common;
 using Compze.DbPool;
 using Compze.Sql.Common._internal;
 
-namespace Compze.Sql.Testing._internal;
+namespace Compze.Sql.Testing._private;
 
 ///<summary>The <see cref="ConnectionSource"/> of a database a DbPool holds for a reservation, which opens the connections to it, and never tells<br/>
 /// its connection string: an <see cref="IReservedDatabase{TConnection}"/>.</summary>
@@ -34,7 +34,7 @@ sealed class ReservedDatabaseConnectionSource<TConnection, TSettings> : Connecti
 
    internal override TSettings KnownSettings => new() { ConnectionString = _settings.ConnectionString };
 
-   protected override ConnectionSource<TConnection, TSettings> WithSettings(TSettings settings)
+   protected override ConnectionSource<TConnection, TSettings> NewSourceWith(TSettings settings)
    {
       var known = KnownSettings;
       Apply(settings, known);

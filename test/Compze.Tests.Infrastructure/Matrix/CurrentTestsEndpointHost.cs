@@ -29,17 +29,6 @@ public static class CurrentTestsEndpointHost
       return TestingEndpointHost.Create(rootContainer, registrar => components.Transport.RegisterEndpointTransport(registrar), PersistenceFor(components.SqlLayer));
    }
 
-   ///<summary>Builds and owns a root whose test databases each have one pooled connection, and whose endpoints create their tables, as<br/>
-   /// production does: a second writer can complete only after the first released it.</summary>
-   public static TestingEndpointHost CreateWithOneConnectionPerDatabase()
-   {
-      var components = TestCasePluggableComponentsExtractor.ToPluggableComponents();
-      var builder = components.DiContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer();
-      components.SqlLayer.RegisterDbPoolWithOneConnectionPerDatabase(builder.Registrar, TestDatabaseSchemas.CreatedByTheirUsers);
-      return TestingEndpointHost.Create(builder, registrar => components.Transport.RegisterEndpointTransport(registrar), PersistenceFor(components.SqlLayer));
-   }
-
    static Action<ExactlyOnceEndpointBuilder> PersistenceFor(SqlLayer layer) =>
       TestingEndpointHost.DatabaseByEndpointId((registrar, name) => layer.DeclareDatabase(registrar, name),
                                                    registrar => layer.RegisterEndpointLayers(registrar));
