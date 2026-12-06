@@ -35,8 +35,10 @@ function C-Get-CompzeUpgradeReport {
       each, whether it may use that package's internals (an InternalsVisibleTo grant in that package's project); whether
       a release checked it beside the new version: Compze's, as the post-release binding check checks the newest version
       of each package in the release against the newest published version of every other package, on nuget.org or the
-      shared feed, or that of the repository the upgrade was released from, as DbPool's checks its family together; and
-      the version of it that the release of the upgrade's version had, to upgrade it to as well. One that may use
+      shared feed, or that of the repository the upgrade was released from, as DbPool's checks its family together, or as
+      Compze.Utilities' checks its family beside the newest published version of every other package and records the
+      versions it checked in its GitHub release; and the version of it that the release of the upgrade's version had, or
+      checked, to upgrade it to as well. One that may use
       internals and no release checked is marked UNCHECKED, ON
       INTERNALS: that is what fails at run time. One whose version requires an exact version of what the upgrade raises,
       as Compze's packages released since they require exact versions do, says itself that it uses those internals: it is
@@ -559,6 +561,7 @@ function C-Get-CompzeUpgradeReport {
         # fetched; and its BuildRevision, the revision of that repository that built it ($null when the report can't tell,
         # which DescribeWhyNoBuildRevision says why).
         $repository = FindReleaseRepository $Manifest
+        FetchReleaseRepository $repository
         return [PSCustomObject]@{
             PackageId     = $PackageId
             Version       = $Version
@@ -570,8 +573,8 @@ function C-Get-CompzeUpgradeReport {
 
     function FindReleaseRepository($Manifest) {
         # The release repository (Get-CompzeReleaseRepositories) that built a version: the one its manifest's repository
-        # url names. Fetched first, once in the report's run. Every package the .NET SDK packs names its repository, and
-        # Get-CompzeReleaseRepositories lists each that releases Compze's packages.
+        # url names. Every package the .NET SDK packs names its repository, and Get-CompzeReleaseRepositories lists each
+        # that releases Compze's packages.
         if (-not $Manifest.RepositoryUrl) {
             throw "C-Get-CompzeUpgradeReport: the package of $($Manifest.PackageId) $($Manifest.Version) names no repository, so the report can't tell which repository released it."
         }
@@ -579,7 +582,6 @@ function C-Get-CompzeUpgradeReport {
         if (-not $repository) {
             throw "C-Get-CompzeUpgradeReport: $($Manifest.PackageId) $($Manifest.Version) was released from $($Manifest.RepositoryUrl), which Get-CompzeReleaseRepositories doesn't list: add it there, with how it tags its releases and where it keeps its changelogs."
         }
-        FetchReleaseRepository $repository
         return $repository
     }
 
@@ -687,18 +689,10 @@ function C-Get-CompzeUpgradeReport {
             $grantingItsInternals = @($raisedDependencies | Where-Object { (ReadRaisedProject $_ $Release).InternalsVisibleTo -contains $package.PackageId } | ForEach-Object { $_.PackageId })
             $internals = if ($grantingItsInternals.Count -gt 0) { "may use the internals of $(JoinWithAnd $grantingItsInternals) (InternalsVisibleTo)" } else { $null }
             $releaseHadThisVersion = $atTheRelease -and [semver]$atTheRelease.Version -eq [semver]$package.Version
-            # Checked by the release, when it had this version; or by every release since the post-release binding check,
-            # which matters for a release from before it.
-            #bug: a Compze.Utilities release checks the newest versions the feeds served of Compze's packages when its
-            #   binding check ran (binding_check.py), so a package left behind at the version that was newest then was checked
-            #   beside it, though the release repository has no project of it; this reports it unchecked. Telling needs a
-            #   record of what the check checked, which the release keeps nowhere this can read: the publish workflow could
-            #   write the versions binding_check.py checked into the GitHub release it creates after the check, for this to
-            #   read. Publish times can't stand in for the record: the shared feed keeps none, and a version first served
-            #   between the check and the release's publishing would be misjudged.
-            $everyReleaseChecksThem = (TestIsCheckedByEveryRelease $package.PackageId $package.Version) -and
-                                      @($raisedDependencies | Where-Object { -not (TestIsCheckedByEveryRelease $_.PackageId $_.RaisedTo) }).Count -eq 0
-            if (($releaseHadThisVersion -and $releaseCheckedThePackagesAgainstEachOther) -or $everyReleaseChecksThem) {
+            # Checked by the release, when it had this version; or beside each package the upgrade raises, by a release that
+            # checked the two (TestIsCheckedBeside).
+            $isCheckedBesideEachRaisedDependency = @($raisedDependencies | Where-Object { -not (TestIsCheckedBeside $package $_) }).Count -eq 0
+            if (($releaseHadThisVersion -and $releaseCheckedThePackagesAgainstEachOther) -or $isCheckedBesideEachRaisedDependency) {
                 $checked += "$($package.PackageId) $(FormatVersions $package.PackageId @($package.Version))$(if ($internals) { ", which $internals" })"
                 continue
             }
@@ -714,12 +708,50 @@ function C-Get-CompzeUpgradeReport {
         }
     }
 
+    function TestIsCheckedBeside($PackageLeftBehind, $RaisedDependency) {
+        # Whether a release checked the package left behind, at its version, beside a package the upgrade raises, at the
+        # version it raises it to: every Compze release since the post-release binding check, when both are their packages'
+        # newest and Compze builds both, which matters for a release from before it; or the release of the raised version,
+        # when its binding check recorded checking the left-behind version beside it, as Compze.Utilities' releases record.
+        if ((TestIsCheckedByEveryRelease $PackageLeftBehind.PackageId $PackageLeftBehind.Version) -and (TestIsCheckedByEveryRelease $RaisedDependency.PackageId $RaisedDependency.RaisedTo)) { return $true }
+        $versionChecked = FindVersionTheBindingCheckChecked $RaisedDependency.PackageId $RaisedDependency.RaisedTo $PackageLeftBehind.PackageId
+        return [bool]$versionChecked -and [semver]$versionChecked -eq [semver]$PackageLeftBehind.Version
+    }
+
+    function FindVersionTheBindingCheckChecked([string]$PackageId, [string]$Version, [string]$OtherPackageId) {
+        # The version of another Compze package that the binding check of a version's release checked it beside, as the
+        # release's GitHub release records it (BindingCheckedVersionsAsset of Get-CompzeReleaseRepositories). $null when the
+        # record names none, and for a release with no record: one from a repository whose releases record none, one made
+        # before its repository recorded them, or a version no GitHub release has, as one only the pending-release feed has.
+        $repository = FindReleaseRepository (ReadReleaseManifest $PackageId $Version)
+        if (-not $repository.BindingCheckedVersionsAsset) { return $null }
+        $url = "$($repository.Url)/releases/download/$(ExpandForPackage $repository $repository.ReleaseTag $PackageId $Version)/$($repository.BindingCheckedVersionsAsset)"
+        if (-not $publishedVersionsCheckedByRelease.ContainsKey($url)) {
+            # -SkipHttpErrorCheck: a release with no record answers 404, which is an answer, not a failure.
+            $response = Invoke-WebRequest -Uri $url -SkipHttpErrorCheck -TimeoutSec 30
+            if ($response.StatusCode -ne 200 -and $response.StatusCode -ne 404) { throw "C-Get-CompzeUpgradeReport: GitHub answered $($response.StatusCode) for $url." }
+            # GitHub serves a release's assets as bytes, whatever they hold. Package ids are case-insensitive.
+            $publishedVersionsCheckedByRelease[$url] = if ($response.StatusCode -eq 200) {
+                $record = [System.Text.Encoding]::UTF8.GetString($response.RawContentStream.ToArray()) | ConvertFrom-Json -AsHashtable
+                [hashtable]::new($record.published, [StringComparer]::OrdinalIgnoreCase)
+            } else { $null }
+        }
+        $publishedVersionsChecked = $publishedVersionsCheckedByRelease[$url]
+        if ($null -eq $publishedVersionsChecked) { return $null }
+        return $publishedVersionsChecked[$OtherPackageId]
+    }
+
     function DescribeVersionThatPairs($PackageLeftBehind, $ProjectAtTheRelease, $Release, [bool]$ReleaseCheckedThePackagesAgainstEachOther) {
         # The version of a package left behind, and no release checked, that pairs with the upgrade: the one the release
-        # of the upgrade's version had.
+        # of the upgrade's version had, or, for a package its repository has no project of, the one its binding check
+        # checked beside it.
         $theRelease = "The release of $($Release.PackageId) $($Release.Version)"
         $itsReleases = "$($Release.Repository.Name)'s releases"
-        if (-not $ProjectAtTheRelease) { return "$theRelease had no project $($PackageLeftBehind.PackageId), so the report knows no version of it that pairs with the upgrade." }
+        if (-not $ProjectAtTheRelease) {
+            $versionChecked = FindVersionTheBindingCheckChecked $Release.PackageId $Release.Version $PackageLeftBehind.PackageId
+            if ($versionChecked -and [semver]$versionChecked -ne [semver]$PackageLeftBehind.Version) { return "$theRelease checked it at $(FormatVersions $PackageLeftBehind.PackageId @($versionChecked)): upgrade it to that version too." }
+            return "$theRelease had no project $($PackageLeftBehind.PackageId), so the report knows no version of it that pairs with the upgrade."
+        }
         $versionAtTheRelease = FormatVersions $PackageLeftBehind.PackageId @($ProjectAtTheRelease.Version)
         if ([semver]$ProjectAtTheRelease.Version -eq [semver]$PackageLeftBehind.Version) { return "$theRelease had it at this version, but came before $itsReleases checked the packages against each other." }
         if ($ReleaseCheckedThePackagesAgainstEachOther) { return "$theRelease checked it at ${versionAtTheRelease}: upgrade it to that version too." }
@@ -985,6 +1017,7 @@ function C-Get-CompzeUpgradeReport {
     $projectsAtRevisions = @{}
     $manifests = @{}
     $releasesThatCheckedThePackagesAgainstEachOther = @{}
+    $publishedVersionsCheckedByRelease = @{}
     # A retired package is replaced, not upgraded: an upgrade to its last version would hold back what it requires exactly.
     $upgrades = @($usedPackages | Where-Object { $_.IsNamedBySolution -and $retiredPackagesUsed -notcontains $_ -and $newestReleases.ContainsKey($_.PackageId) -and [semver]$newestReleases[$_.PackageId].Version -gt [semver]$_.NamedVersions[0] })
     $upgradedPackageIds = @($upgrades | ForEach-Object { $_.PackageId })
