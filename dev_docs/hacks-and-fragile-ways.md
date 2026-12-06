@@ -44,3 +44,9 @@ start, at the synchronous start of a DbPool reservation command and during the f
 `CancelSqlClientCommandAtBeginExecute` relies on the driver's execution trace raising `BeginExecute` on
 the calling thread after cancellation is registered and before it acquires a TDS session. Moving the event
 can change which cancellation path the reader and reservation specifications exercise.
+
+Its listener enables SqlClient's EventSource as `Compze.Sql.InternalSpecifications` loads, and never disables
+it. SqlClient 6.1.3 reads whether the EventSource is enabled twice as it writes a request's headers, to size
+them and to write its trace header, so enabling or disabling it while another thread writes a command garbles
+that command. A listener created and disposed around each cancelled command did that to the specifications
+beside it until 2026-12-07.
