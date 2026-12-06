@@ -1,3 +1,5 @@
+using System.Transactions;
+using Compze.Internals.SystemCE.TransactionsCE.Testing;
 using Compze.Tests.Common.Tessaging.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
@@ -26,7 +28,7 @@ public class Retry_policies_AtMostOnceTommand_when_tommand_transaction_fails_to_
    protected override async Task InitializeAsyncInternal()
    {
       await base.InitializeAsyncInternal();
-      MyCreateTaggregateTommandHandlerThreadGate.FailTransactionOnPreparePostPassThrough(new Exception("D1C2E7A0-5B4F-4C0E-9A57-6E2B1F3C8D94"));
+      MyCreateTaggregateTommandHandlerThreadGate.SetPostPassThroughAction(_ => Transaction.Current!.FailOnPrepare(new Exception("D1C2E7A0-5B4F-4C0E-9A57-6E2B1F3C8D94")));
 
       Invoking(() => Navigator.Post(MyCreateTaggregateTommand.Create()))
                                     .Must().Throw<TessageOutcomeUnknownException>();

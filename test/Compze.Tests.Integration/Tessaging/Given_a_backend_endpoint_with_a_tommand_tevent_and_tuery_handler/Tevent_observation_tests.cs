@@ -1,3 +1,5 @@
+using System.Transactions;
+using Compze.Internals.SystemCE.TransactionsCE.Testing;
 using Compze.Tests.Common.Tessaging.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Must;
@@ -21,7 +23,7 @@ public class Tevent_observation_tests : EndpointHostTestBase
 
    [PCT] public void Observer_on_the_publishing_endpoint_does_not_observe_tevents_published_in_a_transaction_that_rolls_back()
    {
-      MyCreateTaggregateTommandHandlerThreadGate.FailTransactionOnPreparePostPassThrough(new Exception("50A21F9C-8E0E-4E36-83AF-C2A6DE7B0980"));
+      MyCreateTaggregateTommandHandlerThreadGate.SetPostPassThroughAction(_ => Transaction.Current!.FailOnPrepare(new Exception("50A21F9C-8E0E-4E36-83AF-C2A6DE7B0980")));
 
       Invoking(() => Navigator.Post(MyCreateTaggregateTommand.Create()))
                     .Must().Throw<TessageOutcomeUnknownException>();

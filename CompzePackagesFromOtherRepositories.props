@@ -7,28 +7,26 @@
        refuse to leave such a package unreleased (.github/scripts/lib/ShippedDependencies.ps1). -->
   <PropertyGroup>
     <!-- mlidbom/Compze.DbPool: one version for all its packages. -->
-    <CompzeDbPoolVersion>0.19.0-alpha</CompzeDbPoolVersion>
+    <CompzeDbPoolVersion>0.20.0-alpha</CompzeDbPoolVersion>
     <!-- mlidbom/Compze.Utilities: a version per release family, named after the family. -->
     <CompzeXUnitVersion>0.13.0-beta</CompzeXUnitVersion>
     <CompzeMustVersion>0.13.0-alpha</CompzeMustVersion>
     <CompzeContractsVersion>0.7.3</CompzeContractsVersion>
     <CompzeUnitVersion>0.6.1-beta</CompzeUnitVersion>
     <CompzeUnderscoreVersion>0.6.1-beta</CompzeUnderscoreVersion>
-    <!-- The Threading family, at the versions its packages were released at from Compze, before they became one family: every
-         project of Compze's stays on them, its tests too, until Compze moves to the family as a release of its own. Its newer
-         releases leave Interprocess's exact requirement of Threading behind wherever Interprocess comes through another
-         package, such as DbPool or Compze.Hosting, so Compze's tests can't run them while its packages stay. -->
-    <CompzeThreadingVersion>0.17.0-alpha</CompzeThreadingVersion>
-    <CompzeThreadingInterprocessVersion>0.18.0-alpha</CompzeThreadingInterprocessVersion>
-    <CompzeThreadingTestingVersion>0.9.2-alpha</CompzeThreadingTestingVersion>
+    <!-- The Threading family. Compze.Threading.Interprocess requires its family's exact Compze.Threading, and comes into Compze's
+         tests through DbPool's packages too, so Compze takes a new release of the family with a DbPool built on it. -->
+    <CompzeThreadingVersion>0.20.0-alpha</CompzeThreadingVersion>
+    <CompzeThreadingInterprocessVersion>0.20.0-alpha</CompzeThreadingInterprocessVersion>
+    <CompzeThreadingTestingVersion>0.20.0-alpha</CompzeThreadingTestingVersion>
   </PropertyGroup>
   <!-- Compze's packages, the projects under src/, depend on Contracts, Unit and Underscore at the versions they were released
        with, so that a newer release of those releases no package of Compze's; a consumer that upgrades runs them against it, as
        the utilities' releases check. The rest, such as the test projects, run the newest, which Compze.Must requires. Raise
        these when a package needs what a newer version has, which then releases that package. -->
   <PropertyGroup Condition="$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)').StartsWith('$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', 'src'))'))">
-    <CompzeContractsVersion>0.7.2</CompzeContractsVersion>
-    <CompzeUnitVersion>0.6.0-beta</CompzeUnitVersion>
-    <CompzeUnderscoreVersion>0.6.0-beta</CompzeUnderscoreVersion>
+    <CompzeContractsVersion>0.7.3</CompzeContractsVersion>
+    <CompzeUnitVersion>0.6.1-beta</CompzeUnitVersion>
+    <CompzeUnderscoreVersion>0.6.1-beta</CompzeUnderscoreVersion>
   </PropertyGroup>
 </Project>

@@ -69,7 +69,7 @@ public class Exactly_once_guarantee_tests : EndpointHostTestBase
    [PCT] public async Task If_transaction_fails_after_successfully_Publishing_ExactlyOnceTevent_tevent_never_reaches_remote_handler_but_does_reach_local_handler()
    {
       const string exceptionMessage = "82369B6E-80D4-4E64-92B6-A564A7195CC5";
-      MyCreateTaggregateTommandHandlerThreadGate.FailTransactionOnPreparePostPassThrough(new Exception(exceptionMessage));
+      MyCreateTaggregateTommandHandlerThreadGate.SetPostPassThroughAction(_ => Transaction.Current!.FailOnPrepare(new Exception(exceptionMessage)));
 
       var frontEndException = Invoking(() => Navigator.Post(MyCreateTaggregateTommand.Create()))
                                     .Must().Throw<TessageOutcomeUnknownException>().Which;
