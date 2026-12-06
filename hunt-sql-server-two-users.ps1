@@ -1,7 +1,7 @@
 # wip: the hunt for SQL Server statements that arrive garbled. Runs Compze.Sql.InternalSpecifications on SQL Server in
 # -Concurrent test processes at once, -Rounds times, and prints each failure with the history the probe wrote of its
 # physical connection (test/Compze.Sql.InternalSpecifications/SqlServerPhysicalConnectionHistory.cs).
-param([int] $Rounds = 20, [int] $Concurrent = 4, [string] $Filter = '')
+param([int] $Rounds = 20, [int] $Concurrent = 4, [string] $Filter = '', [switch] $History)
 
 $ErrorActionPreference = 'Stop'
 dotnet build test/Compze.Sql.InternalSpecifications -v q -nologo
@@ -12,6 +12,7 @@ $results = Join-Path (Get-Location) 'HuntResults'
 Remove-Item -Recurse -Force $results -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $results | Out-Null
 $env:COMPZE_TEST_DIAGNOSTICS_DIRECTORY = Join-Path $results 'diagnostics'
+$env:COMPZE_SQL_CONNECTION_HISTORY = if ($History) { '1' } else { '' }
 $histories = Join-Path $env:COMPZE_TEST_DIAGNOSTICS_DIRECTORY 'sql-physical-connection-history'
 $failedRuns = 0
 for ($round = 1; $round -le $Rounds; $round++) {

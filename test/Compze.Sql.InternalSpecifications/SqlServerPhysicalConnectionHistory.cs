@@ -17,7 +17,10 @@ static class SqlServerPhysicalConnectionHistory
    static readonly string Folder = Path.Combine(Environment.GetEnvironmentVariable("COMPZE_TEST_DIAGNOSTICS_DIRECTORY") ?? Path.GetTempPath(), "sql-physical-connection-history");
 
 #pragma warning disable CA2255 //wip: a probe of a hunt, started as the test assembly loads.
-   [ModuleInitializer] internal static void Listen() => DiagnosticListener.AllListeners.Subscribe(new ListenersObserver());
+   [ModuleInitializer] internal static void Listen()
+   {
+      if(Environment.GetEnvironmentVariable("COMPZE_SQL_CONNECTION_HISTORY") == "1") DiagnosticListener.AllListeners.Subscribe(new ListenersObserver());
+   }
 #pragma warning restore CA2255
 
    static void Record(Guid? connection, string what)
