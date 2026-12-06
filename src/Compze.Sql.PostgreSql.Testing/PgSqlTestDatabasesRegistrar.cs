@@ -33,7 +33,7 @@ public static class PgSqlTestDatabasesRegistrar
    }
 
    static IComponentRegistrar RegisterTestDatabases(IComponentRegistrar registrar, TimeSpan? reservationLength, TestDatabaseSchemas schemas) =>
-      TestDatabasePools.Register<NpgsqlConnection>(registrar, () => IDbPool.PgSql(reservationLength, ClearCompzesPoolsOn), schemas);
+      TestDatabasePools.Register<NpgsqlConnection>(registrar, () => IDbPool.PgSql(reservationLength, closeIdleConnectionsToEachDatabase: ClearCompzesPoolsOn), schemas);
 
    ///<summary>Closes this process's idle connections in the pools Compze keeps on the database of <paramref name="connectionString"/>: those of<br/>
    /// the connection string Compze derives from it, and of its pools of their own.</summary>
