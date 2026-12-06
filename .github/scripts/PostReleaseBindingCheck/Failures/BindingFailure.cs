@@ -27,5 +27,12 @@ public sealed class BindingFailure
    /// <summary>What fails, naming the type or member: <c>System.Void Compze.Logging.CompzeLogger::set_LoggerFactoryMethod(...) is missing</c>.</summary>
    public string Explanation { get; }
 
+   /// <summary>
+   /// Whether either package is one the release publishes, <see cref="PackageOrigin.ThisRelease"/>: a failure the release causes,<br/>
+   /// or one it could fix by publishing the other package too. A failure between two <see cref="PackageOrigin.Published"/> packages<br/>
+   /// is there before the release and after it, whatever the release publishes.
+   /// </summary>
+   internal bool InvolvesThisRelease => ReferencingPackage.Origin == PackageOrigin.ThisRelease || ReferencedPackage.Origin == PackageOrigin.ThisRelease;
+
    public override string ToString() => $"{ReferencingPackage} against {ReferencedPackage}: {Explanation}";
 }

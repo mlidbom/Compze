@@ -4,10 +4,10 @@ using PostReleaseBindingCheck.Packages;
 namespace PostReleaseBindingCheck;
 
 /// <summary>
-/// The command-line entry point of the post-release binding check (see README.md): loads the
+/// The command-line entry point of the post-release binding check (see README.md): loads the<br/>
 /// <see cref="PostReleasePackageSet"/> from the nupkg files named by the <see cref="CommandLineArguments"/>,<br/>
-/// prints the <see cref="BindingFailureReport"/> when it finds any <see cref="BindingFailure"/>, and exits with 1 then.<br/>
-/// Silent, with exit code 0, when the set binds.
+/// and prints the <see cref="BindingFailureReport"/> when it finds any <see cref="BindingFailure"/>.<br/>
+/// Exits with 1 when the report <see cref="BindingFailureReport.FailsTheRelease"/>, and with 0 otherwise. Silent when the set binds.
 /// </summary>
 static class Program
 {
@@ -18,7 +18,8 @@ static class Program
       var failures = packageSet.FindBindingFailures();
       if(failures.Count == 0) return 0;
 
-      Console.WriteLine(new BindingFailureReport(failures));
-      return 1;
+      var report = new BindingFailureReport(failures);
+      Console.Write(report);
+      return report.FailsTheRelease ? 1 : 0;
    }
 }

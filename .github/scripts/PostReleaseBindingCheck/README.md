@@ -1,6 +1,7 @@
 # The post-release binding check
 
-Fails a release when, once it is out, the Compze packages the public feeds serve would fail at runtime against each other.
+Fails a release when, once it is out, a package it publishes and another Compze package the public feeds serve would fail
+at runtime against each other.
 
 ## Why it exists
 
@@ -33,6 +34,14 @@ Every assembly in the set is checked against the other packages of the set:
   concrete types implements every abstract member of the interfaces and base classes it inherits from other packages,
   including members added after it was compiled.
 
+## What fails the release
+
+A release answers for what it changes. Only a failure that involves a package of the release fails it: one the release
+causes, or one it could fix by publishing the other package too. A failure between two published packages is there before
+the release and after it, whatever the release publishes. The check reports it, in a section of its own, and lets the
+release pass. When Compze.Must 0.14.0-alpha was published, the check found failures between Compze's discontinued SQLite
+packages and Compze's newer releases, none of which involved Must.
+
 ## What it doesn't check
 
 - **Behavior.** That a reference still resolves doesn't mean it still does the same thing. Logging 0.5.0-alpha also
@@ -47,14 +56,17 @@ Every assembly in the set is checked against the other packages of the set:
 ## Where it runs
 
 `Invoke-PostReleaseBindingCheck.ps1` downloads the published builds, each from the public feed that has it, and runs this
-tool. It runs before anything is
-published:
+tool. It runs before anything is published:
 
 - in `Invoke-ReleaseChecks.ps1`, so in the Create Releases workflow and in `C-SimulateRelease`;
 - in `C-Publish-ToPendingReleaseFeed`, since a consumer on this machine would get the same failures.
 
+Compze.Utilities' publish workflow runs it too, at a commit of Compze it pins, through its `binding_check.py`.
+
 To run it by hand: `dotnet run --project .github/scripts/PostReleaseBindingCheck -- --this-release <nupkg>... --published <nupkg>...`.
-It is silent when the set binds, and otherwise prints each failure, grouped by the pair of packages it is between.
+It is silent when the set binds. Otherwise it prints each failure, grouped by the pair of packages it is between: first
+those that involve a package of the release, then those between published packages. It exits with 1 when there is a
+failure of the first kind, and with 0 otherwise.
 
 ## When it fails
 
@@ -68,4 +80,5 @@ The failure names the type or member and the two packages. What to do depends on
 ## Tests
 
 `../PostReleaseBindingCheck.Specifications` compiles small libraries in two versions, packs them into nupkgs, and
-checks the set they make.
+checks the set they make. What fails a release, and what the tool prints, it specifies by running the tool from its
+command line.
