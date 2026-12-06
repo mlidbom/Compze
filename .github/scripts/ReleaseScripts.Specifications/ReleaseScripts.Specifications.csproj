@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The release scripts' specifications: scenarios, each a small throwaway git repository with packages, versions,
+       changelogs and release tags, on which a release script runs as it runs on Compze. Release tooling, so it lives beside
+       the scripts rather than under test/, whose projects are the tests of Compze's own libraries. -->
+  <PropertyGroup>
+    <RootNamespace>ReleaseScripts.Specifications</RootNamespace>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AnalysisLevel>latest-all</AnalysisLevel>
+    <RunAnalyzersDuringLiveAnalysis>False</RunAnalyzersDuringLiveAnalysis>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- PublicFeedsStandIn serves the public feeds the scenarios publish to. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.VisualStudio.Threading.Analyzers" Version="18.12.1" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.0" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="xunit.v3.mtp-off" Version="4.0.3" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Compze.xUnitBDD" Version="$(CompzeXUnitVersion)" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Compze.Must" Version="$(CompzeMustVersion)" />
+  </ItemGroup>
+  <!-- What each scenario's repository gets of Compze's: the release scripts, DevScripts, the source of the post-release
+       binding check, which the release checks build and run, and the build files they need. Copied into the output folder,
+       so that a change to them is a change to the specifications' inputs, which C-Test runs them again for. -->
+  <ItemGroup>
+    <None Include="Scenarios\*.ps1" Link="ScenarioHarness\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\*.ps1" LinkBase="ScenarioRepositoryFiles\.github\scripts" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\lib\*.ps1" LinkBase="ScenarioRepositoryFiles\.github\scripts\lib" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\PostReleaseBindingCheck\**\*.cs;..\PostReleaseBindingCheck\*.csproj" Exclude="..\PostReleaseBindingCheck\bin\**;..\PostReleaseBindingCheck\obj\**"
+          LinkBase="ScenarioRepositoryFiles\.github\scripts\PostReleaseBindingCheck" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\CompzePackagesFromOtherRepositories.props" Link="ScenarioRepositoryFiles\.github\scripts\PostReleaseBindingCheck\CompzePackagesFromOtherRepositories.props" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\.editorconfig" Link="ScenarioRepositoryFiles\.github\scripts\PostReleaseBindingCheck\.editorconfig" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\DevScripts\Compze.psm1" Link="ScenarioRepositoryFiles\DevScripts\Compze.psm1" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\DevScripts\Functions\**\*.ps1;..\..\..\DevScripts\Functions\**\*.cs" LinkBase="ScenarioRepositoryFiles\DevScripts\Functions" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\global.json;..\..\..\.gitattributes" LinkBase="ScenarioRepositoryFiles" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

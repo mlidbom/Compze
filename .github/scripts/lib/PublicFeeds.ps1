@@ -13,12 +13,20 @@
 
 # A feed's service index is what a NuGet.config names as its source. Its package base address is where it serves each
 # package's list of versions and each version's files, as NuGet's package content API lays them out.
-$script:NuGetOrgServiceIndex = 'https://api.nuget.org/v3/index.json'
-$script:NuGetOrgPackageBaseAddress = 'https://api.nuget.org/v3-flatcontainer/'
-$script:SharedFeedServiceIndex = 'https://nuget.deskmancer.com/index.json'
-$script:SharedFeedPackageBaseAddress = 'https://nuget.deskmancer.com/flatcontainer/'
+#
+# COMPZE_PUBLIC_FEEDS_STAND_IN, when set, is the address of a server that stands in for both feeds, such as
+# http://127.0.0.1:50123/, which serves each at a path of its own. The release scripts' specifications serve one, so that
+# their scenarios publish what they need to and never reach the real feeds (ReleaseScripts.Specifications'
+# PublicFeedsStandIn).
+$script:PublicFeedsStandIn = $env:COMPZE_PUBLIC_FEEDS_STAND_IN
+$script:NuGetOrgAddress = if ($script:PublicFeedsStandIn) { "$($script:PublicFeedsStandIn.TrimEnd('/'))/nuget.org/" } else { 'https://api.nuget.org/' }
+$script:SharedFeedAddress = if ($script:PublicFeedsStandIn) { "$($script:PublicFeedsStandIn.TrimEnd('/'))/shared-feed/" } else { 'https://nuget.deskmancer.com/' }
+$script:NuGetOrgServiceIndex = "$($script:NuGetOrgAddress)v3/index.json"
+$script:NuGetOrgPackageBaseAddress = "$($script:NuGetOrgAddress)v3-flatcontainer/"
+$script:SharedFeedServiceIndex = "$($script:SharedFeedAddress)index.json"
+$script:SharedFeedPackageBaseAddress = "$($script:SharedFeedAddress)flatcontainer/"
 # The index of the whole shared feed that Sleet, the tool that writes the feed, keeps beside it.
-$script:SharedFeedPackageIndex = 'https://nuget.deskmancer.com/sleet.packageindex.json'
+$script:SharedFeedPackageIndex = "$($script:SharedFeedAddress)sleet.packageindex.json"
 
 function GetPublishedVersionsMap($PackageNames) {
     # Returns a hashtable: package name -> its published versions, those on either public feed, normalized, lowercase and

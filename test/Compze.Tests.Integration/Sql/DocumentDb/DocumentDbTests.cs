@@ -56,8 +56,10 @@ public class DocumentDbTests : DocumentDbTestsBase
 
         UseInTransactionalScope((_, updater) => users.ForEach(updater.Save));
 
+        //GetAll promises no order: the database returns the documents in whatever order it finds them.
         UseInScope(reader => reader.GetAll<User>(ids.Take(5))
                                    .Select(fetched => fetched.Id)
+                                   .OrderBy(id => id.Value)
                                    .Must()
                                    .SequenceEqual(ids.Take(5)));
     }

@@ -28,6 +28,26 @@ The builder overload builds and owns the root. Give the host an already built co
 
 A pure Typermedia client uses `TypermediaClient.Build` in its own container, the selected client transport (`NamedPipeEndpointTransportClient()` or `TcpEndpointTransportClient()`), and its own serializer and type mappings. Call `ConnectAsync(endpoint.Address!)` before navigating.
 
+## Stand in for an endpoint whose connections fail
+
+To specify what a client does when its connection to an endpoint fails, give it the address of an `IEndpointThatFailsItsConnections`. It listens as an endpoint of the chosen transport does, serves nothing, and fails each connection a client opens to it in the way a `ConnectionFailure` says.
+
+```csharp
+await using var endpoint = IEndpointThatFailsItsConnections.ListeningOnANamedPipe(
+   ConnectionFailure.BreakEachConnection,
+   asEachClientConnects: () => serverProcess.Kill(entireProcessTree: true));
+
+//Give endpoint.Address to the client under test, as it would get any endpoint's address.
+```
+
+`ListeningOverTcp(IPAddress.Loopback, ...)` listens over TCP instead.
+
+- **`ConnectionFailure.BreakEachConnection`** breaks each connection as soon as the client has opened it, before the client could send anything over it, as a connection breaks when the endpoint's process ends. The client is told that nothing it asked for was done: a `TessageNotExecutedException`.
+- **`asEachClientConnects`,** which is optional, runs as each client connects, before its connection fails: the moment for the test to act, such as ending the process the client would otherwise have reached.
+- **Disposing the endpoint** stops it, and throws what failed meanwhile, such as `asEachClientConnects`.
+
+The ways a connection can fail are Compze's to add, each a `ConnectionFailure` of its own.
+
 ## Installation
 
 ```shell

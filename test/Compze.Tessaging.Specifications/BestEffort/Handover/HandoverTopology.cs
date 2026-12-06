@@ -40,13 +40,27 @@ sealed class HandoverTopology : IAsyncDisposable
       return topology;
    }
 
-   ///<summary>A new instance of the publisher, started, which has not met the subscriber yet.</summary>
+   ///<summary>A new instance of the publisher, started, which has not met the subscriber yet. It is newer than every instance<br/>
+   /// started before it, as a peer orders them: created in a later millisecond.</summary>
+   ///<remarks>A peer orders two instances by the millisecond each was created in, and two created in one millisecond by the<br/>
+   /// rest of their ids, which are random (Compze.Tessaging's <c>EndpointInstance.StartedAfter</c>). Two instances started one<br/>
+   /// after the other can be created in one millisecond, and the later one would then be the older one half the time.</remarks>
    internal async Task<PublisherInstance> StartPublisherInstanceAsync()
    {
+      await UntilTheMillisecondTheLastInstanceWasCreatedInHasPassedAsync();
       var instance = new PublisherInstance(this);
       _publisherInstances.Add(instance);
       await instance.Endpoint.StartAsync();
+      _theLastInstanceWasCreatedNoLaterThan = DateTimeOffset.UtcNow;
       return instance;
+   }
+
+   DateTimeOffset _theLastInstanceWasCreatedNoLaterThan = DateTimeOffset.MinValue;
+
+   async Task UntilTheMillisecondTheLastInstanceWasCreatedInHasPassedAsync()
+   {
+      while(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() <= _theLastInstanceWasCreatedNoLaterThan.ToUnixTimeMilliseconds())
+         await Task.Delay(TimeSpan.FromMilliseconds(1));
    }
 
    ///<summary>Has the subscriber's handler of the tevent numbered <paramref name="number"/> wait, once it began, until<br/>

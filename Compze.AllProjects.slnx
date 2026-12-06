@@ -91,6 +91,7 @@
   <Folder Name="/~Release Tooling/">
     <Project Path=".github/scripts/PostReleaseBindingCheck/PostReleaseBindingCheck.csproj" />
     <Project Path=".github/scripts/PostReleaseBindingCheck.Specifications/PostReleaseBindingCheck.Specifications.csproj" />
+    <Project Path=".github/scripts/ReleaseScripts.Specifications/ReleaseScripts.Specifications.csproj" />
   </Folder>
   <Folder Name="/~Solution Structure/">
     <Project Path="src/msbuild/Solution.Build.csproj">
