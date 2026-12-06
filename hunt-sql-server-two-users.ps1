@@ -10,22 +10,24 @@ $output = 'test/Compze.Sql.InternalSpecifications/bin/Debug/net11.0'
 Set-Content "$output/TestUsingPluggableComponentCombinations" "MsSql:Microsoft:NamedPipes`nMsSql:Autofac:Tcp`n"
 $results = Join-Path (Get-Location) 'HuntResults'
 Remove-Item -Recurse -Force $results -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force $results | Out-Null
 $env:COMPZE_TEST_DIAGNOSTICS_DIRECTORY = Join-Path $results 'diagnostics'
 $histories = Join-Path $env:COMPZE_TEST_DIAGNOSTICS_DIRECTORY 'sql-physical-connection-history'
 $failedRuns = 0
 for ($round = 1; $round -le $Rounds; $round++) {
-   $processes = 1..$Concurrent | ForEach-Object {
-      $log = Join-Path $results "round-$round-process-$_.log"
+   $logs = 1..$Concurrent | ForEach-Object { Join-Path $results "round-$round-process-$_.log" }
+   $processes = $logs | ForEach-Object {
+      $log = $_
       $arguments = @('test', "$output/Compze.Sql.InternalSpecifications.dll")
       if ($Filter) { $arguments += @('--filter', $Filter) }
       Start-Process dotnet -ArgumentList $arguments -RedirectStandardOutput $log -RedirectStandardError "$log.err" -NoNewWindow -PassThru
    }
    $processes | Wait-Process
-   foreach ($process in $processes) {
-      $log = Join-Path $results "round-$round-process-$($processes.IndexOf($process) + 1).log"
-      if ($process.ExitCode -ne 0) {
+   for ($index = 0; $index -lt $Concurrent; $index++) {
+      $log = $logs[$index]
+      if ($processes[$index].ExitCode -ne 0) {
          $failedRuns++
-         Write-Host "===== Round $round, process $($processes.IndexOf($process) + 1) failed ====="
+         Write-Host "===== Round $round, process $($index + 1) failed ====="
          Get-Content $log | Where-Object { $_ -match '^\s+Failed |Error Message|SqlException|Exception :' }
       }
    }
