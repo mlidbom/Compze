@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.TeventStore.PostgreSql will be documente
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.8.16-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.15.0-alpha (was 0.14.0-alpha), Compze.Sql.PostgreSql 0.10.0-alpha (was 0.9.13-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.8.15-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.14.0-alpha (was 0.13.0-alpha), Compze.Sql.PostgreSql 0.9.13-alpha (was 0.9.12-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

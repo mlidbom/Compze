@@ -4,11 +4,16 @@ All notable changes to Compze.Sql.MySql.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.6.0-alpha
+## 0.7.0-alpha
 
 - **Built against DbPool 0.22.1-alpha, whose pool hands out connections and never a connection string.** On MySQL, a pool that returns a database still closes this process's idle connections to it. [DbPool's changelog](https://github.com/mlidbom/Compze.DbPool/blob/main/CHANGELOG.md).
 - **`MySqlTestDatabases` takes `connectionSettings`:** settings of the driver's for the connections to the test databases, such as a `Max Pool Size`, set on its empty `MySqlConnectionStringBuilder`.
 - **New: `MySqlTestDatabaseSharedByAnotherProcess(databaseName, sharedReservation)`,** for a test that runs code in another process on its database: the root's named domain database `databaseName` uses the database another process's DbPool shares through `sharedReservation`, from its `IReservedDatabase.SharedWithAnotherProcess()`, and the root's own pool joins it.
+- **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.22.1-alpha (was 0.21.0-alpha), Compze.DbPool.MySql 0.22.1-alpha (was 0.21.0-alpha), Compze.DependencyInjection 0.16.0-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.MySql 0.11.0-alpha (was 0.10.13-alpha), Compze.Sql.Testing 0.6.0-alpha (was 0.5.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.6.0-alpha
+
 - **Built against DbPool 0.21.0-alpha.** On MySQL, nothing a consumer of this package sees changed: a pool that returns a database still closes this process's idle connections to it, the pools Compze keeps on it included. [DbPool's changelog](https://github.com/mlidbom/Compze.DbPool/blob/main/CHANGELOG.md).
 - **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.21.0-alpha (was 0.20.0-alpha), Compze.DbPool.MySql 0.21.0-alpha (was 0.20.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.MySql 0.10.13-alpha (was 0.10.12-alpha), Compze.Sql.Testing 0.5.0-alpha (was 0.4.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
