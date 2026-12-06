@@ -36,6 +36,21 @@ public class When_a_consumer_uses_Option
    [XF] public void converting_a_null_string_refuses_the_null_value() =>
       Invoking(() => { Option<string> answer = (string)null!; return answer; }).Must().Throw<ArgumentNullException>();
 
+   [XF] public void FromNullable_gives_None_for_a_null_reference() =>
+      Option.FromNullable((string?)null).Must().Satisfy(it => it is Option<string>.None);
+
+   [XF] public void FromNullable_gives_Some_holding_the_same_object_for_a_reference_that_is_not_null()
+   {
+      object value = new();
+      Option.FromNullable(value).Must().Satisfy(it => it is Option<object>.Some some && ReferenceEquals(some.Value, value));
+   }
+
+   [XF] public void FromNullable_gives_None_for_a_nullable_value_without_a_value() =>
+      Option.FromNullable((int?)null).Must().Satisfy(it => it is Option<int>.None);
+
+   [XF] public void FromNullable_gives_Some_holding_the_value_of_a_nullable_value_with_a_value() =>
+      Option.FromNullable((int?)42).Must().Satisfy(it => it is Option<int>.Some { Value: 42 });
+
    [Theory]
    [InlineData("static Option<Account> Lookup(Account account) => account;")]
    [InlineData("static Option<int> Lookup() => 42;")]
@@ -44,6 +59,9 @@ public class When_a_consumer_uses_Option
    [InlineData("static Option<object> Lookup(object account) => account;")]
    [InlineData("static Option<object> Lookup(object account) => new Option<object>.Some(account);")]
    [InlineData("static string Read(Option<string> answer) => answer switch { Option<string>.Some some => some.Value, Option<string>.None => string.Empty };")]
+   [InlineData("static Option<string> Lookup(string? name) => Option.FromNullable(name);")]
+   [InlineData("static Option<int> Lookup(int? number) => Option.FromNullable(number);")]
+   [InlineData("static Option<IAccount> Lookup(IAccount? account) => Option.FromNullable(account);")]
    public void values_absence_and_exhaustive_switches_compile_without_diagnostics(string member) =>
       Compile(member).Must().BeEmpty();
 
