@@ -7,6 +7,7 @@ using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging.Peers._internal;
+using Compze.Tessaging.Hosting.Testing._private;
 using Compze.Threading;
 using Compze.Underscore;
 
@@ -17,7 +18,8 @@ namespace Compze.Tessaging.Hosting.Testing;
 /// endpoint its test concerns at construction — the host's one tessages-in-flight tracker, the transport and serializers the test selected,
 /// the declared domain database (exactly-once tier), and participation in the host's endpoint
 /// registry: a real interprocess registry, the same announce/discover pipeline a production same-machine suite runs, private
-/// to this host and deleted with it.
+/// to this host and deleted with it. An endpoint that should discover as its production composition has it discover runs in
+/// <see cref="EnvironmentWithoutItsEndpointRegistry"/>, decorated with that discovery, instead.
 ///
 /// All endpoints are built from clones of one root container, so they share the root's pooled database reservations and serializer registrations. On
 /// dispose the host waits until no tessages are in flight and rethrows any background exceptions no assertion observed, so
@@ -33,6 +35,8 @@ public class TestingEndpointHost : EndpointHost
    readonly bool _ownsRootContainer;
    readonly DirectoryInfo _endpointRegistryDirectory;
    readonly InterprocessEndpointRegistry _endpointRegistry;
+   readonly EnvironmentWithoutTheTestingHostsEndpointRegistry _environmentWithoutItsEndpointRegistry;
+   readonly EnvironmentInTheTestingHostsEndpointRegistry _environmentInItsEndpointRegistry;
 
    TestingEndpointHost(IDependencyInjectionContainer rootContainer, bool ownsRootContainer,
                        Action<IComponentRegistrar> registerTransport,
@@ -43,31 +47,28 @@ public class TestingEndpointHost : EndpointHost
 
       _endpointRegistryDirectory = new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "TestingHostEndpointRegistries", Guid.NewGuid().ToString("N")))._mutate(it => it.Create());
       _endpointRegistry = InterprocessEndpointRegistry.OpenOrCreate(_endpointRegistryDirectory.Name, _endpointRegistryDirectory);
-      Environment = new TestingEndpointEnvironment(_tessagesInFlightTracker, _endpointRegistry, registerTransport, configureDomainDatabase);
+      _environmentWithoutItsEndpointRegistry = new EnvironmentWithoutTheTestingHostsEndpointRegistry(_tessagesInFlightTracker, registerTransport, configureDomainDatabase);
+      _environmentInItsEndpointRegistry = new EnvironmentInTheTestingHostsEndpointRegistry(_environmentWithoutItsEndpointRegistry, _endpointRegistry);
+      Environment = _environmentInItsEndpointRegistry;
    }
 
-   ///<summary>Applies this host's transport and database choices to its endpoints. They share its tracker and private registry.</summary>
-   class TestingEndpointEnvironment(TessagesInFlightTracker tessagesInFlightTracker, InterprocessEndpointRegistry endpointRegistry,
-                                    Action<IComponentRegistrar> registerTransport, Action<ExactlyOnceEndpointBuilder>? configureDomainDatabase) : IEndpointEnvironment
+   ///<summary>Everything <see cref="EndpointHost.Environment"/> gives each endpoint of this host but a place in the host's private<br/>
+   /// endpoint registry: the host's tracker of tessages in flight, which its disposal waits on, the transport, and an exactly-once<br/>
+   /// endpoint's domain database. For an endpoint that discovers as its production composition has it discover, such as through<br/>
+   /// a registry of another application's, which the host's endpoints must not announce themselves to.</summary>
+   ///<remarks>An endpoint built in it as it is discovers nothing, and the host's other endpoints don't find it. So decorate it with<br/>
+   /// the endpoint's own discovery, as the production composition decorates its production environment: an<br/>
+   /// <see cref="IEndpointEnvironment"/> that delegates to this one, then declares the discovery, such as<br/>
+   /// <see cref="EndpointBuilder.DiscoverEndpointsThrough"/> or <see cref="EndpointBuilder.ParticipateIn{TRegistry}"/>. Register<br/>
+   /// the endpoint in the decorator through <see cref="EndpointHost.RegisterEndpoint(IExactlyOnceEndpointDeclaration, IEndpointEnvironment)"/>.<br/>
+   /// <see cref="EndpointHost.Environment"/> can't be decorated so: an endpoint discovers through exactly one registry, and<br/>
+   /// that one already declares the host's.</remarks>
+   public IEndpointEnvironment EnvironmentWithoutItsEndpointRegistry
    {
-      readonly TessagesInFlightTracker _tessagesInFlightTracker = tessagesInFlightTracker;
-      readonly InterprocessEndpointRegistry _endpointRegistry = endpointRegistry;
-      readonly Action<IComponentRegistrar> _registerTransport = registerTransport;
-      readonly Action<ExactlyOnceEndpointBuilder>? _configureDomainDatabase = configureDomainDatabase;
-
-      public void Configure(EndpointBuilder endpointBuilder)
+      get
       {
-         endpointBuilder.TrackTessagesInFlightWith(_tessagesInFlightTracker);
-         endpointBuilder.TransportProtocol(_registerTransport);
-         endpointBuilder.ParticipateIn(_endpointRegistry);
-      }
-
-      public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder)
-      {
-         if(_configureDomainDatabase is null)
-            throw new InvalidOperationException($"Hosting exactly-once endpoint {endpointBuilder.Configuration.Id} requires a database binding. Pass configureDomainDatabase to TestingEndpointHost.Create.");
-         endpointBuilder.UseTestDirectoryForTommandRunnerLocks(new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "TommandRunners")));
-         _configureDomainDatabase(endpointBuilder);
+         //review-naming: EnvironmentWithoutItsEndpointRegistry, for the host's environment less its private endpoint registry.
+         return _environmentWithoutItsEndpointRegistry;
       }
    }
 
@@ -102,7 +103,7 @@ public class TestingEndpointHost : EndpointHost
          registerSqlLayers(declareDomainDatabase(registrar, endpoint.Configuration.Id.ToString())));
    }
 
-   ///<summary>Awaits every endpoint of this host remembering every other endpoint of the host as a peer — mutual first<br/>
+   ///<summary>Awaits every endpoint in this host's endpoint registry remembering every other one there as a peer — mutual first<br/>
    /// contact. <see cref="EndpointHost.StartAsync"/> completes when every endpoint has started; whether the endpoints have<br/>
    /// *discovered each other* is topology convergence, completing at signal latency after the start. A specification whose<br/>
    /// very next act rides that discovery — an exactly-once tevent whose fan-out membership is the remembered subscribers<br/>
@@ -110,10 +111,15 @@ public class TestingEndpointHost : EndpointHost
    /// over peer memory, an ambiguity pin needing every advertising handler visible — awaits this after starting, instead of<br/>
    /// racing the reconciliation. A production composition awaits what it needs through the production surfaces instead:<br/>
    /// readiness for the types it will send to, <c>RequirePeers</c> for best-effort tevents, waiting sends for the rest.</summary>
+   ///<remarks>It awaits only the endpoints that take part in the host's private endpoint registry: those built in<br/>
+   /// <see cref="EndpointHost.Environment"/>, or in a decorator of it. An endpoint built in<br/>
+   /// <see cref="EnvironmentWithoutItsEndpointRegistry"/> is left out, neither awaited nor waited for: it doesn't meet them<br/>
+   /// through the host's registry, and whom it meets through the discovery its decorator declares, the host can't know. That<br/>
+   /// is the specification's to await.</remarks>
    public async Task AwaitEndpointsHaveMetEachOtherAsync(CancellationToken cancellationToken = default)
    {
       cancellationToken.ThrowIfCancellationRequested();
-      var endpoints = Endpoints.OfType<Endpoint>().ToList();
+      var endpoints = Endpoints.OfType<Endpoint>().Where(_environmentInItsEndpointRegistry.TakesPartInTheHostsEndpointRegistry).ToList();
       var deadline = DateTime.UtcNow + EndpointsMeetingTimeout;
       foreach(var endpoint in endpoints)
       {
