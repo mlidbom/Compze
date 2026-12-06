@@ -2,7 +2,11 @@ using Compze.Contracts;
 
 namespace Compze.Abstractions;
 
-///<summary>An absence that converts to <see cref="Option{T}.None"/> for the required value type.</summary>
+///<summary>
+/// Makes an <see cref="Option{T}"/> without naming its type: <see cref="None"/>, an absence that converts to
+/// <see cref="Option{T}.None"/> for the required value type,<br/>
+/// and <see cref="FromNullable{T}(T)"/> and <see cref="FromNullable{T}(Nullable{T})"/>, which turn a value that may be null into an <see cref="Option{T}"/>.
+///</summary>
 public sealed class Option
 {
    Option() {}
@@ -13,6 +17,20 @@ public sealed class Option
       //review-naming: Option.None lets a handler return absence without repeating its result type.
       get;
    } = new();
+
+   /// <summary>
+   /// <see cref="Option{T}.None"/> when <paramref name="value"/> is null, otherwise <see cref="Option{T}.Some"/> holding it.<br/>
+   /// For a reference that may be null, such as what <see cref="Enumerable.FirstOrDefault{TSource}(IEnumerable{TSource})"/> returns.
+   /// </summary>
+   public static Option<T> FromNullable<T>(T? value) where T : class =>
+      value is null ? None : new Option<T>.Some(value);
+
+   /// <summary>
+   /// <see cref="Option{T}.None"/> when <paramref name="value"/> has no value, otherwise <see cref="Option{T}.Some"/> holding its value.<br/>
+   /// For a <see cref="Nullable{T}"/>, such as an <c>int?</c>.
+   /// </summary>
+   public static Option<T> FromNullable<T>(T? value) where T : struct =>
+      value is {} present ? new Option<T>.Some(present) : None;
 }
 
 ///<summary>Either <see cref="Some"/> carrying a value or <see cref="None"/>. A switch on the two cases is exhaustive.</summary>
