@@ -4,6 +4,10 @@ All notable changes to Compze.Internals.SystemCE will be documented in this file
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.19.1-internal
+
+- **`TimeSpanCE.FormatReadable` shows a time under a millisecond in microseconds,** such as `500 microseconds`: it showed one of a microsecond or more in seconds, such as `00.000_500_0`. It writes the microseconds and nanoseconds in the invariant culture, as it writes the seconds.
+
 ## 0.19.0-internal
 
 - **Breaking: `caf()` moves to Compze.Threading,** as its public API, in the namespace `Compze.Threading.Tasks`. Code that calls `caf()` needs `using Compze.Threading.Tasks;`, and `using Compze.Internals.SystemCE.ThreadingCE.TasksCE;` only for what else it uses of that namespace, such as `TaskCE`. Code compiled against an earlier version of this package must be compiled again.
