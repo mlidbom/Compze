@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.10.0-alpha
 
+- **Breaking: Compze's log lines go to standard error unless the host chooses another backend.** `CompzeLogger.Backend` starts as `ILogBackend.StandardError`, which writes each line as the console backend did, to standard error instead of standard output. Log lines are a program's diagnostics: on standard output they came between a console program's result, such as the JSON a script reads from it. A program that wants them on standard output assigns `CompzeLogger.Backend = ILogBackend.StandardOutput;` at startup.
+- **Breaking: `ILogBackend.Console` is now `ILogBackend.StandardOutput`,** which names the stream it writes to.
+- **Fixed: an error logged with an exception labels the exception's message `Message:` again,** where a rename had made it `Tessage:`.
 - **Built against the Threading family 0.20.0-alpha,** now released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities), and with it Compze.Contracts 0.7.3, Compze.Unit 0.6.1-beta and Compze.Underscore 0.6.1-beta. Nothing a consumer of this package sees changed.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.20.0-internal (was 0.19.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 

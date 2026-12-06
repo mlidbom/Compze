@@ -1,24 +1,22 @@
 namespace Compze.Internals.Logging.Specifications;
 
-// These redirect Console.Out, which the whole process shares; the assembly runs its specifications one at a time (SpecificationsShareTheProcessWideLogBackend.cs).
-public class When_logging_to_the_console_backend
+public class When_logging_to_the_standard_error_backend
 {
-   static string Capture(Action<ILogger> log)
+   static WrittenToTheConsole Written(Action<ILogger> log) => WrittenToTheConsole.While(() =>
    {
-      using var capturedConsoleOutput = new StringWriter();
-      var originalConsoleOut = Console.Out;
-      Console.SetOut(capturedConsoleOutput);
-      try
-      {
-         CompzeLogger.Backend = ILogBackend.Console;
-         log(CompzeLogger.For<When_logging_to_the_console_backend>().WithLogLevel(LogLevel.Debug));
-         return capturedConsoleOutput.ToString();
-      }
-      finally
-      {
-         Console.SetOut(originalConsoleOut);
-      }
-   }
+      CompzeLogger.Backend = ILogBackend.StandardError;
+      log(CompzeLogger.For<When_logging_to_the_standard_error_backend>().WithLogLevel(LogLevel.Debug));
+   });
+
+   static string Capture(Action<ILogger> log) => Written(log).StandardError;
+
+   [XF] public void the_line_is_written_to_standard_error()
+      => Written(log => log.Warning("logged to the standard error backend"))
+        .StandardError.Must().Contain("logged to the standard error backend");
+
+   [XF] public void the_line_is_not_written_to_standard_output()
+      => Written(log => log.Warning("logged to the standard error backend"))
+        .StandardOutput.Must().Satisfy(it => !it.Contains("logged to the standard error backend", StringComparison.Ordinal));
 
    [XF] public void a_template_with_a_single_hole_substitutes_the_holes_value_into_the_rendered_text()
       => Capture(log => { var userId = 42; log.Info($"user {userId} signed in"); })

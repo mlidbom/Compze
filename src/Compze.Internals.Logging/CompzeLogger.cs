@@ -29,14 +29,14 @@ public static class CompzeLogger
    public static ILogger For(Type loggingType) => new Logger(loggingType);
 
    ///<summary>
-   /// Where every logger writes its lines: <see cref="ILogBackend.Console"/> until the host assigns another, such as a
-   /// Serilog backend.
+   /// Where every logger writes its lines: standard error, <see cref="ILogBackend.StandardError"/>, until the host assigns
+   /// another, such as a Serilog backend.
    ///</summary>
    ///<remarks>
    /// Loggers look this up for each line they write, so the host can assign it whenever it is ready: lines logged before
    /// that went to the backend current at the time, and every line after goes to the new one, whenever its logger was made.
    ///</remarks>
-   public static ILogBackend Backend { get; set; } = ILogBackend.Console;
+   public static ILogBackend Backend { get; set; } = ILogBackend.StandardError;
 
    static class LoggerCache<T>
    {

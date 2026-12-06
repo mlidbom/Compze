@@ -3,7 +3,7 @@ using Compze.Internals.Logging._private;
 namespace Compze.Internals.Logging;
 
 ///<summary>
-/// Where Compze's loggers send the lines they log: the console, Serilog, or a backend of your own.<br/>
+/// Where Compze's loggers send the lines they log: standard error, standard output, Serilog, or a backend of your own.<br/>
 /// A process has one backend at a time, chosen by assigning <see cref="CompzeLogger.Backend"/>.
 ///</summary>
 ///<remarks>
@@ -21,9 +21,21 @@ public interface ILogBackend
    void Write(LogLine line);
 
    ///<summary>
-   /// Writes each line to <see cref="System.Console.Out"/> as one line of text: time, level, the type and member that
-   /// logged it, and the message with its <see cref="LogLine.TemplateValues"/> filled in.<br/>
+   /// Writes each line to standard error, <see cref="System.Console.Error"/>, as one line of text: time, level, the type and
+   /// member that logged it, and the message with its <see cref="LogLine.TemplateValues"/> filled in.<br/>
    /// The <see cref="CompzeLogger.Backend"/> until the host assigns another.
    ///</summary>
-   static ILogBackend Console => ConsoleLogBackend.Instance;
+   ///<remarks>
+   /// Log lines are a program's diagnostics, and standard error is where those go: a program's standard output is its result,
+   /// such as the JSON a script reads from it, which log lines written there would corrupt.
+   ///</remarks>
+   static ILogBackend StandardError => ConsoleLogBackend.StandardError;
+
+   ///<summary>
+   /// Writes each line to standard output, <see cref="System.Console.Out"/>, as <see cref="StandardError"/> writes it to
+   /// standard error.<br/>
+   /// For a program whose standard output is a log itself, such as a report of what happened, line by line, that Compze's
+   /// lines belong in.
+   ///</summary>
+   static ILogBackend StandardOutput => ConsoleLogBackend.StandardOutput;
 }

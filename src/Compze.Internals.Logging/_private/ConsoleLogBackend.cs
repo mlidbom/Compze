@@ -2,13 +2,21 @@ using System.Diagnostics;
 
 namespace Compze.Internals.Logging._private;
 
-///<summary>The backend <see cref="ILogBackend.Console"/> returns: writes each <see cref="LogLine"/> to <see cref="Console.Out"/> as rendered text.</summary>
+///<summary>
+/// The backends <see cref="ILogBackend.StandardError"/> and <see cref="ILogBackend.StandardOutput"/> return: each writes every
+/// <see cref="LogLine"/> as rendered text to one of the console's streams.
+///</summary>
 sealed class ConsoleLogBackend : ILogBackend
 {
-   internal static readonly ConsoleLogBackend Instance = new();
-   ConsoleLogBackend() {}
+   internal static readonly ConsoleLogBackend StandardError = new(() => Console.Error);
+   internal static readonly ConsoleLogBackend StandardOutput = new(() => Console.Out);
 
-   public void Write(LogLine line) => Console.WriteLine(Rendered(line));
+   ///<summary>The stream the lines go to, looked up for each line, so that a <see cref="Console.SetError"/> or <see cref="Console.SetOut"/> applies at once.</summary>
+   readonly Func<TextWriter> _stream;
+
+   ConsoleLogBackend(Func<TextWriter> stream) => _stream = stream;
+
+   public void Write(LogLine line) => _stream().WriteLine(Rendered(line));
 
    ///<remarks>An error with an exception gets the multi-line layout of <see cref="ExceptionMessageBuilder"/>; every other line is one line of text, with any exception appended.</remarks>
    static string Rendered(LogLine line) =>

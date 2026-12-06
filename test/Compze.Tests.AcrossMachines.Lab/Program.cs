@@ -1,4 +1,5 @@
 using System.Net;
+using Compze.Internals.Logging;
 using Compze.Tessaging.Endpoints.Discovery;
 
 namespace Compze.Tests.AcrossMachines.Lab;
@@ -36,6 +37,9 @@ public static class Program
 
    public static async Task<int> Main(string[] args)
    {
+      //What this program writes to standard output is a timeline of what happened, which Compze's lines belong in;
+      //C-VM-ConverseWhileTheLabMachineVanishes takes anything on its standard error for a failed conversation.
+      CompzeLogger.Backend = ILogBackend.StandardOutput;
       switch(args)
       {
          case ["serve", var listenOn, var addressFile]:
