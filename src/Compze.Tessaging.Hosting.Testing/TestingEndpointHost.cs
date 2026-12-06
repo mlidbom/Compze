@@ -5,6 +5,7 @@ using Compze.Hosting.SameMachine;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
+using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging.Peers._internal;
 using Compze.Tessaging.Hosting.Testing._private;
@@ -23,12 +24,14 @@ namespace Compze.Tessaging.Hosting.Testing;
 ///
 /// All endpoints are built from clones of one root container, so they share the root's pooled database reservations and serializer registrations. On
 /// dispose the host waits until no tessages are in flight and rethrows any background exceptions no assertion observed, so
-/// tests cannot silently drop in-flight work or background failures.
+/// tests cannot silently drop in-flight work or background failures. A test that means a tessage's handling to fail awaits
+/// that failure with <see cref="AwaitHandlingFailureOfAsync{TTessage}"/>, and the host doesn't rethrow it.
 ///</summary>
 public class TestingEndpointHost : EndpointHost
 {
    static readonly WaitTimeout EndpointsAtRestTimeout = WaitTimeout.Seconds(10);
    static readonly TimeSpan EndpointsMeetingTimeout = TimeSpan.FromSeconds(30);
+   static readonly TimeSpan HandlingFailureTimeout = TimeSpan.FromSeconds(30);
 
    readonly TessagesInFlightTracker _tessagesInFlightTracker = new();
    readonly IDependencyInjectionContainer _rootContainer;
@@ -135,6 +138,25 @@ public class TestingEndpointHost : EndpointHost
       }
    }
 
+   ///<summary>Awaits an endpoint of this host marking failed a tessage of type <typeparamref name="TTessage"/>, or of a type<br/>
+   /// assignable to it, and returns that failure: the endpoint that marked it, and what its handling failed with. Disposing the<br/>
+   /// host then doesn't rethrow it. For a test that means a tessage's handling to fail: awaiting its failure both specifies<br/>
+   /// that it fails, and tells the host that the failure was expected. Throws a <see cref="TimeoutException"/> when no such<br/>
+   /// failure comes within <paramref name="timeout"/>, 30 seconds unless given.</summary>
+   ///<remarks>An endpoint marks a tessage failed once its retry policy gives up on it, so the wait includes the tries the policy<br/>
+   /// makes: give the endpoint a policy that gives up soon, such as <see cref="RetryPolicy.GiveUpAfter"/><br/>
+   /// <see cref="TimeSpan.Zero"/>. A failure that came before the call is returned at once; each failure is returned once, the<br/>
+   /// earliest first, so a test awaits as many as it expects. A failure no test awaited is rethrown as the host is disposed,<br/>
+   /// with its other background failures.</remarks>
+   ///<remarks>An interface matches every tessage type that implements it, as a subscription does. An exactly-once tevent is<br/>
+   /// matched by its own type, whichever publisher wrapper it travels in.</remarks>
+   public async Task<HandlingFailure> AwaitHandlingFailureOfAsync<TTessage>(TimeSpan? timeout = null) where TTessage : ITessage
+   {
+      //review-naming: AwaitHandlingFailureOfAsync, for awaiting the failure a test expects of a tessage's handling.
+      var failure = await _tessagesInFlightTracker.AwaitHandlingFailureAsync(typeof(TTessage), new WaitTimeout(timeout ?? HandlingFailureTimeout)).caf();
+      return new HandlingFailure(failure.EndpointId, failure.Exception);
+   }
+
    bool _disposed;
 #pragma warning disable CA2213 // The late disposal after a timed-out attempt must still be able to enter this gate.
    readonly SemaphoreSlim _rootDisposalGate = new(1, 1);
@@ -188,7 +210,7 @@ public class TestingEndpointHost : EndpointHost
       }
 
       //After the endpoints have stopped: a stopping endpoint's inbox drains, and a try still running then may mark its tessage failed.
-      unobservedExceptions.AddRange(_tessagesInFlightTracker.GetExceptions());
+      unobservedExceptions.AddRange(_tessagesInFlightTracker.ExceptionsOfTheHandlingFailuresNotAwaited());
 
       if(_ownsRootContainer)
       {

@@ -1,7 +1,10 @@
 using Compze.Contracts;
 using Compze.Threading.Tasks;
 using Compze.Internals.SystemCE.CollectionsCE.GenericCE;
+using Compze.Internals.SystemCE.ReflectionCE;
 using Compze.Tessaging.Endpoints;
+using Compze.Tessaging.TessageBus;
+using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._private.TessagesInFlight;
 using Compze.Tessaging._private.Transport;
 using Compze.Threading;
@@ -14,7 +17,28 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
 {
    readonly IAwaitableThreadShared<NonThreadSafeImplementation> _implementation = IAwaitableThreadShared.New(new NonThreadSafeImplementation());
 
-   public IReadOnlyList<Exception> GetExceptions() => _implementation.Update(it => it.GetExceptions());
+   ///<summary>What each tessage's handling that failed for good, and that no call of <see cref="AwaitHandlingFailureAsync"/> took,<br/>
+   /// failed with: the failures nothing awaited, which the testing host rethrows as it is disposed.</summary>
+   public IReadOnlyList<Exception> ExceptionsOfTheHandlingFailuresNotAwaited() => _implementation.Read(it => it.ExceptionsOfTheHandlingFailuresNotAwaited());
+
+   ///<summary>Completes when an endpoint has marked failed a tessage of <paramref name="tessageType"/>, or of a type assignable to it<br/>
+   /// (<see cref="HandlingFailure.IsOf"/>), and takes that failure, so that it is no longer one nothing awaited. A failure that<br/>
+   /// came before the call is taken at once, the earliest first; each is taken once. Throws when <paramref name="timeout"/> passes<br/>
+   /// first.</summary>
+   public async Task<HandlingFailure> AwaitHandlingFailureAsync(Type tessageType, WaitTimeout timeout)
+   {
+      try
+      {
+         return await _implementation.UpdateWhenAsync(it => it.HasAHandlingFailureNotAwaitedOf(tessageType),
+                                                      it => it.TakeTheEarliestHandlingFailureNotAwaitedOf(tessageType),
+                                                      timeout: timeout).caf();
+      }
+      catch(AwaitingConditionTimeoutException e)
+      {
+         throw _implementation.Read(it => new AwaitHandlingFailureTimeoutException(innerException: e, awaitedTessageType: tessageType, timeout: timeout,
+                                                                                    handlingFailuresNotAwaited: it.HandlingFailuresNotAwaited(), tessagesInFlight: it.GetTessagesInFlight()));
+      }
+   }
 
    public async Task AwaitNoTessagesInFlightAsync(WaitTimeout? timeoutOverride)
    {
@@ -76,6 +100,45 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
       internal bool IsInFlight => ReceiversItIsBeingDeliveredTo.Count > 0 || EndpointsThatAreToHandleIt.Count > 0;
    }
 
+   ///<summary>A tessage's handling that failed for good: the endpoint <see cref="EndpointId"/> gave up on it, and marked it failed<br/>
+   /// with <see cref="Exception"/>.</summary>
+   internal class HandlingFailure
+   {
+      ///<summary>The type the tessage travelled as: for an exactly-once tevent, the <see cref="IPublisherTevent{TTevent}"/> it<br/>
+      /// travelled in.</summary>
+      readonly Type _typeItTravelledAs;
+
+      ///<summary>The type of the application tessage, the tevent unwrapped from its <see cref="IPublisherTevent{TTevent}"/>: null<br/>
+      /// when no try deserialized it.</summary>
+      readonly Type? _applicationTessageType;
+
+      internal HandlingFailure(TransportTessage.InComing tessage, EndpointId endpointId, Exception exception)
+      {
+         _typeItTravelledAs = tessage.TessageTypeId.Type;
+         _applicationTessageType = tessage.DeserializedApplicationTessage?.GetType();
+         EndpointId = endpointId;
+         Exception = exception;
+      }
+
+      ///<summary>The endpoint that marked the tessage failed.</summary>
+      internal EndpointId EndpointId { get; }
+
+      ///<summary>What the last try of the tessage's handling failed with.</summary>
+      internal Exception Exception { get; }
+
+      internal string TessageTypeName => (_applicationTessageType ?? _typeItTravelledAs).GetFullNameCompilable();
+
+      ///<summary>Whether the failed tessage is of <paramref name="tessageType"/>: the application tessage is assignable to it, or the<br/>
+      /// type it travelled as is, matched as the routing matches it. For a tevent type, the routing matches every<br/>
+      /// <see cref="IPublisherTevent{TTevent}"/> of it (<see cref="PublisherTevent.WrapperTypeMatchingAllWrappingsOf"/>), so a<br/>
+      /// tevent no try deserialized matches the type its wrapper declares.</summary>
+      internal bool IsOf(Type tessageType) =>
+         _applicationTessageType?.IsAssignableTo(tessageType) == true
+      || TypeTheRoutingMatches(tessageType).IsAssignableFrom(_typeItTravelledAs);
+
+      static Type TypeTheRoutingMatches(Type tessageType) => tessageType.Is<ITevent>() ? PublisherTevent.WrapperTypeMatchingAllWrappingsOf(tessageType) : tessageType;
+   }
+
    class NonThreadSafeImplementation
    {
       readonly Dictionary<TessageId, InFlightTessage> _trackedTessages = [];
@@ -83,9 +146,20 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
       internal int BacklogsBeingLoaded;
       readonly Dictionary<Type, int> _pendingObservationsByWrapperTeventType = [];
 
-      readonly List<Exception> _busExceptions = [];
+      readonly List<HandlingFailure> _handlingFailuresNotAwaited = [];
 
-      internal IReadOnlyList<Exception> GetExceptions() => [.._busExceptions];
+      internal IReadOnlyList<HandlingFailure> HandlingFailuresNotAwaited() => [.._handlingFailuresNotAwaited];
+
+      internal IReadOnlyList<Exception> ExceptionsOfTheHandlingFailuresNotAwaited() => [.._handlingFailuresNotAwaited.Select(it => it.Exception)];
+
+      internal bool HasAHandlingFailureNotAwaitedOf(Type tessageType) => _handlingFailuresNotAwaited.Any(it => it.IsOf(tessageType));
+
+      internal HandlingFailure TakeTheEarliestHandlingFailureNotAwaitedOf(Type tessageType)
+      {
+         var failure = _handlingFailuresNotAwaited.First(it => it.IsOf(tessageType));
+         _handlingFailuresNotAwaited.Remove(failure);
+         return failure;
+      }
 
       internal void QueuedForBestEffortDelivery(TransportTessage.OutGoing transportTessage, EndpointId remoteEndpointId) =>
          Tracked(transportTessage).EndpointsThatAreToHandleIt.Add(remoteEndpointId);
@@ -103,7 +177,7 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
       {
          if(exception != null)
          {
-            _busExceptions.Add(exception);
+            _handlingFailuresNotAwaited.Add(new HandlingFailure(tessage, handlingEndpointId, exception));
          }
 
          var inFlightTessage = _trackedTessages[tessage.TessageId];

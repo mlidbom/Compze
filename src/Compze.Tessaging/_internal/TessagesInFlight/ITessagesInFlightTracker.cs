@@ -17,8 +17,6 @@ namespace Compze.Tessaging._internal.TessagesInFlight;
 /// and handles nothing. A best-effort tevent is in flight from its queueing until its subscriber handled it, or it was dropped.</remarks>
 interface ITessagesInFlightTracker
 {
-    IReadOnlyList<Exception> GetExceptions();
-
     ///<summary>Completes when nothing is in flight, holding no thread while it waits; throws when <paramref name="timeoutOverride"/>, or 10 seconds, passes first.</summary>
     Task AwaitNoTessagesInFlightAsync(WaitTimeout? timeoutOverride);
 

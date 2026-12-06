@@ -7,7 +7,6 @@ namespace Compze.Tessaging._private.TessagesInFlight;
 
 class NullOpTessagesInFlightTracker : ITessagesInFlightTracker
 {
-   public IReadOnlyList<Exception> GetExceptions() => [];
    public Task AwaitNoTessagesInFlightAsync(WaitTimeout? timeoutOverride) => Task.CompletedTask;
    public void BeganLoadingExactlyOnceBacklog() {}
    public void FinishedLoadingExactlyOnceBacklog() {}
