@@ -117,7 +117,7 @@ public static class StopwatchCE
    {
       int Iterations { get; } = iterations;
       public TimeSpan Total { get; } = total;
-      internal TimeSpan Average => (Total.TotalMilliseconds / Iterations).Milliseconds();
+      internal TimeSpan Average => Total / Iterations;
    }
 
    public class TimedThreadedExecutionSummary(int iterations, IReadOnlyList<TimeSpan> individualExecutionTimes, TimeSpan total, string description = "")
@@ -129,12 +129,11 @@ public static class StopwatchCE
 
       public override string ToString()
       {
-         //bug: the Average line shows Total, not Average. Compze.Utilities' copy, in its specification harness, shows Average.
          return $"""
 
                                             {_description}
                                             Total: {Total.FormatReadable()}
-                                            Average: {Total.FormatReadable()}
+                                            Average: {Average.FormatReadable()}
 
                                             Individual execution times    
                                                 Average: {IndividualExecutionTimes.Average().FormatReadable()}
