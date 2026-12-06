@@ -1,6 +1,6 @@
 # Compze.Tessaging.Hosting.Testing
 
-`TestingEndpointHost` hosts production endpoint declarations in a test. Each host tracks tessages in flight, uses a private interprocess registry for discovery, and surfaces unobserved background failures when disposed. Its endpoints are built on clones of a shared root.
+`TestingEndpointHost` hosts production endpoint declarations in a test. Each host tracks tessages in flight, uses a private interprocess registry for discovery, and surfaces unobserved background failures when disposed: a test awaits the failures it expects. Its endpoints are built on clones of a shared root.
 
 ## Host an exactly-once endpoint
 
@@ -25,6 +25,22 @@ Select the pool on the root before declaring any named database. The production 
 Add the SQL layer and serializer of each persistence feature the declaration uses. A best-effort endpoint only needs its transport and serializers.
 
 The builder overload builds and owns the root. Give the host an already built container to keep the root and its databases across host restarts. Dispose it after the last host. Normal host disposal waits for tessages in flight and surfaces background failures. Use `DisposeWithoutWaitingForEndpointsToBeAtRestAsync()` for a test deliberately leaving work in flight. To wait for discovery among the host's endpoints, call `AwaitEndpointsHaveMetEachOtherAsync()` after starting.
+
+## Await the failure a test expects
+
+Disposing the host rethrows each failure of a tessage's handling that an endpoint marked failed. A test that means a tessage's handling to fail awaits that failure, which both specifies that it fails and keeps the host from rethrowing it:
+
+```csharp
+await sender.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new ShipOrderTommand(orderId));
+
+var failure = await host.AwaitHandlingFailureOfAsync<ShipOrderTommand>();
+//failure.Endpoint is the id of the endpoint that marked the tommand failed; failure.Exception is what its handling failed with.
+```
+
+- **An endpoint marks a tessage failed once its retry policy gives up on it,** so the wait includes the tries the policy makes. Give the endpoint a policy that gives up soon, such as `RetryPolicy.GiveUpAfter(TimeSpan.Zero)`.
+- **The type matches as a subscription does:** an interface matches each tessage type that implements it, and an exactly-once tevent matches by its own type, whichever publisher wrapper it travels in.
+- **Each failure is returned once, the earliest first,** and one that came before the call is returned at once. A test that expects several failures awaits each.
+- **With no such failure within the timeout,** 30 seconds unless given, it throws a `TimeoutException` that lists the failures nothing awaited, and the tessages still being tried again.
 
 ## Give an endpoint the discovery its production composition gives it
 

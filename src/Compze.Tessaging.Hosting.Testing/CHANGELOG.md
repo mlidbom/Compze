@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.15.0-alpha
 
+- **`TestingEndpointHost.AwaitHandlingFailureOfAsync<TTessage>()` awaits the failure a test expects of a tessage's handling,** and returns it as a `HandlingFailure`: the endpoint that marked the tessage failed, and the `Exception` its handling failed with. Disposing the host then doesn't rethrow it: it rethrows only the failures nothing awaited. An interface matches each tessage type that implements it, and an exactly-once tevent matches by its own type, whichever publisher wrapper it travels in. With no such failure within its timeout, 30 seconds unless given, it throws a `TimeoutException` that lists the failures nothing awaited and the tessages still being tried again. See the README.
 - **`TestingEndpointHost.EnvironmentWithoutItsEndpointRegistry` lets an endpoint discover as its production composition has it discover.** It gives the endpoint everything `Environment` does but a place in the host's private registry: the host's tracking of tessages in flight, the transport and the domain database. Decorate it with the endpoint's own discovery, such as `DiscoverEndpointsThrough` another application's registry, and register the endpoint in the decorator. See the README.
 - **`AwaitEndpointsHaveMetEachOtherAsync` awaits only the endpoints in the host's registry:** those registered in `Environment`, or in a decorator of it. An endpoint in `EnvironmentWithoutItsEndpointRegistry` is left out, neither awaited nor waited for.
 
