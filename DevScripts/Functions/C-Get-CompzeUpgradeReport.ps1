@@ -689,9 +689,13 @@ function C-Get-CompzeUpgradeReport {
             $releaseHadThisVersion = $atTheRelease -and [semver]$atTheRelease.Version -eq [semver]$package.Version
             # Checked by the release, when it had this version; or by every release since the post-release binding check,
             # which matters for a release from before it.
-            #todo: a Compze.Utilities release checks the newest published versions of Compze's packages, so a package left
-            #   behind at the version that was newest when the release ran was checked beside it, though the release repository
-            #   has no project of it; this reports it unchecked. Telling needs the version's publish time on the feeds.
+            #bug: a Compze.Utilities release checks the newest versions the feeds served of Compze's packages when its
+            #   binding check ran (binding_check.py), so a package left behind at the version that was newest then was checked
+            #   beside it, though the release repository has no project of it; this reports it unchecked. Telling needs a
+            #   record of what the check checked, which the release keeps nowhere this can read: the publish workflow could
+            #   write the versions binding_check.py checked into the GitHub release it creates after the check, for this to
+            #   read. Publish times can't stand in for the record: the shared feed keeps none, and a version first served
+            #   between the check and the release's publishing would be misjudged.
             $everyReleaseChecksThem = (TestIsCheckedByEveryRelease $package.PackageId $package.Version) -and
                                       @($raisedDependencies | Where-Object { -not (TestIsCheckedByEveryRelease $_.PackageId $_.RaisedTo) }).Count -eq 0
             if (($releaseHadThisVersion -and $releaseCheckedThePackagesAgainstEachOther) -or $everyReleaseChecksThem) {
