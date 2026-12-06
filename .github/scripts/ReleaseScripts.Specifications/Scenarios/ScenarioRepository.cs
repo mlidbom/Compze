@@ -105,6 +105,7 @@ public sealed class ScenarioRepository : IDisposable
    /// <summary>Publishes each package at its version, packed from the commit checked out, to the public feeds, and tags nothing.</summary>
    public void Publish(params ScenarioPackage[] packages)
    {
+      foreach(var package in packages) AssertIsCommitted(package);
       var packed = Path.Combine(Root, HarnessFolder, $"packed-{Guid.NewGuid():N}");
       RunPowerShell(["-File", Path.Combine(HarnessFolder, "Pack-ScenarioPackages.ps1"), "-RepositoryRoot", Root, "-OutputDirectory", packed, "-PackageId", string.Join(',', packages.Select(package => package.Id))])
         .Succeeded($"Packing {string.Join(", ", packages.Select(package => package.Id))}");
@@ -113,7 +114,18 @@ public sealed class ScenarioRepository : IDisposable
    }
 
    /// <summary>Tags the package's version, <c>&lt;PackageId&gt;/v&lt;Version&gt;</c>, at the commit checked out, and publishes nothing.</summary>
-   public void TagTheRelease(ScenarioPackage package) => Git("tag", package.ReleaseTag);
+   public void TagTheRelease(ScenarioPackage package)
+   {
+      AssertIsCommitted(package);
+      Git("tag", package.ReleaseTag);
+   }
+
+   /// <summary>A release is of what is committed: a scenario that releases a package it hasn't committed is a scenario's mistake.</summary>
+   void AssertIsCommitted(ScenarioPackage package)
+   {
+      if(Git("status", "--porcelain", "--", package.ProjectFolder).Output.Count > 0)
+         throw new InvalidOperationException($"The scenario releases {package.Id} with changes it hasn't committed. Commit them first.");
+   }
 
    /// <summary>Removes the package's folder: the package leaves the repository, as Compze's DbPool and Threading did.</summary>
    public void Remove(ScenarioPackage package)
@@ -141,10 +153,16 @@ public sealed class ScenarioRepository : IDisposable
       new(RunPowerShell(["-File", Path.Combine(HarnessFolder, "Invoke-DevScriptsCommand.ps1"), "-CommandLine", commandLine]));
 
    /// <summary>Acknowledges the package's changes since its release up to the commit checked out, with <c>C-Acknowledge-UnreleasedChanges</c>.</summary>
-   public void AcknowledgeUnreleasedChanges(ScenarioPackage package, string reason)
+   public void AcknowledgeUnreleasedChanges(ScenarioPackage package, string reason) =>
+      RunDevScriptsCommandThatMustSucceed($"C-Acknowledge-UnreleasedChanges {package.Id} -Reason '{reason}'");
+
+   /// <summary>Prepares the release with <c>C-Prepare-Release</c>, as <see cref="RunDevScriptsCommand"/> runs it, and leaves its changes uncommitted.</summary>
+   public void PrepareTheRelease() => RunDevScriptsCommandThatMustSucceed("C-Prepare-Release");
+
+   void RunDevScriptsCommandThatMustSucceed(string commandLine)
    {
-      var run = RunDevScriptsCommand($"C-Acknowledge-UnreleasedChanges {package.Id} -Reason '{reason}'");
-      if(run.ExitCode != 0) throw new InvalidOperationException($"Acknowledging the changes to {package.Id} failed:{Environment.NewLine}{run.PrintedText}");
+      var run = RunDevScriptsCommand(commandLine);
+      if(run.ExitCode != 0) throw new InvalidOperationException($"{commandLine} failed:{Environment.NewLine}{run.PrintedText}");
    }
 
    /// <summary>The full id of the commit checked out.</summary>

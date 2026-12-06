@@ -51,6 +51,53 @@ public class When_a_released_packages_changelog_gained_an_entry : ReleasePrepara
       [XF] public void the_patch_version_is_bumped() => Outcome.VersionOf(LibraryId).Must().Be("1.0.1");
    }
 
+   /// <summary>The preparation's changes are committed, and C-Prepare-Release runs again.</summary>
+   public class and_it_runs_again_once_the_preparation_is_committed : When_a_released_packages_changelog_gained_an_entry
+   {
+      public and_it_runs_again_once_the_preparation_is_committed() => Given(repository =>
+      {
+         repository.PrepareTheRelease();
+         repository.Commit("Prepare the release");
+      });
+
+      [XF] public void it_succeeds_changing_no_file() => new { Outcome.Run.ExitCode, Outcome.ChangedFiles }.Must().Satisfy(it => it.ExitCode == 0 && it.ChangedFiles.Count == 0);
+   }
+
+   /// <summary>Before the entry was added, the package's code changed, and the changes were acknowledged as shipping nothing a consumer sees.</summary>
+   public class and_earlier_changes_to_it_were_acknowledged : When_a_released_packages_changelog_gained_an_entry
+   {
+      public and_earlier_changes_to_it_were_acknowledged() => Given(repository =>
+      {
+         Library.ChangeCode();
+         repository.Commit("Change a comment in the library");
+         repository.AcknowledgeUnreleasedChanges(Library, "A comment only.");
+         repository.Commit("Acknowledge the library's changes");
+      });
+
+      [XF] public void its_acknowledgement_is_removed_since_the_release_ships_its_changes() =>
+         Outcome.AcknowledgedUnreleasedChanges.Must().Satisfy(it => !it.Contains(LibraryId, StringComparison.Ordinal));
+   }
+
+   /// <summary><c>-PatchPackageId Compze.Application</c> names a released package that hasn't changed, and so isn't prepared.</summary>
+   public class and_PatchPackageId_names_a_package_it_does_not_prepare : When_a_released_packages_changelog_gained_an_entry
+   {
+      public and_PatchPackageId_names_a_package_it_does_not_prepare() => Given(repository =>
+      {
+         var application = repository.AddPackage(ApplicationId);
+         repository.Commit("Add the application");
+         repository.Release(application);
+      });
+
+      protected override string CommandLine => "C-Prepare-Release -PatchPackageId Compze.Application";
+
+      [XF] public void the_preparation_fails() => Outcome.Run.ExitCode.Must().Be(1);
+
+      [XF] public void it_refuses_naming_the_package() =>
+         Printed.Must().Contain("C-Prepare-Release refuses, and prepared nothing: -PatchPackageId names packages it doesn't prepare in this run: Compze.Application.");
+
+      [XF] public void it_changes_no_file() => Outcome.ChangedFiles.Must().BeEmpty();
+   }
+
    /// <summary>Compze.Application 1.0.0 is released, and then its code changes, but its changelog gains no entry.</summary>
    public class and_another_released_packages_code_changed_without_an_entry : When_a_released_packages_changelog_gained_an_entry
    {

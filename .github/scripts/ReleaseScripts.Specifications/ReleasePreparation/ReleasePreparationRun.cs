@@ -14,6 +14,7 @@ public sealed class ReleasePreparationRun
       ChangedFiles = repository.ChangedFiles();
       _versionOfEachPackage = repository.Packages.ToDictionary(package => package.Id, package => package.Version);
       _changelogOfEachPackage = repository.Packages.ToDictionary(package => package.Id, package => repository.ReadFile(package.Changelog));
+      AcknowledgedUnreleasedChanges = repository.ReadFile(ScenarioRepository.AcknowledgedUnreleasedChangesFile);
    }
 
    /// <summary>The run of <c>C-Prepare-Release</c>: its exit code, 1 when it refused, and what it printed.</summary>
@@ -21,6 +22,9 @@ public sealed class ReleasePreparationRun
 
    /// <summary>The files the run changed, uncommitted, as <c>git status --porcelain</c> lists them.</summary>
    public IReadOnlyList<string> ChangedFiles { get; }
+
+   /// <summary>The text of <c>AcknowledgedUnreleasedChanges.txt</c> after the run, with its lines ending in <c>\n</c>.</summary>
+   public string AcknowledgedUnreleasedChanges { get; }
 
    /// <summary>The version the package's project file states after the run.</summary>
    public string VersionOf(string packageId) => _versionOfEachPackage[packageId];
