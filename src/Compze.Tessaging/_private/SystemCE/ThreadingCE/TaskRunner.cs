@@ -2,6 +2,7 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Tessaging._internal.Transport;
 using Compze.Threading.ResourceAccess;
 using Compze.Threading.Tasks;
 
@@ -31,7 +32,7 @@ static class TaskRunnerRegistrar
    public static IComponentRegistrar TaskRunner(this IComponentRegistrar registrar)
       => registrar.Register(TaskRunnerCore.RegisterWith);
 
-   class TaskRunnerCore : ITaskRunner, IDisposable
+   internal sealed class TaskRunnerCore : ITaskRunner, IDisposable
    {
       public static void RegisterWith(IComponentRegistrar registrar)
          => registrar.Register(Singleton.For<ITaskRunner>().CreatedBy((FatalFailures fatalFailures) => new TaskRunnerCore(fatalFailures)));
@@ -40,7 +41,9 @@ static class TaskRunnerRegistrar
       readonly IThreadShared<List<Thread>> _threads = IThreadShared.New(new List<Thread>());
       readonly IAwaitableThreadShared<HashSet<Task>> _inProgressTasks = IAwaitableThreadShared.New(new HashSet<Task>());
 
-      TaskRunnerCore(FatalFailures fatalFailures) => _fatalFailures = fatalFailures;
+      ///<summary>A task runner of its own, outside any endpoint's container, such as a <see cref="ConnectionListenerOutsideAnyEndpoint"/>'s.<br/>
+      /// Its creator disposes it.</summary>
+      internal TaskRunnerCore(FatalFailures fatalFailures) => _fatalFailures = fatalFailures;
 
       public void Run(string taskName, Action action) => _ = RunAsync(taskName, () =>
       {

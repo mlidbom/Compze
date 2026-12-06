@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.13.1-alpha
 
+- **`IEndpointThatFailsItsConnections` stands in for an endpoint whose connections fail,** so that a test can specify what its client does then, knowing nothing of how the transports name their pipes nor of their protocol. It listens on a named pipe (`ListeningOnANamedPipe`) or over TCP (`ListeningOverTcp`), as an endpoint of that transport does, and fails each connection a client opens to it in the way a `ConnectionFailure` says. The first way is `ConnectionFailure.BreakEachConnection`. An optional `asEachClientConnects` runs as each client connects, before its connection fails. See the README.
 - **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.16.0-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.14.1-alpha (was 0.14.0-alpha), Compze.Tessaging 0.32.1-alpha (was 0.32.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 

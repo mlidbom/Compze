@@ -1,5 +1,4 @@
 using System.Net;
-using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging._private.Transport;
@@ -27,8 +26,7 @@ public static class TcpEndpointTransportRegistrar
    public static IComponentRegistrar TcpEndpointTransport(this IComponentRegistrar registrar, IPAddress listenOn)
    {
       //review-naming: TcpEndpointTransport parallels NamedPipeEndpointTransport.
-      Argument.Assert(!listenOn.Equals(IPAddress.Any) && !listenOn.Equals(IPAddress.IPv6Any),
-                      () => $"The TCP transport cannot listen on {listenOn}: that stands for every network interface of this machine, and the address listened on is the address the endpoint announces, which nothing could connect to. Declare the one address of this machine the endpoint is to be reached at.");
+      TcpAddress.AssertAServerCanListenOn(listenOn);
 
       return registrar.TcpEndpointTransportClient()
                       .EndpointInformationQueryTransportIfNotRegistered()
