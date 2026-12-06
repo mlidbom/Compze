@@ -71,6 +71,10 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
    /// the reservation only locates the server.</remarks>
    sealed class ServerDatabase : IDisposable
    {
+      //The administrator's session is the reservation's for the whole case, and PostgreSQL's DROP DATABASE may take up to the 180 s
+      //the commands allow, twice: the tested drop and the cleanup's.
+      static readonly TimeSpan AdministrationReservation = TimeSpan.FromMinutes(10);
+
       //A MySQL user's name has at most 32 characters.
       readonly string _name = $"disposal_{Guid.NewGuid().ToString("N")[..16]}";
       readonly string _password = $"Compze!1{Guid.NewGuid():N}";
@@ -81,7 +85,7 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
       internal ServerDatabase()
       {
          var poolBuilder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-         poolBuilder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
+         poolBuilder.Registrar.CurrentTestsDbPoolIfNotCloneContainer(AdministrationReservation);
          _pool = poolBuilder.Build();
          _administrator = _pool.Resolve<IDbPool>().DatabaseFor("database administration").OpenASessionOfItsOwn();
          _connectionString = WithTheDefaultsOfAnApplicationsConnections(_administrator switch
