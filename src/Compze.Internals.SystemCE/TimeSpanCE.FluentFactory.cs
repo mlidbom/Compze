@@ -7,21 +7,15 @@ namespace Compze.Internals.SystemCE;
 public static partial class TimeSpanCE
 {
    static readonly TimeSpan OneMicrosecond = 1.Microseconds();
-   //bug: OneMillisecond is one microsecond, so FormatReadable shows a time between a microsecond and a millisecond in milliseconds,
-   //   such as 0.5 ms for 500 µs. Compze.Utilities' copy, in its specification harness, has 1.Milliseconds().
-   static readonly TimeSpan OneMillisecond = 1.Microseconds();
+   static readonly TimeSpan OneMillisecond = 1.Milliseconds();
 
    const long TicksPerMillisecond = TimeSpan.TicksPerMillisecond; //10000
    const long TicksPerMicroSecond = TicksPerMillisecond / 1000;   //10
-   const double MicrosecondsPerTick = 1.0 / TicksPerMicroSecond;  //0.1
 
    const double TicksPerNanosecond = TicksPerMicroSecond / 1000.0; //0.01
-   const double NanosecondsPerTick = 1.0 / TicksPerNanosecond;     //100.0
 
    static TimeSpan Ticks(this double ticks) => TimeSpan.FromTicks((long)Math.Round(ticks));
    static TimeSpan Ticks(this long ticks) => TimeSpan.FromTicks(ticks);
-
-   static double TotalNanoseconds(this TimeSpan @this) => @this.Ticks * NanosecondsPerTick;
 
    static TimeSpan Nanoseconds(this double nanoseconds)
    {
@@ -39,8 +33,6 @@ public static partial class TimeSpanCE
    public static TimeSpan Nanoseconds(this long nanoseconds) => ((double)nanoseconds).Nanoseconds();
 
    public static TimeSpan Nanoseconds(this int nanoseconds) => ((double)nanoseconds).Nanoseconds();
-
-   static double TotalMicroseconds(this TimeSpan self) => self.Ticks * MicrosecondsPerTick;
 
    static TimeSpan Microseconds(this int microseconds) => (microseconds * TicksPerMicroSecond).Ticks();
 

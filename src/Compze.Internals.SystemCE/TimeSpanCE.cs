@@ -18,6 +18,8 @@ public static partial class TimeSpanCE
    {
       if(time >= OneMillisecond)
       {
+         //bug: ss is the seconds component of the time, 0 to 59, so a time of a minute or more loses its minutes, hours and days:
+         //   61 seconds shows as 01.000_000_0. Compze.Utilities' copy, in its specification harness, has the same bug.
          var defaultFormattedWith7SecondDecimalPoints = time.ToStringInvariant(@"ss\.fffffff");
 
          var parts = defaultFormattedWith7SecondDecimalPoints.Split('.');
@@ -31,7 +33,9 @@ public static partial class TimeSpanCE
          return $"{integer}.{d1}_{d2}_{d3}";
       }
 
-      return time >= OneMicrosecond ? $"{time.TotalMicroseconds()} microseconds" : $"{time.TotalNanoseconds()} nanoseconds";
+      return time >= OneMicrosecond
+                ? $"{time.TotalMicroseconds.ToString(CultureInfo.InvariantCulture)} microseconds"
+                : $"{time.TotalNanoseconds.ToString(CultureInfo.InvariantCulture)} nanoseconds";
    }
 
    ///<summary>Returns true if the timespan is zero or negative</summary>
