@@ -50,7 +50,12 @@ sealed class DeliveringPublisherInstances : IDisposable
    /// this endpoint stopped while the tevent waited.</summary>
    internal async Task<bool> HandleInTurnAsync(EndpointInstance publisher, IClientInstancePresence sender, Func<Task> handle)
    {
-      var itsPublisher = _monitor.Update(() => PublisherCalled(publisher.Endpoint).Arrived(publisher, sender));
+      var itsPublisher = _monitor.Update(() =>
+      {
+         var it = PublisherCalled(publisher.Endpoint);
+         it.Arrived(publisher, sender);
+         return it;
+      });
       bool handling;
       try { handling = await _monitor.UpdateWhenAsync(() => itsPublisher.CanDecideOnATeventOf(publisher), () => itsPublisher.TakesATeventOf(publisher), _stopping.Token).caf(); }
       catch(OperationCanceledException) when(_stopping.IsCancellationRequested) { return false; }
@@ -105,7 +110,7 @@ sealed class DeliveringPublisherInstances : IDisposable
       ///<summary>Takes note of something of <paramref name="instance"/> arriving over <paramref name="sender"/>: a newer instance<br/>
       /// than the delivering one starts a handover to it, and an older one takes the delivering instance's place when the<br/>
       /// delivering instance is gone.</summary>
-      internal Publisher Arrived(EndpointInstance instance, IClientInstancePresence sender)
+      internal void Arrived(EndpointInstance instance, IClientInstancePresence sender)
       {
          if(_delivering == null) _delivering = new Instance(instance, sender, requestsItsStartNoticeHandlersItself: false);
          else if(_delivering.Is(instance)) _delivering.Sender = sender;
@@ -116,7 +121,6 @@ sealed class DeliveringPublisherInstances : IDisposable
             _owner.Log().Info($"{_delivering.Identity} delivers no more: its connection has ended. Best-effort tevents of the earlier {instance} are handled again, from now on.");
             HandOverTo(new Instance(instance, sender, requestsItsStartNoticeHandlersItself: true));
          }
-         return this;
       }
 
       ///<summary>Whether a tevent of <paramref name="instance"/> can now be handled or dropped: one of the delivering instance waits<br/>
