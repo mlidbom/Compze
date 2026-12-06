@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.19.0-internal
 
+- **`TimeSpanCE.FormatReadable` shows a time under a millisecond in microseconds,** such as `500 microseconds`: it showed one of a microsecond or more in seconds, such as `00.000_500_0`. It writes the microseconds and nanoseconds in the invariant culture, as it writes the seconds.
 - **Breaking: `caf()` moves to Compze.Threading,** as its public API, in the namespace `Compze.Threading.Tasks`. Code that calls `caf()` needs `using Compze.Threading.Tasks;`, and `using Compze.Internals.SystemCE.ThreadingCE.TasksCE;` only for what else it uses of that namespace, such as `TaskCE`. Code compiled against an earlier version of this package must be compiled again.
 - **`DurableResource` and `DurableResourcesOfTransactions` are public, in `Compze.Internals.SystemCE.TransactionsCE`:** the record of the durable resources that take part in each transaction, which refuses a resource that can't share its transaction with another, or is refused by one. Compze.Sql.Common's database connections and the files of Compze.Teventive.MemoryImageStateStore take part through it.
 - **Grants its internals to no other package:** Compze.Sql.Common and Compze.Teventive.MemoryImageStateStore use only its public API now, so they no longer require this package's exact version, and a release of this package no longer releases them, nor the packages that require theirs.
