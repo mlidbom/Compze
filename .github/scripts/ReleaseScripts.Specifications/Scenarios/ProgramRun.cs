@@ -1,0 +1,79 @@
+using System.Diagnostics;
+
+namespace ReleaseScripts.Specifications.Scenarios;
+
+/// <summary>
+/// One run of a program, such as git or pwsh, to its end: its exit code, and the lines it wrote to its standard output and its<br/>
+/// standard error.
+/// </summary>
+sealed class ProgramRun
+{
+   /// <summary>
+   /// What the scenarios' programs inherit of the environment, changed: MSBuild leaves no node and no compiler server running<br/>
+   /// after a build in a scenario's repository, which would hold the repository's folder open after the scenario, and<br/>
+   /// nothing asks for input or prints in colour.
+   /// </summary>
+   static readonly IReadOnlyDictionary<string, string> EnvironmentOfEveryRun = new Dictionary<string, string>
+   {
+      ["MSBUILDDISABLENODEREUSE"] = "1",
+      ["UseSharedCompilation"] = "false",
+      ["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1",
+      ["DOTNET_NOLOGO"] = "1",
+      ["GIT_TERMINAL_PROMPT"] = "0",
+      ["NO_COLOR"] = "1"
+   };
+
+   ProgramRun(int exitCode, IReadOnlyList<string> output, IReadOnlyList<string> errors)
+   {
+      ExitCode = exitCode;
+      Output = output;
+      Errors = errors;
+   }
+
+   public int ExitCode { get; }
+
+   /// <summary>What the program wrote to its standard output, line by line.</summary>
+   public IReadOnlyList<string> Output { get; }
+
+   /// <summary>What the program wrote to its standard error, line by line.</summary>
+   public IReadOnlyList<string> Errors { get; }
+
+   /// <summary>Runs <paramref name="program"/> with <paramref name="arguments"/> in <paramref name="workingDirectory"/>, and waits for its end.</summary>
+   public static ProgramRun Of(string program, IEnumerable<string> arguments, string workingDirectory, TimeSpan timeout, IReadOnlyDictionary<string, string>? environment = null)
+   {
+      var startInfo = new ProcessStartInfo(program)
+                      {
+                         WorkingDirectory = workingDirectory,
+                         UseShellExecute = false,
+                         CreateNoWindow = true,
+                         RedirectStandardOutput = true,
+                         RedirectStandardError = true
+                      };
+      foreach(var argument in arguments) startInfo.ArgumentList.Add(argument);
+      foreach(var (name, value) in EnvironmentOfEveryRun.Concat(environment ?? new Dictionary<string, string>())) startInfo.Environment[name] = value;
+
+      var output = new List<string>();
+      var errors = new List<string>();
+      using var process = new Process();
+      process.StartInfo = startInfo;
+      process.OutputDataReceived += (_, line) => { if(line.Data != null) lock(output) output.Add(line.Data); };
+      process.ErrorDataReceived += (_, line) => { if(line.Data != null) lock(errors) errors.Add(line.Data); };
+      process.Start();
+      process.BeginOutputReadLine();
+      process.BeginErrorReadLine();
+      if(!process.WaitForExit(timeout))
+      {
+         process.Kill(entireProcessTree: true);
+         throw new TimeoutException($"{program} {string.Join(' ', startInfo.ArgumentList)} did not exit within {timeout}. It wrote:{Environment.NewLine}{string.Join(Environment.NewLine, output.Concat(errors))}");
+      }
+
+      process.WaitForExit(); // Waits for the last lines of output, which the timed wait does not.
+      return new ProgramRun(process.ExitCode, output, errors);
+   }
+
+   /// <summary>This run, when it exited with 0; throws, saying what the program wrote, when it didn't.</summary>
+   public ProgramRun Succeeded(string whatItDid) =>
+      ExitCode == 0
+         ? this
+         : throw new InvalidOperationException($"{whatItDid} failed with exit code {ExitCode}:{Environment.NewLine}{string.Join(Environment.NewLine, Output.Concat(Errors))}");
+}

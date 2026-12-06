@@ -1,0 +1,65 @@
+using System.Collections.Concurrent;
+using System.IO.Compression;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace ReleaseScripts.Specifications.Scenarios;
+
+/// <summary>
+/// A local web server that stands in for the public feeds, nuget.org and the shared feed, for one scenario: it serves what the<br/>
+/// scenario published, as the feeds' package content APIs lay it out, at the paths the release scripts' <c>lib/PublicFeeds.ps1</c><br/>
+/// reads when <see cref="EnvironmentVariable"/> names its <see cref="Address"/>. What a scenario publishes is on nuget.org, and the<br/>
+/// shared feed is empty, as it is once nuget.org serves every release.
+/// </summary>
+sealed class PublicFeedsStandIn : IDisposable
+{
+   /// <summary>The environment variable that tells the release scripts the address of the server standing in for the public feeds.</summary>
+   public const string EnvironmentVariable = "COMPZE_PUBLIC_FEEDS_STAND_IN";
+
+   readonly WebApplication _server;
+
+   /// <summary>The nupkg of each published version, by package id, then by version, each whatever its case, as NuGet's are.</summary>
+   readonly ConcurrentDictionary<string, ConcurrentDictionary<string, byte[]>> _nupkgs = new(StringComparer.OrdinalIgnoreCase);
+
+   PublicFeedsStandIn()
+   {
+      var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { ContentRootPath = AppContext.BaseDirectory });
+      builder.Logging.ClearProviders();
+      builder.WebHost.UseUrls("http://127.0.0.1:0");
+      _server = builder.Build();
+      _server.MapGet("/nuget.org/v3-flatcontainer/{id}/index.json", (string id) =>
+                        _nupkgs.TryGetValue(id, out var versions)
+                           ? Results.Json(new { versions = versions.Keys.OrderBy(it => it, StringComparer.Ordinal).ToArray() })
+                           : Results.NotFound());
+      _server.MapGet("/nuget.org/v3-flatcontainer/{id}/{version}/{file}", (string id, string version, string file) =>
+                        _nupkgs.TryGetValue(id, out var versions) && versions.TryGetValue(version, out var nupkg)
+                           ? file.EndsWith(".nuspec", StringComparison.OrdinalIgnoreCase) ? Results.Bytes(ManifestIn(nupkg), "application/xml") : Results.Bytes(nupkg, "application/octet-stream")
+                           : Results.NotFound());
+      _server.MapGet("/shared-feed/sleet.packageindex.json", () => Results.Json(new { packages = new Dictionary<string, string[]>() }));
+      _server.Start();
+      Address = _server.Urls.Single() + "/";
+   }
+
+   /// <summary>The server's address, such as <c>http://127.0.0.1:50123/</c>.</summary>
+   public string Address { get; }
+
+   public static PublicFeedsStandIn Start() => new();
+
+   /// <summary>Publishes version <paramref name="version"/> of package <paramref name="id"/>, the <paramref name="nupkg"/>, to nuget.org.</summary>
+   public void Publish(string id, string version, byte[] nupkg) =>
+      _nupkgs.GetOrAdd(id, _ => new ConcurrentDictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase))[version] = nupkg;
+
+   public void Dispose() => ((IDisposable)_server).Dispose();
+
+   static byte[] ManifestIn(byte[] nupkg)
+   {
+      using var archive = new ZipArchive(new MemoryStream(nupkg), ZipArchiveMode.Read);
+      using var manifest = archive.Entries.Single(entry => !entry.FullName.Contains('/', StringComparison.Ordinal) && entry.Name.EndsWith(".nuspec", StringComparison.OrdinalIgnoreCase)).Open();
+      using var bytes = new MemoryStream();
+      manifest.CopyTo(bytes);
+      return bytes.ToArray();
+   }
+}
