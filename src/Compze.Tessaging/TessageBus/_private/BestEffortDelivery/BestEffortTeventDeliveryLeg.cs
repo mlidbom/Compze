@@ -5,6 +5,7 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Tessaging.Endpoints;
+using Compze.Tessaging.Endpoints._private;
 using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging.Peers._internal;
 using Compze.Tessaging._private.Routing;
@@ -21,8 +22,8 @@ static class BestEffortTeventDeliveryRegistrar
    /// the container builds — after the composition's <c>RequirePeers</c>/<c>DoNotQueueTeventsFor</c> declarations, which the<br/>
    /// distributed Tessaging feature collects into them.</summary>
    public static IComponentRegistrar BestEffortTeventDelivery(this IComponentRegistrar registrar, IReadOnlyList<EndpointId> requiredPeers, IReadOnlyList<EndpointId> peersNotQueuedFor, BestEffortSubscriptionDeclarations subscriptions)
-      => registrar.Register(Singleton.For<SubscriptionNotificationHandlers>().CreatedBy((IScopeFactory scopes) => subscriptions.Build(scopes)))
-                  .Register(Singleton.For<BestEffortAttachments>().CreatedBy((EndpointConfiguration endpoint, SubscriptionNotificationHandlers handlers, ITypeMap map) => new BestEffortAttachments(endpoint, handlers, map)))
+      => registrar.Register(Singleton.For<SubscriptionNotificationHandlers>().CreatedBy((IScopeFactory scopes, EndpointInstance instance) => subscriptions.Build(scopes, instance)))
+                  .Register(Singleton.For<BestEffortAttachments>().CreatedBy((EndpointInstance instance, SubscriptionNotificationHandlers handlers, ITypeMap map) => new BestEffortAttachments(instance, handlers, map)))
                   .Register(Singleton.For<BestEffortTeventQueues>()
                                      .CreatedBy((ITypeMap typeMap, ITessagesInFlightTracker tessagesInFlightTracker) => new BestEffortTeventQueues(requiredPeers, peersNotQueuedFor, typeMap, tessagesInFlightTracker)))
                   //The stream factory grants the router's connections their best-effort delivery streams, each draining its peer's queue - the same wiring idiom as the exactly-once stream factory the outbox registers.

@@ -1,5 +1,6 @@
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Endpoints;
+using Compze.Tessaging.Endpoints._private;
 
 namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 
@@ -16,5 +17,5 @@ sealed class BestEffortSubscriptionDeclarations(Action assertStillComposing) : I
       _registrations.Add((publisher, handler));
    }
 
-   internal SubscriptionNotificationHandlers Build(IScopeFactory scopes) => new(_registrations.ToLookup(it => it.Publisher, it => it.Handler), scopes);
+   internal SubscriptionNotificationHandlers Build(IScopeFactory scopes, EndpointInstance instance) => new(_registrations.ToLookup(it => it.Publisher, it => it.Handler), scopes, instance);
 }

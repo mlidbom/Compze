@@ -2,6 +2,7 @@ using System.Threading.Channels;
 using Compze.Tessaging._private.SystemCE.ThreadingCE;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.Endpoints;
+using Compze.Tessaging.Endpoints._private;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Peers;
 using Compze.Tessaging._private.Transport.Advertisement;
@@ -14,7 +15,7 @@ namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 /// attachment, so a response to a retired attachment can only complete that attachment's work.</summary>
 sealed class BestEffortAttachment
 {
-   readonly EndpointId _localId;
+   readonly EndpointInstance _local;
    readonly SubscriptionNotificationHandlers _handlers;
    readonly EndpointInformation _peer;
    readonly RememberedPeer? _subscriptions;
@@ -26,10 +27,10 @@ sealed class BestEffortAttachment
    long _requested;
    int _requiresRediscovery;
 
-   internal BestEffortAttachment(EndpointId localId, SubscriptionNotificationHandlers handlers, EndpointInformation peer, ITypeMap typeMap, EndpointAddress address,
+   internal BestEffortAttachment(EndpointInstance local, SubscriptionNotificationHandlers handlers, EndpointInformation peer, ITypeMap typeMap, EndpointAddress address,
                                  IEndpointInformationQueryTransport transport, long attachment, CancellationToken stopping)
    {
-      _localId = localId;
+      _local = local;
       _handlers = handlers;
       _peer = peer;
       _address = address;
@@ -89,7 +90,7 @@ sealed class BestEffortAttachment
             {
                _stopping.ThrowIfCancellationRequested();
                var sending = Volatile.Read(ref _requested);
-               var notice = new DeliveryStartedOrResumedNotice(_localId, _handlers.InstanceId, support.InstanceId, _attachment, sending);
+               var notice = new DeliveryStartedOrResumedNotice(_local.Endpoint, _local.Id, support.InstanceId, _attachment, sending);
                if(await SubscriptionNotificationRetry.TryExchangeAsync(_transport, _address, notice, _stopping).caf())
                {
                   acknowledged = sending;
@@ -104,7 +105,7 @@ sealed class BestEffortAttachment
 
    async Task ConfirmSubscriberAsync(SubscriptionNotificationSupport support)
    {
-      var request = new SubscriberConfirmationRequest(_localId, _handlers.InstanceId, support.InstanceId);
+      var request = new SubscriberConfirmationRequest(_local.Endpoint, _local.Id, support.InstanceId);
       try
       {
          for(var failures = 0; !_handlers.HasConfirmationFrom(_peer.Id, support.InstanceId); failures++)

@@ -5,6 +5,7 @@ using Compze.Internals.Logging;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Tessaging.Endpoints;
+using Compze.Tessaging.Endpoints._private;
 using Compze.Threading;
 using Compze.Threading.Tasks;
 
@@ -16,17 +17,20 @@ sealed class SubscriptionNotificationHandlers : IDisposable
 {
    readonly CancellationTokenSource _stopping = new();
    readonly Dictionary<EndpointId, Publisher> _publishers;
-   internal Guid InstanceId { get; } = Guid.NewGuid();
+   readonly EndpointInstance _instance;
    internal IReadOnlyCollection<EndpointId> Publishers => _publishers.Keys;
 
-   internal SubscriptionNotificationHandlers(ILookup<EndpointId, Func<IScopeResolver, CancellationToken, Task>> registrations, IScopeFactory scopes) =>
+   internal SubscriptionNotificationHandlers(ILookup<EndpointId, Func<IScopeResolver, CancellationToken, Task>> registrations, IScopeFactory scopes, EndpointInstance instance)
+   {
+      _instance = instance;
       _publishers = registrations.ToDictionary(it => it.Key, it => new Publisher([..it.Select(handler => new Handler(scopes, handler, _stopping.Token))]));
+   }
 
    internal bool Expects(EndpointId publisher) => _publishers.ContainsKey(publisher);
    internal bool HasConfirmationFrom(EndpointId publisher, Guid instance) => _publishers[publisher].HasConfirmationFrom(instance);
 
    internal SubscriptionAcknowledgement Accept(DeliveryStartedOrResumedNotice notice) =>
-      new(notice.SubscriberInstance == InstanceId && !_stopping.IsCancellationRequested
+      new(notice.SubscriberInstance == _instance.Id && !_stopping.IsCancellationRequested
           && _publishers.TryGetValue(notice.Publisher, out var publisher) && publisher.Accept(notice));
 
    internal async Task StopAsync()

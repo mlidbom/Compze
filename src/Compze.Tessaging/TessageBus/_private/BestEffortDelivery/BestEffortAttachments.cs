@@ -1,4 +1,5 @@
 using Compze.Tessaging.Endpoints;
+using Compze.Tessaging.Endpoints._private;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging._private.Transport.Advertisement;
 using Compze.Threading;
@@ -9,9 +10,9 @@ namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 
 ///<summary>The installed best-effort delivery attachments of this publisher instance. The attachment number lets a
 /// committed publish detect subscriptions installed since it selected its queues.</summary>
-sealed class BestEffortAttachments(EndpointConfiguration endpoint, SubscriptionNotificationHandlers handlers, ITypeMap typeMap)
+sealed class BestEffortAttachments(EndpointInstance instance, SubscriptionNotificationHandlers handlers, ITypeMap typeMap)
 {
-   readonly EndpointConfiguration _endpoint = endpoint;
+   readonly EndpointInstance _instance = instance;
    readonly SubscriptionNotificationHandlers _handlers = handlers;
    readonly ITypeMap _typeMap = typeMap;
    readonly IMonitor _monitor = IMonitor.New();
@@ -22,9 +23,9 @@ sealed class BestEffortAttachments(EndpointConfiguration endpoint, SubscriptionN
    internal BestEffortAttachment Attach(EndpointInformation peer, EndpointAddress address, IEndpointInformationQueryTransport transport, ITaskRunner tasks, CancellationToken stopping) =>
       _monitor.Locked(() =>
       {
-         var interested = peer.SubscriptionNotifications?.PublishersOfInterest.Contains(_endpoint.Id) == true;
+         var interested = peer.SubscriptionNotifications?.PublishersOfInterest.Contains(_instance.Endpoint) == true;
          var number = interested ? _number + 1 : 0;
-         var attachment = new BestEffortAttachment(_endpoint.Id, _handlers, peer, _typeMap, address, transport, number, stopping);
+         var attachment = new BestEffortAttachment(_instance, _handlers, peer, _typeMap, address, transport, number, stopping);
          _attached.Add(peer.Id, attachment);
          if(interested) Volatile.Write(ref _number, number);
          attachment.Start(tasks);
@@ -44,6 +45,6 @@ sealed class BestEffortAttachments(EndpointConfiguration endpoint, SubscriptionN
    }
 
    internal SubscriptionAcknowledgement Confirm(SubscriberConfirmationRequest request) => _monitor.Locked(() =>
-      new SubscriptionAcknowledgement(request.PublisherInstance == _handlers.InstanceId && _attached.TryGetValue(request.Subscriber, out var attachment)
+      new SubscriptionAcknowledgement(request.PublisherInstance == _instance.Id && _attached.TryGetValue(request.Subscriber, out var attachment)
                                && attachment.ConfirmSubscriber(request.SubscriberInstance)));
 }

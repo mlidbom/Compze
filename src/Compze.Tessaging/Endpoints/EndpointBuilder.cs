@@ -26,6 +26,7 @@ using Compze.Tessaging.TessageBus._private;
 using Compze.Tessaging.Peers._private;
 using Compze.Tessaging.Typermedia._private;
 using Compze.Tessaging._private.Transport;
+using Compze.Tessaging.Endpoints._private;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Validation._internal;
 
@@ -321,6 +322,7 @@ public abstract class EndpointBuilder
    {
       Registrar.Register(Singleton.For<EndpointId>().Instance(Configuration.Id),
                          Singleton.For<EndpointConfiguration>().Instance(Configuration),
+                         Singleton.For<EndpointInstance>().CreatedBy((EndpointConfiguration configuration) => EndpointInstance.CreatedNow(configuration.Id)),
                          Singleton.For<AdministrationSettings>().Instance(_administration),
                          Singleton.For<InboxClock>().Instance(_inboxClock),
                          Singleton.For<HandlerAvailabilityPatience>().Instance(_handlerAvailabilityPatience),
@@ -396,7 +398,7 @@ public abstract class EndpointBuilder
       var handlers = container.RootResolver.Resolve<SubscriptionNotificationHandlers>();
       var advertisement = new EndpointInformation(Configuration.Name, Configuration.Id,
          [..advertised.Select(it => it.CanonicalString)],
-         new SubscriptionNotificationSupport(handlers.InstanceId, [..handlers.Publishers]));
+         new SubscriptionNotificationSupport(container.RootResolver.Resolve<EndpointInstance>().Id, [..handlers.Publishers]));
       discovery.RegisterQueryHandler<EndpointInformationQuery, EndpointInformation>((_, _) => advertisement);
       discovery.RegisterQueryHandler<DeliveryStartedOrResumedNotice, SubscriptionAcknowledgement>((notice, _) => handlers.Accept(notice));
       discovery.RegisterQueryHandler<SubscriberConfirmationRequest, SubscriptionAcknowledgement>((request, scope) => scope.Resolve<BestEffortAttachments>().Confirm(request));
