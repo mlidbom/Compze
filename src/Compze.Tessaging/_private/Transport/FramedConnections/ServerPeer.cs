@@ -58,6 +58,9 @@ sealed class ServerPeer : IClientInstancePresence, IDisposable
 
    internal async Task<bool> TryExecuteAsync(bool bestEffort, Func<Task> dispatch, CancellationToken admissionToken)
    {
+      //refactor: DeliveringPublisherInstances handles one best-effort tevent of a publisher at a time, across all its instances,
+      //   which covers this gate of one best-effort execution per client instance. The gate could go, and with it the
+      //   transport's knowledge of which request kind is best-effort.
       try
       {
          await _state.UpdateWhenAsync(() => _executing < ExchangeFraming.Window && (!bestEffort || !_bestEffortExecuting), () =>
