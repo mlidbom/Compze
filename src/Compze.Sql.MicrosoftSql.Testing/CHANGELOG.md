@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **New: `MsSqlTestDatabaseSharedByAnotherProcess(databaseName, sharedReservation)`,** for a test that runs code in another process on its database: the root's named domain database `databaseName` uses the database another process's DbPool shares through `sharedReservation`, from its `IReservedDatabase.SharedWithAnotherProcess()`, and the root's own pool joins it.
 - **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.22.1-alpha (was 0.21.0-alpha), Compze.DbPool.MicrosoftSql 0.22.1-alpha (was 0.21.0-alpha), Compze.DependencyInjection 0.16.0-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.MicrosoftSql 0.11.0-alpha (was 0.10.12-alpha), Compze.Sql.Testing 0.6.0-alpha (was 0.5.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+- **Built against DbPool 0.23.0-alpha.** On SQL Server, the reset before a pool returns a database now reaches every session the pool used, also when the server ended one of them while it sat idle in the driver's pool. [DbPool's changelog](https://github.com/mlidbom/Compze.DbPool/blob/main/CHANGELOG.md).
 
 ## 0.6.0-alpha
 
