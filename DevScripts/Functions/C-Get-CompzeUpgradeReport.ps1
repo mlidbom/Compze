@@ -19,8 +19,13 @@ function C-Get-CompzeUpgradeReport {
     - The packages its projects resolve at different versions: for each older version, the chain that holds it there,
       as dotnet nuget why shows one, how to raise it, and whether Compze's release has checked the package that holds
       it, which was built against the older version, beside the newer one.
-    - For each package the solution names a version for (references directly, or pins in Directory.Packages.props) and
-      that has a newer version: the other Compze packages the upgrade brings along, calling out a patch that brings a
+    - For each retired package the solution uses (RetiredNuGetPackageIds.txt), what to replace it with, instead of an
+      upgrade: the package that replaced it, at its newest version, and whether that version pairs with the newest
+      versions of the packages it requires exactly; where the solution names the retired package, and the packages that
+      bring it in; and what the replacement's changelog says about the retired package, which is how to move from it. Or,
+      for a retired package no one package replaced, what its record says to use instead.
+    - For each package the solution names a version for (references directly, or pins in Directory.Packages.props), not
+      retired, and that has a newer version: the other Compze packages the upgrade brings along, calling out a patch that brings a
       minor version, the references to raise with it, and the changelog sections in between as released. A Compze
       package requires an exact version of each Compze package whose internals it uses, so it brings that one along at
       exactly its version, and the report names any the solution has newer versions of: NuGet warns about such a pairing
@@ -111,10 +116,20 @@ function C-Get-CompzeUpgradeReport {
         $newestPublished = $publishedVersions[$PackageId] | Select-Object -Last 1
         $newestPending = @($pendingReleaseFeedPackages | Where-Object { $_.PackageId -eq $PackageId } | Sort-Object { [semver]$_.Version }) | Select-Object -Last 1
         if ($newestPending -and (-not $newestPublished -or [semver]$newestPending.Version -gt [semver]$newestPublished)) {
-            return [PSCustomObject]@{ Version = $newestPending.Version; IsPending = $true; Manifest = $newestPending }
+            return [PSCustomObject]@{ Version = $newestPending.Version; IsPending = $true }
         }
         if (-not $newestPublished) { return $null }
-        return [PSCustomObject]@{ Version = $newestPublished; IsPending = $false; Manifest = $null }
+        return [PSCustomObject]@{ Version = $newestPublished; IsPending = $false }
+    }
+
+    function FindNewestReleaseOfAnyPackage([string]$PackageId) {
+        # FindNewestRelease, for a package the solution may not use, whose published versions the report reads first.
+        if (-not $publishedVersions.ContainsKey($PackageId)) {
+            $onNuGetOrg = GetNuGetOrgRestorableVersionsMap @($PackageId)
+            $versionsOnNuGetOrg[$PackageId] = $onNuGetOrg[$PackageId]
+            $publishedVersions[$PackageId] = (MergePublishedVersions @($PackageId) $versionsOnSharedFeed $onNuGetOrg)[$PackageId]
+        }
+        return FindNewestRelease $PackageId
     }
 
     function TestIsNewestRelease([string]$PackageId, [string]$Version) {
@@ -147,6 +162,24 @@ function C-Get-CompzeUpgradeReport {
         return $retiredPackages | Where-Object { $_.PackageId -eq $PackageId } | Select-Object -First 1
     }
 
+    function FindSuccessor([string]$RetiredPackageId) {
+        # What replaced a retired package in the end: its record's successor, and while that one is retired too, that
+        # one's, as Compze.Internals.Serialization.Newtonsoft's ends at Compze.Serialization.SystemTextJson. An object with
+        # PackageId, the package that replaced it ($null when the records end with no one successor); RetiredPackageIds,
+        # the retired packages on the way, it first; and Retirement, the record they end at, whose ReplacedBy says what
+        # to use instead when no one package does.
+        $retiredPackageIds = @($RetiredPackageId)
+        $retirement = FindRetirement $RetiredPackageId
+        while ($retirement.SuccessorPackageId -and ($successorsRetirement = FindRetirement $retirement.SuccessorPackageId)) {
+            if ($retiredPackageIds -contains $retirement.SuccessorPackageId) {
+                throw "C-Get-CompzeUpgradeReport: RetiredNuGetPackageIds.txt names successors in a circle: $($retiredPackageIds -join ' -> ') -> $($retirement.SuccessorPackageId)."
+            }
+            $retiredPackageIds += $retirement.SuccessorPackageId
+            $retirement = $successorsRetirement
+        }
+        return [PSCustomObject]@{ PackageId = $retirement.SuccessorPackageId; RetiredPackageIds = $retiredPackageIds; Retirement = $retirement }
+    }
+
     function TestIsOnlyInThePendingReleaseFeed([string]$PackageId, [string]$Version) {
         return ($publishedVersions[$PackageId] -notcontains $Version) -and
                @($pendingReleaseFeedPackages | Where-Object { $_.PackageId -eq $PackageId -and $_.Version -eq $Version }).Count -gt 0
@@ -159,6 +192,12 @@ function C-Get-CompzeUpgradeReport {
             elseif (TestIsOnlyInThePendingReleaseFeed $PackageId $version) { "$version (pending)" }
             else { $version }
         })) -join ', '
+    }
+
+    function FormatVersionsTheSolutionHas($UsedPackage) {
+        # The versions the solution names for the package, or, for one it names none for, those it resolves.
+        $versions = if ($UsedPackage.IsNamedBySolution) { $UsedPackage.NamedVersions } else { $UsedPackage.ResolvedVersions }
+        return FormatVersions $UsedPackage.PackageId $versions
     }
 
     function GetVersionsMissingFromPublicFeeds {
@@ -189,18 +228,16 @@ function C-Get-CompzeUpgradeReport {
     function WriteOverview {
         $idWidth = ($usedPackages | ForEach-Object { $_.PackageId.Length } | Measure-Object -Maximum).Maximum
         $versionTexts = @{}
-        foreach ($usedPackage in $usedPackages) {
-            $shownVersions = if ($usedPackage.IsNamedBySolution) { $usedPackage.NamedVersions } else { $usedPackage.ResolvedVersions }
-            $versionTexts[$usedPackage.PackageId] = FormatVersions $usedPackage.PackageId $shownVersions
-        }
+        foreach ($usedPackage in $usedPackages) { $versionTexts[$usedPackage.PackageId] = FormatVersionsTheSolutionHas $usedPackage }
         $versionWidth = ($versionTexts.Values | ForEach-Object { $_.Length } | Measure-Object -Maximum).Maximum
 
         "The Compze packages $(Split-Path -Leaf $solutionPath) uses, as restored just now, and their newest versions:"
         ""
         foreach ($usedPackage in $usedPackages) {
             $newestRelease = $newestReleases[$usedPackage.PackageId]
-            $retired = FindRetirement $usedPackage.PackageId
-            $status = if ($retired) { "retired: replaced by $($retired.ReplacedBy)" }
+            $successor = if (FindRetirement $usedPackage.PackageId) { FindSuccessor $usedPackage.PackageId } else { $null }
+            $status = if ($successor -and $successor.PackageId) { "retired: replace it with $($successor.PackageId), see below" }
+                      elseif ($successor) { "retired, with no one successor, see below" }
                       elseif (-not $newestRelease) { "absent from the public feeds and this machine's pending-release feed" }
                       elseif ($upgradedPackageIds -contains $usedPackage.PackageId) { "-> $(FormatVersions $usedPackage.PackageId $newestRelease.Version)" }
                       elseif ([semver]$newestRelease.Version -gt [semver]$usedPackage.ResolvedVersions[-1]) { "$(FormatVersions $usedPackage.PackageId $newestRelease.Version) is out" }
@@ -230,7 +267,7 @@ function C-Get-CompzeUpgradeReport {
         }
         if ($upgrades.Count -eq 0) {
             ""
-            "No package the solution names a version for has a newer version."
+            "No package the solution names a version for$(if ($retiredPackagesUsed.Count -gt 0) { ", other than the retired ones to replace," }) has a newer version."
         }
     }
 
@@ -332,6 +369,111 @@ function C-Get-CompzeUpgradeReport {
         }
     }
 
+    function WriteReplacement($UsedPackage) {
+        # What to do about a retired package the solution uses, in place of upgrading it: replace it with the package that
+        # replaced it (FindSuccessor), at that package's newest version, with what its changelog says about the retired
+        # one; or, where no one package replaced it, what its retirement record says to use instead.
+        $packageId = $UsedPackage.PackageId
+        $successor = FindSuccessor $packageId
+        $successorRelease = if ($successor.PackageId) { FindNewestReleaseOfAnyPackage $successor.PackageId } else { $null }
+        $retired = "$packageId $(FormatVersionsTheSolutionHas $UsedPackage)"
+        ""
+        if (-not $successor.PackageId) { "== Replace $retired, which is retired with no one successor ==" }
+        elseif (-not $successorRelease) { "== Replace $retired with $($successor.PackageId) ==" }
+        else { "== Replace $retired with $($successor.PackageId) $(FormatVersions $successor.PackageId @($successorRelease.Version)) ==" }
+        ""
+        $retiredSince = @($successor.RetiredPackageIds | Select-Object -Skip 1)
+        $noLonger = "Compze no longer publishes $packageId, nor checks it beside its other packages"
+        if ($successor.PackageId) {
+            "${noLonger}: $($successor.PackageId) replaced it$(if ($retiredSince.Count -gt 0) { ", after $(JoinWithAnd $retiredSince), retired too" })."
+        } elseif ($retiredSince.Count -gt 0) {
+            "${noLonger}: $(JoinWithAnd $retiredSince) replaced it, retired too, and no one package replaced that. RetiredNuGetPackageIds.txt says of $($successor.Retirement.PackageId): $($successor.Retirement.ReplacedBy)"
+        } else {
+            "$noLonger, and no one package replaced it. RetiredNuGetPackageIds.txt says of it: $($successor.Retirement.ReplacedBy)"
+        }
+        WriteWhereTheSolutionGetsTheRetiredPackage $packageId $successor.PackageId $successorRelease
+        if ($successor.PackageId) { WriteSuccessor $successor $successorRelease }
+    }
+
+    function WriteWhereTheSolutionGetsTheRetiredPackage([string]$PackageId, [string]$SuccessorId, $SuccessorRelease) {
+        # Where the solution names the retired package, and what to do there, and the packages that bring it in, and
+        # whether their newest versions still do.
+        $directReferences = @($graphs | Where-Object { $_.DirectPackageReferences.ContainsKey($PackageId) })
+        if ($directReferences.Count -gt 0) {
+            "  Referenced directly by $(FormatProjectNames $directReferences): $(if ($SuccessorId) { "reference $SuccessorId in its place" } else { "remove those references" })."
+        }
+        $centralVersion = GetCentralVersion $PackageId
+        if ($centralVersion) {
+            $instead = if ($SuccessorRelease -and -not (GetCentralVersion $SuccessorId)) { "replace that line with one for $SuccessorId $(FormatVersions $SuccessorId @($SuccessorRelease.Version))" } else { "remove that line" }
+            "  Named in Directory.Packages.props, at ${centralVersion}: $instead."
+        }
+        $bringers = @($graphs | ForEach-Object { $_.Packages.GetEnumerator() } | Where-Object { $_.Value.Dependencies.ContainsKey($PackageId) } |
+                      ForEach-Object { [PSCustomObject]@{ PackageId = $_.Key; Version = $_.Value.Version } } | Sort-Object PackageId, { [semver]$_.Version } -Unique)
+        foreach ($bringer in $bringers) {
+            "  Brought in by $($bringer.PackageId) $(FormatVersions $bringer.PackageId @($bringer.Version))$(DescribeWhetherTheNewestStillBringsIn $bringer $PackageId)."
+        }
+    }
+
+    function DescribeWhetherTheNewestStillBringsIn($Bringer, [string]$RetiredPackageId) {
+        if (FindRetirement $Bringer.PackageId) { return ", retired too" }
+        if ($Bringer.PackageId -notlike 'Compze.*') { return "" }
+        $newestRelease = FindNewestReleaseOfAnyPackage $Bringer.PackageId
+        if (-not $newestRelease) { return "" }
+        $stillDependsOnIt = (ReadReleaseManifest $Bringer.PackageId $newestRelease.Version).CompzeDependencyFloors.Contains($RetiredPackageId)
+        $newest = if ([semver]$newestRelease.Version -eq [semver]$Bringer.Version) { ", its newest version, which" } else { ", whose newest version, $(FormatVersions $Bringer.PackageId @($newestRelease.Version))," }
+        return "$newest $(if ($stillDependsOnIt) { "still depends on it" } else { "no longer depends on it" })"
+    }
+
+    function WriteSuccessor($Successor, $SuccessorRelease) {
+        # The successor of a retired package: whether the solution uses it already; whether its newest version pairs with
+        # the newest versions of the packages it requires exactly, which the upgrades raise the solution to; and what its
+        # changelog says about the retired packages it replaced, which says how to move from them.
+        $successorId = $Successor.PackageId
+        if (-not $SuccessorRelease) {
+            "  No public feed has $successorId, nor this machine's pending-release feed."
+            return
+        }
+        $usedSuccessor = $usedPackages | Where-Object { $_.PackageId -eq $successorId } | Select-Object -First 1
+        if ($usedSuccessor) { "  The solution uses $successorId already, at $(FormatVersionsTheSolutionHas $usedSuccessor)." }
+        $manifest = ReadReleaseManifest $successorId $SuccessorRelease.Version
+        $successorVersion = "$successorId $(FormatVersions $successorId @($SuccessorRelease.Version)), its newest version,"
+        $exactVersions = @($manifest.CompzeExactVersionDependencies.Keys | ForEach-Object {
+            [PSCustomObject]@{ PackageId = $_; Version = $manifest.CompzeExactVersionDependencies[$_]; NewestRelease = FindNewestReleaseOfAnyPackage $_ }
+        })
+        $notTheNewest = @($exactVersions | Where-Object { -not $_.NewestRelease -or [semver]$_.Version -ne [semver]$_.NewestRelease.Version })
+        if ($exactVersions.Count -eq 0) {
+            "  $successorVersion requires no exact version of another Compze package, only minimum versions, which their newest versions meet."
+        } elseif ($notTheNewest.Count -eq 0) {
+            "  $successorVersion pairs with the newest versions of the Compze packages whose internals it uses, which it requires exactly: $(JoinWithAnd @($exactVersions | ForEach-Object { "$($_.PackageId) $(FormatVersions $_.PackageId @($_.Version))" }))."
+        } else {
+            "  $successorVersion doesn't pair with the newest of each Compze package whose internals it uses: it requires exactly $(JoinWithAnd @($notTheNewest | ForEach-Object { "$($_.PackageId) $($_.Version), $(if ($_.NewestRelease) { "where the newest is $(FormatVersions $_.PackageId @($_.NewestRelease.Version))" } else { "which no feed has" })" })). Wait for a release of $successorId built against them."
+        }
+
+        $release = ReadRelease $successorId $SuccessorRelease.Version $manifest
+        $changelog = ReadReleasedChangelog $release
+        $retiredPackageIds = JoinWithOr $Successor.RetiredPackageIds
+        ""
+        if ($changelog.WhyUnreadable) {
+            "$($changelog.WhyUnreadable), so the report can't show what $successorId's changelog says about $retiredPackageIds."
+            return
+        }
+        $mentions = @(foreach ($section in $changelog.Sections) {
+            $entries = @(GetEntriesMentioning $section.Content $Successor.RetiredPackageIds)
+            if ($entries.Count -gt 0) { [PSCustomObject]@{ Version = $section.Version; Entries = $entries } }
+        })
+        if ($mentions.Count -eq 0) {
+            "$successorId's changelog doesn't mention $retiredPackageIds, as released$(DescribeReleasedFrom $release)."
+            return
+        }
+        "What $successorId's changelog says about $retiredPackageIds, as released$(DescribeReleasedFrom $release):"
+        foreach ($mention in $mentions) {
+            ""
+            "## $($mention.Version)"
+            ""
+            $mention.Entries -join "`n"
+        }
+    }
+
     function TestIsRaisedByTheUpgrade($Graph, $UsedPackage) {
         # Whether raising the version the solution names for the package raises it in the graph: everywhere it is pinned,
         # and otherwise when the project references it directly, or through a project that does.
@@ -344,7 +486,7 @@ function C-Get-CompzeUpgradeReport {
     function WriteUpgrade($UsedPackage, $NewestRelease) {
         $packageId = $UsedPackage.PackageId
         $fromVersion = $UsedPackage.NamedVersions[0]
-        $manifest = if ($NewestRelease.Manifest) { $NewestRelease.Manifest } else { Read-PublishedPackageManifest -PackageId $packageId -Version $NewestRelease.Version }
+        $manifest = ReadReleaseManifest $packageId $NewestRelease.Version
         $raisedGraphs = @($graphs | Where-Object { TestIsRaisedByTheUpgrade $_ $UsedPackage })
         $otherGraphs = @($graphs | Where-Object { $raisedGraphs -notcontains $_ })
         $upgradedAlong = @()
@@ -487,6 +629,8 @@ function C-Get-CompzeUpgradeReport {
         # The upgraded package is raised where raising its version raises it (TestIsRaisedByTheUpgrade). One it brings
         # along is raised where a project has an older version: in the projects that use the upgraded package, whose
         # restore raises it, and, for a pinned one, wherever the solution gets it, since its line is raised too.
+        #
+        # A retired package isn't among them: the solution replaces it (WriteReplacement).
         $raisedVersions = [ordered]@{ $UsedPackage.PackageId = $NewVersion }
         foreach ($dependency in $UpgradedAlong) { $raisedVersions[$dependency.PackageId] = $dependency.Floor }
         $leftBehind = [ordered]@{}
@@ -496,7 +640,7 @@ function C-Get-CompzeUpgradeReport {
                 else { $graph.Packages.ContainsKey($_) -and [semver]$graph.Packages[$_].Version -lt [semver]$raisedVersions[$_] -and (($RaisedGraphs -contains $graph) -or (TestIsPinned $_)) }
             })
             if ($raisedInTheGraph.Count -eq 0) { continue }
-            foreach ($packageId in @($graph.Packages.Keys | Where-Object { $_ -like 'Compze.*' -and -not $raisedVersions.Contains($_) })) {
+            foreach ($packageId in @($graph.Packages.Keys | Where-Object { $_ -like 'Compze.*' -and -not $raisedVersions.Contains($_) -and -not (FindRetirement $_) })) {
                 $package = $graph.Packages[$packageId]
                 $raisedDependencies = @($raisedInTheGraph | Where-Object { $package.Dependencies.ContainsKey($_) })
                 if ($raisedDependencies.Count -eq 0) { continue }
@@ -545,9 +689,13 @@ function C-Get-CompzeUpgradeReport {
             $releaseHadThisVersion = $atTheRelease -and [semver]$atTheRelease.Version -eq [semver]$package.Version
             # Checked by the release, when it had this version; or by every release since the post-release binding check,
             # which matters for a release from before it.
-            #todo: a Compze.Utilities release checks the newest published versions of Compze's packages, so a package left
-            #   behind at the version that was newest when the release ran was checked beside it, though the release repository
-            #   has no project of it; this reports it unchecked. Telling needs the version's publish time on the feeds.
+            #bug: a Compze.Utilities release checks the newest versions the feeds served of Compze's packages when its
+            #   binding check ran (binding_check.py), so a package left behind at the version that was newest then was checked
+            #   beside it, though the release repository has no project of it; this reports it unchecked. Telling needs a
+            #   record of what the check checked, which the release keeps nowhere this can read: the publish workflow could
+            #   write the versions binding_check.py checked into the GitHub release it creates after the check, for this to
+            #   read. Publish times can't stand in for the record: the shared feed keeps none, and a version first served
+            #   between the check and the release's publishing would be misjudged.
             $everyReleaseChecksThem = (TestIsCheckedByEveryRelease $package.PackageId $package.Version) -and
                                       @($raisedDependencies | Where-Object { -not (TestIsCheckedByEveryRelease $_.PackageId $_.RaisedTo) }).Count -eq 0
             if (($releaseHadThisVersion -and $releaseCheckedThePackagesAgainstEachOther) -or $everyReleaseChecksThem) {
@@ -571,8 +719,6 @@ function C-Get-CompzeUpgradeReport {
         # of the upgrade's version had.
         $theRelease = "The release of $($Release.PackageId) $($Release.Version)"
         $itsReleases = "$($Release.Repository.Name)'s releases"
-        $retirement = FindRetirement $PackageLeftBehind.PackageId
-        if ($retirement) { return "It is retired, replaced by $($retirement.ReplacedBy), and no Compze release checks it any more: replace it." }
         if (-not $ProjectAtTheRelease) { return "$theRelease had no project $($PackageLeftBehind.PackageId), so the report knows no version of it that pairs with the upgrade." }
         $versionAtTheRelease = FormatVersions $PackageLeftBehind.PackageId @($ProjectAtTheRelease.Version)
         if ([semver]$ProjectAtTheRelease.Version -eq [semver]$PackageLeftBehind.Version) { return "$theRelease had it at this version, but came before $itsReleases checked the packages against each other." }
@@ -641,11 +787,16 @@ function C-Get-CompzeUpgradeReport {
 
     function ReadReleaseManifest([string]$PackageId, [string]$Version) {
         # The manifest of a version: this machine's pending-release feed's, for a version only it has, else that of the
-        # public feed that has it.
-        if (TestIsOnlyInThePendingReleaseFeed $PackageId $Version) {
-            return $pendingReleaseFeedPackages | Where-Object { $_.PackageId -eq $PackageId -and $_.Version -eq $Version } | Select-Object -First 1
+        # public feed that has it. Each read once, since the upgrades and the replacements read many of the same.
+        $key = "$PackageId@$Version"
+        if (-not $manifests.ContainsKey($key)) {
+            $manifests[$key] = if (TestIsOnlyInThePendingReleaseFeed $PackageId $Version) {
+                $pendingReleaseFeedPackages | Where-Object { $_.PackageId -eq $PackageId -and $_.Version -eq $Version } | Select-Object -First 1
+            } else {
+                Read-PublishedPackageManifest -PackageId $PackageId -Version $Version
+            }
         }
-        return Read-PublishedPackageManifest -PackageId $PackageId -Version $Version
+        return $manifests[$key]
     }
 
     function ReadProjectAtRevision($Repository, [string]$PackageId, [string]$Revision) {
@@ -745,33 +896,63 @@ function C-Get-CompzeUpgradeReport {
     function WriteChanges($Release, [string]$FromVersion) {
         # The sections of the release repository's changelogs for the versions after the one the solution names, up to the
         # release's, newest first, as the release's build revision has them.
-        $repository = $Release.Repository
-        if (-not $Release.BuildRevision) {
-            "The report can't tell which commit built $($Release.PackageId) $($Release.Version): $(DescribeWhyNoBuildRevision $Release). So it can't show what changed."
+        $changelog = ReadReleasedChangelog $Release
+        if ($changelog.WhyUnreadable) {
+            "$($changelog.WhyUnreadable), so the report can't show what changed."
             return
         }
-        if ($repository.ChangelogPaths.Count -eq 0) {
-            "$($repository.Name) keeps no changelog, so the report can't show what changed."
-            return
-        }
-        $changelogPaths = @($repository.ChangelogPaths | ForEach-Object { ExpandForPackage $repository $_ $Release.PackageId $Release.Version })
-        $changelogs = Read-CompzeFilesAtRevision -Repository $repository.GitDirectory -Revision $Release.BuildRevision -Path $changelogPaths
-        $changelogPathsFound = @($changelogPaths | Where-Object { $null -ne $changelogs[$_] })
-        if ($changelogPathsFound.Count -eq 0) {
-            "There is no $(JoinWithOr $changelogPaths) in $(DescribeGitDirectory $repository) at $($Release.BuildRevision), so the report can't show what changed."
-            return
-        }
-        $releasedFrom = if ($repository.IsThisRepository) { "" } else { " from $($repository.Url)" }
-        "Its changelog from $FromVersion to $($Release.Version), as released${releasedFrom}:"
-        $sections = @($changelogPathsFound | ForEach-Object { GetChangelogSections $changelogs[$_] } | Where-Object {
-            (TestIsVersion $_.Version) -and ([semver]$_.Version -gt [semver]$FromVersion) -and ([semver]$_.Version -le [semver]$Release.Version)
-        })
-        foreach ($section in @($sections | Sort-Object { [semver]$_.Version } -Descending)) {
+        "Its changelog from $FromVersion to $($Release.Version), as released$(DescribeReleasedFrom $Release):"
+        foreach ($section in @($changelog.Sections | Where-Object { [semver]$_.Version -gt [semver]$FromVersion })) {
             ""
             "## $($section.Version)"
             ""
             if ($section.Content) { $section.Content } else { "(no entry)" }
         }
+    }
+
+    function ReadReleasedChangelog($Release) {
+        # The sections of the release repository's changelogs for the release's package, as the release's build revision
+        # has them: Sections, those of the versions up to the release's, newest first; or WhyUnreadable, a sentence on why
+        # the report can't read them.
+        $repository = $Release.Repository
+        if (-not $Release.BuildRevision) {
+            return [PSCustomObject]@{ Sections = @(); WhyUnreadable = "The report can't tell which commit built $($Release.PackageId) $($Release.Version): $(DescribeWhyNoBuildRevision $Release)" }
+        }
+        if ($repository.ChangelogPaths.Count -eq 0) {
+            return [PSCustomObject]@{ Sections = @(); WhyUnreadable = "$($repository.Name) keeps no changelog" }
+        }
+        $changelogPaths = @($repository.ChangelogPaths | ForEach-Object { ExpandForPackage $repository $_ $Release.PackageId $Release.Version })
+        $changelogs = Read-CompzeFilesAtRevision -Repository $repository.GitDirectory -Revision $Release.BuildRevision -Path $changelogPaths
+        $changelogPathsFound = @($changelogPaths | Where-Object { $null -ne $changelogs[$_] })
+        if ($changelogPathsFound.Count -eq 0) {
+            return [PSCustomObject]@{ Sections = @(); WhyUnreadable = "There is no $(JoinWithOr $changelogPaths) in $(DescribeGitDirectory $repository) at $($Release.BuildRevision)" }
+        }
+        $sections = @($changelogPathsFound | ForEach-Object { GetChangelogSections $changelogs[$_] } | Where-Object {
+            (TestIsVersion $_.Version) -and ([semver]$_.Version -le [semver]$Release.Version)
+        })
+        return [PSCustomObject]@{ Sections = @($sections | Sort-Object { [semver]$_.Version } -Descending); WhyUnreadable = $null }
+    }
+
+    function DescribeReleasedFrom($Release) {
+        if ($Release.Repository.IsThisRepository) { return "" }
+        return " from $($Release.Repository.Url)"
+    }
+
+    function GetEntriesMentioning([string]$SectionContent, $PackageIds) {
+        # The entries of a changelog section that name any of the packages: each a line that starts "- ", with the lines
+        # that follow it up to the next such line. Text before the first entry is an entry of its own.
+        $mentionsAPackage = "(?<![\w.])($(@($PackageIds | ForEach-Object { [regex]::Escape($_) }) -join '|'))(?!\w|\.\w)"
+        $entries = [System.Collections.Generic.List[string]]::new()
+        $entryLines = @()
+        foreach ($line in @($SectionContent -split '\r?\n')) {
+            if ($line -match '^- ' -and $entryLines.Count -gt 0) {
+                $entries.Add($entryLines -join "`n")
+                $entryLines = @()
+            }
+            $entryLines += $line
+        }
+        if ($entryLines.Count -gt 0) { $entries.Add($entryLines -join "`n") }
+        return @($entries | Where-Object { $_ -match $mentionsAPackage } | ForEach-Object { $_.Trim() })
     }
 
     $solutionPath = FindSolution
@@ -788,10 +969,12 @@ function C-Get-CompzeUpgradeReport {
     $releaseRepositories = @(Get-CompzeReleaseRepositories)
     $fetchedReleaseRepositories = @{}
     $retiredPackages = @(Get-RetiredNuGetPackageIds)
+    $retiredPackagesUsed = @($usedPackages | Where-Object { FindRetirement $_.PackageId })
+    $successorPackageIds = @($retiredPackagesUsed | ForEach-Object { (FindSuccessor $_.PackageId).PackageId } | Where-Object { $_ })
     $pendingReleaseFeedPackages = @(Get-PendingReleaseFeedPackages)
     # Read the shared feed first. Anything pruned while the report runs is already available on nuget.org.
     $versionsOnSharedFeed = ReadSharedFeedVersionsMap
-    $packageIds = @(@($usedPackages.PackageId) + @($pendingReleaseFeedPackages | ForEach-Object PackageId) + @($versionsOnSharedFeed.Keys | Where-Object { $_ -like 'Compze.*' }) | Sort-Object -Unique)
+    $packageIds = @(@($usedPackages.PackageId) + $successorPackageIds + @($pendingReleaseFeedPackages | ForEach-Object PackageId) + @($versionsOnSharedFeed.Keys | Where-Object { $_ -like 'Compze.*' }) | Sort-Object -Unique)
     $versionsOnNuGetOrg = GetNuGetOrgRestorableVersionsMap $packageIds
     $publishedVersions = MergePublishedVersions $packageIds $versionsOnSharedFeed $versionsOnNuGetOrg
     $newestReleases = @{}
@@ -800,12 +983,15 @@ function C-Get-CompzeUpgradeReport {
         if ($newestRelease) { $newestReleases[$usedPackage.PackageId] = $newestRelease }
     }
     $projectsAtRevisions = @{}
+    $manifests = @{}
     $releasesThatCheckedThePackagesAgainstEachOther = @{}
-    $upgrades = @($usedPackages | Where-Object { $_.IsNamedBySolution -and $newestReleases.ContainsKey($_.PackageId) -and [semver]$newestReleases[$_.PackageId].Version -gt [semver]$_.NamedVersions[0] })
+    # A retired package is replaced, not upgraded: an upgrade to its last version would hold back what it requires exactly.
+    $upgrades = @($usedPackages | Where-Object { $_.IsNamedBySolution -and $retiredPackagesUsed -notcontains $_ -and $newestReleases.ContainsKey($_.PackageId) -and [semver]$newestReleases[$_.PackageId].Version -gt [semver]$_.NamedVersions[0] })
     $upgradedPackageIds = @($upgrades | ForEach-Object { $_.PackageId })
 
     WriteOverview
     WriteHowTheSolutionSetsItsVersions
     WriteDifferentVersions
+    foreach ($retiredPackage in $retiredPackagesUsed) { WriteReplacement $retiredPackage }
     foreach ($upgradedPackage in $upgrades) { WriteUpgrade $upgradedPackage $newestReleases[$upgradedPackage.PackageId] }
 }
