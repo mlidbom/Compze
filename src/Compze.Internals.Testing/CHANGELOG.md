@@ -4,13 +4,9 @@ All notable changes to Compze.Internals.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.6.0-alpha
-
-- **Built against the Threading family 0.20.0-alpha,** now released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities), and with it Compze.Contracts 0.7.3, Compze.Unit 0.6.1-beta and Compze.Underscore 0.6.1-beta. Compze.Threading.Interprocess 0.20.0-alpha changes the file an interprocess object keeps, which this package keeps none of: the process locks it takes are as before. Nothing a consumer of this package sees changed.
-- **Requires newer minor versions of other Compze packages:** Compze.Internals.Logging 0.10.0-alpha (was 0.9.1-alpha), Compze.Internals.SystemCE 0.20.0-internal (was 0.19.1-internal), Compze.Threading 0.20.0-alpha (was 0.17.0-alpha), Compze.Threading.Interprocess 0.20.0-alpha (was 0.18.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
-
 ## 0.5.3-alpha
 
+- **Built against the Threading family 0.20.0-alpha,** now released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities), and with it Compze.Contracts 0.7.3, Compze.Unit 0.6.1-beta and Compze.Underscore 0.6.1-beta. Compze.Threading.Interprocess 0.20.0-alpha changes the file an interprocess object keeps, which this package keeps none of: the process locks it takes are as before. Nothing a consumer of this package sees changed.
 - **The text of `StopwatchCE.TimedThreadedExecutionSummary` shows the average time of an iteration on its Average line:** it showed the total there.
 - **Requires newer minor versions of other Compze packages:** Compze.Threading.Interprocess 0.18.0-alpha (was 0.17.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 

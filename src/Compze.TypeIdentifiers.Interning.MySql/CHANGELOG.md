@@ -4,11 +4,6 @@ All notable changes to Compze.TypeIdentifiers.Interning.MySql will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.4.18-alpha
-
-- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.10.0-alpha (was 0.9.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
-- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.13.0-alpha (was 0.12.0-alpha), Compze.Sql.MySql 0.10.12-alpha (was 0.10.11-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
-
 ## 0.4.17-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.12.0-alpha (was 0.11.9-alpha), Compze.Sql.MySql 0.10.11-alpha (was 0.10.10-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

@@ -4,10 +4,6 @@ All notable changes to Compze.Teventive.MemoryImageStateStore.MySql will be docu
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.3.21-alpha
-
-- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.13.0-alpha (was 0.12.0-alpha), Compze.Sql.MySql 0.10.12-alpha (was 0.10.11-alpha), Compze.Teventive.MemoryImageStateStore 0.10.0-alpha (was 0.9.9-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
-
 ## 0.3.20-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.12.0-alpha (was 0.11.9-alpha), Compze.Sql.MySql 0.10.11-alpha (was 0.10.10-alpha), Compze.Teventive.MemoryImageStateStore 0.9.9-alpha (was 0.9.8-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
