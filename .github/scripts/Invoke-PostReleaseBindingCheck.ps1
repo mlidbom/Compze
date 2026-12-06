@@ -1,13 +1,16 @@
-# The post-release binding check (see PostReleaseBindingCheck/README.md): fails when, once this release is out, the Compze
-# packages the public feeds serve would fail at runtime against each other. It checks the release's own build of each
-# package it publishes together with the newest published version of every other package (lib/PublicFeeds.ps1).
+# The post-release binding check (see PostReleaseBindingCheck/README.md): fails when, once this release is out, a package
+# it publishes and another Compze package the public feeds serve would fail at runtime against each other. It checks the
+# release's own build of each package it publishes together with the newest published version of every other package
+# (lib/PublicFeeds.ps1): each package this repository packs that the release leaves as it is. A package Compze retired is
+# no longer in the repository, so it isn't checked.
 #
 # Used by Invoke-ReleaseChecks.ps1 (so by the Create Releases workflow and C-SimulateRelease), and by
 # C-Publish-ToPendingReleaseFeed, before either publishes anything.
 #
 # Prerequisites: run from the repository root, after C-Pack -CI.
-# Exits 1 when the packages would fail against each other, printing why. Silent, with exit code 0, when they bind or when
-# the release publishes nothing. A script rather than a library, for the reason Get-PackagesToRelease.ps1 gives.
+# Exits 1 when a package of the release would fail against another package, printing why. Prints the failures between
+# published packages too, which don't fail the release. Silent, with exit code 0, when they bind or when the release
+# publishes nothing. A script rather than a library, for the reason Get-PackagesToRelease.ps1 gives.
 #
 # Usage:
 #   & .github/scripts/Invoke-PostReleaseBindingCheck.ps1 -NupkgsPath nupkgs
