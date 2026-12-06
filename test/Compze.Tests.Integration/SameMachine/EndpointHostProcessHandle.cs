@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO.Pipes;
 using System.Net;
 using System.Text;
@@ -27,6 +29,8 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
    readonly TaskCompletionSource _outsideWorkerStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource<string> _registryServerStoppedOnAFailure = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource _acceptingForbidden = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly TaskCompletionSource _metTheSpecificationsEndpoint = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly ConcurrentDictionary<int, TaskCompletionSource> _published = [];
    readonly Task _consoleCaptured;
 
    ///<summary>Launches the endpoint host process hosting <paramref name="composition"/> (one of <see cref="EndpointHostProcessProgram"/>'s<br/>
@@ -79,6 +83,9 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
             _standardOutput.Append(line);
             if(line == EndpointHostProcessProgram.OutsideWorkerStarted) _outsideWorkerStarted.TrySetResult();
             if(line == EndpointHostProcessProgram.AcceptingForbidden) _acceptingForbidden.TrySetResult();
+            if(line == EndpointHostProcessProgram.MetTheSpecificationsEndpoint) _metTheSpecificationsEndpoint.TrySetResult();
+            if(line.StartsWith(EndpointHostProcessProgram.Published, StringComparison.Ordinal))
+               PublicationOf(int.Parse(line[EndpointHostProcessProgram.Published.Length..], CultureInfo.InvariantCulture)).TrySetResult();
             if(line.StartsWith(EndpointHostProcessProgram.RegistryServerStoppedOnAFailure, StringComparison.Ordinal))
                _registryServerStoppedOnAFailure.TrySetResult(line[EndpointHostProcessProgram.RegistryServerStoppedOnAFailure.Length..]);
          }),
@@ -190,6 +197,21 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
 
    internal Task AwaitOutsideWorkerStartupAsync(CancellationToken cancellationToken) =>
       AwaitWhileItRunsAsync(_outsideWorkerStarted.Task.WaitAsync(cancellationToken), "start its outside worker", cancellationToken);
+
+   ///<summary>Waits until a process hosting a <see cref="EndpointHostProcessProgram.BestEffortPublisherComposition"/> has met the<br/>
+   /// specification's endpoint.</summary>
+   internal Task AwaitMeetingTheSpecificationsEndpointAsync(CancellationToken patience) =>
+      AwaitWhileItRunsAsync(_metTheSpecificationsEndpoint.Task.WaitAsync(patience), "meet the specification's endpoint", patience);
+
+   ///<summary>Has a process hosting a <see cref="EndpointHostProcessProgram.BestEffortPublisherComposition"/> publish the tevent numbered<br/>
+   /// <paramref name="number"/>, and waits until the publish has committed.</summary>
+   internal async Task PublishAsync(int number, CancellationToken patience)
+   {
+      await _process.StandardInput.WriteLineAsync(EndpointHostProcessProgram.Publish + number.ToString(CultureInfo.InvariantCulture));
+      await AwaitWhileItRunsAsync(PublicationOf(number).Task.WaitAsync(patience), $"publish tevent {number}", patience);
+   }
+
+   TaskCompletionSource PublicationOf(int number) => _published.GetOrAdd(number, _ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
 
    internal Task RequestOutsideWorkStopAsync() => _process.StandardInput.WriteLineAsync("begin-stop");
 

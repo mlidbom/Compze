@@ -65,6 +65,23 @@ public static class Program
    /// Typermedia — the best-effort tevent conversation and the tuery conversation, with nothing persisted anywhere.</summary>
    public const string DatabaselessComposition = "Databaseless";
 
+   ///<summary>The composition argument selecting a best-effort endpoint that publishes a<br/>
+   /// <see cref="NumberedTeventPublishedByTheEndpointHostProcess"/> each time the specification writes <see cref="Publish"/> and the<br/>
+   /// tevent's number to its standard input, and then writes <see cref="Published"/> and the number. It only discovers endpoints<br/>
+   /// through the registry, and announces itself to none, so that two such processes run side by side without meeting: two<br/>
+   /// instances of one publisher, as in a handover. It writes <see cref="MetTheSpecificationsEndpoint"/> once it has met the<br/>
+   /// specification's endpoint.</summary>
+   public const string BestEffortPublisherComposition = "BestEffortPublisher";
+
+   ///<summary>The start of the line that has a <see cref="BestEffortPublisherComposition"/> publish, followed by the tevent's number.</summary>
+   public const string Publish = "publish ";
+
+   ///<summary>The start of the line a <see cref="BestEffortPublisherComposition"/> writes once a publish has committed, followed by the tevent's number.</summary>
+   public const string Published = "published ";
+
+   ///<summary>The line a <see cref="BestEffortPublisherComposition"/> writes once it has met the specification's endpoint.</summary>
+   public const string MetTheSpecificationsEndpoint = "Met the specification's endpoint";
+
    ///<summary>The transport argument selecting named pipes: the name of the testing <c>Transport</c> it is.</summary>
    public const string NamedPipesTransport = "NamedPipes";
 
@@ -140,7 +157,8 @@ public static class Program
             ExactlyOnceTessagingComposition or ExactlyOnceWithDelayedAnnouncement => host.RegisterEndpoint(new ExactlyOnceTessagingEndpointDeclaration(), exactlyOnceEnvironment),
             OutsideWorkComposition => host.RegisterEndpoint(new OutsideWorkEndpoint(workDirectory), exactlyOnceEnvironment),
             DatabaselessComposition => host.RegisterEndpoint(new DatabaselessEndpointDeclaration(), new DatabaselessEnvironment(registry, declareTheTransport)),
-            _ => throw new ArgumentOutOfRangeException(nameof(args), composition, $"Unknown composition argument. Pass {ExactlyOnceTessagingComposition}, {ExactlyOnceWithDelayedAnnouncement}, {OutsideWorkComposition} or {DatabaselessComposition}.")
+            BestEffortPublisherComposition => host.RegisterEndpoint(new BestEffortPublisherDeclaration(), new DiscoveringEnvironment(registry, declareTheTransport)),
+            _ => throw new ArgumentOutOfRangeException(nameof(args), composition, $"Unknown composition argument. Pass {ExactlyOnceTessagingComposition}, {ExactlyOnceWithDelayedAnnouncement}, {OutsideWorkComposition}, {DatabaselessComposition} or {BestEffortPublisherComposition}.")
          };
 
          await host.StartAsync();
@@ -151,7 +169,8 @@ public static class Program
          //The specification process owns this process's lifetime: it exits (or is killed) when the specifications are done,
          //and we follow — so a crashed test run leaves no orphaned endpoint host processes behind.
          using var specificationProcess = Process.GetProcessById(specificationProcessId);
-         if(composition != OutsideWorkComposition) await specificationProcess.WaitForExitAsync();
+         if(composition == BestEffortPublisherComposition) await PublishWhenToldAsync(endpoint);
+         else if(composition != OutsideWorkComposition) await specificationProcess.WaitForExitAsync();
          else
          {
             await Console.Out.WriteLineAsync(OutsideWorkerStarted);
@@ -163,6 +182,23 @@ public static class Program
       }
 
       return 0;
+   }
+
+   ///<summary>What a <see cref="BestEffortPublisherComposition"/> does once its endpoint has started: says when it has met the<br/>
+   /// specification's endpoint, then publishes each tevent the specification tells it to, until its standard input ends, as it<br/>
+   /// does when the specification process ends.</summary>
+   static async Task PublishWhenToldAsync(Endpoint endpoint)
+   {
+      using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+      await endpoint.AwaitReadinessAsync(ReadinessTypes.These(typeof(TueryTheSpecificationProcessAnswers)), patience.Token);
+      await Console.Out.WriteLineAsync(MetTheSpecificationsEndpoint);
+      while(await Console.In.ReadLineAsync() is {} line)
+      {
+         if(!line.StartsWith(Publish, StringComparison.Ordinal)) throw new InvalidOperationException($"Expected a line starting with {Publish}, not {line}.");
+         var number = int.Parse(line[Publish.Length..], CultureInfo.InvariantCulture);
+         await endpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new NumberedTeventPublishedByTheEndpointHostProcess(number));
+         await Console.Out.WriteLineAsync(Published + number.ToString(CultureInfo.InvariantCulture));
+      }
    }
 
    ///<summary>Hosts an <see cref="EndpointRegistryServer"/> on the loopback address, at a port the operating system picks, and writes<br/>
@@ -290,6 +326,14 @@ public static class Program
          .ForTommand((VoidTommandPostedByTheSpecificationProcess _) => {});
    }
 
+   ///<summary>The best-effort publisher composition (<see cref="BestEffortPublisherComposition"/>): it handles nothing, and<br/>
+   /// requires the specification's endpoint, so that what it publishes before meeting that endpoint is held for it.</summary>
+   class BestEffortPublisherDeclaration : BestEffortEndpointDeclaration<EndpointHostProcessEndpointIdentity>
+   {
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappedTypesFromAssemblyContaining<TommandSentToTheEndpointHostProcess>();
+      protected override IReadOnlyList<EndpointId> RequiredPeers => [SpecificationProcessEndpointIdentity.Id];
+   }
+
    ///<summary>Declares the transport the transport argument names: the one the launching specification runs on, since both<br/>
    /// sides of a conversation must speak the same.</summary>
    static Action<EndpointBuilder> TheTransportDeclarationFor(string transport) => transport switch
@@ -363,6 +407,29 @@ public static class Program
          _declareTheTransport(endpointBuilder);
          endpointBuilder.SystemTextJsonSerializer();
          endpointBuilder.ParticipateIn(_registry);
+      }
+
+      public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) {}
+   }
+
+   ///<summary>The environment of the best-effort publisher composition: the specification's transport, and discovery through the<br/>
+   /// shared registry without announcing itself in it, so that two processes of it never meet each other.</summary>
+   class DiscoveringEnvironment : IEndpointEnvironment
+   {
+      readonly InterprocessEndpointRegistry _registry;
+      readonly Action<EndpointBuilder> _declareTheTransport;
+
+      internal DiscoveringEnvironment(InterprocessEndpointRegistry registry, Action<EndpointBuilder> declareTheTransport)
+      {
+         _registry = registry;
+         _declareTheTransport = declareTheTransport;
+      }
+
+      public void Configure(EndpointBuilder endpointBuilder)
+      {
+         _declareTheTransport(endpointBuilder);
+         endpointBuilder.SystemTextJsonSerializer();
+         endpointBuilder.DiscoverEndpointsThrough(_registry);
       }
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) {}

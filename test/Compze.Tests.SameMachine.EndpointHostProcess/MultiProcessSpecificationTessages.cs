@@ -76,6 +76,23 @@ public class VoidTommandPostedByTheSpecificationProcess : Remotable.AtMostOnce.A
 /// caller's cancel. What a caller's deadline and cancel are specified with.</summary>
 public class TueryTheEndpointHostProcessNeverAnswers : Remotable.NonTransactional.Tueries.Tuery<AnswerToTheTueryAskedByTheSpecificationProcess>;
 
+///<summary>A numbered best-effort tevent that the endpoint host process publishes when the specification tells it to<br/>
+/// (<see cref="Program.BestEffortPublisherComposition"/>): what a specification of a publisher handing over from one process to<br/>
+/// another orders the tevents of the two processes by.</summary>
+public interface INumberedTeventPublishedByTheEndpointHostProcess : IRemotableTevent
+{
+   int Number { get; }
+}
+
+public class NumberedTeventPublishedByTheEndpointHostProcess(int number) : INumberedTeventPublishedByTheEndpointHostProcess
+{
+   public int Number { get; private set; } = number;
+}
+
+///<summary>A tuery the specification process's endpoint answers: what the endpoint host process awaits readiness for, to know<br/>
+/// that it has met that endpoint.</summary>
+public class TueryTheSpecificationProcessAnswers : Remotable.NonTransactional.Tueries.Tuery<AnswerToTheTueryAskedByTheSpecificationProcess>;
+
 ///<summary>Maps this assembly's tessage types. Both sides of the multi-process conversation register these — the specification's endpoint<br/>
 /// and the endpoint host process — via <c>MapTypesFromAssemblyContaining</c>.</summary>
 #pragma warning disable CA1812 // Instantiated via reflection through the [assembly: AssemblyTypeMapper(typeof(...))] attribute.
@@ -95,5 +112,8 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
          .Map<TueryAskedByTheSpecificationProcess>("8c5e02d9-46b7-4f1a-9e83-27d1b60c48f5")
          .Map<TommandWithAResultPostedByTheSpecificationProcess>("edbc4e7f-8523-475c-badf-29092049773f")
          .Map<VoidTommandPostedByTheSpecificationProcess>("e05edacc-a613-4442-bc71-39af2e6b4a0a")
-         .Map<TueryTheEndpointHostProcessNeverAnswers>("9605d94a-961f-4204-b2cb-2ae37b9b9763");
+         .Map<TueryTheEndpointHostProcessNeverAnswers>("9605d94a-961f-4204-b2cb-2ae37b9b9763")
+         .Map<INumberedTeventPublishedByTheEndpointHostProcess>("5c1e7a93-2f48-4d6b-9e0a-8b37f6d21c45")
+         .Map<NumberedTeventPublishedByTheEndpointHostProcess>("e8b4d2f1-6a39-4c57-b1e0-93f7a2c58d16")
+         .Map<TueryTheSpecificationProcessAnswers>("1d9f6b3e-8c24-4a71-a5e8-6f02b9d47c3a");
 }
