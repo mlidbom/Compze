@@ -141,7 +141,7 @@ void WritePostgreSqlsProcessesByKind(TextWriter summary)
    foreach(var kind in byKind.OrderByDescending(it => it.Sum(process => process.ProcessorTime.Ticks)))
       summary.WriteLine(FormattableString.Invariant($"| {kind.Key} | {kind.Count()} | {TimeSpan.FromTicks(kind.Sum(it => it.ProcessorTime.Ticks)).TotalSeconds:0.0} |"));
    summary.WriteLine(FormattableString.Invariant(
-      $"A process's kind is its backend_type in pg_stat_activity, read {postgresProcessKinds!.Reads} times, every {postgresProcessKinds.MeanMillisecondsBetweenReads:0.0} ms on average: one that never showed there lived too briefly, such as a cancel request's."));
+      $"A process's kind is its backend_type in pg_stat_activity, and for a client backend the application it named, or, naming none, whether a statement it was seen running took, recorded or released a process lock: read {postgresProcessKinds!.Reads} times, every {postgresProcessKinds.MeanMillisecondsBetweenReads:0.0} ms on average. One that never showed there lived too briefly, such as a cancel request's."));
 }
 
 ///<summary>What a server's own counter says of the writes it made durable, the cost that bounds a server on a slow disk.</summary>
@@ -375,7 +375,9 @@ sealed class ServerProcessesProcessorTime : IDisposable
 }
 
 ///<summary>What kind of process each of PostgreSQL's processes is, a client's connection, an autovacuum worker or another,<br/>
-/// as <c>pg_stat_activity</c> tells while it lives: read every few milliseconds on a connection and a thread of its own.</summary>
+/// as <c>pg_stat_activity</c> tells while it lives: read every few milliseconds on a connection and a thread of its own. A client's<br/>
+/// connection is told apart by the application it named, and one naming none by whether a statement it was seen running took, recorded<br/>
+/// or released a process lock: each of Compze's process locks holds a session of its own, which names no application.</summary>
 sealed class PostgreSqlProcessKinds : IDisposable
 {
    readonly NpgsqlConnection _connection;
@@ -397,12 +399,27 @@ sealed class PostgreSqlProcessKinds : IDisposable
       _reader.Start();
    }
 
-   ///<summary>The kind of the process <paramref name="processId"/> that Windows created at <paramref name="createdUtc"/>: the<br/>
-   /// backend_type of the row with its pid whose backend_start is within a second of that.</summary>
+   ///<summary>The kind of the process <paramref name="processId"/> that Windows created at <paramref name="createdUtc"/>: that of the row<br/>
+   /// with its pid whose backend_start is within a second of that.</summary>
    internal string KindOf(long processId, DateTime createdUtc) =>
       _kindsByProcessId.TryGetValue(processId, out var kinds) && kinds.FirstOrDefault(it => Math.Abs((it.StartedUtc - createdUtc).TotalSeconds) < 1) is { Kind: { } kind }
          ? kind
          : "never in pg_stat_activity";
+
+   const string ClientBackend = "client backend";
+   const string ClientNamingNoApplication = "client backend naming no application";
+   const string ClientTakingAProcessLock = "client backend naming no application, taking a process lock";
+
+   ///<summary>The kind of a row of <c>pg_stat_activity</c>: its backend_type, and for a client's connection the application it named, or,<br/>
+   /// naming none, whether <paramref name="statement"/>, the one it runs or ran last, takes, records or releases a process lock.</summary>
+   static string KindOfTheRow(string backendType, string applicationName, string statement) =>
+      backendType != ClientBackend ? backendType
+      : applicationName.Length != 0 ? $"{ClientBackend}: {applicationName}"
+      : TakesAProcessLock(statement) ? ClientTakingAProcessLock
+      : ClientNamingNoApplication;
+
+   static bool TakesAProcessLock(string statement) =>
+      statement.Contains("advisory", StringComparison.OrdinalIgnoreCase) || statement.Contains("DatabaseProcessLockHolder", StringComparison.OrdinalIgnoreCase);
 
    internal void Stop()
    {
@@ -412,7 +429,10 @@ sealed class PostgreSqlProcessKinds : IDisposable
 
    void ReadUntilStopped()
    {
-      using var command = new NpgsqlCommand("SELECT pid, backend_type, backend_start FROM pg_stat_activity WHERE backend_start IS NOT NULL AND backend_type IS NOT NULL", _connection);
+      using var command = new NpgsqlCommand("""
+                                            SELECT pid, backend_type, backend_start, COALESCE(application_name, ''), COALESCE(left(query, 200), '')
+                                            FROM pg_stat_activity WHERE backend_start IS NOT NULL AND backend_type IS NOT NULL
+                                            """, _connection);
       command.Prepare();
       while(!_stopping)
       {
@@ -421,8 +441,11 @@ sealed class PostgreSqlProcessKinds : IDisposable
             {
                var processId = (long)reader.GetInt32(0);
                var startedUtc = reader.GetFieldValue<DateTime>(2).ToUniversalTime();
+               var kind = KindOfTheRow(reader.GetString(1), reader.GetString(3), reader.GetString(4));
                if(!_kindsByProcessId.TryGetValue(processId, out var kinds)) _kindsByProcessId[processId] = kinds = [];
-               if(!kinds.Any(it => it.StartedUtc == startedUtc)) kinds.Add((startedUtc, reader.GetString(1)));
+               var seenBefore = kinds.FindIndex(it => it.StartedUtc == startedUtc);
+               if(seenBefore < 0) kinds.Add((startedUtc, kind));
+               else if(kind == ClientTakingAProcessLock) kinds[seenBefore] = (startedUtc, kind); //It was seen before it ran the statement that takes the lock.
             }
          Reads++;
          Thread.Sleep(MillisecondsBetweenReads);
