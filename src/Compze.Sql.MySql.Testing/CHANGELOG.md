@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Built against DbPool 0.23.0-alpha, which keeps this process's idle connections to the 64 MySQL databases it returned last,** reset before each return, for its next borrower of one, rather than closing them as a pool returns a database. The server's `max_connections` must leave room for them: Compze's CI allows 2,000, against the default of 151. [DbPool's changelog](https://github.com/mlidbom/Compze.DbPool/blob/main/CHANGELOG.md).
 - **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.23.0-alpha (was 0.22.1-alpha), Compze.DbPool.MySql 0.23.0-alpha (was 0.22.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Testing 0.7.0-alpha (was 0.6.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+- **Built against DbPool 0.24.1-alpha.** Disposing a pool no longer fails after the driver's timeout when a session of a driver pool limited by `Max Pool Size` was discarded, as one whose command was cancelled. Its reservations name the databases this process keeps connections to, which a DbPool service of 0.24.0-alpha or later lends first. [DbPool's changelog](https://github.com/mlidbom/Compze.DbPool/blob/main/CHANGELOG.md).
 
 ## 0.7.0-alpha
 
