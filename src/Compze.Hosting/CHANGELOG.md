@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.12.3-alpha
 
+- **A process that starts a new instance of an endpoint before it stops the old one keeps the endpoint listed when the old instance stops.** Before, the old instance's stop removed the new instance's address from the `InterprocessEndpointRegistry` or `NetworkEndpointRegistry` of the process, and the endpoint was listed nowhere.
+- **Breaking: `InterprocessEndpointRegistry.RetractEndpointAddress` and `NetworkEndpointRegistry.RetractEndpointAddress` take the `EndpointAddress` they retract,** and remove only that address: so does the overload of `InterprocessEndpointRegistry` that takes the announcing process.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.30.0-alpha (was 0.29.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.12.2-alpha

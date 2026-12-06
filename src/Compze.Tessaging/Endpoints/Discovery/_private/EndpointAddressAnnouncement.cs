@@ -43,12 +43,12 @@ sealed class EndpointAddressAnnouncement
    /// announcer before it is asked to retract.</summary>
    internal void Retract(Action<string> reportStopPhase) => _monitor.Locked(() =>
    {
-      if(_announcedAddress == null) return;
+      if(_announcedAddress is not {} address) return;
       _announcedAddress = null;
       foreach(var announcer in _announcers)
       {
          reportStopPhase($"retracting its address in {announcer.GetType().Name}.{nameof(IEndpointAddressAnnouncer.RetractEndpointAddress)} on managed thread {Environment.CurrentManagedThreadId}");
-         announcer.RetractEndpointAddress(_endpoint);
+         announcer.RetractEndpointAddress(_endpoint, address);
       }
    });
 

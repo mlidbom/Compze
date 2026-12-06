@@ -25,7 +25,7 @@ sealed class ControlledEndpointDiscovery : IDisposable
    internal async Task DiscoverAsync(IEndpoint observer, params Peer[] peers)
    {
       var removed = _advertised.Where(old => peers.All(it => it.Id != old.Id)).ToList();
-      foreach(var peer in removed) Registry.RetractEndpointAddress(peer.Id);
+      foreach(var peer in removed) Registry.RetractEndpointAddress(peer.Id, peer.Address);
       foreach(var peer in peers) Registry.AnnounceEndpointAddress(peer.Id, peer.Address);
       _advertised = peers;
 

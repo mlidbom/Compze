@@ -97,6 +97,7 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
          .Map<AcrossMachines.Given_two_best_effort_endpoints_in_hosts_of_their_own_each_participating_in_the_same_registry_on_a_registry_server.WhoAnswersTuery>("f35a5330-01b7-4d77-83b5-bd773f40c791")
          .Map<Tessaging.EndpointLifecycle.TwoInstancesOfABestEffortEndpoint.InstancesOfOneEndpoint.WhichInstanceAnswersTuery>("4d8b2f60-91e3-4a57-bc1d-6e09f3a7d218")
          .Map<Tessaging.EndpointLifecycle.TwoInstancesOfABestEffortEndpoint.InstancesOfOneEndpoint.TueryOnlyTheNewerInstanceAnswers>("a95c3e17-0b6d-4f28-8e41-d7f2b60c93a5")
+         .Map<Tessaging.EndpointLifecycle.TwoInstancesOfABestEffortEndpoint.When_the_older_instance_stops_after_a_newer_instance_started_in_its_process.TueryOnlyAnotherEndpointOfTheInstancesProcessAnswers>("02dbdcf4-787d-4df9-99e2-3332a0196f01")
          .Map<Hosting.Given_two_best_effort_endpoints_conversing_in_typermedia.GetTheAnswerTuery>("e94d17b6-3a82-4c05-bd61-f72a08c95e34")
          .Map<Hosting.Given_two_best_effort_endpoints_conversing_in_typermedia.TueryNoEndpointServes>("64c5bca7-3722-4033-a6e3-3702758aab1f")
          .Map<Hosting.Given_two_best_effort_endpoints_conversing_in_typermedia.RegisterGreetingTypermediaTommand>("516f8ea2-d90c-47b3-a1e8-b64d20c7f9a8")

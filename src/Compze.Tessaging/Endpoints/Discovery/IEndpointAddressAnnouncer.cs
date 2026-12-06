@@ -13,6 +13,8 @@ public interface IEndpointAddressAnnouncer
    ///<summary>Announces that the endpoint listens at <paramref name="address"/>, replacing any address it announced before.</summary>
    void AnnounceEndpointAddress(EndpointId endpointId, EndpointAddress address);
 
-   ///<summary>Retracts the endpoint's announced address — what an endpoint does when it stops listening.</summary>
-   void RetractEndpointAddress(EndpointId endpointId);
+   ///<summary>Retracts <paramref name="address"/>, which the endpoint announced — what an endpoint does when it stops listening.<br/>
+   /// An address announced for the endpoint since stays, such as that of a newer instance of the endpoint, started before this<br/>
+   /// one stopped.</summary>
+   void RetractEndpointAddress(EndpointId endpointId, EndpointAddress address);
 }
